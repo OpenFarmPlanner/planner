@@ -53,12 +53,18 @@ EXPECTED_OPERATIONS = {
     ('/api/planting-plans/{id}/', 'get'),
     ('/api/plant-families/', 'get'),
     ('/api/plant-families/{id}/', 'get'),
+    ('/api/public-crops/', 'get'),
     ('/api/public-crops/my-contributions/', 'get'),
     ('/api/public-crops/my-contributions/{id}/', 'get'),
     ('/api/public-crops/project-contributions/', 'get'),
     ('/api/public-crops/project-contributions/{id}/', 'get'),
+    ('/api/public-crops/{id}/', 'get'),
     ('/api/public-crops/{id}/', 'put'),
     ('/api/public-crops/{id}/', 'patch'),
+    ('/api/public-crops/{id}/import-preview/', 'get'),
+    ('/api/public-crops/{id}/import/', 'post'),
+    ('/api/seasons/', 'get'),
+    ('/api/seasons/{id}/', 'get'),
     ('/api/seed-packages/', 'get'),
     ('/api/seed-packages/{id}/', 'get'),
     ('/api/suppliers/', 'get'),
@@ -152,6 +158,24 @@ class PublishedSurfaceTests(APITestCase):
 
         for name in ('bed', 'field', 'location', 'individual_location'):
             self.assertEqual(filters[name], 'integer', name)
+
+    def test_library_search_filters_are_documented(self):
+        parameters = self.schema['paths']['/api/public-crops/']['get']['parameters']
+        names = {parameter['name'] for parameter in parameters if parameter['in'] == 'query'}
+
+        self.assertTrue({'q', 'name', 'variety', 'crop_species', 'page', 'page_size'} <= names)
+        self.assertNotIn('search', names)
+
+    def test_library_import_documents_its_body_and_conflict(self):
+        operation = self.schema['paths']['/api/public-crops/{id}/import/']['post']
+        body = operation['requestBody']['content']['application/json']['schema']
+        request = self.schema['components']['schemas'][body['$ref'].rsplit('/', 1)[-1]]
+
+        self.assertTrue(
+            {'mode', 'expected_project_id', 'link_to_library', 'base_version'}
+            <= set(request['properties'])
+        )
+        self.assertTrue({'200', '201', '409', '429'} <= set(operation['responses']))
 
     def test_inherited_crop_fields_are_marked_as_raw_values(self):
         crop = self.schema['components']['schemas']['Crop']['properties']

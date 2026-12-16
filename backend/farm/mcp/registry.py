@@ -20,10 +20,14 @@ from drf_spectacular.generators import SchemaGenerator
 from farm.agent_api.schema import _is_legacy_alias, _public_api_prefix
 from farm.models import ProjectApiToken
 
-MCP_INVENTORY_VERSION = '2026-12-10.2'
+MCP_INVENTORY_VERSION = '2026-12-16.1'
 HTTP_METHODS = frozenset({'get', 'post', 'put', 'patch', 'delete'})
 MAX_SCHEMA_DEPTH = 12
 SEASON_HEADER_ARG = 'season_id'
+SEASON_ARG_DESCRIPTION = (
+    'Optional season ID (sent as X-Season-Id); use the id of a season returned by '
+    'list_seasons. Omit it to apply no season filter.'
+)
 LANGUAGE_QUERY_ARG = 'language'
 
 # Protocol/schema meta-operations deliberately excluded from MCP tools.
@@ -155,7 +159,9 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
         name='create_crop',
         title='Create Project Crop',
         description=(
-            'Create a new crop (Kultur or Sorte) in the bound project. Prefer seed_requirements '
+            'Create a new, unlinked crop (Kultur or Sorte) in the bound project. Before creating '
+            'one, search the public crop library with list_public_crops and import a matching '
+            'entry with import_public_crop instead of recreating it. Prefer seed_requirements '
             'and supplier_data_input for seed rates and supplier offers.'
         ),
         path='/api/crops/',
@@ -388,6 +394,116 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
         path_params=('id',),
         supports_language_param=False,
     ),
+    # --- Public crop library (published entries, read and import; #2693) ---
+    McpToolSpec(
+        name='list_public_crops',
+        title='List Public Library Crops',
+        description=(
+            'Search the shared public crop library (published entries only; drafts and removed '
+            'entries are never returned). Filter with q (free text over names, varieties and '
+            'species names in every language, for example "Tomate" or "Tomato"), name, variety '
+            'or crop_species (species ID). Without a filter it returns the whole library page '
+            'by page. Import a match with import_public_crop.'
+        ),
+        path='/api/public-crops/',
+        method='get',
+        required_scope=_READ,
+        read_only=True,
+        destructive=False,
+        idempotent=True,
+        open_world=True,
+        query_params=('q', 'name', 'variety', 'crop_species', 'page', 'page_size'),
+    ),
+    McpToolSpec(
+        name='get_public_crop',
+        title='Get Public Library Crop',
+        description=(
+            'Retrieve one published public crop library entry, including its version and, for '
+            'the bound project, whether it was already imported (project_import_status).'
+        ),
+        path='/api/public-crops/{id}/',
+        method='get',
+        required_scope=_READ,
+        read_only=True,
+        destructive=False,
+        idempotent=True,
+        open_world=True,
+        path_params=('id',),
+    ),
+    McpToolSpec(
+        name='preview_public_crop_import',
+        title='Preview Public Crop Import',
+        description=(
+            'List the crops of the bound project that importing this library entry would collide '
+            'with (already linked crops and unlinked crops with a matching name). Read-only; use '
+            'it to resolve a 409 from import_public_crop.'
+        ),
+        path='/api/public-crops/{id}/import-preview/',
+        method='get',
+        required_scope=_READ,
+        read_only=True,
+        destructive=False,
+        idempotent=True,
+        open_world=True,
+        path_params=('id',),
+    ),
+    McpToolSpec(
+        name='import_public_crop',
+        title='Import Public Library Crop',
+        description=(
+            'Import one published library entry into the bound project as a crop linked to it, '
+            'recorded in the project history. It never overwrites a project crop on its own: '
+            'when the project already has a matching crop the call fails with 409 '
+            '(existing_crop_requires_link, duplicate_general_crop or import_requires_confirmation) '
+            'and preview_public_crop_import names the crops involved. mode "update" then '
+            'overwrites the linked crop with the current library version, mode "new" creates '
+            'another crop. Pass expected_project_id (from get_agent_context) to be refused when '
+            'the connection is bound to another project.'
+        ),
+        path='/api/public-crops/{id}/import/',
+        method='post',
+        required_scope=_WRITE,
+        read_only=False,
+        destructive=False,
+        idempotent=False,
+        open_world=True,
+        path_params=('id',),
+        supports_language_param=False,
+    ),
+    # --- Seasons (read-only; #2693) ---
+    McpToolSpec(
+        name='list_seasons',
+        title='List Project Seasons',
+        description=(
+            'List the seasons of the bound project, newest first, with id, label, start_date, '
+            'end_date and planting_plan_count. Pass an id as season_id to list_planting_plans, '
+            'get_planting_plan or list_tasks to read one season.'
+        ),
+        path='/api/seasons/',
+        method='get',
+        required_scope=_READ,
+        read_only=True,
+        destructive=False,
+        idempotent=True,
+        query_params=('page', 'page_size'),
+        supports_language_param=False,
+    ),
+    McpToolSpec(
+        name='get_season',
+        title='Get Project Season',
+        description=(
+            'Retrieve one season of the bound project: id, label, start_date, end_date and '
+            'planting_plan_count.'
+        ),
+        path='/api/seasons/{id}/',
+        method='get',
+        required_scope=_READ,
+        read_only=True,
+        destructive=False,
+        idempotent=True,
+        path_params=('id',),
+        supports_language_param=False,
+    ),
     # --- Growing areas (locations, fields, beds) ---
     McpToolSpec(
         name='list_locations',
@@ -466,8 +582,11 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
         name='list_planting_plans',
         title='List Planting Plans',
         description=(
-            'List planting plans in the bound project. Optionally pass season_id (mapped to '
-            'X-Season-Id) and area filters (bed, field, location, individual_location).'
+            'List planting plans in the bound project. Pass season_id (an id from list_seasons) '
+            'to get the plans of that season plus those carried into it from other seasons; an '
+            'unknown season_id returns an empty list. Without season_id the list is not '
+            'filtered by season and contains the plans of all seasons. Area filters: bed, '
+            'field, location, individual_location.'
         ),
         path='/api/planting-plans/',
         method='get',
@@ -490,8 +609,10 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
         name='get_planting_plan',
         title='Get Planting Plan',
         description=(
-            'Retrieve details for one planting plan. Optionally pass season_id or '
-            'across_seasons=true.'
+            'Retrieve details for one planting plan. With season_id (an id from list_seasons) '
+            'only plans of that season or carried into it are found, otherwise the call returns '
+            '404; across_seasons=true finds the plan in any season of the project. Without '
+            'season_id the plan is found in any season.'
         ),
         path='/api/planting-plans/{id}/',
         method='get',
@@ -507,8 +628,9 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
         name='list_tasks',
         title='List Project Tasks',
         description=(
-            'List project tasks with optional season_id (X-Season-Id) and status/date/crop/'
-            'plan filters.'
+            'List project tasks. Pass season_id (an id from list_seasons) to get only the tasks '
+            'of that season; without it tasks of all seasons are returned. Further filters: '
+            'status, date range, crop, planting plan, field and origin.'
         ),
         path='/api/tasks/',
         method='get',
@@ -793,39 +915,6 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
                 'plant_health_mappings': {'type': 'array', 'items': {'type': 'object'}},
             },
         ),
-    ),
-    McpToolSpec(
-        name='list_public_crops',
-        title='List Public Library Crops',
-        description='Superuser library_direct_edit token only: list published public crop entries.',
-        path='/api/public-crops/',
-        method='get',
-        required_scope=_WRITE,
-        read_only=True,
-        destructive=False,
-        idempotent=True,
-        open_world=True,
-        requires_library_direct_edit=True,
-        query_params=('page', 'page_size', 'search', 'crop_species'),
-        fallback_schema=_list_schema({
-            'search': {'type': 'string'},
-            'crop_species': {'type': 'integer'},
-        }),
-    ),
-    McpToolSpec(
-        name='get_public_crop',
-        title='Get Public Library Crop',
-        description='Superuser library_direct_edit token only: retrieve one public crop entry.',
-        path='/api/public-crops/{id}/',
-        method='get',
-        required_scope=_WRITE,
-        read_only=True,
-        destructive=False,
-        idempotent=True,
-        open_world=True,
-        requires_library_direct_edit=True,
-        path_params=('id',),
-        fallback_schema=_id_path_schema(),
     ),
     McpToolSpec(
         name='list_public_crop_versions',
@@ -1148,7 +1237,7 @@ def _apply_openapi_parameters(
             if name == 'X-Season-Id':
                 properties[SEASON_HEADER_ARG] = {
                     'type': 'integer',
-                    'description': param.get('description', 'Optional season ID (X-Season-Id).'),
+                    'description': SEASON_ARG_DESCRIPTION,
                 }
             continue
         if location not in {'path', 'query'} or not name:

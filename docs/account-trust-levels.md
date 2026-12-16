@@ -630,7 +630,12 @@ writes the library live is a superuser's opted-in direct library edit token
 (#1650); its extra reads and syncs are listed in
 `api_token_library_admin_actions` and granted by `ApiTokenAccessPermission`
 only while `edits_library_directly()` holds. Widening that exception needs an
-owner decision.
+owner decision. Reading the published library (`list`, `retrieve`) and importing
+one entry into the token's own project (`import_preview`, `import_to_project`)
+are open to every token and MCP connection since #2693; they change no library
+content, show only published entries (also to a moderator's token, see
+`is_ordinary_api_credential`) and use the owner's ordinary read and write
+budgets.
 
 ## Risk-based contributions
 

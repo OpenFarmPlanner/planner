@@ -15,6 +15,7 @@ from unittest.mock import patch
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.test import override_settings
+from django.utils import timezone
 from rest_framework.settings import api_settings
 from rest_framework.test import APIClient, APITestCase
 from rest_framework.throttling import SimpleRateThrottle
@@ -27,11 +28,12 @@ from accounts.throttling import (
     UserWriteBurstRateThrottle,
     UserWriteRateThrottle,
 )
-from crops.models import CropSpecies
+from crops.models import CropSpecies, CropSpeciesTranslation
 from farm.agent_api.throttling import ApiTokenReadRateThrottle, LibraryAdminTokenWriteRateThrottle
 from farm.models import (
     Bed,
     Crop,
+    EntityRevision,
     Field,
     Location,
     McpOAuthAccessToken,
@@ -45,6 +47,7 @@ from farm.models import (
     PublicCropChangeProposal,
     Season,
     Supplier,
+    Task,
 )
 from farm.services.public_crops import ensure_public_crop_revision
 
@@ -218,7 +221,13 @@ class McpTransportAndHandshakeTests(McpProtocolTestBase):
         self.assertIn('list_planting_plans', tool_names)
         self.assertNotIn('create_crop', tool_names)
         self.assertNotIn('delete_crop', tool_names)
-        self.assertNotIn('list_public_crops', tool_names)
+        self.assertNotIn('import_public_crop', tool_names)
+        self.assertNotIn('list_public_crop_versions', tool_names)
+        self.assertIn('list_seasons', tool_names)
+        self.assertIn('get_season', tool_names)
+        self.assertIn('list_public_crops', tool_names)
+        self.assertIn('get_public_crop', tool_names)
+        self.assertIn('preview_public_crop_import', tool_names)
 
     def test_origin_content_type_body_limit_and_method_protections(self) -> None:
         client = self._oauth_client(scope=ProjectApiToken.SCOPE_READ)
@@ -471,10 +480,12 @@ class McpLibraryModerationAndOptInParityTests(McpProtocolTestBase):
         oauth_client = self._oauth_client(scope=ProjectApiToken.SCOPE_WRITE)
         listed = self._rpc(oauth_client, 'tools/list')
         names = {tool['name'] for tool in listed.data['result']['tools']}
-        self.assertNotIn('list_public_crops', names)
+        self.assertIn('list_public_crops', names)
+        self.assertIn('import_public_crop', names)
+        self.assertNotIn('list_public_crop_versions', names)
         self.assertNotIn('relink_public_crop_species', names)
 
-        blocked = self._call_tool(oauth_client, 'list_public_crops')
+        blocked = self._call_tool(oauth_client, 'list_public_crop_versions', {'id': 1})
         self.assertTrue(blocked.data['result']['isError'])
         self.assertEqual(blocked.data['result']['structuredContent']['status'], 403)
 
@@ -525,9 +536,292 @@ class McpLibraryModerationAndOptInParityTests(McpProtocolTestBase):
         # Revoking superuser immediately revokes direct-edit access on the same token.
         self.user.is_superuser = False
         self.user.save(update_fields=['is_superuser'])
-        denied = self._call_tool(direct_client, 'list_public_crops')
+        denied = self._call_tool(
+            direct_client, 'list_public_crop_versions', {'id': self.public_crop.id},
+        )
         self.assertTrue(denied.data['result']['isError'])
         self.assertEqual(denied.data['result']['structuredContent']['status'], 403)
+
+
+class McpSeasonAndLibraryTests(McpProtocolTestBase):
+    """Season lookup and the crop library for plain read and write connections (#2693)."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.next_season = Season.objects.create(
+            project=self.project, start_date=date(2027, 1, 1), end_date=date(2027, 12, 31),
+        )
+        self.deleted_season = Season.objects.create(
+            project=self.project, start_date=date(2025, 1, 1), end_date=date(2025, 12, 31),
+            deleted_at=timezone.now(),
+        )
+        self.foreign_season = Season.objects.create(
+            project=self.foreign_project, start_date=date(2027, 1, 1), end_date=date(2027, 12, 31),
+        )
+        self.next_plan = PlantingPlan.objects.create(
+            project=self.project, season=self.next_season, crop=self.crop, bed=self.bed,
+            planting_date=date(2027, 4, 15), harvest_date=date(2027, 7, 14),
+        )
+        Task.objects.create(
+            project=self.project, season=self.season, title='Task 2026',
+        )
+        Task.objects.create(
+            project=self.project, season=self.next_season, title='Task 2027',
+        )
+        self.tomato = CropSpecies.objects.create(name='Tomato')
+        CropSpeciesTranslation.objects.create(
+            species=self.tomato, language_code='de', common_name='Tomate',
+        )
+        self.carrot = CropSpecies.objects.create(name='Carrot')
+        self.tomato_entry = PublicCrop.objects.create(
+            name='Tomato', variety='', status=PublicCrop.STATUS_PUBLISHED,
+            crop_species=self.tomato, created_by=self.other_user, growth_duration_days=80,
+        )
+        self.carrot_entry = PublicCrop.objects.create(
+            name='Carrot', variety='', status=PublicCrop.STATUS_PUBLISHED,
+            crop_species=self.carrot, created_by=self.other_user, growth_duration_days=90,
+        )
+        self.draft_entry = PublicCrop.objects.create(
+            name='Tomato draft', status=PublicCrop.STATUS_DRAFT, created_by=self.other_user,
+        )
+        self.removed_entry = PublicCrop.objects.create(
+            name='Tomato removed', status=PublicCrop.STATUS_REMOVED, created_by=self.other_user,
+        )
+
+    def _results(self, response) -> list[dict]:
+        self.assertFalse(response.data['result']['isError'], response.data)
+        return response.data['result']['structuredContent']['results']
+
+    def test_list_seasons_resolves_the_id_the_planning_tools_expect(self) -> None:
+        for client in (
+            self._oauth_client(scope=ProjectApiToken.SCOPE_READ),
+            self._pat_client(scope=ProjectApiToken.SCOPE_READ)[0],
+        ):
+            seasons = self._results(self._call_tool(client, 'list_seasons'))
+            self.assertEqual(
+                [row['id'] for row in seasons], [self.next_season.id, self.season.id],
+            )
+            self.assertEqual(
+                {'id', 'label', 'start_date', 'end_date'} - set(seasons[0]), set(),
+            )
+            chosen = next(row for row in seasons if row['start_date'] == '2027-01-01')
+
+            plans = self._results(
+                self._call_tool(client, 'list_planting_plans', {'season_id': chosen['id']}),
+            )
+            tasks = self._results(
+                self._call_tool(client, 'list_tasks', {'season_id': chosen['id']}),
+            )
+            unfiltered = self._results(self._call_tool(client, 'list_planting_plans'))
+
+            self.assertEqual([row['id'] for row in plans], [self.next_plan.id])
+            self.assertEqual([row['title'] for row in tasks], ['Task 2027'])
+            self.assertEqual(
+                {row['id'] for row in unfiltered}, {self.plan.id, self.next_plan.id},
+            )
+
+    def test_season_id_behaves_as_the_tool_descriptions_say(self) -> None:
+        client = self._oauth_client(scope=ProjectApiToken.SCOPE_READ)
+
+        unknown = self._results(
+            self._call_tool(client, 'list_planting_plans', {'season_id': 999_999}),
+        )
+        other_season = self._call_tool(
+            client, 'get_planting_plan', {'id': self.plan.id, 'season_id': self.next_season.id},
+        )
+        across = self._call_tool(
+            client, 'get_planting_plan',
+            {'id': self.plan.id, 'season_id': self.next_season.id, 'across_seasons': True},
+        )
+        without = self._call_tool(client, 'get_planting_plan', {'id': self.plan.id})
+        tasks = self._results(self._call_tool(client, 'list_tasks'))
+
+        self.assertEqual(unknown, [])
+        self.assertTrue(other_season.data['result']['isError'])
+        self.assertEqual(other_season.data['result']['structuredContent']['status'], 404)
+        self.assertFalse(across.data['result']['isError'])
+        self.assertFalse(without.data['result']['isError'])
+        self.assertEqual({row['title'] for row in tasks}, {'Task 2026', 'Task 2027'})
+
+    def test_get_season_hides_other_projects_and_deleted_seasons(self) -> None:
+        client = self._oauth_client(scope=ProjectApiToken.SCOPE_READ)
+
+        found = self._call_tool(client, 'get_season', {'id': self.season.id})
+        self.assertFalse(found.data['result']['isError'])
+        self.assertEqual(found.data['result']['structuredContent']['end_date'], '2026-12-31')
+        self.assertEqual(found.data['result']['structuredContent']['planting_plan_count'], 1)
+        for hidden in (self.foreign_season, self.deleted_season):
+            response = self._call_tool(client, 'get_season', {'id': hidden.id})
+            self.assertTrue(response.data['result']['isError'])
+            self.assertEqual(response.data['result']['structuredContent']['status'], 404)
+        listed = {row['id'] for row in self._results(self._call_tool(client, 'list_seasons'))}
+        self.assertTrue({self.foreign_season.id, self.deleted_season.id}.isdisjoint(listed))
+
+    def test_tool_descriptions_point_season_ids_to_list_seasons(self) -> None:
+        client = self._oauth_client(scope=ProjectApiToken.SCOPE_READ)
+        tools = {
+            tool['name']: tool
+            for tool in self._rpc(client, 'tools/list').data['result']['tools']
+        }
+
+        for name in ('list_planting_plans', 'get_planting_plan', 'list_tasks'):
+            self.assertIn('list_seasons', tools[name]['description'], name)
+            season_argument = tools[name]['inputSchema']['properties']['season_id']
+            self.assertIn('list_seasons', season_argument['description'], name)
+
+    def test_create_crop_description_sends_agents_to_the_library_first(self) -> None:
+        client = self._oauth_client(scope=ProjectApiToken.SCOPE_WRITE)
+        tools = {
+            tool['name']: tool
+            for tool in self._rpc(client, 'tools/list').data['result']['tools']
+        }
+
+        self.assertIn('list_public_crops', tools['create_crop']['description'])
+        self.assertIn('import_public_crop', tools['create_crop']['description'])
+
+    def test_library_search_returns_filtered_published_entries(self) -> None:
+        client = self._oauth_client(scope=ProjectApiToken.SCOPE_READ)
+
+        for term in ('Tomate', 'Tomato'):
+            with self.subTest(term=term):
+                found = self._results(self._call_tool(client, 'list_public_crops', {'q': term}))
+                self.assertEqual([row['id'] for row in found], [self.tomato_entry.id])
+        by_name = self._results(self._call_tool(client, 'list_public_crops', {'name': 'Carrot'}))
+        by_species = self._results(
+            self._call_tool(client, 'list_public_crops', {'crop_species': self.tomato.id}),
+        )
+        everything = self._results(self._call_tool(client, 'list_public_crops'))
+        paged = self._call_tool(client, 'list_public_crops', {'page': 1, 'page_size': 1})
+
+        self.assertEqual([row['id'] for row in by_name], [self.carrot_entry.id])
+        self.assertEqual([row['id'] for row in by_species], [self.tomato_entry.id])
+        self.assertEqual(
+            {row['id'] for row in everything}, {self.tomato_entry.id, self.carrot_entry.id},
+        )
+        self.assertEqual(len(self._results(paged)), 1)
+        self.assertEqual(paged.data['result']['structuredContent']['count'], 2)
+
+    def test_library_tools_never_expose_unpublished_entries(self) -> None:
+        self.user.is_superuser = True
+        self.user.save(update_fields=['is_superuser'])
+        client, _ = self._pat_client(scope=ProjectApiToken.SCOPE_READ)
+
+        for entry in (self.draft_entry, self.removed_entry):
+            response = self._call_tool(client, 'get_public_crop', {'id': entry.id})
+            self.assertTrue(response.data['result']['isError'])
+            self.assertEqual(response.data['result']['structuredContent']['status'], 404)
+        found = self._results(self._call_tool(client, 'list_public_crops', {'q': 'Tomato'}))
+        self.assertEqual([row['id'] for row in found], [self.tomato_entry.id])
+        detail = self._call_tool(client, 'get_public_crop', {'id': self.tomato_entry.id})
+        self.assertFalse(detail.data['result']['isError'])
+
+    def test_versions_and_relinking_stay_hidden_from_plain_connections(self) -> None:
+        client = self._oauth_client(scope=ProjectApiToken.SCOPE_WRITE)
+        names = {tool['name'] for tool in self._rpc(client, 'tools/list').data['result']['tools']}
+
+        self.assertTrue(
+            {'list_public_crops', 'get_public_crop', 'preview_public_crop_import',
+             'import_public_crop'} <= names,
+        )
+        self.assertTrue(
+            {'list_public_crop_versions', 'relink_public_crop_species'}.isdisjoint(names),
+        )
+        for tool, arguments in (
+            ('list_public_crop_versions', {'id': self.tomato_entry.id}),
+            ('relink_public_crop_species', {
+                'id': self.tomato_entry.id, 'crop_species': self.tomato.id, 'base_version': 1,
+            }),
+        ):
+            response = self._call_tool(client, tool, arguments)
+            self.assertTrue(response.data['result']['isError'])
+            self.assertEqual(response.data['result']['structuredContent']['status'], 403)
+
+    def test_write_connection_imports_a_linked_crop_recorded_in_history(self) -> None:
+        client = self._oauth_client(scope=ProjectApiToken.SCOPE_WRITE)
+
+        imported = self._call_tool(
+            client, 'import_public_crop',
+            {'id': self.tomato_entry.id, 'expected_project_id': self.project.id},
+        )
+
+        self.assertFalse(imported.data['result']['isError'], imported.data)
+        payload = imported.data['result']['structuredContent']
+        self.assertEqual(payload['operation'], 'created')
+        crop = Crop.objects.get(pk=payload['crop']['id'])
+        self.assertEqual((crop.project, crop.source_public_crop), (self.project, self.tomato_entry))
+        self.assertTrue(
+            EntityRevision.objects.filter(
+                project=self.project, entity_type='crop', object_id=crop.pk,
+            ).exists(),
+        )
+        again = self._call_tool(client, 'import_public_crop', {'id': self.tomato_entry.id})
+        self.assertEqual(again.data['result']['structuredContent']['operation'], 'unchanged')
+        self.assertEqual(
+            Crop.objects.filter(project=self.project, source_public_crop=self.tomato_entry).count(),
+            1,
+        )
+
+    def test_read_connection_cannot_import(self) -> None:
+        client = self._oauth_client(scope=ProjectApiToken.SCOPE_READ)
+        names = {tool['name'] for tool in self._rpc(client, 'tools/list').data['result']['tools']}
+
+        response = self._call_tool(client, 'import_public_crop', {'id': self.tomato_entry.id})
+
+        self.assertNotIn('import_public_crop', names)
+        self.assertIn('preview_public_crop_import', names)
+        self.assertTrue(response.data['result']['isError'])
+        self.assertEqual(response.data['result']['structuredContent']['status'], 403)
+        self.assertFalse(Crop.objects.filter(source_public_crop=self.tomato_entry).exists())
+
+    def test_import_conflicts_reach_the_agent_without_changing_the_project(self) -> None:
+        client = self._oauth_client(scope=ProjectApiToken.SCOPE_WRITE)
+        own = Crop.objects.create(
+            project=self.project, name='Tomato', notes='Own notes', growth_duration_days=11,
+        )
+
+        conflict = self._call_tool(client, 'import_public_crop', {'id': self.tomato_entry.id})
+        preview = self._call_tool(
+            client, 'preview_public_crop_import', {'id': self.tomato_entry.id},
+        )
+        other_project = self._call_tool(
+            client, 'import_public_crop',
+            {'id': self.tomato_entry.id, 'expected_project_id': self.foreign_project.id},
+        )
+
+        self.assertTrue(conflict.data['result']['isError'])
+        self.assertEqual(conflict.data['result']['structuredContent']['status'], 409)
+        self.assertEqual(
+            conflict.data['result']['structuredContent']['error']['code'],
+            'existing_crop_requires_link',
+        )
+        candidates = preview.data['result']['structuredContent']['candidates']
+        self.assertEqual([row['id'] for row in candidates], [own.id])
+        self.assertTrue(other_project.data['result']['isError'])
+        self.assertEqual(
+            other_project.data['result']['structuredContent']['error']['code'],
+            'public_crop_import_project_changed',
+        )
+        own.refresh_from_db()
+        self.assertEqual((own.notes, own.growth_duration_days), ('Own notes', 11))
+        self.assertIsNone(own.source_public_crop_id)
+        self.assertEqual(Crop.objects.filter(project=self.project, name='Tomato').count(), 1)
+
+    def test_library_tools_use_the_shared_read_and_write_budgets(self) -> None:
+        reader = self._oauth_client(scope=ProjectApiToken.SCOPE_READ)
+        writer = self._oauth_client(scope=ProjectApiToken.SCOPE_WRITE)
+        throttled = McpSharedThrottlingTests._throttled
+
+        with throttled(self, api_token_read='2/hour', user_write='1/hour'):
+            self.assertEqual(self._call_tool(reader, 'list_public_crops').status_code, 200)
+            self.assertEqual(self._call_tool(reader, 'list_seasons').status_code, 200)
+            self.assertEqual(self._call_tool(reader, 'list_public_crops').status_code, 429)
+            first = self._call_tool(writer, 'import_public_crop', {'id': self.tomato_entry.id})
+            second = self._call_tool(
+                writer, 'import_public_crop', {'id': self.carrot_entry.id},
+            )
+            self.assertEqual(first.status_code, 200)
+            self.assertEqual(second.status_code, 429)
+        self.assertFalse(Crop.objects.filter(source_public_crop=self.carrot_entry).exists())
 
 
 class McpSharedThrottlingTests(McpProtocolTestBase):

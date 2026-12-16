@@ -48,6 +48,21 @@ def get_request_api_token(request) -> ProjectScopedCredential | None:
     return auth if isinstance(auth, ProjectApiToken | McpOAuthAccessToken) else None
 
 
+def is_ordinary_api_credential(request) -> bool:
+    """Whether the request is authenticated by a token without library direct edit.
+
+    Ordinary tokens and MCP connections read only the published crop library:
+    drafts, withdrawn and removed entries, and the extra context a moderator or
+    contributor sees about them, stay hidden even when the token owner is a
+    library moderator. A superuser's direct-edit token keeps its wider view.
+
+    :param request: DRF request.
+    :return: True for a token that has not opted into direct library edits.
+    """
+    token = get_request_api_token(request)
+    return token is not None and not token.edits_library_directly()
+
+
 DECLARED_CLIENT_TYPE_HEADER = 'HTTP_X_CLIENT_DECLARED_TYPE'
 DECLARED_AGENT_CLIENT_TYPE = 'agent'
 

@@ -17,6 +17,7 @@ from crops.models import CropSpecies
 from crops.permissions import is_public_library_moderator
 from crops.plant_family_serializers import PlantFamilyField, plant_family_display_name
 from crops.specific_properties import crop_specific_property_errors
+from farm.agent_api.permissions import is_ordinary_api_credential
 from farm.common.serializer_fields import CentimetersField, CropLightField, LocalizedDecimalField
 from farm.companion_notes import (
     localize_companions,
@@ -55,6 +56,8 @@ from farm.services.public_crops import (
 )
 from farm.services.public_pseudonyms import has_public_name, number_topic_authors
 from farm.sowing_depth import SOWING_DEPTH_FIELDS, complete_single_depth_write, sowing_depth_errors
+
+from .crops import CropSerializer
 
 PUBLIC_CROP_PROPOSABLE_FIELDS = {
     'seed_type',
@@ -580,6 +583,19 @@ class PublicCropSerializer(serializers.ModelSerializer):
         return effective_field_provenance_map(
             obj, species_entry=self._species_entry_from_page(obj),
         )
+
+    def to_representation(self, instance: PublicCrop) -> dict[str, Any]:
+        """Hide the publisher's project and crop IDs from ordinary API credentials (#2693).
+
+        Both IDs point into another account's project and are of no use to an
+        agent, so a token or MCP connection without direct library edit gets
+        ``null``; browser sessions and direct-edit tokens keep them.
+        """
+        data = super().to_representation(instance)
+        if is_ordinary_api_credential(self.context.get('request')):
+            data['source_project_crop'] = None
+            data['source_project'] = None
+        return data
 
 
 class PublicCropUpdateSerializer(serializers.ModelSerializer):
@@ -1303,6 +1319,68 @@ class PublicCropImportDecisionSerializer(serializers.Serializer):
         ):
             raise serializers.ValidationError("Field choices require an existing target.")
         return attrs
+
+
+class PublicCropImportRequestSerializer(serializers.Serializer):
+    """Body of ``POST /public-crops/{id}/import/``, for the published reference only.
+
+    The view reads these keys straight from the request body; this class
+    documents them and is never used to validate a request.
+    """
+
+    mode = serializers.ChoiceField(
+        choices=['auto', 'update', 'new'], required=False, default='auto',
+        help_text=(
+            '`auto` creates the crop, or syncs an unmodified linked crop, and answers 409 '
+            'instead of guessing when the project already has a matching crop. `update` '
+            'overwrites the linked crop with the current library version after you reviewed '
+            'the local changes. `new` always creates another crop.'
+        ),
+    )
+    expected_project_id = serializers.IntegerField(
+        required=False, min_value=1,
+        help_text=(
+            'The project you intend to import into (see `GET /api/agent/context/`). A '
+            'different bound project is refused with 409 `public_crop_import_project_changed`.'
+        ),
+    )
+    link_to_library = serializers.BooleanField(
+        required=False, default=True,
+        help_text='Keep the crop linked to the library entry. `false` requires `base_version`.',
+    )
+    base_version = serializers.IntegerField(
+        required=False, min_value=1,
+        help_text='Library entry version you reviewed; a newer entry is refused with 409.',
+    )
+    unpin_fields = serializers.ListField(child=serializers.CharField(), required=False)
+    pin_fields = serializers.ListField(child=serializers.CharField(), required=False)
+
+
+class PublicCropImportResultSerializer(serializers.Serializer):
+    """Payload of ``POST /public-crops/{id}/import/``."""
+
+    crop = CropSerializer(read_only=True)
+    operation = serializers.ChoiceField(
+        choices=['created', 'unchanged', 'updated'], read_only=True,
+    )
+
+
+class PublicCropImportCandidateSerializer(serializers.Serializer):
+    """One project crop that an import of the entry would collide with."""
+
+    id = serializers.IntegerField()
+    name = serializers.CharField()
+    variety = serializers.CharField(allow_blank=True)
+    source_public_crop = serializers.IntegerField(
+        allow_null=True, help_text='Library entry the crop is linked to, or null when unlinked.',
+    )
+    species_match = serializers.BooleanField()
+
+
+class PublicCropImportPreviewSerializer(serializers.Serializer):
+    """Payload of ``GET /public-crops/{id}/import-preview/``."""
+
+    candidates = PublicCropImportCandidateSerializer(many=True)
 
 
 class PublicCropImportSelectionSerializer(serializers.Serializer):

@@ -50,8 +50,9 @@ SEASON_HEADER_PARAMETER = OpenApiParameter(
     location=OpenApiParameter.HEADER,
     required=False,
     description=(
-        'Active season. Optional; a missing or non-integer value means "no season '
-        'context" (lists are not filtered by season) and never causes an error.'
+        'Active season: the `id` of an entry of `GET /api/seasons/`. Optional; a missing or '
+        'non-integer value means "no season context" (lists are not filtered by season) and '
+        'never causes an error.'
     ),
 )
 
