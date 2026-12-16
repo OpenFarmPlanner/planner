@@ -115,6 +115,27 @@ describe('PublicCropBatchImportDialog update action', () => {
     await waitFor(() => expect(rowOf('Tomato (Roma)')).toHaveFocus());
   });
 
+  it('keeps the other rows\' choices and returns focus to the row after keeping a value local', async () => {
+    setup();
+    await screen.findByText(text.batchImport.rowStatus.linkedUpdate);
+    await choose('Tomato (Beef)', text.batchImport.skip);
+    apiMocks.publicUpdate.mockResolvedValue({ data: {
+      ...diff, changes: [{ ...diff.changes![0], pinnable: true, locally_changed: true }],
+    } });
+    apiMocks.listAll.mockResolvedValue({
+      results: [parent, { ...behind, project_import_status: status(12, true) }, current, missing],
+    });
+    await userEvent.click(updateButton('Tomato (Roma)')!);
+    await userEvent.click(await screen.findByRole('radio', { name: translations.crops.library.sync.chooseLocal }));
+    await userEvent.click(screen.getByRole('button', { name: text.publicUpdate.apply }));
+
+    await waitFor(() => expect(apiMocks.importToProject).toHaveBeenCalledWith(
+      2, 'update', { unpinFields: [], pinFields: ['growth_duration_days'], baseVersion: 5 },
+    ));
+    await waitFor(() => expect(rowOf('Tomato (Roma)')).toHaveFocus());
+    expect(actionBox('Tomato (Beef)')).toHaveTextContent(text.batchImport.skip);
+  });
+
   it('disables the row actions until the refreshed statuses arrive', async () => {
     setup();
     await screen.findByText(text.batchImport.rowStatus.linkedUpdate);

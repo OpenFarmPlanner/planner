@@ -1311,9 +1311,6 @@
       "gone": "Questa coltura corrisponde già alla versione attuale della biblioteca.",
       "dialogTitle": "Aggiorna dalla biblioteca",
       "dialogDescription": "La coltura pubblica «{{name}}» è cambiata. Esamina le modifiche e decidi se applicarle alla coltura del tuo progetto.",
-      "changesAriaLabel": "Confronto tra la coltura del tuo progetto e la biblioteca",
-      "localValue": "La coltura del tuo progetto",
-      "publicValue": "Novità nella biblioteca",
       "apply": "Applica",
       "applying": "Applicazione…",
       "applied": "Modifiche a «{{name}}» applicate.",
@@ -1332,28 +1329,15 @@
         "update_rejected": "Hai rifiutato una versione più recente della biblioteca. Modifica prima direttamente la coltura pubblica per allineare le versioni.",
         "no_local_changes": "La copia locale corrisponde alla versione pubblica attuale. Modificala prima localmente per pubblicare un aggiornamento."
       },
-      "pinnedTitle": "Fissato localmente: rimane invariato",
-      "pinnedOwnValue": "Il tuo valore: {{value}}",
-      "pinnedLibraryChange": "Biblioteca: {{from}} → {{to}}",
-      "pinnedRelease": "Sblocca e acquisisci {{value}}",
       "summaryApply_one": "{{count}} valore verrà acquisito nella tua coltura",
       "summaryApply_other": "{{count}} valori verranno acquisiti nella tua coltura",
-      "summaryPinned_one": "{{count}} valore fissato viene mantenuto",
-      "summaryPinned_other": "{{count}} valori fissati vengono mantenuti",
-      "summaryBoth": "{{apply}}, {{pinned}}.",
       "summarySingle": "{{part}}.",
-      "localChangesTitle": "Modificati localmente",
-      "localChangesHint": "Hai modificato questi valori nella tua coltura. Acquisisci il valore della biblioteca oppure conserva il tuo solo localmente: verrà fissato e non sovrascritto dagli aggiornamenti.",
-      "localChangeLibraryValue": "Biblioteca: {{value}}",
-      "localChangeTake": "Acquisisci valore della biblioteca",
-      "localChangeKeep": "Conserva solo localmente",
-      "summaryKeptLocal_one": "{{count}} valore resta solo locale",
-      "summaryKeptLocal_other": "{{count}} valori restano solo locali",
-      "summaryTriple": "{{first}}, {{second}}, {{third}}.",
       "staleError": "La coltura nella biblioteca è cambiata ancora nel frattempo. Non è stato applicato nulla: esamina di nuovo le modifiche.",
       "summaryApply_many": "{{count}} valori verranno acquisiti nella tua coltura",
-      "summaryPinned_many": "{{count}} valori fissati vengono mantenuti",
-      "summaryKeptLocal_many": "{{count}} valori restano solo locali"
+      "summaryApplyWithOwn": "{{apply}}, {{own}}",
+      "summaryReplacesOwn_one": "di cui {{count}} sostituisce un tuo valore",
+      "summaryReplacesOwn_many": "di cui {{count}} sostituiscono i tuoi valori",
+      "summaryReplacesOwn_other": "di cui {{count}} sostituiscono i tuoi valori"
     },
     "publishing": "Pubblicazione…",
     "libraryAction": {
@@ -2297,7 +2281,7 @@
         "library_pin_field_not_allowed": "Questo valore non può essere fissato localmente su questa coltura.",
         "library_pin_field_empty": "Un campo senza valore non può essere fissato localmente.",
         "library_unpin_field_not_pinned": "Questo valore non è fissato localmente. Ricarica l'aggiornamento.",
-        "library_pin_field_not_local_change": "Qui puoi conservare localmente solo i valori modificati dall'ultima sincronizzazione."
+        "library_pin_field_not_in_update": "Questo valore non fa parte dell'aggiornamento in sospeso e non può essere conservato localmente qui."
       },
       "chip_many": "{{count}} campi fissati localmente"
     },

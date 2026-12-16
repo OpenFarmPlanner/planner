@@ -653,8 +653,12 @@ export interface PublicCropUpdateFieldChange {
   public_value: unknown;
   /** The copy changed this field since its baseline: applying overwrites a local edit. */
   locally_changed?: boolean;
-  /** The local change may be kept instead ("Nur lokal behalten" pins the field). */
+  /** @deprecated Use `locally_changed` with `pinnable`; kept for clients of the earlier dialog. */
   can_keep_local?: boolean;
+  /** May be kept locally ("Nur lokal"): a pinnable field with a project value. */
+  pinnable?: boolean;
+  /** Why it may not (backend `library_pin_blocked_reason`); null exactly when `pinnable`. */
+  pin_blocked_reason?: PublicCropSyncPinBlockedReason | null;
 }
 
 /** A locally pinned field whose library value moved since the copy's baseline. */

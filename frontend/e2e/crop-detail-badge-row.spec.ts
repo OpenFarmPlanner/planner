@@ -1,5 +1,13 @@
 import { expect, test } from '@playwright/test';
-import { apiRequest, loginWithDeterministicProject, setViewportPreset, VIEWPORTS, waitForPageStable } from './utils';
+import {
+  apiRequest,
+  expectNoHorizontalElementOverflow,
+  expectNoHorizontalPageOverflow,
+  loginWithDeterministicProject,
+  setViewportPreset,
+  VIEWPORTS,
+  waitForPageStable,
+} from './utils';
 
 // The Kultur/Sorte detail badge row carries the single public-library action
 // (CropLibraryActionButton). On the narrow viewports its long German labels
@@ -170,4 +178,78 @@ test('declining a library update retires the button until the public entry chang
   await page.reload();
   await waitForPageStable(page, /Kulturbibliothek/i);
   await expect(pullButton).toBeVisible();
+});
+
+// The update dialog reviews each value like the sync dialog (#2676): the
+// library value or "Nur lokal". Keeping a value only the library changed pins
+// it, the rest is applied, and no pending update is left for that version.
+test('the library update dialog keeps a chosen value local and fits every viewport', async ({ page, request }, testInfo) => {
+  await loginWithDeterministicProject(page, request, `crop-update-dialog-${testInfo.workerIndex}`, { loginAsAdmin: true, libraryModerator: true });
+  await page.goto('/app/crops');
+  await waitForPageStable(page, /Kulturbibliothek/i);
+
+  const species = await apiRequest<{ results: Array<{ id: number; name: string }> }>(page, 'GET', '/crop-species/');
+  const speciesId = species.results[0]?.id;
+  const crop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
+    name: species.results[0]?.name,
+    variety: `Dialogsorte ${Date.now()}`,
+    crop_species: speciesId,
+    growth_duration_days: 40,
+    harvest_duration_days: 14,
+    notes: 'v1',
+  });
+  const published = await apiRequest<{ public_crop: { id: number } }>(
+    page,
+    'POST',
+    `/crops/${crop.id}/publish-public/`,
+    { accepted_public_library_terms: true, crop_species_id: speciesId, original_language_code: 'de' },
+  );
+  const longNotes = 'Bibliothekstext '.repeat(60);
+  await apiRequest(page, 'PATCH', `/crops/${crop.id}/`, { notes: `Eigene Notiz ${'lang '.repeat(60)}` });
+  await apiRequest(page, 'PATCH', `/public-crops/${published.public_crop.id}/`, {
+    growth_duration_days: 55,
+    notes: longNotes,
+  });
+
+  const pullButton = page.getByTestId('crop-detail-badge-row').getByRole('button', { name: 'Aus Bibliothek übernehmen' });
+  const dialog = page.getByRole('dialog', { name: 'Aktualisierung aus der Bibliothek' });
+  const summary = dialog.getByTestId('public-crop-sync-summary');
+
+  for (const viewport of VIEWPORTS) {
+    await setViewportPreset(page, viewport);
+    await page.goto(`/app/crops?cropId=${crop.id}`);
+    await waitForPageStable(page, /Kulturbibliothek/i);
+    await pullButton.click();
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByTestId('public-crop-sync-heading-library')).toContainText('Bibliothek');
+    await expect(dialog.getByTestId('public-crop-sync-heading-local')).toContainText('Nur lokal');
+    await expect(dialog.getByTestId('public-crop-sync-heading-mine')).toHaveCount(0);
+    await expect(summary).toContainText('2 Werte werden in deine Kultur übernommen, davon ersetzt 1 deinen eigenen Wert.');
+    await expect(dialog.getByRole('button', { name: 'Übernehmen' })).toBeVisible();
+    await expectNoHorizontalElementOverflow(dialog.locator('.MuiDialogContent-root'));
+    await expectNoHorizontalPageOverflow(page);
+    await dialog.getByRole('button', { name: 'Abbrechen' }).click();
+    await expect(dialog).toBeHidden();
+  }
+
+  await setViewportPreset(page, VIEWPORTS[0]);
+  await page.goto(`/app/crops?cropId=${crop.id}`);
+  await waitForPageStable(page, /Kulturbibliothek/i);
+  await pullButton.click();
+  await dialog.getByTestId('public-crop-sync-row-growth_duration_days').locator('[data-choice="local"]').click();
+  await expect(summary).toContainText('1 Wert wird in deine Kultur übernommen, davon ersetzt 1 deinen eigenen Wert. 1 Wert bleibt nur lokal.');
+  await dialog.getByRole('button', { name: 'Übernehmen' }).click();
+  await expect(dialog).toBeHidden();
+
+  const updated = await apiRequest<{
+    growth_duration_days: number;
+    notes: string;
+    library_pinned_fields: string[];
+    public_update_available: boolean;
+  }>(page, 'GET', `/crops/${crop.id}/`);
+  expect(updated.growth_duration_days).toBe(40);
+  expect(updated.notes).toContain('Bibliothekstext');
+  expect(updated.library_pinned_fields).toEqual(['growth_duration_days']);
+  expect(updated.public_update_available).toBe(false);
+  await expect(pullButton).toBeHidden();
 });

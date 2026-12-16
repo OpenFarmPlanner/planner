@@ -155,7 +155,7 @@ Branch on `code`, never on `detail`. Messages may be reworded; codes are stable
 | `library_pin_field_not_allowed` | 400 | `PATCH /api/crops/` | A named field cannot be pinned on this crop (see `library_pinnable_fields`); `fields` lists them. |
 | `library_pin_field_empty` | 400 | `PATCH /api/crops/`, `POST /api/crops/{id}/public-sync/` | A newly pinned field has no value; `fields` lists them. |
 | `public_crop_sync_field_empty` | 400 | `POST /api/crops/{id}/public-sync/` | `push_fields` names a field without a local value (it would clear the library's value); `fields` lists them. |
-| `library_pin_field_not_local_change` | 400 | `POST /api/public-crops/{id}/import/` | `pin_fields` names a field that is not a local change of the pending update (`can_keep_local` in `public-update`); `fields` lists them. |
+| `library_pin_field_not_in_update` | 400 | `POST /api/public-crops/{id}/import/` | `pin_fields` names a field that is not a differing, pinnable field of the pending update (`pinnable` in `public-update`), or is used outside `mode=update`; `fields` lists them. Renamed from `library_pin_field_not_local_change`, which only accepted locally changed fields. |
 | `pending_proposal_limit_exceeded` | 429 | library writes | Too many of your contributions are awaiting moderation. |
 | `project_crop_limit_reached` | 409 | every crop creation, crop imports | The project is at its crop ceiling; `limit` gives it. An import is refused as a whole. See [data-growth guard rails](./account-trust-levels.md#data-growth-guard-rails). |
 | `user_project_limit_reached` | 409 | `POST /api/projects/`, `create-demo`, `restore` | The account administers the maximum number of projects; `limit` gives it. |
@@ -334,11 +334,18 @@ from its entry only in pinned fields counts as in sync (case 4).
 `library_pinned_values` returns the entry's current value for each pinned
 field. Clearing a pinned field releases its pin; removing the library link
 clears all pins. When a library update is pending, `GET
-/api/crops/{id}/public-update/` marks each change with `locally_changed` and
-`can_keep_local`; `POST /api/public-crops/{id}/import/` with `mode: "update"`
-takes `pin_fields` (keep those local changes pinned instead of overwriting
-them), `unpin_fields` and `base_version` (409 `stale_public_crop_version`
-when the entry changed since).
+/api/crops/{id}/public-update/` marks each change with `locally_changed`,
+`pinnable` and `pin_blocked_reason` (as in `public-sync`; `can_keep_local` is
+deprecated and equals `locally_changed` and `pinnable`); `POST
+/api/public-crops/{id}/import/` with `mode: "update"` takes `pin_fields` (keep
+those values of the update pinned instead of taking the library value: any
+change with `pinnable: true`, whether a local edit, a library-only change or
+both; anything else is `library_pin_field_not_in_update`), `unpin_fields`
+(release pins so they take the library value) and `base_version` (409
+`stale_public_crop_version` when the entry changed since). A decision that
+keeps `cultivation_types` and takes `cultivation_type` (or the other way
+round) never stores a contradicting pair: the list is authoritative and the
+single type follows it.
 
 **Every library write made with an API token is moderated,** regardless of
 the token's scope or the owner's trust level:

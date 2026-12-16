@@ -376,6 +376,90 @@ describe('PublicCropSyncPanel', () => {
     });
   });
 
+  describe('without sharing (reviewing a newer library version)', () => {
+    const REVIEW_CHANGES: PublicCropSyncFieldChange[] = [
+      { field: 'growth_duration_days', local_value: 60, public_value: 50, pushable: false, pinnable: true },
+      {
+        field: 'harvest_duration_days', local_value: 20, public_value: 25, pushable: false, pinned: true, pinnable: true,
+      },
+      {
+        field: 'variety', local_value: 'Alt', public_value: 'Neu', pushable: false, pinnable: false,
+        pin_blocked_reason: 'identity',
+      },
+    ];
+
+    function ReviewHarness({ summary: summaryOverride }: { summary?: string | null }) {
+      const [choices, setChoices] = useState({ growth_duration_days: 'library', harvest_duration_days: 'local', variety: 'library' } as const);
+      return (
+        <PublicCropSyncPanel
+          changes={REVIEW_CHANGES}
+          choices={choices}
+          onChoicesChange={setChoices as never}
+          requiresModeration={false}
+          allowLocal
+          allowShare={false}
+          summary={summaryOverride}
+        />
+      );
+    }
+
+    it('offers the library and "Nur lokal" columns only, with the sync dialog wording', () => {
+      render(<ReviewHarness />);
+
+      expect(screen.getByTestId('public-crop-sync-heading-library')).toHaveTextContent('Bibliothek');
+      expect(screen.getByTestId('public-crop-sync-heading-local')).toHaveTextContent('Nur lokal');
+      expect(screen.getByTestId('public-crop-sync-heading-local')).toHaveTextContent('behalten, nicht teilen');
+      expect(screen.queryByTestId('public-crop-sync-heading-mine')).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Alle teilen' })).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Alle aus Bibliothek' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Alle nur lokal' })).toBeInTheDocument();
+      screen.getAllByRole('radiogroup').forEach((group) => {
+        expect(within(group).getAllByRole('radio')).toHaveLength(2);
+        expect(within(group).queryByRole('radio', { name: 'Meinen Wert übernehmen' })).not.toBeInTheDocument();
+      });
+      expect(screen.getByTestId('public-crop-sync-row-growth_duration_days')
+        .querySelector('[data-choice="mine"]')).toBeNull();
+    });
+
+    it('uses two equal columns instead of three', () => {
+      render(<ReviewHarness />);
+
+      const group = within(screen.getByTestId('public-crop-sync-row-growth_duration_days')).getByRole('radiogroup');
+      expect(getComputedStyle(group).gridTemplateColumns).toBe('1fr 1fr');
+    });
+
+    it('moves every row with the column shortcuts and leaves a field that cannot be kept on the library side', () => {
+      render(<ReviewHarness />);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Alle nur lokal' }));
+      const checked = (field: string) => within(screen.getByTestId(`public-crop-sync-row-${field}`))
+        .getAllByRole('radio').find((radio) => (radio as HTMLInputElement).checked)?.getAttribute('value');
+      expect(checked('growth_duration_days')).toBe('local');
+      expect(checked('harvest_duration_days')).toBe('local');
+      expect(checked('variety')).toBe('library');
+
+      fireEvent.click(screen.getByRole('button', { name: 'Alle aus Bibliothek' }));
+      expect(checked('harvest_duration_days')).toBe('library');
+    });
+
+    it('shows the given summary instead of the computed one, or none for null', () => {
+      const { rerender } = render(<ReviewHarness summary="Eigener Satz." />);
+      expect(summary()).toHaveTextContent('Eigener Satz.');
+
+      rerender(<ReviewHarness summary={null} />);
+      expect(screen.queryByTestId('public-crop-sync-summary')).not.toBeInTheDocument();
+    });
+
+    it('explains a field that cannot be kept locally', async () => {
+      const user = userEvent.setup();
+      render(<ReviewHarness />);
+
+      const option = screen.getByTestId('public-crop-sync-row-variety').querySelector('[data-choice="local"]') as HTMLElement;
+      expect(within(option).getByRole('radio')).toBeDisabled();
+      expect(await tooltipOf(user, option)).toHaveTextContent('Name und Sorte gehören zum öffentlichen Eintrag');
+    });
+  });
+
   describe('"Nur lokal" availability (from the preview\'s `pinnable` / `pin_blocked_reason`)', () => {
     const localOption = (field: string) => screen.getByTestId(`public-crop-sync-row-${field}`)
       .querySelector('[data-choice="local"]') as HTMLElement;

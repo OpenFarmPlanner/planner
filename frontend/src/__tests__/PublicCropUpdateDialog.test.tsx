@@ -1,10 +1,11 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PublicCropUpdateDialog } from '../crops/PublicCropUpdateDialog';
 import { usePublicCropUpdate } from '../crops/usePublicCropUpdate';
 import type { Crop, CropPublicUpdate } from '../api/types';
 import translations from '@/test-utils/translations';
+import { tooltipOf } from './helpers/disabledActionTooltip';
 
 const apiMocks = vi.hoisted(() => ({
   publicUpdate: vi.fn(),
@@ -47,8 +48,11 @@ const varietyRenameUpdate: CropPublicUpdate = {
   local_version: 1,
   has_local_changes: false,
   changes: [
-    { field: 'variety', local_value: 'Nantes', public_value: 'Nantes II' },
-    { field: 'growth_duration_days', local_value: 70, public_value: 80 },
+    {
+      field: 'variety', local_value: 'Nantes', public_value: 'Nantes II',
+      pinnable: false, pin_blocked_reason: 'identity',
+    },
+    { field: 'growth_duration_days', local_value: 70, public_value: 80, pinnable: true },
   ],
 };
 
@@ -89,13 +93,32 @@ describe('PublicCropUpdateDialog', () => {
     expect(screen.queryByText(t.publicUpdate.dialogTitle)).toBeNull();
   });
 
-  it('calls out a variety rename explicitly instead of as a generic field row', async () => {
+  const row = (field: string) => screen.getByTestId(`public-crop-sync-row-${field}`);
+  const radio = (field: string, name: string) => within(row(field)).getByRole('radio', { name });
+  const summary = () => screen.getByTestId('public-crop-sync-summary');
+  const takeLibrary = t.sync.chooseLibrary;
+  const keepLocal = t.sync.chooseLocal;
+
+  it('calls out a variety rename and lists it with the other differences in the shared panel', async () => {
     await openDialog();
 
     expect(screen.getByTestId('crop-public-update-variety-change'))
       .toHaveTextContent('Sortenname geändert: „Nantes“ → „Nantes II“');
-    expect(screen.getByText(t.publishWizard.comparison.fields.growth_duration_days)).toBeInTheDocument();
-    expect(screen.getByText('80')).toBeInTheDocument();
+    expect(within(row('growth_duration_days')).getByText('80')).toBeInTheDocument();
+    expect(within(row('growth_duration_days')).getByText('70')).toBeInTheDocument();
+    // The rename is the library's identity: it cannot be kept locally.
+    expect(radio('variety', takeLibrary)).toBeChecked();
+    expect(radio('variety', keepLocal)).toBeDisabled();
+  });
+
+  it('shows the two columns of the sync dialog without a sharing column', async () => {
+    await openDialog();
+
+    expect(screen.getByTestId('public-crop-sync-heading-library')).toHaveTextContent('Bibliothek');
+    expect(screen.getByTestId('public-crop-sync-heading-local')).toHaveTextContent('Nur lokal');
+    expect(screen.queryByTestId('public-crop-sync-heading-mine')).not.toBeInTheDocument();
+    expect(screen.queryByRole('radio', { name: t.sync.chooseMine })).not.toBeInTheDocument();
+    expect(screen.queryByText(t.linkExisting.keepLocalDescription)).not.toBeInTheDocument();
   });
 
   it('uses the resolved project label when the library update omits its name', async () => {
@@ -131,10 +154,15 @@ describe('PublicCropUpdateDialog', () => {
     await waitFor(() => expect(onUpdated).toHaveBeenCalled());
   });
 
-  it('warns that local edits are replaced when the copy was modified', async () => {
+  it('confirms in the primary colour and shows a summary instead of a warning box', async () => {
     await openDialog({ ...varietyRenameUpdate, has_local_changes: true });
 
-    expect(screen.getByText(t.importConflictDialog.updateWarning)).toBeInTheDocument();
+    const apply = screen.getByRole('button', { name: t.publicUpdate.apply });
+    expect(apply).toHaveClass('MuiButton-colorPrimary');
+    expect(apply).not.toHaveClass('MuiButton-colorError');
+    expect(screen.queryByText(t.importConflictDialog.updateWarning)).not.toBeInTheDocument();
+    expect(document.querySelector('.MuiAlert-colorWarning')).toBeNull();
+    expect(summary()).toHaveTextContent('2 Werte werden in deine Kultur übernommen.');
   });
 
   it('records a rejection without copying anything into the local crop', async () => {
@@ -160,56 +188,44 @@ describe('PublicCropUpdateDialog', () => {
     expect(screen.getByRole('button', { name: t.publicUpdate.apply })).toBeEnabled();
   });
 
-  describe('locally changed fields', () => {
-    const localChangeUpdate: CropPublicUpdate = {
+  describe('choices per value', () => {
+    const mixedUpdate: CropPublicUpdate = {
       ...varietyRenameUpdate,
       has_local_changes: true,
       changes: [
         {
           field: 'growth_duration_days', local_value: 75, public_value: 60,
-          locally_changed: true, can_keep_local: true,
+          locally_changed: true, can_keep_local: true, pinnable: true,
         },
         {
           field: 'harvest_duration_days', local_value: 30, public_value: 40,
-          locally_changed: false, can_keep_local: false,
+          locally_changed: false, can_keep_local: false, pinnable: true,
+        },
+        {
+          field: 'expected_yield', local_value: 2, public_value: 3,
+          locally_changed: true, can_keep_local: true, pinnable: true,
         },
       ],
     };
 
-    it('offers "Nur lokal behalten" against taking the library value, taking it by default', async () => {
-      await openDialog(localChangeUpdate);
+    it('preselects the library value and counts the own values it replaces', async () => {
+      await openDialog(mixedUpdate);
 
-      const row = screen.getByTestId('crop-public-update-local-growth_duration_days');
-      expect(row).toHaveTextContent('Dein Wert: 75');
-      expect(row).toHaveTextContent('Bibliothek: 60');
-      expect(screen.getByRole('radio', { name: t.publicUpdate.localChangeTake })).toBeChecked();
-      expect(screen.getByRole('radio', { name: t.publicUpdate.localChangeKeep })).not.toBeChecked();
-      // A field only the library changed stays a plain row of the table.
-      expect(screen.queryByTestId('crop-public-update-local-harvest_duration_days')).not.toBeInTheDocument();
-      expect(screen.getByText(t.importConflictDialog.updateWarning)).toBeInTheDocument();
+      ['growth_duration_days', 'harvest_duration_days', 'expected_yield']
+        .forEach((field) => expect(radio(field, takeLibrary)).toBeChecked());
+      expect(summary()).toHaveTextContent(
+        '3 Werte werden in deine Kultur übernommen, davon ersetzen 2 deine eigenen Werte.',
+      );
     });
 
-    it('takes the library value for the local change when the user keeps the default', async () => {
+    it('keeps a locally changed value with "Nur lokal" and pins it', async () => {
       apiMocks.importToProject.mockResolvedValue({ data: { operation: 'updated' } });
-      await openDialog(localChangeUpdate);
+      await openDialog(mixedUpdate);
 
-      await userEvent.click(screen.getByRole('button', { name: t.publicUpdate.apply }));
+      await userEvent.click(radio('growth_duration_days', keepLocal));
 
-      await waitFor(() => expect(apiMocks.importToProject).toHaveBeenCalledWith(
-        42, 'update', { unpinFields: [], pinFields: [], baseVersion: 2 },
-      ));
-    });
-
-    it('keeps the local value and pins it with "Nur lokal behalten"', async () => {
-      apiMocks.importToProject.mockResolvedValue({ data: { operation: 'updated' } });
-      await openDialog(localChangeUpdate);
-
-      await userEvent.click(screen.getByRole('radio', { name: t.publicUpdate.localChangeKeep }));
-
-      // Nothing local is overwritten any more.
-      expect(screen.queryByText(t.importConflictDialog.updateWarning)).not.toBeInTheDocument();
-      expect(screen.getByTestId('crop-public-update-summary')).toHaveTextContent(
-        '1 Wert wird in deine Kultur übernommen, 1 Wert bleibt nur lokal.',
+      expect(summary()).toHaveTextContent(
+        '2 Werte werden in deine Kultur übernommen, davon ersetzt 1 deinen eigenen Wert. 1 Wert bleibt nur lokal.',
       );
       await userEvent.click(screen.getByRole('button', { name: t.publicUpdate.apply }));
 
@@ -218,48 +234,194 @@ describe('PublicCropUpdateDialog', () => {
       ));
     });
 
-    it('closes without applying when the library moved on since the dialog loaded', async () => {
-      apiMocks.importToProject.mockRejectedValue({
-        isAxiosError: true,
-        response: { status: 409, data: { code: 'stale_public_crop_version' } },
-      });
-      const onUpdated = await openDialog(localChangeUpdate);
+    it('also keeps a value only the library changed, and applies the others', async () => {
+      apiMocks.importToProject.mockResolvedValue({ data: { operation: 'updated' } });
+      await openDialog(mixedUpdate);
 
+      await userEvent.click(radio('harvest_duration_days', keepLocal));
+
+      expect(summary()).toHaveTextContent(
+        '2 Werte werden in deine Kultur übernommen, davon ersetzen 2 deine eigenen Werte. 1 Wert bleibt nur lokal.',
+      );
       await userEvent.click(screen.getByRole('button', { name: t.publicUpdate.apply }));
 
+      await waitFor(() => expect(apiMocks.importToProject).toHaveBeenCalledWith(
+        42, 'update', { unpinFields: [], pinFields: ['harvest_duration_days'], baseVersion: 2 },
+      ));
+    });
+
+    it('moves a kept value back to the library with a second click', async () => {
+      await openDialog(mixedUpdate);
+
+      await userEvent.click(radio('growth_duration_days', keepLocal));
+      await userEvent.click(radio('growth_duration_days', takeLibrary));
+
+      expect(summary()).toHaveTextContent(
+        '3 Werte werden in deine Kultur übernommen, davon ersetzen 2 deine eigenen Werte.',
+      );
+    });
+
+    it('sets every value with the column shortcuts, leaving a field that cannot be kept on the library side', async () => {
+      apiMocks.importToProject.mockResolvedValue({ data: { operation: 'updated' } });
+      await openDialog({
+        ...mixedUpdate,
+        changes: [
+          { field: 'variety', local_value: 'Nantes', public_value: 'Nantes II', pinnable: false, pin_blocked_reason: 'identity' },
+          ...mixedUpdate.changes!,
+        ],
+      });
+
+      await userEvent.click(screen.getByRole('button', { name: t.sync.allLocal }));
+
+      expect(radio('variety', takeLibrary)).toBeChecked();
+      expect(summary()).toHaveTextContent('1 Wert wird in deine Kultur übernommen. 3 Werte bleiben nur lokal.');
+      await userEvent.click(screen.getByRole('button', { name: t.publicUpdate.apply }));
+      await waitFor(() => expect(apiMocks.importToProject).toHaveBeenCalledWith(
+        42, 'update', {
+          unpinFields: [],
+          pinFields: ['growth_duration_days', 'harvest_duration_days', 'expected_yield'],
+          baseVersion: 2,
+        },
+      ));
+    });
+
+    it('takes every value again with "Alle aus Bibliothek"', async () => {
+      await openDialog(mixedUpdate);
+      await userEvent.click(screen.getByRole('button', { name: t.sync.allLocal }));
+      expect(summary()).toHaveTextContent('3 Werte bleiben nur lokal.');
+
+      await userEvent.click(screen.getByRole('button', { name: t.sync.allLibrary }));
+
+      expect(summary()).toHaveTextContent(
+        '3 Werte werden in deine Kultur übernommen, davon ersetzen 2 deine eigenen Werte.',
+      );
+    });
+
+    it('keeps every project value and still marks the version as reviewed when all values stay local', async () => {
+      apiMocks.importToProject.mockResolvedValue({ data: { operation: 'updated' } });
+      const onUpdated = await openDialog(mixedUpdate);
+
+      await userEvent.click(screen.getByRole('button', { name: t.sync.allLocal }));
+      await userEvent.click(screen.getByRole('button', { name: t.publicUpdate.apply }));
+
+      await waitFor(() => expect(apiMocks.importToProject).toHaveBeenCalledWith(
+        42, 'update', {
+          unpinFields: [],
+          pinFields: ['growth_duration_days', 'harvest_duration_days', 'expected_yield'],
+          baseVersion: 2,
+        },
+      ));
+      await waitFor(() => expect(onUpdated).toHaveBeenCalled());
+    });
+
+    it('starts again from the preselection when the dialog is reopened', async () => {
+      await openDialog(mixedUpdate);
+      await userEvent.click(radio('growth_duration_days', keepLocal));
+      await userEvent.click(screen.getByRole('button', { name: 'Abbrechen' }));
       await waitFor(() => expect(screen.queryByText(t.publicUpdate.dialogTitle)).toBeNull());
-      expect(onUpdated).toHaveBeenCalled();
+
+      await userEvent.click(screen.getByRole('button', { name: 'open' }));
+      await screen.findByText(t.publicUpdate.dialogTitle);
+
+      expect(radio('growth_duration_days', takeLibrary)).toBeChecked();
+    });
+
+    it('is operable by keyboard with a clear name per choice', async () => {
+      await openDialog(mixedUpdate);
+
+      const group = within(row('growth_duration_days'))
+        .getByRole('radiogroup', { name: 'Welcher Wert gilt für „Wachstumsdauer (Tage)“?' });
+      const library = within(group).getByRole('radio', { name: takeLibrary });
+      library.focus();
+      await userEvent.keyboard('{ArrowRight}');
+
+      expect(within(group).getByRole('radio', { name: keepLocal })).toBeChecked();
+      expect(summary()).toHaveTextContent('1 Wert bleibt nur lokal');
     });
   });
 
-  describe('pinned fields', () => {
+  describe('a library value that is empty', () => {
+    const emptiedUpdate: CropPublicUpdate = {
+      ...varietyRenameUpdate,
+      has_local_changes: true,
+      changes: [
+        {
+          field: 'cultivation_types', local_value: ['direct_sowing'], public_value: [],
+          locally_changed: true, can_keep_local: true, pinnable: true,
+        },
+        { field: 'growth_duration_days', local_value: 70, public_value: 80, pinnable: true },
+      ],
+    };
+
+    it('preselects the project value, so confirming alone never replaces it with an empty one', async () => {
+      apiMocks.importToProject.mockResolvedValue({ data: { operation: 'updated' } });
+      await openDialog(emptiedUpdate);
+
+      expect(radio('cultivation_types', keepLocal)).toBeChecked();
+      expect(radio('growth_duration_days', takeLibrary)).toBeChecked();
+      expect(summary()).toHaveTextContent('1 Wert wird in deine Kultur übernommen. 1 Wert bleibt nur lokal.');
+      await userEvent.click(screen.getByRole('button', { name: t.publicUpdate.apply }));
+
+      await waitFor(() => expect(apiMocks.importToProject).toHaveBeenCalledWith(
+        42, 'update', { unpinFields: [], pinFields: ['cultivation_types'], baseVersion: 2 },
+      ));
+    });
+
+    it('still lets the user take the empty library value on purpose', async () => {
+      await openDialog(emptiedUpdate);
+
+      await userEvent.click(radio('cultivation_types', takeLibrary));
+
+      expect(summary()).toHaveTextContent(
+        '2 Werte werden in deine Kultur übernommen, davon ersetzt 1 deinen eigenen Wert.',
+      );
+    });
+
+    it('keeps a field that cannot be pinned on the library side and explains why', async () => {
+      const user = userEvent.setup();
+      await openDialog({
+        ...emptiedUpdate,
+        changes: [{
+          field: 'notes', local_value: '', public_value: 'Neu', locally_changed: false,
+          pinnable: false, pin_blocked_reason: 'empty',
+        }],
+      });
+
+      expect(radio('notes', takeLibrary)).toBeChecked();
+      expect(radio('notes', keepLocal)).toBeDisabled();
+      const option = row('notes').querySelector('[data-choice="local"]') as HTMLElement;
+      expect(await tooltipOf(user, option)).toHaveTextContent(t.sync.emptyLocalValue.slice(0, 40));
+    });
+  });
+
+  describe('pinned values', () => {
     const pinnedUpdate: CropPublicUpdate = {
       ...varietyRenameUpdate,
-      changes: [{ field: 'growth_duration_days', local_value: 70, public_value: 80 }],
+      changes: [{ field: 'growth_duration_days', local_value: 70, public_value: 80, pinnable: true }],
       pinned_changes: [{
         field: 'harvest_duration_days', local_value: 30, previous_public_value: 20, public_value: 25,
       }],
     };
 
-    it('lists a pinned field the library changed as unchanged, with the library move', async () => {
+    it('lists a pinned field the library changed in the same list, kept local by default', async () => {
       await openDialog(pinnedUpdate);
 
-      const block = screen.getByTestId('crop-public-update-pinned');
-      expect(block).toHaveTextContent('Lokal fixiert – bleibt unverändert');
-      expect(block).toHaveTextContent('Dein Wert: 30');
-      expect(block).toHaveTextContent('Bibliothek: 20 → 25');
-      expect(screen.getByTestId('crop-public-update-summary')).toHaveTextContent(
-        '1 Wert wird in deine Kultur übernommen, 1 fixierter Wert bleibt erhalten.',
-      );
+      expect(within(row('harvest_duration_days')).getByTestId('public-crop-sync-pinned-hint-harvest_duration_days'))
+        .toHaveTextContent(t.sync.previouslyPinned);
+      expect(within(row('harvest_duration_days')).getByText('25')).toBeInTheDocument();
+      expect(within(row('harvest_duration_days')).getByText('30')).toBeInTheDocument();
+      expect(radio('harvest_duration_days', keepLocal)).toBeChecked();
+      expect(summary()).toHaveTextContent('1 Wert wird in deine Kultur übernommen. 1 Wert bleibt nur lokal.');
     });
 
-    it('keeps pins by default and releases only the ones the user ticks', async () => {
+    it('releases the pin and takes the new value when the library column is chosen', async () => {
       apiMocks.importToProject.mockResolvedValue({ data: { operation: 'updated' } });
       await openDialog(pinnedUpdate);
 
-      await userEvent.click(screen.getByRole('checkbox', { name: 'Fixierung lösen und 25 übernehmen' }));
-      expect(screen.getByTestId('crop-public-update-summary')).toHaveTextContent(
-        '2 Werte werden in deine Kultur übernommen.',
+      await userEvent.click(radio('harvest_duration_days', takeLibrary));
+
+      expect(summary()).toHaveTextContent(
+        '2 Werte werden in deine Kultur übernommen, davon ersetzt 1 deinen eigenen Wert.',
       );
       await userEvent.click(screen.getByRole('button', { name: t.publicUpdate.apply }));
 
@@ -268,11 +430,51 @@ describe('PublicCropUpdateDialog', () => {
       ));
     });
 
-    it('shows no pinned block when no pinned field changed', async () => {
+    it('changes nothing for a pinned value that stays on "Nur lokal"', async () => {
+      apiMocks.importToProject.mockResolvedValue({ data: { operation: 'updated' } });
+      await openDialog(pinnedUpdate);
+
+      await userEvent.click(screen.getByRole('button', { name: t.publicUpdate.apply }));
+
+      await waitFor(() => expect(apiMocks.importToProject).toHaveBeenCalledWith(
+        42, 'update', { unpinFields: [], pinFields: [], baseVersion: 2 },
+      ));
+    });
+
+    it('shows no pin hint when no pinned field changed', async () => {
       await openDialog();
 
-      expect(screen.queryByTestId('crop-public-update-pinned')).not.toBeInTheDocument();
-      expect(screen.queryByTestId('crop-public-update-summary')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('public-crop-sync-pinned-hint-harvest_duration_days')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('public-crop-sync-local-info')).not.toBeInTheDocument();
     });
+  });
+
+  it('closes without applying when the library moved on since the dialog loaded', async () => {
+    apiMocks.importToProject.mockRejectedValue({
+      isAxiosError: true,
+      response: { status: 409, data: { code: 'stale_public_crop_version' } },
+    });
+    const onUpdated = await openDialog();
+
+    await userEvent.click(screen.getByRole('button', { name: t.publicUpdate.apply }));
+
+    await waitFor(() => expect(screen.queryByText(t.publicUpdate.dialogTitle)).toBeNull());
+    expect(onUpdated).toHaveBeenCalled();
+    expect(apiMocks.snackbar).toHaveBeenCalledWith({ message: t.publicUpdate.staleError, severity: 'info' });
+  });
+
+  it('explains a refused pin with the localized message', async () => {
+    apiMocks.importToProject.mockRejectedValue({
+      isAxiosError: true,
+      response: { status: 400, data: { code: 'library_pin_field_not_in_update' } },
+    });
+    await openDialog();
+
+    await userEvent.click(screen.getByRole('button', { name: t.publicUpdate.apply }));
+
+    await waitFor(() => expect(apiMocks.snackbar).toHaveBeenCalledWith({
+      message: translations.crops.library.pin.errors.library_pin_field_not_in_update, severity: 'error',
+    }));
+    expect(screen.getByText(t.publicUpdate.dialogTitle)).toBeInTheDocument();
   });
 });

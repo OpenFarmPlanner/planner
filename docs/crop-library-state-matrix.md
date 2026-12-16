@@ -61,7 +61,7 @@ columns are what the crop serializer must report.
 | `foreign_published_aligned` | foreign, published | aligned | `no_local_changes` | yes | chip "Aktuell" |
 | `foreign_published_local_changes` | foreign, published | local changes | `null` | yes | button "Bibliothek aktualisieren" |
 | `foreign_library_ahead` | foreign, published | library ahead | `null`, `public_update_available` | yes | button "Kultur aktualisieren" |
-| `foreign_library_ahead_local_changes` | foreign, published | local change in one field, library ahead in another | `null`, `public_update_available` | yes | button "Kultur aktualisieren" (the pull wins; its dialog offers "Nur lokal behalten" for the local change) |
+| `foreign_library_ahead_local_changes` | foreign, published | local change in one field, library ahead in another | `null`, `public_update_available` | yes | button "Kultur aktualisieren" (the pull wins; its dialog offers "Nur lokal" per value) |
 | `foreign_library_ahead_rejected` | foreign, published | ahead, declined | `null`, `public_update_rejected` | yes | chip "Update abgelehnt" |
 | `foreign_withdrawn` | foreign, withdrawn | aligned | `entry_withdrawn` | yes | chip "Eintrag zurückgezogen" |
 | `foreign_removed` | foreign, removed | aligned | `entry_removed` | yes | chip "Eintrag entfernt" |
@@ -92,7 +92,7 @@ Rules that cut across cells:
   explicitly — the sync's "Bibliothek"/"Meine Kultur" choice, the pull
   dialog's checkbox, "Fixierung lösen" in the form pin's popover, clearing
   the field — or by an unlink. They are set only in the sync ("Nur lokal")
-  and in the pull dialog ("Nur lokal behalten" on a locally changed field).
+  and in the pull dialog ("Nur lokal" on any differing value).
 - **Rejected proposal**: when a moderated edit proposal is rejected the
   `proposalPending` chip disappears and the crop, which still differs from the
   entry, resolves to "Bibliothek aktualisieren" again — it never reads as

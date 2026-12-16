@@ -589,34 +589,68 @@ The public Crop Library follows an open-data model:
     never overwrites a pinned field. `unpin_fields` releases named pins first
     (400 `library_unpin_field_not_pinned` for a field that is not pinned); the
     release is part of the same, history-recorded save.
-    *Keeping a local change ("Nur lokal behalten").* Case 2 ranks before the
-    push, so a crop with an unpinned local change whose library entry moved on
-    never reaches the sync dialog — the pull is its only way to pin. Each
-    entry of `changes` in `GET public-update/` therefore carries
-    `locally_changed` (the copy differs from the entry's baseline revision as
-    well as from the entry now; without a baseline revision every differing
-    field of a modified copy counts) and `can_keep_local` (a locally changed,
-    pinnable field with a value; `public_update_keepable_fields`). The dialog
-    lists those fields in a "Lokal geändert" block next to the pinned one,
-    each with "Bibliothekswert übernehmen" (the default, the old behaviour)
-    or "Nur lokal behalten"; fields only the library changed stay in the
-    diff table. `import/` with `mode=update` takes `pin_fields` for the kept
-    fields (400 `library_pin_field_not_local_change` for any other field) and
-    `base_version`, the entry version the dialog showed: the apply runs in
-    one transaction under a row lock on the entry and is refused with 409
-    `stale_public_crop_version` when the entry moved on, so no decision is
-    applied to values the user has not seen. The overwrite warning shows only
-    while at least one local change is set to take the library value.
+    *Reviewing the update ("Nur lokal").* Case 2 ranks before the push, so a
+    crop with an unpinned local change whose library entry moved on never
+    reaches the sync dialog — the pull is its only way to pin. The pull dialog
+    (`PublicCropUpdateDialog`, from "Kultur aktualisieren", the crop library
+    and "Aktualisieren" in the bulk-import preview) therefore reviews the
+    update with the presentation of the sync dialog: the shared
+    `PublicCropSyncPanel` with two columns, "Bibliothek" (blue) and "Nur
+    lokal" (violet), the column shortcuts "Alle aus Bibliothek" / "Alle nur
+    lokal", and the crop form's labels, units and number format. Sharing is
+    deliberately not offered (`allowShare={false}`): the newer library version
+    is reviewed first, and sharing stays in the sync dialog afterwards. One
+    list holds every entry of `changes` (a local edit, a value only the
+    library changed, or one both sides changed) and every entry of
+    `pinned_changes`; the renamed-variety notice and the hint for a declined
+    version stay above it. Each entry of `changes` carries `locally_changed`
+    (the copy differs from the entry's baseline revision as well as from the
+    entry now; without a baseline revision every differing field of a modified
+    copy counts; the dialog's summary needs it), `pinnable` and, when it is
+    not, `pin_blocked_reason` (the sync preview's `identity` / `species_invariant` /
+    `empty`, from `library_pin_blocked_reason()`; the frontend never derives it).
+    `pinnable` is true for every differing field the crop may pin that holds
+    a value (`public_update_keepable_fields`). `can_keep_local` (a locally
+    changed, pinnable field) is deprecated: the dialog no longer reads it; it
+    stays for clients of the earlier dialog and can go once no open tab of the
+    previous frontend and no API or MCP integration reads it.
+    *Preselection* (`publicCropUpdateChoices.ts`): the library value, except
+    when it is empty or the field is already pinned — then the project value
+    ("Nur lokal"), so confirming alone never replaces a value with an empty
+    one. A field that cannot be pinned, or has no project value, stays on the
+    library side with the "Nur lokal" option disabled and the sync dialog's
+    reason as tooltip. Choosing "Nur lokal" on a field that is not pinned yet
+    sends it as `pin_fields`; choosing "Bibliothek" on a pinned field sends
+    it as `unpin_fields`; a pinned field left on "Nur lokal" sends nothing.
+    The summary replaces the old warning box ("4 Werte werden in deine Kultur
+    übernommen, davon ersetzen 3 deine eigenen Werte. 1 Wert bleibt nur
+    lokal."): "own" are the library values chosen for a locally changed or
+    pinned field. "Übernehmen" keeps the primary colour; "Abbrechen" and
+    "Ablehnen" are unchanged, and opening or closing stores nothing. With
+    every value on "Nur lokal" the apply keeps all project values, pins them
+    and still records the version as reviewed (no pending update is left).
+    `import/` with `mode=update` takes `pin_fields` for any differing,
+    pinnable field with a project value of the pending update (400
+    `library_pin_field_not_in_update` for any other field, an already pinned
+    one included; `library_pin_field_not_allowed` / `library_pin_field_empty`
+    from the general pin rule come first) and `base_version`, the entry
+    version the dialog showed: the apply runs in one transaction under a row
+    lock on the entry and is refused with 409 `stale_public_crop_version` when
+    the entry moved on, so no decision is applied to values the user has not
+    seen. `cultivation_types` and the deprecated single `cultivation_type` are
+    two rows with independent choices; `_align_cultivation_type` keeps the
+    stored pair consistent after a mixed decision: the list is authoritative,
+    a single type it does not contain follows its first entry, a single type
+    derived from a kept list is pinned with it, and a kept single type that
+    the library's list excludes is released. A decision that keeps neither
+    stores the library's values untouched.
     `GET public-update/` adds `pinned_changes` — pinned fields whose library
     value moved between the copy's baseline revision and now
     (`previous_public_value` → `public_value`), and only those: the pin is not
-    a notice. Without a baseline revision nothing is listed. The pull dialog
-    shows them in a "Lokal fixiert – bleibt unverändert" block with a
-    "Fixierung lösen und {Wert} übernehmen" checkbox per field, and the
-    summary "… Werte werden in deine Kultur übernommen, … Werte bleiben nur
-    lokal, … fixierte Werte bleiben erhalten." There is deliberately no other
-    hint when a pinned field's library value changes; the value is only shown
-    passively (the pin's tooltip in the form and in the read view).
+    a notice. Without a baseline revision nothing is listed. There is
+    deliberately no other hint when a pinned field's library value changes;
+    the value is only shown passively (the pin's tooltip in the form and in
+    the read view).
   - *Push.* `build_public_crop_payload` drops pinned fields, so no publish,
     republish, owned-entry update or moderated proposal shares them. In the
     sync, a pinned field is shared only when the decision names it under

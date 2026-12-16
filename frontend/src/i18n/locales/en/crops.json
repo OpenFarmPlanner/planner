@@ -1279,9 +1279,6 @@
       "gone": "This crop already matches the current library version.",
       "dialogTitle": "Update from the library",
       "dialogDescription": "The public crop \"{{name}}\" has changed. Review the changes and decide whether to apply them to your project crop.",
-      "changesAriaLabel": "Comparison between your project crop and the library",
-      "localValue": "Your project crop",
-      "publicValue": "New in the library",
       "apply": "Apply",
       "applying": "Applying…",
       "applied": "The changes to \"{{name}}\" have been applied.",
@@ -1300,25 +1297,13 @@
         "update_rejected": "You declined a newer version from the library. Edit the public crop directly first to align the versions.",
         "no_local_changes": "Your local copy matches the current public version. Edit it locally first to publish an update."
       },
-      "pinnedTitle": "Pinned locally – stays unchanged",
-      "pinnedOwnValue": "Your value: {{value}}",
-      "pinnedLibraryChange": "Library: {{from}} → {{to}}",
-      "pinnedRelease": "Unpin and take {{value}}",
       "summaryApply_one": "{{count}} value will be taken into your crop",
       "summaryApply_other": "{{count}} values will be taken into your crop",
-      "summaryPinned_one": "{{count}} pinned value is kept",
-      "summaryPinned_other": "{{count}} pinned values are kept",
-      "summaryBoth": "{{apply}}, {{pinned}}.",
       "summarySingle": "{{part}}.",
-      "localChangesTitle": "Changed locally",
-      "localChangesHint": "You changed these values in your crop. Take the value from the crop library or keep your value locally only – it is then pinned and not overwritten by updates.",
-      "localChangeLibraryValue": "Library: {{value}}",
-      "localChangeTake": "Take the library value",
-      "localChangeKeep": "Keep locally only",
-      "summaryKeptLocal_one": "{{count}} value stays local only",
-      "summaryKeptLocal_other": "{{count}} values stay local only",
-      "summaryTriple": "{{first}}, {{second}}, {{third}}.",
-      "staleError": "The crop in the crop library has changed again in the meantime. Nothing was applied; please review the changes again."
+      "staleError": "The crop in the crop library has changed again in the meantime. Nothing was applied; please review the changes again.",
+      "summaryApplyWithOwn": "{{apply}}, {{own}}",
+      "summaryReplacesOwn_one": "{{count}} of them replaces your own value",
+      "summaryReplacesOwn_other": "{{count}} of them replace your own values"
     },
     "publishing": "Publishing…",
     "libraryAction": {
@@ -2243,7 +2228,7 @@
         "library_pin_field_not_allowed": "This value cannot be pinned locally on this crop.",
         "library_pin_field_empty": "A field without a value cannot be pinned locally.",
         "library_unpin_field_not_pinned": "This value is not pinned locally. Please reload the update.",
-        "library_pin_field_not_local_change": "Only values you changed locally since the last sync can be kept locally here."
+        "library_pin_field_not_in_update": "This value is not part of the pending update and cannot be kept locally here."
       }
     },
     "linkExisting": {
