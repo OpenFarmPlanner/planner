@@ -436,6 +436,12 @@
         "overlap": "Las disposiciones de un mismo plan no deben solaparse.",
         "resized": "Cambia el tamaño de cada disposición por separado.",
         "problem": "{{name}}: {{problem}}"
+      },
+      "drawMore": {
+        "readOnly": "Acceso de solo lectura: este plan no se puede cambiar.",
+        "protected": "Este plan no se puede cambiar en esta temporada.",
+        "recordedWork": "Ya hay trabajos registrados para este plan.",
+        "partLimit": "Este plan ya tiene el número máximo de disposiciones ({{max}})."
       }
     },
     "optionalPlanning": {
@@ -511,6 +517,10 @@
         "readOnlyBody": "Esta forma es un marcador de posición y no está a escala. Alguien con permiso para editar superficies de cultivo puede introducir la longitud y la anchura.",
         "enterDimensions": "Introducir dimensiones"
       }
+    },
+    "drawing": {
+      "done": "Listo",
+      "discard": "Descartar"
     }
   },
   "commands": {
@@ -607,12 +617,14 @@
       "saveSingles": "Guarda o elimina primero las plantas individuales del borrador.",
       "layoutOutside": "La distribución debe quedar dentro de su superficie de cultivo.",
       "layoutChildArea": "Dibuja la distribución fuera de las superficies de cultivo que contiene.",
-      "draftBoundOtherArea": "Este borrador pertenece a {{bound}}. Guarda o cancela primero para dibujar en {{other}}.",
-      "draftBoundArea": "Este borrador pertenece a {{bound}}. Guarda o cancela primero para dibujar en otra superficie.",
       "noFit": "Estas distancias no dejan espacio para más plantas.",
       "cap": "La cuadrícula tiene {{free}} posiciones libres. Cada plan admite hasta {{cap}} tallos. Elige hasta {{max}} plantas adicionales.",
       "notEnough": "Con estas distancias caben hasta {{max}} plantas adicionales.",
-      "apply": "Aplicar posiciones"
+      "apply": "Aplicar posiciones",
+      "drawOverlap": "La disposición se solapa con otra disposición de este plan y no se añadió.",
+      "drawPartLimit": "Un plan puede tener como máximo {{max}} disposiciones.",
+      "drawUnsaved": "La última disposición aún no está guardada. Reinténtalo o descártala antes de seguir dibujando.",
+      "drawLoadFailed": "No se pudo cargar el plan de esta superficie. Dibuja de nuevo."
     },
     "coordinateRanges": "Desde la esquina superior izquierda de la zona sin girar. X 0–{{width}} m, Y 0–{{length}} m.",
     "coordinateHelp": "Ayuda con las coordenadas",

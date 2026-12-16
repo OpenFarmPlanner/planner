@@ -279,6 +279,10 @@
       "tests": 2,
       "duration_ms": 12282
     },
+    "e2e/graphic-draw-on-release.spec.ts": {
+      "tests": 8,
+      "duration_ms": 160000
+    },
     "e2e/graphic-planting-tools.spec.ts": {
       "tests": 36,
       "duration_ms": 241482

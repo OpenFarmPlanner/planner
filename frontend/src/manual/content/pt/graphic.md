@@ -28,7 +28,8 @@ A vista gráfica mostra as áreas de cultivo como planta à escala, tal como est
 **Adicionar plantas** trabalha na área selecionada:
 
 - **Uma a uma** coloca uma planta por clique, por exemplo uma árvore de fruto.
-- **Linha** e **Zona** precisam de dois pontos: arraste, ou clique ou toque duas vezes. Sem seleção, desenham na área de cultivo onde se começa, que a vista gráfica destaca e mostra como destino. Após a primeira disposição, o rascunho permanece associado a essa área até guardar ou cancelar.
+- **Linha** e **Zona** precisam de dois pontos: arraste, ou clique ou toque duas vezes. Sem seleção, desenham na área de cultivo onde se começa, que a vista gráfica destaca e mostra como destino. Cada linha ou zona é guardada ao soltar: a primeira cria o plano de cultivo e cada uma das seguintes na mesma área de cultivo junta-se a ele. Começar noutra área de cultivo cria um plano separado com a mesma cultura, a mesma data e as mesmas definições; ao voltar a uma área, o seu plano continua. **Concluído** termina o desenho, tal como premir `Esc` duas vezes (a primeira descarta uma linha ou zona iniciada); as disposições guardadas mantêm-se. Se a gravação falhar, a disposição continua visível como não guardada com **Tentar novamente** e **Descartar**. **Anular** remove exatamente a última linha ou zona desenhada e, na primeira, também o plano criado; **Refazer** restaura-a.
+- Para continuar mais tarde a desenhar num plano guardado, selecione a sua disposição e escolha **Desenhar outra linha** ou **Desenhar outra zona**. Se o plano não puder ser alterado (acesso só de leitura, trabalhos registados, número máximo de disposições), a ação indica o motivo.
 - **Preencher toda a área** planta a área inteira.
 
 As hortícolas desenhadas como zona num canteiro passam a ser uma disposição da plantação. Nas plantas individuais, o ponto indica a posição do caule e o círculo translúcido o diâmetro da planta.

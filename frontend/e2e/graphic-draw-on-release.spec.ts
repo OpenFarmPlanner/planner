@@ -1,0 +1,337 @@
+import { expect, test, type Page } from '@playwright/test';
+import type { PlantingPlan } from '../src/api/types';
+import { apiRequest, individualPlantsPanel, openAddIndividualPlants, placementTool } from './utils';
+import {
+  alongLongerSide, at, drag, layoutToolbar, nestedHierarchy, openCustomRowTool, plansOf, screenRect, setUp, settledTarget,
+} from './graphic-planting-helpers';
+
+// Rows and areas are saved on release (#2670).
+test.use({ serviceWorkers: 'block' });
+
+const status = (page: Page) => page.getByTestId('graphical-drawing-status');
+const done = (page: Page) => page.getByRole('button', { name: 'Fertig', exact: true });
+const planParts = (plan: PlantingPlan) => plan.layout?.parts?.length ?? 1;
+
+test('draws several rows into one plan that is saved on every release, with per-row Undo and Redo (#2670)', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { meadow, lettuce } = await setUp(page, request, 'draw-release-rows');
+  await page.locator(`[data-graphical-object-target="field:${meadow.id}"]`).press('Enter');
+  await openAddIndividualPlants(page, 'Kopfsalat');
+  const panel = individualPlantsPanel(page);
+  await placementTool(panel, 'Reihe').click();
+  await expect(panel.getByRole('button', { name: 'Abbrechen', exact: true })).toHaveCount(0);
+  await expect(panel.getByRole('button', { name: 'Speichern', exact: true })).toHaveCount(0);
+  await expect(done(page)).toBeVisible();
+  // The parcel is measured again for every row: the sidebar and camera change while the plan is created.
+  const drawRow = async (x: number, length: number) => {
+    const { rect: parcel } = await settledTarget(page, `field-rect-${meadow.id}`);
+    await drag(page, at(parcel, x, 0.1), at(parcel, x, 0.1 + length));
+  };
+  const rows = async () => (await plansOf(page, lettuce.id)).map(plan => [plan.id, planParts(plan)]);
+
+  const creation = page.waitForResponse(response => new URL(response.url()).pathname === '/api/planting-plans/'
+    && response.request().method() === 'POST');
+  await drawRow(0.2, 0.6);
+  expect((await creation).status()).toBe(201);
+  await expect.poll(async () => (await rows()).length).toBe(1);
+  const [[planId]] = await rows();
+  const toolbar = layoutToolbar(page);
+  await expect(toolbar.getByRole('button', { name: 'Speichern', exact: true })).toHaveCount(0);
+  await expect(toolbar.getByRole('button', { name: 'Abbrechen', exact: true })).toHaveCount(0);
+  await expect(toolbar.getByRole('button', { name: 'Weitere Reihe zeichnen', exact: true })).toHaveCount(0);
+  await expect(done(page)).toBeInViewport();
+  await expect(status(page)).toHaveAttribute('data-status', 'saved');
+  await expect(status(page)).toBeInViewport();
+
+  await drawRow(0.35, 0.4);
+  await expect.poll(async () => await rows()).toEqual([[planId, 2]]);
+  await drawRow(0.5, 0.8);
+  await expect.poll(async () => await rows()).toEqual([[planId, 3]]);
+  await expect(toolbar.getByTestId('crop-layout-rows')).toContainText('3 Reihen');
+  await expect(status(page)).toHaveAttribute('data-status', 'saved');
+
+  const history = page.getByTestId('graphical-history-tools');
+  const undo = async () => {
+    const reverted = page.waitForResponse(item => item.request().method() === 'POST' && item.url().endsWith('/revert/'));
+    await history.getByRole('button', { name: 'Rückgängig' }).click();
+    expect((await reverted).status()).toBe(200);
+  };
+  const redo = async () => {
+    const reverted = page.waitForResponse(item => item.request().method() === 'POST' && item.url().endsWith('/revert/'));
+    await history.getByRole('button', { name: 'Wiederholen' }).click();
+    expect((await reverted).status()).toBe(200);
+  };
+  await undo();
+  await expect.poll(async () => await rows()).toEqual([[planId, 2]]);
+  await undo();
+  await expect.poll(async () => await rows()).toEqual([[planId, 1]]);
+  await undo();
+  await expect.poll(async () => await rows()).toEqual([]);
+  await redo();
+  await expect.poll(async () => await rows()).toEqual([[planId, 1]]);
+  await redo();
+  await expect.poll(async () => await rows()).toEqual([[planId, 2]]);
+  await redo();
+  await expect.poll(async () => await rows()).toEqual([[planId, 3]]);
+
+  // Drawing is usable after Undo.
+  await undo();
+  await drawRow(0.65, 0.3);
+  await expect.poll(async () => await rows()).toEqual([[planId, 3]]);
+
+  await done(page).click();
+  await expect(toolbar).toHaveCount(0);
+  await page.reload();
+  const [restored] = await plansOf(page, lettuce.id);
+  expect(restored.id).toBe(planId);
+  for (const part of [0, 1, 2]) await screenRect(page, `crop-layout-region-${restored.id}-part-${part}`);
+});
+
+test('joins a row drawn while the plan is still created to that plan and never creates a second one (#2670)', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { meadow, lettuce } = await setUp(page, request, 'draw-release-delayed');
+  await page.locator(`[data-graphical-object-target="field:${meadow.id}"]`).press('Enter');
+  await openAddIndividualPlants(page, 'Kopfsalat');
+  await placementTool(individualPlantsPanel(page), 'Reihe').click();
+  let created = 0;
+  await page.route(url => url.pathname === '/api/planting-plans/', async route => {
+    if (route.request().method() === 'POST') {
+      created += 1;
+      await new Promise(resolve => setTimeout(resolve, 2500));
+    }
+    await route.continue();
+  });
+  const drawRow = async (x: number, length: number) => {
+    const { rect: parcel } = await settledTarget(page, `field-rect-${meadow.id}`);
+    await drag(page, at(parcel, x, 0.1), at(parcel, x, 0.1 + length));
+  };
+  await drawRow(0.2, 0.6);
+  await drawRow(0.35, 0.4);
+  await drawRow(0.5, 0.8);
+  await expect(done(page)).toBeDisabled();
+  await expect(layoutToolbar(page).getByTestId('crop-layout-rows')).toContainText('3 Reihen');
+  await expect.poll(async () => (await plansOf(page, lettuce.id)).map(planParts), { timeout: 20_000 }).toEqual([3]);
+  await expect(status(page)).toHaveAttribute('data-status', 'saved');
+  expect(created).toBe(1);
+  await expect(done(page)).toBeEnabled();
+  expect(await plansOf(page, lettuce.id)).toHaveLength(1);
+});
+
+test('keeps a layout that failed to save visible as unsaved and offers retry and discard (#2670)', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { meadow, lettuce } = await setUp(page, request, 'draw-release-failure');
+  await page.locator(`[data-graphical-object-target="field:${meadow.id}"]`).press('Enter');
+  await openAddIndividualPlants(page, 'Kopfsalat');
+  await placementTool(individualPlantsPanel(page), 'Reihe').click();
+  const drawRow = async (x: number, length: number) => {
+    const { rect: parcel } = await settledTarget(page, `field-rect-${meadow.id}`);
+    await drag(page, at(parcel, x, 0.1), at(parcel, x, 0.1 + length));
+  };
+  let failCreation = true;
+  await page.route(url => url.pathname === '/api/planting-plans/', route => (
+    failCreation && route.request().method() === 'POST'
+      ? route.fulfill({ status: 500, json: { detail: 'The server is unavailable.' } }) : route.continue()));
+  await drawRow(0.2, 0.6);
+  const toolbar = layoutToolbar(page);
+  await expect(toolbar.getByRole('alert')).toBeVisible();
+  await expect(status(page)).toHaveAttribute('data-status', 'failed');
+  await expect(done(page)).toBeDisabled();
+  expect(await plansOf(page, lettuce.id)).toEqual([]);
+  // The layout is still shown, and drawing further waits for a decision.
+  await screenRect(page, 'crop-layout-region--1');
+  await drawRow(0.4, 0.4);
+  await expect(toolbar.getByRole('alert').filter({ hasText: 'noch nicht gespeichert' })).toBeVisible();
+  failCreation = false;
+  await toolbar.getByRole('button', { name: 'Erneut versuchen', exact: true }).click();
+  await expect.poll(async () => (await plansOf(page, lettuce.id)).map(planParts)).toEqual([1]);
+  await expect(status(page)).toHaveAttribute('data-status', 'saved');
+
+  // A rejected extra row keeps the saved plan and is dropped with Discard.
+  let failSave = true;
+  await page.route(url => /\/api\/planting-plans\/\d+\/layout-placement\/$/.test(url.pathname), async route => {
+    if (failSave && route.request().postData()?.includes('confirmed_allocation')) {
+      await route.fulfill({ status: 500, json: { detail: 'The server is unavailable.' } });
+    } else await route.continue();
+  });
+  await drawRow(0.4, 0.4);
+  await expect(status(page)).toHaveAttribute('data-status', 'failed');
+  await expect(toolbar.getByTestId('crop-layout-rows')).toContainText('2 Reihen');
+  expect((await plansOf(page, lettuce.id)).map(planParts)).toEqual([1]);
+  await toolbar.getByRole('button', { name: 'Verwerfen', exact: true }).click();
+  await expect(toolbar.getByTestId('crop-layout-rows')).toContainText('1 Reihe');
+  await expect(status(page)).not.toHaveAttribute('data-status', 'failed');
+  await drawRow(0.4, 0.4);
+  await expect(status(page)).toHaveAttribute('data-status', 'failed');
+  failSave = false;
+  await toolbar.getByRole('button', { name: 'Erneut versuchen', exact: true }).click();
+  await expect.poll(async () => (await plansOf(page, lettuce.id)).map(planParts)).toEqual([2]);
+  await expect(status(page)).toHaveAttribute('data-status', 'saved');
+  await done(page).click();
+  await expect(toolbar).toHaveCount(0);
+});
+
+test('draws into a second area without saving first, returns to the first area and undoes in order (#2670)', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { meadow, bed, crop } = await nestedHierarchy(page, request, 'draw-release-areas');
+  await openCustomRowTool(page);
+  const row = async (testId: string, start: number, end: number, across = 0) => {
+    const { rect } = await settledTarget(page, testId);
+    const [from, to] = alongLongerSide(rect, start, end).map(point => at(rect, rect.width > rect.height
+      ? point.x : Math.min(point.x + across, 0.9), rect.width > rect.height ? Math.min(point.y + across, 0.9) : point.y));
+    await drag(page, from, to);
+  };
+  const plans = async () => (await plansOf(page, crop.id)).map(plan => ({ parcel: plan.parcel, bed: plan.bed, parts: planParts(plan) }));
+  await row(`field-rect-${meadow.id}`, 0.1, 0.6);
+  await expect.poll(plans).toEqual([{ parcel: meadow.id, bed: null, parts: 1 }]);
+
+  // The target follows the hovered area before the next layout; no Save or Cancel comes first.
+  const { rect: bedRect } = await settledTarget(page, `bed-rect-${bed.id}`);
+  await page.mouse.move(bedRect.x + bedRect.width / 2, bedRect.y + bedRect.height / 2);
+  await expect(layoutToolbar(page).getByTestId('planting-target')).toHaveText('Ziel: Salatbeet');
+  await row(`bed-rect-${bed.id}`, 0.1, 0.9);
+  await expect.poll(async () => (await plans()).length).toBe(2);
+  const [first, second] = await plansOf(page, crop.id);
+  expect(second).toMatchObject({ bed: bed.id, crop: crop.id, planting_date: first.planting_date });
+  await expect(layoutToolbar(page).getByTestId('planting-target')).toBeVisible();
+
+  // Back in the first area, a further row continues its plan.
+  await row(`field-rect-${meadow.id}`, 0.1, 0.5, 0.3);
+  await expect.poll(async () => (await plans()).map(plan => plan.parts)).toEqual([2, 1]);
+  expect(await plansOf(page, crop.id)).toHaveLength(2);
+  await expect(page.getByTestId('graphical-drawing-status')).toHaveAttribute('data-status', 'saved');
+
+  const history = page.getByTestId('graphical-history-tools');
+  await history.getByRole('button', { name: 'Rückgängig' }).click();
+  await expect.poll(async () => (await plans()).map(plan => plan.parts)).toEqual([1, 1]);
+  await history.getByRole('button', { name: 'Rückgängig' }).click();
+  await expect.poll(async () => (await plans()).map(plan => plan.parts)).toEqual([1]);
+  await history.getByRole('button', { name: 'Wiederholen' }).click();
+  await expect.poll(async () => (await plans()).map(plan => plan.parts)).toEqual([1, 1]);
+});
+
+test('resumes drawing into a saved plan and says why it is unavailable where the plan has recorded work (#2670)', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { meadow, lettuce } = await setUp(page, request, 'draw-release-resume');
+  await page.locator(`[data-graphical-object-target="field:${meadow.id}"]`).press('Enter');
+  await openAddIndividualPlants(page, 'Kopfsalat');
+  await placementTool(individualPlantsPanel(page), 'Reihe').click();
+  const drawRow = async (x: number, length: number) => {
+    const { rect: parcel } = await settledTarget(page, `field-rect-${meadow.id}`);
+    await drag(page, at(parcel, x, 0.1), at(parcel, x, 0.1 + length));
+  };
+  await drawRow(0.2, 0.6);
+  await expect.poll(async () => (await plansOf(page, lettuce.id)).map(planParts)).toEqual([1]);
+  await done(page).click();
+  await expect(layoutToolbar(page)).toHaveCount(0);
+  const [plan] = await plansOf(page, lettuce.id);
+
+  const selectPlan = async (part = '') => {
+    const region = await screenRect(page, `crop-layout-region-${plan.id}${part}`);
+    await page.mouse.click(region.x + region.width / 2, region.y + region.height / 2);
+    await expect(page.getByTestId('graphical-crop-layout-inspector')).toBeVisible();
+  };
+  await selectPlan();
+  await page.getByRole('button', { name: 'Weitere Reihe zeichnen', exact: true }).click();
+  await expect(status(page)).toBeVisible();
+  await expect(done(page)).toBeVisible();
+  await expect(layoutToolbar(page).getByRole('button', { name: 'Speichern', exact: true })).toHaveCount(0);
+  await drawRow(0.4, 0.5);
+  await expect.poll(async () => (await plansOf(page, lettuce.id)).map(planParts)).toEqual([2]);
+  expect(await plansOf(page, lettuce.id)).toHaveLength(1);
+  const [resumed] = await plansOf(page, lettuce.id);
+  expect(resumed).toMatchObject({ id: plan.id, crop: lettuce.id, planting_date: plan.planting_date });
+  await done(page).click();
+
+  // Recorded work protects the plan: the action stays visible with its reason.
+  await apiRequest(page, 'PATCH', `/planting-plans/${plan.id}/`, { actual_sowing_date: '2026-05-10' });
+  await page.reload();
+  await selectPlan('-part-0');
+  const more = page.getByRole('button', { name: 'Weitere Reihe zeichnen', exact: true });
+  await expect(more).toBeDisabled();
+  await page.getByLabel('Für diesen Plan sind bereits Arbeiten erfasst.').hover();
+  await expect(page.getByRole('tooltip')).toContainText('Arbeiten erfasst');
+});
+
+test('draws areas on release and keeps Single on Save and Cancel (#2670)', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { meadow, lettuce } = await setUp(page, request, 'draw-release-area');
+  await page.locator(`[data-graphical-object-target="field:${meadow.id}"]`).press('Enter');
+  await openAddIndividualPlants(page, 'Kopfsalat');
+  const panel = individualPlantsPanel(page);
+  await placementTool(panel, 'Einzeln').click();
+  await expect(panel.getByRole('button', { name: 'Speichern', exact: true })).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Abbrechen', exact: true })).toBeVisible();
+  await placementTool(panel, 'Bereich').click();
+  await expect(panel.getByRole('button', { name: 'Speichern', exact: true })).toHaveCount(0);
+  const drawArea = async (from: [number, number], to: [number, number]) => {
+    const { rect: parcel } = await settledTarget(page, `field-rect-${meadow.id}`);
+    await drag(page, at(parcel, ...from), at(parcel, ...to));
+  };
+  await drawArea([0.1, 0.1], [0.4, 0.5]);
+  await expect.poll(async () => (await plansOf(page, lettuce.id)).map(planParts)).toEqual([1]);
+  await drawArea([0.55, 0.1], [0.9, 0.5]);
+  await expect.poll(async () => (await plansOf(page, lettuce.id)).map(planParts)).toEqual([2]);
+  await expect(status(page)).toHaveAttribute('data-status', 'saved');
+  await done(page).click();
+  await expect(layoutToolbar(page)).toHaveCount(0);
+  const [plan] = await plansOf(page, lettuce.id);
+  expect(plan).toMatchObject({ parcel: meadow.id, individual_positions: [] });
+  expect(plan.layout?.parts).toHaveLength(2);
+});
+
+test('drops a started row with the first Escape and ends drawing with the next, keeping saved rows (#2670)', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { meadow, lettuce } = await setUp(page, request, 'draw-release-escape');
+  await page.locator(`[data-graphical-object-target="field:${meadow.id}"]`).press('Enter');
+  await openAddIndividualPlants(page, 'Kopfsalat');
+  await placementTool(individualPlantsPanel(page), 'Reihe').click();
+  const { rect: parcel } = await settledTarget(page, `field-rect-${meadow.id}`);
+  await drag(page, at(parcel, 0.2, 0.1), at(parcel, 0.2, 0.7));
+  await expect.poll(async () => (await plansOf(page, lettuce.id)).map(planParts)).toEqual([1]);
+  const { rect } = await settledTarget(page, `field-rect-${meadow.id}`);
+  // A first point without a second one is a started row.
+  await page.mouse.click(at(rect, 0.5, 0.2).x, at(rect, 0.5, 0.2).y);
+  await page.keyboard.press('Escape');
+  await expect(done(page)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(layoutToolbar(page)).toHaveCount(0);
+  await expect(individualPlantsPanel(page)).toHaveCount(0);
+  expect((await plansOf(page, lettuce.id)).map(planParts)).toEqual([1]);
+});
+
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 375, height: 800 }, hasTouch: true, isMobile: true });
+
+  test('saves two tapped rows and keeps Done and the status in view (#2670)', async ({ page, request }, info) => {
+    test.skip(test.info().project.name !== 'chromium', 'Touch input uses Chromium.');
+    const { meadow, lettuce } = await setUp(page, request, 'draw-release-phone');
+    await page.locator(`[data-graphical-object-target="field:${meadow.id}"]`).press('Enter');
+    await openAddIndividualPlants(page, 'Kopfsalat', 'touch');
+    const panel = individualPlantsPanel(page);
+    await placementTool(panel, 'Reihe').tap();
+    await expect(panel.getByRole('button', { name: 'Fertig', exact: true })).toBeInViewport();
+    const tapRow = async (y: number) => {
+      const parcel = await screenRect(page, `field-rect-${meadow.id}`);
+      const canvas = (await page.locator('.konvajs-content').boundingBox())!;
+      const left = Math.max(parcel.x, canvas.x) + 10;
+      const top = Math.max(parcel.y, canvas.y) + canvas.height * y;
+      const right = Math.min(parcel.x + parcel.width, canvas.x + canvas.width) - 60;
+      await page.touchscreen.tap(left, top);
+      await page.touchscreen.tap(right, top + 6);
+    };
+    await tapRow(0.35);
+    await expect.poll(async () => (await plansOf(page, lettuce.id)).map(planParts)).toEqual([1]);
+    await expect(done(page)).toBeInViewport();
+    await expect(status(page)).toBeInViewport();
+    await expect(layoutToolbar(page).getByTestId('graphic-planting-summary')).toBeInViewport();
+    await page.screenshot({ path: info.outputPath('phone-draw-portrait.png'), animations: 'disabled' });
+    await tapRow(0.15);
+    await expect.poll(async () => (await plansOf(page, lettuce.id)).map(planParts)).toEqual([2]);
+    await page.setViewportSize({ width: 667, height: 375 });
+    await expect(done(page)).toBeInViewport();
+    await expect(status(page)).toBeInViewport();
+    await page.screenshot({ path: info.outputPath('phone-draw-landscape.png'), animations: 'disabled' });
+    await done(page).tap();
+    await expect(layoutToolbar(page)).toHaveCount(0);
+  });
+});

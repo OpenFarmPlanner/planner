@@ -417,6 +417,12 @@
         "overlap": "Die Pflanzmuster eines Plans dürfen sich nicht überschneiden.",
         "resized": "Ändere die Größe jedes Pflanzmusters einzeln.",
         "problem": "{{name}}: {{problem}}"
+      },
+      "drawMore": {
+        "readOnly": "Nur Lesezugriff: Dieser Plan kann nicht geändert werden.",
+        "protected": "Dieser Plan kann in dieser Saison nicht geändert werden.",
+        "recordedWork": "Für diesen Plan sind bereits Arbeiten erfasst.",
+        "partLimit": "Dieser Plan hat bereits die höchste Zahl an Pflanzmustern ({{max}})."
       }
     },
     "optionalPlanning": {
@@ -492,6 +498,10 @@
         "readOnlyBody": "Die Form ist ein Platzhalter und nicht maßstabsgetreu. Länge und Breite kann jemand mit Bearbeitungsrecht für Anbauflächen eintragen.",
         "enterDimensions": "Maße eintragen"
       }
+    },
+    "drawing": {
+      "done": "Fertig",
+      "discard": "Verwerfen"
     }
   },
   "commands": {
@@ -587,12 +597,14 @@
       "saveSingles": "Speichere oder entferne zuerst die einzelnen Pflanzen im Entwurf.",
       "layoutOutside": "Das Pflanzmuster muss innerhalb seiner Anbaufläche liegen.",
       "layoutChildArea": "Zeichne das Pflanzmuster außerhalb der untergeordneten Anbauflächen.",
-      "draftBoundOtherArea": "Der Entwurf gehört zu {{bound}}. Speichere oder brich zuerst ab, um auf {{other}} zu zeichnen.",
-      "draftBoundArea": "Der Entwurf gehört zu {{bound}}. Speichere oder brich zuerst ab, um auf einer anderen Fläche zu zeichnen.",
       "noFit": "Mit diesen Abständen ist keine weitere Platzierung möglich.",
       "cap": "Das Raster bietet {{free}} freie Positionen. Pro Plan sind höchstens {{cap}} Stämme möglich. Wähle bis zu {{max}} zusätzliche Pflanzen.",
       "notEnough": "Bei diesen Abständen sind bis zu {{max}} zusätzliche Pflanzen möglich.",
-      "apply": "Positionen übernehmen"
+      "apply": "Positionen übernehmen",
+      "drawOverlap": "Das Pflanzmuster überschneidet ein anderes Pflanzmuster dieses Plans und wurde nicht übernommen.",
+      "drawPartLimit": "Ein Plan kann höchstens {{max}} Pflanzmuster haben.",
+      "drawUnsaved": "Das letzte Pflanzmuster ist noch nicht gespeichert. Versuche es erneut oder verwirf es, bevor du weiterzeichnest.",
+      "drawLoadFailed": "Der Plan dieser Fläche konnte nicht geladen werden. Zeichne erneut."
     },
     "coordinateRanges": "Ab der oberen linken Ecke des ungedrehten Bereichs. X 0–{{width}} m, Y 0–{{length}} m.",
     "coordinateHelp": "Koordinatenhilfe",

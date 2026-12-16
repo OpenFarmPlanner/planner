@@ -1,4 +1,4 @@
-import { Box, CircularProgress } from '@mui/material';
+import { Box, CircularProgress, Typography } from '@mui/material';
 import { visuallyHidden } from '@mui/utils';
 import CloudDoneOutlinedIcon from '@mui/icons-material/CloudDoneOutlined';
 import CloudOffOutlinedIcon from '@mui/icons-material/CloudOffOutlined';
@@ -20,9 +20,20 @@ const icons = {
  * a neutral icon names the state in its tooltip and accessible status, and only a failed write uses
  * the error colour. The specific error and its recovery stay where the write failed.
  */
-export function GraphicalSaveStatus({ status }: { status: GraphicSaveStatus | null }) {
+export function GraphicalSaveStatus({ status, labelled = false }: { status: GraphicSaveStatus | null; labelled?: boolean }) {
   const { t } = useTranslation('fields');
   const text = status ? t(`graphical.saveStatus.${status}`) : '';
+  if (labelled) {
+    // Row and area drawing shows the status beside Done, where it needs no tooltip (#2670).
+    return (
+      <Box role="status" data-testid="graphical-drawing-status" data-status={status ?? undefined}
+        sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75, minHeight: 44, minWidth: 0,
+          color: status === 'failed' ? 'error.main' : 'text.secondary' }}>
+        {status && (status === 'saving' ? <CircularProgress size={18} color="inherit" aria-hidden /> : icons[status])}
+        <Typography component="span" variant="body2">{text}</Typography>
+      </Box>
+    );
+  }
   return (
     <Box data-testid="graphical-save-status" data-status={status ?? undefined}
       sx={{ display: status ? 'inline-flex' : 'contents', flexShrink: 0 }}>
