@@ -274,7 +274,7 @@ export default function LiveContributionsPanel({
       ) : rows.length === 0 ? (
         <Typography color="text.secondary">{t(`${prefix}.empty`)}</Typography>
       ) : (
-        <Stack spacing={1} component="ul" sx={{ listStyle: 'none', p: 0, m: 0 }}>
+        <Stack spacing={1} component="ul" sx={{ listStyle: 'none', p: 0, m: 0, maxHeight: 480, overflowY: 'auto' }}>
           {rows.map((row) => (
             <LiveContributionRow
               key={row.id}

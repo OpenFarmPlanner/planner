@@ -1,0 +1,26 @@
+id = "2730-moderation-no-shift"
+category = "fixed"
+highlight = false
+audience = "moderators"
+link = "/app/public-library-moderation"
+
+[text.de]
+summary = "Die Moderationsseite der Kulturbibliothek verschiebt sich nicht mehr, wenn die direkt veröffentlichten Beiträge nachladen; Klicks treffen das richtige Element."
+
+[text.en]
+summary = "The crop library moderation page no longer shifts when the directly published contributions finish loading, so clicks hit the intended control."
+
+[text.fr]
+summary = "La page de modération de la bibliothèque de cultures ne se décale plus au chargement des contributions publiées directement."
+
+[text.es]
+summary = "La página de moderación de la biblioteca de cultivos ya no se desplaza al cargar las contribuciones publicadas directamente."
+
+[text.it]
+summary = "La pagina di moderazione della biblioteca delle colture non si sposta più al caricamento dei contributi pubblicati direttamente."
+
+[text.pt]
+summary = "A página de moderação da biblioteca de culturas já não se desloca ao carregar as contribuições publicadas diretamente."
+
+[text.nl]
+summary = "De moderatiepagina van de gewassenbibliotheek verspringt niet meer wanneer de direct gepubliceerde bijdragen laden, zodat klikken het juiste element raken."
