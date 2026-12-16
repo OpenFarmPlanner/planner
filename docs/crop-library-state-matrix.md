@@ -90,7 +90,7 @@ Rules that cut across cells:
   fields is "Aktuell", a library change of only a pinned field brings no pull,
   and a pull or push never touches a pinned field. They are released only
   explicitly — the sync's "Bibliothek"/"Meine Kultur" choice, the pull
-  dialog's checkbox, "Fixierung lösen" in the form pin's popover, clearing
+  dialog's "Bibliothek" choice on a pinned value, "Fixierung lösen" in the form pin's popover, clearing
   the field — or by an unlink. They are set only in the sync ("Nur lokal")
   and in the pull dialog ("Nur lokal" on any differing value).
 - **Rejected proposal**: when a moderated edit proposal is rejected the

@@ -110,6 +110,15 @@ describe('PublicCropSyncPanel', () => {
     expect(onChoicesChange).toHaveBeenLastCalledWith({ name: 'library' });
   });
 
+  it('shows no summary while every difference is unresolved', () => {
+    const change = { field: 'name', local_value: 'Local name', public_value: 'Library name', pushable: false };
+    render(<PublicCropSyncPanel changes={[change]} choices={{}} onChoicesChange={vi.fn()}
+      requiresModeration={false} allowLocal libraryOrOwn unresolvedFields={new Set(['name'])} />);
+
+    expect(screen.queryByTestId('public-crop-sync-summary')).not.toBeInTheDocument();
+    expect(screen.queryByText('.')).not.toBeInTheDocument();
+  });
+
   it('shows both values per differing field and a live summary of the preselection', () => {
     render(<Harness />);
 

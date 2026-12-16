@@ -680,7 +680,9 @@ export function PublicCropSyncPanel({
     ? t('library.sync.summaryThree', { first: summaryParts[0], second: summaryParts[1], third: summaryParts[2] })
     : summaryParts.length === 2
       ? t('library.sync.summaryBoth', { pull: summaryParts[0], push: summaryParts[1] })
-      : t('library.sync.summarySingle', { part: summaryParts[0] });
+      : summaryParts.length === 1
+        ? t('library.sync.summarySingle', { part: summaryParts[0] })
+        : '';
   const shownSummary = summaryOverride === undefined ? summary : summaryOverride;
 
   const setAll = (choice: PublicCropSyncChoice) => onChoicesChange(buildUniformSyncChoices(changes, choice));
