@@ -1286,9 +1286,6 @@
       "gone": "Dit gewas komt al overeen met de huidige bibliotheekversie.",
       "dialogTitle": "Bijwerken vanuit de bibliotheek",
       "dialogDescription": "Het openbare gewas ‘{{name}}’ is gewijzigd. Bekijk de wijzigingen en beslis of je ze op je projectgewas wilt toepassen.",
-      "changesAriaLabel": "Vergelijking tussen je projectgewas en de bibliotheek",
-      "localValue": "Je projectgewas",
-      "publicValue": "Nieuw in de bibliotheek",
       "apply": "Toepassen",
       "applying": "Toepassen…",
       "applied": "De wijzigingen aan ‘{{name}}’ zijn toegepast.",
@@ -1307,25 +1304,13 @@
         "update_rejected": "Je hebt een nieuwere versie uit de bibliotheek geweigerd. Bewerk eerst het openbare gewas rechtstreeks om de versies gelijk te trekken.",
         "no_local_changes": "Je lokale kopie komt overeen met de huidige openbare versie. Bewerk deze eerst lokaal om een update te publiceren."
       },
-      "pinnedTitle": "Lokaal vastgezet, blijft ongewijzigd",
-      "pinnedOwnValue": "Je waarde: {{value}}",
-      "pinnedLibraryChange": "Bibliotheek: {{from}} → {{to}}",
-      "pinnedRelease": "Losmaken en {{value}} overnemen",
       "summaryApply_one": "{{count}} waarde wordt in je gewas overgenomen",
       "summaryApply_other": "{{count}} waarden worden in je gewas overgenomen",
-      "summaryPinned_one": "{{count}} vastgezette waarde blijft behouden",
-      "summaryPinned_other": "{{count}} vastgezette waarden blijven behouden",
-      "summaryBoth": "{{apply}}, {{pinned}}.",
       "summarySingle": "{{part}}.",
-      "localChangesTitle": "Lokaal gewijzigd",
-      "localChangesHint": "Je hebt deze waarden in je gewas gewijzigd. Neem de waarde uit de gewassenbibliotheek over of bewaar je eigen waarde uitsluitend lokaal. Deze wordt dan vastgezet en niet door updates overschreven.",
-      "localChangeLibraryValue": "Bibliotheek: {{value}}",
-      "localChangeTake": "Bibliotheekwaarde overnemen",
-      "localChangeKeep": "Alleen lokaal bewaren",
-      "summaryKeptLocal_one": "{{count}} waarde blijft uitsluitend lokaal",
-      "summaryKeptLocal_other": "{{count}} waarden blijven uitsluitend lokaal",
-      "summaryTriple": "{{first}}, {{second}}, {{third}}.",
-      "staleError": "Het gewas in de gewassenbibliotheek is ondertussen opnieuw gewijzigd. Er is niets toegepast. Bekijk de wijzigingen opnieuw."
+      "staleError": "Het gewas in de gewassenbibliotheek is ondertussen opnieuw gewijzigd. Er is niets toegepast. Bekijk de wijzigingen opnieuw.",
+      "summaryApplyWithOwn": "{{apply}}, {{own}}",
+      "summaryReplacesOwn_one": "waarvan {{count}} je eigen waarde vervangt",
+      "summaryReplacesOwn_other": "waarvan {{count}} je eigen waarden vervangen"
     },
     "publishing": "Publiceren…",
     "libraryAction": {
@@ -2250,7 +2235,7 @@
         "library_pin_field_not_allowed": "Deze waarde kan bij dit gewas niet lokaal worden vastgezet.",
         "library_pin_field_empty": "Een veld zonder waarde kan niet lokaal worden vastgezet.",
         "library_unpin_field_not_pinned": "Deze waarde is niet lokaal vastgezet. Laad de update opnieuw.",
-        "library_pin_field_not_local_change": "Alleen waarden die je sinds de laatste synchronisatie lokaal hebt gewijzigd, kunnen hier lokaal worden bewaard."
+        "library_pin_field_not_in_update": "Deze waarde maakt geen deel uit van de openstaande update en kan hier niet lokaal worden bewaard."
       }
     },
     "linkExisting": {

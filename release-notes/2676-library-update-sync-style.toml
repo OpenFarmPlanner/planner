@@ -1,0 +1,25 @@
+id = "2676-library-update-sync-style"
+category = "improved"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+summary = "Beim Aktualisieren aus der Kulturbibliothek wählst du jeden Wert wie beim Abgleich; ein leerer Bibliothekswert ersetzt deinen nicht mehr von selbst."
+
+[text.en]
+summary = "When updating from the crop library, you pick each value as in the sync; an empty library value no longer replaces yours on its own."
+
+[text.fr]
+summary = "Lors d'une mise à jour depuis la bibliothèque, vous choisissez chaque valeur comme à la synchronisation ; une valeur vide ne remplace plus la vôtre seule."
+
+[text.es]
+summary = "Al actualizar desde la biblioteca de cultivos eliges cada valor como en la sincronización; un valor vacío ya no reemplaza el tuyo por sí solo."
+
+[text.it]
+summary = "Aggiornando dalla biblioteca delle colture scegli ogni valore come nella sincronizzazione; un valore vuoto non sostituisce più il tuo da solo."
+
+[text.pt]
+summary = "Ao atualizar a partir da biblioteca de culturas, escolhe cada valor como na sincronização; um valor vazio já não substitui o seu sozinho."
+
+[text.nl]
+summary = "Bij een update uit de gewassenbibliotheek kies je elke waarde zoals bij de synchronisatie; een lege waarde vervangt de jouwe niet meer vanzelf."

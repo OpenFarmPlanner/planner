@@ -1318,9 +1318,6 @@
       "gone": "Esta cultura já corresponde à versão atual da biblioteca.",
       "dialogTitle": "Atualizar da biblioteca",
       "dialogDescription": "A cultura pública «{{name}}» foi alterada. Reveja as alterações e decida se pretende aplicá-las à cultura do projeto.",
-      "changesAriaLabel": "Comparação entre a cultura do projeto e a biblioteca",
-      "localValue": "Cultura do projeto",
-      "publicValue": "Novo na biblioteca",
       "apply": "Aplicar",
       "applying": "A aplicar…",
       "applied": "As alterações a «{{name}}» foram aplicadas.",
@@ -1339,28 +1336,15 @@
         "update_rejected": "Foi recusada uma versão mais recente da biblioteca. Edite primeiro a cultura pública diretamente para alinhar as versões.",
         "no_local_changes": "A cópia local corresponde à versão pública atual. Edite-a localmente antes de publicar uma atualização."
       },
-      "pinnedTitle": "Fixado localmente: permanece inalterado",
-      "pinnedOwnValue": "Valor local: {{value}}",
-      "pinnedLibraryChange": "Biblioteca: {{from}} → {{to}}",
-      "pinnedRelease": "Desafixar e utilizar {{value}}",
       "summaryApply_one": "Será aplicado {{count}} valor à cultura",
       "summaryApply_other": "Serão aplicados {{count}} valores à cultura",
-      "summaryPinned_one": "É mantido {{count}} valor fixado",
-      "summaryPinned_other": "São mantidos {{count}} valores fixados",
-      "summaryBoth": "{{apply}}, {{pinned}}.",
       "summarySingle": "{{part}}.",
-      "localChangesTitle": "Alterado localmente",
-      "localChangesHint": "Estes valores foram alterados na cultura do projeto. Utilize o valor da biblioteca ou mantenha o valor apenas localmente; este fica então fixado e não é substituído por atualizações.",
-      "localChangeLibraryValue": "Biblioteca: {{value}}",
-      "localChangeTake": "Utilizar valor da biblioteca",
-      "localChangeKeep": "Manter apenas localmente",
-      "summaryKeptLocal_one": "{{count}} valor permanece apenas local",
-      "summaryKeptLocal_other": "{{count}} valores permanecem apenas locais",
-      "summaryTriple": "{{first}}, {{second}}, {{third}}.",
       "staleError": "A cultura na biblioteca voltou a ser alterada entretanto. Nada foi aplicado; reveja as alterações novamente.",
       "summaryApply_many": "Serão aplicados {{count}} valores à cultura",
-      "summaryPinned_many": "São mantidos {{count}} valores fixados",
-      "summaryKeptLocal_many": "{{count}} valores permanecem apenas locais"
+      "summaryApplyWithOwn": "{{apply}}, {{own}}",
+      "summaryReplacesOwn_one": "dos quais {{count}} substitui um valor próprio",
+      "summaryReplacesOwn_many": "dos quais {{count}} substituem valores próprios",
+      "summaryReplacesOwn_other": "dos quais {{count}} substituem valores próprios"
     },
     "publishing": "A publicar…",
     "libraryAction": {
@@ -2304,7 +2288,7 @@
         "library_pin_field_not_allowed": "Não é possível fixar este valor localmente nesta cultura.",
         "library_pin_field_empty": "Não é possível fixar localmente um campo sem valor.",
         "library_unpin_field_not_pinned": "Este valor não está fixado localmente. Recarregue a atualização.",
-        "library_pin_field_not_local_change": "Apenas os valores alterados localmente desde a última sincronização podem ser mantidos localmente aqui."
+        "library_pin_field_not_in_update": "Este valor não faz parte da atualização pendente e não pode ser mantido localmente aqui."
       },
       "chip_many": "{{count}} campos fixados localmente"
     },

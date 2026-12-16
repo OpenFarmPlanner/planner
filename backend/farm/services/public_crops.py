@@ -206,6 +206,8 @@ CROP_COPY_FIELDS = [
     'seeding_requirement_type',
 ]
 
+CULTIVATION_TYPE_FIELDS = ('cultivation_types', 'cultivation_type')
+
 # A Kultur's neighbours (CropCompanion rows, not a Crop column), compared,
 # pulled, pushed and pinned like a copy field against a species-level entry.
 # See docs/crop-companions.md#crop-library.
@@ -622,8 +624,8 @@ class LibraryPinnedFieldsError(Exception):
         'library_pin_field_not_allowed': 'These fields cannot be kept locally on this crop.',
         'library_pin_field_empty': 'A field without a value cannot be kept locally.',
         'library_unpin_field_not_pinned': 'These fields are not kept locally on this crop.',
-        'library_pin_field_not_local_change': (
-            'Only fields changed locally since the last library update can be kept locally here.'
+        'library_pin_field_not_in_update': (
+            'Only fields that differ in the pending library update can be kept locally here.'
         ),
     }
 
@@ -5903,6 +5905,30 @@ def _library_copied_fields(payload: dict[str, Any]) -> set[str]:
     return fields
 
 
+def _align_cultivation_type(crop: Crop, pins: set[str]) -> set[str]:
+    """Keep the single ``cultivation_type`` inside ``cultivation_types`` after a mixed decision.
+
+    The list and its deprecated single-value echo are compared and kept locally
+    as separate fields, so a decision can take one side from the library and
+    keep the other locally. The list is authoritative (as in
+    ``Crop._clean_cultivation_types``): a single type it does not contain
+    follows its first entry. A single type derived from a kept list is pinned
+    with it, so it does not come back as a library difference; a kept single
+    type that the library's list excludes is released. Without a kept side the
+    library's values stay as they are. Returns the pins after the alignment.
+    """
+    types = crop.cultivation_types
+    if (
+        not isinstance(types, list) or not types or crop.cultivation_type in types
+        or not pins.intersection(CULTIVATION_TYPE_FIELDS)
+    ):
+        return pins
+    crop.cultivation_type = types[0]
+    if 'cultivation_types' in pins:
+        return pins | {'cultivation_type'}
+    return pins - {'cultivation_type'}
+
+
 def _apply_public_crop_update(
     *,
     crop: Crop,
@@ -5914,9 +5940,9 @@ def _apply_public_crop_update(
     """Overwrite `crop`'s library-sourced fields with the current public crop.
 
     Pinned fields keep the crop's value. ``unpin_fields`` (the pull dialog's
-    "Fixierung lösen und … übernehmen") release those pins first, so they take
-    the entry's value like every other field; ``pin_fields`` (the pull dialog's
-    "Nur lokal behalten" on a locally changed field, validated by
+    "Bibliothek" on an already pinned field) release those pins first, so they
+    take the entry's value like every other field; ``pin_fields`` (the pull
+    dialog's "Nur lokal" on a differing field, validated by
     :func:`validate_public_update_pin_fields`) pin those fields so they keep
     the crop's value. Both are part of the same, history-recorded save.
     """
@@ -5943,6 +5969,7 @@ def _apply_public_crop_update(
         payload.pop('derived_from_public_crop', None)
         for field, value in payload.items():
             _set_project_library_value(crop, field, value)
+        crop.library_pinned_fields = sorted(_align_cultivation_type(crop, remaining_pins))
         errors = crop_specific_property_errors(crop)
         if errors:
             raise ApiValidationError(errors)
@@ -5973,9 +6000,15 @@ class PublicCropFieldChange:
     public_value: Any
     # The copy changed this field since its baseline version: a local edit,
     # not only a library change. Applying the update overwrites it unless it
-    # is kept locally, which ``can_keep_local`` allows ("Nur lokal behalten").
+    # is kept locally ("Nur lokal").
     locally_changed: bool = False
+    # Deprecated: ``locally_changed`` and ``pinnable``. Kept for clients of the
+    # earlier dialog, which could only keep locally changed fields.
     can_keep_local: bool = False
+    # Any differing field with a project value that may be kept locally.
+    pinnable: bool = False
+    # Why it may not (``PIN_BLOCKED_*``); ``None`` exactly when ``pinnable``.
+    pin_blocked_reason: str | None = None
 
 
 @dataclass(frozen=True)
@@ -6250,14 +6283,19 @@ def build_public_crop_update_status(crop: Crop) -> PublicCropUpdateStatus | None
         return None
     public_crop = crop.source_public_crop
     local_changes = public_update_local_changes(crop, public_crop)
-    keepable = public_update_keepable_fields(crop, public_crop, local_changes)
+    keepable = public_update_keepable_fields(crop, public_crop)
     changes = [
         PublicCropFieldChange(
             field=field,
             local_value=_json_safe(local_value),
             public_value=_json_safe(public_value),
             locally_changed=field in local_changes,
-            can_keep_local=field in keepable,
+            can_keep_local=field in local_changes and field in keepable,
+            pinnable=field in keepable,
+            pin_blocked_reason=(
+                None if field in keepable
+                else library_pin_blocked_reason(crop, field, local_value) or PIN_BLOCKED_EMPTY
+            ),
         )
         for field, local_value, public_value in public_crop_update_changes(crop)
     ]
@@ -6316,18 +6354,17 @@ def public_update_local_changes(crop: Crop, public_crop: PublicCrop) -> set[str]
     return {field for field in differing if changed_since_baseline(field)}
 
 
-def public_update_keepable_fields(
-    crop: Crop, public_crop: PublicCrop, local_changes: set[str] | None = None,
-) -> set[str]:
-    """The local changes of a pending update the copy may keep ("Nur lokal behalten").
+def public_update_keepable_fields(crop: Crop, public_crop: PublicCrop) -> set[str]:
+    """The differing fields of a pending update the copy may keep ("Nur lokal").
 
-    Only fields the crop may pin and that hold a value qualify.
+    Every field that differs between the copy and the entry qualifies when the
+    crop may pin it and it holds a value: a local edit, a value only the
+    library changed, or one both sides changed. Already pinned fields are not
+    part of the update (see :func:`public_crop_field_changes`).
     """
-    if local_changes is None:
-        local_changes = public_update_local_changes(crop, public_crop)
     pinnable = set(library_pinnable_fields(crop))
     return {
-        field for field in local_changes
+        field for field, _local, _public in public_crop_field_changes(crop, public_crop)
         if field in pinnable and _has_effective_value(crop, field)
     }
 
@@ -6335,14 +6372,14 @@ def public_update_keepable_fields(
 def validate_public_update_pin_fields(
     crop: Crop, public_crop: PublicCrop, pin_fields: Sequence[str],
 ) -> None:
-    """Reject ``pin_fields`` of a pull that are not locally changed fields of this update."""
+    """Reject ``pin_fields`` of a pull that are not keepable fields of this update."""
     requested = set(pin_fields)
     if not requested:
         return
     validate_library_pinned_fields(crop, sorted(requested))
     not_keepable = requested - public_update_keepable_fields(crop, public_crop)
     if not_keepable:
-        raise LibraryPinnedFieldsError(not_keepable, code='library_pin_field_not_local_change')
+        raise LibraryPinnedFieldsError(not_keepable, code='library_pin_field_not_in_update')
 
 
 def _pinned_public_crop_changes(
@@ -6500,7 +6537,7 @@ def import_public_crop_into_project(
         return crop, 'updated'
 
     if pin_fields:
-        raise LibraryPinnedFieldsError(pin_fields, code='library_pin_field_not_local_change')
+        raise LibraryPinnedFieldsError(pin_fields, code='library_pin_field_not_in_update')
 
     if existing.is_modified_from_source:
         raise PublicCropImportConfirmationRequiredError(existing_crop=existing)

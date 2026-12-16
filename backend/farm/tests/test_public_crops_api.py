@@ -3951,6 +3951,7 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
             [{
                 'field': 'variety', 'local_value': 'Nantes', 'public_value': 'Nantes II',
                 'locally_changed': False, 'can_keep_local': False,
+                'pinnable': False, 'pin_blocked_reason': 'identity',
             }],
         )
         imported.refresh_from_db()
@@ -4095,6 +4096,7 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
             [{
                 'field': 'variety', 'local_value': 'Nantes', 'public_value': 'Nantes II',
                 'locally_changed': False, 'can_keep_local': False,
+                'pinnable': False, 'pin_blocked_reason': 'identity',
             }],
         )
 
@@ -9423,9 +9425,12 @@ class LibraryPinnedFieldsApiTest(DRFAPITestCase):
         self.assertEqual(set(changes), {'growth_duration_days', 'harvest_duration_days'})
         self.assertTrue(changes['growth_duration_days']['locally_changed'])
         self.assertTrue(changes['growth_duration_days']['can_keep_local'])
-        # Only the library changed this one: a plain update.
+        # Only the library changed this one: a plain update, which may be kept too.
         self.assertFalse(changes['harvest_duration_days']['locally_changed'])
         self.assertFalse(changes['harvest_duration_days']['can_keep_local'])
+        for change in changes.values():
+            self.assertTrue(change['pinnable'])
+            self.assertIsNone(change['pin_blocked_reason'])
 
     def test_pull_field_changed_on_both_sides_is_keepable(self):
         self._patch(self.kultur, {'growth_duration_days': 75})
@@ -9439,6 +9444,8 @@ class LibraryPinnedFieldsApiTest(DRFAPITestCase):
             'public_value': 90,
             'locally_changed': True,
             'can_keep_local': True,
+            'pinnable': True,
+            'pin_blocked_reason': None,
         }])
 
     def test_pull_keep_local_pins_the_field_and_does_not_overwrite_it(self):
@@ -9474,18 +9481,197 @@ class LibraryPinnedFieldsApiTest(DRFAPITestCase):
         self.assertEqual(self.kultur.growth_duration_days, 60)
         self.assertEqual(self.kultur.library_pinned_fields, [])
 
-    def test_pull_keep_local_rejects_a_field_only_the_library_changed(self):
+    def test_pull_keep_local_pins_a_field_only_the_library_changed(self):
         self._patch(self.kultur, {'growth_duration_days': 75})
         self._library_edit(harvest_duration_days=40)
+        revisions = EntityRevision.objects.filter(entity_type='crop', object_id=self.kultur.id)
+        before = revisions.count()
 
         response = self._pull(pin_fields=['harvest_duration_days'], base_version=self.entry.version)
 
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.kultur.refresh_from_db()
+        # The pinned value stays, the other local change is overwritten as before.
+        self.assertEqual(self.kultur.harvest_duration_days, 30)
+        self.assertEqual(self.kultur.growth_duration_days, 60)
+        self.assertEqual(self.kultur.library_pinned_fields, ['harvest_duration_days'])
+        # The version counts as reviewed: no pending update is left.
+        self.assertEqual(self.kultur.source_public_version, self.entry.version)
+        self.assertFalse(has_pending_public_crop_update(self.kultur))
+        preview = self.client.get(self._crop_url(self.kultur, 'public-update/'))
+        self.assertEqual(preview.data, {'available': False})
+        self.assertEqual(
+            response.data['crop']['library_pinned_values'], {'harvest_duration_days': 40},
+        )
+        self.assertEqual(revisions.count(), before + 1)
+
+    def test_pull_keeps_every_value_when_all_differing_fields_are_pinned(self):
+        self._patch(self.kultur, {'growth_duration_days': 75})
+        self._library_edit(harvest_duration_days=40)
+
+        response = self._pull(
+            pin_fields=['growth_duration_days', 'harvest_duration_days'],
+            base_version=self.entry.version,
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.kultur.refresh_from_db()
+        self.assertEqual(self.kultur.growth_duration_days, 75)
+        self.assertEqual(self.kultur.harvest_duration_days, 30)
+        self.assertEqual(
+            self.kultur.library_pinned_fields, ['growth_duration_days', 'harvest_duration_days'],
+        )
+        self.assertEqual(self.kultur.source_public_version, self.entry.version)
+        self.assertFalse(has_pending_public_crop_update(self.kultur))
+
+    def test_pull_keep_local_rejects_a_field_outside_the_update(self):
+        self._patch(self.kultur, {'growth_duration_days': 75})
+        self._library_edit(harvest_duration_days=40)
+
+        response = self._pull(pin_fields=['expected_yield'], base_version=self.entry.version)
+
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
-        self.assertEqual(response.data['code'], 'library_pin_field_not_local_change')
+        self.assertEqual(response.data['code'], 'library_pin_field_not_in_update')
+        self.assertEqual(response.data['fields'], ['expected_yield'])
         self.kultur.refresh_from_db()
         self.assertEqual(self.kultur.growth_duration_days, 75)
         self.assertEqual(self.kultur.harvest_duration_days, 30)
         self.assertEqual(self.kultur.library_pinned_fields, [])
+
+    def test_pull_keep_local_rejects_an_already_pinned_field(self):
+        self._pin(self.kultur, ['growth_duration_days'])
+        self._library_edit(growth_duration_days=90, harvest_duration_days=40)
+
+        response = self._pull(pin_fields=['growth_duration_days'], base_version=self.entry.version)
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(response.data['code'], 'library_pin_field_not_in_update')
+
+    def test_pull_keep_local_rejects_a_field_the_copy_has_no_value_for(self):
+        Crop.objects.filter(pk=self.kultur.pk).update(harvest_duration_days=None)
+        self._library_edit(harvest_duration_days=40)
+        preview = self.client.get(self._crop_url(self.kultur, 'public-update/')).data
+        change = {item['field']: item for item in preview['changes']}['harvest_duration_days']
+        self.assertFalse(change['pinnable'])
+        self.assertEqual(change['pin_blocked_reason'], 'empty')
+
+        response = self._pull(pin_fields=['harvest_duration_days'], base_version=self.entry.version)
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(response.data['code'], 'library_pin_field_empty')
+        self.kultur.refresh_from_db()
+        self.assertIsNone(self.kultur.harvest_duration_days)
+
+    def test_pull_keep_local_rejects_pins_outside_an_update(self):
+        response = self.client.post(
+            f'/openfarmplanner/api/public-crops/{self.entry.id}/import/',
+            {'mode': 'auto', 'pin_fields': ['growth_duration_days']},
+            format='json',
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(response.data['code'], 'library_pin_field_not_in_update')
+
+    def test_pull_keeps_a_project_value_the_library_emptied(self):
+        self._library_edit(harvest_duration_days=None)
+        preview = self.client.get(self._crop_url(self.kultur, 'public-update/')).data
+        change = {item['field']: item for item in preview['changes']}['harvest_duration_days']
+        self.assertEqual((change['local_value'], change['public_value']), (30, None))
+        self.assertTrue(change['pinnable'])
+
+        response = self._pull(pin_fields=['harvest_duration_days'], base_version=self.entry.version)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.kultur.refresh_from_db()
+        self.assertEqual(self.kultur.harvest_duration_days, 30)
+        self.assertEqual(self.kultur.library_pinned_fields, ['harvest_duration_days'])
+        self.assertEqual(self.kultur.source_public_version, self.entry.version)
+
+    def test_pull_takes_the_library_value_for_a_pinned_field_that_is_released(self):
+        self._pin(self.kultur, ['growth_duration_days', 'harvest_duration_days'])
+        self._library_edit(growth_duration_days=90, harvest_duration_days=40, notes='New notes')
+
+        response = self._pull(
+            unpin_fields=['growth_duration_days'], pin_fields=['notes'],
+            base_version=self.entry.version,
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.kultur.refresh_from_db()
+        self.assertEqual(self.kultur.growth_duration_days, 90)
+        self.assertEqual(self.kultur.harvest_duration_days, 30)
+        self.assertEqual(self.kultur.notes, 'Public notes')
+        self.assertEqual(self.kultur.library_pinned_fields, ['harvest_duration_days', 'notes'])
+        self.assertFalse(has_pending_public_crop_update(self.kultur))
+
+    def _set_library_cultivation(self, types, single):
+        self._library_edit(cultivation_types=types, cultivation_type=single)
+        self.entry.refresh_from_db()
+        self.assertEqual(self.entry.cultivation_types, types)
+        preview = self.client.get(self._crop_url(self.kultur, 'public-update/')).data
+        self.assertEqual(
+            {change['field'] for change in preview['changes']},
+            {'cultivation_types', 'cultivation_type'},
+        )
+
+    def test_pull_keeping_only_the_cultivation_list_keeps_the_single_type_with_it(self):
+        self._set_library_cultivation(['direct_sowing'], 'direct_sowing')
+
+        response = self._pull(pin_fields=['cultivation_types'], base_version=self.entry.version)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.kultur.refresh_from_db()
+        self.assertEqual(self.kultur.cultivation_types, ['pre_cultivation'])
+        self.assertEqual(self.kultur.cultivation_type, 'pre_cultivation')
+        self.assertEqual(
+            self.kultur.library_pinned_fields, ['cultivation_type', 'cultivation_types'],
+        )
+        self.assertFalse(has_pending_public_crop_update(self.kultur))
+
+    def test_pull_keeping_only_the_single_cultivation_type_follows_the_library_list(self):
+        self._set_library_cultivation(['direct_sowing'], 'direct_sowing')
+
+        response = self._pull(pin_fields=['cultivation_type'], base_version=self.entry.version)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.kultur.refresh_from_db()
+        self.assertEqual(self.kultur.cultivation_types, ['direct_sowing'])
+        self.assertEqual(self.kultur.cultivation_type, 'direct_sowing')
+        self.assertEqual(self.kultur.library_pinned_fields, [])
+        self.assertFalse(has_pending_public_crop_update(self.kultur))
+
+    def test_pull_keeping_the_single_cultivation_type_stays_when_the_library_list_has_it(self):
+        self._set_library_cultivation(['direct_sowing', 'pre_cultivation'], 'direct_sowing')
+
+        response = self._pull(pin_fields=['cultivation_type'], base_version=self.entry.version)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.kultur.refresh_from_db()
+        self.assertEqual(self.kultur.cultivation_types, ['direct_sowing', 'pre_cultivation'])
+        self.assertEqual(self.kultur.cultivation_type, 'pre_cultivation')
+        self.assertEqual(self.kultur.library_pinned_fields, ['cultivation_type'])
+
+    def test_pull_keeping_both_cultivation_fields_or_none_stores_the_matching_values(self):
+        self._set_library_cultivation(['direct_sowing'], 'direct_sowing')
+        kept = self._pull(
+            pin_fields=['cultivation_types', 'cultivation_type'], base_version=self.entry.version,
+        )
+        self.assertEqual(kept.status_code, status.HTTP_200_OK, kept.data)
+        self.kultur.refresh_from_db()
+        self.assertEqual(
+            (self.kultur.cultivation_types, self.kultur.cultivation_type),
+            (['pre_cultivation'], 'pre_cultivation'),
+        )
+
+        self._pin(self.kultur, [])
+        self._library_edit(cultivation_types=['direct_sowing'], cultivation_type='direct_sowing')
+        taken = self._pull(base_version=self.entry.version)
+        self.assertEqual(taken.status_code, status.HTTP_200_OK, taken.data)
+        self.kultur.refresh_from_db()
+        self.assertEqual(
+            (self.kultur.cultivation_types, self.kultur.cultivation_type),
+            (['direct_sowing'], 'direct_sowing'),
+        )
 
     def test_pull_keep_local_rejects_identity_fields(self):
         self._patch(self.kultur, {'growth_duration_days': 75})

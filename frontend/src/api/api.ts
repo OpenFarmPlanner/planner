@@ -461,7 +461,7 @@ export const publicCropAPI = {
     http.get<PublicCropMatchResponse>('/public-crops/match/', { params, signal }),
   // `unpinFields` releases those pins of the existing copy so the update takes
   // the library value for them too; pinned fields are never overwritten otherwise.
-  // `pinFields` keeps locally changed fields ("Nur lokal behalten"), and
+  // `pinFields` keeps differing fields locally ("Nur lokal"), and
   // `baseVersion` refuses the update (409) when the entry moved on since the
   // dialog loaded it.
   importSelection: (id: number, data: {
