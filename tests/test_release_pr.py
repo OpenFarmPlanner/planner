@@ -14,6 +14,12 @@ from unittest.mock import patch
 
 from scripts.ci import dispatch_release_e2e, release_pr as release
 
+REAL_GATE = release.release_note_gate
+
+
+def subprocess_result(code: int, stdout: str, stderr: str):
+    return type('Result', (), {'returncode': code, 'stdout': stdout, 'stderr': stderr})()
+
 
 class ReleaseE2EDispatchTests(unittest.TestCase):
     def test_lightweight_and_annotated_remote_tags(self):
@@ -172,6 +178,7 @@ match = "^main$"
         self.addCleanup(patch.stopall)
         patch.object(release, 'api', side_effect=api).start()
         patch.object(release, 'run', side_effect=run).start()
+        self.gate = patch.object(release, 'release_note_gate').start()
 
     def merge_release(self):
         release.prepare()
@@ -222,6 +229,51 @@ match = "^main$"
             'gh', 'pr', 'merge', '17', '--repo', release.REPO, '--auto', '--squash',
             '--match-head-commit', self.pr['head']['sha'],
         )])
+
+    def test_release_request_runs_the_release_note_gate_before_auto_merge_is_enabled(self):
+        self.gate.side_effect = ValueError('editorial pass missing')
+        with patch.dict(os.environ, {'OFP_RELEASE_MERGE': 'true'}):
+            with self.assertRaisesRegex(ValueError, 'editorial pass missing'):
+                release.prepare()
+        self.gate.assert_called_once_with(self.source)
+        self.assertEqual(self.merge_requests(), [])
+        self.assertIsNone(self.pr)
+
+    def test_pushes_without_a_release_request_are_not_gated(self):
+        self.gate.side_effect = ValueError('must not run')
+        with patch.dict(os.environ, {'OFP_RELEASE_MERGE': 'false'}):
+            release.prepare()
+        self.gate.assert_not_called()
+        self.assertEqual(self.pr['state'], 'open')
+
+    def test_a_regenerated_head_with_armed_auto_merge_is_gated_and_disarmed_on_failure(self):
+        release.prepare()
+        self.pr['auto_merge'] = {'merge_method': 'squash'}
+        release.git('switch', 'main')
+        release.git('commit', '--allow-empty', '-m', 'feat: another actual change')
+        self.source = release.git('rev-parse', 'HEAD')
+        self.gate.side_effect = ValueError('editorial pass missing')
+        with patch.dict(os.environ, {'OFP_RELEASE_MERGE': 'false'}):
+            with self.assertRaises(ValueError):
+                release.prepare()
+        self.gate.assert_called_once_with(self.source)
+        self.assertEqual([call for call in self.merge_requests() if '--disable-auto' in call],
+                         [('gh', 'pr', 'merge', '17', '--repo', release.REPO, '--disable-auto')])
+
+    def test_a_passing_gate_enables_auto_merge(self):
+        with patch.dict(os.environ, {'OFP_RELEASE_MERGE': 'true'}):
+            release.prepare()
+        self.gate.assert_called_once_with(self.source)
+        self.assertEqual(len(self.merge_requests()), 1)
+
+    def test_release_note_gate_reports_the_script_output(self):
+        failure = subprocess_result(1, 'Release-note gate: x\n', 'error: missing summary\n')
+        with patch.object(release.subprocess, 'run', return_value=failure) as run_script, \
+                patch('sys.stdout'), patch('sys.stderr') as stderr:
+            with self.assertRaisesRegex(ValueError, 'editorial release-note pass'):
+                REAL_GATE('abc')
+        self.assertEqual(run_script.call_args.args[0][-3:], ['release-gate', '--revision', 'abc'])
+        self.assertIn('missing summary', ''.join(call.args[0] for call in stderr.write.call_args_list))
 
     def test_advanced_main_regenerates_the_release_branch_and_invalidates_old_head(self):
         release.prepare()

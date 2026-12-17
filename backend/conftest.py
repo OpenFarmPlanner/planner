@@ -82,3 +82,16 @@ def _restore_seeded_crop_species(
         except (OperationalError, ProgrammingError):
             # Match the family fixture while a migration test has an older schema.
             pass
+
+
+def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
+    """Mark every data-migration test ``postgres`` so CI also runs it on PostgreSQL.
+
+    SQLite cannot show PostgreSQL-only migration failures (deferred trigger
+    events, locks, type strictness; ``farm.0201``), so ``backend-postgres-tests``
+    runs everything this hook marks. New ``test_migrations_*.py`` files in any
+    app are covered without a per-file marker.
+    """
+    for item in items:
+        if item.path.name.startswith('test_migrations_'):
+            item.add_marker(pytest.mark.postgres)
