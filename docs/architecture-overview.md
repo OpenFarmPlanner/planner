@@ -486,9 +486,34 @@ session) with the same crop, date and settings; no Save or Cancel exists.
 A failed write keeps the layout visible as unsaved with Retry and Discard
 and keeps leave-page protection. Done, or Escape after a started row or area was
 dropped, ends the session; saved layouts stay. "Draw another row/area" on a
-saved plan (`drawMoreFor`) resumes the same session on that plan. The Single
-tool, placing an existing unplaced plan and parcel or bed creation keep
-Save and Cancel.
+saved plan (`drawMoreFor`) resumes the same session on that plan. Placing an
+existing unplaced plan and parcel or bed creation keep Save and Cancel.
+
+The Single tool saves every plant when it is placed (#2716; `Draft.direct` in
+`useIndividualPlants`, started for a new placement and for "add" on a saved
+plan). The first plant of a growing area uses the checked placement write with
+the append preview: no matching plan creates a plan, exactly one is joined, and
+several are asked once (`Editor.question`, the plant stays visible as unsaved
+and nothing is written until the grower answers; the answer is kept per growing
+area in `areaChoices` for the session). Every further plant of that area is one
+`graphic-placement` write onto the session plan (`areaPlans`), with the plan
+version as precondition. The writes run one at a time, so plants placed while
+the plan is still created or saved wait their turn and join the same plan. The
+draft then holds the saved positions of its plan plus the plants not saved yet;
+saved plants are moved, removed and re-sized through the same checked writes as
+the plants of a saved plan (a diameter change is debounced). Rows, areas and
+fills used afterwards add individual plants, one write and one Undo step each.
+A failed write keeps the plant visible as not saved with the error box,
+Retry and Discard (`discardUnsaved`). Undo and Redo are the workspace's:
+`save_graphic_placement` records the same `_placement_undo` receipt for a plant
+appended to a plan as for a new placement, the history view reverts it plant by
+plant (newest first, through the revision restored by the previous undo) and
+`redo_individual_placement` re-applies it, recreating a plan the undo removed
+with its original id. Undoing the first plant of a new plan removes the plan
+and the tasks created with it; a plant that joined an existing plan only
+removes the plant. When a plan changes or is undone, the draft rebuilds itself
+from the loaded plans and returns to the "creating" state if its plan is gone.
+Direct sessions show no area handles for the placed plants.
 
 The drawing session's header lives in the docked sidebar (#2715):
 `GraphicalSidebar` exposes a header slot (`onHeaderTarget`) beside the leading
@@ -547,7 +572,8 @@ per-plant list, localized metric coordinates and keyboard preview action in
 one Plants disclosure. The placement lesson retires account-wide after dismissal
 or use and returns with the other account hints after reset. While placing,
 Pause releases the canvas for stem selection and movement without saving.
-Save and Cancel finalize the draft. The optional plant diameter field is
+Save and Cancel finalize the draft (a direct Single session ends with Done or
+Cancel instead, see above). The optional plant diameter field is
 always visible (#2116). A deliberate crop choice for a new individual plan
 prefills it with the crop or general crop's explicit diameter, otherwise with
 the effective within-row plant spacing as a rough estimate

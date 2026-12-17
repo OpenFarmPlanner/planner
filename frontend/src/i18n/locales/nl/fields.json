@@ -563,6 +563,10 @@
     "parentSummary": "Planten per teeltgebied",
     "appendExisting": "Toevoegen aan bestaand teeltplan",
     "appendNew": "Nieuw teeltplan maken",
+    "directChoice": {
+      "label": "Welk teeltplan?",
+      "hint": "Meerdere teeltplannen passen. De plant wacht tot je kiest."
+    },
     "appendPlan": "Teeltplan nr. {{id}} · {{date}}",
     "appendPreviewFailed": "Geschikte teeltplannen konden niet worden geladen.",
     "appendChanged": "De geschikte teeltplannen zijn gewijzigd. Laad de opties opnieuw en controleer ze.",
@@ -596,7 +600,7 @@
       "spacing": "Vul een plant- en rijafstand van minimaal 0,01 m in, met maximaal twee decimalen.",
       "margin": "Vul marges van minimaal 0 m in, met maximaal twee decimalen.",
       "count": "Vul een positief geheel getal in.",
-      "saveSingles": "Sla eerst de losse planten in het concept op of verwijder ze.",
+      "saveSingles": "Wacht tot de geplaatste planten zijn opgeslagen of verwerp ze eerst.",
       "layoutOutside": "De indeling moet binnen het teeltgebied blijven.",
       "layoutChildArea": "Teken de indeling buiten de teeltgebieden die hierin liggen.",
       "noFit": "Met deze afstanden passen er geen extra planten.",

@@ -52,3 +52,13 @@ export function selectedSupplierName(crop: Crop): string {
   if (offer) return offer.supplier?.name || offer.supplier_name || '';
   return crop.supplier?.id === selectedId ? crop.supplier.name : '';
 }
+
+const PACKAGE_UNIT_ORDER: Record<string, number> = { seeds: 0, g: 1 };
+
+type OfferPackage = NonNullable<CropSupplierData['packaging_sizes']>[number];
+
+/** Seeds before grams, each ascending by size; only for display, the stored order stays. */
+export function sortPackagesForDisplay(packages: readonly OfferPackage[]): OfferPackage[] {
+  const rank = (pkg: OfferPackage) => PACKAGE_UNIT_ORDER[pkg.size_unit ?? ''] ?? Object.keys(PACKAGE_UNIT_ORDER).length;
+  return [...packages].sort((a, b) => rank(a) - rank(b) || (a.size_value ?? 0) - (b.size_value ?? 0));
+}

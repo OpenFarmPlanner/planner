@@ -172,7 +172,7 @@ def _catalogue_import_properties() -> dict[str, Any]:
             },
             LEGACY_PRICE_KEY: {
                 'type': ['number', 'string', 'null'],
-                'description': 'Offer-level price without package.',
+                'description': 'Accepted for older files but ignored; use package prices.',
             },
             'packages': {'type': 'array', 'maxItems': MAX_PACKAGES_PER_OFFER, 'items': package},
         },

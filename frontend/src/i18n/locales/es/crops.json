@@ -760,7 +760,6 @@
       "offerKey": "Clave de los datos de proveedores",
       "supplierHomepage": "Sitio web del proveedor",
       "offerSupplierUrl": "Enlace del proveedor para este cultivo",
-      "legacyPrice": "Precio sin tamaño de envase",
       "infoKey": "Propiedad",
       "infoValue": "Valor",
       "offerLinks": "Datos de proveedores",
@@ -3183,8 +3182,6 @@
   "supplierData": {
     "germination": "Germinación {{rate}} %",
     "source": "Fuente",
-    "legacyPrice": "Precio (anterior)",
-    "legacyPriceInfo": "Este importe procede de datos anteriores y no se puede asignar con seguridad a un tamaño de envase ni a una moneda.",
     "packagesAndPrices": "Tamaños de envase y precios",
     "priceMissing": "Sin precio indicado",
     "price": "Precio",

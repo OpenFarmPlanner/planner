@@ -739,7 +739,6 @@
       "offerKey": "Supplier data key",
       "supplierHomepage": "Supplier website",
       "offerSupplierUrl": "Supplier link for this crop",
-      "legacyPrice": "Price without package size",
       "infoKey": "Property",
       "infoValue": "Value",
       "offerLinks": "Supplier data",
@@ -3086,8 +3085,6 @@
   "supplierData": {
     "germination": "Germination {{rate}}%",
     "source": "Source",
-    "legacyPrice": "Price (legacy)",
-    "legacyPriceInfo": "This amount comes from older data and cannot be reliably assigned to a package size or currency.",
     "packagesAndPrices": "Package sizes and prices",
     "priceMissing": "No price specified",
     "price": "Price",

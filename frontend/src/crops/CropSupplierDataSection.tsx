@@ -101,12 +101,16 @@ export function CropSupplierDataSection({ crop, crops, onSaved, requestedOffer, 
           name={name}
           description={row.notes}
           metadata={<>
-            {(row.supplier_product_name || row.supplier_product_url) && <Box sx={{ minWidth: 0 }}>
-              {row.supplier_product_name && <Typography variant="body2">{row.supplier_product_name}</Typography>}
-              {row.supplier_product_url && <Link variant="body2" href={row.supplier_product_url}
-                target="_blank" rel="noopener noreferrer" underline="hover">{row.supplier_product_url}</Link>}
-            </Box>}
-            <SupplierPackagePrices offer={row} locale={locale} />
+            <Box sx={{
+              gridColumn: '1 / -1', minWidth: 0, maxWidth: '24em', display: 'grid', gap: 0.5, '&:empty': { display: 'none' },
+            }}>
+              {(row.supplier_product_name || row.supplier_product_url) && <Box sx={{ minWidth: 0 }}>
+                {row.supplier_product_name && <Typography variant="body2">{row.supplier_product_name}</Typography>}
+                {row.supplier_product_url && <Link variant="body2" href={row.supplier_product_url}
+                  target="_blank" rel="noopener noreferrer" underline="hover">{row.supplier_product_url}</Link>}
+              </Box>}
+              <SupplierPackagePrices offer={row} locale={locale} />
+            </Box>
             {row.germination_rate != null && <Typography variant="body2" color="text.secondary">
               {t('crops:supplierData.germination', { rate: formatNumber(row.germination_rate, label, locale) })}
             </Typography>}

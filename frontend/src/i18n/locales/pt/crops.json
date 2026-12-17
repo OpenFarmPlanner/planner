@@ -760,7 +760,6 @@
       "offerKey": "Chave dos dados do fornecedor",
       "supplierHomepage": "Sítio web do fornecedor",
       "offerSupplierUrl": "Ligação do fornecedor para esta cultura",
-      "legacyPrice": "Preço sem tamanho de embalagem",
       "infoKey": "Propriedade",
       "infoValue": "Valor",
       "offerLinks": "Dados do fornecedor",
@@ -3183,8 +3182,6 @@
   "supplierData": {
     "germination": "Germinação {{rate}} %",
     "source": "Fonte",
-    "legacyPrice": "Preço (anterior)",
-    "legacyPriceInfo": "Este valor vem de dados anteriores e não pode ser atribuído com segurança a um tamanho de embalagem nem a uma moeda.",
     "packagesAndPrices": "Tamanhos de embalagem e preços",
     "priceMissing": "Sem preço indicado",
     "price": "Preço",

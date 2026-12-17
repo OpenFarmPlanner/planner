@@ -679,11 +679,13 @@ test('stores one vegetable layout in a bed and keeps an explicitly placed shrub 
   const shrub = at((await settledTarget(page, `field-rect-${meadow.id}`)).rect, 0.5, 0.5);
   await page.mouse.move(shrub.x, shrub.y);
   await expect(panel.getByText('Anbaufläche · Obstwiese')).toBeVisible();
-  await page.mouse.click(shrub.x, shrub.y);
-  await expect(plantCount(page)).toHaveText('1 Einzelpflanze');
+  // The plant is saved when it is placed (#2716).
   const save = page.waitForResponse(response => response.url().endsWith('/graphic-placement/') && response.request().method() === 'POST');
-  await panel.getByRole('button', { name: 'Speichern', exact: true }).click();
+  await page.mouse.click(shrub.x, shrub.y);
   expect((await save).ok()).toBe(true);
+  await expect(plantCount(page)).toHaveText('1 Einzelpflanze');
+  await expect(panel.getByRole('button', { name: 'Speichern', exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Fertig', exact: true }).click();
   const [shrubs] = await plansOf(page, currant.id);
   expect(shrubs).toMatchObject({ parcel: meadow.id, layout: null });
   expect(shrubs.individual_positions).toHaveLength(1);

@@ -271,6 +271,16 @@ def _populate_companions(
     )
 
 
+def _priced_packages(
+    packages: list[dict[str, Any]], base_price: Decimal
+) -> list[dict[str, Any]]:
+    """Give each package a price that grows with its position (EUR, four decimals)."""
+    return [
+        {**package, "price": str((base_price * (index + 1)).quantize(Decimal("0.0001")))}
+        for index, package in enumerate(packages)
+    ]
+
+
 def _populate_supplier_statuses(
     project: Project,
     crops: dict[str, Crop],
@@ -294,7 +304,8 @@ def _populate_supplier_statuses(
     ]:
         crop = crops[crop_key]
         primary = crop.supplier_data.get(supplier_id=crop.selected_seed_demand_supplier_id)
-        primary.price = Decimal("2.90")
+        primary.package_currency = "EUR"
+        primary.packaging_sizes = _priced_packages(primary.packaging_sizes, Decimal("2.90"))
         primary.save()
         supplier = suppliers[supplier_key]
         CropSupplierData.objects.create(
@@ -302,8 +313,8 @@ def _populate_supplier_statuses(
             crop=crop,
             supplier=supplier,
             supplier_name=supplier.name,
-            packaging_sizes=primary.packaging_sizes,
-            price=Decimal("3.20"),
+            package_currency="EUR",
+            packaging_sizes=_priced_packages(primary.packaging_sizes, Decimal("3.20")),
             seed_status=seed_status,
             seed_exemption_status=exemption,
             thousand_kernel_weight_g=primary.thousand_kernel_weight_g,

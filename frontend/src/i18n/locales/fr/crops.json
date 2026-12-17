@@ -760,7 +760,6 @@
       "offerKey": "Clé des données fournisseurs",
       "supplierHomepage": "Site web du fournisseur",
       "offerSupplierUrl": "Lien fournisseur pour cette culture",
-      "legacyPrice": "Prix sans conditionnement",
       "infoKey": "Propriété",
       "infoValue": "Valeur",
       "offerLinks": "Données fournisseurs",
@@ -3183,8 +3182,6 @@
   "supplierData": {
     "germination": "Germination {{rate}} %",
     "source": "Source",
-    "legacyPrice": "Prix (ancien)",
-    "legacyPriceInfo": "Ce montant provient d’anciennes données et ne peut pas être attribué de façon fiable à un conditionnement ni à une devise.",
     "packagesAndPrices": "Conditionnements et prix",
     "priceMissing": "Aucun prix indiqué",
     "price": "Prix",

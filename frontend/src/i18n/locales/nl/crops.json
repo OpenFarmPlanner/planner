@@ -739,7 +739,6 @@
       "offerKey": "Sleutel van de leveranciersgegevens",
       "supplierHomepage": "Website van de leverancier",
       "offerSupplierUrl": "Leverancierslink voor dit gewas",
-      "legacyPrice": "Prijs zonder verpakkingsgrootte",
       "infoKey": "Eigenschap",
       "infoValue": "Waarde",
       "offerLinks": "Leveranciersgegevens",
@@ -3086,8 +3085,6 @@
   "supplierData": {
     "germination": "Kiemkracht {{rate}}%",
     "source": "Bron",
-    "legacyPrice": "Prijs (oud)",
-    "legacyPriceInfo": "Dit bedrag komt uit oudere gegevens en kan niet betrouwbaar aan een verpakkingsgrootte of valuta worden toegewezen.",
     "packagesAndPrices": "Verpakkingsgroottes en prijzen",
     "priceMissing": "Geen prijs opgegeven",
     "price": "Prijs",
