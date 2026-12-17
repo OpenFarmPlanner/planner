@@ -16,7 +16,12 @@
     "plantsCount": "Piante (≈)",
     "bedMetres": "Metri di aiuola",
     "notes": "Note",
-    "cultivationType": "Tipo di coltivazione"
+    "cultivationType": "Tipo di coltivazione",
+    "planningType": "Tipo di pianificazione"
+  },
+  "planningTypes": {
+    "single_cycle": "Coltura a ciclo unico",
+    "perennial": "Coltura permanente"
   },
   "labels": {
     "coupled": "collegati"
@@ -110,9 +115,11 @@
     "availableArea": "Superficie rimanente disponibile",
     "noAvailableArea": "Non c'è più superficie libera per questa aiuola nel periodo selezionato.",
     "perennialPlantingDateRequired": "Una coltura perenne ha bisogno di una data di trapianto.",
+    "planningTypeOriginSeasonRequired": "Modifica il tipo di pianificazione nella stagione in cui è stata creata la serie.",
+    "planningTypeChangeRecordedHarvest": "I raccolti registrati appartengono al tipo di pianificazione attuale. Rimuovili prima di modificarlo.",
     "clearingDateRequired": "Una coltura perenne ha bisogno di una data di fine coltivazione.",
     "clearingDateOutOfRange": "Inserisci una data di fine coltivazione precedente.",
-    "productiveLifespanMissing": "Inserisci prima la durata produttiva di questa coltura perenne.",
+    "productiveLifespanMissing": "Inserisci prima la durata produttiva della coltura o una data di fine coltivazione.",
     "harvestNeedsCropAndPlanting": "Scegli prima una coltura e una data di trapianto.",
     "perennialHarvestSeasonal": "Le date di raccolta delle colture perenni si fissano per stagione.",
     "activeSeasonRequired": "Crea prima una stagione.",
@@ -925,6 +932,7 @@
       "area_too_large": "La superficie è troppo grande.",
       "invalid_bed_share": "La quota aiuola deve essere compresa tra 0 e 1 (o 0% e 100%).",
       "invalid_cultivation_type": "Tipo di coltivazione sconosciuto «{{value}}».",
+      "invalid_planning_type": "Tipo di pianificazione sconosciuto «{{value}}».",
       "disallowed_cultivation_type": "Questo tipo di coltivazione non è attivo per la coltura.",
       "season_required": "Nessuna stagione indicata e nessuna stagione attiva.",
       "invalid_season": "Impossibile riconoscere la stagione «{{value}}».",

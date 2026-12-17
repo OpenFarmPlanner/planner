@@ -10,6 +10,8 @@ Une série définit quelle culture pousse sur quelle planche, et quand. Vous pla
 
 Un clic droit duplique une série, par exemple pour un semis échelonné. Le champ de recherche et **Filtrer** retrouvent une entrée.
 
+Chaque série a son propre **Type de planification**, au départ celui de sa culture. Affichez la colonne **Type de planification** via **Colonnes** pour le modifier ou filtrer ; sur mobile, vous le choisissez dans le formulaire de la série. Vous ne pouvez le modifier que dans la saison où la série a été créée et tant qu’aucune récolte n’est enregistrée.
+
 ## Dates
 
 - La date de semis et la date de plantation sont liées : si vous modifiez l’une, l’autre suit.

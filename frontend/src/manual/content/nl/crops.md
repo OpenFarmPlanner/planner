@@ -23,6 +23,7 @@ De planning gebruikt de goede en slechte buren van een gewas om de combinatietee
 
 ## Meerjarige gewassen
 
+- Het **Planningstype** bepaalt hoe nieuwe teelten van een gewas worden gepland: als **Eenmalige teelt** of als **Blijvende teelt**, die meerdere jaren op het bed blijft. De **Levenscyclus** (eenjarig, tweejarig, meerjarig) is alleen botanische informatie. Wijzig je het planningstype, dan houden bestaande teelten hun eigen type. De gewassenbibliotheek kan een **Aanbevolen planningstype** geven; dat geldt als startwaarde bij het importeren.
 - Eindigt een oogstperiode voordat hij begint, dan loopt hij door in het volgende jaar.
 - De **jaren tot de eerste oogst** tellen vanaf het uitplanten. Nul of een leeg veld staat oogst vanaf de plantdatum toe.
 - Plan bomen en struiken als losse planten in de [grafische weergave](manual:graphic).

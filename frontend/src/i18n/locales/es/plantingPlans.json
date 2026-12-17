@@ -16,7 +16,12 @@
     "plantsCount": "Plantas (≈)",
     "bedMetres": "Metros de bancal",
     "notes": "Notas",
-    "cultivationType": "Tipo de cultivo"
+    "cultivationType": "Tipo de cultivo",
+    "planningType": "Tipo de planificación"
+  },
+  "planningTypes": {
+    "single_cycle": "Cultivo de ciclo único",
+    "perennial": "Cultivo permanente"
   },
   "labels": {
     "coupled": "vinculados"
@@ -110,9 +115,11 @@
     "availableArea": "Superficie restante disponible",
     "noAvailableArea": "Ya no hay superficie libre disponible en este bancal durante el periodo seleccionado.",
     "perennialPlantingDateRequired": "Un cultivo perenne necesita una fecha de plantación.",
+    "planningTypeOriginSeasonRequired": "Cambia el tipo de planificación en la temporada en la que se creó la serie.",
+    "planningTypeChangeRecordedHarvest": "Las cosechas registradas corresponden al tipo de planificación actual. Elimínalas antes de cambiarlo.",
     "clearingDateRequired": "Un cultivo perenne necesita una fecha de fin del cultivo.",
     "clearingDateOutOfRange": "Introduce una fecha de fin del cultivo anterior.",
-    "productiveLifespanMissing": "Introduce primero la vida útil de este cultivo perenne.",
+    "productiveLifespanMissing": "Introduce primero la vida útil del cultivo o una fecha de fin del cultivo.",
     "harvestNeedsCropAndPlanting": "Elige primero un cultivo y una fecha de plantación.",
     "perennialHarvestSeasonal": "Las fechas de cosecha de los cultivos perennes se fijan por temporada.",
     "activeSeasonRequired": "Crea primero una temporada.",
@@ -925,6 +932,7 @@
       "area_too_large": "La superficie es demasiado grande.",
       "invalid_bed_share": "La parte del bancal debe estar entre 0 y 1 (o 0 % y 100 %).",
       "invalid_cultivation_type": "Tipo de cultivo desconocido «{{value}}».",
+      "invalid_planning_type": "Tipo de planificación desconocido «{{value}}».",
       "disallowed_cultivation_type": "Este tipo de cultivo no está activado para este cultivo.",
       "season_required": "No se indicó ninguna temporada ni hay una temporada activa.",
       "invalid_season": "No se pudo reconocer la temporada «{{value}}».",

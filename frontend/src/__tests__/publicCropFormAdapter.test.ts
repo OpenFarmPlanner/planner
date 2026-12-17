@@ -16,7 +16,16 @@ const buildCropDraft = (overrides: Partial<Crop>): Crop => ({
 });
 
 describe('publicCropToCropFormData', () => {
-  it('preserves a legacy biennial value through editing another public field', () => {
+  it('edits the library recommendation as the form draft planning type and proposes only a change', () => {
+    const initial = publicCropToCropFormData(buildPublicCrop({ life_cycle: 'biennial', recommended_planning_type: '' }));
+    expect(initial.planning_type).toBe('');
+    const changes = buildPublicCropEditChanges(initial, { ...initial, planning_type: 'perennial' }, 3);
+    expect(changes.recommended_planning_type).toBe('perennial');
+    expect(changes).not.toHaveProperty('life_cycle');
+    expect(changes).not.toHaveProperty('planning_type');
+  });
+
+  it('preserves a biennial value through editing another public field', () => {
     const form = publicCropToCropFormData(buildPublicCrop({ life_cycle: 'biennial', notes: 'Original' }));
     expect(form.life_cycle).toBe('biennial');
     const payload = buildPublicCropUpdatePayload({ ...form, notes: 'Updated' }, 3);

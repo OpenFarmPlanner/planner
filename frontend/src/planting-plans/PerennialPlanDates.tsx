@@ -6,6 +6,7 @@ import { DetailGrid, DetailRow, DetailSection } from '../components/layout/Detai
 import { useTranslation } from '../i18n';
 import { formatSeasonDate, resolveSeasonDateLocale } from '../seasons/formatSeasonDate';
 import { ActualPlanDateField } from './PlantingPlanExecutionDates';
+import { isPerennialPlan } from '../crops/planningType';
 
 interface PerennialPlanDatesProps {
   plan: PlantingPlan & { id: number };
@@ -21,7 +22,7 @@ export function PerennialPlanDates({ plan, editable, sourceSeasonId, onSaved, on
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
   const locale = resolveSeasonDateLocale(i18n);
-  if (plan.crop_life_cycle !== 'perennial' && !plan.clearing_date) return null;
+  if (!isPerennialPlan(plan) && !plan.clearing_date) return null;
 
   // A planting recorded only by its actual establishment (#2700) counts from that day.
   const plantedOn = plan.planting_date ?? plan.operational_start_date ?? null;

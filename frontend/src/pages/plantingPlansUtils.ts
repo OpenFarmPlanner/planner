@@ -1,5 +1,6 @@
 import type { Bed, Crop, CultivationType, Field, PlanCultivationType, PlantingPlan } from '../api/types';
 import type { EditableRow } from '../components/data-grid/types';
+import type { PlanningType } from '../crops/siteHealth';
 import { getEffectiveCropValue } from '../crops/varietyValueSource';
 import { ACTUAL_DATE_FIELDS } from '../planting-plans/plantingPlanActualDates';
 import { formatLocalizedNumber, parseLocalizedNumber } from '../utils/numberLocalization';
@@ -154,6 +155,8 @@ export interface MobileCreateFormState extends SupplementalPlannedDates {
   crop: string;
   bed: string;
   cultivation_type: PlanCultivationType | "";
+  /** Blank follows the crop's default planning type (#2395). */
+  planning_type?: PlanningType | "";
   /** German-formatted date, using explicit propagation timing when available. */
   sowing_date: string;
   planting_date: string;
@@ -340,6 +343,11 @@ export const resolveBedCellValue = (
   const rowBedId = toNumericValue(row.bed);
   return rowBedId ?? 0;
 };
+
+/** The explicit planning type of a mobile plan form; blank lets the backend apply the crop's default. */
+export const mobilePlanningTypeChange = (
+  form: Pick<MobileCreateFormState, "planning_type">,
+): { planning_type?: PlanningType } => (form.planning_type ? { planning_type: form.planning_type } : {});
 
 export const createEmptyMobileCreateForm = (): MobileCreateFormState => ({
   crop: "",

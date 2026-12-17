@@ -23,6 +23,7 @@ Gute und schlechte Nachbarn einer Kultur nutzt die Planung, um Mischkultur auf d
 
 ## Mehrjährige Kulturen
 
+- Die **Planungsart** legt fest, wie neue Anbaupläne einer Kultur geplant werden: als **Satzkultur** oder als **Dauerkultur**, die über mehrere Jahre auf dem Beet bleibt. Die **Lebensdauer** (einjährig, zweijährig, mehrjährig) ist nur eine botanische Angabe. Änderst du die Planungsart, behalten bestehende Anbaupläne ihre eigene. Die Kulturbibliothek kann eine **Empfohlene Planungsart** angeben; sie gilt beim Import als Startwert.
 - Liegt das Ende eines Erntefensters vor dem Beginn, reicht es ins nächste Jahr.
 - Die **Jahre bis zur ersten Ernte** zählen ab dem Pflanzdatum. Bei 0 oder leerem Feld ist die Ernte ab der Pflanzung möglich.
 - Bäume und Sträucher planst du als Einzelpflanzen in der [Grafik](manual:graphic).

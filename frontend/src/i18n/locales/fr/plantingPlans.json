@@ -16,7 +16,12 @@
     "plantsCount": "Plants (≈)",
     "bedMetres": "Mètres de planche",
     "notes": "Notes",
-    "cultivationType": "Mode de culture"
+    "cultivationType": "Mode de culture",
+    "planningType": "Type de planification"
+  },
+  "planningTypes": {
+    "single_cycle": "Culture à cycle unique",
+    "perennial": "Culture permanente"
   },
   "labels": {
     "coupled": "liés"
@@ -110,9 +115,11 @@
     "availableArea": "Surface restante disponible",
     "noAvailableArea": "Il n'y a plus de surface libre disponible sur cette planche pendant la période choisie.",
     "perennialPlantingDateRequired": "Une culture pérenne a besoin d’une date de plantation.",
+    "planningTypeOriginSeasonRequired": "Modifiez le type de planification dans la saison où la série a été créée.",
+    "planningTypeChangeRecordedHarvest": "Les récoltes enregistrées relèvent du type de planification actuel. Supprimez-les avant de le modifier.",
     "clearingDateRequired": "Une culture pérenne a besoin d’une date de fin de culture.",
     "clearingDateOutOfRange": "Saisissez une date de fin de culture plus proche.",
-    "productiveLifespanMissing": "Saisissez d’abord la durée productive de cette culture pérenne.",
+    "productiveLifespanMissing": "Saisissez d’abord la durée productive de la culture ou une date de fin de culture.",
     "harvestNeedsCropAndPlanting": "Choisissez d’abord une culture et une date de plantation.",
     "perennialHarvestSeasonal": "Les dates de récolte des cultures pérennes sont fixées par saison.",
     "activeSeasonRequired": "Créez d’abord une saison.",
@@ -925,6 +932,7 @@
       "area_too_large": "La surface est trop grande.",
       "invalid_bed_share": "La part de planche doit être comprise entre 0 et 1 (ou 0 % et 100 %).",
       "invalid_cultivation_type": "Mode de culture inconnu « {{value}} ».",
+      "invalid_planning_type": "Type de planification inconnu « {{value}} ».",
       "disallowed_cultivation_type": "Ce mode de culture n’est pas activé pour cette culture.",
       "season_required": "Aucune saison indiquée et aucune saison active sélectionnée.",
       "invalid_season": "La saison « {{value}} » n’a pas pu être reconnue.",

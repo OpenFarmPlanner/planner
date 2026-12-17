@@ -22,6 +22,7 @@ import {
 } from "@mui/material";
 
 import type { PlanCultivationType } from "../../api/types";
+import type { PlanningType } from "../../crops/siteHealth";
 import { useTranslation } from "../../i18n";
 import {
   formatLocalizedNumberForInput,
@@ -80,6 +81,9 @@ interface MobilePlanFormDialogProps {
   bedOptions: { value: string | number; label: string; historicalSuffix?: string }[];
   hideBed?: boolean;
   cultivationTypeOptions: CultivationTypeSelectOption[];
+  planningTypeOptions: { value: PlanningType; label: string }[];
+  /** The crop's default planning type, shown while the form has none of its own (#2395). */
+  getCropPlanningType: (cropId: string) => PlanningType | "";
   numberLocale: string;
   /** Shown under the planting-date field to signal the active season's range. */
   plantingDateHelperText?: string;
@@ -150,6 +154,8 @@ export function MobilePlanFormDialog({
   bedOptions,
   hideBed = false,
   cultivationTypeOptions,
+  planningTypeOptions,
+  getCropPlanningType,
   numberLocale,
   plantingDateHelperText,
   getPlantsPerSqm,
@@ -170,6 +176,7 @@ export function MobilePlanFormDialog({
   submitDisabled = false,
 }: MobilePlanFormDialogProps) {
   const cropHintId = useId();
+  const planningTypeLabelId = useId();
   const { t } = useTranslation(["plantingPlans", "common", "fields"]);
   const plantingDatePickerRef = useRef<HTMLInputElement | null>(null);
   const sowingDatePickerRef = useRef<HTMLInputElement | null>(null);
@@ -290,6 +297,8 @@ export function MobilePlanFormDialog({
                     ...(crop !== previous.crop ? clearSupplementalPlannedDates : {}),
                     crop,
                     cultivation_type: cultivationForCrop?.(crop, previous.cultivation_type) ?? previous.cultivation_type,
+                    // Another crop brings its own default planning type.
+                    ...(crop !== previous.crop ? { planning_type: "" as const } : {}),
                   };
                   return { ...next, sowing_date: getSowingDateFromPlantingDate(next) };
                 })
@@ -370,6 +379,24 @@ export function MobilePlanFormDialog({
               }}
             >
               {cultivationTypeOptions.map((option) => (
+                <MenuItem key={option.value} value={option.value}>{option.label}</MenuItem>
+              ))}
+            </Select>
+          </FormControl>
+          <FormControl sx={smallStackedFieldSx}>
+            <InputLabel id={planningTypeLabelId}>{t("plantingPlans:columns.planningType")}</InputLabel>
+            <Select
+              fullWidth
+              MenuProps={{ container }}
+              labelId={planningTypeLabelId}
+              value={form.planning_type || getCropPlanningType(form.crop)}
+              label={t("plantingPlans:columns.planningType")}
+              onChange={(event) => {
+                const planningType = event.target.value as PlanningType;
+                setForm((previous) => ({ ...previous, planning_type: planningType }));
+              }}
+            >
+              {planningTypeOptions.map((option) => (
                 <MenuItem key={option.value} value={option.value}>{option.label}</MenuItem>
               ))}
             </Select>

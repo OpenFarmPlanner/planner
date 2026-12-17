@@ -1754,16 +1754,17 @@ The single-choice fields remain
 all light choices on a variety restores inheritance. Selecting even the same
 choices as the parent stores an explicit override.
 
-- **Life-cycle selection and legacy data (#1008).** The shared project/library
-  form offers Annual and Perennial (blank still means unknown). Existing
-  Biennial values remain readable, appear as a disabled existing-value option
-  with an explanation, and survive edits to other fields. Choosing another
-  value or clearing the field is explicit. `SITE_HEALTH_CHOICES`, the backend
-  enum, display labels and spreadsheet mappings retain Biennial for storage,
-  history and lossless exchange; `selectableSiteHealthChoices` restricts new
-  UI selections. No data migration or automatic conversion takes place.
-  Current crop/library filter popovers have no life-cycle selector; this
-  change does not introduce one.
+- **Life-cycle selection (#1008, #2395).** The shared project/library form
+  offers Annual, Biennial and Perennial (blank still means unknown). Since the
+  life cycle no longer decides how a crop is planned (#2395), Biennial is an
+  ordinary choice again; #1008 had hidden it for new selections. Next to it
+  the form shows the planning type: the project's default (*Planungsart*,
+  blank shows as single-cycle, a species-linked variety may inherit its
+  Kultur's) or, in the library form, the optional recommendation
+  (*Empfohlene Planungsart*). The standing time and the perennial harvest
+  fields follow the planning type, not the life cycle. Current crop/library
+  filter popovers have no life-cycle selector; this change does not introduce
+  one.
 - **Recurring perennial harvest.** In the shared timing form, the start and
   end fields accept a localized month and day by typing or through a calendar
   picker. Errors appear on the affected endpoint. Both dates may be blank, and

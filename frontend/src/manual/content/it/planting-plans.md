@@ -10,6 +10,8 @@ Una serie stabilisce quale coltura cresce in quale aiuola e quando. Pianifichi i
 
 Con il clic destro duplichi una serie, ad esempio per una semina scalare. Il campo di ricerca e **Filtra** ritrovano ogni voce.
 
+Ogni serie ha il proprio **Tipo di pianificazione**, inizialmente quello della sua coltura. Mostra la colonna **Tipo di pianificazione** da **Colonne** per modificarlo o filtrare; sul telefono lo scegli nel modulo della serie. Puoi modificarlo solo nella stagione in cui è stata creata la serie e finché non sono registrati raccolti.
+
 ## Date
 
 - La data di semina e quella di trapianto sono collegate: se ne cambi una, l’altra segue.

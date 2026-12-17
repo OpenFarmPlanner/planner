@@ -259,6 +259,7 @@
     "harvest_end_date": "Fim da colheita",
     "quantity": "Plantas",
     "cultivation_type": "Tipo de cultivo",
+    "planning_type": "Tipo de planeamento",
     "crop": "Cultura",
     "bed": "Canteiro",
     "field": "Parcela",

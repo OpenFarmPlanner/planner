@@ -16,7 +16,12 @@
     "plantsCount": "Planten (≈)",
     "bedMetres": "Bedmeters",
     "notes": "Notities",
-    "cultivationType": "Teeltwijze"
+    "cultivationType": "Teeltwijze",
+    "planningType": "Planningstype"
+  },
+  "planningTypes": {
+    "single_cycle": "Eenmalige teelt",
+    "perennial": "Blijvende teelt"
   },
   "labels": {
     "coupled": "gekoppeld"
@@ -109,9 +114,11 @@
     "availableArea": "Beschikbare resterende oppervlakte",
     "noAvailableArea": "Voor dit bed is in de gekozen periode geen vrije oppervlakte meer beschikbaar.",
     "perennialPlantingDateRequired": "Een meerjarig gewas heeft een plantdatum nodig.",
+    "planningTypeOriginSeasonRequired": "Wijzig het planningstype in het seizoen waarin de teelt is aangemaakt.",
+    "planningTypeChangeRecordedHarvest": "Geregistreerde oogsten horen bij het huidige planningstype. Verwijder ze voordat je het wijzigt.",
     "clearingDateRequired": "Een meerjarig gewas heeft een einddatum teelt nodig.",
     "clearingDateOutOfRange": "Voer een eerdere einddatum teelt in.",
-    "productiveLifespanMissing": "Voer eerst de productieve levensduur van dit meerjarige gewas in.",
+    "productiveLifespanMissing": "Voer eerst de productieve levensduur van het gewas of een einddatum teelt in.",
     "harvestNeedsCropAndPlanting": "Kies eerst een gewas en een plantdatum.",
     "perennialHarvestSeasonal": "Oogstdata van meerjarige gewassen worden per seizoen vastgelegd.",
     "activeSeasonRequired": "Maak eerst een seizoen aan.",
@@ -891,6 +898,7 @@
       "area_too_large": "Oppervlakte is te groot.",
       "invalid_bed_share": "Bedaandeel moet tussen 0 en 1 (of 0% en 100%) liggen.",
       "invalid_cultivation_type": "Onbekende teeltwijze ‘{{value}}’.",
+      "invalid_planning_type": "Onbekend planningstype ‘{{value}}’.",
       "disallowed_cultivation_type": "Deze teeltwijze is niet ingeschakeld voor dit gewas.",
       "season_required": "Geen seizoen opgegeven en geen actief seizoen gekozen.",
       "invalid_season": "Seizoen ‘{{value}}’ kon niet worden herkend.",

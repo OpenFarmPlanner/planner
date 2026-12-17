@@ -98,7 +98,7 @@ DOMAINS = (
         "stratification_days_min stratification_days_max stratification_temperature_min_c "
         "stratification_temperature_max_c germination_types germination_pretreatment "
         "specific_properties plant_health pests_diseases light_requirement water_requirement "
-        "life_cycle standing_time_years estimated_canopy_diameter_m winter_hardiness "
+        "life_cycle planning_type standing_time_years estimated_canopy_diameter_m winter_hardiness "
         "harvest_method expected_yield default_harvest_unit average_harvest_piece_weight_g "
         "average_harvest_bunch_weight_g allow_deviation_delivery_weeks distance_within_row_m "
         "row_spacing_m sowing_depth_m sowing_depth_max_m seed_rate_value seed_rate_unit "
@@ -132,8 +132,9 @@ DOMAINS = (
     ).split()),
     ("planting_plan", PlantingPlan, (
         "id crop_id bed_id parcel_id site_id individual_bed individual_count individual_positions "
-        "estimated_canopy_diameter_m cultivation_type planting_date planned_propagation_start_date "
-        "planned_sowing_date harvest_date harvest_end_date clearing_date harvest_window_overrides "
+        "estimated_canopy_diameter_m cultivation_type planning_type planting_date "
+        "planned_propagation_start_date planned_sowing_date harvest_date harvest_end_date "
+        "clearing_date harvest_window_overrides "
         "harvest_occurrence_actuals harvest_date_is_explicit harvest_end_date_is_explicit "
         "actual_propagation_start_date actual_sowing_date actual_transplanting_date "
         "actual_harvest_start_date recorded_harvest_end_date quantity area_usage_sqm row_count "

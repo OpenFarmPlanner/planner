@@ -103,6 +103,8 @@ export function publicCropToCropFormData(crop: PublicCrop): Crop {
     light_requirement: crop.light_requirement ?? '',
     water_requirement: crop.water_requirement ?? '',
     life_cycle: crop.life_cycle ?? '',
+    // The library form edits the recommendation in the draft's planning_type (#2395).
+    planning_type: crop.recommended_planning_type ?? '',
     standing_time_years: crop.standing_time_years ?? null,
     winter_hardiness: crop.winter_hardiness ?? '',
     harvest_method: crop.harvest_method ?? '',
@@ -199,6 +201,7 @@ export function buildPublicCropUpdatePayload(
     light_requirement: draft.light_requirement ?? '',
     water_requirement: draft.water_requirement ?? '',
     life_cycle: draft.life_cycle ?? '',
+    recommended_planning_type: draft.planning_type ?? '',
     standing_time_years: draft.standing_time_years ?? null,
     winter_hardiness: draft.winter_hardiness ?? '',
     harvest_method: normalizeHarvestMethod(draft.harvest_method),

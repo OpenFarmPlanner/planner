@@ -259,6 +259,7 @@
     "harvest_end_date": "Fin de récolte",
     "quantity": "Plants",
     "cultivation_type": "Mode de culture",
+    "planning_type": "Type de planification",
     "crop": "Culture",
     "bed": "Planche",
     "field": "Parcelle",
