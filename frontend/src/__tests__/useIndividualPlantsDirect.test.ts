@@ -252,6 +252,20 @@ describe('useIndividualPlants direct placement (#2716)', () => {
     expect(writeMock).toHaveBeenCalledTimes(1);
   });
 
+  it('drops a plant a blocked write rejects instead of resending it', async () => {
+    fakeBackend();
+    const blocked = new AxiosError('blocked', 'ERR_BAD_REQUEST', undefined, undefined, {
+      status: 409, data: { assessment: { blockers: [] } }, statusText: 'Conflict', headers: {}, config: {} as never,
+    });
+    writeMock.mockRejectedValueOnce(blocked);
+    const { result } = await startDirect();
+    act(() => result.current.addStem(point(1)));
+    await waitFor(() => expect(result.current.blockedMove).not.toBeNull());
+    await waitFor(() => expect(result.current.editor.draft?.stems).toHaveLength(0));
+    await new Promise(resolve => setTimeout(resolve, 50));
+    expect(writeMock).toHaveBeenCalledTimes(1);
+  });
+
   it('writes nothing for a cancelled draft', async () => {
     fakeBackend();
     const { result } = await startDirect();

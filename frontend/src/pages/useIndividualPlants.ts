@@ -454,9 +454,15 @@ export function useIndividualPlants(
   });
   const provideScene = useEventCallback((scene: GraphicPlacementScene | undefined) => { directScene.current = scene; });
 
-  const failDirect = (error: unknown, requestId: string) => {
+  const failDirect = (error: unknown, requestId: string, rejected: readonly string[] = []) => {
     if (blockedFailure(error)) {
-      update({ saving: false });
+      // The dialog names the blocker; the rejected plants are dropped so the effect does not resend them forever.
+      update(value => ({
+        saving: false,
+        ...(value.draft?.requestId === requestId && {
+          draft: { ...value.draft, stems: value.draft.stems.filter(stem => !rejected.includes(stem.key)) },
+        }),
+      }));
       return;
     }
     const failure = saveError(error);
@@ -545,7 +551,7 @@ export function useIndividualPlants(
       });
       onDirectWriteRef.current?.(placement.undo_batch_id ?? null);
     } catch (error) {
-      if (scopeGeneration.current === generation) failDirect(error, draft.requestId);
+      if (scopeGeneration.current === generation) failDirect(error, draft.requestId, written.map(stem => stem.key));
     } finally {
       saving.current = false;
     }
