@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import http.client
 import json
 import os
 import subprocess
@@ -655,7 +656,7 @@ class UnshippedTests(unittest.TestCase):
                 return answer
             return fetch
 
-        for answer in (OSError('timeout'), b'<html>', b'{"version": "latest"}', b'[]', b'{}',
+        for answer in (OSError('timeout'), http.client.IncompleteRead(b'{"ver'), b'<html>', b'{"version": "latest"}', b'[]', b'{}',
                        b'{"version":"1.0.0"}' + b' ' * 5000):
             with self.subTest(answer=answer):
                 with self.assertRaisesRegex(notes.ReleaseNotesError, '--base'):

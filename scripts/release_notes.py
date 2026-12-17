@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import http.client
 import json
 import os
 import re
@@ -612,7 +613,7 @@ def production_version(url: str, fetch: Callable[[str], bytes]) -> str:
     """The application version production reports; any doubt stops the command."""
     try:
         raw = fetch(url)
-    except (OSError, ValueError) as error:
+    except (OSError, ValueError, http.client.HTTPException) as error:
         raise ReleaseNotesError([f'Cannot read the production version from {url} ({error}). Pass the live '
                                  'release tag explicitly with --base (for example --base v1.348.0).']) from error
     try:
