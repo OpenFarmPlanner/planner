@@ -49,16 +49,22 @@ export function createMuiDataGridKeyboardCellsMock(options: { renderCellFields?:
     onProcessRowUpdateError?: (error: unknown) => void;
     onRowEditStop?: (params: { id: string | number; reason: string }, event: { defaultMuiPrevented: boolean }) => void;
     rowModesModel?: Record<string | number, { mode: string; fieldToFocus?: string }>;
+    columnVisibilityModel?: Record<string, boolean>;
   }) => {
     const {
       apiRef,
       rows,
-      columns,
+      columnVisibilityModel,
       onCellClick,
       onCellKeyDown,
       onRowSelectionModelChange,
       rowModesModel,
     } = props;
+    // Like MUI, hidden columns render no cells and leave the keyboard order.
+    const columns = React.useMemo(
+      () => props.columns.filter((column) => columnVisibilityModel?.[column.field] !== false),
+      [props.columns, columnVisibilityModel],
+    );
     const [focusedCell, setFocusedCell] = React.useState<CellLocation | null>(null);
     const cellRefs = React.useRef(new Map<string, HTMLDivElement>());
     const appliedFocusRef = React.useRef<string | null>(null);

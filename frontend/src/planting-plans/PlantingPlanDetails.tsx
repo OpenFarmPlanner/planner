@@ -53,6 +53,7 @@ import { PreviousSeasonReference } from './PreviousSeasonReference';
 import { PlantingPlanTasks } from './PlantingPlanTasks';
 import { PlacedPlanRows } from './PlacedPlanRows';
 import { PlantingPlanRows } from './PlantingPlanRows';
+import { isPerennialPlan, planPlanningType } from '../crops/planningType';
 
 interface PlantingPlanDetailsProps {
   planId: number | null;
@@ -148,7 +149,7 @@ export function PlantingPlanDetails({ planId, sourceSeasonId, onBack, onChanged,
       // A historical annual opened by a direct link still defaults to its own season.
       const useOrigin = selectedRecordSeasonId === undefined && data.season != null && (
         requestedSeason === undefined || (
-          data.season !== requestedSeason && !data.carried_over && data.crop_life_cycle !== 'perennial'
+          data.season !== requestedSeason && !data.carried_over && !isPerennialPlan(data)
         )
       );
       const recordSeasonId = useOrigin ? data.season! : requestedSeason;
@@ -259,6 +260,7 @@ export function PlantingPlanDetails({ planId, sourceSeasonId, onBack, onChanged,
     { label: t('columns.areaM2'), value: area == null ? '' : formatLocalizedNumber(Number(area), locale) },
     { label: t('details.bedArea'), value: loadedPlan.bed_area_sqm == null ? '' : formatLocalizedNumber(loadedPlan.bed_area_sqm, locale) },
     { label: t('columns.cultivationType'), value: cultivationLabel },
+    { label: t('columns.planningType'), value: t(`planningTypes.${planPlanningType(loadedPlan)}`) },
   ].filter(row => row.value) : [];
 
   const saveNotes = async () => {
@@ -523,7 +525,7 @@ export function PlantingPlanDetails({ planId, sourceSeasonId, onBack, onChanged,
                         onChanged();
                       }}>
                       {index === 0 && harvestDatesEditable && loadedPlan.crop && loadedPlan.planting_date
-                        && loadedPlan.crop_life_cycle !== 'perennial' ? (
+                        && !isPerennialPlan(loadedPlan) ? (
                           <PlannedHarvestDates plan={loadedPlan} sourceSeasonId={editableOrigin}
                             onDirtyChange={setPlannedHarvestDirty} onSaved={updated => {
                             setResult(current => current && 'plan' in current

@@ -10,6 +10,8 @@ Uma série define que cultura cresce em que canteiro e quando. Planeia em três 
 
 Com o botão direito, duplica uma série, por exemplo para uma sementeira escalonada. O campo de pesquisa e **Filtrar** voltam a encontrar registos individuais.
 
+Cada série tem o seu próprio **Tipo de planeamento**, inicialmente o da sua cultura. A coluna **Tipo de planeamento** é apresentada através de **Colunas** para o alterar ou filtrar; no telemóvel, é escolhido no formulário da série. Só pode ser alterado na época em que a série foi criada e enquanto não houver colheitas registadas.
+
 ## Datas
 
 - A data de sementeira e a data de transplantação estão ligadas: ao alterar uma, a outra acompanha.

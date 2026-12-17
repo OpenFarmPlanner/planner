@@ -875,9 +875,9 @@ describe('CropDetail Component', () => {
     expect(screen.queryByRole('heading', { name: translations.crops.germination.title })).not.toBeInTheDocument();
   });
 
-  it('puts the inherited perennial life cycle and standing time in general details before timing', () => {
+  it('puts the inherited life cycle, planning type and standing time in general details before timing', () => {
     renderCropDetail(<CropDetail crops={[
-      { id: 40, name: 'Apple', crop_species: 9, life_cycle: 'perennial', standing_time_years: 20,
+      { id: 40, name: 'Apple', crop_species: 9, life_cycle: 'perennial', planning_type: 'perennial', standing_time_years: 20,
         annual_harvest_window: '09-01/10-15', winter_hardiness: 'hardy' },
       { id: 41, name: 'Apple', variety: 'Gala', crop_species: 9 },
     ]} selectedCropId={41} onCropSelect={vi.fn()} />);
@@ -887,7 +887,10 @@ describe('CropDetail Component', () => {
     const lifeCycle = within(general).getByText(translations.crops.siteHealth.fields.life_cycle);
     const standing = within(general).getByText(translations.crops.siteHealth.fields.standing_time_years);
     expect(lifeCycle.compareDocumentPosition(standing) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const planningType = within(general).getByText(translations.crops.siteHealth.fields.planning_type);
+    expect(lifeCycle.compareDocumentPosition(planningType) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(general).toHaveTextContent('Mehrjährig');
+    expect(general).toHaveTextContent('Dauerkultur');
     expect(general).toHaveTextContent('20');
     expect(standing.compareDocumentPosition(screen.getByText(translations.crops.annualHarvest.window))
       & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();

@@ -247,6 +247,9 @@ export function formatHistoryChangeValue(
     if (field === 'water_requirement' || field === 'life_cycle' || field === 'winter_hardiness') {
       return formatSiteHealthValue(field, value, t);
     }
+    if (field === 'planning_type' || field === 'recommended_planning_type') {
+      return formatSiteHealthValue('planning_type', value, t);
+    }
     if (field === 'default_harvest_unit' && HARVEST_UNITS.some(unit => unit === value)) {
       return t(`form.harvestUnits.${value}`);
     }

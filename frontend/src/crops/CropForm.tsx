@@ -16,7 +16,9 @@ import { SpecificPropertiesSection } from './sections/SpecificPropertiesSection'
  */
 
 import { GerminationSection } from './sections/GerminationSection';
-import { LifeCycleFields } from './sections/LifeCycleFields';
+import { LifeCycleFields, type PlanningTypeFieldMode } from './sections/LifeCycleFields';
+import { effectiveCropPlanningType } from './planningType';
+import { isPlanningType, type PlanningType } from './siteHealth';
 import { SiteHealthSection } from './sections/SiteHealthSection';
 import { PlantHealthField } from './sections/PlantHealthField';
 import { collectLocalPlantHealth, mergeOfficialPlantHealth } from './plantHealth';
@@ -441,8 +443,13 @@ export function CropForm({
     )
     : undefined;
   const lifecycleParent = !isProjectForm || isSpeciesLinkedVariety ? selectedSpeciesCrop : null;
-  const inheritedLifeCycle = lifecycleParent?.life_cycle;
   const inheritedStandingTime = lifecycleParent?.standing_time_years;
+  // The Kultur's effective default, or the general library entry's recommendation (#2395).
+  const inheritedPlanningType: PlanningType | null = isSpeciesLinkedVariety
+    ? effectiveCropPlanningType(lifecycleParent)
+    : isPlanningType(lifecycleParent?.planning_type) ? lifecycleParent.planning_type : null;
+  const planningTypeMode: PlanningTypeFieldMode = !isProjectForm
+    ? 'recommendation' : isSpeciesLinkedVariety ? 'inherit' : 'default';
   const getFieldHighlightSx: GetVarietyFieldHighlightSx = useCallback((fields) => {
     if (!selectedSpeciesCrop) {
       return undefined;
@@ -635,18 +642,19 @@ export function CropForm({
       setIsValid(true);
       return true;
     }
-    const lifeCycle = draft.life_cycle || inheritedLifeCycle;
-    const result = validateCrop({ ...draft, life_cycle: lifeCycle }, t, mode, requireVariety, seedRateUnitConstraints);
+    const planningType = (isPlanningType(draft.planning_type) ? draft.planning_type : inheritedPlanningType) ?? '';
+    const result = validateCrop({ ...draft, planning_type: planningType }, t, mode, requireVariety, seedRateUnitConstraints);
     const canopy = draft.estimated_canopy_diameter_m;
     if (canopy != null && !(Number(canopy) >= 0.01 && Number(canopy) <= 99999.99)) {
       result.errors.estimated_canopy_diameter_m = t('fields:individualPlants.canopyInvalid');
       result.isValid = false;
     }
     const standingTime = draft.standing_time_years ?? inheritedStandingTime;
-    const previousCycle = crop?.effective_values?.life_cycle ?? crop?.life_cycle;
+    const previousPlanningType = crop?.effective_planning_type
+      ?? crop?.effective_values?.planning_type ?? crop?.planning_type;
     const previousStandingTime = crop?.effective_values?.standing_time_years ?? crop?.standing_time_years;
-    const lifecycleChanged = !crop || lifeCycle !== previousCycle || standingTime !== previousStandingTime;
-    if (lifeCycle === 'perennial' && (
+    const lifecycleChanged = !crop || planningType !== previousPlanningType || standingTime !== previousStandingTime;
+    if (planningType === 'perennial' && (
       standingTime != null ? !Number.isInteger(standingTime) || standingTime < 1
         : mode === 'submit' && lifecycleChanged
     )) {
@@ -656,7 +664,7 @@ export function CropForm({
     setErrors(result.errors);
     setIsValid(result.isValid);
     return result.isValid;
-  }, [crop, hasSubmitted, inheritedLifeCycle, inheritedStandingTime, requireVariety, seedRateUnitConstraints, showSupplierDataSection, t]);
+  }, [crop, hasSubmitted, inheritedPlanningType, inheritedStandingTime, requireVariety, seedRateUnitConstraints, showSupplierDataSection, t]);
 
   useEffect(() => {
     if (!isProjectForm) {
@@ -769,8 +777,8 @@ export function CropForm({
   const handleChange = <K extends keyof Crop>(name: K, value: Crop[K]) => {
     setFormData((prev) => {
       const updated = { ...prev, [name]: value };
-      if (name === 'life_cycle' && (updated.life_cycle || inheritedLifeCycle) !== 'perennial') {
-        // Hidden perennial fields retain their saved values when the life cycle changes.
+      if (name === 'planning_type' && (updated.planning_type || inheritedPlanningType) !== 'perennial') {
+        // Hidden perennial fields retain their saved values when the planning type changes.
         updated.annual_harvest_window = crop?.annual_harvest_window ?? '';
         updated.first_harvest_delay_years = crop?.first_harvest_delay_years ?? null;
       }
@@ -1405,7 +1413,7 @@ export function CropForm({
     getFieldHighlightSx,
     getFieldPinProps,
   };
-  const isPerennial = (formData.life_cycle || inheritedLifeCycle) === 'perennial';
+  const isPerennial = (formData.planning_type || inheritedPlanningType) === 'perennial';
   const cancelAction = (
     <Button variant="outlined" onClick={requestClose} disabled={isSaving}
       sx={isPhoneOfferEditor ? phoneOfferActionSx : undefined}>
@@ -1645,7 +1653,8 @@ export function CropForm({
                 seed demand, germination, site and health,
                 companion planting, display colour, notes. */}
             <Divider aria-hidden />
-            <LifeCycleFields {...sectionProps} isPerennial={isPerennial} inheritedStandingTime={inheritedStandingTime} />
+            <LifeCycleFields {...sectionProps} isPerennial={isPerennial} inheritedStandingTime={inheritedStandingTime}
+              planningTypeMode={planningTypeMode} inheritedPlanningType={inheritedPlanningType} />
             <TimingSection {...sectionProps} isPerennial={isPerennial} language={i18n?.resolvedLanguage ?? i18n?.language} />
             {isProjectForm ? (
               <TimingWindowsSection

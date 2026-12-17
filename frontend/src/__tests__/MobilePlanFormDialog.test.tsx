@@ -98,6 +98,11 @@ function renderDialog(
           { value: "direct_sowing", label: "Direktsaat", shortLabel: "Direktsaat" },
           { value: "purchased_transplant", label: "Pflanzung mit gekauften Pflanzen", shortLabel: "Pfl. Zukauf" },
         ]}
+        planningTypeOptions={[
+          { value: "single_cycle", label: "Satzkultur" },
+          { value: "perennial", label: "Dauerkultur" },
+        ]}
+        getCropPlanningType={(cropId) => (cropId === "2" ? "perennial" : cropId ? "single_cycle" : "")}
         numberLocale="de-DE"
         getPlantsPerSqm={options.getPlantsPerSqm ?? (() => null)}
         plantsFromRows={options.plantsFromRows}
@@ -149,6 +154,22 @@ describe("MobilePlanFormDialog", () => {
       .toHaveAttribute("aria-disabled", "true");
     await user.click(screen.getByRole("option", { name: "Parzelle | Beet" }));
     expect(bed).toHaveTextContent(/^Parzelle \| Beet$/);
+  });
+
+  it("shows the crop's planning type until one is chosen and resets it with another crop", async () => {
+    const user = userEvent.setup();
+    renderDialog();
+
+    const planningType = screen.getByRole("combobox", { name: "Planungsart" });
+    expect(planningType).toHaveTextContent("Satzkultur");
+    await user.click(planningType);
+    await user.click(screen.getByRole("option", { name: "Dauerkultur" }));
+    expect(planningType).toHaveTextContent("Dauerkultur");
+
+    const crop = screen.getAllByRole("combobox").find((select) => select.textContent === "Tomate (Moneymaker)");
+    await user.click(crop!);
+    await user.click(screen.getByRole("option", { name: "Karotte" }));
+    expect(planningType).toHaveTextContent("Satzkultur");
   });
 
   it("keeps the count of a plan with explicit rows out of the area link", () => {

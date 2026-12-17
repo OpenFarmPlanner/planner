@@ -1,6 +1,7 @@
 import type { Bed, BedLayoutEntry, Crop, Field, PlantingPlan, StemCoordinates } from '../api/types';
 import { getBulkBedPreviewContext } from '../components/hierarchy/utils/bulkBedPreview';
 import { getEffectiveCropValue } from '../crops/varietyValueSource';
+import { effectiveCropPlanningType } from '../crops/planningType';
 import { addUtcDays, formatIsoDate, parseIsoDate } from '../utils/isoDate';
 import { parcelMeters, planPlacementParent, roundMeters, type PlacementParent } from './individualPlantGeometry';
 import { individualCropDefaults } from './plantingPlansUtils';
@@ -114,7 +115,7 @@ export function individualPlacementPeriod(
   if (existing) return savedPeriod(existing);
   const start = parseIsoDate(date);
   if (!start) return null;
-  if (getEffectiveCropValue(crop, 'life_cycle') === 'perennial') {
+  if (effectiveCropPlanningType(crop) === 'perennial') {
     const end = new Date(start);
     const years = Number(getEffectiveCropValue(crop, 'standing_time_years'));
     if (Number.isFinite(years) && years > 0) {

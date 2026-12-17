@@ -257,6 +257,7 @@
     "harvest_end_date": "Harvest end",
     "quantity": "Plants",
     "cultivation_type": "Cultivation type",
+    "planning_type": "Planning type",
     "crop": "Crop",
     "bed": "Bed",
     "field": "Plot",

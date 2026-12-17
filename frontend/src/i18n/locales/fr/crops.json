@@ -3108,12 +3108,15 @@
   },
   "siteHealth": {
     "inheritedLight": "Héritée de la culture ({{value}})",
+    "inheritedPlanningType": "Hérité de la culture ({{value}})",
     "title": "Exposition et santé des plantes",
     "pestsPlaceholder": "p. ex. mouche de la carotte : couvrir d'un filet anti-insectes",
     "fields": {
       "light_requirement": "Exposition adaptée",
       "water_requirement": "Besoin en eau",
       "life_cycle": "Cycle de vie",
+      "planning_type": "Type de planification",
+      "recommended_planning_type": "Type de planification recommandé",
       "winter_hardiness": "Rusticité",
       "pests_diseases": "Ravageurs et maladies",
       "standing_time_years": "Durée productive (années)"
@@ -3134,17 +3137,18 @@
         "biennial": "Bisannuelle",
         "perennial": "Vivace"
       },
+      "planning_type": {
+        "single_cycle": "Culture à cycle unique",
+        "perennial": "Culture permanente"
+      },
       "winter_hardiness": {
         "hardy": "Rustique",
         "with_protection": "Rustique avec protection hivernale",
         "not_hardy": "Non rustique"
       }
     },
-    "legacyLifeCycleOption": "{{value}} (valeur existante)",
-    "legacyLifeCycleHint": "Cette valeur enregistrée est conservée tant que vous ne choisissez pas un autre cycle de vie.",
     "standingTimeHelp": "Détermine la date de fin de culture proposée.",
-    "standingTimeRequired": "Saisissez un nombre entier supérieur ou égal à 1.",
-    "individualPlantLifecycleConflict": "Les cultures associées à des plans de plantes individuelles doivent rester vivaces."
+    "standingTimeRequired": "Saisissez un nombre entier supérieur ou égal à 1."
   },
   "taskTemplates": {
     "title": "Modèles de tâches",

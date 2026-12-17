@@ -30,6 +30,7 @@ const enumFields = [
   'seed_type',
   'water_requirement',
   'life_cycle',
+  'planning_type',
   'winter_hardiness',
   'nutrient_demand',
   'harvest_method',

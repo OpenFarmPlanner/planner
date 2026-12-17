@@ -3108,12 +3108,15 @@
   },
   "siteHealth": {
     "inheritedLight": "Heredada del cultivo ({{value}})",
+    "inheritedPlanningType": "Heredado del cultivo ({{value}})",
     "title": "Ubicación y sanidad vegetal",
     "pestsPlaceholder": "p. ej. mosca de la zanahoria: cubrir con malla antiinsectos",
     "fields": {
       "light_requirement": "Exposición solar adecuada",
       "water_requirement": "Necesidad de agua",
       "life_cycle": "Ciclo de vida",
+      "planning_type": "Tipo de planificación",
+      "recommended_planning_type": "Tipo de planificación recomendado",
       "winter_hardiness": "Resistencia al frío",
       "pests_diseases": "Plagas y enfermedades",
       "standing_time_years": "Vida útil del cultivo (años)"
@@ -3134,17 +3137,18 @@
         "biennial": "Bienal",
         "perennial": "Perenne"
       },
+      "planning_type": {
+        "single_cycle": "Cultivo de ciclo único",
+        "perennial": "Cultivo permanente"
+      },
       "winter_hardiness": {
         "hardy": "Resistente",
         "with_protection": "Resistente con protección invernal",
         "not_hardy": "No resistente"
       }
     },
-    "legacyLifeCycleOption": "{{value}} (valor existente)",
-    "legacyLifeCycleHint": "Este valor guardado se conserva hasta que elijas otro ciclo de vida.",
     "standingTimeHelp": "Determina la fecha de fin del cultivo sugerida.",
-    "standingTimeRequired": "Introduce un número entero igual o superior a 1.",
-    "individualPlantLifecycleConflict": "Los cultivos con planes de plantas individuales deben seguir siendo perennes."
+    "standingTimeRequired": "Introduce un número entero igual o superior a 1."
   },
   "taskTemplates": {
     "title": "Plantillas de tareas",

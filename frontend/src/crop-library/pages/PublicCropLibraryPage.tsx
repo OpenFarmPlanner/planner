@@ -13,7 +13,7 @@ import { loadRetryAlertSx } from '../../components/loadRetryStyles';
 import LoadRetryButton from '../../components/LoadRetryButton';
 import { CropGerminationDetails } from '../../crops/CropGerminationDetails';
 import { getGerminationDetailRows } from '../../crops/germination';
-import { SITE_HEALTH_FIELDS, formatSiteHealthValue, lifeCycleDetailFields } from '../../crops/siteHealth';
+import { SITE_HEALTH_FIELDS, formatSiteHealthValue, publicLifeCycleDetailFields } from '../../crops/siteHealth';
 import { PlantHealthChips } from '../../crops/PlantHealthChips';
 import { CropSearchFilterButton, CropSearchToolbar } from '../../crops/CropSearchToolbar';
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type UIEvent } from 'react';
@@ -703,8 +703,10 @@ export default function PublicCropLibraryPage() {
     getPublicFieldValue('botanical_name', selectedCrop?.botanical_name),
     selectedCrop?.crop_species_scientific_name,
   );
-  const publicLifeCycle = getPublicFieldValue('life_cycle', selectedCrop?.life_cycle);
-  const publicLifeCycleRows = selectedCrop ? lifeCycleDetailFields(publicLifeCycle)
+  const publicPlanningType = getPublicFieldValue(
+    'recommended_planning_type', selectedCrop?.recommended_planning_type,
+  );
+  const publicLifeCycleRows = selectedCrop ? publicLifeCycleDetailFields(publicPlanningType)
     .map(field => ({ field, value: getPublicFieldValue(field, selectedCrop[field]) }))
     .filter(row => hasDetailValue(row.value)) : [];
   const sowingDepth = getPublicFieldValue('sowing_depth_m', selectedCrop?.sowing_depth_m);
@@ -2409,7 +2411,7 @@ export default function PublicCropLibraryPage() {
                                 cultivationTypes={publicActiveCultivationTypes}
                                 cultivationSource={getPublicFieldSource('cultivation_types') ?? getPublicFieldSource('cultivation_type')}
                                 cultivationCaption={renderFieldProvenance('cultivation_types')}
-                                isPerennial={publicLifeCycle === 'perennial'}
+                                isPerennial={publicPlanningType === 'perennial'}
                                 annualWindow={getPublicFieldValue('annual_harvest_window', selectedCrop.annual_harvest_window)}
                                 delay={getPublicFieldValue('first_harvest_delay_years', selectedCrop.first_harvest_delay_years)}
                                 value={field => getPublicFieldValue(field, selectedCrop[field])}

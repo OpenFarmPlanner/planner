@@ -23,6 +23,7 @@ Planning uses a crop's good and bad neighbours to check companion planting on th
 
 ## Perennial crops
 
+- The **Planning type** decides how new planting plans of a crop are planned: as a **Single-cycle crop** or as a **Perennial planting** that stays on the bed for several years. The **Life cycle** (annual, biennial, perennial) is botanical information only. If you change the planning type, existing planting plans keep their own. The crop library can give a **Recommended planning type**; it is the starting value when you import the crop.
 - If a harvest window ends before it starts, it continues into the following year.
 - The **first-harvest delay** counts from planting. Zero or a blank field allows harvest from the planting date.
 - Plan trees and shrubs as individual plants in the [Graphic](manual:graphic).

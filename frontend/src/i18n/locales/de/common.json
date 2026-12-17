@@ -257,6 +257,7 @@
     "harvest_end_date": "Ernteende",
     "quantity": "Pflanzen",
     "cultivation_type": "Anbauart",
+    "planning_type": "Planungsart",
     "crop": "Kultur",
     "bed": "Beet",
     "field": "Parzelle",

@@ -48,6 +48,8 @@ export const HISTORY_FIELD_LABEL_KEYS: Record<string, string> = {
   light_requirement: 'siteHealth.fields.light_requirement',
   water_requirement: 'siteHealth.fields.water_requirement',
   life_cycle: 'siteHealth.fields.life_cycle',
+  planning_type: 'siteHealth.fields.planning_type',
+  recommended_planning_type: 'siteHealth.fields.recommended_planning_type',
   standing_time_years: 'siteHealth.fields.standing_time_years',
   winter_hardiness: 'siteHealth.fields.winter_hardiness',
   harvest_method: 'form.yieldUnit',

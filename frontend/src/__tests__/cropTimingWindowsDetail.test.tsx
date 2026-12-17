@@ -97,7 +97,11 @@ describe('CropTimingWindowsDetail', () => {
     expect(within(lane).getByText('Ernte')).toBeVisible();
     expect(screen.queryByTestId('timing-window-lane-computed-harvest')).toBeNull();
 
+    // The botanical life cycle alone does not make it a perennial planting (#2395).
     rerender(<CropTimingWindowsDetail crop={{ ...crop, life_cycle: 'perennial' }} isVarietyView={false} />);
+    expect(screen.getByTestId('timing-window-lane-harvest')).toBeVisible();
+
+    rerender(<CropTimingWindowsDetail crop={{ ...crop, life_cycle: 'perennial', planning_type: 'perennial' }} isVarietyView={false} />);
     expect(screen.queryByTestId('timing-window-lane-harvest')).toBeNull();
   });
 

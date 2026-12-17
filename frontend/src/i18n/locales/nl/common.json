@@ -257,6 +257,7 @@
     "harvest_end_date": "Einde oogst",
     "quantity": "Planten",
     "cultivation_type": "Teeltwijze",
+    "planning_type": "Planningstype",
     "crop": "Gewas",
     "bed": "Bed",
     "field": "Perceel",

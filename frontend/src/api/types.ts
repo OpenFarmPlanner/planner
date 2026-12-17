@@ -2,7 +2,9 @@ import type { SupportedLanguage } from '../i18n/languages';
 import type { SpecificProperties } from '../crops/specificProperties';
 export type GerminationTemperatureRequirement = '' | 'none' | 'cold_stratification' | 'frost_treatment';
 export type GerminationLightRequirement = '' | 'none' | 'light' | 'dark';
-import type { LifeCycle, LightRequirement, WaterRequirement, WinterHardiness } from '../crops/siteHealth';
+import type {
+  LifeCycle, LightRequirement, PlanningType, WaterRequirement, WinterHardiness,
+} from '../crops/siteHealth';
 export type GerminationType = 'cold' | 'frost' | 'light' | 'dark';
 
 export interface PlantHealthSelection {
@@ -271,6 +273,10 @@ export interface Crop {
   light_requirement?: LightRequirement | LightRequirement[] | '';
   water_requirement?: WaterRequirement | '';
   life_cycle?: LifeCycle | '';
+  /** Default planning type of new plans; blank on a variety inherits (#2395). */
+  planning_type?: PlanningType | '';
+  /** Read-only resolved default: own, else the Kultur's, else single-cycle. */
+  effective_planning_type?: PlanningType;
   standing_time_years?: number | null;
   estimated_canopy_diameter_m?: number | string | null;
   default_harvest_unit?: HarvestUnit | '';
@@ -404,6 +410,7 @@ export type CropInheritableField =
   | 'light_requirement'
   | 'water_requirement'
   | 'life_cycle'
+  | 'planning_type'
   | 'standing_time_years'
   | 'default_harvest_unit'
   | 'average_harvest_piece_weight_g'
@@ -545,6 +552,8 @@ export interface PublicCrop {
   light_requirement?: LightRequirement | LightRequirement[] | '';
   water_requirement?: WaterRequirement | '';
   life_cycle?: LifeCycle | '';
+  /** Optional library recommendation; blank on a variety uses its general entry's (#2395). */
+  recommended_planning_type?: PlanningType | '';
   standing_time_years?: number | null;
   average_harvest_piece_weight_g?: number | string | null;
   average_harvest_bunch_weight_g?: number | string | null;
@@ -2530,6 +2539,8 @@ export interface PlantingPlanImportRowInput {
   variety?: string | null;
   crop_id?: number | null;
   cultivation_type?: string | null;
+  /** Canonical code (`single_cycle`, `perennial`); blank takes the crop's default (#2395). */
+  planning_type?: string | null;
   planned_planting_date?: string | null;
   planned_harvest_start?: string | null;
   planned_harvest_end?: string | null;
@@ -2984,6 +2995,8 @@ export interface PlantingPlan extends PlantingPlanActualDates {
   // draft as long as at least one of crop/bed is chosen.
   crop: number | null;
   cultivation_type?: PlanCultivationType | '';
+  /** Stored per plan; omitted on create, the crop's default applies (#2395). */
+  planning_type?: PlanningType;
   crop_name?: string | null;
   crop_display_name?: string | null;
   crop_display_language_code?: string | null;
@@ -2992,7 +3005,10 @@ export interface PlantingPlan extends PlantingPlanActualDates {
   crop_propagation_duration_days?: number | null;
   crop_cultivation_type?: CultivationType | '' | null;
   crop_cultivation_types?: CultivationType[] | null;
+  /** @deprecated Mirrors the plan type for older clients; read `planning_type`. */
   crop_life_cycle?: LifeCycle | '';
+  /** The crop's effective default planning type (#2395). */
+  crop_planning_type?: PlanningType;
   crop_standing_time_years?: number | null;
   actual_harvest?: PlanActualHarvest | null;
   crop_loss_count?: number;

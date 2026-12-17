@@ -1033,6 +1033,15 @@ of them is `farm/services/planning_type.py`.
   lifespan unnecessary). Migration 0207 types plans whose crop was not
   perennial as single-cycle and keeps any removal date they carry.
 
+In the interface, the crop form edits the project default next to the life
+cycle and the library form the recommendation. The planting-plan table has an
+optional *Planungsart* column (hidden by default, shown through Columns,
+filterable) whose cell edits the plan's type; the mobile plan form has the
+same choice and the plan details show it. A form shows the crop's default
+until a type is chosen, and choosing another crop returns to that crop's
+default. The crop spreadsheet, the planting-plan exchange and the project
+tabular export carry the field with localized labels.
+
 Migrations 0206 (schema) and 0207 (data) backfill all three from the
 effective pre-#2395 life cycle: a plan is perennial exactly when its crop's
 effective `life_cycle` was `perennial` (own value, else the general crop's for

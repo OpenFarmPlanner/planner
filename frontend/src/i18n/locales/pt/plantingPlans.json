@@ -16,7 +16,12 @@
     "plantsCount": "Plantas (≈)",
     "bedMetres": "Metros de canteiro",
     "notes": "Notas",
-    "cultivationType": "Tipo de cultivo"
+    "cultivationType": "Tipo de cultivo",
+    "planningType": "Tipo de planeamento"
+  },
+  "planningTypes": {
+    "single_cycle": "Cultura de ciclo único",
+    "perennial": "Cultura permanente"
   },
   "labels": {
     "coupled": "associados"
@@ -110,9 +115,11 @@
     "availableArea": "Área restante disponível",
     "noAvailableArea": "Já não existe área livre neste canteiro durante o período selecionado.",
     "perennialPlantingDateRequired": "Uma cultura perene precisa de uma data de transplantação.",
+    "planningTypeOriginSeasonRequired": "Altere o tipo de planeamento na época em que a série foi criada.",
+    "planningTypeChangeRecordedHarvest": "As colheitas registadas pertencem ao tipo de planeamento atual. Remova-as antes de alterar o tipo de planeamento.",
     "clearingDateRequired": "Uma cultura perene precisa de uma data de fim da cultura.",
     "clearingDateOutOfRange": "Introduza uma data de fim da cultura anterior.",
-    "productiveLifespanMissing": "Introduza primeiro a vida útil desta cultura perene.",
+    "productiveLifespanMissing": "Introduza primeiro a vida útil da cultura ou uma data de fim da cultura.",
     "harvestNeedsCropAndPlanting": "Escolha primeiro uma cultura e uma data de transplantação.",
     "perennialHarvestSeasonal": "As datas de colheita das culturas perenes são definidas por época.",
     "activeSeasonRequired": "Crie primeiro uma época.",
@@ -925,6 +932,7 @@
       "area_too_large": "A área é demasiado grande.",
       "invalid_bed_share": "A fração do canteiro deve estar entre 0 e 1 (ou 0% e 100%).",
       "invalid_cultivation_type": "Tipo de cultivo desconhecido «{{value}}».",
+      "invalid_planning_type": "Tipo de planeamento desconhecido «{{value}}».",
       "disallowed_cultivation_type": "Este tipo de cultivo não está ativo para esta cultura.",
       "season_required": "Nenhuma época indicada e nenhuma época ativa selecionada.",
       "invalid_season": "Não foi possível reconhecer a época «{{value}}».",

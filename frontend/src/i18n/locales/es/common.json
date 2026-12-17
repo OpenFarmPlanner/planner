@@ -259,6 +259,7 @@
     "harvest_end_date": "Fin de cosecha",
     "quantity": "Plantas",
     "cultivation_type": "Tipo de cultivo",
+    "planning_type": "Tipo de planificación",
     "crop": "Cultivo",
     "bed": "Bancal",
     "field": "Parcela",

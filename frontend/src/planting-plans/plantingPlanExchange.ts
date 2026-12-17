@@ -27,6 +27,8 @@ import type { TabularCell, TabularSheet } from '../export/tabularSheet';
 import { getCropDisplayName } from '../crops/cropDisplay';
 import { buildLocalizedDownloadFilename } from '../utils/downloadFilename';
 import { parseIsoDate } from '../utils/isoDate';
+import { planPlanningType } from '../crops/planningType';
+import { PLANNING_TYPES, isPlanningType, type PlanningType } from '../crops/siteHealth';
 
 export const PLANTING_PLAN_EXPORT_FORMATS = ['ods', 'xlsx', 'csv', 'json'] as const;
 export type PlantingPlanExportFormat = (typeof PLANTING_PLAN_EXPORT_FORMATS)[number];
@@ -43,6 +45,7 @@ export type PlantingPlanCanonicalField =
   | 'crop'
   | 'variety'
   | 'cultivation_type'
+  | 'planning_type'
   | 'planned_planting_date'
   | 'planned_harvest_start'
   | 'planned_harvest_end'
@@ -63,6 +66,7 @@ export const PLANTING_PLAN_TEMPLATE_COLUMNS: readonly PlantingPlanCanonicalField
   'crop',
   'variety',
   'cultivation_type',
+  'planning_type',
   'planned_planting_date',
   'planned_harvest_start',
   'planned_harvest_end',
@@ -149,6 +153,7 @@ export function getPlantingPlanColumnHeader(t: TFunction, field: PlantingPlanCan
     case 'crop': return t('plantingPlans:import.columns.crop');
     case 'variety': return t('plantingPlans:import.columns.variety');
     case 'cultivation_type': return t('plantingPlans:columns.cultivationType');
+    case 'planning_type': return t('plantingPlans:columns.planningType');
     case 'planned_planting_date': return t('plantingPlans:import.columns.plannedPlantingDate');
     case 'planned_harvest_start': return t('plantingPlans:import.columns.plannedHarvestStart');
     case 'planned_harvest_end': return t('plantingPlans:import.columns.plannedHarvestEnd');
@@ -168,6 +173,10 @@ function cultivationTypeLabel(t: TFunction, value: PlanCultivationType | string 
   if (value === 'pre_cultivation') return t('plantingPlans:cultivationTypesLong.preCultivation');
   if (value === 'purchased_transplant') return t('plantingPlans:cultivationTypesLong.purchasedTransplant');
   return null;
+}
+
+function planningTypeLabel(t: TFunction, value: string | null | undefined): string | null {
+  return isPlanningType(value) ? t(`plantingPlans:planningTypes.${value}`) : null;
 }
 
 function resolveActualPlantingDate(plan: PlantingPlan): string | null {
@@ -204,6 +213,7 @@ export function planToExchangeRecord(
     variety: variety || null,
     crop_id: plan.crop ?? null,
     cultivation_type: plan.cultivation_type || null,
+    planning_type: planPlanningType(plan),
     planned_planting_date: plan.planting_date ?? null,
     planned_harvest_start: plan.harvest_date ?? null,
     planned_harvest_end: plan.harvest_end_date ?? null,
@@ -230,6 +240,7 @@ function recordToTabularRow(
       case 'crop': return record.crop ?? null;
       case 'variety': return record.variety ?? null;
       case 'cultivation_type': return cultivationTypeLabel(t, record.cultivation_type);
+      case 'planning_type': return planningTypeLabel(t, record.planning_type);
       case 'planned_planting_date': return parseIsoDate(record.planned_planting_date);
       case 'planned_harvest_start': return parseIsoDate(record.planned_harvest_start);
       case 'planned_harvest_end': return parseIsoDate(record.planned_harvest_end);
@@ -379,6 +390,7 @@ export function downloadPlantingPlanTemplate(
 interface LookupTables {
   headers: Map<string, PlantingPlanCanonicalField>;
   cultivationTypes: Map<string, PlanCultivationType>;
+  planningTypes: Map<string, PlanningType>;
 }
 
 const CANONICAL_HEADER_ALIASES: Record<PlantingPlanCanonicalField, readonly string[]> = {
@@ -389,6 +401,7 @@ const CANONICAL_HEADER_ALIASES: Record<PlantingPlanCanonicalField, readonly stri
   crop: ['crop', 'culture', 'kultur', 'kultur (sorte)', 'cultivo', 'coltura', 'cultura', 'gewas'],
   variety: ['variety', 'sorte', 'variété', 'variete', 'variedad', 'varietà', 'variedade', 'ras'],
   cultivation_type: ['cultivation_type', 'cultivation type', 'anbauart', 'mode de culture', 'tipo de cultivo', 'tipo di coltivazione', 'teeltwijze'],
+  planning_type: ['planning_type', 'planning type', 'planungsart'],
   planned_planting_date: [
     'planned_planting_date', 'planned planting date', 'planned sowing/planting date',
     'planting_date', 'planting date', 'pflanztermin',
@@ -443,6 +456,9 @@ async function buildLookupTables(): Promise<LookupTables> {
   await loadLanguages(languageCodes);
   const headers = new Map<string, PlantingPlanCanonicalField>();
   const cultivationTypes = new Map<string, PlanCultivationType>();
+  const planningTypes = new Map<string, PlanningType>(
+    PLANNING_TYPES.map(code => [normalizeToken(code), code]),
+  );
 
   for (const field of PLANTING_PLAN_EXPORT_COLUMNS) {
     headers.set(normalizeToken(field), field);
@@ -478,9 +494,12 @@ async function buildLookupTables(): Promise<LookupTables> {
     mapCult('plantingPlans:cultivationTypesLong.preCultivation', 'pre_cultivation');
     mapCult('plantingPlans:cultivationTypes.purchasedTransplant', 'purchased_transplant');
     mapCult('plantingPlans:cultivationTypesLong.purchasedTransplant', 'purchased_transplant');
+    for (const code of PLANNING_TYPES) {
+      planningTypes.set(normalizeToken(tLang(`plantingPlans:planningTypes.${code}`)), code);
+    }
   }
 
-  return { headers, cultivationTypes };
+  return { headers, cultivationTypes, planningTypes };
 }
 
 function excelSerialToIsoDate(serial: number): string | null {
@@ -735,6 +754,14 @@ export async function parsePlantingPlanImportFile(
           const raw = normalizeCellString(cell, isCsv).trim();
           if (raw) {
             entry.cultivation_type = lookups.cultivationTypes.get(normalizeToken(raw)) ?? raw;
+          }
+          continue;
+        }
+        if (field === 'planning_type') {
+          // The backend takes only canonical codes; an unknown label reaches it unchanged and is reported.
+          const raw = normalizeCellString(cell, isCsv).trim();
+          if (raw) {
+            entry.planning_type = lookups.planningTypes.get(normalizeToken(raw)) ?? raw;
           }
           continue;
         }
