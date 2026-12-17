@@ -2059,7 +2059,7 @@ export default function PublicCropLibraryPage() {
                   isSpeciesView={isSpeciesView}
                   storageKey="publicCropLibrary"
                   searchQuery={query}
-                  autoFocusSelected={!useCompactLibraryLayout && !isSearchInputFocused}
+                  autoFocusSelected={!useCompactLibraryLayout && !isSearchInputFocused && libraryFilterAnchorEl === null}
                   dense
                   ariaLabel={t('library.page.title')}
                   onScroll={handleCropListScroll}
