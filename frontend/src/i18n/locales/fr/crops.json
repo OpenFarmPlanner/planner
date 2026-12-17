@@ -1901,7 +1901,7 @@
         "linkedIntro": "Votre variété sera publiée sous la fiche associée de la bibliothèque.",
         "linkedSpecies": "Espèce cultivée : {{name}}",
         "linkedHint": "Associée à la fiche de votre culture dans la bibliothèque",
-        "linkExisting": "En publiant votre variété, vous associerez aussi votre culture « {{name}} » à cette fiche de la bibliothèque.",
+        "linkExisting": "Votre culture « {{name}} » sera associée à cette fiche de la bibliothèque. Vos propres valeurs sont conservées, les champs vides sont complétés.",
         "create": "Il n’existe pas encore de fiche générale pour cette espèce cultivée. Nous en créerons une à partir des données de votre culture « {{name}} » et nous y associerons votre culture.",
         "unavailable": "La fiche associée n’est pas disponible. Vérifiez l’association dans votre culture.",
         "linkedVarietiesConflict": "Vérifiez votre culture et ses variétés associées avant de modifier l’espèce cultivée.",

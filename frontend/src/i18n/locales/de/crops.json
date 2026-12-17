@@ -1853,7 +1853,7 @@
         "linkedIntro": "Deine Sorte wird unter dem verknüpften Bibliothekseintrag veröffentlicht.",
         "linkedSpecies": "Kulturart: {{name}}",
         "linkedHint": "Verknüpft mit dem Bibliothekseintrag deiner Kultur",
-        "linkExisting": "Deine Kultur „{{name}}“ wird bei der Veröffentlichung mit diesem Bibliothekseintrag verknüpft.",
+        "linkExisting": "Deine Kultur „{{name}}“ wird mit diesem Bibliothekseintrag verknüpft. Deine eigenen Werte bleiben erhalten, leere Felder werden ergänzt.",
         "create": "Für diese Kulturart gibt es noch keinen allgemeinen Eintrag. Wir legen ihn aus den Werten deiner Kultur „{{name}}“ an und verknüpfen deine Kultur damit.",
         "unavailable": "Der verknüpfte Bibliothekseintrag ist nicht verfügbar. Prüfe die Verknüpfung bei deiner Kultur.",
         "linkedVarietiesConflict": "Prüfe zuerst deine Kultur und ihre verknüpften Sorten, bevor du die Kulturart änderst.",

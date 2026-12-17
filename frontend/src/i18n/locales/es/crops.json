@@ -1901,7 +1901,7 @@
         "linkedIntro": "Tu variedad se publicará dentro de la ficha vinculada de la biblioteca.",
         "linkedSpecies": "Especie de cultivo: {{name}}",
         "linkedHint": "Vinculada a la ficha de tu cultivo en la biblioteca",
-        "linkExisting": "Al publicar tu variedad, también vincularás tu cultivo «{{name}}» con esta ficha de la biblioteca.",
+        "linkExisting": "Tu cultivo «{{name}}» se vinculará con esta ficha de la biblioteca. Tus propios valores se conservan y los campos vacíos se completan.",
         "create": "Todavía no hay una ficha general para esta especie de cultivo. La crearemos con los valores de tu cultivo «{{name}}» y vincularemos tu cultivo con ella.",
         "unavailable": "La ficha vinculada no está disponible. Revisa el vínculo en tu cultivo.",
         "linkedVarietiesConflict": "Revisa tu cultivo y sus variedades vinculadas antes de cambiar la especie de cultivo.",
