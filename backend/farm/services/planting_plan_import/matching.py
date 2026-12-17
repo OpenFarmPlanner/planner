@@ -275,7 +275,7 @@ def load_target_index(
     )
 
 
-def _season_info_from_existing(season: Season, today: date) -> ResolvedSeasonInfo:
+def season_info_from_existing(season: Season, today: date) -> ResolvedSeasonInfo:
     return ResolvedSeasonInfo(
         key=season.start_date.isoformat(),
         label=season.label,
@@ -322,11 +322,11 @@ def resolve_season(
                 code='season_required', severity='error', field='season',
                 detail='No active season is selected and the row specifies no season.',
             )
-        return _season_info_from_existing(target.active_season, target.today), None
+        return season_info_from_existing(target.active_season, target.today), None
 
     existing = target.seasons_by_label.get(normalize_token(row.season))
     if existing is not None:
-        return _season_info_from_existing(existing, target.today), None
+        return season_info_from_existing(existing, target.today), None
 
     anchor_year = _parse_season_anchor_year(row.season, target.season_pattern)
     if anchor_year is None:
@@ -337,7 +337,7 @@ def resolve_season(
         )
     start_date, end_date = compute_season_period(target.season_pattern, anchor_year)
     if start_date in target.seasons_by_start:
-        return _season_info_from_existing(target.seasons_by_start[start_date], target.today), None
+        return season_info_from_existing(target.seasons_by_start[start_date], target.today), None
     if start_date in target.deleted_season_starts:
         return None, ImportIssue(
             code='season_archived_conflict', severity='error', field='season',
