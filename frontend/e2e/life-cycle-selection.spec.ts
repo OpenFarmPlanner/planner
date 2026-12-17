@@ -6,25 +6,26 @@ for (const viewport of [
   { width: 375, height: 800 }, { width: 768, height: 900 }, { width: 1024, height: 900 },
   { width: 1440, height: 900 }, { width: 800, height: 375 },
 ]) {
-  test(`legacy life cycle survives unrelated edits at ${viewport.width}`, async ({ page, request }, testInfo) => {
+  test(`biennial life cycle is selectable and survives unrelated edits at ${viewport.width}`, async ({ page, request }, testInfo) => {
     await page.setViewportSize(viewport);
     await loginWithDeterministicProject(page, request, `life-cycle-${viewport.width}`, { loginAsAdmin: true });
     const crop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
-      name: 'Legacy life cycle crop', growth_duration_days: 60, harvest_duration_days: 14, life_cycle: 'biennial',
+      name: 'Biennial life cycle crop', growth_duration_days: 60, harvest_duration_days: 14, life_cycle: 'biennial',
     });
     await page.goto(`/app/crops?cropId=${crop.id}&action=edit`);
     const dialog = page.getByRole('dialog');
     const lifeCycle = dialog.getByRole('combobox', { name: 'Lebensdauer', exact: true });
     await expect(lifeCycle).toHaveText('Zweijährig');
+    await expect(dialog.getByRole('combobox', { name: 'Planungsart', exact: true })).toHaveText('Satzkultur');
     await lifeCycle.click();
-    await expect(page.getByRole('option', { name: 'Zweijährig (Bestandswert)', exact: true })).toBeDisabled();
+    await expect(page.getByRole('option', { name: 'Zweijährig', exact: true })).toBeEnabled();
     await expect(page.getByRole('option', { name: 'Einjährig', exact: true })).toBeEnabled();
     await expect(page.getByRole('option', { name: 'Mehrjährig', exact: true })).toBeEnabled();
     await page.keyboard.press('Escape');
     await expect(page.getByRole('listbox')).toBeHidden();
-    await dialog.getByText('Dieser vorhandene Wert bleibt erhalten, solange du keine andere Lebensdauer wählst.').scrollIntoViewIfNeeded();
+    await lifeCycle.scrollIntoViewIfNeeded();
     expect(await dialog.evaluate(element => element.scrollWidth > element.clientWidth + 1)).toBe(false);
-    await page.screenshot({ path: testInfo.outputPath(`legacy-life-cycle-${viewport.width}.png`), animations: 'disabled' });
+    await page.screenshot({ path: testInfo.outputPath(`biennial-life-cycle-${viewport.width}.png`), animations: 'disabled' });
     await dialog.getByRole('textbox', { name: de.plantHealth.notes, exact: true }).fill('Updated plant health notes');
     const save = dialog.getByRole('button', { name: 'Speichern', exact: true });
     const [saved] = await Promise.all([
@@ -47,14 +48,14 @@ for (const viewport of [
 }
 
 for (const language of [
-  { code: 'fr', label: 'Cycle de vie', value: 'Bisannuelle', hint: 'Cette valeur enregistrée est conservée tant que vous ne choisissez pas un autre cycle de vie.' },
-  { code: 'es', label: 'Ciclo de vida', value: 'Bienal', hint: 'Este valor guardado se conserva hasta que elijas otro ciclo de vida.' },
+  { code: 'fr', label: 'Cycle de vie', value: 'Bisannuelle', planningLabel: 'Type de planification', planningValue: 'Culture à cycle unique' },
+  { code: 'es', label: 'Ciclo de vida', value: 'Bienal', planningLabel: 'Tipo de planificación', planningValue: 'Cultivo de ciclo único' },
 ]) {
-  test(`legacy life cycle hint fits on a phone in ${language.code}`, async ({ page, request }, testInfo) => {
+  test(`biennial life cycle and planning type fit on a phone in ${language.code}`, async ({ page, request }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 800 });
     await loginWithDeterministicProject(page, request, `life-cycle-${language.code}`, { loginAsAdmin: true });
     const crop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
-      name: 'Legacy translated crop', growth_duration_days: 60, harvest_duration_days: 14, life_cycle: 'biennial',
+      name: 'Biennial translated crop', growth_duration_days: 60, harvest_duration_days: 14, life_cycle: 'biennial',
     });
     await apiRequest(page, 'PUT', '/auth/account/language/', { ui_language: language.code });
     await page.evaluate(code => {
@@ -65,11 +66,11 @@ for (const language of [
     await expect(page.locator('html')).toHaveAttribute('lang', language.code);
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByRole('combobox', { name: language.label, exact: true })).toHaveText(language.value);
-    const hint = dialog.getByText(language.hint, { exact: true });
-    await expect(hint).toBeVisible();
-    await hint.scrollIntoViewIfNeeded();
+    const planningType = dialog.getByRole('combobox', { name: language.planningLabel, exact: true });
+    await expect(planningType).toHaveText(language.planningValue);
+    await planningType.scrollIntoViewIfNeeded();
     expect(await dialog.evaluate(element => element.scrollWidth > element.clientWidth + 1)).toBe(false);
-    await page.screenshot({ path: testInfo.outputPath(`legacy-life-cycle-${language.code}.png`), animations: 'disabled' });
+    await page.screenshot({ path: testInfo.outputPath(`biennial-life-cycle-${language.code}.png`), animations: 'disabled' });
   });
 }
 
