@@ -91,6 +91,7 @@ export const i18nMap: Record<string, string> = {
   'plantingPlans:actions.createPlantingPlan': 'Anbauplan erstellen',
   'plantingPlans:tooltips.calculatedHarvestStartDate': 'Wird automatisch aus Pflanzdatum und Wachstumszeit der Kultur berechnet.',
   'plantingPlans:tooltips.calculatedHarvestEndDate': 'Wird automatisch aus Erntebeginn und Erntezeit der Kultur berechnet.',
+  'plantingPlans:tooltips.noPlannedPlantingDate': 'Kein geplanter Pflanztermin, daher kein geplanter Erntetermin.',
   'plantingPlans:tooltips.missingGrowthDuration': 'Nicht berechenbar, da für diese Kultur keine Wachstumszeit hinterlegt ist.',
   'plantingPlans:tooltips.missingHarvestDuration': 'Nicht berechenbar, da für diese Kultur keine Erntezeit hinterlegt ist.',
   'plantingPlans:tooltips.missingGrowthAndHarvestDuration': 'Nicht berechenbar, da für diese Kultur weder eine Wachstumszeit noch eine Erntezeit hinterlegt ist.',
