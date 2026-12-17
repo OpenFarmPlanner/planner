@@ -563,6 +563,10 @@
     "parentSummary": "Pflanzen nach Anbaufläche",
     "appendExisting": "Zum bestehenden Anbauplan hinzufügen",
     "appendNew": "Neuen Anbauplan anlegen",
+    "directChoice": {
+      "label": "Zu welchem Anbauplan?",
+      "hint": "Mehrere Anbaupläne passen. Die Pflanze wartet, bis du wählst."
+    },
     "appendPlan": "Anbauplan Nr. {{id}} · {{date}}",
     "appendPreviewFailed": "Passende Anbaupläne konnten nicht geladen werden.",
     "appendChanged": "Die passenden Anbaupläne haben sich geändert. Auswahl neu laden und prüfen.",
@@ -596,7 +600,7 @@
       "spacing": "Gib für Pflanz- und Reihenabstand mindestens 0,01 m mit höchstens zwei Dezimalstellen ein.",
       "margin": "Gib Randabstände ab 0 m mit höchstens zwei Dezimalstellen ein.",
       "count": "Gib eine positive ganze Anzahl ein.",
-      "saveSingles": "Speichere oder entferne zuerst die einzelnen Pflanzen im Entwurf.",
+      "saveSingles": "Warte, bis die gesetzten Pflanzen gespeichert sind, oder verwirf sie zuerst.",
       "layoutOutside": "Das Pflanzmuster muss innerhalb seiner Anbaufläche liegen.",
       "layoutChildArea": "Zeichne das Pflanzmuster außerhalb der untergeordneten Anbauflächen.",
       "noFit": "Mit diesen Abständen ist keine weitere Platzierung möglich.",

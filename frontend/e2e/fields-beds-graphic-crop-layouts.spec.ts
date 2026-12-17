@@ -1872,7 +1872,8 @@ test('saves a new crop footprint on release and edits its margins and spacing li
   await page.getByRole('menu', { name: 'Freie Parzelle' }).getByRole('menuitem', { name: 'Pflanzen hinzufügen' }).click();
   await chooseCrop();
   await expect(editor.getByRole('button', { name: 'Beet hinzufügen' })).toHaveCount(0);
-  await editor.getByRole('button', { name: 'Abbrechen' }).click();
+  // Cancel sits in the sidebar header until the first plant is saved (#2715, #2716).
+  await page.getByTestId('graphical-sidebar-header').getByRole('button', { name: 'Abbrechen', exact: true }).click();
   await expect(editor).toHaveCount(0);
 
   // Filling the bed with a vegetable opens its rows footprint in the crop layout editor (#2117).

@@ -40,7 +40,7 @@ import {
   individualPositionLimit, plantingPeriodsMayOverlap,
 } from './individualPlantGeneration';
 import { individualSpacingDiagnostics, individualSpacingRecommendation, positiveMetres } from './plantingSpacingDiagnostics';
-import { newGraphicPlacementInput, readyForPlacement, validIndividualCanopy, type IndividualPlantsController, type PlantingToolSettings } from './useIndividualPlants';
+import { isUnsavedStem, newGraphicPlacementInput, readyForPlacement, validIndividualCanopy, type IndividualPlantsController, type PlantingToolSettings } from './useIndividualPlants';
 import { graphicConflictMessage } from '../utils/graphicConflicts';
 import { placementParentKey, useGraphicAppendPreview } from './useGraphicAppendPreview';
 import type { usePlacementCrops } from './usePlacementCrops';
@@ -122,6 +122,7 @@ const CENTIMETRE_PRECISION = { minimumFractionDigits: 2, maximumFractionDigits: 
 export function GraphicalIndividualPlantsPanel({
   sheetRef, lesson, location, fields, beds, season, controller, cropOptions, placementContext, preview, committedHistory, historyPending,
   onKeyboardPlacement, onRefreshGeometry, onFocusParent, onPlacementSaved, onClose, tools, drawingStatus, headerTarget,
+  onDone, onCheckedWrite, onRemoveSaved,
 }: {
   /** The direct planting tools of a new placement (#2117). */
   tools?: {
@@ -159,6 +160,12 @@ export function GraphicalIndividualPlantsPanel({
   drawingStatus?: ReactNode;
   /** The docked sidebar's header slot (#2715); undefined where the sheet keeps the title and action. */
   headerTarget?: HTMLElement | null;
+  /** Done ends a direct session (#2716); its plants are saved already. */
+  onDone: () => void;
+  /** A checked write of the direct session that returned its Undo receipt, e.g. a moved plant. */
+  onCheckedWrite: (batchId: number | null) => void;
+  /** Removes a saved plant of the direct session through the confirmed removal of saved plants. */
+  onRemoveSaved: (stemId: string) => void;
 }) {
   const { t, i18n } = useTranslation(['fields', 'plantingPlans', 'common']);
   const tr = (key: string) => t(`fields:individualPlants.${key}`);
@@ -177,6 +184,9 @@ export function GraphicalIndividualPlantsPanel({
   const { editor, plans, update, updateDraft, startDraft, changeStem, addStem } = controller;
   const { draft, placing, selectedKey } = editor;
   const conflict = draft?.conflict;
+  // A direct session (#2716) saves every placement as it is placed: no Save, and plants may be placed meanwhile.
+  const direct = Boolean(draft?.direct);
+  const directSaved = direct && Object.keys(draft?.areaPlans ?? {}).length > 0;
   const saving = editor.saving || historyPending;
   const history = committedHistory ?? { canUndo: controller.canUndoStems, canRedo: controller.canRedoStems,
     onUndo: controller.undoStems, onRedo: controller.redoStems };
@@ -300,7 +310,7 @@ export function GraphicalIndividualPlantsPanel({
   }
 
   const scene = placementContext?.scene;
-  const append = useGraphicAppendPreview(validDraft && draft && creating && scene && groups.size
+  const append = useGraphicAppendPreview(validDraft && draft && creating && scene && groups.size && !direct
     ? newGraphicPlacementInput(draft, scene) : null);
   const canSave = validDraft && !invalidMetric && !saving && append.ready;
 
@@ -320,7 +330,12 @@ export function GraphicalIndividualPlantsPanel({
   const name = displayedCrop && formatCropDisplayName(displayedCrop);
   const title = tr(creating ? 'addTitle' : 'edit');
   const commitCoordinates = (point: StemCoordinates) => {
-    if (selected && !selectedGraphic) {
+    if (direct && selected && !selectedGraphic) {
+      // A saved plant of a direct session moves with a checked write, like a saved plan's plant (#2716).
+      const move = controller.translate(new Map([[selected.key, point]]),
+        { dx_m: point.x_m - selected.x_m, dy_m: point.y_m - selected.y_m }, placementContext?.scene);
+      void move?.then(onCheckedWrite);
+    } else if (selected && !selectedGraphic) {
       changeStem(selected.key, point);
     } else if (coordinatesParent && placementContext) {
       const resolution = placementContext.resolveLocal(coordinatesParent, point);
@@ -368,11 +383,21 @@ export function GraphicalIndividualPlantsPanel({
         </AppTooltip>
       </InputAdornment>
     ) } } : undefined} />;
-  // Rows and areas are saved on release (#2670): the drawing is ended with Done, not saved.
+  // Rows and areas are saved on release (#2670) and plants as they are placed (#2716): the session is ended
+  // with Done, which is Cancel until the first plant or layout is saved (#2715).
   const drawsOnRelease = creating && regularTool && !stems.length;
-  const finalization = draft && !editor.positionSave && (!controller.purePositionEdit || !validCanopy) && (
+  const quiet = drawsOnRelease || direct;
+  const closeSession = () => {
+    if (!controller.directUnsaved) onDone();
+  };
+  const directAction = directSaved
+    ? <Button variant="outlined" disabled={controller.directUnsaved || saving} onClick={closeSession}
+      sx={{ minHeight: 44 }}>{t('fields:graphical.drawing.done')}</Button>
+    : <Button disabled={saving} onClick={closeEditor} sx={{ minHeight: 44 }}>{t('common:actions.cancel')}</Button>;
+  const finalization = draft && !editor.positionSave && (direct || !controller.purePositionEdit || !validCanopy) && (
     // Nothing is drawn yet in this session: the one action is Cancel, Done follows with the first layout (#2715).
-    drawsOnRelease ? <Button onClick={closeEditor} sx={{ minHeight: 44 }}>{t('common:actions.cancel')}</Button> : <Stack direction="row" sx={{ gap: 0.5, flexWrap: 'wrap' }}>
+    direct ? directAction
+      : drawsOnRelease ? <Button onClick={closeEditor} sx={{ minHeight: 44 }}>{t('common:actions.cancel')}</Button> : <Stack direction="row" sx={{ gap: 0.5, flexWrap: 'wrap' }}>
       <Button disabled={saving} onClick={closeEditor}>{t('common:actions.cancel')}</Button>
       <Button variant="contained" disabled={!canSave || !!conflict || editor.error === 'appendChanged'}
         onClick={() => {
@@ -385,23 +410,35 @@ export function GraphicalIndividualPlantsPanel({
     </Stack>
   );
   return (
-    <GraphicalPlantingEditor label={title} title={creating ? title : name || title} individual stableActions={!drawsOnRelease} initiallyExpanded={creating}
+    <GraphicalPlantingEditor label={title} title={creating ? title : name || title} individual stableActions={!quiet} initiallyExpanded={creating}
       summaryTestId={!creating && plan ? 'individual-plants-plan' : undefined}
       target={parent ? t('fields:individualPlants.tools.target', {
         name: (tools?.drawingTarget ? containerFor(tools.drawingTarget) : container)?.name ?? location.name,
       }) : undefined}
-      status={drawsOnRelease && !(editor.error || conflict) ? drawingStatus : undefined}
-      headerTarget={drawsOnRelease ? headerTarget : undefined}
+      status={quiet && !(editor.error || conflict) ? drawingStatus : undefined}
+      headerTarget={quiet ? headerTarget : undefined}
       ref={attachPanel} collapsedFeedback={!validCount ? tr('exactCountRequired') : !validCanopy ? tr('canopyInvalid')
         : append.groups?.some(group => group.candidates.length > 1 && append.selected(group) === undefined)
-        ? t('fields:graphical.cropLayout.choosePlan') : null}
+        ? t('fields:graphical.cropLayout.choosePlan') : editor.question ? tr('directChoice.label') : null}
       count={creating && regularTool && !stems.length
         ? t('plantingPlans:rows.previewPlants', { count: tools?.previewCount ?? 0, formatted: number(tools?.previewCount ?? 0, 0) })
         : t('fields:individualPlants.count', { count: total, formatted: number(total, 0) })}
       actions={finalization || <IconButton aria-label={t('common:actions.close')} onClick={closeEditor}
         disabled={saving} sx={{ width: 44, height: 44 }}><CloseIcon /></IconButton>}
       footer={Boolean(controller.failed || cropsFailed || append.failed || editor.error || conflict || invalidMetric
-        || editor.toolNotice || placing && preview && 'error' in preview || spacingDiagnostics.length) && <Stack spacing={0.5}>
+        || editor.toolNotice || editor.question || placing && preview && 'error' in preview || spacingDiagnostics.length) && <Stack spacing={0.5}>
+        {editor.question && <TextField select required size="small" fullWidth disabled={saving}
+          label={tr('directChoice.label')} value="" data-testid="individual-plant-plan-question"
+          helperText={tr('directChoice.hint')}
+          slotProps={{ select: { MenuProps: { container: getGraphicalPortalContainer } } }}
+          onChange={event => controller.answerQuestion(event.target.value === 'new' ? null : Number(event.target.value))}>
+          {editor.question.group.candidates.map(item => <MenuItem key={item.plan} value={item.plan}>
+            {t('fields:individualPlants.appendPlan', {
+              id: number(item.plan, 0), date: draft?.date ? formatSeasonDate(draft.date, locale) : '',
+            })} · {number(item.positioned, 0)}/{number(item.total, 0)}
+          </MenuItem>)}
+          <MenuItem value="new">{tr('appendNew')}</MenuItem>
+        </TextField>}
         {controller.failed && <Alert severity="error" action={<LoadRetryButton onClick={controller.refresh} />}>{tr('loadFailed')}</Alert>}
         {cropsFailed && <Alert severity="error" action={<LoadRetryButton onClick={retryCrops} />}>{tr('cropsFailed')}</Alert>}
         {append.failed && <Alert severity="error" action={<LoadRetryButton onClick={() => {
@@ -411,11 +448,21 @@ export function GraphicalIndividualPlantsPanel({
           {tr('appendPreviewFailed')}
         </Alert>}
         {(editor.error || conflict) && (
-          <Alert severity="error" sx={conflict ? {
+          <Alert severity="error" sx={conflict || direct ? {
             display: 'grid', gridTemplateColumns: 'auto minmax(0, 1fr)',
             '& .MuiAlert-message': { overflowWrap: 'anywhere' },
             '& .MuiAlert-action': { gridColumn: 2, justifySelf: 'start', paddingTop: 0 },
-          } : undefined} action={conflict
+          } : undefined} action={direct
+            // A plant that could not be saved stays visible as not saved, with Retry and Discard (#2716).
+            ? <Stack direction="row" sx={{ gap: 0.5, flexWrap: 'wrap' }}>
+              {!conflict && <LoadRetryButton disabled={editor.saving} onClick={() => {
+                if (editor.error === 'geometryChanged') onRefreshGeometry();
+                update({ error: null });
+              }} />}
+              <Button color="inherit" size="small" disabled={editor.saving} sx={{ minHeight: 44 }}
+                onClick={controller.discardUnsaved}>{t('fields:graphical.drawing.discard')}</Button>
+            </Stack>
+            : conflict
             ? <Button color="inherit" size="small" disabled={saving} sx={{ minHeight: 44 }} onClick={() => {
                 update({ open: false, draft: null, placing: null, error: null });
                 controller.refresh();
@@ -515,7 +562,7 @@ export function GraphicalIndividualPlantsPanel({
               <ToggleButtonGroup exclusive size="small" fullWidth value={placing} aria-label={tr('tools.label')}
                 onChange={(_, value: PlantingTool | null) => update({ placing: value, toolNotice: null })}>
                 {([['add', AdsClickIcon], ['row', LinearScaleIcon], ['area', GridOnIcon]] as const).map(([tool, Icon]) => (
-                  <ToggleButton key={tool} value={tool} disabled={saving || (!canAdd && placing !== tool)}
+                  <ToggleButton key={tool} value={tool} disabled={(direct ? historyPending : saving) || (!canAdd && placing !== tool)}
                     sx={{ minHeight: 44, gap: 0.5, textTransform: 'none' }}>
                     <Icon fontSize="small" />{tr(`tools.${tool === 'add' ? 'single' : tool}`)}
                   </ToggleButton>
@@ -561,7 +608,7 @@ export function GraphicalIndividualPlantsPanel({
             </Stack>}
             {/* Placements, moves and removals share one draft history (#1780); before the first
                 step only the last placement can be taken back, as before. */}
-            {history.canUndo || history.canRedo ? (
+            {direct ? null : history.canUndo || history.canRedo ? (
               <Stack direction="row" sx={{ alignSelf: 'flex-start' }}>
                 <DraftHistoryButtons {...history} disabled={saving} />
               </Stack>
@@ -580,7 +627,7 @@ export function GraphicalIndividualPlantsPanel({
             {placing && !canAdd && validCanopy && !readyForPlacement(draft, season) && (draft.crop == null
               ? <Typography variant="body2" color="text.secondary" data-testid="placement-crop-hint">{tr('chooseCropFirst')}</Typography>
               : <Alert severity="warning">{tr('placementNeedsInputs')}</Alert>)}
-            {groups.size > 0 && <Box component="ul" aria-label={tr('parentSummary')} sx={{ my: 0, pl: 3 }}>
+            {groups.size > 0 && !direct && <Box component="ul" aria-label={tr('parentSummary')} sx={{ my: 0, pl: 3 }}>
               {(append.groups ?? [...groups.values()]).map(group => {
                 const { parent } = group;
                 const count = 'added' in group ? group.added : group.count;
@@ -633,7 +680,10 @@ export function GraphicalIndividualPlantsPanel({
                       </Button>
                       {draft && <IconButton disabled={removalDisabled}
                         color="error" aria-label={`${tr('removePosition')} · ${label}`}
-                        sx={{ width: 44, height: 44 }} onClick={() => changeStem(stem.key, null)}>
+                        sx={{ width: 44, height: 44 }} onClick={() => {
+                          if (direct && !isUnsavedStem(stem)) onRemoveSaved(stem.key);
+                          else changeStem(stem.key, null);
+                        }}>
                         <DeleteOutlineIcon fontSize="small" />
                       </IconButton>}
                     </Stack>

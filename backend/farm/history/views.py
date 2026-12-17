@@ -25,9 +25,13 @@ from farm.planning.individual_move_undo import (
     undo_individual_move,
 )
 from farm.planning.individual_placement_undo import (
+    PLACEMENT_REDO,
+    redo_individual_placement,
+    undo_individual_placement,
+)
+from farm.planning.individual_placement_undo import (
     redo_individual_move as redo_legacy_individual_move,
 )
-from farm.planning.individual_placement_undo import undo_individual_placement
 from farm.planning.individual_removal import (
     REMOVAL_REDO,
     redo_individual_removal,
@@ -329,7 +333,12 @@ def _revert_checked_or_other_batch(project, batch, *, actor_id, actor_label):
         return redo_legacy_individual_move(
             project, batch, actor_label=actor_label, actor_id=actor_id,
         )
-    if batch.context.get('_placement_undo', {}).get('source'):
+    if batch.operation_type == BatchOperation.TYPE_REVERTED and PLACEMENT_REDO in batch.context:
+        return redo_individual_placement(
+            project, batch, actor_label=actor_label, actor_id=actor_id,
+        )
+    if (batch.operation_type == BatchOperation.TYPE_INDIVIDUAL_PLACEMENT
+            and '_placement_undo' in batch.context):
         return undo_individual_placement(project, batch, actor_label=actor_label, actor_id=actor_id)
     if (batch.operation_type == BatchOperation.TYPE_REVERTED
             and '_graphic_geometry_redo' in batch.context):
@@ -350,8 +359,8 @@ def _can_undo_own_move(batch) -> bool:
         or context.get('_reparent_redo')
         or (kind == BatchOperation.TYPE_REVERTED and REDO_RECEIPT in context)
         or (kind == BatchOperation.TYPE_INDIVIDUAL_PLACEMENT and MOVE_RECEIPT in context)
-        or (kind == BatchOperation.TYPE_INDIVIDUAL_PLACEMENT
-            and context.get('_placement_undo', {}).get('source'))
+        or (kind == BatchOperation.TYPE_INDIVIDUAL_PLACEMENT and '_placement_undo' in context)
+        or (kind == BatchOperation.TYPE_REVERTED and PLACEMENT_REDO in context)
         or (kind == BatchOperation.TYPE_CROP_LAYOUT_CHANGE
             and (context.get('_position_after') or context.get('_layout_move')
                  or context.get('_allow_redo') or context.get('_procedural_layout')

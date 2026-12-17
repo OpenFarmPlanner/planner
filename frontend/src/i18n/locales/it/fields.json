@@ -582,6 +582,10 @@
     "parentSummary": "Piante per area di coltivazione",
     "appendExisting": "Aggiungi al piano di coltivazione esistente",
     "appendNew": "Crea un nuovo piano di coltivazione",
+    "directChoice": {
+      "label": "A quale piano di coltivazione?",
+      "hint": "Più piani di coltivazione corrispondono. La pianta attende finché non scegli."
+    },
     "appendPlan": "Piano di coltivazione n. {{id}} · {{date}}",
     "appendPreviewFailed": "Impossibile caricare i piani di coltivazione compatibili.",
     "appendChanged": "I piani di coltivazione compatibili sono cambiati. Ricarica e verifica le opzioni.",
@@ -616,7 +620,7 @@
       "spacing": "Inserisci una distanza di almeno 0,01 m tra le piante e tra le file, con al massimo due decimali.",
       "margin": "Inserisci margini di almeno 0 m, con al massimo due decimali.",
       "count": "Inserisci un numero intero positivo.",
-      "saveSingles": "Salva o rimuovi prima le piante singole nella bozza.",
+      "saveSingles": "Attendi che le piante posizionate siano salvate o scartale prima.",
       "layoutOutside": "La disposizione deve rimanere nella propria area di coltivazione.",
       "layoutChildArea": "Disegna la disposizione fuori dalle aree di coltivazione che contiene.",
       "noFit": "Queste distanze non lasciano spazio per altre piante.",
