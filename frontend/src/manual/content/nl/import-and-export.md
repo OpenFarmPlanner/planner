@@ -50,6 +50,8 @@ OpenFarmPlanner bepaalt dit automatisch per rij; er is geen instelling per seizo
 
 Historierijen maken **geen open taken** en **geen zaaizaad- of plantgoedbehoefte** aan, en vruchtwisselings- of capaciteitsmeldingen blijven informatief. Hun geplande datums worden opgeslagen als **werkelijke datums** (zaaien, uitplanten en oogst) en zijn dan geen geplande datums meer. In de tabel met teeltplannen zie je ze daarom in de weergaven **Werkelijk** en **Werkelijk of gepland**. In **Gepland** blijven de datumcellen van zulke rijen leeg maar gemarkeerd; beweeg erover, zet er de focus op of druk lang om de vastgelegde werkelijke datum te zien. Op een telefoon toont de kaart de werkelijke datum direct. Het voorbeeld bij de import noemt deze weergaven in de melding.
 
+**Gewassen van vóór je eerste seizoen:** een rij met alleen werkelijke datums, waarvan de werkelijke zaai- of plantdatum vóór je eerste seizoen ligt, wordt aan het eerste seizoen toegewezen en behoudt haar datum. Een seizoen dat dezelfde import aanmaakt, telt ook als eerste seizoen; voor zo'n rij wordt geen eerder seizoen aangemaakt. Het voorbeeld noemt het seizoen en de reden. Is de gebruikelijke productieve levensduur van een meerjarig gewas al voorbij, dan meldt het voorbeeld dat ook; staat het gewas er nog, vul dan na het importeren de einddatum van de teelt in bij **Teeltdetails**. Het resultaat is dezelfde teelt als wanneer je de rij met haar werkelijke datum in de tabel invoert. Rijen met een geplande datum buiten hun seizoen blijven fouten.
+
 Dubbele rijen (zelfde seizoen, gewas, bed en plantdatum) worden overgeslagen. Een bevestigde import kan in één stap ongedaan worden gemaakt via de **Versiegeschiedenis**, inclusief de nieuw aangemaakte seizoenen.
 
 ## Gewassen exporteren

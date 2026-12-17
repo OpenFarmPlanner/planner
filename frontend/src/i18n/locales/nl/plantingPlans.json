@@ -646,7 +646,11 @@
     "years_one": "{{count, number}} jaar",
     "years_other": "{{count, number}} jaar",
     "insufficientArea": "Er is tot die einddatum onvoldoende vrije ruimte in het bed.",
-    "unsaved": "Je wijziging van de einddatum van de teelt is nog niet opgeslagen."
+    "unsaved": "Je wijziging van de einddatum van de teelt is nog niet opgeslagen.",
+    "standingTimeExpired": "De gebruikelijke productieve levensduur eindigde op {{date}}, vóór dit seizoen. Staat de teelt er nog, vul dan de verwachte einddatum van de teelt in.",
+    "clearingDateBeforeSeason": "De einddatum van de teelt ontbreekt of ligt vóór dit seizoen. Staat de teelt er nog, vul dan de verwachte einddatum van de teelt in.",
+    "standingTimeExpiredHint": "Productieve levensduur geëindigd op {{date}}. Staat de teelt er nog, vul dan de einddatum van de teelt in bij Teeltdetails.",
+    "clearingDateBeforeSeasonHint": "Einddatum van de teelt ontbreekt of ligt vóór dit seizoen. Staat de teelt er nog, vul die dan in bij Teeltdetails."
   },
   "seasonStatus": {
     "column": "Seizoensstatus",
@@ -747,6 +751,7 @@
   "seasonChoice": {
     "title": "Seizoen kiezen",
     "message": "De werkelijke datum valt in seizoen {{season}}. Waar moet de teelt worden opgeslagen?",
+    "beforeFirstMessage": "De werkelijke datum ligt vóór het eerste seizoen. Bestaande teelten horen bij het eerste seizoen, {{season}}. Waar moet de teelt worden opgeslagen?",
     "keepIn": "Behouden in {{season}}",
     "keep": "Behouden in huidig seizoen",
     "saveIn": "Opslaan in {{season}}",
@@ -784,6 +789,10 @@
     "historyNotice_one": "{{count}} rij ligt in het verleden of bevat alleen werkelijke datums en wordt als historie geïmporteerd (zonder open taken en zonder zaad- of plantgoedbehoefte).",
     "historyNotice_other": "{{count}} rijen liggen in het verleden of bevatten alleen werkelijke datums en worden als historie geïmporteerd (zonder open taken en zonder zaad- of plantgoedbehoefte).",
     "historyNoticeVisibility": "De datums van historierijen verschijnen in de weergaven ‘{{actual}}’ en ‘{{combined}}’.",
+    "firstSeasonNotice_one": "{{count}} rij met een werkelijke datum vóór het eerste seizoen wordt toegewezen aan het eerste seizoen, {{season}}; de werkelijke datum blijft behouden.",
+    "firstSeasonNotice_other": "{{count}} rijen met werkelijke datums vóór het eerste seizoen worden toegewezen aan het eerste seizoen, {{season}}; de werkelijke datums blijven behouden.",
+    "standingTimeExpiredNotice_one": "Bij {{count}} meerjarige teelt is de gebruikelijke productieve levensduur voorbij: staat die er nog, vul dan na het importeren de einddatum van de teelt in.",
+    "standingTimeExpiredNotice_other": "Bij {{count}} meerjarige teelten is de gebruikelijke productieve levensduur voorbij: staan die er nog, vul dan na het importeren de einddatum van de teelt in.",
     "partialImportNotice": "{{valid}} geldige rijen kunnen worden geïmporteerd; {{errors}} rijen met fouten worden overgeslagen.",
     "noValidRowsNotice": "Geen geldige rijen klaar om te importeren.",
     "showErrors_one": "{{count}} fout tonen",
@@ -903,6 +912,8 @@
       "rotation_conflict": "Vruchtwisseling: {{family}} op zijn vroegst weer in {{earliest_year}}.",
       "rotation_hint": "Vruchtwisseling: grootverbruiker na grootverbruiker.",
       "bed_capacity_exceeded": "Bedoppervlakte overschreden ({{requested_area}} m² gevraagd, {{used_area}} / {{bed_area}} m² bezet).",
+      "assigned_first_season": "Werkelijke datum {{date}} ligt vóór het eerste seizoen; toegewezen aan het eerste seizoen, {{season}}.",
+      "standing_time_expired": "Gebruikelijke productieve levensduur geëindigd op {{date}}; staat de teelt er nog, vul dan na het importeren de einddatum van de teelt in.",
       "fallback": "Ongeldige waarde."
     }
   }

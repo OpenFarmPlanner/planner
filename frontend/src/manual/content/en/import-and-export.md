@@ -50,6 +50,8 @@ OpenFarmPlanner decides this automatically for each row; there is no setting per
 
 History rows generate **no open tasks** and **no seed or young plant demand**, and crop rotation or capacity notices stay informational only. Their planned dates are stored as **actual dates** (sowing, transplanting and harvest) and are no longer planned dates. In the Planting Plans table you therefore see them in the date views **Actual** and **Actual or planned**. In **Planned**, the date cells of such rows stay empty but marked; hover over a cell, focus it or press and hold to see the recorded actual date. On a phone, the plan card shows the actual date directly. The import preview names these views in its notice.
 
+**Crops from before your first season:** A row with actual dates only whose actual sowing or planting date lies before your first season is assigned to the first season and keeps its date. A season created by the same import also counts as the first season; no earlier season is created for such a row. The preview names the season and the reason. If a perennial crop is already past its usual productive lifespan, the preview says so too; if it is still standing, enter its crop removal date in **Plan details** after importing. The result is the same planting plan you get by entering the row with its actual date in the table. Rows with a planned date outside their season remain errors.
+
 Duplicate rows (same season, crop, bed and planting date) are skipped. A confirmed import can be undone as a single entry from **Version history**, including any seasons it created.
 
 ## Export crops

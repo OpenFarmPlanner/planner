@@ -103,6 +103,11 @@ are still checked with the same rules. The Crop Calendar draws one bar from
 the operational dates, marks a different planned start with a dashed line,
 and locks the bar against shifting when a recorded start anchors it.
 
+A plan recorded before its first season (#2700) keeps its historical start;
+its growing area is checked from the first day of its season, and views clip
+it to the selected season
+([existing plantings](./seasons-architecture.md#existing-plantings-before-the-first-season-2700)).
+
 A perennial with a recurring harvest window can occupy its bed from an
 earlier recorded direct sowing or transplant, like any other plan. The
 planned planting date continues to identify the original plan and its season.

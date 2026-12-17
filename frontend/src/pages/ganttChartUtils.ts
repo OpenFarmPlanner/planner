@@ -295,7 +295,8 @@ export function getOccupancyCalendarRange(
     const rangeEnd = !Number.isNaN(harvestEndDate.getTime()) && harvestEndDate > plantingDate
       ? harvestEndDate
       : plantingDate;
-    const visibleStart = (plan.carried_over || plan.seasonal_harvest) && startOfSeason && occupancyStart < startOfSeason
+    const clipsToSeason = plan.carried_over || plan.seasonal_harvest || isRecordedOnly(plan);
+    const visibleStart = clipsToSeason && startOfSeason && occupancyStart < startOfSeason
       ? startOfSeason : occupancyStart;
     const visibleEnd = (plan.clearing_date || plan.seasonal_harvest) && endOfSeason && endOfSeason < rangeEnd
       ? endOfSeason : rangeEnd;
@@ -305,8 +306,20 @@ export function getOccupancyCalendarRange(
   return range;
 }
 
+/**
+ * A plan recorded only by its actual establishment (#2700) keeps its true start;
+ * like a carried-over plan, it shows only from the selected season on.
+ */
+function isRecordedOnly(plan: PlantingPlan): boolean {
+  return (plan as Partial<OperationalPlantingPlan>).planned_planting_date === null;
+}
+
+/**
+ * Starts a bar that began before the axis (a carried-over plan, or one recorded
+ * before the season) at the axis start; a bar ending before it is hidden.
+ */
 export function clipCarriedOverOccupancyTask(task: GanttTask, axisStart: Date): GanttTask | null {
-  if (!task.readOnly || task.startDate >= axisStart) return task;
+  if (task.startDate >= axisStart) return task;
   if (task.endDate < axisStart) return null;
   const actualEnd = task.actualHarvestEndDate;
   const duration = task.endDate.getTime() - axisStart.getTime();

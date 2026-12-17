@@ -50,6 +50,8 @@ O OpenFarmPlanner decide isto automaticamente, linha a linha; não há definiç�
 
 As linhas de histórico não geram **tarefas em aberto** nem **necessidades de sementes ou plantas jovens**, e os avisos de rotação ou capacidade ficam apenas como informação. As suas datas planeadas são guardadas como **datas reais** (sementeira, transplantação e colheita) e deixam de ser datas planeadas. Na tabela de planos de cultivo encontra-as, por isso, nas vistas **Reais** e **Reais ou planeadas**. Em **Planeadas**, as células de data dessas linhas ficam vazias mas assinaladas; passe o rato por cima, coloque o foco ou prima longamente para ver a data real registada. No telemóvel, o cartão mostra diretamente a data real. A pré-visualização da importação indica estas vistas no seu aviso.
 
+**Culturas anteriores à primeira época:** uma linha só com datas reais, cuja data real de sementeira ou plantação é anterior à sua primeira época, é atribuída à primeira época e mantém a sua data. Uma época criada pela mesma importação também conta como primeira época; não é criada nenhuma época anterior para essa linha. A pré-visualização indica a época e o motivo. Se uma cultura perene já tiver ultrapassado a vida útil habitual, a pré-visualização também o indica; se ainda estiver no terreno, introduza a data de fim da cultura em **Detalhes da série** depois de importar. O resultado é a mesma série que obtém ao introduzir a linha com a sua data real na tabela. As linhas com uma data planeada fora da sua época continuam a ser erros.
+
 Os duplicados (mesma época, cultura, canteiro e data de plantação) são ignorados. Uma importação confirmada pode ser anulada num único passo no **Histórico de versões**, incluindo as épocas criadas.
 
 ## Exportar culturas
