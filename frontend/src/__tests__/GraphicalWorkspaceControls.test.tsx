@@ -68,6 +68,17 @@ describe('graphicSaveStatus (#1993)', () => {
     expect(screen.getByRole('img', { name: 'Alle Änderungen gespeichert' })).toBeInTheDocument();
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
+
+  it('confirms quietly beside the summary line without a live region or a row of its own (#2715)', () => {
+    const { rerender, container } = render(<GraphicalSaveStatus status={null} labelled />);
+    expect(container).toBeEmptyDOMElement();
+    rerender(<GraphicalSaveStatus status="saved" labelled />);
+    expect(screen.getByTestId('graphical-drawing-status')).toHaveTextContent('Gespeichert');
+    expect(screen.getByTestId('graphical-drawing-status')).toHaveAttribute('data-status', 'saved');
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    rerender(<GraphicalSaveStatus status="saving" labelled />);
+    expect(screen.getByTestId('graphical-drawing-status')).toHaveTextContent('Wird gespeichert …');
+  });
 });
 
 describe('GraphicalModeSelector (#1993)', () => {
@@ -122,6 +133,21 @@ describe('GraphicalSidebar (#1993)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Seitenleiste ausklappen' }));
     // Collapsing only hid the field; the typed value is still there.
     expect(screen.getByRole('textbox', { name: 'Name' })).toHaveValue('Beet 2');
+  });
+
+  it('keeps the collapse arrow leading and offers a header slot for the editor title and action (#2715)', () => {
+    let target: HTMLDivElement | null = null;
+    render(
+      <GraphicalSidebar variant="side" expanded onExpandedChange={vi.fn()} actions={[]} hasContent
+        onHeaderTarget={element => { target = element; }}>
+        <p>Inhalt</p>
+      </GraphicalSidebar>,
+    );
+    const toggle = screen.getByRole('button', { name: 'Seitenleiste einklappen' });
+    const header = screen.getByTestId('graphical-sidebar-header');
+    expect(target).toBe(header);
+    expect(toggle.compareDocumentPosition(header) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(header.parentElement).not.toContainElement(screen.getByText('Inhalt'));
   });
 
   it('renders the narrow bottom sheet only when it has actions or content', () => {

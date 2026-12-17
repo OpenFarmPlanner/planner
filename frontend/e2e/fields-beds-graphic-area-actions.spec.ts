@@ -1766,7 +1766,7 @@ test('creates a planting plan for the exact bed from its Graphic menu without le
   await expect(toolbar.getByText(/6 m²/)).toBeVisible();
   // The whole-area fill saves the plan at once; Done ends drawing (#2670).
   await expect(page.getByTestId('graphical-drawing-status')).toHaveAttribute('data-status', 'saved');
-  await toolbar.getByRole('button', { name: 'Fertig', exact: true }).click();
+  await page.getByRole('button', { name: 'Fertig', exact: true }).click();
   await expect(toolbar).toBeHidden();
   await expect(page.getByRole('img', { name: 'Alle Änderungen gespeichert' })).toBeVisible();
   await expect(page.getByTestId('graphical-history-tools').getByRole('button', { name: 'Rückgängig' })).toBeEnabled();

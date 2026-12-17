@@ -30,6 +30,7 @@ const touchTarget = { width: 44, height: 44 } as const;
  */
 export function GraphicalSidebar({
   variant, expanded, onExpandedChange, actions, children, hasContent, plantingEditor = false, stickyInspector = false, contentRef, sheetRef,
+  onHeaderTarget,
 }: {
   variant: 'side' | 'sheet';
   expanded: boolean;
@@ -44,6 +45,11 @@ export function GraphicalSidebar({
   contentRef?: Ref<HTMLDivElement>;
   /** Measures the bottom sheet, whose height the drawing gives up. */
   sheetRef?: Ref<HTMLElement>;
+  /**
+   * The docked header's slot for an editor's title and one trailing action (#2715). It stays outside
+   * the scrolling content, so it is always visible, and is only mounted while the sidebar is expanded.
+   */
+  onHeaderTarget?: Ref<HTMLDivElement>;
 }) {
   const { t } = useTranslation('fields');
   const contentId = useId();
@@ -92,7 +98,7 @@ export function GraphicalSidebar({
     <AppTooltip title={toggleLabel} placement="left" slotProps={{ popper: { container: getGraphicalPortalContainer } }}>
       <IconButton aria-label={toggleLabel} aria-expanded={expanded} aria-controls={contentId}
         data-testid="graphical-sidebar-toggle" onClick={() => onExpandedChange(!expanded)}
-        sx={{ ...touchTarget, flexShrink: 0, ml: expanded ? 'auto' : 0 }}>
+        sx={{ ...touchTarget, flexShrink: 0 }}>
         {expanded ? <ChevronRightIcon /> : <ChevronLeftIcon />}
       </IconButton>
     </AppTooltip>
@@ -105,9 +111,12 @@ export function GraphicalSidebar({
       <Box sx={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden',
         border: '1px solid', borderColor: 'divider', borderRadius: 2, bgcolor: 'background.paper' }}>
         {expanded ? (
+          // The collapse arrow leads in every state, so it neither jumps nor sits beside the editor's action (#2715).
           <Stack direction="row" useFlexGap sx={{ alignItems: 'center', gap: 1, p: 1, flexWrap: 'wrap', flexShrink: 0 }}>
-            {actionButtons}
             {toggle}
+            {actionButtons}
+            <Box ref={onHeaderTarget} data-testid="graphical-sidebar-header"
+              sx={{ flex: '1 1 0', minWidth: 0, display: 'flex', alignItems: 'center', gap: 1, '&:empty': { display: 'none' } }} />
           </Stack>
         ) : (
           <Stack sx={{ alignItems: 'center', gap: 0.5, py: 0.5 }}>
