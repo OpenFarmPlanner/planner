@@ -76,6 +76,22 @@ class CheckMigrationDataThenDdlTests(unittest.TestCase):
             check_source(_migration(RUN_PYTHON + fire + ADD_CONSTRAINT, extra), "m.py"), []
         )
 
+    def test_keyword_arguments_are_read_like_positional_ones(self) -> None:
+        noop = "        migrations.RunPython(code=migrations.RunPython.noop),\n"
+        self.assertEqual(check_source(_migration(noop + ADD_CONSTRAINT), "m.py"), [])
+        sql_noop = "        migrations.RunSQL(sql=migrations.RunSQL.noop),\n"
+        self.assertEqual(check_source(_migration(sql_noop + ADD_CONSTRAINT), "m.py"), [])
+        clear = "        migrations.RunSQL(sql='SET CONSTRAINTS ALL IMMEDIATE'),\n"
+        self.assertEqual(check_source(_migration(RUN_PYTHON + clear + ADD_CONSTRAINT), "m.py"), [])
+        extra = (
+            "def fire(apps, schema_editor):\n"
+            "    schema_editor.execute('SET CONSTRAINTS ALL IMMEDIATE')\n\n"
+        )
+        fire = "        migrations.RunPython(code=fire, reverse_code=migrations.RunPython.noop),\n"
+        self.assertEqual(
+            check_source(_migration(RUN_PYTHON + fire + ADD_CONSTRAINT, extra), "m.py"), []
+        )
+
     def test_clearing_step_before_data_step_does_not_clear(self) -> None:
         clear = "        migrations.RunSQL('SET CONSTRAINTS ALL IMMEDIATE'),\n"
         self.assertEqual(len(check_source(_migration(clear + RUN_PYTHON + ADD_CONSTRAINT), "m.py")), 1)

@@ -98,8 +98,16 @@ def _contains_clearing_statement(node: ast.AST) -> bool:
     )
 
 
+def _main_argument(call: ast.Call) -> ast.expr | None:
+    """The forward code of RunPython or SQL of RunSQL, positional or by keyword."""
+    if call.args:
+        return call.args[0]
+    keyword = "sql" if _operation_name(call) == "RunSQL" else "code"
+    return next((kw.value for kw in call.keywords if kw.arg == keyword), None)
+
+
 def _is_noop(call: ast.Call) -> bool:
-    first = call.args[0] if call.args else None
+    first = _main_argument(call)
     return isinstance(first, ast.Attribute) and first.attr == "noop"
 
 
@@ -109,10 +117,11 @@ def _function_defs(tree: ast.Module) -> dict[str, ast.FunctionDef]:
 
 def _is_clearing_step(call: ast.Call, functions: dict[str, ast.FunctionDef]) -> bool:
     name = _operation_name(call)
+    code = _main_argument(call)
     if name == "RunSQL":
-        return _contains_clearing_statement(call)
-    if name == "RunPython" and call.args and isinstance(call.args[0], ast.Name):
-        function = functions.get(call.args[0].id)
+        return code is not None and _contains_clearing_statement(code)
+    if name == "RunPython" and isinstance(code, ast.Name):
+        function = functions.get(code.id)
         return function is not None and _contains_clearing_statement(function)
     return False
 
