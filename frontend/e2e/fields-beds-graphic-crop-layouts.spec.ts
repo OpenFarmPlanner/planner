@@ -1826,7 +1826,7 @@ test('adds a planting plan as rows over the whole bed from its Graphic menu', as
   await expect(toolbar.getByTestId('crop-layout-rows')).toHaveText('12 Reihen à 1,2 m · 360 Pflanzen');
   // The whole-area fill saves the plan at once; Done ends drawing (#2670).
   await expect(page.getByTestId('graphical-drawing-status')).toHaveAttribute('data-status', 'saved');
-  await toolbar.getByRole('button', { name: 'Fertig', exact: true }).click();
+  await page.getByRole('button', { name: 'Fertig', exact: true }).click();
   await expect(toolbar).toBeHidden();
   await expectGraphicDisplayMode(page, 'Aufgaben');
   await expect(page.getByTestId('graphical-crop-date')).toHaveCount(0);
@@ -1894,12 +1894,13 @@ test('saves a new crop footprint on release and edits its margins and spacing li
   await expect(toolbar.getByText(/1,44 m²/)).toBeVisible();
   expect(await toolbar.evaluate(element => document.fullscreenElement?.contains(element))).toBe(true);
   // The footprint fills the whole bed, which the server refuses: it stays visible as unsaved and can be discarded (#2670).
-  await expect(drawingStatus).toHaveAttribute('data-status', 'failed');
+  // The error box takes the place of the quiet status (#2715).
+  await expect(drawingStatus).toHaveCount(0);
   await expect(toolbar.getByRole('alert')).toContainText('Die Beetfläche reicht in diesem Zeitraum nicht');
   expect((await plans()).results).toEqual([]);
   await toolbar.getByRole('button', { name: 'Verwerfen', exact: true }).click();
   await expect(toolbar).toHaveCount(0);
-  await editor.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+  await page.getByRole('button', { name: 'Abbrechen', exact: true }).click();
   await expect(editor).toHaveCount(0);
   await activateCanvasTool(page, 'Vollbild schließen');
   await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(false);
@@ -1927,7 +1928,7 @@ test('saves a new crop footprint on release and edits its margins and spacing li
   await expect.poll(() => layoutBox(settings)).toEqual(settingsPosition);
 
   // Fitting the footprint into the bed saves it: the unsaved layout is written again with its new size.
-  await expect(drawingStatus).toHaveAttribute('data-status', 'failed');
+  await expect(toolbar.getByRole('alert')).toBeVisible();
   const length = toolbar.getByRole('textbox', { name: 'Länge (m)' });
   const width = toolbar.getByRole('textbox', { name: 'Breite (m)' });
   await length.fill('1,1');
@@ -1993,7 +1994,7 @@ test('saves a new crop footprint on release and edits its margins and spacing li
   await page.screenshot({ path: testInfo.outputPath('new-footprint-plant-spacing-fullscreen.png'), animations: 'disabled' });
   await openSpacing.click();
   await activateCanvasTool(page, 'Vollbild schließen');
-  await toolbar.getByRole('button', { name: 'Fertig', exact: true }).click();
+  await page.getByRole('button', { name: 'Fertig', exact: true }).click();
   const saved = await apiRequest<{ results: Record<string, unknown>[] }>(page, 'GET', `/planting-plans/?bed=${bed.id}`);
   expect(saved.results).toEqual([expect.objectContaining({
     crop: crop.id, bed: bed.id, planting_date: `${year}-05-15`, plants_count: 1, area_usage_sqm: '0.81',
@@ -2753,9 +2754,10 @@ test('hands a crop chosen in Add plants to the individual plant editor', async (
   await expect(panel.getByRole('combobox', { name: 'Anbauart' })).toContainText('Pflanzung mit gekauften Pflanzen');
   const plans = await apiRequest<{ results: unknown[] }>(page, 'GET', `/planting-plans/?bed=${bed.id}`);
   expect(plans.results).toHaveLength(0);
-  // With Row chosen the editor saves on release, so it offers Done instead of Save and Cancel (#2670).
+  // With Row chosen the editor saves on release, so it offers only Cancel until the first row is drawn (#2670, #2715).
   await expect(panel.getByRole('button', { name: 'Speichern', exact: true })).toHaveCount(0);
-  await panel.getByRole('button', { name: 'Fertig', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Fertig', exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Abbrechen', exact: true }).click();
   await expectGraphicDisplayMode(page, 'Aufgaben');
 });
 

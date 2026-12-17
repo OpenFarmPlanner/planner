@@ -502,6 +502,7 @@
     },
     "drawing": {
       "done": "Fertig",
+      "saved": "Gespeichert",
       "discard": "Verwerfen"
     }
   },
@@ -633,6 +634,7 @@
     "noCrops": "Lege zuerst eine Kultur an.",
     "placementLesson": "Tippe oder klicke in die Grafik, um eine Pflanze zu setzen.",
     "placementNeedsInputs": "Wähle eine Kultur, eine Anbauart und einen Pflanztermin innerhalb der Saison.",
+    "chooseCropFirst": "Wähle zuerst eine Kultur.",
     "positionIndex": "Pflanze {{index}}",
     "positionInPlan": "Pflanze {{index}} von {{total}}",
     "noOpenTasks": "Keine offenen Aufgaben für diesen Anbauplan.",

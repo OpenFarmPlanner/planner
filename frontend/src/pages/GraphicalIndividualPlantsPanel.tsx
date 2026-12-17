@@ -121,7 +121,7 @@ const CENTIMETRE_PRECISION = { minimumFractionDigits: 2, maximumFractionDigits: 
 
 export function GraphicalIndividualPlantsPanel({
   sheetRef, lesson, location, fields, beds, season, controller, cropOptions, placementContext, preview, committedHistory, historyPending,
-  onKeyboardPlacement, onRefreshGeometry, onFocusParent, onPlacementSaved, onClose, tools, drawingStatus,
+  onKeyboardPlacement, onRefreshGeometry, onFocusParent, onPlacementSaved, onClose, tools, drawingStatus, headerTarget,
 }: {
   /** The direct planting tools of a new placement (#2117). */
   tools?: {
@@ -155,8 +155,10 @@ export function GraphicalIndividualPlantsPanel({
   onFocusParent: (parent: PlacementParent) => void;
   onPlacementSaved: (batchId: number) => void;
   onClose: () => void;
-  /** The save status shown beside Done while rows or areas are drawn (#2670). */
+  /** The quiet save status shown beside the summary line while rows or areas are drawn (#2670, #2715). */
   drawingStatus?: ReactNode;
+  /** The docked sidebar's header slot (#2715); undefined where the sheet keeps the title and action. */
+  headerTarget?: HTMLElement | null;
 }) {
   const { t, i18n } = useTranslation(['fields', 'plantingPlans', 'common']);
   const tr = (key: string) => t(`fields:individualPlants.${key}`);
@@ -369,10 +371,8 @@ export function GraphicalIndividualPlantsPanel({
   // Rows and areas are saved on release (#2670): the drawing is ended with Done, not saved.
   const drawsOnRelease = creating && regularTool && !stems.length;
   const finalization = draft && !editor.positionSave && (!controller.purePositionEdit || !validCanopy) && (
-    drawsOnRelease ? <>
-      {drawingStatus}
-      <Button variant="contained" onClick={closeEditor}>{t('fields:graphical.drawing.done')}</Button>
-    </> : <Stack direction="row" sx={{ gap: 0.5, flexWrap: 'wrap' }}>
+    // Nothing is drawn yet in this session: the one action is Cancel, Done follows with the first layout (#2715).
+    drawsOnRelease ? <Button onClick={closeEditor} sx={{ minHeight: 44 }}>{t('common:actions.cancel')}</Button> : <Stack direction="row" sx={{ gap: 0.5, flexWrap: 'wrap' }}>
       <Button disabled={saving} onClick={closeEditor}>{t('common:actions.cancel')}</Button>
       <Button variant="contained" disabled={!canSave || !!conflict || editor.error === 'appendChanged'}
         onClick={() => {
@@ -385,11 +385,13 @@ export function GraphicalIndividualPlantsPanel({
     </Stack>
   );
   return (
-    <GraphicalPlantingEditor label={title} title={creating ? title : name || title} individual stableActions initiallyExpanded={creating}
+    <GraphicalPlantingEditor label={title} title={creating ? title : name || title} individual stableActions={!drawsOnRelease} initiallyExpanded={creating}
       summaryTestId={!creating && plan ? 'individual-plants-plan' : undefined}
       target={parent ? t('fields:individualPlants.tools.target', {
         name: (tools?.drawingTarget ? containerFor(tools.drawingTarget) : container)?.name ?? location.name,
       }) : undefined}
+      status={drawsOnRelease && !(editor.error || conflict) ? drawingStatus : undefined}
+      headerTarget={drawsOnRelease ? headerTarget : undefined}
       ref={attachPanel} collapsedFeedback={!validCount ? tr('exactCountRequired') : !validCanopy ? tr('canopyInvalid')
         : append.groups?.some(group => group.candidates.length > 1 && append.selected(group) === undefined)
         ? t('fields:graphical.cropLayout.choosePlan') : null}
@@ -575,8 +577,9 @@ export function GraphicalIndividualPlantsPanel({
             {placing && preview && 'frame' in preview && <Typography role="status" variant="body2">
               {t('fields:individualPlants.predictedParent', { name: preview.frame.name })}
             </Typography>}
-            {placing && !canAdd && validCanopy && !readyForPlacement(draft, season) &&
-              <Alert severity="warning">{tr('placementNeedsInputs')}</Alert>}
+            {placing && !canAdd && validCanopy && !readyForPlacement(draft, season) && (draft.crop == null
+              ? <Typography variant="body2" color="text.secondary" data-testid="placement-crop-hint">{tr('chooseCropFirst')}</Typography>
+              : <Alert severity="warning">{tr('placementNeedsInputs')}</Alert>)}
             {groups.size > 0 && <Box component="ul" aria-label={tr('parentSummary')} sx={{ my: 0, pl: 3 }}>
               {(append.groups ?? [...groups.values()]).map(group => {
                 const { parent } = group;

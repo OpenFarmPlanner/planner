@@ -521,6 +521,7 @@
     },
     "drawing": {
       "done": "Listo",
+      "saved": "Guardado",
       "discard": "Descartar"
     }
   },
@@ -653,6 +654,7 @@
     "noCrops": "Añade primero un cultivo.",
     "placementLesson": "Toca o haz clic en el dibujo para colocar una planta.",
     "placementNeedsInputs": "Selecciona un cultivo, un método de cultivo y una fecha de plantación dentro de la temporada.",
+    "chooseCropFirst": "Elige primero un cultivo.",
     "positionIndex": "Planta {{index}}",
     "positionInPlan": "Planta {{index}} de {{total}}",
     "noOpenTasks": "No hay tareas pendientes para este plan de cultivo.",

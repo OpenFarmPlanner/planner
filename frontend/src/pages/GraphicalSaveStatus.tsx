@@ -22,15 +22,17 @@ const icons = {
  */
 export function GraphicalSaveStatus({ status, labelled = false }: { status: GraphicSaveStatus | null; labelled?: boolean }) {
   const { t } = useTranslation('fields');
-  const text = status ? t(`graphical.saveStatus.${status}`) : '';
+  const text = status ? t(status === 'saved' && labelled ? 'graphical.drawing.saved' : `graphical.saveStatus.${status}`) : '';
   if (labelled) {
-    // Row and area drawing shows the status beside Done, where it needs no tooltip (#2670).
+    // Row and area drawing confirms quietly beside the summary line (#2715). It is not a live region:
+    // the toolbar status announces each state once, and a failed write shows its own error box.
+    if (!status) return null;
     return (
-      <Box role="status" data-testid="graphical-drawing-status" data-status={status ?? undefined}
-        sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75, minHeight: 44, minWidth: 0,
+      <Box data-testid="graphical-drawing-status" data-status={status}
+        sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5, minWidth: 0,
           color: status === 'failed' ? 'error.main' : 'text.secondary' }}>
-        {status && (status === 'saving' ? <CircularProgress size={18} color="inherit" aria-hidden /> : icons[status])}
-        <Typography component="span" variant="body2">{text}</Typography>
+        {status === 'saving' ? <CircularProgress size={14} color="inherit" aria-hidden /> : icons[status]}
+        <Typography component="span" variant="caption">{text}</Typography>
       </Box>
     );
   }

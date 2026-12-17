@@ -490,6 +490,21 @@ saved plan (`drawMoreFor`) resumes the same session on that plan. The Single
 tool, placing an existing unplaced plan and parcel or bed creation keep
 Save and Cancel.
 
+The drawing session's header lives in the docked sidebar (#2715):
+`GraphicalSidebar` exposes a header slot (`onHeaderTarget`) beside the leading
+collapse arrow, outside the scrolling content, and `GraphicalPlantingEditor`
+portals its title and one action into it (`headerTarget`; the phone sheet
+keeps them in the editor's own header row). The title is "Add plants" until a
+plan exists, then the crop name. The action is Cancel, a text button, from the
+Add plants panel while the session has drawn nothing, and Done, an outlined
+button, from `GraphicalCropLayoutToolbar` once a layout exists; Undo of the
+last layout returns to the panel and so to Cancel, and resuming a saved plan
+starts with Done. Saving is confirmed by a quiet "Saved" or "Saving" beside the
+summary line (`GraphicalSaveStatus` with `labelled`, no live region of its
+own; the toolbar status announces). A failed write replaces it with the error
+box with Retry and Discard. Before a crop is chosen the panel shows a neutral
+hint instead of the warning, which remains for real problems.
+
 In an existing individual draft, a row places stems from start to
 end and an area fills the available part of the rectangle at the effective
 spacing (`areaPlants`). These tools skip excluded child areas (#1669) and

@@ -107,11 +107,14 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
   /**
    * Row or area drawing (#2670): drawn layouts are saved on release, so the editor offers Done and the
    * save status instead of Save, Cancel and draft steps, and Retry and Discard for a layout that failed.
+   * Done is the one action; it is Cancel while the session has drawn nothing, which the Add plants panel shows (#2715).
    */
   drawing?: {
     /** Why the last released row or area was not taken over. */
     notice?: string | null;
     status: ReactNode;
+    /** The docked sidebar's header slot for the title and Done; undefined where the sheet keeps them (#2715). */
+    headerTarget?: HTMLElement | null;
     unsaved: boolean;
     onDone: () => void;
     onRetry: () => void;
@@ -221,8 +224,9 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
   const summaryNode = <GraphicalCropLayoutValues current={plantingValues} saved={savedValues}
     partCount={summaries?.parts.length} compact={!stickySummary} />;
   return <>
-    <GraphicalPlantingEditor ref={ref} stableActions={optionalRows || hasPlacementOptions} initiallyExpanded={rowSettingsOnly || placing || Boolean(edit.proposed)} disclosureRef={disclosure}
+    <GraphicalPlantingEditor ref={ref} stableActions={!drawing && (optionalRows || hasPlacementOptions)} initiallyExpanded={rowSettingsOnly || placing || Boolean(edit.proposed)} disclosureRef={disclosure}
       summary={summaryNode} stickySummary={stickySummary} afterFields={afterFields}
+      status={drawing && !(error && drawing.unsaved) ? drawing.status : undefined} headerTarget={drawing?.headerTarget}
       primaryControl={optionalRows ? expand => <FormControlLabel
           control={<Checkbox slotProps={{ input: { ref: rowCheckbox } }} checked={rowsEnabled} disabled={inputsDisabled}
             onChange={(_, checked) => {
@@ -280,11 +284,10 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
         // A direct edit drops typed values while Graphic refreshes, e.g. after Redo; its own write guards Escape.
         if (!saving || direct) onEscape();
       }}
-      actions={drawing ? <>
-        {drawing.status}
-        <Button variant="contained" onClick={drawing.onDone} disabled={drawing.unsaved || saving}
+      actions={drawing ? (
+        <Button variant="outlined" onClick={drawing.onDone} disabled={drawing.unsaved || saving}
           sx={{ minHeight: 44 }}>{t('fields:graphical.drawing.done')}</Button>
-      </> : <>
+      ) : <>
         {history && (optionalRows || history.canUndo || history.canRedo) && (
           <DraftHistoryButtons showMobileRedo={optionalRows} canUndo={history.canUndo} canRedo={history.canRedo} disabled={saving}
             onUndo={history.onUndo} onRedo={history.onRedo} />

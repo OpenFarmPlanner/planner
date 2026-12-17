@@ -135,7 +135,7 @@ test('keeps pattern actions visible and edits the whole rectangle with numeric f
   const { rect: parcel } = await settledTarget(page, `field-rect-${meadow.id}`);
   await drag(page, at(parcel, 0.26, 0.26), at(parcel, 0.67, 0.67));
   const editor = layoutToolbar(page);
-  const doneButton = editor.getByRole('button', { name: 'Fertig', exact: true });
+  const doneButton = page.getByRole('button', { name: 'Fertig', exact: true });
   const savedStatus = editor.getByTestId('graphical-drawing-status');
   const x = editor.getByRole('textbox', { name: 'X (m)', exact: true });
   await expect(editor.getByTestId('planting-target')).toHaveText('Ziel: Obstwiese');
@@ -324,7 +324,7 @@ test('switches crops without retaining overrides and previews explicit spacing w
   // Filling the whole area saves it with the chosen crop and the explicit spacing (#2670).
   await expect.poll(async () => (await plansOf(page, pear.id)).map(plan => plan.plants_count)).toEqual([30]);
   expect(await plansOf(page, currant.id)).toEqual([]);
-  await layoutToolbar(page).getByRole('button', { name: 'Fertig', exact: true }).click();
+  await page.getByRole('button', { name: 'Fertig', exact: true }).click();
   await expect(layoutToolbar(page)).toHaveCount(0);
 });
 
@@ -662,7 +662,7 @@ test('stores one vegetable layout in a bed and keeps an explicitly placed shrub 
   await expect(panel).toHaveCount(0);
   await expect.poll(async () => (await plansOf(page, lettuce.id)).length).toBe(1);
   await expect(page.getByTestId('graphical-drawing-status')).toHaveAttribute('data-status', 'saved');
-  await toolbar.getByRole('button', { name: 'Fertig', exact: true }).click();
+  await page.getByRole('button', { name: 'Fertig', exact: true }).click();
   const [layoutPlan] = await plansOf(page, lettuce.id);
   expect(layoutPlan).toMatchObject({ bed: bed.id, layout: expect.objectContaining({ kind: 'rows' }) });
   expect(layoutPlan.individual_positions ?? []).toEqual([]);
@@ -813,7 +813,7 @@ test('joins further rows to the bed of the first and follows the hovered area fo
   const [from, to] = alongLongerSide(first.rect, 0.1, 0.9).map(point => at(first.rect, point.x, point.y));
   await drag(page, from, to);
   const toolbar = layoutToolbar(page);
-  await expect(toolbar.getByRole('button', { name: 'Fertig', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Fertig', exact: true })).toBeVisible();
   await expect(toolbar.getByRole('button', { name: 'Weitere Reihe zeichnen', exact: true })).toHaveCount(0);
   const { rect } = await settledTarget(page, testId);
   const across = rect.width > rect.height ? { x: 0, y: 0.3 } : { x: 0.3, y: 0 };
@@ -956,7 +956,7 @@ test('rejects excluded child areas immediately, flags crossing previews live and
   await drag(page, bedStart, bedEnd);
   await expect.poll(async () => (await lettucePlans()).length).toBe(2);
   expect(await lettucePlans()).toContainEqual([null, null, bed.id, 1]);
-  await expect(toolbar.getByRole('button', { name: 'Fertig', exact: true })).toBeInViewport();
+  await expect(page.getByRole('button', { name: 'Fertig', exact: true })).toBeInViewport();
   await expect(toolbar.getByTestId('graphical-drawing-status')).toBeInViewport();
   await expect(toolbar.getByTestId('graphic-planting-summary')).toBeInViewport();
 
@@ -1088,7 +1088,8 @@ test.describe('on a phone', () => {
     await directSpacing.scrollIntoViewIfNeeded();
     await expect(directSpacing).toHaveValue('0,50');
     await expect(panel.getByRole('textbox', { name: 'Reihenabstand (m)' })).toHaveCount(0);
-    await expect(panel.getByRole('button', { name: 'Fertig', exact: true })).toBeInViewport();
+    // Nothing is drawn yet: Cancel leads the sheet's header row with the title (#2715).
+    await expect(page.getByRole('button', { name: 'Abbrechen', exact: true })).toBeInViewport();
     await panel.screenshot({ path: info.outputPath('phone-row-spacing.png'), animations: 'disabled' });
     expect(await panel.evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
     // Inside the visible part of the parcel, above the bottom sheet.
@@ -1109,7 +1110,7 @@ test.describe('on a phone', () => {
     await spacing.fill('0,25');
     await spacing.blur();
     await page.setViewportSize({ width: 375, height: 480 });
-    await expect(layoutToolbar(page).getByRole('button', { name: 'Fertig', exact: true })).toBeInViewport();
+    await expect(page.getByRole('button', { name: 'Fertig', exact: true })).toBeInViewport();
     await expect(layoutToolbar(page).getByTestId('graphical-drawing-status')).toBeInViewport();
     await page.setViewportSize({ width: 375, height: 800 });
     const row = await saveNewLayout(page);
@@ -1150,7 +1151,7 @@ test.describe('on a phone', () => {
       await page.touchscreen.tap(at(parcel, 0.15, 0.5).x, at(parcel, 0.15, 0.5).y);
       await page.touchscreen.tap(at(parcel, 0.85, 0.5).x, at(parcel, 0.85, 0.5).y);
       await expect(layoutToolbar(page).getByTestId('crop-layout-rows')).toContainText('Pflanzen');
-      await expect(layoutToolbar(page).getByRole('button', { name: 'Fertig', exact: true })).toBeInViewport();
+      await expect(page.getByRole('button', { name: 'Fertig', exact: true })).toBeInViewport();
       await expect(layoutToolbar(page).getByTestId('graphical-drawing-status')).toBeInViewport();
       // The release of the second tap has saved the row (#2670).
       await expect.poll(async () => (await plansOf(page, lettuce.id)).length).toBe(1);

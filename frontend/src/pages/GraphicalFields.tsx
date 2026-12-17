@@ -965,6 +965,7 @@ export default function GraphicalFields({
   }, []);
   const [sheetExpanded, setSheetExpanded] = useState(false);
   const [inspectorTarget, setInspectorTarget] = useState<HTMLDivElement | null>(null);
+  const [sidebarHeaderTarget, setSidebarHeaderTarget] = useState<HTMLDivElement | null>(null);
   const [sidebarSheetHeight, sidebarSheetRef] = useGraphicControlHeight();
   const stageHeight = Math.max(1, measuredStageHeight - optionalHintHeight
     - (compactPlanting ? individualSheetHeight + sidebarSheetHeight : 0));
@@ -6559,6 +6560,7 @@ export default function GraphicalFields({
                       drawing={edit.drawing ? {
                         notice: individualPlants.editor.toolNotice && toolNoticeMessage(t, individualPlants.editor.toolNotice),
                         status: <GraphicalSaveStatus status={saveStatus} labelled />,
+                        headerTarget: wideSidebar ? sidebarHeaderTarget : undefined,
                         unsaved: cropLayout.drawnUnsaved,
                         onDone: finishDrawing, onRetry: () => { void cropLayout.retryDrawn(); }, onDiscard: cropLayout.discardDrawn,
                       } : undefined} />
@@ -6685,6 +6687,7 @@ export default function GraphicalFields({
                     )}
                     onClose={() => canvasToolsRefs.current[locationId]?.focus({ preventScroll: true })}
                     drawingStatus={<GraphicalSaveStatus status={saveStatus} labelled />}
+                    headerTarget={wideSidebar ? sidebarHeaderTarget : undefined}
                     onFocusParent={focusIndividualParent}
                     tools={plantingTools ? {
                       previewCount: toolSegment?.problem ? 0 : toolSegment?.count, plantSpacing: plantingTools.plantSpacing, rowSpacing: plantingTools.rowSpacing,
@@ -7286,6 +7289,7 @@ export default function GraphicalFields({
                 </Box>
                 {showWideSidebar && (
                   <GraphicalSidebar variant="side" expanded={sidebarOpen} onExpandedChange={toggleSidebar}
+                    onHeaderTarget={setSidebarHeaderTarget}
                     actions={sidebarActions} hasContent={sidebarHasContent}
                     plantingEditor={Boolean(individualPanel || cropLayoutEditor)}
                     stickyInspector={Boolean(directCropLayoutEditor) && stickyCropLayoutSummary && !sidebarEditor && !showSelectionBars}>
