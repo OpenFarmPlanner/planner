@@ -116,6 +116,7 @@ def _pending_proposals(proposal_ids: Sequence[int]) -> dict[int, PublicCropChang
         PublicCropChangeProposal.objects
         .filter(pk__in=proposal_ids, status=PublicCropChangeProposal.STATUS_PENDING)
         .select_related('public_crop', 'public_crop__crop_species')
+        .prefetch_related('public_crop__crop_species__translations')
     )
     return {proposal.pk: proposal for proposal in proposals}
 

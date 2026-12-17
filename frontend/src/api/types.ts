@@ -1116,6 +1116,8 @@ export interface PublicCropProposalReview {
   /** Advisory name hints of a new variety within its species (#2421). */
   name_suggestions?: PublicCropNameSuggestion[];
   type_name_match?: PublicCropTypeNameMatch | null;
+  /** The species' canonical name and translations, to name it in the UI language. */
+  type_name_species?: PublicCropTypeNameSpecies | null;
   /** The contributor's own explanation submitted with a new publication. */
   contributor_note?: string;
 }
@@ -1392,6 +1394,11 @@ export interface PublicCropTypeNameMatch {
   name: string;
   source: 'name' | 'translation' | 'synonym' | 'regional_name';
   language_code: string;
+}
+
+export interface PublicCropTypeNameSpecies {
+  name: string;
+  translations: Record<string, string>;
 }
 
 export interface GeneralCropNotice {
