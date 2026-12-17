@@ -637,7 +637,8 @@ class PlantingPlanImportTests(APITestCase):
 
     def _blackberry(self) -> Crop:
         return Crop.objects.create(
-            project=self.project, name='Brombeere', life_cycle='perennial',
+            project=self.project, name='Brombeere',
+            life_cycle='perennial', planning_type='perennial',
             standing_time_years=20, annual_harvest_window='07-15/09-15',
             first_harvest_delay_years=2, cultivation_types=['pre_cultivation'],
         )
@@ -648,6 +649,33 @@ class PlantingPlanImportTests(APITestCase):
             'cultivation_type': 'purchased_transplant', 'actual_planting_date': '2006-01-01',
             'area_usage_sqm': 5.0, **fields,
         }
+
+    def test_planning_type_column_overrides_the_crop_default(self) -> None:
+        """#2395: a row may set the stored plan type; blank takes the crop default."""
+        self._blackberry()
+        headers = self._headers(season=self.season_2026)
+        plans = [
+            self._existing_planting(actual_planting_date='2026-03-01'),
+            self._existing_planting(
+                parcel='Parcel B', actual_planting_date='2026-03-01', planning_type='single_cycle',
+            ),
+            self._existing_planting(
+                parcel='Parcel B', actual_planting_date='2026-03-01', planning_type='yearly',
+            ),
+        ]
+        preview = self.client.post(PREVIEW_URL, {'plans': plans}, format='json', **headers)
+        self.assertEqual(preview.status_code, status.HTTP_200_OK, preview.data)
+        default, single, invalid = preview.data['items']
+        self.assertEqual(default['planning_type'], 'perennial')
+        self.assertEqual(single['planning_type'], 'single_cycle')
+        self.assertIn('invalid_planning_type', [issue['code'] for issue in invalid['errors']])
+
+        applied = self.client.post(APPLY_URL, {'plans': plans[:2]}, format='json', **headers)
+        self.assertEqual(applied.status_code, status.HTTP_200_OK, applied.data)
+        stored = dict(PlantingPlan.objects.filter(project=self.project).values_list(
+            'bed__field__name', 'planning_type',
+        ))
+        self.assertEqual(stored, {'Parcel A': 'perennial', 'Parcel B': 'single_cycle'})
 
     def test_actual_only_row_before_the_first_season_joins_it_like_a_table_entry(self) -> None:
         """#2700: the import keeps the true establishment and explains the assignment."""

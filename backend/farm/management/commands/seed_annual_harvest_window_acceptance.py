@@ -78,6 +78,7 @@ class Command(LocalFixtureCommand):
         replace_crop_timing_windows(calculated, (sowing,))
         Crop.objects.create(
             project=project, name='Synthetic perennial', life_cycle='perennial',
+            planning_type='perennial',
             standing_time_years=5, annual_harvest_window='06-20/08-10',
             first_harvest_delay_years=2,
         )

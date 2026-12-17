@@ -205,7 +205,8 @@ rows. Forward/backward/replay and inherited timing are covered by migration test
 
 ### Perennial harvest starts (#1459)
 
-A perennial with an effective annual harvest window has one harvest-start task
+A plan stored as a perennial planting (`planning_type`, #2395) with an
+effective annual harvest window has one harvest-start task
 per eligible occurrence whose first day falls inside a configured season. The
 task stays linked to the source plan and belongs to the season containing that
 first day. A November–January occurrence keeps its November year as its task

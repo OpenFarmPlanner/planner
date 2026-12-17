@@ -89,6 +89,7 @@ CROP_INHERITABLE_FIELDS: tuple[str, ...] = (
     'light_requirement',
     'water_requirement',
     'life_cycle',
+    'planning_type',
     'standing_time_years',
     'winter_hardiness',
     'harvest_method',
@@ -152,6 +153,7 @@ CROP_OPTIONAL_GENERAL_COPY_FIELDS: tuple[str, ...] = (
     'light_requirement',
     'water_requirement',
     'life_cycle',
+    'planning_type',
     'standing_time_years',
     'winter_hardiness',
     'harvest_method',
@@ -230,14 +232,6 @@ class CropNameConflict(GeneralCropIdentityConflict):
 class CropVarietyConflict(GeneralCropIdentityConflict):
     default_code = 'crop_variety_conflict'
     default_detail = 'A crop with this name and variety already exists.'
-
-
-class IndividualPlantLifecycleConflict(APIException):
-    status_code = 409
-    default_detail = {
-        'code': 'individual_plant_lifecycle_conflict',
-        'detail': 'Crops used by individual plant plans must stay perennial.',
-    }
 
 
 def raise_crop_identity_conflict(exc: IntegrityError) -> None:
@@ -696,11 +690,6 @@ def resolve_crop_field(
     """
     if crop is None:
         return None
-    if (
-        field == 'standing_time_years'
-        and resolve_crop_field(crop, 'life_cycle', index) != 'perennial'
-    ):
-        return None
     own_value = get_crop_field_value(crop, field)
     if field in REQUIREMENT_LEGACY_VALUES and not own_value:
         flags = crop.germination_types or []
@@ -746,29 +735,6 @@ def taxonomy_botanical_name_fallback(
     return ' '.join((getattr(crop_species, 'scientific_name', '') or '').split())
 
 
-def validate_individual_plan_lifecycles(previous: dict, current: dict) -> None:
-    """Protect existing perennial placements while crops are edited or archived."""
-    project_id = current['project_id']
-    general_species = {
-        row['crop_species_id'] for row in (previous, current)
-        if row['crop_species_id'] and not row['variety_normalized']
-    }
-    # An individual plan can still reference a variety archived earlier or in
-    # the same batch. Its lifecycle continues to depend on the active parent.
-    affected = Crop.all_objects.filter(
-        Q(pk=current['id']) | Q(crop_species_id__in=general_species, life_cycle=''),
-        Q(planting_plans__parcel__isnull=False) | Q(planting_plans__site__isnull=False)
-        | Q(planting_plans__individual_bed=True),
-        project_id=project_id, planting_plans__project_id=project_id,
-        planting_plans__clearing_date__isnull=False,
-    ).distinct()
-    crops = list(affected)
-    if crops:
-        index = build_general_crop_index(project_id)
-        if any(resolve_crop_field(crop, 'life_cycle', index) != 'perennial' for crop in crops):
-            raise IndividualPlantLifecycleConflict()
-
-
 def plan_cultivation_type(
     plan: PlantingPlan, crop_index: GeneralCropIndex | None = None,
 ) -> str:
@@ -808,7 +774,7 @@ def build_inherited_crop_values(
         general_value = get_crop_field_value(general_crop, field)
         if is_unset_crop_value(general_value):
             continue
-        verify_effective = field == 'standing_time_years' or field in REQUIREMENT_LEGACY_VALUES
+        verify_effective = field in REQUIREMENT_LEGACY_VALUES
         if verify_effective and resolve_crop_field(crop, field, index) != general_value:
             continue
         inherited[field] = general_value
@@ -886,6 +852,7 @@ def resolve_effective_timing_windows(
     crop: Crop | None,
     windows_index: TimingWindowIndex,
     index: GeneralCropIndex | None = None,
+    planning_type: str | None = None,
 ) -> list[tuple[TimingWindow, bool]]:
     """The windows a crop plans with, each paired with whether it is inherited.
 
@@ -894,17 +861,20 @@ def resolve_effective_timing_windows(
     Sorte), otherwise none. Which of them apply on a given parcel is decided
     later, by ``applicable_windows``. ``windows_index`` maps crop ids to their
     own windows (see ``load_timing_window_index``) and must cover the general
-    Kultur too.
+    Kultur too. General harvest windows apply to single-cycle planning only:
+    ``planning_type`` is the plan's stored type, else the crop's default.
     """
     if crop is None:
         return []
+    from farm.services.planning_type import PERENNIAL, resolve_crop_planning_type
+
     own = windows_by_group(windows_index.get(crop.pk, ()))
     general_crop = get_general_crop(crop, index)
     inherited = windows_by_group(windows_index.get(general_crop.pk, ())) if general_crop else {}
     effective: list[tuple[TimingWindow, bool]] = []
     for kind in TIMING_WINDOW_KINDS:
         if kind == KIND_HARVEST and any(group[0] == kind for group in (*own, *inherited)):
-            if resolve_crop_field(crop, 'life_cycle', index) == 'perennial':
+            if (planning_type or resolve_crop_planning_type(crop, index)) == PERENNIAL:
                 continue
         for environment in (None, *TIMING_WINDOW_ENVIRONMENTS):
             group = (kind, environment)
@@ -919,8 +889,9 @@ def resolve_effective_timing_window_list(
     crop: Crop | None,
     windows_index: TimingWindowIndex,
     index: GeneralCropIndex | None = None,
+    planning_type: str | None = None,
 ) -> list[TimingWindow]:
     """:func:`resolve_effective_timing_windows` without the inherited flags."""
     return sort_windows(window for window, _inherited in resolve_effective_timing_windows(
-        crop, windows_index, index,
+        crop, windows_index, index, planning_type,
     ))

@@ -134,6 +134,7 @@ class Command(LocalFixtureCommand):
 
         apple = plant(
             'Apple', date(2025, 3, 15), date(2028, 9, 10), life_cycle='perennial',
+            planning_type='perennial',
             standing_time_years=8, annual_harvest_window='09-01/10-15', first_harvest_delay_years=2,
         )
         apple.actual_harvest_start_date = date(2025, 10, 3)
@@ -146,10 +147,12 @@ class Command(LocalFixtureCommand):
         )
         plant(
             'Winter apple', date(2025, 3, 15), date(2029, 1, 8), life_cycle='perennial',
+            planning_type='perennial',
             standing_time_years=8, annual_harvest_window='12-20/01-10',
         )
         plant(
             'Legacy rhubarb', date(2025, 3, 15), date(2029, 1, 8), life_cycle='perennial',
+            planning_type='perennial',
             standing_time_years=8, growth_duration_days=50, harvest_duration_days=30,
         )
         plant(
@@ -163,7 +166,8 @@ class Command(LocalFixtureCommand):
             )
             rhubarb = plant(
                 'Calendar rhubarb', date(2024, 5, 1), date(2030, 9, 30), season=earlier,
-                life_cycle='perennial', standing_time_years=10, annual_harvest_window='03-12/04-09',
+                life_cycle='perennial', planning_type='perennial', standing_time_years=10,
+                annual_harvest_window='03-12/04-09',
             )
             plant(
                 'Long winter leek', date(2026, 10, 1), None, season=calendar_season,

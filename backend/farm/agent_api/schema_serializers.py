@@ -219,6 +219,13 @@ class PlantingPlanImportRowSerializer(serializers.Serializer):
             'only cultivation type.'
         ),
     )
+    planning_type = serializers.ChoiceField(
+        choices=['single_cycle', 'perennial'], required=False,
+        help_text=(
+            'single_cycle (one continuous cultivation cycle) or perennial (a planting kept for '
+            "years with a yearly harvest); defaults to the crop's default planning type."
+        ),
+    )
     planned_planting_date = serializers.DateField(
         help_text='Planned sowing or planting date in the bed (required).',
     )

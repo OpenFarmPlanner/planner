@@ -37,6 +37,7 @@ CREDENTIAL_ROW_FIELDS = frozenset({
     'variety',
     'crop_id',
     'cultivation_type',
+    'planning_type',
     'planned_planting_date',
     'planned_harvest_start',
     'planned_harvest_end',
@@ -180,6 +181,7 @@ def add_timing_window_warnings(
         bed=bed,
         planting_date=item.parsed.planned_planting_date,
         cultivation_type=item.effective_cultivation_type,
+        planning_type=item.effective_planning_type or PlantingPlan.PLANNING_TYPE_SINGLE_CYCLE,
     )
     for finding in checker.check_plan(candidate):
         item.warnings.append(ImportIssue(

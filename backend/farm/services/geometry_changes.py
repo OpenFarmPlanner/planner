@@ -72,9 +72,7 @@ from farm.services.bed_capacity import (
 )
 from farm.services.bed_layouts import move_bed_layouts
 from farm.services.crop_inheritance import (
-    build_general_crop_index,
     lock_crop_project,
-    resolve_crop_field,
 )
 from farm.services.graphic_area_moves import (
     current_graphic_history_revision,
@@ -815,7 +813,6 @@ def _finished_plans_before(
     ).order_by().values('planting_plan_id').annotate(
         last_loss=Max('date'),
     ).values_list('planting_plan_id', 'last_loss'))
-    crop_index = build_general_crop_index(project_id)
     finished = set()
     for plan in plans:
         last_planting = max(
@@ -831,7 +828,7 @@ def _finished_plans_before(
         if last_planting is None or last_planting >= boundary:
             continue
         endings = [plan.clearing_date, total_losses.get(plan.pk)]
-        if resolve_crop_field(plan.crop, 'life_cycle', crop_index) != 'perennial':
+        if not plan.is_perennial_planting:
             endings.append(plan.recorded_harvest_end_date)
         if any(day is not None and last_planting <= day < boundary for day in endings):
             finished.add(plan.pk)

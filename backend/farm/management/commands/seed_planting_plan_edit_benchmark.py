@@ -91,7 +91,7 @@ class Command(LocalFixtureCommand):
         missing_actual = make_annual_crop('Benchmark missing actual')
         apple = Crop.objects.create(
             project=project, name='Benchmark perennial apple',
-            life_cycle='perennial', standing_time_years=10,
+            life_cycle='perennial', planning_type='perennial', standing_time_years=10,
             annual_harvest_window='08-01/10-01', first_harvest_delay_years=0,
             cultivation_type=CULTIVATION, cultivation_types=[CULTIVATION],
         )

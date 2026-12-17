@@ -50,7 +50,6 @@ from farm.services.crop_display import resolve_crop_display_name
 from farm.services.crop_inheritance import (
     GeneralCropIdentityConflict,
     GeneralCropIndex,
-    IndividualPlantLifecycleConflict,
     build_general_crop_index,
     build_inherited_crop_values,
     get_general_crop,
@@ -1436,7 +1435,7 @@ def _apply_single_eligible_crop(
             general_index=general_index,
             user=user,
         )
-    except (GeneralCropIdentityConflict, IndividualPlantLifecycleConflict) as exc:
+    except GeneralCropIdentityConflict as exc:
         return _crop_outcome(
             item,
             status='conflict',

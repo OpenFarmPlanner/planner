@@ -361,6 +361,9 @@ class SeasonTaskDeletionHistoryTests(HistoryInvariantTestCase):
             'life_cycle': 'perennial', 'standing_time_years': 3,
             'annual_harvest_window': '03-12/04-09', 'first_harvest_delay_years': 1,
         })
+        self.write('plan as perennial', 'patch', f"/planting-plans/{plan['id']}/", {
+            'planning_type': 'perennial',
+        })
         task.refresh_from_db()
         self.assertTrue(task.suppressed_by_harvest_configuration)
         self.assertEqual(self.restore(original), 200)

@@ -55,6 +55,7 @@ SEED_TYPE_VALUES = tuple(value for value, _ in Crop.SEED_TYPE_CHOICES)
 LIGHT_REQUIREMENT_VALUES = tuple(value for value, _ in Crop.LIGHT_REQUIREMENT_CHOICES)
 WATER_REQUIREMENT_VALUES = tuple(value for value, _ in Crop.WATER_REQUIREMENT_CHOICES)
 LIFE_CYCLE_VALUES = tuple(value for value, _ in Crop.LIFE_CYCLE_CHOICES)
+PLANNING_TYPE_VALUES = tuple(value for value, _ in Crop.PLANNING_TYPE_CHOICES)
 WINTER_HARDINESS_VALUES = tuple(value for value, _ in Crop.WINTER_HARDINESS_CHOICES)
 
 # The project's own seed-rate vocabulary is the only accepted API vocabulary.
@@ -418,9 +419,22 @@ CROP_FIELD_SPECS: tuple[FieldSpec, ...] = (
               enum_values=WATER_REQUIREMENT_VALUES,
               input_aliases={'water_requirement': None}),
     FieldSpec(name='life_cycle', kind=KIND_ENUM,
-              description='Annual, biennial or perennial.', example='annual',
+              description=(
+                  'Botanical life cycle: annual, biennial or perennial. Informational only; '
+                  'a row without planning_type derives it from a perennial life cycle '
+                  '(deprecated).'
+              ),
+              example='annual',
               enum_values=LIFE_CYCLE_VALUES,
               input_aliases={'life_cycle': None}),
+    FieldSpec(name='planning_type', kind=KIND_ENUM,
+              description=(
+                  'Default planning type of new plans: single_cycle or perennial. Blank on a '
+                  'variety inherits the general crop.'
+              ),
+              example='single_cycle',
+              enum_values=PLANNING_TYPE_VALUES,
+              input_aliases={'planning_type': None}),
     FieldSpec(name='standing_time_years', kind=KIND_INTEGER,
               description='Typical productive lifespan of a perennial crop in years.', example=6,
               unit='years', hard_min=1, input_aliases={'standing_time_years': None}),

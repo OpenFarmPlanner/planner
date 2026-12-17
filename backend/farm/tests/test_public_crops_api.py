@@ -676,6 +676,7 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
 
     def test_perennial_publishing_requests_the_window_when_harvest_data_is_missing(self) -> None:
         self.crop.life_cycle = 'perennial'
+        self.crop.planning_type = 'perennial'
         self.crop.standing_time_years = 20
         self.crop.growth_duration_days = None
         self.crop.harvest_duration_days = None
@@ -736,12 +737,13 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
 
     def test_perennial_with_window_and_without_durations_or_standing_time_can_publish(self) -> None:
         self.crop.life_cycle = 'perennial'
+        self.crop.planning_type = 'perennial'
         self.crop.annual_harvest_window = '06-01/07-15'
         self.crop.growth_duration_days = None
         self.crop.harvest_duration_days = None
         self.crop.standing_time_years = None
         Crop.objects.filter(pk=self.crop.pk).update(
-            life_cycle='perennial',
+            life_cycle='perennial', planning_type='perennial',
             annual_harvest_window='06-01/07-15',
             growth_duration_days=None,
             harvest_duration_days=None,
@@ -769,7 +771,7 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
         self,
     ) -> None:
         Crop.objects.filter(pk=self.crop.pk).update(
-            life_cycle='perennial',
+            life_cycle='perennial', planning_type='perennial',
             annual_harvest_window='',
             growth_duration_days=None,
             harvest_duration_days=None,
@@ -888,6 +890,7 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
 
     def test_perennial_harvest_timing_round_trips_through_the_public_library(self) -> None:
         self.crop.life_cycle = 'perennial'
+        self.crop.planning_type = 'perennial'
         self.crop.standing_time_years = 20
         self.crop.growth_duration_days = None
         self.crop.harvest_duration_days = None

@@ -149,12 +149,12 @@ from farm.services.crop_inheritance import (
     GeneralCropIndex,
     build_general_crop_index,
     lock_crop_project,
-    resolve_crop_field,
 )
 from farm.services.crop_rotation import RotationService, suggest_beds
 from farm.services.germination_check import check_germination
 from farm.services.growing_area_geometry import geometry_view_date
 from farm.services.operational_dates import recorded_field_start
+from farm.services.planning_type import PERENNIAL, PLANNING_TYPES, resolve_crop_planning_type
 from farm.services.seasonal_harvest import (
     carried_into_season,
     harvest_occurrence_page,
@@ -233,6 +233,9 @@ def _parse_remaining_area_params(query_params) -> tuple[dict | None, str | None]
     clearing_date, error = _parse_clearing_date(query_params)
     if error:
         return None, error
+    planning_type, error = _parse_planning_type(query_params)
+    if error:
+        return None, error
 
     harvest_start_param = query_params.get('harvest_start_date')
     harvest_start_date = parse_date(harvest_start_param) if harvest_start_param else None
@@ -254,6 +257,7 @@ def _parse_remaining_area_params(query_params) -> tuple[dict | None, str | None]
         'start_date': start_date,
         'end_date': end_date,
         'clearing_date': clearing_date,
+        'planning_type': planning_type,
         'harvest_start_date': harvest_start_date,
         'exclude_plan_id': exclude_plan_id,
         'crop_id': crop_id,
@@ -271,6 +275,16 @@ def _parse_optional_decimal(value: str | None, name: str) -> tuple[Decimal | Non
     if not parsed.is_finite() or parsed < 0:
         return None, f'{name} must be a non-negative number.'
     return parsed, None
+
+
+def _parse_planning_type(query_params) -> tuple[str | None, str | None]:
+    """The optional ``planning_type`` of the plan being edited (#2395)."""
+    value = query_params.get('planning_type')
+    if not value:
+        return None, None
+    if value not in PLANNING_TYPES:
+        return None, f"planning_type must be one of: {', '.join(PLANNING_TYPES)}."
+    return value, None
 
 
 def _parse_clearing_date(query_params) -> tuple[date | None, str | None]:
@@ -291,15 +305,20 @@ def _capacity_interval(
     existing_plan: PlantingPlan | None,
     end_date: date | None,
     clearing_date: date | None,
+    planning_type: str | None = None,
 ) -> tuple[date | None, date | None, bool]:
-    """Return the occupancy end, any soft-phase harvest start, and perennial status."""
-    saved_clearing_date = (
-        existing_plan.clearing_date
-        if existing_plan is not None and draft.crop_id == existing_plan.crop_id else None
-    )
-    perennial = saved_clearing_date is not None or (
-        resolve_crop_field(draft.crop, 'life_cycle', crop_index) == 'perennial'
-    )
+    """Return the occupancy end, any soft-phase harvest start, and perennial status.
+
+    The requested ``planning_type`` wins; otherwise the saved plan's stored type
+    (same crop) or the crop's default (#2395). A saved removal date bounds the
+    occupancy for every type, as before #2395.
+    """
+    same_crop = existing_plan is not None and draft.crop_id == existing_plan.crop_id
+    saved_clearing_date = existing_plan.clearing_date if same_crop else None
+    if planning_type is None:
+        stored = existing_plan.planning_type if same_crop else None
+        planning_type = stored or resolve_crop_planning_type(draft.crop, crop_index)
+    perennial = saved_clearing_date is not None or planning_type == PERENNIAL
     if perennial:
         removal = clearing_date or saved_clearing_date or draft.suggested_clearing_date(crop_index)
         if removal is not None:
@@ -384,6 +403,9 @@ def _parse_rotation_params(query_params) -> tuple[dict | None, str | None]:
     clearing_date, error = _parse_clearing_date(query_params)
     if error:
         return None, error
+    planning_type, error = _parse_planning_type(query_params)
+    if error:
+        return None, error
     bed_id, error = _parse_optional_int(query_params.get('bed_id'), 'bed_id')
     if error:
         return None, error
@@ -395,6 +417,7 @@ def _parse_rotation_params(query_params) -> tuple[dict | None, str | None]:
         'planting_date': planting_date,
         'end_date': end_date,
         'clearing_date': clearing_date,
+        'planning_type': planning_type,
         'bed_id': bed_id,
         'exclude_plan_id': exclude_plan_id,
     }, None
@@ -532,7 +555,14 @@ _ROTATION_CHECK_PARAMETERS = [
         ),
     ),
     OpenApiParameter(
-        'clearing_date', OpenApiTypes.DATE, description='Removal date of a perennial crop.',
+        'clearing_date', OpenApiTypes.DATE, description='Removal date of a perennial planting.',
+    ),
+    OpenApiParameter(
+        'planning_type', str, enum=list(PLANNING_TYPES),
+        description=(
+            "Planning type of the plan being edited; defaults to the saved plan's type, "
+            "else the crop's default planning type."
+        ),
     ),
     OpenApiParameter(
         'area_sqm', OpenApiTypes.DECIMAL, description='Area of the plan in m².',
@@ -1598,7 +1628,7 @@ class PlantingPlanViewSet(
             existing_plan = PlantingPlan.objects.filter(
                 id=params['exclude_plan_id'], project=active_project,
             ).only(
-                'crop_id', 'clearing_date', 'cultivation_type',
+                'crop_id', 'clearing_date', 'cultivation_type', 'planning_type',
                 'actual_sowing_date', 'actual_transplanting_date',
             ).first()
             if existing_plan is None:
@@ -1615,7 +1645,7 @@ class PlantingPlanViewSet(
         end_date, harvest_start, perennial = _capacity_interval(
             draft, crop_index,
             existing_plan=existing_plan, end_date=params['end_date'],
-            clearing_date=params['clearing_date'],
+            clearing_date=params['clearing_date'], planning_type=params['planning_type'],
         )
         end_date = end_date or start_date
         if end_date < start_date:
@@ -1696,13 +1726,14 @@ class PlantingPlanViewSet(
             existing_plan = PlantingPlan.objects.filter(
                 pk=params['exclude_plan_id'], project=active_project,
             ).only(
-                'crop_id', 'clearing_date', 'cultivation_type',
+                'crop_id', 'clearing_date', 'cultivation_type', 'planning_type',
                 'actual_sowing_date', 'actual_transplanting_date',
             ).first()
         draft = PlantingPlan(crop=crop, planting_date=params['planting_date'])
         params['end_date'], _, params['perennial'] = _capacity_interval(
             draft, service.general_crop_index, existing_plan=existing_plan,
             end_date=params['end_date'], clearing_date=params['clearing_date'],
+            planning_type=params['planning_type'],
         )
         params['occupancy_start'] = _capacity_start(
             draft, existing_plan, service.general_crop_index,
@@ -1825,6 +1856,7 @@ class PlantingPlanViewSet(
             start=params['occupancy_start'],
             end=params['end_date'],
             plan_id=params['exclude_plan_id'],
+            perennial=params['perennial'],
         )
         companion_findings = CompanionService(request.active_project.id).check(
             crop=crop,
@@ -1866,6 +1898,7 @@ class PlantingPlanViewSet(
             needed_area_sqm=params['area_sqm'],
             firm_occupancy=params['perennial'],
             occupancy_start=params['occupancy_start'],
+            perennial=params['perennial'],
         )
         return Response({
             'count': len(results),
