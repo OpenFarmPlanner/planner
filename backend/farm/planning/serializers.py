@@ -70,6 +70,12 @@ from farm.services.crop_inheritance import (
 )
 from farm.services.crop_rotation import RotationResult, RotationService
 from farm.services.demo_project import find_demo_crop_species, is_demo_project_description
+from farm.services.existing_plantings import (
+    ClearingDateReview,
+    area_check_day,
+    clearing_date_review,
+    first_season,
+)
 from farm.services.germination_check import check_germination
 from farm.services.growing_area_geometry import (
     AvailabilityIndex,
@@ -169,15 +175,22 @@ class PlannedHarvestDateInvalid(APIException):
 
 
 class RecordedStartSeasonChoice(APIException):
-    """A new recorded-only plan whose field start lies in another existing season (#2371)."""
+    """A new recorded-only plan whose field start lies in another existing season (#2371).
+
+    A field start before the first season offers that first season (#2700).
+    """
 
     status_code = 409
 
-    def __init__(self, season: Season) -> None:
+    def __init__(self, season: Season, *, before_first_season: bool = False) -> None:
         super().__init__({
             'code': 'recorded_start_in_other_season',
-            'detail': 'The recorded field start lies in another season.',
+            'detail': (
+                'The recorded field start lies before the first season.' if before_first_season
+                else 'The recorded field start lies in another season.'
+            ),
             'season': {'id': str(season.pk), 'label': season.label},
+            'before_first_season': before_first_season,
         })
 
 
@@ -456,6 +469,14 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
     crop_life_cycle = serializers.SerializerMethodField()
     crop_standing_time_years = serializers.SerializerMethodField()
     suggested_clearing_date = serializers.SerializerMethodField()
+    clearing_date_review = serializers.SerializerMethodField(
+        help_text=(
+            'Set for a perennial established before its season whose crop removal date is '
+            'missing or does not reach into that season: enter the expected removal date if '
+            'the crop is still standing. standing_time_end is the expired end of the usual '
+            'productive lifespan, else null (#2700).'
+        ),
+    )
     actual_harvest = serializers.SerializerMethodField()
     crop_loss_count = serializers.SerializerMethodField()
     bed_name = serializers.SerializerMethodField(read_only=True)
@@ -883,6 +904,11 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
         if self.get_crop_life_cycle(obj) != 'perennial':
             return None
         return obj.suggested_clearing_date(self._general_crop_index(obj))
+
+    def get_clearing_date_review(self, obj: PlantingPlan) -> ClearingDateReview | None:
+        if obj.season_id is None:
+            return None
+        return clearing_date_review(obj, obj.season, self._general_crop_index(obj))
 
     def get_actual_harvest(self, obj: PlantingPlan) -> dict | None:
         if obj.pk is None:
@@ -1550,6 +1576,7 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
     def _validate_recorded_start_season(self, attrs) -> None:
         """Offer the origin season for a new plan recorded without a planned start (#2371).
 
+        A field start before the first season offers the first season (#2700).
         Its own season is not silently replaced; the grower confirms the
         offered season or keeps the target with ``confirm_season``.
         """
@@ -1563,9 +1590,11 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
         origin = Season.objects.filter(
             project_id=season.project_id, start_date__lte=recorded, end_date__gte=recorded,
         ).order_by('start_date').first()
-        if origin is None:
-            return
-        raise RecordedStartSeasonChoice(origin)
+        if origin is not None:
+            raise RecordedStartSeasonChoice(origin)
+        first = first_season(season.project_id)
+        if first is not None and first.pk != season.pk and recorded < first.start_date:
+            raise RecordedStartSeasonChoice(first, before_first_season=True)
 
     def _validate_growing_area_available(self, attrs) -> None:
         """A new or moved assignment needs an area available on the plan's date (#1634).
@@ -1589,16 +1618,15 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
         )
         if area is None:
             return
+        season = (
+            attrs.get('season', current.season) if current else self._resolve_target_season(attrs)
+        )
         day = attrs.get('planting_date', getattr(current, 'planting_date', None))
         if day is None:
             crop = attrs.get('crop', getattr(current, 'crop', None))
-            day = self._recorded_field_start(attrs, crop)
+            recorded = self._recorded_field_start(attrs, crop)
+            day = area_check_day(recorded, season) if recorded is not None else None
         if day is None:
-            season = (
-                attrs.get('season', current.season)
-                if current
-                else self._resolve_target_season(attrs)
-            )
             day = season.start_date if season is not None else geometry_view_date(None)
         kind, value = area
         index = AvailabilityIndex(value.project, **{f'{kind}s': [value.pk]})

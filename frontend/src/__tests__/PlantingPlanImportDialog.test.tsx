@@ -141,6 +141,7 @@ describe('PlantingPlanImportDialog', () => {
           history_count: 3,
         },
       ],
+      first_season_assignment: { season: '2025', row_count: 1, standing_time_expired_count: 1 },
       items: [],
     };
 
@@ -212,6 +213,12 @@ describe('PlantingPlanImportDialog', () => {
     expect(previewMock.mock.calls[1][0].resolutions).toEqual({
       crops: { 'tomato|': 101 },
     });
+
+    // A planting established before the first season is placed there, never silently (#2700).
+    expect(screen.getByText(/will be imported as history/)).toHaveTextContent(
+      '1 row with an actual date before the first season is assigned to the first season, 2025; '
+      + 'its actual date is kept. 1 perennial is past its usual productive lifespan',
+    );
 
     // Still disabled until missing seasons checkbox is confirmed
     expect(importButton).toBeDisabled();

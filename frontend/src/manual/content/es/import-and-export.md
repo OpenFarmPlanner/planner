@@ -50,6 +50,8 @@ OpenFarmPlanner lo decide automáticamente fila por fila; no hay ningún ajuste 
 
 Las filas de historial no generan **tareas abiertas** ni **demanda de semillas o plantones**, y los avisos de rotación o capacidad son solo informativos. Sus fechas previstas se guardan como **fechas reales** (siembra, trasplante y cosecha) y dejan de ser fechas previstas. En la tabla de planes de cultivo las ves por eso en las vistas **Reales** y **Reales o previstas**. En **Previstas**, las celdas de fecha de esas filas quedan vacías pero marcadas; pasa el cursor por encima, enfócalas o mantén pulsado para ver la fecha real registrada. En el móvil, la tarjeta muestra la fecha real directamente. La vista previa de la importación nombra estas vistas en su aviso.
 
+**Cultivos anteriores a tu primera temporada:** una fila que solo tiene fechas reales y cuya fecha real de siembra o plantación es anterior a tu primera temporada se asigna a la primera temporada y conserva su fecha. Una temporada creada por la misma importación también cuenta como primera temporada; para esa fila no se crea ninguna temporada anterior. La vista previa indica la temporada y el motivo. Si un cultivo perenne ya ha superado su vida útil habitual, la vista previa también lo indica; si sigue en pie, introduce su fecha de fin del cultivo en **Detalles de la serie** después de importar. El resultado es la misma serie que obtienes al introducir la fila con su fecha real en la tabla. Las filas con una fecha prevista fuera de su temporada siguen siendo errores.
+
 Los duplicados (misma temporada, cultivo, bancal y fecha de plantación) se omiten. Una importación confirmada se puede deshacer en un solo paso desde el **Historial de versiones**, incluidas las temporadas creadas.
 
 ## Exportar cultivos

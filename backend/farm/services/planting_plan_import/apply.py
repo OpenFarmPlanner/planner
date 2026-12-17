@@ -16,6 +16,7 @@ from farm.services.bed_capacity import (
     lock_crop_layout_project,
     planned_area_shortage,
 )
+from farm.services.crop_inheritance import resolve_crop_field
 from farm.services.tasks import (
     _automatic_event_title,
     plan_event_dates,
@@ -30,7 +31,12 @@ from .limits import (
     ResolvedSeasonInfo,
 )
 from .matching import format_bed_path
-from .resolution import PreviewPlan, _estimate_harvest_dates, build_preview_plan
+from .resolution import (
+    PreviewPlan,
+    _estimate_harvest_dates,
+    build_preview_plan,
+    suggested_clearing_date,
+)
 
 
 def _request_fingerprint(
@@ -76,11 +82,26 @@ def _create_confirmed_seasons(
     return created
 
 
+def _history_clearing_date(item: ResolvedPlanRow, preview: PreviewPlan) -> date | None:
+    """A perennial's clearing proposal from its actual establishment, as in the table (#2700).
+
+    Without a standing time the date stays open; the plan then asks for it.
+    """
+    crop = preview.target.crops_by_id.get(item.crop_id) if item.crop_id else None
+    start = item.effective_start_date
+    if crop is None or start is None or resolve_crop_field(
+        crop, 'life_cycle', preview.target.general_crop_index,
+    ) != 'perennial':
+        return None
+    return suggested_clearing_date(crop, start, preview.target)
+
+
 def _build_history_plan(
     project: Project,
     item: ResolvedPlanRow,
     season_id: int,
     actor_id: int,
+    preview: PreviewPlan,
 ) -> PlantingPlan:
     parsed = item.parsed
     cultivation = item.effective_cultivation_type
@@ -114,6 +135,7 @@ def _build_history_plan(
         actual_transplanting_date=actual_transplanting,
         actual_harvest_start_date=actual_h_start,
         recorded_harvest_end_date=actual_h_end,
+        clearing_date=_history_clearing_date(item, preview),
         area_usage_sqm=item.resolved_area_sqm,
         notes=parsed.notes,
         created_by_id=actor_id,
@@ -267,7 +289,9 @@ def _write_import_plan(
         row_indices.append(item.parsed.index)
         season_id = season_ids[item.season_info.key]
         if item.is_history:
-            objects_to_create.append(_build_history_plan(project, item, season_id, actor_id))
+            objects_to_create.append(
+                _build_history_plan(project, item, season_id, actor_id, preview),
+            )
         else:
             objects_to_create.append(
                 _build_prospective_plan(project, item, season_id, actor_id, preview)

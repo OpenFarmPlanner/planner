@@ -663,7 +663,11 @@
     "years_other": "{{count, number}} años",
     "years_many": "{{count, number}} años",
     "insufficientArea": "No hay suficiente superficie libre en el bancal hasta esa fecha.",
-    "unsaved": "El cambio de la fecha de fin del cultivo está sin guardar."
+    "unsaved": "El cambio de la fecha de fin del cultivo está sin guardar.",
+    "standingTimeExpired": "La vida útil habitual del cultivo terminó el {{date}}, antes de esta temporada. Si el cultivo sigue en pie, introduce su fecha de fin del cultivo prevista.",
+    "clearingDateBeforeSeason": "Falta la fecha de fin del cultivo o es anterior a esta temporada. Si el cultivo sigue en pie, introduce su fecha de fin del cultivo prevista.",
+    "standingTimeExpiredHint": "La vida útil del cultivo terminó el {{date}}. Si el cultivo sigue en pie, introduce la fecha de fin del cultivo en Detalles de la serie.",
+    "clearingDateBeforeSeasonHint": "Falta la fecha de fin del cultivo o es anterior a esta temporada. Si el cultivo sigue en pie, introdúcela en Detalles de la serie."
   },
   "seasonStatus": {
     "column": "Estado en la temporada",
@@ -766,6 +770,7 @@
   "seasonChoice": {
     "title": "Elegir temporada",
     "message": "La fecha real está en la temporada {{season}}. ¿Dónde quieres guardar la serie?",
+    "beforeFirstMessage": "La fecha real es anterior a la primera temporada. Los cultivos existentes pertenecen a la primera temporada, {{season}}. ¿Dónde quieres guardar la serie?",
     "keepIn": "Mantener en {{season}}",
     "keep": "Mantener en la temporada actual",
     "saveIn": "Guardar en {{season}}",
@@ -805,6 +810,12 @@
     "historyNotice_many": "{{count}} filas corresponden al pasado o solo tienen fechas reales y se importarán como historial (sin tareas abiertas ni necesidad de semillas o plantel).",
     "historyNotice_other": "{{count}} filas corresponden al pasado o solo tienen fechas reales y se importarán como historial (sin tareas abiertas ni necesidad de semillas o plantel).",
     "historyNoticeVisibility": "Las fechas del historial aparecen en las vistas «{{actual}}» y «{{combined}}».",
+    "firstSeasonNotice_one": "{{count}} fila con fecha real anterior a la primera temporada se asigna a la primera temporada, {{season}}; su fecha real se conserva.",
+    "firstSeasonNotice_many": "{{count}} filas con fechas reales anteriores a la primera temporada se asignan a la primera temporada, {{season}}; sus fechas reales se conservan.",
+    "firstSeasonNotice_other": "{{count}} filas con fechas reales anteriores a la primera temporada se asignan a la primera temporada, {{season}}; sus fechas reales se conservan.",
+    "standingTimeExpiredNotice_one": "{{count}} cultivo perenne ha superado su vida útil habitual: si sigue en pie, introduce su fecha de fin del cultivo después de importar.",
+    "standingTimeExpiredNotice_many": "{{count}} cultivos perennes han superado su vida útil habitual: si siguen en pie, introduce su fecha de fin del cultivo después de importar.",
+    "standingTimeExpiredNotice_other": "{{count}} cultivos perennes han superado su vida útil habitual: si siguen en pie, introduce su fecha de fin del cultivo después de importar.",
     "partialImportNotice": "Se pueden importar {{valid}} filas válidas; se omitirán {{errors}} filas con errores.",
     "noValidRowsNotice": "No hay filas válidas listas para importar.",
     "showErrors_one": "Mostrar {{count}} error",
@@ -935,6 +946,8 @@
       "rotation_conflict": "Aviso de rotación: {{family}} como pronto en {{earliest_year}}.",
       "rotation_hint": "Aviso de rotación: cultivo exigente tras cultivo exigente.",
       "bed_capacity_exceeded": "Superficie del bancal superada ({{requested_area}} m² solicitados, {{used_area}} / {{bed_area}} m² ocupados).",
+      "assigned_first_season": "La fecha real {{date}} es anterior a la primera temporada; asignada a la primera temporada, {{season}}.",
+      "standing_time_expired": "La vida útil habitual del cultivo terminó el {{date}}; si el cultivo sigue en pie, introduce la fecha de fin del cultivo después de importar.",
       "fallback": "Valor no válido."
     }
   }

@@ -663,7 +663,11 @@
     "years_other": "{{count, number}} ans",
     "years_many": "{{count, number}} ans",
     "insufficientArea": "La surface disponible sur la planche est insuffisante jusqu’à cette date.",
-    "unsaved": "Votre modification de la date de fin de culture n’a pas été enregistrée."
+    "unsaved": "Votre modification de la date de fin de culture n’a pas été enregistrée.",
+    "standingTimeExpired": "La durée productive habituelle a pris fin le {{date}}, avant cette saison. Si la culture est toujours en place, saisissez sa date de fin de culture prévue.",
+    "clearingDateBeforeSeason": "La date de fin de culture manque ou précède cette saison. Si la culture est toujours en place, saisissez sa date de fin de culture prévue.",
+    "standingTimeExpiredHint": "Durée productive terminée le {{date}}. Si la culture est toujours en place, saisissez la date de fin de culture dans Détails de la série.",
+    "clearingDateBeforeSeasonHint": "Date de fin de culture manquante ou antérieure à cette saison. Si la culture est toujours en place, saisissez-la dans Détails de la série."
   },
   "seasonStatus": {
     "column": "Statut dans la saison",
@@ -766,6 +770,7 @@
   "seasonChoice": {
     "title": "Choisir la saison",
     "message": "La date réelle se situe dans la saison {{season}}. Où enregistrer la série ?",
+    "beforeFirstMessage": "La date réelle précède la première saison. Les cultures existantes appartiennent à la première saison, {{season}}. Où enregistrer la série ?",
     "keepIn": "Garder dans {{season}}",
     "keep": "Garder dans la saison actuelle",
     "saveIn": "Enregistrer dans {{season}}",
@@ -805,6 +810,12 @@
     "historyNotice_many": "{{count}} lignes se situent dans le passé ou ne comportent que des dates réelles et seront importées en historique (sans tâches ouvertes ni besoin en semences ou en plants).",
     "historyNotice_other": "{{count}} lignes se situent dans le passé ou ne comportent que des dates réelles et seront importées en historique (sans tâches ouvertes ni besoin en semences ou en plants).",
     "historyNoticeVisibility": "Les dates de l’historique apparaissent dans les affichages « {{actual}} » et « {{combined}} ».",
+    "firstSeasonNotice_one": "{{count}} ligne dont la date réelle précède la première saison est rattachée à la première saison, {{season}} ; sa date réelle est conservée.",
+    "firstSeasonNotice_many": "{{count}} lignes dont la date réelle précède la première saison sont rattachées à la première saison, {{season}} ; leurs dates réelles sont conservées.",
+    "firstSeasonNotice_other": "{{count}} lignes dont la date réelle précède la première saison sont rattachées à la première saison, {{season}} ; leurs dates réelles sont conservées.",
+    "standingTimeExpiredNotice_one": "{{count}} culture vivace a dépassé sa durée productive habituelle : si elle est toujours en place, saisissez sa date de fin de culture après l’import.",
+    "standingTimeExpiredNotice_many": "{{count}} cultures vivaces ont dépassé leur durée productive habituelle : si elles sont toujours en place, saisissez leur date de fin de culture après l’import.",
+    "standingTimeExpiredNotice_other": "{{count}} cultures vivaces ont dépassé leur durée productive habituelle : si elles sont toujours en place, saisissez leur date de fin de culture après l’import.",
     "partialImportNotice": "{{valid}} lignes valides peuvent être importées ; {{errors}} lignes en erreur seront ignorées.",
     "noValidRowsNotice": "Aucune ligne valide n’est prête à être importée.",
     "showErrors_one": "Afficher {{count}} erreur",
@@ -935,6 +946,8 @@
       "rotation_conflict": "Rotation : {{family}} au plus tôt en {{earliest_year}}.",
       "rotation_hint": "Rotation : culture exigeante après une culture exigeante.",
       "bed_capacity_exceeded": "Surface de planche dépassée ({{requested_area}} m² demandés, {{used_area}} / {{bed_area}} m² occupés).",
+      "assigned_first_season": "La date réelle {{date}} précède la première saison ; rattachée à la première saison, {{season}}.",
+      "standing_time_expired": "Durée productive habituelle terminée le {{date}} ; si la culture est toujours en place, saisissez la date de fin de culture après l’import.",
       "fallback": "Valeur invalide."
     }
   }

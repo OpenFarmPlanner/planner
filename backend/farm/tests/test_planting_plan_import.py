@@ -635,6 +635,127 @@ class PlantingPlanImportTests(APITestCase):
         self.assertEqual(PlantingPlan.objects.filter(project=self.project).count(), 2000)
         self.assertEqual(Season.objects.filter(project=self.project).count(), 4)
 
+    def _blackberry(self) -> Crop:
+        return Crop.objects.create(
+            project=self.project, name='Brombeere', life_cycle='perennial',
+            standing_time_years=20, annual_harvest_window='07-15/09-15',
+            first_harvest_delay_years=2, cultivation_types=['pre_cultivation'],
+        )
+
+    def _existing_planting(self, **fields: object) -> dict[str, object]:
+        return {
+            'parcel': 'Parcel A', 'bed': 'Bed 1', 'crop': 'Brombeere',
+            'cultivation_type': 'purchased_transplant', 'actual_planting_date': '2006-01-01',
+            'area_usage_sqm': 5.0, **fields,
+        }
+
+    def test_actual_only_row_before_the_first_season_joins_it_like_a_table_entry(self) -> None:
+        """#2700: the import keeps the true establishment and explains the assignment."""
+        blackberry = self._blackberry()
+        headers = self._headers(season=self.season_2026)
+        plans = [
+            self._existing_planting(),
+            self._existing_planting(
+                bed='Bed 1', parcel='Parcel B', actual_planting_date=None,
+                planned_planting_date='2025-05-01',
+            ),
+        ]
+        preview = self.client.post(PREVIEW_URL, {'plans': plans}, format='json', **headers)
+        self.assertEqual(preview.status_code, status.HTTP_200_OK, preview.data)
+        existing, planned = preview.data['items']
+        self.assertEqual(existing['status'], 'create')
+        self.assertEqual(existing['season'], '2026')
+        self.assertEqual(existing['planting_date'], '2006-01-01')
+        warnings = {issue['code']: issue for issue in existing['warnings']}
+        self.assertEqual(
+            warnings['assigned_first_season']['params'], {'date': '2006-01-01', 'season': '2026'},
+        )
+        self.assertEqual(warnings['standing_time_expired']['params'], {'date': '2026-01-01'})
+        self.assertEqual(preview.data['first_season_assignment'], {
+            'season': '2026', 'row_count': 1, 'standing_time_expired_count': 1,
+        })
+        self.assertEqual(preview.data['missing_seasons'], [])
+        self.assertEqual(planned['status'], 'error')
+        self.assertEqual([issue['code'] for issue in planned['errors']], ['date_outside_season'])
+
+        applied = self.client.post(APPLY_URL, {'plans': plans}, format='json', **headers)
+        self.assertEqual(applied.status_code, status.HTTP_200_OK, applied.data)
+        imported = PlantingPlan.objects.get(project=self.project)
+        self.assertFalse(Task.objects.filter(planting_plan=imported).exists())
+
+        entered = self.client.post(
+            '/openfarmplanner/api/planting-plans/',
+            {
+                'crop': blackberry.pk, 'bed': self.bed_b1.pk, 'area_usage_sqm': '5',
+                'cultivation_type': 'purchased_transplant',
+                'actual_transplanting_date': '2006-01-01',
+            },
+            format='json', **headers,
+        )
+        self.assertEqual(entered.status_code, status.HTTP_201_CREATED, entered.data)
+        listed = self.client.get('/openfarmplanner/api/planting-plans/', **headers).json()
+        by_bed = {row['bed']: row for row in listed['results']}
+        compared = (
+            'season', 'planting_date', 'actual_transplanting_date', 'clearing_date',
+            'operational_start_date', 'clearing_date_review', 'seasonal_harvest',
+            'carried_over',
+        )
+        self.assertEqual(
+            {key: by_bed[self.bed_a1.pk][key] for key in compared},
+            {key: by_bed[self.bed_b1.pk][key] for key in compared},
+        )
+        self.assertEqual(by_bed[self.bed_a1.pk]['clearing_date'], '2026-01-01')
+        self.assertEqual(
+            by_bed[self.bed_a1.pk]['clearing_date_review'], {'standing_time_end': '2026-01-01'},
+        )
+
+    def test_actual_only_row_before_the_first_season_joins_the_earliest_created_one(self) -> None:
+        """#2700: seasons created by the same import count; no historical season is proposed."""
+        self._blackberry()
+        self.season_2026.delete()
+        plans = [
+            {
+                'season': '2027', 'parcel': 'Parcel B', 'bed': 'Bed 1', 'crop': 'Tomate',
+                'cultivation_type': 'purchased_transplant',
+                'planned_planting_date': '2027-05-10', 'area_usage_sqm': 4.0,
+            },
+            {
+                'season': '2026', 'parcel': 'Parcel B', 'bed': 'Bed 1', 'crop': 'Karotte',
+                'variety': 'Nantaise', 'cultivation_type': 'direct_sowing',
+                'planned_planting_date': '2026-04-10', 'area_usage_sqm': 4.0,
+            },
+            self._existing_planting(season='2027'),
+            self._existing_planting(
+                season='2027', parcel='Parcel B', actual_planting_date='2026-06-01',
+            ),
+        ]
+        headers = self._headers()
+        preview = self.client.post(PREVIEW_URL, {'plans': plans}, format='json', **headers)
+        self.assertEqual(preview.status_code, status.HTTP_200_OK, preview.data)
+        self.assertEqual(
+            [season['key'] for season in preview.data['missing_seasons']],
+            ['2026-01-01', '2027-01-01'],
+        )
+        existing, inside_first = preview.data['items'][2:]
+        self.assertEqual((existing['status'], existing['season']), ('create', '2026'))
+        self.assertEqual(inside_first['status'], 'error')
+        self.assertEqual(inside_first['errors'][0]['code'], 'date_outside_season')
+
+        applied = self.client.post(
+            APPLY_URL,
+            {'plans': plans, 'confirm_create_seasons': ['2026-01-01', '2027-01-01']},
+            format='json', **headers,
+        )
+        self.assertEqual(applied.status_code, status.HTTP_200_OK, applied.data)
+        self.assertEqual(applied.data['created_count'], 3)
+        imported = PlantingPlan.objects.get(project=self.project, crop__name='Brombeere')
+        self.assertEqual(imported.season.start_date, date(2026, 1, 1))
+        self.assertEqual(imported.actual_transplanting_date, date(2006, 1, 1))
+        self.assertIsNone(imported.planting_date)
+        self.assertFalse(
+            Season.objects.filter(project=self.project, start_date__year=2006).exists(),
+        )
+
 
 class PlantingPlanTokenTestBase(APITestCase):
     """A project with seasons, beds and crops, and a write token named after a script (#2695).

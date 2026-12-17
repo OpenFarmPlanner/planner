@@ -1007,6 +1007,27 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
             '/openfarmplanner/api/planting-plans/', 17, expected_rows=2 * ROW_COUNT,
         )
 
+    def test_planting_plans_list_reviews_existing_perennials_without_per_row_queries(self):
+        """A perennial established before its season (#2700) reads its season from the
+        list join and its proposed removal date from the shared crop index."""
+        for index in range(ROW_COUNT):
+            crop = self.crops[index]
+            crop.life_cycle = 'perennial'
+            crop.standing_time_years = 3 + index
+            crop.cultivation_types = ['pre_cultivation']
+            crop.save()
+            PlantingPlan.objects.create(
+                crop=crop, bed=self.beds[index], cultivation_type='purchased_transplant',
+                actual_transplanting_date=date(2000, 4, 1), clearing_date=date(2003 + index, 4, 1),
+                area_usage_sqm=5, project=self.project, season=self.seasons[index],
+            )
+
+        with self.assertNumQueries(17):
+            response = self.client.get('/openfarmplanner/api/planting-plans/')
+        reviews = [row['clearing_date_review'] for row in response.data['results']]
+        self.assertEqual(len(reviews), 2 * ROW_COUNT)
+        self.assertEqual(sum(review is not None for review in reviews), ROW_COUNT)
+
     def test_planting_plans_list_bed_layout_period_has_constant_queries(self):
         """The bed layout period resolves the project's succession rule and crop
         index once, however many dated bed plans the page lists."""

@@ -435,7 +435,8 @@ export function PlantingPlanDetails({ planId, sourceSeasonId, onBack, onChanged,
               onDirtyChange={setClearingDateDirty} onSaved={updated => {
                 setResult(current => current && 'plan' in current
                   ? { ...current, plan: { ...current.plan, clearing_date: updated.clearing_date,
-                    occupancy_end_date: updated.occupancy_end_date } } : current);
+                    occupancy_end_date: updated.occupancy_end_date,
+                    clearing_date_review: updated.clearing_date_review } } : current);
                 setHarvestYear(undefined);
                 setAttempt(value => value + 1);
                 onChanged();

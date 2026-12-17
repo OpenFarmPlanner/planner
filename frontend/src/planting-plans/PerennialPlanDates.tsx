@@ -23,8 +23,11 @@ export function PerennialPlanDates({ plan, editable, sourceSeasonId, onSaved, on
   const locale = resolveSeasonDateLocale(i18n);
   if (plan.crop_life_cycle !== 'perennial' && !plan.clearing_date) return null;
 
+  // A planting recorded only by its actual establishment (#2700) counts from that day.
+  const plantedOn = plan.planting_date ?? plan.operational_start_date ?? null;
+  const review = plan.clearing_date_review;
   const initialDate = plan.clearing_date ?? '';
-  const invalidDate = draft !== null && (!draft || !plan.planting_date || draft < plan.planting_date);
+  const invalidDate = draft !== null && (!draft || !plantedOn || draft < plantedOn);
   const changeDraft = (value: string | null) => {
     setDraft(value);
     onDirtyChange(value !== null && value !== initialDate);
@@ -40,9 +43,9 @@ export function PerennialPlanDates({ plan, editable, sourceSeasonId, onSaved, on
     setSaveError('');
     try {
       const area = Number(plan.area_usage_sqm);
-      if (plan.bed && plan.planting_date && area > 0) {
+      if (plan.bed && plantedOn && area > 0) {
         const { data: capacity } = await plantingPlanAPI.remainingArea({
-          bed_id: plan.bed, start_date: plan.planting_date, clearing_date: draft,
+          bed_id: plan.bed, start_date: plantedOn, clearing_date: draft,
           crop_id: plan.crop ?? undefined, exclude_plan_id: plan.id,
         }, sourceSeasonId);
         if (capacity.has_bed_area && (capacity.unallocated_measured_area_sqm ?? capacity.remaining_area_sqm ?? 0) < area) {
@@ -63,6 +66,13 @@ export function PerennialPlanDates({ plan, editable, sourceSeasonId, onSaved, on
   return (
     <DetailSection title={t('perennial.title')} outlined>
       <Stack spacing={1.25} sx={{ alignItems: 'flex-start' }}>
+        {review && draft === null && (
+          <Alert severity="warning" sx={{ width: '100%' }}>
+            {review.standing_time_end
+              ? t('perennial.standingTimeExpired', { date: formatSeasonDate(review.standing_time_end, locale) })
+              : t('perennial.clearingDateBeforeSeason')}
+          </Alert>
+        )}
         <DetailGrid>
           <DetailRow label={t('perennial.productiveLifespan')} value={plan.crop_standing_time_years
             ? t('perennial.years', { count: plan.crop_standing_time_years }) : t('actualDates.missing')} />
@@ -83,7 +93,7 @@ export function PerennialPlanDates({ plan, editable, sourceSeasonId, onSaved, on
             </Stack>
           </Stack>
         ) : editable && (
-          plan.planting_date
+          plantedOn
             ? <Button onClick={() => changeDraft(plan.clearing_date ?? plan.suggested_clearing_date ?? '')}>
               {t('perennial.editClearingDate')}
             </Button>

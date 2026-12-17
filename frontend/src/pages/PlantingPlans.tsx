@@ -155,6 +155,7 @@ import { buildMatchExcerpt } from "../search/searchText";
 import { PlantingPlanSearchMatchContext } from "../components/planting-plans/search/plantingPlanSearchMatchContext";
 import { PlantingPlanCropLabel } from "../components/planting-plans/search/PlantingPlanCropLabel";
 import { CarriedOverPlanIndicator } from "../components/planting-plans/CarriedOverPlanIndicator";
+import { ClearingDateReviewIndicator } from "../components/planting-plans/ClearingDateReviewIndicator";
 import { PlantingPlanSearchToolbar } from "../components/planting-plans/search/PlantingPlanSearchToolbar";
 import { PlantingPlanMobileSearchBar } from "../components/planting-plans/search/PlantingPlanMobileSearchBar";
 import { PlantingPlanMobileListHeader } from "../components/planting-plans/search/PlantingPlanMobileListHeader";
@@ -1204,6 +1205,8 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
                 compact
               />
             )}
+            <ClearingDateReviewIndicator review={params.row.clearing_date_review}
+              tabIndex={params.hasFocus ? 0 : -1} compact />
           </Box>
         ),
         valueSetter: (value, row) => {
@@ -3111,6 +3114,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
                   {item.carried_over && (
                     <CarriedOverPlanIndicator season={item.origin_season_label} early={hasEarlyRecordedOccupancy(item)} />
                   )}
+                  <ClearingDateReviewIndicator review={item.clearing_date_review} />
                   <AppTooltip title={t("common:actions.actions")}>
                     <IconButton
                       size="small"
