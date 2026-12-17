@@ -5,6 +5,7 @@ import type { CropSupplierData } from '../api/types';
 import { useTranslation } from '../i18n';
 import { formatOfferPrice } from '../utils/currency';
 import { formatNumber, formatPackageSizes } from './cropDetailFormatters';
+import { sortPackagesForDisplay } from './supplierDataRows';
 
 // A size and its price always share one line; the price stays right-aligned.
 const rowSx = {
@@ -15,16 +16,6 @@ const sizeSx = { whiteSpace: 'nowrap', minWidth: 0 } as const;
 const priceSx = {
   flexShrink: 0, ml: 'auto', textAlign: 'right', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums',
 } as const;
-const UNIT_ORDER: Record<string, number> = { seeds: 0, g: 1 };
-
-type OfferPackage = NonNullable<CropSupplierData['packaging_sizes']>[number];
-
-/** Seeds before grams, each ascending by size; only for display, the stored order stays. */
-export function sortPackagesForDisplay(packages: readonly OfferPackage[]): OfferPackage[] {
-  const rank = (pkg: OfferPackage) => UNIT_ORDER[pkg.size_unit ?? ''] ?? Object.keys(UNIT_ORDER).length;
-  return [...packages].sort((a, b) => rank(a) - rank(b) || (a.size_value ?? 0) - (b.size_value ?? 0));
-}
-
 interface SupplierPackagePricesProps {
   offer: CropSupplierData;
   locale: string;
