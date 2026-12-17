@@ -1899,7 +1899,7 @@
         "linkedIntro": "A sua variedade será publicada no registo associado da biblioteca.",
         "linkedSpecies": "Espécie cultivada: {{name}}",
         "linkedHint": "Associada ao registo da sua cultura na biblioteca",
-        "linkExisting": "Ao publicar a sua variedade, também associará a cultura «{{name}}» a este registo da biblioteca.",
+        "linkExisting": "A sua cultura «{{name}}» será associada a este registo da biblioteca. Os seus próprios valores são mantidos e os campos vazios são preenchidos.",
         "create": "Ainda não existe um registo geral para esta espécie cultivada. Vamos criá-lo com os dados da sua cultura «{{name}}» e associar a cultura ao novo registo.",
         "unavailable": "O registo associado não está disponível. Verifique a associação na sua cultura.",
         "linkedVarietiesConflict": "Reveja a cultura e as variedades associadas antes de alterar a espécie cultivada.",

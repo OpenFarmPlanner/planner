@@ -1853,7 +1853,7 @@
         "linkedIntro": "Your variety will be published under the linked library entry.",
         "linkedSpecies": "Crop species: {{name}}",
         "linkedHint": "Linked to your crop’s library entry",
-        "linkExisting": "Publishing your variety will also link your crop “{{name}}” to this library entry.",
+        "linkExisting": "Your crop “{{name}}” will be linked to this library entry. Your own values are kept, and empty fields are filled in.",
         "create": "There is no general entry for this crop species yet. We’ll create one from the values of your crop “{{name}}” and link your crop to it.",
         "unavailable": "The linked library entry is unavailable. Check the link on your crop.",
         "linkedVarietiesConflict": "Review your crop and its linked varieties before changing crop species.",

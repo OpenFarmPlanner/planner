@@ -1,0 +1,25 @@
+id = "fix-2707-variety-publish-keep-own-values"
+category = "fixed"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+summary = "Beim Veröffentlichen einer Sorte bleiben deine eigenen Kulturwerte erhalten; nur leere Felder werden ergänzt."
+
+[text.en]
+summary = "Publishing a variety keeps your crop’s own values; only empty fields are filled from the library."
+
+[text.fr]
+summary = "La publication d’une variété conserve les valeurs de votre culture ; seuls les champs vides sont complétés."
+
+[text.es]
+summary = "Al publicar una variedad se conservan los valores de tu cultivo; solo se completan los campos vacíos."
+
+[text.it]
+summary = "Pubblicando una varietà si mantengono i valori della tua coltura; si completano solo i campi vuoti."
+
+[text.pt]
+summary = "Ao publicar uma variedade, os valores da sua cultura são mantidos; só os campos vazios são preenchidos."
+
+[text.nl]
+summary = "Bij het publiceren van een ras blijven de waarden van je gewas behouden; alleen lege velden worden aangevuld."
