@@ -49,7 +49,6 @@ for (const { language, text, height } of [
       }, language);
       const parent = await apiRequest<Crop>(page, 'POST', '/crops/', {
         name: existing.name, crop_species: existing.id, growth_duration_days: 60, harvest_duration_days: 25,
-        notes: 'Synthetic private parent notes',
       });
       const addVariety = (suffix: string) => apiRequest<Crop>(page, 'POST', '/crops/', {
         name: existing.name, crop_species: existing.id, variety: suffix,
@@ -85,16 +84,12 @@ for (const { language, text, height } of [
       await choose(existing.name);
       await expect(linkNotice).toBeVisible();
       await expect(createNotice).toHaveCount(0);
-      const useLibrary = dialog.getByTestId('public-crop-sync-row-growth_duration_days')
-        .locator('[data-choice="library"]').getByRole('radio');
-      const keepPrivate = dialog.getByTestId('public-crop-sync-row-notes').locator('[data-choice="local"]');
-      await expect(dialog.getByTestId('public-crop-sync-row-notes').getByRole('radio')).toHaveCount(2);
-      await expect(useLibrary).toBeAttached();
-      await useLibrary.focus();
-      await page.keyboard.press('Space');
-      await keepPrivate.click();
-      await expect(useLibrary).toBeChecked();
-      await expect(keepPrivate.getByRole('radio')).toBeChecked();
+      // #2707: no field-by-field comparison; the link sentence follows the species field.
+      await expect(dialog.locator('[data-testid^="public-crop-sync-row-"]')).toHaveCount(0);
+      await expect(dialog.getByRole('radio')).toHaveCount(0);
+      const speciesBox = await picker.boundingBox();
+      const noticeBox = await linkNotice.boundingBox();
+      expect(noticeBox!.y).toBeGreaterThan(speciesBox!.y);
       for (const viewport of language === 'fr' ? [
         { width: 375, height: 800 }, { width: 768, height: 900 }, { width: 1024, height: 900 },
         { width: 1440, height: 900 }, { width: 800, height: 375 },
@@ -102,7 +97,7 @@ for (const { language, text, height } of [
         await page.setViewportSize(viewport);
         await expect(publish).toBeInViewport();
         await expectNoHorizontalPageOverflow(page);
-        await page.screenshot({ path: testInfo.outputPath(`compare-parent-${viewport.width}.png`), animations: 'disabled' });
+        await page.screenshot({ path: testInfo.outputPath(`link-parent-${viewport.width}.png`), animations: 'disabled' });
       }
       await publish.click();
       const consent = dialog.getByRole('checkbox', { name: text.library.publishConfirm.acceptLicense, exact: true });
@@ -116,9 +111,10 @@ for (const { language, text, height } of [
       await expect(dialog).toBeHidden();
       const linked = await apiRequest<Crop>(page, 'GET', `/crops/${parent.id}/`);
       expect(linked.source_public_crop).toBe(publicParent.id);
-      expect(linked.growth_duration_days).toBe(77);
-      expect(linked.notes).toBe('Synthetic private parent notes');
-      expect(linked.library_pinned_fields).toContain('notes');
+      expect(linked.name).toBe(existing.name);
+      expect(linked.growth_duration_days).toBe(60);
+      expect(linked.library_pinned_fields).toContain('growth_duration_days');
+      expect(linked.notes).toBe('Synthetic library notes');
       const published = await apiRequest<Crop>(page, 'GET', `/crops/${variety.id}/`);
       expect(published.source_public_crop).toBeTruthy();
       expect(published.growth_duration_days).toBe(50);
