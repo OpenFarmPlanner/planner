@@ -1,0 +1,25 @@
+id = "1370-public-plant-health-filter-keeps-query"
+category = "fixed"
+highlight = false
+link = "/app/crop-library"
+
+[text.de]
+summary = "Im Filter „Schädlinge und Krankheiten“ der Kulturbibliothek bleibt dein eingegebener Suchbegriff erhalten, auch wenn die Kulturliste im Hintergrund noch lädt."
+
+[text.en]
+summary = "In the Pests and diseases filter of the crop library, the text you type now stays put even while the crop list is still loading in the background."
+
+[text.fr]
+summary = "Dans le filtre « Ravageurs et maladies » de la bibliothèque de cultures, le texte saisi reste en place même si la liste des cultures charge encore."
+
+[text.es]
+summary = "En el filtro «Plagas y enfermedades» de la biblioteca de cultivos, el texto que escribes se conserva aunque la lista de cultivos siga cargando."
+
+[text.it]
+summary = "Nel filtro «Parassiti e malattie» della libreria colture, il testo digitato resta ora al suo posto anche mentre l’elenco delle colture si sta ancora caricando."
+
+[text.pt]
+summary = "No filtro «Pragas e doenças» da biblioteca de culturas, o texto que escreve mantém-se, mesmo enquanto a lista de culturas ainda carrega."
+
+[text.nl]
+summary = "In het filter ‘Plagen en ziekten’ van de gewasbibliotheek blijft de ingetypte tekst staan, ook als de gewaslijst op de achtergrond nog laadt."
