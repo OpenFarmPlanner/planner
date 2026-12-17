@@ -2064,6 +2064,20 @@ describe('PublicCropLibraryPage', () => {
     expect(metadata.queryByText('Status')).not.toBeInTheDocument();
   });
 
+  it('keeps focus and the typed query in the plant-health filter when the crop list loads late (#1370)', async () => {
+    const user = userEvent.setup();
+    let release: (value: ReturnType<typeof paginated>) => void = () => {};
+    publicCropApiMocks.list.mockReturnValue(new Promise(resolve => { release = resolve; }));
+    renderPage(['/app/crop-library?cropId=1']);
+    await user.click(await screen.findByRole('button', { name: 'Erweiterte Filter öffnen' }));
+    const input = screen.getByRole('combobox', { name: 'Schädlinge und Krankheiten' });
+    await user.type(input, 'Alias alpha');
+    await act(async () => { release(paginated(publicCrops)); });
+    await screen.findByRole('option', { name: 'Tomate', hidden: true });
+    expect(input).toHaveFocus();
+    expect(input).toHaveValue('Alias alpha');
+  });
+
   it('uses the shared crop list keyboard navigation on the full public library page', async () => {
     const user = userEvent.setup();
     renderPage();
