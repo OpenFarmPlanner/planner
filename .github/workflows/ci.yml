@@ -158,8 +158,8 @@ jobs:
     steps: *backend_test_steps
 
   # SQLite ignores row locks (`select_for_update`), so regressions that only
-  # PostgreSQL raises are pinned by tests marked `postgres` and run here
-  # against a real PostgreSQL server. See docs/testing-and-ci.md.
+  # PostgreSQL raises are pinned by tests marked `postgres` (and every
+  # data-migration test) and run here against a real PostgreSQL server. See docs/testing-and-ci.md.
   backend-postgres-tests:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.metadata_only != 'true' }}
@@ -200,14 +200,17 @@ jobs:
           pdm lock --check
           pdm sync -G test
 
-      - name: Run PostgreSQL-only backend tests
+      # `postgres`-marked tests plus every test_migrations_*.py (marked by
+      # backend/conftest.py). -v lists each test in the job log; xdist gives
+      # each worker its own test database.
+      - name: Run PostgreSQL-only and data-migration backend tests
         env:
           TEST_DB_ENGINE: postgres
           DB_HOST: localhost
           DB_PORT: '5432'
         run: |
           cd backend
-          pdm run test -m postgres -n0 --no-cov --create-db
+          pdm run test -m postgres -v -n auto --no-cov --create-db
 
   security-review-completion:
     if: github.event_name == 'pull_request'
