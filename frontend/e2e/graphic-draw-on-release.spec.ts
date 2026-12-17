@@ -10,7 +10,22 @@ test.use({ serviceWorkers: 'block' });
 
 const status = (page: Page) => page.getByTestId('graphical-drawing-status');
 const done = (page: Page) => page.getByRole('button', { name: 'Fertig', exact: true });
+const cancel = (page: Page) => page.getByRole('button', { name: 'Abbrechen', exact: true });
+const header = (page: Page) => page.getByTestId('graphical-sidebar-header');
 const planParts = (plan: PlantingPlan) => plan.layout?.parts?.length ?? 1;
+
+test('starts Add plants with a neutral hint instead of a warning (#2715)', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { meadow } = await setUp(page, request, 'draw-release-hint');
+  await page.locator(`[data-graphical-object-target="field:${meadow.id}"]`).press('Enter');
+  await page.getByRole('button', { name: 'Pflanzen hinzufügen', exact: true }).first().click();
+  const panel = individualPlantsPanel(page);
+  await expect(panel).toBeVisible();
+  await expect(panel.getByTestId('placement-crop-hint')).toHaveText('Wähle zuerst eine Kultur.');
+  await expect(panel.getByRole('alert')).toHaveCount(0);
+  // The Single tool keeps its own Save and Cancel until single plants save directly (#2716).
+  await expect(panel.getByRole('button', { name: 'Abbrechen', exact: true })).toBeVisible();
+});
 
 test('draws several rows into one plan that is saved on every release, with per-row Undo and Redo (#2670)', async ({ page, request }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -19,9 +34,12 @@ test('draws several rows into one plan that is saved on every release, with per-
   await openAddIndividualPlants(page, 'Kopfsalat');
   const panel = individualPlantsPanel(page);
   await placementTool(panel, 'Reihe').click();
-  await expect(panel.getByRole('button', { name: 'Abbrechen', exact: true })).toHaveCount(0);
+  // Nothing is drawn yet: the header names the task and offers Cancel, a text button, until the first row (#2715).
   await expect(panel.getByRole('button', { name: 'Speichern', exact: true })).toHaveCount(0);
-  await expect(done(page)).toBeVisible();
+  await expect(done(page)).toHaveCount(0);
+  await expect(header(page).getByRole('heading', { name: 'Pflanzen hinzufügen' })).toBeVisible();
+  await expect(header(page).getByRole('button', { name: 'Abbrechen', exact: true })).toBeVisible();
+  await expect(cancel(page)).toHaveClass(/MuiButton-text/);
   // The parcel is measured again for every row: the sidebar and camera change while the plan is created.
   const drawRow = async (x: number, length: number) => {
     const { rect: parcel } = await settledTarget(page, `field-rect-${meadow.id}`);
@@ -37,10 +55,13 @@ test('draws several rows into one plan that is saved on every release, with per-
   const [[planId]] = await rows();
   const toolbar = layoutToolbar(page);
   await expect(toolbar.getByRole('button', { name: 'Speichern', exact: true })).toHaveCount(0);
-  await expect(toolbar.getByRole('button', { name: 'Abbrechen', exact: true })).toHaveCount(0);
+  await expect(cancel(page)).toHaveCount(0);
   await expect(toolbar.getByRole('button', { name: 'Weitere Reihe zeichnen', exact: true })).toHaveCount(0);
   await expect(done(page)).toBeInViewport();
+  await expect(done(page)).toHaveClass(/MuiButton-outlined/);
+  await expect(header(page).getByRole('heading', { name: 'Kopfsalat' })).toBeVisible();
   await expect(status(page)).toHaveAttribute('data-status', 'saved');
+  await expect(status(page)).toHaveText('Gespeichert');
   await expect(status(page)).toBeInViewport();
 
   await drawRow(0.35, 0.4);
@@ -67,6 +88,9 @@ test('draws several rows into one plan that is saved on every release, with per-
   await expect.poll(async () => await rows()).toEqual([[planId, 1]]);
   await undo();
   await expect.poll(async () => await rows()).toEqual([]);
+  // Undo removed the last layout of the session: the action is Cancel again (#2715).
+  await expect(cancel(page)).toBeVisible();
+  await expect(done(page)).toHaveCount(0);
   await redo();
   await expect.poll(async () => await rows()).toEqual([[planId, 1]]);
   await redo();
@@ -134,7 +158,8 @@ test('keeps a layout that failed to save visible as unsaved and offers retry and
   await drawRow(0.2, 0.6);
   const toolbar = layoutToolbar(page);
   await expect(toolbar.getByRole('alert')).toBeVisible();
-  await expect(status(page)).toHaveAttribute('data-status', 'failed');
+  // The error box replaces the quiet status (#2715).
+  await expect(status(page)).toHaveCount(0);
   await expect(done(page)).toBeDisabled();
   expect(await plansOf(page, lettuce.id)).toEqual([]);
   // The layout is still shown, and drawing further waits for a decision.
@@ -154,14 +179,15 @@ test('keeps a layout that failed to save visible as unsaved and offers retry and
     } else await route.continue();
   });
   await drawRow(0.4, 0.4);
-  await expect(status(page)).toHaveAttribute('data-status', 'failed');
+  await expect(toolbar.getByRole('alert')).toBeVisible();
+  await expect(status(page)).toHaveCount(0);
   await expect(toolbar.getByTestId('crop-layout-rows')).toContainText('2 Reihen');
   expect((await plansOf(page, lettuce.id)).map(planParts)).toEqual([1]);
   await toolbar.getByRole('button', { name: 'Verwerfen', exact: true }).click();
   await expect(toolbar.getByTestId('crop-layout-rows')).toContainText('1 Reihe');
-  await expect(status(page)).not.toHaveAttribute('data-status', 'failed');
+  await expect(toolbar.getByRole('alert')).toHaveCount(0);
   await drawRow(0.4, 0.4);
-  await expect(status(page)).toHaveAttribute('data-status', 'failed');
+  await expect(toolbar.getByRole('alert')).toBeVisible();
   failSave = false;
   await toolbar.getByRole('button', { name: 'Erneut versuchen', exact: true }).click();
   await expect.poll(async () => (await plansOf(page, lettuce.id)).map(planParts)).toEqual([2]);
@@ -309,7 +335,9 @@ test.describe('on a phone', () => {
     await openAddIndividualPlants(page, 'Kopfsalat', 'touch');
     const panel = individualPlantsPanel(page);
     await placementTool(panel, 'Reihe').tap();
-    await expect(panel.getByRole('button', { name: 'Fertig', exact: true })).toBeInViewport();
+    // Before the first row the sheet offers Cancel, with the title leading (#2715).
+    await expect(cancel(page)).toBeInViewport();
+    await expect(done(page)).toHaveCount(0);
     const tapRow = async (y: number) => {
       const parcel = await screenRect(page, `field-rect-${meadow.id}`);
       const canvas = (await page.locator('.konvajs-content').boundingBox())!;

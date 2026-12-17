@@ -1,0 +1,32 @@
+id = "2715-graphic-sidebar-done-header"
+category = "improved"
+highlight = false
+link = "/app/fields-beds"
+
+[text.de]
+summary = "Beim Zeichnen von Reihen und Bereichen in der Grafik steht oben in der Seitenleiste jetzt der Titel mit „Abbrechen“ bzw. „Fertig“."
+details = "Das Speichern bestätigt ein kurzes „Gespeichert“ neben der Zusammenfassung; nur wenn es misslingt, erscheint eine Fehlerbox mit „Erneut versuchen“ und „Verwerfen“. „Pflanzen hinzufügen“ beginnt mit einem neutralen Hinweis statt einer orangen Warnung."
+
+[text.en]
+summary = "When you draw rows and areas in the Graphic, the sidebar header now shows the title with Cancel or Done."
+details = "A short Saved beside the summary confirms saving; only a failed save shows an error box with Try again and Discard. Add plants starts with a neutral hint instead of an orange warning."
+
+[text.fr]
+summary = "Lorsque vous tracez des rangs et des zones dans la vue graphique, l’en-tête du panneau latéral affiche désormais le titre avec Annuler ou Terminé."
+details = "Un bref « Enregistré » à côté du résumé confirme l’enregistrement ; seul un échec affiche une boîte d’erreur avec « Réessayer » et « Abandonner ». « Ajouter des plants » commence par une indication neutre au lieu d’un avertissement orange."
+
+[text.es]
+summary = "Al dibujar filas y zonas en la vista gráfica, la cabecera del panel lateral muestra ahora el título con Cancelar o Listo."
+details = "Un breve «Guardado» junto al resumen confirma el guardado; solo un fallo muestra un cuadro de error con «Reintentar» y «Descartar». «Añadir plantas» empieza con una indicación neutra en lugar de una advertencia naranja."
+
+[text.it]
+summary = "Quando disegni file e aree nella vista grafica, l’intestazione del pannello laterale mostra ora il titolo con Annulla o Fine."
+details = "Un breve «Salvato» accanto al riepilogo conferma il salvataggio; solo un errore mostra un riquadro con «Riprova» e «Scarta». «Aggiungi piante» inizia con un’indicazione neutra invece di un avviso arancione."
+
+[text.pt]
+summary = "Ao desenhar linhas e zonas na vista gráfica, o cabeçalho do painel lateral mostra agora o título com Cancelar ou Concluído."
+details = "Um breve «Guardado» junto ao resumo confirma a gravação; só uma falha mostra uma caixa de erro com «Tentar novamente» e «Descartar». «Adicionar plantas» começa com uma indicação neutra em vez de um aviso laranja."
+
+[text.nl]
+summary = "Als je rijen en vlakken tekent in de grafische weergave, toont de kop van de zijbalk nu de titel met Annuleren of Gereed."
+details = "Een korte melding ‘Opgeslagen’ naast de samenvatting bevestigt het opslaan; alleen een mislukte opslag toont een foutvak met ‘Opnieuw proberen’ en ‘Verwerpen’. ‘Planten toevoegen’ begint met een neutrale aanwijzing in plaats van een oranje waarschuwing."

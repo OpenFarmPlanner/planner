@@ -502,6 +502,7 @@
     },
     "drawing": {
       "done": "Gereed",
+      "saved": "Opgeslagen",
       "discard": "Verwerpen"
     }
   },
@@ -633,6 +634,7 @@
     "noCrops": "Voeg eerst een gewas toe.",
     "placementLesson": "Tik of klik in de tekening om een plant te plaatsen.",
     "placementNeedsInputs": "Kies een gewas, een teeltmethode en een plantdatum binnen het seizoen.",
+    "chooseCropFirst": "Kies eerst een gewas.",
     "positionIndex": "Plant {{index}}",
     "positionInPlan": "Plant {{index}} van {{total}}",
     "noOpenTasks": "Geen openstaande taken voor dit teeltplan.",
