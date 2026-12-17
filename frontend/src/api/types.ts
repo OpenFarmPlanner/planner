@@ -2627,6 +2627,12 @@ export interface PlantingPlanImportPreviewResponse {
   can_apply: boolean;
   seasons: PlantingPlanImportSeasonSummary[];
   missing_seasons: PlantingPlanImportMissingSeason[];
+  /** Actual-only rows established before the first season and placed in it (#2700). */
+  first_season_assignment?: {
+    season: string;
+    row_count: number;
+    standing_time_expired_count: number;
+  } | null;
   unresolved_references: {
     crops: PlantingPlanImportUnresolvedReference[];
     beds: PlantingPlanImportUnresolvedReference[];
@@ -3009,6 +3015,12 @@ export interface PlantingPlan extends PlantingPlanActualDates {
   planting_date: string | null;
   clearing_date?: string | null;
   suggested_clearing_date?: string | null;
+  /**
+   * A perennial established before its season whose removal date is missing or
+   * does not reach into that season (#2700); `standing_time_end` is the expired
+   * end of its usual productive lifespan.
+   */
+  clearing_date_review?: { standing_time_end: string | null } | null;
   planned_propagation_start_date?: string | null;
   planned_sowing_date?: string | null;
   /** Resolved dates, including explicitly planned overrides. */

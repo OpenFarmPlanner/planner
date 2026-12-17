@@ -596,6 +596,23 @@ export function PlantingPlanImportDialog({
                     actual: t('plantingPlans:actualDates.displayModes.actual'),
                     combined: t('plantingPlans:actualDates.displayModes.combined'),
                   })}
+                  {preview.first_season_assignment && (
+                    <>
+                      {' '}
+                      {t('plantingPlans:import.firstSeasonNotice', {
+                        count: preview.first_season_assignment.row_count,
+                        season: preview.first_season_assignment.season,
+                      })}
+                      {preview.first_season_assignment.standing_time_expired_count > 0 && (
+                        <>
+                          {' '}
+                          {t('plantingPlans:import.standingTimeExpiredNotice', {
+                            count: preview.first_season_assignment.standing_time_expired_count,
+                          })}
+                        </>
+                      )}
+                    </>
+                  )}
                 </Alert>
               )}
 
