@@ -582,6 +582,10 @@
     "parentSummary": "Plantes par zone de culture",
     "appendExisting": "Ajouter au plan de culture existant",
     "appendNew": "Créer un nouveau plan de culture",
+    "directChoice": {
+      "label": "Quel plan de culture ?",
+      "hint": "Plusieurs plans de culture correspondent. La plante attend votre choix."
+    },
     "appendPlan": "Plan de culture nº {{id}} · {{date}}",
     "appendPreviewFailed": "Impossible de charger les plans de culture compatibles.",
     "appendChanged": "Les plans de culture compatibles ont changé. Rechargez et vérifiez les options.",
@@ -616,7 +620,7 @@
       "spacing": "Saisissez des espacements entre plants et rangs d’au moins 0,01 m, avec deux décimales au maximum.",
       "margin": "Saisissez des marges à partir de 0 m, avec deux décimales au maximum.",
       "count": "Saisissez un nombre entier positif.",
-      "saveSingles": "Enregistrez ou retirez d’abord les plants individuels du brouillon.",
+      "saveSingles": "Attendez que les plants posés soient enregistrés, ou abandonnez-les d’abord.",
       "layoutOutside": "La disposition doit rester dans sa zone de culture.",
       "layoutChildArea": "Tracez la disposition en dehors des zones de culture qu’elle contient.",
       "noFit": "Ces espacements ne permettent pas d’ajouter de plants.",

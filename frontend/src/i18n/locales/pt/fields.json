@@ -582,6 +582,10 @@
     "parentSummary": "Plantas por área de cultivo",
     "appendExisting": "Adicionar ao plano de cultivo existente",
     "appendNew": "Criar um novo plano de cultivo",
+    "directChoice": {
+      "label": "A que plano de cultivo?",
+      "hint": "Vários planos de cultivo correspondem. A planta aguarda até escolheres."
+    },
     "appendPlan": "Plano de cultivo n.º {{id}} · {{date}}",
     "appendPreviewFailed": "Não foi possível carregar os planos de cultivo compatíveis.",
     "appendChanged": "Os planos de cultivo compatíveis mudaram. Recarregue e reveja as opções.",
@@ -616,7 +620,7 @@
       "spacing": "Introduza espaçamentos de pelo menos 0,01 m entre plantas e linhas, com até duas casas decimais.",
       "margin": "Introduza margens de pelo menos 0 m, com até duas casas decimais.",
       "count": "Introduza um número inteiro positivo.",
-      "saveSingles": "Guarda ou retira primeiro as plantas individuais do rascunho.",
+      "saveSingles": "Aguarda que as plantas colocadas sejam guardadas ou descarta-as primeiro.",
       "layoutOutside": "A disposição tem de ficar dentro da sua área de cultivo.",
       "layoutChildArea": "Desenha a disposição fora das áreas de cultivo que esta contém.",
       "noFit": "Estes espaçamentos não deixam espaço para mais plantas.",

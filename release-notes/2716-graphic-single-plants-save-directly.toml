@@ -1,0 +1,32 @@
+id = "2716-graphic-single-plants-save-directly"
+category = "improved"
+highlight = false
+link = "/app/fields-beds"
+
+[text.de]
+summary = "Einzelne Pflanzen werden in der Grafik jetzt beim Setzen sofort gespeichert."
+details = "Alle Pflanzen einer Anbaufläche kommen in denselben Anbauplan, ein Speichern ist nicht mehr nötig. Passen mehrere Pläne, fragt die Seitenleiste einmal nach. „Rückgängig“ und „Wiederholen“ gelten pro Pflanze."
+
+[text.en]
+summary = "Single plants are now saved as soon as you place them in the Graphic."
+details = "All plants of a growing area join the same planting plan, and there is no Save step any more. If several plans match, the sidebar asks once. Undo and Redo work plant by plant."
+
+[text.fr]
+summary = "Les plantes placées une à une sont désormais enregistrées dès qu’elles sont posées dans la vue graphique."
+details = "Toutes les plantes d’une surface de culture rejoignent le même plan de culture, sans étape Enregistrer. Si plusieurs plans conviennent, le panneau latéral pose la question une seule fois. Annuler et Rétablir agissent plante par plante."
+
+[text.es]
+summary = "Las plantas colocadas una a una se guardan ahora al instante en la vista gráfica."
+details = "Todas las plantas de una superficie de cultivo van al mismo plan de cultivo, sin paso de Guardar. Si varios planes coinciden, el panel lateral pregunta una sola vez. Deshacer y Rehacer actúan planta por planta."
+
+[text.it]
+summary = "Le piante posizionate una per una vengono ora salvate subito nella vista grafica."
+details = "Tutte le piante di una superficie coltivata finiscono nello stesso piano di coltura, senza passaggio Salva. Se più piani corrispondono, il pannello laterale chiede una sola volta. Annulla e Ripeti agiscono pianta per pianta."
+
+[text.pt]
+summary = "As plantas colocadas uma a uma são agora guardadas logo na vista gráfica."
+details = "Todas as plantas de uma área de cultivo vão para o mesmo plano de cultivo, sem passo de Guardar. Se vários planos coincidirem, o painel lateral pergunta uma só vez. Anular e Refazer atuam planta a planta."
+
+[text.nl]
+summary = "Los gezette planten worden in de grafische weergave nu direct opgeslagen."
+details = "Alle planten van een teeltoppervlak komen in hetzelfde teeltplan, zonder stap Opslaan. Passen er meerdere plannen, dan vraagt de zijbalk het één keer. Ongedaan maken en Opnieuw werken plant voor plant."

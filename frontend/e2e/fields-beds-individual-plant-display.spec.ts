@@ -403,7 +403,8 @@ test('opens exact plan actions by keyboard and removes the selected plant direct
   const panel = individualPlantsPanel(page);
   await pausePlacement(panel);
   await expect(placementTool(panel, 'Einzeln')).toHaveAttribute('aria-pressed', 'false');
-  await panel.getByRole('button', { name: 'Schließen', exact: true }).click();
+  // The plan already exists, so the session ends with Done; nothing was added (#2716).
+  await page.getByRole('button', { name: 'Fertig', exact: true }).click();
   await expect(panel).toHaveCount(0);
   expect((await read()).individual_positions).toEqual([first]);
   await page.reload();

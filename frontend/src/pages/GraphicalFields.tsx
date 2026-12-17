@@ -384,9 +384,11 @@ export default function GraphicalFields({
   const showMoveNotice = useEventCallback((reassignment: IndividualMoveReassignment) => showGlobalSnackbar({
     severity: 'info', message: reassignmentNoticeKeys(reassignment).map(key => t(key)).join(' '),
   }));
+  // Each plant placed in a direct session is one checked write with its own Undo receipt (#2716).
+  const directWritten = useRef<(batchId: number | null) => void>(() => undefined);
   const individualPlants = useIndividualPlants(
     activeLocationId, individualSeason, canEditIndividualPlants, requestedIndividualPlan, editRequestedIndividualPlan,
-    showMoveNotice,
+    showMoveNotice, batchId => directWritten.current(batchId),
   );
   const activeDraft = individualPlants.editor.draft;
   const [removingPlants, setRemovingPlants] = useState<readonly GraphicalIndividualPlant[]>([]);
@@ -1347,6 +1349,8 @@ export default function GraphicalFields({
     ? parcelLayoutScene(activeLocationId, activeLayout.sceneOrigin, activeLayout.storedContentSize,
       activeLayout.rotation, activeScene.parcels) : undefined, [activeLayout, activeLocationId, activeScene, placementContext]);
   const layoutScene = placementContext?.scene ?? fallbackLayoutScene;
+  const { provideScene } = individualPlants;
+  useEffect(() => provideScene(placementContext?.scene), [provideScene, placementContext]);
   const stemPlacementContext = (parent: PlacementParent) => placementContext ?? (activeScene && activeLayout
     ? createParentLocalPlacement(parent, activeScene.parcels, activeLayout.rotation) : null);
   const selectedDraftStems = activeDraft && draftStemSelection?.requestId === activeDraft.requestId
@@ -1381,7 +1385,7 @@ export default function GraphicalFields({
   // Ctrl/⌘+Z and Ctrl/⌘+Y or Ctrl/⌘+Shift+Z step through the position draft's placements,
   // moves and removals (#1780); the move and size drafts handle their own steps.
   useEffect(() => {
-    if (!activeDraft || (individualPlants.purePositionEdit && !individualPlants.canRedoStems)
+    if (!activeDraft || activeDraft.direct || (individualPlants.purePositionEdit && !individualPlants.canRedoStems)
       || moveSelection.selection || dimensionEdit || cropLayout.edit) return;
     const onKeyDown = (event: KeyboardEvent) => {
       const shortcut = undoRedoShortcut(event);
@@ -1409,6 +1413,14 @@ export default function GraphicalFields({
     recordCommittedWrite(batchId, true);
     locationPlans.invalidate();
     selectedPlans.refresh();
+  });
+  useEffect(() => {
+    directWritten.current = batchId => {
+      if (batchId === null) {
+        locationPlans.invalidate();
+        selectedPlans.refresh();
+      } else finishCheckedPlantMove(batchId, selectionScope);
+    };
   });
   const finishStemTranslation = useEventCallback((proposal: StemMoveProposal | null) => {
     if (!proposal) return;
@@ -3569,7 +3581,8 @@ export default function GraphicalFields({
     else finishPlantBatch(committed.batchId, t('fields:graphical.cropLayout.removedMany', { count: layouts.length }), scope, true);
   };
   const requestPlanningRemoval = useEventCallback((plant?: GraphicalIndividualPlant, layout?: EditableCropLayoutPlan): boolean => {
-    if (cropDraftActive || !areaInteractionEnabled || removingPlants.length || unplacingLayouts.length || failedCropLayoutRemoval
+    const planningDraft = cropDraftActive && !(activeDraft?.direct && !explicitCropEdit && !directCropEdit);
+    if (planningDraft || !areaInteractionEnabled || removingPlants.length || unplacingLayouts.length || failedCropLayoutRemoval
       || cropLayoutRemovalPending.current || areaRemoval || movePending.current || committedUndo.isPending()
       || stemMoveKeys.current || draggedStem || layoutMoveGesture.current) return false;
     const groups = selectionGroups(layoutMoveSelection);
@@ -3880,11 +3893,12 @@ export default function GraphicalFields({
   // Rows and areas are saved on release (#2670): the drawing session holds the Add plants draft of the
   // new plan, but nothing unsaved, so saved history and leaving the page stay available.
   const regularToolActive = individualPlants.editor.placing === 'row' || individualPlants.editor.placing === 'area';
-  const drawingSession = Boolean(activeDraft && !activeDraft.planId && !activeDraft.stems.length
-    && (regularToolActive || cropLayout.edit?.drawing));
-  /** Done: ends the drawing session; the saved layouts stay. Refused while a layout is not saved. */
+  // Placed plants are saved as they are placed (#2716): a direct draft holds nothing unsaved either.
+  const drawingSession = Boolean(activeDraft && (activeDraft.direct || (!activeDraft.planId && !activeDraft.stems.length
+    && (regularToolActive || cropLayout.edit?.drawing))));
+  /** Done: ends the drawing session; the saved layouts and plants stay. Refused while something is not saved. */
   const finishDrawing = useEventCallback(() => {
-    if (!cropLayout.endDrawing()) return false;
+    if (individualPlants.directUnsaved || !cropLayout.endDrawing()) return false;
     individualPlants.update({ open: false, draft: null, placing: null, error: null, toolNotice: null });
     setPlantingAnchor(null);
     if (activeLocationId !== null) canvasToolsRefs.current[activeLocationId]?.focus({ preventScroll: true });
@@ -3972,7 +3986,8 @@ export default function GraphicalFields({
     if (workspaceWriting) setHistoryFailed(false);
   }
   const workspaceDraft = Boolean(areaDraft || dimensionUnresolved || areaPositionDraft || cropLayoutHasDraft
-    || (activeDraft && !drawingSession && !individualPlants.purePositionEdit) || individualPlants.canRedoStems);
+    || (activeDraft && !drawingSession && !individualPlants.purePositionEdit) || individualPlants.canRedoStems
+    || individualPlants.directUnsaved);
   const navigationStatus = workspaceWriting || geometryChangeOpen ? 'saving' : workspaceDraft ? 'dirty' : 'clean';
   useEffect(() => { onDimensionDraftChange?.(navigationStatus); }, [navigationStatus, onDimensionDraftChange]);
   useEffect(() => () => onDimensionDraftChange?.('clean'), [onDimensionDraftChange]);
@@ -5817,7 +5832,8 @@ export default function GraphicalFields({
             }
             addToolStems(segment.points);
           }
-          const editableArea = plantingTools?.areas.at(-1) ?? null;
+          // A direct session saves a filled area at once: it keeps no handles to resize it (#2716).
+          const editableArea = stemDraft?.direct ? null : plantingTools?.areas.at(-1) ?? null;
           const fillTarget = plantingTools?.targetRect ? () => fillToolArea(plantingTools.targetRect!) : undefined;
           const taskTargetsOnly = displayMode === 'tasks' && !locationIsEditable;
           const cropTimeRange = !taskTargetsOnly && cropReference != null && cropReferenceDate(cropReference) === null;
@@ -6680,6 +6696,8 @@ export default function GraphicalFields({
                   <GraphicalIndividualPlantsPanel sheetRef={individualSheetRef} key={stemDraft?.requestId} location={location} fields={parcels.map(({ field }) => field)} beds={beds}
                     season={individualSeason} controller={individualPlants} cropOptions={cropOptions}
                     lesson={plantPlacementHint} historyPending={moveSaving}
+                    onDone={finishDrawing} onCheckedWrite={batchId => directWritten.current(batchId)}
+                    onRemoveSaved={stemId => requestPlantRemoval(plantObjects.get(individualPlantObjectKey(stemId)))}
                     placementContext={draftPlacement} preview={placementPreview} onKeyboardPlacement={keyboardPlacement}
                     onRefreshGeometry={() => setLayoutAttempt(attempt => attempt + 1)}
                     onPlacementSaved={batchId => finishPlantBatch(

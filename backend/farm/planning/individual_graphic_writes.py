@@ -2,6 +2,7 @@
 
 from hashlib import sha256
 from json import dumps
+from typing import Any
 from uuid import uuid4
 
 from django.core.serializers.json import DjangoJSONEncoder
@@ -374,6 +375,9 @@ def save_graphic_placement(view, data, source):
         str(plan.pk): [len(plan.individual_positions), plan.individual_count]
         for plan in targets.values()
     }
+    saved_positions = None if source is None else (
+        [dict(stem) for stem in source.individual_positions], source.individual_count
+    )
     ensure_project_checkpoint(project)
     try:
         with transaction.atomic():
@@ -401,9 +405,30 @@ def save_graphic_placement(view, data, source):
         }
     elif result.state is not None:
         _record_move(batch, result, data['scene'])
+    elif saved_positions is not None and _only_appended(data, plans, saved_positions[0]):
+        # A plant added to a saved plan is taken back on its own, like a new placement (#2716).
+        plan, = plans
+        batch.context['_placement_undo'] = {
+            'appended': {str(plan.pk): [len(saved_positions[0]), saved_positions[1]]},
+            'versions': {str(plan.pk): plan.updated_at.isoformat()},
+        }
     batch.completed_at = timezone.now()
     batch.save(update_fields=['context', 'completed_at'])
     return plans, batch
+
+
+def _only_appended(
+    data: dict[str, Any], plans: list[PlantingPlan], previous_positions: list[dict[str, Any]],
+) -> bool:
+    """Whether the write only appended new plants to the plan, leaving every saved one as it was."""
+    new_points = not any('id' in point for point in data['points'])
+    if len(plans) != 1 or 'existing_positions' in data or not new_points:
+        return False
+    positions = plans[0].individual_positions
+    return (
+        len(positions) == len(previous_positions) + len(data['points'])
+        and positions[:len(previous_positions)] == previous_positions
+    )
 
 
 def _checkpoint_retirement(view, batch, result: MoveResult) -> None:
