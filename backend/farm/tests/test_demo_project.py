@@ -253,6 +253,10 @@ class DemoFeatureCoverageTests(TestCase):
         self.assertEqual(primary.supplier_id, crop.supplier_id)
         self.assertEqual(primary.seed_status, "organic")
         self.assertTrue(primary.packaging_sizes)
+        self.assertFalse(offers.exclude(price__isnull=True).exists())
+        for offer in crop.supplier_data.all():
+            self.assertEqual(offer.package_currency, "EUR")
+            self.assertTrue(all(package["price"] for package in offer.packaging_sizes))
 
     def test_public_demo_keeps_shareable_metadata_without_supplier_details(self) -> None:
         populate_public_demo_library_from_project(self.project, owner=self.user)

@@ -1,0 +1,32 @@
+id = "2677-supplier-package-prices-width"
+category = "improved"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+summary = "Packungsgrößen und Preise in den Lieferantendaten haben mehr Platz, und der Altpreis entfällt."
+details = "Die Packungen stehen jetzt unter dem Artikelnamen, nach Größe sortiert (erst Korn, dann Gramm), und Größe und Preis bleiben immer in einer Zeile. „Preis (Altdaten)“ wird nicht mehr angezeigt und nicht mehr exportiert; ältere Importdateien mit dieser Spalte lassen sich weiterhin importieren."
+
+[text.en]
+summary = "Package sizes and prices in the supplier data get more room, and the legacy price is gone."
+details = "Packages now sit below the product name, sorted by size (seeds first, then grams), and a size and its price always stay on one line. “Price (legacy)” is no longer shown or exported; older import files with that column still import."
+
+[text.fr]
+summary = "Les conditionnements et les prix des données fournisseurs disposent de plus de place, et l’ancien prix disparaît."
+details = "Les conditionnements s’affichent désormais sous le nom de l’article, triés par taille (d’abord les graines, puis les grammes), et la taille et le prix restent toujours sur une seule ligne. « Prix (ancien) » n’est plus affiché ni exporté ; les anciens fichiers d’import contenant cette colonne s’importent toujours."
+
+[text.es]
+summary = "Los tamaños de envase y los precios de los datos de proveedor tienen más espacio, y desaparece el precio anterior."
+details = "Los envases aparecen ahora debajo del nombre del artículo, ordenados por tamaño (primero semillas y luego gramos), y el tamaño y su precio permanecen siempre en una línea. «Precio (anterior)» ya no se muestra ni se exporta; los archivos de importación antiguos con esa columna se siguen importando."
+
+[text.it]
+summary = "Formati delle confezioni e prezzi nei dati del fornitore hanno più spazio, e il vecchio prezzo scompare."
+details = "Le confezioni compaiono ora sotto il nome dell’articolo, ordinate per formato (prima semi, poi grammi), e formato e prezzo restano sempre su una riga. «Prezzo (dati precedenti)» non viene più mostrato né esportato; i vecchi file di importazione con questa colonna si importano ancora."
+
+[text.pt]
+summary = "Os tamanhos de embalagem e os preços nos dados de fornecedor têm mais espaço, e o preço antigo desaparece."
+details = "As embalagens aparecem agora abaixo do nome do artigo, ordenadas por tamanho (primeiro sementes, depois gramas), e o tamanho e o preço ficam sempre numa linha. «Preço (anterior)» já não é mostrado nem exportado; os ficheiros de importação antigos com essa coluna continuam a importar-se."
+
+[text.nl]
+summary = "Verpakkingsgroottes en prijzen in de leveranciersgegevens krijgen meer ruimte en de oude prijs vervalt."
+details = "De verpakkingen staan nu onder de artikelnaam, gesorteerd op grootte (eerst zaden, dan gram), en grootte en prijs blijven altijd op één regel. „Prijs (oud)” wordt niet meer getoond of geëxporteerd; oudere importbestanden met die kolom kunnen nog steeds worden geïmporteerd."

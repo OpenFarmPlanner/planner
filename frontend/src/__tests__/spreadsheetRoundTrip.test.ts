@@ -801,7 +801,6 @@ describe('portable crop export with supplier offers (#2000)', () => {
   /** Decimal strings differ in their trailing zeros between formats; the backend normalizes them. */
   const comparable = (offers: unknown) => (offers as PortableOffer[]).map(offer => ({
     ...offer,
-    legacy_price: offer.legacy_price === null ? null : Number(offer.legacy_price),
     packages: offer.packages.map(size => ({ ...size, price: size.price === null ? null : Number(size.price) })),
   }));
 
@@ -847,7 +846,7 @@ describe('portable crop export with supplier offers (#2000)', () => {
     });
     expect(comparable(result.entries[0].supplier_offers)[0]).toMatchObject({
       supplier_homepage_url: 'https://nord.example', supplier_product_url: 'https://nord.example/p?x=1&y=2',
-      notes: 'Zeile 1; "zitiert", ok\nZeile 2', legacy_price: 4,
+      notes: 'Zeile 1; "zitiert", ok\nZeile 2',
       packages: [
         { size_value: 100, size_unit: 'seeds', price: 4 },
         { size_value: 10, size_unit: 'g', price: 0 },
@@ -862,6 +861,31 @@ describe('portable crop export with supplier offers (#2000)', () => {
 
     expect(result.entries).toHaveLength(1);
     expect(comparable(result.entries[0].supplier_offers)).toEqual(comparable(expected[1].supplier_offers));
+  });
+
+  it('exports no offer-level legacy price in JSON or any sheet', () => {
+    expect(JSON.stringify(buildAllCropsExport(OFFER_CROPS))).not.toContain('legacy_price');
+    for (const language of ['de', 'en']) {
+      const sheets = buildCropExchangeSheets(OFFER_CROPS, i18n.getFixedT(language, 'crops'));
+      const cells = sheets.flatMap(sheet => Array.from(sheet.rows, row => [...row])).flat();
+      expect(cells.filter(cell => typeof cell === 'string' && /legacy_price|Preis ohne Packungsgröße|Price without package size/.test(cell)))
+        .toEqual([]);
+    }
+  });
+
+  it.each(['csv', 'xlsx'] as const)('ignores a legacy price column of a former export in %s', async format => {
+    const tables = materialize(buildCropExchangeSheets(OFFER_CROPS, i18n.getFixedT('de', 'crops')));
+    const offers = tables[1];
+    offers.rows.forEach((row, index) => row.push(index === 0 ? 'Preis ohne Packungsgröße' : 7));
+
+    const result = await parseSpreadsheetFile(writeFile(tables, format));
+
+    expect(result.blockingErrors).toBeUndefined();
+    expect(result.warnings).toEqual([]);
+    result.entries.forEach((entry, index) => {
+      expect(JSON.stringify(entry)).not.toContain('legacy_price');
+      expect(comparable(entry.supplier_offers)).toEqual(comparable(expected[index].supplier_offers));
+    });
   });
 
   const CULTURES = 0;

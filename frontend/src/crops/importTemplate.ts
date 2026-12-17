@@ -47,7 +47,7 @@ const buildTemplateCrops = (t: TemplateT, potatoSpecies: TemplateSpecies): Crop[
         supplier_product_name: t('import.template.varietyName'), supplier_product_url: 'https://seeds.example/nantes',
         supplier_url: 'https://seeds.example/shop', source_url: 'https://seeds.example/catalogue',
         seed_status: 'organic', seed_exemption_status: 'not_required', germination_rate: 90,
-        package_currency: 'EUR', price: 4.5, notes: t('import.template.sampleNote'),
+        package_currency: 'EUR', notes: t('import.template.sampleNote'),
         packaging_sizes: [{ size_value: 100, size_unit: 'seeds', price: '4.50' }],
       },
       {

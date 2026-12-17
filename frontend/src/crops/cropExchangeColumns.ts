@@ -60,7 +60,6 @@ const OFFER_VALUE_HEADERS: Record<(typeof PORTABLE_OFFER_VALUE_KEYS)[number], Om
   seed_exemption_status: { headerKey: 'form.seedExemptionStatus', type: 'enum', options: SEED_EXEMPTION_OPTIONS },
   germination_rate: { headerKey: 'form.germinationRate', type: 'number' },
   package_currency: { headerKey: 'export.columns.currency', type: 'string' },
-  legacy_price: { headerKey: 'export.columns.legacyPrice', type: 'number' },
   notes: { headerKey: 'form.notes', type: 'string' },
 };
 
@@ -181,7 +180,6 @@ export function* offerRows(records: OfferRecord[], t: T): Generator<Partial<Reco
       ...Object.fromEntries(PORTABLE_OFFER_VALUE_KEYS.map(key => [key, offer[key] === '' ? null : offer[key]])),
       seed_status: t(SEED_STATUS_OPTIONS[offer.seed_status]),
       seed_exemption_status: t(SEED_EXEMPTION_OPTIONS[offer.seed_exemption_status]),
-      legacy_price: decimalCell(offer.legacy_price),
     };
   }
 }

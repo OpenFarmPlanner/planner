@@ -685,13 +685,15 @@ rules (`farm/services/crop_import/catalogue_fields.py` reuses
 
 | Key | Content |
 |---|---|
-| `supplier_offers` | every offer of the crop: `supplier_name`, `supplier_homepage_url`, product name and links, `notes`, `seed_status`, `seed_exemption_status`, `germination_rate`, `package_currency`, `legacy_price` and `packages` (`size_value`, `size_unit` `g`/`seeds`, `price`) |
+| `supplier_offers` | every offer of the crop: `supplier_name`, `supplier_homepage_url`, product name and links, `notes`, `seed_status`, `seed_exemption_status`, `germination_rate`, `package_currency` and `packages` (`size_value`, `size_unit` `g`/`seeds`, `price`) |
 | `selected_supplier_name` | the seed-demand supplier; it needs an offer on the crop. `null` clears it, an omitted key leaves it |
 | `supplier_names` | suppliers to associate without offer details |
 | `pre_cultivation_windows`, `direct_sowing_windows`, `planting_windows`, `harvest_windows` | windows of one kind as text; each replaces only its kind |
 | `timing_windows` | the crop's own windows as the crop endpoints write them |
 | `seed_requirements` | the seed-rate object of the crop endpoints, keyed by cultivation method |
 
+A `legacy_price` key in an offer (older exports) is accepted but ignored: it is
+neither stored nor listed as a change, and a stored `price` stays as it is.
 Offers are added or updated by supplier name. An empty value never clears a
 stored one, and offers or packages the row omits stay
 ([merge rules](supplier-seed-status.md)). The preview shows the normalized

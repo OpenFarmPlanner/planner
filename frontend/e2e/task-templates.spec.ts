@@ -26,6 +26,17 @@ async function expectCompactRow(row: Locator) {
   expect(bounds.height).toBeGreaterThanOrEqual(43);
 }
 
+/** Every package shows its size and price on one line, whatever the width. */
+async function expectPackagesOnOneLine(offer: Locator, packagesName: string) {
+  const rows = offer.getByRole('list', { name: packagesName }).getByRole('listitem');
+  for (let index = 0; index < await rows.count(); index += 1) {
+    const [size, price] = await Promise.all([':scope > span:first-child', ':scope > span:last-child']
+      .map(async selector => (await rows.nth(index).locator(selector).boundingBox())!));
+    expect(Math.abs((size.y + size.height / 2) - (price.y + price.height / 2))).toBeLessThanOrEqual(2);
+    expect(price.x).toBeGreaterThanOrEqual(size.x + size.width);
+  }
+}
+
 test('crop detail lists keep localized values and actions usable at narrow widths and enlarged text', async ({ page, request }, testInfo) => {
   test.setTimeout(120_000);
   const scenario = 'crop-detail-list-layout-' + Date.now();
@@ -43,8 +54,13 @@ test('crop detail lists keep localized values and actions usable at narrow width
         supplier_name_input: supplierName,
         supplier_product_name: product,
         supplier_product_url: 'https://example.org/products/traditional-vegetables-long-localized-description',
-        packaging_sizes: [{ size_value: 25, size_unit: 'g' }, { size_value: 250, size_unit: 'seeds' }],
-        price: 0,
+        package_currency: 'EUR',
+        packaging_sizes: [
+          { size_value: 25, size_unit: 'g', price: '4.5' }, { size_value: 2500, size_unit: 'seeds', price: '123456.78' },
+          { size_value: 250, size_unit: 'seeds', price: '1.25' }, { size_value: 1000, size_unit: 'seeds', price: '12' },
+          { size_value: 10, size_unit: 'seeds', price: '0' },
+        ],
+        price: 3.5,
         notes,
       }],
     });
@@ -82,10 +98,13 @@ test('crop detail lists keep localized values and actions usable at narrow width
       await expect(offer.getByText(supplierName, { exact: true })).toBeVisible();
       await expect(offer.getByText(product, { exact: true })).toBeVisible();
       await expect(offer.getByText(notes)).toHaveCSS('white-space', 'pre-wrap');
-      await expect(offer.getByRole('list', { name: text.supplierData.packagesAndPrices }).getByRole('listitem')).toHaveCount(2);
+      await expect(offer.getByRole('list', { name: text.supplierData.packagesAndPrices }).getByRole('listitem')).toHaveCount(5);
       await expect(offer.getByText('25 ' + text.detail.packageUnits.grams, { exact: false })).toBeVisible();
       await expect(offer.getByText('250 ' + text.detail.packageUnits.seeds, { exact: false })).toBeVisible();
-      await expect(offer.getByText(text.supplierData.legacyPrice, { exact: true })).toBeVisible();
+      await expect(offer.getByText(/\((Altdaten|legacy|ancien|anterior|dati precedenti|oud)\)/)).toHaveCount(0);
+      const packageSizes = offer.getByRole('list', { name: text.supplierData.packagesAndPrices }).getByRole('listitem');
+      await expect(packageSizes.first()).toContainText('10 ' + text.detail.packageUnits.seeds);
+      await expect(packageSizes.last()).toContainText('25 ' + text.detail.packageUnits.grams);
       await expect(taskSection.getByRole('button', { name: text.taskTemplates.add, exact: true })).toBeEnabled();
       await expect(supplierSection.getByRole('button', { name: text.supplierData.assign, exact: true })).toBeEnabled();
 
@@ -93,6 +112,7 @@ test('crop detail lists keep localized values and actions usable at narrow width
         await page.setViewportSize(viewport);
         await expectCompactRow(task);
         await expectCompactRow(offer);
+        await expectPackagesOnOneLine(offer, text.supplierData.packagesAndPrices);
         await expectNoHorizontalPageOverflow(page);
         if (language === 'fr') {
           await task.scrollIntoViewIfNeeded();
@@ -106,7 +126,7 @@ test('crop detail lists keep localized values and actions usable at narrow width
             const productBounds = (await offer.getByText(product, { exact: true }).boundingBox())!;
             const packageBounds = (await offer.getByText('25 ' + text.detail.packageUnits.grams, { exact: false }).boundingBox())!;
             const offerAction = (await offer.getByRole('button').boundingBox())!;
-            expect(packageBounds.x).toBeGreaterThan(productBounds.x + productBounds.width);
+            expect(packageBounds.y).toBeGreaterThanOrEqual(productBounds.y + productBounds.height - 1);
             expect(offerAction.x).toBeGreaterThan(packageBounds.x + packageBounds.width);
           }
         }
@@ -142,6 +162,7 @@ test('crop detail lists keep localized values and actions usable at narrow width
         const enlargedText = await page.addStyleTag({ content: 'html { font-size: 200%; }' });
         await expectCompactRow(task);
         await expectCompactRow(offer);
+        await expectPackagesOnOneLine(offer, text.supplierData.packagesAndPrices);
         await expectNoHorizontalPageOverflow(page);
         await page.screenshot({ path: testInfo.outputPath('crop-detail-lists-200-percent.png'), animations: 'disabled' });
         await enlargedText.evaluate(element => element.remove());
