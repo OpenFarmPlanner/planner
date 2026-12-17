@@ -225,7 +225,7 @@ def removal_entries(
             | ~Q(harvest_occurrence_actuals={})
             | Q(harvest_allocations__isnull=False)
             | Q(crop_losses__isnull=False)
-            | Q(crop__life_cycle='perennial', planting_date__lt=start),
+            | Q(planning_type=PlantingPlan.PLANNING_TYPE_PERENNIAL, planting_date__lt=start),
         )
         .select_related('crop')
         .distinct()

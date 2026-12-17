@@ -96,6 +96,11 @@ from farm.services.crop_inheritance import (
 )
 from farm.services.crop_plant_health import canonical_plant_health
 from farm.services.crop_tags import canonical_tags
+from farm.services.planning_type import (
+    PERENNIAL,
+    apply_legacy_planning_type,
+    resolve_crop_planning_type,
+)
 from farm.services.public_crops import (
     LibraryPinnedFieldsError,
     can_republish_withdrawn_entry,
@@ -561,6 +566,16 @@ class CropSerializer(serializers.ModelSerializer):
         return self._get_supplier_data_serializer().to_representation(rows)
 
     creation_origin = serializers.SerializerMethodField()
+    effective_planning_type = serializers.SerializerMethodField(
+        help_text=(
+            'The default planning type new plans of this crop start with: the own value, '
+            "else the general crop's, else single_cycle (#2395)."
+        ),
+    )
+
+    @extend_schema_field(serializers.ChoiceField(choices=Crop.PLANNING_TYPE_CHOICES))
+    def get_effective_planning_type(self, obj: Crop) -> str:
+        return resolve_crop_planning_type(obj, self._general_crop_index(obj))
 
     @extend_schema_field(serializers.CharField(allow_null=True))
     def get_creation_origin(self, obj: Crop) -> str | None:
@@ -1561,7 +1576,13 @@ class CropSerializer(serializers.ModelSerializer):
         return attrs
 
     def _validate_standing_time(self, attrs: dict[str, Any], errors: dict) -> None:
-        fields = ('crop_species', 'variety', 'life_cycle', 'standing_time_years')
+        """A perennial default planning type needs a productive lifespan (#2395).
+
+        The botanical life cycle no longer decides it, and a single-cycle
+        default keeps a stored lifespan for perennial plans of the crop.
+        """
+        apply_legacy_planning_type(attrs, getattr(self, 'initial_data', None))
+        fields = ('crop_species', 'variety', 'planning_type', 'standing_time_years')
         if self.instance is not None and not any(
             field in attrs and attrs[field] != getattr(self.instance, field) for field in fields
         ):
@@ -1571,13 +1592,12 @@ class CropSerializer(serializers.ModelSerializer):
             **{field: attrs.get(field, getattr(self.instance, field, None)) for field in fields},
         )
         candidate.pk = getattr(self.instance, 'pk', None)
-        if resolve_crop_field(candidate, 'life_cycle') == 'perennial':
-            if not resolve_crop_field(candidate, 'standing_time_years'):
-                errors['standing_time_years'] = (
-                    'A productive lifespan is required for a perennial crop.'
-                )
-        elif candidate.standing_time_years is not None:
-            attrs['standing_time_years'] = None
+        if resolve_crop_planning_type(candidate) == PERENNIAL and not resolve_crop_field(
+            candidate, 'standing_time_years',
+        ):
+            errors['standing_time_years'] = (
+                'A productive lifespan is required for a perennial default planning type.'
+            )
 
     def validate_library_pinned_fields(self, value: list[str]) -> list[str]:
         return list(dict.fromkeys(value))

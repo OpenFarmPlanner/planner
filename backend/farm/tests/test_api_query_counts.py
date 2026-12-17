@@ -995,6 +995,7 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
         for index in range(ROW_COUNT):
             crop = self.crops[index]
             crop.life_cycle = 'perennial'
+            crop.planning_type = 'perennial'
             crop.standing_time_years = 3 + index
             crop.save()
             PlantingPlan.objects.create(
@@ -1002,6 +1003,10 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
                 clearing_date=date(2030, 4, 1) if index % 2 else None,
                 area_usage_sqm=5, project=self.project, season=self.seasons[index],
             )
+        # Plans store their own type (#2395): the fixture's plans of these crops are perennial too.
+        PlantingPlan.objects.filter(crop__in=self.crops[:ROW_COUNT]).update(
+            planning_type='perennial',
+        )
 
         self.assert_list_query_count(
             '/openfarmplanner/api/planting-plans/', 17, expected_rows=2 * ROW_COUNT,
@@ -1013,6 +1018,7 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
         for index in range(ROW_COUNT):
             crop = self.crops[index]
             crop.life_cycle = 'perennial'
+            crop.planning_type = 'perennial'
             crop.standing_time_years = 3 + index
             crop.cultivation_types = ['pre_cultivation']
             crop.save()
@@ -1021,6 +1027,9 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
                 actual_transplanting_date=date(2000, 4, 1), clearing_date=date(2003 + index, 4, 1),
                 area_usage_sqm=5, project=self.project, season=self.seasons[index],
             )
+        PlantingPlan.objects.filter(crop__in=self.crops[:ROW_COUNT]).update(
+            planning_type='perennial',
+        )
 
         with self.assertNumQueries(17):
             response = self.client.get('/openfarmplanner/api/planting-plans/')
@@ -1260,23 +1269,27 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
         plan_url = '/openfarmplanner/api/planting-plans/'
         yield_url = '/openfarmplanner/api/yield-calendar/'
         Crop.objects.filter(project=self.project).update(
-            life_cycle='perennial', annual_harvest_window='09-01/10-15',
+            life_cycle='perennial', planning_type='perennial',
+            annual_harvest_window='09-01/10-15',
             expected_yield=2, harvest_method='per_sqm',
         )
         counts = []
         for index in range(ROW_COUNT):
             PlantingPlan.objects.create(
+                planning_type='perennial',
                 crop=self.crops[index], bed=self.beds[index], planting_date=date(2026, 12, 31),
                 clearing_date=date(2027, 12, 31), area_usage_sqm=5,
                 project=self.project, season=self.seasons[index],
             )
             PlantingPlan.objects.create(
+                planning_type='perennial',
                 crop=self.crops[index], bed=self.beds[index], planting_date=date(2028, 1, 15),
                 actual_transplanting_date=date(2027, 8, 1), cultivation_type='purchased_transplant',
                 clearing_date=date(2029, 12, 31), area_usage_sqm=5,
                 project=self.project, season=later,
             )
             PlantingPlan.objects.create(
+                planning_type='perennial',
                 crop=self.crops[index], bed=self.beds[index], planting_date=date(2026, 6, 1),
                 clearing_date=date(2026, 12, 31), area_usage_sqm=5,
                 harvest_occurrence_actuals={'occurrences': {
@@ -1329,10 +1342,12 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
             project=self.project, start_date=date(2027, 1, 1), end_date=date(2027, 12, 31),
         )
         Crop.objects.filter(project=self.project).update(
-            life_cycle='perennial', annual_harvest_window='02-01/03-01',
+            life_cycle='perennial', planning_type='perennial',
+            annual_harvest_window='02-01/03-01',
         )
         for index in range(ROW_COUNT):
             plan = PlantingPlan.objects.create(
+                planning_type='perennial',
                 crop=self.crops[index], bed=self.beds[index], planting_date=date(2026, 12, 31),
                 clearing_date=date(2029, 12, 31), area_usage_sqm=5,
                 project=self.project, season=self.seasons[index],

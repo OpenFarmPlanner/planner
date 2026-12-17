@@ -12,6 +12,7 @@ from .limits import (
     CULTIVATION_TYPES,
     MAX_NAME_LENGTH,
     MAX_TEXT_LENGTH,
+    PLANNING_TYPES,
     ImportIssue,
     ParsedPlanRow,
 )
@@ -225,6 +226,17 @@ def _parse_cultivation_type(raw: Any, errors: list[ImportIssue]) -> str:
     return ''
 
 
+def _parse_planning_type(raw: Any, errors: list[ImportIssue]) -> str:
+    text = str(raw).strip().lower() if raw not in (None, '') else ''
+    if not text or text in PLANNING_TYPES:
+        return text
+    errors.append(ImportIssue(
+        code='invalid_planning_type', severity='error', field='planning_type',
+        detail=f'Unknown planning type: {raw}', params={'value': str(raw)},
+    ))
+    return ''
+
+
 def _source_meta(raw: dict[str, Any]) -> tuple[str | None, int | None]:
     sheet = raw.get('source_sheet')
     sheet_str = (
@@ -267,6 +279,7 @@ def parse_plan_row(index: int, raw: Any) -> ParsedPlanRow:
         variety=_parse_text(raw.get('variety'), 'variety', MAX_NAME_LENGTH, errors),
         crop_id=_parse_optional_int(raw.get('crop_id'), 'crop_id', errors),
         cultivation_type=_parse_cultivation_type(raw.get('cultivation_type'), errors),
+        planning_type=_parse_planning_type(raw.get('planning_type'), errors),
         planned_planting_date=_parse_date(
             raw.get('planned_planting_date'), 'planned_planting_date', errors,
         ),

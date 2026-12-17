@@ -332,7 +332,9 @@ erDiagram
   Past revisions contain the stored value, with no provenance distinguishing
   automatically generated colors from manually chosen ones. Existing values
   are preserved, including values that match the general crop color.
-  Perennials have a positive whole-year `standing_time_years`. Varieties
+  `planning_type` is the default for new plans ([planning type](#planning-type-2395)).
+  Crops planned as perennial plantings have a positive whole-year
+  `standing_time_years`. Varieties
   can inherit the value from their general crop. Existing perennial crops
   keep an unknown value until it is explicitly configured.
   Perennials can also record `annual_harvest_window` and
@@ -353,7 +355,9 @@ erDiagram
   [crop-library-architecture.md](./crop-library-architecture.md) for the
   full story of how this split is formalized into the `crops` Django app.
   Published perennial entries carry the productive lifespan along with
-  the life-cycle category and any configured harvest window and delay.
+  the life-cycle category and any configured harvest window and delay. Its
+  optional `recommended_planning_type` is described under
+  [planning type](#planning-type-2395).
 - **`Supplier`** stores a project supplier's name (up to 200 characters)
   and an optional homepage (up to 2,048 characters after trimming and adding
   the HTTPS scheme when omitted). Its project-unique comparison name allows up
@@ -653,6 +657,7 @@ erDiagram
   [bed occupancy](./bed-occupancy.md#operational-dates-2371).
   The API's read-only `actual_harvest_end_date` is the calculated bed
   succession boundary. See [bed occupancy](./bed-occupancy.md).
+  Each plan stores its own `planning_type` ([planning type](#planning-type-2395)).
   A perennial plan stores its own `clearing_date`. The first save suggests
   the planting anniversary from the effective productive lifespan. The
   editable stored date controls bed occupancy, regardless of later changes
@@ -983,6 +988,69 @@ inherit. `water_requirement`, `life_cycle` and `winter_hardiness` retain their
 single choices, and `pests_diseases` is text. These fields take part in library
 sync. Planning checks compare light and water with effective bed conditions. See
 [crop-library-architecture.md](./crop-library-architecture.md#site-life-cycle-and-plant-health).
+`life_cycle` (`annual` / `biennial` / `perennial`) is botanical information only:
+it never drives dates, validation, rotation or occupancy. How a crop is planned
+is its [planning type](#planning-type-2395).
+
+## Planning type (#2395)
+
+Three fields, each with the choices `single_cycle` (*Satzkultur*, single-cycle
+crop) and `perennial` (*Dauerkultur*, perennial planting). The resolver for all
+of them is `farm/services/planning_type.py`.
+
+- **`PublicCrop.recommended_planning_type`** is the library's optional,
+  non-binding recommendation. Blank on a variety entry uses its general
+  entry's; without any, the recommendation is single-cycle, never inferred
+  from the life cycle. It is edited through contributions and moderation
+  (`PUBLIC_CROP_EDITABLE_FIELDS`, provenance group `life_cycle`) and stored in
+  revisions. A new entry is seeded with the publishing crop's chosen default
+  (blank when the crop only falls back to single-cycle). It is not part of
+  `CROP_COPY_FIELDS`: sync, pull, push and pins never touch it, because a
+  project's default is farm-specific.
+- **`Crop.planning_type`** is the project's default for new plans of the crop.
+  Blank on a variety inherits its general crop's
+  (`CROP_INHERITABLE_FIELDS`); otherwise blank means single-cycle. A crop
+  imported from the library starts with the entry's effective recommendation
+  (a variety stores it only when it differs from what it would inherit). A
+  later library re-sync never overwrites it, and changing it never rewrites
+  existing plans. The read-only `effective_planning_type` returns the resolved
+  default. A perennial default requires a productive lifespan
+  (`standing_time_years`), which is no longer cleared for single-cycle crops.
+- **`PlantingPlan.planning_type`** is the stored type every operational
+  consumer reads: occupancy and capacity, calendar and Graphic, season
+  scoping and copies, recurring harvests, tasks, demand, crop rotation and the
+  timing hints. A new plan without an explicit type takes the crop's effective
+  default (also through `bulk_create` and the plan import); a crop change
+  without an explicit type takes the new crop's default. There is no dynamic
+  "use crop default" state. A type change on an existing plan is rejected with
+  `planning_type_change_recorded_harvest` once harvest work is recorded and
+  with `planning_type_origin_season_required` outside the plan's own season;
+  it recalculates the prospective harvest projection. Switching to
+  single-cycle clears `clearing_date`; switching to perennial suggests one from
+  the lifespan (an explicit `clearing_date` makes the lifespan unnecessary).
+
+Migrations 0206 (schema) and 0207 (data) backfill all three from the
+effective pre-#2395 life cycle: a plan is perennial exactly when its crop's
+effective `life_cycle` was `perennial` (own value, else the general crop's for
+a linked variety); crop and library rows copy their own value (`perennial` ->
+`perennial`, `annual`/`biennial` -> `single_cycle`, blank stays blank, so
+inheritance is preserved). `life_cycle` is left untouched.
+
+**Deprecated compatibility** (remove once the previous frontend's open tabs,
+agent integrations and spreadsheets exported before #2395 no longer send the
+old shape):
+
+- A crop or library write that sets `life_cycle` but omits `planning_type`
+  (`recommended_planning_type` for the library) derives it: `perennial` ->
+  `perennial`, `annual`/`biennial` -> `single_cycle`, blank -> blank. A
+  payload that names the new field always wins, even when blank.
+- A plan write that omits `planning_type` takes the crop default as above.
+- `crop_life_cycle` on plan reads is `perennial` for perennial plans and
+  otherwise the effective botanical value with `perennial` blanked;
+  `crop_planning_type` is its replacement.
+- Library revision snapshots and history snapshots from before #2395 derive
+  the missing field from the snapshot's `life_cycle`; a plan snapshot without
+  a type restores with its crop's current default.
 
 `Crop.plant_health` separately holds private structured selections as a nullable
 JSON object with an `entries` array (no fixed count limit). Entries distinguish a local

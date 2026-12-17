@@ -89,12 +89,12 @@ from farm.services.crop_import.spreadsheet import (
 from farm.services.crop_inheritance import (
     crop_identity_write,
     is_variety_crop,
-    resolve_crop_field,
     validate_crop_identity,
 )
 from farm.services.crop_plant_health import map_crop_plant_health
 from farm.services.data_ceilings import crop_capacity
 from farm.services.live_contributions import record_contribution_routing
+from farm.services.planning_type import PERENNIAL, resolve_crop_planning_type
 from farm.services.public_crop_contribution_policy import (
     ContributionOutcome,
     ContributionPolicy,
@@ -854,13 +854,15 @@ class CropViewSet(
         updates = dict(serializer.validated_data)
         if not updates:
             return {}
-        is_perennial = resolve_crop_field(crop, 'life_cycle') == 'perennial'
+        is_perennial = resolve_crop_planning_type(crop) == PERENNIAL
         if not is_perennial and (
             updates.get('annual_harvest_window')
             or updates.get('standing_time_years') is not None
         ):
             raise serializers.ValidationError({
-                'field_updates': 'Perennial timing fields apply only to perennial crops.',
+                'field_updates': (
+                    'Perennial timing fields apply only to crops planned as perennial plantings.'
+                ),
             })
         return updates
 

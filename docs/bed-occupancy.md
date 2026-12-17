@@ -67,7 +67,10 @@ nothing else.
 ## Firm and soft occupancy
 
 A plan occupies its bed from its operational start to its explicit perennial
-removal date if present. The ordinary fallback is the operational harvest end,
+removal date if present. "Perennial" always means the plan's stored
+`planning_type` ([data model](data-model.md#planning-type-2395)), never the
+crop's botanical life cycle; switching a plan to single-cycle clears its removal
+date. The ordinary fallback is the operational harvest end,
 then the operational harvest start, then the operational start. Plans without
 a bed or operational start never count. Two periods overlap when they share at
 least one day (inclusive bounds).

@@ -27,6 +27,9 @@ class PlantingPlanQuerySet(models.QuerySet):
         from farm.services.operational_dates import refresh_operational_dates
 
         objs = list(objs)
+        for obj in objs:
+            if obj._state.adding and getattr(obj, '_planning_type_from_crop', False):
+                obj.initialize_planning_type()
         refresh_operational_dates(objs)
         return super().bulk_create(objs, *args, **kwargs)
 
@@ -75,6 +78,8 @@ class PlantingPlan(TimestampedModel):
     # lists it in its own `cultivation_types`; it is selectable whenever the
     # crop allows 'pre_cultivation' (transplanting).
     CULTIVATION_TYPE_PURCHASED_TRANSPLANT = 'purchased_transplant'
+    PLANNING_TYPE_SINGLE_CYCLE = Crop.PLANNING_TYPE_SINGLE_CYCLE
+    PLANNING_TYPE_PERENNIAL = Crop.PLANNING_TYPE_PERENNIAL
     CULTIVATION_TYPE_CHOICES = [
         *Crop.CULTIVATION_TYPE_CHOICES,
         # Pflanzung mit gekauften Pflanzen
@@ -138,6 +143,14 @@ class PlantingPlan(TimestampedModel):
             "from own propagation, or transplanting bought-in young plants"
         ),
     )
+    planning_type = models.CharField(
+        max_length=20, choices=Crop.PLANNING_TYPE_CHOICES, default=Crop.PLANNING_TYPE_SINGLE_CYCLE,
+        help_text=(
+            "How this plan is planned: single_cycle (one continuous cultivation cycle) or "
+            "perennial (a planting kept for years with a yearly harvest). Initialized from the "
+            "crop's default planning type; later crop changes never rewrite it."
+        ),
+    )
     planting_date = models.DateField(
         null=True,
         blank=True,
@@ -158,7 +171,7 @@ class PlantingPlan(TimestampedModel):
     )
     clearing_date = models.DateField(
         null=True, blank=True,
-        help_text='Last day the perennial planting occupies the bed.',
+        help_text='Last day the planting occupies its growing area (set for perennial plans).',
     )
     harvest_window_overrides = models.JSONField(
         default=dict, blank=True, editable=False,
@@ -285,7 +298,26 @@ class PlantingPlan(TimestampedModel):
     # previously accepted rotation conflict no longer describes it.
     ROTATION_RELEVANT_FIELDS = (
         'crop_id', 'bed_id', 'planting_date', 'harvest_date', 'harvest_end_date', 'clearing_date',
+        'planning_type',
     )
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        # Rows loaded from the database arrive positionally; a new plan built
+        # without a planning type starts with its crop's default on first save.
+        self._planning_type_from_crop = not args and 'planning_type' not in kwargs
+        super().__init__(*args, **kwargs)
+
+    def initialize_planning_type(self, general_crop_index: dict[int, Crop] | None = None) -> None:
+        """Set a new plan's planning type from its crop's effective default (#2395)."""
+        from farm.services.planning_type import resolve_crop_planning_type
+
+        self.planning_type = resolve_crop_planning_type(self.crop, general_crop_index)
+        self._planning_type_from_crop = False
+
+    @property
+    def is_perennial_planting(self) -> bool:
+        """Whether this plan is planned as a perennial planting (stored, never derived)."""
+        return self.planning_type == self.PLANNING_TYPE_PERENNIAL
 
     @property
     def rotation_conflict_accepted(self) -> bool:
@@ -489,6 +521,9 @@ class PlantingPlan(TimestampedModel):
             super().save(*args, **kwargs)
             return
 
+        if self._state.adding and getattr(self, '_planning_type_from_crop', False):
+            self.initialize_planning_type()
+
         # Detect if planting_date or crop has changed.
         should_recalculate = False
         prev: PlantingPlan | None = None
@@ -497,7 +532,10 @@ class PlantingPlan(TimestampedModel):
             # Existing instance - check if planting_date or crop changed.
             try:
                 prev = PlantingPlan.objects.get(pk=self.pk)
-                if prev.planting_date != self.planting_date or prev.crop_id != self.crop_id:
+                if (
+                    prev.planting_date != self.planting_date or prev.crop_id != self.crop_id
+                    or prev.planning_type != self.planning_type
+                ):
                     should_recalculate = True
             except PlantingPlan.DoesNotExist:
                 # Should not happen, but treat as new instance.

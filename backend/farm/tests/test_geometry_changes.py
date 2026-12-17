@@ -777,7 +777,8 @@ class SeasonalPhysicalChangeTest(GeometryChangeTestCase):
 
     def test_perennial_harvest_does_not_finish_the_planting_but_total_loss_does(self):
         self.crop_.life_cycle = 'perennial'
-        self.crop_.save(update_fields=['life_cycle'])
+        self.crop_.planning_type = 'perennial'
+        self.crop_.save(update_fields=['life_cycle', 'planning_type'])
         plan = self.plan(self.start - timedelta(days=90), self.start - timedelta(days=10), '2')
         planting = self.start - timedelta(days=80)
         PlantingPlan.objects.filter(pk=plan.pk).update(

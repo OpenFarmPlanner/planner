@@ -430,7 +430,9 @@ def _field_error_codes(response) -> dict[str, list[str]]:
 @pytest.mark.django_db
 def test_planting_plan_rejection_names_a_perennial_crop_without_lifespan():
     client, project, _crop, _season = _season_boundary_fixture('perennial-no-lifespan')
-    perennial = Crop.objects.create(name='Spargel', project=project, life_cycle='perennial')
+    perennial = Crop.objects.create(
+        name='Spargel', project=project, life_cycle='perennial', planning_type='perennial',
+    )
 
     response = client.post(
         '/openfarmplanner/api/planting-plans/',
@@ -438,14 +440,17 @@ def test_planting_plan_rejection_names_a_perennial_crop_without_lifespan():
     )
 
     assert _field_error_codes(response) == {'crop': ['productive_lifespan_missing']}
-    assert response.json()['crop'] == ['Set a productive lifespan on this perennial crop first.']
+    assert response.json()['crop'] == [
+        'Enter a crop removal date or set a productive lifespan on the crop.',
+    ]
 
 
 @pytest.mark.django_db
 def test_planting_plan_rejection_codes_a_crop_removal_before_planting():
     client, project, _crop, _season = _season_boundary_fixture('perennial-early-clearing')
     perennial = Crop.objects.create(
-        name='Rhabarber', project=project, life_cycle='perennial', standing_time_years=5,
+        name='Rhabarber', project=project, life_cycle='perennial', planning_type='perennial',
+        standing_time_years=5,
     )
 
     response = client.post(
@@ -2150,8 +2155,9 @@ def test_configuring_perennial_schedule_keeps_a_recorded_conflicting_start(inher
     client, project, variety, bed = _inheritance_fixture(f'layout-crop-schedule-{inherited}')
     general = Crop.objects.get(project=project, crop_species=variety.crop_species, variety='')
     general.life_cycle = 'perennial'
+    general.planning_type = 'perennial'
     general.standing_time_years = 5
-    general.save(update_fields=['life_cycle', 'standing_time_years'])
+    general.save(update_fields=['life_cycle', 'planning_type', 'standing_time_years'])
     annual = Crop.objects.create(name='Earlier crop', project=project, growth_duration_days=9)
     _measured_bed(bed)
     _with_season(client, project)
@@ -2219,7 +2225,8 @@ def test_recorded_perennial_start_warns_about_a_placed_footprint(method, actual_
     client, project, annual, bed = _inheritance_fixture(f'layout-actual-{method}')
     Crop.objects.filter(pk=annual.pk).update(growth_duration_days=9, harvest_duration_days=0)
     perennial = Crop.objects.create(
-        name='Perennial', project=project, life_cycle='perennial', standing_time_years=5,
+        name='Perennial', project=project, life_cycle='perennial', planning_type='perennial',
+        standing_time_years=5,
         annual_harvest_window='06-01/07-31', cultivation_type=method, cultivation_types=[method],
     )
     _measured_bed(bed)

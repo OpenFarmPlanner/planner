@@ -339,10 +339,19 @@ class Crop(TimestampedModel):
         ('medium', 'Medium water need'),
         ('high', 'High water need'),
     ]
+    # Botanical life cycle: informational only, never drives planning (#2395).
     LIFE_CYCLE_CHOICES = [
         ('annual', 'Annual'),
         ('biennial', 'Biennial'),
         ('perennial', 'Perennial'),
+    ]
+    # How a planting is planned: one continuous cultivation cycle, or a
+    # perennial planting that stays and is harvested every year (#2395).
+    PLANNING_TYPE_SINGLE_CYCLE = 'single_cycle'
+    PLANNING_TYPE_PERENNIAL = 'perennial'
+    PLANNING_TYPE_CHOICES = [
+        (PLANNING_TYPE_SINGLE_CYCLE, 'Single-cycle crop'),
+        (PLANNING_TYPE_PERENNIAL, 'Perennial planting'),
     ]
     WINTER_HARDINESS_CHOICES = [
         ('hardy', 'Winter-hardy'),
@@ -618,7 +627,17 @@ class Crop(TimestampedModel):
     )
     life_cycle = models.CharField(
         max_length=20, choices=LIFE_CYCLE_CHOICES, blank=True,
-        help_text='Annual, biennial or perennial. Blank means unknown.',
+        help_text=(
+            'Botanical life cycle: annual, biennial or perennial. Informational only; '
+            'planning uses planning_type. Blank means unknown.'
+        ),
+    )
+    planning_type = models.CharField(
+        max_length=20, choices=PLANNING_TYPE_CHOICES, blank=True,
+        help_text=(
+            'Default planning type of new planting plans: single_cycle or perennial. '
+            'Blank on a variety inherits the general crop; otherwise blank means single_cycle.'
+        ),
     )
     standing_time_years = models.PositiveIntegerField(
         null=True, blank=True, validators=[MinValueValidator(1)],
@@ -966,8 +985,10 @@ class Crop(TimestampedModel):
         'seeding_requirement_type', 'supplier_id', 'supplier_product_url', 'image_file_id',
         'selected_seed_demand_supplier_id',
     }
+    # Crop defaults a recorded plan reads. Planning types are stored on each
+    # plan (#2395), so neither the life cycle nor the default planning type is here.
     _RECORDED_BED_START_FIELDS = {
-        'life_cycle', 'annual_harvest_window', 'cultivation_type', 'cultivation_types',
+        'annual_harvest_window', 'cultivation_type', 'cultivation_types',
         'crop_species_id', 'variety_normalized', 'deleted_at',
     }
 
@@ -1048,7 +1069,6 @@ class Crop(TimestampedModel):
     ) -> tuple[dict[str, Any] | None, dict[str, Any], dict[int, date]]:
         from farm.services.bed_capacity import crop_recorded_bed_starts
 
-        lifecycle_fields = {'life_cycle', 'crop_species_id', 'variety_normalized', 'deleted_at'}
         previous, check_recorded_starts = self._lock_crop_allocation_inputs(
             previous, kwargs.get('update_fields'),
         )
@@ -1057,10 +1077,6 @@ class Crop(TimestampedModel):
         super().save(*args, **kwargs)
 
         current = Crop.all_objects.filter(pk=self.pk).values().first() or {}
-        if previous and any(previous[field] != current[field] for field in lifecycle_fields):
-            from farm.services.crop_inheritance import validate_individual_plan_lifecycles
-
-            validate_individual_plan_lifecycles(previous, current)
         current['timing_windows'] = self._save_pending_timing_windows(previous_windows)
         if previous:
             previous['timing_windows'] = previous_windows
@@ -1098,7 +1114,7 @@ class Crop(TimestampedModel):
         from .planning import PlantingPlan
 
         defaults = {
-            'life_cycle', 'annual_harvest_window', 'first_harvest_delay_years',
+            'annual_harvest_window', 'first_harvest_delay_years',
             'cultivation_type', 'cultivation_types', 'crop_species_id', 'variety_normalized',
             'deleted_at', 'growth_duration_days', 'harvest_duration_days',
         }
@@ -1675,7 +1691,17 @@ class PublicCrop(TimestampedModel):
     water_requirement = models.CharField(
         max_length=20, choices=Crop.WATER_REQUIREMENT_CHOICES, blank=True,
     )
-    life_cycle = models.CharField(max_length=20, choices=Crop.LIFE_CYCLE_CHOICES, blank=True)
+    life_cycle = models.CharField(
+        max_length=20, choices=Crop.LIFE_CYCLE_CHOICES, blank=True,
+        help_text='Botanical life cycle: annual, biennial or perennial. Informational only.',
+    )
+    recommended_planning_type = models.CharField(
+        max_length=20, choices=Crop.PLANNING_TYPE_CHOICES, blank=True,
+        help_text=(
+            'Non-binding recommended planning type for common cultivation practice. Blank on a '
+            'variety inherits the general entry; otherwise blank suggests single_cycle.'
+        ),
+    )
     standing_time_years = models.PositiveIntegerField(
         null=True, blank=True, validators=[MinValueValidator(1)],
         help_text='Typical productive lifespan of a perennial crop, in whole years.',

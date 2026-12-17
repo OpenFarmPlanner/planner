@@ -20,7 +20,7 @@ from datetime import date
 from typing import TYPE_CHECKING, TypedDict
 
 from farm.models import Season
-from farm.services.crop_inheritance import GeneralCropIndex, resolve_crop_field
+from farm.services.crop_inheritance import GeneralCropIndex
 
 if TYPE_CHECKING:
     from farm.models import PlantingPlan
@@ -60,7 +60,7 @@ def clearing_date_review(
     start = plan.operational_start_date
     if season is None or start is None or start >= season.start_date or not plan.crop_id:
         return None
-    if resolve_crop_field(plan.crop, 'life_cycle', crop_index) != 'perennial':
+    if not plan.is_perennial_planting:
         return None
     if plan.clearing_date is not None and plan.clearing_date > season.start_date:
         return None

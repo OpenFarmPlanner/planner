@@ -39,7 +39,7 @@ class PerennialPlanningTest(ProjectApiTestCase):
 
     def perennial(self, *, standing_time=3, **attributes):
         return Crop.objects.create(
-            project=self.project, name='Rhubarb', life_cycle='perennial',
+            project=self.project, name='Rhubarb', life_cycle='perennial', planning_type='perennial',
             standing_time_years=standing_time, growth_duration_days=20,
             harvest_duration_days=7, expected_yield=2, harvest_method='per_sqm',
             **attributes,
@@ -281,7 +281,9 @@ class PerennialPlanningTest(ProjectApiTestCase):
             'name': 'Annual salad', 'life_cycle': 'annual', 'standing_time_years': 4,
         })
         self.assertEqual(annual.status_code, 201, annual.data)
-        self.assertIsNone(annual.data['standing_time_years'])
+        # #2395: a lifespan is crop information and stays for a single-cycle default.
+        self.assertEqual(annual.data['standing_time_years'], 4)
+        self.assertEqual(annual.data['planning_type'], 'single_cycle')
 
     def test_inherits_a_complete_annual_window_and_preserves_a_zero_delay(self) -> None:
         parent = self.perennial(crop_species=self.species)
@@ -370,9 +372,13 @@ class PerennialPlanningTest(ProjectApiTestCase):
         update = self.client.patch(f'{CROPS}{perennial.pk}/', {'notes': 'Older crop'})
         self.assertEqual(update.status_code, 200, update.data)
         self.assertIsNone(update.data['standing_time_years'])
-        rejected = self.plant(perennial, clearing_date='2026-10-30')
+        rejected = self.plant(perennial)
         self.assertEqual(rejected.status_code, 400, rejected.data)
         self.assertIn('crop', rejected.data)
+        # An explicit removal date makes the lifespan unnecessary for this plan.
+        dated = self.plant(perennial, clearing_date='2026-10-30')
+        self.assertEqual(dated.status_code, 201, dated.data)
+        PlantingPlan.objects.filter(pk=dated.data['id']).delete()
 
         old = PlantingPlan.objects.create(
             project=self.project, crop=perennial, bed=self.bed, season=self.source,
@@ -673,7 +679,8 @@ class PublicPerennialPlanningTest(ProjectApiTestCase):
             name='Synthetic public perennial species', status=CropSpecies.STATUS_PUBLISHED,
         )
         PublicCrop.objects.create(
-            name='Rhubarb', crop_species=species, life_cycle='perennial', standing_time_years=6,
+            name='Rhubarb', crop_species=species, life_cycle='perennial',
+            recommended_planning_type='perennial', standing_time_years=6,
         )
         variety = PublicCrop.objects.create(name='Rhubarb', crop_species=species, variety='Early')
         inherited = PublicCropUpdateSerializer(

@@ -867,6 +867,7 @@ SPECTACULAR_SETTINGS = {
     'ENUM_NAME_OVERRIDES': {
         'CropCultivationTypeEnum': 'farm.models.crops.Crop.CULTIVATION_TYPE_CHOICES',
         'PlantingPlanCultivationTypeEnum': 'farm.models.planning.PlantingPlan.CULTIVATION_TYPE_CHOICES',
+        'PlanningTypeEnum': 'farm.models.crops.Crop.PLANNING_TYPE_CHOICES',
         'CompanionKindEnum': 'farm.models.crops.CropCompanion.KIND_CHOICES',
         'CompanionReasonEnum': 'farm.models.crops.CropCompanion.REASON_CHOICES',
         'TimingWindowKindEnum': 'farm.services.timing_windows.TIMING_WINDOW_KINDS',

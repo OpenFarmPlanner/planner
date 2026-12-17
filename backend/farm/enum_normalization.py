@@ -120,6 +120,15 @@ def normalize_choice_value(field_name: str, value: object) -> object:
         }
         return mapping.get(text, text)
 
+    if field_name == 'planning_type':
+        mapping = {
+            'single_cycle': 'single_cycle', 'single-cycle crop': 'single_cycle',
+            'single-cycle': 'single_cycle', 'satzkultur': 'single_cycle',
+            'perennial': 'perennial', 'perennial planting': 'perennial',
+            'dauerkultur': 'perennial',
+        }
+        return mapping.get(text, text)
+
     if field_name == 'winter_hardiness':
         mapping = {
             'hardy': 'hardy', 'winterhart': 'hardy', 'yes': 'hardy', 'ja': 'hardy',

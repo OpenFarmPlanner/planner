@@ -57,7 +57,8 @@ class IndividualPlantPlacementTests(ProjectApiTestCase):
         self.later = self.make_season(2027)
         self.client.defaults['HTTP_X_SEASON_ID'] = str(self.origin.id)
         self.apple = Crop.objects.create(
-            project=self.project, name='Apple', life_cycle='perennial', standing_time_years=12,
+            project=self.project, name='Apple', life_cycle='perennial', planning_type='perennial',
+            standing_time_years=12,
             cultivation_types=['pre_cultivation'], estimated_canopy_diameter_m=Decimal('3.50'),
             distance_within_row_m=4, annual_harvest_window='08-10/09-10',
         )
@@ -1765,32 +1766,34 @@ class IndividualPlantPlacementTests(ProjectApiTestCase):
             (water['code'], water['irrigation']['source']), ('water_mismatch', 'location'),
         )
 
-    def test_crop_cannot_become_annual_while_used_by_an_individual_plan(self):
+    def test_botanical_edit_keeps_an_individual_plan_perennial(self):
+        # #2395: the life cycle is information; the plan keeps its stored type.
         created = self.create_plan().json()
+        self.assertEqual(created['planning_type'], 'perennial')
         response = self.client.patch(
-            f'{CROP_URL}{self.apple.pk}/', {'life_cycle': 'annual'}, format='json',
+            f'{CROP_URL}{self.apple.pk}/',
+            {'life_cycle': 'annual', 'planning_type': 'single_cycle'}, format='json',
         )
-        self.assertEqual(response.status_code, 409, response.data)
-        self.assertEqual(response.data['code'], 'individual_plant_lifecycle_conflict')
-        self.apple.refresh_from_db()
-        self.assertEqual(self.apple.life_cycle, 'perennial')
+        self.assertEqual(response.status_code, 200, response.data)
         detail = self.client.get(f"{URL}{created['id']}/").json()
+        self.assertEqual(detail['planning_type'], 'perennial')
         self.assertEqual(detail['individual_positions'], created['individual_positions'])
         self.assertEqual(detail['clearing_date'], created['clearing_date'])
-        self.assertTrue(eligible_harvest_plans(
-            self.project.id, self.apple.id, date(2027, 8, 29),
-        ).exists())
 
-    def test_crop_cannot_become_annual_while_used_by_a_location_plan(self):
-        self.create_plan(
+    def test_botanical_edit_keeps_a_location_plan_perennial(self):
+        created = self.create_plan(
             parcel=None, site=self.location.pk,
             individual_positions=[], individual_count=2,
-        )
+        ).json()
         response = self.client.patch(
             f'{CROP_URL}{self.apple.pk}/', {'life_cycle': 'annual'}, format='json',
         )
-        self.assertEqual(response.status_code, 409, response.data)
-        self.assertEqual(response.data['code'], 'individual_plant_lifecycle_conflict')
+        self.assertEqual(response.status_code, 200, response.data)
+        self.apple.refresh_from_db()
+        self.assertEqual(self.apple.planning_type, 'single_cycle')
+        plan = PlantingPlan.objects.get(pk=created['id'])
+        self.assertEqual(plan.planning_type, 'perennial')
+        self.assertIsNotNone(plan.clearing_date)
 
     def variety_inheriting_from_apple(self):
         species = CropSpecies.objects.create(name='Orchard apple')
@@ -1800,43 +1803,26 @@ class IndividualPlantPlacementTests(ProjectApiTestCase):
             project=self.project, name=self.apple.name, crop_species=species, variety='Topaz',
         )
 
-    def test_general_crop_edit_respects_the_effective_lifecycle_of_used_varieties(self):
+    def test_general_crop_edit_does_not_rewrite_the_plans_of_its_varieties(self):
         variety = self.variety_inheriting_from_apple()
-        self.create_plan(crop=variety.pk)
-
-        url = f'{CROP_URL}{self.apple.pk}/'
-        result = self.client.patch(url, {'life_cycle': 'annual'}, format='json')
-        self.assertEqual(result.status_code, 409, result.data)
-        own_perennial = self.client.patch(f'{CROP_URL}{variety.pk}/', {
-            'life_cycle': 'perennial', 'standing_time_years': 10,
-        }, format='json')
-        self.assertEqual(own_perennial.status_code, 200, own_perennial.data)
-        allowed = self.client.patch(url, {'life_cycle': 'annual'}, format='json')
-        self.assertEqual(allowed.status_code, 200, allowed.data)
-        no_override = self.client.patch(
-            f'{CROP_URL}{variety.pk}/', {'life_cycle': ''}, format='json',
+        created = self.create_plan(crop=variety.pk).json()
+        self.assertEqual(created['planning_type'], 'perennial')
+        result = self.client.patch(
+            f'{CROP_URL}{self.apple.pk}/', {'planning_type': 'single_cycle'}, format='json',
         )
-        self.assertEqual(no_override.status_code, 409, no_override.data)
+        self.assertEqual(result.status_code, 200, result.data)
+        plan = PlantingPlan.objects.get(pk=created['id'])
+        self.assertEqual(plan.planning_type, 'perennial')
+        self.assertEqual(plan.clearing_date.isoformat(), created['clearing_date'])
 
-    def test_cannot_archive_the_perennial_parent_of_an_individual_plan(self):
+    def test_archiving_the_parent_of_an_individual_plan_keeps_the_plan_perennial(self):
         variety = self.variety_inheriting_from_apple()
-        plan = self.create_plan(crop=variety.pk).json()
-        parent_url = f'{CROP_URL}{self.apple.pk}/'
-
-        rejected = self.client.delete(parent_url)
-        self.assertEqual(rejected.status_code, 409, rejected.data)
-        self.assertEqual(rejected.data['code'], 'individual_plant_lifecycle_conflict')
-        self.assertTrue(Crop.objects.filter(pk=variety.pk).exists())
-
-        archived_variety = self.client.delete(f'{CROP_URL}{variety.pk}/')
-        self.assertEqual(archived_variety.status_code, 204, archived_variety.data)
-        still_rejected = self.client.delete(parent_url)
-        self.assertEqual(still_rejected.status_code, 409, still_rejected.data)
-        self.apple.refresh_from_db()
-        self.assertIsNone(self.apple.deleted_at)
-        self.assertTrue(eligible_harvest_plans(
-            self.project.pk, variety.pk, date(2027, 8, 29),
-        ).filter(pk=plan['id']).exists())
+        created = self.create_plan(crop=variety.pk).json()
+        archived = self.client.delete(f'{CROP_URL}{self.apple.pk}/')
+        self.assertEqual(archived.status_code, 204, archived.data)
+        plan = PlantingPlan.objects.get(pk=created['id'])
+        self.assertEqual(plan.planning_type, 'perennial')
+        self.assertEqual(plan.clearing_date.isoformat(), created['clearing_date'])
 
     def test_carryover_is_the_same_planting_and_can_be_edited_in_the_visible_season(self):
         created = self.create_plan().json()
