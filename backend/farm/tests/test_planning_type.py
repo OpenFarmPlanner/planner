@@ -1,6 +1,7 @@
 """Planning type: library recommendation, crop default and stored plan type (#2395)."""
 
 from datetime import date
+from decimal import Decimal
 
 from crops.models import CropSpecies
 from farm.history.restore import _with_legacy_snapshot_fields
@@ -215,15 +216,38 @@ class PlanPlanningTypeApiTest(ProjectApiTestCase):
         self.assertIsNone(created.data['crop_standing_time_years'])
         self.assertEqual(created.data['crop_life_cycle'], '')
 
-    def test_switching_the_type_recalculates_the_removal_date(self) -> None:
+    def test_switching_the_type_keeps_the_explicit_removal_date(self) -> None:
         plan_id = self.plant(planning_type=SINGLE_CYCLE).data['id']
         url = f'{PLANS}{plan_id}/'
         perennial = self.client.patch(url, {'planning_type': PERENNIAL}, format='json')
         self.assertEqual(perennial.status_code, 200, perennial.data)
         self.assertEqual(perennial.data['clearing_date'], '2030-04-01')
+
         single = self.client.patch(url, {'planning_type': SINGLE_CYCLE}, format='json')
         self.assertEqual(single.status_code, 200, single.data)
-        self.assertIsNone(single.data['clearing_date'])
+        self.assertEqual(single.data['planning_type'], SINGLE_CYCLE)
+        # The removal date belongs to the plan and still bounds its occupancy, as before #2395.
+        self.assertEqual(single.data['clearing_date'], '2030-04-01')
+        self.assertEqual(single.data['bed_layout_period']['occupied_end'], '2030-04-01')
+        self.assertIsNone(single.data['seasonal_harvest'])
+        remaining = self.client.get(f'{PLANS}remaining-area/', {
+            'bed_id': self.bed.pk, 'start_date': '2027-06-01', 'end_date': '2027-07-01',
+        })
+        self.assertEqual(remaining.status_code, 200, remaining.data)
+        self.assertEqual(Decimal(str(remaining.data['remaining_area_sqm'])), Decimal('18'))
+
+        back = self.client.patch(url, {'planning_type': PERENNIAL}, format='json')
+        self.assertEqual(back.status_code, 200, back.data)
+        self.assertEqual(back.data['clearing_date'], '2030-04-01')
+
+    def test_a_single_cycle_plan_keeps_a_custom_removal_date_on_switches(self) -> None:
+        plan_id = self.plant(clearing_date='2028-10-15').data['id']
+        url = f'{PLANS}{plan_id}/'
+        single = self.client.patch(url, {'planning_type': SINGLE_CYCLE}, format='json')
+        self.assertEqual(single.status_code, 200, single.data)
+        self.assertEqual(single.data['clearing_date'], '2028-10-15')
+        back = self.client.patch(url, {'planning_type': PERENNIAL}, format='json')
+        self.assertEqual(back.data['clearing_date'], '2028-10-15')
 
     def test_the_type_change_respects_recorded_harvests(self) -> None:
         plan_id = self.plant().data['id']

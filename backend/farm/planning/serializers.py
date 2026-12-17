@@ -1400,10 +1400,11 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
         crop = attrs.get('crop', getattr(current, 'crop', None))
         crop_changed = current is not None and crop != current.crop
         planning_type = attrs.get('planning_type', getattr(current, 'planning_type', None))
-        type_changed = current is not None and planning_type != current.planning_type
-        previous = None if crop_changed or type_changed else getattr(current, 'clearing_date', None)
+        # An explicit removal date belongs to the plan, not to its type: a type
+        # switch keeps it, and it bounds occupancy for every type, as before #2395.
+        previous = None if crop_changed else getattr(current, 'clearing_date', None)
         if planning_type != PERENNIAL and previous is None:
-            if crop_changed or type_changed or 'clearing_date' in attrs:
+            if crop_changed or 'clearing_date' in attrs:
                 attrs['clearing_date'] = None
             return
 

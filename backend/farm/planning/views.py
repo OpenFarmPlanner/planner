@@ -310,18 +310,15 @@ def _capacity_interval(
     """Return the occupancy end, any soft-phase harvest start, and perennial status.
 
     The requested ``planning_type`` wins; otherwise the saved plan's stored type
-    (same crop) or the crop's default (#2395).
+    (same crop) or the crop's default (#2395). A saved removal date bounds the
+    occupancy for every type, as before #2395.
     """
     same_crop = existing_plan is not None and draft.crop_id == existing_plan.crop_id
     saved_clearing_date = existing_plan.clearing_date if same_crop else None
-    if planning_type is not None:
-        perennial = planning_type == PERENNIAL
-        saved_clearing_date = saved_clearing_date if perennial else None
-    else:
+    if planning_type is None:
         stored = existing_plan.planning_type if same_crop else None
-        perennial = saved_clearing_date is not None or (
-            (stored or resolve_crop_planning_type(draft.crop, crop_index)) == PERENNIAL
-        )
+        planning_type = stored or resolve_crop_planning_type(draft.crop, crop_index)
+    perennial = saved_clearing_date is not None or planning_type == PERENNIAL
     if perennial:
         removal = clearing_date or saved_clearing_date or draft.suggested_clearing_date(crop_index)
         if removal is not None:

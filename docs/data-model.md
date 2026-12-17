@@ -1025,9 +1025,13 @@ of them is `farm/services/planning_type.py`.
   "use crop default" state. A type change on an existing plan is rejected with
   `planning_type_change_recorded_harvest` once harvest work is recorded and
   with `planning_type_origin_season_required` outside the plan's own season;
-  it recalculates the prospective harvest projection. Switching to
-  single-cycle clears `clearing_date`; switching to perennial suggests one from
-  the lifespan (an explicit `clearing_date` makes the lifespan unnecessary).
+  it recalculates the prospective harvest projection. `clearing_date` stays
+  an explicit removal date for every plan type, as before: switching the type
+  never clears it, and a stored date keeps bounding occupancy, capacity,
+  rotation and geometry changes. Switching to perennial without a stored date
+  suggests one from the lifespan (an explicit `clearing_date` makes the
+  lifespan unnecessary). Migration 0207 types plans whose crop was not
+  perennial as single-cycle and keeps any removal date they carry.
 
 Migrations 0206 (schema) and 0207 (data) backfill all three from the
 effective pre-#2395 life cycle: a plan is perennial exactly when its crop's

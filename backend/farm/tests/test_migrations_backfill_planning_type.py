@@ -72,6 +72,8 @@ def _seed(cls: type, apps: Apps) -> None:
         'general': plan(cls.crops['general'], clearing_date=date(2036, 4, 1)),
         'inherited': plan(cls.crops['inherited'], clearing_date=date(2036, 4, 1)),
         'own_annual': plan(cls.crops['own_annual']),
+        # Removal date set while the crop was perennial, crop later made annual.
+        'hybrid': plan(cls.crops['annual'], clearing_date=date(2031, 4, 1)),
         'orphan': plan(cls.crops['orphan']),
         'no_species': plan(cls.crops['no_species']),
         'archived_perennial': plan(cls.crops['archived_perennial']),
@@ -124,6 +126,7 @@ class TestBackfillPlanningTypeMigration(MigrationTestBase):
             # A Sorte without its own life cycle used its Kultur's (lowest pk).
             'inherited': 'perennial',
             'own_annual': 'single_cycle',
+            'hybrid': 'single_cycle',
             # An archived Kultur was never inherited from.
             'orphan': 'single_cycle',
             'no_species': 'single_cycle',
@@ -133,6 +136,11 @@ class TestBackfillPlanningTypeMigration(MigrationTestBase):
             'historical': 'perennial',
         }
         assert {key: stored[pk] for key, pk in self.plans.items()} == expected
+
+    def test_a_non_perennial_plan_keeps_its_removal_date(self) -> None:
+        Plan = self.new_apps.get_model('farm', 'PlantingPlan')
+        hybrid = Plan.objects.get(pk=self.plans['hybrid'])
+        assert (hybrid.planning_type, hybrid.clearing_date) == ('single_cycle', date(2031, 4, 1))
 
     def test_crop_defaults_copy_each_rows_own_life_cycle(self) -> None:
         Crop = self.new_apps.get_model('farm', 'Crop')
