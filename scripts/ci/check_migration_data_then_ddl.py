@@ -160,14 +160,18 @@ def check_files(paths: Iterable[Path]) -> list[Finding]:
     return findings
 
 
-def changed_migrations(base: str) -> list[Path]:
-    """Migration files added or modified between ``base`` and HEAD."""
+def changed_migrations(base: str, root: Path = REPO_ROOT) -> list[Path]:
+    """Migration files added or modified between ``base`` and HEAD.
+
+    ``--no-renames`` makes a renumbered migration count as added, so it is
+    checked like a new one.
+    """
     result = subprocess.run(
-        ["git", "diff", "--name-only", "--diff-filter=AM", f"{base}...HEAD"],
-        cwd=REPO_ROOT, check=True, capture_output=True, text=True,
+        ["git", "diff", "--name-only", "--no-renames", "--diff-filter=AM", f"{base}...HEAD"],
+        cwd=root, check=True, capture_output=True, text=True,
     )
     return [
-        REPO_ROOT / line
+        root / line
         for line in result.stdout.splitlines()
         if MIGRATION_PATH.search(line)
     ]

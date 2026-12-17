@@ -1,3 +1,4 @@
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -121,6 +122,30 @@ class CommandLineTests(unittest.TestCase):
     def test_changed_migrations_lists_only_added_or_changed_migration_files(self) -> None:
         # changed_migrations runs git in REPO_ROOT; HEAD..HEAD is empty everywhere.
         self.assertEqual(changed_migrations("HEAD"), [])
+
+    def test_changed_migrations_includes_a_renumbered_and_edited_migration(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+
+            def git(*args: str) -> None:
+                subprocess.run(
+                    ["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", *args],
+                    cwd=root, check=True, capture_output=True,
+                )
+
+            migrations_dir = root / "backend" / "farm" / "migrations"
+            migrations_dir.mkdir(parents=True)
+            old = migrations_dir / "0201_x.py"
+            old.write_text(_migration(ADD_FIELD), encoding="utf-8")
+            git("init", "-q")
+            git("add", ".")
+            git("commit", "-q", "-m", "base")
+            git("tag", "base")
+            new = migrations_dir / "0202_x.py"
+            git("mv", str(old), str(new))
+            new.write_text(_migration(ADD_FIELD + "\n"), encoding="utf-8")
+            git("commit", "-q", "-am", "renumber")
+            self.assertEqual(changed_migrations("base", root), [root / "backend/farm/migrations/0202_x.py"])
 
 
 if __name__ == "__main__":
