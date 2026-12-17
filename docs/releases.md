@@ -109,6 +109,29 @@ run regenerates the PR from the new main. Check that auto-merge is still
 enabled on the new head; if it is not, run the dispatch again. An application
 merge stays untagged until its batch is released.
 
+### Editorial release-note pass and gate
+
+Before this dispatch, the agent preparing the release runs the editorial
+release-note pass (`release-deploy` skill) and merges its PR, which changes only
+`release-notes/` and `release-summaries/`: a `docs` PR needs no version of its
+own while other releasable changes are pending. With nothing else pending,
+open it as `fix(release-notes): ...` so it produces the release itself; a
+version that is already tagged keeps its old texts. After the version PR is
+prepared and before auto-merge is enabled, `prepare` runs
+`python3 scripts/release_notes.py release-gate`: the release fails, naming
+the missing step and the uncovered IDs, if more than three user-visible
+entries that production does not have lack an unshipped release summary or an
+unshipped highlight is not covered by it. The production base is the tag of the
+version `https://openfarmplanner.org/api/version/` reports (highest `-hotfix.N`
+tag if present); when production cannot be read the run fails with that message
+instead of guessing, and a rerun after the outage (or a gate run locally with
+`--base <live tag>` to prepare the pass) resolves it. A version PR whose
+auto-merge is already enabled is checked again when main advances, and its
+auto-merge is disabled if the gate fails. Pushes without `merge=true` and the
+protected hotfix workflow are not gated. No secret or permission is added; the
+only network access is one unauthenticated GET of the public version
+endpoint. See [user-release-notes.md](user-release-notes.md#editorial-pass-and-release-gate).
+
 ## Repository protection and rollout
 
 Main requires a PR, strict up-to-date checks and the existing app-bound check

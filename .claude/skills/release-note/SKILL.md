@@ -41,4 +41,6 @@ Terminology and forms of address: [`docs/i18n-glossary.md`](../../../docs/i18n-g
    one to five `[[areas]]` with `label` and `text` in all languages) belong to
    the release flow, not to a feature PR. To correct one that has not reached
    production, add a new ID that lists the old one in `replaces` and delete the
-   old file; never reuse an ID. See "Release summaries" in the doc.
+   old file; never reuse an ID. See "Release summaries" in the doc. Merging,
+   folding and the summary of a whole release follow the "Editorial
+   release-note pass" in the `release-deploy` skill.

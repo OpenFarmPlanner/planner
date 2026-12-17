@@ -63,6 +63,16 @@ pdm run test <app>/tests/test_<area>.py <app>/tests/test_migrations_<name>.py
 pdm run ruff check .
 ```
 
+CI runs every `test_migrations_*.py` twice: on SQLite in `backend-tests` and on
+PostgreSQL 15 and 16 in `backend-postgres-tests` (`backend/conftest.py` marks
+them `postgres` automatically; no per-file marker). A migration can pass
+SQLite and fail only on PostgreSQL, so run the migration test there when the
+migration does more than add a column:
+
+```bash
+TEST_DB_ENGINE=postgres pdm run test <app>/tests/test_migrations_<name>.py -n0 --no-cov --create-db
+```
+
 If the model change touches a serializer with relational fields, extend
 `farm/tests/test_api_query_counts.py` (see "Testing Rules").
 
