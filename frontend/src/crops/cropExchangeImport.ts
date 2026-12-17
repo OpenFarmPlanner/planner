@@ -506,7 +506,6 @@ function readOfferValues(reader: CellReader, cells: SpreadsheetCell[], rowNumber
     seed_exemption_status: readEnum(reader, cells, rowNumber, 'seed_exemption_status', 'unknown') as PortableOffer['seed_exemption_status'],
     germination_rate: readNumber(reader, cells, rowNumber, 'germination_rate') ?? null,
     package_currency: textOf(cellOf(table, cells, 'package_currency')).toUpperCase(),
-    legacy_price: decimal(readNumber(reader, cells, rowNumber, 'legacy_price')),
     notes: textOf(cellOf(table, cells, 'notes')),
     packages: [],
   };
