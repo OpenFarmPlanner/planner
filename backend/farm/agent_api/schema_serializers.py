@@ -282,6 +282,13 @@ class PlantingPlanImportPreviewSerializer(serializers.Serializer):
     can_apply = serializers.BooleanField()
     seasons = serializers.ListField(child=serializers.DictField())
     missing_seasons = serializers.ListField(child=serializers.DictField())
+    first_season_assignment = serializers.DictField(
+        allow_null=True,
+        help_text=(
+            'Actual-only rows established before the first season and assigned to it: season, '
+            'row_count, standing_time_expired_count; null when there are none.'
+        ),
+    )
     unresolved_references = serializers.DictField(
         help_text='Unknown or ambiguous crop and bed names with their candidates.',
     )

@@ -5,8 +5,9 @@ import type { RecordedStartSeason } from './recordedStartSeason';
 import type { RecordedStartSeasonChoice } from './usePlantingPlanGridAPI';
 
 /**
- * Offers the season that contains a new recorded-only plan's field start (#2371):
- * save it there, keep it in the current season, or go back to the row.
+ * Offers the season that contains a new recorded-only plan's field start (#2371),
+ * or the first season for a planting established before it (#2700): save it
+ * there, keep it in the current season, or go back to the row.
  */
 export function useRecordedStartSeasonChoice(currentSeasonLabel: string | undefined): {
   chooseSeason: (season: RecordedStartSeason) => Promise<RecordedStartSeasonChoice | null>;
@@ -33,7 +34,8 @@ export function useRecordedStartSeasonChoice(currentSeasonLabel: string | undefi
       <DialogTitle id={titleId}>{t('plantingPlans:seasonChoice.title')}</DialogTitle>
       <DialogContent>
         <Typography variant="body2">
-          {t('plantingPlans:seasonChoice.message', { season: season?.label ?? '' })}
+          {t(season?.beforeFirstSeason ? 'plantingPlans:seasonChoice.beforeFirstMessage' : 'plantingPlans:seasonChoice.message',
+            { season: season?.label ?? '' })}
         </Typography>
       </DialogContent>
       <DialogActions sx={{ flexWrap: 'wrap' }}>

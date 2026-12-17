@@ -646,7 +646,11 @@
     "years_one": "{{count, number}} year",
     "years_other": "{{count, number}} years",
     "insufficientArea": "There is insufficient free bed area through this removal date.",
-    "unsaved": "Your change to the crop removal date is unsaved."
+    "unsaved": "Your change to the crop removal date is unsaved.",
+    "standingTimeExpired": "The usual productive lifespan ended on {{date}}, before this season. If the crop is still standing, enter its expected crop removal date.",
+    "clearingDateBeforeSeason": "The crop removal date is missing or lies before this season. If the crop is still standing, enter its expected crop removal date.",
+    "standingTimeExpiredHint": "Productive lifespan ended on {{date}}. If the crop is still standing, enter the crop removal date in Plan details.",
+    "clearingDateBeforeSeasonHint": "Crop removal date missing or before this season. If the crop is still standing, enter it in Plan details."
   },
   "seasonStatus": {
     "column": "Season status",
@@ -747,6 +751,7 @@
   "seasonChoice": {
     "title": "Choose season",
     "message": "The actual date falls in the {{season}} season. Where should the planting plan be saved?",
+    "beforeFirstMessage": "The actual date lies before the first season. Existing plantings belong to the first season, {{season}}. Where should the planting plan be saved?",
     "keepIn": "Keep in {{season}}",
     "keep": "Keep in current season",
     "saveIn": "Save in {{season}}",
@@ -784,6 +789,10 @@
     "historyNotice_one": "{{count}} row lies in the past or only has actual dates and will be imported as history (no open tasks and no seed or young-plant demand).",
     "historyNotice_other": "{{count}} rows lie in the past or only have actual dates and will be imported as history (no open tasks and no seed or young-plant demand).",
     "historyNoticeVisibility": "History dates appear in the “{{actual}}” and “{{combined}}” date views.",
+    "firstSeasonNotice_one": "{{count}} row with an actual date before the first season is assigned to the first season, {{season}}; its actual date is kept.",
+    "firstSeasonNotice_other": "{{count}} rows with actual dates before the first season are assigned to the first season, {{season}}; their actual dates are kept.",
+    "standingTimeExpiredNotice_one": "{{count}} perennial is past its usual productive lifespan: if it is still standing, enter its crop removal date after importing.",
+    "standingTimeExpiredNotice_other": "{{count}} perennials are past their usual productive lifespan: if they are still standing, enter their crop removal dates after importing.",
     "partialImportNotice": "{{valid}} valid rows can be imported; {{errors}} rows with errors will be skipped.",
     "noValidRowsNotice": "There are no valid rows ready to import.",
     "showErrors_one": "Show {{count}} error",
@@ -903,6 +912,8 @@
       "rotation_conflict": "Crop rotation notice: {{family}} earliest again in {{earliest_year}}.",
       "rotation_hint": "Crop rotation notice: heavy feeder following heavy feeder.",
       "bed_capacity_exceeded": "Bed area exceeded ({{requested_area}} m² requested, {{used_area}} / {{bed_area}} m² used).",
+      "assigned_first_season": "Actual date {{date}} lies before the first season; assigned to the first season, {{season}}.",
+      "standing_time_expired": "Usual productive lifespan ended on {{date}}; if the crop is still standing, enter the crop removal date after importing.",
       "fallback": "Invalid value."
     }
   }

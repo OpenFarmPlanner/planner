@@ -40,6 +40,8 @@ Edit actual dates in **Actual** and **Actual or planned**. The table remembers t
 
 If a crop is already in the ground, add a row in **Actual** or **Actual or planned** and enter the actual sowing or transplanting date. The row is saved without a planned date; add further actual dates afterwards. If the date lies in another season, you choose the season. Actual dates move the calendar, occupancy and yield forecast; the planned dates stay unchanged. If they reveal a conflict with other planting plans, the row is still saved and a notice appears. Propagation alone does not occupy any area yet.
 
+This also works for crops planted before your first season, such as a blackberry hedge from 2006: enter the real actual date. The planting plan belongs to the first season, keeps its date and needs no earlier season; if you add it in a later season, the first season is offered. The calendar and the Graphic show it from the start of the selected season, and it creates no tasks and no seed or young plant demand. For perennial crops the crop removal date is proposed from the actual planting date plus the **Productive lifespan**, and the bearing age counts from planting. If that date already lies before the season, a warning icon appears next to the crop and the plan does not occupy the area yet. If the crop is still standing, open **Plan details** and enter the expected date with **Edit crop removal date**. In later seasons it then continues like other perennial crops.
+
 ## Crop rotation and suitable beds
 
 Assigning a bed checks the crop rotation. If the same crop family returns to the bed too early, a notice appears. **Show suitable beds** lists beds that are free in the period and fit the crop rotation.

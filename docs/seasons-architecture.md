@@ -152,7 +152,10 @@ description), one level down:
   field start that lies in another existing season is answered with 409
   `recorded_start_in_other_season` and that season's `id` and `label`; the
   client offers it and retries with `season`, or keeps the current season with
-  `confirm_season: true`. Existing plans never move season automatically.
+  `confirm_season: true`. A field start before the first season offers the
+  first season the same way, with `before_first_season: true` (see
+  [existing plantings](#existing-plantings-before-the-first-season-2700)).
+  Existing plans never move season automatically.
   `PATCH /planting-plans/{id}/harvest-actual-dates/?record_season={season_id}`
   accepts `start_date` or `end_date`, including null to clear a value, and the
   occurrence `year` for a recurring harvest. The original plan retains its season
@@ -506,6 +509,49 @@ change and open the Kartoffel row to see **Termine und Beobachtungen** and
 the plan links. Select **Lindenhof** to keep the potato plans, then **Hofgarten**
 to see crops from that site. The trend needs two usable seasons in the current
 selection.
+
+## Existing plantings before the first season (#2700)
+
+A grower who starts with the application records crops that are already in
+the ground through the normal table row in **Actual** or **Combined** view:
+only the actual sowing or transplanting date, no planned date. When that field
+establishment lies before the first recorded season, the plan belongs to the
+first season and keeps its true start; no historical season is created. The
+rules live in `farm/services/existing_plantings.py` and the #2371 operational
+dates:
+
+- The season of a new actual-only plan follows the recorded-start offer above:
+  entered in a later season, the 409 offers the first season
+  (`before_first_season`). Planned starts keep the hard season check.
+- A growing area set up with the first season (`new_area` from its start) is
+  checked on the first day of the plan's season, not on the historical
+  establishment date (`area_check_day`), so it can take the planting.
+- Occupancy, capacity, rotation, the harvest forecast and the recurring
+  harvest windows read the operational dates. The first-bearing age counts
+  from the actual establishment, so a two-year delay after 2006 does not
+  restart in the first season. Later seasons show the plan as carried over
+  until its clearing date; an annual whose occupancy ended before the season
+  does not occupy it.
+- A perennial's clearing date is proposed as the actual establishment plus
+  the standing time, never from the season. When the clearing date is missing
+  or does not reach past the first day of the plan's season,
+  `clearing_date_review` (with `standing_time_end`, the expired proposal) asks
+  for a revised clearing date: a warning icon beside the crop in the table and
+  on the phone card, and an explanation above **Edit crop removal date** in the
+  plan details, which now also works for plans without a planned date. Until
+  then the record does not occupy the season. A chosen clearing date is kept
+  on later edits.
+- Actual-only plans create no tasks and no seed or young-plant demand
+  (`actual_only_history_q()`).
+- The Crop Calendar starts such a bar at the season start
+  (`getOccupancyCalendarRange` and `clipCarriedOverOccupancyTask` in
+  `ganttChartUtils.ts`); Graphic and the capacity band already clip to the
+  season.
+
+The planting-plan import applies the same rule to actual-only rows (see
+[import](./planting-plan-import-export.md#plantings-established-before-the-first-season-2700)).
+The phone has no date view and creates plans with planned dates only; actual
+dates are recorded in the plan details there.
 
 ## Year-boundary marker on season-spanning axes
 

@@ -1,0 +1,32 @@
+id = "2700-existing-plantings-before-first-season"
+category = "new"
+highlight = false
+link = "/app/planting-plans"
+
+[text.de]
+summary = "Kulturen, die schon vor deiner ersten Saison gepflanzt wurden, kannst du mit ihrem echten Ist-Termin erfassen oder importieren."
+details = "Sie gehören zur ersten Saison, erzeugen weder Aufgaben noch Bedarf, und bei Dauerkulturen wird das Räumungsdatum aus Pflanztermin und Standzeit vorgeschlagen."
+
+[text.en]
+summary = "You can now enter or import crops planted before your first season with their real actual date."
+details = "They belong to the first season, create no tasks or demand, and for perennial crops the removal date is proposed from the planting date and productive lifespan."
+
+[text.fr]
+summary = "Vous pouvez saisir ou importer avec leur vraie date réelle les cultures plantées avant votre première saison."
+details = "Elles appartiennent à la première saison, ne créent ni tâches ni besoins, et pour les vivaces la date de fin est proposée d’après la plantation et la durée productive."
+
+[text.es]
+summary = "Ahora puedes introducir o importar con su fecha real verdadera los cultivos plantados antes de tu primera temporada."
+details = "Pertenecen a la primera temporada, no generan tareas ni demanda, y en los perennes la fecha de fin se propone a partir de la plantación y la vida útil."
+
+[text.it]
+summary = "Ora puoi inserire o importare con la loro vera data effettiva le colture messe a dimora prima della tua prima stagione."
+details = "Appartengono alla prima stagione, non generano attività né fabbisogno, e per le perenni la data di fine è proposta da trapianto e durata produttiva."
+
+[text.pt]
+summary = "Já pode introduzir ou importar com a sua verdadeira data real as culturas plantadas antes da sua primeira época."
+details = "Pertencem à primeira época, não geram tarefas nem necessidades e, nas perenes, a data de fim é proposta a partir da plantação e da vida útil."
+
+[text.nl]
+summary = "Je kunt gewassen die vóór je eerste seizoen zijn geplant nu met hun echte werkelijke datum invoeren of importeren."
+details = "Ze horen bij het eerste seizoen, maken geen taken of behoefte aan, en bij meerjarige gewassen wordt de einddatum voorgesteld uit plantdatum en productieve levensduur."

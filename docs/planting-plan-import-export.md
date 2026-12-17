@@ -120,6 +120,37 @@ onboarding (#1641):
 - Crop rotation and bed capacity findings are shown as non-blocking
   **information** (`infos`) in the preview and never block importing past
   seasons.
+- A perennial gets the clearing date the table proposes: its actual field
+  establishment plus the crop's standing time (`_history_clearing_date` in
+  `apply.py`). Without a standing time the clearing date stays empty and the
+  plan asks for it (see below); the import never invents one.
+
+### Plantings established before the first season (#2700)
+
+An actual-only row whose actual field establishment lies **before its season**
+is not rejected with `date_outside_season`. Once every row's season is known,
+`_assign_rows_before_first_season` in `resolution.py` places it in the **first
+recorded season**: the earliest of the project's seasons and the seasons that
+valid rows of the same import create (and the user confirms). The row keeps its
+true establishment date and no planned date, so it becomes the same plan as one
+entered in the table's Actual or Combined view (see
+[existing plantings](./seasons-architecture.md#existing-plantings-before-the-first-season-2700)).
+No historical season is proposed or created for such a row; a season named
+explicitly in the row that contains the establishment date is still used as
+named.
+
+The assignment is never silent: the row carries the info `assigned_first_season`
+(`date`, `season`), and the preview's `first_season_assignment` (`season`,
+`row_count`, `standing_time_expired_count`) adds a sentence to the history
+notice. When the proposed clearing date of a perennial (establishment plus
+standing time) does not reach past the start of that season, the row also
+carries `standing_time_expired` (`date`): the imported plan keeps that proposal
+and asks for a revised clearing date through the existing editing controls.
+
+An actual-only row whose establishment lies after the first season's start but
+before its own season, and every row with a **planned** planting date outside
+its season, still fail with `date_outside_season`. API tokens and MCP
+connections keep refusing actual dates (`credential_rules.py`).
 
 ### Where history dates are visible
 

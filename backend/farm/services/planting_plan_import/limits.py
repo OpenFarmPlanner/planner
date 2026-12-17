@@ -154,6 +154,8 @@ class ResolvedPlanRow:
     effective_start_date: date | None = None
     effective_harvest_start: date | None = None
     effective_harvest_end: date | None = None
+    # An actual-only row established before its season, placed by the first-season rule.
+    starts_before_season: bool = False
     errors: list[ImportIssue] = dataclass_field(default_factory=list)
     warnings: list[ImportIssue] = dataclass_field(default_factory=list)
 
