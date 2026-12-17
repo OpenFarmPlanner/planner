@@ -1801,6 +1801,49 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
             '/openfarmplanner/api/public-crops/moderation-queue/', 7,
         )
 
+    def test_bulk_approval_preview_loads_species_translations_once(self):
+        """Type-name matches (#2714) read the species translations of all
+        proposals from one prefetch, however many proposals match."""
+        from farm.services.public_crop_proposal_bulk import preview_bulk_approval
+
+        species = CropSpecies.objects.create(
+            name='TypeName species', status=CropSpecies.STATUS_PUBLISHED,
+        )
+        CropSpeciesTranslation.objects.create(
+            species=species, language_code='en', common_name='Typename', synonyms=['Alias'],
+        )
+
+        def proposal_ids(count: int) -> list[int]:
+            ids = []
+            for index in range(count):
+                draft = PublicCrop.objects.create(
+                    name=species.name, variety='Alias', status=PublicCrop.STATUS_DRAFT,
+                    crop_species=species, created_by=self.user, version=1,
+                )
+                ids.append(PublicCropChangeProposal.objects.create(
+                    public_crop=draft, proposed_by=self.user,
+                    kind=PublicCropChangeProposal.KIND_NEW_PUBLISH,
+                    summary=f'TypeName proposal {index}', proposed_data={},
+                ).pk)
+            return ids
+
+        def translation_queries(ids: list[int]) -> int:
+            with CaptureQueriesContext(connection) as queries:
+                previews = preview_bulk_approval(ids)
+            self.assertTrue(all(
+                item.review and item.review.type_name_match['source'] == 'synonym'
+                and item.review.type_name_species['translations'] == {'en': 'Typename'}
+                for item in previews
+            ))
+            return sum(
+                'crops_cropspeciestranslation' in query['sql'] for query in queries.captured_queries
+            )
+
+        two = translation_queries(proposal_ids(2))
+        four = translation_queries(proposal_ids(4))
+        self.assertEqual(two, four)
+        self.assertEqual(four, 1)
+
     @override_settings(CROP_LIBRARY_CONTRIBUTOR_TRUST_ENABLED=True)
     def test_live_contribution_feed_list_query_count(self):
         """The recent-live feed (#2419) resolves entry, species, the contributor's

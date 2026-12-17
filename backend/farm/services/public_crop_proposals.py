@@ -247,6 +247,9 @@ class ProposalReview:
     # the crop type's own names (#2421), with the contributor's own explanation.
     name_suggestions: tuple[dict[str, Any], ...] = ()
     type_name_match: dict[str, str] | None = None
+    # The species' canonical name and stored translations, so the client can name
+    # the species in the UI language when it describes the type-name match.
+    type_name_species: dict[str, Any] | None = None
     contributor_note: str = ''
 
     @property
@@ -298,6 +301,7 @@ class ProposalReview:
             'merge_candidates': list(self.merge_candidates),
             'name_suggestions': list(self.name_suggestions),
             'type_name_match': self.type_name_match,
+            'type_name_species': self.type_name_species,
             'contributor_note': self.contributor_note,
         }
 
@@ -841,6 +845,10 @@ def _new_publish_name_review(
             )
         ),
         'type_name_match': match.as_dict() if match else None,
+        'type_name_species': (
+            {'name': species.name, 'translations': species.translations_by_language()}
+            if match else None
+        ),
     }
 
 

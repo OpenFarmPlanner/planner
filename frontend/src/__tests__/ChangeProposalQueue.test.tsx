@@ -812,6 +812,7 @@ describe('ChangeProposalQueue field-group review', () => {
           matched_name: 'Nantaise 2/Milan', matched_trade_name: null,
         }],
         type_name_match: { name: 'Möhre', source: 'name', language_code: '' },
+        type_name_species: { name: 'Möhre', translations: {} },
         contributor_note: 'Andere Züchtung',
       })),
     });
@@ -835,6 +836,7 @@ describe('ChangeProposalQueue field-group review', () => {
       loadReview: () => Promise.resolve(groupReview(item, {
         name_suggestions: [],
         type_name_match: { name: 'Möhre', source: 'name', language_code: '' },
+        type_name_species: { name: 'Möhre', translations: {} },
         contributor_note: 'Andere Züchtung',
       })),
     });
@@ -846,33 +848,51 @@ describe('ChangeProposalQueue field-group review', () => {
     expect(within(hints).getByText('Anmerkung der einreichenden Person: Andere Züchtung')).toBeVisible();
   });
 
+  // A real new_publish proposal carries no `name` in proposed_data (#2714).
+  const KAROTTE = { name: 'Karotte', translations: { en: 'Carrot' } };
+
   it.each([
     [
       { name: 'Carrot', source: 'translation', language_code: 'en' },
-      '„Carrot“ ist der englische Name von Möhre.',
+      '„Carrot“ ist der englische Name von Karotte.',
     ],
     [
-      { name: 'Karotte', source: 'synonym', language_code: 'de' },
-      '„Karotte“ ist ein anderer Name für Möhre.',
+      { name: 'Möhre', source: 'synonym', language_code: 'de' },
+      '„Möhre“ ist ein anderer Name für Karotte.',
     ],
     [
-      { name: 'Möhre', source: 'translation', language_code: 'de' },
-      '„Möhre“ ist der Name der Kulturart.',
+      { name: 'Möhre', source: 'regional_name', language_code: 'de' },
+      '„Möhre“ ist ein anderer Name für Karotte.',
+    ],
+    [
+      { name: 'Karotte', source: 'name', language_code: '' },
+      '„Karotte“ ist der Name der Kulturart.',
+    ],
+    [
+      { name: 'Karotte', source: 'translation', language_code: 'de' },
+      '„Karotte“ ist der Name der Kulturart.',
     ],
   ] as const)('shows only the relation sentence of a type-name match %#', async (match, sentence) => {
     const user = userEvent.setup();
-    const item = proposal({ id: 23, kind: 'new_publish', proposed_data: { name: 'Möhre' } as Partial<PublicCrop> });
+    const item = proposal({
+      id: 23,
+      kind: 'new_publish',
+      proposed_data: { _source_crop_id: 7, _contributor_note: 'Andere Züchtung' } as unknown as Partial<PublicCrop>,
+    });
     renderQueue({
       proposals: [item],
       loadReview: () => Promise.resolve(groupReview(item, {
         name_suggestions: [],
         type_name_match: { ...match },
+        type_name_species: KAROTTE,
+        contributor_note: 'Andere Züchtung',
       })),
     });
     await openReview(user);
 
     const hints = await within(dialog()).findByTestId('proposal-name-hints');
     expect(within(hints).getByText(sentence)).toBeVisible();
+    expect(within(hints).getByText('Anmerkung der einreichenden Person: Andere Züchtung')).toBeVisible();
     expect(within(hints).queryByText(/Ist das wirklich der Sortenname/)).toBeNull();
   });
 
