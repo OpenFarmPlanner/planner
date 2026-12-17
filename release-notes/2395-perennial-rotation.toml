@@ -1,0 +1,32 @@
+id = "2395-perennial-rotation"
+category = "improved"
+highlight = false
+link = "/app/planting-plans"
+
+[text.de]
+summary = "Die Fruchtfolgeprüfung berücksichtigt jetzt auch Dauerkulturen, vor ihrer Pflanzung und nach ihrem Räumungsdatum."
+details = "Eine Dauerkultur wird einmal bei ihrer Pflanzung gegen frühere Kulturen derselben Pflanzenfamilie auf dem Beet geprüft. Eine spätere Kultur dieser Familie zählt die Anbaupause ab dem Jahr des Räumungsdatums der Dauerkultur. Eine Dauerkultur, die über mehrere Saisonen weiterläuft, wird nicht mit sich selbst verglichen. Bereits gespeicherte Dauerkulturen können deshalb erstmals einen Fruchtfolgehinweis zeigen."
+
+[text.en]
+summary = "The crop rotation check now covers perennial plantings too, before they are planted and after their crop removal date."
+details = "A perennial planting is checked once, when it is planted, against earlier crops of the same crop family on the bed. A later crop of that family counts its rotation break from the year of the perennial planting’s crop removal date. A perennial planting that continues over several seasons is never compared with itself. Perennial plantings you already saved may therefore show a rotation notice for the first time."
+
+[text.fr]
+summary = "Le contrôle de la rotation des cultures prend désormais aussi en compte les cultures permanentes, avant leur plantation et après leur date de fin de culture."
+details = "Une culture permanente est contrôlée une seule fois, à sa plantation, par rapport aux cultures précédentes de la même famille botanique sur la planche. Une culture ultérieure de cette famille compte son délai de retour à partir de l’année de la date de fin de culture de la culture permanente. Une culture permanente qui se poursuit sur plusieurs saisons n’est jamais comparée à elle-même. Les cultures permanentes déjà enregistrées peuvent donc afficher pour la première fois un avertissement de rotation."
+
+[text.es]
+summary = "La comprobación de la rotación de cultivos tiene ahora en cuenta también los cultivos permanentes, antes de plantarlos y después de su fecha de fin del cultivo."
+details = "Un cultivo permanente se comprueba una sola vez, al plantarlo, frente a los cultivos anteriores de la misma familia botánica en el bancal. Un cultivo posterior de esa familia cuenta su pausa de rotación desde el año de la fecha de fin del cultivo permanente. Un cultivo permanente que continúa durante varias temporadas nunca se compara consigo mismo. Por eso, los cultivos permanentes ya guardados pueden mostrar por primera vez un aviso de rotación."
+
+[text.it]
+summary = "Il controllo della rotazione colturale considera ora anche le colture permanenti, prima dell’impianto e dopo la data di fine coltivazione."
+details = "Una coltura permanente viene verificata una sola volta, al momento dell’impianto, rispetto alle colture precedenti della stessa famiglia botanica sull’aiuola. Una coltura successiva di quella famiglia conta l’intervallo di rotazione dall’anno della data di fine coltivazione della coltura permanente. Una coltura permanente che prosegue per più stagioni non viene mai confrontata con se stessa. Le colture permanenti già salvate possono quindi mostrare per la prima volta un avviso di rotazione."
+
+[text.pt]
+summary = "A verificação da rotação de culturas passa também a considerar as culturas permanentes, antes da plantação e depois da data de fim da cultura."
+details = "Uma cultura permanente é verificada uma única vez, quando é plantada, em relação às culturas anteriores da mesma família botânica no canteiro. Uma cultura posterior dessa família conta o intervalo de rotação a partir do ano da data de fim da cultura permanente. Uma cultura permanente que continua por várias temporadas nunca é comparada consigo própria. Por isso, as culturas permanentes já guardadas podem mostrar pela primeira vez um aviso de rotação."
+
+[text.nl]
+summary = "De vruchtwisselingscontrole houdt nu ook rekening met blijvende teelten, vóór het planten en na de einddatum teelt."
+details = "Een blijvende teelt wordt één keer gecontroleerd, bij het planten, tegen eerdere teelten van dezelfde plantenfamilie op het bed. Een latere teelt van die familie telt de rotatiepauze vanaf het jaar van de einddatum teelt van de blijvende teelt. Een blijvende teelt die meerdere seizoenen doorloopt, wordt nooit met zichzelf vergeleken. Al opgeslagen blijvende teelten kunnen daardoor voor het eerst een vruchtwisselingsmelding tonen."

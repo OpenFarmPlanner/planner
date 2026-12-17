@@ -64,8 +64,12 @@ def occupancy(
     start: date,
     end: date | None = None,
     bed_id: int = 1,
+    perennial: bool = False,
 ) -> RotationOccupancy:
-    return RotationOccupancy(plan_id=plan_id, bed_id=bed_id, start=start, end=end or start, crop=crop)
+    return RotationOccupancy(
+        plan_id=plan_id, bed_id=bed_id, start=start, end=end or start, crop=crop,
+        is_perennial=perennial,
+    )
 
 
 CABBAGE = rotation_crop(1, 'Kohl', nutrient_demand='high')
@@ -362,6 +366,74 @@ class RotationRuleTest(SimpleTestCase):
         self.assertEqual(result.findings[0].kind, KIND_FAMILY_CONFLICT)
 
 
+class PerennialRotationRuleTest(SimpleTestCase):
+    """A perennial planting is checked like any distinct planting cycle (#2395)."""
+
+    # Chives kept for years: a perennial planting of the allium family.
+    CHIVES = rotation_crop(8, 'Schnittlauch', family='Amaryllidaceae')
+
+    def perennial(self, plan_id: int, start: date, removal: date) -> RotationOccupancy:
+        return occupancy(plan_id, self.CHIVES, start, removal, perennial=True)
+
+    def test_perennial_planting_after_the_family_within_the_break_is_a_conflict(self):
+        result = evaluate_rotation(
+            self.perennial(10, date(2026, 4, 1), date(2030, 3, 31)),
+            [occupancy(1, GARLIC, date(2024, 10, 1), date(2025, 7, 1))],
+        )
+
+        self.assertEqual(result.status, STATUS_CONFLICT)
+        finding = result.findings[0]
+        self.assertEqual(finding.previous_plan_id, 1)
+        self.assertEqual(finding.earliest_year, 2029)
+
+    def test_perennial_planting_after_the_break_is_ok(self):
+        result = evaluate_rotation(
+            self.perennial(10, date(2029, 4, 1), date(2033, 3, 31)),
+            [occupancy(1, GARLIC, date(2024, 10, 1), date(2025, 7, 1))],
+        )
+
+        self.assertEqual(result.status, STATUS_OK)
+
+    def test_later_planting_counts_the_break_from_the_perennial_removal_year(self):
+        before_break = evaluate_rotation(
+            occupancy(20, ONION, date(2032, 4, 1), date(2032, 8, 1)),
+            [self.perennial(10, date(2026, 4, 1), date(2030, 3, 31))],
+        )
+        after_break = evaluate_rotation(
+            occupancy(20, ONION, date(2034, 4, 1), date(2034, 8, 1)),
+            [self.perennial(10, date(2026, 4, 1), date(2030, 3, 31))],
+        )
+
+        self.assertEqual(before_break.status, STATUS_CONFLICT)
+        self.assertEqual(before_break.findings[0].year, 2030)
+        self.assertEqual(before_break.findings[0].earliest_year, 2034)
+        self.assertEqual(after_break.status, STATUS_OK)
+
+    def test_a_later_planting_during_the_standing_time_does_not_flag_the_perennial(self):
+        perennial = self.perennial(10, date(2026, 4, 1), date(2030, 3, 31))
+        later = occupancy(20, ONION, date(2028, 4, 1), date(2028, 8, 1))
+
+        self.assertEqual(evaluate_rotation(perennial, [later]).status, STATUS_OK)
+        flagged = evaluate_rotation(later, [perennial])
+        self.assertEqual(flagged.status, STATUS_CONFLICT)
+        self.assertEqual(flagged.findings[0].previous_plan_id, 10)
+
+    def test_a_continuing_perennial_never_conflicts_with_itself(self):
+        perennial = self.perennial(10, date(2026, 4, 1), date(2030, 3, 31))
+
+        result = evaluate_rotation(perennial, [perennial])
+
+        self.assertEqual(result.status, STATUS_OK)
+        self.assertEqual(result.findings[0].kind, KIND_NO_HISTORY)
+
+    def test_plantings_sharing_the_first_year_still_flag_each_other(self):
+        perennial = self.perennial(10, date(2026, 4, 1), date(2030, 3, 31))
+        same_year = occupancy(20, ONION, date(2026, 6, 1), date(2026, 9, 1))
+
+        self.assertEqual(evaluate_rotation(perennial, [same_year]).status, STATUS_CONFLICT)
+        self.assertEqual(evaluate_rotation(same_year, [perennial]).status, STATUS_CONFLICT)
+
+
 class CropRotationApiTest(ProjectApiTestCase):
     """Rotation status on planting plans, acceptance, and the rotation endpoints."""
 
@@ -412,6 +484,51 @@ class CropRotationApiTest(ProjectApiTestCase):
         self.assertEqual(finding['break_years'], 4)
         self.assertEqual(finding['earliest_year'], 2030)
         self.assertEqual(finding['break_source'], BREAK_SOURCE_FAMILY)
+
+    def test_perennial_planting_is_checked_before_and_after_its_standing_time(self):
+        """No blanket exemption (#2395): distinct cycles around the removal date count."""
+        season_2027 = Season.objects.create(
+            project=self.project, start_date=date(2027, 1, 1), end_date=date(2027, 12, 31),
+        )
+        perennial_kale = Crop.objects.create(
+            name='Ewiger Kohl', project=self.project, crop_family_id='Brassicaceae',
+            planning_type='perennial', standing_time_years=3,
+        )
+        self.plan(self.kale, self.bed, date(2025, 4, 1), self.season_2025)
+        perennial = self.plan(
+            perennial_kale, self.bed, date(2026, 4, 1), self.season_2026,
+            planning_type='perennial', clearing_date=date(2029, 3, 31),
+        )
+        season_2031 = Season.objects.create(
+            project=self.project, start_date=date(2031, 1, 1), end_date=date(2031, 12, 31),
+        )
+        later = self.plan(self.broccoli, self.bed, date(2031, 4, 1), season_2031)
+
+        def row(plan_id: int, season: Season) -> dict:
+            response = self.client.get(
+                '/openfarmplanner/api/planting-plans/', HTTP_X_SEASON_ID=str(season.id),
+            )
+            self.assertEqual(response.status_code, status.HTTP_200_OK)
+            return next(item for item in response.data['results'] if item['id'] == plan_id)
+
+        established = row(perennial.id, self.season_2026)
+        self.assertEqual(established['rotation_status'], STATUS_CONFLICT)
+        self.assertEqual(
+            [finding['previous_crop_label'] for finding in established['rotation_findings']],
+            ['Grünkohl'],
+        )
+        # The same continuing planting, carried into the next season, keeps one verdict.
+        carried = row(perennial.id, season_2027)
+        self.assertTrue(carried['carried_over'])
+        self.assertEqual(carried['rotation_findings'], established['rotation_findings'])
+
+        following = row(later.id, season_2031)
+        self.assertEqual(following['rotation_status'], STATUS_CONFLICT)
+        finding = next(
+            item for item in following['rotation_findings']
+            if item['previous_plan_id'] == perennial.id
+        )
+        self.assertEqual((finding['year'], finding['earliest_year']), (2029, 2034))
 
     def test_variety_uses_family_and_break_of_its_general_kultur(self):
         species = CropSpecies.objects.create(name='Kohl Rotation', status=CropSpecies.STATUS_PUBLISHED)

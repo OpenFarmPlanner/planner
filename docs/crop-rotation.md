@@ -32,8 +32,30 @@ dates from crop timing counted from that start, and finally the start itself
 ([operational dates](./bed-occupancy.md#operational-dates-2371)). A recorded
 field establishment therefore moves the occupied years with it. Garlic
 planted in October 2025 and harvested in July 2026 occupies 2025 *and* 2026.
-Perennial plantings do not receive rotation warnings. Their occupied years
-remain in the bed's history and count when checking a later annual planting.
+
+**Perennial plantings (#2395).** Whether a plan is a perennial planting
+follows its stored planning type (`PlantingPlan.planning_type`), never the
+crop's botanical life cycle. A perennial planting is checked like any other
+planting cycle, with two rules that keep one continuing planting from being
+judged year by year:
+
+- It is checked once, at its establishment: against the same-family plantings
+  that started no later than its first year (the plantings before it, and
+  those that share its first year). Its removal date (`clearing_date`, which
+  every saved perennial planting has) is its last occupied year.
+- A planting of the family that starts in a later year, including one during
+  the perennial's standing time, is a distinct cycle: it is checked on its own
+  against the perennial's removal year (`removal year + break + 1`) and the
+  perennial is not blamed for it.
+
+The same continuing plan is never compared with itself, so a planting carried
+over into later seasons keeps one verdict. There are no yearly rotations
+inside a standing time. A season copy of a perennial planting that was removed
+before the target season is a new planting and is checked like one; a planting
+that continues into the target season is not copied at all. Capacity,
+intercropping and the warnings about recorded work are unchanged. Before
+#2395 perennial plantings received no rotation warning at all; plans that were
+already saved can therefore show a conflict for the first time.
 
 **Definition of the break.** `rotation_break_years` is the number of calendar
 years **without** the family on the bed in between. A family whose last year
