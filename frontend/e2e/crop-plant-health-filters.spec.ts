@@ -108,6 +108,12 @@ for (const [width, height] of [[375, 800], [768, 900], [1024, 900], [1440, 900],
       await expect(page.getByRole('option', { name: empty.variety! })).toHaveCount(0);
       await expect(page.getByRole('option', { name: own.variety! })).toHaveCount(0);
 
+      // Hold the first public crop-list response so the list finishes loading while the filter is in use (#1370).
+      let listHeld = false;
+      await page.route(/\/api\/public-crops\/(\?|$)/, async route => {
+        if (!listHeld) { listHeld = true; await new Promise(resolve => setTimeout(resolve, 2_000)); }
+        await route.continue();
+      });
       await page.goto(`/app/crop-library?cropId=${publicOwn.id}`);
       const publicFilter = await openFilters(page, true);
       await publicFilter.input.fill(localName);
