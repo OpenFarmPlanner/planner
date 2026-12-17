@@ -82,6 +82,7 @@ class CropViewSetTest(DRFAPITestCase):
 
     def test_library_api_exposes_the_perennial_window_and_zero_delay(self) -> None:
         self.published.life_cycle = 'perennial'
+        self.published.recommended_planning_type = 'perennial'
         self.published.annual_harvest_window = '12-15/02-29'
         self.published.first_harvest_delay_years = 0
         self.published.save()

@@ -16,7 +16,7 @@ from farm.services.bed_capacity import (
     lock_crop_layout_project,
     planned_area_shortage,
 )
-from farm.services.crop_inheritance import resolve_crop_field
+from farm.services.planning_type import PERENNIAL
 from farm.services.tasks import (
     _automatic_event_title,
     plan_event_dates,
@@ -89,9 +89,7 @@ def _history_clearing_date(item: ResolvedPlanRow, preview: PreviewPlan) -> date 
     """
     crop = preview.target.crops_by_id.get(item.crop_id) if item.crop_id else None
     start = item.effective_start_date
-    if crop is None or start is None or resolve_crop_field(
-        crop, 'life_cycle', preview.target.general_crop_index,
-    ) != 'perennial':
+    if crop is None or start is None or item.effective_planning_type != PERENNIAL:
         return None
     return suggested_clearing_date(crop, start, preview.target)
 
@@ -126,6 +124,7 @@ def _build_history_plan(
         crop_id=item.crop_id,
         bed_id=item.bed_id,
         cultivation_type=cultivation,
+        planning_type=item.effective_planning_type or PlantingPlan.PLANNING_TYPE_SINGLE_CYCLE,
         planting_date=None,
         harvest_date=None,
         harvest_end_date=None,
@@ -179,6 +178,7 @@ def _build_prospective_plan(
         crop_id=item.crop_id,
         bed_id=item.bed_id,
         cultivation_type=cultivation,
+        planning_type=item.effective_planning_type or PlantingPlan.PLANNING_TYPE_SINGLE_CYCLE,
         planting_date=parsed.planned_planting_date,
         harvest_date=h_start,
         harvest_end_date=h_end,

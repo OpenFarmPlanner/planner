@@ -321,10 +321,7 @@ def synchronize_recurring_harvest_tasks(
     indexes = {}
     preserve_before = timezone.localdate()
     if not cancel_obsolete:
-        plans = plans.filter(
-            Q(crop__life_cycle='perennial')
-            | Q(crop__crop_species_id__isnull=False, crop__variety_normalized__isnull=False),
-        )
+        plans = plans.filter(planning_type=PlantingPlan.PLANNING_TYPE_PERENNIAL)
     plans = plans.filter(
         season__isnull=False, season__deleted_at__isnull=True, season__project_id=F('project_id'),
         crop__project_id=F('project_id'), planting_date__isnull=False,

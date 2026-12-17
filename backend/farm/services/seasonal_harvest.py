@@ -458,7 +458,7 @@ def recurring_harvest_schedule(
     plan: PlantingPlan, crop_index: GeneralCropIndex | None = None,
 ) -> RecurringHarvestSchedule | None:
     """Return a schedule for configured perennials and None for one-off plans."""
-    if resolve_crop_field(plan.crop, 'life_cycle', crop_index) != 'perennial':
+    if not plan.crop_id or not plan.is_perennial_planting:
         return None
     window = resolve_crop_field(plan.crop, 'annual_harvest_window', crop_index)
     if not window:

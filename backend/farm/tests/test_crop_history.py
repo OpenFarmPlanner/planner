@@ -232,7 +232,8 @@ class CropHistoryTests(TestCase):
             project=self.project, name='Current snapshot crop', variety='Current variety',
             crop_species=potato, seed_type='open_pollinated',
             germination_temperature_requirement='none',
-            specific_properties={'cooking_type': 'waxy'}, life_cycle='perennial',
+            specific_properties={'cooking_type': 'waxy'},
+            life_cycle='perennial', planning_type='perennial',
         )
         return existing, removed, current, old_species, potato
 

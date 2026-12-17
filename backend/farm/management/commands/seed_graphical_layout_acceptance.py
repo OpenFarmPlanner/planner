@@ -278,6 +278,7 @@ class Command(LocalFixtureCommand):
         )
         apple = Crop.objects.create(
             project=project, name='Apple', variety='Topaz', life_cycle='perennial',
+            planning_type='perennial',
             standing_time_years=12,
             cultivation_types=['purchased_transplant'], row_spacing_m=4.5, distance_within_row_m=4,
             estimated_canopy_diameter_m=3.8,
@@ -310,6 +311,7 @@ class Command(LocalFixtureCommand):
             Field.objects.get(project=project, name=name) for name in ('North', 'South')
         )
         crop = Crop.objects.create(project=project, name='Orchard apple', life_cycle='perennial',
+                                   planning_type='perennial',
                                    standing_time_years=12, cultivation_types=['pre_cultivation'],
                                    estimated_canopy_diameter_m=4)
         values = dict(
@@ -338,6 +340,7 @@ class Command(LocalFixtureCommand):
         for name, x_m, stems, unit, extent in (('Orchard pear', 2, (3, 6), 'percent', 50),
                                                ('Orchard cherry', 6, (2, 5, 8), 'plants', 1)):
             other = Crop.objects.create(project=project, name=name, life_cycle='perennial',
+                                        planning_type='perennial',
                                         standing_time_years=12,
                                         cultivation_types=['pre_cultivation'],
                                         estimated_canopy_diameter_m=3)

@@ -107,6 +107,12 @@ from farm.services.crop_inheritance import (
 )
 from farm.services.crop_library_usage import record_crop_library_outcome
 from farm.services.crop_plant_health import canonical_public_plant_health, publication_plant_health
+from farm.services.planning_type import (
+    initial_crop_planning_type,
+    legacy_planning_type,
+    published_recommendation,
+    resolve_crop_planning_type,
+)
 from farm.services.public_crop_contribution_policy import (
     REASON_ENTRY_NOT_PUBLISHED,
     REASON_NEW_GENERAL_ENTRY,
@@ -246,6 +252,9 @@ PUBLIC_CROP_EDITABLE_FIELDS = [
     'light_requirement',
     'water_requirement',
     'life_cycle',
+    # Library only (#2395): never a copy field, so sync and pull leave the
+    # farm's own default planning type alone.
+    'recommended_planning_type',
     'standing_time_years',
     'winter_hardiness',
     'harvest_method',
@@ -1151,6 +1160,9 @@ def public_crop_revision_values(
             {**item, 'notes': notes_of(item, language)} if isinstance(item, dict) else item
             for item in snapshot['companions']
         ]
+    if 'recommended_planning_type' not in snapshot:
+        # Versions from before #2395 planned perennially through the life cycle.
+        snapshot['recommended_planning_type'] = legacy_planning_type(snapshot.get('life_cycle'))
     values = {}
     for field in PUBLIC_CROP_EDITABLE_FIELDS:
         value = snapshot.get(field, {} if field == 'specific_properties' else None)
@@ -1159,6 +1171,7 @@ def public_crop_revision_values(
         if field in {
             'botanical_name', 'seed_type', 'pests_diseases',
             'water_requirement', 'life_cycle', 'winter_hardiness', 'annual_harvest_window',
+            'recommended_planning_type',
         } and value is None:
             value = ''
         values[field] = value
@@ -1382,8 +1395,14 @@ def build_public_crop_payload(
     companion_note_language: str | None = None,
     retained_public_crop: PublicCrop | None = None,
     explicit_fields: Collection[str] = (),
+    include_recommendation: bool = False,
 ) -> dict[str, Any]:
     """The public-entry fields taken from ``crop``.
+
+    ``include_recommendation`` (new entries only) seeds the library's
+    recommended planning type from the crop's effective default planning type
+    (#2395). Updates never send it: the recommendation is edited in the library
+    and a later change of the farm's default does not rewrite it.
 
     ``source_crop`` overrides which project crop the entry records as its
     origin. It differs from ``crop`` only when a Sorte's publish creates the
@@ -1465,7 +1484,30 @@ def build_public_crop_payload(
     # values, so it keeps its own — untouched from _copy_fields above.
     for field in left_out:
         payload.pop(field, None)
+    payload.update(_new_entry_recommendation(
+        crop, source_crop, effective_species,
+        is_general_entry=is_general_entry, include=include_recommendation,
+    ))
     return payload
+
+
+def _new_entry_recommendation(
+    crop: Crop, source_crop: Crop | None, species: CropSpecies | None, *,
+    is_general_entry: bool, include: bool,
+) -> dict[str, str]:
+    """A new entry's recommended planning type from the publishing crop (#2395).
+
+    A general entry takes its Kultur's effective default; a variety entry keeps
+    inheriting (blank) when its general entry already recommends the same.
+    Empty unless ``include`` (updates never send it).
+    """
+    if not include:
+        return {}
+    if is_general_entry:
+        source = source_crop or get_general_crop(crop) or crop
+        return {'recommended_planning_type': published_recommendation(source, None)}
+    general_entry = find_general_public_crop(species) if species is not None else None
+    return {'recommended_planning_type': published_recommendation(crop, general_entry)}
 
 
 def normalize_language_code(value: str | None) -> str:
@@ -1585,7 +1627,10 @@ def get_public_required_field_gaps(crop: Crop, *, require_variety: bool = True) 
     if require_variety and not (crop.variety or '').strip():
         gaps.append(MissingRequiredField('variety', 'library.publishWizard.fields.variety'))
 
-    is_perennial = resolve_crop_field(crop, 'life_cycle') == 'perennial'
+    is_perennial = (
+        crop.recommended_planning_type if isinstance(crop, PublicCrop)
+        else resolve_crop_planning_type(crop)
+    ) == Crop.PLANNING_TYPE_PERENNIAL
     has_window = is_perennial and bool(resolve_crop_field(crop, 'annual_harvest_window'))
     if not has_window:
         missing_durations = [
@@ -3350,6 +3395,7 @@ def ensure_general_public_crop(
             source_crop=parent,
             crop_species=crop_species,
             original_language_code=original_language_code,
+            include_recommendation=True,
             include_specific_properties=False,
         )),
     )
@@ -4456,6 +4502,7 @@ def _preview_variety_draft_payload(
                 public_variety=public_variety,
                 crop_species=checks.crop_species,
                 original_language_code=checks.original_language_code,
+                include_recommendation=True,
             )
             transaction.set_rollback(True)
         crop.refresh_from_db()
@@ -4467,6 +4514,7 @@ def _preview_variety_draft_payload(
         public_variety=public_variety,
         crop_species=checks.crop_species,
         original_language_code=checks.original_language_code,
+        include_recommendation=True,
     )
 
 
@@ -4651,6 +4699,7 @@ def _publish_new_crop(
             public_variety=public_variety,
             crop_species=checks.crop_species,
             original_language_code=checks.original_language_code,
+            include_recommendation=True,
         )),
     )
     if cleaned_provenance:
@@ -4723,6 +4772,7 @@ def _queue_new_crop_publication(
             public_variety=public_variety,
             crop_species=checks.crop_species,
             original_language_code=checks.original_language_code,
+            include_recommendation=True,
         )
     from farm.services.public_crop_proposal_dedupe import (
         OUTCOME_UNCHANGED,
@@ -4922,6 +4972,7 @@ def _route_new_crop_publication(
             public_variety='',
             crop_species=checks.crop_species,
             original_language_code=checks.original_language_code,
+            include_recommendation=True,
             companion_note_language=companion_note_language,
         )
         return route_new_general_entry(policy, payload=payload, sourced_groups=sourced_groups)
@@ -5052,6 +5103,7 @@ def _create_live_general_entry_split(
         source_crop=parent,
         crop_species=checks.crop_species,
         original_language_code=checks.original_language_code,
+        include_recommendation=True,
         include_specific_properties=False,
         companion_note_language=companion_note_language,
     )
@@ -5149,6 +5201,7 @@ def _publish_new_entry_split(
         public_variety=public_variety,
         crop_species=checks.crop_species,
         original_language_code=checks.original_language_code,
+        include_recommendation=True,
         companion_note_language=companion_note_language,
     )
     if created_general_entry is not None:
@@ -5815,6 +5868,22 @@ def _unique_project_crop_name(*, name: str, variety: str, project: Project) -> s
     return candidate_name
 
 
+def _imported_planning_type(crop: Crop, public_crop: PublicCrop) -> str:
+    """The default planning type a crop imported from ``public_crop`` starts with (#2395).
+
+    The entry's effective recommendation; a Sorte that would inherit the same
+    from the project's Kultur stays blank. Later library updates never change it.
+    """
+    general = (
+        find_general_crop(crop.project_id, crop.crop_species_id)
+        if (crop.variety or '').strip() and crop.crop_species_id else None
+    )
+    return initial_crop_planning_type(
+        public_crop,
+        inherited_default=resolve_crop_planning_type(general) if general is not None else None,
+    )
+
+
 def _create_crop_from_public(
     *, public_crop: PublicCrop, project: Project, unique_name: bool = False,
     establish_link: bool = True,
@@ -5832,6 +5901,7 @@ def _create_crop_from_public(
             )
         values = crop_model_kwargs(payload)
         crop = Crop(project=project, creation_origin=Crop.CREATION_LIBRARY_IMPORT, **values)
+        crop.planning_type = _imported_planning_type(crop, public_crop)
         validate_crop_identity(crop)
         crop.save(force_insert=True, record_history=False)
         if not (crop.variety or '').strip():

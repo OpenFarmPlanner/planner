@@ -23,6 +23,7 @@ MIN_SEASON_YEAR = 1900
 MAX_SEASON_YEAR = 2200
 
 CULTIVATION_TYPES = frozenset({'direct_sowing', 'pre_cultivation', 'purchased_transplant'})
+PLANNING_TYPES = frozenset({'single_cycle', 'perennial'})
 
 
 @dataclass(frozen=True)
@@ -134,6 +135,8 @@ class ParsedPlanRow:
     notes: str
     source_sheet: str | None = None
     source_row: int | None = None
+    # Blank uses the crop's default planning type (#2395).
+    planning_type: str = ''
     errors: list[ImportIssue] = dataclass_field(default_factory=list)
 
 
@@ -149,6 +152,7 @@ class ResolvedPlanRow:
     bed_id: int | None = None
     bed_label: str = ''
     effective_cultivation_type: str = ''
+    effective_planning_type: str = ''
     resolved_area_sqm: Decimal | None = None
     is_history: bool = False
     effective_start_date: date | None = None
@@ -173,6 +177,7 @@ class ResolvedPlanRow:
             'bed_id': self.bed_id,
             'bed': self.bed_label or self.parsed.bed or None,
             'cultivation_type': self.effective_cultivation_type or None,
+            'planning_type': self.effective_planning_type or None,
             'area_usage_sqm': (
                 float(self.resolved_area_sqm) if self.resolved_area_sqm is not None else None
             ),

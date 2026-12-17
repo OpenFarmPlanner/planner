@@ -396,7 +396,8 @@ class YieldComparisonTest(TestCase):
 
     def test_continuing_perennial_does_not_invent_a_repeat_forecast(self):
         perennial = Crop.objects.create(
-            project=self.project, name='Rhubarb', life_cycle='perennial', standing_time_years=7,
+            project=self.project, name='Rhubarb', life_cycle='perennial', planning_type='perennial',
+            standing_time_years=7,
             expected_yield=1, harvest_method='per_sqm',
         )
         plan = self.add_plan(
@@ -462,7 +463,8 @@ class YieldComparisonTest(TestCase):
             name='Orchard', width_m=10, length_m=18,
         )
         crop = Crop.objects.create(
-            project=self.project, name='Apple', life_cycle='perennial', standing_time_years=12,
+            project=self.project, name='Apple', life_cycle='perennial', planning_type='perennial',
+            standing_time_years=12,
             expected_yield=2, harvest_method='per_plant', annual_harvest_window='07-01/07-10',
         )
         return PlantingPlan.objects.create(

@@ -120,8 +120,13 @@ class RecurringHarvestTaskTest(TaskTimingFixture):
         super().setUp()
         self.client.defaults['HTTP_X_SEASON_ID'] = str(self.season.pk)
 
+    def plan(self, **overrides: object) -> PlantingPlan:
+        # A plan keeps its own planning type when the crop's harvest setup changes later.
+        return super().plan(**{'planning_type': PlantingPlan.PLANNING_TYPE_PERENNIAL, **overrides})
+
     def set_window(self, window: str, *, delay: int = 0) -> None:
         self.crop.life_cycle = 'perennial'
+        self.crop.planning_type = 'perennial'
         self.crop.annual_harvest_window = window
         self.crop.first_harvest_delay_years = delay
         self.crop.save()

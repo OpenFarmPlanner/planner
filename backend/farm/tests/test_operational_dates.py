@@ -165,7 +165,9 @@ class ExistingPlantingsTest(ProjectApiTestCase):
         self.assertEqual(created.status_code, 201, created.data)
         self.berry_bed = created.json()['id']
         self.blackberry = Crop.objects.create(
-            project=self.project, name='Blackberry', life_cycle='perennial', standing_time_years=20,
+            project=self.project, name='Blackberry',
+            life_cycle='perennial', planning_type='perennial',
+            standing_time_years=20,
             annual_harvest_window='07-15/09-15', first_harvest_delay_years=2,
             expected_yield=2, harvest_method='per_sqm', cultivation_types=['pre_cultivation'],
         )

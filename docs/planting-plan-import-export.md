@@ -41,6 +41,7 @@ headers and cultivation-type labels from all supported UI languages.
 | `crop` | yes (unless `crop_id` resolves) | string (max 200) | Visible crop name (localized/common name or crop synonym, case-insensitive). |
 | `variety` | optional | string (max 200) | Optional cultivar/variety name, matched case-insensitively together with `crop`. |
 | `crop_id` | optional | integer | Internal crop ID emitted by exports. Strictly project-scoped (`source_project_id == target_project.id`). |
+| `planning_type` | optional | `single_cycle`, `perennial` | The plan's stored [planning type](data-model.md#planning-type-2395). Blank takes the matched crop's effective default. API tokens may set it on created rows but never change it on existing plans. |
 | `cultivation_type` | optional | `direct_sowing`, `pre_cultivation`, `purchased_transplant` (or localized label) | Defaults to the matched crop's default cultivation type when blank. The accepted values are `CULTIVATION_TYPES` in `farm/services/planting_plan_import/limits.py`. |
 | `planned_planting_date` | conditional | ISO `YYYY-MM-DD`, `DD.MM.YYYY`, `DD/MM/YYYY` (day first), or spreadsheet date | Planned sowing/planting date. Every row is expected to carry at least one of `planned_planting_date` or `actual_planting_date`; the importer does not reject a row without either (it is stored without dates). |
 | `planned_harvest_start` | optional | date | Planned harvest start date. |
