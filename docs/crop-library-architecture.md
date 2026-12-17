@@ -278,8 +278,17 @@ The public Crop Library follows an open-data model:
   its parent's existing library entry when the parent is linked. The API
   checks that species under the project lock and returns
   `linked_parent_species_mismatch` for a different selection. The wizard can
-  link an unlinked parent to an existing general entry using the ordinary
-  versioned field comparison. If the species has no general library entry,
+  link an unlinked parent to an existing general entry, without showing a
+  comparison (deliberate exception, #2707, to "choose each value when linking"
+  and "pin only in the sync dialogs"; the explicit link and sync dialogs keep
+  theirs). The decision comes from `buildKeepOwnValuesSelection`: an empty
+  field takes the library value, a field with a value is pinned locally, and a
+  field that cannot be pinned (the crop name, ...) is left out of
+  `pull_fields` and `pin_fields`, so an existing project value is never
+  replaced. `cultivation_type` and `cultivation_types` stay a pair. The
+  versioned preview is still loaded for the stale-version check. The dialog
+  shows the species field, then the duplicate warning or name hints, then the
+  link sentence. If the species has no general library entry,
   `ensure_general_public_crop()` creates one from the private parent's own
   values and links that parent. Legacy varieties with no private parent still
   supply the species-level values themselves. The private parent link, field

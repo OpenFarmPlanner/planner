@@ -1899,7 +1899,7 @@
         "linkedIntro": "La tua varietà sarà pubblicata nella voce collegata della biblioteca.",
         "linkedSpecies": "Specie coltivata: {{name}}",
         "linkedHint": "Collegata alla voce della tua coltura nella biblioteca",
-        "linkExisting": "Pubblicando la varietà collegherai anche la tua coltura «{{name}}» a questa voce della biblioteca.",
+        "linkExisting": "La tua coltura «{{name}}» verrà collegata a questa voce della biblioteca. I tuoi valori restano invariati, i campi vuoti vengono completati.",
         "create": "Non c’è ancora una voce generale per questa specie coltivata. La creeremo a partire dai dati della tua coltura «{{name}}» e collegheremo la tua coltura alla nuova voce.",
         "unavailable": "La voce collegata non è disponibile. Controlla il collegamento nella tua coltura.",
         "linkedVarietiesConflict": "Controlla la tua coltura e le varietà collegate prima di cambiare la specie coltivata.",

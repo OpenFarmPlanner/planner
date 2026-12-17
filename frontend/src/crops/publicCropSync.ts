@@ -106,6 +106,38 @@ export function buildSafeImportSyncChoices(
   return choices;
 }
 
+const CULTIVATION_TYPE_FIELDS: readonly string[] = ['cultivation_types', 'cultivation_type'];
+
+/**
+ * The decision for linking a project crop to its general library entry while
+ * publishing a Sorte: no comparison, the crop's own values win. An empty field
+ * takes the library value, a field with a value is pinned where it can be.
+ * A field that cannot be pinned (the crop name, ...) is left out of both lists,
+ * so the backend keeps its project value untouched.
+ * `cultivation_type` and `cultivation_types` stay a pair: when one keeps its
+ * own value the other never takes the library's, or the crop would contradict
+ * itself.
+ */
+export function buildKeepOwnValuesSelection(
+  changes: readonly PublicCropSyncFieldChange[],
+): PublicCropSyncSelection {
+  const keepsOwnValue = (change: PublicCropSyncFieldChange) => !isEmptyPublicValue(change.local_value);
+  const keepCultivation = changes.some((change) => (
+    CULTIVATION_TYPE_FIELDS.includes(change.field) && keepsOwnValue(change)
+  ));
+  const pullFields: string[] = [];
+  const pinFields: string[] = [];
+  for (const change of changes) {
+    const keep = keepsOwnValue(change);
+    if (!keep && !(keepCultivation && CULTIVATION_TYPE_FIELDS.includes(change.field))) {
+      pullFields.push(change.field);
+    } else if (keep && canKeepSyncFieldLocally(change)) {
+      pinFields.push(change.field);
+    }
+  }
+  return { pullFields, pushFields: [], pinFields };
+}
+
 function isChoiceAvailable(change: PublicCropSyncFieldChange, choice: PublicCropSyncChoice): boolean {
   if (choice === 'mine') return change.pushable;
   if (choice === 'local') return canKeepSyncFieldLocally(change);

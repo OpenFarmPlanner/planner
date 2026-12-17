@@ -1,4 +1,4 @@
-import type { PublicCropSyncSubmitResult } from '../crops/publicCropSync';
+import { buildKeepOwnValuesSelection, type PublicCropSyncSubmitResult } from '../crops/publicCropSync';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
@@ -382,18 +382,20 @@ export function CropsPublishingWizardDialog({
     crop?.updated_at,
     !isSyncFlow,
   );
-  const compareParent = Boolean(
+  const loadParentPreview = Boolean(
     open && !isSyncFlow && selectedSpecies && publicationParent && !parentAlreadyLinked && parentEntry?.available,
   );
   const parentComparison = usePublicCropSyncPreview(
     publicationParent?.id,
     parentEntry?.id,
-    compareParent,
-    true,
+    loadParentPreview,
+    false,
     currentHealthMappings.filter(mapping => mapping.crop_id === publicationParent?.id),
     publicationParent?.updated_at,
-    true,
-    open,
+  );
+  const parentSelection = useMemo(
+    () => buildKeepOwnValuesSelection(parentComparison.preview?.changes ?? []),
+    [parentComparison.preview],
   );
 
   useEffect(() => {
@@ -915,8 +917,8 @@ export function CropsPublishingWizardDialog({
         expected_updated_at: checkedParent.updated_at,
         ...(checkedEntry ? { base_version: checkedEntry.version } : {}),
         ...(checkedEntry && !checkedParent.already_linked ? {
-          pull_fields: parentComparison.selection.pullFields,
-          pin_fields: parentComparison.selection.pinFields,
+          pull_fields: parentSelection.pullFields,
+          pin_fields: parentSelection.pinFields,
         } : {}),
       };
     }
@@ -1055,7 +1057,7 @@ export function CropsPublishingWizardDialog({
       ? t('library.publishWizard.parent.unavailable')
       : parentContextFailed
         ? t('library.publishWizard.parent.loadError')
-        : verifyingParent || (compareParent && !parentComparison.preview)
+        : verifyingParent || (loadParentPreview && !parentComparison.preview)
           ? t('library.sync.loading')
           : !parentSpeciesId && !selectedSpecies && !isProposingNewSpecies
             ? t('library.publishWizard.blockingReasons.missingCropSpecies')
@@ -1271,24 +1273,95 @@ export function CropsPublishingWizardDialog({
               autoFocus={!hasOpenHealthMappings && !selectedSpecies && !automaticSpecies}
             />}
 
+            {duplicates.length ? (
+              <Alert severity="warning">
+                <Typography variant="body2">
+                  {t('library.publishWizard.duplicateBlockingIntro')}
+                </Typography>
+                <Typography variant="body2" sx={{ mb: 0.5 }}>
+                  {t('library.publishWizard.duplicateBlockingLinkHint')}
+                </Typography>
+                <Stack component="ul" sx={{ m: 0, pl: 2.5 }} spacing={0.5}>
+                  {duplicates.map((item) => (
+                    <Stack component="li" key={item.id} spacing={0.25} sx={{ display: 'list-item' }}>
+                      <Typography variant="body2">
+                        {item.variety ? `${item.name} (${item.variety})` : item.name}
+                      </Typography>
+                      <Stack direction="row" useFlexGap spacing={1.5} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
+                        <Link component={RouterLink} to={`/app/crop-library?cropId=${item.id}`} target="_blank" rel="noopener">
+                          {t('library.publishWizard.duplicateViewLink')}
+                        </Link>
+                        <Button
+                          size="small"
+                          sx={{ textAlign: 'left', justifyContent: 'flex-start', minWidth: 0, px: { xs: 0, sm: 3 } }}
+                          onClick={() => void handleLinkDuplicate(item)}
+                          disabled={linkConfirmLoadingId !== null}
+                        >
+                          {linkConfirmLoadingId === item.id
+                            ? t('library.publishing')
+                            : t('library.publishWizard.duplicateLinkAction')}
+                        </Button>
+                      </Stack>
+                    </Stack>
+                  ))}
+                </Stack>
+              </Alert>
+            ) : null}
+            {linkConfirmError ? <Alert severity="error">{linkConfirmError}</Alert> : null}
+            {showNameHints ? (
+              <Alert severity="info" data-testid="publish-name-hints">
+                <Stack spacing={1}>
+                  {nameSuggestions.length > 0 ? (
+                    <Typography variant="body2">{t('library.nameHints.intro')}</Typography>
+                  ) : null}
+                  <PublicCropNameHintList
+                    suggestions={nameSuggestions}
+                    typeNameMatch={typeNameMatch}
+                    speciesName={typeNameSpeciesName}
+                    renderActions={(item) => (
+                      <Stack direction="row" useFlexGap spacing={1.5} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
+                        <Link component={RouterLink} to={`/app/crop-library?cropId=${item.id}`} target="_blank" rel="noopener">
+                          {t('library.publishWizard.duplicateViewLink')}
+                        </Link>
+                        <Button
+                          size="small"
+                          sx={{ textAlign: 'left', justifyContent: 'flex-start', minWidth: 0, px: { xs: 0, sm: 3 } }}
+                          onClick={() => void handleLinkDuplicate(item)}
+                          disabled={linkConfirmLoadingId !== null || publishing}
+                        >
+                          {linkConfirmLoadingId === item.id
+                            ? t('library.publishing')
+                            : t('library.publishWizard.duplicateLinkAction')}
+                        </Button>
+                      </Stack>
+                    )}
+                  />
+                  <TextField
+                    size="small"
+                    fullWidth
+                    label={t('library.nameHints.reasonLabel')}
+                    helperText={t('library.nameHints.reasonHelper')}
+                    value={distinctReason}
+                    onChange={(event) => setDistinctReason(event.target.value)}
+                    disabled={publishing}
+                    slotProps={{ htmlInput: { maxLength: DISTINCT_REASON_MAX_LENGTH } }}
+                  />
+                </Stack>
+              </Alert>
+            ) : null}
+
+
             {publicationParent && !parentAlreadyLinked && (selectedSpecies || isProposingNewSpecies) && (
               <Typography variant="body2" color="text.secondary">
                 {t(parentEntry ? 'library.publishWizard.parent.linkExisting' : 'library.publishWizard.parent.create',
                   { name: publicationParent.name })}
               </Typography>
             )}
-            {compareParent && (parentComparison.loadError ? <Alert severity="error" action={
-              <Button color="inherit" onClick={parentComparison.reload}>{t('common:runtime.retryAction')}</Button>
-            }>{parentComparison.loadError}</Alert> : <PublicCropSyncPanel
-              changes={parentComparison.preview?.changes ?? null}
-              choices={parentComparison.choices}
-              onChoicesChange={parentComparison.setChoices}
-              requiresModeration={false}
-              disabled={publishing || validationLoading}
-              allowLocal
-              keepMineLocally
-              libraryOrOwn
-            />)}
+            {loadParentPreview && parentComparison.loadError ? (
+              <Alert severity="error" action={
+                <Button color="inherit" onClick={parentComparison.reload}>{t('common:runtime.retryAction')}</Button>
+              }>{parentComparison.loadError}</Alert>
+            ) : null}
 
             {varietySelectionBox}
 
@@ -1352,84 +1425,7 @@ export function CropsPublishingWizardDialog({
                 t={t}
                 onChange={handleInlineFieldChange}
               />
-              {duplicates.length ? (
-                <Alert severity="warning">
-                  <Typography variant="body2">
-                    {t('library.publishWizard.duplicateBlockingIntro')}
-                  </Typography>
-                  <Typography variant="body2" sx={{ mb: 0.5 }}>
-                    {t('library.publishWizard.duplicateBlockingLinkHint')}
-                  </Typography>
-                  <Stack component="ul" sx={{ m: 0, pl: 2.5 }} spacing={0.5}>
-                    {duplicates.map((item) => (
-                      <Stack component="li" key={item.id} spacing={0.25} sx={{ display: 'list-item' }}>
-                        <Typography variant="body2">
-                          {item.variety ? `${item.name} (${item.variety})` : item.name}
-                        </Typography>
-                        <Stack direction="row" useFlexGap spacing={1.5} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
-                          <Link component={RouterLink} to={`/app/crop-library?cropId=${item.id}`} target="_blank" rel="noopener">
-                            {t('library.publishWizard.duplicateViewLink')}
-                          </Link>
-                          <Button
-                            size="small"
-                            sx={{ textAlign: 'left', justifyContent: 'flex-start', minWidth: 0, px: { xs: 0, sm: 3 } }}
-                            onClick={() => void handleLinkDuplicate(item)}
-                            disabled={linkConfirmLoadingId !== null}
-                          >
-                            {linkConfirmLoadingId === item.id
-                              ? t('library.publishing')
-                              : t('library.publishWizard.duplicateLinkAction')}
-                          </Button>
-                        </Stack>
-                      </Stack>
-                    ))}
-                  </Stack>
-                </Alert>
-              ) : null}
-              {linkConfirmError ? <Alert severity="error">{linkConfirmError}</Alert> : null}
             </Stack>
-          ) : null}
-
-          {showNameHints ? (
-            <Alert severity="info" data-testid="publish-name-hints">
-              <Stack spacing={1}>
-                {nameSuggestions.length > 0 ? (
-                  <Typography variant="body2">{t('library.nameHints.intro')}</Typography>
-                ) : null}
-                <PublicCropNameHintList
-                  suggestions={nameSuggestions}
-                  typeNameMatch={typeNameMatch}
-                  speciesName={typeNameSpeciesName}
-                  renderActions={(item) => (
-                    <Stack direction="row" useFlexGap spacing={1.5} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
-                      <Link component={RouterLink} to={`/app/crop-library?cropId=${item.id}`} target="_blank" rel="noopener">
-                        {t('library.publishWizard.duplicateViewLink')}
-                      </Link>
-                      <Button
-                        size="small"
-                        sx={{ textAlign: 'left', justifyContent: 'flex-start', minWidth: 0, px: { xs: 0, sm: 3 } }}
-                        onClick={() => void handleLinkDuplicate(item)}
-                        disabled={linkConfirmLoadingId !== null || publishing}
-                      >
-                        {linkConfirmLoadingId === item.id
-                          ? t('library.publishing')
-                          : t('library.publishWizard.duplicateLinkAction')}
-                      </Button>
-                    </Stack>
-                  )}
-                />
-                <TextField
-                  size="small"
-                  fullWidth
-                  label={t('library.nameHints.reasonLabel')}
-                  helperText={t('library.nameHints.reasonHelper')}
-                  value={distinctReason}
-                  onChange={(event) => setDistinctReason(event.target.value)}
-                  disabled={publishing}
-                  slotProps={{ htmlInput: { maxLength: DISTINCT_REASON_MAX_LENGTH } }}
-                />
-              </Stack>
-            </Alert>
           ) : null}
 
           {showPublishSourceSection ? (

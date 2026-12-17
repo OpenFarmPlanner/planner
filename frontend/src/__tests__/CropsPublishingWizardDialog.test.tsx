@@ -891,16 +891,76 @@ describe('CropsPublishingWizardDialog', () => {
     const onPublish = vi.fn();
     renderWizard({ ...CROP, crop_species: 1, general_crop: 9 }, { projectCrops: [parent], onPublish });
 
-    expect(await screen.findByText(/wird bei der Veröffentlichung mit diesem Bibliothekseintrag verknüpft/)).toBeVisible();
-    expect(await screen.findByText('Keine Abweichungen zum öffentlichen Eintrag.')).toBeVisible();
+    expect(await screen.findByText(/wird mit diesem Bibliothekseintrag verknüpft/)).toBeVisible();
+    expect(screen.queryByText('Keine Abweichungen zum öffentlichen Eintrag.')).not.toBeInTheDocument();
     await selectSpeciesOption('Kürbis');
     expect(await screen.findByText(/noch keinen allgemeinen Eintrag/)).toBeVisible();
-    expect(screen.queryByText(/wird bei der Veröffentlichung mit diesem Bibliothekseintrag verknüpft/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/wird mit diesem Bibliothekseintrag verknüpft/)).not.toBeInTheDocument();
     fireEvent.click(await findEnabledPublishButton());
     await waitFor(() => expect(onPublish).toHaveBeenCalledWith(expect.objectContaining({
       cropSpeciesId: 2,
       varietyParent: { crop_id: 9, public_crop_id: null, already_linked: false, expected_updated_at: updatedAt },
     })));
+  });
+
+  it('links an unlinked parent without a comparison, keeping its own values and filling empty fields (#2707)', async () => {
+    const updatedAt = '2026-11-19T18:00:00+00:00';
+    const parent = { ...GENERAL_CROP, id: 9, crop_species: 1 };
+    const libraryEntry = { id: 40, name: 'Tomate', crop_species: 1, version: 2, available: true };
+    cropSpeciesListMock.mockResolvedValue({ data: { count: 1, next: null, results: [
+      { id: 1, name: 'Tomate', status: 'published' },
+    ] } });
+    publicCropListMock.mockResolvedValue({ data: { results: [{ ...libraryEntry, status: 'published', variety: '' }] } });
+    publishPreviewMock.mockResolvedValue({ data: {
+      can_publish: true, requires_moderation: false,
+      variety_parent: { id: 9, name: 'Tomate', already_linked: false, updated_at: updatedAt, library_entry: libraryEntry },
+    } });
+    const change = (field: string, local: unknown, pub: unknown, pinnable: boolean) => ({
+      field, local_value: local, public_value: pub, pushable: true, pinnable,
+    });
+    publicSyncPreviewMock.mockResolvedValue({ data: {
+      public_version: 2, crop_updated_at: updatedAt, changes: [
+        change('growth_duration_days', 110, 100, true),
+        change('notes', null, 'Library note', false),
+        change('name', 'Karotte', 'Möhre', false),
+      ],
+    } });
+    const onPublish = vi.fn();
+    renderWizard({ ...CROP, crop_species: 1, general_crop: 9 }, { projectCrops: [parent], onPublish });
+
+    expect(await screen.findByText(/wird mit diesem Bibliothekseintrag verknüpft/)).toBeVisible();
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    expect(screen.queryByText('Meine Kultur')).not.toBeInTheDocument();
+    fireEvent.click(await findEnabledPublishButton());
+    await waitFor(() => expect(onPublish).toHaveBeenCalledWith(expect.objectContaining({
+      varietyParent: expect.objectContaining({
+        pull_fields: ['notes'], pin_fields: ['growth_duration_days'],
+      }),
+    })));
+  });
+
+  it('shows the species field, then the name hints, then the link sentence (#2707)', async () => {
+    const updatedAt = '2026-11-19T18:00:00+00:00';
+    const parent = { ...GENERAL_CROP, id: 9, crop_species: 1 };
+    const libraryEntry = { id: 40, name: 'Tomate', crop_species: 1, version: 2, available: true };
+    publicCropListMock.mockResolvedValue({ data: { results: [{ ...libraryEntry, status: 'published', variety: '' }] } });
+    publishPreviewMock.mockResolvedValue({ data: {
+      can_publish: true, requires_moderation: false,
+      type_name_match: { kind: 'species_name' },
+      name_suggestions: [{
+        id: 91, name: 'Möhre', variety: 'Nantaise 2/Milan', version: 2, kind: 'composite_name',
+        matched_name: 'Nantaise 2/Milan', matched_trade_name: null,
+      }],
+      variety_parent: { id: 9, name: 'Tomate', already_linked: false, updated_at: updatedAt, library_entry: libraryEntry },
+    } });
+    publicSyncPreviewMock.mockResolvedValue({ data: { public_version: 2, crop_updated_at: updatedAt, changes: [] } });
+    renderWizard({ ...CROP, crop_species: 1, general_crop: 9 }, { projectCrops: [parent] });
+
+    const species = await screen.findByRole('combobox', { name: /Offizielle Kulturart/i });
+    const hints = await screen.findByTestId('publish-name-hints');
+    const sentence = await screen.findByText(/wird mit diesem Bibliothekseintrag verknüpft/);
+    expect(species.compareDocumentPosition(hints) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(hints.compareDocumentPosition(sentence) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it.each(['similar', 'ambiguous', 'incomplete'])('keeps the picker for a %s species match', async (kind) => {

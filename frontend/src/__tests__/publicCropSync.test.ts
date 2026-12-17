@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { PublicCropSyncFieldChange } from '../api/types';
 import {
   buildDefaultSyncChoices,
+  buildKeepOwnValuesSelection,
   buildUniformSyncChoices,
   getDefaultSyncChoice,
   getSyncPinBlockedReasonKey,
@@ -178,5 +179,29 @@ describe('empty values (backend `is_unset_crop_value`)', () => {
     expect(getSyncPinBlockedReasonKey(libraryOnly)).toBe('library.sync.emptyLocalValue');
     expect(getSyncPushBlockedReasonKey(change({ field: 'name', pushable: false, push_blocked_reason: 'identity' })))
       .toBe('library.sync.notPushableName');
+  });
+});
+
+describe('buildKeepOwnValuesSelection (#2707)', () => {
+  it('pins own values, fills empty fields and never touches a non-pinnable value', () => {
+    expect(buildKeepOwnValuesSelection([
+      change({ field: 'growth_duration_days', local_value: 110, public_value: 100, pinnable: true }),
+      change({ field: 'notes', local_value: null, public_value: 'Library', pinnable: false }),
+      change({ field: 'name', local_value: 'Karotte', public_value: 'Möhre', pinnable: false }),
+    ])).toEqual({ pullFields: ['notes'], pushFields: [], pinFields: ['growth_duration_days'] });
+  });
+
+  it('never lets one cultivation field take the library while the other keeps its own value', () => {
+    expect(buildKeepOwnValuesSelection([
+      change({ field: 'cultivation_types', local_value: ['direct_sowing'], public_value: ['pre_cultivation'], pinnable: true }),
+      change({ field: 'cultivation_type', local_value: null, public_value: 'pre_cultivation', pinnable: true }),
+    ])).toEqual({ pullFields: [], pushFields: [], pinFields: ['cultivation_types'] });
+  });
+
+  it('pulls both cultivation fields when the crop has neither', () => {
+    expect(buildKeepOwnValuesSelection([
+      change({ field: 'cultivation_types', local_value: [], public_value: ['direct_sowing'] }),
+      change({ field: 'cultivation_type', local_value: null, public_value: 'direct_sowing' }),
+    ]).pullFields).toEqual(['cultivation_types', 'cultivation_type']);
   });
 });

@@ -1853,7 +1853,7 @@
         "linkedIntro": "Je ras wordt gepubliceerd onder de gekoppelde vermelding in de gewassenbibliotheek.",
         "linkedSpecies": "Gewassoort: {{name}}",
         "linkedHint": "Gekoppeld aan de bibliotheekvermelding van je gewas",
-        "linkExisting": "Als je je ras publiceert, koppel je ook je gewas ‘{{name}}’ aan deze vermelding in de gewassenbibliotheek.",
+        "linkExisting": "Je gewas ‘{{name}}’ wordt gekoppeld aan deze vermelding in de gewassenbibliotheek. Je eigen waarden blijven behouden, lege velden worden aangevuld.",
         "create": "Voor deze gewassoort is er nog geen algemene vermelding. We maken er een met de gegevens van je gewas ‘{{name}}’ en koppelen je gewas eraan.",
         "unavailable": "De gekoppelde bibliotheekvermelding is niet beschikbaar. Controleer de koppeling bij je gewas.",
         "linkedVarietiesConflict": "Controleer je gewas en de gekoppelde rassen voordat je de gewassoort wijzigt.",
