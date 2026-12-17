@@ -176,9 +176,11 @@ unsupported version. Nothing is guessed.
 
 A supplier data row carries the supplier name and homepage, product name and
 link, supplier link for this crop, source link, seed status, exemption note,
-germination rate, currency, the legacy price without package, notes and its
+germination rate, currency, notes and its
 package sizes with optional prices. `0` is a price and an empty cell is no
-price. The culture **Seed demand supplier** column states the selection: a
+price. The former legacy price column ("Price without package size", JSON
+`legacy_price`) is no longer exported; a file that still has it imports without
+an error or a listed change, and the value is ignored and never stored. The culture **Seed demand supplier** column states the selection: a
 name selects that supplier, an empty cell is an explicit "no selection". JSON
 sends `null` for that. Older flat sheets and #1986 JSON omit the key and
 leave the selection unchanged. The selection has to name a supplier with

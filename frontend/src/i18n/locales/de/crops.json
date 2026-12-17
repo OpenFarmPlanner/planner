@@ -739,7 +739,6 @@
       "offerKey": "Schlüssel der Lieferantendaten",
       "supplierHomepage": "Website des Lieferanten",
       "offerSupplierUrl": "Lieferanten-Link für diese Kultur",
-      "legacyPrice": "Preis ohne Packungsgröße",
       "infoKey": "Eigenschaft",
       "infoValue": "Wert",
       "offerLinks": "Lieferantendaten",
@@ -3082,8 +3081,6 @@
   "supplierData": {
     "germination": "Keimfähigkeit {{rate}} %",
     "source": "Quelle",
-    "legacyPrice": "Preis (Altdaten)",
-    "legacyPriceInfo": "Dieser Betrag stammt aus älteren Daten und lässt sich keiner Packungsgröße und keiner Währung sicher zuordnen.",
     "packagesAndPrices": "Verpackungsgrößen und Preise",
     "priceMissing": "Kein Preis angegeben",
     "price": "Preis",

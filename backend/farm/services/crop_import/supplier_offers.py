@@ -42,9 +42,9 @@ OFFER_TEXT_FIELDS = (
 )
 OFFER_STATUS_FIELDS = ('seed_status', 'seed_exemption_status')
 OFFER_VALUE_FIELDS = (
-    *OFFER_TEXT_FIELDS, *OFFER_STATUS_FIELDS, 'germination_rate', 'package_currency', 'price',
+    *OFFER_TEXT_FIELDS, *OFFER_STATUS_FIELDS, 'germination_rate', 'package_currency',
 )
-# The portable name of the offer-level amount without package and currency.
+# Older files carry the retired offer-level price under this key; it is ignored.
 LEGACY_PRICE_KEY = 'legacy_price'
 PACKAGE_UNITS = ('g', 'seeds')
 MAX_PACKAGE_SIZE = 1_000_000_000
@@ -158,8 +158,6 @@ def _clean_value(name: str, value: object, fields: dict[str, serializers.Field])
         raise _invalid(f'Invalid supplier offer value for {name}.') from error
     if name == 'germination_rate' and (not math.isfinite(cleaned) or not 0 <= cleaned <= 100):
         raise _invalid('Enter a germination rate from 0 to 100.')
-    if name == 'price' and cleaned < 0:
-        raise _invalid('Enter a non-negative legacy price.')
     return cleaned
 
 
@@ -228,8 +226,7 @@ def _clean_offer(raw: object, fields: dict[str, serializers.Field]) -> IncomingO
     name, normalized = _clean_supplier_name(raw.get('supplier_name'))
     values: dict[str, Any] = {}
     for key in OFFER_VALUE_FIELDS:
-        source_key = LEGACY_PRICE_KEY if key == 'price' else key
-        cleaned = _clean_value(key, raw.get(source_key), fields)
+        cleaned = _clean_value(key, raw.get(key), fields)
         if cleaned is not None:
             values[key] = cleaned
     packages = _clean_packages(raw.get('packages'), values.get('package_currency'))
@@ -291,7 +288,7 @@ def _value_changes(existing: CropSupplierData, values: dict[str, Any]) -> dict[s
     changes: dict[str, Any] = {}
     for key, value in values.items():
         current = getattr(existing, key)
-        amount = key in ('price', 'germination_rate') and current is not None
+        amount = key == 'germination_rate' and current is not None
         same = (
             _amount_equal(current, value) if amount
             else current == value

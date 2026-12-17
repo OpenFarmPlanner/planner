@@ -10,11 +10,9 @@ import type { ImportDiffEntry } from './cropsPageUtils';
 /** Preview lines for the supplier offers, packages and selection of a portable file (#2000). */
 type ImportDiffChange = ImportDiffEntry;
 
-const OFFER_FIELD_LABEL_KEYS: Record<string, string> = {
-  ...Object.fromEntries(OFFER_COLUMNS.map(column => [column.key, column.headerKey])),
-  // The backend names the offer-level amount by its model field.
-  price: 'export.columns.legacyPrice',
-};
+const OFFER_FIELD_LABEL_KEYS: Record<string, string> = Object.fromEntries(
+  OFFER_COLUMNS.map(column => [column.key, column.headerKey]),
+);
 
 const STATUS_OPTIONS: Record<string, Record<string, string>> = {
   seed_status: SEED_STATUS_OPTIONS, seed_exemption_status: SEED_EXEMPTION_OPTIONS,

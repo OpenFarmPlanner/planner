@@ -373,7 +373,8 @@ erDiagram
   The offer's `packaging_sizes` entries can carry a decimal string `price`
   for the whole package, with one explicit `package_currency` per offer.
   `Project.default_currency` supplies the editor's default for new offers.
-  The original offer-level `price` column retains legacy amounts of unknown basis.
+  The original offer-level `price` column retains legacy amounts of unknown basis;
+  it is no longer shown, exported or imported, and stays only until a production check allows its removal (#2677).
   `Crop.selected_seed_demand_supplier` is the crop's single authoritative
   supplier choice (#1999). Users set it in Seed demand; it drives the
   calculation, the offer order on crop details and the exported supplier
