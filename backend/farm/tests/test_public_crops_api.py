@@ -1863,6 +1863,64 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
         self.assertEqual(parent.library_pinned_fields, ['notes'])
         self.assertEqual(self.crop.source_public_crop_id, proposal['public_crop'])
 
+    def _keep_own_values_decision(self, parent, entry):
+        return {
+            'crop_id': parent.pk, 'public_crop_id': entry.pk, 'already_linked': False,
+            'expected_updated_at': parent.updated_at.isoformat(), 'base_version': 1,
+            'pull_fields': ['notes'], 'pin_fields': ['growth_duration_days'],
+        }
+
+    def _assert_own_values_kept(self, parent):
+        parent.refresh_from_db()
+        self.assertEqual(parent.source_public_crop_id, self._keep_entry.pk)
+        self.assertEqual(parent.growth_duration_days, 110)
+        self.assertEqual(parent.library_pinned_fields, ['growth_duration_days'])
+        self.assertEqual(parent.notes, 'Library notes')
+        self.assertEqual(parent.name, 'Karotte')
+
+    def _create_keep_own_values_fixture(self):
+        parent = self._create_general_kultur(
+            name='Karotte', growth_duration_days=110, notes='',
+        )
+        self._keep_entry = PublicCrop.objects.create(
+            name='Möhre', crop_species=self.species, status=PublicCrop.STATUS_PUBLISHED,
+            version=1, growth_duration_days=100, notes='Library notes',
+        )
+        return parent
+
+    def test_variety_publish_keeps_own_values_when_linking_the_parent(self):
+        parent = self._create_keep_own_values_fixture()
+        response = self.client.post(f'/openfarmplanner/api/crops/{self.crop.pk}/publish-public/', {
+            'accepted_public_library_terms': True, 'original_language_code': 'en',
+            'crop_species_id': self.species.pk,
+            'variety_parent': self._keep_own_values_decision(parent, self._keep_entry),
+        }, format='json')
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+        self._assert_own_values_kept(parent)
+
+    def test_moderated_variety_publish_keeps_own_values_when_linking_the_parent(self):
+        parent = self._create_keep_own_values_fixture()
+        contributor = User.objects.create_user(
+            username='keep-own-contributor', email='keep-own@example.com', password='pw',
+        )
+        ProjectMembership.objects.create(user=contributor, project=self.project, role='admin')
+        self.client.force_authenticate(contributor)
+        queued = self.client.post(f'/openfarmplanner/api/crops/{self.crop.pk}/publish-public/', {
+            'accepted_public_library_terms': True, 'original_language_code': 'en',
+            'crop_species_id': self.species.pk,
+            'variety_parent': self._keep_own_values_decision(parent, self._keep_entry),
+        }, format='json')
+        self.assertEqual(queued.status_code, 202, queued.data)
+        proposal = queued.data['change_proposal']
+        self.client.force_authenticate(self._make_moderator('keep-own-moderator'))
+        approved = self.client.post(
+            f"/openfarmplanner/api/public-crops/{proposal['public_crop']}"
+            f"/change-proposals/{proposal['id']}/approve/",
+            reviewed_approval(proposal['id']), format='json',
+        )
+        self.assertEqual(approved.status_code, 200, approved.data)
+        self._assert_own_values_kept(parent)
+
     def test_general_kultur_matching_the_created_entry_gets_the_baseline(self):
         general_kultur = self._create_general_kultur(
             growth_duration_days=self.crop.growth_duration_days,
