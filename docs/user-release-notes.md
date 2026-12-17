@@ -166,6 +166,67 @@ PR_TITLE='feat(crops): …' PR_BODY="$(cat pr-body.md)" \
   python3 scripts/release_notes.py pr-check --base origin/main --head HEAD
 ```
 
+## Editorial pass and release gate
+
+Fragments are written one PR at a time, so nobody sees the whole set. Before
+every regular release the agent that prepares it runs an editorial pass over
+the entries production does not have yet and writes the release summary (steps:
+the "Editorial release-note pass" in the
+[`release-deploy` skill](../.claude/skills/release-deploy/SKILL.md)). The pass
+comes before the release tag because the manifest is built from the exact tag
+and production requires the commit verified on staging, so a text change after
+the tag needs a new release. It is an ordinary PR that changes only
+`release-notes/` and `release-summaries/`, runs under the preparing agent's
+existing subscription, needs no approval of the texts (the owner sees the result
+on staging) and adds no AI, secret or metered call to build, deploy or app.
+
+**Unshipped entries.** The comparison base is what production runs, not the
+previous release (several releases can lie between two production deploys):
+
+```bash
+python3 scripts/release_notes.py unshipped [--revision HEAD] [--base <revision>] [--json]
+```
+
+lists every fragment and summary of the candidate revision whose ID is not in
+the base, split into the entries that stay visible, the ones a newer unshipped
+entry replaces and the unshipped summaries. Without `--base` it reads the
+version from `https://openfarmplanner.org/api/version/` and takes the tag
+`vX.Y.Z`, or the highest `vX.Y.Z-hotfix.N` tag when one exists (a hotfix keeps
+the app version and its backported entries count as shipped). If the version
+cannot be read or the tag is not in the checkout, the command stops with a
+message and never guesses; pass the verified live tag with `--base`. Entries
+already in the base are never listed, so the pass leaves them unchanged; a
+shipped entry that a shipped summary covers must not be added to `replaces`
+(`check` rejects it).
+
+**Gate.** `release-gate` applies the same lookup and is run by
+`scripts/ci/release_pr.py prepare` in **Release** with `merge=true`, before the
+version PR's auto-merge is enabled, and for a regenerated version PR whose
+auto-merge is already enabled (it is disabled again when the gate fails). It
+fails, naming the missing step and the uncovered IDs, when
+
+- more than three user-visible unshipped entries exist and no unshipped
+  release summary is present, or
+- an unshipped entry with `highlight = true` is not in the `covers` of an
+  unshipped summary.
+
+Visible means shown to everyone (no `audience`) and not hidden by `replaces`.
+Up to three entries need no summary. Visible entries without `highlight` that the summary
+does not cover are only printed as a notice, so a late small fix does not block
+the release. Pushes to main without `merge=true` and the protected hotfix
+workflow are not gated; a hotfix without a summary falls back to its entries.
+
+| Rule | Enforced by | Covered by the editorial pass |
+|---|---|---|
+| Valid fragments and summaries, all seven languages, 1-5 areas, covered IDs exist | CI `check` on every PR | writing the summary |
+| A release-triggering PR has a note or a reason | CI `pr-check` | - |
+| More than three visible unshipped entries have a summary | `release-gate` (release only) | writing it |
+| Every unshipped highlight is covered | `release-gate` (release only) | choosing `covers` |
+| One feature, one entry; no duplicates | no check | `replaces` |
+| No intermediate state users never saw | no check | folding it into the feature entry |
+| `link` leads to the place the text describes; `audience` and `highlight` fit | no check (only the path shape) | review of each entry |
+| Areas ordered by relevance for growers | no check | writing the summary |
+
 ## CI
 
 The required `quality` job (`.github/workflows/ci.yml`) runs on every PR,

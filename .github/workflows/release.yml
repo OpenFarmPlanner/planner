@@ -100,7 +100,9 @@ jobs:
       # Main protection applies to this credential too; only the reserved
       # automation/release branch is pushed, with an explicit lease.
       # Pushes only keep the version PR current, so merges do not move main
-      # twice; a manual run with merge=true releases the batch.
+      # twice; a manual run with merge=true releases the batch. That run (and a
+      # version PR whose auto-merge is already enabled) first passes the release-note
+      # gate: scripts/release_notes.py release-gate, docs/user-release-notes.md.
       - name: Prepare or update the version PR; enable checked auto-merge on request
         env:
           GH_TOKEN: ${{ secrets.RELEASE_PAT }}
