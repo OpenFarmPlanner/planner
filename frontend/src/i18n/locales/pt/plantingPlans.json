@@ -72,6 +72,7 @@
     "bedMetres": "Área ÷ largura do canteiro: comprimento de um canteiro totalmente utilizado com esta área. Não é o comprimento ocupado de um canteiro parcialmente utilizado nem o comprimento total das linhas. Um valor introduzido altera a área.",
     "calculatedHarvestStartDate": "Calculado automaticamente a partir da data de transplantação e da duração da cultura. Para as culturas perenes com um período anual de colheita, são apresentadas as datas da época selecionada.",
     "calculatedHarvestEndDate": "Calculado automaticamente a partir do início e da duração da colheita da cultura. Para as culturas perenes com um período anual de colheita, são apresentadas as datas da época selecionada.",
+    "noPlannedPlantingDate": "Sem data de plantio planeada, por isso não há data de colheita planeada.",
     "missingGrowthDuration": "Não é possível calcular porque esta cultura não tem a duração da cultura definida.",
     "missingHarvestDuration": "Não é possível calcular porque esta cultura não tem a duração da colheita definida.",
     "missingGrowthAndHarvestDuration": "Não é possível calcular porque esta cultura não tem a duração da cultura nem a duração da colheita definidas.",
