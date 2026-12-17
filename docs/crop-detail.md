@@ -135,7 +135,10 @@ harvest in general; the durations above count days of one planting. See
 
 ## Perennial harvest planning
 
-Annual crops retain their day-based growth and harvest durations. A perennial
+Whether a crop is planned this way is its planning type, not its botanical
+life cycle ([data model](data-model.md#planning-type-2395)); each plan stores
+its own type. Single-cycle crops retain their day-based growth and harvest
+durations. A perennial
 can declare one inclusive recurring harvest window, stored as `MM-DD/MM-DD`.
 For example, `09-01/10-15` is September 1 through October 15 each year.
 If the end precedes the start, it falls in the following calendar year.

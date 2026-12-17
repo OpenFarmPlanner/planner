@@ -36,7 +36,8 @@ OPERATIONAL_DATE_FIELDS = (
 )
 # Writing any of these can change the operational schedule.
 OPERATIONAL_SOURCE_FIELDS = frozenset({
-    'crop', 'crop_id', 'cultivation_type', 'planting_date', 'harvest_date', 'harvest_end_date',
+    'crop', 'crop_id', 'cultivation_type', 'planning_type', 'planting_date', 'harvest_date',
+    'harvest_end_date',
     'harvest_date_is_explicit', 'harvest_end_date_is_explicit', 'actual_sowing_date',
     'actual_transplanting_date', 'actual_harvest_start_date', 'recorded_harvest_end_date',
 })
@@ -99,7 +100,7 @@ def _has_recurring_harvest(plan: PlantingPlan, crop_index: GeneralCropIndex | No
 
     return bool(
         plan.crop_id
-        and resolve_crop_field(plan.crop, 'life_cycle', crop_index) == 'perennial'
+        and plan.is_perennial_planting
         and resolve_crop_field(plan.crop, 'annual_harvest_window', crop_index)
     )
 

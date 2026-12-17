@@ -549,6 +549,11 @@ manual changes in the fixture project.
 
 ## What participates in whole-project restore
 
+Planting-plan snapshots include the plan's `planning_type`; a snapshot from
+before #2395 restores with the crop's current default. Crop snapshots without
+`planning_type` derive it from their `life_cycle` (deprecated legacy mapping,
+see [planning type](data-model.md#planning-type-2395)).
+
 Planting-plan snapshots include custom perennial harvest windows. Restoring a
 version returns those windows to the selected version, including an empty set
 for a snapshot taken before overrides were available.

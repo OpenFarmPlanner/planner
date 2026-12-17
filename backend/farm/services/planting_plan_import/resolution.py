@@ -12,6 +12,7 @@ from farm.models import Bed, Crop, PlantingPlan, Project, Season
 from farm.services.bed_capacity import BedOccupancy, _peak_area, build_occupancy
 from farm.services.crop_inheritance import resolve_crop_field
 from farm.services.crop_rotation import STATUS_CONFLICT, STATUS_HINT
+from farm.services.planning_type import PERENNIAL, resolve_crop_planning_type
 from farm.services.timing_window_check import TimingWindowChecker
 
 from .credential_rules import add_timing_window_warnings, apply_credential_row_rules
@@ -406,6 +407,7 @@ def _check_rotation_and_capacity(
             bed_id=bed.pk,
             start=item.effective_start_date,
             end=end_date,
+            perennial=item.effective_planning_type == PERENNIAL,
         )
         rot_result = target.rotation_service.check(rot_occ)
         if rot_result.status in (STATUS_CONFLICT, STATUS_HINT):
@@ -535,6 +537,10 @@ def _build_initial_resolved_row(
         bed_id=bed.pk if bed else None,
         bed_label=format_bed_path(bed) if bed else '',
         effective_cultivation_type=cultivation,
+        effective_planning_type=(
+            parsed.planning_type
+            or resolve_crop_planning_type(crop, target.general_crop_index)
+        ),
         resolved_area_sqm=resolved_area,
         is_history=is_history,
         effective_start_date=eff_start,
@@ -571,12 +577,11 @@ def suggested_clearing_date(crop: Crop, start: date, target: TargetIndex) -> dat
 
 
 def _expired_standing_time(
-    crop: Crop | None, start: date, season_info: ResolvedSeasonInfo, target: TargetIndex,
+    item: ResolvedPlanRow, crop: Crop | None, start: date, season_info: ResolvedSeasonInfo,
+    target: TargetIndex,
 ) -> date | None:
     """The proposed clearing date of a perennial when it lies before ``season_info``."""
-    if crop is None or resolve_crop_field(
-        crop, 'life_cycle', target.general_crop_index,
-    ) != 'perennial':
+    if crop is None or item.effective_planning_type != PERENNIAL:
         return None
     proposal = suggested_clearing_date(crop, start, target)
     return proposal if proposal is not None and proposal <= season_info.start_date else None
@@ -609,7 +614,7 @@ def _assign_rows_before_first_season(records: list[RecordRow], target: TargetInd
             ),
             params={'date': start.isoformat(), 'season': first.label},
         ))
-        expired = _expired_standing_time(crop, start, first, target)
+        expired = _expired_standing_time(item, crop, start, first, target)
         if expired is not None:
             item.warnings.append(ImportIssue(
                 code='standing_time_expired', severity='info', field='season',

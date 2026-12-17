@@ -46,6 +46,7 @@ from farm.services.growing_area_geometry import (
     GeometryHistoryConflict,
     reconcile_project_geometry,
 )
+from farm.services.planning_type import legacy_planning_type, resolve_crop_planning_type
 
 from .records import (
     _ENTITY_TYPE_LABELS,
@@ -296,6 +297,16 @@ def _restore_snapshot_children(model: type, object_id: int, snapshot: dict) -> N
         )
 
 
+def _legacy_plan_planning_type(snapshot: dict) -> str:
+    """A plan snapshot from before #2395 planned with its crop's then effective life cycle.
+
+    The migration copied that into the crop's default planning type, so the
+    crop's current default is the closest record of it.
+    """
+    crop = Crop.all_objects.filter(pk=snapshot.get('crop_id')).first()
+    return resolve_crop_planning_type(crop)
+
+
 def _with_legacy_snapshot_fields(model: type, snapshot: dict) -> dict:
     """Apply historical field defaults without rewriting the stored snapshot."""
     if model is Crop:
@@ -307,6 +318,10 @@ def _with_legacy_snapshot_fields(model: type, snapshot: dict) -> dict:
         snapshot.setdefault('specific_properties', {})
         snapshot.setdefault('first_harvest_delay_years', None)
         snapshot.setdefault('estimated_canopy_diameter_m', None)
+        if 'planning_type' not in snapshot:
+            # Before #2395 a perennial life cycle planned perennial plantings.
+            planning_type = legacy_planning_type(snapshot.get('life_cycle'))
+            snapshot = {**snapshot, 'planning_type': planning_type}
         for field in (
             'seed_type', 'life_cycle', 'pests_diseases', 'water_requirement', 'winter_hardiness',
             'annual_harvest_window',
@@ -318,6 +333,8 @@ def _with_legacy_snapshot_fields(model: type, snapshot: dict) -> dict:
     if model is CropCompanion and 'notes' not in snapshot:
         return {**snapshot, 'notes': {'de': snapshot['note']} if snapshot.get('note') else {}}
     if model is PlantingPlan:
+        if 'planning_type' not in snapshot:
+            snapshot = {**snapshot, 'planning_type': _legacy_plan_planning_type(snapshot)}
         return {
             'copied_from_plan_id': None, 'harvest_window_overrides': {},
             'harvest_occurrence_actuals': {}, 'parcel_id': None,

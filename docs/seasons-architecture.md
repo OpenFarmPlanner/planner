@@ -117,7 +117,8 @@ description), one level down:
   scopes writes to `season_id` when the header is present. For reads in the
   selected season, it also includes a plan planted before the first day if
   it occupies an assigned bed on or after that day. The recorded perennial
-  removal date takes precedence over the stored harvest end, harvest date,
+  (stored `planning_type`, #2395) removal date takes precedence over the
+  stored harvest end, harvest date,
   and planting date. A recorded field establishment can make any plan
   visible in a season preceding its planned start, and an actual-only plan
   is visible wherever its operational occupancy reaches

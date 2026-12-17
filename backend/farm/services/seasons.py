@@ -47,6 +47,8 @@ PLANTING_PLAN_COPY_FIELDS = (
     'individual_count',
     'estimated_canopy_diameter_m',
     'cultivation_type',
+    # A copy keeps its source's stored planning type, never the crop default (#2395).
+    'planning_type',
     'planting_date',
     'planned_propagation_start_date',
     'planned_sowing_date',
@@ -519,7 +521,7 @@ def keep_fitting_layouts(pairs: list[tuple[PlantingPlan, PlantingPlan]]) -> int:
 
 
 def _has_perennial_copy_defaults(plan: PlantingPlan, crop_index: GeneralCropIndex) -> bool:
-    if resolve_crop_field(plan.crop, 'life_cycle', crop_index) != 'perennial':
+    if not plan.is_perennial_planting:
         return True
     return bool(
         plan.planting_date and resolve_crop_field(plan.crop, 'standing_time_years', crop_index)
@@ -527,7 +529,7 @@ def _has_perennial_copy_defaults(plan: PlantingPlan, crop_index: GeneralCropInde
 
 
 def _prepare_perennial_copy(plan: PlantingPlan, crop_index: GeneralCropIndex) -> bool:
-    if resolve_crop_field(plan.crop, 'life_cycle', crop_index) != 'perennial':
+    if not plan.is_perennial_planting:
         plan.clearing_date = None
         return True
     if not _has_perennial_copy_defaults(plan, crop_index):

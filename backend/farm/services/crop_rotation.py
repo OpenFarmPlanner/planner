@@ -90,7 +90,6 @@ class RotationCrop:
     settings_crop_label: str
     nutrient_demand: str
     is_soil_improver: bool
-    is_perennial: bool = False
 
 
 @dataclass(frozen=True)
@@ -102,6 +101,8 @@ class RotationOccupancy:
     start: date
     end: date
     crop: RotationCrop
+    # The stored planning type of the plan, never the crop's (#2395).
+    is_perennial: bool = False
 
     @property
     def first_year(self) -> int:
@@ -528,7 +529,6 @@ class RotationService:
             settings_crop_id=settings_crop.pk,
             settings_crop_label=self._crop_label(settings_crop),
             nutrient_demand=resolve_crop_field(crop, 'nutrient_demand', index) or '',
-            is_perennial=resolve_crop_field(crop, 'life_cycle', index) == 'perennial',
             is_soil_improver=(
                 family_key == LEGUME_FAMILY_KEY or GREEN_MANURE_CATEGORY in (categories or [])
             ),
@@ -544,6 +544,7 @@ class RotationService:
         start: date,
         end: date | None,
         plan_id: int | None = None,
+        perennial: bool = False,
     ) -> RotationOccupancy:
         return RotationOccupancy(
             plan_id=plan_id,
@@ -551,6 +552,7 @@ class RotationService:
             start=start,
             end=end if end is not None and end >= start else start,
             crop=self.rotation_crop(crop),
+            is_perennial=perennial,
         )
 
     def plan_occupancy(self, plan: PlantingPlan) -> RotationOccupancy | None:
@@ -566,6 +568,7 @@ class RotationService:
             start=dates.start,
             end=_plan_end_date(plan, dates, crop_index),
             plan_id=plan.pk,
+            perennial=plan.is_perennial_planting,
         )
 
     def _load_occupancies(self) -> dict[int, list[RotationOccupancy]]:
@@ -610,7 +613,7 @@ class RotationService:
             by_bed.setdefault(occupancy.bed_id, []).append(occupancy)
 
     def check(self, candidate: RotationOccupancy, *, accepted: bool = False) -> RotationResult:
-        if candidate.crop.is_perennial:
+        if candidate.is_perennial:
             return RotationResult(status=STATUS_OK)
         others = [
             other for other in self.bed_occupancies(candidate.bed_id)
@@ -717,6 +720,7 @@ def suggest_beds(
     needed_area_sqm: Decimal | None = None,
     firm_occupancy: bool = False,
     occupancy_start: date | None = None,
+    perennial: bool = False,
 ) -> list[dict[str, Any]]:
     """Every bed of the project for ``crop`` in ``[start, end]``, best fit first.
 
@@ -741,13 +745,13 @@ def suggest_beds(
     rotation_crop = service.rotation_crop(crop)
     capacities = calculate_bed_capacities(
         beds, start=occupancy_start or start, end=end, exclude_plan_id=exclude_plan_id,
-        harvest_start=None if firm_occupancy or rotation_crop.is_perennial else harvest_start,
+        harvest_start=None if firm_occupancy or perennial else harvest_start,
     )
     rows: list[tuple[tuple[Any, ...], dict[str, Any]]] = []
     for position, bed in enumerate(beds):
         candidate = RotationOccupancy(
             plan_id=exclude_plan_id, bed_id=bed.pk, start=occupancy_start or start,
-            end=end, crop=rotation_crop,
+            end=end, crop=rotation_crop, is_perennial=perennial,
         )
         result = service.check(candidate)
         category = _suggestion_category(result, rotation_crop)

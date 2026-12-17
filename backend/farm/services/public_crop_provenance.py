@@ -79,7 +79,8 @@ PROVENANCE_FIELD_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
         'propagation_duration_days',
     )),
     ('life_cycle', (
-        'life_cycle', 'standing_time_years', 'first_harvest_delay_years', 'annual_harvest_window',
+        'life_cycle', 'recommended_planning_type', 'standing_time_years',
+        'first_harvest_delay_years', 'annual_harvest_window',
     )),
     ('germination_temperature_optimal', (
         'germination_temperature_optimal_min_c', 'germination_temperature_optimal_max_c',
@@ -117,7 +118,10 @@ def _editable_fields() -> tuple[str, ...]:
 
 
 def _inheritable_public_fields() -> frozenset[str]:
-    return frozenset(CROP_INHERITABLE_FIELDS) & frozenset(_editable_fields())
+    # A variety entry also inherits its general entry's recommendation (#2395).
+    return (
+        frozenset(CROP_INHERITABLE_FIELDS) | {'recommended_planning_type'}
+    ) & frozenset(_editable_fields())
 
 
 def field_group_key(field: str) -> str:

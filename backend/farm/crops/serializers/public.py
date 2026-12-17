@@ -46,6 +46,7 @@ from farm.services.crop_inheritance import (
     taxonomy_botanical_name_fallback,
 )
 from farm.services.crop_plant_health import canonical_public_plant_health
+from farm.services.planning_type import PERENNIAL, apply_legacy_planning_type
 from farm.services.public_crop_proposals import proposal_base_status
 from farm.services.public_crops import (
     PUBLIC_CROP_EDITABLE_FIELDS,
@@ -91,6 +92,7 @@ PUBLIC_CROP_PROPOSABLE_FIELDS = {
     'light_requirement',
     'water_requirement',
     'life_cycle',
+    'recommended_planning_type',
     'standing_time_years',
     'winter_hardiness',
     'harvest_method',
@@ -331,6 +333,7 @@ class PublicCropSerializer(serializers.ModelSerializer):
             'light_requirement',
             'water_requirement',
             'life_cycle',
+            'recommended_planning_type',
             'standing_time_years',
             'winter_hardiness',
             'harvest_method',
@@ -618,6 +621,7 @@ class PublicCropUpdateSerializer(serializers.ModelSerializer):
             'pests_diseases': {'required': False, 'allow_blank': True},
             'water_requirement': {'required': False, 'allow_blank': True},
             'life_cycle': {'required': False, 'allow_blank': True},
+            'recommended_planning_type': {'required': False, 'allow_blank': True},
             'winter_hardiness': {'required': False, 'allow_blank': True},
             'seed_rate_unit': {'required': False, 'allow_null': True, 'allow_blank': True},
             'seeding_requirement_type': {'required': False, 'allow_blank': True},
@@ -674,30 +678,39 @@ class PublicCropUpdateSerializer(serializers.ModelSerializer):
         return attrs
 
     def _validate_standing_time(self, attrs: dict[str, Any], errors: dict) -> None:
-        fields = ('variety', 'life_cycle', 'standing_time_years')
+        """A perennial recommendation needs a productive lifespan, own or inherited (#2395).
+
+        A single-cycle recommendation keeps a stored lifespan; the botanical
+        life cycle no longer decides either.
+        """
+        apply_legacy_planning_type(
+            attrs, getattr(self, 'initial_data', None), target='recommended_planning_type',
+        )
+        fields = ('variety', 'recommended_planning_type', 'standing_time_years')
         if self.instance is not None and not any(
             field in attrs and attrs[field] != getattr(self.instance, field) for field in fields
         ):
             return
-        variety, life_cycle, standing_time = (
+        variety, recommendation, standing_time = (
             attrs.get(field, getattr(self.instance, field, None)) for field in fields
         )
         species = getattr(self.instance, 'crop_species', None)
-        needs_parent_value = not life_cycle or (life_cycle == 'perennial' and not standing_time)
+        needs_parent_value = not recommendation or (
+            recommendation == PERENNIAL and not standing_time
+        )
         general = None
         if variety and species and needs_parent_value:
             general = find_general_public_crop(species)
-        effective_life_cycle = life_cycle or getattr(general, 'life_cycle', '')
-        if effective_life_cycle == 'perennial':
-            effective_standing_time = standing_time or getattr(general, 'standing_time_years', None)
-            if not effective_standing_time:
-                errors['standing_time_years'] = (
-                    'A productive lifespan is required for a perennial crop.'
-                )
-            elif standing_time is None:
-                attrs['standing_time_years'] = effective_standing_time
-        elif standing_time is not None:
-            attrs['standing_time_years'] = None
+        effective = recommendation or getattr(general, 'recommended_planning_type', '')
+        if effective != PERENNIAL:
+            return
+        effective_standing_time = standing_time or getattr(general, 'standing_time_years', None)
+        if not effective_standing_time:
+            errors['standing_time_years'] = (
+                'A productive lifespan is required for a perennial planting recommendation.'
+            )
+        elif standing_time is None:
+            attrs['standing_time_years'] = effective_standing_time
 
 
 class PublicCropTranslationsUpdateSerializer(serializers.Serializer):

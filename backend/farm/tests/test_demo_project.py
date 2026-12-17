@@ -618,7 +618,8 @@ class DemoProjectServiceTests(TestCase):
             self.assertLessEqual(plan.season.start_date, plan.planting_date)
             self.assertGreaterEqual(plan.season.end_date, plan.planting_date)
         perennial = PlantingPlan.objects.get(
-            project=result.project, crop__life_cycle='perennial', bed__isnull=False,
+            project=result.project, crop__life_cycle='perennial', planning_type='perennial',
+            bed__isnull=False,
         )
         self.assertEqual(perennial.crop.standing_time_years, 6)
         self.assertEqual(perennial.season.start_date.year, current_year - 2)

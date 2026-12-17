@@ -33,7 +33,7 @@ class SeasonalHarvestTest(ProjectApiTestCase):
 
     def crop_with_window(self, window: str, **fields: object) -> Crop:
         return Crop.objects.create(project=self.project, name='Orchard crop', **{
-            'life_cycle': 'perennial', 'standing_time_years': 20,
+            'life_cycle': 'perennial', 'planning_type': 'perennial', 'standing_time_years': 20,
             'annual_harvest_window': window, 'expected_yield': 2, 'harvest_method': 'per_sqm',
             **fields,
         })
@@ -340,7 +340,8 @@ class SeasonalHarvestTest(ProjectApiTestCase):
     def test_actual_planting_anniversaries_and_leap_boundaries(self) -> None:
         crop = self.crop_with_window('02-15/02-29', first_harvest_delay_years=2)
         plan = PlantingPlan(
-            crop=crop, planting_date=date(2024, 2, 15), actual_sowing_date=date(2024, 2, 29),
+            crop=crop, planning_type='perennial',
+            planting_date=date(2024, 2, 15), actual_sowing_date=date(2024, 2, 29),
             clearing_date=date(2029, 5, 1), cultivation_type='direct_sowing',
         )
         schedule = recurring_harvest_schedule(plan)

@@ -17,7 +17,7 @@ class ActualHarvestDatesTest(ProjectApiTestCase):
         crop = Crop.objects.create(
             project=self.project,
             name="Perennial harvest trial",
-            life_cycle="perennial",
+            life_cycle="perennial", planning_type='perennial',
             standing_time_years=10,
             annual_harvest_window=window,
         )
@@ -344,12 +344,10 @@ class ActualHarvestDatesTest(ProjectApiTestCase):
         )
         self.assertEqual(mirrored.status_code, 200, mirrored.data)
 
-        for life_cycle, window in (("perennial", ""), ("annual", "03-12/04-09")):
-            with self.subTest(life_cycle=life_cycle):
-                Crop.objects.filter(pk=plan.crop_id).update(
-                    annual_harvest_window=window,
-                    life_cycle=life_cycle,
-                )
+        for planning_type, window in (("perennial", ""), ("single_cycle", "03-12/04-09")):
+            with self.subTest(planning_type=planning_type):
+                Crop.objects.filter(pk=plan.crop_id).update(annual_harvest_window=window)
+                PlantingPlan.objects.filter(pk=plan.pk).update(planning_type=planning_type)
                 self.assertIsNone(self.details(plan, recent)["seasonal_harvest"])
                 listed = self.client.get(PLANS, HTTP_X_SEASON_ID=str(recent.pk)).json()["results"]
                 (scoped,) = listed

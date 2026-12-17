@@ -69,6 +69,14 @@ columns also split at `,` and line breaks, and neighbour cells keep reading
 line-separated entries, comma-separated names without a note and the legacy
 dash form. The help describes only the canonical `;`.
 
+The planning type column (`planning_type` in JSON: `single_cycle` or
+`perennial`, also the localized labels such as *Satzkultur* and
+*Dauerkultur*) sets the crop's default for new plans
+([planning type](data-model.md#planning-type-2395)); the life cycle column is
+botanical information only. A file without the planning type column but with a
+life cycle derives it as before (deprecated: `perennial` -> `perennial`,
+`annual`/`biennial` -> `single_cycle`).
+
 For perennials, the annual harvest window is one text cell in the form
 `MM-DD/MM-DD`, for example `09-01/10-15` or `12-15/01-20`. The first harvest
 delay is a separate column in whole years. Empty spreadsheet cells preserve

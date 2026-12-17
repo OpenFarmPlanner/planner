@@ -159,13 +159,16 @@ capacity blocks a row and rolls the call back; crop-rotation and timing-window
 findings are returned as warnings and never block. Seasons are not created,
 actual dates and history rows are refused, and `rotation_conflict_accepted`
 cannot be set. The bed suggestions, rotation check and timing-window check the
-app uses while planning are readable with every scope. Each call is one
+app uses while planning are readable with every scope; the bed suggestions
+and rotation check accept an optional `planning_type` (`single_cycle` /
+`perennial`, default: the saved plan's or the crop's default). Each call is one
 undoable entry in the project history, marked with the token name.
 
 `write` tokens change a planned plan with `PATCH /api/planting-plans/{id}/`:
 bed, planting date, planned harvest dates, cultivation type, area and notes,
-plus the plan's last read `updated_at` as `expected_updated_at`. Other fields
-are refused with a message naming the next step; an outdated
+plus the plan's last read `updated_at` as `expected_updated_at`. Other fields,
+including the plan's `planning_type` (#2395), are refused with a message
+naming the next step; an outdated
 `expected_updated_at` returns 409 `planting_plan_changed` with the current
 state and changes nothing. The bed's free area is always enforced (no
 `check_bed_area` needed); rotation and timing findings come back with the plan.

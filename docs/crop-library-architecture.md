@@ -1790,6 +1790,18 @@ choices as the parent stores an explicit override.
   for several. Existing scalar snapshots restore to a one-choice list.
 - **Planning.** [Site suitability](./growing-area-site-conditions.md#site-suitability-in-planning)
   compares the effective crop light and water choices with the selected bed.
+  The life cycle is botanical information only. How a crop is planned is its
+  planning type (#2395, [data model](./data-model.md#planning-type-2395)).
+- **Recommended planning type.** `PublicCrop.recommended_planning_type`
+  (`single_cycle` / `perennial`, optional) is edited and moderated in the
+  `life_cycle` provenance group and inherited by a variety entry from its
+  general entry; without one the recommendation is single-cycle. It is
+  editable library data (`PUBLIC_CROP_EDITABLE_FIELDS`, proposable,
+  revisions) but **not** a copy field: a crop imported from the library
+  starts with the effective recommendation as its own `Crop.planning_type`,
+  and afterwards neither the update diff, pull, push, pins nor `public-sync`
+  touch the project's default. A new library entry is seeded with the
+  publishing crop's chosen default.
 
 ### Project-only crop data
 
@@ -1807,6 +1819,8 @@ update diff and the sync dialogs.
   planned in #872. Rules: [timing-windows.md](./timing-windows.md).
 - **Tags** and **display colour**, see [crop-tags.md](./crop-tags.md) and the
   compared set above.
+- **Planning type** (`Crop.planning_type`) after the first import: the
+  library's recommendation only prefills it (see above).
 
 ## 1. The current situation (before this pass)
 
