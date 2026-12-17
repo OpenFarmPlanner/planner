@@ -46,6 +46,20 @@ describe('private plant-health selections', () => {
     expect(change).toHaveBeenLastCalledWith({ entries: [...entries, { name: 'Canonical name', catalogue_identity: ID }] });
   });
 
+  it('keeps text typed into the filter while the option names are still loading', async () => {
+    let finish: (value: ReturnType<typeof response>) => void = () => undefined;
+    listMock.mockReturnValue(new Promise(resolve => { finish = resolve; }));
+    const existing = [{ name: 'Canonical name', catalogue_identity: ID }];
+    const field = () => <PlantHealthField value={{ entries: [] }} localOptions={[]} onChange={vi.fn()} canInherit={false} allowLocal={false} existingOptions={existing} />;
+    const { rerender } = render(field());
+    const user = userEvent.setup();
+    await user.type(screen.getByRole('combobox'), 'Bevor');
+    await act(async () => { finish(response({ ...catalogueEntry(), translations: [] })); });
+    rerender(field());
+    expect(screen.getByRole('combobox')).toHaveValue('Bevor');
+    expect(await screen.findByRole('option', { name: /^Bevorzugter Name/ })).toBeInTheDocument();
+  });
+
   it('loads translated names for every selected chip beyond the first forty', async () => {
     const entries = Array.from({ length: 45 }, (_, index) => ({ name: `Snapshot ${index}`,
       catalogue_identity: `00000000-0000-4000-8000-${String(index + 1).padStart(12, '0')}` }));

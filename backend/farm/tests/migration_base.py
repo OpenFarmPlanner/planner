@@ -84,6 +84,24 @@ class MigrationTestBase:
         """Migrate inside a test (transactional classes only); returns the historical apps."""
         return migrate_to_state(targets)
 
+    @pytest.fixture(autouse=True)
+    def _migrate_to_leaf_before_flush(self, request: pytest.FixtureRequest) -> Iterator[None]:
+        """Return a transactional test to the current schema before its flush.
+
+        pytest-django flushes the database after a ``transaction=True`` test.
+        PostgreSQL refuses to truncate a table that a table dropped from the
+        models still references (``farm_graphicpositionlock``), so a reverse
+        test that ends on an older schema must migrate forward first. Asking for
+        ``transactional_db`` here makes this fixture tear down before that flush.
+        """
+        marker = request.node.get_closest_marker('django_db')
+        if marker is None or not marker.kwargs.get('transaction'):
+            yield
+            return
+        request.getfixturevalue('transactional_db')
+        yield
+        migrate_to_leaf_nodes()
+
     @pytest.fixture(autouse=True, scope='class')
     @classmethod
     def _migration_cycle(cls, django_db_setup: None, django_db_blocker) -> Iterator[None]:
