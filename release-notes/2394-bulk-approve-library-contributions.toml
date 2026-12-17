@@ -3,7 +3,7 @@ category = "new"
 highlight = false
 audience = "moderators"
 link = "/app/public-library-moderation"
-replaces = ["2380-undo-contribution-rejection", "2503-moderation-queue-api-mcp", "2660-edit-crop-species-from-library", "reopen-rejected-proposals-and-undo-target"]
+replaces = ["2380-undo-contribution-rejection", "2503-moderation-queue-api-mcp", "2660-edit-crop-species-from-library", "reopen-rejected-proposals-and-undo-target", "2730-moderation-no-shift"]
 
 [text.de]
 summary = "Moderatoren der Kulturbibliothek filtern offene Beiträge, nehmen mehrere gesammelt an, machen Ablehnungen rückgängig und legen Beitragsstufen fest."
