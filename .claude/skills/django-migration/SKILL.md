@@ -46,6 +46,19 @@ migrations that are already on `main`.
   without saying why in the PR.
 - Use `apps.get_model(...)`, never import application models or services.
 - Process large tables in batches (`.iterator()`, `bulk_update`).
+- Never follow a data step (`RunPython`, or `RunSQL` that writes rows) in the
+  same migration with `AddIndex`, `AddConstraint`, `AlterField`, `AddField`,
+  `RemoveField` or other DDL on a table the step may have written. PostgreSQL
+  defers foreign-key checks to the end of the transaction, so after the data
+  step they are still pending and `CREATE INDEX`/`ALTER TABLE` fails with
+  "cannot ... because it has pending trigger events". SQLite does not defer,
+  so tests only catch it when the step really updates rows; it broke the
+  v1.362.0 deploy (`farm.0201`, #2726). Either split the DDL into a separate
+  migration, or add a PostgreSQL-only `SET CONSTRAINTS ALL IMMEDIATE` step
+  between them (see `fire_deferred_constraint_checks` in
+  `farm/migrations/0201_*.py`). `scripts/ci/check_migration_data_then_ddl.py`
+  checks this for new or changed migrations in CI; a reviewed exception takes
+  the comment `# migration-check: data-then-ddl reviewed (#<issue>)`.
 - A hand-written migration triggers the automated Claude code review
   (`.github/workflows/claude-pr.yml`); expect it.
 - Test it in its own `test_migrations_<name>.py` file next to the app's other

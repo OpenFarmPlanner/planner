@@ -462,6 +462,35 @@ and legacy batch revert followed by their backups. Refusals are checked for
 atomicity, and per-crop restore is compared with full project restore. Expected
 failures name their issue (#1194, #1195, #1196) and fail once fixed.
 
+### Data step followed by schema change in one migration
+
+A migration must not run a data step (`RunPython`, or `RunSQL` that writes
+rows) and then add an index, constraint or other DDL on a table the step may
+have written. PostgreSQL defers foreign-key checks to the end of the
+transaction, so after the data step they are still pending and the next
+`CREATE INDEX` or `ALTER TABLE` fails with "cannot CREATE INDEX ... because it
+has pending trigger events". SQLite does not defer, and an empty test database
+has no rows to update, so neither `backend-tests` nor a migration test on a
+fixture-free database shows it; it broke the v1.362.0 deploy (`farm.0201`,
+#2726). Split the DDL into its own migration, or put a PostgreSQL-only
+`SET CONSTRAINTS ALL IMMEDIATE` step between the two (the pattern of `0201`).
+
+`scripts/ci/check_migration_data_then_ddl.py` enforces this. It walks the
+`operations` list of a migration with `ast` and reports each file with the
+data operation and the schema operation that follows it (`AddField`,
+`RemoveField`, `AlterField`, `AddIndex`, `AddConstraint`,
+`AlterUniqueTogether`, `CreateModel`, ...). A `SET CONSTRAINTS ALL IMMEDIATE`
+step (a `RunSQL`, or a `RunPython` function containing the statement) between
+them, or the comment `# migration-check: data-then-ddl reviewed (#<issue>)`,
+clears the finding. A `RunPython`/`RunSQL` with `noop` is not a data step.
+
+- The `quality` job runs it on pull requests with `--base HEAD^1`, so only
+  migrations the PR adds or changes are checked; historical migrations that
+  predate the rule are never rechecked. Locally:
+  `python3 scripts/ci/check_migration_data_then_ddl.py --base origin/main`,
+  or pass file paths, or `--all` to list the historical hits.
+- Tests: `tests/test_check_migration_data_then_ddl.py`.
+
 ### Retiring migration tests
 
 A migration test guards a data migration until production has run it. After

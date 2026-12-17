@@ -343,6 +343,15 @@ jobs:
       - name: Test quality finding and scanner failure handling
         run: node --test tests/test_quality_findings.cjs tests/test_classify_changes.cjs
 
+      # A migration that writes rows and then adds an index or constraint fails
+      # on PostgreSQL only (pending trigger events, #2728). Checked for files
+      # the PR adds or changes; HEAD^1 is the base of the PR merge commit.
+      - name: Check migrations for data steps followed by schema changes
+        if: github.event_name == 'pull_request'
+        run: |
+          python3 -m unittest discover -s tests -p test_check_migration_data_then_ddl.py
+          python3 scripts/ci/check_migration_data_then_ddl.py --base HEAD^1
+
       - name: Test local QA launcher
         run: python3 -m unittest discover -s tests -p test_local_qa.py
 
