@@ -72,6 +72,7 @@
     "bedMetres": "Superficie ÷ anchura del bancal: longitud de un bancal usado por completo con esta superficie. No es la longitud ocupada de un bancal usado en parte ni la longitud total de filas. Si introduces un valor, cambia la superficie.",
     "calculatedHarvestStartDate": "Calculado automáticamente a partir de la fecha de plantación y de la duración del cultivo. Para los cultivos perennes con un periodo anual de cosecha se muestran las fechas de la temporada seleccionada.",
     "calculatedHarvestEndDate": "Calculado automáticamente a partir del inicio de cosecha y de la duración de la cosecha del cultivo. Para los cultivos perennes con un periodo anual de cosecha se muestran las fechas de la temporada seleccionada.",
+    "noPlannedPlantingDate": "Sin fecha de plantación prevista, por lo que no hay fecha de cosecha prevista.",
     "missingGrowthDuration": "No se puede calcular porque este cultivo no tiene duración del cultivo.",
     "missingHarvestDuration": "No se puede calcular porque este cultivo no tiene duración de la cosecha.",
     "missingGrowthAndHarvestDuration": "No se puede calcular porque este cultivo no tiene ni duración del cultivo ni duración de la cosecha.",

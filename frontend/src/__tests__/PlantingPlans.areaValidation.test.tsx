@@ -774,6 +774,7 @@ describe("PlantingPlans save-time area validation", () => {
     const missingStart = render(<>{renderCell(harvestStartColumn, {
       id: 2,
       crop: 2,
+      planting_date: "2026-03-20",
       harvest_date: null,
       harvest_end_date: null,
     })}</>);
@@ -788,6 +789,7 @@ describe("PlantingPlans save-time area validation", () => {
     const missingEnd = render(<>{renderCell(harvestEndColumn, {
       id: 3,
       crop: 2,
+      planting_date: "2026-03-20",
       harvest_date: null,
       harvest_end_date: null,
     })}</>);
@@ -800,6 +802,7 @@ describe("PlantingPlans save-time area validation", () => {
     const partialEnd = render(<>{renderCell(harvestEndColumn, {
       id: 4,
       crop: 3,
+      planting_date: "2026-03-20",
       harvest_date: "2026-05-01",
       harvest_end_date: null,
     })}</>);
@@ -808,6 +811,18 @@ describe("PlantingPlans save-time area validation", () => {
     await userEvent.hover(partialDash);
     expect(await screen.findByText("Nicht berechenbar, da für diese Kultur keine Erntedauer hinterlegt ist.")).toBeInTheDocument();
     partialEnd.unmount();
+
+    const historyRow = render(<>{renderCell(harvestStartColumn, {
+      id: 5,
+      crop: 4,
+      planting_date: null,
+      harvest_date: null,
+      harvest_end_date: null,
+    })}</>);
+    await userEvent.hover(historyRow.getByText("—"));
+    expect(await screen.findByText("Kein geplanter Pflanztermin, daher kein geplanter Erntetermin.")).toBeInTheDocument();
+    expect(screen.queryByText(/Nicht berechenbar/)).not.toBeInTheDocument();
+    historyRow.unmount();
   });
 
   it("shows bed-limit dialog when requested area exceeds bed area", async () => {

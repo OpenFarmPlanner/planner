@@ -1103,7 +1103,10 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     const hasGrowthDuration = typeof getEffectiveCropValue(crop, "growth_duration_days") === "number";
     const hasHarvestDuration = typeof getEffectiveCropValue(crop, "harvest_duration_days") === "number";
     let missingDurationTooltip = t("plantingPlans:tooltips.missingGrowthDuration");
-    if (params.field === "harvest_end_date") {
+    // A history row has only actual dates: nothing to calculate a harvest from (#2698).
+    if (!row.planting_date) {
+      missingDurationTooltip = t("plantingPlans:tooltips.noPlannedPlantingDate");
+    } else if (params.field === "harvest_end_date") {
       if (!hasGrowthDuration && !hasHarvestDuration) {
         missingDurationTooltip = t("plantingPlans:tooltips.missingGrowthAndHarvestDuration");
       } else if (!hasHarvestDuration) {
