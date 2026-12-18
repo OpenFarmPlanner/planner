@@ -2574,6 +2574,7 @@
         "partially_approved": "Partiellement approuvée",
         "rejected": "Refusée",
         "withdrawn": "Retirée",
+        "closed": "Fermée",
         "merged": "Fusionnée",
         "live": "Publiée directement",
         "reverted": "Annulée"
@@ -2615,6 +2616,7 @@
       "reviewedAt": "Décidée le {{date}}",
       "reviewedAtBy": "Décidée le {{date}} par {{name}}",
       "withdrawnAt": "Retirée le {{date}}",
+      "closedEntryWithdrawnMessage": "Cette proposition a été fermée, car la fiche a été retirée de la bibliothèque de cultures.",
       "mergedShort": "Fusionnée avec la proposition #{{id}}",
       "mergedIntoMessage": "Cette contribution a été fusionnée avec la proposition #{{id}} ({{entry}}).",
       "openMergedTarget": "Ouvrir la proposition cible",

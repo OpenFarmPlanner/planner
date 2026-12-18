@@ -63,6 +63,7 @@ class ContributionStatusCountsSerializer(serializers.Serializer):
     partially_approved = serializers.IntegerField(read_only=True)
     rejected = serializers.IntegerField(read_only=True)
     withdrawn = serializers.IntegerField(read_only=True)
+    closed = serializers.IntegerField(read_only=True)
     merged = serializers.IntegerField(read_only=True)
     live = serializers.IntegerField(read_only=True)
     reverted = serializers.IntegerField(read_only=True)

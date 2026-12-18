@@ -282,7 +282,9 @@ class ContributorReplyTests(ContributionMessagesTestBase):
 
     def test_withdrawn_and_merged_threads_are_read_only(self) -> None:
         for status_value in (
-            PublicCropChangeProposal.STATUS_WITHDRAWN, PublicCropChangeProposal.STATUS_MERGED,
+            PublicCropChangeProposal.STATUS_WITHDRAWN,
+            PublicCropChangeProposal.STATUS_CLOSED,
+            PublicCropChangeProposal.STATUS_MERGED,
         ):
             with self.subTest(status=status_value):
                 proposal = self._proposal()

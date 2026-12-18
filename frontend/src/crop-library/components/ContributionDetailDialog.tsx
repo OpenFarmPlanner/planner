@@ -241,6 +241,12 @@ export function ContributionDetailDialog({
               </Alert>
             ) : null}
 
+            {detail.status === 'closed' ? (
+              <Alert severity="info" data-testid="contribution-closed-notice">
+                {t('library.contributions.closedEntryWithdrawnMessage')}
+              </Alert>
+            ) : null}
+
             {detail.status === 'merged' && detail.merged_into ? (
               <Alert
                 severity="info"

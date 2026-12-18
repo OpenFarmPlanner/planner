@@ -1362,8 +1362,8 @@ def _approve_locked(
     provenance_updates: Mapping[str, Any] | None = None,
     require_bulk_eligible: bool = False,
 ) -> PublicCropChangeProposal:
-    proposal = _lock_pending_proposal(public_crop, proposal_id)
     locked = PublicCrop.objects.select_for_update().get(pk=public_crop.pk)
+    proposal = _lock_pending_proposal(locked, proposal_id)
     _check_reviewed_state(
         proposal, locked,
         expected_version=expected_version,
@@ -1541,8 +1541,8 @@ def _reject_locked(
     expected_proposal_updated_at: str | None = None,
     expected_proposal_revision: int | None = None,
 ) -> PublicCropChangeProposal:
-    proposal = _lock_pending_proposal(public_crop, proposal_id)
     locked = PublicCrop.objects.select_for_update().get(pk=public_crop.pk)
+    proposal = _lock_pending_proposal(locked, proposal_id)
     _check_optional_reject_state(
         proposal,
         locked,
@@ -1716,6 +1716,8 @@ def _validate_rejection_undo_target(
             or draft_changed_after_rejection
         ):
             raise _rejection_undo_conflict()
+    elif locked.status != PublicCrop.STATUS_PUBLISHED:
+        raise _rejection_undo_conflict()
 
     now = timezone.now()
     if proposal.rejection_undo_expires_at is None or now >= proposal.rejection_undo_expires_at:
@@ -1870,16 +1872,16 @@ def _undo_reject_locked(
             status_code=400,
         )
 
+    locked = PublicCrop.objects.select_for_update().get(pk=public_crop.pk)
     proposal = (
         PublicCropChangeProposal.objects
         .select_for_update(of=('self',))
         .select_related('proposed_by__public_profile', 'reviewed_by__public_profile')
-        .filter(public_crop=public_crop, pk=proposal_id)
+        .filter(public_crop=locked, pk=proposal_id)
         .first()
     )
     if proposal is None:
         raise PublicCropChangeProposal.DoesNotExist()
-    locked = PublicCrop.objects.select_for_update().get(pk=public_crop.pk)
 
     _validate_rejection_undo_target(
         proposal,
@@ -1931,16 +1933,16 @@ def _reopen_rejected_locked(
     expected_proposal_updated_at: str | None = None,
     expected_proposal_revision: int | None = None,
 ) -> PublicCropChangeProposal:
+    locked = PublicCrop.objects.select_for_update().get(pk=public_crop.pk)
     proposal = (
         PublicCropChangeProposal.objects
         .select_for_update(of=('self',))
         .select_related('proposed_by__public_profile', 'reviewed_by__public_profile')
-        .filter(public_crop=public_crop, pk=proposal_id)
+        .filter(public_crop=locked, pk=proposal_id)
         .first()
     )
     if proposal is None:
         raise PublicCropChangeProposal.DoesNotExist()
-    locked = PublicCrop.objects.select_for_update().get(pk=public_crop.pk)
 
     _validate_reopen_rejected_target(
         proposal,

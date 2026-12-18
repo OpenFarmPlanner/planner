@@ -38,6 +38,7 @@
     "public_crop_trade_name_reported": "De handelsnaam ‘{{name}}’ van het ras ‘{{variety}}’ is gemeld.",
     "crop_library_moderation_summary": "Gewassenbibliotheek – te beoordelen: {{pending}} · direct gepubliceerd, nog niet gezien: {{unseen_live}}",
     "public_crop_change_proposal_reviewed_reverted": "Je direct gepubliceerde bijdrage aan ‘{{name}}’ is door de moderatie teruggedraaid.",
+    "public_crop_change_proposal_closed": "Je voorstel voor ‘{{name}}’ is gesloten omdat het item uit de gewassenbibliotheek is ingetrokken.",
     "public_crop_contribution_question": "Vraag over je bijdrage aan ‘{{name}}’",
     "public_crop_contribution_message": "Nieuw bericht van de moderatie over je bijdrage aan ‘{{name}}’",
     "public_crop_contribution_reply": "Nieuw antwoord op de bijdrage aan ‘{{name}}’"

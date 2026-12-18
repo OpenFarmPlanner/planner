@@ -1299,7 +1299,7 @@ topbar action of the crop library (`/app/crop-library?view=contributions`, #2502
 contribution review notifications (`public_crop_change_proposal_reviewed`) and
 from the clickable "Vorschlag in Prüfung" chip on project crops. It lists all
 own proposals newest first across statuses (`pending`, `live`, `approved`,
-`partially_approved`, `rejected`, `reverted`, `withdrawn`, `merged`) with header status
+`partially_approved`, `rejected`, `reverted`, `withdrawn`, `closed`, `merged`) with header status
 counts, status/crop filters, the #2415 field-group diff against the base
 revision (reusing `ChangeProposalGroupReview` in read-only mode), per-field
 outcomes, verbatim moderator comments, and a link to the live library entry.
@@ -1325,7 +1325,13 @@ Pending proposals can be withdrawn with explicit confirmation
 (`POST /api/public-crops/my-contributions/{id}/withdraw/`), which removes them
 from the moderation queue, non-destructively retires a still-draft new publish
 entry (`REMOVAL_REASON_PROPOSAL_WITHDRAWN`), clears the pending chip, and keeps
-the proposal in history. Project admins can switch to the read-only
+the proposal in history. When a contributor withdraws their own published
+library entry (`POST /api/public-crops/{id}/remove/`, status `withdrawn`), all
+pending proposals for that entry leave the moderation queue in the same
+transaction (#2598): the contributor's own pending proposals become `withdrawn`
+without an extra notification, while other users' pending proposals become
+`closed` with one `public_crop_change_proposal_closed` notification per user.
+Republishing the entry does not reopen closed proposals. Project admins can switch to the read-only
 **"Contributions from this project"** view
 (`GET /api/public-crops/project-contributions/`), strictly filtered to
 `source_project=active_project` so contributions a member made from other

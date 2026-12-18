@@ -28,6 +28,7 @@ class Notification(models.Model):
     TYPE_CROP_SPECIES_REASSIGNED = 'crop_species_reassigned'
     TYPE_PUBLIC_CROP_CHANGE_PROPOSAL_SUBMITTED = 'public_crop_change_proposal_submitted'
     TYPE_PUBLIC_CROP_CHANGE_PROPOSAL_REVIEWED = 'public_crop_change_proposal_reviewed'
+    TYPE_PUBLIC_CROP_CHANGE_PROPOSAL_CLOSED = 'public_crop_change_proposal_closed'
     TYPE_PUBLIC_CROP_TRADE_NAME_REPORTED = 'public_crop_trade_name_reported'
     # One updated row per moderator instead of one per contribution (#2419).
     TYPE_CROP_LIBRARY_MODERATION_SUMMARY = 'crop_library_moderation_summary'
@@ -47,6 +48,7 @@ class Notification(models.Model):
         (TYPE_CROP_SPECIES_REASSIGNED, 'Crop species reassigned'),
         (TYPE_PUBLIC_CROP_CHANGE_PROPOSAL_SUBMITTED, 'Public crop change proposal submitted'),
         (TYPE_PUBLIC_CROP_CHANGE_PROPOSAL_REVIEWED, 'Public crop change proposal reviewed'),
+        (TYPE_PUBLIC_CROP_CHANGE_PROPOSAL_CLOSED, 'Public crop change proposal closed'),
         (TYPE_PUBLIC_CROP_TRADE_NAME_REPORTED, 'Public crop trade name reported'),
         (TYPE_CROP_LIBRARY_MODERATION_SUMMARY, 'Crop library moderation summary'),
         (TYPE_CONTRIBUTION_QUESTION, 'Moderator question on a contribution'),

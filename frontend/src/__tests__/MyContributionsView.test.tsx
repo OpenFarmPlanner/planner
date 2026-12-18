@@ -152,6 +152,7 @@ const LIST_RESPONSE: CropLibraryContributionsListResponse = {
     partially_approved: 1,
     rejected: 0,
     withdrawn: 0,
+    closed: 0,
     merged: 0,
     live: 0,
     reverted: 0,
@@ -538,5 +539,58 @@ describe('MyContributionsView', () => {
       expect(within(dialog).queryByTestId('contribution-messages')).not.toBeInTheDocument();
       expect(apiMocks.myContributionMessages).not.toHaveBeenCalled();
     });
+  });
+
+  it('shows a closed contribution filter chip and detail notice when an entry was withdrawn (#2598)', async () => {
+    const closedContribution: CropLibraryContribution = {
+      ...PENDING_CONTRIBUTION,
+      id: 199,
+      status: 'closed',
+      can_withdraw: false,
+      public_crop: { ...PENDING_CONTRIBUTION.public_crop, status: 'withdrawn' },
+    };
+    const closedDetail: CropLibraryContributionDetail = {
+      ...PARTIAL_DETAIL,
+      ...closedContribution,
+      reviewer: null,
+      reviewed_at: null,
+      review_note: '',
+      group_decisions: [],
+    };
+    apiMocks.myContributions.mockResolvedValue({
+      data: {
+        count: 1,
+        next: null,
+        previous: null,
+        status_counts: { ...LIST_RESPONSE.status_counts, all: 1, pending: 0, partially_approved: 0, closed: 1 },
+        results: [closedContribution],
+      },
+    });
+    apiMocks.myContribution.mockResolvedValue({ data: closedDetail });
+    apiMocks.myContributionMessages.mockResolvedValue({
+      data: messageThread({
+        contribution: 199,
+        status: 'closed',
+        entries: [],
+        can_reply: false,
+        reply_unavailable_reason: 'closed',
+      }),
+    });
+
+    const user = userEvent.setup();
+    renderView();
+
+    await waitFor(() => expect(screen.getByTestId('contribution-row-199')).toBeInTheDocument());
+    expect(screen.getByTestId('contributions-filter-closed')).toHaveTextContent('Geschlossen (1)');
+    expect(within(screen.getByTestId('contribution-row-199')).getByText('Geschlossen')).toBeInTheDocument();
+
+    await user.click(screen.getByTestId('contribution-open-199'));
+    const dialog = await screen.findByTestId('contribution-detail-dialog');
+    expect(within(dialog).getByTestId('contribution-detail-status')).toHaveTextContent('Geschlossen');
+    expect(within(dialog).getByTestId('contribution-closed-notice')).toHaveTextContent(
+      'Dieser Vorschlag wurde geschlossen, weil der Eintrag aus der Kulturbibliothek zurückgezogen wurde.',
+    );
+    expect(within(dialog).queryByTestId('contribution-detail-withdraw')).not.toBeInTheDocument();
+    expect(within(dialog).queryByTestId('contribution-open-library-entry')).not.toBeInTheDocument();
   });
 });

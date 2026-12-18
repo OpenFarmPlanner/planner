@@ -2574,6 +2574,7 @@
         "partially_approved": "Parcialmente aprovada",
         "rejected": "Rejeitada",
         "withdrawn": "Retirada",
+        "closed": "Encerrada",
         "merged": "Fundida",
         "live": "Publicada diretamente",
         "reverted": "Revertida"
@@ -2615,6 +2616,7 @@
       "reviewedAt": "Decidida em {{date}}",
       "reviewedAtBy": "Decidida em {{date}} por {{name}}",
       "withdrawnAt": "Retirada em {{date}}",
+      "closedEntryWithdrawnMessage": "Esta proposta foi encerrada porque a entrada foi retirada da biblioteca de culturas.",
       "mergedShort": "Fundida com a proposta #{{id}}",
       "mergedIntoMessage": "Esta contribuição foi fundida com a proposta #{{id}} ({{entry}}).",
       "openMergedTarget": "Abrir proposta de destino",

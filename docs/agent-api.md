@@ -347,7 +347,7 @@ project admin of the bound project, contributions submitted from that project
 - `GET /api/public-crops/my-contributions/` — paginated list of the
   authenticated user's own contributions (newest first) with `status_counts`
   header counts and filters `status` (`all`, `pending`, `approved`,
-  `partially_approved`, `rejected`, `withdrawn`, `merged`), `crop_species`,
+  `partially_approved`, `rejected`, `withdrawn`, `closed`, `merged`), `crop_species`,
   `public_crop`, and `search`. When authenticated with a project API token,
   `source_project` is omitted for contributions made from other projects.
 - `GET /api/public-crops/my-contributions/{id}/` — full read-only detail of one

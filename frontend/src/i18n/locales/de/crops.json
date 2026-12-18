@@ -2499,6 +2499,7 @@
         "partially_approved": "Teilweise angenommen",
         "rejected": "Abgelehnt",
         "withdrawn": "Zurückgezogen",
+        "closed": "Geschlossen",
         "merged": "Zusammengeführt",
         "live": "Direkt veröffentlicht",
         "reverted": "Zurückgenommen"
@@ -2540,6 +2541,7 @@
       "reviewedAt": "Entschieden am {{date}}",
       "reviewedAtBy": "Entschieden am {{date}} von {{name}}",
       "withdrawnAt": "Zurückgezogen am {{date}}",
+      "closedEntryWithdrawnMessage": "Dieser Vorschlag wurde geschlossen, weil der Eintrag aus der Kulturbibliothek zurückgezogen wurde.",
       "mergedShort": "Zusammengeführt mit Vorschlag #{{id}}",
       "mergedIntoMessage": "Dieser Beitrag wurde mit Vorschlag #{{id}} ({{entry}}) zusammengeführt.",
       "openMergedTarget": "Zielvorschlag öffnen",

@@ -5798,6 +5798,138 @@ def notify_change_proposal_reviewed(
     )
 
 
+def notify_change_proposal_closed(proposal: PublicCropChangeProposal) -> Any:
+    """Tell another user their pending proposal closed when the entry was withdrawn (#2598)."""
+    from notifications.models import Notification
+    from notifications.services import create_notification
+
+    if proposal.proposed_by_id is None:
+        return None
+    public_crop = proposal.public_crop
+    species_name = public_crop.display_name(_recipient_language(proposal.proposed_by))[0]
+    label = format_crop_display_name(species_name, public_crop.variety) or public_crop.name
+    return create_notification(
+        recipient=proposal.proposed_by,
+        notification_type=Notification.TYPE_PUBLIC_CROP_CHANGE_PROPOSAL_CLOSED,
+        message=(
+            f'Your proposal for “{label}” was closed because the entry '
+            f'was withdrawn from the crop library.'
+        ),
+        context={
+            'name': label,
+            'kind': proposal.kind,
+            'proposal': str(proposal.pk),
+        },
+        target_type=Notification.TARGET_CONTRIBUTION,
+        target_id=proposal.pk,
+    )
+
+
+def _dismiss_closed_proposal_notifications(
+    proposals: Sequence[PublicCropChangeProposal],
+) -> None:
+    """Mark stale moderator submission and reply notifications read for closed proposals (#2598)."""
+    if not proposals:
+        return
+    from farm.services.contribution_messages import CLOSED_STATUSES, resolve_reply_notifications
+    from farm.services.live_contributions import refresh_moderation_summary
+    from notifications.models import Notification
+    from notifications.realtime import schedule_notification_update
+
+    proposal_ids = [proposal.pk for proposal in proposals]
+    unread_qs = Notification.objects.filter(
+        notification_type=Notification.TYPE_PUBLIC_CROP_CHANGE_PROPOSAL_SUBMITTED,
+        target_type=Notification.TARGET_PUBLIC_LIBRARY_MODERATION,
+        target_id__in=proposal_ids,
+        is_read=False,
+    )
+    refresh_moderation_summary(bump=False)
+    for proposal in proposals:
+        if proposal.status in CLOSED_STATUSES:
+            resolve_reply_notifications(proposal.pk)
+    recipient_ids = list(unread_qs.values_list('recipient_id', flat=True).distinct())
+    if not recipient_ids:
+        return
+    unread_qs.update(is_read=True)
+    for recipient_id in recipient_ids:
+        schedule_notification_update(recipient_id, None)
+
+
+@transaction.atomic
+def _withdraw_public_crop_locked(
+    *,
+    public_crop: PublicCrop,
+    user: User | None,
+) -> tuple[PublicCrop, list[PublicCropChangeProposal]]:
+    """Withdraw the contributor's entry and close all pending proposals in one transaction (#2598).
+
+    Locks ``PublicCrop`` before its ``PublicCropChangeProposal`` rows (in PK order),
+    matching proposal decision/merge locking so a concurrent withdrawal and moderator
+    decision serialize cleanly without deadlocking.
+    """
+    locked = (
+        PublicCrop.objects
+        .select_for_update(of=('self',))
+        .select_related('crop_species')
+        .get(pk=public_crop.pk)
+    )
+    if locked.status != PublicCrop.STATUS_PUBLISHED:
+        raise PublicCropStatusTransitionError(
+            'Only published public crops can be removed from the library.',
+        )
+    _set_public_crop_status(
+        public_crop=locked,
+        status=PublicCrop.STATUS_WITHDRAWN,
+        user=user,
+    )
+    pending_proposals = list(
+        PublicCropChangeProposal.objects
+        .select_for_update(of=('self',))
+        .select_related('proposed_by')
+        .filter(public_crop=locked, status=PublicCropChangeProposal.STATUS_PENDING)
+        .order_by('pk')
+    )
+    now = timezone.now()
+    user_pk = getattr(user, 'pk', None)
+    proposal_by_other_user: dict[int, PublicCropChangeProposal] = {}
+    for proposal in pending_proposals:
+        proposal.active_dedupe_key = None
+        proposal.rejection_undo_token = None
+        proposal.rejection_undo_expires_at = None
+        proposal.rejection_notification_id = None
+        if user_pk is not None and proposal.proposed_by_id == user_pk:
+            proposal.status = PublicCropChangeProposal.STATUS_WITHDRAWN
+            proposal.withdrawn_at = now
+            proposal.save(update_fields=[
+                'status',
+                'active_dedupe_key',
+                'withdrawn_at',
+                'rejection_undo_token',
+                'rejection_undo_expires_at',
+                'rejection_notification_id',
+                'updated_at',
+            ])
+        else:
+            proposal.status = PublicCropChangeProposal.STATUS_CLOSED
+            proposal.save(update_fields=[
+                'status',
+                'active_dedupe_key',
+                'rejection_undo_token',
+                'rejection_undo_expires_at',
+                'rejection_notification_id',
+                'updated_at',
+            ])
+            if proposal.proposed_by_id is not None:
+                proposal.public_crop = locked
+                # Keep one notification per affected user (newest proposal as link target).
+                proposal_by_other_user[proposal.proposed_by_id] = proposal
+
+    for proposal in proposal_by_other_user.values():
+        notify_change_proposal_closed(proposal)
+
+    return locked, pending_proposals
+
+
 def is_public_crop_contributor(*, public_crop: PublicCrop, user: User | None) -> bool:
     """Whether `user` is the contributor who published this public crop."""
     return bool(user and user.is_authenticated and public_crop.created_by_id == user.id)
@@ -5816,7 +5948,10 @@ def remove_public_crop(
     to offer one "remove from library" action:
 
     - the contributor withdraws their own entry (`withdrawn`), which stays
-      reversible: publishing the project crop again republishes it;
+      reversible: publishing the project crop again republishes it. All pending
+      proposals for the entry leave the moderation queue in the same transaction
+      (own proposals become `withdrawn`, other users' proposals become `closed`
+      with one notification per user; #2598);
     - a moderator removes somebody else's entry (`removed`) and must supply a
       structured moderation reason.
 
@@ -5828,15 +5963,12 @@ def remove_public_crop(
     silently downgrade it to a self-reversible `withdrawn` with no reason.
     """
     if not force_moderator_reason and is_public_crop_contributor(public_crop=public_crop, user=user):
-        if public_crop.status != PublicCrop.STATUS_PUBLISHED:
-            raise PublicCropStatusTransitionError(
-                'Only published public crops can be removed from the library.',
-            )
-        return _set_public_crop_status(
+        locked, closed_proposals = _withdraw_public_crop_locked(
             public_crop=public_crop,
-            status=PublicCrop.STATUS_WITHDRAWN,
             user=user,
         )
+        _dismiss_closed_proposal_notifications(closed_proposals)
+        return locked
 
     if not _is_public_library_moderator(user):
         raise PublicCropPermissionError(

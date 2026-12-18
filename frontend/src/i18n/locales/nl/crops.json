@@ -2499,6 +2499,7 @@
         "partially_approved": "Deels goedgekeurd",
         "rejected": "Afgewezen",
         "withdrawn": "Ingetrokken",
+        "closed": "Gesloten",
         "merged": "Samengevoegd",
         "live": "Direct gepubliceerd",
         "reverted": "Teruggedraaid"
@@ -2540,6 +2541,7 @@
       "reviewedAt": "Beoordeeld op {{date}}",
       "reviewedAtBy": "Beoordeeld op {{date}} door {{name}}",
       "withdrawnAt": "Ingetrokken op {{date}}",
+      "closedEntryWithdrawnMessage": "Dit voorstel is gesloten omdat het item uit de gewassenbibliotheek is ingetrokken.",
       "mergedShort": "Samengevoegd met voorstel #{{id}}",
       "mergedIntoMessage": "Deze bijdrage is samengevoegd met voorstel #{{id}} ({{entry}}).",
       "openMergedTarget": "Doelvoorstel openen",

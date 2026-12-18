@@ -141,6 +141,15 @@ the situation rather than in `crops.services`:
   rather than adding another. See
   [account-trust-levels.md](./account-trust-levels.md#feedback-to-the-contributor).
 
+- `farm.services.public_crops.notify_change_proposal_closed(proposal)` (#2598),
+  called inside the contributor-withdrawal transaction of `remove_public_crop`
+  for other users' pending proposals on the withdrawn entry (one notification
+  per affected user, never sent to the withdrawing contributor). Uses
+  `public_crop_change_proposal_closed`, `context` with `name`, `kind` and
+  `proposal`, and `target_type='public_crop_contribution'` so clicking opens
+  the closed contribution under "My contributions" without wording it like a
+  moderator rejection.
+
 - `farm.services.live_contributions.refresh_moderation_summary()` (#2419)
   replaces the per-submission `public_crop_change_proposal_submitted` rows
   for crop-library contributions once

@@ -38,6 +38,7 @@
     "public_crop_trade_name_reported": "Der Handelsname „{{name}}“ der Sorte „{{variety}}“ wurde gemeldet.",
     "crop_library_moderation_summary": "Kulturbibliothek – zu prüfen: {{pending}} · direkt veröffentlicht und noch nicht gesehen: {{unseen_live}}",
     "public_crop_change_proposal_reviewed_reverted": "Dein direkt veröffentlichter Beitrag zu „{{name}}“ wurde von der Moderation zurückgenommen.",
+    "public_crop_change_proposal_closed": "Dein Vorschlag zu „{{name}}“ wurde geschlossen, weil der Eintrag aus der Kulturbibliothek zurückgezogen wurde.",
     "public_crop_contribution_question": "Rückfrage zu deinem Beitrag „{{name}}“",
     "public_crop_contribution_message": "Neue Nachricht der Moderation zu deinem Beitrag „{{name}}“",
     "public_crop_contribution_reply": "Neue Antwort zum Beitrag „{{name}}“"
