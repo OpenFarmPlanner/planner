@@ -598,6 +598,12 @@
       "actual": "Actual",
       "expected": "Expected"
     },
+    "expectedHarvest": {
+      "fromTransplanting": "Expected {{date}}, calculated from the actual planting date ({{basisDate}}).",
+      "fromSowing": "Expected {{date}}, calculated from the actual sowing date ({{basisDate}}).",
+      "fromHarvestStart": "Expected {{date}}, calculated from the actual harvest start ({{basisDate}}).",
+      "withoutBasis": "Expected {{date}}."
+    },
     "activities": {
       "propagation": "Propagation start",
       "sowing": "Sowing date",

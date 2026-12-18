@@ -613,6 +613,12 @@
       "actual": "Realizado",
       "expected": "Estimado"
     },
+    "expectedHarvest": {
+      "fromTransplanting": "Estimada para {{date}}, calculada a partir da data efetiva de transplantação ({{basisDate}}).",
+      "fromSowing": "Estimada para {{date}}, calculada a partir da data efetiva de sementeira ({{basisDate}}).",
+      "fromHarvestStart": "Estimada para {{date}}, calculada a partir da data efetiva de início da colheita ({{basisDate}}).",
+      "withoutBasis": "Estimada para {{date}}."
+    },
     "activities": {
       "propagation": "Início do viveiro",
       "sowing": "Data de sementeira",

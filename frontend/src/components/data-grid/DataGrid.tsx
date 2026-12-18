@@ -223,7 +223,7 @@ function GridNavigationGuard({ dirty, message, save, requireSavedBeforeNavigatio
   return null;
 }
 
-type ReadOnlyCellReason = (row: GridValidRowModel, field: string) => string | null | undefined;
+type ReadOnlyCellReason = (row: GridValidRowModel, field: string) => string | boolean | null | undefined;
 
 declare module '@mui/x-data-grid' {
   interface CellPropsOverrides {
@@ -252,7 +252,7 @@ const GridCellWithReadOnlyReason = forwardRef<HTMLDivElement, GridCellProps & {
   const hasEditError = Boolean(editingRow && cellError.errorMessage);
   return <GridCell {...props} ref={ref}
     aria-readonly={reason === undefined ? undefined : Boolean(reason)}
-    aria-description={reason ?? undefined}
+    aria-description={typeof reason === 'string' ? reason : undefined}
     aria-invalid={hasEditError ? true : undefined}
     aria-describedby={hasEditError ? cellError.alertId : undefined} />;
 });

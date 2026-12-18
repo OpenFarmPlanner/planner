@@ -1,0 +1,25 @@
+id = "2770-shorten-harvest-tooltip"
+category = "fixed"
+highlight = false
+link = "/app/planting-plans"
+
+[text.de]
+summary = "Ernte-Tooltips in „Geplant“ sind kürzer, nennen die Grundlage voraussichtlicher Termine und vermeiden widersprüchliche Hinweise."
+
+[text.en]
+summary = "Harvest tooltips in the Planned date view are now shorter, name the recorded date behind expected dates, and avoid contradicting read-only hints."
+
+[text.fr]
+summary = "En vue « Prévues », les infobulles de récolte sont plus courtes, nomment la date réelle de calcul des dates estimées et évitent les contradictions."
+
+[text.es]
+summary = "En la vista «Previstas», los avisos de cosecha son más breves, indican la fecha real usada para las fechas estimadas y evitan mensajes contradictorios."
+
+[text.it]
+summary = "Nella vista «Pianificate», i suggerimenti di raccolta sono più brevi, indicano la data effettiva delle date stimate ed evitano note contraddittorie."
+
+[text.pt]
+summary = "Na vista «Planeadas», as dicas de colheita são mais curtas, indicam a data efetiva usada nas datas estimadas e evitam avisos contraditórios."
+
+[text.nl]
+summary = "Oogsttooltips in de weergave ‘Gepland’ zijn nu korter, noemen de werkelijke datum achter verwachte datums en voorkomen tegenstrijdige meldingen."

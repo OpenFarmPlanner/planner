@@ -598,6 +598,12 @@
       "actual": "Werkelijk",
       "expected": "Verwacht"
     },
+    "expectedHarvest": {
+      "fromTransplanting": "Verwacht op {{date}}, berekend vanaf de werkelijke uitplantdatum ({{basisDate}}).",
+      "fromSowing": "Verwacht op {{date}}, berekend vanaf de werkelijke zaaidatum ({{basisDate}}).",
+      "fromHarvestStart": "Verwacht op {{date}}, berekend vanaf het werkelijk begin van de oogst ({{basisDate}}).",
+      "withoutBasis": "Verwacht op {{date}}."
+    },
     "activities": {
       "propagation": "Begin opkweek",
       "sowing": "Zaaidatum",
