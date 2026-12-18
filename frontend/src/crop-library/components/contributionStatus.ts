@@ -16,6 +16,8 @@ export function contributionStatusColor(
       return 'info';
     case 'withdrawn':
       return 'default';
+    case 'closed':
+      return 'default';
     // Published without a moderator's review: deliberately not the success
     // colour of an approval (#2419).
     case 'live':

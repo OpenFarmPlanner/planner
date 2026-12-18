@@ -2201,6 +2201,8 @@ class PublicCropChangeProposal(models.Model):
     STATUS_REJECTED = 'rejected'
     # Withdrawn by the contributor while still pending review (#2502).
     STATUS_WITHDRAWN = 'withdrawn'
+    # Closed automatically when the contributor withdrew the target entry (#2598).
+    STATUS_CLOSED = 'closed'
     # Merged into another proposal (#2416, displayed by #2502).
     STATUS_MERGED = 'merged'
     # Published directly under the contribution policy, without a moderator
@@ -2214,6 +2216,7 @@ class PublicCropChangeProposal(models.Model):
         (STATUS_PARTIALLY_APPROVED, 'Partially approved'),
         (STATUS_REJECTED, 'Rejected'),
         (STATUS_WITHDRAWN, 'Withdrawn'),
+        (STATUS_CLOSED, 'Closed'),
         (STATUS_MERGED, 'Merged'),
         (STATUS_LIVE, 'Published directly'),
         (STATUS_REVERTED, 'Reverted'),

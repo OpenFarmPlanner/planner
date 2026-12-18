@@ -872,6 +872,7 @@ export type PublicCropChangeProposalStatus =
   | 'partially_approved'
   | 'rejected'
   | 'withdrawn'
+  | 'closed'
   | 'merged'
   /** Published directly without a moderator's review (#2419). */
   | 'live'
@@ -892,6 +893,7 @@ export interface CropLibraryContributionStatusCounts {
   partially_approved: number;
   rejected: number;
   withdrawn: number;
+  closed: number;
   merged: number;
   /** Only while contributor trust is active (#2419). */
   live?: number;
@@ -4352,6 +4354,7 @@ export type NotificationType =
   | 'public_crop_removed'
   | 'public_crop_change_proposal_submitted'
   | 'public_crop_change_proposal_reviewed'
+  | 'public_crop_change_proposal_closed'
   | 'public_crop_trade_name_reported'
   /** One summary per moderator of queued and unseen live contributions (#2419). */
   | 'crop_library_moderation_summary'
