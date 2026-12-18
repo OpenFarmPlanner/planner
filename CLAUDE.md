@@ -126,6 +126,13 @@ then the skill that applies it.
   [risky PRs](docs/testing-and-ci.md#risky-prs-that-still-need-a-full-release-e2e-before-merge)
   (Graphic, the planting-plan table, shared E2E or build infrastructure,
   frontend dependency updates).
+- A PR runs the production backend combination (Python 3.13, PostgreSQL 15).
+  The PostgreSQL migration tests (check `postgres-migration-tests`, which
+  reports on every PR) run on a PR that changes a migration, a migration test
+  or what they depend on; Python 3.12/3.14 and PostgreSQL 16 run on a PR that
+  changes backend dependencies or the CI version setup. All of them run nightly
+  on `main` and for the release commit. Details:
+  [testing and CI](docs/testing-and-ci.md#backend-checks-that-run-only-when-relevant-2768).
 - Prefer extending existing test files before creating new test structures.
 - A data-migration test goes in its own `test_migrations_<name>.py` file and
   is deleted once its migration runs in production; a scheduled workflow opens

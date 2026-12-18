@@ -77,14 +77,23 @@ pdm run ruff check .
 ```
 
 CI runs every `test_migrations_*.py` twice: on SQLite in `backend-tests` and on
-PostgreSQL 15 and 16 in `backend-postgres-tests` (`backend/conftest.py` marks
-them `postgres` automatically; no per-file marker). A migration can pass
-SQLite and fail only on PostgreSQL, so run the migration test there when the
-migration does more than add a column:
+PostgreSQL in `backend-postgres-migration-tests` (`backend/conftest.py` marks
+them `postgres` and `data_migration` automatically; no per-file marker). A PR
+that adds or changes a migration or a migration test (or what they depend on,
+for example `migration_base.py` or `conftest.py`) runs them on PostgreSQL 15; other PRs
+skip them. The check to watch is `postgres-migration-tests`, which
+reports on every PR and fails when the tests were relevant and did not succeed.
+The nightly "Full backend matrix" workflow runs them on PostgreSQL 15 and 16 on
+`main`, and the exact release commit needs a successful manual dispatch of it
+before production. A migration can pass SQLite and fail only on PostgreSQL, so run
+the migration test there when the migration does more than add a column:
 
 ```bash
 TEST_DB_ENGINE=postgres pdm run test <app>/tests/test_migrations_<name>.py -n0 --no-cov --create-db
 ```
+
+Details and the relevance rule:
+[`docs/testing-and-ci.md`](../../../docs/testing-and-ci.md#backend-checks-that-run-only-when-relevant-2768).
 
 If the model change touches a serializer with relational fields, extend
 `farm/tests/test_api_query_counts.py` (see "Testing Rules").
