@@ -80,7 +80,7 @@ test('seed requirements save and reopen without overriding explicit, inherited o
         expect(response.request().postDataJSON()).toMatchObject({
           thousand_kernel_weight_g: 4.234, rotation_break_years: stored,
         });
-        expect(Object.keys(await response.json())).toEqual(['thousand_kernel_weight_g']);
+        expect(Object.keys(await response.json())).toEqual(['thousand_kernel_weight_g', 'code', 'field_errors']);
         const received = await incident;
         expect(received.status()).toBe(204);
         expect(received.request().postDataJSON()).toEqual({

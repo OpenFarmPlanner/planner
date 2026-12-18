@@ -215,7 +215,12 @@ class OperatorAlertsTest(APITestCase):
             {'name': crop.name, 'thousand_kernel_weight_g': 4.234}, **args,
         )
         self.assertEqual(crop_error.status_code, 400)
-        self.assertEqual(list(crop_error.json()), ['thousand_kernel_weight_g'])
+        self.assertEqual(
+            list(crop_error.json()), ['thousand_kernel_weight_g', 'code', 'field_errors'],
+        )
+        self.assertEqual(crop_error.json()['field_errors'], {
+            'thousand_kernel_weight_g': [{'code': 'max_decimal_places', 'limit': 2}],
+        })
         self.assertIn('X-Save-Validation', crop_error['Access-Control-Expose-Headers'])
         self.assertEqual(
             crop_error['X-Save-Validation'],
@@ -396,6 +401,109 @@ class OperatorAlertsTest(APITestCase):
             'farm.common.validation_codes.ProjectApiTokenAuthentication', ForcedAuthentication,
         ):
             self.assertEqual(self.reject_bed(args, parcel).status_code, 400)
+        self.assertFalse(mail.outbox)
+
+    def test_localized_seed_rate_rejections_emit_codes_and_send_no_incident(self) -> None:
+        project = Project.objects.create(name='Synthetic')
+        ProjectMembership.objects.create(project=project, user=self.user, role='admin')
+        crop = Crop.objects.create(
+            project=project,
+            name='Synthetic crop',
+            cultivation_types=['direct_sowing', 'pre_cultivation'],
+        )
+        args = {'format': 'json', 'HTTP_X_PROJECT_ID': str(project.id)}
+        cases = (
+            (
+                {
+                    'name': crop.name,
+                    'cultivation_types': ['pre_cultivation'],
+                    'seed_rate_pre_cultivation_value': 2,
+                    'seed_rate_pre_cultivation_unit': None,
+                },
+                'seed_rate_pre_cultivation_unit',
+                'seed_rate_unit_required',
+            ),
+            (
+                {
+                    'name': crop.name,
+                    'cultivation_types': ['direct_sowing'],
+                    'seed_rate_direct_value': 2,
+                    'seed_rate_direct_unit': None,
+                },
+                'seed_rate_direct_unit',
+                'seed_rate_unit_required',
+            ),
+            (
+                {
+                    'name': crop.name,
+                    'cultivation_types': ['pre_cultivation'],
+                    'seed_rate_pre_cultivation_value': 0,
+                    'seed_rate_pre_cultivation_unit': 'seeds_per_plant',
+                },
+                'seed_rate_pre_cultivation_value',
+                'seed_rate_value_positive',
+            ),
+            (
+                {
+                    'name': crop.name,
+                    'cultivation_types': ['direct_sowing'],
+                    'seed_rate_direct_value': 0,
+                    'seed_rate_direct_unit': 'g_per_m2',
+                },
+                'seed_rate_direct_value',
+                'seed_rate_value_positive',
+            ),
+            (
+                {
+                    'name': crop.name,
+                    'cultivation_types': ['pre_cultivation'],
+                    'seed_rate_pre_cultivation_value': 2,
+                    'seed_rate_pre_cultivation_unit': 'bushels',
+                },
+                'seed_rate_pre_cultivation_unit',
+                'seed_rate_unit_unsupported',
+            ),
+            (
+                {
+                    'name': crop.name,
+                    'cultivation_types': ['direct_sowing'],
+                    'seed_rate_direct_value': 2,
+                    'seed_rate_direct_unit': 'bushels',
+                },
+                'seed_rate_direct_unit',
+                'seed_rate_unit_unsupported',
+            ),
+            (
+                {
+                    'name': crop.name,
+                    'cultivation_types': ['pre_cultivation'],
+                    'seed_rate_pre_cultivation_value': 1.5,
+                    'seed_rate_pre_cultivation_unit': 'seeds_per_plant',
+                },
+                'seed_rate_pre_cultivation_value',
+                'seed_rate_whole_number_required',
+            ),
+            (
+                {
+                    'name': crop.name,
+                    'cultivation_types': ['direct_sowing'],
+                    'seed_rate_direct_value': 0.0001,
+                    'seed_rate_direct_unit': 'g_per_m2',
+                },
+                'seed_rate_direct_value',
+                'seed_rate_below_unit_minimum',
+            ),
+        )
+        for payload, field, code in cases:
+            with self.subTest(field=field, code=code):
+                response = self.client.put(
+                    f'/openfarmplanner/api/crops/{crop.id}/', payload, **args,
+                )
+                self.assertEqual(response.status_code, 400)
+                body = response.json()
+                self.assertEqual(body['code'], 'validation_error')
+                self.assertEqual(body['field_errors'], {field: [{'code': code}]})
+                self.assertEqual(response['X-Save-Validation'], f'crop_update {field}:{code}')
         self.assertFalse(mail.outbox)
 
     def test_api_report_failure_keeps_the_rejection_response(self) -> None:

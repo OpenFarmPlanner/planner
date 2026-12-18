@@ -13,6 +13,15 @@ vi.mock('../i18n', async () => {
     'form.cropNameConflict': crops.form.cropNameConflict,
     'suppliers:duplicateName': suppliers.duplicateName,
     'common:errors.generic': 'Please try again.',
+    'crops:form.seedRateDirectValue': crops.form.seedRateDirectValue,
+    'crops:form.seedRateDirectUnit': crops.form.seedRateDirectUnit,
+    'crops:form.seedRatePreCultivationValue': crops.form.seedRatePreCultivationValue,
+    'crops:form.seedRatePreCultivationUnit': crops.form.seedRatePreCultivationUnit,
+    'crops:form.seedRateUnitRequired': crops.form.seedRateUnitRequired,
+    'crops:form.seedRateValueRequired': crops.form.seedRateValueRequired,
+    'crops:form.seedRateUnitUnsupported': crops.form.seedRateUnitUnsupported,
+    'crops:form.seedRateValueWholeNumberRequired': crops.form.seedRateValueWholeNumberRequired,
+    'crops:form.seedRateValueBelowMinimum': crops.form.seedRateValueBelowMinimum,
   };
   return {
     useTranslation: () => ({
@@ -181,7 +190,15 @@ vi.mock('../crops/sections/TimingSection', async (importOriginal) => {
 vi.mock('../crops/sections/GerminationSection', () => ({ GerminationSection: () => null }));
 vi.mock('../crops/sections/HarvestSection', () => ({ HarvestSection: () => null }));
 vi.mock('../crops/sections/SeedingSection', () => ({
-  SeedingSection: ({ formData, onChange }: { formData: Partial<Crop>; onChange: <K extends keyof Crop>(name: K, value: Crop[K]) => void }) => (
+  SeedingSection: ({
+    formData,
+    errors,
+    onChange,
+  }: {
+    formData: Partial<Crop>;
+    errors: Record<string, string>;
+    onChange: <K extends keyof Crop>(name: K, value: Crop[K]) => void;
+  }) => (
     <div>
       <input
         aria-label="thousand-kernel-input"
@@ -196,6 +213,20 @@ vi.mock('../crops/sections/SeedingSection', () => ({
           event.target.value === '' ? null : Number(event.target.value),
         )}
       />
+      {errors.seed_rate_pre_cultivation_value ? (
+        <span data-testid="error-seed_rate_pre_cultivation_value">{errors.seed_rate_pre_cultivation_value}</span>
+      ) : null}
+      <input
+        aria-label="seed-rate-pre-cultivation-unit-input"
+        value={formData.seed_rate_pre_cultivation_unit ?? ''}
+        onChange={(event) => onChange(
+          'seed_rate_pre_cultivation_unit',
+          (event.target.value || null) as Crop['seed_rate_pre_cultivation_unit'],
+        )}
+      />
+      {errors.seed_rate_pre_cultivation_unit ? (
+        <span data-testid="error-seed_rate_pre_cultivation_unit">{errors.seed_rate_pre_cultivation_unit}</span>
+      ) : null}
       <input
         aria-label="seed-rate-direct-value-input"
         value={formData.seed_rate_direct_value ?? ''}
@@ -204,6 +235,20 @@ vi.mock('../crops/sections/SeedingSection', () => ({
           event.target.value === '' ? null : Number(event.target.value),
         )}
       />
+      {errors.seed_rate_direct_value ? (
+        <span data-testid="error-seed_rate_direct_value">{errors.seed_rate_direct_value}</span>
+      ) : null}
+      <input
+        aria-label="seed-rate-direct-unit-input"
+        value={formData.seed_rate_direct_unit ?? ''}
+        onChange={(event) => onChange(
+          'seed_rate_direct_unit',
+          (event.target.value || null) as Crop['seed_rate_direct_unit'],
+        )}
+      />
+      {errors.seed_rate_direct_unit ? (
+        <span data-testid="error-seed_rate_direct_unit">{errors.seed_rate_direct_unit}</span>
+      ) : null}
     </div>
   ),
 }));
@@ -2313,5 +2358,53 @@ describe('CropForm', () => {
       seed_rate_pre_cultivation_value: null,
       seed_rate_pre_cultivation_unit: null,
     }), undefined));
+  });
+
+  it('shows a localized field error at the affected seed-rate field instead of the generic error and clears it on edit', async () => {
+    const send = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 204 }));
+    try {
+      const onSave = vi.fn().mockRejectedValueOnce({
+        isAxiosError: true,
+        response: {
+          status: 400,
+          data: {
+            seed_rate_pre_cultivation_unit: ['Pre-cultivation seed rate unit is required when pre-cultivation value is set.'],
+            code: 'validation_error',
+            field_errors: {
+              seed_rate_pre_cultivation_unit: [{ code: 'seed_rate_unit_required' }],
+            },
+          },
+          headers: { 'x-save-validation': 'crop_update seed_rate_pre_cultivation_unit:seed_rate_unit_required' },
+        },
+      });
+      const crop: Crop = {
+        ...CROP_A,
+        cultivation_types: ['pre_cultivation'],
+        seed_rate_pre_cultivation_value: 1,
+        seed_rate_pre_cultivation_unit: 'g_per_m2',
+      };
+
+      render(<CropForm crop={crop} onSave={onSave} onCancel={() => {}} />);
+      fireEvent.change(screen.getByLabelText('seed-rate-pre-cultivation-value-input'), {
+        target: { value: '2' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'form.save' }));
+
+      expect(await screen.findByTestId('error-seed_rate_pre_cultivation_unit')).toHaveTextContent(
+        'Wenn eine Menge angegeben wird, muss auch eine Einheit gewählt werden.',
+      );
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        'Pflanzung: Einheit: Wenn eine Menge angegeben wird, muss auch eine Einheit gewählt werden.',
+      );
+      expect(screen.queryByText('Please try again.')).not.toBeInTheDocument();
+      expect(send).not.toHaveBeenCalled();
+
+      fireEvent.change(screen.getByLabelText('seed-rate-pre-cultivation-unit-input'), {
+        target: { value: 'seeds_per_plant' },
+      });
+      await waitFor(() => expect(screen.queryByTestId('error-seed_rate_pre_cultivation_unit')).not.toBeInTheDocument());
+    } finally {
+      send.mockRestore();
+    }
   });
 });

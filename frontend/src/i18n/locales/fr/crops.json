@@ -331,6 +331,8 @@
     "seedRateUnitRequired": "Si une quantité est indiquée, une unité doit également être choisie.",
     "seedRateValueRequired": "La quantité doit être supérieure à 0.",
     "seedRateValueWholeNumberRequired": "Pour cette unité, la quantité doit être un nombre entier.",
+    "seedRateUnitUnsupported": "Cette unité n'est pas prise en charge.",
+    "seedRateValueBelowMinimum": "La quantité est inférieure au minimum pour cette unité.",
     "thousandKernelWeightLabel": "Poids de mille grains (g)",
     "seedPackagesLabel": "Conditionnements chez le fournisseur",
     "thousandKernelWeightHelp": "Permet de convertir un nombre de graines en poids et inversement.",

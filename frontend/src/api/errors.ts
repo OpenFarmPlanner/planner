@@ -224,6 +224,12 @@ const canonicalFields: Record<string, string> = {
   supplier_product_name: 'crops:form.supplierProductNameLabel',
   supplier_product_url: 'crops:form.supplierProductUrl',
   source_url: 'crops:form.supplierSourceUrl',
+  seed_rate_value: 'crops:form.seedRateValue',
+  seed_rate_unit: 'crops:form.seedRateUnit',
+  seed_rate_direct_value: 'crops:form.seedRateDirectValue',
+  seed_rate_direct_unit: 'crops:form.seedRateDirectUnit',
+  seed_rate_pre_cultivation_value: 'crops:form.seedRatePreCultivationValue',
+  seed_rate_pre_cultivation_unit: 'crops:form.seedRatePreCultivationUnit',
 };
 const structuredValidationKeys: Record<string, string> = {
   required: 'common:validation.required', null: 'common:validation.required', blank: 'common:validation.required',
@@ -233,6 +239,12 @@ const structuredValidationKeys: Record<string, string> = {
   max_digits: 'common:validation.numberTooLarge', max_whole_digits: 'common:validation.numberTooLarge',
   max_decimal_places: 'common:validation.maxDecimalPlaces',
   does_not_exist: 'common:validation.relatedMissing', project_mismatch: 'common:validation.notInProject',
+  // Crop seed-rate writes (`farm/crops/serializers/crops.py`, `seed_rates.py`, #2799).
+  seed_rate_unit_required: 'crops:form.seedRateUnitRequired',
+  seed_rate_value_positive: 'crops:form.seedRateValueRequired',
+  seed_rate_unit_unsupported: 'crops:form.seedRateUnitUnsupported',
+  seed_rate_whole_number_required: 'crops:form.seedRateValueWholeNumberRequired',
+  seed_rate_below_unit_minimum: 'crops:form.seedRateValueBelowMinimum',
   // Planting-plan writes (`farm/planning/serializers.py`, #2471).
   perennial_planting_date_required: 'plantingPlans:validation.perennialPlantingDateRequired',
   planning_type_origin_season_required: 'plantingPlans:validation.planningTypeOriginSeasonRequired',
@@ -253,6 +265,7 @@ const structuredValidationKeys: Record<string, string> = {
 };
 /** Codes whose message already names what is wrong, so no field label is prefixed. */
 const standaloneCodes: Record<string, string> = {
+  crop_variety_conflict: 'crops:form.duplicateNameVariety',
   planting_date_outside_season: 'plantingPlans:validation.plantingDateOutsideSeason',
   crop_or_bed_required: 'plantingPlans:validation.cropOrBedRequired',
   individual_planting_date_required: 'plantingPlans:validation.plantingDateRequired',

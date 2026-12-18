@@ -1,4 +1,4 @@
-import { Box, Typography, FormControl, InputLabel, MenuItem } from '@mui/material';
+import { Box, Typography, FormControl, FormHelperText, InputLabel, MenuItem } from '@mui/material';
 import type { Crop, SeedRateUnit, SeedRateUnitConstraints } from '../../api/types';
 import type { TFunction } from 'i18next';
 import { formGridFieldSx, formGridSx } from './styles.tsx';
@@ -85,11 +85,13 @@ function SeedRateBlock({
         />
 
         <FormControl data-demand-field={unitField} sx={mergeVarietyFieldSx(formGridFieldSx, rateHighlightSx)} error={Boolean(errors[unitField])}>
-          <InputLabel shrink>{t('form.seedUnitLabel')}</InputLabel>
+          <InputLabel id={`crop-${unitField}-label`} shrink>{t('form.seedUnitLabel')}</InputLabel>
           <Select
             fullWidth
+            labelId={`crop-${unitField}-label`}
             value={toSeedRateUnitSelectValue(formData[unitField])}
             label={t('form.seedUnitLabel')}
+            aria-describedby={errors[unitField] ? `crop-${unitField}-error` : undefined}
             onChange={(e) => onChange(unitField, (e.target.value || null) as Crop[typeof unitField])}
             renderValue={(selected) => {
               if (!selected) {
@@ -108,9 +110,9 @@ function SeedRateBlock({
               <MenuItem key={option.value} value={option.value}>{t(option.labelKey)}</MenuItem>
             ))}
           </Select>
-          {errors[unitField] && (
-            <Typography variant="caption" color="error">{errors[unitField]}</Typography>
-          )}
+          {errors[unitField] ? (
+            <FormHelperText id={`crop-${unitField}-error`} error>{errors[unitField]}</FormHelperText>
+          ) : null}
         </FormControl>
 
         {showSeedSafetyMargin && (

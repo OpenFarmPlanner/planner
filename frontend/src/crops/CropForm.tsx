@@ -266,6 +266,20 @@ interface LibraryLinkConflict {
 
 const DUPLICATE_CHECK_DEBOUNCE_MS = 400;
 
+const RELATED_SERVER_ERROR_FIELDS: Partial<Record<keyof Crop, readonly string[]>> = {
+  seed_rate_direct_value: ['seed_rate_direct_value', 'seed_rate_direct_unit'],
+  seed_rate_direct_unit: ['seed_rate_direct_value', 'seed_rate_direct_unit'],
+  seed_rate_pre_cultivation_value: ['seed_rate_pre_cultivation_value', 'seed_rate_pre_cultivation_unit'],
+  seed_rate_pre_cultivation_unit: ['seed_rate_pre_cultivation_value', 'seed_rate_pre_cultivation_unit'],
+  cultivation_types: [
+    'cultivation_types',
+    'seed_rate_direct_value',
+    'seed_rate_direct_unit',
+    'seed_rate_pre_cultivation_value',
+    'seed_rate_pre_cultivation_unit',
+  ],
+};
+
 // The species-level ("no variety") entry a Kultur links to.
 const findGeneralLibraryEntry = (entries: PublicCrop[]): PublicCrop | undefined => entries.find((item) => (
   !(item.variety || '').trim() && !isLikelyTestPublicCropEntry(item)
@@ -473,6 +487,7 @@ export function CropForm({
     ? crop.library_pinnable_fields ?? []
     : [];
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [serverFieldErrors, setServerFieldErrors] = useState<Record<string, string>>({});
   const [invalidRotationBreakText, setInvalidRotationBreakText] = useState<string | null>(null);
   const [duplicateErrorKey, setDuplicateErrorKey] = useState<string>('');
   const [isDuplicateChecking, setIsDuplicateChecking] = useState(false);
@@ -583,6 +598,7 @@ export function CropForm({
     setFirstVarietyPublicCrop(null);
     pendingSpeciesPrefillRef.current = null;
     setErrors({});
+    setServerFieldErrors({});
     setInvalidRotationBreakText(null);
     setDuplicateErrorKey('');
     setIsDuplicateChecking(false);
@@ -785,6 +801,13 @@ export function CropForm({
       setIsDirty(true);
       setUserInteracted(true);
       setSaveError('');
+      setServerFieldErrors((prevErrors) => {
+        const keysToClear = RELATED_SERVER_ERROR_FIELDS[name] ?? [String(name)];
+        if (!keysToClear.some((key) => key in prevErrors)) return prevErrors;
+        const nextErrors = { ...prevErrors };
+        for (const key of keysToClear) delete nextErrors[key];
+        return nextErrors;
+      });
       if (name === 'name' || name === 'variety') {
         setDuplicateErrorKey('');
       }
@@ -862,6 +885,7 @@ export function CropForm({
       setIsDirty(true);
       setUserInteracted(true);
       setSaveError('');
+      setServerFieldErrors({});
       setDuplicateErrorKey('');
       validateAndSet(updated);
       return updated;
@@ -884,6 +908,7 @@ export function CropForm({
         setIsDirty(true);
         setUserInteracted(true);
         setSaveError('');
+        setServerFieldErrors({});
         validateAndSet(updated);
         return updated;
       });
@@ -901,6 +926,7 @@ export function CropForm({
       setIsDirty(true);
       setUserInteracted(true);
       setSaveError('');
+      setServerFieldErrors({});
       validateAndSet(updated);
       return updated;
     });
@@ -1208,6 +1234,7 @@ export function CropForm({
     if (!showSupplierDataSection && (duplicateErrorKey || isDuplicateChecking)) return;
     isSavingRef.current = true;
     setIsSaving(true);
+    setServerFieldErrors({});
     try {
       // The form shows the variety's inherited crop values — prefilled from the
       // crop when adding one (see Crops.tsx `handleAddVariety`), resolved by
@@ -1243,6 +1270,7 @@ export function CropForm({
       if (showSupplierDataSection) {
         await onSave({ ...crop, ...formData } as Crop, undefined);
         setSaveError('');
+        setServerFieldErrors({});
         setIsDirty(false);
         setHasSubmitted(false);
         return;
@@ -1254,13 +1282,22 @@ export function CropForm({
         }) }
         : dataToSave);
       setSaveError('');
+      setServerFieldErrors({});
       setIsDirty(false);
       setHasSubmitted(false);
     } catch (error) {
-      setSaveError(
-        describeLibraryPinError(extractApiErrorCode(error), t)
-          ?? extractApiErrorMessage(error, t, t('messages.updateError'), 'crop_save'),
-      );
+      const libraryPinError = describeLibraryPinError(extractApiErrorCode(error), t);
+      if (libraryPinError) {
+        setServerFieldErrors({});
+        setSaveError(libraryPinError);
+      } else {
+        let resolvedFields: Record<string, string> = {};
+        const message = extractApiErrorMessage(error, t, t('messages.updateError'), 'crop_save', (fields) => {
+          resolvedFields = fields;
+        });
+        setServerFieldErrors(resolvedFields);
+        setSaveError(message);
+      }
       if (showSupplierDataSection) {
         supplierEntries.reveal(supplierEntryIndexesForSaveError(error, formData.supplier_data ?? []));
       }
@@ -1271,10 +1308,14 @@ export function CropForm({
   };
 
   const supplierRows = formData.supplier_data ?? [];
+  const mergedErrors = useMemo(
+    () => ({ ...serverFieldErrors, ...errors }),
+    [serverFieldErrors, errors],
+  );
   const duplicateErrorField = duplicateErrorKey === 'form.cropNameConflict' ? 'name' : 'variety';
   const formErrors = duplicateErrorKey
-    ? { ...errors, [duplicateErrorField]: errors[duplicateErrorField] || t(duplicateErrorKey) }
-    : errors;
+    ? { ...mergedErrors, [duplicateErrorField]: mergedErrors[duplicateErrorField] || t(duplicateErrorKey) }
+    : mergedErrors;
   const displayErrors = hasInvalidRotationBreak
     ? { ...formErrors, rotation_break_years: t('form.rotationBreakYearsError') }
     : formErrors;
@@ -1407,7 +1448,7 @@ export function CropForm({
   // What every field section needs: values, errors, the variety highlight and library pins.
   const sectionProps = {
     formData,
-    errors,
+    errors: mergedErrors,
     onChange: handleChange,
     t,
     getFieldHighlightSx,
@@ -1659,7 +1700,7 @@ export function CropForm({
             {isProjectForm ? (
               <TimingWindowsSection
                 windows={formData.timing_windows ?? []}
-                errors={errors}
+                errors={mergedErrors}
                 onChange={(windows) => handleChange('timing_windows', windows)}
                 t={t}
                 isPerennial={isPerennial}
@@ -1690,7 +1731,7 @@ export function CropForm({
               inheritedValue={isSpeciesLinkedVariety ? selectedSpeciesCrop?.plant_health : undefined}
               sx={mergeVarietyFieldSx({}, getFieldHighlightSx('plant_health'), getFieldPinProps('plant_health')?.fieldSx)}
               pinButton={getFieldPinProps('plant_health')?.button}
-              error={errors.plant_health}
+              error={mergedErrors.plant_health}
             />} />
             {isProjectForm
               ? crop ? <CropCompanionsSection crop={crop} crops={(crops ?? []) as Crop[]} onEdit={isSaving ? undefined : onEditCompanions} /> : null
@@ -1698,7 +1739,7 @@ export function CropForm({
             {isProjectForm ? (
               <ColorSection
                 formData={formData}
-                errors={errors}
+                errors={mergedErrors}
                 onChange={handleChange}
                 t={t}
                 defaultColor={DEFAULT_DISPLAY_COLOR}
@@ -1708,7 +1749,7 @@ export function CropForm({
               />
             ) : null}
             {isProjectForm ? (
-              <NotesSection formData={formData} onChange={handleChange} t={t} errors={errors} getFieldPinProps={getFieldPinProps} />
+              <NotesSection formData={formData} onChange={handleChange} t={t} errors={mergedErrors} getFieldPinProps={getFieldPinProps} />
             ) : null}
             {extraSections}
             </>}

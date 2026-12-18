@@ -294,6 +294,7 @@ class CropViewSet(
     )
     serializer_class = CropSerializer
     save_resource = 'crop'
+    include_field_errors = True
 
     # Actions reachable with a project-bound API token (see
     # farm/agent_api/permissions.py). `destroy` and `undelete` additionally
