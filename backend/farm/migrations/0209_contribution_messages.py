@@ -8,7 +8,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ("farm", "0207_backfill_planning_type"),
+        ("farm", "0208_mcp_oauth_client_metadata_document"),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
 
