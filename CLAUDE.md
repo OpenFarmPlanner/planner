@@ -68,7 +68,8 @@ commissioned queue execution, implementing them or adding them to #1058
 requires explicit owner instruction; during commissioned #1058 queue execution
 (owner decision 2026-12-14), the coordinator is authorized to fix reproducible
 pre-existing defects and `main` CI/build/release-E2E blockers in a separate
-narrowly scoped PR through the normal review and full-release-E2E gates when no
+narrowly scoped PR through the normal review gates (plus the full release E2E for
+risky paths) when no
 product, design or security-policy decision is needed (see
 [`docs/work-execution-queue.md`](docs/work-execution-queue.md#automatic-maintenance-during-commissioned-queue-execution)).
 If GitHub writes are unavailable, preserve the reproduction details in the
@@ -119,6 +120,12 @@ then the skill that applies it.
   and the asserted number must stay constant when the row count grows — if it
   grows per row, fix the queryset with `select_related`/`prefetch_related`
   instead of raising the expected number.
+- A PR that changes UI behaviour updates and runs the affected existing
+  Playwright specs, even when they are not part of the PR smoke journeys; the
+  full release E2E is required before merge only for the
+  [risky PRs](docs/testing-and-ci.md#risky-prs-that-still-need-a-full-release-e2e-before-merge)
+  (Graphic, the planting-plan table, shared E2E or build infrastructure,
+  frontend dependency updates).
 - Prefer extending existing test files before creating new test structures.
 - A data-migration test goes in its own `test_migrations_<name>.py` file and
   is deleted once its migration runs in production; a scheduled workflow opens
@@ -141,9 +148,13 @@ then the skill that applies it.
 
 - Application PRs run the reviewed real-Django smoke journeys in
   `scripts/ci/pr-smoke/` under the three existing required E2E contexts.
-  Full production-build Chromium regression runs nightly and manually at each
-  release tag. Production preflight requires the exact commit's passing manual
-  run. See [testing and CI](docs/testing-and-ci.md#required-pr-smoke-journeys).
+  Full production-build Chromium regression runs on `main` on a schedule
+  (skipped for a commit that already passed), before the merge of the risky PRs
+  listed in [testing and CI](docs/testing-and-ci.md#risky-prs-that-still-need-a-full-release-e2e-before-merge),
+  and manually at each release tag. It is not a condition for every merge;
+  a failed scheduled run on `main` is fixed or reverted before new merges and no
+  release is made from that state. Production preflight requires the exact
+  commit's passing manual run. See [testing and CI](docs/testing-and-ci.md#required-pr-smoke-journeys).
 - CI uses functional assertions and deterministic responsive/layout checks;
   screenshot pixel comparisons and rebaseline approval are not merge gates.
 - Preserve screenshots and traces on failure for debugging.

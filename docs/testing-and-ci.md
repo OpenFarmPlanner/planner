@@ -694,14 +694,87 @@ node ../scripts/ci/verify_pr_smoke.cjs 1
 
 ## Full release and nightly browser regressions
 
-`.github/workflows/release-e2e.yml` runs nightly at 02:17 UTC on main and on
-manual dispatch at a selected ref. Each shard checks out the immutable event SHA,
+The full production-build Chromium suite is not a condition for every merge
+(owner decision 2026-12-18, #2768). Application PRs keep the required
+[PR smoke journeys](#required-pr-smoke-journeys) and the affected existing specs;
+the full suite runs on `main` on a schedule, before the merge of the risky PRs
+listed [below](#risky-prs-that-still-need-a-full-release-e2e-before-merge), and
+on the exact release commit before every production deploy.
+
+`.github/workflows/release-e2e.yml` runs on `main` three times a day (02:17,
+09:47 and 16:47 UTC; GitHub may start a scheduled run late, so a late run is a
+diagnosis, not release evidence) and on manual dispatch at a selected ref. A
+cheap first job, **Decide whether this run is needed**
+(`scripts/ci/release_e2e_gate.py`, read-only `actions: read`), skips a
+scheduled run when the commit already has a successful full run: it looks up
+the runs of this workflow for the exact head SHA of `main` and accepts only a
+completed, successful run of this repository whose **Full release E2E result**
+job passed its checkout-receipt step. A scheduled run that skipped its shards
+has that step skipped and therefore never counts. A manual dispatch always runs.
+The job fails closed: outside `main`, with an unvalidated SHA, or when the API
+cannot be read or parsed, the suite runs. The shard and aggregate job names are
+unchanged. The gate job is part of the reviewed workflow contract in ops
+(`deploy/lib/release_tests_contract.json`), which keeps requiring the
+manually dispatched, passing full run on the exact release commit; scheduled runs
+are never production evidence.
+
+Do not add other jobs (for example the nightly backend jobs of #2768) to this
+workflow. The ops gate rejects any job it does not know, and a dispatch on a PR
+branch must start only the browser suite. Put them in `ci.yml` behind the
+`schedule` event instead.
+
+A failed scheduled run on `main` is handled before anything else: fix or revert
+before new merges, and no release is made from that state. A later green run on
+the same or a newer commit lifts the block. Re-run a suspected flake only with a
+reason you can name (see the CI re-run rule in `CLAUDE.md`); do not re-run until
+it passes.
+
+Each shard checks out the immutable event SHA,
 verifies HEAD, builds the frontend and starts isolated local servers through
 the standard production-build Playwright configuration. The duration-balanced
 partitions cover both Chromium projects. Full verification checks discovery
 against the spec inventory and compares the completed tests with the discovered
 IDs and projects. Each test must pass once. Missing tests, skips, focused tests
 and empty partitions fail the run.
+
+### Risky PRs that still need a full release E2E before merge
+
+This is the only list. The coordinator does not guess: a PR that changes one of
+these paths is not merged until **Full release E2E result** passed for its exact
+current head (dispatch `release-e2e.yml` on the PR branch; the run starts only the
+browser suite). Any change that lands on the PR afterwards needs a fresh run.
+
+| Area | Paths (any change) |
+| --- | --- |
+| Graphic (fields and beds canvas, individual plants) | `frontend/src/pages/Graphical*.tsx`, `frontend/src/pages/graphical*.ts`, `frontend/src/pages/useGraphic*.ts`, `frontend/src/pages/useCommittedGraphicUndo.ts`, `frontend/src/pages/trackGraphicalMouseBox.ts`, `frontend/src/pages/individualPlant*.ts`, `frontend/src/pages/useIndividualPlants.ts`, `frontend/src/pages/Individual*.tsx`, `frontend/src/utils/graphic*.ts`, `frontend/src/pages/FieldsBedsPage.tsx` |
+| Planting-plan table | `frontend/src/pages/PlantingPlans*.tsx`, `frontend/src/pages/usePlantingPlan*.ts`, `frontend/src/pages/plantingPlan*.ts`, `frontend/src/planting-plans/**`, `frontend/src/components/planting-plans/**`, `frontend/src/components/data-grid/**` (the grid the table is built on) |
+| Shared E2E or build infrastructure | `frontend/e2e/utils.ts`, `frontend/e2e/planning-navigation.ts`, `frontend/e2e/graphic-planting-helpers.ts`, `frontend/playwright*.ts`, `frontend/vite.config.ts`, `frontend/tsconfig*.json`, `frontend/build/**`, `frontend/index.html`, `scripts/ci/run_e2e_shard.cjs`, `scripts/ci/playwright_timings.cjs`, `scripts/ci/install-playwright-chrome.sh`, `scripts/ci/e2e_timings.json`, `scripts/ci/pr-smoke/**`, `.github/workflows/e2e.yml`, `.github/workflows/release-e2e.yml`, `backend/farm/e2e_urls.py`, `backend/farm/e2e_views.py`, `backend/accounts/e2e_whats_new.py` |
+| Frontend dependency updates | `frontend/package.json`, `frontend/package-lock.json` (including Dependabot PRs and `npm`/Actions bumps that change the browser toolchain) |
+
+A PR that touches none of these keeps the normal gate set: required checks, the
+PR smoke journeys and reviews. The same applies to maintenance PRs (flake and
+build repairs) unless they change a path above; a repair that changes a spec
+still runs that spec, with the flake's reproduction evidence, and the next
+scheduled run on `main` is its full verification. When unsure whether a change
+belongs in a row, treat it as risky and dispatch the full run; the cost of an
+extra run is lower than a defect that only the full suite finds.
+
+Standing rules for every other PR:
+
+- A PR that changes UI behaviour updates and runs the affected existing specs
+  (`npm run test:e2e -- <specs>`), even when they are not part of the smoke
+  journeys, and records them in its description.
+- Accepted trade-off: a defect that only the full suite finds can reach `main`
+  and is noticed hours later by the next scheduled run, but before production,
+  because the release commit needs its own passing full run.
+
+Estimated saving (from the #2768 measurement, not yet re-measured): the full
+suite was about 40 % of the roughly 475 runner minutes an application PR used,
+1.6 runs per PR at 33 to 44 minutes of waiting each, so roughly 120 runner
+minutes per run and 190 per PR. Now an ordinary PR spends none of it, and the
+scheduled runs cost at most three runs (about 360 runner minutes) per day
+however many PRs merge. Compare real runs after the first week and replace
+this estimate with the measured numbers.
 
 The four full release jobs each allow 45 minutes for setup, production build,
 tests and artifact upload. Each shard retains timings, failure screenshots and
@@ -1073,7 +1146,7 @@ they are not a general detector of arbitrary visual overlaps.
 
 `.github/workflows/e2e-cross-browser.yml` runs all six projects on pull
 requests to `main`, via `run-in-docker.sh`. The full Chromium functional and responsive
-suite runs nightly and at release, alongside the required Chromium PR smoke journeys. Existing check names and branch
+suite runs on `main` on a schedule and at release, alongside the required Chromium PR smoke journeys. Existing check names and branch
 protection are unchanged. Both configs retain screenshots and traces on
 failure; failing jobs upload `playwright-report/` and `test-results/` as
 `playwright-cross-browser-<project>` or `playwright-report-shard-N`.
