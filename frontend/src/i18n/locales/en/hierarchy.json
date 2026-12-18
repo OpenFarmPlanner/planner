@@ -45,7 +45,10 @@
     "seeds": "seeds",
     "quantityOverride": "Manual quantity {{quantity}}",
     "previewChanged": "The parcel rotation preview changed. Check it again before copying.",
-    "unavailableBed": "The bed {{bed}} is not available in the target season."
+    "unavailableBed": "The bed {{bed}} is not available in the target season.",
+    "nameRequired": "Enter a group name.",
+    "parcelRequired": "Add at least one parcel.",
+    "noAvailableParcels": "No available parcels for this rotation group."
   },
   "title": "Fields & Beds",
   "addField": "Field",
@@ -151,7 +154,8 @@
       "title": "Add another location",
       "description": "Locations help you manage areas at different places separately. For a project with only one place, you don't need to set up anything else.",
       "nameLabel": "Location name",
-      "submit": "Create location"
+      "submit": "Create location",
+      "nameRequired": "Enter a location name."
     },
     "unsavedRow": {
       "title": "Row not saved",
@@ -219,7 +223,11 @@
       "submitCount_one": "Add {{count}} bed",
       "submitCount_other": "Add {{count}} beds",
       "created_one": "{{count}} bed added.",
-      "created_other": "{{count}} beds added."
+      "created_other": "{{count}} beds added.",
+      "lengthRequired": "Enter a length.",
+      "widthRequired": "Enter a width.",
+      "countRequired": "Enter the number of beds.",
+      "firstNameRequired": "Enter a name for the first bed."
     },
     "duplicateField": {
       "title": "Duplicate field",
@@ -238,12 +246,12 @@
       "bedNamesConflict_other": "After replacing, several beds would share one of these names: {{names}}",
       "invalidBedNames_one": "After replacing, this bed name would be empty or too long: {{names}}",
       "invalidBedNames_other": "After replacing, these bed names would be empty or too long: {{names}}",
-      "bedNamesBlocked": "The replacement results in empty or duplicate bed names.",
       "submit": "Duplicate",
       "saveError": "The field could not be duplicated. Nothing was saved.",
       "created": "Field “{{name}}” added",
       "createdWithBeds_one": "Field “{{name}}” added with {{count}} bed",
-      "createdWithBeds_other": "Field “{{name}}” added with {{count}} beds"
+      "createdWithBeds_other": "Field “{{name}}” added with {{count}} beds",
+      "nameRequired": "Enter a name for the new field."
     },
     "duplicateBed": {
       "created": "Bed “{{name}}” added"

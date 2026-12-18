@@ -3,7 +3,7 @@
  * snackbar/confirmation components in this folder: those give feedback *to*
  * the user, this one collects feedback *from* them.
  */
-import { useEffect, useId, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import {
   Alert,
   Box,
@@ -32,6 +32,7 @@ import MoreHorizIcon from '@mui/icons-material/MoreHoriz';
 import type { SvgIconComponent } from '@mui/icons-material';
 import { feedbackAPI, type FeedbackCategory } from '../../api/api';
 import { GITHUB_DISCUSSIONS_URL } from '../../utils/discussionsUrl';
+import { focusFirstInvalidField } from '../../utils/formValidation';
 import { useTranslation } from '../../i18n';
 import { DisabledActionTooltip } from '../DisabledActionTooltip';
 
@@ -66,11 +67,21 @@ export function FeedbackDialog({ open, projectName, route, userEmail, onClose }:
   const { t } = useTranslation('feedback');
   const [category, setCategory] = useState<FeedbackCategory | ''>('');
   const [message, setMessage] = useState('');
+  const [messageError, setMessageError] = useState(false);
   const [contactConsent, setContactConsent] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [error, setError] = useState('');
   const [isSent, setIsSent] = useState(false);
+  const [invalidFocusSeq, setInvalidFocusSeq] = useState(0);
+  const isSendingRef = useRef(false);
+  const messageFieldRef = useRef<HTMLDivElement | null>(null);
+  const messageInputRef = useRef<HTMLTextAreaElement | null>(null);
   const titleId = useId();
+
+  useEffect(() => {
+    if (invalidFocusSeq === 0) return;
+    focusFirstInvalidField([{ focusTarget: messageInputRef.current, scrollTarget: messageFieldRef.current }]);
+  }, [invalidFocusSeq]);
 
   useEffect(() => {
     if (!open) {
@@ -78,24 +89,32 @@ export function FeedbackDialog({ open, projectName, route, userEmail, onClose }:
     }
     setCategory('');
     setMessage('');
+    setMessageError(false);
     setContactConsent(false);
     setIsSending(false);
+    isSendingRef.current = false;
     setError('');
     setIsSent(false);
+    setInvalidFocusSeq(0);
   }, [open]);
 
-  const canSubmit = message.trim().length > 0 && !isSending;
-
   const submitFeedback = async (): Promise<void> => {
-    if (!canSubmit) {
+    if (isSendingRef.current) {
+      return;
+    }
+    const trimmedMessage = message.trim();
+    if (!trimmedMessage) {
+      setMessageError(true);
+      setInvalidFocusSeq((seq) => seq + 1);
       return;
     }
     try {
+      isSendingRef.current = true;
       setIsSending(true);
       setError('');
       await feedbackAPI.submit({
         category,
-        message: message.trim(),
+        message: trimmedMessage,
         project_name: projectName,
         route,
         browser_info: describeBrowser(),
@@ -106,6 +125,7 @@ export function FeedbackDialog({ open, projectName, route, userEmail, onClose }:
       console.error('Error sending feedback', submitError);
       setError(t('dialog.error'));
     } finally {
+      isSendingRef.current = false;
       setIsSending(false);
     }
   };
@@ -116,7 +136,7 @@ export function FeedbackDialog({ open, projectName, route, userEmail, onClose }:
   };
 
   const handleClose = (): void => {
-    if (!isSending) {
+    if (!isSendingRef.current) {
       onClose();
     }
   };
@@ -132,7 +152,7 @@ export function FeedbackDialog({ open, projectName, route, userEmail, onClose }:
           </Stack>
         </DialogContent>
         <DialogActions>
-          <Button variant="contained" onClick={onClose}>{t('success.close')}</Button>
+          <Button type="button" variant="contained" onClick={onClose}>{t('success.close')}</Button>
         </DialogActions>
       </Dialog>
     );
@@ -140,7 +160,7 @@ export function FeedbackDialog({ open, projectName, route, userEmail, onClose }:
 
   return (
     <Dialog open={open} onClose={handleClose} fullWidth maxWidth="sm" aria-labelledby={titleId}>
-      <Box component="form" onSubmit={handleSubmit}>
+      <Box component="form" noValidate onSubmit={handleSubmit}>
         <DialogTitle id={titleId} sx={{ pb: 0.5 }}>{t('dialog.title')}</DialogTitle>
         <DialogContent>
           <Stack spacing={0.5} sx={{ mb: 1.5, p: 1.25, border: 1, borderColor: 'divider', borderRadius: 1 }}>
@@ -196,6 +216,8 @@ export function FeedbackDialog({ open, projectName, route, userEmail, onClose }:
           </Stack>
 
           <TextField
+            ref={messageFieldRef}
+            inputRef={messageInputRef}
             fullWidth
             required
             multiline
@@ -204,7 +226,15 @@ export function FeedbackDialog({ open, projectName, route, userEmail, onClose }:
             placeholder={t('dialog.messagePlaceholder')}
             value={message}
             disabled={isSending}
-            onChange={(event) => setMessage(event.target.value)}
+            error={messageError}
+            helperText={messageError ? t('dialog.messageRequired') : undefined}
+            onChange={(event) => {
+              const value = event.target.value;
+              setMessage(value);
+              if (messageError && value.trim() !== '') {
+                setMessageError(false);
+              }
+            }}
           />
 
           <Box
@@ -257,11 +287,11 @@ export function FeedbackDialog({ open, projectName, route, userEmail, onClose }:
           <DisabledActionTooltip title={isSending ? t('common:disabledReasons.busy') : ''}>
             <Button type="button" onClick={handleClose} disabled={isSending}>{t('dialog.cancel')}</Button>
           </DisabledActionTooltip>
-          <DisabledActionTooltip title={isSending ? t('common:disabledReasons.busy') : message.trim().length === 0 ? t('dialog.messageRequiredTooltip') : ''}>
+          <DisabledActionTooltip title={isSending ? t('common:disabledReasons.busy') : ''}>
             <Button
               type="submit"
               variant="contained"
-              disabled={!canSubmit}
+              disabled={isSending}
               startIcon={isSending ? <CircularProgress size={16} color="inherit" /> : undefined}
             >
               {t('dialog.submit')}

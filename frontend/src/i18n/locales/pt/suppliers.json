@@ -47,5 +47,6 @@
   "emptyState": {
     "title": "Ainda não existem fornecedores",
     "description": "Os fornecedores ajudam no planeamento das necessidades de sementes e na comparação de embalagens. Também é possível começar sem fornecedores."
-  }
+  },
+  "nameRequired": "Introduza um nome."
 }

@@ -312,15 +312,27 @@ describe('FieldsBedsPage', () => {
       addLocationAction?.onClick?.();
     });
     expect(screen.getByRole('dialog', { name: 'Weiteren Standort hinzufügen' })).toBeInTheDocument();
+    const nameInput = screen.getByRole('textbox', { name: 'Name des Standorts' });
     const addLocationButton = screen.getByRole('button', { name: 'Standort anlegen' });
-    expect(addLocationButton).toBeDisabled();
-    await user.hover(addLocationButton.parentElement as HTMLElement);
-    expect(await screen.findByRole('tooltip')).toHaveTextContent('Bitte alle Pflichtfelder ausfüllen.');
-    await user.unhover(addLocationButton.parentElement as HTMLElement);
-    await user.type(screen.getByRole('textbox', { name: 'Name des Standorts' }), 'Außenfläche');
     expect(addLocationButton).toBeEnabled();
-    await user.hover(addLocationButton.parentElement as HTMLElement);
-    await waitFor(() => expect(screen.queryByRole('tooltip')).not.toBeInTheDocument());
+    expect(nameInput).not.toHaveAttribute('aria-invalid', 'true');
+
+    await user.click(addLocationButton);
+    expect(locationCreateMock).not.toHaveBeenCalled();
+    expect(nameInput).toHaveAttribute('aria-invalid', 'true');
+    expect(nameInput).toHaveAccessibleDescription('Gib einen Namen für den Standort ein.');
+    expect(nameInput).toHaveFocus();
+
+    await user.type(nameInput, '   ');
+    await user.click(addLocationButton);
+    expect(locationCreateMock).not.toHaveBeenCalled();
+    expect(nameInput).toHaveAccessibleDescription('Gib einen Namen für den Standort ein.');
+    expect(nameInput).toHaveFocus();
+
+    await user.clear(nameInput);
+    await user.type(nameInput, 'Außenfläche');
+    expect(nameInput).not.toHaveAttribute('aria-invalid', 'true');
+    expect(screen.queryByText('Gib einen Namen für den Standort ein.')).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Abbrechen' }));
     await waitFor(() => {

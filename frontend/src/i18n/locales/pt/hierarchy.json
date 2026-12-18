@@ -50,7 +50,10 @@
     "quantityOverride": "Quantidade manual {{quantity}}",
     "previewChanged": "A pré-visualização da rotação mudou. Verifica-a antes de copiar.",
     "bedCount_many": "{{count}} canteiros",
-    "unavailableBed": "O canteiro {{bed}} não está disponível na época de destino."
+    "unavailableBed": "O canteiro {{bed}} não está disponível na época de destino.",
+    "nameRequired": "Introduza um nome para o grupo.",
+    "parcelRequired": "Adicione pelo menos uma parcela.",
+    "noAvailableParcels": "Não existem parcelas disponíveis para este grupo de rotação."
   },
   "title": "Parcelas e canteiros",
   "addField": "Parcela",
@@ -156,7 +159,8 @@
       "title": "Adicionar outra exploração",
       "description": "As explorações permitem gerir separadamente áreas em locais diferentes. Num projeto com um único local, não é necessário configurar mais nada.",
       "nameLabel": "Nome da exploração",
-      "submit": "Criar exploração"
+      "submit": "Criar exploração",
+      "nameRequired": "Introduza um nome para a exploração."
     },
     "unsavedRow": {
       "title": "Linha não guardada",
@@ -235,7 +239,11 @@
       "summary_many": "{{count}} canteiros, {{area}} m² cada, {{total}} m² no total",
       "namesTaken_many": "Estes nomes já são utilizados na parcela: {{names}}",
       "submitCount_many": "Adicionar {{count}} canteiros",
-      "created_many": "{{count}} canteiros adicionados."
+      "created_many": "{{count}} canteiros adicionados.",
+      "lengthRequired": "Introduza um comprimento.",
+      "widthRequired": "Introduza uma largura.",
+      "countRequired": "Introduza o número de canteiros.",
+      "firstNameRequired": "Introduza um nome para o primeiro canteiro."
     },
     "duplicateField": {
       "title": "Duplicar parcela",
@@ -254,7 +262,6 @@
       "bedNamesConflict_other": "Após a substituição, vários canteiros partilhariam um destes nomes: {{names}}",
       "invalidBedNames_one": "Após a substituição, este nome de canteiro ficaria vazio ou demasiado longo: {{names}}",
       "invalidBedNames_other": "Após a substituição, estes nomes de canteiro ficariam vazios ou demasiado longos: {{names}}",
-      "bedNamesBlocked": "A substituição origina nomes de canteiro vazios ou repetidos.",
       "submit": "Duplicar",
       "saveError": "Não foi possível duplicar a parcela. Nada foi guardado.",
       "created": "Parcela «{{name}}» adicionada",
@@ -263,7 +270,8 @@
       "previewBeds_many": "{{count}} canteiros: {{names}}",
       "bedNamesConflict_many": "Após a substituição, vários canteiros partilhariam um destes nomes: {{names}}",
       "invalidBedNames_many": "Após a substituição, estes nomes de canteiro ficariam vazios ou demasiado longos: {{names}}",
-      "createdWithBeds_many": "Parcela «{{name}}» adicionada com {{count}} canteiros"
+      "createdWithBeds_many": "Parcela «{{name}}» adicionada com {{count}} canteiros",
+      "nameRequired": "Introduza um nome para a nova parcela."
     },
     "duplicateBed": {
       "created": "Canteiro «{{name}}» adicionado"

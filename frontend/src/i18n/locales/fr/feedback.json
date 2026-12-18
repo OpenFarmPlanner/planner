@@ -17,7 +17,7 @@
     },
     "messageLabel": "Message",
     "messagePlaceholder": "Que souhaitez-vous nous dire ?",
-    "messageRequiredTooltip": "Veuillez saisir un message",
+    "messageRequired": "Saisissez un message.",
     "context": "Envoyé automatiquement : projet « {{project}} », vue « {{route}} », informations sur le navigateur.",
     "contextNoProject": "aucun projet",
     "contactConsent": "Nous autoriser à vous contacter pour des questions complémentaires",
