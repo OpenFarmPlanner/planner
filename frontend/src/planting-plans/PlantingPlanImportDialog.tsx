@@ -1,4 +1,4 @@
-import { useCallback, useId, useRef, useState } from 'react';
+import { useCallback, useId, useRef, useState, type ReactNode } from 'react';
 import { isAxiosError } from 'axios';
 import {
   Alert,
@@ -7,6 +7,7 @@ import {
   Checkbox,
   Chip,
   CircularProgress,
+  ClickAwayListener,
   Dialog,
   DialogActions,
   DialogContent,
@@ -25,6 +26,7 @@ import {
 import FileDownloadOutlinedIcon from '@mui/icons-material/FileDownloadOutlined';
 import UploadFileOutlinedIcon from '@mui/icons-material/UploadFileOutlined';
 import type { TFunction } from 'i18next';
+import { Trans } from 'react-i18next';
 import { plantingPlanImportAPI } from '../api/api';
 import type {
   PlantingPlanImportApplyResponse,
@@ -34,6 +36,8 @@ import type {
   PlantingPlanImportResolutions,
   PlantingPlanImportUnresolvedReference,
 } from '../api/types';
+import { AppTooltip } from '../components/AppTooltip';
+import { cellHintUnderlineSx } from '../components/data-grid/styles';
 import { Disclosure } from '../components/Disclosure';
 import { useTranslation } from '../i18n';
 import { showGlobalSnackbar } from '../utils/globalSnackbar';
@@ -188,6 +192,98 @@ function ReferenceResolverRow({
         </Select>
       </FormControl>
     </Stack>
+  );
+}
+
+function SeasonHistoryTerm({
+  children,
+  tooltip,
+}: {
+  children?: ReactNode;
+  tooltip: string;
+}) {
+  const [openKind, setOpenKind] = useState<'hover' | 'focus' | 'click' | null>(null);
+  const open = openKind !== null;
+  const close = () => setOpenKind(null);
+  const dismissed = useRef(false);
+  const dismiss = () => {
+    dismissed.current = true;
+    close();
+  };
+
+  return (
+    <ClickAwayListener onClickAway={close}>
+      <Box component="span" sx={{ display: 'inline' }}>
+        <AppTooltip
+          title={tooltip}
+          open={open}
+          onOpen={(event) => {
+            if (!dismissed.current) {
+              setOpenKind(previous => previous ?? (event.type === 'focus' ? 'focus' : 'hover'));
+            }
+          }}
+          onClose={(event) => {
+            if (event.type === 'keydown') dismiss();
+            else if (openKind !== 'click') close();
+          }}
+          describeChild
+          disableTouchListener
+          slotProps={{
+            tooltip: {
+              sx: {
+                maxWidth: 'min(320px, calc(100vw - 32px))',
+              },
+            },
+          }}
+        >
+          <Box
+            component="button"
+            type="button"
+            aria-expanded={open}
+            onClick={(event) => {
+              event.stopPropagation();
+              if (openKind === 'click') {
+                dismiss();
+                return;
+              }
+              dismissed.current = false;
+              setOpenKind('click');
+            }}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape' && open) {
+                event.stopPropagation();
+                dismiss();
+              }
+            }}
+            onMouseLeave={() => { dismissed.current = false; }}
+            onBlur={() => {
+              dismissed.current = false;
+              close();
+            }}
+            sx={{
+              ...cellHintUnderlineSx,
+              display: 'inline',
+              p: 0,
+              m: 0,
+              border: 0,
+              background: 'none',
+              font: 'inherit',
+              color: 'inherit',
+              lineHeight: 'inherit',
+              cursor: 'help',
+              touchAction: 'manipulation',
+              borderRadius: 0.5,
+              '&:focus-visible': {
+                outline: (theme) => `2px solid ${theme.palette.primary.main}`,
+                outlineOffset: 2,
+              },
+            }}
+          >
+            {children}
+          </Box>
+        </AppTooltip>
+      </Box>
+    </ClickAwayListener>
   );
 }
 
@@ -561,13 +657,6 @@ export function PlantingPlanImportDialog({
                   color="success"
                   label={t('plantingPlans:import.summary.create', { count: preview.summary.create })}
                 />
-                {preview.summary.history_rows > 0 && (
-                  <Chip
-                    color="info"
-                    variant="outlined"
-                    label={t('plantingPlans:import.summary.history', { count: preview.summary.history_rows })}
-                  />
-                )}
                 {preview.summary.duplicate > 0 && (
                   <Chip
                     variant="outlined"
@@ -589,28 +678,18 @@ export function PlantingPlanImportDialog({
                 {refreshingPreview && <CircularProgress size={18} />}
               </Stack>
 
-              {preview.summary.history_rows > 0 && (
+              {preview.first_season_assignment && (
                 <Alert severity="info">
-                  {t('plantingPlans:import.historyNotice', { count: preview.summary.history_rows })}{' '}
-                  {t('plantingPlans:import.historyNoticeVisibility', {
-                    actual: t('plantingPlans:actualDates.displayModes.actual'),
-                    combined: t('plantingPlans:actualDates.displayModes.combined'),
+                  {t('plantingPlans:import.firstSeasonNotice', {
+                    count: preview.first_season_assignment.row_count,
+                    season: preview.first_season_assignment.season,
                   })}
-                  {preview.first_season_assignment && (
+                  {preview.first_season_assignment.standing_time_expired_count > 0 && (
                     <>
                       {' '}
-                      {t('plantingPlans:import.firstSeasonNotice', {
-                        count: preview.first_season_assignment.row_count,
-                        season: preview.first_season_assignment.season,
+                      {t('plantingPlans:import.standingTimeExpiredNotice', {
+                        count: preview.first_season_assignment.standing_time_expired_count,
                       })}
-                      {preview.first_season_assignment.standing_time_expired_count > 0 && (
-                        <>
-                          {' '}
-                          {t('plantingPlans:import.standingTimeExpiredNotice', {
-                            count: preview.first_season_assignment.standing_time_expired_count,
-                          })}
-                        </>
-                      )}
                     </>
                   )}
                 </Alert>
@@ -632,6 +711,7 @@ export function PlantingPlanImportDialog({
                           borderColor: 'divider',
                           display: 'flex',
                           flexWrap: 'wrap',
+                          alignItems: 'center',
                           gap: 1,
                         }}
                       >
@@ -649,12 +729,38 @@ export function PlantingPlanImportDialog({
                             ? t('plantingPlans:import.seasonExists')
                             : t('plantingPlans:import.seasonNew')}
                         />
-                        <Typography variant="caption" color="text.secondary" sx={{ ml: 'auto' }}>
-                          {t('plantingPlans:import.seasonRowCounts', {
-                            create: entry.create_count,
-                            duplicate: entry.duplicate_count,
-                            error: entry.error_count,
-                          })}
+                        <Typography
+                          variant="caption"
+                          color="text.secondary"
+                          sx={{
+                            flexBasis: { xs: '100%', sm: 'auto' },
+                            ml: { sm: 'auto' },
+                            minWidth: 0,
+                          }}
+                        >
+                          {entry.history_count > 0 ? (
+                            <Trans
+                              t={t}
+                              i18nKey="plantingPlans:import.seasonRowCountsWithHistory"
+                              values={{
+                                create: entry.create_count,
+                                history: entry.history_count,
+                                duplicate: entry.duplicate_count,
+                                error: entry.error_count,
+                              }}
+                              components={{
+                                history: (
+                                  <SeasonHistoryTerm tooltip={t('plantingPlans:import.seasonRowHistoryTooltip')} />
+                                ),
+                              }}
+                            />
+                          ) : (
+                            t('plantingPlans:import.seasonRowCounts', {
+                              create: entry.create_count,
+                              duplicate: entry.duplicate_count,
+                              error: entry.error_count,
+                            })
+                          )}
                         </Typography>
                       </ListItem>
                     ))}
