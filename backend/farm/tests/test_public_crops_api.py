@@ -1924,6 +1924,106 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
         self.assertEqual(approved.status_code, 200, approved.data)
         self._assert_own_values_kept(parent)
 
+    def _queue_variety_with_parent(self, parent, entry, *, already_linked, username):
+        contributor = User.objects.create_user(
+            username=username, email=f'{username}@example.com', password='pw',
+        )
+        ProjectMembership.objects.create(user=contributor, project=self.project, role='admin')
+        self.client.force_authenticate(contributor)
+        queued = self.client.post(f'/openfarmplanner/api/crops/{self.crop.pk}/publish-public/', {
+            'accepted_public_library_terms': True, 'original_language_code': 'en',
+            'crop_species_id': self.species.pk,
+            'variety_parent': {
+                'crop_id': parent.pk, 'public_crop_id': entry.pk, 'already_linked': already_linked,
+                'expected_updated_at': parent.updated_at.isoformat(), 'base_version': entry.version,
+                'pull_fields': [], 'pin_fields': [],
+            },
+        }, format='json')
+        self.assertEqual(queued.status_code, 202, queued.data)
+        self.client.force_authenticate(self._make_moderator(f'{username}-moderator'))
+        return queued.data['change_proposal']
+
+    def _moderate_variety(self, proposal, action, body=None):
+        base = (
+            f"/openfarmplanner/api/public-crops/{proposal['public_crop']}"
+            f"/change-proposals/{proposal['id']}/"
+        )
+        if action == 'review':
+            return self.client.get(f'{base}review/')
+        return self.client.post(
+            f'{base}approve/', body or reviewed_approval(proposal['id']), format='json',
+        )
+
+    def _linked_parent_fixture(self):
+        entry = PublicCrop.objects.create(
+            name='Public lettuce', crop_species=self.species, status=PublicCrop.STATUS_PUBLISHED,
+            version=1, growth_duration_days=77,
+        )
+        return self._create_general_kultur(source_public_crop=entry), entry
+
+    def test_moderator_approves_a_variety_after_its_linked_parent_entry_changed(self):
+        parent, entry = self._linked_parent_fixture()
+        proposal = self._queue_variety_with_parent(
+            parent, entry, already_linked=True, username='linked-parent',
+        )
+        PublicCrop.objects.filter(pk=entry.pk).update(version=2, growth_duration_days=80)
+        Crop.objects.filter(pk=parent.pk).update(notes='Saved again')
+
+        review = self._moderate_variety(proposal, 'review')
+        self.assertEqual(review.data['status'], 'approvable')
+        approved = self._moderate_variety(proposal, 'approve')
+        self.assertEqual(approved.status_code, 200, approved.data)
+        self.crop.refresh_from_db()
+        self.assertEqual(self.crop.source_public_crop_id, proposal['public_crop'])
+        parent.refresh_from_db()
+        self.assertEqual(parent.source_public_crop_id, entry.pk)
+
+    def test_variety_approval_names_a_linked_parent_that_is_no_longer_usable(self):
+        parent, entry = self._linked_parent_fixture()
+        proposal = self._queue_variety_with_parent(
+            parent, entry, already_linked=True, username='unlinked-parent',
+        )
+        Crop.objects.filter(pk=parent.pk).update(source_public_crop=None)
+
+        denied = self._moderate_variety(proposal, 'approve')
+        self.assertEqual(denied.status_code, 409, denied.data)
+        self.assertEqual(denied.data['code'], 'variety_parent_changed')
+
+        Crop.objects.filter(pk=parent.pk).update(source_public_crop=entry)
+        PublicCrop.objects.filter(pk=entry.pk).update(status=PublicCrop.STATUS_WITHDRAWN)
+        withdrawn = self._moderate_variety(proposal, 'approve')
+        self.assertEqual(withdrawn.status_code, 409, withdrawn.data)
+        self.assertEqual(withdrawn.data['code'], 'linked_parent_entry_unavailable')
+
+    def test_moderator_confirms_a_changed_parent_that_still_has_to_be_linked(self):
+        parent = self._create_general_kultur(notes='Private notes')
+        entry = PublicCrop.objects.create(
+            name='Public lettuce', crop_species=self.species, status=PublicCrop.STATUS_PUBLISHED,
+            version=1, growth_duration_days=77,
+        )
+        proposal = self._queue_variety_with_parent(
+            parent, entry, already_linked=False, username='unlinked-changed',
+        )
+        self.assertEqual(self._moderate_variety(proposal, 'review').data['status'], 'approvable')
+        PublicCrop.objects.filter(pk=entry.pk).update(version=2)
+
+        review = self._moderate_variety(proposal, 'review')
+        self.assertEqual(review.data['status'], 'parent_changed')
+        self.assertEqual(review.data['bulk_blocker'], 'parent_changed')
+        strict = self._moderate_variety(proposal, 'approve')
+        self.assertEqual(strict.status_code, 409, strict.data)
+        self.assertEqual(strict.data['code'], 'variety_parent_changed')
+        parent.refresh_from_db()
+        self.assertIsNone(parent.source_public_crop_id)
+
+        confirmed = self._moderate_variety(
+            proposal, 'approve', reviewed_approval(proposal['id'], review_against_current=True),
+        )
+        self.assertEqual(confirmed.status_code, 200, confirmed.data)
+        parent.refresh_from_db()
+        self.assertEqual(parent.source_public_crop_id, entry.pk)
+        self.assertEqual(parent.source_public_version, 2)
+
     def test_general_kultur_matching_the_created_entry_gets_the_baseline(self):
         general_kultur = self._create_general_kultur(
             growth_duration_days=self.crop.growth_duration_days,

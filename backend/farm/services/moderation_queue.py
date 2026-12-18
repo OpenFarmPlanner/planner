@@ -82,10 +82,12 @@ _DUPLICATE_CANDIDATE_LIMIT = 5
 _WHOLE_APPROVABLE_REVIEW_STATUSES = frozenset({
     public_crop_proposals.REVIEW_APPROVABLE,
     public_crop_proposals.REVIEW_UNKNOWN_BASE,
+    public_crop_proposals.REVIEW_PARENT_CHANGED,
 })
 _PARTIAL_APPROVABLE_REVIEW_STATUSES = frozenset({
     public_crop_proposals.REVIEW_APPROVABLE,
     public_crop_proposals.REVIEW_UNKNOWN_BASE,
+    public_crop_proposals.REVIEW_PARENT_CHANGED,
     public_crop_proposals.REVIEW_CONFLICT,
 })
 

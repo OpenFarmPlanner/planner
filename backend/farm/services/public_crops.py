@@ -3120,7 +3120,15 @@ def _variety_publication_parent(
 
 def _check_variety_parent_selection(
     target: VarietyPublicationParent | None, decision: dict[str, Any], species: CropSpecies,
+    *, review_against_current: bool = False,
 ) -> VarietyPublicationParent:
+    """Check that the reviewed parent is still usable for the variety.
+
+    An already-linked parent is not changed by the publication, so only its link
+    and its entry's usability matter. A parent that still has to be linked is
+    taken over at the reviewed versions, unless the moderator confirmed the
+    current state (``review_against_current``).
+    """
     if target and target.entry:
         entry = PublicCrop.objects.select_for_update().filter(pk=target.entry.pk).first()
         if (
@@ -3131,14 +3139,21 @@ def _check_variety_parent_selection(
                 'variety_parent_changed', 'The parent library entry changed.',
             )
         target = VarietyPublicationParent(target.crop, entry)
+    already_linked = bool(decision['already_linked'])
     if (
         target is None
         or target.crop.pk != decision['crop_id']
         or target.crop.source_public_crop_id != (
-            decision['public_crop_id'] if decision['already_linked'] else None
+            decision['public_crop_id'] if already_linked else None
         )
         or (target.entry.pk if target.entry else None) != decision['public_crop_id']
-        or target.crop.updated_at.isoformat() != decision['expected_updated_at']
+    ):
+        raise VarietyPublicationParentConflict(
+            'variety_parent_changed',
+            'The project crop or its library entry changed. Review the parent selection again.',
+        )
+    if not already_linked and not review_against_current and (
+        target.crop.updated_at.isoformat() != decision['expected_updated_at']
         or (target.entry.version if target.entry else None) != decision.get('base_version')
     ):
         raise VarietyPublicationParentConflict(
@@ -3146,6 +3161,52 @@ def _check_variety_parent_selection(
             'The project crop or its library entry changed. Review the parent selection again.',
         )
     return target
+
+
+def variety_parent_awaits_confirmation(decision: Mapping[str, Any]) -> bool:
+    """Whether a parent that still has to be linked changed since the contribution.
+
+    Read-only counterpart of ``_check_variety_parent_selection`` for the review:
+    the moderator then confirms the current parent. Anything the moderator cannot
+    confirm (linked, removed or unpublished parent) is left to the approval.
+    """
+    if decision.get('already_linked'):
+        return False
+    parent = Crop.objects.filter(pk=decision.get('crop_id')).first()
+    if parent is None or parent.source_public_crop_id is not None:
+        return False
+    entry_id = decision.get('public_crop_id')
+    entry = PublicCrop.objects.filter(pk=entry_id).first() if entry_id else None
+    if entry_id and (entry is None or entry.status != PublicCrop.STATUS_PUBLISHED):
+        return False
+    return (
+        parent.updated_at.isoformat() != decision.get('expected_updated_at')
+        or (entry.version if entry else None) != decision.get('base_version')
+    )
+
+
+def _decision_against_current(
+    target: VarietyPublicationParent, decision: dict[str, Any],
+) -> dict[str, Any]:
+    """The decision re-based onto the current parent and entry the moderator confirmed."""
+    return {
+        **decision,
+        'base_version': target.entry.version if target.entry else None,
+        'expected_updated_at': target.crop.updated_at.isoformat(),
+    }
+
+
+def _confirmed_variety_parent(
+    target: VarietyPublicationParent | None, decision: dict[str, Any], species: CropSpecies,
+    review_against_current: bool,
+) -> tuple[VarietyPublicationParent, dict[str, Any]]:
+    """The checked parent and the decision to apply, re-based when the moderator confirmed."""
+    checked = _check_variety_parent_selection(
+        target, decision, species, review_against_current=review_against_current,
+    )
+    if review_against_current and not decision['already_linked']:
+        decision = _decision_against_current(checked, decision)
+    return checked, decision
 
 
 def _apply_variety_parent_link(
@@ -5444,6 +5505,7 @@ def approve_new_publish_proposal(
     provenance_updates: Mapping[str, Any] | None = None,
     proposed_provenance: Mapping[str, Any] | None = None,
     proposal_author: User | None = None,
+    review_against_current: bool = False,
 ) -> PublicCrop:
     """Publish a draft PublicCrop created for a `KIND_NEW_PUBLISH` proposal.
 
@@ -5480,9 +5542,9 @@ def approve_new_publish_proposal(
     before = _serialize_instance(source_crop) if source_crop is not None else {}
     if not publish_as_general and source_crop is not None and public_crop.crop_species is not None:
         if parent_decision is not None:
-            target = _variety_publication_parent(parent, public_crop.crop_species)
-            target = _check_variety_parent_selection(
-                target, parent_decision, public_crop.crop_species,
+            target, parent_decision = _confirmed_variety_parent(
+                _variety_publication_parent(parent, public_crop.crop_species),
+                parent_decision, public_crop.crop_species, review_against_current,
             )
             with revision_actor(public_crop.created_by):
                 _prepare_variety_publication(

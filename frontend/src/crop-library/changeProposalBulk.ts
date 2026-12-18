@@ -88,7 +88,7 @@ export function bulkApprovalItems(previews: PublicCropBulkApprovalPreviewItem[])
 
 const KNOWN_REASONS = new Set([
   'not_pending', 'conflict', 'invalid', 'unknown_base', 'identity_conflict',
-  'dependency_pending', 'protected', 'possible_duplicate', 'stale',
+  'dependency_pending', 'parent_changed', 'protected', 'possible_duplicate', 'stale',
 ]);
 
 /** The i18n key of why a proposal was left to single review; unknown codes read as a failure. */

@@ -142,6 +142,7 @@ const REVIEW_STATUS_MESSAGES: Partial<Record<PublicCropProposalReview['status'],
   conflict: 'library.moderation.contributions.groups.conflictIntro',
   invalid: 'library.moderation.contributions.groups.invalid',
   dependency_pending: 'library.moderation.contributions.groups.dependencyPending',
+  parent_changed: 'library.moderation.contributions.groups.parentChanged',
   not_pending: 'library.moderation.contributions.groups.notPending',
 };
 
@@ -710,7 +711,7 @@ export default function ChangeProposalQueue({
                 </Stack>
               ) : null}
               {reviewStatusMessage ? (
-                <Alert severity={groupReview?.status === 'conflict' ? 'warning' : 'error'}>
+                <Alert severity={groupReview?.status === 'conflict' || groupReview?.status === 'parent_changed' ? 'warning' : 'error'}>
                   {t(reviewStatusMessage)}
                 </Alert>
               ) : null}

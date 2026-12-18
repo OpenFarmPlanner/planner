@@ -302,10 +302,29 @@ describe('PublicLibraryModerationPage', () => {
     }, undefined));
   });
 
+  it('confirms a variety whose parent crop changed against the current parent', async () => {
+    apiMocks.changeProposalReview.mockResolvedValue({
+      data: growthReview({ status: 'parent_changed' }),
+    });
+    const user = userEvent.setup();
+    render(<PublicLibraryModerationPage />);
+
+    await user.click(await screen.findByRole('button', { name: 'Prüfen' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Beitrag prüfen' });
+    expect(await within(dialog).findByText(/Die Freigabe verknüpft die aktuelle Kultur/)).toBeInTheDocument();
+    await user.click(await within(dialog).findByRole('button', { name: 'Annehmen' }));
+
+    await waitFor(() => expect(apiMocks.approveChangeProposal).toHaveBeenCalledWith(
+      42, 11, '', expect.objectContaining({ review_against_current: true }), undefined,
+    ));
+  });
+
   it.each([
     ['proposal_base_conflict', 'Der Bibliothekseintrag wurde während der Prüfung geändert', 2],
     ['proposal_review_stale', 'hat sich während der Prüfung geändert', 2],
     ['group_decisions_mismatch', 'hat sich während der Prüfung geändert', 2],
+    ['variety_parent_changed', 'Die übergeordnete Kultur der Sorte', 2],
+    ['linked_parent_entry_unavailable', 'Die übergeordnete Kultur der Sorte', 2],
     ['group_result_invalid', 'ergeben allein keinen gültigen Eintrag', 1],
   ])('explains a refused approval (%s)', async (code, message, loads) => {
     const snackbars: GlobalSnackbarDetail[] = [];
