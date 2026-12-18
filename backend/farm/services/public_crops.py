@@ -5723,9 +5723,13 @@ def dismiss_change_proposal_notifications(proposal: PublicCropChangeProposal) ->
         target_id=proposal.id,
         is_read=False,
     )
+    from farm.services.contribution_messages import CLOSED_STATUSES, resolve_reply_notifications
     from farm.services.live_contributions import refresh_moderation_summary
 
     refresh_moderation_summary(bump=False)
+    if proposal.status in CLOSED_STATUSES:
+        # A withdrawn or merged contribution leaves "New replies" (#2753).
+        resolve_reply_notifications(proposal.id)
     recipient_ids = list(unread_qs.values_list('recipient_id', flat=True).distinct())
     if not recipient_ids:
         return

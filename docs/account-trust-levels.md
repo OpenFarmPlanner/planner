@@ -525,6 +525,70 @@ decisions (#2394) must reuse this service and its notification instead of
 adding another path. Undoing a rejection has to send its own decision notification,
 so the earlier rejection feedback is not left as the last word.
 
+#### Messages on a contribution (#2753)
+
+Moderators and the contributor can exchange short messages about one
+contribution (`PublicCropChangeProposalMessage`, rules in
+`farm/services/contribution_messages.py`). It is not a chat: a moderator asks
+before deciding (*Rückfrage stellen*) or writes after it, and the contributor
+replies (*Antworten*).
+
+- **Text.** Plain text, at most 2000 characters, stored verbatim apart from
+  outer whitespace and never translated: `400 message_required`,
+  `message_too_long` or `invalid_message` with `field: "body"`. No markup,
+  links or attachments are rendered, and a message is never edited or
+  deleted.
+- **Who.** Only the contributor and the public-library moderators, in a
+  signed-in browser session. Moderator status is checked on every request.
+  Every API token (project, MCP OAuth, crop-library token) gets
+  `403 session_required`; token and MCP responses are unchanged, and
+  project admins, other users and the public crop history or discussion
+  never see the messages. Names follow the reviewer/contributor rules (the
+  public display name, never an email). The guest demo and accounts whose
+  contributions are disabled cannot send.
+- **Endpoints.** The contributor uses
+  `GET/POST /public-crops/my-contributions/<id>/messages/`; moderators use
+  `GET/POST /public-crops/contribution-messages/<id>/` and
+  `POST …/<id>/mark-done/`. Each returns the whole thread: the messages in
+  time order plus the decision note at its place in time, the thread state
+  and what the caller may do next. The moderator `GET` also returns the
+  contribution, so a reply notification opens it directly
+  (`/app/public-library-moderation?contributionId=<id>`).
+- **When.** Moderators may write while a contribution is not withdrawn or
+  merged. The contributor may reply once a moderator wrote or the
+  contribution is decided (approved, partially approved, rejected,
+  reverted, also without a note; `409 contribution_reply_not_available`
+  before that). After five contributor messages in a row the moderators
+  answer next (`409 contribution_reply_limit_reached`); the field says so.
+  Withdrawn and merged contributions show their thread read-only
+  (`409 contribution_messages_closed`). A message changes neither the
+  status, the values, the revision nor `updated_at` of the contribution, so
+  a question keeps its queue place and a reviewed state stays current; a new
+  revision keeps the thread. Sending locks the contribution row like a
+  decision, withdrawal or merge, so a message and such an action are
+  serialized: a reply racing a withdrawal is refused, a question racing a
+  decision is stored after it and announced as a message.
+- **Queue state.** A pending contribution whose latest message is the
+  moderators' shows *Rückfrage offen*; one with a reply no moderator has
+  handled shows *Antwort erhalten*. Neither blocks a single decision. A reply
+  is handled when a moderator answers, marks it as done
+  (*Als erledigt markieren*) or reopens the rejected contribution; it is
+  then handled for every moderator. A decision alone does not handle it.
+- **Notifications.** The contributor gets an in-app notification per
+  moderator message, with its text, linked to the contribution:
+  `public_crop_contribution_question` before the decision,
+  `public_crop_contribution_message` after it. Moderators get
+  `public_crop_contribution_reply` without the reply text, at most one unread
+  per contribution and moderator; handling the reply marks it read for all.
+  No email is sent.
+- **Privacy.** Messages are deleted with their contribution. Account
+  deletion erases the messages the account wrote as contributor; messages it
+  wrote as moderator stay without the account reference. The data export
+  lists the account's own messages. The privacy policy describes this in the
+  crop-library section (`legal.privacy.sections.publicLibrary.bullets.moderationMessages`,
+  version 2026-12-18 together with #2748; information only, no renewed
+  consent).
+
 ### Where a moderator actually reviews them
 
 `/app/public-library-moderation` opens with the contributions queue
@@ -541,6 +605,15 @@ confirms the version and revision of the review the dialog showed.
 Approve/reject post to the per-entry actions above, with optional feedback
 that reaches the proposer through the reviewed notification (see "Feedback
 to the contributor"). The library page's moderation badge counts this queue too.
+
+The queue has three views: *Offen* (pending), *Abgelehnt* (#2603) and
+*Neue Antworten* (#2753, `?status=new_replies`): contributions of any status
+except withdrawn and merged whose contributor reply no moderator has handled,
+oldest reply first. Decided ones there open read-only with the thread; a
+rejected one can be reopened. The badge adds the response's `decided_count`
+to the pending count, so a pending contribution with a reply counts once.
+The thread state per row (`message_state`, `reply_waiting_since`) is
+annotated on the list query and returned only to a moderator's session.
 
 The list behind it is `GET /public-crops/pending-change-proposals/`, a
 moderator-only action added for this screen: the per-entry
@@ -587,7 +660,11 @@ notifications are those of a single approval
   another pending proposal for the same entry or identity, a similar name
   within its species or the crop type's own name (`possible_duplicate`,
   #2416, #2421) or waits for an unpublished general entry
-  (`dependency_pending`). A waiting variety is eligible when its general
+  (`dependency_pending`). An open question (`question_open`) or an unhandled
+  reply (`reply_unread`, #2753) keeps it in single review too; that check
+  lives in `contribution_messages.thread_bulk_blocker`, outside
+  `ProposalReview`, so the moderation-read token's review stays unchanged.
+  A waiting variety is eligible when its general
   entry's proposal is selected and eligible too. Nothing is ever approved in
   part: a bulk approval sends no `group_decisions`, so proposals needing a
   group decision stay in single review.

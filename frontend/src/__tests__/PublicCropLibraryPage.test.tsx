@@ -11,6 +11,7 @@ import i18n from '../i18n/config';
 import { GLOBAL_SNACKBAR_EVENT, type GlobalSnackbarDetail } from '../utils/globalSnackbar';
 import { AuthContext, type AuthContextValue } from '../auth/authContextShared';
 import type { TopbarContextAction } from '../navigation/topbarTypes';
+import { cropSpeciesAPI, publicCropAPI } from '../api/api';
 
 const publicCropApiMocks = vi.hoisted(() => ({
   list: vi.fn(),
@@ -482,6 +483,26 @@ describe('PublicCropLibraryPage', () => {
 
     expect(screen.getByLabelText('current route')).toHaveTextContent('/app/public-library-moderation');
     expect(screen.getByRole('heading', { name: 'Moderation' })).toBeInTheDocument();
+  });
+
+  it('counts decided contributions with a new reply in the moderation badge, pending ones once (#2753)', async () => {
+    authMocks.user.is_public_library_moderator = true;
+    const speciesList = vi.spyOn(cropSpeciesAPI, 'list')
+      .mockResolvedValue({ data: { count: 1, next: null, previous: null, results: [] } } as never);
+    const queue = vi.spyOn(publicCropAPI, 'pendingChangeProposals').mockImplementation((params) => Promise.resolve({
+      data: params?.status === 'new_replies'
+        ? { count: 3, decided_count: 2, next: null, previous: null, results: [] }
+        : { count: 4, next: null, previous: null, results: [] },
+    } as never));
+    try {
+      renderPage(['/app/crop-library?cropId=1']);
+
+      expect(await screen.findByRole('button', { name: 'Moderation (7 ausstehend)' })).toBeInTheDocument();
+      expect(queue).toHaveBeenCalledWith({ status: 'new_replies', page_size: 1 });
+    } finally {
+      speciesList.mockRestore();
+      queue.mockRestore();
+    }
   });
 
   it('does not show the empty state while public crops are still loading', () => {

@@ -90,7 +90,11 @@ import type {
   LiveContributionRevertPreview,
   LiveContributionRevertResponse,
   CropLibraryContributionStatusFilter,
+  ContributorMessageThread,
+  ModeratorMessageThread,
   PublicCropChangeProposal,
+  PublicCropChangeProposalQueuePage,
+  PublicCropChangeProposalQueueStatus,
   PublicCropChangeProposalRejectionResponse,
   PublicCropChangeProposalReviewedState,
   PublicCropChangeProposalUndoRejectionPayload,
@@ -526,10 +530,22 @@ export const publicCropAPI = {
   updateTranslations: (id: number, translations: Record<string, string>) =>
     http.put<PublicCropTranslations>(`/public-crops/${id}/translations/`, { translations }),
   changeProposals: (id: number) => http.get<PublicCropChangeProposal[]>(`/public-crops/${id}/change-proposals/`),
-  // The moderation queue's cross-entry view: pending proposals (default) or
-  // rejected proposals (#2603), which the per-entry endpoint above cannot list.
-  pendingChangeProposals: (params?: { page?: number; page_size?: number; status?: 'pending' | 'rejected' }) =>
-    http.get<PaginatedResponse<PublicCropChangeProposal>>('/public-crops/pending-change-proposals/', { params }),
+  // The moderation queue's cross-entry view: pending proposals (default),
+  // rejected proposals (#2603) or contributions with a new reply (#2753),
+  // which the per-entry endpoint above cannot list.
+  pendingChangeProposals: (params?: {
+    page?: number;
+    page_size?: number;
+    status?: PublicCropChangeProposalQueueStatus;
+  }) =>
+    http.get<PublicCropChangeProposalQueuePage>('/public-crops/pending-change-proposals/', { params }),
+  // A contribution's conversation between the moderators and its contributor (#2753).
+  moderatorContributionMessages: (id: number) =>
+    http.get<ModeratorMessageThread>(`/public-crops/contribution-messages/${id}/`),
+  sendModeratorContributionMessage: (id: number, body: string) =>
+    http.post<ModeratorMessageThread>(`/public-crops/contribution-messages/${id}/`, { body }),
+  markContributionRepliesDone: (id: number) =>
+    http.post<ModeratorMessageThread>(`/public-crops/contribution-messages/${id}/mark-done/`, {}),
   createChangeProposal: (id: number, data: { summary: string; proposed_data: Partial<PublicCrop> }) =>
     http.post<PublicCropChangeProposal>(`/public-crops/${id}/change-proposals/`, data),
   changeProposalReview: (id: number, proposalId: number) =>
@@ -645,6 +661,10 @@ export const publicCropAPI = {
     http.get<CropLibraryContributionDetail>(`/public-crops/my-contributions/${id}/`),
   withdrawContribution: (id: number) =>
     http.post<CropLibraryContributionDetail>(`/public-crops/my-contributions/${id}/withdraw/`, {}),
+  myContributionMessages: (id: number) =>
+    http.get<ContributorMessageThread>(`/public-crops/my-contributions/${id}/messages/`),
+  sendContributionReply: (id: number, body: string) =>
+    http.post<ContributorMessageThread>(`/public-crops/my-contributions/${id}/messages/`, { body }),
   projectContributions: (params?: {
     status?: CropLibraryContributionStatusFilter;
     crop_species?: number;

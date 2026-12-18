@@ -1,8 +1,10 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import ChangeProposalQueue from '../crop-library/components/ChangeProposalQueue';
 import type {
+  ContributionMessageEntry,
+  ModeratorMessageThread,
   PublicCrop,
   PublicCropBulkApprovalItem,
   PublicCropBulkApprovalPreview,
@@ -11,6 +13,36 @@ import type {
   PublicCropProposalGroupReview,
   PublicCropProposalReview,
 } from '../api/types';
+
+const messageApi = vi.hoisted(() => ({
+  moderatorContributionMessages: vi.fn(),
+  sendModeratorContributionMessage: vi.fn(),
+  markContributionRepliesDone: vi.fn(),
+}));
+
+vi.mock('../api/api', async () => {
+  const actual = await vi.importActual<typeof import('../api/api')>('../api/api');
+  return { ...actual, publicCropAPI: { ...actual.publicCropAPI, ...messageApi } };
+});
+
+/** A contribution's conversation as a moderator reads it (#2753); empty by default. */
+const moderatorThread = (overrides: Partial<ModeratorMessageThread> = {}): ModeratorMessageThread => ({
+  contribution: 1,
+  status: 'pending',
+  entries: [],
+  state: null,
+  max_length: 2000,
+  can_send: true,
+  has_unhandled_reply: false,
+  ...overrides,
+});
+
+beforeEach(() => {
+  messageApi.moderatorContributionMessages.mockReset();
+  messageApi.sendModeratorContributionMessage.mockReset();
+  messageApi.markContributionRepliesDone.mockReset();
+  messageApi.moderatorContributionMessages.mockResolvedValue({ data: moderatorThread() });
+});
 
 const proposal = (overrides: Partial<PublicCropChangeProposal> = {}): PublicCropChangeProposal => ({
   id: 1,
@@ -1124,6 +1156,23 @@ describe('ChangeProposalQueue field-group review', () => {
       expect(await within(panel).findByText('Ändert einen geschützten Wert. Entscheide ihn einzeln.')).toBeVisible();
       expect(within(panel).getByRole('button', { name: '0 annehmen' })).toBeDisabled();
     });
+
+    it.each([
+      ['question_open', 'Rückfrage offen. Warte auf die Antwort oder prüfe ihn einzeln.'],
+      ['reply_unread', 'Neue Antwort der einreichenden Person. Prüfe ihn einzeln.'],
+    ] as const)('names an open conversation (%s) as the reason to review alone (#2753)', async (blocker, reason) => {
+      const user = userEvent.setup();
+      const loadBulkPreview = vi.fn().mockResolvedValue({
+        limit: 50,
+        results: [{ proposal: 13, eligible: false, blocker, depends_on: null, review: null }],
+      } satisfies PublicCropBulkApprovalPreview);
+      renderQueue({ proposals: [stale], loadBulkPreview, onBulkApprove: vi.fn() });
+      await user.click(screen.getByRole('checkbox', { name: '„Spinat (Palco)“ auswählen' }));
+      await user.click(screen.getByRole('button', { name: '1 ausgewählten Beitrag annehmen' }));
+
+      const panel = await screen.findByRole('dialog');
+      expect(await within(panel).findByText(reason)).toBeVisible();
+    });
   });
 });
 
@@ -1290,5 +1339,154 @@ describe('ChangeProposalQueue rejected view and reopen (#2603)', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Wieder öffnen' }));
     expect(onReopen).toHaveBeenCalledWith(rejectedProposal);
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+});
+
+describe('ChangeProposalQueue messages with the contributor (#2753)', () => {
+  const reply: ContributionMessageEntry = {
+    id: 8,
+    kind: 'message',
+    author_role: 'contributor',
+    author_label: 'Martin',
+    is_self: false,
+    status: null,
+    body: 'Laut Saatgutkatalog 85 Tage.',
+    created_at: '2026-12-14T11:00:00Z',
+    handled: false,
+  };
+
+  it('asks a question from the review dialog without deciding the contribution', async () => {
+    const user = userEvent.setup();
+    const onMessagesChanged = vi.fn();
+    const question: ContributionMessageEntry = {
+      ...reply, id: 7, author_role: 'moderator', author_label: 'Mona', is_self: true,
+      body: 'Welche Quelle nennt 80 Tage?', handled: true,
+    };
+    messageApi.sendModeratorContributionMessage.mockResolvedValue({
+      data: moderatorThread({ entries: [question], state: 'question_open' }),
+    });
+    const onReview = vi.fn();
+    render(
+      <ChangeProposalQueue
+        proposals={[proposal()]}
+        loading={false}
+        busyAction={null}
+        formatDate={(value) => value ?? '-'}
+        loadReview={emptyReviewLoader}
+        onReview={onReview}
+        onMessagesChanged={onMessagesChanged}
+      />,
+    );
+    const panel = await openReview(user);
+
+    await user.click(await within(panel).findByRole('button', { name: 'Rückfrage stellen' }));
+    await user.type(
+      within(panel).getByRole('textbox', { name: 'Rückfrage an die einreichende Person' }),
+      'Welche Quelle nennt 80 Tage?',
+    );
+    await user.click(within(panel).getByRole('button', { name: 'Rückfrage senden' }));
+
+    await waitFor(() => expect(messageApi.sendModeratorContributionMessage).toHaveBeenCalledWith(
+      1, 'Welche Quelle nennt 80 Tage?',
+    ));
+    expect(await within(panel).findByText('Welche Quelle nennt 80 Tage?')).toBeInTheDocument();
+    expect(onMessagesChanged).toHaveBeenCalledWith(expect.objectContaining({ state: 'question_open' }));
+    expect(onReview).not.toHaveBeenCalled();
+    // The decision stays available while the question is open.
+    expect(within(panel).getByRole('button', { name: 'Annehmen' })).toBeInTheDocument();
+  });
+
+  it('marks the open question and the received reply on the queue rows', () => {
+    renderQueue({ proposals: [
+      proposal({ id: 1, message_state: 'question_open' }),
+      proposal({ id: 2, public_crop_label: 'Gurke', message_state: 'reply_received' }),
+      proposal({ id: 3, public_crop_label: 'Kohl', message_state: 'reply_handled' }),
+    ] });
+
+    expect(screen.getByTestId('proposal-message-state-1')).toHaveTextContent('Rückfrage offen');
+    expect(screen.getByTestId('proposal-message-state-2')).toHaveTextContent('Antwort erhalten');
+    expect(screen.queryByTestId('proposal-message-state-3')).not.toBeInTheDocument();
+  });
+
+  it('lists decided contributions with new replies read-only and marks a reply as done', async () => {
+    const user = userEvent.setup();
+    const onStatusViewChange = vi.fn();
+    const onReopen = vi.fn().mockResolvedValue(true);
+    const onMessagesChanged = vi.fn();
+    const approved = proposal({
+      id: 51, status: 'approved', reviewed_by_label: 'Alex', reviewed_at: '2026-12-14T10:00:00Z',
+      message_state: 'reply_received', reply_waiting_since: '2026-12-14T11:00:00Z',
+    });
+    const rejected = proposal({
+      id: 52, public_crop_label: 'Gurke', status: 'rejected', reviewed_by_label: 'Alex',
+      reviewed_at: '2026-12-14T10:00:00Z', message_state: 'reply_received',
+    });
+    messageApi.moderatorContributionMessages.mockResolvedValue({
+      data: moderatorThread({
+        contribution: 51, status: 'approved', entries: [reply], state: 'reply_received',
+        has_unhandled_reply: true,
+      }),
+    });
+    messageApi.markContributionRepliesDone.mockResolvedValue({
+      data: moderatorThread({
+        contribution: 51, status: 'approved', entries: [{ ...reply, handled: true }],
+        state: 'reply_handled',
+      }),
+    });
+    const loadReview = vi.fn();
+    render(
+      <ChangeProposalQueue
+        proposals={[approved, rejected]}
+        loading={false}
+        busyAction={null}
+        formatDate={(value) => value ?? '-'}
+        loadReview={loadReview}
+        onReview={vi.fn()}
+        statusView="new_replies"
+        onStatusViewChange={onStatusViewChange}
+        onReopen={onReopen}
+        onMessagesChanged={onMessagesChanged}
+        loadBulkPreview={vi.fn()}
+        onBulkApprove={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole('button', { name: 'Neue Antworten' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+    expect(screen.getByText('Angenommen')).toBeInTheDocument();
+    // Only the rejected contribution can be reopened.
+    expect(screen.getAllByRole('button', { name: 'Wieder öffnen' })).toHaveLength(1);
+
+    await user.click(screen.getAllByRole('button', { name: 'Details' })[0]);
+    const panel = await screen.findByRole('dialog');
+    expect(loadReview).not.toHaveBeenCalled();
+    expect(await within(panel).findByText('Laut Saatgutkatalog 85 Tage.')).toBeInTheDocument();
+    expect(within(panel).queryByRole('button', { name: 'Annehmen' })).not.toBeInTheDocument();
+    expect(within(panel).queryByRole('button', { name: 'Wieder öffnen' })).not.toBeInTheDocument();
+    expect(within(panel).getByRole('button', { name: 'Antworten' })).toBeInTheDocument();
+
+    await user.click(within(panel).getByRole('button', { name: 'Als erledigt markieren' }));
+    await waitFor(() => expect(messageApi.markContributionRepliesDone).toHaveBeenCalledWith(51));
+    await waitFor(() => expect(within(panel).queryByRole('button', { name: 'Als erledigt markieren' }))
+      .not.toBeInTheDocument());
+    expect(onMessagesChanged).toHaveBeenCalledWith(expect.objectContaining({ state: 'reply_handled' }));
+  });
+
+  it('opens a contribution requested from a reply notification', async () => {
+    render(
+      <ChangeProposalQueue
+        proposals={[]}
+        loading={false}
+        busyAction={null}
+        formatDate={(value) => value ?? '-'}
+        loadReview={emptyReviewLoader}
+        onReview={vi.fn()}
+        requestedReview={proposal({ id: 61, status: 'rejected', reviewed_by_label: 'Alex' })}
+      />,
+    );
+
+    const panel = await screen.findByRole('dialog');
+    expect(within(panel).getByText(/Abgelehnt von Alex/)).toBeInTheDocument();
+    await waitFor(() => expect(messageApi.moderatorContributionMessages).toHaveBeenCalledWith(61));
   });
 });

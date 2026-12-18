@@ -1380,6 +1380,18 @@ class PublicCropChangeProposalSerializer(serializers.ModelSerializer):
     def get_reviewed_by_label(self, obj: PublicCropChangeProposal) -> str:
         return get_public_user_label(obj.reviewed_by)
 
+    def to_representation(self, instance: PublicCropChangeProposal) -> dict[str, Any]:
+        data = super().to_representation(instance)
+        # Only the moderators' session queue shows whether a question is open
+        # or a reply arrived (#2753); other responses stay unchanged.
+        if self.context.get('include_message_state'):
+            from farm.services.contribution_messages import annotated_summary
+
+            data['message_state'] = annotated_summary(instance).state(instance.status)
+            waiting_since = getattr(instance, 'thread_reply_waiting_since', None)
+            data['reply_waiting_since'] = waiting_since.isoformat() if waiting_since else None
+        return data
+
 
 class PublicCropImportDecisionSerializer(serializers.Serializer):
     public_crop_id = serializers.IntegerField(min_value=1)

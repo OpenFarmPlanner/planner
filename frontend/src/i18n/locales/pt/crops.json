@@ -1656,7 +1656,9 @@
             "protected": "Altera um valor protegido. Decide individualmente.",
             "possible_duplicate": "Outra proposta pendente diz respeito ao mesmo registo. Revê ambas individualmente.",
             "stale": "Mudou desde o resumo. Revê-a novamente.",
-            "failed": "Não foi possível aprová-la. Revê-a individualmente."
+            "failed": "Não foi possível aprová-la. Revê-a individualmente.",
+            "question_open": "Pergunta pendente. Aguarde a resposta ou reveja-a individualmente.",
+            "reply_unread": "Nova resposta de quem a enviou. Reveja-a individualmente."
           }
         },
         "reviewReasons": "Em análise porque: {{reasons}}",
@@ -1683,7 +1685,8 @@
         "statusFilter": {
           "label": "Estado das contribuições",
           "pending": "Pendentes",
-          "rejected": "Rejeitadas"
+          "rejected": "Rejeitadas",
+          "new_replies": "Novas respostas"
         },
         "rejectedIntro": "Contribuições rejeitadas, começando pelas mais recentes. Aqui pode devolver à fila de pendentes as contribuições rejeitadas por engano.",
         "rejectedEmpty": "Sem contribuições rejeitadas.",
@@ -1693,7 +1696,13 @@
         "rejectedNote": "Nota: {{note}}",
         "reopenSuccess": "A contribuição voltou à fila de pendentes.",
         "reopenConflict": "Esta contribuição não pode ser reaberta porque o seu estado ou a entrada associada mudou entretanto.",
-        "reopenError": "Não foi possível reabrir a contribuição."
+        "reopenError": "Não foi possível reabrir a contribuição.",
+        "messageState": {
+          "question_open": "Pergunta pendente",
+          "reply_received": "Resposta recebida"
+        },
+        "newRepliesIntro": "Contribuições em que quem as enviou respondeu à moderação.",
+        "newRepliesEmpty": "Sem novas respostas."
       },
       "speciesList": {
         "title": "Espécies cultivadas",
@@ -2734,6 +2743,34 @@
     "contributionErrors": {
       "disabled": "As contribuições desta conta para a biblioteca de culturas estão bloqueadas de momento. As culturas do projeto continuam editáveis.",
       "invalidValues": "Alguns valores são inválidos. Corrija-os na cultura e tente novamente."
+    },
+    "contributionMessages": {
+      "heading": "Mensagens",
+      "ownMessage": "Mensagem própria",
+      "moderators": "Moderação",
+      "entryMeta": "{{name}} · {{date}}",
+      "loadError": "Não foi possível carregar as mensagens.",
+      "reply": "Responder",
+      "replyLabel": "Resposta à moderação",
+      "replyHelper": "Só quem enviou a contribuição e a moderação podem ver estas mensagens.",
+      "sendReply": "Enviar resposta",
+      "limitReached": "A moderação responde primeiro. Depois, é possível escrever novamente.",
+      "ask": "Fazer uma pergunta",
+      "askLabel": "Pergunta a quem enviou a contribuição",
+      "sendQuestion": "Enviar pergunta",
+      "answerLabel": "Resposta a quem enviou a contribuição",
+      "moderatorHelper": "Só quem enviou a contribuição e a moderação podem ver estas mensagens.",
+      "markDone": "Marcar como tratado",
+      "sent": "Mensagem enviada.",
+      "markedDone": "Marcado como tratado.",
+      "sendError": "Não foi possível enviar a mensagem.",
+      "markDoneError": "Não foi possível marcar como tratado.",
+      "changed": "A contribuição foi alterada entretanto. Verifique novamente as mensagens.",
+      "errors": {
+        "required": "Escreva uma mensagem.",
+        "tooLong": "No máximo {{max}} caracteres.",
+        "invalid": "A mensagem tem de ser texto simples."
+      }
     }
   },
   "commands": {

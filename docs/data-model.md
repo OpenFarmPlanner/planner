@@ -774,6 +774,7 @@ erDiagram
     PublicCropDiscussionComment ||--o{ PublicCropDiscussionComment : "parent / reply"
     PublicCropRevision ||--o{ PublicCropDiscussionTopic : "optionally discusses a version"
     PublicCrop ||--o{ PublicCropChangeProposal : "moderation queue for new/API-token writes"
+    PublicCropChangeProposal ||--o{ PublicCropChangeProposalMessage : "messages with the contributor"
     User ||--o{ PublicLibraryModeratorRequest : "requests moderator access"
 ```
 
@@ -851,6 +852,17 @@ erDiagram
   [account-trust-levels.md](./account-trust-levels.md). Moderators review
   them in the contributions queue on the moderation page; contributors follow
   their outcomes under "My contributions" in the crop library.
+- **`PublicCropChangeProposalMessage`** (#2753) is one message between the
+  moderators and the contributor about a contribution: `author_role`
+  (`contributor`/`moderator`), the plain-text `body` (at most 2000
+  characters), `created_at` and, for a contributor reply, `handled_at` /
+  `handled_by` once a moderator answered, marked it as done or reopened the
+  contribution (a partial index covers the unhandled ones the "New replies"
+  view and the bulk check read). Messages cascade with their contribution and
+  never touch its status, revision or `updated_at`. `author` is `SET_NULL`:
+  account deletion first erases the account's contributor-role messages, so
+  only moderator messages stay without their author. See
+  [account-trust-levels.md](./account-trust-levels.md#messages-on-a-contribution-2753).
 - **`AccountTrustTransition`** (accounts app, #2419) is the audit trail of a
   moderator's contributor-trust decisions: subject (`CASCADE` since #2531),
   actor (`SET_NULL`, so deleting a moderator keeps the decisions about others

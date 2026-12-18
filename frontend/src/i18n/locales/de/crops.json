@@ -1615,7 +1615,9 @@
             "protected": "Ändert einen geschützten Wert. Entscheide ihn einzeln.",
             "possible_duplicate": "Ein weiterer offener Vorschlag betrifft denselben Eintrag. Prüfe beide einzeln.",
             "stale": "Hat sich seit der Zusammenfassung geändert. Prüfe ihn erneut.",
-            "failed": "Konnte nicht angenommen werden. Prüfe ihn einzeln."
+            "failed": "Konnte nicht angenommen werden. Prüfe ihn einzeln.",
+            "question_open": "Rückfrage offen. Warte auf die Antwort oder prüfe ihn einzeln.",
+            "reply_unread": "Neue Antwort der einreichenden Person. Prüfe ihn einzeln."
           }
         },
         "reviewReasons": "Zur Prüfung, weil: {{reasons}}",
@@ -1642,7 +1644,8 @@
         "statusFilter": {
           "label": "Beitragsstatus",
           "pending": "Offen",
-          "rejected": "Abgelehnt"
+          "rejected": "Abgelehnt",
+          "new_replies": "Neue Antworten"
         },
         "rejectedIntro": "Abgelehnte Beiträge, zuletzt abgelehnte zuerst. Versehentlich abgelehnte Beiträge lassen sich hier wieder als offen einreihen.",
         "rejectedEmpty": "Keine abgelehnten Beiträge.",
@@ -1652,7 +1655,13 @@
         "rejectedNote": "Hinweis: {{note}}",
         "reopenSuccess": "Der Beitrag wurde wieder als offen in die Warteschlange verschoben.",
         "reopenConflict": "Dieser Beitrag kann nicht wieder geöffnet werden, weil sich sein Status oder der zugehörige Eintrag inzwischen geändert hat.",
-        "reopenError": "Der Beitrag konnte nicht wieder geöffnet werden."
+        "reopenError": "Der Beitrag konnte nicht wieder geöffnet werden.",
+        "messageState": {
+          "question_open": "Rückfrage offen",
+          "reply_received": "Antwort erhalten"
+        },
+        "newRepliesIntro": "Beiträge, deren einreichende Person der Moderation geantwortet hat.",
+        "newRepliesEmpty": "Keine neuen Antworten."
       },
       "speciesList": {
         "title": "Kulturarten",
@@ -2657,6 +2666,34 @@
     "contributionErrors": {
       "disabled": "Deine Beiträge zur Kulturbibliothek sind derzeit gesperrt. Deine Kulturen im Projekt kannst du weiter bearbeiten.",
       "invalidValues": "Einige Werte sind ungültig. Korrigiere sie in der Kultur und versuche es erneut."
+    },
+    "contributionMessages": {
+      "heading": "Nachrichten",
+      "ownMessage": "Eigene Nachricht",
+      "moderators": "Moderation",
+      "entryMeta": "{{name}} · {{date}}",
+      "loadError": "Die Nachrichten konnten nicht geladen werden.",
+      "reply": "Antworten",
+      "replyLabel": "Antwort an die Moderation",
+      "replyHelper": "Nur du und die Moderation können diese Nachrichten sehen.",
+      "sendReply": "Antwort senden",
+      "limitReached": "Die Moderation antwortet als Nächstes. Danach kannst du wieder schreiben.",
+      "ask": "Rückfrage stellen",
+      "askLabel": "Rückfrage an die einreichende Person",
+      "sendQuestion": "Rückfrage senden",
+      "answerLabel": "Antwort an die einreichende Person",
+      "moderatorHelper": "Nur die einreichende Person und die Moderation können diese Nachrichten sehen.",
+      "markDone": "Als erledigt markieren",
+      "sent": "Nachricht gesendet.",
+      "markedDone": "Als erledigt markiert.",
+      "sendError": "Die Nachricht konnte nicht gesendet werden.",
+      "markDoneError": "Konnte nicht als erledigt markiert werden.",
+      "changed": "Der Beitrag hat sich inzwischen geändert. Prüfe die Nachrichten erneut.",
+      "errors": {
+        "required": "Schreib eine Nachricht.",
+        "tooLong": "Höchstens {{max}} Zeichen.",
+        "invalid": "Die Nachricht muss reiner Text sein."
+      }
     }
   },
   "commands": {

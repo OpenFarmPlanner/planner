@@ -37,7 +37,10 @@
     "public_crop_change_proposal_reviewed": "A contribuição para «{{name}}» foi analisada.",
     "public_crop_trade_name_reported": "O nome comercial «{{name}}» da variedade «{{variety}}» foi denunciado.",
     "crop_library_moderation_summary": "Biblioteca de culturas – por analisar: {{pending}} · publicadas diretamente, ainda não vistas: {{unseen_live}}",
-    "public_crop_change_proposal_reviewed_reverted": "A contribuição publicada diretamente para «{{name}}» foi revertida pela moderação."
+    "public_crop_change_proposal_reviewed_reverted": "A contribuição publicada diretamente para «{{name}}» foi revertida pela moderação.",
+    "public_crop_contribution_question": "Pergunta sobre a contribuição para «{{name}}»",
+    "public_crop_contribution_message": "Nova mensagem da moderação sobre a contribuição para «{{name}}»",
+    "public_crop_contribution_reply": "Nova resposta na contribuição para «{{name}}»"
   },
   "reviewFeedback": {
     "label": "Comentários da moderação",
