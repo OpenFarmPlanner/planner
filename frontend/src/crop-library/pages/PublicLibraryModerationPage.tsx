@@ -91,19 +91,23 @@ const PROPOSAL_REVIEW_ERROR_MESSAGES: Record<string, string> = {
   proposal_review_stale: 'library.moderation.contributions.reviewStale',
   group_decisions_mismatch: 'library.moderation.contributions.reviewStale',
   group_result_invalid: 'library.moderation.contributions.groups.resultInvalid',
+  variety_parent_changed: 'library.moderation.contributions.varietyParentChanged',
+  linked_parent_entry_unavailable: 'library.moderation.contributions.varietyParentChanged',
+  linked_parent_species_mismatch: 'library.moderation.contributions.varietyParentChanged',
 };
 
 /** Codes after which the queue reloads, so the next review shows the current state. */
 const PROPOSAL_REVIEW_RELOAD_CODES = new Set([
   'proposal_base_conflict', 'proposal_review_stale', 'group_decisions_mismatch',
+  'variety_parent_changed', 'linked_parent_entry_unavailable', 'linked_parent_species_mismatch',
 ]);
 
 /**
  * The entry version and proposal revision the moderator saw, which the
  * approval must still match: those of the field-group review shown in the
  * dialog, otherwise those of the queue row. Opening the review dialog of a
- * proposal without a recorded base shows that it is reviewed against the
- * current entry.
+ * proposal without a recorded base, or of a variety whose parent crop changed,
+ * shows that it is reviewed against the current state.
  */
 const reviewedProposalState = (
   proposal: PublicCropChangeProposal,
@@ -114,7 +118,8 @@ const reviewedProposalState = (
   ...(review?.proposal_revision ?? proposal.revision
     ? { expected_proposal_revision: review?.proposal_revision ?? proposal.revision }
     : {}),
-  ...(proposal.base_status === 'unknown' ? { review_against_current: true } : {}),
+  ...(proposal.base_status === 'unknown' || review?.status === 'parent_changed'
+    ? { review_against_current: true } : {}),
 });
 
 const speciesSelectionCellSx = {

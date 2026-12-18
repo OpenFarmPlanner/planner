@@ -302,6 +302,16 @@ The public Crop Library follows an open-data model:
   through the regular review flow. A variety in a co-published set can be
   approved once its general entry is published. An explicit parent decision
   on a queued variety is rechecked and applied on approval.
+  A parent that is already linked is only checked for its link and a still
+  usable general entry of the same crop species, so a newer entry version or a
+  later save of the parent crop does not block the approval. A parent that
+  still has to be linked is checked against the reviewed entry version and
+  save time; when either changed the review reports `parent_changed`, the
+  moderator confirms the current parent (`review_against_current`), and the
+  link then uses the current entry version. Bulk approval leaves such a
+  proposal to single review. Any other failed parent check answers `409`
+  (`variety_parent_changed`, `linked_parent_entry_unavailable`), which the
+  moderation page explains and reloads the queue for.
 
   Migration
   `0103_link_published_crops_to_owned_entries` backfills the link for
