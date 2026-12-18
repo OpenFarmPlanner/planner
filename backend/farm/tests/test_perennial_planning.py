@@ -508,6 +508,23 @@ class PerennialPlanningTest(ProjectApiTestCase):
                 invalid = self.client.get(url, {**params, 'clearing_date': invalid_date})
                 self.assertEqual(invalid.status_code, 400, invalid.data)
 
+    def test_swapping_the_planned_date_for_an_earlier_recorded_start_keeps_the_removal_date(self):
+        crop = self.perennial(annual_harvest_window='02-12/02-15', cultivation_type='direct_sowing')
+        created = self.plant(crop, clearing_date='2027-02-28', cultivation_type='direct_sowing')
+        self.assertEqual(created.status_code, 201, created.data)
+        detail = f'{PLANS}{created.data["id"]}/'
+
+        recorded = self.client.patch(
+            detail, {'planting_date': None, 'actual_sowing_date': '2022-12-19'}, format='json',
+        )
+
+        self.assertEqual(recorded.status_code, 200, recorded.data)
+        plan = PlantingPlan.objects.get(pk=created.data['id'])
+        self.assertEqual(
+            (plan.planting_date, plan.actual_sowing_date, plan.clearing_date),
+            (None, date(2022, 12, 19), date(2027, 2, 28)),
+        )
+
     def test_capacity_checks_use_the_recorded_start_of_a_recurring_perennial(self):
         crop = self.perennial(annual_harvest_window='02-12/02-15')
         created = self.plant(

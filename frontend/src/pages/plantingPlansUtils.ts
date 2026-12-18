@@ -131,7 +131,10 @@ export interface PlantingPlanRow extends PlantingPlan, EditableRow {
   bed_width_bed_id?: number | null;
   note_attachment_count?: number;
   generatedPositions?: import('../api/types').StemCoordinates[];
-  /** A new row's actual field start, entered in Actual or Combined mode and saved as its own activity date (#2371). */
+  /**
+   * An actual field start a row carries until it is saved as its own activity date: entered in
+   * Actual or Combined mode on a new row (#2371), or taken over from a rejected planned date (#2772).
+   */
   actual_field_start_draft?: string | null;
 }
 
@@ -163,6 +166,11 @@ export interface MobileCreateFormState extends SupplementalPlannedDates {
   area_m2: string;
   plants_count: string;
   notes: string;
+  /**
+   * The planting date field holds the actual date of the field start instead of a
+   * planned one: a planned date the season rejected was taken over as recorded (#2772).
+   */
+  records_actual_start?: boolean;
 }
 
 

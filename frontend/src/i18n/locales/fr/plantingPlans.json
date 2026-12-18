@@ -105,6 +105,10 @@
     "bedRequired": "La planche est obligatoire",
     "cultivationTypeRequired": "Le mode de culture est obligatoire",
     "plantingDateOutsideSeason": "La date de plantation doit se situer dans la saison ({{start}} – {{end}}).",
+    "plannedStartBeforeSeason": {
+      "sowing": "La date de semis prévue est antérieure à la saison {{season}}. La culture est-elle déjà en place ? Alors enregistrez-la comme date réelle.",
+      "transplanting": "La date de plantation prévue est antérieure à la saison {{season}}. La culture est-elle déjà en place ? Alors enregistrez-la comme date réelle."
+    },
     "requiredFields": "Les champs obligatoires suivants doivent être remplis : {{fields}}",
     "cropOrBedRequired": "La culture ou la planche est obligatoire",
     "areaExceedsRemaining": "La surface indiquée dépasse la surface restante disponible de cette planche.",
@@ -596,6 +600,7 @@
     "missing": "Aucune date",
     "onlyActualHint": "Enregistrée comme date réelle. Visible dans les affichages « {{actual}} » et « {{combined}} ».",
     "recordedActualOnly": "Date réelle enregistrée",
+    "recordPlannedStart": "Enregistrer comme date réelle",
     "same": "À la date prévue",
     "early_one": "{{count}} jour d’avance",
     "early_other": "{{count}} jours d’avance",

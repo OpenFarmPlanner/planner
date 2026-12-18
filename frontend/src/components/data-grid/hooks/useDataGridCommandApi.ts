@@ -16,6 +16,7 @@ interface UseDataGridCommandApiParams<T extends EditableRow> {
   commitDraftValues: (rowId: GridRowId, values: Partial<T>) => Promise<void>;
   applyDialogEditValues: (rowId: GridRowId, values: Partial<T>) => Promise<boolean>;
   applySavedRowValues: (rowId: GridRowId, values: Partial<T>) => void;
+  resolveSaveError: (rowId: GridRowId, values: Partial<T>, focusField: string) => Promise<void>;
   reload: () => Promise<void>;
   focusTable: () => void;
   openRowById: (rowId: GridRowId, options?: { startEdit?: boolean }) => void;
@@ -33,6 +34,7 @@ export function useDataGridCommandApi<T extends EditableRow>({
   commitDraftValues,
   applyDialogEditValues,
   applySavedRowValues,
+  resolveSaveError,
   reload,
   focusTable,
   openRowById,
@@ -63,6 +65,7 @@ export function useDataGridCommandApi<T extends EditableRow>({
       },
       applyDialogEditValues: (rowId, values) => applyDialogEditValues(rowId, values as Partial<T>),
       applySavedRowValues: (rowId, values) => applySavedRowValues(rowId, values as Partial<T>),
+      resolveSaveError: (rowId, values, focusField) => resolveSaveError(rowId, values as Partial<T>, focusField),
       reload,
       focusTable,
       openRowById,
@@ -84,6 +87,7 @@ export function useDataGridCommandApi<T extends EditableRow>({
     handleEditSelectedRow,
     openRowById,
     reload,
+    resolveSaveError,
     selectedRowIds,
     setRowModesModel,
   ]);

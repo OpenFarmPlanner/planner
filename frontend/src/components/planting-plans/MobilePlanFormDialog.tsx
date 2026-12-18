@@ -1,6 +1,6 @@
 import { GerminationInfo } from "./GerminationInfo";
 import type { Dispatch, ReactNode, SetStateAction } from "react";
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import CalendarTodayIcon from "@mui/icons-material/CalendarToday";
 import {
   Alert,
@@ -87,6 +87,8 @@ interface MobilePlanFormDialogProps {
   numberLocale: string;
   /** Shown under the planting-date field to signal the active season's range. */
   plantingDateHelperText?: string;
+  /** Replaces the planting date label, e.g. once the date is recorded as an actual one (#2772). */
+  plantingDateLabel?: string;
   getPlantsPerSqm: (cropId: string) => number | null;
   cultivationForCrop?: (cropId: string, value: MobileCreateFormState['cultivation_type']) => MobileCreateFormState['cultivation_type'];
   onCultivationChange?: (method: PlanCultivationType) => void;
@@ -158,6 +160,7 @@ export function MobilePlanFormDialog({
   getCropPlanningType,
   numberLocale,
   plantingDateHelperText,
+  plantingDateLabel,
   getPlantsPerSqm,
   getSowingDateDisabledReason,
   getSowingDateFromPlantingDate,
@@ -180,6 +183,11 @@ export function MobilePlanFormDialog({
   const { t } = useTranslation(["plantingPlans", "common", "fields"]);
   const plantingDatePickerRef = useRef<HTMLInputElement | null>(null);
   const sowingDatePickerRef = useRef<HTMLInputElement | null>(null);
+  const errorAlertRef = useRef<HTMLDivElement | null>(null);
+  // The alert sits above the fields, out of sight when the form was scrolled to submit it.
+  useEffect(() => {
+    if (error) errorAlertRef.current?.scrollIntoView?.({ block: "nearest" });
+  }, [error]);
   const [isSuggestionsOpen, setIsSuggestionsOpen] = useState(false);
   // Every opening starts with the suggestions closed (state adjusted during
   // render rather than in an effect, so there is no flash of the old state).
@@ -232,8 +240,12 @@ export function MobilePlanFormDialog({
     pickerInput.click();
   };
 
-  const sowingDateDisabledReason = getSowingDateDisabledReason(form);
-  const sowingDateDisabled = sowingDateDisabledReason !== null;
+  const sowingDateDisabledReason = form.records_actual_start ? null : getSowingDateDisabledReason(form);
+  const sowingDateDisabled = sowingDateDisabledReason !== null || Boolean(form.records_actual_start);
+  // A recorded start has no planned sowing date to derive from or into.
+  const withLinkedSowingDate = (next: MobileCreateFormState): MobileCreateFormState => (
+    next.records_actual_start ? next : { ...next, sowing_date: getSowingDateFromPlantingDate(next) }
+  );
   const openSowingDatePicker = (): void => {
     const pickerInput = sowingDatePickerRef.current;
     if (!pickerInput) {
@@ -268,6 +280,7 @@ export function MobilePlanFormDialog({
         <Stack spacing={2} sx={{ mt: 1, minWidth: 0 }}>
           {error ? (
             <Alert
+              ref={errorAlertRef}
               severity="error"
               action={errorAction}
               // The dialog is too narrow for the action beside the message,
@@ -300,7 +313,7 @@ export function MobilePlanFormDialog({
                     // Another crop brings its own default planning type.
                     ...(crop !== previous.crop ? { planning_type: "" as const } : {}),
                   };
-                  return { ...next, sowing_date: getSowingDateFromPlantingDate(next) };
+                  return withLinkedSowingDate(next);
                 })
               }
             >
@@ -374,7 +387,7 @@ export function MobilePlanFormDialog({
                     ...(cultivationType !== previous.cultivation_type ? clearSupplementalPlannedDates : {}),
                     cultivation_type: cultivationType,
                   };
-                  return { ...next, sowing_date: getSowingDateFromPlantingDate(next) };
+                  return withLinkedSowingDate(next);
                 });
               }}
             >
@@ -459,14 +472,11 @@ export function MobilePlanFormDialog({
             />
             <TextField
               type="text"
-              label={t("plantingPlans:columns.plantingDate")}
+              label={plantingDateLabel ?? t("plantingPlans:columns.plantingDate")}
               placeholder={t('common:dateFormatPlaceholder')}
               value={form.planting_date}
               onChange={(event) =>
-                setForm((previous) => {
-                  const next = { ...previous, planting_date: event.target.value };
-                  return { ...next, sowing_date: getSowingDateFromPlantingDate(next) };
-                })
+                setForm((previous) => withLinkedSowingDate({ ...previous, planting_date: event.target.value }))
               }
               helperText={plantingDateHelperText}
               sx={compactFieldSx}
@@ -497,10 +507,7 @@ export function MobilePlanFormDialog({
               value={pickerValue}
               onChange={(event) => {
                 const nextValue = event.target.value ? new Date(`${event.target.value}T00:00:00`) : null;
-                setForm((previous) => {
-                  const next = { ...previous, planting_date: formatDateAsGerman(nextValue) };
-                  return { ...next, sowing_date: getSowingDateFromPlantingDate(next) };
-                });
+                setForm((previous) => withLinkedSowingDate({ ...previous, planting_date: formatDateAsGerman(nextValue) }));
               }}
               style={{
                 position: "absolute",

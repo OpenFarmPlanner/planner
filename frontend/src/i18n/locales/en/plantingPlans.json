@@ -104,6 +104,10 @@
     "bedRequired": "Bed is required",
     "cultivationTypeRequired": "Cultivation type is required",
     "plantingDateOutsideSeason": "Planting date must fall within the season ({{start}} – {{end}}).",
+    "plannedStartBeforeSeason": {
+      "sowing": "The planned sowing date is before the {{season}} season. Is the crop already in the bed? Then enter it as the actual date.",
+      "transplanting": "The planned planting date is before the {{season}} season. Is the crop already in the bed? Then enter it as the actual date."
+    },
     "requiredFields": "The following required fields must be filled in: {{fields}}",
     "cropOrBedRequired": "Crop or bed is required",
     "areaExceedsRemaining": "The specified area exceeds this bed's available remaining area.",
@@ -583,6 +587,7 @@
     "missing": "No date",
     "onlyActualHint": "Recorded as an actual date. Shown in the “{{actual}}” and “{{combined}}” date views.",
     "recordedActualOnly": "Actual date recorded",
+    "recordPlannedStart": "Use as actual date",
     "same": "On the planned date",
     "early_one": "{{count}} day early",
     "early_other": "{{count}} days early",

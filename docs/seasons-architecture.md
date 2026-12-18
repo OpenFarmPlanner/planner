@@ -523,7 +523,11 @@ dates:
 
 - The season of a new actual-only plan follows the recorded-start offer above:
   entered in a later season, the 409 offers the first season
-  (`before_first_season`). Planned starts keep the hard season check.
+  (`before_first_season`). Planned starts keep the hard season check; a
+  planned start before the season that is not in the future instead offers to
+  be recorded as the actual one (#2772, see the
+  [data grid](./datagrid-architecture.md#mui-datagrid-integration)). The API
+  accepts that swap as one update: `planting_date: null` plus the actual date.
 - A growing area set up with the first season (`new_area` from its start) is
   checked on the first day of the plan's season, not on the historical
   establishment date (`area_check_day`), so it can take the planting.
@@ -551,8 +555,9 @@ dates:
 
 The planting-plan import applies the same rule to actual-only rows (see
 [import](./planting-plan-import-export.md#plantings-established-before-the-first-season-2700)).
-The phone has no date view and creates plans with planned dates only; actual
-dates are recorded in the plan details there.
+The phone has no date view and creates plans with planned dates; actual dates
+are recorded in the plan details there, and the form's season error offers the
+#2772 button above for a planned start the crop has already passed.
 
 ## Year-boundary marker on season-spanning axes
 
