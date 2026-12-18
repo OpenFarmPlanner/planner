@@ -1523,6 +1523,8 @@
         "dialogIntroRestore": "Revisa la solicitud para restaurar la versión {{version}} de «{{name}}».",
         "dialogIntroEdit": "Cambios propuestos para «{{name}}».",
         "dialogIntroNewPublish": "«{{name}}» se propone como nueva ficha de la biblioteca de cultivos. Permanece invisible hasta que se apruebe.",
+        "originalName": "Original: {{name}}",
+        "originalNameWithLanguage": "Original: {{name}} · {{language}}",
         "proposedBy": "Enviada por {{name}} el {{date}}",
         "columns": {
           "entry": "Ficha",

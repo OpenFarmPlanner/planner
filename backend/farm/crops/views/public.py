@@ -1461,10 +1461,10 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
             request.query_params.get('status') or PublicCropChangeProposal.STATUS_PENDING
         ).strip().lower()
         base_qs = PublicCropChangeProposal.objects.select_related(
-            'public_crop',
+            'public_crop__crop_species',
             'proposed_by__public_profile',
             'reviewed_by__public_profile',
-        )
+        ).prefetch_related('public_crop__crop_species__translations')
         if requested_status == PublicCropChangeProposal.STATUS_PENDING:
             proposals = base_qs.filter(
                 status=PublicCropChangeProposal.STATUS_PENDING,

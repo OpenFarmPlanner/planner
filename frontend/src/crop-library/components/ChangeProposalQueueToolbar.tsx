@@ -4,6 +4,7 @@ import { DisabledActionTooltip } from '../../components/DisabledActionTooltip';
 import { useTranslation } from '../../i18n';
 import {
   BULK_APPROVAL_LIMIT,
+  type QueueCropOption,
   type QueueFilters,
   type QueueSubmittedFilter,
 } from '../changeProposalBulk';
@@ -17,7 +18,7 @@ const KIND_OPTIONS = ['edit', 'new_publish'] as const;
 export interface ChangeProposalQueueToolbarProps {
   filters: QueueFilters;
   contributors: string[];
-  crops: string[];
+  crops: QueueCropOption[];
   selectedCount: number;
   busy: boolean;
   showBulkActions?: boolean;
@@ -99,7 +100,7 @@ export default function ChangeProposalQueueToolbar({
           })}
         >
           <MenuItem value={ALL}>{allLabel}</MenuItem>
-          {crops.map((crop) => <MenuItem key={crop} value={crop}>{crop}</MenuItem>)}
+          {crops.map((crop) => <MenuItem key={crop.key} value={crop.key}>{crop.label}</MenuItem>)}
         </TextField>
         <TextField
           select

@@ -1482,6 +1482,8 @@
         "dialogIntroRestore": "Review the request to restore version {{version}} of “{{name}}”.",
         "dialogIntroEdit": "Proposed changes to \"{{name}}\".",
         "dialogIntroNewPublish": "\"{{name}}\" is proposed as a new crop library entry. It stays invisible until approved.",
+        "originalName": "Original: {{name}}",
+        "originalNameWithLanguage": "Original: {{name}} · {{language}}",
         "proposedBy": "Submitted by {{name}} on {{date}}",
         "columns": {
           "entry": "Entry",

@@ -1188,8 +1188,16 @@ export interface PublicCropChangeProposal {
   public_crop: number;
   /** Display name of the entry, so the cross-entry queue can label a row. */
   public_crop_label?: string;
-  /** The crop name of the entry, for the queue's crop filter (#2394). */
+  /** The entry's stored name in its original language, never localized. */
   public_crop_name?: string;
+  /** The crop species of the entry, for the queue's crop filter (#2757); null without one. */
+  public_crop_species_id?: number | null;
+  /** Species name in the moderator's language (the stored name without a species). */
+  public_crop_species_name?: string;
+  /** The stored name, only when it differs from the species name shown. */
+  public_crop_original_name?: string;
+  /** Language the original name is in; empty when unknown. */
+  public_crop_original_language_code?: string;
   kind?: PublicCropChangeProposalKind;
   /** Submitted through a ProjectApiToken. Derived from the credential. */
   origin_api?: boolean;
