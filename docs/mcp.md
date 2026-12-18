@@ -95,9 +95,10 @@ registration limit. Dynamic registration stays available for every other client.
 `farm/mcp/client_metadata.py` resolves such a `client_id` when the authorize endpoint,
 the consent context or the consent decision validates a request:
 
-- **URL:** `https` on the default port, a DNS name with a dot (no IP literal, no
-  `localhost`), a path other than `/`, no `.`/`..` segments, no user info or fragment,
-  at most 512 characters.
+- **URL:** `https` on the default port, ASCII only (an internationalized host name is
+  given in its `xn--` form), a DNS name with a dot (no IP literal, no `localhost`), a
+  path other than `/`, no `.`/`..` segments, no user info or fragment, at most 512
+  characters.
 - **Fetch, guarded against SSRF:** every address the name resolves to must be public
   (`ipaddress.is_global`, no multicast). IPv6 forms that carry an IPv4 address
   (IPv4-mapped, NAT64 `64:ff9b::/96`, SIIT, IPv4-compatible) are judged by that IPv4
@@ -105,14 +106,16 @@ the consent context or the consent decision validates a request:
   non-public one get the same error; the detail is only logged. The connection is
   pinned to the checked address while TLS verifies the certificate against the original
   host name, so a second DNS answer cannot redirect it. No redirects are followed and no
-  environment proxy is used; the answer must be `200` `application/json` of at most
-  5 KiB.
-- **Time and concurrency:** one wall-clock deadline of 5 s covers DNS, connect and the
-  whole body (each socket read waits only for the time left, so a host that sends a byte
-  at a time cannot stretch it). DNS runs in a small thread pool so a request can give up
-  on a hanging lookup. At most four fetches run at once per process; another cache miss
-  meanwhile gets `429 temporarily_unavailable`. Together these bound how many workers
-  slow hosts can hold, however many addresses an attacker uses.
+  environment proxy is used. The request asks for `Accept-Encoding: identity`; the answer
+  must be `200` `application/json` without any other `Content-Encoding`, at most 5 KiB as
+  sent (the body is never decompressed).
+- **Time and concurrency:** one wall-clock deadline of 5 s covers DNS, connect, the TLS
+  handshake, the headers and the whole body. A per-fetch watchdog timer shuts the socket
+  down when the deadline passes, whatever phase is running, so a host that sends a byte
+  at a time cannot stretch any of them. DNS runs in a small thread pool so a request can
+  give up on a hanging lookup. At most four fetches run at once per process; another
+  cache miss meanwhile gets `429 temporarily_unavailable`. Together these bound how many
+  workers slow hosts can hold, however many addresses an attacker uses.
 - **Document:** a JSON object whose `client_id` equals the URL exactly, without
   `client_secret`, with `token_endpoint_auth_method` `none` (or absent), allowing
   `authorization_code` and `code` when it lists grant or response types (others such as

@@ -10,7 +10,6 @@ dependencies = [
     "djangorestframework==3.18.2",
     "django-cors-headers==4.9.0",
     "requests>=2.33.0",
-    "urllib3>=2.3,<3",
     "certifi>=2024.2.2",
     "python-dotenv>=1.2.1",
     "psycopg2-binary>=2.9.11",

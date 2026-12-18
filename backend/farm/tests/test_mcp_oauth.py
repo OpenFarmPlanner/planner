@@ -6,17 +6,16 @@ import base64
 import hashlib
 import json
 import socket
+import ssl
 import threading
 import time
+from contextlib import ExitStack
 from datetime import timedelta
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from unittest import mock
 from urllib.parse import parse_qs, urlencode, urlsplit
 
-import urllib3
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
-from django.test import SimpleTestCase
 from django.utils import timezone
 from rest_framework.test import APIClient, APITestCase
 
@@ -820,6 +819,8 @@ class McpClientIdMetadataDocumentTests(McpCimdTestBase):
             'https://client.example/a/../metadata',
             'https://user@client.example/metadata',
             'https://client.example/metadata#fragment',
+            'https://bücher.example/metadata',
+            'https://client.example/métadonnées',
         ):
             with self.subTest(client_id=client_id):
                 response = self.client.get(
@@ -878,18 +879,55 @@ class McpClientIdMetadataDocumentTests(McpCimdTestBase):
         self.assertEqual(McpOAuthGrant.objects.get().scope, ProjectApiToken.SCOPE_READ)
 
 
-class _FakeResponse:
-    def __init__(self, *, status=200, headers=None, body=b'{}') -> None:
-        self.status = status
-        self.headers = {'Content-Type': 'application/json', **(headers or {})}
-        self._body = body
+def _http_response(
+    body: bytes = b'{}', *, status: str = '200 OK', headers: dict | None = None,
+) -> bytes:
+    fields = {
+        'Content-Type': 'application/json',
+        'Content-Length': str(len(body)),
+        **(headers or {}),
+    }
+    head = f'HTTP/1.1 {status}\r\n' + ''.join(
+        f'{name}: {value}\r\n' for name, value in fields.items() if value is not None
+    )
+    return head.encode('ascii') + b'\r\n' + body
 
-    def read1(self, amount: int) -> bytes:
-        chunk, self._body = self._body[:amount], self._body[amount:]
-        return chunk
 
-    def release_conn(self) -> None:
-        pass
+class _ScriptedPeer:
+    """The far end of a socket pair: reads the request, then sends scripted parts."""
+
+    def __init__(self, parts: list[bytes], delay: float, *, read_request: bool) -> None:
+        self.client, self._server = socket.socketpair()
+        self.request = b''
+        self._parts = parts
+        self._delay = delay
+        self._read_request = read_request
+        self._thread = threading.Thread(target=self._run, daemon=True)
+        self._thread.start()
+
+    def _run(self) -> None:
+        try:
+            while self._read_request and b'\r\n\r\n' not in self.request:
+                chunk = self._server.recv(4096)
+                if not chunk:
+                    return
+                self.request += chunk
+            for part in self._parts:
+                self._server.sendall(part)
+                if self._delay:
+                    time.sleep(self._delay)
+        except OSError:
+            pass
+        finally:
+            self._server.close()
+
+    def stop(self) -> None:
+        self.client.close()
+        self._thread.join(timeout=5)
+
+
+def _drip(data: bytes) -> list[bytes]:
+    return [bytes([byte]) for byte in data]
 
 
 class McpClientMetadataFetchTests(APITestCase):
@@ -897,61 +935,110 @@ class McpClientMetadataFetchTests(APITestCase):
 
     url = 'https://client.example/oauth/metadata'
 
-    def _fetch(self, *, addresses: list[str], response: _FakeResponse | None = None):
+    def _fetch(
+        self,
+        *,
+        addresses: tuple[str, ...] = ('93.184.215.14',),
+        parts: list[bytes] | None = None,
+        delay: float = 0.0,
+        tls: bool = False,
+        total_seconds: float | None = None,
+    ):
         infos = [
             (socket.AF_INET6 if ':' in address else socket.AF_INET, socket.SOCK_STREAM, 6, '',
              (address, 443))
             for address in addresses
         ]
-        pool = mock.MagicMock()
-        pool.urlopen.return_value = response or _FakeResponse()
-        with mock.patch.object(client_metadata.socket, 'getaddrinfo', return_value=infos), \
-                mock.patch.object(
-                    client_metadata.urllib3, 'HTTPSConnectionPool', return_value=pool,
-                ) as pool_class:
+        peer = _ScriptedPeer(
+            [_http_response()] if parts is None else parts, delay, read_request=not tls,
+        )
+        self.addCleanup(peer.stop)
+        with ExitStack() as stack:
+            stack.enter_context(
+                mock.patch.object(client_metadata.socket, 'getaddrinfo', return_value=infos),
+            )
+            connect = stack.enter_context(mock.patch.object(
+                client_metadata.socket, 'create_connection', return_value=peer.client,
+            ))
+            wrap = None
+            if not tls:
+                wrap = stack.enter_context(mock.patch.object(
+                    client_metadata, '_wrap_tls', side_effect=lambda raw, host: raw,
+                ))
+            if total_seconds is not None:
+                stack.enter_context(
+                    mock.patch.object(client_metadata, 'TOTAL_TIMEOUT_SECONDS', total_seconds),
+                )
             parsed = client_metadata.validate_client_id_url(self.url)
             result = client_metadata.fetch_metadata_document(parsed)
-        return result, pool_class, pool
+        return result, connect, wrap, peer
+
+    def _assert_cut_off_at_the_deadline(self, **fetch_kwargs) -> None:
+        started = time.monotonic()
+        with self.assertRaises(OAuthError) as raised:
+            self._fetch(total_seconds=0.5, delay=0.05, **fetch_kwargs)
+        self.assertLess(time.monotonic() - started, 1.5)
+        self.assertEqual(raised.exception.description, client_metadata.TOO_SLOW_MESSAGE)
+        self._assert_nothing_left_running()
+
+    def _assert_nothing_left_running(self) -> None:
+        for _ in range(100):
+            if not any(t.name == 'mcp-cimd-watchdog' for t in threading.enumerate()):
+                break
+            time.sleep(0.01)
+        else:
+            self.fail('The fetch watchdog thread is still running.')
+        slots = client_metadata._fetch_slots
+        acquired = [slots.acquire(blocking=False) for _ in range(
+            client_metadata.MAX_CONCURRENT_FETCHES,
+        )]
+        for taken in acquired:
+            if taken:
+                slots.release()
+        self.assertTrue(all(acquired))
 
     def test_connects_to_the_checked_address_with_the_original_host_name(self) -> None:
-        (body, seconds), pool_class, pool = self._fetch(
-            addresses=['93.184.215.14'],
-            response=_FakeResponse(headers={'Cache-Control': 'public, max-age=600'}),
+        (body, seconds), connect, wrap, peer = self._fetch(
+            parts=[_http_response(headers={'Cache-Control': 'public, max-age=600'})],
         )
         self.assertEqual(body, b'{}')
         self.assertEqual(seconds, 600)
-        kwargs = pool_class.call_args.kwargs
-        self.assertEqual(kwargs['host'], '93.184.215.14')
-        self.assertEqual(kwargs['server_hostname'], 'client.example')
-        self.assertEqual(kwargs['assert_hostname'], 'client.example')
-        self.assertEqual(kwargs['cert_reqs'], 'CERT_REQUIRED')
-        call = pool.urlopen.call_args
-        self.assertEqual(call.args[:2], ('GET', '/oauth/metadata'))
-        self.assertFalse(call.kwargs['redirect'])
-        self.assertEqual(call.kwargs['headers']['Host'], 'client.example')
+        self.assertEqual(connect.call_args.args[0], ('93.184.215.14', 443))
+        self.assertEqual(wrap.call_args.args[1], 'client.example')
+        self.assertTrue(peer.request.startswith(b'GET /oauth/metadata HTTP/1.1\r\n'))
+        self.assertIn(b'\r\nHost: client.example\r\n', peer.request)
+        self.assertIn(b'\r\nAccept-Encoding: identity\r\n', peer.request)
+        self._assert_nothing_left_running()
+
+    def test_tls_verifies_the_certificate_and_host_name(self) -> None:
+        context = client_metadata._tls_context()
+        self.assertEqual(context.verify_mode, ssl.CERT_REQUIRED)
+        self.assertTrue(context.check_hostname)
 
     def test_private_and_special_addresses_are_never_contacted(self) -> None:
         for addresses in (
-            ['127.0.0.1'],
-            ['10.0.0.7'],
-            ['192.168.1.20'],
-            ['169.254.169.254'],
-            ['100.64.0.1'],
-            ['::1'],
-            ['fd00::1'],
-            ['::ffff:127.0.0.1'],
-            ['64:ff9b::a9fe:a9fe'],
-            ['64:ff9b::7f00:1'],
-            ['64:ff9b:1::a00:7'],
-            ['::ffff:0:a9fe:a9fe'],
-            ['::127.0.0.1'],
-            ['2002:7f00:1::1'],
-            ['2001:0:4136:e378:8000:63bf:3fff:fdd2'],
-            ['93.184.215.14', '10.0.0.7'],
+            ('127.0.0.1',),
+            ('10.0.0.7',),
+            ('192.168.1.20',),
+            ('169.254.169.254',),
+            ('100.64.0.1',),
+            ('::1',),
+            ('fd00::1',),
+            ('::ffff:127.0.0.1',),
+            ('64:ff9b::a9fe:a9fe',),
+            ('64:ff9b::7f00:1',),
+            ('64:ff9b:1::a00:7',),
+            ('::ffff:0:a9fe:a9fe',),
+            ('::127.0.0.1',),
+            ('2002:7f00:1::1',),
+            ('2001:0:4136:e378:8000:63bf:3fff:fdd2',),
+            ('93.184.215.14', '10.0.0.7'),
         ):
             with self.subTest(addresses=addresses):
-                with self.assertRaises(OAuthError) as raised:
-                    self._fetch(addresses=addresses)
+                with mock.patch.object(client_metadata, '_connect') as connect:
+                    with self.assertRaises(OAuthError) as raised:
+                        self._fetch(addresses=addresses)
+                connect.assert_not_called()
                 self.assertEqual(raised.exception.error, 'invalid_client')
                 self.assertEqual(
                     raised.exception.description, client_metadata.UNREACHABLE_HOST_MESSAGE,
@@ -960,9 +1047,9 @@ class McpClientMetadataFetchTests(APITestCase):
     def test_translated_addresses_of_public_hosts_are_allowed(self) -> None:
         for address in ('64:ff9b::5db8:d70e', '::ffff:0:5db8:d70e', '2606:4700::1111'):
             with self.subTest(address=address):
-                (body, _seconds), pool_class, _pool = self._fetch(addresses=[address])
+                (body, _seconds), connect, _wrap, _peer = self._fetch(addresses=(address,))
                 self.assertEqual(body, b'{}')
-                self.assertEqual(pool_class.call_args.kwargs['host'], address)
+                self.assertEqual(connect.call_args.args[0], (address, 443))
 
     def test_unknown_and_private_hosts_get_the_same_answer(self) -> None:
         parsed = client_metadata.validate_client_id_url(self.url)
@@ -989,7 +1076,7 @@ class McpClientMetadataFetchTests(APITestCase):
             with self.assertRaises(OAuthError) as raised:
                 client_metadata.fetch_metadata_document(parsed)
         self.assertLess(time.monotonic() - started, 2)
-        self.assertIn('too long', raised.exception.description)
+        self.assertEqual(raised.exception.description, client_metadata.TOO_SLOW_MESSAGE)
 
     def test_concurrent_fetches_are_capped_per_process(self) -> None:
         slots = threading.BoundedSemaphore(1)
@@ -1002,79 +1089,75 @@ class McpClientMetadataFetchTests(APITestCase):
         self.assertEqual(raised.exception.status_code, 429)
         lookup.assert_not_called()
 
-    def test_redirects_errors_wrong_types_and_large_documents_are_refused(self) -> None:
+    def test_redirects_errors_wrong_types_compression_and_large_documents_are_refused(
+        self,
+    ) -> None:
+        oversized = b' ' * (client_metadata.MAX_DOCUMENT_BYTES + 1)
         for response in (
-            _FakeResponse(status=302, headers={'Location': 'https://10.0.0.7/metadata'}),
-            _FakeResponse(status=404),
-            _FakeResponse(headers={'Content-Type': 'text/html'}),
-            _FakeResponse(headers={'Content-Length': '999999'}),
-            _FakeResponse(body=b' ' * (client_metadata.MAX_DOCUMENT_BYTES + 1)),
+            _http_response(status='302 Found', headers={'Location': 'https://10.0.0.7/x'}),
+            _http_response(status='404 Not Found'),
+            _http_response(headers={'Content-Type': 'text/html'}),
+            _http_response(headers={'Content-Length': '999999'}),
+            _http_response(oversized, headers={'Content-Length': None}),
+            _http_response(headers={'Content-Encoding': 'gzip'}),
+            _http_response(headers={'Content-Encoding': 'deflate'}),
+            b'not http at all\r\n\r\n',
         ):
-            with self.subTest(status=response.status, headers=response.headers):
-                with self.assertRaises(OAuthError):
-                    self._fetch(addresses=['93.184.215.14'], response=response)
+            with self.subTest(response=response[:60]):
+                with self.assertRaises(OAuthError) as raised:
+                    self._fetch(parts=[response])
+                self.assertEqual(raised.exception.error, 'invalid_client')
+        self._assert_nothing_left_running()
+
+    def test_a_document_that_arrives_before_the_deadline_is_read_completely(self) -> None:
+        body = b'{"client_id": "' + b'x' * 60 + b'"}'
+        (fetched, _seconds), _connect, _wrap, _peer = self._fetch(
+            parts=_drip(_http_response(body)), delay=0.001,
+        )
+        self.assertEqual(fetched, body)
+
+    def test_a_slowly_sent_body_is_cut_off_at_the_deadline(self) -> None:
+        head = _http_response(b'', headers={'Content-Length': '200'})
+        self._assert_cut_off_at_the_deadline(parts=[head, *_drip(b'x' * 200)])
+
+    def test_slowly_sent_headers_are_cut_off_at_the_deadline(self) -> None:
+        self._assert_cut_off_at_the_deadline(
+            parts=[b'HTTP/1.1 200 OK\r\n', *_drip(b'X-Padding: ' + b'a' * 200)],
+        )
+
+    def test_slow_chunk_framing_is_cut_off_at_the_deadline(self) -> None:
+        head = _http_response(
+            b'', headers={'Content-Length': None, 'Transfer-Encoding': 'chunked'},
+        )
+        self._assert_cut_off_at_the_deadline(parts=[head, *_drip(b'1;' + b'e' * 200)])
+
+    def test_a_compressed_body_of_empty_blocks_is_refused_without_reading_it(self) -> None:
+        head = _http_response(
+            b'',
+            headers={
+                'Content-Length': None,
+                'Transfer-Encoding': 'chunked',
+                'Content-Encoding': 'deflate',
+            },
+        )
+        empty_stored_blocks = [b'5\r\n\x00\x00\x00\xff\xff\r\n'] * 200
+        started = time.monotonic()
+        with self.assertRaises(OAuthError) as raised:
+            self._fetch(parts=[head, *empty_stored_blocks], delay=0.05, total_seconds=5)
+        self.assertLess(time.monotonic() - started, 1)
+        self.assertIn('compressed', raised.exception.description)
+        self._assert_nothing_left_running()
+
+    def test_a_slow_tls_handshake_is_cut_off_at_the_deadline(self) -> None:
+        # A handshake record header announcing 16 KiB, then its bytes one at a time.
+        self._assert_cut_off_at_the_deadline(
+            parts=[b'\x16\x03\x03\x40\x00', *_drip(b'\x00' * 200)], tls=True,
+        )
 
     def test_cache_lifetime_is_bounded(self) -> None:
         self.assertEqual(client_metadata._cache_seconds('max-age=0'), 300)
         self.assertEqual(client_metadata._cache_seconds(''), 3600)
         self.assertEqual(client_metadata._cache_seconds('max-age=9999999'), 86400)
-
-
-class _DripHandler(BaseHTTPRequestHandler):
-    """Sends a JSON body one byte at a time, like a host that stalls a fetch."""
-
-    body = b'{"client_id": "' + b'x' * 30 + b'"}'
-    delay_seconds = 0.1
-
-    def do_GET(self) -> None:
-        self.send_response(200)
-        self.send_header('Content-Type', 'application/json')
-        self.send_header('Content-Length', str(len(self.body)))
-        self.end_headers()
-        try:
-            for byte in self.body:
-                self.wfile.write(bytes([byte]))
-                self.wfile.flush()
-                time.sleep(self.delay_seconds)
-        except (BrokenPipeError, ConnectionResetError):
-            pass
-
-    def log_message(self, *args) -> None:
-        pass
-
-
-class McpClientMetadataSlowBodyTests(SimpleTestCase):
-    """A body that trickles in cannot hold a worker past the fetch deadline."""
-
-    def setUp(self) -> None:
-        self.server = ThreadingHTTPServer(('127.0.0.1', 0), _DripHandler)
-        self.server.daemon_threads = True
-        thread = threading.Thread(target=self.server.serve_forever, daemon=True)
-        thread.start()
-        self.addCleanup(self.server.server_close)
-        self.addCleanup(self.server.shutdown)
-
-    def _open(self):
-        pool = urllib3.HTTPConnectionPool('127.0.0.1', self.server.server_address[1])
-        self.addCleanup(pool.close)
-        return pool.urlopen('GET', '/metadata', preload_content=False, retries=False)
-
-    def test_reading_stops_at_the_deadline_although_every_byte_arrives_in_time(self) -> None:
-        response = self._open()
-        started = time.monotonic()
-        with self.assertRaises(OAuthError) as raised:
-            client_metadata._read_limited(response, time.monotonic() + 0.5)
-        response.release_conn()
-        # Unbounded, the 46-byte body takes about 4.6 s.
-        self.assertLess(time.monotonic() - started, 1.5)
-        self.assertIn('too long', raised.exception.description)
-
-    def test_a_body_that_arrives_before_the_deadline_is_read_completely(self) -> None:
-        with mock.patch.object(_DripHandler, 'delay_seconds', 0.01):
-            response = self._open()
-            body = client_metadata._read_limited(response, time.monotonic() + 10)
-        response.release_conn()
-        self.assertEqual(body, _DripHandler.body)
 
 
 class McpOAuthTokenRateLimitTests(McpOAuthTestBase):

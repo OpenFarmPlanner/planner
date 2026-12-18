@@ -774,8 +774,9 @@ an anonymous caller chooses, so it is guarded as described in
 [mcp.md](mcp.md#client-identification-metadata-documents-and-registration-2748):
 default https port, DNS names only, every resolved address public, the
 connection pinned to the checked address with TLS verified against the host
-name, no redirects or proxies, a 5 KiB limit, one 5 s wall-clock deadline for
-DNS, connect and body, at most four concurrent fetches per process, a cache,
+name, no redirects, proxies or compression, a 5 KiB limit, one 5 s wall-clock
+deadline for DNS, connect, TLS, headers and body (enforced by a watchdog that
+shuts the socket down), at most four concurrent fetches per process, a cache,
 and a per-IP budget for cache misses. Validation writes nothing; the client row is stored on
 a signed-in user's approval. A loopback redirect matches on any port (RFC 8252),
 for every client. The token endpoint limit rose from 60 to 300 requests per

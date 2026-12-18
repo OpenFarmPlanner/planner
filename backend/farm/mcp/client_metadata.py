@@ -8,18 +8,21 @@ JSON document at that URL to learn the client's name and redirect URIs
 The fetch is an outbound request to a URL chosen by an anonymous caller, so it
 is guarded against server-side request forgery: https on the default port only,
 a DNS name (no IP literal) whose every resolved address is public, a connection
-pinned to the checked address, no redirects, a 5 KiB body limit, one
-wall-clock deadline for DNS, connect and body together, a process-wide cap on
-concurrent fetches, a cache and a per-IP budget for fetches that miss the cache.
+pinned to the checked address, no redirects, no compression, a 5 KiB body
+limit, one wall-clock deadline for DNS, connect, TLS, headers and body, a
+process-wide cap on concurrent fetches, a cache and a per-IP budget for
+fetches that miss the cache.
 """
 
 from __future__ import annotations
 
+import http.client
 import ipaddress
 import json
 import logging
 import re
 import socket
+import ssl
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -29,7 +32,6 @@ from hashlib import sha256
 from urllib.parse import SplitResult, urlsplit
 
 import certifi
-import urllib3
 from django.core.cache import cache
 from rest_framework.throttling import SimpleRateThrottle
 
@@ -45,6 +47,7 @@ from .oauth import (
 
 logger = logging.getLogger(__name__)
 
+HTTPS_PORT = 443
 MAX_DOCUMENT_BYTES = 5 * 1024
 READ_CHUNK_BYTES = 1024
 CONNECT_TIMEOUT_SECONDS = 3.0
@@ -62,6 +65,7 @@ USER_AGENT = 'OpenFarmPlanner-MCP-Authorization-Server'
 FORBIDDEN_DOCUMENT_KEYS = ('client_secret', 'client_secret_expires_at')
 MAX_AGE_RE = re.compile(r'(?:^|[,\s])max-age=(\d+)', re.IGNORECASE)
 UNREACHABLE_HOST_MESSAGE = 'The client metadata document host is not publicly reachable.'
+TOO_SLOW_MESSAGE = 'The client metadata document took too long to load.'
 # IPv6 prefixes whose last 32 bits carry an IPv4 address that a translator
 # (NAT64, SIIT), an IPv4-mapped socket or a legacy stack would contact: the
 # embedded address decides whether the host is public.
@@ -126,7 +130,11 @@ def _is_ip_literal(host: str) -> bool:
 def validate_client_id_url(client_id: str) -> SplitResult:
     """Check that ``client_id`` is an https URL this server is willing to fetch."""
     error = _invalid_client('client_id is not a valid client metadata document URL.')
-    if len(client_id) > MAX_URI_LENGTH or any(ord(ch) < 33 or ord(ch) == 127 for ch in client_id):
+    if (
+        len(client_id) > MAX_URI_LENGTH
+        or not client_id.isascii()
+        or any(ord(ch) < 33 or ord(ch) == 127 for ch in client_id)
+    ):
         raise error
     try:
         parsed = urlsplit(client_id)
@@ -171,7 +179,7 @@ def _is_public_address(raw_address: str) -> bool:
 def _remaining(deadline: float) -> float:
     remaining = deadline - time.monotonic()
     if remaining <= 0:
-        raise _invalid_client('The client metadata document took too long to load.')
+        raise _invalid_client(TOO_SLOW_MESSAGE)
     return remaining
 
 
@@ -187,7 +195,7 @@ def _resolve_public_address(host: str, deadline: float) -> str:
     except FutureTimeoutError as exc:
         future.cancel()
         logger.info('Client metadata host %s did not resolve in time.', host)
-        raise _invalid_client('The client metadata document took too long to load.') from exc
+        raise _invalid_client(TOO_SLOW_MESSAGE) from exc
     except (OSError, UnicodeError) as exc:
         logger.info('Client metadata host %s cannot be resolved: %s', host, exc)
         raise _invalid_client(UNREACHABLE_HOST_MESSAGE) from exc
@@ -204,21 +212,103 @@ def _cache_seconds(cache_control: str) -> int:
     return max(MIN_CACHE_SECONDS, min(seconds, MAX_CACHE_SECONDS))
 
 
-def _limit_socket_timeout(response, seconds: float) -> None:
-    sock = getattr(getattr(response, 'connection', None), 'sock', None)
-    if sock is not None:
-        sock.settimeout(seconds)
+class _Watchdog:
+    """Shuts the connection down once the fetch deadline passes, whatever phase it is in.
+
+    Socket timeouts only bound a single receive, so a host that sends a byte at a
+    time could stretch the TLS handshake, the headers or a chunked body forever.
+    The watchdog keeps a duplicate of the socket, which also keeps its descriptor
+    from being reused, and shuts the connection down from a timer thread.
+    """
+
+    def __init__(self, deadline: float) -> None:
+        self._lock = threading.Lock()
+        self._socket: socket.socket | None = None
+        self._stopped = False
+        self.fired = False
+        self._timer = threading.Timer(max(0.0, deadline - time.monotonic()), self._fire)
+        self._timer.daemon = True
+        self._timer.name = 'mcp-cimd-watchdog'
+
+    def __enter__(self) -> _Watchdog:
+        self._timer.start()
+        return self
+
+    def __exit__(self, *exc_info: object) -> None:
+        self._timer.cancel()
+        with self._lock:
+            self._stopped = True
+            if self._socket is not None:
+                self._socket.close()
+                self._socket = None
+
+    def watch(self, sock: socket.socket) -> None:
+        with self._lock:
+            if self._stopped:
+                return
+            self._socket = sock.dup()
+            if self.fired:
+                self._shut_down()
+
+    def _fire(self) -> None:
+        with self._lock:
+            self.fired = True
+            if not self._stopped:
+                self._shut_down()
+
+    def _shut_down(self) -> None:
+        if self._socket is None:
+            return
+        try:
+            self._socket.shutdown(socket.SHUT_RDWR)
+        except OSError:
+            pass
 
 
-def _read_limited(response, deadline: float) -> bytes:
+def _tls_context() -> ssl.SSLContext:
+    return ssl.create_default_context(cafile=certifi.where())
+
+
+def _wrap_tls(raw: socket.socket, host: str) -> socket.socket:
+    return _tls_context().wrap_socket(raw, server_hostname=host)
+
+
+def _connect(address: str, host: str, deadline: float, watchdog: _Watchdog) -> socket.socket:
+    """Open a TLS connection to the checked ``address``, verified against ``host``."""
+    raw = socket.create_connection(
+        (address, HTTPS_PORT), timeout=min(CONNECT_TIMEOUT_SECONDS, _remaining(deadline)),
+    )
+    try:
+        watchdog.watch(raw)
+        raw.settimeout(min(READ_TIMEOUT_SECONDS, _remaining(deadline)))
+        return _wrap_tls(raw, host)
+    except BaseException:
+        raw.close()
+        raise
+
+
+def _request_bytes(host: str, target: str) -> bytes:
+    return (
+        f'GET {target} HTTP/1.1\r\n'
+        f'Host: {host}\r\n'
+        'Accept: application/json\r\n'
+        'Accept-Encoding: identity\r\n'
+        f'User-Agent: {USER_AGENT}\r\n'
+        'Connection: close\r\n\r\n'
+    ).encode('ascii')
+
+
+def _read_limited(
+    response: http.client.HTTPResponse, sock: socket.socket, deadline: float,
+) -> bytes:
     """Read the body until EOF, the size limit or ``deadline``, whichever comes first.
 
     Each read waits at most for the time left and returns whatever one receive
-    delivers, so a host that sends a byte at a time cannot stretch the fetch.
+    delivers. The body is never decoded, so the size limit counts the bytes sent.
     """
     body = b''
     while True:
-        _limit_socket_timeout(response, _remaining(deadline))
+        sock.settimeout(min(READ_TIMEOUT_SECONDS, _remaining(deadline)))
         chunk = response.read1(READ_CHUNK_BYTES)
         if not chunk:
             return body
@@ -227,12 +317,15 @@ def _read_limited(response, deadline: float) -> bytes:
             raise _invalid_client('The client metadata document is too large.')
 
 
-def _check_response(response) -> None:
+def _check_response(response: http.client.HTTPResponse) -> None:
     if response.status != 200:
         raise _invalid_client('The client metadata document could not be loaded.')
     media_type = (response.headers.get('Content-Type') or '').split(';', 1)[0].strip().lower()
     if media_type != 'application/json':
         raise _invalid_client('The client metadata document is not JSON.')
+    encoding = (response.headers.get('Content-Encoding') or 'identity').strip().lower()
+    if encoding != 'identity':
+        raise _invalid_client('The client metadata document must not be compressed.')
     declared_length = response.headers.get('Content-Length')
     if declared_length and declared_length.isdigit() and int(declared_length) > MAX_DOCUMENT_BYTES:
         raise _invalid_client('The client metadata document is too large.')
@@ -258,41 +351,31 @@ def fetch_metadata_document(parsed: SplitResult) -> tuple[bytes, int]:
 def _fetch_within_deadline(parsed: SplitResult, deadline: float) -> tuple[bytes, int]:
     host = parsed.hostname or ''
     address = _resolve_public_address(host, deadline)
-    remaining = _remaining(deadline)
     target = parsed.path + (f'?{parsed.query}' if parsed.query else '')
-    pool = urllib3.HTTPSConnectionPool(
-        host=address,
-        port=443,
-        server_hostname=host,
-        assert_hostname=host,
-        cert_reqs='CERT_REQUIRED',
-        ca_certs=certifi.where(),
-        timeout=urllib3.Timeout(
-            connect=min(CONNECT_TIMEOUT_SECONDS, remaining),
-            read=min(READ_TIMEOUT_SECONDS, remaining),
-        ),
-        retries=False,
-        maxsize=1,
-    )
+    sock = None
     response = None
-    try:
-        response = pool.urlopen(
-            'GET',
-            target,
-            headers={'Host': host, 'Accept': 'application/json', 'User-Agent': USER_AGENT},
-            redirect=False,
-            retries=False,
-            preload_content=False,
-        )
-        _check_response(response)
-        body = _read_limited(response, deadline)
-        return body, _cache_seconds(response.headers.get('Cache-Control', ''))
-    except (urllib3.exceptions.HTTPError, OSError) as exc:
-        raise _invalid_client('The client metadata document could not be loaded.') from exc
-    finally:
-        if response is not None:
-            response.release_conn()
-        pool.close()
+    with _Watchdog(deadline) as watchdog:
+        try:
+            sock = _connect(address, host, deadline, watchdog)
+            sock.sendall(_request_bytes(host, target))
+            response = http.client.HTTPResponse(sock, method='GET')
+            response.begin()
+            _remaining(deadline)
+            _check_response(response)
+            body = _read_limited(response, sock, deadline)
+            if watchdog.fired:
+                raise _invalid_client(TOO_SLOW_MESSAGE)
+            return body, _cache_seconds(response.headers.get('Cache-Control', ''))
+        except (OSError, http.client.HTTPException) as exc:
+            # A socket timeout capped to the time left can expire just before the timer.
+            if watchdog.fired or time.monotonic() >= deadline:
+                raise _invalid_client(TOO_SLOW_MESSAGE) from exc
+            raise _invalid_client('The client metadata document could not be loaded.') from exc
+        finally:
+            if response is not None:
+                response.close()
+            if sock is not None:
+                sock.close()
 
 
 def _validate_redirect_uris(raw_uris: object, client_id_origin: tuple[str, str]) -> tuple[str, ...]:
