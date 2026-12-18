@@ -958,6 +958,49 @@ describe('ChangeProposalQueue field-group review', () => {
     expect(onMerge).toHaveBeenCalledWith(item, 11);
   });
 
+  describe('localized names (#2757)', () => {
+    const dutch = proposal({
+      id: 21, public_crop: 61, public_crop_label: 'Salat (Saladin)', public_crop_name: 'Sla',
+      public_crop_species_id: 7, public_crop_species_name: 'Salat',
+      public_crop_original_name: 'Sla', public_crop_original_language_code: 'nl',
+    });
+    const german = proposal({
+      id: 22, public_crop: 62, public_crop_label: 'Salat (Hilde)', public_crop_name: 'Salat',
+      public_crop_species_id: 7, public_crop_species_name: 'Salat',
+    });
+    const unattested = proposal({
+      id: 23, public_crop: 63, public_crop_label: 'Salat (Merveille)', public_crop_name: 'Laitue',
+      public_crop_species_id: 7, public_crop_species_name: 'Salat',
+      public_crop_original_name: 'Laitue', public_crop_original_language_code: '',
+    });
+    const legacy = proposal({
+      id: 24, public_crop: 64, public_crop_label: 'Mangold (Lucullus)', public_crop_name: 'Mangold',
+      public_crop_species_id: null, public_crop_species_name: 'Mangold',
+    });
+
+    it('shows the original name and its language only when it differs', () => {
+      renderQueue({ proposals: [dutch, german, unattested] });
+      expect(screen.getByText('Original: Sla · Niederländisch')).toBeInTheDocument();
+      expect(screen.getByText('Original: Laitue')).toBeInTheDocument();
+      expect(screen.getAllByText(/^Original: /)).toHaveLength(2);
+    });
+
+    it('groups the crop filter by species and keeps entries without one by name', async () => {
+      const user = userEvent.setup();
+      renderQueue({
+        proposals: [dutch, german, legacy],
+        loadBulkPreview: vi.fn(), onBulkApprove: vi.fn(),
+      });
+      await user.click(screen.getByRole('combobox', { name: 'Kultur' }));
+      expect(await screen.findAllByRole('option', { name: 'Salat' })).toHaveLength(1);
+      expect(screen.getByRole('option', { name: 'Mangold' })).toBeInTheDocument();
+      await user.click(screen.getByRole('option', { name: 'Salat' }));
+      expect(screen.getByText('Salat (Saladin)')).toBeInTheDocument();
+      expect(screen.getByText('Salat (Hilde)')).toBeInTheDocument();
+      expect(screen.queryByText('Mangold (Lucullus)')).not.toBeInTheDocument();
+    });
+  });
+
   describe('bulk approval (#2394)', () => {
     const spinach = proposal({
       id: 11, public_crop: 51, public_crop_label: 'Spinat (Matador)', public_crop_name: 'Spinat',

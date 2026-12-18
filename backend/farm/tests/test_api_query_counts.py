@@ -1832,14 +1832,27 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
         Two queries above the other list endpoints here: this one gates on
         `is_public_library_moderator`, which reads the user's permissions.
         That pair is per-request, not per-row. The entry version and base
-        status a moderator reviews (#2414) read only the selected row.
+        status a moderator reviews (#2414) read only the selected row. The
+        localized names (#2757) add the moderator's language setting
+        (per-request) and one species-translations prefetch.
         """
         grant_public_library_moderator_access(self.user)
         for index in range(ROW_COUNT):
+            # One species with translations per row: the localized names (#2757)
+            # must come from one prefetch, not a query per row.
+            species = CropSpecies.objects.create(
+                name=f'Queued species {index}', status=CropSpecies.STATUS_PUBLISHED,
+            )
+            for code in ('de', 'nl', 'en'):
+                CropSpeciesTranslation.objects.create(
+                    species=species, language_code=code, common_name=f'{code} {index}',
+                )
             entry = PublicCrop.objects.create(
                 name=f'Queued crop {index}',
                 variety=f'Sorte {index}',
                 status='published',
+                crop_species=species,
+                original_language_code='nl',
                 created_by=self.user,
                 version=1,
             )
@@ -1857,7 +1870,7 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
             )
 
         self.assert_list_query_count(
-            '/openfarmplanner/api/public-crops/pending-change-proposals/', 6,
+            '/openfarmplanner/api/public-crops/pending-change-proposals/', 8,
         )
 
     def test_public_crop_moderation_queue_list_query_count(self):
