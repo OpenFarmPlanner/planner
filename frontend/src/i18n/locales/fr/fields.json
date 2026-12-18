@@ -140,6 +140,9 @@
       "undatedCount_other": "{{count}} sans date",
       "complete": "Terminer",
       "completeNamed": "Marquer « {{title}} » comme terminée",
+      "reopen": "Rouvrir",
+      "reopenNamed": "Rouvrir « {{title}} »",
+      "reopenAreaUnavailable": "Impossible de rouvrir cette tâche, car la parcelle associée n’est pas disponible à la date de la tâche.",
       "allTasks": "Toutes les tâches",
       "outstanding_many": "{{count}} tâches ouvertes",
       "undatedCount_many": "{{count}} sans date"

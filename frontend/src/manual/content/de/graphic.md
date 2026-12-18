@@ -12,6 +12,7 @@ Die Grafik zeigt deine Anbauflächen als maßstäblichen Plan, so wie sie im Gel
 ## Auswählen
 
 - Klicke auf ein Beet, eine Parzelle oder eine Pflanzung, um Details und Aufgaben in der Seitenleiste zu sehen. Auf dem Handy erscheinen sie in einem Bereich am unteren Rand.
+- Aufgaben hakst du direkt in der Seitenleiste ab. Erledigte Aufgaben wandern darunter in eine klappbare Gruppe (bei einer neuen Auswahl standardmäßig eingeklappt) und lassen sich durch Entfernen des Häkchens wieder öffnen; erledigte Aufgaben lassen sich auch auf den Detailseiten der Anbauflächen wieder öffnen.
 - Mit `Umschalt`, `Strg` oder `⌘` + Klick fügst du Objekte zur Auswahl hinzu oder wählst sie ab.
 - Ziehe auf freier Fläche ein Auswahlrechteck, in **Flächen bearbeiten** auch im Inneren einer nicht ausgewählten Parzelle; mit `Umschalt` ergänzt es die Auswahl.
 - Auf Touchscreens drückst du ein Objekt lange, wählst **Mehrere auswählen** und tippst weitere Objekte an. **Mit Rahmen auswählen** findest du in den Grafikwerkzeugen.

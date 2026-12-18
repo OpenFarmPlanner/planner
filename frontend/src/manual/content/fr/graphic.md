@@ -12,6 +12,7 @@ La vue graphique montre vos surfaces de culture sous forme de plan à l’échel
 ## Sélectionner
 
 - Cliquez sur une planche, une parcelle ou une plantation pour voir ses détails et ses tâches dans le panneau latéral. Sur téléphone, ils s’affichent dans un panneau en bas de l’écran.
+- Cochez les tâches directement dans le panneau latéral. Les tâches terminées passent dessous dans un groupe repliable (replié par défaut lors d’une nouvelle sélection) et peuvent être rouvertes en décochant la case ; les tâches terminées peuvent aussi être rouvertes sur les pages de détail des surfaces de culture.
 - `Maj`, `Ctrl` ou `⌘` + clic ajoute un objet à la sélection ou l’en retire.
 - Tracez un rectangle de sélection depuis un espace vide et, dans **Modifier les surfaces**, aussi depuis l’intérieur d’une parcelle non sélectionnée ; avec `Maj`, il complète la sélection.
 - Sur écran tactile, appuyez longuement sur un objet, choisissez **Sélection multiple** et touchez d’autres objets. **Sélectionner avec un cadre** se trouve dans les outils du plan.

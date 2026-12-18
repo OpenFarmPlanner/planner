@@ -136,6 +136,9 @@
       "undatedCount_other": "{{count}} zonder datum",
       "complete": "Afronden",
       "completeNamed": "‘{{title}}’ als klaar markeren",
+      "reopen": "Heropenen",
+      "reopenNamed": "‘{{title}}’ heropenen",
+      "reopenAreaUnavailable": "Deze taak kan niet worden heropend omdat het toegewezen perceel op de taakdatum niet beschikbaar is.",
       "allTasks": "Alle taken"
     },
     "geometry": {

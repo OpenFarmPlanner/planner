@@ -140,6 +140,9 @@
       "undatedCount_other": "{{count}} senza data",
       "complete": "Completa",
       "completeNamed": "Segna «{{title}}» come completata",
+      "reopen": "Riapri",
+      "reopenNamed": "Riapri «{{title}}»",
+      "reopenAreaUnavailable": "Impossibile riaprire questa attività perché l’appezzamento assegnato non è disponibile alla data dell’attività.",
       "allTasks": "Tutte le attività",
       "outstanding_many": "{{count}} attività aperte",
       "undatedCount_many": "{{count}} senza data"

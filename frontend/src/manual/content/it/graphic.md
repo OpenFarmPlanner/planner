@@ -12,6 +12,7 @@ La vista grafica mostra le tue superfici coltivate come pianta in scala, così c
 ## Selezionare
 
 - Fai clic su un’aiuola, un appezzamento o una piantagione per vederne dettagli e attività nel pannello laterale. Sullo smartphone compaiono in un pannello in basso.
+- Spunta le attività direttamente nel pannello laterale. Le attività completate si spostano sotto in un gruppo richiudibile (chiuso per impostazione predefinita a ogni nuova selezione) e si possono riaprire togliendo la spunta; le attività completate si possono riaprire anche nelle pagine di dettaglio delle superfici coltivate.
 - `Maiusc`, `Ctrl` o `⌘` + clic aggiunge oggetti alla selezione o li toglie.
 - Traccia un rettangolo di selezione da uno spazio vuoto e, in **Modifica superfici**, anche dall’interno di un appezzamento non selezionato; con `Maiusc` si aggiunge alla selezione.
 - Sul touchscreen tieni premuto un oggetto, scegli **Seleziona più elementi** e tocca altri oggetti. **Seleziona con un riquadro** si trova negli strumenti della mappa.

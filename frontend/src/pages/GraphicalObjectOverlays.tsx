@@ -629,7 +629,7 @@ export function GraphicalObjectOverlays({
               canComplete={canComplete} compact renderContext={bedTaskContext} />
           </Box>
         )}
-        {selection.type === 'plant' && seasonId !== undefined && <BedTaskList key={`plant:${selection.id}:${seasonId}`}
+        {selection.type === 'plant' && seasonId !== undefined && <BedTaskList key={`${selection.key}:${seasonId}`}
           tasks={plantTasks.tasksByPlan.get(selection.id) ?? []} loading={plantTasks.planTasksLoading}
           failed={plantTasks.planTasksFailed} refresh={plantTasks.refresh} canComplete={canComplete}
           noOpenTasksLabel={noPlantTasks} compact />}
