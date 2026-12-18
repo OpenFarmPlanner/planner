@@ -157,6 +157,27 @@ the situation rather than in `crops.services`:
   own notification. `notify_change_proposal_reviewed` also tells a
   contributor about a reverted direct publication (`status` `reverted`).
 
+- `farm.services.contribution_messages` (#2753) produces the messages
+  between moderators and a contributor about one contribution, all with
+  `target_type` `public_crop_contribution` and the contribution id.
+  `notify_contributor_of_message()` tells the *contributor* about each
+  moderator message: `public_crop_contribution_question` while the
+  contribution is undecided, `public_crop_contribution_message` after the
+  decision. `context` carries `name` (as for the decision), `kind`,
+  `proposal` and `text`, the message verbatim (plain text, never
+  translated, clamped in the dropdowns like a note). It links to the
+  contribution under *My contributions*.
+  `notify_moderators_of_reply()` tells every *public-library moderator*
+  except the sender about a reply: `public_crop_contribution_reply` without
+  the reply text (it is erased with the contributor's account, so it does not
+  belong in another person's notification). Each moderator keeps at most one
+  unread row per contribution; another reply moves it to the top. Once a
+  moderator answers, marks the reply as done or reopens the contribution, or
+  the contribution is withdrawn or merged, `resolve_reply_notifications()`
+  marks the row read for all. It opens the contribution on the moderation
+  page (`/app/public-library-moderation?contributionId=<id>`). See
+  [account-trust-levels.md](./account-trust-levels.md#messages-on-a-contribution-2753).
+
 The moderation-queue producers all use
 `target_type = Notification.TARGET_PUBLIC_LIBRARY_MODERATION`,
 which the frontend resolves to `/app/public-library-moderation` — the

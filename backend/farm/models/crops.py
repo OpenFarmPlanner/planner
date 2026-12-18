@@ -2443,6 +2443,77 @@ class PublicCropChangeProposal(models.Model):
         ]
 
 
+class PublicCropChangeProposalMessage(models.Model):
+    """A private message between the contributor and the moderators on one contribution (#2753).
+
+    Plain text, shown verbatim and never translated; it cannot be edited or
+    deleted after sending. Only the contributor and moderators can read it,
+    so it never appears in public history, discussions or API-token
+    responses. A contributor's reply stays "unhandled" until a moderator
+    answers, marks it as done or reopens the contribution. See
+    farm/services/contribution_messages.py and docs/account-trust-levels.md.
+    """
+
+    ROLE_CONTRIBUTOR = 'contributor'
+    ROLE_MODERATOR = 'moderator'
+    ROLE_CHOICES = [
+        (ROLE_CONTRIBUTOR, 'Contributor'),
+        (ROLE_MODERATOR, 'Moderator'),
+    ]
+
+    proposal = models.ForeignKey(
+        PublicCropChangeProposal, on_delete=models.CASCADE, related_name='messages',
+    )
+    author = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='+',
+        help_text=(
+            'Writer of the message. A contributor\'s messages are deleted with their '
+            'account; a moderator\'s stay without this reference.'
+        ),
+    )
+    author_role = models.CharField(max_length=20, choices=ROLE_CHOICES)
+    body = models.TextField(
+        help_text=(
+            'Plain text, at most 2000 characters, stored verbatim apart from outer '
+            'whitespace.'
+        ),
+    )
+    handled_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text=(
+            'For a contributor reply: when a moderator answered it, marked it as done or '
+            'reopened the contribution. Empty while the reply waits for a moderator.'
+        ),
+    )
+    handled_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='+',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['created_at', 'id']
+        indexes = [
+            models.Index(fields=['proposal', 'created_at'], name='crop_proposal_msg_thread'),
+            models.Index(
+                fields=['proposal'],
+                condition=Q(author_role='contributor', handled_at__isnull=True),
+                name='crop_proposal_msg_unhandled',
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f'{self.author_role} message on proposal {self.proposal_id}'
+
+
 class PublicCropRevision(models.Model):
     """Immutable version snapshot for a shared public-library crop."""
 

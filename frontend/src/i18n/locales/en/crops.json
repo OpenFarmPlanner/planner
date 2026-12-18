@@ -1615,7 +1615,9 @@
             "protected": "Changes a protected value. Decide on it individually.",
             "possible_duplicate": "Another open proposal concerns the same entry. Review both individually.",
             "stale": "Changed since the summary. Review it again.",
-            "failed": "Could not be approved. Review it individually."
+            "failed": "Could not be approved. Review it individually.",
+            "question_open": "Question open. Wait for the reply or review it individually.",
+            "reply_unread": "New reply from the contributor. Review it individually."
           }
         },
         "reviewReasons": "Queued because: {{reasons}}",
@@ -1642,7 +1644,8 @@
         "statusFilter": {
           "label": "Contribution status",
           "pending": "Pending",
-          "rejected": "Rejected"
+          "rejected": "Rejected",
+          "new_replies": "New replies"
         },
         "rejectedIntro": "Rejected contributions, most recently rejected first. Accidentally rejected contributions can be returned to the pending queue here.",
         "rejectedEmpty": "No rejected contributions.",
@@ -1652,7 +1655,13 @@
         "rejectedNote": "Note: {{note}}",
         "reopenSuccess": "The contribution was returned to the pending queue.",
         "reopenConflict": "This contribution cannot be reopened because its status or target entry has changed.",
-        "reopenError": "The contribution could not be reopened."
+        "reopenError": "The contribution could not be reopened.",
+        "messageState": {
+          "question_open": "Question open",
+          "reply_received": "Reply received"
+        },
+        "newRepliesIntro": "Contributions whose contributor replied to the moderators.",
+        "newRepliesEmpty": "No new replies."
       },
       "speciesList": {
         "title": "Crop species",
@@ -2657,6 +2666,34 @@
     "contributionErrors": {
       "disabled": "Your contributions to the crop library are currently blocked. You can still edit your crops in the project.",
       "invalidValues": "Some values are invalid. Correct them in the crop and try again."
+    },
+    "contributionMessages": {
+      "heading": "Messages",
+      "ownMessage": "Your message",
+      "moderators": "Moderators",
+      "entryMeta": "{{name}} · {{date}}",
+      "loadError": "The messages could not be loaded.",
+      "reply": "Reply",
+      "replyLabel": "Reply to the moderators",
+      "replyHelper": "Only you and the moderators can see these messages.",
+      "sendReply": "Send reply",
+      "limitReached": "The moderators answer next. You can write again after that.",
+      "ask": "Ask a question",
+      "askLabel": "Question to the contributor",
+      "sendQuestion": "Send question",
+      "answerLabel": "Reply to the contributor",
+      "moderatorHelper": "Only the contributor and the moderators can see these messages.",
+      "markDone": "Mark as done",
+      "sent": "Message sent.",
+      "markedDone": "Marked as done.",
+      "sendError": "The message could not be sent.",
+      "markDoneError": "Could not be marked as done.",
+      "changed": "The contribution changed in the meantime. Check the messages again.",
+      "errors": {
+        "required": "Write a message.",
+        "tooLong": "At most {{max}} characters.",
+        "invalid": "The message must be plain text."
+      }
     }
   },
   "commands": {

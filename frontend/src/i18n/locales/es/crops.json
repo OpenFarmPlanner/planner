@@ -1658,7 +1658,9 @@
             "protected": "Cambia un valor protegido. Decídelo por separado.",
             "possible_duplicate": "Otra propuesta abierta afecta a la misma ficha. Revisa ambas por separado.",
             "stale": "Cambió desde el resumen. Revísala de nuevo.",
-            "failed": "No se pudo aprobar. Revísala por separado."
+            "failed": "No se pudo aprobar. Revísala por separado.",
+            "question_open": "Pregunta pendiente. Espera la respuesta o revísala individualmente.",
+            "reply_unread": "Nueva respuesta de quien la envió. Revísala individualmente."
           }
         },
         "reviewReasons": "En revisión porque: {{reasons}}",
@@ -1685,7 +1687,8 @@
         "statusFilter": {
           "label": "Estado de las contribuciones",
           "pending": "Pendientes",
-          "rejected": "Rechazadas"
+          "rejected": "Rechazadas",
+          "new_replies": "Respuestas nuevas"
         },
         "rejectedIntro": "Contribuciones rechazadas, empezando por las más recientes. Aquí puedes devolver a pendientes las contribuciones rechazadas por error.",
         "rejectedEmpty": "No hay contribuciones rechazadas.",
@@ -1695,7 +1698,13 @@
         "rejectedNote": "Nota: {{note}}",
         "reopenSuccess": "La contribución volvió a la cola de pendientes.",
         "reopenConflict": "No se puede reabrir esta contribución porque su estado o la ficha asociada ha cambiado.",
-        "reopenError": "No se pudo reabrir la contribución."
+        "reopenError": "No se pudo reabrir la contribución.",
+        "messageState": {
+          "question_open": "Pregunta pendiente",
+          "reply_received": "Respuesta recibida"
+        },
+        "newRepliesIntro": "Contribuciones cuya persona remitente ha respondido a la moderación.",
+        "newRepliesEmpty": "No hay respuestas nuevas."
       },
       "speciesList": {
         "title": "Especies de cultivo",
@@ -2734,6 +2743,34 @@
     "contributionErrors": {
       "disabled": "Tus contribuciones a la biblioteca de cultivos están bloqueadas por ahora. Puedes seguir editando tus cultivos en el proyecto.",
       "invalidValues": "Algunos valores no son válidos. Corrígelos en el cultivo e inténtalo de nuevo."
+    },
+    "contributionMessages": {
+      "heading": "Mensajes",
+      "ownMessage": "Tu mensaje",
+      "moderators": "Moderación",
+      "entryMeta": "{{name}} · {{date}}",
+      "loadError": "No se han podido cargar los mensajes.",
+      "reply": "Responder",
+      "replyLabel": "Respuesta a la moderación",
+      "replyHelper": "Solo tú y la moderación podéis ver estos mensajes.",
+      "sendReply": "Enviar respuesta",
+      "limitReached": "La moderación responderá primero. Después podrás volver a escribir.",
+      "ask": "Hacer una pregunta",
+      "askLabel": "Pregunta a quien envió la contribución",
+      "sendQuestion": "Enviar pregunta",
+      "answerLabel": "Respuesta a quien envió la contribución",
+      "moderatorHelper": "Solo quien envió la contribución y la moderación pueden ver estos mensajes.",
+      "markDone": "Marcar como resuelto",
+      "sent": "Mensaje enviado.",
+      "markedDone": "Marcado como resuelto.",
+      "sendError": "No se ha podido enviar el mensaje.",
+      "markDoneError": "No se ha podido marcar como resuelto.",
+      "changed": "La contribución ha cambiado mientras tanto. Revisa de nuevo los mensajes.",
+      "errors": {
+        "required": "Escribe un mensaje.",
+        "tooLong": "Como máximo {{max}} caracteres.",
+        "invalid": "El mensaje debe ser texto sin formato."
+      }
     }
   },
   "commands": {

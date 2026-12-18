@@ -1,0 +1,24 @@
+id = "2753-contribution-messages"
+category = "new"
+highlight = false
+
+[text.de]
+summary = "Die Moderation kann zu Beiträgen zur Kulturbibliothek Rückfragen stellen, und du kannst unter „Meine Beiträge“ antworten."
+
+[text.en]
+summary = "Moderators can ask questions about crop library contributions, and you can reply under “My contributions”."
+
+[text.fr]
+summary = "La modération peut poser des questions sur les contributions à la bibliothèque, et vous pouvez répondre dans « Mes contributions »."
+
+[text.es]
+summary = "La moderación puede hacer preguntas sobre las contribuciones a la biblioteca, y puedes responder en «Mis contribuciones»."
+
+[text.it]
+summary = "La moderazione può fare domande sui contributi alla biblioteca e puoi rispondere in «I miei contributi»."
+
+[text.pt]
+summary = "A moderação pode fazer perguntas sobre as contribuições para a biblioteca, e a resposta é dada em «As minhas contribuições»."
+
+[text.nl]
+summary = "De moderatie kan vragen stellen over bijdragen aan de bibliotheek, en je kunt antwoorden onder ‘Mijn bijdragen’."

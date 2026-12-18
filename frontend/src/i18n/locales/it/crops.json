@@ -1656,7 +1656,9 @@
             "protected": "Modifica un valore protetto. Decidi singolarmente.",
             "possible_duplicate": "Un’altra proposta aperta riguarda la stessa voce. Esaminale singolarmente.",
             "stale": "È cambiato dopo il riepilogo. Esaminalo di nuovo.",
-            "failed": "Impossibile approvarlo. Esaminalo singolarmente."
+            "failed": "Impossibile approvarlo. Esaminalo singolarmente.",
+            "question_open": "Domanda aperta. Attendi la risposta o esaminala singolarmente.",
+            "reply_unread": "Nuova risposta di chi l’ha inviato. Esaminalo singolarmente."
           }
         },
         "reviewReasons": "In esame perché: {{reasons}}",
@@ -1683,7 +1685,8 @@
         "statusFilter": {
           "label": "Stato dei contributi",
           "pending": "In attesa",
-          "rejected": "Rifiutati"
+          "rejected": "Rifiutati",
+          "new_replies": "Nuove risposte"
         },
         "rejectedIntro": "Contributi rifiutati, dai più recenti. Qui puoi riportare in attesa i contributi rifiutati per errore.",
         "rejectedEmpty": "Nessun contributo rifiutato.",
@@ -1693,7 +1696,13 @@
         "rejectedNote": "Nota: {{note}}",
         "reopenSuccess": "Il contributo è stato riportato in attesa nella coda.",
         "reopenConflict": "Questo contributo non può essere riaperto perché il suo stato o la scheda collegata è cambiata nel frattempo.",
-        "reopenError": "Impossibile riaprire il contributo."
+        "reopenError": "Impossibile riaprire il contributo.",
+        "messageState": {
+          "question_open": "Domanda aperta",
+          "reply_received": "Risposta ricevuta"
+        },
+        "newRepliesIntro": "Contributi a cui chi li ha inviati ha risposto alla moderazione.",
+        "newRepliesEmpty": "Nessuna nuova risposta."
       },
       "speciesList": {
         "title": "Specie coltivate",
@@ -2734,6 +2743,34 @@
     "contributionErrors": {
       "disabled": "I tuoi contributi alla biblioteca delle colture sono al momento bloccati. Puoi continuare a modificare le tue colture nel progetto.",
       "invalidValues": "Alcuni valori non sono validi. Correggili nella coltura e riprova."
+    },
+    "contributionMessages": {
+      "heading": "Messaggi",
+      "ownMessage": "Il tuo messaggio",
+      "moderators": "Moderazione",
+      "entryMeta": "{{name}} · {{date}}",
+      "loadError": "Impossibile caricare i messaggi.",
+      "reply": "Rispondi",
+      "replyLabel": "Risposta alla moderazione",
+      "replyHelper": "Solo tu e la moderazione potete vedere questi messaggi.",
+      "sendReply": "Invia risposta",
+      "limitReached": "La moderazione risponderà per prima. Dopo potrai scrivere di nuovo.",
+      "ask": "Fai una domanda",
+      "askLabel": "Domanda a chi ha inviato il contributo",
+      "sendQuestion": "Invia domanda",
+      "answerLabel": "Risposta a chi ha inviato il contributo",
+      "moderatorHelper": "Solo chi ha inviato il contributo e la moderazione possono vedere questi messaggi.",
+      "markDone": "Segna come gestito",
+      "sent": "Messaggio inviato.",
+      "markedDone": "Segnato come gestito.",
+      "sendError": "Impossibile inviare il messaggio.",
+      "markDoneError": "Impossibile segnare come gestito.",
+      "changed": "Il contributo è cambiato nel frattempo. Controlla di nuovo i messaggi.",
+      "errors": {
+        "required": "Scrivi un messaggio.",
+        "tooLong": "Al massimo {{max}} caratteri.",
+        "invalid": "Il messaggio deve essere testo semplice."
+      }
     }
   },
   "commands": {

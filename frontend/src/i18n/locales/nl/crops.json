@@ -1615,7 +1615,9 @@
             "protected": "Wijzigt een beschermde waarde. Beslis hier afzonderlijk over.",
             "possible_duplicate": "Een ander openstaand voorstel betreft hetzelfde item. Beoordeel beide afzonderlijk.",
             "stale": "Gewijzigd sinds de samenvatting. Beoordeel het opnieuw.",
-            "failed": "Kon niet worden goedgekeurd. Beoordeel het afzonderlijk."
+            "failed": "Kon niet worden goedgekeurd. Beoordeel het afzonderlijk.",
+            "question_open": "Vraag open. Wacht op het antwoord of beoordeel hem afzonderlijk.",
+            "reply_unread": "Nieuw antwoord van de indiener. Beoordeel hem afzonderlijk."
           }
         },
         "reviewReasons": "Ter beoordeling omdat: {{reasons}}",
@@ -1642,7 +1644,8 @@
         "statusFilter": {
           "label": "Status van bijdragen",
           "pending": "Openstaand",
-          "rejected": "Afgewezen"
+          "rejected": "Afgewezen",
+          "new_replies": "Nieuwe antwoorden"
         },
         "rejectedIntro": "Afgewezen bijdragen, meest recent afgewezen eerst. Per ongeluk afgewezen bijdragen kunnen hier weer als openstaand worden teruggezet.",
         "rejectedEmpty": "Geen afgewezen bijdragen.",
@@ -1652,7 +1655,13 @@
         "rejectedNote": "Opmerking: {{note}}",
         "reopenSuccess": "De bijdrage is weer als openstaand teruggezet in de wachtrij.",
         "reopenConflict": "Deze bijdrage kan niet worden heropend omdat de status of de bijbehorende invoer intussen is gewijzigd.",
-        "reopenError": "De bijdrage kon niet worden heropend."
+        "reopenError": "De bijdrage kon niet worden heropend.",
+        "messageState": {
+          "question_open": "Vraag open",
+          "reply_received": "Antwoord ontvangen"
+        },
+        "newRepliesIntro": "Bijdragen waarvan de indiener op de moderatie heeft gereageerd.",
+        "newRepliesEmpty": "Geen nieuwe antwoorden."
       },
       "speciesList": {
         "title": "Gewassoorten",
@@ -2657,6 +2666,34 @@
     "contributionErrors": {
       "disabled": "Je bijdragen aan de gewassenbibliotheek zijn op dit moment geblokkeerd. Je kunt je gewassen in het project nog steeds bewerken.",
       "invalidValues": "Sommige waarden zijn ongeldig. Corrigeer ze in het gewas en probeer het opnieuw."
+    },
+    "contributionMessages": {
+      "heading": "Berichten",
+      "ownMessage": "Je bericht",
+      "moderators": "Moderatie",
+      "entryMeta": "{{name}} · {{date}}",
+      "loadError": "De berichten konden niet worden geladen.",
+      "reply": "Beantwoorden",
+      "replyLabel": "Antwoord aan de moderatie",
+      "replyHelper": "Alleen jij en de moderatie kunnen deze berichten zien.",
+      "sendReply": "Antwoord versturen",
+      "limitReached": "De moderatie antwoordt eerst. Daarna kun je weer schrijven.",
+      "ask": "Vraag stellen",
+      "askLabel": "Vraag aan de indiener",
+      "sendQuestion": "Vraag versturen",
+      "answerLabel": "Antwoord aan de indiener",
+      "moderatorHelper": "Alleen de indiener en de moderatie kunnen deze berichten zien.",
+      "markDone": "Markeren als afgehandeld",
+      "sent": "Bericht verstuurd.",
+      "markedDone": "Gemarkeerd als afgehandeld.",
+      "sendError": "Het bericht kon niet worden verstuurd.",
+      "markDoneError": "Kon niet als afgehandeld worden gemarkeerd.",
+      "changed": "De bijdrage is intussen gewijzigd. Bekijk de berichten opnieuw.",
+      "errors": {
+        "required": "Schrijf een bericht.",
+        "tooLong": "Maximaal {{max}} tekens.",
+        "invalid": "Het bericht moet platte tekst zijn."
+      }
     }
   },
   "commands": {

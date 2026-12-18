@@ -385,19 +385,27 @@ export default function PublicCropLibraryPage() {
     }
     let cancelled = false;
     // Same queues the moderation page itself reads (proposed species, pending
-    // contributions, and pending moderator requests) — page_size:1 keeps these
-    // to cheap count-only calls.
-    const countRequests: Array<Promise<{ data: { count: number } }>> = [
-      cropSpeciesAPI.list({ status: 'proposed', page_size: 1 }),
-      publicCropAPI.pendingChangeProposals({ page_size: 1 }),
+    // contributions, decided contributions with a new reply (#2753; pending
+    // ones are already counted) and pending moderator requests) — page_size:1
+    // keeps these to cheap count-only calls.
+    const countOf = async (request: Promise<{ data: { count: number } }>): Promise<number> => (
+      (await request).data.count
+    );
+    const decidedRepliesCount = async (): Promise<number> => (
+      (await publicCropAPI.pendingChangeProposals({ status: 'new_replies', page_size: 1 })).data.decided_count ?? 0
+    );
+    const countRequests: Array<Promise<number>> = [
+      countOf(cropSpeciesAPI.list({ status: 'proposed', page_size: 1 })),
+      countOf(publicCropAPI.pendingChangeProposals({ page_size: 1 })),
+      decidedRepliesCount(),
     ];
     if (canManageModeratorRequests) {
-      countRequests.push(publicLibraryModeratorRequestAPI.list({ status: 'pending', page_size: 1 }));
+      countRequests.push(countOf(publicLibraryModeratorRequestAPI.list({ status: 'pending', page_size: 1 })));
     }
     Promise.all(countRequests)
-      .then((responses) => {
+      .then((counts) => {
         if (cancelled) return;
-        setPendingModerationCount(responses.reduce((total, response) => total + response.data.count, 0));
+        setPendingModerationCount(counts.reduce((total, count) => total + count, 0));
       })
       .catch(() => {
         if (!cancelled) setPendingModerationCount(0);

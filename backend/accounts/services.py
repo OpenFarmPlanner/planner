@@ -25,6 +25,7 @@ from accounts.trust import erase_trust_data_of_account
 from crops.models import PublicLibraryModeratorRequest
 from farm.history.account_erasure import erase_account_from_project_history
 from farm.models import Feedback, Project, ProjectInvitation, ProjectMembership
+from farm.services.contribution_messages import erase_contributor_messages_of_account
 from farm.services.public_crop_provenance import erase_account_from_provenance
 from notifications.models import Notification
 
@@ -199,6 +200,7 @@ def finalize_account_deletion(
         erase_account_from_project_history(user_id)
         erase_account_from_provenance(user_id)
         erase_trust_data_of_account(user_id, email_addresses=_known_email_addresses(user))
+        erase_contributor_messages_of_account(user_id)
         _erase_account_references(user)
         _delete_admin_log_entries(_collector([user]))
         _logout_all_user_sessions(user_id)

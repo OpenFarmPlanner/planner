@@ -34,7 +34,9 @@ import MenuBookOutlinedIcon from '@mui/icons-material/MenuBookOutlined';
 import RateReviewOutlinedIcon from '@mui/icons-material/RateReviewOutlined';
 import ReplayOutlinedIcon from '@mui/icons-material/ReplayOutlined';
 import type {
+  ContributionMessageState,
   CropLibraryContributionRouteReason,
+  ModeratorMessageThread,
   PublicCropBulkApprovalItem,
   PublicCropBulkApprovalPreview,
   PublicCropBulkApprovalResult,
@@ -61,6 +63,8 @@ import {
 import ChangeProposalGroupReview from './ChangeProposalGroupReview';
 import ChangeProposalBulkApprovalDialog from './ChangeProposalBulkApprovalDialog';
 import ChangeProposalQueueToolbar from './ChangeProposalQueueToolbar';
+import ContributionMessageThread from './ContributionMessageThread';
+import { contributionStatusColor } from './contributionStatus';
 import {
   EMPTY_QUEUE_FILTERS,
   filterQueue,
@@ -93,7 +97,10 @@ export interface ChangeProposalReviewDetails {
   groupProvenance?: Record<string, PublicCropFieldProvenanceUpdate>;
 }
 
-export type ChangeProposalQueueStatusView = 'pending' | 'rejected';
+export type ChangeProposalQueueStatusView = 'pending' | 'rejected' | 'new_replies';
+
+/** Thread states a queue row calls out; a handled reply needs nothing (#2753). */
+const SHOWN_MESSAGE_STATES: ReadonlySet<ContributionMessageState> = new Set(['question_open', 'reply_received']);
 
 export interface ChangeProposalQueueProps {
   proposals: PublicCropChangeProposal[];
@@ -125,6 +132,13 @@ export interface ChangeProposalQueueProps {
   showRoutingDetails?: boolean;
   /** Reports whether the review dialog is open so overlapping snackbars stay clear of its actions (#2380). */
   onReviewDialogOpenChange?: (open: boolean) => void;
+  /** A message was sent or a reply marked as done in the review dialog (#2753). */
+  onMessagesChanged?: (thread: ModeratorMessageThread) => void;
+  /**
+   * Opens this contribution's dialog, e.g. from a reply notification (#2753);
+   * the parent clears it once `onReviewDialogOpenChange` reports the dialog open.
+   */
+  requestedReview?: PublicCropChangeProposal | null;
 }
 
 /** Why the policy queued a proposal instead of publishing it, once per reason. */
@@ -197,6 +211,8 @@ export default function ChangeProposalQueue({
   onManageContributor,
   showRoutingDetails = false,
   onReviewDialogOpenChange,
+  onMessagesChanged,
+  requestedReview = null,
 }: ChangeProposalQueueProps) {
   const { t, i18n } = useTranslation('crops');
   const theme = useTheme();
@@ -213,7 +229,8 @@ export default function ChangeProposalQueue({
   const [selectedIds, setSelectedIds] = useState<Set<number>>(() => new Set());
   const [bulkProposals, setBulkProposals] = useState<PublicCropChangeProposal[] | null>(null);
   const isRejectedView = statusView === 'rejected';
-  const bulkEnabled = Boolean(loadBulkPreview && onBulkApprove) && !isRejectedView;
+  const isNewRepliesView = statusView === 'new_replies';
+  const bulkEnabled = Boolean(loadBulkPreview && onBulkApprove) && statusView === 'pending';
   const showFilterToolbar = Boolean(loadBulkPreview && onBulkApprove) || (isRejectedView && Boolean(onReopen));
   const shown = useMemo(() => filterQueue(proposals, filters), [proposals, filters]);
   const filterOptions = useMemo(
@@ -226,7 +243,11 @@ export default function ChangeProposalQueue({
   // On a phone the selection column (or rejected actions) takes the kind column's
   // place; the kind moves under the entry name so actions stay on-screen.
   const kindCellSx = (bulkEnabled || isRejectedView) ? { display: { xs: 'none', sm: 'table-cell' } } : undefined;
-  const isReviewingRejected = reviewing !== null && (isRejectedView || reviewing.status === 'rejected');
+  // Rejected and, in the "New replies" view, otherwise decided contributions open read-only.
+  const isReviewingDecided = reviewing !== null && (isRejectedView || reviewing.status !== 'pending');
+  const isDecidedRow = (proposal: PublicCropChangeProposal): boolean => (
+    isRejectedView || proposal.status !== 'pending'
+  );
 
   const handleStatusChange = (
     _event: React.MouseEvent<HTMLElement>,
@@ -260,7 +281,7 @@ export default function ChangeProposalQueue({
   }, [reviewing, onReviewDialogOpenChange]);
 
   useEffect(() => {
-    if (!reviewing || isReviewingRejected) return undefined;
+    if (!reviewing || isReviewingDecided) return undefined;
     let cancelled = false;
     loadReview(reviewing)
       .then((review) => {
@@ -273,7 +294,7 @@ export default function ChangeProposalQueue({
         if (!cancelled) setGroupReviewError(true);
       });
     return () => { cancelled = true; };
-  }, [reviewing, isReviewingRejected, loadReview, reviewReloadToken]);
+  }, [reviewing, isReviewingDecided, loadReview, reviewReloadToken]);
 
   const proposedFields = useMemo(() => {
     if (!reviewing) return [];
@@ -289,6 +310,12 @@ export default function ChangeProposalQueue({
     setDecisions({});
     setProvenanceDrafts({});
   };
+
+  const [openedRequest, setOpenedRequest] = useState<PublicCropChangeProposal | null>(null);
+  if (requestedReview && requestedReview !== openedRequest) {
+    setOpenedRequest(requestedReview);
+    openReview(requestedReview);
+  }
 
   const closeReview = (): void => {
     if (busyAction !== null) return;
@@ -337,7 +364,7 @@ export default function ChangeProposalQueue({
 
   const isNewPublish = reviewing?.kind === 'new_publish';
   const restoreVersion = reviewing?.restore_version;
-  const reviewLoading = reviewing !== null && !isReviewingRejected && groupReview === null && !groupReviewError;
+  const reviewLoading = reviewing !== null && !isReviewingDecided && groupReview === null && !groupReviewError;
   const blocker = groupReview ? approvalBlocker(groupReview, decisions) : 'notApprovable';
   const partial = groupReview ? groupDecisionsPayload(groupReview, decisions) !== undefined : false;
   const approveDisabledReason = busyAction !== null
@@ -349,7 +376,7 @@ export default function ChangeProposalQueue({
         : blocker === 'notApprovable'
           ? t('library.moderation.contributions.groups.rejectOnly')
           : '';
-  const reviewStatusMessage = !isReviewingRejected && groupReview ? REVIEW_STATUS_MESSAGES[groupReview.status] : undefined;
+  const reviewStatusMessage = !isReviewingDecided && groupReview ? REVIEW_STATUS_MESSAGES[groupReview.status] : undefined;
   const reviewReasons = reviewing && showRoutingDetails ? proposalReviewReasons(reviewing) : [];
 
   const handleReopenFromDialog = async (): Promise<void> => {
@@ -386,13 +413,18 @@ export default function ChangeProposalQueue({
             <ToggleButton value="rejected" disabled={busyAction !== null}>
               {t('library.moderation.contributions.statusFilter.rejected')}
             </ToggleButton>
+            <ToggleButton value="new_replies" disabled={busyAction !== null}>
+              {t('library.moderation.contributions.statusFilter.new_replies')}
+            </ToggleButton>
           </ToggleButtonGroup>
         ) : null}
       </Stack>
       <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
         {isRejectedView
           ? t('library.moderation.contributions.rejectedIntro')
-          : t('library.moderation.contributions.intro')}
+          : isNewRepliesView
+            ? t('library.moderation.contributions.newRepliesIntro')
+            : t('library.moderation.contributions.intro')}
       </Typography>
       {loading ? (
         <Box sx={{ display: 'flex', justifyContent: 'center', py: 2 }}>
@@ -402,7 +434,9 @@ export default function ChangeProposalQueue({
         <Typography color="text.secondary">
           {isRejectedView
             ? t('library.moderation.contributions.rejectedEmpty')
-            : t('library.moderation.contributions.empty')}
+            : isNewRepliesView
+              ? t('library.moderation.contributions.newRepliesEmpty')
+              : t('library.moderation.contributions.empty')}
         </Typography>
       ) : (
         <>
@@ -478,6 +512,27 @@ export default function ChangeProposalQueue({
                         {originalNameLine(proposal)}
                       </Typography>
                     ) : null}
+                    {(isNewRepliesView && proposal.status !== 'pending')
+                      || (proposal.message_state && SHOWN_MESSAGE_STATES.has(proposal.message_state)) ? (
+                      <Stack direction="row" spacing={0.5} useFlexGap sx={{ mt: 0.5, flexWrap: 'wrap' }}>
+                        {isNewRepliesView && proposal.status !== 'pending' ? (
+                          <Chip
+                            size="small"
+                            color={contributionStatusColor(proposal.status)}
+                            label={t(`library.contributions.status.${proposal.status}`)}
+                          />
+                        ) : null}
+                        {proposal.message_state && SHOWN_MESSAGE_STATES.has(proposal.message_state) ? (
+                          <Chip
+                            size="small"
+                            variant="outlined"
+                            color={proposal.message_state === 'reply_received' ? 'info' : 'default'}
+                            label={t(`library.moderation.contributions.messageState.${proposal.message_state}`)}
+                            data-testid={`proposal-message-state-${proposal.id}`}
+                          />
+                        ) : null}
+                      </Stack>
+                    ) : null}
                     {(bulkEnabled || isRejectedView) && isPhone ? (
                       <Box sx={{ mt: 0.5 }}>
                         <Chip
@@ -508,10 +563,14 @@ export default function ChangeProposalQueue({
                     {proposal.proposed_by_label || t('library.anonymousAuthor')}
                   </TableCell>
                   <TableCell sx={{ display: { xs: 'none', md: 'table-cell' } }}>
-                    {formatDate(isRejectedView ? (proposal.reviewed_at ?? proposal.updated_at) : proposal.created_at)}
+                    {formatDate(isRejectedView
+                      ? (proposal.reviewed_at ?? proposal.updated_at)
+                      : isNewRepliesView
+                        ? (proposal.reply_waiting_since ?? proposal.updated_at)
+                        : proposal.created_at)}
                   </TableCell>
                   <TableCell align="right">
-                    {isRejectedView ? (
+                    {isDecidedRow(proposal) ? (
                       <Stack
                         direction="row"
                         spacing={0.75}
@@ -528,7 +587,7 @@ export default function ChangeProposalQueue({
                             {t('library.moderation.contributions.viewDetails')}
                           </Button>
                         </DisabledActionTooltip>
-                        {onReopen ? (
+                        {onReopen && proposal.status === 'rejected' ? (
                           <DisabledActionTooltip title={busyAction !== null ? t('common:disabledReasons.busy') : ''}>
                             <Button
                               size="small"
@@ -790,14 +849,32 @@ export default function ChangeProposalQueue({
                   </Table>
                 </TableContainer>
               )}
-              {isReviewingRejected ? (
+              <ContributionMessageThread
+                key={reviewing.id}
+                role="moderator"
+                contributionId={reviewing.id}
+                disabled={busyAction !== null}
+                showDecision={false}
+                onChanged={onMessagesChanged}
+              />
+              {isReviewingDecided ? (
                 <Alert severity="info">
                   <Stack spacing={0.5}>
                     <Typography variant="body2">
-                      {t('library.moderation.contributions.rejectedBy', {
-                        name: reviewing.reviewed_by_label || t('library.anonymousAuthor'),
-                        date: formatDate(reviewing.reviewed_at ?? reviewing.updated_at),
-                      })}
+                      {reviewing.status === 'rejected'
+                        ? t('library.moderation.contributions.rejectedBy', {
+                          name: reviewing.reviewed_by_label || t('library.anonymousAuthor'),
+                          date: formatDate(reviewing.reviewed_at ?? reviewing.updated_at),
+                        })
+                        : `${t(`library.contributions.status.${reviewing.status}`)} · ${
+                          reviewing.reviewed_by_label
+                            ? t('library.contributions.reviewedAtBy', {
+                              date: formatDate(reviewing.reviewed_at ?? reviewing.updated_at),
+                              name: reviewing.reviewed_by_label,
+                            })
+                            : t('library.contributions.reviewedAt', {
+                              date: formatDate(reviewing.reviewed_at ?? reviewing.updated_at),
+                            })}`}
                     </Typography>
                     {reviewing.review_note ? (
                       <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap' }}>
@@ -824,10 +901,10 @@ export default function ChangeProposalQueue({
         </DialogContent>
         <DialogActions sx={{ flexWrap: 'wrap', gap: 1, '& > :not(style) ~ :not(style)': { ml: 0 } }}>
           <Button onClick={closeReview} disabled={busyAction !== null}>
-            {isReviewingRejected ? t('common:actions.close') : t('library.moderation.cancel')}
+            {isReviewingDecided ? t('common:actions.close') : t('library.moderation.cancel')}
           </Button>
-          {isReviewingRejected ? (
-            onReopen ? (
+          {isReviewingDecided ? (
+            onReopen && reviewing?.status === 'rejected' ? (
               <Button
                 variant="contained"
                 startIcon={<ReplayOutlinedIcon />}
