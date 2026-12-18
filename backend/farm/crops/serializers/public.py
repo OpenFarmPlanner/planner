@@ -1297,7 +1297,9 @@ class PublicCropChangeProposalSerializer(serializers.ModelSerializer):
             return cached
         entry = obj.public_crop
         request = self.context.get('request')
-        language = resolve_request_language(request) if request is not None else DEFAULT_LANGUAGE_CODE
+        language = (
+            resolve_request_language(request) if request is not None else DEFAULT_LANGUAGE_CODE
+        )
         shown = (entry.display_name(language)[0] or entry.name or '').strip() or entry.name
         original = (entry.name or '').strip()
         if not original or original.casefold() == shown.casefold():
@@ -1308,7 +1310,8 @@ class PublicCropChangeProposalSerializer(serializers.ModelSerializer):
         return result
 
     def get_public_crop_label(self, obj: PublicCropChangeProposal) -> str:
-        return format_crop_display_name(self._localized_names(obj)[0], obj.public_crop.variety) or ''
+        shown = self._localized_names(obj)[0]
+        return format_crop_display_name(shown, obj.public_crop.variety) or ''
 
     def get_public_crop_species_name(self, obj: PublicCropChangeProposal) -> str:
         return self._localized_names(obj)[0]

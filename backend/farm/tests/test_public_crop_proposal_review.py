@@ -342,8 +342,12 @@ class PublicCropProposalReviewTest(ProposalReviewCase):
         """#2757: species name in the UI language, original name and language aside."""
         species = CropSpecies.objects.create(name='Lettuce', status=CropSpecies.STATUS_PUBLISHED)
         for code, name in (('de', 'Salat'), ('nl', 'Sla'), ('en', 'Lettuce')):
-            CropSpeciesTranslation.objects.create(species=species, language_code=code, common_name=name)
-        def entry(name: str, variety: str, species_: CropSpecies | None, language: str) -> PublicCrop:
+            CropSpeciesTranslation.objects.create(
+                species=species, language_code=code, common_name=name,
+            )
+        def entry(
+            name: str, variety: str, species_: CropSpecies | None, language: str,
+        ) -> PublicCrop:
             return PublicCrop.objects.create(
                 name=name, variety=variety, status=PublicCrop.STATUS_PUBLISHED,
                 crop_species=species_, original_language_code=language,
@@ -364,8 +368,9 @@ class PublicCropProposalReviewTest(ProposalReviewCase):
 
         row = german_ui[proposals['nl'].pk]
         self.assertEqual(
-            (row['public_crop_label'], row['public_crop_species_name'], row['public_crop_original_name'],
-             row['public_crop_original_language_code'], row['public_crop_species_id']),
+            (row['public_crop_label'], row['public_crop_species_name'],
+             row['public_crop_original_name'], row['public_crop_original_language_code'],
+             row['public_crop_species_id']),
             ('Salat (Saladin)', 'Salat', 'Sla', 'nl', species.pk),
         )
         self.assertEqual(row['public_crop_name'], 'Sla')
@@ -377,7 +382,8 @@ class PublicCropProposalReviewTest(ProposalReviewCase):
         )
         unattested = german_ui[proposals['fr'].pk]
         self.assertEqual(
-            (unattested['public_crop_original_name'], unattested['public_crop_original_language_code']),
+            (unattested['public_crop_original_name'],
+             unattested['public_crop_original_language_code']),
             ('Laitue', ''),
         )
         legacy_row = german_ui[proposals['legacy'].pk]
