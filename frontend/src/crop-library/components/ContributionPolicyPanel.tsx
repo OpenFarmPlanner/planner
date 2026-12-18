@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react';
+import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
 import {
   Alert,
   Box,
@@ -26,11 +26,11 @@ import type {
   CropLibraryContributionStats,
   DirectPublicationSwitch,
 } from '../../api/types';
-import { DisabledActionTooltip } from '../../components/DisabledActionTooltip';
 import { useTranslation } from '../../i18n';
+import { focusFirstInvalidField } from '../../utils/formValidation';
 import { showGlobalSnackbar } from '../../utils/globalSnackbar';
 import { ContributorTrustChip } from './ContributorTrustChip';
-import { TRUST_REASON_MAX_LENGTH } from './ContributorTrustDialog';
+import { TrustReasonField } from './ContributorTrustDialog';
 
 const STAT_KEYS = [
   'queued', 'live', 'partial_submissions', 'accepted', 'partially_accepted', 'rejected', 'reverted', 'conflict',
@@ -63,8 +63,14 @@ export default function ContributionPolicyPanel({
   const [failed, setFailed] = useState(false);
   const [switchDialogOpen, setSwitchDialogOpen] = useState(false);
   const [switchReason, setSwitchReason] = useState('');
+  const [switchReasonError, setSwitchReasonError] = useState(false);
+  const [switchFocusRequest, setSwitchFocusRequest] = useState(0);
   const [switchBusy, setSwitchBusy] = useState(false);
   const [switchError, setSwitchError] = useState<string | null>(null);
+
+  const switchSavingRef = useRef(false);
+  const switchReasonFieldRef = useRef<HTMLDivElement | null>(null);
+  const switchReasonInputRef = useRef<HTMLTextAreaElement | null>(null);
 
   const [reloadToken, setReloadToken] = useState(0);
 
@@ -81,13 +87,27 @@ export default function ContributionPolicyPanel({
     return () => { cancelled = true; };
   }, [refreshToken, reloadToken]);
 
+  useEffect(() => {
+    if (switchFocusRequest === 0) return;
+    focusFirstInvalidField([
+      { focusTarget: switchReasonInputRef.current, scrollTarget: switchReasonFieldRef.current },
+    ]);
+  }, [switchFocusRequest]);
+
   const reload = (): void => {
     setFailed(false);
     setReloadToken((value) => value + 1);
   };
 
+  const closeSwitchDialog = (): void => {
+    if (switchBusy) return;
+    setSwitchDialogOpen(false);
+    setSwitchReasonError(false);
+  };
+
   const toggleDirectPublication = async (): Promise<void> => {
-    if (!policy || switchBusy) return;
+    if (!policy || switchBusy || switchSavingRef.current) return;
+    switchSavingRef.current = true;
     setSwitchBusy(true);
     setSwitchError(null);
     try {
@@ -99,6 +119,7 @@ export default function ContributionPolicyPanel({
       setPolicy(response.data);
       setSwitchDialogOpen(false);
       setSwitchReason('');
+      setSwitchReasonError(false);
       showGlobalSnackbar({
         message: t(response.data.direct_publication_enabled ? `${prefix}.resumed` : `${prefix}.paused`),
         severity: 'success',
@@ -108,8 +129,20 @@ export default function ContributionPolicyPanel({
       setSwitchError(code === 'publication_switch_changed' ? `${prefix}.switchChanged` : `${prefix}.switchError`);
       if (code === 'publication_switch_changed') reload();
     } finally {
+      switchSavingRef.current = false;
       setSwitchBusy(false);
     }
+  };
+
+  const handleSwitchSubmit = (event: FormEvent<HTMLFormElement>): void => {
+    event.preventDefault();
+    if (!policy || switchBusy || switchSavingRef.current) return;
+    if (switchReason.trim() === '') {
+      setSwitchReasonError(true);
+      setSwitchFocusRequest((count) => count + 1);
+      return;
+    }
+    void toggleDirectPublication();
   };
 
   const enabled = policy?.direct_publication_enabled ?? true;
@@ -171,6 +204,7 @@ export default function ContributionPolicyPanel({
                   checked={enabled}
                   onChange={() => {
                     setSwitchReason('');
+                    setSwitchReasonError(false);
                     setSwitchError(null);
                     setSwitchDialogOpen(true);
                   }}
@@ -206,47 +240,49 @@ export default function ContributionPolicyPanel({
         onManageContributor={onManageContributor}
         refreshToken={refreshToken}
       />
-      <Dialog open={switchDialogOpen} onClose={switchBusy ? undefined : () => setSwitchDialogOpen(false)} fullWidth maxWidth="xs">
-        <DialogTitle>{t(enabled ? `${prefix}.pauseTitle` : `${prefix}.resumeTitle`)}</DialogTitle>
-        <DialogContent>
-          <Stack spacing={2} sx={{ mt: 1 }}>
-            <Typography variant="body2">{t(enabled ? `${prefix}.pauseMessage` : `${prefix}.resumeMessage`)}</Typography>
-            {switchError ? <Alert severity="error">{t(switchError)}</Alert> : null}
-            <TextField
-              label={t('library.moderation.trust.reason')}
-              value={switchReason}
-              onChange={(event) => setSwitchReason(event.target.value)}
-              disabled={switchBusy}
-              size="small"
-              multiline
-              minRows={2}
-              required
-              fullWidth
-              slotProps={{ htmlInput: { maxLength: TRUST_REASON_MAX_LENGTH } }}
-            />
-          </Stack>
-        </DialogContent>
-        <DialogActions sx={{ flexWrap: 'wrap', gap: 1, '& > :not(style) ~ :not(style)': { ml: 0 } }}>
-          <Button onClick={() => setSwitchDialogOpen(false)} disabled={switchBusy}>
-            {t('library.moderation.cancel')}
-          </Button>
-          <DisabledActionTooltip
-            title={switchBusy
-              ? t('common:disabledReasons.busy')
-              : switchReason.trim() === '' ? t('library.moderation.trust.reasonRequired') : ''}
-          >
+      <Dialog open={switchDialogOpen} onClose={switchBusy ? undefined : closeSwitchDialog} fullWidth maxWidth="xs">
+        <Box
+          component="form"
+          noValidate
+          onSubmit={handleSwitchSubmit}
+          sx={{ display: 'flex', flexDirection: 'column', minHeight: 0, flex: 1 }}
+        >
+          <DialogTitle>{t(enabled ? `${prefix}.pauseTitle` : `${prefix}.resumeTitle`)}</DialogTitle>
+          <DialogContent>
+            <Stack spacing={2} sx={{ mt: 1 }}>
+              <Typography variant="body2">{t(enabled ? `${prefix}.pauseMessage` : `${prefix}.resumeMessage`)}</Typography>
+              {switchError ? <Alert severity="error">{t(switchError)}</Alert> : null}
+              <TrustReasonField
+                value={switchReason}
+                onChange={(nextValue) => {
+                  setSwitchReason(nextValue);
+                  if (switchReasonError && nextValue.trim() !== '') {
+                    setSwitchReasonError(false);
+                  }
+                }}
+                error={switchReasonError}
+                disabled={switchBusy}
+                inputRef={switchReasonInputRef}
+                containerRef={switchReasonFieldRef}
+              />
+            </Stack>
+          </DialogContent>
+          <DialogActions sx={{ flexWrap: 'wrap', gap: 1, '& > :not(style) ~ :not(style)': { ml: 0 } }}>
+            <Button type="button" onClick={closeSwitchDialog} disabled={switchBusy}>
+              {t('library.moderation.cancel')}
+            </Button>
             <Button
+              type="submit"
               variant="contained"
               color={enabled ? 'warning' : 'primary'}
-              disabled={switchBusy || switchReason.trim() === ''}
-              onClick={() => void toggleDirectPublication()}
+              disabled={switchBusy}
             >
               {switchBusy
                 ? t('library.moderation.saving')
                 : t(enabled ? `${prefix}.pauseConfirm` : `${prefix}.resumeConfirm`)}
             </Button>
-          </DisabledActionTooltip>
-        </DialogActions>
+          </DialogActions>
+        </Box>
       </Dialog>
     </Paper>
   );
