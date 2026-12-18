@@ -2228,28 +2228,32 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
         self.assertEqual(len(response.data), ROW_COUNT)
 
     def test_mcp_oauth_connections_list_query_count(self):
-        """`/mcp/oauth/connections/` is unpaginated; `select_related('client', 'project')`
-        must keep query count constant as grants grow."""
-        from farm.models import McpOAuthClient, McpOAuthGrant
+        """`/mcp/oauth/connections/` is unpaginated; `select_related('client')` and one
+        prefetch of the live projects keep the query count constant as grants and their
+        projects grow (#2752)."""
+        from farm.tests.mcp_helpers import create_mcp_client, create_mcp_grant
 
-        client_app = McpOAuthClient.objects.create(
-            client_id=McpOAuthClient.generate_client_id(),
-            client_name='Query Count Client',
-            redirect_uris=['https://claude.ai/api/mcp/auth_callback'],
-        )
-        for _ in range(ROW_COUNT):
-            McpOAuthGrant.objects.create(
-                client=client_app,
-                user=self.user,
-                project=self.project,
-                scope=ProjectApiToken.SCOPE_READ,
-                resource='http://testserver/api/mcp',
-            )
+        client_app = create_mcp_client('Query Count Client')
+        extra_projects = []
+        for index in range(ROW_COUNT):
+            project = Project.objects.create(name=f'MCP project {index}', slug=f'mcp-qc-{index}')
+            ProjectMembership.objects.create(user=self.user, project=project, role='admin')
+            extra_projects.append(project)
+        for index in range(ROW_COUNT):
+            projects = {self.project: ProjectApiToken.SCOPE_READ}
+            projects.update({
+                project: ProjectApiToken.SCOPE_WRITE for project in extra_projects[: index + 1]
+            })
+            create_mcp_grant(user=self.user, projects=projects, client=client_app)
 
-        with self.assertNumQueries(3):
+        with self.assertNumQueries(4):
             response = self.client.get('/openfarmplanner/api/mcp/oauth/connections/')
         self.assertEqual(response.status_code, 200)
         self.assertEqual(len(response.data), ROW_COUNT)
+        self.assertEqual(
+            sorted(len(item['projects']) for item in response.data),
+            [index + 2 for index in range(ROW_COUNT)],
+        )
 
     def test_project_history_list_query_count(self):
         """`/history/project/` groups revisions by `batch_operation`; the FK is

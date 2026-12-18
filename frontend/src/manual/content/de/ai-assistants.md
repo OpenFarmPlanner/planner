@@ -6,7 +6,7 @@ Mit einem KI-Assistenten wie Claude oder ChatGPT arbeitest du in normaler Sprach
 - **Prüfen:** passende Beete mit freier Fläche vorschlagen sowie Fruchtfolge und Zeitfenster prüfen.
 - **Ändern:** je nach Berechtigung Kulturen anlegen und bearbeiten, Einträge aus der Kulturbibliothek übernehmen sowie geplante Anbaupläne anlegen und ändern.
 
-Eine Verbindung gilt immer für genau ein Projekt. Mitglieder, Einladungen, Kontoeinstellungen und die Projektverwaltung bleiben für Assistenten gesperrt.
+Eine Verbindung gilt für die Projekte, die du auswählst, jedes mit eigener Berechtigung. Hast du mehrere Projekte verbunden, nennt der Assistent bei jeder Anfrage das Projekt; welche verbunden sind, kann er abfragen. Die Projekteinstellungen (Region, Währung, Standardmaße der Beete, Saisonmuster und Regeln für Folgesätze) kann er lesen, aber nicht ändern. Mitglieder, Einladungen, Kontoeinstellungen und die Projektverwaltung bleiben für Assistenten gesperrt.
 
 ## Verbinden
 
@@ -19,7 +19,7 @@ Die Adresse des Servers steht unter **Kontoeinstellungen → API-Zugriff** bei *
    ```
 
 2. Der Assistent öffnet die Anmeldung von OpenFarmPlanner. Melde dich an, falls du es noch nicht bist.
-3. Wähle das **Projekt** und die **Berechtigungen**. Vorausgewählt ist **Lesen**.
+3. Wähle unter **Projekte auswählen** die Projekte und für jedes Projekt die **Berechtigungen**. Vorausgewählt ist **Lesen**; hast du nur ein Projekt, ist es bereits ausgewählt. Mit **Neue Projekte, die ich erstelle, automatisch hinzufügen** kommen Projekte, die du später anlegst, mit **Lesen** dazu; Projekte, zu denen du eingeladen wirst, nicht.
 4. Bestätige mit **Zugriff erlauben**. Mit **Ablehnen** brichst du ab; dann werden keine Daten übertragen.
 
 Programme ohne diese Anmeldung können stattdessen ein API-Token verwenden, das du auf derselben Seite erstellst.
@@ -32,7 +32,7 @@ Programme ohne diese Anmeldung können stattdessen ein API-Token verwenden, das 
 | **Lesen und schreiben** | Zusätzlich Kulturen anlegen und bearbeiten, Einträge aus der Kulturbibliothek übernehmen, Kulturen importieren sowie geplante Anbaupläne anlegen und ändern. |
 | **Lesen, schreiben und löschen** | Zusätzlich Kulturen löschen und wiederherstellen. |
 
-Wähle die kleinste Berechtigung, die für deine Fragen reicht. Für eine andere Berechtigung widerrufst du die Verbindung und verbindest den Assistenten neu.
+Wähle die kleinste Berechtigung, die für deine Fragen reicht. Projekte und Berechtigungen kannst du später ändern, ohne den Assistenten neu zu verbinden (siehe unten).
 
 ### Anbaupläne
 
@@ -40,11 +40,11 @@ Mit **Lesen und schreiben** kann ein verbundener Assistent geplante Anbaupläne 
 
 ## Verbindung trennen
 
-Unter **Kontoeinstellungen → API-Zugriff** siehst du bei **MCP-Verbindungen (OAuth)** jede Verbindung mit Projekt und Berechtigung. **Widerrufen** beendet eine Verbindung sofort; der Assistent kann danach nicht mehr auf das Projekt zugreifen. Wirst du aus einem Projekt entfernt, enden deine Verbindungen zu diesem Projekt automatisch.
+Unter **Kontoeinstellungen → API-Zugriff** siehst du bei **MCP-Verbindungen (OAuth)** jede Verbindung mit ihren Projekten und Berechtigungen. **Bearbeiten** öffnet **Verbindung bearbeiten**: Dort änderst du Projekte, Berechtigungen und die automatische Übernahme neuer Projekte; **Speichern** gilt ab der nächsten Anfrage des Assistenten. Gibst du mehr frei als bisher, siehst du denselben Hinweis zur Datenübertragung wie beim Verbinden. **Widerrufen** beendet eine Verbindung sofort; der Assistent kann danach auf keines ihrer Projekte mehr zugreifen. Wirst du aus einem Projekt entfernt oder verlässt du es, endet der Zugriff auf dieses Projekt automatisch; die anderen Projekte der Verbindung bleiben verbunden.
 
 ## Datenschutz
 
-Daten des gewählten Projekts werden im Umfang der freigegebenen Berechtigung an den verbundenen Assistenten und seinen Anbieter übertragen. Die E-Mail-Adressen anderer Projektmitglieder gehören nicht dazu: Mitglieder erscheinen dort nur mit ihrem Namen. Der Anbieter verarbeitet die Daten nach seinen eigenen Datenschutzbestimmungen; Einzelheiten stehen in unserer Datenschutzerklärung.
+Daten der gewählten Projekte werden im Umfang der jeweils freigegebenen Berechtigung an den verbundenen Assistenten und seinen Anbieter übertragen. Die E-Mail-Adressen anderer Projektmitglieder gehören nicht dazu: Mitglieder erscheinen dort nur mit ihrem Namen. Der Anbieter verarbeitet die Daten nach seinen eigenen Datenschutzbestimmungen; Einzelheiten stehen in unserer Datenschutzerklärung.
 
 ## Beispielfragen
 

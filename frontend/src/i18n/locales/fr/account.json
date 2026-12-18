@@ -232,32 +232,45 @@
   "mcpOAuth": {
     "authorize": {
       "title": "Autoriser la connexion MCP",
-      "subtitle": "{{clientName}} ({{host}}) demande l’accès à un projet OpenFarmPlanner via MCP.",
+      "subtitle": "{{clientName}} ({{host}}) demande l’accès à des projets OpenFarmPlanner via MCP.",
       "redirectNotice": "La connexion revient ensuite à {{host}} sur cet appareil.",
       "loading": "Vérification de la demande d’autorisation…",
       "invalidRequest": "La demande d’autorisation OAuth est invalide ou expirée.",
       "submitFailed": "Impossible d’envoyer votre décision.",
-      "dataTransferNotice": "Si vous acceptez, les données du projet sélectionné seront transmises à ce client d’IA externe selon les autorisations choisies. Vous pouvez révoquer l’accès à tout moment dans les paramètres du compte.",
+      "dataTransferNotice": "Si vous acceptez, les données des projets sélectionnés seront transmises à ce client d’IA externe selon les autorisations choisies. Vous pouvez révoquer l’accès à tout moment dans les paramètres du compte.",
       "noProjects": "Vous n’êtes actuellement membre d’aucun projet actif.",
-      "projectHelper": "Cette connexion est limitée de façon permanente au projet sélectionné.",
       "deny": "Refuser",
       "approve": "Autoriser l’accès"
     },
+    "selection": {
+      "title": "Sélectionner les projets",
+      "selectAll": "Tout sélectionner",
+      "helper": "La connexion ne voit que les projets sélectionnés. Vous pourrez modifier la sélection plus tard dans les paramètres du compte.",
+      "permissionFor": "Autorisations pour {{projectName}}",
+      "autoAdd": "Ajouter automatiquement les nouveaux projets que je crée",
+      "autoAddHelper": "Les nouveaux projets reçoivent uniquement l’accès en lecture. Les projets auxquels vous êtes invité ne sont pas ajoutés automatiquement.",
+      "emptyError": "Sélectionnez au moins un projet. Pour mettre fin complètement à l’accès, révoquez la connexion."
+    },
     "connections": {
       "title": "Connexions MCP (OAuth)",
-      "description": "Connectez des clients d’IA externes compatibles (comme ChatGPT ou Claude) à un seul projet via OAuth 2.1. Les clients compatibles peuvent aussi utiliser les jetons API de projet ci-dessus.",
+      "description": "Connectez des clients d’IA externes compatibles (comme ChatGPT ou Claude) à des projets sélectionnés via OAuth 2.1. Les clients compatibles peuvent aussi utiliser les jetons API de projet ci-dessus.",
       "docsLink": "Guide dans le manuel",
       "endpointLabel": "URL du serveur MCP :",
       "loading": "Chargement des connexions MCP…",
       "loadFailed": "Impossible de charger les connexions MCP.",
       "empty": "Aucune connexion MCP active pour le moment.",
-      "revoked": "La connexion pour « {{clientName}} » ({{projectName}}) a été révoquée.",
+      "revoked": "La connexion pour « {{clientName}} » a été révoquée.",
       "revokeFailed": "Impossible de révoquer cette connexion.",
+      "editTitle": "Modifier la connexion",
+      "saved": "La connexion pour « {{clientName}} » a été enregistrée.",
+      "saveFailed": "La connexion n’a pas pu être enregistrée.",
       "inactiveToggle": "Afficher les connexions révoquées ({{count}})",
       "columns": {
         "client": "Client",
-        "connected": "Connecté"
-      }
+        "connected": "Connecté",
+        "projects": "Projets"
+      },
+      "noProjects": "Aucun projet"
     }
   }
 }

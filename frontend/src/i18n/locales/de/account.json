@@ -232,32 +232,45 @@
   "mcpOAuth": {
     "authorize": {
       "title": "MCP-Verbindung autorisieren",
-      "subtitle": "{{clientName}} ({{host}}) möchte über MCP auf ein OpenFarmPlanner-Projekt zugreifen.",
+      "subtitle": "{{clientName}} ({{host}}) möchte über MCP auf OpenFarmPlanner-Projekte zugreifen.",
       "redirectNotice": "Die Anmeldung kehrt danach zu {{host}} auf diesem Gerät zurück.",
       "loading": "Verbindungsanfrage wird geprüft…",
       "invalidRequest": "Die OAuth-Verbindungsanfrage ist ungültig oder abgelaufen.",
       "submitFailed": "Die Entscheidung konnte nicht übermittelt werden.",
-      "dataTransferNotice": "Wenn du zustimmst, werden Daten des ausgewählten Projekts im Rahmen der gewählten Berechtigungen an diesen externen KI-Client übertragen. Du kannst den Zugriff jederzeit in den Kontoeinstellungen widerrufen.",
+      "dataTransferNotice": "Wenn du zustimmst, werden Daten der ausgewählten Projekte im Rahmen der gewählten Berechtigungen an diesen externen KI-Client übertragen. Du kannst den Zugriff jederzeit in den Kontoeinstellungen widerrufen.",
       "noProjects": "Du bist derzeit keinem aktiven Projekt zugeordnet.",
-      "projectHelper": "Die Verbindung gilt ausschließlich für dieses Projekt.",
       "deny": "Ablehnen",
       "approve": "Zugriff erlauben"
     },
+    "selection": {
+      "title": "Projekte auswählen",
+      "selectAll": "Alle auswählen",
+      "helper": "Die Verbindung sieht nur die ausgewählten Projekte. Du kannst die Auswahl später in den Kontoeinstellungen ändern.",
+      "permissionFor": "Berechtigungen für {{projectName}}",
+      "autoAdd": "Neue Projekte, die ich erstelle, automatisch hinzufügen",
+      "autoAddHelper": "Neue Projekte erhalten nur Leserecht. Projekte, zu denen du eingeladen wirst, kommen nicht automatisch dazu.",
+      "emptyError": "Wähle mindestens ein Projekt aus. Um den Zugriff ganz zu beenden, widerrufe die Verbindung."
+    },
     "connections": {
       "title": "MCP-Verbindungen (OAuth)",
-      "description": "Verbinde kompatible externe KI-Clients (z. B. ChatGPT oder Claude) per OAuth 2.1 mit einem einzelnen Projekt. Alternativ funktionieren auch Projekt-API-Tokens oben.",
+      "description": "Verbinde kompatible externe KI-Clients (z. B. ChatGPT oder Claude) per OAuth 2.1 mit ausgewählten Projekten. Alternativ funktionieren auch Projekt-API-Tokens oben.",
       "docsLink": "Anleitung im Handbuch",
       "endpointLabel": "MCP-Server-URL:",
       "loading": "MCP-Verbindungen werden geladen…",
       "loadFailed": "MCP-Verbindungen konnten nicht geladen werden.",
       "empty": "Es gibt derzeit keine aktiven MCP-Verbindungen.",
-      "revoked": "Die Verbindung für „{{clientName}}“ ({{projectName}}) wurde widerrufen.",
+      "revoked": "Die Verbindung für „{{clientName}}“ wurde widerrufen.",
       "revokeFailed": "Die Verbindung konnte nicht widerrufen werden.",
+      "editTitle": "Verbindung bearbeiten",
+      "saved": "Die Verbindung für „{{clientName}}“ wurde gespeichert.",
+      "saveFailed": "Die Verbindung konnte nicht gespeichert werden.",
       "inactiveToggle": "Widerrufene Verbindungen anzeigen ({{count}})",
       "columns": {
         "client": "Client",
-        "connected": "Verbunden"
-      }
+        "connected": "Verbunden",
+        "projects": "Projekte"
+      },
+      "noProjects": "Keine Projekte"
     }
   }
 }

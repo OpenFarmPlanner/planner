@@ -3,9 +3,10 @@
 import math
 from typing import Any
 
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
-from farm.models import Project, ProjectInvitation, ProjectMembership
+from farm.models import Project, ProjectInvitation, ProjectMembership, SeasonPattern
 from farm.services.bed_capacity import MAX_SUCCESSION_MIN_DAYS
 
 
@@ -47,6 +48,56 @@ class ProjectSerializer(serializers.ModelSerializer):
         instance.save(update_fields=[*validated_data, 'updated_at'])
         instance.refresh_from_db()
         return instance
+
+
+class SeasonPatternSettingsSerializer(serializers.Serializer):
+    """When a season of the project starts; every season spans 12 months."""
+
+    start_day = serializers.IntegerField(help_text='Day of month a season starts on (1-31).')
+    start_month = serializers.IntegerField(help_text='Month a season starts on (1-12).')
+
+
+class ProjectPlanningSettingsSerializer(serializers.Serializer):
+    """Planning settings of the active project, read-only for tokens and MCP (#2752).
+
+    Members, invitations and account data are deliberately not part of it.
+    Expects the project's season pattern (saved or default) as ``season_pattern``
+    in the context.
+    """
+
+    project_id = serializers.IntegerField(source='id')
+    project_name = serializers.CharField(source='name')
+    region = serializers.ChoiceField(choices=Project.REGION_CHOICES)
+    default_currency = serializers.CharField(
+        help_text=(
+            'ISO 4217 currency prefilled for new supplier offers; empty uses the '
+            'currency of the region.'
+        ),
+    )
+    default_bed_length_m = serializers.FloatField(
+        allow_null=True, help_text='Bed length in meters prefilled for new beds.',
+    )
+    default_bed_width_m = serializers.FloatField(
+        allow_null=True, help_text='Bed width in meters prefilled for new beds.',
+    )
+    season_pattern = serializers.SerializerMethodField()
+    allow_succession_during_harvest = serializers.BooleanField(
+        help_text=(
+            'Whether a follow-up crop may take over a bed during the harvest phase of '
+            'the previous crop.'
+        ),
+    )
+    succession_min_days_after_harvest_start = serializers.IntegerField(
+        help_text=(
+            'Days after the harvest start of a crop before a follow-up crop may take '
+            'over its bed; only used while allow_succession_during_harvest is true.'
+        ),
+    )
+
+    @extend_schema_field(SeasonPatternSettingsSerializer)
+    def get_season_pattern(self, project: Project) -> dict[str, Any]:
+        pattern: SeasonPattern = self.context['season_pattern']
+        return SeasonPatternSettingsSerializer(pattern).data
 
 
 class ProjectMembershipSerializer(serializers.ModelSerializer):

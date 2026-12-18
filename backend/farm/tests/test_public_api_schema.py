@@ -21,6 +21,7 @@ User = get_user_model()
 EXPECTED_OPERATIONS = {
     ('/api/agent/context/', 'get'),
     ('/api/agent/openapi.json', 'get'),
+    ('/api/agent/projects/', 'get'),
     ('/api/beds/', 'get'),
     ('/api/beds/{id}/', 'get'),
     ('/api/crop-companions/', 'get'),
@@ -59,6 +60,7 @@ EXPECTED_OPERATIONS = {
     ('/api/planting-plans/timing-window-check/', 'get'),
     ('/api/plant-families/', 'get'),
     ('/api/plant-families/{id}/', 'get'),
+    ('/api/project-settings/', 'get'),
     ('/api/public-crops/', 'get'),
     ('/api/public-crops/my-contributions/', 'get'),
     ('/api/public-crops/my-contributions/{id}/', 'get'),
@@ -154,6 +156,8 @@ class PublishedSurfaceTests(APITestCase):
         )
         self.assertIn('X-Project-Id', _header_names(paths['/api/crop-imports/preview/']['post']))
         self.assertNotIn('X-Project-Id', _header_names(paths['/api/agent/context/']['get']))
+        self.assertNotIn('X-Project-Id', _header_names(paths['/api/agent/projects/']['get']))
+        self.assertIn('X-Project-Id', _header_names(paths['/api/project-settings/']['get']))
 
     def test_season_header_is_documented_where_it_is_read(self):
         paths = self.schema['paths']

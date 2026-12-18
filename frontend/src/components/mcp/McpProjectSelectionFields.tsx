@@ -1,0 +1,181 @@
+// Project and permission choice for an MCP connection, shared by the OAuth
+// consent page and the edit dialog in the account settings (#2752).
+
+import {
+  Box,
+  Checkbox,
+  Divider,
+  FormControl,
+  FormControlLabel,
+  FormHelperText,
+  FormLabel,
+  MenuItem,
+  Stack,
+  Switch,
+  TextField,
+  Typography,
+} from '@mui/material';
+import { Fragment, useId } from 'react';
+
+import type { ApiTokenScope } from '../../api/types';
+import { useTranslation } from '../../i18n';
+import type { McpProjectSelection, McpSelectableProject } from './mcpProjectSelection';
+
+interface McpProjectSelectionFieldsProps {
+  projects: McpSelectableProject[];
+  /** Permissions offered per project; the consent page caps them at the client's request. */
+  allowedScopes: ApiTokenScope[];
+  selection: McpProjectSelection;
+  onSelectionChange: (next: McpProjectSelection) => void;
+  autoAddNewProjects: boolean;
+  onAutoAddNewProjectsChange: (next: boolean) => void;
+  error?: string | null;
+  disabled?: boolean;
+}
+
+export default function McpProjectSelectionFields({
+  projects,
+  allowedScopes,
+  selection,
+  onSelectionChange,
+  autoAddNewProjects,
+  onAutoAddNewProjectsChange,
+  error = null,
+  disabled = false,
+}: McpProjectSelectionFieldsProps) {
+  const { t } = useTranslation('account');
+  const autoAddHelperId = useId();
+  const selectedCount = projects.filter((project) => selection[project.id] !== undefined).length;
+  const allSelected = projects.length > 0 && selectedCount === projects.length;
+
+  const toggleProject = (projectId: number, checked: boolean) => {
+    const next = { ...selection };
+    if (checked) {
+      next[projectId] = 'read';
+    } else {
+      delete next[projectId];
+    }
+    onSelectionChange(next);
+  };
+
+  // Selecting all keeps the permissions already chosen and adds the rest with
+  // read access, so delete can never be granted to every project in one step.
+  const toggleAll = (checked: boolean) => {
+    if (!checked) {
+      onSelectionChange({});
+      return;
+    }
+    const next = { ...selection };
+    for (const project of projects) {
+      next[project.id] ??= 'read';
+    }
+    onSelectionChange(next);
+  };
+
+  const changeScope = (projectId: number, scope: ApiTokenScope) => {
+    onSelectionChange({ ...selection, [projectId]: scope });
+  };
+
+  return (
+    <Stack spacing={2}>
+      <FormControl component="fieldset" error={Boolean(error)} disabled={disabled}>
+        <FormLabel component="legend" sx={{ mb: 0.5 }}>
+          {t('mcpOAuth.selection.title')}
+        </FormLabel>
+        {projects.length > 1 ? (
+          <FormControlLabel
+            control={
+              <Checkbox
+                checked={allSelected}
+                indeterminate={selectedCount > 0 && !allSelected}
+                onChange={(event) => toggleAll(event.target.checked)}
+              />
+            }
+            label={t('mcpOAuth.selection.selectAll')}
+          />
+        ) : null}
+        <Box
+          sx={{
+            border: 1,
+            borderColor: error ? 'error.main' : 'divider',
+            borderRadius: 1,
+          }}
+        >
+          {projects.map((project, index) => {
+            const scope = selection[project.id];
+            const selected = scope !== undefined;
+            return (
+              <Fragment key={project.id}>
+                {index > 0 ? <Divider /> : null}
+                <Stack
+                  direction={{ xs: 'column', sm: 'row' }}
+                  spacing={{ xs: 0.5, sm: 2 }}
+                  sx={{ alignItems: { xs: 'stretch', sm: 'center' }, px: 1.5, py: 1 }}
+                >
+                  <FormControlLabel
+                    sx={{ flex: 1, minWidth: 0, mr: 0 }}
+                    control={
+                      <Checkbox
+                        checked={selected}
+                        onChange={(event) => toggleProject(project.id, event.target.checked)}
+                      />
+                    }
+                    label={
+                      <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>
+                        {project.name}
+                      </Typography>
+                    }
+                  />
+                  <TextField
+                    select
+                    size="small"
+                    value={scope ?? 'read'}
+                    onChange={(event) =>
+                      changeScope(project.id, event.target.value as ApiTokenScope)
+                    }
+                    disabled={disabled || !selected}
+                    sx={{ width: { xs: '100%', sm: 240 }, flexShrink: 0 }}
+                    slotProps={{
+                      select: {
+                        SelectDisplayProps: {
+                          'aria-label': t('mcpOAuth.selection.permissionFor', {
+                            projectName: project.name,
+                          }),
+                        },
+                      },
+                    }}
+                  >
+                    {allowedScopes.map((option) => (
+                      <MenuItem key={option} value={option}>
+                        {t(`apiTokens.scopes.${option}`)}
+                      </MenuItem>
+                    ))}
+                  </TextField>
+                </Stack>
+              </Fragment>
+            );
+          })}
+        </Box>
+        {error ? <FormHelperText role="alert">{error}</FormHelperText> : null}
+        <FormHelperText error={false}>
+          {t('mcpOAuth.selection.helper')}
+        </FormHelperText>
+      </FormControl>
+
+      <Box>
+        <FormControlLabel
+          disabled={disabled}
+          control={
+            <Switch
+              checked={autoAddNewProjects}
+              onChange={(event) => onAutoAddNewProjectsChange(event.target.checked)}
+              slotProps={{ input: { 'aria-describedby': autoAddHelperId } }}
+            />
+          }
+          label={t('mcpOAuth.selection.autoAdd')}
+        />
+        <FormHelperText id={autoAddHelperId}>{t('mcpOAuth.selection.autoAddHelper')}</FormHelperText>
+      </Box>
+    </Stack>
+  );
+}
