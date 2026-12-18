@@ -1,7 +1,9 @@
 import { useCallback, useMemo, useState } from 'react';
-import type { CropSupplierData } from '../api/types';
+import type { TFunction } from 'i18next';
+import type { CropSupplierData, SupplierSeedPackage } from '../api/types';
 import { createTransientId } from '../utils/transientId';
 import { hasSelectedSupplier, hasSupplierInformation } from './supplierDataRows';
+import { getDecimalLimitViolation, type DecimalFieldLimit } from './validation';
 
 /** Display state of one supplier entry in the offer editor, parallel to its draft row. */
 export interface SupplierOfferEntry {
@@ -11,10 +13,29 @@ export interface SupplierOfferEntry {
   added: boolean;
 }
 
+export type SupplierPackageAmountIssue = 'required' | 'positive' | 'duplicate';
+export type SupplierPackagePriceIssue = 'negative' | 'max_whole_digits' | 'max_decimal_places' | 'invalid';
+
+export interface SupplierPackageIssues {
+  amount?: SupplierPackageAmountIssue;
+  price?: SupplierPackagePriceIssue;
+}
+
 export interface SupplierEntryIssues {
   missingSupplier: boolean;
   currencyRequired: boolean;
+  germinationRateInvalid: boolean;
+  packages: SupplierPackageIssues[];
 }
+
+/**
+ * Matches `MAX_PACKAGE_PRICE = Decimal('99999999.9999')` and
+ * `PRICE_DECIMAL_PLACES = Decimal('0.0001')` in `backend/farm/common/offer_pricing.py`.
+ */
+export const SUPPLIER_PACKAGE_PRICE_LIMIT: DecimalFieldLimit = {
+  maxDigits: 12,
+  maxDecimalPlaces: 4,
+};
 
 const createEntry = (expanded: boolean, added: boolean): SupplierOfferEntry => ({
   key: createTransientId('supplier-entry'),
@@ -79,19 +100,106 @@ export function useSupplierOfferEntries(rowCount: number): SupplierOfferEntries 
   return { entries, reset, setExpanded, add, remove, reveal, revealRequest };
 }
 
+const hasText = (value: unknown): boolean => typeof value === 'string' && value.trim() !== '';
+const hasNumber = (value: unknown): boolean => value !== null && value !== undefined && value !== '';
+
+const packageKey = (pkg: SupplierSeedPackage): string | null => {
+  if (pkg.size_unit !== 'g' && pkg.size_unit !== 'seeds') return null;
+  if (typeof pkg.size_value !== 'number' || !Number.isFinite(pkg.size_value) || pkg.size_value <= 0) return null;
+  return `${pkg.size_unit}:${pkg.size_value}`;
+};
+
+const getPackagePriceIssue = (price: unknown): SupplierPackagePriceIssue | undefined => {
+  if (!hasNumber(price)) return undefined;
+  const numeric = typeof price === 'number'
+    ? price
+    : Number(String(price).trim().replace(',', '.'));
+  if (!Number.isFinite(numeric)) return 'invalid';
+  if (numeric < 0) return 'negative';
+  return getDecimalLimitViolation(price, SUPPLIER_PACKAGE_PRICE_LIMIT) ?? undefined;
+};
+
 export function getSupplierEntryIssues(row: CropSupplierData): SupplierEntryIssues {
+  const packages = row.packaging_sizes ?? [];
+  const germinationRate = row.germination_rate;
+  const germinationRateInvalid = hasNumber(germinationRate) && (
+    !Number.isFinite(Number(germinationRate))
+    || Number(germinationRate) < 0
+    || Number(germinationRate) > 100
+  );
+
+  const keyCounts = new Map<string, number>();
+  const pricedKeys = new Set<string>();
+  const keys = packages.map((pkg) => {
+    const key = packageKey(pkg);
+    if (key) {
+      keyCounts.set(key, (keyCounts.get(key) ?? 0) + 1);
+      if (hasNumber(pkg.price)) pricedKeys.add(key);
+    }
+    return key;
+  });
+
+  const packageIssues: SupplierPackageIssues[] = packages.map((pkg, index) => {
+    let amount: SupplierPackageAmountIssue | undefined;
+    if (pkg.size_value === null || pkg.size_value === undefined) {
+      amount = 'required';
+    } else if (typeof pkg.size_value !== 'number' || !Number.isFinite(pkg.size_value) || pkg.size_value <= 0) {
+      amount = 'positive';
+    } else {
+      const key = keys[index];
+      if (key && (keyCounts.get(key) ?? 0) > 1 && pricedKeys.has(key)) {
+        amount = 'duplicate';
+      }
+    }
+    return {
+      amount,
+      price: getPackagePriceIssue(pkg.price),
+    };
+  });
+
   return {
     missingSupplier: !hasSelectedSupplier(row) && hasSupplierInformation(row),
-    currencyRequired: !row.package_currency && Boolean(row.packaging_sizes?.some((pkg) => pkg.price != null)),
+    currencyRequired: !row.package_currency && packages.some((pkg) => hasNumber(pkg.price)),
+    germinationRateInvalid,
+    packages: packageIssues,
   };
 }
 
-export const hasSupplierEntryIssue = (issues: SupplierEntryIssues): boolean => (
-  issues.missingSupplier || issues.currencyRequired
-);
+export const hasSupplierEntryIssue = (
+  issues: SupplierEntryIssues,
+  mode: 'live' | 'submit' = 'submit',
+): boolean => {
+  const hasLiveIssue = issues.germinationRateInvalid || issues.packages.some((pkg) => (
+    pkg.amount === 'positive' || pkg.amount === 'duplicate' || Boolean(pkg.price)
+  ));
+  if (mode === 'live') return hasLiveIssue;
+  return hasLiveIssue
+    || issues.missingSupplier
+    || issues.currencyRequired
+    || issues.packages.some((pkg) => pkg.amount === 'required');
+};
 
-const hasText = (value: unknown): boolean => typeof value === 'string' && value.trim() !== '';
-const hasNumber = (value: unknown): boolean => value !== null && value !== undefined && value !== '';
+export function formatPackageAmountIssue(
+  issue: SupplierPackageAmountIssue | undefined,
+  t: TFunction,
+): string | undefined {
+  if (issue === 'required' || issue === 'positive') return t('form.seedRateValueRequired');
+  if (issue === 'duplicate') return t('form.offerPackageSizeDuplicate');
+  return undefined;
+}
+
+export function formatPackagePriceIssue(
+  issue: SupplierPackagePriceIssue | undefined,
+  t: TFunction,
+): string | undefined {
+  if (issue === 'negative') return t('common:validation.minValue', { limit: 0 });
+  if (issue === 'max_whole_digits') return t('common:validation.numberTooLarge');
+  if (issue === 'max_decimal_places') {
+    return t('common:validation.maxDecimalPlaces', { limit: SUPPLIER_PACKAGE_PRICE_LIMIT.maxDecimalPlaces });
+  }
+  if (issue === 'invalid') return t('form.offerPackagePriceInvalid');
+  return undefined;
+}
 
 // Offer fields a validation response can name, and whether a draft row holds a value for them.
 const OFFER_FIELD_HAS_VALUE: Record<string, (row: CropSupplierData) => boolean> = {

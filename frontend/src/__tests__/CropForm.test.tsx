@@ -15,6 +15,7 @@ vi.mock('../i18n', async () => {
     'suppliers:duplicateName': suppliers.duplicateName,
     'common:errors.generic': 'Please try again.',
     'common:errors.unresolvedSave': "Saving failed. This shouldn't have happened – we've been notified automatically.",
+    'common:validation.minValue': common.validation.minValue,
     'common:validation.maxDecimalPlaces': common.validation.maxDecimalPlaces,
     'common:validation.numberTooLarge': common.validation.numberTooLarge,
     'crops:form.expectedYield': crops.form.expectedYield,
@@ -2592,5 +2593,99 @@ describe('CropForm', () => {
     } finally {
       send.mockRestore();
     }
+  });
+
+  it('expands a collapsed supplier entry with an invalid germination rate and focuses it on save (#2805)', async () => {
+    supplierListMock.mockResolvedValueOnce({
+      data: { results: [{ id: 10, name: 'Bingenheimer' }, { id: 11, name: 'Dreschflegel' }] },
+    });
+    const onSave = vi.fn().mockResolvedValue(undefined);
+
+    render(
+      <CropForm section="supplierData" hasExternalChanges
+        crop={{
+          ...CROP_A,
+          supplier_data: [
+            { id: 1, supplier_id: 10, supplier_name: 'Bingenheimer', package_currency: 'EUR', packaging_sizes: [] },
+            { id: 2, supplier_id: 11, supplier_name: 'Dreschflegel', germination_rate: 120, packaging_sizes: [] },
+          ],
+        }}
+        onSave={onSave}
+        onCancel={() => {}}
+      />,
+    );
+
+    const [, second] = await screen.findAllByTestId('crop-supplier-data-row');
+    const secondToggle = within(within(second).getByRole('heading', { level: 3 })).getByRole('button');
+    expect(secondToggle).toHaveAttribute('aria-expanded', 'false');
+    await waitFor(() => expect(within(second).getByRole('heading', { level: 3 })).toHaveTextContent('Dreschflegel'));
+
+    fireEvent.click(screen.getByRole('button', { name: 'form.save' }));
+
+    expect(onSave).not.toHaveBeenCalled();
+    expect(secondToggle).toHaveAttribute('aria-expanded', 'true');
+    const germinationInput = within(second).getByRole('textbox', { name: 'form.germinationRate' });
+    expect(germinationInput).toHaveAttribute('aria-invalid', 'true');
+    expect(germinationInput).toHaveAccessibleDescription('form.germinationRateError');
+    await waitFor(() => expect(germinationInput).toHaveFocus());
+  });
+
+  it('starts a new package row blank without an error until submit and flags duplicate priced sizes (#2805)', async () => {
+    supplierListMock.mockResolvedValueOnce({ data: { results: [{ id: 10, name: 'Bingenheimer' }] } });
+    const onSave = vi.fn().mockResolvedValue(undefined);
+
+    render(
+      <CropForm section="supplierData"
+        crop={{
+          ...CROP_A,
+          supplier_data: [{
+            id: 5,
+            supplier_id: 10,
+            supplier_name: 'Bingenheimer',
+            package_currency: 'EUR',
+            packaging_sizes: [{ size_value: 10, size_unit: 'g', price: 3.5 }],
+          }],
+        }}
+        onSave={onSave}
+        onCancel={() => {}}
+      />,
+    );
+
+    await screen.findByRole('button', { name: 'form.addSeedPackage' });
+    fireEvent.click(screen.getByRole('button', { name: 'form.addSeedPackage' }));
+    const amounts = screen.getAllByRole('textbox', { name: 'form.seedAmountLabel' });
+    expect(amounts).toHaveLength(2);
+    expect(amounts[1]).toHaveValue('');
+    expect(amounts[1]).not.toHaveAttribute('aria-invalid', 'true');
+
+    // Submitting with the empty row explains the missing positive amount and does not save.
+    fireEvent.click(screen.getByRole('button', { name: 'form.save' }));
+    expect(onSave).not.toHaveBeenCalled();
+    expect(amounts[1]).toHaveAttribute('aria-invalid', 'true');
+    expect(amounts[1]).toHaveAccessibleDescription('form.seedRateValueRequired');
+
+    // Entering the same size & unit as the priced 10 g package flags duplicate on both rows.
+    fireEvent.change(amounts[1], { target: { value: '10' } });
+    expect(amounts[0]).toHaveAttribute('aria-invalid', 'true');
+    expect(amounts[1]).toHaveAttribute('aria-invalid', 'true');
+    expect(amounts[1]).toHaveAccessibleDescription('form.offerPackageSizeDuplicate');
+
+    fireEvent.click(screen.getByRole('button', { name: 'form.save' }));
+    expect(onSave).not.toHaveBeenCalled();
+
+    // Changing the duplicate to a distinct amount clears the error and saves cleanly.
+    fireEvent.change(amounts[1], { target: { value: '25' } });
+    expect(amounts[0]).not.toHaveAttribute('aria-invalid', 'true');
+    expect(amounts[1]).not.toHaveAttribute('aria-invalid', 'true');
+
+    fireEvent.click(screen.getByRole('button', { name: 'form.save' }));
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith(expect.objectContaining({
+      supplier_data: [expect.objectContaining({
+        packaging_sizes: [
+          expect.objectContaining({ size_value: 10, size_unit: 'g', price: 3.5 }),
+          expect.objectContaining({ size_value: 25, size_unit: 'g' }),
+        ],
+      })],
+    }), undefined));
   });
 });

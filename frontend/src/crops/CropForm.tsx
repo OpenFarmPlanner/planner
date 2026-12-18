@@ -654,8 +654,11 @@ export function CropForm({
   // Validate on every change
   const validateAndSet = useCallback((draft: Partial<Crop>, mode: 'live' | 'submit' = hasSubmitted ? 'submit' : 'live') => {
     if (showSupplierDataSection) {
+      const valid = !(draft.supplier_data ?? []).some((row) => (
+        hasSupplierEntryIssue(getSupplierEntryIssues(row), mode)
+      ));
       setErrors({});
-      setIsValid(true);
+      setIsValid(valid);
       return true;
     }
     const planningType = (isPlanningType(draft.planning_type) ? draft.planning_type : inheritedPlanningType) ?? '';
@@ -1222,11 +1225,13 @@ export function CropForm({
     if (!validateAndSet(formData, 'submit') || !companionsValid) return;
     if (showSupplierDataSection) {
       const entryIssues = (formData.supplier_data ?? []).map(getSupplierEntryIssues);
-      const affected = entryIssues.flatMap((issues, index) => (hasSupplierEntryIssue(issues) ? [index] : []));
+      const affected = entryIssues.flatMap((issues, index) => (hasSupplierEntryIssue(issues, 'submit') ? [index] : []));
       if (affected.length > 0) {
         setSaveError(entryIssues.some((issues) => issues.missingSupplier)
           ? t('form.supplierDataMissingSupplier')
-          : t('form.offerCurrencyRequired'));
+          : entryIssues.some((issues) => issues.currencyRequired)
+            ? t('form.offerCurrencyRequired')
+            : t('messages.fixErrors'));
         supplierEntries.reveal(affected);
         return;
       }

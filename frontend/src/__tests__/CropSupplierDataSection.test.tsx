@@ -303,4 +303,154 @@ describe('CropSupplierDataSection', () => {
       expect(screen.queryByRole('list', { name: 'Verpackungsgrößen und Preise' })).not.toBeInTheDocument();
     });
   });
+
+  describe('offer editor inline validation (#2805)', () => {
+    const qaCrop: Crop = {
+      id: 8,
+      name: 'Rote Bete',
+      variety: 'Robuschka',
+      supplier_data: [{
+        id: 71,
+        supplier: suppliers[0],
+        package_currency: 'EUR',
+        packaging_sizes: [
+          { size_value: 10, size_unit: 'g', price: '3.5000' },
+          { size_value: 50, size_unit: 'g', price: null },
+        ],
+      }],
+    };
+
+    async function openQaEditor() {
+      server = structuredClone(qaCrop);
+      render(<Harness crop={server} />);
+      await openSupplierAction('Lieferantendaten bearbeiten: First supplier');
+      const dialog = screen.getByRole('dialog');
+      await waitFor(() => expect(within(dialog).getByRole('combobox', { name: 'Saatgutlieferant' })).toHaveTextContent('First supplier'));
+      return dialog;
+    }
+
+    it('blocks germination rate outside 0-100 at Keimrate and saves after correction', async () => {
+      const dialog = await openQaEditor();
+      const germinationInput = within(dialog).getByRole('textbox', { name: 'Keimrate (%)' });
+
+      fireEvent.change(germinationInput, { target: { value: '120' } });
+      expect(germinationInput).toHaveAttribute('aria-invalid', 'true');
+      expect(germinationInput).toHaveAccessibleDescription('Keimrate muss zwischen 0 und 100 liegen');
+
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+      expect(api.patch).not.toHaveBeenCalled();
+      expect(dialog).toBeInTheDocument();
+      expect(germinationInput).toHaveFocus();
+
+      fireEvent.change(germinationInput, { target: { value: '85' } });
+      expect(germinationInput).not.toHaveAttribute('aria-invalid', 'true');
+
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+      await waitFor(() => expect(dialog).not.toBeInTheDocument());
+      expect(api.patch).toHaveBeenCalledWith(8, [
+        expect.objectContaining({ id: 71, germination_rate: 85 }),
+      ]);
+    });
+
+    it('blocks cleared package amount on a priced package at Menge and saves after correction', async () => {
+      const dialog = await openQaEditor();
+      const amounts = within(dialog).getAllByRole('textbox', { name: 'Menge' });
+
+      fireEvent.change(amounts[0], { target: { value: '' } });
+      fireEvent.blur(amounts[0]);
+      expect(amounts[0]).toHaveValue('');
+
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+      expect(api.patch).not.toHaveBeenCalled();
+      expect(dialog).toBeInTheDocument();
+      expect(amounts[0]).toHaveAttribute('aria-invalid', 'true');
+      expect(amounts[0]).toHaveAccessibleDescription('Die Menge muss größer als 0 sein.');
+      expect(amounts[0]).toHaveFocus();
+
+      fireEvent.change(amounts[0], { target: { value: '2,25' } });
+      expect(amounts[0]).not.toHaveAttribute('aria-invalid', 'true');
+
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+      await waitFor(() => expect(dialog).not.toBeInTheDocument());
+      expect(api.patch).toHaveBeenCalledWith(8, [
+        expect.objectContaining({
+          id: 71,
+          packaging_sizes: [
+            expect.objectContaining({ size_value: 2.25, size_unit: 'g', price: '3.5000' }),
+            expect.objectContaining({ size_value: 50, size_unit: 'g', price: null }),
+          ],
+        }),
+      ]);
+    });
+
+    it('never saves a size-0 package when clearing Menge on an unpriced package', async () => {
+      const dialog = await openQaEditor();
+      const amounts = within(dialog).getAllByRole('textbox', { name: 'Menge' });
+
+      fireEvent.change(amounts[1], { target: { value: '' } });
+      fireEvent.blur(amounts[1]);
+      expect(amounts[1]).toHaveValue('');
+
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+      expect(api.patch).not.toHaveBeenCalled();
+      expect(dialog).toBeInTheDocument();
+      expect(amounts[1]).toHaveAttribute('aria-invalid', 'true');
+      expect(amounts[1]).toHaveAccessibleDescription('Die Menge muss größer als 0 sein.');
+      expect(amounts[1]).toHaveFocus();
+
+      // Removing the incomplete row saves cleanly without any size-0 package.
+      fireEvent.click(within(dialog).getAllByRole('button', { name: 'Packungsgröße entfernen' })[1]);
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+      await waitFor(() => expect(dialog).not.toBeInTheDocument());
+      expect(api.patch).toHaveBeenCalledWith(8, [
+        expect.objectContaining({
+          id: 71,
+          packaging_sizes: [expect.objectContaining({ size_value: 10, size_unit: 'g', price: '3.5000' })],
+        }),
+      ]);
+    });
+
+    it('blocks oversized, negative, and over-precision package prices and keeps 1,999 unrounded', async () => {
+      const dialog = await openQaEditor();
+      const prices = within(dialog).getAllByRole('textbox', { name: 'Packungspreis' });
+
+      fireEvent.change(prices[0], { target: { value: '123456789012' } });
+      expect(prices[0]).toHaveAttribute('aria-invalid', 'true');
+      expect(prices[0]).toHaveAccessibleDescription('Diese Zahl ist zu groß.');
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+      expect(api.patch).not.toHaveBeenCalled();
+      expect(dialog).toBeInTheDocument();
+      expect(prices[0]).toHaveFocus();
+
+      fireEvent.change(prices[0], { target: { value: '-1' } });
+      expect(prices[0]).toHaveAttribute('aria-invalid', 'true');
+      expect(prices[0]).toHaveAccessibleDescription('Gib einen Wert ab 0 ein.');
+
+      fireEvent.change(prices[0], { target: { value: '1,99995' } });
+      fireEvent.blur(prices[0]);
+      expect(prices[0]).toHaveValue('1,99995');
+      expect(prices[0]).toHaveAttribute('aria-invalid', 'true');
+      expect(prices[0]).toHaveAccessibleDescription('Gib höchstens 4 Nachkommastellen ein.');
+
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+      expect(api.patch).not.toHaveBeenCalled();
+
+      fireEvent.change(prices[0], { target: { value: '1,999' } });
+      fireEvent.blur(prices[0]);
+      expect(prices[0]).toHaveValue('1,999');
+      expect(prices[0]).not.toHaveAttribute('aria-invalid', 'true');
+
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+      await waitFor(() => expect(dialog).not.toBeInTheDocument());
+      expect(api.patch).toHaveBeenCalledWith(8, [
+        expect.objectContaining({
+          id: 71,
+          packaging_sizes: [
+            expect.objectContaining({ size_value: 10, size_unit: 'g', price: 1.999 }),
+            expect.objectContaining({ size_value: 50, size_unit: 'g', price: null }),
+          ],
+        }),
+      ]);
+    });
+  });
 });
