@@ -242,7 +242,8 @@ export default function ChangeProposalQueue({
   const allShownSelected = shown.length > 0 && selectedShown.length === shown.length;
   // On a phone the selection column (or rejected actions) takes the kind column's
   // place; the kind moves under the entry name so actions stay on-screen.
-  const kindCellSx = (bulkEnabled || isRejectedView) ? { display: { xs: 'none', sm: 'table-cell' } } : undefined;
+  const kindMovesOnPhone = bulkEnabled || isRejectedView || isNewRepliesView;
+  const kindCellSx = kindMovesOnPhone ? { display: { xs: 'none', sm: 'table-cell' } } : undefined;
   // Rejected and, in the "New replies" view, otherwise decided contributions open read-only.
   const isReviewingDecided = reviewing !== null && (isRejectedView || reviewing.status !== 'pending');
   const isDecidedRow = (proposal: PublicCropChangeProposal): boolean => (
@@ -533,7 +534,7 @@ export default function ChangeProposalQueue({
                         ) : null}
                       </Stack>
                     ) : null}
-                    {(bulkEnabled || isRejectedView) && isPhone ? (
+                    {kindMovesOnPhone && isPhone ? (
                       <Box sx={{ mt: 0.5 }}>
                         <Chip
                           size="small"
