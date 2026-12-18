@@ -738,10 +738,12 @@ environment, production included. While it is off:
 The schema migrations ship either way. The owner decided (#2528) that the
 boundary is production processing, not merge order: switch the setting on in
 production only after the privacy text (#2528), the decided way of
-[informing existing accounts](#informing-existing-accounts-open-owner-decision)
-and the retention rule for the new records (#2531) are live. The user
-release note and the user-manual chapter ship with that activation, not
-before. Tests and the E2E backend (`frontend/playwright.webservers.ts`)
+[informing existing accounts](#informing-existing-accounts)
+and the retention rule for the new records (#2531) are live. Production
+activation was configured on 2026-12-16 (OpenFarmPlanner/ops#67, #2577) for
+the next production deploy; on the same day the owner decided to proceed
+without holding activation for the user-manual chapter, which follows in
+#2720. Tests and the E2E backend (`frontend/playwright.webservers.ts`)
 enable it explicitly where they cover the activated flow.
 
 ### The policy
@@ -1017,19 +1019,22 @@ describe only the manual process: no automatic promotion, no score.
 date. Privacy stays out of `REQUIRED_DOCUMENTS`: bumping its stamp asks for no
 acceptance, and Terms are not asked again.
 
-### Informing existing accounts (open owner decision)
+### Informing existing accounts
 
-No notice reaches existing accounts today. #2528 added an in-app dialog, but
-it interrupted every account including those that never use the crop library,
-so the owner removed it again (#2669, 2026-12-15) before it was released. It
-left no setting, API field or stored state. The privacy policy and its
-version stamp are unchanged and no consent is requested.
+On 2026-12-16 the owner decided that **existing accounts are not informed
+separately** — neither by email nor by an in-app notice (#2577, #2720).
+#2528 had added an in-app dialog, but it interrupted every account including
+those that never use the crop library, so the owner removed it again (#2669,
+2026-12-15) before it was released, leaving no setting, API field or stored
+state. The updated privacy policy and its version stamp remain in place and
+no renewed consent is requested; nothing in the app or in this document
+claims that a separate notice was delivered.
 
-How existing accounts are informed before the expanded processing is
-activated is **not decided yet**. The owner has to settle it before
-activation (#2577); one option is a one-time account email in the recipient's
-language. Nothing in the app or in this document claims that a notice was
-delivered.
+Production activation of `CROP_LIBRARY_CONTRIBUTOR_TRUST_ENABLED` was
+configured on 2026-12-16 in OpenFarmPlanner/ops#67 to take effect with the
+next production deploy (#2577). On the same day the owner decided that
+activation proceeds without holding for the user-manual chapter, which
+follows in #2720.
 
 ### Rollout (activation boundary)
 
