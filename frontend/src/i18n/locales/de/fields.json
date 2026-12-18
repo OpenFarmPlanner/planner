@@ -136,6 +136,9 @@
       "undatedCount_other": "{{count}} ohne Termin",
       "complete": "Erledigen",
       "completeNamed": "„{{title}}“ als erledigt markieren",
+      "reopen": "Wieder öffnen",
+      "reopenNamed": "„{{title}}“ wieder öffnen",
+      "reopenAreaUnavailable": "Die Aufgabe kann nicht wieder geöffnet werden, weil die zugeordnete Parzelle am Aufgabentermin nicht verfügbar ist.",
       "allTasks": "Alle Aufgaben"
     },
     "geometry": {

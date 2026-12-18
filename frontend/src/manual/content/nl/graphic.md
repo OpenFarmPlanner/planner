@@ -12,6 +12,7 @@ De grafische weergave toont je teeltoppervlakken als plattegrond op schaal, zoal
 ## Selecteren
 
 - Klik op een bed, perceel of beplanting om details en taken in de zijbalk te zien. Op een telefoon verschijnen ze in een paneel onderaan.
+- Vink taken direct in de zijbalk af. Voltooide taken verplaatsen zich daaronder naar een inklapbare groep (standaard ingeklapt bij een nieuwe selectie) en kunnen opnieuw worden geopend door het vinkje weg te halen; voltooide taken kunnen ook op de detailpagina’s van teeltoppervlakken worden heropend.
 - `Shift`, `Ctrl` of `⌘` + klik voegt objecten aan de selectie toe of haalt ze eruit.
 - Sleep vanuit een lege ruimte een selectierechthoek, in **Oppervlakten bewerken** ook vanuit een niet-geselecteerd perceel; met `Shift` vult die de selectie aan.
 - Houd op een aanraakscherm een object ingedrukt, kies **Meerdere selecteren** en tik op andere objecten. **Selecteren met een kader** staat in het tekengereedschap.

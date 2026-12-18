@@ -305,3 +305,31 @@ Disabling recurrence retains index zero and cancels surplus open rows. Migration
 0133 defaults existing rules to a single occurrence; rollback drops rule settings
 while preserving task occurrences and their history. Migration 0134 also enforces
 positive bounded intervals and counts at database level.
+
+## Completing and reopening tasks in Graphic and growing-area details (#2710)
+
+The Graphic selection sidebar (for beds, planting layouts and individual plants)
+and the growing-area detail pages share `BedTaskList` and update status through
+`PATCH /api/tasks/<id>/` with `status` only, leaving due dates, manual overrides
+and other fields untouched.
+
+In the Graphic sidebar, completed tasks appear below the open tasks (and below
+`+N more`) in a collapsible group labeled with the existing completed-task count;
+the group is omitted when no completed tasks exist and starts collapsed whenever
+a selection opens or changes. Ticking an open task moves it to the top of the
+completed group (ticked and struck through), opens the group and updates the open
+count; when all tasks are done, the “no open tasks” text remains above the
+completed group. Unticking a completed task (or choosing **Reopen** on a
+growing-area detail page) restores `in_progress` if the task was completed from
+`in_progress` in the current view, and `pending` otherwise. Cancelled tasks on
+growing-area detail pages cannot be reopened, and users without completion
+permissions see the completed group read-only without checkboxes or reopen
+actions.
+
+Checkbox controls in the Graphic sidebar carry accessible names for completing
+and reopening without a visible tooltip so nearby headings and rows are never
+obscured. If reopening fails because a directly assigned parcel is unavailable
+on the task date (`_validate_task_field`), the task stays completed and the UI
+shows a localized explanation without offering a retry; transient save failures
+keep a retry action.
+

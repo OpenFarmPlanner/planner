@@ -140,6 +140,9 @@
       "undatedCount_other": "{{count}} sem data",
       "complete": "Concluir",
       "completeNamed": "Marcar «{{title}}» como concluída",
+      "reopen": "Reabrir",
+      "reopenNamed": "Reabrir «{{title}}»",
+      "reopenAreaUnavailable": "Não é possível reabrir esta tarefa porque a parcela associada não está disponível na data da tarefa.",
       "allTasks": "Todas as tarefas",
       "outstanding_many": "{{count}} tarefas em aberto",
       "undatedCount_many": "{{count}} sem data"

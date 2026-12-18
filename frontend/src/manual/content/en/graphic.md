@@ -12,6 +12,7 @@ The Graphic shows your growing areas as a plan to scale, the way they lie on the
 ## Select
 
 - Click a bed, field or planting to see its details and tasks in the sidebar. On a phone, they appear in a panel at the bottom.
+- Tick tasks directly in the sidebar. Completed tasks move below the open ones into a collapsible group (collapsed by default on a new selection) and can be reopened by unticking them; completed tasks can also be reopened on growing-area detail pages.
 - `Shift`, `Ctrl` or `⌘` + click adds objects to the selection or removes them.
 - Drag a selection rectangle from empty space, and in **Edit areas** also from inside an unselected field; with `Shift` it adds to the selection.
 - On touchscreens, long-press an object, choose **Select multiple** and tap other objects. **Select with a box** is in the canvas tools.

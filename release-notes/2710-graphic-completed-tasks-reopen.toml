@@ -1,0 +1,25 @@
+id = "2710-graphic-completed-tasks-reopen"
+category = "improved"
+highlight = false
+link = "/app/fields-beds"
+
+[text.de]
+summary = "Abgehakte Aufgaben bleiben in der Grafik-Seitenleiste in einer klappbaren Gruppe sichtbar und lassen sich dort sowie in Flächendetails wieder öffnen."
+
+[text.en]
+summary = "Completed tasks stay visible in a collapsible group in the Graphic sidebar and can be reopened there as well as on growing-area detail pages."
+
+[text.fr]
+summary = "Les tâches terminées restent visibles dans un groupe repliable du panneau latéral de la vue graphique et peuvent y être rouvertes ainsi que sur les fiches."
+
+[text.es]
+summary = "Las tareas completadas siguen visibles en un grupo desplegable en el panel lateral de la vista gráfica y pueden reabrirse allí y en los detalles de área."
+
+[text.it]
+summary = "Le attività completate restano visibili in un gruppo richiudibile nel pannello laterale della vista grafica e possono essere riaperte lì e nei dettagli."
+
+[text.pt]
+summary = "As tarefas concluídas ficam visíveis num grupo recolhível no painel lateral da vista gráfica e podem ser reabertas aí e nos detalhes das áreas de cultivo."
+
+[text.nl]
+summary = "Voltooide taken blijven zichtbaar in een inklapbare groep in de grafische zijbalk en kunnen daar en op detailpagina’s van teeltoppervlakken worden heropend."
