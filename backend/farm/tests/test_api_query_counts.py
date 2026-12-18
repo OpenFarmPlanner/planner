@@ -56,6 +56,7 @@ from farm.models import (
     ProjectMembership,
     PublicCrop,
     PublicCropChangeProposal,
+    PublicCropChangeProposalMessage,
     PublicCropReport,
     PublicCropTradeName,
     Season,
@@ -1824,19 +1825,11 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
             '/openfarmplanner/api/public-library/moderator-requests/', 4,
         )
 
-    def test_pending_change_proposals_list_query_count(self):
-        """Each pending proposal resolves its public crop plus the proposing
-        and reviewing users and their public profiles; all are
-        `select_related`, so the count must not grow with ROW_COUNT.
-
-        Two queries above the other list endpoints here: this one gates on
-        `is_public_library_moderator`, which reads the user's permissions.
-        That pair is per-request, not per-row. The entry version and base
-        status a moderator reviews (#2414) read only the selected row. The
-        localized names (#2757) add the moderator's language setting
-        (per-request) and one species-translations prefetch.
-        """
+    def _create_queued_proposals(self, *, status: str = 'pending') -> list:
+        """ROW_COUNT proposals, each on its own species with translations and
+        with a moderator question answered by its contributor (#2753)."""
         grant_public_library_moderator_access(self.user)
+        proposals = []
         for index in range(ROW_COUNT):
             # One species with translations per row: the localized names (#2757)
             # must come from one prefetch, not a query per row.
@@ -1861,16 +1854,51 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
                 email=f'queue-proposer-{index}@example.com',
                 password='pw',
             )
-            PublicCropChangeProposal.objects.create(
+            proposal = PublicCropChangeProposal.objects.create(
                 public_crop=entry,
                 proposed_by=proposer,
                 summary=f'Proposal {index}',
                 proposed_data={'notes': f'note {index}'},
+                status=status,
                 **edit_proposal_base(entry, ['notes']),
             )
+            # The thread state per row (#2753) must come from annotations.
+            for role, author in (
+                (PublicCropChangeProposalMessage.ROLE_MODERATOR, self.user),
+                (PublicCropChangeProposalMessage.ROLE_CONTRIBUTOR, proposer),
+            ):
+                PublicCropChangeProposalMessage.objects.create(
+                    proposal=proposal, author=author, author_role=role, body=f'{role} {index}',
+                )
+            proposals.append(proposal)
+        return proposals
 
+    def test_pending_change_proposals_list_query_count(self):
+        """Each pending proposal resolves its public crop plus the proposing
+        and reviewing users and their public profiles; all are
+        `select_related`, so the count must not grow with ROW_COUNT.
+
+        Two queries above the other list endpoints here: this one gates on
+        `is_public_library_moderator`, which reads the user's permissions.
+        That pair is per-request, not per-row. The entry version and base
+        status a moderator reviews (#2414) read only the selected row. The
+        localized names (#2757) add the moderator's language setting
+        (per-request) and one species-translations prefetch. The message
+        thread state (#2753) is annotated on the list query itself.
+        """
+        self._create_queued_proposals()
         self.assert_list_query_count(
             '/openfarmplanner/api/public-crops/pending-change-proposals/', 8,
+        )
+
+    def test_new_replies_queue_list_query_count(self):
+        """The "New replies" view (#2753) lists contributions of any status
+        whose latest message is an unhandled reply. One query above the
+        pending list: the per-request count of decided contributions the
+        moderation badge adds to the pending count."""
+        self._create_queued_proposals(status=PublicCropChangeProposal.STATUS_REJECTED)
+        self.assert_list_query_count(
+            '/openfarmplanner/api/public-crops/pending-change-proposals/?status=new_replies', 9,
         )
 
     def test_public_crop_moderation_queue_list_query_count(self):

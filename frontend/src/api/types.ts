@@ -1142,7 +1142,11 @@ export type PublicCropBulkApprovalBlocker =
   | 'dependency_pending'
   | 'parent_changed'
   | 'protected'
-  | 'possible_duplicate';
+  | 'possible_duplicate'
+  /** A moderator question waits for the contributor's reply (#2753). */
+  | 'question_open'
+  /** The contributor's reply waits for a moderator (#2753). */
+  | 'reply_unread';
 
 /** One selected proposal in the bulk-approval preview (#2394). */
 export interface PublicCropBulkApprovalPreviewItem {
@@ -1230,6 +1234,62 @@ export interface PublicCropChangeProposal {
   withdrawn_at?: string | null;
   created_at?: string;
   updated_at?: string;
+  /** Message thread state, in a moderator's own session only (#2753). */
+  message_state?: ContributionMessageState | null;
+  /** When the oldest reply still waiting for a moderator was sent, in the "New replies" view. */
+  reply_waiting_since?: string | null;
+}
+
+/** Where a contribution's conversation stands for the moderators (#2753). */
+export type ContributionMessageState = 'question_open' | 'reply_received' | 'reply_handled';
+
+/** The moderation queue views; `new_replies` lists contributions of any status (#2753). */
+export type PublicCropChangeProposalQueueStatus = 'pending' | 'rejected' | 'new_replies';
+
+/** A page of the moderation queue; the "New replies" view adds the decided ones the badge counts. */
+export interface PublicCropChangeProposalQueuePage extends PaginatedResponse<PublicCropChangeProposal> {
+  decided_count?: number;
+}
+
+/**
+ * One entry of a contribution's conversation (#2753): a message, or the
+ * moderators' decision note at its place in time. `body` is plain text
+ * written by a person; it is shown verbatim and never translated.
+ */
+export interface ContributionMessageEntry {
+  id: number | null;
+  kind: 'message' | 'decision';
+  author_role: 'contributor' | 'moderator';
+  author_label: string | null;
+  is_self: boolean;
+  status: PublicCropChangeProposalStatus | null;
+  body: string;
+  created_at: string;
+  handled: boolean;
+}
+
+export type ContributionReplyUnavailableReason = 'closed' | 'not_available' | 'limit_reached';
+
+interface ContributionMessageThreadBase {
+  contribution: number;
+  status: PublicCropChangeProposalStatus;
+  entries: ContributionMessageEntry[];
+  state: ContributionMessageState | null;
+  max_length: number;
+}
+
+/** The contributor's view of their contribution's conversation. */
+export interface ContributorMessageThread extends ContributionMessageThreadBase {
+  can_reply: boolean;
+  reply_unavailable_reason: ContributionReplyUnavailableReason | null;
+  streak_limit: number;
+}
+
+/** A moderator's view; `proposal` lets a notification open the contribution directly. */
+export interface ModeratorMessageThread extends ContributionMessageThreadBase {
+  can_send: boolean;
+  has_unhandled_reply: boolean;
+  proposal?: PublicCropChangeProposal;
 }
 
 export interface PublicCropChangeProposalRejectionUndo {
@@ -4276,9 +4336,20 @@ export type NotificationType =
   | 'public_crop_change_proposal_reviewed'
   | 'public_crop_trade_name_reported'
   /** One summary per moderator of queued and unseen live contributions (#2419). */
-  | 'crop_library_moderation_summary';
+  | 'crop_library_moderation_summary'
+  /** A moderator's question before the decision, or message after it, to the contributor (#2753). */
+  | 'public_crop_contribution_question'
+  | 'public_crop_contribution_message'
+  /** The contributor replied; one unread row per contribution and moderator (#2753). */
+  | 'public_crop_contribution_reply';
 
-export type NotificationTargetType = 'crop' | 'public_crop' | 'crop_species' | 'public_library_moderation' | '';
+export type NotificationTargetType =
+  | 'crop'
+  | 'public_crop'
+  | 'crop_species'
+  | 'public_library_moderation'
+  | 'public_crop_contribution'
+  | '';
 
 export interface AppNotification {
   id: number;

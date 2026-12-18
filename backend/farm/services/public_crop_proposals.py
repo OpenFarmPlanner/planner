@@ -59,6 +59,7 @@ from farm.models import (
     format_crop_display_name,
 )
 from farm.models.crops import set_crop_field_value
+from farm.services import contribution_messages
 from farm.services.crop_inheritance import (
     CROP_INHERITABLE_FIELDS,
     is_unset_crop_value,
@@ -1329,17 +1330,20 @@ def _check_bulk_eligible(proposal: PublicCropChangeProposal, locked: PublicCrop)
     """Refuse a bulk approval of a proposal that needs a moderator's own decision (#2394).
 
     Runs under the row locks of the approval, so the review reflects every
-    earlier write, including earlier approvals of the same batch.
+    earlier write, including earlier approvals of the same batch. A message
+    on the contribution takes the same proposal lock, so an open question or
+    an unread reply (#2753) is seen here too.
     """
     _species_entry(locked, lock=True)
     proposal.public_crop = locked
     review = review_change_proposal(proposal, include_merge_candidates=True)
-    if review.bulk_blocker is not None:
+    blocker = contribution_messages.thread_bulk_blocker(proposal) or review.bulk_blocker
+    if blocker is not None:
         raise ChangeProposalReviewError(
             'bulk_approval_not_eligible',
             'This proposal needs a decision in the single review.',
             review=review,
-            reason=review.bulk_blocker,
+            reason=blocker,
         )
 
 
@@ -1945,12 +1949,15 @@ def _reopen_rejected_locked(
         expected_proposal_revision=expected_proposal_revision,
     )
 
-    return _restore_rejected_proposal_to_pending(
+    reopened = _restore_rejected_proposal_to_pending(
         proposal,
         locked,
         user=user,
         unread_notification_only=True,
     )
+    # Reopening takes a waiting reply out of "New replies" (#2753).
+    contribution_messages.handle_replies_on_reopen(reopened, user)
+    return reopened
 
 
 def reopen_rejected_change_proposal(
