@@ -89,6 +89,33 @@ registered; the token authenticator returns `None` unless the request carries an
 `Authorization: Bearer ofp_pat_…` header, and every rule above is gated on a
 token actually being present.
 
+### Members in token responses (#2746)
+
+A token or MCP response never contains the email address of a project member:
+the client passes responses on to an external AI provider, and only the person
+who connected it agreed to that. The decision is made by the credential
+(`get_request_api_token(request)`), never by the endpoint, so every
+token-reachable serializer follows it:
+
+- `created_by_user`, `updated_by_user` (planting plans) and
+  `rotation_conflict_accepted_by_user` are the reduced user object
+  `{id, display_name, display_label}`. `display_name` and `display_label` are the
+  member's first and last name, or `Member #<id>` for a member without a name.
+  The username is not used as a fallback, because it is derived from the
+  address. The published schema (`/api/schema/`) describes this reduced object.
+- `history_user` and `actor_label` of `GET /api/crops/{id}/history/` use the
+  same label (resolved from the recorded account). A stored label of an older
+  entry that is an address is replaced by `Member`.
+- Task `assigned_to` is an id; contributions, the moderation queue and
+  `actor_origin` carry public display names or connection names only.
+
+Browser sessions keep the full object, including `email` and
+`display_label` of the form `Name (email)`. A serializer used without a request
+is treated like a token. A new endpoint that returns a user must reuse
+`AuditUserSerializer` or the labels in `farm/common/serializer_fields.py`;
+`farm/tests/test_token_member_privacy.py` calls every read tool and REST
+endpoint and fails on any member address.
+
 ### CSRF
 
 DRF views are CSRF-exempt at the middleware level; only `SessionAuthentication`

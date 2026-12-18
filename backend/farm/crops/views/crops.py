@@ -820,7 +820,9 @@ class CropViewSet(
             .filter(project_id=crop.project_id, entity_type='crop', object_id=crop.pk, created_at__gte=since)
             .order_by('-created_at')
         )
-        payload = build_crop_history_payload(rows)
+        payload = build_crop_history_payload(
+            rows, hide_member_emails=get_request_api_token(request) is not None,
+        )
         return Response(CropHistoryEntrySerializer(payload, many=True).data)
 
     @action(detail=True, methods=['post'], url_path='restore')

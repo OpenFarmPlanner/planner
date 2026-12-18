@@ -210,6 +210,15 @@ granted scope) to that external client and its AI provider under their terms and
 policy.
 
 - Only one project is shared per OAuth connection or API token.
+- **Members appear by name only.** The email address of a project member is never part of
+  an MCP or API-token response, because only the person who connected the client agreed to
+  share data with its AI provider. Authors (`created_by_user`, `updated_by_user`,
+  `rotation_conflict_accepted_by_user`) are reduced to `id`, `display_name` and
+  `display_label`; a member without a name is labelled `Member #<id>`, never by username
+  (derived from the address). The `actor_label` and `history_user` of crop history entries
+  follow the same rule, and contribution, moderation and task responses carry no addresses
+  at all. Browser sessions are unchanged. `farm/tests/test_token_member_privacy.py` calls
+  every read tool and fails if a member address appears (#2746).
 - Write actions are recorded in project history under the authorizing user's account.
 - **Immediate revocation:** open **Account settings → API access** and click **Revoke**
   next to the MCP connection (or API token). Revocation takes effect immediately and
