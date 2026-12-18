@@ -16,6 +16,7 @@ from qa_references import references, issue_links
 
 qa = Path(__file__).resolve().parents[2] / ".qa-review"
 repo = qa.parent
+PLANNER_REPO = "OpenFarmPlanner/planner"
 
 
 def run(args, **kwargs):
@@ -42,20 +43,29 @@ def live_queue():
     if not section:
         raise ValueError("Cannot identify ordered work items.")
     rows = {}
-    for line in section[1].splitlines():
-        if not line.strip():
-            continue
-        match = re.fullmatch(r"\s*-\s*\[([ xX])\]\s+(PR\s+)?#([1-9]\d*)(?:\s.*)?", line)
-        if not match or int(match[3]) in rows:
+    seen = set()
+    for number, line in enumerate(
+        (line for line in section[1].splitlines() if line.strip()), start=1
+    ):
+        match = re.fullmatch(
+            r"\s*-\s*\[([ xX])\]\s+(PR\s+)?(?:([\w.-]+/[\w.-]+))?#([1-9]\d*)(?:\s.*)?", line
+        )
+        repo = (match[3] or PLANNER_REPO).lower() if match else None
+        key = (repo, int(match[4])) if match else None
+        if not match or key in seen:
             raise ValueError(
                 "Malformed or duplicate queue entry. Inspect #1058 before continuing."
             )
-        rows[int(match[3])] = dict(
-            row=line,
-            position=len(rows) + 1,
-            checked=match[1].lower() == "x",
-            pr=bool(match[2]),
-        )
+        seen.add(key)
+        # Rows of other repositories (for example OpenFarmPlanner/ops#78) take a
+        # position in the displayed order but are not planner candidates.
+        if repo == PLANNER_REPO.lower():
+            rows[int(match[4])] = dict(
+                row=line,
+                position=number,
+                checked=match[1].lower() == "x",
+                pr=bool(match[2]),
+            )
     return queue, rows
 
 

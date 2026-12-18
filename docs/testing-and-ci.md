@@ -931,7 +931,7 @@ would not shorten that path. The backend test step accounts for 373 of its
 caches would not address either test-execution cost or the PR critical path.
 Aggregate runner time across the nine PR
 workflows is 83.42 minutes (including review/gate waiting jobs;
-excluding queue and the later advisory queue-marker run).
+excluding the queue run).
 
 CI now keeps `e2e-timings-shard-N` JSON artifacts for seven days and emits
 `E2E_TIMING_RUN`, `E2E_TIMING_SELECTED`, `E2E_TIMING_TEST` and
@@ -1339,6 +1339,9 @@ The workspace supplies its own project fixtures and reviewer account.
 Queue candidate selection, relationship lookup and assistant startup live in
 `scripts/local_qa/rounds.py` and `qa_references.py`. The initialized workspace
 supplies `test-data/round-sync.txt` and `round-refresh.txt` as its task instructions.
+Rows of other repositories in the queue (`- [ ] OpenFarmPlanner/ops#78`) are skipped
+for candidate selection, sync removals and refresh cards but still count for card
+positions; any other malformed or duplicate row stops the launcher.
 Use the project's Python, PDM and Node/npm prerequisites and Git credentials
 with read access to `origin`.
 

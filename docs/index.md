@@ -254,7 +254,7 @@ table of what is and isn't implemented.
 - [`usage-analytics.md`](./usage-analytics.md) — admin dashboard populations,
   demo and activity metrics, stored identifiers, and retention windows.
 - [`work-execution-queue.md`](./work-execution-queue.md) — agent-independent
-  issue/PR ordering, advisory markers, native epic links and AI cost controls.
+  issue/PR ordering, native epic links and AI cost controls.
 - [`testing-and-ci.md`](./testing-and-ci.md) — how the frontend, backend and
   E2E suites are split across CI jobs, why the frontend is sharded and the
   backend runs under xdist, and where the runtime actually goes, plus the

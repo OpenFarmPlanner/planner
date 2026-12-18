@@ -16,18 +16,24 @@ function parseQueue(body) {
   const section = body.match(/## Ordered work items[ \t]*\r?\n([\s\S]*?)(?=\n## |\s*$)/);
   if (!section) throw new Error('Missing ordered queue.');
   const rows = section[1].split('\n').filter(line => line.trim()).map(line => {
-    const match = line.match(/^\s*-\s*\[[ x]\]\s*(PR\s+)?#(\d+)(?:\s|$)/i);
-    const number = Number(match?.[2]);
+    const match = line.match(/^\s*-\s*\[([ x])\]\s*(PR\s+)?(?:([\w.-]+\/[\w.-]+))?#(\d+)(?:\s|$)/i);
+    const number = Number(match?.[4]);
     if (!match || !Number.isSafeInteger(number) || number <= 0) throw new Error('Invalid queue row.');
-    return { number, isPR: Boolean(match[1]) };
+    const row = { number, isPR: Boolean(match[2]) };
+    // Rows of other repositories (for example OpenFarmPlanner/ops#78) are never worked on here.
+    if (match[3] && match[3].toLowerCase() !== REPO.toLowerCase()) {
+      return { ...row, repo: match[3], checked: match[1].toLowerCase() === 'x' };
+    }
+    return row;
   });
-  if (new Set(rows.map(row => row.number)).size !== rows.length) throw new Error('Duplicate queue entry.');
+  const keys = rows.map(row => `${(row.repo ?? REPO).toLowerCase()}#${row.number}`);
+  if (new Set(keys).size !== rows.length) throw new Error('Duplicate queue entry.');
   return rows;
 }
 
 function selectItem(rows, issues, pulls) {
   // Validate the complete list before doing any work, as the marker workflow does.
-  for (const row of rows) {
+  for (const row of rows.filter(row => !row.repo)) {
     const item = issues.get(row.number);
     if (!item || Boolean(item.pull_request) !== row.isPR) throw new Error('Missing or mistyped queue item.');
     if (row.isPR && pulls.get(row.number)?.state === 'closed' && !pulls.get(row.number)?.merged) {
@@ -35,6 +41,12 @@ function selectItem(rows, issues, pulls) {
     }
   }
   for (const row of rows) {
+    // A cross-repository row is not readable here: only its checkbox says whether it is done. It still
+    // holds its place, so an unchecked one is returned and no later planner row is picked instead.
+    if (row.repo) {
+      if (!row.checked) return row;
+      continue;
+    }
     const item = issues.get(row.number);
     if (row.isPR) {
       if (!pulls.get(row.number).merged) return row;
@@ -182,7 +194,7 @@ class Worker {
       throw new Error('Queue is closed or lacks trusted standing authorization.');
     }
     const rows = parseQueue(queue.body), issues = new Map(), pulls = new Map();
-    for (const row of rows) {
+    for (const row of rows.filter(row => !row.repo)) {
       issues.set(row.number, api(`issues/${row.number}`));
       if (row.isPR) pulls.set(row.number, api(`pulls/${row.number}`));
     }
@@ -445,6 +457,10 @@ REVIEW FEEDBACK: ${feedback}`;
   async tick() {
     const item = this.selection();
     if (!item) { console.log('Queue is empty.'); return; }
+    if (item.repo) {
+      console.log(`First open queue row is ${item.repo}#${item.number} in another repository; nothing to do here.`);
+      return;
+    }
     const pull = item.isPR ? item.number : this.linkedPull(item.number);
     console.log(JSON.stringify({ selected: item, pull: pull ?? null, dryRun: this.dryRun }));
     if (this.dryRun) return;
