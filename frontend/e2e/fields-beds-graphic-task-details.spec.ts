@@ -125,7 +125,7 @@ for (const phone of [false, true]) {
       await expect(page.getByRole('tooltip')).toHaveCount(0);
       await reopenBox.click();
       await expect(preview.getByRole('status')).toHaveText('4 offene Aufgaben');
-      await preview.getByRole('button', { name: '+1 weitere Aufgabe' }).click();
+      await expect(rows).toHaveCount(4);
       await rows.filter({ hasText: undatedTask }).getByRole('checkbox').click();
       await expect(preview.getByRole('status')).toHaveText('3 offene Aufgaben');
       await plantings.getByRole('button', { name: new RegExp(`Anbauplan ${fixture.layout}\\b`) }).press('Enter');
