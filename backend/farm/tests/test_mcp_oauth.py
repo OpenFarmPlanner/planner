@@ -1014,6 +1014,7 @@ class McpClientMetadataFetchTests(APITestCase):
         context = client_metadata._tls_context()
         self.assertEqual(context.verify_mode, ssl.CERT_REQUIRED)
         self.assertTrue(context.check_hostname)
+        self.assertEqual(context.minimum_version, ssl.TLSVersion.TLSv1_2)
 
     def test_private_and_special_addresses_are_never_contacted(self) -> None:
         for addresses in (

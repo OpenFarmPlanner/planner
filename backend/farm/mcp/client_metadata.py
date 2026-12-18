@@ -266,7 +266,9 @@ class _Watchdog:
 
 
 def _tls_context() -> ssl.SSLContext:
-    return ssl.create_default_context(cafile=certifi.where())
+    context = ssl.create_default_context(cafile=certifi.where())
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
+    return context
 
 
 def _wrap_tls(raw: socket.socket, host: str) -> socket.socket:
