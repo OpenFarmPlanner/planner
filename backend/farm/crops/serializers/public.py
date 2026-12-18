@@ -1517,3 +1517,33 @@ class PublicCropBatchImportSerializer(serializers.Serializer):
         if len(seen) > 2000:
             raise serializers.ValidationError('Choose up to 2000 library entries.')
         return groups
+
+
+class CompactPublicCropSerializer(PublicCropSerializer):
+    """Library list record for agents (#2747): what identifies, filters and chooses an entry.
+
+    Leaves out the notes, translations, trade-name maps, provenance and the other
+    long or nested values; the entry detail endpoint returns them.
+    """
+
+    class Meta(PublicCropSerializer.Meta):
+        fields = [
+            'id',
+            'name',
+            'variety',
+            'variety_display',
+            'display_name',
+            'crop_species',
+            'crop_species_scientific_name',
+            'crop_family',
+            'original_language_code',
+            'cultivation_types',
+            'growth_duration_days',
+            'version',
+            'project_import_status',
+        ]
+        read_only_fields = fields
+
+    def to_representation(self, instance: PublicCrop) -> dict[str, Any]:
+        # Skip PublicCropSerializer's source-project keys; the compact record has none.
+        return serializers.ModelSerializer.to_representation(self, instance)

@@ -1,0 +1,32 @@
+id = "2747-compact-mcp-lists"
+category = "improved"
+highlight = false
+link = "/app/account-settings"
+
+[text.de]
+summary = "Verbundene KI-Clients erhalten Kulturen, Anbaupläne, Aufgaben und Bibliothekseinträge jetzt kompakt und seitenweise; Kulturen sind durchsuchbar."
+details = "Über MCP liefern die Listen nur noch, was zum Erkennen und Auswählen nötig ist, zum Beispiel Name, Sorte, Art, Termine und Beet. Notizen und weitere Details ruft der Client gezielt für einen einzelnen Eintrag ab. Die Kulturenliste lässt sich nach Name, Sorte und Artnamen in allen Sprachen durchsuchen, und der Client erfährt, welche Seite als Nächstes folgt."
+
+[text.en]
+summary = "Connected AI clients now get crops, planting plans, tasks and library entries in compact form and page by page; crops can be searched."
+details = "Through MCP, the lists now carry only what identifies and distinguishes an entry, such as name, variety, species, dates and bed. The client fetches notes and other details for a single entry when it needs them. The crop list can be searched by name, variety and species names in every language, and the client is told which page comes next."
+
+[text.fr]
+summary = "Les clients IA connectés reçoivent cultures, séries, tâches et fiches de la bibliothèque sous forme compacte, page par page ; les cultures sont consultables."
+details = "Via MCP, les listes ne contiennent plus que ce qui permet d'identifier et de choisir une entrée, par exemple le nom, la variété, l'espèce, les dates et la planche. Le client demande les notes et les autres détails pour une seule entrée au besoin. La liste des cultures se recherche par nom, variété et noms d'espèce dans toutes les langues, et le client sait quelle page suit."
+
+[text.es]
+summary = "Los clientes de IA conectados reciben cultivos, series, tareas y fichas de la biblioteca en formato compacto y por páginas; los cultivos se pueden buscar."
+details = "A través de MCP, las listas solo incluyen lo necesario para identificar y elegir una entrada, por ejemplo nombre, variedad, especie, fechas y bancal. El cliente consulta las notas y demás detalles de una entrada concreta cuando los necesita. La lista de cultivos se puede buscar por nombre, variedad y nombres de especie en todos los idiomas, y el cliente sabe qué página sigue."
+
+[text.it]
+summary = "I client IA collegati ricevono colture, serie, attività e voci della biblioteca in forma compatta e a pagine; le colture si possono cercare."
+details = "Tramite MCP, gli elenchi contengono solo ciò che serve a riconoscere e scegliere una voce, ad esempio nome, varietà, specie, date e aiuola. Il client richiede note e altri dettagli per una singola voce quando servono. L'elenco delle colture si può cercare per nome, varietà e nomi di specie in tutte le lingue, e il client sa quale pagina segue."
+
+[text.pt]
+summary = "Os clientes de IA ligados recebem culturas, séries, tarefas e entradas da biblioteca de forma compacta e por páginas; as culturas podem ser pesquisadas."
+details = "Através de MCP, as listas incluem apenas o necessário para identificar e escolher uma entrada, por exemplo nome, variedade, espécie, datas e canteiro. O cliente consulta as notas e os restantes detalhes de uma entrada concreta quando precisa deles. A lista de culturas pode ser pesquisada por nome, variedade e nomes de espécie em todos os idiomas, e o cliente sabe qual é a página seguinte."
+
+[text.nl]
+summary = "Gekoppelde AI-clients krijgen gewassen, teelten, taken en bibliotheekitems nu compact en per pagina; gewassen zijn te doorzoeken."
+details = "Via MCP bevatten de lijsten alleen wat nodig is om een item te herkennen en te kiezen, zoals naam, ras, soort, data en bed. De client haalt notities en andere details voor één item op wanneer dat nodig is. De gewassenlijst is te doorzoeken op naam, ras en soortnamen in alle talen, en de client weet welke pagina volgt."

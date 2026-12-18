@@ -330,6 +330,60 @@ class PlantingPlanApiTest(ProjectApiTestCase):
         self.assertEqual(response2.status_code, status.HTTP_201_CREATED)
 
 
+class CompactPlantingPlanListTest(ProjectApiTestCase):
+    """The opt-in compact plan list serves identity, place and dates only (#2747)."""
+
+    url = '/openfarmplanner/api/planting-plans/'
+
+    def setUp(self):
+        super().setUp()
+        self.season = Season.objects.create(
+            project=self.project, start_date=date(2026, 1, 1), end_date=date(2026, 12, 31),
+        )
+        self.plan = PlantingPlan.objects.create(
+            project=self.project, season=self.season, crop=self.crop, bed=self.bed,
+            planting_date=date(2026, 4, 15), area_usage_sqm=5, notes='Long note ' * 50,
+        )
+
+    def test_compact_list_omits_notes_and_findings(self):
+        full = self.client.get(self.url).data
+        compact = self.client.get(self.url, {'compact': 'true'}).data
+
+        self.assertEqual(compact['count'], full['count'])
+        row = compact['results'][0]
+        self.assertEqual(row['id'], self.plan.pk)
+        self.assertEqual(row['crop'], self.crop.pk)
+        self.assertEqual(row['bed'], self.bed.pk)
+        self.assertEqual(row['bed_name'], 'API Test Bed')
+        self.assertEqual(row['planting_date'], '2026-04-15')
+        for omitted in ('notes', 'layout', 'rotation_findings', 'companion_findings'):
+            self.assertNotIn(omitted, row)
+            self.assertIn(omitted, full['results'][0])
+        self.assertLess(len(str(row)), len(str(full['results'][0])) // 4)
+
+    def test_compact_list_keeps_season_and_area_filters(self):
+        other_bed = Bed.objects.create(
+            name='Other bed', field=self.field, area_sqm=10, project=self.project,
+        )
+        PlantingPlan.objects.create(
+            project=self.project, season=self.season, crop=self.crop, bed=other_bed,
+            planting_date=date(2026, 5, 1),
+        )
+
+        by_bed = self.client.get(self.url, {'compact': 'true', 'bed': self.bed.pk})
+        in_season = self.client.get(
+            self.url, {'compact': 'true'}, HTTP_X_SEASON_ID=str(self.season.pk),
+        )
+
+        self.assertEqual([row['id'] for row in by_bed.data['results']], [self.plan.pk])
+        self.assertEqual(in_season.data['count'], 2)
+
+    def test_the_detail_ignores_the_compact_switch(self):
+        detail = self.client.get(f'{self.url}{self.plan.pk}/', {'compact': 'true'})
+
+        self.assertIn('notes', detail.data)
+
+
 class PlantingPlanAreaInputTest(DRFAPITestCase):
     """Test area input as m² or plants for PlantingPlan."""
 
@@ -833,6 +887,25 @@ class TaskApiTest(ProjectApiTestCase):
         self.plan = PlantingPlan.objects.create(
             project=self.project, crop=self.crop, season=self.season,
         )
+
+    def test_compact_task_list_leaves_out_the_description_and_keeps_the_default_unchanged(self):
+        task = Task.objects.create(
+            project=self.project, season=self.season, planting_plan=self.plan, crop=self.crop,
+            title='Sow carrots', description='Long text ' * 50, due_date=date(2026, 4, 1),
+        )
+
+        full = self.client.get(self.url).data['results'][0]
+        compact = self.client.get(self.url, {'compact': 'true'}).data['results'][0]
+
+        self.assertIn('description', full)
+        self.assertEqual(set(compact), {
+            'id', 'title', 'status', 'due_date', 'origin', 'planting_plan', 'planting_plan_name',
+            'crop', 'season', 'field', 'assigned_to',
+        })
+        self.assertEqual(compact['id'], task.pk)
+        self.assertEqual(compact['title'], 'Sow carrots')
+        detail = self.client.get(f'{self.url}{task.pk}/', {'compact': 'true'})
+        self.assertIn('description', detail.data)
 
     def test_cross_season_tasks_require_a_specific_plan_and_are_read_only(self):
         prior = Season.objects.create(

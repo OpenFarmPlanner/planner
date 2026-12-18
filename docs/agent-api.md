@@ -161,6 +161,25 @@ Reachable endpoints (everything else returns 403 for tokens):
 | `PATCH /api/planting-plans/{id}/` (planned plans, allowlisted fields, `expected_updated_at` required) | ❌ | ✅ | ✅ |
 | `GET /api/agent/openapi.json` | ✅ | ✅ | ✅ |
 
+### Compact lists and crop search (#2747)
+
+The crop, planting-plan, task and library lists return full records by default,
+which can be hundreds of kilobytes for a project with a few hundred crops. Add
+`compact=true` to `GET /api/crops/`, `GET /api/planting-plans/`,
+`GET /api/tasks/` or `GET /api/public-crops/` to get compact records: the
+fields needed to identify, filter and choose an entry, without notes, species
+translations and search names, supplier offers, pinned library fields,
+layouts, findings and the other long or nested values. Filters, search,
+ordering and pagination are unchanged, and `GET /api/<resource>/{id}/` always
+returns the full record. The MCP list tools of these four resources always
+send `compact=true` (see [mcp.md](./mcp.md#list-responses-2747)).
+
+`GET /api/crops/` also takes `q`, a free-text search over the crop name,
+variety and every name of the linked crop species in every language, following
+[search.md](./search.md) (whitespace-separated terms combine with AND,
+diacritics fold). It works with and without `compact`, and with
+`include_deleted`.
+
 ### Seasons
 
 `GET /api/seasons/` and `GET /api/seasons/{id}/` return the seasons of the
@@ -841,6 +860,8 @@ naming the same crop is blocked with `duplicate_in_payload`.
 | `backend/farm/agent_api/middleware.py` | surface allowlist above DRF |
 | `backend/farm/agent_api/views.py` | token self-service, import endpoints |
 | `backend/farm/agent_api/openapi.py` | generated schema |
+| `backend/farm/common/compact.py` | the `compact` list switch (#2747) |
+| `backend/farm/services/crop_search.py` | crop list search `q` (#2747) |
 | `backend/farm/services/crop_import/field_specs.py` | units, bounds, enums — single source of truth |
 | `backend/farm/services/crop_import/units.py` | value/unit parsing and conversion |
 | `backend/farm/services/crop_import/analysis.py` | preview generation |

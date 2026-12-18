@@ -51,6 +51,7 @@ from farm.agent_api.schema_serializers import (
     RotationCheckSerializer,
     TimingWindowCheckSerializer,
 )
+from farm.common.compact import COMPACT_PARAMETER, is_compact_list_request
 from farm.common.mixins import ProjectRevisionMixin, ProjectScopedMixin
 from farm.common.validation_codes import SaveValidationMixin
 from farm.history import _current_actor_label, _serialize_instance
@@ -184,6 +185,8 @@ from farm.services.yield_comparison import (
 
 from .season_context import resolve_record_season
 from .serializers import (
+    CompactPlantingPlanSerializer,
+    CompactTaskSerializer,
     CropLayoutAllocationSerializer,
     CropLayoutPlacementSerializer,
     GrowingAreaPlanHierarchySerializer,
@@ -595,6 +598,7 @@ _ROTATION_CHECK_PARAMETERS = [
             'growing_area_hierarchy', bool,
             description='Summarize crop plans assigned to an area in the selected season.',
         ),
+        COMPACT_PARAMETER,
     ]),
     retrieve=extend_schema(parameters=[SEASON_HEADER_PARAMETER, OpenApiParameter(
         'across_seasons', bool,
@@ -785,6 +789,8 @@ class PlantingPlanViewSet(
             return IndividualPlantHierarchySerializer
         if self._is_growing_area_hierarchy_read():
             return GrowingAreaPlanHierarchySerializer
+        if is_compact_list_request(self.request, self.action):
+            return CompactPlantingPlanSerializer
         return super().get_serializer_class()
 
     def get_serializer_context(self):
@@ -1909,7 +1915,9 @@ class PlantingPlanViewSet(
         })
 
 
-@extend_schema_view(list=extend_schema(parameters=[TaskFilterSerializer, SEASON_HEADER_PARAMETER]))
+@extend_schema_view(list=extend_schema(
+    parameters=[TaskFilterSerializer, SEASON_HEADER_PARAMETER, COMPACT_PARAMETER],
+))
 class TaskViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.ModelViewSet):
     """ViewSet for Task model providing CRUD operations.
     
@@ -1929,6 +1937,11 @@ class TaskViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.ModelViewSe
         'planting_plan__crop', 'planting_plan__bed', 'planting_plan__parcel', 'planting_plan__site',
     )
     serializer_class = TaskSerializer
+
+    def get_serializer_class(self):
+        if is_compact_list_request(self.request, self.action):
+            return CompactTaskSerializer
+        return super().get_serializer_class()
 
     def get_queryset(self) -> QuerySet[Task]:
         queryset = super().get_queryset().filter(
