@@ -173,6 +173,96 @@ describe('stripValuesMatchingBaseline', () => {
     const result = stripValuesMatchingBaseline(draft, baseline, emptyValueFor);
     expect(result.thousand_kernel_weight_g).toBe(3.2);
   });
+
+  it('keeps an inherited pre-cultivation seed-rate unit when the variety sets its own value', () => {
+    const baseline = { seed_rate_pre_cultivation_unit: 'g_per_m2' as const };
+    const draft = {
+      name: 'Salat',
+      variety: 'Lollo',
+      seed_rate_pre_cultivation_value: 0.25,
+      seed_rate_pre_cultivation_unit: 'g_per_m2' as const,
+    };
+
+    const result = stripValuesMatchingBaseline(draft, baseline, () => null);
+    expect(result.seed_rate_pre_cultivation_value).toBe(0.25);
+    expect(result.seed_rate_pre_cultivation_unit).toBe('g_per_m2');
+  });
+
+  it('keeps an inherited direct-sowing seed-rate unit when the variety sets its own value', () => {
+    const baseline = { seed_rate_direct_unit: 'g_per_m2' as const };
+    const draft = {
+      name: 'Karotte',
+      variety: 'Nantaise',
+      seed_rate_direct_value: 0.5,
+      seed_rate_direct_unit: 'g_per_m2' as const,
+    };
+
+    const result = stripValuesMatchingBaseline(draft, baseline, () => null);
+    expect(result.seed_rate_direct_value).toBe(0.5);
+    expect(result.seed_rate_direct_unit).toBe('g_per_m2');
+  });
+
+  it('keeps both value and unit when only one half of an inherited seed-rate pair changes', () => {
+    const baseline = {
+      seed_rate_pre_cultivation_value: 0.5,
+      seed_rate_pre_cultivation_unit: 'g_per_m2' as const,
+      seed_rate_direct_value: 2,
+      seed_rate_direct_unit: 'seeds_per_plant' as const,
+    };
+    const draft = {
+      name: 'Salat',
+      variety: 'Lollo',
+      seed_rate_pre_cultivation_value: 0.25,
+      seed_rate_pre_cultivation_unit: 'g_per_m2' as const,
+      seed_rate_direct_value: 2,
+      seed_rate_direct_unit: 'g_per_m2' as const,
+    };
+
+    const result = stripValuesMatchingBaseline(draft, baseline, () => null);
+    expect(result.seed_rate_pre_cultivation_value).toBe(0.25);
+    expect(result.seed_rate_pre_cultivation_unit).toBe('g_per_m2');
+    expect(result.seed_rate_direct_value).toBe(2);
+    expect(result.seed_rate_direct_unit).toBe('g_per_m2');
+  });
+
+  it('strips an unchanged inherited seed-rate pair so both fields stay inherited', () => {
+    const baseline = {
+      seed_rate_pre_cultivation_unit: 'g_per_m2' as const,
+      seed_rate_direct_value: 0.4,
+      seed_rate_direct_unit: 'g_per_m2' as const,
+    };
+    const draft = {
+      name: 'Salat',
+      variety: 'Lollo',
+      seed_rate_pre_cultivation_value: null,
+      seed_rate_pre_cultivation_unit: 'g_per_m2' as const,
+      seed_rate_direct_value: 0.4,
+      seed_rate_direct_unit: 'g_per_m2' as const,
+    };
+
+    const result = stripValuesMatchingBaseline(draft, baseline, () => null);
+    expect(result.seed_rate_pre_cultivation_value).toBeNull();
+    expect(result.seed_rate_pre_cultivation_unit).toBeNull();
+    expect(result.seed_rate_direct_value).toBeNull();
+    expect(result.seed_rate_direct_unit).toBeNull();
+  });
+
+  it('strips the inherited unit again when a variety clears an inherited seed-rate value', () => {
+    const baseline = {
+      seed_rate_pre_cultivation_value: 0.5,
+      seed_rate_pre_cultivation_unit: 'g_per_m2' as const,
+    };
+    const draft = {
+      name: 'Salat',
+      variety: 'Lollo',
+      seed_rate_pre_cultivation_value: null,
+      seed_rate_pre_cultivation_unit: 'g_per_m2' as const,
+    };
+
+    const result = stripValuesMatchingBaseline(draft, baseline, () => null);
+    expect(result.seed_rate_pre_cultivation_value).toBeNull();
+    expect(result.seed_rate_pre_cultivation_unit).toBeNull();
+  });
 });
 
 describe('resolveSpacingEditCropId', () => {
