@@ -279,8 +279,8 @@ def dispatch_tool_call(
     query_items, body, season_header = _split_arguments(spec, arguments)
     if spec.compact_list:
         query_items.append((COMPACT_QUERY_ARG, 'true'))
-        if PAGE_SIZE_ARG not in {name for name, _value in query_items}:
-            query_items.append((PAGE_SIZE_ARG, str(COMPACT_LIST_PAGE_SIZE)))
+        query_items = [item for item in query_items if item[0] != PAGE_SIZE_ARG]
+        query_items.append((PAGE_SIZE_ARG, str(_requested_page_size(spec, arguments))))
 
     try:
         match = resolve(target_path)

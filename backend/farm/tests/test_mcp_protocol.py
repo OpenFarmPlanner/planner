@@ -1327,6 +1327,16 @@ class McpCompactListTests(McpProtocolTestBase):
         row = response.data['result']['structuredContent']['results'][0]
         self.assertNotIn('notes', row)
 
+    def test_an_invalid_page_size_falls_back_to_the_compact_default(self) -> None:
+        self._make_crops()
+        client = self._oauth_client(scope=ProjectApiToken.SCOPE_READ)
+
+        response = self._call_tool(client, 'list_crops', {'page_size': 0})
+
+        content = response.data['result']['structuredContent']
+        self.assertEqual(content['page_size'], 50)
+        self.assertLessEqual(len(content['results']), 50)
+
     def test_rest_list_responses_are_unchanged_by_default(self) -> None:
         rest, _raw = self._pat_client(scope=ProjectApiToken.SCOPE_READ)
         plans = rest.get('/api/planting-plans/')
