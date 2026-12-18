@@ -93,7 +93,7 @@ when no product, design or security-policy decision is required.
 ## 4. Apply the smallest queue edit
 
 During commissioned parallel execution, only the coordinator performs queue
-edits, cleanup, gate insertion and manual-test backfill.
+edits, cleanup, gate insertion, manual-test backfill and marker verification.
 Delegated workers report their evidence and test hints to the coordinator.
 Preserve its active assignment record. An administrative edit alone does not
 transfer coordination or start a worker; an explicit owner-authorized handoff
