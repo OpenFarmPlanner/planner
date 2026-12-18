@@ -21,4 +21,4 @@ summary = "Se un salvataggio o un’azione fallisce in modo imprevisto, l’avvi
 summary = "Se guardar ou uma ação falhar inesperadamente, o aviso indica agora que fomos notificados automaticamente em vez de pedir para tentar novamente."
 
 [text.nl]
-summary = "Als opslaan of een actie onverwacht mislukt, meldt de foutmelding nu dat we automatisch op de hoogte zijn gebracht in plaats van te vragen het opnieuw te proberen."
+summary = "Als opslaan of een actie onverwacht mislukt, meldt het bericht nu dat we automatisch op de hoogte zijn gebracht in plaats van om opnieuw proberen te vragen."
