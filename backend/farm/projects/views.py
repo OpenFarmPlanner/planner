@@ -10,6 +10,7 @@ from django.shortcuts import get_object_or_404, redirect
 from django.utils import timezone
 from django.utils.crypto import get_random_string
 from django.utils.text import slugify
+from drf_spectacular.utils import extend_schema
 from rest_framework import permissions, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.request import Request
@@ -20,11 +21,13 @@ from accounts.demo_access import guest_demo_forbidden_response, is_active_guest_
 from accounts.models import UserProjectSettings
 from config.frontend_urls import build_public_frontend_url
 from config.responses import api_error_response
+from farm.common.mixins import ProjectScopedMixin
 from farm.models import AgentLoginToken, Location, Project, ProjectInvitation, ProjectMembership
 from farm.project_context import require_project_admin, resolve_project_for_user
 from farm.services.data_ceilings import DataCeilingReached, ensure_project_capacity
 from farm.services.default_location import initial_location_name
 from farm.services.demo_project import create_personal_demo_project, resolve_demo_request_language
+from farm.services.mcp_connections import add_created_project_to_connections
 from farm.services.project_invitations import (
     InvitationFlowError,
     accept_invitation,
@@ -37,12 +40,14 @@ from farm.services.project_invitations import (
     revoke_invitation,
     store_pending_invitation_token,
 )
+from farm.services.seasons import season_pattern_for_planning
 
 from .emails import _send_project_invitation_email, resolve_invitation_email_language
 from .serializers import (
     InvitationTokenSerializer,
     ProjectInvitationSerializer,
     ProjectMembershipSerializer,
+    ProjectPlanningSettingsSerializer,
     ProjectSerializer,
 )
 
@@ -239,6 +244,7 @@ class ProjectViewSet(viewsets.ModelViewSet):
             settings_obj.default_project = project
         settings_obj.last_project = project
         settings_obj.save()
+        add_created_project_to_connections(user=self.request.user, project=project)
 
     @action(detail=False, methods=['post'], url_path='create-demo')
     def create_demo(self, request: Request) -> Response:
@@ -256,6 +262,8 @@ class ProjectViewSet(viewsets.ModelViewSet):
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
 
+        if result.created_project:
+            add_created_project_to_connections(user=request.user, project=result.project)
         response_status = status.HTTP_201_CREATED if result.created_project else status.HTTP_200_OK
         return Response(ProjectSerializer(result.project).data, status=response_status)
 
@@ -299,6 +307,27 @@ class ProjectViewSet(viewsets.ModelViewSet):
         require_project_admin(request.user, project.id, request)
         project.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class ProjectSettingsView(ProjectScopedMixin, APIView):
+    """Read the planning settings of the active project (#2752).
+
+    API tokens with any scope and MCP connections may read them, but never change
+    them: an agent could otherwise loosen a rule that blocks its own change.
+    Changes stay in the browser (``ProjectViewSet``, ``SeasonPatternView``).
+    """
+
+    api_token_actions = {'get'}
+
+    @extend_schema(responses={200: ProjectPlanningSettingsSerializer})
+    def get(self, request: Request) -> Response:
+        """Return region, currency, bed defaults, season pattern and succession rules."""
+        project = request.active_project
+        serializer = ProjectPlanningSettingsSerializer(
+            project,
+            context={'season_pattern': season_pattern_for_planning(project)},
+        )
+        return Response(serializer.data)
 
 
 def _ensure_project_capacity_locked(user: AbstractBaseUser) -> None:

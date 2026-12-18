@@ -4236,14 +4236,27 @@ export interface ApiTokenCreatePayload {
 
 export type McpOAuthConnectionStatus = 'active' | 'revoked';
 
+/** A project an MCP connection reaches, with the permission granted for it. */
+export interface McpOAuthConnectedProject {
+  id: number;
+  name: string;
+  scope: ApiTokenScope;
+}
+
+/** One selected project as sent to the consent decision and the connection edit. */
+export interface McpOAuthProjectSelectionItem {
+  project_id: number;
+  scope: ApiTokenScope;
+}
+
 export interface McpOAuthConnection {
   id: number;
   client_id: string;
   client_name: string;
   client_uri: string;
-  project: number;
-  project_name: string;
-  scope: ApiTokenScope;
+  /** Projects the connection reaches right now (active projects the user is still a member of). */
+  projects: McpOAuthConnectedProject[];
+  auto_add_new_projects: boolean;
   status: McpOAuthConnectionStatus;
   created_at: string;
   last_used_at: string | null;
@@ -4280,8 +4293,13 @@ export interface McpOAuthAuthorizeDecisionPayload {
   state: string;
   resource: string;
   decision: 'approve' | 'deny';
-  project_id?: number;
-  granted_scope?: ApiTokenScope;
+  projects?: McpOAuthProjectSelectionItem[];
+  auto_add_new_projects?: boolean;
+}
+
+export interface McpOAuthConnectionUpdatePayload {
+  projects: McpOAuthProjectSelectionItem[];
+  auto_add_new_projects: boolean;
 }
 
 export interface McpOAuthAuthorizeDecisionResponse {

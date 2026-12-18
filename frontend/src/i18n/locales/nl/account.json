@@ -232,32 +232,45 @@
   "mcpOAuth": {
     "authorize": {
       "title": "MCP-verbinding autoriseren",
-      "subtitle": "{{clientName}} ({{host}}) vraagt via MCP toegang tot één OpenFarmPlanner-project.",
+      "subtitle": "{{clientName}} ({{host}}) vraagt via MCP toegang tot OpenFarmPlanner-projecten.",
       "redirectNotice": "De aanmelding gaat daarna terug naar {{host}} op dit apparaat.",
       "loading": "Autorisatieverzoek controleren…",
       "invalidRequest": "Het OAuth-autorisatieverzoek is ongeldig of verlopen.",
       "submitFailed": "Je beslissing kon niet worden verzonden.",
-      "dataTransferNotice": "Als je akkoord gaat, worden gegevens van het gekozen project binnen de geselecteerde rechten doorgestuurd naar deze externe AI-client. Je kunt de toegang op elk moment intrekken in de accountinstellingen.",
+      "dataTransferNotice": "Als je akkoord gaat, worden gegevens van de gekozen projecten binnen de geselecteerde rechten doorgestuurd naar deze externe AI-client. Je kunt de toegang op elk moment intrekken in de accountinstellingen.",
       "noProjects": "Je bent momenteel geen lid van een actief project.",
-      "projectHelper": "Deze verbinding geldt uitsluitend voor het gekozen project.",
       "deny": "Weigeren",
       "approve": "Toegang toestaan"
     },
+    "selection": {
+      "title": "Projecten selecteren",
+      "selectAll": "Alles selecteren",
+      "helper": "De verbinding ziet alleen de geselecteerde projecten. Je kunt de selectie later wijzigen in de accountinstellingen.",
+      "permissionFor": "Rechten voor {{projectName}}",
+      "autoAdd": "Nieuwe projecten die ik maak automatisch toevoegen",
+      "autoAddHelper": "Nieuwe projecten krijgen alleen leesrechten. Projecten waarvoor je wordt uitgenodigd, worden niet automatisch toegevoegd.",
+      "emptyError": "Selecteer minstens één project. Trek de verbinding in om de toegang volledig te beëindigen."
+    },
     "connections": {
       "title": "MCP-verbindingen (OAuth)",
-      "description": "Verbind compatibele externe AI-clients (zoals ChatGPT of Claude) via OAuth 2.1 met één enkel project. Compatibele clients kunnen ook de project-API-tokens hierboven gebruiken.",
+      "description": "Verbind compatibele externe AI-clients (zoals ChatGPT of Claude) via OAuth 2.1 met gekozen projecten. Compatibele clients kunnen ook de project-API-tokens hierboven gebruiken.",
       "docsLink": "Uitleg in de handleiding",
       "endpointLabel": "MCP-server-URL:",
       "loading": "MCP-verbindingen laden…",
       "loadFailed": "MCP-verbindingen konden niet worden geladen.",
       "empty": "Er zijn nog geen actieve MCP-verbindingen.",
-      "revoked": "De verbinding voor „{{clientName}}” ({{projectName}}) is ingetrokken.",
+      "revoked": "De verbinding voor „{{clientName}}” is ingetrokken.",
       "revokeFailed": "De verbinding kon niet worden ingetrokken.",
+      "editTitle": "Verbinding bewerken",
+      "saved": "De verbinding voor „{{clientName}}” is opgeslagen.",
+      "saveFailed": "De verbinding kon niet worden opgeslagen.",
       "inactiveToggle": "Ingetrokken verbindingen tonen ({{count}})",
       "columns": {
         "client": "Client",
-        "connected": "Verbonden"
-      }
+        "connected": "Verbonden",
+        "projects": "Projecten"
+      },
+      "noProjects": "Geen projecten"
     }
   }
 }

@@ -18,9 +18,10 @@ from typing import Any
 from drf_spectacular.generators import SchemaGenerator
 
 from farm.agent_api.schema import _is_legacy_alias, _public_api_prefix
-from farm.models import ProjectApiToken
+from farm.models import McpOAuthAccessToken, ProjectApiToken
+from farm.services.mcp_connections import SCOPE_RANK, connected_projects, highest_scope
 
-MCP_INVENTORY_VERSION = '2026-12-18.2'
+MCP_INVENTORY_VERSION = '2026-12-18.3'
 HTTP_METHODS = frozenset({'get', 'post', 'put', 'patch', 'delete'})
 MAX_SCHEMA_DEPTH = 12
 SEASON_HEADER_ARG = 'season_id'
@@ -29,6 +30,13 @@ SEASON_ARG_DESCRIPTION = (
     'list_seasons. Omit it to apply no season filter.'
 )
 LANGUAGE_QUERY_ARG = 'language'
+# Selects the project a tool acts on (#2752); never forwarded to the REST view.
+PROJECT_ID_ARG = 'project_id'
+PROJECT_ID_ARG_DESCRIPTION = (
+    'ID of the project to work in, from list_connected_projects. Required when the '
+    'connection reaches several projects; may be omitted when it reaches exactly one. '
+    'IDs of crops, beds, seasons, plans and import drafts must belong to this project.'
+)
 # REST query parameter that switches a list endpoint to compact records (#2747). The list
 # tools of a ``compact_list`` spec always send it; it is not offered to the client.
 COMPACT_QUERY_ARG = 'compact'
@@ -82,6 +90,8 @@ class McpToolSpec:
     supports_season_header: bool = False
     supports_language_param: bool = True
     compact_list: bool = False
+    # False only for tools that read no project data (#2752): they need no project_id.
+    project_scoped: bool = True
     fallback_schema: dict[str, Any] | None = None
 
     @property
@@ -136,13 +146,48 @@ _DELETE = ProjectApiToken.SCOPE_DELETE
 MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
     # --- Agent context ---
     McpToolSpec(
+        name='list_connected_projects',
+        title='List Connected Projects',
+        description=(
+            'List the projects this MCP connection or API token reaches, each with its ID, '
+            'name and granted scope (read, write or delete). Call it first and pass the ID '
+            'as project_id to the other tools.'
+        ),
+        path='/api/agent/projects/',
+        method='get',
+        required_scope=_READ,
+        read_only=True,
+        destructive=False,
+        idempotent=True,
+        supports_language_param=False,
+        project_scoped=False,
+    ),
+    McpToolSpec(
         name='get_agent_context',
         title='Get Connected Project Context',
         description=(
             'Return the project ID, project name, and granted scope (read, write, delete) '
-            'bound to the current MCP connection or API token.'
+            'of one project of the current MCP connection or API token.'
         ),
         path='/api/agent/context/',
+        method='get',
+        required_scope=_READ,
+        read_only=True,
+        destructive=False,
+        idempotent=True,
+        supports_language_param=False,
+    ),
+    McpToolSpec(
+        name='get_project_settings',
+        title='Get Project Settings',
+        description=(
+            'Return the planning settings of a project: region, default currency (empty '
+            'means the regional currency), default bed length and width in meters, the '
+            'season pattern (start day and month) and the succession rules (whether a '
+            'follow-up crop may take over a bed during the harvest phase, and the minimum '
+            'days after the start of harvest). Read-only for every scope.'
+        ),
+        path='/api/project-settings/',
         method='get',
         required_scope=_READ,
         read_only=True,
@@ -155,7 +200,7 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
         name='list_crops',
         title='List Project Crops',
         description=(
-            'List crops (Kulturen and Sorten) in the bound project as compact records: id, '
+            'List crops (Kulturen and Sorten) in the selected project as compact records: id, '
             'name, variety, display name, species, family, cultivation and planning type, '
             'growth duration and tags. Notes, translations, supplier offers and library '
             'fields are left out; get_crop returns the full record. Search with q (free text '
@@ -188,7 +233,8 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
         name='create_crop',
         title='Create Project Crop',
         description=(
-            'Create a new, unlinked crop (Kultur or Sorte) in the bound project. Before creating '
+            'Create a new, unlinked crop (Kultur or Sorte) in the selected project. Before '
+            'creating '
             'one, search the public crop library with list_public_crops and import a matching '
             'entry with import_public_crop instead of recreating it. Prefer seed_requirements '
             'and supplier_data_input for seed rates and supplier offers.'
@@ -285,7 +331,7 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
         name='check_crop_duplicate',
         title='Check Crop Duplicate',
         description=(
-            'Check whether a crop name and optional variety already exist in the bound project '
+            'Check whether a crop name and optional variety already exist in the selected project '
             'without mutating any data.'
         ),
         path='/api/crops/duplicate-check/',
@@ -345,7 +391,8 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
         name='preview_crop_import',
         title='Preview Bounded Crop Import',
         description=(
-            'Validate up to 500 crop/supplier rows against the bound project without writing crop '
+            'Validate up to 500 crop/supplier rows against the selected project without '
+            'writing crop '
             'data. Returns draft_id, checksum, warnings, and per-field analysis for review.'
         ),
         path='/api/crop-imports/preview/',
@@ -445,13 +492,14 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
         open_world=True,
         query_params=('q', 'name', 'variety', 'crop_species', 'page', 'page_size'),
         compact_list=True,
+        project_scoped=False,
     ),
     McpToolSpec(
         name='get_public_crop',
         title='Get Public Library Crop',
         description=(
             'Retrieve one published public crop library entry, including its version and, for '
-            'the bound project, whether it was already imported (project_import_status).'
+            'the selected project, whether it was already imported (project_import_status).'
         ),
         path='/api/public-crops/{id}/',
         method='get',
@@ -461,12 +509,14 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
         idempotent=True,
         open_world=True,
         path_params=('id',),
+        project_scoped=False,
     ),
     McpToolSpec(
         name='preview_public_crop_import',
         title='Preview Public Crop Import',
         description=(
-            'List the crops of the bound project that importing this library entry would collide '
+            'List the crops of the selected project that importing this library entry would '
+            'collide '
             'with (already linked crops and unlinked crops with a matching name). Read-only; use '
             'it to resolve a 409 from import_public_crop.'
         ),
@@ -483,7 +533,7 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
         name='import_public_crop',
         title='Import Public Library Crop',
         description=(
-            'Import one published library entry into the bound project as a crop linked to it, '
+            'Import one published library entry into the selected project as a crop linked to it, '
             'recorded in the project history. It never overwrites a project crop on its own: '
             'when the project already has a matching crop the call fails with 409 '
             '(existing_crop_requires_link, duplicate_general_crop or import_requires_confirmation) '
@@ -507,7 +557,7 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
         name='list_seasons',
         title='List Project Seasons',
         description=(
-            'List the seasons of the bound project, newest first, with id, label, start_date, '
+            'List the seasons of the selected project, newest first, with id, label, start_date, '
             'end_date and planting_plan_count. Pass an id as season_id to list_planting_plans, '
             'get_planting_plan or list_tasks to read one season.'
         ),
@@ -524,7 +574,7 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
         name='get_season',
         title='Get Project Season',
         description=(
-            'Retrieve one season of the bound project: id, label, start_date, end_date and '
+            'Retrieve one season of the selected project: id, label, start_date, end_date and '
             'planting_plan_count.'
         ),
         path='/api/seasons/{id}/',
@@ -540,7 +590,7 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
     McpToolSpec(
         name='list_locations',
         title='List Project Locations',
-        description='List farm locations (Standorte) in the bound project.',
+        description='List farm locations (Standorte) in the selected project.',
         path='/api/locations/',
         method='get',
         required_scope=_READ,
@@ -552,7 +602,7 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
     McpToolSpec(
         name='get_location',
         title='Get Project Location',
-        description='Retrieve details for a single farm location in the bound project.',
+        description='Retrieve details for a single farm location in the selected project.',
         path='/api/locations/{id}/',
         method='get',
         required_scope=_READ,
@@ -564,7 +614,7 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
     McpToolSpec(
         name='list_fields',
         title='List Project Fields',
-        description='List fields/parcels (Parzellen) in the bound project.',
+        description='List fields/parcels (Parzellen) in the selected project.',
         path='/api/fields/',
         method='get',
         required_scope=_READ,
@@ -576,7 +626,7 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
     McpToolSpec(
         name='get_field',
         title='Get Project Field',
-        description='Retrieve details for a single field/parcel in the bound project.',
+        description='Retrieve details for a single field/parcel in the selected project.',
         path='/api/fields/{id}/',
         method='get',
         required_scope=_READ,
@@ -588,7 +638,7 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
     McpToolSpec(
         name='list_beds',
         title='List Project Beds',
-        description='List growing beds (Beete) in the bound project.',
+        description='List growing beds (Beete) in the selected project.',
         path='/api/beds/',
         method='get',
         required_scope=_READ,
@@ -600,7 +650,7 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
     McpToolSpec(
         name='get_bed',
         title='Get Project Bed',
-        description='Retrieve details for a single growing bed in the bound project.',
+        description='Retrieve details for a single growing bed in the selected project.',
         path='/api/beds/{id}/',
         method='get',
         required_scope=_READ,
@@ -614,7 +664,7 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
         name='list_planting_plans',
         title='List Planting Plans',
         description=(
-            'List planting plans in the bound project. Pass season_id (an id from list_seasons) '
+            'List planting plans in the selected project. Pass season_id (an id from list_seasons) '
             'to get the plans of that season plus those carried into it from other seasons; an '
             'unknown season_id returns an empty list. Without season_id the list is not '
             'filtered by season and contains the plans of all seasons. Area filters: bed, '
@@ -664,7 +714,7 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
         name='suggest_beds',
         title='Suggest Beds for a Crop',
         description=(
-            'Rank every bed of the bound project for a crop and period by crop rotation fit, '
+            'Rank every bed of the selected project for a crop and period by crop rotation fit, '
             'with each bed\'s free area in m² for the period (free_area_sqm). Pass area_sqm to '
             'flag beds that cannot hold the plan (has_enough_area: false, listed last). Use '
             'the returned bed id as bed_id in preview_planting_plans and '
@@ -825,7 +875,7 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
     McpToolSpec(
         name='get_task',
         title='Get Project Task',
-        description='Retrieve details for a single task in the bound project.',
+        description='Retrieve details for a single task in the selected project.',
         path='/api/tasks/{id}/',
         method='get',
         required_scope=_READ,
@@ -838,7 +888,7 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
     McpToolSpec(
         name='list_suppliers',
         title='List Project Suppliers',
-        description='List suppliers in the bound project. Supports optional q name search.',
+        description='List suppliers in the selected project. Supports optional q name search.',
         path='/api/suppliers/',
         method='get',
         required_scope=_READ,
@@ -850,7 +900,7 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
     McpToolSpec(
         name='get_supplier',
         title='Get Project Supplier',
-        description='Retrieve details for a single supplier in the bound project.',
+        description='Retrieve details for a single supplier in the selected project.',
         path='/api/suppliers/{id}/',
         method='get',
         required_scope=_READ,
@@ -862,7 +912,7 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
     McpToolSpec(
         name='list_crop_supplier_data',
         title='List Crop Supplier Offers',
-        description='List supplier offers associated with crops in the bound project.',
+        description='List supplier offers associated with crops in the selected project.',
         path='/api/crop-supplier-data/',
         method='get',
         required_scope=_READ,
@@ -886,7 +936,7 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
     McpToolSpec(
         name='list_seed_packages',
         title='List Seed Packages',
-        description='List seed packages (stock) in the bound project.',
+        description='List seed packages (stock) in the selected project.',
         path='/api/seed-packages/',
         method='get',
         required_scope=_READ,
@@ -898,7 +948,7 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
     McpToolSpec(
         name='get_seed_package',
         title='Get Seed Package',
-        description='Retrieve details for a single seed package in the bound project.',
+        description='Retrieve details for a single seed package in the selected project.',
         path='/api/seed-packages/{id}/',
         method='get',
         required_scope=_READ,
@@ -933,7 +983,7 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
     McpToolSpec(
         name='list_crop_task_templates',
         title='List Crop Task Templates',
-        description='List crop task templates in the bound project.',
+        description='List crop task templates in the selected project.',
         path='/api/crop-task-templates/',
         method='get',
         required_scope=_READ,
@@ -945,7 +995,7 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
     McpToolSpec(
         name='get_crop_task_template',
         title='Get Crop Task Template',
-        description='Retrieve a single crop task template in the bound project.',
+        description='Retrieve a single crop task template in the selected project.',
         path='/api/crop-task-templates/{id}/',
         method='get',
         required_scope=_READ,
@@ -964,6 +1014,7 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
         read_only=True,
         destructive=False,
         idempotent=True,
+        project_scoped=False,
     ),
     McpToolSpec(
         name='get_plant_family',
@@ -976,6 +1027,7 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
         destructive=False,
         idempotent=True,
         path_params=('id',),
+        project_scoped=False,
     ),
     # --- Superuser opted-in direct library edit tools (#1650 / #2404) ---
     McpToolSpec(
@@ -1192,6 +1244,7 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
                 'description': 'Include only contributions at most this many days old.',
             },
         }),
+        project_scoped=False,
     ),
     McpToolSpec(
         name='get_moderation_queue_item',
@@ -1212,6 +1265,7 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
         requires_library_moderation_read=True,
         path_params=('id',),
         fallback_schema=_id_path_schema(),
+        project_scoped=False,
     ),
     # --- Crop-library contributor views (read-only, #2502) ---
     McpToolSpec(
@@ -1284,7 +1338,7 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
         title='List Project Crop-Library Contributions',
         description=(
             'Project admins only (read-only): list crop-library contributions submitted by '
-            'members from the connected project, with per-status counts and filters. '
+            'members from the selected project, with per-status counts and filters. '
             'Contributions made from other projects are never visible.'
         ),
         path='/api/public-crops/project-contributions/',
@@ -1331,7 +1385,7 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
         title='Get Project Crop-Library Contribution',
         description=(
             'Project admins only (read-only): retrieve full detail for one crop-library '
-            'contribution submitted from the connected project, including field diff, '
+            'contribution submitted from the selected project, including field diff, '
             'per-field decisions, and moderator comments.'
         ),
         path='/api/public-crops/project-contributions/{id}/',
@@ -1429,6 +1483,16 @@ def _add_language_property(spec: McpToolSpec, properties: dict[str, Any]) -> Non
         }
 
 
+def _add_project_property(properties: dict[str, Any]) -> None:
+    # Every tool takes it: a project tool needs it with several connected projects,
+    # and a tool without project data uses it for project-specific details only.
+    properties[PROJECT_ID_ARG] = {
+        'type': 'integer',
+        'minimum': 1,
+        'description': PROJECT_ID_ARG_DESCRIPTION,
+    }
+
+
 def _build_schema_for_spec(
     spec: McpToolSpec,
     openapi_doc: dict[str, Any],
@@ -1437,6 +1501,7 @@ def _build_schema_for_spec(
     if not isinstance(operation, dict):
         schema = copy.deepcopy(spec.fallback_schema or {'type': 'object', 'properties': {}})
         _add_language_property(spec, schema.setdefault('properties', {}))
+        _add_project_property(schema['properties'])
         return schema
 
     components = openapi_doc.get('components', {}).get('schemas', {})
@@ -1453,6 +1518,7 @@ def _build_schema_for_spec(
         if field_name not in required:
             required.append(field_name)
     _add_language_property(spec, properties)
+    _add_project_property(properties)
     result: dict[str, Any] = {'type': 'object', 'properties': properties}
     if required:
         result['required'] = required
@@ -1466,25 +1532,42 @@ def get_compiled_tool_schemas() -> dict[str, dict[str, Any]]:
     return {spec.name: _build_schema_for_spec(spec, openapi_doc) for spec in MCP_TOOL_SPECS}
 
 
-def credential_allows_tool(credential: Any, spec: McpToolSpec) -> bool:
-    """Return True when ``credential`` has scope/opt-in sufficient to see ``spec``."""
+def credential_allows_tool(
+    credential: Any,
+    spec: McpToolSpec,
+    *,
+    scope: str | None = None,
+) -> bool:
+    """Return True when ``credential`` has scope/opt-in sufficient to see ``spec``.
+
+    ``scope`` overrides the credential's own scope, for a connection whose
+    projects carry different scopes.
+    """
     if spec.requires_library_direct_edit and not credential.edits_library_directly():
         return False
     if spec.requires_library_moderation_read and not credential.reads_library_moderation():
         return False
-    if spec.required_scope == _DELETE:
-        return bool(credential.can_delete())
-    if spec.required_scope == _WRITE:
-        return bool(credential.can_write())
-    return True
+    effective_scope = scope or credential.scope
+    return SCOPE_RANK[effective_scope] >= SCOPE_RANK[spec.required_scope]
+
+
+def _listing_scope(credential: Any) -> str:
+    """The scope tools/list shows tools for: an MCP connection's broadest project scope.
+
+    Each call is still checked against the scope of the project it selects.
+    """
+    if isinstance(credential, McpOAuthAccessToken):
+        return highest_scope(item.scope for item in connected_projects(credential.grant))
+    return credential.scope
 
 
 def list_tools_for_credential(credential: Any) -> list[dict[str, Any]]:
     """Serialize all MCP tools permitted by ``credential`` for ``tools/list``."""
     schemas = get_compiled_tool_schemas()
+    listing_scope = _listing_scope(credential)
     tools: list[dict[str, Any]] = []
     for spec in MCP_TOOL_SPECS:
-        if not credential_allows_tool(credential, spec):
+        if not credential_allows_tool(credential, spec, scope=listing_scope):
             continue
         tools.append({
             'name': spec.name,

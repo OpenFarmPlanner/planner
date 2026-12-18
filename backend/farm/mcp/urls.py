@@ -18,7 +18,10 @@ from .oauth_views import (
 from .views import McpEndpointView
 
 connection_list = McpOAuthConnectionViewSet.as_view({'get': 'list'})
-connection_detail = McpOAuthConnectionViewSet.as_view({'delete': 'destroy'})
+connection_detail = McpOAuthConnectionViewSet.as_view({
+    'patch': 'partial_update',
+    'delete': 'destroy',
+})
 
 mcp_api_urlpatterns = [
     path('mcp/', McpEndpointView.as_view(), name='mcp-endpoint'),

@@ -6,6 +6,25 @@ The format is based on Conventional Commits and is managed by Python Semantic Re
 
 ## Unreleased
 
+- Let one MCP OAuth connection reach several projects with a permission per
+  project (#2752). New `McpOAuthGrantProject` (grant, project, scope) and
+  `McpOAuthGrant.auto_add_new_projects`; grants and access tokens no longer
+  store a project or scope (migrations `farm.0211`-`0213`; `0212` copies every
+  existing grant's project and scope, automatic option off). Every project tool
+  takes `project_id` (mandatory with several connected projects, optional with
+  one, refused when not connected; API tokens stay bound to their project) and
+  answers with `selected_project`. New REST endpoints `GET /api/agent/projects/`
+  and read-only `GET /api/project-settings/` with MCP tools
+  `list_connected_projects` and `get_project_settings`
+  (`MCP_INVENTORY_VERSION` `2026-12-18.3`). New session-only
+  `PATCH /api/mcp/oauth/connections/<id>/`; the connection list returns
+  `projects` and `auto_add_new_projects` instead of `project`, `project_name`
+  and `scope`. The consent decision takes `projects` and
+  `auto_add_new_projects` (deprecated shim: `project_id` + `granted_scope`).
+  Membership removal drops the project from the user's connections. The
+  consent page and the new edit dialog share `McpProjectSelectionFields`.
+  Documented in `docs/mcp.md`, `docs/agent-api.md`, `docs/api.md` and
+  `docs/data-model.md`.
 - Keep member email addresses out of API-token and MCP responses (#2746). For
   token and MCP credentials, `created_by_user`, `updated_by_user` and
   `rotation_conflict_accepted_by_user` on planting plans (`AuditUserSerializer`)

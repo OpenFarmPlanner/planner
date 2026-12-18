@@ -63,6 +63,11 @@ Authorization: Bearer ofp_pat_…
 
 `GET /api/agent/context/` returns the project id, project name and scope of
 the calling token. Call it first to confirm where writes will land.
+`GET /api/agent/projects/` lists the projects the credential reaches with ID,
+name and scope (for an API token, its one project). `GET /api/project-settings/`
+reads the planning settings of the token's project (region, currency, default
+bed size, season pattern, succession rules); they cannot be changed with a token
+(#2752, [agent-api.md](./agent-api.md#project-settings-and-connected-projects-2752)).
 
 ## Project and season context headers
 
@@ -166,7 +171,7 @@ Branch on `code`, never on `detail`. Messages may be reworded; codes are stable
 | `library_editor_moderator_required` | 403 | `PUT`/`PATCH /api/public-crops/{id}/`, `POST /api/public-crops/{id}/change-proposals/` | Only library moderators edit entries directly. Contribute from your own crop with `publish-public` or the push part of `public-sync`. |
 | `bulk_approval_limit_exceeded` | 400 | `GET /api/public-crops/pending-change-proposals/bulk-review/`, `POST .../bulk-approve/` | More proposals than `limit` (50) in one request; select fewer. |
 | `invalid_payload` | 400 | public crop update | The body must be a JSON object. |
-| `api_token_required` | 403 | `/api/agent/context/` | Called without a token. |
+| `api_token_required` | 403 | `/api/agent/context/`, `/api/agent/projects/` | Called without a token. |
 
 ## Pagination and filtering
 

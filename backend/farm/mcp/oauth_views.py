@@ -7,6 +7,7 @@ from typing import Any
 from urllib.parse import urlencode, urlsplit
 
 from django.conf import settings
+from django.db import transaction
 from django.http import HttpResponseRedirect
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema
@@ -17,10 +18,19 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from config.responses import api_error_response
 from farm.models import McpOAuthGrant, ProjectApiToken
 from farm.project_context import get_user_memberships
+from farm.services.mcp_connections import (
+    ProjectSelectionError,
+    parse_project_selection,
+    prefetch_live_grant_projects,
+    require_member_projects,
+    set_grant_projects,
+)
 
 from .oauth import (
+    SUPPORTED_SCOPES,
     OAuthError,
     authorization_server_metadata,
     build_callback_url,
@@ -161,6 +171,16 @@ class McpOAuthAuthorizeView(APIView):
         return response
 
 
+def _reject_agent_session(request: Request) -> Response | None:
+    if request.session.get('agent_mode'):
+        return api_error_response(
+            code='agent_session_forbidden',
+            detail='Agent sessions cannot manage MCP connections.',
+            status_code=status.HTTP_403_FORBIDDEN,
+        )
+    return None
+
+
 class McpOAuthAuthorizeContextView(APIView):
     """Return validated OAuth client details and selectable projects for the consent screen."""
 
@@ -170,6 +190,9 @@ class McpOAuthAuthorizeContextView(APIView):
 
     @extend_schema(exclude=True)
     def get(self, request: Request) -> Response:
+        blocked = _reject_agent_session(request)
+        if blocked is not None:
+            return blocked
         params = _extract_authorize_param_dict(request.query_params)
         try:
             validated = validate_authorize_params(params, request)
@@ -199,6 +222,28 @@ class McpOAuthAuthorizeContextView(APIView):
         })
 
 
+def _decision_projects(data: dict[str, Any]) -> Any:
+    """The selected projects of a consent decision, ``[{"project_id", "scope"}]``.
+
+    Deprecated shim (#2752): a consent page loaded before the multi-project release
+    posts a single ``project_id`` with an optional ``granted_scope``. It can go once
+    no consent page from before that release can still be open (a few hours after
+    the deploy; the OAuth request it belongs to expires long before).
+    """
+    if 'projects' in data or 'project_id' not in data:
+        return data.get('projects')
+    raw_project = data.get('project_id')
+    if isinstance(raw_project, bool):
+        return None
+    try:
+        project_id = int(raw_project)
+    except (TypeError, ValueError):
+        return None
+    # Least privilege: without an explicit choice the grant is read-only (#2748).
+    scope = str(data.get('granted_scope') or ProjectApiToken.SCOPE_READ).strip()
+    return [{'project_id': project_id, 'scope': scope}]
+
+
 class McpOAuthAuthorizeDecisionView(APIView):
     """Record explicit user approval or denial and return the validated callback redirect URL."""
 
@@ -207,6 +252,9 @@ class McpOAuthAuthorizeDecisionView(APIView):
 
     @extend_schema(exclude=True)
     def post(self, request: Request) -> Response:
+        blocked = _reject_agent_session(request)
+        if blocked is not None:
+            return blocked
         data = request.data if isinstance(request.data, dict) else {}
         params = _extract_authorize_param_dict(data)
         try:
@@ -227,21 +275,17 @@ class McpOAuthAuthorizeDecisionView(APIView):
                 OAuthError('invalid_request', 'Decision must be approve or deny.'),
             )
 
-        raw_project = data.get('project_id')
-        try:
-            project_id = int(raw_project)
-        except (TypeError, ValueError):
+        auto_add = data.get('auto_add_new_projects', False)
+        if not isinstance(auto_add, bool):
             return _oauth_error_response(
-                OAuthError('invalid_request', 'A valid project_id is required.'),
+                OAuthError('invalid_request', 'auto_add_new_projects must be a boolean.'),
             )
-        # Least privilege: without an explicit choice the grant is read-only (#2748).
-        granted_scope = str(data.get('granted_scope') or ProjectApiToken.SCOPE_READ).strip()
         try:
             raw_code = issue_authorization_code(
                 validated=validated,
                 user=request.user,
-                project_id=project_id,
-                granted_scope=granted_scope,
+                raw_projects=_decision_projects(data),
+                auto_add_new_projects=auto_add,
             )
         except OAuthError as exc:
             return _oauth_error_response(exc)
@@ -317,12 +361,16 @@ class McpOAuthRevokeView(APIView):
 
 
 class McpOAuthConnectionSerializer(serializers.ModelSerializer):
-    """Non-secret representation of a user's OAuth MCP connection."""
+    """Non-secret representation of a user's OAuth MCP connection.
+
+    ``projects`` lists only the projects the connection reaches right now, so it
+    expects the grants to carry ``live_projects`` (``prefetch_live_grant_projects``).
+    """
 
     client_id = serializers.CharField(source='client.client_id', read_only=True)
     client_name = serializers.CharField(source='client.client_name', read_only=True)
     client_uri = serializers.CharField(source='client.client_uri', read_only=True)
-    project_name = serializers.CharField(source='project.name', read_only=True)
+    projects = serializers.SerializerMethodField()
     status = serializers.CharField(read_only=True)
 
     class Meta:
@@ -332,9 +380,8 @@ class McpOAuthConnectionSerializer(serializers.ModelSerializer):
             'client_id',
             'client_name',
             'client_uri',
-            'project',
-            'project_name',
-            'scope',
+            'projects',
+            'auto_add_new_projects',
             'status',
             'created_at',
             'last_used_at',
@@ -342,9 +389,34 @@ class McpOAuthConnectionSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = fields
 
+    def get_projects(self, grant: McpOAuthGrant) -> list[dict[str, Any]]:
+        return [
+            {'id': row.project_id, 'name': row.project.name, 'scope': row.scope}
+            for row in grant.live_projects
+        ]
+
+
+class McpOAuthConnectionUpdateSerializer(serializers.Serializer):
+    """The project selection of an edited connection (#2752)."""
+
+    projects = serializers.JSONField()
+    auto_add_new_projects = serializers.BooleanField()
+
+    def validate_projects(self, value: Any) -> dict[int, str]:
+        try:
+            selection = parse_project_selection(value, allowed_scopes=SUPPORTED_SCOPES)
+            require_member_projects(self.context['user'], selection)
+        except ProjectSelectionError as exc:
+            raise serializers.ValidationError(exc.message, code=exc.code) from exc
+        return selection
+
 
 class McpOAuthConnectionViewSet(viewsets.ViewSet):
-    """Session-only self-service listing and revocation of MCP OAuth connections."""
+    """Session-only self-service listing, editing and revocation of MCP OAuth connections.
+
+    Every lookup is filtered by the signed-in user, and the session-only
+    authentication keeps API tokens and MCP connections themselves out (#2752).
+    """
 
     authentication_classes = [SessionAuthentication]
     permission_classes = [permissions.IsAuthenticated]
@@ -352,17 +424,25 @@ class McpOAuthConnectionViewSet(viewsets.ViewSet):
     def get_queryset(self):
         return (
             McpOAuthGrant.objects
-            .select_related('client', 'project')
+            .select_related('client')
+            .prefetch_related(prefetch_live_grant_projects(self.request.user.pk))
             .filter(user=self.request.user)
         )
 
     @extend_schema(exclude=True)
     def list(self, request: Request) -> Response:
+        blocked = _reject_agent_session(request)
+        if blocked is not None:
+            return blocked
         connections = self.get_queryset()
         project_id = request.query_params.get('project')
         if project_id:
             try:
-                connections = connections.filter(project_id=int(project_id))
+                connections = connections.filter(
+                    grant_projects__project_id=int(project_id),
+                    grant_projects__project__is_active=True,
+                    grant_projects__project__deleted_at__isnull=True,
+                ).distinct()
             except ValueError:
                 return Response(
                     {'project': ['A valid integer is required.']},
@@ -371,7 +451,48 @@ class McpOAuthConnectionViewSet(viewsets.ViewSet):
         return Response(McpOAuthConnectionSerializer(connections, many=True).data)
 
     @extend_schema(exclude=True)
+    def partial_update(self, request: Request, pk: str | None = None) -> Response:
+        blocked = _reject_agent_session(request)
+        if blocked is not None:
+            return blocked
+        grant = get_object_or_404(self.get_queryset(), pk=pk)
+        if grant.is_revoked:
+            return api_error_response(
+                code='connection_revoked',
+                detail='A revoked connection cannot be edited.',
+                status_code=status.HTTP_409_CONFLICT,
+            )
+        serializer = McpOAuthConnectionUpdateSerializer(
+            data=request.data, context={'user': request.user},
+        )
+        serializer.is_valid(raise_exception=True)
+        with transaction.atomic():
+            locked = McpOAuthGrant.objects.select_for_update().get(pk=grant.pk)
+            if locked.is_revoked:
+                return api_error_response(
+                    code='connection_revoked',
+                    detail='A revoked connection cannot be edited.',
+                    status_code=status.HTTP_409_CONFLICT,
+                )
+            try:
+                require_member_projects(request.user, serializer.validated_data['projects'])
+            except ProjectSelectionError as exc:
+                return api_error_response(
+                    code=exc.code,
+                    detail=exc.message,
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                )
+            set_grant_projects(locked, serializer.validated_data['projects'])
+            locked.auto_add_new_projects = serializer.validated_data['auto_add_new_projects']
+            locked.save(update_fields=['auto_add_new_projects', 'updated_at'])
+        updated = self.get_queryset().get(pk=grant.pk)
+        return Response(McpOAuthConnectionSerializer(updated).data, status=status.HTTP_200_OK)
+
+    @extend_schema(exclude=True)
     def destroy(self, request: Request, pk: str | None = None) -> Response:
+        blocked = _reject_agent_session(request)
+        if blocked is not None:
+            return blocked
         grant = get_object_or_404(self.get_queryset(), pk=pk)
         grant.revoke()
         return Response(McpOAuthConnectionSerializer(grant).data, status=status.HTTP_200_OK)

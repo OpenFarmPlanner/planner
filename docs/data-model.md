@@ -88,13 +88,23 @@ erDiagram
   **`McpOAuthAccessToken`** and **`McpOAuthRefreshToken`** (`farm/models/mcp.py`,
   migration `0198_mcp_oauth_models`) back OAuth 2.1 + PKCE S256 connections to
   the remote MCP endpoint (`/api/mcp`). Every code and token is stored solely
-  as a keyed HMAC-SHA256 digest (`salted_hmac`), bound to one user, one project,
-  one scope (`read`/`write`/`delete`, never `library_direct_edit`), and the
+  as a keyed HMAC-SHA256 digest (`salted_hmac`), bound to one user and the
   canonical MCP resource URI. Replaying a single-use authorization code or
   rotated refresh token revokes the entire grant. A client's `client_id` is
   either a generated ID (dynamic registration) or, since migration
   `0208_mcp_oauth_client_metadata_document` (#2748), the https URL of its
-  client ID metadata document (up to 512 characters). See [mcp.md](./mcp.md).
+  client ID metadata document (up to 512 characters). Since #2752 a grant
+  reaches several projects: **`McpOAuthGrantProject`** (grant, project, scope
+  `read`/`write`/`delete`, never `library_direct_edit`; unique per grant and
+  project) holds one row per connected project, and
+  `McpOAuthGrant.auto_add_new_projects` adds projects the user creates later
+  with `read`. Grants and access tokens no longer store a project or scope; a
+  tool call binds the token to the project it names. Migrations
+  `0211_mcp_oauth_grant_projects` (new table and flag),
+  `0212_backfill_mcp_oauth_grant_projects` (each existing grant keeps its
+  project and scope, automatic option off) and
+  `0213_remove_mcp_oauth_single_project` (drops the old columns). See
+  [mcp.md](./mcp.md#several-projects-per-connection-2752).
 - Every API request that touches project-scoped data must send an
   `X-Project-Id` header (token-authenticated requests are the exception —
   their project comes from the token row); `ProjectScopedMixin` (`backend/farm/common/mixins.py`)

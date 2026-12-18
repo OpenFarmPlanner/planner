@@ -1,0 +1,32 @@
+id = "2752-mcp-several-projects"
+category = "improved"
+highlight = false
+link = "/app/account-settings"
+
+[text.de]
+summary = "Eine Verbindung mit einem KI-Assistenten kann jetzt mehrere Projekte umfassen, jedes mit eigener Berechtigung."
+details = "Beim Verbinden wählst du die Projekte und für jedes die Berechtigung. Unter Kontoeinstellungen → API-Zugriff änderst du Projekte und Berechtigungen später mit Bearbeiten, ohne den Assistenten neu zu verbinden. Auf Wunsch kommen neue Projekte, die du anlegst, automatisch mit Leserecht dazu. Assistenten und API-Tokens können außerdem die Projekteinstellungen lesen, aber nicht ändern. Bestehende Verbindungen bleiben unverändert."
+
+[text.en]
+summary = "A connection with an AI assistant can now include several projects, each with its own permission."
+details = "When connecting, you choose the projects and the permission for each. Under Account settings → API access, Edit lets you change projects and permissions later without connecting the assistant again. If you like, new projects you create are added automatically with read access. Assistants and API tokens can also read the project settings, but not change them. Existing connections stay as they are."
+
+[text.fr]
+summary = "Une connexion avec un assistant IA peut désormais inclure plusieurs projets, chacun avec sa propre autorisation."
+details = "Lors de la connexion, vous choisissez les projets et l’autorisation de chacun. Sous Paramètres du compte → Accès à l’API, Modifier vous permet de changer plus tard les projets et les autorisations sans reconnecter l’assistant. Si vous le souhaitez, les nouveaux projets que vous créez sont ajoutés automatiquement avec l’accès en lecture. Les assistants et les jetons API peuvent aussi lire les paramètres du projet, sans pouvoir les modifier. Les connexions existantes restent inchangées."
+
+[text.es]
+summary = "Una conexión con un asistente de IA ahora puede incluir varios proyectos, cada uno con su propio permiso."
+details = "Al conectar, eliges los proyectos y el permiso de cada uno. En Ajustes de la cuenta → Acceso a la API, con Editar cambias más adelante los proyectos y los permisos sin volver a conectar el asistente. Si quieres, los proyectos nuevos que crees se añaden automáticamente con acceso de lectura. Los asistentes y los tokens de API también pueden leer los ajustes del proyecto, pero no cambiarlos. Las conexiones existentes no cambian."
+
+[text.it]
+summary = "Un collegamento con un assistente IA ora può comprendere più progetti, ciascuno con il proprio permesso."
+details = "Quando colleghi l’assistente, scegli i progetti e il permesso di ciascuno. In Impostazioni account → Accesso API, con Modifica cambi in seguito progetti e permessi senza collegare di nuovo l’assistente. Se vuoi, i nuovi progetti che crei vengono aggiunti automaticamente con accesso in lettura. Assistenti e token API possono anche leggere le impostazioni del progetto, ma non modificarle. I collegamenti esistenti restano invariati."
+
+[text.pt]
+summary = "Uma ligação a um assistente de IA pode agora incluir vários projetos, cada um com a sua própria permissão."
+details = "Ao ligar, escolhem-se os projetos e a permissão de cada um. Em Definições da conta → Acesso à API, Editar permite alterar mais tarde os projetos e as permissões sem voltar a ligar o assistente. Opcionalmente, os novos projetos criados são adicionados automaticamente com acesso de leitura. Os assistentes e os tokens de API também podem ler as definições do projeto, mas não alterá-las. As ligações existentes mantêm-se inalteradas."
+
+[text.nl]
+summary = "Een verbinding met een AI-assistent kan nu meerdere projecten omvatten, elk met een eigen recht."
+details = "Bij het verbinden kies je de projecten en per project het recht. Onder Accountinstellingen → API-toegang wijzig je projecten en rechten later met Bewerken, zonder de assistent opnieuw te verbinden. Als je wilt, worden nieuwe projecten die je aanmaakt automatisch met leesrechten toegevoegd. Assistenten en API-tokens kunnen ook de projectinstellingen lezen, maar niet wijzigen. Bestaande verbindingen blijven ongewijzigd."

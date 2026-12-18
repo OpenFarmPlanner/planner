@@ -20,7 +20,7 @@ from rest_framework.views import APIView
 
 from config.responses import api_error_response
 from farm.common.mixins import ProjectScopedMixin
-from farm.models import CropImportDraft, Project, ProjectApiToken
+from farm.models import CropImportDraft, McpOAuthAccessToken, Project, ProjectApiToken
 from farm.services.crop_import import analyze_import_payload
 from farm.services.crop_import.apply import ImportExecutionError, apply_import_draft
 from farm.services.crop_import.limits import (
@@ -29,10 +29,12 @@ from farm.services.crop_import.limits import (
     project_import_slot,
     too_many_rows_response,
 )
+from farm.services.mcp_connections import ConnectedProject, connected_projects
 
 from .permissions import get_request_api_token
 from .schema_serializers import (
     AgentContextSerializer,
+    AgentProjectsSerializer,
     ApiErrorSerializer,
     CropImportApplyResultSerializer,
     CropImportDraftSerializer,
@@ -230,6 +232,33 @@ class AgentContextView(APIView):
                 'token_scope': token.scope,
             }
         )
+
+
+class AgentProjectsView(APIView):
+    """List the projects the authenticating credential reaches (#2752).
+
+    An API token reaches its one project; an MCP connection reaches the projects
+    the user selected for it, checked live. Projects outside that list are never
+    named, so the response is safe to show the AI client in full.
+    """
+
+    api_token_actions = {'get'}
+
+    @extend_schema(responses={200: AgentProjectsSerializer, 403: ApiErrorSerializer})
+    def get(self, request):
+        """Return id, name and scope of every connected project."""
+        token = get_request_api_token(request)
+        if token is None:
+            return api_error_response(
+                code='api_token_required',
+                detail='API token authentication is required.',
+                status_code=status.HTTP_403_FORBIDDEN,
+            )
+        if isinstance(token, McpOAuthAccessToken):
+            projects = connected_projects(token.grant)
+        else:
+            projects = [ConnectedProject(project=token.project, scope=token.scope)]
+        return Response({'projects': [item.as_dict() for item in projects]})
 
 
 def _draft_payload(draft: CropImportDraft) -> dict:

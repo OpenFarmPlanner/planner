@@ -12,6 +12,7 @@ import type {
   McpOAuthAuthorizeDecisionPayload,
   McpOAuthAuthorizeDecisionResponse,
   McpOAuthConnection,
+  McpOAuthConnectionUpdatePayload,
   BulkBedCreatePayload,
   AreaRemovalPreview,
   AreaRemovalReceipt,
@@ -1386,6 +1387,8 @@ export const apiTokenAPI = {
  */
 export const mcpOAuthAPI = {
   listConnections: () => http.get<McpOAuthConnection[]>('/mcp/oauth/connections/'),
+  updateConnection: (id: number, payload: McpOAuthConnectionUpdatePayload) =>
+    http.patch<McpOAuthConnection>(`/mcp/oauth/connections/${id}/`, payload),
   revokeConnection: (id: number) =>
     http.delete<McpOAuthConnection>(`/mcp/oauth/connections/${id}/`),
   getAuthorizeContext: (params: URLSearchParams) =>

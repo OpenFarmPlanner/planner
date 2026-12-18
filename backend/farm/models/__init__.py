@@ -71,7 +71,9 @@ from .mcp import (  # noqa: E402
     McpOAuthAuthorizationCode,
     McpOAuthClient,
     McpOAuthGrant,
+    McpOAuthGrantProject,
     McpOAuthRefreshToken,
+    McpProjectNotSelected,
     hash_mcp_token,
 )
 from .notes import NoteAttachment  # noqa: E402
@@ -136,7 +138,9 @@ __all__ = [
     'McpOAuthAuthorizationCode',
     'McpOAuthClient',
     'McpOAuthGrant',
+    'McpOAuthGrantProject',
     'McpOAuthRefreshToken',
+    'McpProjectNotSelected',
     'MediaFile',
     'NoteAttachment',
     'ParcelRotationGroup',

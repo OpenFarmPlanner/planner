@@ -19,6 +19,7 @@ from farm.structure.parcel_rotation import ParcelRotationGroupViewSet
 from .agent_api.views import (
     AgentContextView,
     AgentOpenApiSchemaView,
+    AgentProjectsView,
     CropImportApplyView,
     CropImportDraftView,
     CropImportPreviewView,
@@ -98,6 +99,7 @@ from .projects.views import (
     PendingProjectInvitationView,
     ProjectInvitationView,
     ProjectMembersView,
+    ProjectSettingsView,
     ProjectSwitchView,
     ProjectViewSet,
     PublicProjectInvitationView,
@@ -274,6 +276,8 @@ urlpatterns = [
     # swallowed by the draft-id route.
     *mcp_api_urlpatterns,
     path('agent/context/', AgentContextView.as_view(), name='agent-context'),
+    path('agent/projects/', AgentProjectsView.as_view(), name='agent-projects'),
+    path('project-settings/', ProjectSettingsView.as_view(), name='project-settings'),
     path('agent/openapi.json', AgentOpenApiSchemaView.as_view(), name='agent-openapi-schema'),
     path('crop-imports/preview/', CropImportPreviewView.as_view(), name='crop-import-preview'),
     path('crop-imports/<uuid:draft_id>/', CropImportDraftView.as_view(), name='crop-import-draft'),
