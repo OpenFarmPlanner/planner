@@ -240,7 +240,7 @@ describe('extractApiErrorMessage', () => {
       expect(send).not.toHaveBeenCalled();
 
       const unknown = createAxiosError(400, { private_field: limit });
-      expect(extractApiErrorMessage(unknown, t, fallbackMessage, 'crop_save')).toBe(t('common:errors.generic'));
+      expect(extractApiErrorMessage(unknown, t, fallbackMessage, 'crop_save')).toBe(t('common:errors.unresolvedSave'));
       expect(send).toHaveBeenCalledTimes(1);
       expect(JSON.parse(String(send.mock.calls[0][1]?.body))).toEqual({
         category: 'unknown_field', operation: 'crop_save', field: 'unknown', code: 'unknown', status: 400, locale: language,
@@ -480,22 +480,24 @@ describe('extractApiErrorMessage', () => {
     await i18n.changeLanguage(language);
     const t = i18n.getFixedT(language, ['crops', 'common']);
     const integerMessage = i18n.getResource(language, 'common', 'validation.integer');
-    const genericMessage = i18n.getResource(language, 'common', 'errors.generic');
+    const unresolvedSaveMessage = i18n.getResource(language, 'common', 'errors.unresolvedSave');
+    const unresolvedActionMessage = i18n.getResource(language, 'common', 'errors.unresolvedAction');
     expect(integerMessage).toEqual(expect.stringMatching(/\S/));
-    expect(genericMessage).toEqual(expect.stringMatching(/\S/));
+    expect(unresolvedSaveMessage).toEqual(expect.stringMatching(/\S/));
+    expect(unresolvedActionMessage).toEqual(expect.stringMatching(/\S/));
     const send = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 204 }));
     const required = createAxiosError(400, { field_errors: { rotation_break_years: [{ code: 'invalid_integer' }] }, code: 'validation_error' });
     expect(extractApiErrorMessage(required, t, fallbackMessage, 'crop_save')).toContain(integerMessage);
     expect(send).not.toHaveBeenCalled();
     const regression = createAxiosError(400, { rotation_break_years: ['A valid integer is required.'] });
-    expect(extractApiErrorMessage(regression, t, fallbackMessage, 'crop_save')).toBe(genericMessage);
+    expect(extractApiErrorMessage(regression, t, fallbackMessage, 'crop_save')).toBe(unresolvedSaveMessage);
     expect(JSON.parse(String(send.mock.calls[0][1]?.body))).toMatchObject({
       category: 'unknown_message', operation: 'crop_save', field: 'rotation_break_years', code: 'invalid_integer', status: 400, locale: language,
     });
     extractApiErrorMessage(regression, t, fallbackMessage, 'crop_save');
     expect(send).toHaveBeenCalledTimes(1);
     const nested = createAxiosError(400, { offers: [{ private_field: ['private user input'] }] });
-    expect(extractApiErrorMessage(nested, t, fallbackMessage)).toBe(genericMessage);
+    expect(extractApiErrorMessage(nested, t, fallbackMessage)).toBe(unresolvedActionMessage);
     expect(JSON.parse(String(send.mock.calls[1][1]?.body))).toMatchObject({ category: 'unknown_field', field: 'unknown' });
     expect(JSON.stringify(send.mock.calls)).not.toContain('private');
   });
@@ -534,7 +536,7 @@ describe('extractApiErrorMessage', () => {
       }
       expect(send).not.toHaveBeenCalled();
       const unknown = rejected('notes', { code: 'not_yet_known' });
-      expect(extractApiErrorMessage(unknown, t, fallbackMessage, 'grid_save')).toBe(t('common:errors.generic'));
+      expect(extractApiErrorMessage(unknown, t, fallbackMessage, 'grid_save')).toBe(t('common:errors.unresolvedSave'));
       expect(send).toHaveBeenCalledTimes(1);
     },
   );
@@ -624,7 +626,7 @@ describe('extractApiErrorMessage', () => {
     expect(JSON.stringify(send.mock.calls)).not.toMatch(/private|918273|\/api\/crops/);
   });
 
-  it('keeps uncoded planting-plan prose on the generic message with one incident', async () => {
+  it('shows the reported-save notice for uncoded planting-plan prose with one incident', async () => {
     await loadLanguages(['en']);
     const t = i18n.getFixedT('en', 'plantingPlans');
     const send = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 204 }));
@@ -632,10 +634,81 @@ describe('extractApiErrorMessage', () => {
       planting_date: ['A brand-new rule.'], code: 'validation_error',
       field_errors: { planting_date: ['A brand-new rule.'] },
     });
-    expect(extractApiErrorMessage(error, t, fallbackMessage, 'plan_save')).toBe(t('common:errors.generic'));
+    expect(extractApiErrorMessage(error, t, fallbackMessage, 'plan_save')).toBe(t('common:errors.unresolvedSave'));
     expect(send).toHaveBeenCalledTimes(1);
     expect(JSON.parse(String(send.mock.calls[0][1]?.body))).toMatchObject({ category: 'unknown_message', operation: 'plan_save' });
   });
+
+  it('uses the reported-save wording for unexplained save rejections and reported-action wording for api_action (#2806)', async () => {
+    await loadLanguages(['de', 'en']);
+    const tDe = i18n.getFixedT('de', ['crops', 'common']);
+    const tEn = i18n.getFixedT('en', ['crops', 'common']);
+    const send = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 204 }));
+
+    const saveReject = createAxiosError(400, { expected_yield_kg: ['Ensure that there are no more than 2 decimal places.'] });
+    expect(extractApiErrorMessage(saveReject, tDe, fallbackMessage, 'crop_save')).toBe(
+      'Speichern fehlgeschlagen. Das hätte nicht passieren dürfen – wir wurden automatisch benachrichtigt.',
+    );
+    expect(send).toHaveBeenCalledTimes(1);
+
+    const saveEnvelopeReject = createAxiosError(400, { code: 'unmapped_save_code', detail: 'Rejected.' });
+    expect(extractApiErrorMessage(saveEnvelopeReject, tEn, fallbackMessage, 'supplier_save')).toBe(
+      "Saving failed. This shouldn't have happened – we've been notified automatically.",
+    );
+    expect(send).toHaveBeenCalledTimes(2);
+
+    const actionFieldReject = createAxiosError(400, { expires_at: ['Expiry date must be in the future.'] });
+    expect(extractApiErrorMessage(actionFieldReject, tDe, fallbackMessage, 'api_action')).toBe(
+      'Aktion fehlgeschlagen. Das hätte nicht passieren dürfen – wir wurden automatisch benachrichtigt.',
+    );
+    expect(send).toHaveBeenCalledTimes(3);
+
+    const actionEnvelopeReject = createAxiosError(400, { detail: 'Unknown token rejection.' });
+    expect(extractApiErrorMessage(actionEnvelopeReject, tEn, fallbackMessage)).toBe(
+      "Action failed. This shouldn't have happened – we've been notified automatically.",
+    );
+    expect(send).toHaveBeenCalledTimes(4);
+  });
+
+  it('keeps explained field errors and non-reported fallbacks off the reported-incident wording (#2806)', async () => {
+    await loadLanguages(['de']);
+    const t = i18n.getFixedT('de', ['crops', 'common']);
+    const generic = t('common:errors.generic');
+    const send = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 204 }));
+
+    const explained = createAxiosError(400, { name: ['This field is required.'] });
+    expect(extractApiErrorMessage(explained, t, generic, 'crop_save')).toBe('Name: Dieses Feld ist erforderlich.');
+
+    expect(extractApiErrorMessage({ isAxiosError: true, code: 'ERR_NETWORK' }, t, generic, 'crop_save')).toBe(generic);
+    expect(extractApiErrorMessage(createAxiosError(500, { detail: 'Internal error' }), t, generic, 'crop_save')).toBe(generic);
+    expect(extractApiErrorMessage(
+      { ...createAxiosError(503, { code: 'write_locked', detail: 'Updating' }), config: { method: 'post' } },
+      t, generic, 'crop_save',
+    )).toBe(t('common:errors.maintenanceSave'));
+    expect(extractApiErrorMessage(new Error('non-axios failure'), t, fallbackMessage, 'api_action')).toBe(generic);
+    expect(extractApiErrorMessage(createAxiosError(409, { code: 'unknown_conflict' }), t, generic, 'crop_save')).toBe(generic);
+
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it.each(SUPPORTED_LANGUAGES.map(({ code }) => code))(
+    'provides non-empty, distinct unresolvedSave, unresolvedAction, and generic texts in %s (#2806)',
+    async (language) => {
+      await loadLanguages([language]);
+      const t = i18n.getFixedT(language, 'common');
+      const generic = t('errors.generic');
+      const unresolvedSave = t('errors.unresolvedSave');
+      const unresolvedAction = t('errors.unresolvedAction');
+      for (const text of [generic, unresolvedSave, unresolvedAction]) {
+        expect(text).toEqual(expect.stringMatching(/\S/));
+        expect(text).not.toContain('errors.');
+        expect(text).not.toContain('**');
+      }
+      expect(unresolvedSave).not.toBe(generic);
+      expect(unresolvedAction).not.toBe(generic);
+      expect(unresolvedSave).not.toBe(unresolvedAction);
+    },
+  );
 
   it('reports a missing active-language translation and unknown code even in English', async () => {
     const send = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline while reporting'));

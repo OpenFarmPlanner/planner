@@ -993,7 +993,9 @@ test('restores the automatic arrangement after a rejected first change (#2671)',
   await length.fill('1');
   await length.press('Enter');
   expect((await rejected).status()).toBe(400);
-  await expect(editor.getByRole('alert')).toContainText('Ein unerwarteter Fehler ist aufgetreten.');
+  await expect(editor.getByRole('alert')).toContainText(
+    'Aktion fehlgeschlagen. Das hätte nicht passieren dürfen – wir wurden automatisch benachrichtigt.',
+  );
   await expect(length).toHaveValue(initial);
   await expect(inspector).toContainText('Automatisch angeordnet');
   expect(await read()).toMatchObject({ layout: null, plants_count: original.plants_count });
@@ -2695,7 +2697,9 @@ test('edits a layout opened from the bed menu by keyboard and recovers from a fa
   await length.fill('2');
   await length.press('Enter');
   expect((await failedSave).status()).toBe(400);
-  await expect(editor.getByRole('alert')).toContainText('Ein unerwarteter Fehler ist aufgetreten.');
+  await expect(editor.getByRole('alert')).toContainText(
+    'Aktion fehlgeschlagen. Das hätte nicht passieren dürfen – wir wurden automatisch benachrichtigt.',
+  );
   await expect(length).toHaveValue('3');
   await page.unroute(planPath);
   await length.fill('2');

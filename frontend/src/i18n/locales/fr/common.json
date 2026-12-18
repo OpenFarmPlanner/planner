@@ -155,6 +155,8 @@
   },
   "errors": {
     "generic": "Une erreur inattendue s'est produite. Veuillez réessayer.",
+    "unresolvedSave": "L'enregistrement a échoué. Cela n'aurait pas dû se produire – nous avons été informés automatiquement.",
+    "unresolvedAction": "L'action a échoué. Cela n'aurait pas dû se produire – nous avons été informés automatiquement.",
     "sessionExpired": "Votre session a expiré. Veuillez vous reconnecter.",
     "maintenanceSave": "OpenFarmPlanner est en cours de mise à jour. Vous pourrez bientôt enregistrer à nouveau.",
     "maintenanceLoad": "OpenFarmPlanner est en cours de mise à jour. Veuillez réessayer dans un instant.",

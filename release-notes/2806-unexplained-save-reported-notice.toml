@@ -1,0 +1,24 @@
+id = "2806-unexplained-save-reported-notice"
+category = "improved"
+highlight = false
+
+[text.de]
+summary = "Bei unerwarteten Speicher- oder Aktionsfehlern sagt die Meldung jetzt, dass wir automatisch benachrichtigt wurden, statt um einen neuen Versuch zu bitten."
+
+[text.en]
+summary = "When saving or an action fails unexpectedly, the error notice now states that we were notified automatically instead of asking you to try again."
+
+[text.fr]
+summary = "Si un enregistrement ou une action échoue de façon inattendue, le message indique que nous avons été informés automatiquement plutôt que de réessayer."
+
+[text.es]
+summary = "Si guardar o una acción falla de forma inesperada, el aviso ahora indica que se nos ha notificado automáticamente en lugar de pedir que lo reintentes."
+
+[text.it]
+summary = "Se un salvataggio o un’azione fallisce in modo imprevisto, l’avviso indica ora che siamo stati avvisati automaticamente invece di chiedere di riprovare."
+
+[text.pt]
+summary = "Se guardar ou uma ação falhar inesperadamente, o aviso indica agora que fomos notificados automaticamente em vez de pedir para tentar novamente."
+
+[text.nl]
+summary = "Mislukt opslaan of een actie onverwacht, dan geeft de melding nu aan dat we automatisch op de hoogte zijn gebracht in plaats van opnieuw te proberen."
