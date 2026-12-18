@@ -439,7 +439,7 @@ def parse_metadata_document(raw: bytes, client_id: str) -> ClientMetadata:
     raw_name = document.get('client_name')
     name = raw_name.strip() if isinstance(raw_name, str) else ''
     if not name or len(name) > MAX_CLIENT_NAME_LENGTH:
-        name = parsed.hostname or ''
+        name = (parsed.hostname or '')[:MAX_CLIENT_NAME_LENGTH]
     try:
         client_uri = validate_client_uri(document.get('client_uri'))
     except OAuthError as exc:

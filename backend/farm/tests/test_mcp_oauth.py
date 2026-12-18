@@ -933,6 +933,17 @@ def _drip(data: bytes) -> list[bytes]:
 class McpClientMetadataFetchTests(APITestCase):
     """The outbound fetch: public addresses only, pinned connection, no redirects, limits."""
 
+    def test_missing_client_name_falls_back_to_a_host_name_that_fits_the_column(self) -> None:
+        host = '.'.join(['a' * 60] * 3) + '.example'
+        client_id = f'https://{host}/client.json'
+        raw = json.dumps({
+            'client_id': client_id,
+            'redirect_uris': [f'https://{host}/cb'],
+        }).encode()
+        metadata = client_metadata.parse_metadata_document(raw, client_id)
+        self.assertLessEqual(len(metadata.client_name), 120)
+        self.assertTrue(host.startswith(metadata.client_name))
+
     url = 'https://client.example/oauth/metadata'
 
     def _fetch(
