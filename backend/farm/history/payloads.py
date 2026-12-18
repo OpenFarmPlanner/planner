@@ -1,6 +1,5 @@
 """Entry payloads for the crop history endpoints."""
 
-import re
 from typing import Any
 
 from django.contrib.auth import get_user_model
@@ -9,8 +8,6 @@ from farm.common.serializer_fields import NEUTRAL_MEMBER_LABEL, token_member_lab
 from farm.models import EntityRevision
 
 from .records import _build_entity_revision_changes
-
-_EMAIL_PATTERN = re.compile(r'\S+@\S+')
 
 
 def _member_safe_actor_labels(rows: list[EntityRevision]) -> dict[int, str | None]:
@@ -28,7 +25,7 @@ def _member_safe_actor_labels(rows: list[EntityRevision]) -> dict[int, str | Non
         user = users.get(row.actor_account_id)
         if user is not None:
             labels[row.pk] = token_member_label(user)
-        elif row.user_name and _EMAIL_PATTERN.search(row.user_name):
+        elif row.user_name and '@' in row.user_name:
             labels[row.pk] = NEUTRAL_MEMBER_LABEL
         else:
             labels[row.pk] = row.user_name or None
