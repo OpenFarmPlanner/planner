@@ -1901,6 +1901,8 @@ export interface PublishPublicCropPreview {
   /** Advisory name hints within the species; never blocking (#2421). */
   name_suggestions?: PublicCropNameSuggestion[];
   type_name_match?: PublicCropTypeNameMatch | null;
+  /** Canonical provenance group keys actually published by this contribution (#2706). */
+  contributed_provenance_groups?: string[];
 }
 
 export interface PublishPublicCropResponse {

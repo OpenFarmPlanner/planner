@@ -325,6 +325,8 @@ class PublishingCheckResult:
     # Advisory only (#2421): never part of ``blocking_reasons``.
     name_suggestions: list[NameSuggestion] = dataclass_field(default_factory=list)
     type_name_match: TypeNameMatch | None = None
+    # Canonical provenance group keys whose values this publication actually contributes (#2706).
+    contributed_provenance_groups: list[str] = dataclass_field(default_factory=list)
 
     @property
     def can_publish(self) -> bool:
@@ -1510,6 +1512,114 @@ def _new_entry_recommendation(
     return {'recommended_planning_type': published_recommendation(crop, general_entry)}
 
 
+# Identity and non-curatable fields never carry contributor source citations.
+_NON_CONTRIBUTOR_PROVENANCE_GROUPS = frozenset({'variety', 'seed_packages'})
+
+
+def _contributed_provenance_groups_from_payload(
+    payload: Mapping[str, Any],
+) -> list[str]:
+    """Canonical provenance group keys carrying a populated value in ``payload``."""
+    from farm.services.public_crop_provenance import field_group_key
+
+    groups: list[str] = []
+    seen: set[str] = set()
+    for field in PUBLIC_CROP_EDITABLE_FIELDS:
+        if field not in payload:
+            continue
+        if is_unset_crop_value(_json_safe(payload[field])):
+            continue
+        group_key = field_group_key(field)
+        if group_key in _NON_CONTRIBUTOR_PROVENANCE_GROUPS or group_key in seen:
+            continue
+        seen.add(group_key)
+        groups.append(group_key)
+    return groups
+
+
+def _preview_crop_for_species(
+    crop: Crop,
+    crop_species: CropSpecies | None,
+    parent: Crop | None,
+) -> Crop:
+    """In-memory copy of ``crop`` reflecting its target ``crop_species`` and ``parent``."""
+    if crop_species is None or crop.crop_species_id == crop_species.pk:
+        return crop
+    preview_crop = copy.copy(crop)
+    preview_crop.crop_species = crop_species
+    preview_crop._resolved_general_crop = parent
+    return preview_crop
+
+
+def _filter_provenance_to_groups(
+    provenance: Mapping[str, Any] | None,
+    allowed_groups: Collection[str],
+) -> dict[str, Any]:
+    if not provenance:
+        return {}
+    allowed = set(allowed_groups)
+    return {group: meta for group, meta in provenance.items() if group in allowed}
+
+
+def contributed_provenance_groups_for_publication(
+    *,
+    crop: Crop,
+    crop_species: CropSpecies | None,
+    original_language_code: str | None = None,
+    publish_as_general: bool = False,
+    parent: Crop | None = None,
+    update_target: PublicCrop | None = None,
+    companion_note_language: str | None = None,
+    primary_payload: Mapping[str, Any] | None = None,
+    pending_parent_id: int | None = None,
+) -> list[str]:
+    """Provenance groups whose values this publication actually contributes (#2706).
+
+    Derived directly from :func:`build_public_crop_payload` so the UI and
+    moderation queue follow the same inheritance, species-invariant, missing
+    required-field, and local-pin rules as the stored entry.
+    """
+    public_variety = _resolve_public_variety(publish_as_general)
+    effective_crop = _preview_crop_for_species(crop, crop_species, parent)
+    payload = primary_payload if primary_payload is not None else build_public_crop_payload(
+        effective_crop,
+        public_variety=public_variety,
+        crop_species=crop_species,
+        original_language_code=original_language_code,
+        companion_note_language=companion_note_language,
+        retained_public_crop=update_target,
+        include_recommendation=update_target is None,
+    )
+    groups = _contributed_provenance_groups_from_payload(payload)
+    resolved_variety = public_variety if public_variety is not None else crop.variety
+    is_general_entry = not (resolved_variety or '').strip()
+    creates_general_entry = (
+        not is_general_entry
+        and update_target is None
+        and pending_parent_id is None
+        and crop_species is not None
+        and find_general_public_crop(crop_species) is None
+    )
+    if creates_general_entry:
+        general_source = parent or effective_crop
+        general_payload = build_public_crop_payload(
+            general_source,
+            public_variety='',
+            source_crop=parent,
+            crop_species=crop_species,
+            original_language_code=original_language_code,
+            companion_note_language=companion_note_language,
+            include_recommendation=True,
+            include_specific_properties=False,
+        )
+        seen = set(groups)
+        for group_key in _contributed_provenance_groups_from_payload(general_payload):
+            if group_key not in seen:
+                seen.add(group_key)
+                groups.append(group_key)
+    return groups
+
+
 def normalize_language_code(value: str | None) -> str:
     """A supported content language code, or '' when unsupported/missing."""
     return normalize_language_tag(value)
@@ -2583,7 +2693,11 @@ def _provenance_for_fields(
 
     if not provenance:
         return {}
-    groups = {field_group_key(field) for field in data}
+    groups = {
+        field_group_key(field)
+        for field, value in data.items()
+        if not is_unset_crop_value(_json_safe(value))
+    }
     return {group: meta for group, meta in provenance.items() if group in groups}
 
 
@@ -3312,6 +3426,14 @@ def build_publishing_check_result(
         build_general_crop_notice(crop_species) if crop_species and not publish_as_general else None
     )
     kultur = parent if is_variety_crop(crop) else crop
+    contributed_provenance_groups = contributed_provenance_groups_for_publication(
+        crop=crop,
+        crop_species=crop_species,
+        original_language_code=language_code,
+        publish_as_general=publish_as_general,
+        parent=parent,
+        update_target=update_target,
+    )
     return PublishingCheckResult(
         crop_species=crop_species,
         original_language_code=language_code,
@@ -3330,6 +3452,7 @@ def build_publishing_check_result(
             resolve_crop_field(crop, 'plant_health'),
             existing_value=update_target.plant_health if update_target else None,
         )[1],
+        contributed_provenance_groups=contributed_provenance_groups,
     )
 
 
@@ -3745,6 +3868,9 @@ def _update_public_crop_from_project_crop(
         payload[COMPANIONS_FIELD] = merge_library_notes(
             payload[COMPANIONS_FIELD], public_crop.companions, companion_note_language or 'de',
         )
+    cleaned_provenance = _filter_provenance_to_groups(
+        cleaned_provenance, _contributed_provenance_groups_from_payload(payload),
+    )
     payload.pop('published_at', None)
     for field, value in payload.items():
         set_crop_field_value(public_crop, field, value)
@@ -4840,6 +4966,16 @@ def _queue_new_crop_publication(
         submit_new_publish_proposal,
     )
 
+    allowed_groups = contributed_provenance_groups_for_publication(
+        crop=crop,
+        crop_species=checks.crop_species,
+        original_language_code=checks.original_language_code,
+        publish_as_general=publish_as_general,
+        parent=target.crop if target else find_variety_publication_parent(crop),
+        primary_payload=draft_payload or {},
+        pending_parent_id=pending_parent_id,
+    )
+    queued_provenance = _filter_provenance_to_groups(cleaned_provenance, allowed_groups)
     submission = submit_new_publish_proposal(
         crop=crop,
         user=user,
@@ -4851,7 +4987,7 @@ def _queue_new_crop_publication(
         origin_declared_agent=origin_declared_agent,
         parent_decision=parent_decision,
         pending_parent_id=pending_parent_id,
-        proposed_provenance=cleaned_provenance,
+        proposed_provenance=queued_provenance,
         proposal_reason=proposal_reason,
     )
     draft_public_crop = submission.proposal.public_crop
@@ -5487,7 +5623,9 @@ def _publish_existing_crop(
             public_crop=updated_public_crop, created_general_entry=None, user=user, crop=crop,
             routing=ContributionRouting.build((), whole_live_reason=REASON_TRUSTED_CONTRIBUTOR),
             origin_api=origin_api, origin_declared_agent=origin_declared_agent,
-            cleaned_provenance=proposed_provenance or {},
+            cleaned_provenance=_filter_provenance_to_groups(
+                proposed_provenance, checks.contributed_provenance_groups,
+            ),
         )
     non_target_duplicates = [item for item in duplicates if item.id != update_target.id]
     return updated_public_crop, non_target_duplicates, 'updated'
