@@ -9,7 +9,7 @@ separate because each check answers a different security question.
 | Dependency Review | Pull requests to `main` | Prevent a pull request from introducing a dependency with a known high or critical vulnerability. |
 | CodeQL | Pull requests, pushes to `main`, weekly, manual | Scan Python and JavaScript/TypeScript source for security-relevant data-flow and coding defects. |
 | Django deployment checks | The backend CI job | Fail CI when Django reports a deployment security warning for the production-like CI configuration. |
-| Dependabot | Weekly | Propose updates for Python, npm, and GitHub Actions dependencies. |
+| Dependabot | Weekly | Propose updates for Python, npm, and GitHub Actions dependencies. Alerts can exist without a pull request; the work-queue coordinator then opens a narrow update PR (see [Dependabot alerts without a pull request](work-execution-queue.md#dependabot-alerts-without-a-pull-request)). |
 | ZAP passive baseline | Pull requests to `main`, manual | Observe anonymous responses from a disposable local build. Rollout findings are advisory; missing coverage or scanner failure fails the job. |
 
 The scheduled dependency and CodeQL scans are intentional: a vulnerability can
@@ -139,7 +139,9 @@ and baseline changes in an independently reviewed PR. Do not switch to `stable`,
 Workflow files cannot enable repository-level GitHub security features. A
 repository administrator should verify that these settings remain enabled:
 
-- Dependabot alerts and Dependabot security updates;
+- Dependabot alerts and Dependabot security updates (the coordinator reads
+  open alerts through the REST API and falls back to the scheduled `Dependency
+  Scan` run if the token cannot read them);
 - secret scanning and push protection;
 - code scanning alerts; and
 - branch protection or rulesets requiring the security checks used by the
