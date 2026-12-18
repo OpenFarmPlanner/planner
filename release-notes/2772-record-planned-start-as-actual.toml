@@ -1,0 +1,25 @@
+id = "2772-record-planned-start-as-actual"
+category = "improved"
+highlight = false
+link = "/app/planting-plans"
+
+[text.de]
+summary = "Liegt ein Plantermin vor der Saison und steht die Kultur schon im Beet, übernimmst du ihn mit einem Klick als Ist-Termin."
+
+[text.en]
+summary = "If a planned date is before the season and the crop is already in the bed, you can take it over as the actual date with one click."
+
+[text.fr]
+summary = "Si une date prévue est antérieure à la saison et que la culture est déjà en place, vous l’enregistrez d’un clic comme date réelle."
+
+[text.es]
+summary = "Si una fecha prevista es anterior a la temporada y el cultivo ya está en el bancal, la registras con un clic como fecha real."
+
+[text.it]
+summary = "Se una data pianificata è precedente alla stagione e la coltura è già nell’aiuola, la inserisci con un clic come data effettiva."
+
+[text.pt]
+summary = "Se uma data planeada for anterior à época e a cultura já estiver no canteiro, registe-a com um clique como data efetiva."
+
+[text.nl]
+summary = "Ligt een geplande datum vóór het seizoen en staat het gewas al in het bed, dan leg je hem met één klik vast als werkelijke datum."

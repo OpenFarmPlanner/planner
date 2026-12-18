@@ -104,6 +104,10 @@
     "bedRequired": "Beet ist ein Pflichtfeld",
     "cultivationTypeRequired": "Anbauart ist ein Pflichtfeld",
     "plantingDateOutsideSeason": "Pflanztermin muss innerhalb der Saison liegen ({{start}} – {{end}}).",
+    "plannedStartBeforeSeason": {
+      "sowing": "Der geplante Aussaattermin liegt vor der Saison {{season}}. Steht die Kultur schon im Beet? Dann trage ihn als Ist-Termin ein.",
+      "transplanting": "Der geplante Pflanztermin liegt vor der Saison {{season}}. Steht die Kultur schon im Beet? Dann trage ihn als Ist-Termin ein."
+    },
     "requiredFields": "Folgende Pflichtfelder müssen ausgefüllt werden: {{fields}}",
     "cropOrBedRequired": "Kultur oder Beet ist ein Pflichtfeld",
     "areaExceedsRemaining": "Die angegebene Fläche überschreitet die verfügbare Restfläche dieses Beets.",
@@ -583,6 +587,7 @@
     "missing": "Kein Datum",
     "onlyActualHint": "Als Ist-Termin erfasst. Sichtbar in den Terminansichten „{{actual}}“ und „{{combined}}“.",
     "recordedActualOnly": "Ist-Termin erfasst",
+    "recordPlannedStart": "Als Ist-Termin übernehmen",
     "same": "Am geplanten Tag",
     "early_one": "{{count}} Tag früher",
     "early_other": "{{count}} Tage früher",

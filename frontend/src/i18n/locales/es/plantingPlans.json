@@ -105,6 +105,10 @@
     "bedRequired": "El bancal es obligatorio",
     "cultivationTypeRequired": "El tipo de cultivo es obligatorio",
     "plantingDateOutsideSeason": "La fecha de plantación debe estar dentro de la temporada ({{start}} – {{end}}).",
+    "plannedStartBeforeSeason": {
+      "sowing": "La fecha de siembra prevista es anterior a la temporada {{season}}. ¿El cultivo ya está en el bancal? Entonces regístrala como fecha real.",
+      "transplanting": "La fecha de plantación prevista es anterior a la temporada {{season}}. ¿El cultivo ya está en el bancal? Entonces regístrala como fecha real."
+    },
     "requiredFields": "Deben completarse los siguientes campos obligatorios: {{fields}}",
     "cropOrBedRequired": "El cultivo o el bancal es obligatorio",
     "areaExceedsRemaining": "La superficie indicada supera la superficie restante disponible de este bancal.",
@@ -596,6 +600,7 @@
     "missing": "Sin fecha",
     "onlyActualHint": "Registrada como fecha real. Visible en las vistas «{{actual}}» y «{{combined}}».",
     "recordedActualOnly": "Fecha real registrada",
+    "recordPlannedStart": "Registrar como fecha real",
     "same": "En la fecha prevista",
     "early_one": "{{count}} día antes",
     "early_other": "{{count}} días antes",

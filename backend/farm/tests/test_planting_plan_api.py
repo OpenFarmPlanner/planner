@@ -13,6 +13,7 @@ from farm.models import (
     Bed,
     Crop,
     CropLoss,
+    EntityRevision,
     Field,
     GrowingAreaGeometryVersion,
     HarvestAllocation,
@@ -515,6 +516,57 @@ def test_planting_plan_create_accepts_planting_date_inside_active_season():
     assert response.status_code == 201, response.content
     plan = PlantingPlan.objects.get(pk=response.json()['id'])
     assert plan.season_id == season.id
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize('method', ['put', 'patch'])
+def test_saved_plan_swaps_its_planned_date_for_an_actual_start_before_the_season(method):
+    """A recorded start replaces the planned date in one write and one history step (#2772)."""
+    client, _project, crop, _season = _season_boundary_fixture(f'season-record-{method}')
+    created = client.post('/openfarmplanner/api/planting-plans/', {
+        'crop': crop.id, 'planting_date': '2025-10-01', 'cultivation_type': 'direct_sowing',
+    }, format='json')
+    assert created.status_code == 201, created.content
+    plan = PlantingPlan.objects.get(pk=created.json()['id'])
+    url = f'/openfarmplanner/api/planting-plans/{plan.id}/'
+    steps = EntityRevision.objects.filter(entity_type='planting_plan', object_id=plan.id)
+    original = steps.latest('id')
+    payload = {'planting_date': None, 'actual_sowing_date': '2022-12-19'}
+    if method == 'put':
+        payload = {'crop': crop.id, 'cultivation_type': 'direct_sowing', **payload}
+
+    response = getattr(client, method)(url, data=payload, format='json')
+
+    assert response.status_code == 200, response.content
+    plan.refresh_from_db()
+    assert (plan.planting_date, plan.actual_sowing_date) == (None, date(2022, 12, 19))
+    assert steps.count() == 2
+
+    undone = client.post(
+        '/openfarmplanner/api/history/project/restore/', {'history_id': original.pk}, format='json',
+    )
+    assert undone.status_code == 200, undone.content
+    plan.refresh_from_db()
+    assert (plan.planting_date, plan.actual_sowing_date) == (date(2025, 10, 1), None)
+
+
+@pytest.mark.django_db
+def test_clearing_the_planned_date_is_not_checked_against_the_replaced_date():
+    """A plan whose planned date no longer fits its season can still drop that date (#2772)."""
+    client, project, crop, season = _season_boundary_fixture('season-clear-stale')
+    plan = PlantingPlan.objects.create(
+        crop=crop, project=project, season=season, planting_date=date(2026, 11, 1),
+        cultivation_type='direct_sowing',
+    )
+
+    response = client.patch(
+        f'/openfarmplanner/api/planting-plans/{plan.id}/',
+        data={'planting_date': None, 'actual_sowing_date': '2026-11-01'}, format='json',
+    )
+
+    assert response.status_code == 200, response.content
+    plan.refresh_from_db()
+    assert plan.planting_date is None
 
 
 @pytest.mark.django_db

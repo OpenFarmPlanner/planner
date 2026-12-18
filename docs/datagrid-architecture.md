@@ -426,6 +426,25 @@ opens the general Kultur when a Sorte inherits its spacing, and opens the
 Sorte only when its own stored spacing overrides the Kultur with an unusable
 value (`resolveSpacingEditCropId`).
 
+A page can also reword the alert for an error it can fix (`getSaveErrorMessage`)
+and later resolve it through the command API's `resolveSaveError(rowId, values,
+focusField)`: it clears the alert, applies the values to the draft, keeps the
+row in edit mode and returns keyboard focus to the cell (the alert, and the
+button that was pressed, unmount with it). Planting plans use both for #2772:
+a planned planting or sowing date before the season that is not in the future
+is rejected by the API as `planting_date_outside_season`; the alert then asks
+whether the crop is already in the bed and offers "Als Ist-Termin übernehmen"
+(`RecordPlannedStartAction`) before "Änderungen verwerfen". Pressing it switches
+the date view to "Plan mit Ist", empties the planned date, enters the typed date
+as the actual start (`actual_field_start_draft` on a new row, the actual date of
+the activity on a saved plan, saved in one `PUT` and so one history step) and
+leaves saving to the user. A date after the season, or a future date before it,
+keeps the plain season message. Entering an actual start next to a planned date
+that the season rejects drops that planned date when the row is saved; a valid
+planned date is never dropped. The mobile form offers the same button
+(`records_actual_start` in the form state), relabels the date field as the
+actual date and sends `planting_date: null` with the actual date.
+
 ## Coupled field pairs
 
 Two columns can present the same underlying value from two directions. Both

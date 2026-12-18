@@ -105,6 +105,10 @@
     "bedRequired": "L'aiuola è obbligatoria",
     "cultivationTypeRequired": "Il tipo di coltivazione è obbligatorio",
     "plantingDateOutsideSeason": "La data di trapianto deve rientrare nella stagione ({{start}} – {{end}}).",
+    "plannedStartBeforeSeason": {
+      "sowing": "La data di semina prevista è precedente alla stagione {{season}}. La coltura è già nell'aiuola? Allora inseriscila come data effettiva.",
+      "transplanting": "La data di trapianto prevista è precedente alla stagione {{season}}. La coltura è già nell'aiuola? Allora inseriscila come data effettiva."
+    },
     "requiredFields": "Compila i seguenti campi obbligatori: {{fields}}",
     "cropOrBedRequired": "La coltura o l'aiuola è obbligatoria",
     "areaExceedsRemaining": "La superficie indicata supera quella rimanente disponibile in questa aiuola.",
@@ -596,6 +600,7 @@
     "missing": "Nessuna data",
     "onlyActualHint": "Registrata come data effettiva. Visibile nelle viste «{{actual}}» e «{{combined}}».",
     "recordedActualOnly": "Data effettiva registrata",
+    "recordPlannedStart": "Usa come data effettiva",
     "same": "Nella data prevista",
     "early_one": "{{count}} giorno in anticipo",
     "early_other": "{{count}} giorni in anticipo",

@@ -304,6 +304,7 @@ export function EditableDataGrid<T extends EditableRow>({
   isNewRowEmpty = isEmptyNewDraftRow,
   isSaveErrorHandled,
   getSaveErrorAction,
+  getSaveErrorMessage,
   resolveSaveErrorFields,
   surfaceSizing,
   paginationPageSizeOptions,
@@ -1491,9 +1492,10 @@ export function EditableDataGrid<T extends EditableRow>({
       }
       // Extract user-friendly error message and any identifiable field errors
       let apiFieldErrors: Record<string, string> = {};
-      const errorMessage = extractApiErrorMessage(err, t, saveErrorMessage, 'grid_save', (fields) => {
+      const extractedMessage = extractApiErrorMessage(err, t, saveErrorMessage, 'grid_save', (fields) => {
         apiFieldErrors = fields;
       });
+      const errorMessage = getSaveErrorMessage?.(err, rowAfterSaveGate) ?? extractedMessage;
       setRowSaveErrorFields(rowKey, pickIdentifiableFieldErrors(apiFieldErrors, rowAfterSaveGate));
       setError(errorMessage);
       setSaveErrorAction({ message: errorMessage, action: getSaveErrorAction?.(err, rowAfterSaveGate) ?? null });
@@ -1506,6 +1508,7 @@ export function EditableDataGrid<T extends EditableRow>({
     createdRowPinning,
     getRowValidationErrors,
     getSaveErrorAction,
+    getSaveErrorMessage,
     isSaveErrorHandled,
     mapToApiData,
     mapToRow,
@@ -2194,6 +2197,23 @@ export function EditableDataGrid<T extends EditableRow>({
     if (unchanged) handleDiscardRowChanges(rowId);
   }, [gridApiRef, handleDiscardRowChanges]);
 
+  const resolveSaveError = useCallback(async (
+    rowId: GridRowId, values: Partial<T>, focusField: string,
+  ): Promise<void> => {
+    setError('');
+    setSaveErrorAction(null);
+    setRowSaveErrorFields(String(rowId), {});
+    await applyDraftValues(rowId, values);
+    setRowModesModel((previousModel) => ({
+      ...previousModel,
+      [rowId]: { ...(previousModel[rowId] ?? {}), mode: GridRowModes.Edit },
+    }));
+    // The alert, and its focused action, unmount with the error: focus the cell once the grid has settled.
+    window.setTimeout(() => focusDataGridKeyboardNavigableCell<T>({
+      api: gridApiRef.current, cell: { id: rowId, field: focusField },
+    }), 0);
+  }, [applyDraftValues, gridApiRef, setRowModesModel, setRowSaveErrorFields]);
+
   useDataGridCommandApi<T>({
     commandApiRef,
     selectedRowIds,
@@ -2206,6 +2226,7 @@ export function EditableDataGrid<T extends EditableRow>({
     commitDraftValues,
     applyDialogEditValues,
     applySavedRowValues,
+    resolveSaveError,
     reload: fetchData,
     focusTable,
     openRowById,

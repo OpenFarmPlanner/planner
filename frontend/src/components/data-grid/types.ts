@@ -49,6 +49,12 @@ export interface EditableDataGridCommandApi {
    * values were added to the draft or successfully saved.
    */
   applyDialogEditValues: (rowId: GridRowId, values: Partial<EditableRow>) => Promise<boolean>;
+  /**
+   * An action of the save error alert settled the rejected save: dismisses the
+   * alert and the row's rejected-cell markers, keeps `rowId` in edit mode with
+   * the given draft values and returns keyboard focus to `focusField`.
+   */
+  resolveSaveError?: (rowId: GridRowId, values: Partial<EditableRow>, focusField: string) => Promise<void>;
   /** Merge a successfully saved external edit without resetting other rows or drafts. */
   applySavedRowValues?: (rowId: GridRowId, values: Partial<EditableRow>) => void;
 }
@@ -170,6 +176,11 @@ export interface EditableDataGridProps<T extends EditableRow> {
    * error alert for a rejected save of `row`.
    */
   getSaveErrorAction?: (error: unknown, row: T) => ReactNode;
+  /**
+   * Optional replacement for the message of a rejected save of `row`, for an
+   * error that has a more helpful explanation than the generic one.
+   */
+  getSaveErrorMessage?: (error: unknown, row: T) => string | null;
   /**
    * Maps backend validation field keys to editable/interactive column fields on
    * this grid so rejected saves highlight the exact cell when identifiable.

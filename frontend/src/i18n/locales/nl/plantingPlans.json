@@ -104,6 +104,10 @@
     "bedRequired": "Bed is verplicht",
     "cultivationTypeRequired": "Teeltwijze is verplicht",
     "plantingDateOutsideSeason": "De plantdatum moet binnen het seizoen vallen ({{start}} – {{end}}).",
+    "plannedStartBeforeSeason": {
+      "sowing": "De geplande zaaidatum ligt vóór seizoen {{season}}. Staat het gewas al in het bed? Leg de datum dan vast als werkelijke datum.",
+      "transplanting": "De geplande plantdatum ligt vóór seizoen {{season}}. Staat het gewas al in het bed? Leg de datum dan vast als werkelijke datum."
+    },
     "requiredFields": "De volgende verplichte velden moeten worden ingevuld: {{fields}}",
     "cropOrBedRequired": "Gewas of bed is verplicht",
     "areaExceedsRemaining": "De opgegeven oppervlakte is groter dan de beschikbare resterende oppervlakte van dit bed.",
@@ -583,6 +587,7 @@
     "missing": "Geen datum",
     "onlyActualHint": "Vastgelegd als werkelijke datum. Zichtbaar in de weergaven ‘{{actual}}’ en ‘{{combined}}’.",
     "recordedActualOnly": "Werkelijke datum vastgelegd",
+    "recordPlannedStart": "Vastleggen als werkelijke datum",
     "same": "Op de geplande datum",
     "early_one": "{{count}} dag eerder",
     "early_other": "{{count}} dagen eerder",
