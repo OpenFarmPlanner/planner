@@ -354,6 +354,34 @@ describe('extractApiErrorMessage', () => {
   );
 
   it.each(SUPPORTED_LANGUAGES.map(({ code }) => code))(
+    'localizes supplier-offer germination_rate, packaging_sizes and currency 400 responses in %s without reporting an incident',
+    async language => {
+      await loadLanguages([language]);
+      const t = i18n.getFixedT(language, ['crops', 'common']);
+      const send = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 204 }));
+      const fields: Record<string, string>[] = [];
+      const onFields = (messages: Record<string, string>) => { fields.push(messages); };
+
+      const cases: Array<[string, string, string, string]> = [
+        ['germination_rate', 'Enter a percentage from 0 to 100.', 'crops:form.germinationRate', 'crops:form.germinationRateError'],
+        ['packaging_sizes', 'A priced package must have a unique positive size and unit.', 'crops:form.packageSizesGroup', 'crops:form.offerPricedPackageSizeInvalid'],
+        ['packaging_sizes', 'Enter a non-negative package price with at most four decimal places.', 'crops:form.packageSizesGroup', 'crops:form.offerPackagePriceInvalid'],
+        ['package_currency', 'Select a valid currency.', 'crops:form.offerCurrency', 'crops:form.offerCurrencyRequired'],
+      ];
+
+      for (const [field, rawMessage, labelKey, expectedKey] of cases) {
+        const expectedLabel = t(labelKey);
+        const expectedMessage = t(expectedKey);
+        const error = createAxiosError(400, { [field]: [rawMessage] });
+        expect(extractApiErrorMessage(error, t, fallbackMessage, 'crop_save', onFields))
+          .toBe(`${expectedLabel}: ${expectedMessage}`);
+        expect(fields.at(-1)).toEqual({ [field]: expectedMessage });
+      }
+      expect(send).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(SUPPORTED_LANGUAGES.map(({ code }) => code))(
     'localizes the growing-area containment and overflow rejections in %s', async language => {
       await loadLanguages([language]);
       const t = i18n.getFixedT(language, 'hierarchy');

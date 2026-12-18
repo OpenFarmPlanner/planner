@@ -437,7 +437,8 @@ export type CropInheritableField =
 export type SeedStatus = 'organic' | 'in_conversion' | 'conventional' | 'unknown';
 export type SeedExemptionStatus = 'approved' | 'not_approved' | 'not_required' | 'unknown';
 
-export interface SupplierSeedPackage extends SeedPackage {
+export interface SupplierSeedPackage extends Omit<SeedPackage, 'size_value'> {
+  size_value: number | null;
   price?: number | string | null;
 }
 
