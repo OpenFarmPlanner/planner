@@ -1,0 +1,25 @@
+id = "2706-published-source-applies-to-groups"
+category = "fixed"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+summary = "Beim Teilen einer Sorte listet „Gilt für“ bei Quellen nur noch tatsächlich geteilte Werte, sodass keine Quellenangabe still verloren geht."
+
+[text.en]
+summary = "When sharing a variety, “Applies to” for sources now lists only values actually shared by that contribution, so no citation is lost."
+
+[text.fr]
+summary = "Lors du partage d’une variété, « S’applique à » ne propose plus que les valeurs réellement partagées, afin qu’aucune source ne soit perdue."
+
+[text.es]
+summary = "Al compartir una variedad, «Se aplica a» en las fuentes solo muestra los valores realmente compartidos, para que no se pierda ninguna referencia."
+
+[text.it]
+summary = "Quando condividi una varietà, «Vale per» nelle fonti mostra solo i valori effettivamente condivisi, così nessuna fonte va persa in silenzio."
+
+[text.pt]
+summary = "Ao partilhar uma variedade, «Aplica-se a» nas fontes mostra apenas os valores realmente partilhados, para que nenhuma fonte se perca."
+
+[text.nl]
+summary = "Bij het delen van een ras toont ‘Geldt voor’ bij bronnen alleen nog waarden die echt worden gedeeld, zodat geen bron verloren gaat."

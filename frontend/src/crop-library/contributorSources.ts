@@ -186,17 +186,59 @@ export function buildContributorProposedProvenance(
 
 const VARIETY_ONLY_PROVENANCE_FIELDS = new Set(['seed_type']);
 
-/** Resolves the ordered provenance groups populated on a project crop (plus inline publish edits). */
+/** Orders canonical provenance group keys according to `CURATABLE_PROVENANCE_GROUPS`. */
+export function contributedGroupsFromKeys(
+  groupKeys: Iterable<string>,
+): ContributedProvenanceGroup[] {
+  const requested = new Set(groupKeys);
+  if (requested.size === 0) return [];
+  const result: ContributedProvenanceGroup[] = [];
+  const seen = new Set<string>();
+  for (const descriptor of CURATABLE_PROVENANCE_GROUPS) {
+    if (requested.has(descriptor.key)) {
+      result.push({ key: descriptor.key, fields: descriptor.fields.map(String) });
+      seen.add(descriptor.key);
+    }
+  }
+  for (const key of requested) {
+    if (!seen.has(key)) {
+      seen.add(key);
+      result.push({ key, fields: [key] });
+    }
+  }
+  return result;
+}
+
+/**
+ * Resolves the ordered provenance groups contributed by a publication (#2706).
+ *
+ * Uses the backend's `contributed_provenance_groups` from the publishing check
+ * whenever available, merged with any non-empty inline publish edits. Without a
+ * backend list (e.g. while preview is loading or failed), inspects only the
+ * crop's own non-pinned values without falling back to inherited `effective_values`.
+ */
 export function contributedGroupsForCrop(
   crop: Crop | undefined,
   inlineUpdates?: PublishInlineFieldUpdates,
-  options?: { publishAsGeneral?: boolean },
+  options?: {
+    publishAsGeneral?: boolean;
+    backendGroupKeys?: readonly string[];
+  },
 ): ContributedProvenanceGroup[] {
   if (!crop) return [];
-  const publishAsGeneral = options?.publishAsGeneral ?? !(crop.variety ?? '').trim();
-  const effective = crop.effective_values as Record<string, unknown> | undefined;
-  const row = crop as unknown as Record<string, unknown>;
   const updates = (inlineUpdates ?? {}) as Record<string, unknown>;
+  if (options?.backendGroupKeys !== undefined) {
+    const groupKeys = new Set<string>(options.backendGroupKeys);
+    for (const [field, value] of Object.entries(updates)) {
+      if (!isEmptyPublicValue(value)) {
+        groupKeys.add(provenanceGroupKeyForField(field));
+      }
+    }
+    return contributedGroupsFromKeys(groupKeys);
+  }
+  const publishAsGeneral = options?.publishAsGeneral ?? !(crop.variety ?? '').trim();
+  const pinnedFields = new Set(crop.library_pinned_fields ?? []);
+  const row = crop as unknown as Record<string, unknown>;
   const result: ContributedProvenanceGroup[] = [];
   for (const descriptor of CURATABLE_PROVENANCE_GROUPS) {
     const populated = descriptor.fields.some((field) => {
@@ -204,9 +246,10 @@ export function contributedGroupsForCrop(
       if (publishAsGeneral && VARIETY_ONLY_PROVENANCE_FIELDS.has(key)) {
         return false;
       }
-      const value = key in updates
-        ? updates[key]
-        : (!isEmptyPublicValue(row[key]) ? row[key] : effective?.[key]);
+      if (pinnedFields.has(key)) {
+        return false;
+      }
+      const value = key in updates ? updates[key] : row[key];
       return !isEmptyPublicValue(value);
     });
     if (populated) {

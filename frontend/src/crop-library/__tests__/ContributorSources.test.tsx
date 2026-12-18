@@ -191,20 +191,42 @@ describe('contributorSources helpers (#2579, #2629)', () => {
     })).toEqual([expect.objectContaining({ kind: 'community', title: '', url: '', groups: ['notes'] })]);
   });
 
-  it('falls back to effective_values when a raw list field is empty', () => {
-    const groups = contributedGroupsForCrop({
+  it('uses backend-supplied contributed groups plus inline updates instead of falling back to effective_values', () => {
+    const varietyWithInherited = {
       id: 1,
       name: 'Spinat',
       variety: 'Matador',
+      crop_family: '',
       cultivation_types: [],
       cultivation_type: '',
+      growth_duration_days: null,
+      notes: 'Winterhart',
+      library_pinned_fields: ['row_spacing_m'],
+      row_spacing_m: 0.3,
       effective_values: {
+        crop_family: 'Amaranthaceae',
         cultivation_types: ['direct_sowing'],
         growth_duration_days: 55,
       },
-    } as unknown as Parameters<typeof contributedGroupsForCrop>[0]);
+    } as unknown as Parameters<typeof contributedGroupsForCrop>[0];
 
-    expect(groups.map((group) => group.key)).toEqual(['cultivation', 'growth_duration_days']);
+    // Without a backend list, inherited effective_values and pinned fields are omitted.
+    expect(contributedGroupsForCrop(varietyWithInherited).map((group) => group.key))
+      .toEqual(['notes']);
+
+    // With backendGroupKeys from publish-public/preview/, those exact groups are ordered
+    // canonically and merged with any non-empty inline publish updates.
+    const fromBackend = contributedGroupsForCrop(
+      varietyWithInherited,
+      { growth_duration_days: 60 },
+      { backendGroupKeys: ['notes', 'seed_type'] },
+    );
+    expect(fromBackend.map((group) => group.key))
+      .toEqual(['seed_type', 'growth_duration_days', 'notes']);
+
+    // An explicit empty backend list is authoritative (no fallback to raw crop fields).
+    expect(contributedGroupsForCrop(varietyWithInherited, undefined, { backendGroupKeys: [] }))
+      .toEqual([]);
   });
 
   it('excludes variety-only seed_type from general-publish source groups', () => {

@@ -136,4 +136,46 @@ describe('RepublishPublicCropDialog', () => {
     expect(await screen.findByText(/konnte nicht geprüft werden/)).toBeInTheDocument();
     expect(confirmButton()).toBeEnabled();
   });
+
+  it('offers only backend-contributed groups and expands the main source to them (#2706)', async () => {
+    const varietyWithInherited: Crop = {
+      ...CROP,
+      crop_family: '',
+      growth_duration_days: undefined,
+      harvest_duration_days: undefined,
+      seed_type: 'open_pollinated',
+      notes: 'Milde Sorte',
+      effective_values: {
+        crop_family: 'Amaryllidaceae',
+        growth_duration_days: 70,
+        harvest_duration_days: 30,
+      },
+    };
+    publishPreviewMock.mockResolvedValue({
+      data: {
+        ...previewWith([]).data,
+        contributed_provenance_groups: ['seed_type', 'notes'],
+      },
+    });
+    const onConfirm = renderDialog(vi.fn(), varietyWithInherited);
+    await waitFor(() => expect(confirmButton()).toBeEnabled());
+    const user = userEvent.setup();
+
+    await user.click(screen.getByTestId('contributor-source-toggle'));
+    await user.click(screen.getByRole('button', { name: 'Eigene Erfahrung' }));
+    await user.click(screen.getByRole('button', { name: 'Quelle für bestimmte Werte hinzufügen' }));
+
+    const groupChips = within(screen.getByRole('group', { name: 'Gilt für' })).getAllByRole('button');
+    expect(groupChips.map((chip) => chip.textContent)).toEqual(['Saatguttyp', 'Notizen']);
+
+    await user.click(screen.getByRole('button', { name: 'Quelle für bestimmte Werte entfernen' }));
+    await user.click(confirmButton());
+
+    expect(onConfirm).toHaveBeenCalledWith({
+      proposedProvenance: {
+        seed_type: { sources: [{ kind: 'community', title: '', url: '' }], scope: '' },
+        notes: { sources: [{ kind: 'community', title: '', url: '' }], scope: '' },
+      },
+    });
+  });
 });

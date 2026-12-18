@@ -772,6 +772,22 @@ The public Crop Library follows an open-data model:
   inherited value that differs from a value the variety entry sets itself,
   marked `local_inherited` ("von der Kultur übernommen"); the panel never
   preselects sharing it.
+- **Contributor sources follow the published payload** (#2706).
+  `contributed_provenance_groups_for_publication()` derives the contributed
+  field-group list from the same `build_public_crop_payload()` rules (omitting
+  species-invariant fields, inherited fields unless a new general entry is
+  created alongside the variety or an existing general entry lacks a required
+  value, and locally pinned fields), and `build_publishing_check_result()`
+  returns it as `contributed_provenance_groups` on `publish-public/preview/`.
+  Both `CropsPublishingWizardDialog` and `RepublishPublicCropDialog` use that
+  list (merged with any inline required-field values entered in the dialog) for
+  the "Gilt für" / "Applies to" chips and main-source expansion so absent
+  groups are not offered and no assigned citation is silently dropped. Queued
+  new-entry publications (`_queue_new_crop_publication`) and direct republishes
+  filter `proposed_provenance` to the same contributed groups so moderators
+  never see sources for values outside the contribution. Sync push and link
+  push stay unchanged because they already scope sources to their explicit
+  `push_fields`.
 - The publishing wizard's comparison covers `variety` too. Before the Sorte
   became editable it was left out as immutable, which meant publishing an
   update could rename the public entry without the change ever appearing in

@@ -61,6 +61,7 @@ export function RepublishPublicCropDialog({
   const [proposeError, setProposeError] = useState('');
   const [sourceState, setSourceState] = useState<ContributorSourcesState>(createEmptyContributorSourcesState);
   const [showSourceErrors, setShowSourceErrors] = useState(false);
+  const [previewContributedGroups, setPreviewContributedGroups] = useState<string[] | undefined>(undefined);
   // The picker only mounts once the pre-check asks for it, and MUI then resets
   // the input to the (empty) selection's label — which would wipe the crop-name
   // prefill the search starts from. That one empty reset is skipped.
@@ -72,7 +73,13 @@ export function RepublishPublicCropDialog({
     speciesSearchQuery,
     open && speciesRequired,
   );
-  const sourceGroups = useMemo(() => contributedGroupsForCrop(crop), [crop]);
+  const sourceGroups = useMemo(
+    () => contributedGroupsForCrop(crop, undefined, {
+      publishAsGeneral,
+      backendGroupKeys: previewContributedGroups,
+    }),
+    [crop, previewContributedGroups, publishAsGeneral],
+  );
   const sourceValidation = useMemo(
     () => validateContributorSourcesState(sourceState, sourceGroups, t),
     [sourceGroups, sourceState, t],
@@ -91,6 +98,7 @@ export function RepublishPublicCropDialog({
       setProposeError('');
       setSourceState(createEmptyContributorSourcesState());
       setShowSourceErrors(false);
+      setPreviewContributedGroups(undefined);
     });
     cropAPI.publishPreview(cropId, {
       original_language_code: originalLanguageCode,
@@ -100,6 +108,7 @@ export function RepublishPublicCropDialog({
         if (cancelled) return;
         const speciesNeeded = needsCropSpeciesSelection(response.data);
         skipMountResetRef.current = speciesNeeded;
+        setPreviewContributedGroups(response.data.contributed_provenance_groups);
         setCheckState(speciesNeeded ? 'speciesRequired' : 'ready');
       })
       .catch(() => {
@@ -111,6 +120,25 @@ export function RepublishPublicCropDialog({
       cancelled = true;
     };
   }, [cropId, cropName, open, originalLanguageCode, publishAsGeneral]);
+
+  useEffect(() => {
+    if (!open || !cropId || !speciesRequired || !selectedSpecies?.id) return undefined;
+    let cancelled = false;
+    cropAPI.publishPreview(cropId, {
+      crop_species_id: selectedSpecies.id,
+      original_language_code: originalLanguageCode,
+      ...(publishAsGeneral ? { publish_as_general: true } : {}),
+    })
+      .then((response) => {
+        if (!cancelled) {
+          setPreviewContributedGroups(response.data.contributed_provenance_groups);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [cropId, open, originalLanguageCode, publishAsGeneral, selectedSpecies?.id, speciesRequired]);
 
   const handleSpeciesInputChange = useCallback((value: string, reason?: AutocompleteInputChangeReason) => {
     const isMountReset = skipMountResetRef.current && reason === 'reset' && !value;
@@ -218,7 +246,7 @@ export function RepublishPublicCropDialog({
               />
             </Stack>
           ) : null}
-          {sourceGroups.length > 0 ? (
+          {checkState !== 'checking' && sourceGroups.length > 0 ? (
             <ContributorSourceSection
               value={sourceState}
               onChange={setSourceState}
