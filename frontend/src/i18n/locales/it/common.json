@@ -155,6 +155,8 @@
   },
   "errors": {
     "generic": "Si è verificato un errore imprevisto. Riprova.",
+    "unresolvedSave": "Salvataggio non riuscito. Questo non sarebbe dovuto succedere – siamo stati avvisati automaticamente.",
+    "unresolvedAction": "Azione non riuscita. Questo non sarebbe dovuto succedere – siamo stati avvisati automaticamente.",
     "sessionExpired": "La sessione è scaduta. Accedi di nuovo.",
     "maintenanceSave": "OpenFarmPlanner è in aggiornamento. Tra poco potrai salvare di nuovo.",
     "maintenanceLoad": "OpenFarmPlanner è in aggiornamento. Riprova tra un momento.",

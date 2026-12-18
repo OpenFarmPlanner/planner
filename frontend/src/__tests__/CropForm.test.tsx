@@ -13,6 +13,7 @@ vi.mock('../i18n', async () => {
     'form.cropNameConflict': crops.form.cropNameConflict,
     'suppliers:duplicateName': suppliers.duplicateName,
     'common:errors.generic': 'Please try again.',
+    'common:errors.unresolvedSave': "Saving failed. This shouldn't have happened – we've been notified automatically.",
     'crops:form.seedRateDirectValue': crops.form.seedRateDirectValue,
     'crops:form.seedRateDirectUnit': crops.form.seedRateDirectUnit,
     'crops:form.seedRatePreCultivationValue': crops.form.seedRatePreCultivationValue,
@@ -2180,7 +2181,9 @@ describe('CropForm', () => {
       ));
       await waitFor(() => expect(screen.getByRole('button', { name: 'form.save' })).toBeEnabled());
       fireEvent.click(screen.getByRole('button', { name: 'form.save' }));
-      expect(await screen.findByText('Please try again.')).toBeInTheDocument();
+      expect(await screen.findByText(
+        "Saving failed. This shouldn't have happened – we've been notified automatically.",
+      )).toBeInTheDocument();
       expect(screen.getByLabelText('name-input')).toHaveValue('Unsaved name');
       expect(screen.queryByText(/rotation_break_years|A valid integer/)).not.toBeInTheDocument();
       expect(send).toHaveBeenCalledTimes(1);
@@ -2397,6 +2400,9 @@ describe('CropForm', () => {
         'Pflanzung: Einheit: Wenn eine Menge angegeben wird, muss auch eine Einheit gewählt werden.',
       );
       expect(screen.queryByText('Please try again.')).not.toBeInTheDocument();
+      expect(screen.queryByText(
+        "Saving failed. This shouldn't have happened – we've been notified automatically.",
+      )).not.toBeInTheDocument();
       expect(send).not.toHaveBeenCalled();
 
       fireEvent.change(screen.getByLabelText('seed-rate-pre-cultivation-unit-input'), {

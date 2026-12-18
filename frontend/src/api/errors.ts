@@ -410,6 +410,10 @@ export function extractApiErrorMessage(
   onFields?: (messages: Record<string, string>) => void,
 ): string {
   const fallback = () => translateLabel(t, 'common:errors.generic') ?? fallbackMessage;
+  const unresolvedFallback = () => translateLabel(
+    t,
+    operation === 'api_action' ? 'common:errors.unresolvedAction' : 'common:errors.unresolvedSave',
+  ) ?? fallback();
   if (isExpectedTransportFailure(error)) return fallbackMessage;
   if (!axios.isAxiosError(error)) {
     if (operation !== 'api_action' && (error instanceof InvalidSaveResponse || error instanceof TypeError || error instanceof ReferenceError || error instanceof RangeError)) {
@@ -462,7 +466,7 @@ export function extractApiErrorMessage(
     } else if (status === 400) {
       failed(typeof code === 'string' ? 'unknown_code' : 'unknown_message');
     }
-    return unresolved ? fallback() : fallbackMessage;
+    return unresolved ? unresolvedFallback() : fallbackMessage;
   }
   if (status === 409) return fallbackMessage;
 
@@ -488,7 +492,7 @@ export function extractApiErrorMessage(
     messages.push(label && !token.standalone ? `${label}: ${message}` : message);
     if (field) fieldMessages[field] = [fieldMessages[field], message].filter(Boolean).join(' ');
   });
-  if (unresolved) messages.push(fallback());
+  if (unresolved) messages.push(unresolvedFallback());
   else if (messages.length) onFields?.(fieldMessages);
   return messages.join('\n') || fallback();
 }

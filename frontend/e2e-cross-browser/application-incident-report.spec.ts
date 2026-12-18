@@ -43,5 +43,7 @@ test('a logged-in API incident report is delivered with the site origin only', a
   expect(headers.origin).toBe(origin);
   expect([undefined, `${origin}/`]).toContain(headers.referer);
   expect(headers).not.toHaveProperty('x-project-id');
-  await expect(dialog.getByRole('alert').filter({ hasText: 'Bitte versuche es erneut' })).toBeVisible();
+  await expect(dialog.getByRole('alert').filter({
+    hasText: 'Speichern fehlgeschlagen. Das hätte nicht passieren dürfen – wir wurden automatisch benachrichtigt.',
+  })).toBeVisible();
 });

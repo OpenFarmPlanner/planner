@@ -154,6 +154,8 @@
   },
   "errors": {
     "generic": "Ein unerwarteter Fehler ist aufgetreten. Bitte versuche es erneut.",
+    "unresolvedSave": "Speichern fehlgeschlagen. Das hätte nicht passieren dürfen – wir wurden automatisch benachrichtigt.",
+    "unresolvedAction": "Aktion fehlgeschlagen. Das hätte nicht passieren dürfen – wir wurden automatisch benachrichtigt.",
     "sessionExpired": "Deine Sitzung ist abgelaufen. Melde dich bitte erneut an.",
     "maintenanceSave": "OpenFarmPlanner wird gerade aktualisiert. Du kannst gleich wieder speichern.",
     "maintenanceLoad": "OpenFarmPlanner wird gerade aktualisiert. Versuche es gleich noch einmal.",

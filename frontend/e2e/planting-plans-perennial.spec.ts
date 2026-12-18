@@ -99,6 +99,7 @@ test('shows the localized reason when the table rejects a perennial planting dat
     hasText: 'Räumungsdatum: Gib ein Datum ab dem Pflanztermin ein.',
   })).toBeVisible();
   await expect(page.getByText('Ein unerwarteter Fehler ist aufgetreten')).toHaveCount(0);
+  await expect(page.getByText('Speichern fehlgeschlagen.')).toHaveCount(0);
   expect(incidents).toEqual([]);
 });
 

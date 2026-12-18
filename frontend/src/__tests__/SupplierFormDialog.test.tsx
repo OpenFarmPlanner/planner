@@ -548,7 +548,7 @@ describe('SupplierFormDialog', () => {
       await saveWith(user, { name: 'Reinsaat' });
 
       expect(
-        await screen.findByText('Ein unerwarteter Fehler ist aufgetreten. Bitte versuche es erneut.'),
+        await screen.findByText('Speichern fehlgeschlagen. Das hätte nicht passieren dürfen – wir wurden automatisch benachrichtigt.'),
       ).toBeInTheDocument();
     });
 
@@ -570,7 +570,7 @@ describe('SupplierFormDialog', () => {
       const { onClose } = renderDialog();
 
       await saveWith(user, { name: 'Reinsaat' });
-      await screen.findByText('Ein unerwarteter Fehler ist aufgetreten. Bitte versuche es erneut.');
+      await screen.findByText('Speichern fehlgeschlagen. Das hätte nicht passieren dürfen – wir wurden automatisch benachrichtigt.');
 
       expect(onClose).not.toHaveBeenCalled();
       expect(nameField()).toHaveValue('Reinsaat');

@@ -154,6 +154,8 @@
   },
   "errors": {
     "generic": "An unexpected error occurred. Please try again.",
+    "unresolvedSave": "Saving failed. This shouldn't have happened – we've been notified automatically.",
+    "unresolvedAction": "Action failed. This shouldn't have happened – we've been notified automatically.",
     "sessionExpired": "Your session has expired. Please sign in again.",
     "maintenanceSave": "OpenFarmPlanner is being updated. You will be able to save again shortly.",
     "maintenanceLoad": "OpenFarmPlanner is being updated. Please try again in a moment.",
