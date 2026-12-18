@@ -22,6 +22,12 @@ CHECKS = ('quality', 'security-review-completion', 'backend-tests',
           'Analyze (python)', 'Analyze (javascript-typescript)', 'Full release E2E result')
 # This reviewed CI workflow predates the required PostgreSQL matrix.
 LEGACY_CI_SHA256 = '876ceb8522d49df2bf01a8bf7f787f371bc710353fac5c67ed88436937dca92c'
+# A CI workflow that defines this job (#2768) runs the PostgreSQL migration tests
+# only when relevant and reports one check for them on every PR. A protected
+# hotfix PR (base `hotfix/*`) runs every backend job, and each must have succeeded.
+MIGRATION_GATE_JOB = re.compile(rb'(?m)^  postgres-migration-tests:\s*$')
+MIGRATION_CHECKS = ('postgres-migration-tests',
+                    'backend-postgres-migration-tests (15)', 'backend-postgres-migration-tests (16)')
 GITHUB_ACTIONS_APP = 15368
 # The three main-only smoke journeys are covered by the entire full matrix.
 PR_SMOKE_CHECKS = frozenset(f'e2e (shard {i}/3)' for i in range(1, 4))
@@ -166,6 +172,14 @@ def require_code_review(pr: dict) -> None:
     raise ValueError('The exact hotfix head needs a clean, completed independent code review.')
 
 
+def postgres_check_names(ci_workflow: bytes, ci_digest: str) -> tuple[str, ...]:
+    """The PostgreSQL checks that the hotfix's own CI workflow reports."""
+    if ci_digest == LEGACY_CI_SHA256:
+        return ('backend-postgres-tests',)
+    checks = ('backend-postgres-tests (15)', 'backend-postgres-tests (16)')
+    return (*checks, *MIGRATION_CHECKS) if MIGRATION_GATE_JOB.search(ci_workflow) else checks
+
+
 def validate(plan: dict, *, required_checks: list[dict] | None = None) -> tuple[str, str]:
     fields = {'tag', 'base', 'head', 'patches', 'review_pr'}
     if set(plan) not in (fields, fields | {'pin_release_e2e'}) or type(plan.get('pin_release_e2e', False)) is not bool:
@@ -210,9 +224,8 @@ def validate(plan: dict, *, required_checks: list[dict] | None = None) -> tuple[
     validate_backports(base, backport_head, patches)
     if versions(blob(head, 'backend/config/version.py'), blob(head, 'backend/pyproject.toml')) != tag_match[1]:
         raise ValueError('Hotfix must retain the backend version of the stable production base.')
-    ci_digest = hashlib.sha256(blob(head, '.github/workflows/ci.yml')).hexdigest()
-    postgres_checks = (('backend-postgres-tests',) if ci_digest == LEGACY_CI_SHA256 else
-                       ('backend-postgres-tests (15)', 'backend-postgres-tests (16)'))
+    ci_workflow = blob(head, '.github/workflows/ci.yml')
+    postgres_checks = postgres_check_names(ci_workflow, hashlib.sha256(ci_workflow).hexdigest())
     changed = set(git('diff', '--name-only', '--no-renames', base, head).splitlines())
     supplemental = [*CHECKS, *postgres_checks]
     if any(path.startswith('frontend/') or path == '.github/workflows/frontend-build.yml' for path in changed):

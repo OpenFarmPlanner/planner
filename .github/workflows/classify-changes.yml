@@ -4,6 +4,10 @@ name: Classify changes
 # Markdown, release version numbers), so they can skip heavy jobs. Required
 # checks must still report, so callers skip jobs or steps with `if:`, never with
 # trigger-level `paths:`. An empty or failed result means "run everything".
+# The same classifier also decides which expensive backend jobs a pull request
+# needs (PostgreSQL migration tests; the full Python and PostgreSQL version
+# matrix, #2768). A push is not a pull request: it gets the lean set, because the
+# nightly full matrix and the exact release commit cover everything else.
 # The classifier is taken from the PR's base, never from the PR itself, so a PR
 # cannot change the rule that decides whether its own tests run.
 on:
@@ -12,6 +16,12 @@ on:
       metadata_only:
         description: "'true' only for a pull request whose changes are all metadata"
         value: ${{ jobs.classify.outputs.metadata_only }}
+      migration_tests:
+        description: "'false' only when a pull request needs no PostgreSQL migration tests; anything else (including empty) means they must run"
+        value: ${{ jobs.classify.outputs.migration_tests }}
+      backend_matrix:
+        description: "'false' only when a pull request needs only Python 3.13 and PostgreSQL 15; anything else (including empty) means every version must run"
+        value: ${{ jobs.classify.outputs.backend_matrix }}
 
 permissions:
   contents: read
@@ -23,6 +33,8 @@ jobs:
     timeout-minutes: 5
     outputs:
       metadata_only: ${{ steps.classify.outputs.metadata_only }}
+      migration_tests: ${{ steps.classify.outputs.migration_tests || steps.push.outputs.migration_tests }}
+      backend_matrix: ${{ steps.classify.outputs.backend_matrix || steps.push.outputs.backend_matrix }}
     steps:
       - name: Checkout the PR merge commit and its base
         if: github.event_name == 'pull_request'
@@ -30,6 +42,13 @@ jobs:
         with:
           fetch-depth: 2
           persist-credentials: false
+
+      - name: Push to main runs the lean backend set
+        id: push
+        if: github.event_name != 'pull_request'
+        run: |
+          echo "migration_tests=false" >> "$GITHUB_OUTPUT"
+          echo "backend_matrix=false" >> "$GITHUB_OUTPUT"
 
       - name: Classify changed files with the base's classifier
         id: classify

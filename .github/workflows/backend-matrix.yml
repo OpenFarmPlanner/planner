@@ -1,0 +1,157 @@
+name: Full backend matrix
+
+# The backend checks that pull requests no longer run on every head (#2768):
+# Python 3.12 and 3.14, PostgreSQL 15 and 16, and every data-migration test on
+# PostgreSQL. It runs on `main` every night and on manual dispatch at a selected
+# ref, which is how the exact release commit gets its evidence; scheduled runs
+# are a diagnosis (GitHub may start them late), never production evidence.
+#
+# Deliberately not a job of release-e2e.yml: the production gate pins that
+# workflow by digest and a dispatch for a risky PR must start only the browser
+# suite. Deliberately not a schedule of ci.yml either: that would also run the
+# frontend suites, the quality gate and the review checks every night. The steps
+# mirror ci.yml (see tests/test_backend_ci_gates.py); actions are pinned
+# to commits like release-e2e.yml, whose evidence this workflow complements.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '31 3 * * *'
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    name: Backend tests (Python ${{ matrix.python }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.12', '3.14']
+    steps:
+      - name: Checkout dispatch or scheduled commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Verify checked-out SHA
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          printf 'Testing %s at %s (attempt %s)\n' "$GITHUB_REF" "$GITHUB_SHA" "$GITHUB_RUN_ATTEMPT"
+
+      - name: Setup backend Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: ${{ matrix.python }}
+
+      - name: Install PDM
+        run: python -m pip install --upgrade pip "pdm==2.29.8" "hishel==2.0.0"
+
+      - name: Install gettext
+        run: |
+          python3 -m unittest discover -s tests -p test_install_gettext.py
+          bash scripts/ci/install-gettext.sh
+
+      - name: Install backend dependencies with PDM
+        run: |
+          cd backend
+          pdm use -f --no-version-file "$(command -v python)"
+          pdm lock --check
+          pdm sync -G test
+
+      - name: Run Django deployment security checks
+        env:
+          DEBUG: 'False'
+          DJANGO_ENV: production
+          SECRET_KEY: ci-only-deployment-check-secret-key-not-used-at-runtime
+          ALLOWED_HOSTS: openfarmplanner.example
+          FRONTEND_URL: https://openfarmplanner.example
+          PUBLIC_FRONTEND_URL: https://openfarmplanner.example
+        run: |
+          cd backend
+          pdm run python manage.py check --deploy --fail-level WARNING
+
+      - name: Run backend tests
+        run: |
+          cd backend
+          pdm run compilemessages
+          pdm run test
+
+  postgres:
+    name: Backend PostgreSQL tests (${{ matrix.postgres }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        postgres: [15, 16]
+    services:
+      postgres:
+        image: postgres:${{ matrix.postgres }}
+        env:
+          POSTGRES_USER: farmplanner
+          POSTGRES_PASSWORD: farmplanner
+          POSTGRES_DB: farmplanner_db
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U farmplanner"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Checkout dispatch or scheduled commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Verify checked-out SHA
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          printf 'Testing %s at %s (attempt %s)\n' "$GITHUB_REF" "$GITHUB_SHA" "$GITHUB_RUN_ATTEMPT"
+
+      - name: Setup production Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.13.18'
+
+      - name: Install PDM
+        run: python -m pip install --upgrade pip "pdm==2.29.8" "hishel==2.0.0"
+
+      - name: Install backend dependencies with PDM
+        run: |
+          cd backend
+          pdm use -f --no-version-file "$(command -v python)"
+          pdm lock --check
+          pdm sync -G test
+
+      # Every postgres-marked test: the row-lock regressions and each
+      # test_migrations_*.py (marked by backend/conftest.py).
+      - name: Run PostgreSQL-only and data-migration backend tests
+        env:
+          TEST_DB_ENGINE: postgres
+          DB_HOST: localhost
+          DB_PORT: '5432'
+        run: |
+          cd backend
+          pdm run test -m postgres -v -n auto --no-cov --create-db
+
+  result:
+    name: Full backend matrix result
+    needs: [python, postgres]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require successful backend matrix
+        env:
+          PYTHON_RESULT: ${{ needs.python.result }}
+          POSTGRES_RESULT: ${{ needs.postgres.result }}
+        run: |
+          test "$PYTHON_RESULT" = success
+          test "$POSTGRES_RESULT" = success
+          printf 'Python 3.12 and 3.14 and PostgreSQL 15 and 16 (all data-migration tests) passed for %s at %s (%s, run %s, attempt %s).\n' \
+            "$GITHUB_REPOSITORY" "$GITHUB_SHA" "$GITHUB_EVENT_NAME" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" >> "$GITHUB_STEP_SUMMARY"
