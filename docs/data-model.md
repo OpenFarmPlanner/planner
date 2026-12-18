@@ -91,7 +91,10 @@ erDiagram
   as a keyed HMAC-SHA256 digest (`salted_hmac`), bound to one user, one project,
   one scope (`read`/`write`/`delete`, never `library_direct_edit`), and the
   canonical MCP resource URI. Replaying a single-use authorization code or
-  rotated refresh token revokes the entire grant. See [mcp.md](./mcp.md).
+  rotated refresh token revokes the entire grant. A client's `client_id` is
+  either a generated ID (dynamic registration) or, since migration
+  `0208_mcp_oauth_client_metadata_document` (#2748), the https URL of its
+  client ID metadata document (up to 512 characters). See [mcp.md](./mcp.md).
 - Every API request that touches project-scoped data must send an
   `X-Project-Id` header (token-authenticated requests are the exception —
   their project comes from the token row); `ProjectScopedMixin` (`backend/farm/common/mixins.py`)

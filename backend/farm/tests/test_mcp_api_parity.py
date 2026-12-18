@@ -12,6 +12,7 @@ from typing import Any
 from rest_framework.test import APITestCase
 
 from farm.mcp.registry import (
+    MCP_ADDITIVE_WRITE_TOOLS,
     MCP_EXCLUDED_OPERATIONS,
     MCP_INVENTORY_VERSION,
     MCP_TOOL_SPECS,
@@ -133,6 +134,37 @@ class McpApiParityContractTests(APITestCase):
                     self.assertEqual(spec.required_scope, ProjectApiToken.SCOPE_DELETE)
                 if spec.method == 'get':
                     self.assertTrue(annotations['readOnlyHint'])
+
+    def test_every_write_tool_follows_the_destructive_hint_rule(self) -> None:
+        """A write tool is destructive unless it is a purely additive POST (#2748)."""
+        tool_names = {spec.name for spec in MCP_TOOL_SPECS}
+        self.assertLessEqual(MCP_ADDITIVE_WRITE_TOOLS, tool_names)
+        for spec in MCP_TOOL_SPECS:
+            with self.subTest(tool=spec.name):
+                annotations = spec.annotations()
+                if spec.read_only:
+                    self.assertFalse(annotations['destructiveHint'])
+                    self.assertNotIn(spec.name, MCP_ADDITIVE_WRITE_TOOLS)
+                    continue
+                additive = spec.name in MCP_ADDITIVE_WRITE_TOOLS
+                self.assertIs(annotations['destructiveHint'], not additive)
+                if additive:
+                    self.assertEqual(spec.method, 'post')
+
+    def test_modifying_write_tools_are_marked_destructive(self) -> None:
+        specs = {spec.name: spec for spec in MCP_TOOL_SPECS}
+        for name in (
+            'replace_crop',
+            'update_crop',
+            'delete_crop',
+            'undelete_crop',
+            'apply_crop_import',
+            'update_planting_plan',
+            'sync_crop_with_public_library',
+            'relink_public_crop_species',
+        ):
+            with self.subTest(tool=name):
+                self.assertTrue(specs[name].annotations()['destructiveHint'])
 
     def test_forbidden_session_and_credential_endpoints_are_never_registered(self) -> None:
         forbidden_prefixes = (

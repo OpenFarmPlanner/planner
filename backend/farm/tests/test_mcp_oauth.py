@@ -4,13 +4,21 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import json
+import socket
 from datetime import timedelta
+from unittest import mock
 from urllib.parse import parse_qs, urlencode, urlsplit
 
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from django.utils import timezone
 from rest_framework.test import APIClient, APITestCase
 
+from config.rate_limit_headers import ReportingScopedRateThrottle
+from farm.mcp import client_metadata
+from farm.mcp.oauth import OAuthError
+from farm.mcp.oauth_views import McpOAuthTokenView
 from farm.models import (
     MCP_OAUTH_ACCESS_TOKEN_PREFIX,
     MCP_OAUTH_REFRESH_TOKEN_PREFIX,
@@ -162,6 +170,7 @@ class McpOAuthMetadataTests(McpOAuthTestBase):
             self.assertEqual(response.data['issuer'], 'http://testserver/api/mcp')
             self.assertEqual(response.data['code_challenge_methods_supported'], ['S256'])
             self.assertEqual(response.data['token_endpoint_auth_methods_supported'], ['none'])
+            self.assertIs(response.data['client_id_metadata_document_supported'], True)
             self.assertIn('/api/mcp/oauth/authorize/', response.data['authorization_endpoint'])
             self.assertIn('/api/mcp/oauth/token/', response.data['token_endpoint'])
             self.assertIn('/api/mcp/oauth/register/', response.data['registration_endpoint'])
@@ -580,3 +589,389 @@ class McpOAuthTokenLifecycleAndSecurityTests(McpOAuthTestBase):
             ).status_code,
             401,
         )
+
+
+CLAUDE_CIMD_URL = 'https://claude.ai/oauth/mcp-oauth-client-metadata'
+CLAUDE_CODE_CIMD_URL = 'https://claude.ai/oauth/claude-code-client-metadata'
+CIMD_DOCUMENTS = {
+    # Copies of the documents Claude and Claude Code publish (fetched 2026-12-18).
+    CLAUDE_CIMD_URL: {
+        'client_id': CLAUDE_CIMD_URL,
+        'client_name': 'Claude',
+        'client_uri': 'https://claude.ai',
+        'redirect_uris': ['https://claude.ai/api/mcp/auth_callback'],
+        'grant_types': [
+            'authorization_code',
+            'refresh_token',
+            'urn:ietf:params:oauth:grant-type:jwt-bearer',
+        ],
+        'response_types': ['code'],
+        'token_endpoint_auth_method': 'none',
+    },
+    CLAUDE_CODE_CIMD_URL: {
+        'client_id': CLAUDE_CODE_CIMD_URL,
+        'client_name': 'Claude Code',
+        'client_uri': 'https://claude.ai',
+        'redirect_uris': ['http://localhost/callback', 'http://127.0.0.1/callback'],
+        'grant_types': ['authorization_code', 'refresh_token'],
+        'response_types': ['code'],
+        'application_type': 'native',
+        'token_endpoint_auth_method': 'none',
+    },
+}
+
+
+class McpCimdTestBase(McpOAuthTestBase):
+    """Serves client ID metadata documents from memory instead of the network."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        cache.clear()
+        self.addCleanup(cache.clear)
+        self.documents = {url: dict(doc) for url, doc in CIMD_DOCUMENTS.items()}
+        self.fetched: list[str] = []
+        patcher = mock.patch.object(
+            client_metadata, 'fetch_metadata_document', side_effect=self._fake_fetch,
+        )
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def _fake_fetch(self, parsed) -> tuple[bytes, int]:
+        url = parsed.geturl()
+        self.fetched.append(url)
+        if url not in self.documents:
+            raise OAuthError('invalid_client', 'The client metadata document is unavailable.')
+        return json.dumps(self.documents[url]).encode('utf-8'), 300
+
+    def authorize_params(self, client_id: str, redirect_uri: str, **extra: str) -> dict:
+        _v, challenge = _pkce_pair()
+        return {
+            'client_id': client_id,
+            'redirect_uri': redirect_uri,
+            'response_type': 'code',
+            'code_challenge': challenge,
+            'code_challenge_method': 'S256',
+            'scope': 'read write delete',
+            'state': 'cimd-state',
+            **extra,
+        }
+
+    def approve(self, params: dict, *, user=None, granted_scope: str | None = 'read'):
+        session = APIClient()
+        session.force_authenticate(user=user or self.user)
+        body = {**params, 'decision': 'approve', 'project_id': self.project.id}
+        if granted_scope:
+            body['granted_scope'] = granted_scope
+        return session.post('/api/mcp/oauth/authorize/decision/', body, format='json')
+
+
+class McpClientIdMetadataDocumentTests(McpCimdTestBase):
+    def test_claude_connects_through_its_metadata_document_without_registering(self) -> None:
+        params = self.authorize_params(CLAUDE_CIMD_URL, self.redirect_uri)
+        authorize = self.client.get('/api/mcp/oauth/authorize/', params)
+        self.assertEqual(authorize.status_code, 302)
+
+        session = APIClient()
+        session.force_authenticate(user=self.user)
+        context = session.get('/api/mcp/oauth/authorize/context/', params)
+        self.assertEqual(context.status_code, 200, context.data)
+        self.assertEqual(context.data['client_name'], 'Claude')
+        self.assertEqual(context.data['client_id_host'], 'claude.ai')
+        # Validation alone never stores a client (no writes from GET requests).
+        self.assertFalse(McpOAuthClient.objects.exists())
+
+        decision = self.approve(params)
+        self.assertEqual(decision.status_code, 200, decision.data)
+        code = parse_qs(urlsplit(decision.data['redirect_url']).query)['code'][0]
+        client = McpOAuthClient.objects.get()
+        self.assertEqual(client.client_id, CLAUDE_CIMD_URL)
+        self.assertEqual(client.redirect_uris, [self.redirect_uri])
+        # The document was fetched once and then served from the cache.
+        self.assertEqual(self.fetched, [CLAUDE_CIMD_URL])
+
+        token = self._post_form('/api/mcp/oauth/token/', {
+            'grant_type': 'authorization_code',
+            'client_id': CLAUDE_CIMD_URL,
+            'code': code,
+            'redirect_uri': self.redirect_uri,
+            'code_verifier': 'a' * 64,
+            'resource': self.resource_uri,
+        })
+        self.assertEqual(token.status_code, 200, token.data)
+        self.assertEqual(token.data['scope'], 'read')
+        refreshed = self._post_form('/api/mcp/oauth/token/', {
+            'grant_type': 'refresh_token',
+            'client_id': CLAUDE_CIMD_URL,
+            'refresh_token': token.data['refresh_token'],
+        })
+        self.assertEqual(refreshed.status_code, 200, refreshed.data)
+
+    def test_many_users_share_one_metadata_document_client(self) -> None:
+        for index in range(3):
+            user = User.objects.create_user(
+                username=f'grower-{index}', email=f'grower-{index}@example.com', password='pw',
+            )
+            ProjectMembership.objects.create(user=user, project=self.project, role='member')
+            decision = self.approve(
+                self.authorize_params(CLAUDE_CIMD_URL, self.redirect_uri), user=user,
+            )
+            self.assertEqual(decision.status_code, 200, decision.data)
+        self.assertEqual(McpOAuthClient.objects.count(), 1)
+        self.assertEqual(McpOAuthGrant.objects.count(), 3)
+
+    def test_claude_code_loopback_redirect_matches_on_any_port(self) -> None:
+        for redirect in (
+            'http://localhost:3118/callback',
+            'http://127.0.0.1:53682/callback',
+            'http://localhost/callback',
+        ):
+            with self.subTest(redirect=redirect):
+                response = self.client.get(
+                    '/api/mcp/oauth/authorize/',
+                    self.authorize_params(CLAUDE_CODE_CIMD_URL, redirect),
+                )
+                self.assertEqual(response.status_code, 302)
+        for redirect in (
+            'http://localhost:3118/other',
+            'http://localhost:3118/callback?x=1',
+            'http://[::1]:3118/callback',
+            'https://localhost:3118/callback',
+            'http://evil.example:3118/callback',
+        ):
+            with self.subTest(redirect=redirect):
+                response = self.client.get(
+                    '/api/mcp/oauth/authorize/',
+                    self.authorize_params(CLAUDE_CODE_CIMD_URL, redirect),
+                )
+                self.assertEqual(response.status_code, 400)
+                self.assertEqual(response.data['error'], 'invalid_redirect_uri')
+
+    def test_claude_code_completes_the_token_exchange_on_its_port(self) -> None:
+        redirect = 'http://127.0.0.1:49152/callback'
+        decision = self.approve(self.authorize_params(CLAUDE_CODE_CIMD_URL, redirect))
+        self.assertEqual(decision.status_code, 200, decision.data)
+        self.assertTrue(decision.data['redirect_url'].startswith(f'{redirect}?code='))
+        code = parse_qs(urlsplit(decision.data['redirect_url']).query)['code'][0]
+        token = self._post_form('/api/mcp/oauth/token/', {
+            'grant_type': 'authorization_code',
+            'client_id': CLAUDE_CODE_CIMD_URL,
+            'code': code,
+            'redirect_uri': redirect,
+            'code_verifier': 'a' * 64,
+        })
+        self.assertEqual(token.status_code, 200, token.data)
+
+    def test_registered_loopback_redirect_matches_on_any_port(self) -> None:
+        client_id = self.register_client(
+            redirect_uris=['http://127.0.0.1:6274/oauth/callback'],
+        ).data['client_id']
+        response = self.client.get(
+            '/api/mcp/oauth/authorize/',
+            self.authorize_params(client_id, 'http://127.0.0.1:50123/oauth/callback'),
+        )
+        self.assertEqual(response.status_code, 302)
+        https_port = self.client.get(
+            '/api/mcp/oauth/authorize/',
+            self.authorize_params(self.register_client().data['client_id'],
+                                  'https://claude.ai:8443/api/mcp/auth_callback'),
+        )
+        self.assertEqual(https_port.status_code, 400)
+
+    def test_documents_that_do_not_identify_a_public_client_are_refused(self) -> None:
+        url = 'https://client.example/oauth/metadata'
+        base = {
+            'client_id': url,
+            'client_name': 'Example',
+            'redirect_uris': ['https://client.example/callback'],
+        }
+        invalid_documents = {
+            'other client_id': {**base, 'client_id': 'https://client.example/other'},
+            'client secret': {**base, 'client_secret': 'secret'},
+            'confidential': {**base, 'token_endpoint_auth_method': 'client_secret_basic'},
+            'redirect elsewhere': {**base, 'redirect_uris': ['https://evil.example/callback']},
+            'plain http redirect': {**base, 'redirect_uris': ['http://client.example/callback']},
+            'no redirect': {**base, 'redirect_uris': []},
+            'no code grant': {**base, 'grant_types': ['refresh_token']},
+        }
+        for label, document in invalid_documents.items():
+            with self.subTest(label=label):
+                cache.clear()
+                self.documents[url] = document
+                response = self.client.get(
+                    '/api/mcp/oauth/authorize/',
+                    self.authorize_params(url, 'https://client.example/callback'),
+                )
+                self.assertEqual(response.status_code, 400)
+                self.assertEqual(response.data['error'], 'invalid_client')
+        self.assertFalse(McpOAuthClient.objects.exists())
+
+    def test_unsafe_client_id_urls_are_refused_before_any_fetch(self) -> None:
+        for client_id in (
+            'https://127.0.0.1/oauth/metadata',
+            'https://[::1]/oauth/metadata',
+            'https://localhost/oauth/metadata',
+            'https://client.example:8443/oauth/metadata',
+            'https://client.example/',
+            'https://client.example/a/../metadata',
+            'https://user@client.example/metadata',
+            'https://client.example/metadata#fragment',
+        ):
+            with self.subTest(client_id=client_id):
+                response = self.client.get(
+                    '/api/mcp/oauth/authorize/',
+                    self.authorize_params(client_id, 'https://client.example/callback'),
+                )
+                self.assertEqual(response.status_code, 400)
+                self.assertEqual(response.data['error'], 'invalid_client')
+        self.assertEqual(self.fetched, [])
+
+    def test_a_deactivated_metadata_document_client_is_refused(self) -> None:
+        McpOAuthClient.objects.create(
+            client_id=CLAUDE_CIMD_URL,
+            client_name='Claude',
+            redirect_uris=[self.redirect_uri],
+            is_active=False,
+        )
+        response = self.client.get(
+            '/api/mcp/oauth/authorize/',
+            self.authorize_params(CLAUDE_CIMD_URL, self.redirect_uri),
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.data['error'], 'invalid_client')
+        self.assertEqual(self.fetched, [])
+
+    def test_fetches_that_miss_the_cache_are_limited_per_address(self) -> None:
+        with mock.patch.object(
+            client_metadata.ClientMetadataFetchThrottle, 'rate', '2/hour', create=True,
+        ):
+            statuses = []
+            for index in range(3):
+                url = f'https://client{index}.example/oauth/metadata'
+                self.documents[url] = {
+                    'client_id': url,
+                    'redirect_uris': [f'https://client{index}.example/callback'],
+                }
+                statuses.append(self.client.get(
+                    '/api/mcp/oauth/authorize/',
+                    self.authorize_params(url, f'https://client{index}.example/callback'),
+                ).status_code)
+            # A cached document is still served after the budget is spent.
+            cached = self.client.get(
+                '/api/mcp/oauth/authorize/',
+                self.authorize_params(
+                    'https://client0.example/oauth/metadata', 'https://client0.example/callback',
+                ),
+            )
+        self.assertEqual(statuses, [302, 302, 429])
+        self.assertEqual(cached.status_code, 302)
+
+    def test_consent_without_an_explicit_choice_grants_read_only(self) -> None:
+        decision = self.approve(
+            self.authorize_params(CLAUDE_CIMD_URL, self.redirect_uri), granted_scope=None,
+        )
+        self.assertEqual(decision.status_code, 200, decision.data)
+        self.assertEqual(McpOAuthGrant.objects.get().scope, ProjectApiToken.SCOPE_READ)
+
+
+class _FakeResponse:
+    def __init__(self, *, status=200, headers=None, body=b'{}') -> None:
+        self.status = status
+        self.headers = {'Content-Type': 'application/json', **(headers or {})}
+        self._body = body
+
+    def read(self, amount: int) -> bytes:
+        chunk, self._body = self._body[:amount], self._body[amount:]
+        return chunk
+
+    def release_conn(self) -> None:
+        pass
+
+
+class McpClientMetadataFetchTests(APITestCase):
+    """The outbound fetch: public addresses only, pinned connection, no redirects, limits."""
+
+    url = 'https://client.example/oauth/metadata'
+
+    def _fetch(self, *, addresses: list[str], response: _FakeResponse | None = None):
+        infos = [
+            (socket.AF_INET6 if ':' in address else socket.AF_INET, socket.SOCK_STREAM, 6, '',
+             (address, 443))
+            for address in addresses
+        ]
+        pool = mock.MagicMock()
+        pool.urlopen.return_value = response or _FakeResponse()
+        with mock.patch.object(client_metadata.socket, 'getaddrinfo', return_value=infos), \
+                mock.patch.object(
+                    client_metadata.urllib3, 'HTTPSConnectionPool', return_value=pool,
+                ) as pool_class:
+            parsed = client_metadata.validate_client_id_url(self.url)
+            result = client_metadata.fetch_metadata_document(parsed)
+        return result, pool_class, pool
+
+    def test_connects_to_the_checked_address_with_the_original_host_name(self) -> None:
+        (body, seconds), pool_class, pool = self._fetch(
+            addresses=['93.184.215.14'],
+            response=_FakeResponse(headers={'Cache-Control': 'public, max-age=600'}),
+        )
+        self.assertEqual(body, b'{}')
+        self.assertEqual(seconds, 600)
+        kwargs = pool_class.call_args.kwargs
+        self.assertEqual(kwargs['host'], '93.184.215.14')
+        self.assertEqual(kwargs['server_hostname'], 'client.example')
+        self.assertEqual(kwargs['assert_hostname'], 'client.example')
+        self.assertEqual(kwargs['cert_reqs'], 'CERT_REQUIRED')
+        call = pool.urlopen.call_args
+        self.assertEqual(call.args[:2], ('GET', '/oauth/metadata'))
+        self.assertFalse(call.kwargs['redirect'])
+        self.assertEqual(call.kwargs['headers']['Host'], 'client.example')
+
+    def test_private_and_special_addresses_are_never_contacted(self) -> None:
+        for addresses in (
+            ['127.0.0.1'],
+            ['10.0.0.7'],
+            ['192.168.1.20'],
+            ['169.254.169.254'],
+            ['100.64.0.1'],
+            ['::1'],
+            ['fd00::1'],
+            ['::ffff:127.0.0.1'],
+            ['93.184.215.14', '10.0.0.7'],
+        ):
+            with self.subTest(addresses=addresses):
+                with self.assertRaises(OAuthError) as raised:
+                    self._fetch(addresses=addresses)
+                self.assertEqual(raised.exception.error, 'invalid_client')
+
+    def test_redirects_errors_wrong_types_and_large_documents_are_refused(self) -> None:
+        for response in (
+            _FakeResponse(status=302, headers={'Location': 'https://10.0.0.7/metadata'}),
+            _FakeResponse(status=404),
+            _FakeResponse(headers={'Content-Type': 'text/html'}),
+            _FakeResponse(headers={'Content-Length': '999999'}),
+            _FakeResponse(body=b' ' * (client_metadata.MAX_DOCUMENT_BYTES + 1)),
+        ):
+            with self.subTest(status=response.status, headers=response.headers):
+                with self.assertRaises(OAuthError):
+                    self._fetch(addresses=['93.184.215.14'], response=response)
+
+    def test_cache_lifetime_is_bounded(self) -> None:
+        self.assertEqual(client_metadata._cache_seconds('max-age=0'), 300)
+        self.assertEqual(client_metadata._cache_seconds(''), 3600)
+        self.assertEqual(client_metadata._cache_seconds('max-age=9999999'), 86400)
+
+
+class McpOAuthTokenRateLimitTests(McpOAuthTestBase):
+    def test_token_endpoint_accepts_a_burst_from_one_shared_address(self) -> None:
+        cache.clear()
+        self.addCleanup(cache.clear)
+        with mock.patch.object(
+            McpOAuthTokenView, 'throttle_classes', [ReportingScopedRateThrottle],
+        ):
+            statuses = {
+                self._post_form(
+                    '/api/mcp/oauth/token/',
+                    {'grant_type': 'refresh_token', 'client_id': 'x', 'refresh_token': 'y'},
+                ).status_code
+                for _ in range(120)
+            }
+        self.assertEqual(statuses, {400})

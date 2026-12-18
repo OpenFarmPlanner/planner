@@ -44,6 +44,7 @@ function makeAuthContext(
   return {
     client_id: 'ofp_mcp_cli_test',
     client_name: 'Claude',
+    client_id_host: '',
     client_uri: 'https://claude.ai',
     redirect_uri: 'https://claude.ai/api/mcp/auth_callback',
     redirect_host: 'claude.ai',
@@ -83,6 +84,10 @@ describe('AccountSettingsMcpConnectionsCard', () => {
     expect(await screen.findByText('Claude')).toBeInTheDocument();
     expect(screen.getByText('Sonnenhof')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Widerrufene Verbindungen anzeigen \(1\)/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Anleitung im Handbuch' })).toHaveAttribute(
+      'href',
+      '/handbuch/ki-assistenten',
+    );
 
     await userEvent.click(screen.getByRole('button', { name: 'Widerrufen' }));
 
@@ -95,6 +100,62 @@ describe('McpOAuthAuthorizePage', () => {
   beforeEach(() => {
     getAuthorizeContextMock.mockReset();
     submitAuthorizeDecisionMock.mockReset();
+  });
+
+  function renderAuthorizePage() {
+    render(
+      <MemoryRouter
+        initialEntries={[
+          '/app/mcp/authorize?client_id=ofp_mcp_cli_test&response_type=code&code_challenge=abc&code_challenge_method=S256&scope=read%20write%20delete&state=state-xyz',
+        ]}
+      >
+        <Routes>
+          <Route path="/app/mcp/authorize" element={<McpOAuthAuthorizePage />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+  }
+
+  it('preselects read access even when the client requests every scope', async () => {
+    getAuthorizeContextMock.mockResolvedValueOnce({
+      data: makeAuthContext({
+        requested_scope: 'delete',
+        allowed_scopes: ['read', 'write', 'delete'],
+      }),
+    });
+    submitAuthorizeDecisionMock.mockResolvedValue({
+      data: { redirect_url: 'https://claude.ai/api/mcp/auth_callback?code=abc' },
+    });
+    vi.stubGlobal('location', { ...window.location, assign: vi.fn() });
+
+    renderAuthorizePage();
+
+    expect(await screen.findByRole('combobox', { name: 'Berechtigungen' })).toHaveTextContent('Lesen');
+    await userEvent.click(screen.getByRole('button', { name: 'Zugriff erlauben' }));
+    await waitFor(() =>
+      expect(submitAuthorizeDecisionMock).toHaveBeenCalledWith(
+        expect.objectContaining({ decision: 'approve', granted_scope: 'read' }),
+      ),
+    );
+    vi.unstubAllGlobals();
+  });
+
+  it('names the verified host of a metadata-document client and its loopback redirect', async () => {
+    getAuthorizeContextMock.mockResolvedValueOnce({
+      data: makeAuthContext({
+        client_id: 'https://claude.ai/oauth/claude-code-client-metadata',
+        client_name: 'Claude Code',
+        client_id_host: 'claude.ai',
+        redirect_uri: 'http://localhost:3118/callback',
+        redirect_host: 'localhost:3118',
+      }),
+    });
+
+    renderAuthorizePage();
+
+    expect(await screen.findByText(/Claude Code \(claude\.ai\)/)).toHaveTextContent(
+      'Die Anmeldung kehrt danach zu localhost:3118 auf diesem Gerät zurück.',
+    );
   });
 
   it('renders client info, data transfer notice, and submits approval with selected project', async () => {
@@ -119,7 +180,10 @@ describe('McpOAuthAuthorizePage', () => {
 
     expect(await screen.findByText(/Claude \(claude\.ai\)/)).toBeInTheDocument();
     expect(screen.getByText(/externen KI-Client übertragen/i)).toBeInTheDocument();
+    expect(screen.queryByText(/auf diesem Gerät/)).not.toBeInTheDocument();
 
+    await userEvent.click(screen.getByRole('combobox', { name: 'Berechtigungen' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Lesen und schreiben' }));
     await userEvent.click(screen.getByRole('button', { name: 'Zugriff erlauben' }));
 
     await waitFor(() =>

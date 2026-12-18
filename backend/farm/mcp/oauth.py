@@ -136,6 +136,7 @@ def authorization_server_metadata(request) -> dict[str, Any]:
         'token_endpoint_auth_methods_supported': ['none'],
         'revocation_endpoint_auth_methods_supported': ['none'],
         'code_challenge_methods_supported': ['S256'],
+        'client_id_metadata_document_supported': True,
         'scopes_supported': list(SUPPORTED_SCOPES),
         'service_documentation': f'{origin_from_request(request)}{api_path_prefix()}/docs/',
     }
@@ -199,6 +200,36 @@ def validate_redirect_uri(uri: Any) -> str:
         'invalid_redirect_uri',
         'Redirect URIs must use https or a loopback http origin.',
     )
+
+
+def _loopback_redirect_key(uri: str) -> tuple[str, str, str] | None:
+    """Return the port-free identity of a loopback http redirect URI, else None."""
+    try:
+        parsed = urlsplit(uri)
+        _port = parsed.port
+    except ValueError:
+        return None
+    host = (parsed.hostname or '').lower()
+    if parsed.scheme.lower() != 'http' or host not in LOOPBACK_HOSTS:
+        return None
+    return host, parsed.path, parsed.query
+
+
+def redirect_uri_is_registered(uri: str, registered_uris: Any) -> bool:
+    """Match ``uri`` exactly, or a loopback URI on any port (RFC 8252 section 7.3).
+
+    Native clients such as Claude Code listen on an ephemeral port, so a loopback
+    redirect matches when only the port differs. ``localhost`` is accepted the same
+    way because Claude Code registers it next to ``127.0.0.1``.
+    """
+    if not isinstance(registered_uris, list | tuple):
+        return False
+    if uri in registered_uris:
+        return True
+    requested = _loopback_redirect_key(uri)
+    if requested is None:
+        return False
+    return any(_loopback_redirect_key(item) == requested for item in registered_uris)
 
 
 def validate_client_uri(uri: Any) -> str:
@@ -295,15 +326,51 @@ def register_oauth_client(payload: Any) -> McpOAuthClient:
     )
 
 
+def _metadata_document_client(client_id: str, request) -> McpOAuthClient:
+    """Return the client of a metadata document URL, unsaved until the user approves."""
+    # Imported here: client_metadata builds on the validators of this module.
+    from .client_metadata import resolve_client_metadata
+
+    stored = McpOAuthClient.objects.filter(client_id=client_id).first()
+    if stored is not None and not stored.is_active:
+        raise OAuthError('invalid_client', 'Unknown or inactive OAuth client.')
+    metadata = resolve_client_metadata(client_id, request=request)
+    client = stored or McpOAuthClient(client_id=client_id, token_endpoint_auth_method='none')
+    client.client_name = metadata.client_name
+    client.client_uri = metadata.client_uri
+    client.redirect_uris = list(metadata.redirect_uris)
+    return client
+
+
+def _authorize_client(client_id: str, request) -> McpOAuthClient:
+    from .client_metadata import is_metadata_document_client_id
+
+    if is_metadata_document_client_id(client_id):
+        return _metadata_document_client(client_id, request)
+    client = McpOAuthClient.objects.filter(client_id=client_id, is_active=True).first()
+    if client is None:
+        raise OAuthError('invalid_client', 'Unknown or inactive OAuth client.')
+    return client
+
+
+def _require_registered_redirect(client: McpOAuthClient, redirect_uri: str) -> None:
+    error = OAuthError('invalid_redirect_uri', 'Redirect URI is not registered for this client.')
+    if not redirect_uri:
+        raise error
+    try:
+        validate_redirect_uri(redirect_uri)
+    except OAuthError as exc:
+        raise error from exc
+    if not redirect_uri_is_registered(redirect_uri, client.redirect_uris):
+        raise error
+
+
 def validate_authorize_params(params: dict[str, str], request) -> ValidatedAuthorizeRequest:
     """Validate OAuth 2.1 authorization request parameters before any redirect."""
     client_id = (params.get('client_id') or '').strip()
     redirect_uri = (params.get('redirect_uri') or '').strip()
-    client = McpOAuthClient.objects.filter(client_id=client_id, is_active=True).first()
-    if client is None:
-        raise OAuthError('invalid_client', 'Unknown or inactive OAuth client.')
-    if not redirect_uri or not client.allows_redirect_uri(redirect_uri):
-        raise OAuthError('invalid_redirect_uri', 'Redirect URI is not registered for this client.')
+    client = _authorize_client(client_id, request)
+    _require_registered_redirect(client, redirect_uri)
     if (params.get('response_type') or '').strip() != 'code':
         raise OAuthError('unsupported_response_type', 'Only response_type=code is supported.')
     code_challenge = (params.get('code_challenge') or '').strip()
@@ -352,6 +419,24 @@ def _require_active_project_membership(user, project_id: int) -> Project:
     return membership.project
 
 
+def _persist_client(client: McpOAuthClient) -> McpOAuthClient:
+    """Store or refresh a metadata-document client once a user approves it."""
+    if not client.uses_metadata_document:
+        return client
+    stored, _created = McpOAuthClient.objects.update_or_create(
+        client_id=client.client_id,
+        defaults={
+            'client_name': client.client_name,
+            'client_uri': client.client_uri,
+            'redirect_uris': client.redirect_uris,
+            'token_endpoint_auth_method': 'none',
+        },
+    )
+    if not stored.is_active:
+        raise OAuthError('invalid_client', 'Unknown or inactive OAuth client.')
+    return stored
+
+
 def issue_authorization_code(
     *,
     validated: ValidatedAuthorizeRequest,
@@ -364,8 +449,9 @@ def issue_authorization_code(
         raise OAuthError('invalid_scope', 'Selected scope exceeds the requested scope.')
     project = _require_active_project_membership(user, project_id)
     with transaction.atomic():
+        client = _persist_client(validated.client)
         grant = McpOAuthGrant.objects.create(
-            client=validated.client,
+            client=client,
             user=user,
             project=project,
             scope=granted_scope,

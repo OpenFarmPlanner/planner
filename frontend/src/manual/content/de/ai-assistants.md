@@ -1,0 +1,59 @@
+Mit einem KI-Assistenten wie Claude oder ChatGPT arbeitest du in normaler Sprache mit deinem Projekt: Du fragst nach Kulturen und Anbauplänen, lässt dir Beete vorschlagen oder geplante Anbaupläne anlegen. Der Assistent verbindet sich über das Model Context Protocol (MCP), einen offenen Standard für solche Verbindungen. OpenFarmPlanner betreibt dabei kein eigenes KI-Modell; das Modell gehört zum Assistenten, den du verbindest.
+
+## Was ein Assistent kann
+
+- **Lesen:** Kulturen, Kulturbibliothek, Standorte, Parzellen, Beete, Saisonen, Anbaupläne, Aufgaben, Lieferanten und Saatgut deines Projekts abrufen und durchsuchen.
+- **Prüfen:** passende Beete mit freier Fläche vorschlagen sowie Fruchtfolge und Zeitfenster prüfen.
+- **Ändern:** je nach Berechtigung Kulturen anlegen und bearbeiten, Einträge aus der Kulturbibliothek übernehmen sowie geplante Anbaupläne anlegen und ändern.
+
+Eine Verbindung gilt immer für genau ein Projekt. Mitglieder, Einladungen, Kontoeinstellungen und die Projektverwaltung bleiben für Assistenten gesperrt.
+
+## Verbinden
+
+Die Adresse des Servers steht unter **Kontoeinstellungen → API-Zugriff** bei **MCP-Server-URL**, zum Beispiel `https://openfarmplanner.org/api/mcp`.
+
+1. Füge in deinem Assistenten einen eigenen Connector mit dieser Adresse hinzu. In Claude Code genügt dieser Befehl:
+
+   ```
+   claude mcp add --transport http openfarmplanner https://openfarmplanner.org/api/mcp
+   ```
+
+2. Der Assistent öffnet die Anmeldung von OpenFarmPlanner. Melde dich an, falls du es noch nicht bist.
+3. Wähle das **Projekt** und die **Berechtigungen**. Vorausgewählt ist **Lesen**.
+4. Bestätige mit **Zugriff erlauben**. Mit **Ablehnen** brichst du ab; dann werden keine Daten übertragen.
+
+Programme ohne diese Anmeldung können stattdessen ein API-Token verwenden, das du auf derselben Seite erstellst.
+
+## Berechtigungen
+
+| Berechtigung | Was der Assistent darf |
+| --- | --- |
+| **Lesen** | Die Daten des Projekts lesen und Prüfungen ausführen. Er kann nichts ändern. |
+| **Lesen und schreiben** | Zusätzlich Kulturen anlegen und bearbeiten, Einträge aus der Kulturbibliothek übernehmen, Kulturen importieren sowie geplante Anbaupläne anlegen und ändern. |
+| **Lesen, schreiben und löschen** | Zusätzlich Kulturen löschen und wiederherstellen. |
+
+Wähle die kleinste Berechtigung, die für deine Fragen reicht. Für eine andere Berechtigung widerrufst du die Verbindung und verbindest den Assistenten neu.
+
+### Anbaupläne
+
+Mit **Lesen und schreiben** kann ein verbundener Assistent geplante Anbaupläne in bestehenden Saisonen anlegen, höchstens 50 auf einmal. Vorher sieht er dieselben Prüfungen wie du beim Planen: passende Beete mit freier Fläche, Fruchtfolge und Zeitfenster. Ist ein Beet zu voll, wird nichts angelegt; Hinweise zu Fruchtfolge oder Zeitfenster blockieren nicht. Bei geplanten Anbauplänen kann er Beet, Pflanzdatum, geplante Erntedaten, Anbauart, Fläche und Notizen ändern, wenn der Anbauplan seit dem Lesen unverändert ist; die Beetfläche wird dabei immer geprüft. Anbaupläne mit erfassten Arbeiten, Einzelpflanzen oder gezeichneter Fläche änderst du selbst. Saisonen, Ist-Daten und Historie legt ein Assistent nicht an, und Anbaupläne löscht er nicht. Jeder Aufruf erscheint im **Versionsverlauf** als ein Eintrag mit deinem Namen und der Verbindung (z. B. „Von Martin über Claude“) und lässt sich dort in einem Schritt rückgängig machen.
+
+## Verbindung trennen
+
+Unter **Kontoeinstellungen → API-Zugriff** siehst du bei **MCP-Verbindungen (OAuth)** jede Verbindung mit Projekt und Berechtigung. **Widerrufen** beendet eine Verbindung sofort; der Assistent kann danach nicht mehr auf das Projekt zugreifen. Wirst du aus einem Projekt entfernt, enden deine Verbindungen zu diesem Projekt automatisch.
+
+## Datenschutz
+
+Daten des gewählten Projekts werden im Umfang der freigegebenen Berechtigung an den verbundenen Assistenten und seinen Anbieter übertragen. Die E-Mail-Adressen anderer Projektmitglieder gehören nicht dazu: Mitglieder erscheinen dort nur mit ihrem Namen. Der Anbieter verarbeitet die Daten nach seinen eigenen Datenschutzbestimmungen; Einzelheiten stehen in unserer Datenschutzerklärung.
+
+## Beispielfragen
+
+- „Welche Kulturen stehen in der Saison 2027 auf welchen Beeten?“
+- „Welche Beete haben im Mai noch Platz für 200 Salatpflanzen?“
+- „Prüfe die Fruchtfolge, wenn ich Kartoffeln auf Beet 3 setze.“
+- „Gibt es Rote Bete in der Kulturbibliothek? Übernimm sie in mein Projekt.“
+- „Lege in der Saison 2027 drei Sätze Radieschen im Abstand von zwei Wochen an.“
+
+## Technische Details
+
+Endpunkte, Anmeldung und alle Werkzeuge beschreibt die [technische MCP-Dokumentation](https://github.com/OpenFarmPlanner/planner/blob/main/docs/mcp.md).

@@ -24,6 +24,7 @@ export const MANUAL_CHAPTER_IDS = [
   'harvest-and-yield',
   'purchasing',
   'import-and-export',
+  'ai-assistants',
   'shortcuts-and-gestures',
   'faq',
 ] as const;
@@ -104,6 +105,10 @@ const CHAPTER_SLUGS: Readonly<Record<Exclude<ManualChapterId, 'overview'>, Reado
   'import-and-export': {
     de: 'import-und-export', en: 'import-and-export', fr: 'import-et-export', es: 'importacion-y-exportacion',
     it: 'importazione-ed-esportazione', pt: 'importacao-e-exportacao', nl: 'import-en-export',
+  },
+  'ai-assistants': {
+    de: 'ki-assistenten', en: 'ai-assistants', fr: 'assistants-ia', es: 'asistentes-de-ia',
+    it: 'assistenti-ia', pt: 'assistentes-de-ia', nl: 'ai-assistenten',
   },
   'shortcuts-and-gestures': {
     de: 'tastenkuerzel-und-gesten', en: 'shortcuts-and-gestures', fr: 'raccourcis-et-gestes', es: 'atajos-y-gestos',

@@ -41,11 +41,22 @@ def hash_mcp_token(raw_token: str) -> str:
 class McpOAuthClient(TimestampedModel):
     """Public OAuth 2.1 client registered for remote MCP connections."""
 
-    client_id = models.CharField(max_length=64, unique=True, db_index=True)
+    client_id = models.CharField(
+        max_length=512,
+        unique=True,
+        db_index=True,
+        help_text=(
+            'Generated ID of a dynamically registered client, or the https URL of the '
+            'client ID metadata document of a client identified that way (#2748).'
+        ),
+    )
     client_name = models.CharField(max_length=120)
     redirect_uris = models.JSONField(
         default=list,
-        help_text='Exact registered OAuth redirect URIs (HTTPS or loopback HTTP only).',
+        help_text=(
+            'Registered OAuth redirect URIs (HTTPS or loopback HTTP only); a loopback '
+            'redirect matches on any port (RFC 8252).'
+        ),
     )
     client_uri = models.URLField(max_length=512, blank=True)
     token_endpoint_auth_method = models.CharField(max_length=32, default='none')
@@ -62,9 +73,10 @@ class McpOAuthClient(TimestampedModel):
         """Return a fresh prefixed OAuth client identifier."""
         return f'{MCP_OAUTH_CLIENT_ID_PREFIX}{secrets.token_urlsafe(18)}'
 
-    def allows_redirect_uri(self, uri: str) -> bool:
-        """Return True only when ``uri`` matches a registered redirect URI verbatim."""
-        return isinstance(self.redirect_uris, list) and uri in self.redirect_uris
+    @property
+    def uses_metadata_document(self) -> bool:
+        """Return True when the client ID is the URL of a client ID metadata document."""
+        return self.client_id.startswith('https://')
 
 
 class McpOAuthGrant(TimestampedModel):
