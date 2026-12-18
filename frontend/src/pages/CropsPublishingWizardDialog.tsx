@@ -769,9 +769,16 @@ export function CropsPublishingWizardDialog({
 
   const { selection: syncSelection } = syncPreview;
   const syncPreviewLoaded = syncPreview.preview !== null;
+  const previewContributedGroups = (
+    validationResult?.contributed_provenance_groups
+    ?? currentParentContext?.preview?.contributed_provenance_groups
+  );
   const publishSourceGroups = useMemo(
-    () => contributedGroupsForCrop(crop, parsedInlineFields.updates, { publishAsGeneral: isCropLevelPublish }),
-    [crop, isCropLevelPublish, parsedInlineFields.updates],
+    () => contributedGroupsForCrop(crop, parsedInlineFields.updates, {
+      publishAsGeneral: isCropLevelPublish,
+      backendGroupKeys: previewContributedGroups,
+    }),
+    [crop, isCropLevelPublish, parsedInlineFields.updates, previewContributedGroups],
   );
   const syncSourceGroups = useMemo(
     () => contributedGroupsForFields(syncSelection.pushFields),
@@ -922,7 +929,11 @@ export function CropsPublishingWizardDialog({
         } : {}),
       };
     }
-    const proposedProvenance = buildContributorProposedProvenance(sourceState, publishSourceGroups);
+    const finalPublishSourceGroups = contributedGroupsForCrop(crop, parsedInlineFields.updates, {
+      publishAsGeneral: isCropLevelPublish,
+      backendGroupKeys: previewResult.contributed_provenance_groups ?? previewContributedGroups,
+    });
+    const proposedProvenance = buildContributorProposedProvenance(sourceState, finalPublishSourceGroups);
     await onPublish({
       acceptedPublicLibraryTerms: !termsAlreadyAccepted && acceptedLicense,
       cropSpeciesId,

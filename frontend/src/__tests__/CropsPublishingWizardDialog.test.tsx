@@ -1933,5 +1933,106 @@ describe('CropsPublishingWizardDialog', () => {
         harvest_duration_days: { sources: [{ kind: 'seed_supplier', title: '', url: '' }], scope: '' },
       });
     });
+
+    it('offers only backend-contributed groups for a variety and limits the main source to them (#2706)', async () => {
+      const varietyCrop: Crop = {
+        ...GENERAL_CROP,
+        id: 21,
+        variety: 'San Marzano',
+        seed_type: 'open_pollinated',
+        notes: 'Aromatisch',
+        growth_duration_days: undefined,
+        harvest_duration_days: undefined,
+        crop_family: '',
+        effective_values: {
+          crop_family: 'Solanaceae',
+          growth_duration_days: 75,
+          harvest_duration_days: 30,
+        },
+      };
+      publishPreviewMock.mockResolvedValue({
+        data: {
+          crop_species: { id: 1, name: 'Bohne' },
+          original_language_code: 'de',
+          available_language_codes: ['de'],
+          missing_required_fields: [],
+          duplicates: [],
+          can_publish: true,
+          blocking_reasons: [],
+          general_crop_notice: null,
+          contributed_provenance_groups: ['seed_type', 'notes'],
+        },
+      });
+      const onPublish = vi.fn().mockResolvedValue(true);
+      renderWizard(varietyCrop, { onPublish });
+      const user = await expandSources();
+
+      await user.click(screen.getByRole('button', { name: 'Eigene Erfahrung' }));
+      await user.click(screen.getByRole('button', { name: 'Quelle für bestimmte Werte hinzufügen' }));
+
+      const groupChips = within(screen.getByRole('group', { name: 'Gilt für' })).getAllByRole('button');
+      expect(groupChips.map((chip) => chip.textContent)).toEqual(['Saatguttyp', 'Notizen']);
+
+      await user.click(screen.getByRole('button', { name: 'Quelle für bestimmte Werte entfernen' }));
+      await user.click(await findEnabledPublishButton());
+
+      await waitFor(() => expect(onPublish).toHaveBeenCalled());
+      expect(onPublish.mock.calls[0][0].proposedProvenance).toEqual({
+        seed_type: { sources: [{ kind: 'community', title: '', url: '' }], scope: '' },
+        notes: { sources: [{ kind: 'community', title: '', url: '' }], scope: '' },
+      });
+    });
+
+    it('includes an inline required field value in Applies to and the main source (#2706)', async () => {
+      const incompleteVariety: Crop = {
+        ...GENERAL_CROP,
+        id: 22,
+        variety: 'Frühsorte',
+        growth_duration_days: undefined,
+        harvest_duration_days: undefined,
+        notes: 'Frühe Reife',
+        effective_values: { crop_family: 'Fabaceae' },
+      };
+      publishPreviewMock.mockImplementation((_id, params?: { field_updates?: { growth_duration_days?: number } }) => {
+        const hasDuration = Boolean(params?.field_updates?.growth_duration_days);
+        return Promise.resolve({
+          data: {
+            crop_species: { id: 1, name: 'Bohne' },
+            original_language_code: 'de',
+            available_language_codes: ['de'],
+            missing_required_fields: hasDuration
+              ? []
+              : [{ field: 'growth_duration_days', label_key: 'form.growthDuration' }],
+            duplicates: [],
+            can_publish: hasDuration,
+            blocking_reasons: hasDuration ? [] : ['missing_required_fields'],
+            general_crop_notice: null,
+            contributed_provenance_groups: hasDuration ? ['growth_duration_days', 'notes'] : ['notes'],
+          },
+        });
+      });
+      const onPublish = vi.fn().mockResolvedValue(true);
+      renderWizard(incompleteVariety, { onPublish });
+
+      const durationInput = await screen.findByLabelText(/Wachstumsdauer/i);
+      const user = userEvent.setup();
+      await user.type(durationInput, '65');
+
+      await user.click(await screen.findByTestId('contributor-source-toggle'));
+      await user.click(screen.getByRole('button', { name: 'Literatur / Merkblatt' }));
+      await user.click(await screen.findByRole('button', { name: 'Quelle für bestimmte Werte hinzufügen' }));
+
+      const groupChips = within(screen.getByRole('group', { name: 'Gilt für' })).getAllByRole('button');
+      expect(groupChips.map((chip) => chip.textContent)).toEqual(['Wachstumsdauer (Tage)', 'Notizen']);
+
+      await user.click(screen.getByRole('button', { name: 'Quelle für bestimmte Werte entfernen' }));
+      await user.click(await findEnabledPublishButton());
+
+      await waitFor(() => expect(onPublish).toHaveBeenCalled());
+      expect(onPublish.mock.calls[0][0].proposedProvenance).toEqual({
+        growth_duration_days: { sources: [{ kind: 'reference', title: '', url: '' }], scope: '' },
+        notes: { sources: [{ kind: 'reference', title: '', url: '' }], scope: '' },
+      });
+    });
   });
 });

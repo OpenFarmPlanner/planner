@@ -1913,6 +1913,7 @@ class CropViewSet(
             ),
             'unpublishable_companion_count': result.unpublishable_companion_count,
             'unpublishable_plant_health_count': result.unpublishable_plant_health_count,
+            'contributed_provenance_groups': result.contributed_provenance_groups,
             'can_publish': result.can_publish,
             'blocking_reasons': result.blocking_reasons,
             'variety_parent': ({

@@ -1382,6 +1382,7 @@ def _approve_locked(
                 'Review the general crop publication before this variety.',
             )
         accepted_groups = [group.key for group in review.groups]
+        rejected_groups: set[str] = set()
         if decisions is not None:
             records = _resolve_group_decisions(
                 review, decisions, review_against_current=review_against_current,
@@ -1389,12 +1390,24 @@ def _approve_locked(
             accepted_groups = [
                 record['group'] for record in records if record['decision'] == DECISION_ACCEPT
             ]
+            rejected_groups = {
+                record['group'] for record in records if record['decision'] == DECISION_REJECT
+            }
             rejected_fields = _decided_fields(records, DECISION_REJECT)
             save_proposed_data = _snapshot_omitted_new_entry_values(
                 proposal, locked, rejected_fields,
             )
             _omit_new_entry_values(locked, rejected_fields)
         source_crop_id = proposal.proposed_data.get('_source_crop_id')
+        new_publish_provenance = (
+            {
+                group: meta
+                for group, meta in proposal.proposed_provenance.items()
+                if group not in rejected_groups
+            }
+            if isinstance(proposal.proposed_provenance, Mapping)
+            else None
+        )
         approve_new_publish_proposal(
             public_crop=locked,
             source_crop=Crop.objects.filter(pk=source_crop_id).first() if source_crop_id else None,
@@ -1403,9 +1416,7 @@ def _approve_locked(
             parent_decision=proposal.proposed_data.get('_variety_parent'),
             expected_source_version=proposal.proposed_data.get('_source_updated_at'),
             provenance_updates=_filter_provenance_for_groups(provenance_updates, accepted_groups),
-            proposed_provenance=_filter_provenance_for_groups(
-                proposal.proposed_provenance, accepted_groups,
-            ),
+            proposed_provenance=new_publish_provenance or None,
             proposal_author=proposal.proposed_by,
             review_against_current=review_against_current,
         )
