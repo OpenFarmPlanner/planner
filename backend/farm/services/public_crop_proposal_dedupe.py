@@ -1335,6 +1335,7 @@ def merge_pending_proposals(
         raise PublicCropChangeProposal.DoesNotExist() from None
 
     with transaction.atomic():
+        locked_crop = PublicCrop.objects.select_for_update().get(pk=public_crop.pk)
         # Lock proposals in deterministic primary-key order to prevent deadlocks.
         ids = sorted({target_pk, source_pk})
         locked_rows = {
@@ -1353,9 +1354,8 @@ def merge_pending_proposals(
         }
         target = locked_rows.get(target_pk)
         source = locked_rows.get(source_pk)
-        if target is None or source is None or target.public_crop_id != public_crop.pk:
+        if target is None or source is None or target.public_crop_id != locked_crop.pk:
             raise PublicCropChangeProposal.DoesNotExist()
-        locked_crop = PublicCrop.objects.select_for_update().get(pk=public_crop.pk)
         _validate_merge_pair(target, source)
         _check_reviewed_state(
             target,

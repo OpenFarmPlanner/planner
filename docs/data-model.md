@@ -835,8 +835,11 @@ erDiagram
   field-group review stores the moderator's decision on each group in
   `group_decisions`; a proposal with rejected groups ends as
   `partially_approved`. Contributors can withdraw pending proposals
-  (`status='withdrawn'`, `withdrawn_at`), and `merged_into` / `status='merged'`
-  records merges into another proposal (#2416, displayed in #2502). Pending
+  (`status='withdrawn'`, `withdrawn_at`), withdrawing a published library entry
+  marks the contributor's own pending proposals `withdrawn` and closes other
+  users' pending proposals (`status='closed'`, #2598), and `merged_into` /
+  `status='merged'` records merges into another proposal (#2416, displayed in
+  #2502). Pending
   deduplication (#2416) tracks `source_crop` (originating project crop for
   `new_publish` drafts), monotonic `revision` (incremented on every effective
   update to invalidate stale moderator reviews), `consolidation_events` (audit

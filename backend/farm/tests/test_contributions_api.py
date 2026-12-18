@@ -325,6 +325,7 @@ class CropLibraryContributionsApiTests(APITestCase):
             'partially_approved': 0,
             'rejected': 1,
             'withdrawn': 1,
+            'closed': 0,
             'merged': 1,
         })
 

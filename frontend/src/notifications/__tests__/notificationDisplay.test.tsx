@@ -272,4 +272,18 @@ describe('crop library contribution messages (#2753)', () => {
     expect(getNotificationLink(message('public_crop_contribution_reply', { proposal: 'x' })))
       .toBe('/app/public-library-moderation');
   });
+
+  it('shows a closed proposal notification without moderator rejection wording and links to the contribution (#2598)', () => {
+    const closed = message('public_crop_change_proposal_closed');
+    render(<NotificationItemContent notification={closed} />);
+
+    expect(
+      screen.getByText(
+        'Dein Vorschlag zu „Spinat (Matador)“ wurde geschlossen, weil der Eintrag aus der Kulturbibliothek zurückgezogen wurde.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Rückmeldung der Moderation')).not.toBeInTheDocument();
+    expect(screen.getByText(/^Änderungsvorschlag #12 · /)).toBeInTheDocument();
+    expect(getNotificationLink(closed)).toBe('/app/crop-library?view=contributions&contributionId=12');
+  });
 });

@@ -311,7 +311,7 @@ describe('PublicCropLibraryPage', () => {
         previous: null,
         results: [],
         status_counts: {
-          all: 0, pending: 0, approved: 0, partially_approved: 0, rejected: 0, withdrawn: 0, merged: 0, live: 0, reverted: 0,
+          all: 0, pending: 0, approved: 0, partially_approved: 0, rejected: 0, withdrawn: 0, closed: 0, merged: 0, live: 0, reverted: 0,
         },
       },
     });

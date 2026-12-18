@@ -6133,6 +6133,373 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
         self.assertEqual(public_crop.status, PublicCrop.STATUS_PUBLISHED)
         self.assertEqual(public_crop.version, 2)
 
+    @override_settings(CROP_LIBRARY_CONTRIBUTOR_TRUST_ENABLED=True)
+    def test_withdrawing_entry_closes_pending_proposals_and_notifies_other_proposers_once(self):
+        import json
+
+        from accounts.models import UserProjectSettings
+        from farm.models import ProjectApiToken, PublicCropChangeProposalMessage
+        from farm.services.public_crop_proposal_dedupe import (
+            submit_edit_proposal,
+            submit_restore_proposal,
+        )
+        from notifications.models import Notification
+
+        moderator = User.objects.create_user(
+            username='withdraw-queue-mod',
+            email='withdraw-queue-mod@example.com',
+            password='testpass',
+            is_active=True,
+        )
+        grant_public_library_moderator_access(moderator)
+        other_user = User.objects.create_user(
+            username='other-proposer',
+            email='other-proposer@example.com',
+            password='testpass',
+            is_active=True,
+        )
+        UserProjectSettings.objects.update_or_create(
+            user=other_user, defaults={'ui_language': 'en'},
+        )
+        multi_user = User.objects.create_user(
+            username='multi-proposer',
+            email='multi-proposer@example.com',
+            password='testpass',
+            is_active=True,
+        )
+
+        # Contributor publishes a variety under trust mode: live entry + pending edit proposal.
+        other_project = Project.objects.create(name='Other Farm', slug='other-farm-2598')
+        ProjectMembership.objects.create(
+            project=other_project, user=other_user, role=ProjectMembership.ROLE_ADMIN,
+        )
+        self.crop.growth_duration_days = 65
+        self.crop.harvest_duration_days = 20
+        self.crop.save()
+        public_crop = PublicCrop.objects.create(
+            name='Lettuce',
+            variety='Bijella',
+            status=PublicCrop.STATUS_PUBLISHED,
+            crop_species=self.species,
+            original_language_code='en',
+            created_by=self.user,
+            source_project=self.project,
+            source_project_crop=self.crop,
+            growth_duration_days=65,
+            version=2,
+        )
+        other_crop = Crop.objects.create(
+            project=other_project,
+            name='Lettuce',
+            variety='Bijella',
+            crop_species=self.species,
+            growth_duration_days=88,
+            source_public_crop=public_crop,
+            source_public_version=2,
+        )
+        own_live = PublicCropChangeProposal.objects.create(
+            public_crop=public_crop,
+            proposed_by=self.user,
+            kind=PublicCropChangeProposal.KIND_NEW_PUBLISH,
+            status=PublicCropChangeProposal.STATUS_LIVE,
+            summary='Published directly: Lettuce (Bijella)',
+        )
+        own_pending = submit_edit_proposal(
+            public_crop=public_crop,
+            user=self.user,
+            data={'notes': 'Own pending note'},
+            summary='Own pending edit',
+        ).proposal
+        other_pending = submit_edit_proposal(
+            public_crop=public_crop,
+            user=other_user,
+            data={'growth_duration_days': 88},
+            summary='Other user pending edit',
+            source_project=other_project,
+            source_crop=other_crop,
+        ).proposal
+        multi_edit = submit_edit_proposal(
+            public_crop=public_crop,
+            user=multi_user,
+            data={'notes': 'Multi edit'},
+            summary='Multi user edit',
+        ).proposal
+        multi_restore = submit_restore_proposal(
+            public_crop=public_crop,
+            user=multi_user,
+            changes={'growth_duration_days': 60},
+            restore_version=1,
+            restore_base_version=2,
+        ).proposal
+        prior_approved = PublicCropChangeProposal.objects.create(
+            public_crop=public_crop,
+            proposed_by=other_user,
+            kind=PublicCropChangeProposal.KIND_EDIT,
+            status=PublicCropChangeProposal.STATUS_APPROVED,
+            summary='Already approved edit',
+            proposed_data={'notes': 'Earlier approved'},
+        )
+        # Attach a waiting contributor reply to verify it leaves "New replies".
+        PublicCropChangeProposalMessage.objects.create(
+            proposal=other_pending,
+            author=moderator,
+            author_role=PublicCropChangeProposalMessage.ROLE_MODERATOR,
+            body='Which source?',
+        )
+        PublicCropChangeProposalMessage.objects.create(
+            proposal=other_pending,
+            author=other_user,
+            author_role=PublicCropChangeProposalMessage.ROLE_CONTRIBUTOR,
+            body='Trial log 2026',
+        )
+        Notification.objects.filter(recipient__in=[self.user, other_user, multi_user]).delete()
+
+        # Contributor withdraws the published entry.
+        self.client.force_authenticate(user=self.user)
+        remove_response = self.client.post(
+            f'/openfarmplanner/api/public-crops/{public_crop.id}/remove/', {}, format='json',
+        )
+        self.assertEqual(remove_response.status_code, status.HTTP_200_OK)
+
+        public_crop.refresh_from_db()
+        self.assertEqual(public_crop.status, PublicCrop.STATUS_WITHDRAWN)
+
+        # Own pending proposal becomes withdrawn; contributor receives NO notification.
+        own_pending.refresh_from_db()
+        self.assertEqual(own_pending.status, PublicCropChangeProposal.STATUS_WITHDRAWN)
+        self.assertIsNotNone(own_pending.withdrawn_at)
+        self.assertIsNone(own_pending.active_dedupe_key)
+        self.assertEqual(Notification.objects.filter(recipient=self.user).count(), 0)
+
+        # Other users' pending proposals become closed; each receives EXACTLY ONE notification.
+        for proposal in (other_pending, multi_edit, multi_restore):
+            proposal.refresh_from_db()
+            self.assertEqual(proposal.status, PublicCropChangeProposal.STATUS_CLOSED)
+            self.assertIsNone(proposal.withdrawn_at)
+            self.assertIsNone(proposal.active_dedupe_key)
+
+        other_notifs = list(Notification.objects.filter(recipient=other_user))
+        self.assertEqual(len(other_notifs), 1)
+        self.assertEqual(
+            other_notifs[0].notification_type,
+            Notification.TYPE_PUBLIC_CROP_CHANGE_PROPOSAL_CLOSED,
+        )
+        self.assertEqual(other_notifs[0].target_type, Notification.TARGET_CONTRIBUTION)
+        self.assertEqual(other_notifs[0].target_id, other_pending.pk)
+        self.assertEqual(other_notifs[0].context['proposal'], str(other_pending.pk))
+        self.assertIn('was closed because the entry was withdrawn', other_notifs[0].message)
+        self.assertNotIn('rejected', other_notifs[0].message.lower())
+
+        # User with both a pending edit and restore proposal still gets exactly ONE notification.
+        self.assertEqual(Notification.objects.filter(recipient=multi_user).count(), 1)
+
+        # Non-pending proposals stay untouched, and project crop values stay unchanged.
+        own_live.refresh_from_db()
+        prior_approved.refresh_from_db()
+        self.crop.refresh_from_db()
+        other_crop.refresh_from_db()
+        self.assertEqual(own_live.status, PublicCropChangeProposal.STATUS_LIVE)
+        self.assertEqual(prior_approved.status, PublicCropChangeProposal.STATUS_APPROVED)
+        self.assertEqual(self.crop.growth_duration_days, 65)
+        self.assertEqual(other_crop.growth_duration_days, 88)
+
+        # Moderation queue, count, new_replies, moderation-queue API, and MCP tool are empty.
+        mod_client = APIClient()
+        mod_client.force_authenticate(user=moderator)
+        pending_resp = mod_client.get('/openfarmplanner/api/public-crops/pending-change-proposals/')
+        self.assertEqual(pending_resp.status_code, status.HTTP_200_OK)
+        self.assertEqual(pending_resp.data['count'], 0)
+        replies_resp = mod_client.get(
+            '/openfarmplanner/api/public-crops/pending-change-proposals/?status=new_replies',
+        )
+        self.assertEqual(replies_resp.status_code, status.HTTP_200_OK)
+        self.assertEqual(replies_resp.data['count'], 0)
+        queue_resp = mod_client.get('/openfarmplanner/api/public-crops/moderation-queue/')
+        self.assertEqual(queue_resp.status_code, status.HTTP_200_OK)
+        self.assertEqual(queue_resp.data['count'], 0)
+
+        mod_project = Project.objects.create(name='Mod Farm', slug='mod-farm-2598')
+        ProjectMembership.objects.create(
+            project=mod_project, user=moderator, role=ProjectMembership.ROLE_ADMIN,
+        )
+        _token_obj, raw_token = ProjectApiToken.create_token(
+            project=mod_project,
+            user=moderator,
+            name='Mod Queue MCP',
+            scope=ProjectApiToken.SCOPE_READ,
+            library_moderation_read=True,
+        )
+        mcp_client = APIClient()
+        mcp_client.credentials(HTTP_AUTHORIZATION=f'Bearer {raw_token}')
+        mcp_resp = mcp_client.post(
+            '/openfarmplanner/api/mcp/',
+            {
+                'jsonrpc': '2.0',
+                'id': 1,
+                'method': 'tools/call',
+                'params': {'name': 'list_moderation_queue', 'arguments': {}},
+            },
+            format='json',
+        )
+        self.assertEqual(mcp_resp.status_code, status.HTTP_200_OK)
+        mcp_payload = json.loads(mcp_resp.data['result']['content'][0]['text'])
+        self.assertEqual(mcp_payload['count'], 0)
+
+        # "My contributions" shows withdrawn for contributor, closed for other user.
+        own_contrib = self.client.get('/openfarmplanner/api/public-crops/my-contributions/')
+        self.assertEqual(own_contrib.data['status_counts']['withdrawn'], 1)
+        self.assertEqual(own_contrib.data['status_counts']['pending'], 0)
+
+        other_client = APIClient()
+        other_client.force_authenticate(user=other_user)
+        other_contrib = other_client.get(
+            '/openfarmplanner/api/public-crops/my-contributions/?status=closed',
+        )
+        self.assertEqual(other_contrib.status_code, status.HTTP_200_OK)
+        self.assertEqual(other_contrib.data['status_counts']['closed'], 1)
+        self.assertEqual(other_contrib.data['status_counts']['pending'], 0)
+        self.assertEqual(
+            [item['id'] for item in other_contrib.data['results']], [other_pending.pk],
+        )
+
+        # Moderator summary notification reflects zero pending items.
+        summary_notif = Notification.objects.filter(
+            recipient=moderator,
+            notification_type=Notification.TYPE_CROP_LIBRARY_MODERATION_SUMMARY,
+        ).first()
+        if summary_notif is not None:
+            self.assertEqual(summary_notif.context['pending'], 0)
+
+    def test_republishing_withdrawn_entry_keeps_closed_proposals_closed_and_allows_new_proposals(
+        self,
+    ):
+        from farm.services.public_crop_proposal_dedupe import OUTCOME_CREATED, submit_edit_proposal
+
+        other_user = User.objects.create_user(
+            username='republish-proposer',
+            email='republish-proposer@example.com',
+            password='testpass',
+            is_active=True,
+        )
+        public_crop = PublicCrop.objects.create(
+            name='Lettuce',
+            variety='Bijella',
+            status=PublicCrop.STATUS_PUBLISHED,
+            crop_species=self.species,
+            original_language_code='en',
+            created_by=self.user,
+            source_project=self.project,
+            source_project_crop=self.crop,
+            growth_duration_days=65,
+        )
+        own_old = submit_edit_proposal(
+            public_crop=public_crop,
+            user=self.user,
+            data={'notes': 'Old own proposal'},
+            summary='Old own edit',
+        ).proposal
+        other_old = submit_edit_proposal(
+            public_crop=public_crop,
+            user=other_user,
+            data={'notes': 'Old other proposal'},
+            summary='Old other edit',
+        ).proposal
+
+        self.assertEqual(
+            self.client.post(
+                f'/openfarmplanner/api/public-crops/{public_crop.id}/remove/', {}, format='json',
+            ).status_code,
+            status.HTTP_200_OK,
+        )
+        republish_resp = self.publish_current_crop()
+        self.assertEqual(republish_resp.status_code, status.HTTP_200_OK)
+        public_crop.refresh_from_db()
+        self.assertEqual(public_crop.status, PublicCrop.STATUS_PUBLISHED)
+
+        # Old proposals stay withdrawn/closed after republish.
+        own_old.refresh_from_db()
+        other_old.refresh_from_db()
+        self.assertEqual(own_old.status, PublicCropChangeProposal.STATUS_WITHDRAWN)
+        self.assertEqual(other_old.status, PublicCropChangeProposal.STATUS_CLOSED)
+
+        # New proposals can be submitted cleanly by both users.
+        new_other = submit_edit_proposal(
+            public_crop=public_crop,
+            user=other_user,
+            data={'notes': 'Fresh proposal after republish'},
+            summary='New other edit',
+        )
+        new_own = submit_edit_proposal(
+            public_crop=public_crop,
+            user=self.user,
+            data={'notes': 'Fresh own proposal after republish'},
+            summary='New own edit',
+        )
+        self.assertEqual(new_other.outcome, OUTCOME_CREATED)
+        self.assertEqual(new_own.outcome, OUTCOME_CREATED)
+        self.assertNotEqual(new_other.proposal.pk, other_old.pk)
+        self.assertNotEqual(new_own.proposal.pk, own_old.pk)
+        self.assertEqual(new_other.proposal.status, PublicCropChangeProposal.STATUS_PENDING)
+        self.assertEqual(new_own.proposal.status, PublicCropChangeProposal.STATUS_PENDING)
+
+    def test_rejection_undo_is_blocked_after_contributor_withdraws_entry(self):
+        from farm.services.public_crop_proposal_dedupe import submit_edit_proposal
+
+        moderator = User.objects.create_user(
+            username='undo-after-withdraw-mod',
+            email='undo-after-withdraw-mod@example.com',
+            password='testpass',
+            is_active=True,
+        )
+        grant_public_library_moderator_access(moderator)
+        other_user = User.objects.create_user(
+            username='undo-after-withdraw-proposer',
+            email='undo-after-withdraw-proposer@example.com',
+            password='testpass',
+            is_active=True,
+        )
+        public_crop = PublicCrop.objects.create(
+            name='Lettuce',
+            variety='Bijella',
+            status=PublicCrop.STATUS_PUBLISHED,
+            crop_species=self.species,
+            original_language_code='en',
+            created_by=self.user,
+            growth_duration_days=65,
+        )
+        proposal = submit_edit_proposal(
+            public_crop=public_crop,
+            user=other_user,
+            data={'notes': 'To be rejected then entry withdrawn'},
+            summary='Edit before withdraw',
+        ).proposal
+
+        mod_client = APIClient()
+        mod_client.force_authenticate(user=moderator)
+        reject_resp = mod_client.post(
+            f'/openfarmplanner/api/public-crops/{public_crop.id}/change-proposals/{proposal.pk}/reject/',
+            {'review_note': 'Not verified'},
+            format='json',
+        )
+        self.assertEqual(reject_resp.status_code, status.HTTP_200_OK)
+        undo_token = reject_resp.data['rejection_undo']['token']
+
+        self.assertEqual(
+            self.client.post(
+                f'/openfarmplanner/api/public-crops/{public_crop.id}/remove/', {}, format='json',
+            ).status_code,
+            status.HTTP_200_OK,
+        )
+        undo_resp = mod_client.post(
+            f'/openfarmplanner/api/public-crops/{public_crop.id}/change-proposals/{proposal.pk}/undo-reject/',
+            {'undo_token': undo_token},
+            format='json',
+        )
+        self.assertEqual(undo_resp.status_code, status.HTTP_409_CONFLICT)
+        self.assertEqual(undo_resp.data['code'], 'rejection_undo_conflict')
+        proposal.refresh_from_db()
+        self.assertEqual(proposal.status, PublicCropChangeProposal.STATUS_REJECTED)
+
     def test_admin_can_remove_public_crop_with_reason(self):
         moderator = User.objects.create_user(
             username='moderator',

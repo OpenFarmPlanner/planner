@@ -2574,6 +2574,7 @@
         "partially_approved": "Aprobada parcialmente",
         "rejected": "Rechazada",
         "withdrawn": "Retirada",
+        "closed": "Cerrada",
         "merged": "Fusionada",
         "live": "Publicada directamente",
         "reverted": "Revertida"
@@ -2615,6 +2616,7 @@
       "reviewedAt": "Decidida el {{date}}",
       "reviewedAtBy": "Decidida el {{date}} por {{name}}",
       "withdrawnAt": "Retirada el {{date}}",
+      "closedEntryWithdrawnMessage": "Esta propuesta se ha cerrado porque la ficha se ha retirado de la biblioteca de cultivos.",
       "mergedShort": "Fusionada con la propuesta #{{id}}",
       "mergedIntoMessage": "Esta contribución se fusionó con la propuesta #{{id}} ({{entry}}).",
       "openMergedTarget": "Abrir propuesta de destino",

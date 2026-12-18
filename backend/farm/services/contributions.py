@@ -30,6 +30,7 @@ CONTRIBUTION_STATUS_ORDER: tuple[str, ...] = (
     PublicCropChangeProposal.STATUS_PARTIALLY_APPROVED,
     PublicCropChangeProposal.STATUS_REJECTED,
     PublicCropChangeProposal.STATUS_WITHDRAWN,
+    PublicCropChangeProposal.STATUS_CLOSED,
     PublicCropChangeProposal.STATUS_MERGED,
     # Published directly without a moderator decision, and its undo (#2419).
     PublicCropChangeProposal.STATUS_LIVE,
