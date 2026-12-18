@@ -2,7 +2,7 @@
 
 SQLite ignores `select_for_update()`, so these tests only prove something when
 the suite runs with `TEST_DB_ENGINE=postgres` (the `backend-postgres-tests` CI
-job runs every test marked `postgres`). PostgreSQL rejects `FOR UPDATE` on the
+job runs them on every PR). PostgreSQL rejects `FOR UPDATE` on the
 nullable side of an outer join, which `select_related()` on a nullable foreign
 key produces unless the lock is limited with `of=('self',)`.
 """

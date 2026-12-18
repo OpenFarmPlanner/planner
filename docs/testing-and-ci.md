@@ -14,9 +14,14 @@ gates to run locally, see the "Testing Rules" section of
 | --- | --- | --- | --- |
 | `frontend-tests (1-3)` | `vitest run --shard=N/3` | 1m43s-2m36s | 1m58s-2m47s |
 | `backend-tests` | `pytest` on production Python 3.13.18 (xdist, with coverage) | 3m14s | 3m58s |
-| `backend-compatibility-tests` | Same suite on the supported floor (3.12) and upgrade candidate (3.14) | — | — |
-| `backend-postgres-tests` | `pytest -m postgres` (PostgreSQL-only regressions and all `test_migrations_*.py`) on production Python against PostgreSQL 15 and 16 | — | — |
+| `backend-compatibility-tests` | Same suite on the supported floor (3.12) and upgrade candidate (3.14). **Only** on a PR that changes backend dependencies or the CI version setup, on protected hotfix PRs and nightly | — | 8m30s (3.12), 11m15s (3.14) |
+| `backend-postgres-tests` | `pytest -m "postgres and not data_migration"` (the row-lock regressions) on production Python against PostgreSQL 15 on every application PR; PostgreSQL 16 too where the version matrix runs | — | 4m03s (15), 5m16s (16) |
+| `backend-postgres-migration-tests` | `pytest -m data_migration` (every `test_migrations_*.py`) against PostgreSQL 15 (and 16 where the version matrix runs). **Only** on a PR that changes a migration, a migration test or what they depend on, and on protected hotfix PRs | — | — |
+| `postgres-migration-tests` | Always-running gate that reports the migration tests under one stable check name on every PR; see [below](#backend-checks-that-run-only-when-relevant-2768) | — | seconds |
 | `quality` | ruff, radon, ESLint, madge | 38s | 1m18s |
+
+The whole-job times of the compatibility and PostgreSQL rows are from
+the `main` push run 50288334152 (18 Dec 2026), before the lean set of #2768.
 
 Frontend and `quality` from run 36112871261 (25 Sep 2026). `backend-tests`
 from PR #703's first CI run (29 Sep 2026), which introduced the changes
@@ -61,12 +66,72 @@ Required checks must still report, so they are skipped with `if:`, never with
 trigger-level `paths:`. A skipped job counts as passing, but a skipped matrix job
 would not report its expanded names (`frontend-tests (1)`, `e2e (shard 1/3)`),
 so those matrix jobs still start and skip only their steps. `backend-tests`,
-`backend-postgres-tests`, cross-browser, ZAP and both dependency audits are
-skipped as whole jobs. `security-review-completion`, `quality` (which also
+`backend-compatibility-tests`, the two PostgreSQL jobs, cross-browser, ZAP and
+both dependency audits are skipped as whole jobs; none of the matrix jobs among
+them is a required check, and the one backend check that is meant to become
+required has a gate job (next section). `security-review-completion`, `quality` (which also
 checks that the two version declarations agree and validates and rebuilds the
 [user release notes](user-release-notes.md#ci)), CodeQL and dependency review
 always run. `tests/test_classify_changes.cjs` covers the classifier and runs in
 `quality`.
+
+### Backend checks that run only when relevant (#2768)
+
+Three of the backend jobs were running on every head of every PR although they
+rarely find anything the others do not (owner decision 2026-12-18). A PR now runs
+the production combination only, and the rest where it can matter:
+
+| Check | Every application PR | Only when |
+| --- | --- | --- |
+| `backend-tests` (Python 3.13) and `backend-postgres-tests` (PostgreSQL 15, row-lock tests) | yes | - |
+| `postgres-migration-tests` (all `test_migrations_*.py` on PostgreSQL 15) | reports on every PR, runs the tests when relevant | the PR changes a migration (`backend/*/migrations/`), a migration test (`test_migrations_*.py`), `backend/farm/tests/migration_base.py`, `backend/conftest.py`, `backend/pytest.ini`, `backend/config/settings*.py`, `backend/config/sqlite_options.py`, backend dependencies (`backend/pyproject.toml`, `backend/pdm.lock`), a project module that a migration or migration test imports (read from the base, for example `farm/utils`, `crops/plant_families.py`), or the CI definition of the job (`ci.yml`, `backend-matrix.yml`, `classify-changes.yml`, `scripts/ci/classify_changes.cjs`) |
+| `backend-compatibility-tests` (Python 3.12, 3.14) and PostgreSQL 16 in both PostgreSQL jobs | no | the PR changes backend dependencies or the version setup in CI (`backend/pyproject.toml`, `backend/pdm.lock`, `ci.yml`, `backend-matrix.yml`, `classify-changes.yml`, `scripts/ci/classify_changes.cjs`) |
+
+`scripts/ci/classify_changes.cjs` decides this together with the metadata rule
+and outputs `migration_tests` and `backend_matrix` next to `metadata_only`. The
+rule comes from the PR's **base** (the classifier and the imported-module scan
+read the base commit), so a PR cannot switch off its own tests. It fails closed:
+a failed or missing classification, a base without the classifier outputs, an
+unreadable diff or an unexpected error means every backend job runs. A pull
+request whose base branch is `hotfix/*` always runs all of them, because
+`scripts/ci/hotfix_release.py` requires each to have succeeded. A push to `main`
+gets the lean set (the same as an ordinary PR without relevance): the merged
+commit was tested on its PR head, and the nightly run plus the exact release
+commit cover the rest. A defect only the full set finds is noticed by the next
+nightly run, before production.
+
+**One stable check for the migration tests.** GitHub counts a skipped job as
+passed, and a skipped matrix job does not even report its expanded names, so
+`backend-postgres-migration-tests (15)` cannot be made a required check: it
+would either pass by being skipped or hang a PR that never starts it. The job
+`postgres-migration-tests` in `ci.yml` always runs, after the classification and
+the migration job. It fails when the classification did not succeed, when the
+tests were relevant (or the output is unknown or empty) and the job did not
+succeed (a skipped, failed or cancelled job all fail), and when they were
+irrelevant but ran anyway. It passes only for a verified skip or a verified
+pass, on every PR including release, docs-only and metadata-only ones.
+`tests/test_backend_ci_gates.py` runs the gate script against these cases.
+
+**Owner step (not part of the PR).** After the merge, once the check has reported
+as `postgres-migration-tests` on a few ordinary PRs and on a release PR, add
+`postgres-migration-tests` (GitHub Actions app) to the required status checks of
+`main`. Do not add the matrix job names. Until then a broken migration still fails
+the PR check but does not block the merge button.
+
+**Nightly and release evidence.** `.github/workflows/backend-matrix.yml` ("Full
+backend matrix") runs Python 3.12 and 3.14 (full suite), and PostgreSQL 15 and 16
+with `-m postgres` (the row-lock tests and every data-migration test) on `main`
+every night (03:31 UTC; GitHub may start it late, so a late run is a diagnosis)
+and on manual dispatch. Its final job **Full backend matrix result** fails if any
+of them failed, so a failure in any version fails the run. The exact release commit
+needs a successful manual dispatch of this workflow (see
+[releases](releases.md#full-browser-regression-evidence)); a scheduled run is
+never release evidence. It is a separate workflow because
+`release-e2e.yml` is pinned by digest in ops and a dispatch for a risky PR must
+start only the browser suite, and because a `schedule` in `ci.yml` would also run
+the frontend suites, the quality gate and the review checks every night. A failed
+nightly run is handled like a failed scheduled E2E run: fix or revert before new
+merges, and no release from that state.
 
 **Superseded runs and non-required workflows (#1210).** `ci.yml` has a
 per-PR `concurrency` group: a new push, reopen, ready-for-review or base change
@@ -396,7 +461,9 @@ nullable foreign key is an outer join, and PostgreSQL refuses `FOR UPDATE`
 on its nullable side (#951; lock only the own row with
 `select_for_update(of=('self',))`). Tests for such behavior carry the
 `postgres` marker and also run in the separate `backend-postgres-tests`
-job against PostgreSQL 15 (production major) and 16; in `backend-tests` they only check the
+job against PostgreSQL 15 (production major) on every application PR, and 16 where the
+[version matrix](#backend-checks-that-run-only-when-relevant-2768) runs; in
+`backend-tests` they only check the
 functional result. `settings_test` switches to PostgreSQL when
 `TEST_DB_ENGINE=postgres` is set and reads the connection from the same
 `DB_*` variables as `settings.py`. Locally:
@@ -406,18 +473,23 @@ cd backend
 TEST_DB_ENGINE=postgres pdm run test -m postgres -n auto --no-cov --create-db
 ```
 
-The job runs them with xdist (`-n auto`, one test database per worker); the
+The jobs run them with xdist (`-n auto`, one test database per worker); the
 migration tests take about 2.5 minutes on four cores (about 6.5 serial).
 
 Every data-migration test also runs on PostgreSQL: `backend/conftest.py`
-adds the `postgres` marker to each test in a `test_migrations_*.py` file, in
-any app, so a new migration test is covered without a per-file marker and a
-migration that fails only on PostgreSQL fails `backend-postgres-tests` before
-merge (`farm.0201`, "pending trigger events", #2726, passed SQLite and broke
-the production deploy). The job log lists them. Locally, run only the
-migration tests with `-k test_migrations` instead of `-m postgres`.
+adds the `postgres` and `data_migration` markers to each test in a
+`test_migrations_*.py` file, in any app, so a new migration test is covered
+without a per-file marker. A PR that touches migrations (see the relevance
+rule above) runs them in `backend-postgres-migration-tests`, selected with
+`-m data_migration`, and a migration that fails only on PostgreSQL fails
+`postgres-migration-tests` before merge (`farm.0201`, "pending trigger events",
+#2726, passed SQLite and broke the production deploy). `backend-postgres-tests`
+selects `postgres and not data_migration`, so the row-lock tests are never run
+twice. Nightly and for the release commit `backend-matrix.yml` runs plain
+`-m postgres`, i.e. both. The job log lists each test. Locally, run only the
+migration tests with `-m data_migration` (or `-k test_migrations`).
 
-The job runs only the marked tests (the lock regressions and the migration
+The jobs run only the marked tests (the lock regressions and the migration
 tests), not the whole suite on PostgreSQL: that is a separate decision (it
 would double the backend CI time and surface unrelated backend differences).
 
@@ -720,8 +792,9 @@ are never production evidence.
 
 Do not add other jobs (for example the nightly backend jobs of #2768) to this
 workflow. The ops gate rejects any job it does not know, and a dispatch on a PR
-branch must start only the browser suite. Put them in `ci.yml` behind the
-`schedule` event instead.
+branch must start only the browser suite. The nightly backend jobs live in
+`.github/workflows/backend-matrix.yml`
+([above](#backend-checks-that-run-only-when-relevant-2768)).
 
 A failed scheduled run on `main` is handled before anything else: fix or revert
 before new merges, and no release is made from that state. A later green run on
@@ -775,6 +848,21 @@ minutes per run and 190 per PR. Now an ordinary PR spends none of it, and the
 scheduled runs cost at most three runs (about 360 runner minutes) per day
 however many PRs merge. Compare real runs after the first week and replace
 this estimate with the measured numbers.
+
+Estimated saving of the backend part (#2768, parts 1 and 2; whole-job times of
+the `main` push run 50288334152): before, every head and every push to `main`
+ran `backend-compatibility-tests` (8m30s + 11m15s), `backend-postgres-tests (15)`
+and `(16)` (4m03s + 5m16s), about 29 runner minutes. Now an ordinary head runs only
+the PostgreSQL 15 row-lock job (about 2 minutes, the time of that job before the
+migration tests joined it in #2735), so about 27 runner minutes less per head and
+per push to `main`. The #2768 measurement attributes about 14 % of the roughly 475
+runner minutes per PR to these jobs, i.e. about 65 minutes per PR; the share that
+remains is the row-lock job. The backend side of the waiting time falls from the
+slowest job (Python 3.14, 11m15s) to `backend-tests` (8m37s) on that run; the
+frontend and PR smoke checks may now be the critical path. The nightly matrix costs
+about 30 to 40 runner minutes once a day. A PR that changes migrations adds one PostgreSQL job (about 4 minutes);
+one that changes backend dependencies or CI pays the old full set. Re-measure
+after the first week.
 
 The four full release jobs each allow 45 minutes for setup, production build,
 tests and artifact upload. Each shard retains timings, failure screenshots and

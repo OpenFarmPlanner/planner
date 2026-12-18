@@ -142,7 +142,9 @@ Use the [protected backport workflow](../../../docs/releases.md#backports-from-a
 Identify the deployed stable base from the production marker, backport the
 approved changes and regression tests, then run CI, CodeQL, independent reviews
 and the full release E2E on the exact candidate (always for a hotfix, unlike
-ordinary PRs, which need it only when risky). Check the merge tree with
+ordinary PRs, which need it only when risky). A PR on a `hotfix/*` base runs every
+backend job (Python 3.12 and 3.14, PostgreSQL 15 and 16, the PostgreSQL migration
+tests), and each must have succeeded: a skipped check is not evidence. Check the merge tree with
 current main and rehearse migrations if either environment has a newer schema.
 The release owner publishes `vX.Y.Z-hotfix.N` from a reviewed plan on main.
 
@@ -183,6 +185,13 @@ runs before every merge, so scheduled runs are only a diagnosis: never release
 from a `main` whose latest scheduled full run failed, and never count a
 scheduled run as production evidence. A release containing a changed
 `release-e2e.yml` also needs the matching ops contract revision on ops `main`.
+Python 3.12 and 3.14, PostgreSQL 16 and the PostgreSQL migration tests also no
+longer run on every PR: dispatch `backend-matrix.yml` at the release tag next to
+the E2E run (`gh workflow run backend-matrix.yml --repo OpenFarmPlanner/planner --ref vX.Y.Z`),
+wait for **Full backend matrix result**, and never release from a `main` whose
+latest nightly run of it failed. The ops gate requires that dispatch once its
+contract revision is merged (`docs/releases.md`, "Backend matrix and migration
+tests on PostgreSQL").
 
 ```bash
 ./deploy/deploy_all.sh --env production --dry-run
