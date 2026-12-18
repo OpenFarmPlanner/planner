@@ -1017,6 +1017,9 @@ test('edits an automatic strip chosen from the bed menu by keyboard (#2671)', as
   await expect(inspector).toContainText('Automatisch angeordnet');
   expect(writes).toEqual([]);
   await expect.poll(() => graphicSelectionKeys(page)).toEqual([`layout:${first.id}`]);
+  // The command moves the focus to the strip's first field once the menu has closed; pressing the
+  // disclosure earlier would lose that focus move's race and leave the section collapsed.
+  await expect(editor.getByRole('checkbox', { name: 'Reihen festlegen' })).toBeFocused();
   await editor.getByRole('button', { name: 'Position und Maße' }).press('Enter');
   const length = editor.getByRole('textbox', { name: 'Länge (m)' });
   await expect(length).toBeVisible();
