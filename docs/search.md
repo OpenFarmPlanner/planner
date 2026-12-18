@@ -28,6 +28,7 @@ It finds no farm records. See
 | Search field (clear button, Esc, `/` hint) | `frontend/src/search/PageSearchField.tsx` |
 | Toolbar, filter popover/sheet, chips, empty state | `frontend/src/components/planting-plans/search/` |
 | Crop synonyms for search | `crop_species_search_names` on `GET /api/crops/` |
+| Backend crop search (`q` on `GET /api/crops/`, MCP `list_crops`) | `backend/farm/services/crop_search.py` |
 | Tests | `frontend/src/__tests__/searchText.test.ts`, `plantingPlanSearch.test.ts`, `PlantingPlans.search.test.tsx`, `frontend/e2e/planting-plans-search.spec.ts` |
 
 ## Normalization
@@ -83,6 +84,13 @@ languages, the structured `synonyms`, and the regional names
 finds Tomate. The frontend receives these names as
 `crop_species_search_names` with the crop list it already loads — there is no
 request per row.
+
+The backend search of the crop list (`q`, #2747) applies the same rules: the
+normalization above, every term in the crop's "Kultur (Sorte)" label or in
+one of its species names (AND), and no plural or alias expansion. It matches in
+Python on the project's crops rather than in SQL, because the stored
+`name_normalized` columns only casefold and would not fold diacritics. Notes are
+not searched.
 
 A term that matches no visible text and no note, but a synonym, still counts
 as a hit; the record then reports the synonym that matched. A name equal to

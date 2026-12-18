@@ -6,12 +6,13 @@ path.
 """
 
 from .companions import CropCompanionReplaceSerializer, CropCompanionSerializer
-from .crops import CropSerializer
+from .crops import CompactCropSerializer, CropSerializer
 from .imports import (
     CropImportApplySummarySerializer,
     CropImportPreviewItemSerializer,
 )
 from .public import (
+    CompactPublicCropSerializer,
     PublicCropChangeProposalSerializer,
     PublicCropDiscussionCommentSerializer,
     PublicCropDiscussionTopicSerializer,
@@ -31,6 +32,8 @@ from .suppliers import CropSupplierDataSerializer, SupplierSerializer
 from .young_plant_demand import YoungPlantDemandSerializer
 
 __all__ = [
+    'CompactCropSerializer',
+    'CompactPublicCropSerializer',
     'CropCompanionReplaceSerializer',
     'CropCompanionSerializer',
     'CropImportApplySummarySerializer',

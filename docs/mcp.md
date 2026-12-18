@@ -15,6 +15,7 @@ user's project-bound permissions.
 - [Authentication (OAuth 2.1 and API tokens)](#authentication-oauth-21-and-api-tokens)
 - [Client setup and verified compatibility](#client-setup-and-verified-compatibility)
 - [Supported tools and API parity](#supported-tools-and-api-parity)
+- [List responses (#2747)](#list-responses-2747)
 - [Ongoing API-to-MCP maintenance workflow](#ongoing-api-to-mcp-maintenance-workflow)
 - [Security model and rate limits](#security-model-and-rate-limits)
 - [Privacy, external data transfer, and revocation](#privacy-external-data-transfer-and-revocation)
@@ -158,6 +159,59 @@ Every tool declares MCP annotations (`readOnlyHint`, `destructiveHint`, `idempot
 `openWorldHint`). Annotations are advisory hints for client confirmation UX, never a
 security boundary — actual authorization is enforced server-side by
 `ApiTokenAccessPermission` and the underlying DRF views on every `tools/call`.
+
+## List responses (#2747)
+
+A list tool answers an AI client, whose context window is the scarce resource, so
+its responses are kept small and carry paging information the client can act on.
+
+**Compact records.** `list_crops`, `list_planting_plans`, `list_tasks` and
+`list_public_crops` return compact records: the fields needed to identify, filter
+and choose an entry. The tool always sends `compact=true` to the REST list
+(new behavior goes to the REST API first, see [agent-api.md](./agent-api.md#compact-lists-and-crop-search-2747));
+a client cannot switch it off, and REST responses for tokens and the browser are
+unchanged by default. Notes, species translations and search names, supplier
+offers, pinned library fields, layouts, findings and other long or nested values
+are left out. The matching `get_crop`, `get_planting_plan`, `get_task` and
+`get_public_crop` tools return the full record. The tool descriptions say so.
+Other list tools (seasons, locations, fields, beds, suppliers, seed packages, ...)
+already return small records and are unchanged.
+
+**Search.** `list_crops` takes `q`, a free-text search over the crop name, variety
+and every name of the linked crop species in every language (for example
+"Tomate", "Tomato" or the regional "Paradeiser"), with the rules of
+[search.md](./search.md). `list_public_crops` keeps its `q`, `name`, `variety`
+and `crop_species` filters.
+
+**Paging.** A compact list holds 50 records per page unless `page_size` is set
+(REST default: 100; maximum 1000 for both). Every paginated list tool replaces
+the REST `next` and `previous` URLs, which an MCP credential cannot call, with
+`count`, `page`, `page_size`, `total_pages`, `next_page` and `previous_page`; the
+client requests `next_page` as `page` until it is `null`.
+
+**Public origin.** The inner request a tool call is dispatched through
+(`InternalRequest` in `farm/mcp/dispatcher.py`) reports the scheme and host of the
+outer request, which Django derives from `SECURE_PROXY_SSL_HEADER` and
+`USE_X_FORWARDED_HOST`. A link built during a tool call therefore names the public
+`https://` origin; a bare `HttpRequest` would answer `http://` and the internal
+host.
+
+**Size budget.** The tests in `farm/tests/test_mcp_protocol.py`
+(`McpCompactListTests`) enforce, on the JSON-RPC response body a client receives
+(the result carries the payload as text and as structured content, so the body
+counts it twice):
+
+| Budget | Limit | Roughly |
+| --- | --- | --- |
+| One default page (50 records) of a compact list | 60,000 bytes | 15,000 tokens |
+| All 160 records of a project, read page by page | 175,000 bytes | 44,000 tokens |
+
+The fixture is 160 crops with realistic Markdown notes and species names,
+synonyms and regional names in seven languages, plus 160 planting plans, 160
+tasks (both with notes) and 160 library entries with translations; each of the four
+lists is measured against the same limits. For comparison, the full crop records
+of the same 161 crops came to about 1.1 MB. Raise a limit only after checking that
+a new field is needed to identify, filter or choose an entry.
 
 ## Ongoing API-to-MCP maintenance workflow
 

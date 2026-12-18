@@ -35,6 +35,7 @@ from farm.agent_api.permissions import (
     is_ordinary_api_credential,
 )
 from farm.agent_api.schema_serializers import ApiErrorSerializer
+from farm.common.compact import COMPACT_PARAMETER, is_compact_list_request
 from farm.companion_notes import note_language
 from farm.crops.moderation import (
     ContributionOriginMixin,
@@ -106,6 +107,7 @@ from ..serializers import (
     PublicCropSerializer,
 )
 from ..serializers.public import (
+    CompactPublicCropSerializer,
     PublicCropBatchImportSerializer,
     PublicCropChangeProposalBulkApprovalSerializer,
     PublicCropChangeProposalSerializer,
@@ -170,6 +172,7 @@ _PUBLIC_CROP_LIST_SCHEMA = extend_schema(
             'crop_species', int,
             description='Only entries of this crop species ID.',
         ),
+        COMPACT_PARAMETER,
     ],
 )
 
@@ -407,6 +410,8 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
     def get_serializer_class(self):
         if self.action in {'update', 'partial_update'}:
             return PublicCropUpdateSerializer
+        if is_compact_list_request(self.request, self.action):
+            return CompactPublicCropSerializer
         return super().get_serializer_class()
 
     @staticmethod
