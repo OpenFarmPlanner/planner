@@ -1563,6 +1563,7 @@
           "pendingIdentity": "Weiterer offener Vorschlag (#{{id}}) für „{{name}}“ von {{contributor}} wartet auf Prüfung.",
           "otherContributor": "Weiterer offener Vorschlag (#{{id}}) von {{contributor}} für denselben Eintrag (getrennt prüfen).",
           "mergeSuccess": "Die Vorschläge wurden zusammengeführt.",
+          "mergeConflict": "Die Vorschläge können nicht zusammengeführt werden, weil sich inzwischen ein Vorschlag geändert hat.",
           "mergeError": "Die Vorschläge konnten nicht zusammengeführt werden."
         },
         "filters": {

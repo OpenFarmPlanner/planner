@@ -761,11 +761,24 @@ export default function PublicLibraryModerationPage() {
       });
       await loadQueues();
       return data;
-    } catch {
+    } catch (mergeError) {
+      const code = extractApiErrorCode(mergeError)
+        ?? (mergeError as { response?: { data?: { code?: string } } }).response?.data?.code;
+      const isConflict = code === 'proposal_merge_conflict'
+        || code === 'proposal_review_stale'
+        || code === 'proposal_not_pending';
+      const messageKey = code === 'proposal_review_stale'
+        ? 'library.moderation.contributions.reviewStale'
+        : isConflict
+          ? 'library.moderation.contributions.mergeCandidates.mergeConflict'
+          : 'library.moderation.contributions.mergeCandidates.mergeError';
       showGlobalSnackbar({
-        message: t('library.moderation.contributions.mergeCandidates.mergeError'),
+        message: t(messageKey),
         severity: 'error',
       });
+      if (isConflict) {
+        await loadQueues();
+      }
       return null;
     } finally {
       setBusyAction(null);

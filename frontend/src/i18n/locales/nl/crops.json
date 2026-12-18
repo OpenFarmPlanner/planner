@@ -1563,6 +1563,7 @@
           "pendingIdentity": "Er wacht nog een openstaand voorstel (#{{id}}) voor ‘{{name}}’ van {{contributor}} op beoordeling.",
           "otherContributor": "Nog een openstaand voorstel (#{{id}}) van {{contributor}} voor hetzelfde item (afzonderlijk beoordelen).",
           "mergeSuccess": "De voorstellen zijn samengevoegd.",
+          "mergeConflict": "De voorstellen kunnen niet worden samengevoegd omdat een voorstel intussen is gewijzigd.",
           "mergeError": "De voorstellen konden niet worden samengevoegd."
         },
         "filters": {
