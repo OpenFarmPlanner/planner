@@ -39,9 +39,13 @@ export const transformerAnchorPoint = (page: Page, name: string) => page.evaluat
 }, name);
 
 export async function canvasInteractionPoint(page: Page, testId: string) {
-  await page.locator('.konvajs-content').scrollIntoViewIfNeeded();
   let point = { x: 0, y: 0 };
   await expect.poll(async () => {
+    // The stage can be replaced or resized while the layout settles (e.g. when the inspector closes),
+    // so the canvas is resolved afresh on every attempt instead of scrolled once.
+    const settled = await page.locator('.konvajs-content').scrollIntoViewIfNeeded({ timeout: 1000 })
+      .then(() => true, () => false);
+    if (!settled) return 'canvas is not attached or stable yet';
     const target = await page.evaluate(async id => {
       const getPoint = () => {
         const stage = (window as unknown as { Konva?: { stages: Konva.Stage[] } }).Konva?.stages
