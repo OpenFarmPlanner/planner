@@ -46,7 +46,7 @@ Isto também se aplica a culturas plantadas antes da sua primeira época, por ex
 
 ## Rotação de culturas e canteiros adequados
 
-Ao atribuir um canteiro, a rotação de culturas é verificada. Se a mesma família botânica regressar demasiado cedo ao canteiro, aparece um aviso. **Mostrar canteiros adequados** lista canteiros livres no período e compatíveis com a rotação de culturas.
+Ao atribuir um canteiro, a rotação de culturas é verificada. Se a mesma família botânica regressar demasiado cedo ao canteiro, aparece um aviso. **Mostrar canteiros adequados** lista canteiros livres no período e compatíveis com a rotação de culturas. Uma cultura permanente também é verificada, uma única vez, quando é plantada. Uma cultura posterior da mesma família conta o intervalo de rotação a partir do ano da data de fim da cultura permanente.
 
 ## Calendário de cultivo
 

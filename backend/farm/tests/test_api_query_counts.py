@@ -1008,8 +1008,10 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
             planning_type='perennial',
         )
 
+        # Perennial plans get a rotation check too (#2395): the bed history is
+        # loaded once per response, as for annual plans.
         self.assert_list_query_count(
-            '/openfarmplanner/api/planting-plans/', 17, expected_rows=2 * ROW_COUNT,
+            '/openfarmplanner/api/planting-plans/', 19, expected_rows=2 * ROW_COUNT,
         )
 
     def test_planting_plans_list_reviews_existing_perennials_without_per_row_queries(self):
@@ -1031,7 +1033,7 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
             planning_type='perennial',
         )
 
-        with self.assertNumQueries(17):
+        with self.assertNumQueries(19):
             response = self.client.get('/openfarmplanner/api/planting-plans/')
         reviews = [row['clearing_date_review'] for row in response.data['results']]
         self.assertEqual(len(reviews), 2 * ROW_COUNT)

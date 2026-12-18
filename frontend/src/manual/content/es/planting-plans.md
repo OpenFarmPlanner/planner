@@ -46,7 +46,7 @@ Esto también sirve para cultivos plantados antes de tu primera temporada, por e
 
 ## Rotación de cultivos y bancales adecuados
 
-Al asignar un bancal se comprueba la rotación de cultivos. Si la misma familia botánica vuelve demasiado pronto al bancal, aparece un aviso. **Mostrar bancales adecuados** lista los bancales libres en el periodo que encajan con la rotación.
+Al asignar un bancal se comprueba la rotación de cultivos. Si la misma familia botánica vuelve demasiado pronto al bancal, aparece un aviso. **Mostrar bancales adecuados** lista los bancales libres en el periodo que encajan con la rotación. Un cultivo permanente también se comprueba, una sola vez, al plantarlo. Un cultivo posterior de la misma familia cuenta su pausa de rotación desde el año de la fecha de fin del cultivo permanente.
 
 ## Calendario de cultivos
 

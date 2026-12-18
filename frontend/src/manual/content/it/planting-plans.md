@@ -46,7 +46,7 @@ Vale anche per le colture messe a dimora prima della tua prima stagione, per ese
 
 ## Rotazione colturale e aiuole adatte
 
-Quando assegni un’aiuola viene verificata la rotazione colturale. Se la stessa famiglia botanica torna troppo presto nell’aiuola, compare un avviso. **Mostra aiuole adatte** elenca le aiuole libere nel periodo e compatibili con la rotazione.
+Quando assegni un’aiuola viene verificata la rotazione colturale. Se la stessa famiglia botanica torna troppo presto nell’aiuola, compare un avviso. **Mostra aiuole adatte** elenca le aiuole libere nel periodo e compatibili con la rotazione. Anche una coltura permanente viene verificata, una sola volta, al momento dell’impianto. Una coltura successiva della stessa famiglia conta l’intervallo di rotazione dall’anno della data di fine coltivazione della coltura permanente.
 
 ## Calendario colturale
 

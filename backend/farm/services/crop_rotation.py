@@ -13,6 +13,9 @@ The rules are documented in docs/crop-rotation.md; in short:
   effective break wins. A break of 0 never conflicts.
 - A conflict is reported against plans that start no later than the checked
   plan ends, so the earlier of two plans is not blamed for the later one.
+  A perennial planting counts as ending, for this purpose, in its first year:
+  it is checked against the plantings before it, and every later planting is
+  checked against its removal year (#2395).
 
 Warnings never block saving; a conflict can be consciously accepted on the
 plan (``PlantingPlan.rotation_conflict_accepted_at``).
@@ -112,6 +115,17 @@ class RotationOccupancy:
     def last_year(self) -> int:
         return self.end.year
 
+    @property
+    def checked_last_year(self) -> int:
+        """The last year in which another planting of the family counts against this one.
+
+        A perennial planting is judged once, at its establishment (#2395): a
+        planting that starts in a later year of its standing time is a distinct
+        cycle, checked on its own against this planting's removal year, so the
+        continuing planting never gets an artificial yearly rotation.
+        """
+        return self.first_year if self.is_perennial else self.last_year
+
 
 @dataclass
 class RotationFinding:
@@ -191,7 +205,7 @@ def _conflict_finding(
     break_years, break_owner = _effective_break(candidate.crop, other.crop)
     if break_years is None or break_owner is None or break_years < 1:
         return None
-    if other.first_year > candidate.last_year:
+    if other.first_year > candidate.checked_last_year:
         return None
     earliest_year = other.last_year + break_years + 1
     if candidate.first_year >= earliest_year:
@@ -278,7 +292,7 @@ def evaluate_rotation(
     same_family = [
         other for other in others
         if crop.family_key and other.crop.family_key == crop.family_key
-        and other.first_year <= candidate.last_year
+        and other.first_year <= candidate.checked_last_year
     ]
     latest_same_family = max(same_family, key=_sort_key_latest, default=None)
     result = RotationResult(
@@ -396,7 +410,7 @@ def _no_history_or_ok(
     crop = candidate.crop
     window_start = candidate.first_year - max(crop.break_years or 0, 1)
     has_history = any(
-        other.last_year >= window_start and other.first_year <= candidate.last_year
+        other.last_year >= window_start and other.first_year <= candidate.checked_last_year
         for other in others
     )
     if not has_history or not crop.family_key:
@@ -613,8 +627,6 @@ class RotationService:
             by_bed.setdefault(occupancy.bed_id, []).append(occupancy)
 
     def check(self, candidate: RotationOccupancy, *, accepted: bool = False) -> RotationResult:
-        if candidate.is_perennial:
-            return RotationResult(status=STATUS_OK)
         others = [
             other for other in self.bed_occupancies(candidate.bed_id)
             if other is not candidate

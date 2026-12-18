@@ -37,7 +37,11 @@ from farm.models import (
 from farm.services.bed_capacity import calculate_bed_capacity
 from farm.services.crop_companions import CompanionService
 from farm.services.crop_import.field_specs import seed_rate_value_constraint_error
-from farm.services.crop_inheritance import build_general_crop_index, resolve_crop_field
+from farm.services.crop_inheritance import (
+    build_general_crop_index,
+    get_general_crop,
+    resolve_crop_field,
+)
 from farm.services.crop_rotation import (
     BREAK_SOURCE_CROP,
     BREAK_SOURCE_FAMILY,
@@ -542,13 +546,13 @@ class DemoProjectServiceTests(TestCase):
                 sum(field.length_m * field.width_m for field in location.fields.all()),
             )
         self.assertEqual(Bed.objects.filter(project=result.project).count(), 26)
-        self.assertEqual(Crop.objects.filter(project=result.project).count(), 32)
+        self.assertEqual(Crop.objects.filter(project=result.project).count(), 33)
         self.assertEqual(PlantingPlan.objects.filter(project=result.project).count(), 77)
         self.assertEqual(Supplier.objects.filter(project=result.project).count(), 3)
         self.assertEqual(FieldLayout.objects.filter(project=result.project).count(), 6)
         self.assertEqual(BedLayout.objects.filter(project=result.project).count(), 26)
         linked_crops = Crop.objects.filter(project=result.project, crop_species__isnull=False)
-        self.assertEqual(linked_crops.exclude(variety='Topaz').count(), 31)
+        self.assertEqual(linked_crops.exclude(variety='Topaz').count(), 32)
         self.assertTrue(Crop.objects.filter(project=result.project, name='Tomate', variety='').exists())
         self.assertTrue(Crop.objects.filter(project=result.project, name='Tomate', variety='Moneymaker', harvest_duration_days=65).exists())
         self.assertTrue(Crop.objects.filter(project=result.project, name='Tomate', variety='San Marzano', row_spacing_m=0.90).exists())
@@ -914,7 +918,7 @@ class DemoProjectServiceTests(TestCase):
         self.assertTrue(ProjectMembership.objects.filter(project=project, user=user, role='admin').exists())
         self.assertEqual(PlantingPlan.objects.filter(project=project).count(), 77)
         public_entries = PublicCrop.objects.filter(source_project=project, seed_packages=[])
-        self.assertEqual(public_entries.count(), 32)
+        self.assertEqual(public_entries.count(), 33)
         self.assertTrue(PublicCrop.objects.filter(source_project=project, name='Tomate', variety='Roma', row_spacing_m=0.70).exists())
         self.assertTrue(PublicCrop.objects.filter(source_project=project, name='Tomate', variety='Moneymaker', row_spacing_m__isnull=True).exists())
         self.assertTrue(PublicCrop.objects.filter(source_project=project, name='Gurke', variety='Arola', cultivation_types=['pre_cultivation']).exists())
@@ -933,7 +937,7 @@ class DemoProjectServiceTests(TestCase):
         self.assertEqual(settings_obj.last_project_id, result.project.id)
         self.assertEqual(Location.objects.filter(project=result.project).count(), 3)
         self.assertEqual(Bed.objects.filter(project=result.project).count(), 26)
-        self.assertEqual(Crop.objects.filter(project=result.project).count(), 32)
+        self.assertEqual(Crop.objects.filter(project=result.project).count(), 33)
         self.assertEqual(PlantingPlan.objects.filter(project=result.project).count(), 77)
 
     def test_seeding_marks_when_it_finished_after_its_own_revisions(self) -> None:
@@ -1157,6 +1161,13 @@ class DemoRequestLanguageTests(TestCase):
                 plan = PlantingPlan.objects.get(project=project, parcel__isnull=False)
                 self.assertEqual(plan.crop.name, names.get(language, 'Apple'))
                 self.assertEqual(plan.crop.variety, 'Topaz')
+                # The general Kultur is planned like its varieties (#2395).
+                general = get_general_crop(plan.crop)
+                self.assertIsNotNone(general)
+                self.assertEqual(
+                    (general.planning_type, plan.crop.planning_type, plan.planning_type),
+                    ('perennial', 'perennial', 'perennial'),
+                )
                 self.assertEqual(plan.season.start_date, date(2026, 1, 1))
                 self.assertEqual(plan.clearing_date, date(2044, 4, 18))
                 self.assertEqual(plan.estimated_canopy_diameter_m, Decimal('3.80'))

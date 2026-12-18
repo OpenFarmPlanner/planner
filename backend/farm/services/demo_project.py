@@ -741,9 +741,18 @@ def _create_graphic_demo_tasks(
 def _create_demo_orchard(
     project: Project, parcel: Field, owner: Any, language: str, year: int,
 ) -> None:
+    species = find_demo_crop_species('Apple') or find_demo_crop_species('Apfel')
+    if species is not None:
+        # The general Kultur is planned like its varieties, so a new variety
+        # inherits a perennial planting instead of the single-cycle fallback (#2395).
+        Crop.objects.create(
+            project=project, name=DEMO_ORCHARD_CROP_NAMES[language], crop_species=species,
+            life_cycle='perennial', planning_type='perennial', standing_time_years=18,
+            cultivation_types=['pre_cultivation'],
+        )
     crop = Crop.objects.create(
         project=project, name=DEMO_ORCHARD_CROP_NAMES[language], variety='Topaz',
-        crop_species=find_demo_crop_species('Apple') or find_demo_crop_species('Apfel'),
+        crop_species=species,
         life_cycle='perennial', planning_type='perennial', standing_time_years=18,
         cultivation_types=['pre_cultivation'],
         row_spacing_m=4.5, distance_within_row_m=4,
