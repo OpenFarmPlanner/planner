@@ -1,0 +1,26 @@
+id = "2711-trust-dialog-field-errors"
+category = "improved"
+highlight = false
+audience = "moderators"
+link = "/app/public-library-moderation"
+
+[text.de]
+summary = "In den Dialogen für Beitragsstufen und die direkte Veröffentlichung bleibt der Bestätigen-Button aktiv und zeigt fehlende Angaben direkt am Feld."
+
+[text.en]
+summary = "In the contribution level and direct publication dialogs, the confirm button stays enabled and shows missing input directly at the field."
+
+[text.fr]
+summary = "Dans les fenêtres de niveau de contribution et de publication directe, le bouton reste actif et indique les champs manquants directement sur le champ."
+
+[text.es]
+summary = "En los diálogos de nivel de contribución y publicación directa, el botón permanece activo y muestra los datos que faltan directamente en el campo."
+
+[text.it]
+summary = "Nelle finestre per il livello di contributo e la pubblicazione diretta il pulsante resta attivo e mostra i dati mancanti direttamente sul campo."
+
+[text.pt]
+summary = "Nos diálogos de nível de contribuição e publicação direta, o botão mantém-se ativo e indica os dados em falta diretamente no campo."
+
+[text.nl]
+summary = "In de dialogen voor bijdrageniveau en directe publicatie blijft de knop actief en worden ontbrekende gegevens direct bij het veld getoond."
