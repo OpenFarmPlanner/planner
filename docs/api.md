@@ -453,7 +453,9 @@ additionally capped by pending proposals, as above.
 - **Personal data.** Tokens act on behalf of the account that created them.
   Writes are recorded in the project history under that account's name.
   Responses can contain personal data of other
-  project members (e.g. history actor names). Process it only as your use case
+  project members (e.g. history actor names), but never their email addresses:
+  members are identified by `display_name` / `display_label` only, and a member
+  without a name is labelled `Member #<id>`. Process it only as your use case
   requires, in line with the GDPR (DSGVO), and do not copy it into other
   systems unnecessarily. Your own account data can be exported and deleted in
   the app's account settings; these functions are not available with a token.

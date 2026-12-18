@@ -90,6 +90,7 @@ from farm.services.public_crops import (
     reject_new_publish_proposal,
     restore_rejected_new_publish_draft,
     update_public_crop_directly,
+    variety_parent_awaits_confirmation,
     withdraw_new_publish_proposal,
 )
 
@@ -139,6 +140,7 @@ REVIEW_UNKNOWN_BASE = 'unknown_base'
 REVIEW_INVALID = 'invalid'
 REVIEW_IDENTITY_CONFLICT = 'identity_conflict'
 REVIEW_DEPENDENCY_PENDING = 'dependency_pending'
+REVIEW_PARENT_CHANGED = 'parent_changed'
 REVIEW_NOT_PENDING = 'not_pending'
 
 # Why a bulk approval leaves a proposal to single review (#2394). The review
@@ -700,6 +702,9 @@ def _review_new_publish(proposal: PublicCropChangeProposal, draft: PublicCrop) -
         return _review(proposal, draft, status=REVIEW_DEPENDENCY_PENDING, **details)
     if identity_conflict is not None:
         return _review(proposal, draft, status=REVIEW_IDENTITY_CONFLICT, **details)
+    parent_decision = proposal.proposed_data.get('_variety_parent')
+    if parent_decision and variety_parent_awaits_confirmation(parent_decision):
+        return _review(proposal, draft, status=REVIEW_PARENT_CHANGED, **details)
     return _review(proposal, draft, status=REVIEW_APPROVABLE, **details)
 
 
@@ -1398,6 +1403,7 @@ def _approve_locked(
                 proposal.proposed_provenance, accepted_groups,
             ),
             proposal_author=proposal.proposed_by,
+            review_against_current=review_against_current,
         )
     elif public_crop_proposed_restore_version(proposal) is not None:
         if decisions is not None:

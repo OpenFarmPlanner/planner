@@ -8,13 +8,18 @@ from typing import TYPE_CHECKING
 
 from django.core.exceptions import ValidationError
 from drf_spectacular.extensions import OpenApiSerializerFieldExtension
+from drf_spectacular.utils import extend_schema_serializer
 from rest_framework import serializers
 
+from farm.agent_api.permissions import get_request_api_token
 from farm.crop_light import CROP_LIGHT_VALUES, normalize_crop_light, validate_crop_light
 from farm.models import Project
 
 if TYPE_CHECKING:
     from drf_spectacular.openapi import AutoSchema
+
+
+NEUTRAL_MEMBER_LABEL = 'Member'
 
 
 class CropLightField(serializers.Field):
@@ -86,17 +91,58 @@ def _resolve_active_project_from_serializer(serializer) -> Project | None:
     return None
 
 
+def member_full_name(user) -> str:
+    """Return the member's first and last name, or an empty string."""
+    return f'{user.first_name or ""} {user.last_name or ""}'.strip()
+
+
+def token_member_label(user) -> str:
+    """Label for a member in token and MCP responses: the name, never an address.
+
+    A member without a name gets a neutral label built from the id, because the
+    username is derived from the email address and would hand out its local part.
+    """
+    return member_full_name(user) or f'{NEUTRAL_MEMBER_LABEL} #{user.pk}'
+
+
+def is_member_privacy_request(serializer: serializers.BaseSerializer) -> bool:
+    """Whether responses for this serializer's request must not reveal member addresses.
+
+    True for an API token or MCP connection (the response goes to an external
+    client and on to an AI provider) and for a serializer without a request,
+    where nobody vouches that the output stays in the browser session.
+    """
+    request = serializer.context.get('request')
+    return request is None or get_request_api_token(request) is not None
+
+
+@extend_schema_serializer(exclude_fields=['email'])
 class AuditUserSerializer(serializers.Serializer):
+    """Author of a change. Token and MCP responses omit ``email`` (#2746).
+
+    The published API schema describes the token view (``email`` excluded);
+    browser sessions still receive the field.
+    """
+
     id = serializers.IntegerField()
     email = serializers.EmailField()
     display_name = serializers.SerializerMethodField()
     display_label = serializers.SerializerMethodField()
 
+    def get_fields(self) -> dict[str, serializers.Field]:
+        fields = super().get_fields()
+        if is_member_privacy_request(self):
+            fields.pop('email')
+        return fields
+
     def get_display_name(self, obj) -> str:
-        full_name = f'{obj.first_name or ""} {obj.last_name or ""}'.strip()
-        return full_name or obj.username
+        if is_member_privacy_request(self):
+            return token_member_label(obj)
+        return member_full_name(obj) or obj.username
 
     def get_display_label(self, obj) -> str:
+        if is_member_privacy_request(self):
+            return token_member_label(obj)
         full_name = self.get_display_name(obj)
         if full_name:
             return f'{full_name} ({obj.email})'

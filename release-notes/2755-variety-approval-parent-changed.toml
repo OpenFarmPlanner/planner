@@ -1,0 +1,26 @@
+id = "2755-variety-approval-parent-changed"
+category = "fixed"
+highlight = false
+link = "/app/crop-library"
+audience = "moderators"
+
+[text.de]
+summary = "Neue Sorten lassen sich in der Moderation jetzt auch freigeben, wenn sich der allgemeine Bibliothekseintrag seit der Einreichung geändert hat."
+
+[text.en]
+summary = "Moderators can now approve new varieties even when the general library entry changed after the contribution was submitted."
+
+[text.fr]
+summary = "Les modérateurs peuvent désormais approuver de nouvelles variétés même si la fiche générale de la bibliothèque a changé après l’envoi."
+
+[text.es]
+summary = "Los moderadores ya pueden aprobar variedades nuevas aunque la ficha general de la biblioteca haya cambiado después del envío."
+
+[text.it]
+summary = "I moderatori possono ora approvare nuove varietà anche se la voce generale della biblioteca è cambiata dopo l’invio."
+
+[text.pt]
+summary = "Os moderadores já podem aprovar novas variedades mesmo que o registo geral da biblioteca tenha mudado depois do envio."
+
+[text.nl]
+summary = "Moderators kunnen nieuwe rassen nu ook goedkeuren als het algemene bibliotheekitem na het indienen is gewijzigd."

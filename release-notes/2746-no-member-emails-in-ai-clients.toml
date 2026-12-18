@@ -1,0 +1,24 @@
+id = "2746-no-member-emails-in-ai-clients"
+category = "fixed"
+highlight = false
+
+[text.de]
+summary = "Externe KI-Clients und API-Tokens erhalten keine E-Mail-Adressen anderer Projektmitglieder mehr, nur deren Namen."
+
+[text.en]
+summary = "External AI clients and API tokens no longer receive other project members’ email addresses, only their names."
+
+[text.es]
+summary = "Los clientes de IA externos y los tokens de API ya no reciben las direcciones de correo de otros miembros del proyecto, solo sus nombres."
+
+[text.fr]
+summary = "Les clients d’IA externes et les jetons API ne reçoivent plus les adresses e-mail des autres membres du projet, seulement leurs noms."
+
+[text.it]
+summary = "I client IA esterni e i token API non ricevono più gli indirizzi e-mail degli altri membri del progetto, solo i loro nomi."
+
+[text.nl]
+summary = "Externe AI-clients en API-tokens krijgen de e-mailadressen van andere projectleden niet meer, alleen hun namen."
+
+[text.pt]
+summary = "Os clientes de IA externos e os tokens de API deixam de receber os endereços de e-mail dos outros membros do projeto, apenas os nomes."

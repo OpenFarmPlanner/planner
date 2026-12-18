@@ -1095,6 +1095,7 @@ export type PublicCropProposalReviewStatus =
   | 'invalid'
   | 'identity_conflict'
   | 'dependency_pending'
+  | 'parent_changed'
   | 'not_pending';
 
 export interface PublicCropEntryReference {
@@ -1139,6 +1140,7 @@ export type PublicCropBulkApprovalBlocker =
   | 'unknown_base'
   | 'identity_conflict'
   | 'dependency_pending'
+  | 'parent_changed'
   | 'protected'
   | 'possible_duplicate';
 
