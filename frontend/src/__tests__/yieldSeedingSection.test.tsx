@@ -134,4 +134,32 @@ describe('YieldSection and SeedingSection', () => {
     expect(amountInput).toHaveAttribute('inputmode', 'numeric');
   });
 
+  it('displays inline errors on the pre-cultivation and direct-sowing seed-rate unit and value fields', () => {
+    render(
+      <SeedingSection
+        formData={{
+          cultivation_types: ['direct_sowing', 'pre_cultivation'],
+          seed_rate_direct_value: 0,
+          seed_rate_direct_unit: 'g_per_m2',
+          seed_rate_pre_cultivation_value: 2,
+          seed_rate_pre_cultivation_unit: null,
+        }}
+        errors={{
+          seed_rate_direct_value: t('form.seedRateValueRequired'),
+          seed_rate_pre_cultivation_unit: t('form.seedRateUnitRequired'),
+        }}
+        onChange={vi.fn()}
+        t={t}
+      />
+    );
+
+    const directValueContainer = document.querySelector('[data-demand-field="seed_rate_direct_value"]');
+    expect(directValueContainer).toHaveTextContent(t('form.seedRateValueRequired'));
+
+    const preUnitContainer = document.querySelector('[data-demand-field="seed_rate_pre_cultivation_unit"]');
+    expect(preUnitContainer).toHaveTextContent(t('form.seedRateUnitRequired'));
+    const preUnitError = document.getElementById('crop-seed_rate_pre_cultivation_unit-error');
+    expect(preUnitError).toHaveTextContent(t('form.seedRateUnitRequired'));
+  });
+
 });

@@ -539,6 +539,45 @@ describe('extractApiErrorMessage', () => {
     },
   );
 
+  it.each(SUPPORTED_LANGUAGES.map(({ code }) => code))(
+    'localizes rejected crop seed-rate values and units in %s without sending an incident', async (language) => {
+      await loadLanguages([language]);
+      const t = i18n.getFixedT(language, ['crops', 'common']);
+      const send = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 204 }));
+      const rejected = (field: string, code: string) => createAxiosError(400, {
+        [field]: ['English text for API clients.'],
+        code: 'validation_error',
+        field_errors: { [field]: [{ code }] },
+      }, `crop_update ${field}:${code}`);
+      const fields: Record<string, string>[] = [];
+      const onFields = (messages: Record<string, string>) => { fields.push(messages); };
+      const cases: [string, string, string, string][] = [
+        ['seed_rate_pre_cultivation_unit', 'seed_rate_unit_required', 'form.seedRatePreCultivationUnit', 'form.seedRateUnitRequired'],
+        ['seed_rate_direct_unit', 'seed_rate_unit_required', 'form.seedRateDirectUnit', 'form.seedRateUnitRequired'],
+        ['seed_rate_pre_cultivation_value', 'seed_rate_value_positive', 'form.seedRatePreCultivationValue', 'form.seedRateValueRequired'],
+        ['seed_rate_direct_value', 'seed_rate_value_positive', 'form.seedRateDirectValue', 'form.seedRateValueRequired'],
+        ['seed_rate_pre_cultivation_unit', 'seed_rate_unit_unsupported', 'form.seedRatePreCultivationUnit', 'form.seedRateUnitUnsupported'],
+        ['seed_rate_direct_unit', 'seed_rate_unit_unsupported', 'form.seedRateDirectUnit', 'form.seedRateUnitUnsupported'],
+        ['seed_rate_unit', 'seed_rate_unit_unsupported', 'form.seedRateUnit', 'form.seedRateUnitUnsupported'],
+        ['seed_rate_pre_cultivation_value', 'seed_rate_whole_number_required', 'form.seedRatePreCultivationValue', 'form.seedRateValueWholeNumberRequired'],
+        ['seed_rate_direct_value', 'seed_rate_below_unit_minimum', 'form.seedRateDirectValue', 'form.seedRateValueBelowMinimum'],
+      ];
+      for (const [field, code, labelKey, messageKey] of cases) {
+        const expectedLabel = t(labelKey);
+        const expectedMessage = t(messageKey);
+        expect(expectedLabel).not.toMatch(/^form\./);
+        expect(expectedMessage).not.toMatch(/^form\./);
+        expect(extractApiErrorMessage(rejected(field, code), t, fallbackMessage, 'crop_save', onFields))
+          .toBe(`${expectedLabel}: ${expectedMessage}`);
+        expect(fields.at(-1)).toEqual({ [field]: expectedMessage });
+      }
+      expect(extractApiErrorMessage(rejected('name', 'crop_variety_conflict'), t, fallbackMessage, 'crop_save', onFields))
+        .toBe(t('form.duplicateNameVariety'));
+      expect(fields.at(-1)).toEqual({ name: t('form.duplicateNameVariety') });
+      expect(send).not.toHaveBeenCalled();
+    },
+  );
+
   it('samples the first unresolved field only and keeps localized writes quiet', async () => {
     await loadLanguages(['en']);
     const t = i18n.getFixedT('en', 'plantingPlans');

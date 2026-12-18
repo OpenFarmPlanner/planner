@@ -328,6 +328,8 @@
     "seedRateUnitRequired": "Se è indicata una quantità, devi selezionare anche un'unità.",
     "seedRateValueRequired": "La quantità deve essere maggiore di 0.",
     "seedRateValueWholeNumberRequired": "La quantità deve essere un numero intero per questa unità.",
+    "seedRateUnitUnsupported": "Questa unità non è supportata.",
+    "seedRateValueBelowMinimum": "La quantità è inferiore al minimo per questa unità.",
     "thousandKernelWeightLabel": "Peso di mille semi (g)",
     "seedPackagesLabel": "Formati delle confezioni presso il fornitore",
     "thousandKernelWeightHelp": "Serve a convertire tra numero di semi e peso.",

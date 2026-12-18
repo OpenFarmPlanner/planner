@@ -324,6 +324,8 @@
     "seedRateUnitRequired": "Wenn eine Menge angegeben wird, muss auch eine Einheit gewählt werden.",
     "seedRateValueRequired": "Die Menge muss größer als 0 sein.",
     "seedRateValueWholeNumberRequired": "Die Menge muss für diese Einheit eine ganze Zahl sein.",
+    "seedRateUnitUnsupported": "Diese Einheit wird nicht unterstützt.",
+    "seedRateValueBelowMinimum": "Die Menge liegt unter dem Mindestwert für diese Einheit.",
     "thousandKernelWeightLabel": "1000-Korn-Gewicht (g)",
     "seedPackagesLabel": "Verpackungsgrößen beim Lieferanten",
     "thousandKernelWeightHelp": "Dient zur Umrechnung zwischen Kornzahl und Gewicht.",
