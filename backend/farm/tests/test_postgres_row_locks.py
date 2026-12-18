@@ -1281,3 +1281,184 @@ def test_moderator_question_racing_a_decision_is_sent_as_a_message_after_it():
     assert PublicCropChangeProposalMessage.objects.filter(proposal=proposal).count() == 2
     notification = Notification.objects.get(recipient=contributor)
     assert notification.notification_type == Notification.TYPE_CONTRIBUTION_MESSAGE
+
+
+@pytest.mark.django_db(transaction=True)
+def test_entry_withdrawal_racing_moderator_approval_leads_to_one_consistent_result():
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    from django.db import close_old_connections, connection
+    from django.utils import timezone
+
+    from crops.models import CropSpecies
+    from crops.permissions import grant_public_library_moderator_access
+    from farm.models import PublicCrop, PublicCropChangeProposal
+    from farm.services.public_crop_proposals import (
+        ChangeProposalReviewError,
+        approve_change_proposal,
+        edit_proposal_base,
+    )
+    from farm.services.public_crops import remove_public_crop
+    from farm.tests.api_base import User
+    from notifications.models import Notification
+
+    if connection.vendor != 'postgresql':
+        pytest.skip('PostgreSQL row-lock regression')
+
+    owner = User.objects.create_user(username='withdraw-race-owner')
+    proposer = User.objects.create_user(username='withdraw-race-proposer')
+    moderator = User.objects.create_user(username='withdraw-race-mod')
+    grant_public_library_moderator_access(moderator)
+    species = CropSpecies.objects.create(name='Withdraw race species', status='published')
+    entry = PublicCrop.objects.create(
+        name='Withdraw race crop',
+        crop_species=species,
+        status=PublicCrop.STATUS_PUBLISHED,
+        created_by=owner,
+        growth_duration_days=70,
+        version=1,
+        published_at=timezone.now(),
+    )
+    proposal = PublicCropChangeProposal.objects.create(
+        public_crop=entry,
+        proposed_by=proposer,
+        summary='Concurrent approval race',
+        proposed_data={'growth_duration_days': 85},
+        **edit_proposal_base(entry, ['growth_duration_days']),
+    )
+    expected_updated_at = proposal.updated_at.isoformat()
+    barrier = Barrier(2)
+
+    def withdraw_entry():
+        close_old_connections()
+        try:
+            target = PublicCrop.objects.get(pk=entry.pk)
+            actor = User.objects.get(pk=owner.pk)
+            barrier.wait(timeout=10)
+            remove_public_crop(public_crop=target, user=actor)
+            return 'withdrawn'
+        finally:
+            close_old_connections()
+
+    def approve_proposal():
+        close_old_connections()
+        try:
+            target = PublicCrop.objects.get(pk=entry.pk)
+            actor = User.objects.get(pk=moderator.pk)
+            barrier.wait(timeout=10)
+            try:
+                approve_change_proposal(
+                    public_crop=target,
+                    proposal_id=proposal.pk,
+                    user=actor,
+                    expected_version=1,
+                    expected_proposal_updated_at=expected_updated_at,
+                )
+                return 'approved'
+            except ChangeProposalReviewError as error:
+                return error.code
+        finally:
+            close_old_connections()
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        withdraw_future = executor.submit(withdraw_entry)
+        approve_future = executor.submit(approve_proposal)
+        withdraw_result = withdraw_future.result(timeout=30)
+        approve_result = approve_future.result(timeout=30)
+
+    assert withdraw_result == 'withdrawn'
+    entry.refresh_from_db()
+    proposal.refresh_from_db()
+    assert entry.status == PublicCrop.STATUS_WITHDRAWN
+    notifs = list(Notification.objects.filter(recipient=proposer))
+    assert len(notifs) == 1
+
+    if approve_result == 'approved':
+        assert proposal.status == PublicCropChangeProposal.STATUS_APPROVED
+        assert entry.version == 2
+        assert entry.growth_duration_days == 85
+        assert notifs[0].notification_type == Notification.TYPE_PUBLIC_CROP_CHANGE_PROPOSAL_REVIEWED
+    else:
+        assert approve_result == 'proposal_not_pending'
+        assert proposal.status == PublicCropChangeProposal.STATUS_CLOSED
+        assert entry.version == 1
+        assert entry.growth_duration_days == 70
+        assert notifs[0].notification_type == Notification.TYPE_PUBLIC_CROP_CHANGE_PROPOSAL_CLOSED
+
+
+@pytest.mark.django_db(transaction=True)
+def test_moderator_decision_waits_for_concurrent_entry_withdrawal_and_sees_closed_status():
+    import time
+    from concurrent.futures import ThreadPoolExecutor
+
+    from django.db import close_old_connections, connection, transaction
+    from django.utils import timezone
+
+    from crops.models import CropSpecies
+    from crops.permissions import grant_public_library_moderator_access
+    from farm.models import PublicCrop, PublicCropChangeProposal
+    from farm.services.public_crop_proposals import (
+        ChangeProposalReviewError,
+        edit_proposal_base,
+        reject_change_proposal,
+    )
+    from farm.services.public_crops import remove_public_crop
+    from farm.tests.api_base import User
+    from notifications.models import Notification
+
+    if connection.vendor != 'postgresql':
+        pytest.skip('PostgreSQL row-lock regression')
+
+    owner = User.objects.create_user(username='withdraw-wait-owner')
+    proposer = User.objects.create_user(username='withdraw-wait-proposer')
+    moderator = User.objects.create_user(username='withdraw-wait-mod')
+    grant_public_library_moderator_access(moderator)
+    species = CropSpecies.objects.create(name='Withdraw wait species', status='published')
+    entry = PublicCrop.objects.create(
+        name='Withdraw wait crop',
+        crop_species=species,
+        status=PublicCrop.STATUS_PUBLISHED,
+        created_by=owner,
+        growth_duration_days=70,
+        version=1,
+        published_at=timezone.now(),
+    )
+    proposal = PublicCropChangeProposal.objects.create(
+        public_crop=entry,
+        proposed_by=proposer,
+        summary='Wait for withdrawal',
+        proposed_data={'growth_duration_days': 85},
+        **edit_proposal_base(entry, ['growth_duration_days']),
+    )
+
+    def reject_in_worker():
+        close_old_connections()
+        try:
+            reject_change_proposal(
+                public_crop=PublicCrop.objects.get(pk=entry.pk),
+                proposal_id=proposal.pk,
+                user=User.objects.get(pk=moderator.pk),
+                review_note='Too late',
+            )
+            return 'rejected'
+        except ChangeProposalReviewError as error:
+            return error.code
+        finally:
+            close_old_connections()
+
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        with transaction.atomic():
+            PublicCrop.objects.select_for_update().get(pk=entry.pk)
+            future = executor.submit(reject_in_worker)
+            time.sleep(0.5)
+            assert not future.done(), 'moderator decision must wait for the entry lock'
+            remove_public_crop(public_crop=entry, user=owner)
+        assert future.result(timeout=15) == 'proposal_not_pending'
+
+    proposal.refresh_from_db()
+    assert proposal.status == PublicCropChangeProposal.STATUS_CLOSED
+    notifs = list(Notification.objects.filter(recipient=proposer))
+    assert len(notifs) == 1
+    assert notifs[0].notification_type == Notification.TYPE_PUBLIC_CROP_CHANGE_PROPOSAL_CLOSED
+

@@ -63,6 +63,7 @@ const EMPTY_COUNTS: CropLibraryContributionStatusCounts = {
   partially_approved: 0,
   rejected: 0,
   withdrawn: 0,
+  closed: 0,
   merged: 0,
   live: 0,
   reverted: 0,
@@ -77,6 +78,7 @@ const STATUS_FILTER_ORDER: readonly CropLibraryContributionStatusFilter[] = [
   'rejected',
   'reverted',
   'withdrawn',
+  'closed',
   'merged',
 ];
 /** Statuses that exist only while contributor trust is active (#2419). */

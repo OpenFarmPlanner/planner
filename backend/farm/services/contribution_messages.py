@@ -48,7 +48,9 @@ MESSAGE_MAX_LENGTH = 2000
 CONTRIBUTOR_STREAK_LIMIT = 5
 
 # Contributions whose thread is read-only.
-CLOSED_STATUSES = frozenset({Proposal.STATUS_WITHDRAWN, Proposal.STATUS_MERGED})
+CLOSED_STATUSES = frozenset({
+    Proposal.STATUS_WITHDRAWN, Proposal.STATUS_MERGED, Proposal.STATUS_CLOSED,
+})
 # Contributions without a moderator decision.
 UNDECIDED_STATUSES = frozenset({Proposal.STATUS_PENDING, Proposal.STATUS_LIVE})
 
@@ -375,7 +377,7 @@ def send_contributor_message(*, proposal_id: int | str, user: Any, body: Any) ->
         if reason == REPLY_CLOSED:
             raise ContributionMessageError(
                 'contribution_messages_closed',
-                'This contribution was withdrawn or merged; its messages are read-only.',
+                'This contribution was withdrawn, merged or closed; its messages are read-only.',
             )
         if reason == REPLY_NOT_AVAILABLE:
             raise ContributionMessageError(
@@ -403,7 +405,7 @@ def send_moderator_message(*, proposal_id: int | str, user: Any, body: Any) -> d
         if proposal.status in CLOSED_STATUSES:
             raise ContributionMessageError(
                 'contribution_messages_closed',
-                'This contribution was withdrawn or merged; its messages are read-only.',
+                'This contribution was withdrawn, merged or closed; its messages are read-only.',
             )
         Message.objects.create(
             proposal=proposal, author=user, author_role=Message.ROLE_MODERATOR, body=text,

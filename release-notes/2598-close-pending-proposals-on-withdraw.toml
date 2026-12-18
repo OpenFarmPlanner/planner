@@ -1,0 +1,32 @@
+id = "2598-close-pending-proposals-on-withdraw"
+category = "fixed"
+highlight = false
+link = "/app/crop-library?view=contributions"
+
+[text.de]
+title = "Offene Vorschläge beim Zurückziehen eines Eintrags"
+summary = "Ziehst du einen Eintrag aus der Kulturbibliothek zurück, werden offene Vorschläge dazu mitgeschlossen; andere Beitragende erhalten eine Benachrichtigung."
+
+[text.en]
+title = "Pending proposals when an entry is withdrawn"
+summary = "When you withdraw an entry from the crop library, open proposals for it are closed as well, and other contributors receive a notification."
+
+[text.fr]
+title = "Propositions en attente lors du retrait d'une fiche"
+summary = "Lors du retrait d'une fiche de la bibliothèque de cultures, ses propositions en attente sont fermées et les autres contributeurs sont notifiés."
+
+[text.es]
+title = "Propuestas pendientes al retirar una ficha"
+summary = "Al retirar una ficha de la biblioteca de cultivos, las propuestas pendientes asociadas se cierran y los demás colaboradores reciben una notificación."
+
+[text.it]
+title = "Proposte in attesa al ritiro di una voce"
+summary = "Quando ritiri una voce dalla biblioteca delle colture, le proposte in attesa collegate vengono chiuse e gli altri contributori ricevono una notifica."
+
+[text.pt]
+title = "Propostas pendentes ao retirar uma entrada"
+summary = "Ao retirar uma entrada da biblioteca de culturas, as propostas pendentes associadas são encerradas e os restantes contribuidores recebem uma notificação."
+
+[text.nl]
+title = "Openstaande voorstellen bij het intrekken van een item"
+summary = "Als je een item uit de gewassenbibliotheek intrekt, worden openstaande voorstellen daarvoor gesloten en krijgen andere bijdragers een melding."

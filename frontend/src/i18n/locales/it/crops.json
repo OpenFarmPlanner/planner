@@ -2574,6 +2574,7 @@
         "partially_approved": "Parzialmente approvato",
         "rejected": "Respinto",
         "withdrawn": "Ritirato",
+        "closed": "Chiuso",
         "merged": "Unito",
         "live": "Pubblicato direttamente",
         "reverted": "Annullato"
@@ -2615,6 +2616,7 @@
       "reviewedAt": "Deciso il {{date}}",
       "reviewedAtBy": "Deciso il {{date}} da {{name}}",
       "withdrawnAt": "Ritirato il {{date}}",
+      "closedEntryWithdrawnMessage": "Questa proposta è stata chiusa perché la voce è stata ritirata dalla biblioteca delle colture.",
       "mergedShort": "Unito alla proposta #{{id}}",
       "mergedIntoMessage": "Questo contributo è stato unito alla proposta #{{id}} ({{entry}}).",
       "openMergedTarget": "Apri proposta di destinazione",

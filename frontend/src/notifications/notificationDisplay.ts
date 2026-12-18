@@ -72,6 +72,7 @@ const CONTRIBUTION_MESSAGE_TYPES: ReadonlySet<string> = new Set([
 /** Notifications about one crop-library contribution, which name its kind and number. */
 const CONTRIBUTION_NOTIFICATION_TYPES: ReadonlySet<string> = new Set([
   'public_crop_change_proposal_reviewed',
+  'public_crop_change_proposal_closed',
   ...CONTRIBUTION_MESSAGE_TYPES,
   'public_crop_contribution_reply',
 ]);
@@ -177,6 +178,7 @@ export const NOTIFICATION_HISTORY_ROUTE = '/app/notifications';
 export function getNotificationLink(notification: AppNotification): string | null {
   if (
     notification.notification_type === 'public_crop_change_proposal_reviewed'
+    || notification.notification_type === 'public_crop_change_proposal_closed'
     || CONTRIBUTION_MESSAGE_TYPES.has(notification.notification_type)
   ) {
     const contributionId = contributionIdOf(notification);
