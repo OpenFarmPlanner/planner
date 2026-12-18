@@ -440,6 +440,8 @@ test.describe('recurring harvest dates', () => {
       const year = page.getByRole('combobox', { name: plans.harvestWindows.year });
       const edit = page.getByRole('button', { name: plans.harvestWindows.edit });
       await page.goto(`/app/planting-plans/${plan.id}`);
+      // Start in the origin season; do not rely on the default season.
+      await switchSeason(2025);
       await expect(year.locator('option')).toHaveCount(20);
       await page.getByRole('button', { name: plans.harvestWindows.nextYears }).click();
       await expect(year).toHaveValue('2047');
