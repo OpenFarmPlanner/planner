@@ -2345,3 +2345,34 @@ class CropSerializer(serializers.ModelSerializer):
             temp_instance.clean()
         except ValidationError as e:
             raise serializers.ValidationError(e.message_dict) from e
+
+
+class CompactCropSerializer(CropSerializer):
+    """Crop list record for agents (#2747): what identifies, filters and chooses a crop.
+
+    Leaves out the notes, species translations and search names, supplier offers,
+    pinned and pinnable library fields and the other long or nested values; the
+    crop detail endpoint returns them.
+    """
+
+    class Meta(CropSerializer.Meta):
+        fields = [
+            'id',
+            'name',
+            'variety',
+            'crop_display_name',
+            'crop_species',
+            'crop_species_scientific_name',
+            'crop_family',
+            'cultivation_types',
+            'effective_planning_type',
+            'growth_duration_days',
+            'tags',
+            'source_public_crop',
+            'deleted_at',
+        ]
+        read_only_fields = fields
+
+    def to_representation(self, instance: Crop) -> dict[str, Any]:
+        # Skip CropSerializer's additions (seed requirements, spacing and colour extras).
+        return serializers.ModelSerializer.to_representation(self, instance)

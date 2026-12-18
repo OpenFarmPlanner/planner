@@ -9,23 +9,32 @@ per-user rate limits with zero duplicated business logic.
 from __future__ import annotations
 
 import json
+import math
 import re
 from dataclasses import dataclass
 from io import BytesIO
 from typing import Any
-from urllib.parse import quote, urlencode
+from urllib.parse import parse_qs, quote, urlencode, urlsplit
 
 from django.contrib.auth.models import AnonymousUser
 from django.http import HttpRequest, QueryDict
 from django.urls import Resolver404, resolve
 
+from config.pagination import OpenFarmPlannerPageNumberPagination
 from config.rate_limit_headers import POLICIES_ATTRIBUTE
 from config.throttle_log import THROTTLED_SCOPES_ATTRIBUTE
 from farm.agent_api.schema import _public_api_prefix
 
-from .registry import LANGUAGE_QUERY_ARG, SEASON_HEADER_ARG, McpToolSpec
+from .registry import (
+    COMPACT_LIST_PAGE_SIZE,
+    COMPACT_QUERY_ARG,
+    LANGUAGE_QUERY_ARG,
+    SEASON_HEADER_ARG,
+    McpToolSpec,
+)
 
 SAFE_PATH_PARAM_RE = re.compile(r'^[A-Za-z0-9._\- ]{1,128}$')
+PAGE_SIZE_ARG = 'page_size'
 COPIED_META_KEYS = (
     'SERVER_NAME',
     'SERVER_PORT',
@@ -36,6 +45,26 @@ COPIED_META_KEYS = (
     'HTTP_X_CLIENT_DECLARED_TYPE',
     'HTTP_X_PROJECT_ID',
 )
+
+
+class InternalRequest(HttpRequest):
+    """Inner request that reports the outer request's public scheme and host.
+
+    A bare ``HttpRequest`` always answers ``http`` and has no proxy headers, so any
+    absolute URL built during a tool call would point to a plain-HTTP, internal host.
+    """
+
+    def __init__(self, *, scheme: str, host: str) -> None:
+        super().__init__()
+        self._public_scheme = scheme
+        self._public_host = host
+
+    @property
+    def scheme(self) -> str:
+        return self._public_scheme
+
+    def get_host(self) -> str:
+        return self._public_host
 
 
 class ToolArgumentError(Exception):
@@ -120,7 +149,7 @@ def _build_inner_request(
     body: dict[str, Any],
     season_header: str | None,
 ) -> HttpRequest:
-    inner = HttpRequest()
+    inner = InternalRequest(scheme=outer_request.scheme, host=outer_request.get_host())
     inner.method = method.upper()
     inner.path = target_path
     inner.path_info = target_path
@@ -184,6 +213,61 @@ def _decode_response_payload(response) -> Any:
         return {'status': response.status_code}
 
 
+def _page_from_link(link: str | None, *, default: int) -> int | None:
+    """The ``page`` query value of a DRF pagination link; ``default`` when it is omitted."""
+    if not link:
+        return None
+    values = parse_qs(urlsplit(link).query).get('page')
+    try:
+        return int(values[0]) if values else default
+    except ValueError:
+        return None
+
+
+def _requested_page_size(spec: McpToolSpec, arguments: dict[str, Any]) -> int:
+    paginator = OpenFarmPlannerPageNumberPagination
+    requested = arguments.get(PAGE_SIZE_ARG)
+    if isinstance(requested, int) and not isinstance(requested, bool) and requested >= 1:
+        return min(requested, paginator.max_page_size)
+    return COMPACT_LIST_PAGE_SIZE if spec.compact_list else paginator.page_size
+
+
+def _replace_page_links(spec: McpToolSpec, data: Any, arguments: dict[str, Any]) -> Any:
+    """Swap the REST ``next``/``previous`` URLs of a paginated list for page numbers.
+
+    The URLs point to REST endpoints an MCP credential cannot call; a client continues
+    with the same tool and ``page`` set to ``next_page``.
+    """
+    if not (
+        isinstance(data, dict)
+        and {'count', 'next', 'previous', 'results'} <= data.keys()
+        and isinstance(data['count'], int)
+    ):
+        return data
+    next_page = _page_from_link(data['next'], default=1)
+    previous_page = _page_from_link(data['previous'], default=1)
+    if previous_page is not None:
+        page = previous_page + 1
+    elif next_page is not None:
+        page = next_page - 1
+    else:
+        page = 1
+    page_size = _requested_page_size(spec, arguments)
+    paging = {
+        'count': data['count'],
+        'page': page,
+        'page_size': page_size,
+        'total_pages': max(1, math.ceil(data['count'] / page_size)),
+        'next_page': next_page,
+        'previous_page': previous_page,
+    }
+    extras = {
+        key: value for key, value in data.items()
+        if key not in {*paging, 'next', 'previous', 'results'}
+    }
+    return {**paging, **extras, 'results': data['results']}
+
+
 def dispatch_tool_call(
     spec: McpToolSpec,
     arguments: dict[str, Any],
@@ -193,6 +277,10 @@ def dispatch_tool_call(
     """Invoke the underlying DRF view for ``spec`` using the caller's MCP credential."""
     target_path = _build_target_path(spec, arguments)
     query_items, body, season_header = _split_arguments(spec, arguments)
+    if spec.compact_list:
+        query_items.append((COMPACT_QUERY_ARG, 'true'))
+        query_items = [item for item in query_items if item[0] != PAGE_SIZE_ARG]
+        query_items.append((PAGE_SIZE_ARG, str(_requested_page_size(spec, arguments))))
 
     try:
         match = resolve(target_path)
@@ -223,8 +311,11 @@ def dispatch_tool_call(
         response.render()
     _forward_rate_limit_metadata(inner_request, outer_request)
 
+    data = _decode_response_payload(response)
+    if response.status_code < 400:
+        data = _replace_page_links(spec, data, arguments)
     return DispatchResult(
         status_code=response.status_code,
-        data=_decode_response_payload(response),
+        data=data,
         retry_after=response.get('Retry-After'),
     )

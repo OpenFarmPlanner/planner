@@ -7,7 +7,7 @@ from typing import Any
 
 from django.core.exceptions import ValidationError as ModelValidationError
 from django.db import transaction
-from django.db.models import BooleanField, Exists, OuterRef, Prefetch, Q, Value
+from django.db.models import BooleanField, Exists, OuterRef, Prefetch, Q, QuerySet, Value
 from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -41,6 +41,7 @@ from farm.agent_api.schema_serializers import (
     SeedRateConstraintsSerializer,
     VarietyParentPublicationSerializer,
 )
+from farm.common.compact import COMPACT_PARAMETER, is_compact_list_request
 from farm.common.mixins import ProjectScopedMixin
 from farm.common.validation_codes import SaveValidationMixin
 from farm.companion_notes import note_language, validate_notes
@@ -92,6 +93,7 @@ from farm.services.crop_inheritance import (
     validate_crop_identity,
 )
 from farm.services.crop_plant_health import map_crop_plant_health
+from farm.services.crop_search import matching_crop_ids
 from farm.services.data_ceilings import crop_capacity
 from farm.services.live_contributions import record_contribution_routing
 from farm.services.planning_type import PERENNIAL, resolve_crop_planning_type
@@ -141,6 +143,7 @@ from farm.services.public_crops import (
 )
 
 from ..serializers import (
+    CompactCropSerializer,
     CropSerializer,
     PublicCropSerializer,
 )
@@ -213,6 +216,14 @@ _INCLUDE_DELETED_PARAMETER = OpenApiParameter(
     OpenApiTypes.BOOL,
     description='Also return soft-deleted crops (`1` or `true`).',
 )
+_CROP_SEARCH_PARAMETER = OpenApiParameter(
+    'q',
+    OpenApiTypes.STR,
+    description=(
+        'Search the crop name, variety and every name of the linked crop species in every '
+        'language. Every term must occur somewhere (docs/search.md).'
+    ),
+)
 _CROP_WRITE_ERROR_RESPONSES = {
     400: OpenApiResponse(description='Validation error, keyed by field.'),
     409: OpenApiResponse(
@@ -257,7 +268,9 @@ def _crop_color_reset_conflict():
 
 
 @extend_schema_view(
-    list=extend_schema(parameters=[_INCLUDE_DELETED_PARAMETER]),
+    list=extend_schema(
+        parameters=[_INCLUDE_DELETED_PARAMETER, _CROP_SEARCH_PARAMETER, COMPACT_PARAMETER],
+    ),
     create=extend_schema(responses={201: CropSerializer, **_CROP_WRITE_ERROR_RESPONSES}),
     update=extend_schema(responses={200: CropSerializer, **_CROP_WRITE_ERROR_RESPONSES}),
     partial_update=extend_schema(responses={200: CropSerializer, **_CROP_WRITE_ERROR_RESPONSES}),
@@ -408,9 +421,29 @@ class CropViewSet(
         if auto_general_crop is not None:
             self._set_latest_revision_actor(auto_general_crop)
 
+    def get_serializer_class(self):
+        if is_compact_list_request(self.request, self.action):
+            return CompactCropSerializer
+        return super().get_serializer_class()
+
+    def _project_crops(self, include_deleted: bool) -> QuerySet[Crop]:
+        manager = Crop.all_objects if include_deleted else Crop.objects
+        return manager.filter(project=self.request.active_project)
+
+    def _compact_list_queryset(self, include_deleted: bool) -> QuerySet[Crop]:
+        """The rows of a compact list: only the relations its serializer reads."""
+        return (
+            self._project_crops(include_deleted)
+            .select_related('crop_species')
+            .prefetch_related('crop_species__translations')
+        )
+
     def get_queryset(self):
         include_deleted = self.request.query_params.get('include_deleted') in {'1', 'true', 'True'}
-        manager = Crop.all_objects if include_deleted else Crop.objects
+        if is_compact_list_request(self.request, self.action):
+            return self._filter_by_search(
+                self._compact_list_queryset(include_deleted), include_deleted,
+            )
         owned_public_crops_prefetch = Prefetch(
             'published_public_crops',
             # `crop_species` is read per row by the serializer's
@@ -432,9 +465,8 @@ class CropViewSet(
             ))
         else:
             pending_new_publish_expr = Value(False, output_field=BooleanField())
-        return (
-            manager
-            .filter(project=self.request.active_project)
+        queryset = (
+            self._project_crops(include_deleted)
             .annotate(
                 _recorded_file_import=Exists(EntityRevision.objects.filter(
                     project_id=OuterRef('project_id'), object_id=OuterRef('pk'), entity_type='crop',
@@ -449,6 +481,17 @@ class CropViewSet(
             )
             .prefetch_related('supplier_data__supplier', 'seed_packages', 'crop_species__translations', owned_public_crops_prefetch)
         )
+        return self._filter_by_search(queryset, include_deleted)
+
+    def _filter_by_search(
+        self, queryset: QuerySet[Crop], include_deleted: bool,
+    ) -> QuerySet[Crop]:
+        """Apply the list's ``q`` search; detail and write actions are never narrowed."""
+        query = (self.request.query_params.get('q') or '').strip()
+        if self.action != 'list' or not query:
+            return queryset
+        matching_ids = matching_crop_ids(self._project_crops(include_deleted), query)
+        return queryset.filter(pk__in=matching_ids)
 
     @extend_schema(
         parameters=[

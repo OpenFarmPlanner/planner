@@ -1843,6 +1843,24 @@ class IndividualPlantHierarchySerializer(PlantingPlanSerializer):
         return obj.individual_total
 
 
+class CompactPlantingPlanSerializer(PlantingPlanSerializer):
+    """Plan list record for agents (#2747): what identifies, places and dates a plan.
+
+    Leaves out the notes, layouts, individual positions, findings and the other long or
+    nested values; the plan detail endpoint returns them.
+    """
+
+    class Meta:
+        model = PlantingPlan
+        fields = (
+            'id', 'season', 'crop', 'crop_display_name', 'crop_variety', 'cultivation_type',
+            'planning_type', 'planned_sowing_date', 'planting_date', 'harvest_date',
+            'harvest_end_date', 'clearing_date', 'bed', 'bed_name', 'parcel', 'parcel_name',
+            'site', 'site_name', 'area_usage_sqm', 'plants_count', 'carried_over',
+        )
+        read_only_fields = fields
+
+
 class GrowingAreaPlanHierarchySerializer(PlantingPlanSerializer):
     """One assigned plan and its canonical quantity for the Growing Areas list."""
 
@@ -2224,6 +2242,22 @@ class TaskSerializer(serializers.ModelSerializer):
             attrs['due_date_overridden'] = True
         elif attrs.get('due_date_overridden') is True:
             raise serializers.ValidationError({'due_date': 'Supply the overridden date.'})
+
+
+class CompactTaskSerializer(TaskSerializer):
+    """Task list record for agents (#2747): what identifies, dates and places a task.
+
+    Leaves out the description and the generation bookkeeping; the task detail endpoint
+    returns them.
+    """
+
+    class Meta:
+        model = Task
+        fields = (
+            'id', 'title', 'status', 'due_date', 'origin', 'planting_plan', 'planting_plan_name',
+            'crop', 'season', 'field', 'assigned_to',
+        )
+        read_only_fields = fields
 
 
 class TaskFilterSerializer(serializers.Serializer):

@@ -20,7 +20,7 @@ from drf_spectacular.generators import SchemaGenerator
 from farm.agent_api.schema import _is_legacy_alias, _public_api_prefix
 from farm.models import ProjectApiToken
 
-MCP_INVENTORY_VERSION = '2026-12-16.3'
+MCP_INVENTORY_VERSION = '2026-12-18.1'
 HTTP_METHODS = frozenset({'get', 'post', 'put', 'patch', 'delete'})
 MAX_SCHEMA_DEPTH = 12
 SEASON_HEADER_ARG = 'season_id'
@@ -29,6 +29,16 @@ SEASON_ARG_DESCRIPTION = (
     'list_seasons. Omit it to apply no season filter.'
 )
 LANGUAGE_QUERY_ARG = 'language'
+# REST query parameter that switches a list endpoint to compact records (#2747). The list
+# tools of a ``compact_list`` spec always send it; it is not offered to the client.
+COMPACT_QUERY_ARG = 'compact'
+# Records per page of a compact list tool unless the client passes page_size (REST keeps 100).
+COMPACT_LIST_PAGE_SIZE = 50
+PAGING_NOTE = (
+    f'A page holds {COMPACT_LIST_PAGE_SIZE} records unless page_size is set. The response '
+    'carries count, page, page_size, total_pages, next_page and previous_page; request '
+    'next_page as page until it is null.'
+)
 
 # Protocol/schema meta-operations deliberately excluded from MCP tools.
 MCP_EXCLUDED_OPERATIONS: dict[tuple[str, str], str] = {
@@ -59,6 +69,7 @@ class McpToolSpec:
     query_params: tuple[str, ...] = ()
     supports_season_header: bool = False
     supports_language_param: bool = True
+    compact_list: bool = False
     fallback_schema: dict[str, Any] | None = None
 
     @property
@@ -132,8 +143,13 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
         name='list_crops',
         title='List Project Crops',
         description=(
-            'List crops (Kulturen and Sorten) in the bound project with pagination. '
-            'Set include_deleted=true to include soft-deleted crops.'
+            'List crops (Kulturen and Sorten) in the bound project as compact records: id, '
+            'name, variety, display name, species, family, cultivation and planning type, '
+            'growth duration and tags. Notes, translations, supplier offers and library '
+            'fields are left out; get_crop returns the full record. Search with q (free text '
+            'over names, varieties and species names in every language, for example "Tomate" '
+            'or "Paradeiser"; every word must match). Set include_deleted=true to include '
+            f'soft-deleted crops. {PAGING_NOTE}'
         ),
         path='/api/crops/',
         method='get',
@@ -141,7 +157,8 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
         read_only=True,
         destructive=False,
         idempotent=True,
-        query_params=('include_deleted', 'page', 'page_size'),
+        query_params=('q', 'include_deleted', 'page', 'page_size'),
+        compact_list=True,
     ),
     McpToolSpec(
         name='get_crop',
@@ -403,7 +420,9 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
             'entries are never returned). Filter with q (free text over names, varieties and '
             'species names in every language, for example "Tomate" or "Tomato"), name, variety '
             'or crop_species (species ID). Without a filter it returns the whole library page '
-            'by page. Import a match with import_public_crop.'
+            'by page. Records are compact (identity, species, family, cultivation type, growth '
+            'duration, version and whether the project already imported it); get_public_crop '
+            f'returns the full entry. Import a match with import_public_crop. {PAGING_NOTE}'
         ),
         path='/api/public-crops/',
         method='get',
@@ -413,6 +432,7 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
         idempotent=True,
         open_world=True,
         query_params=('q', 'name', 'variety', 'crop_species', 'page', 'page_size'),
+        compact_list=True,
     ),
     McpToolSpec(
         name='get_public_crop',
@@ -586,7 +606,9 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
             'to get the plans of that season plus those carried into it from other seasons; an '
             'unknown season_id returns an empty list. Without season_id the list is not '
             'filtered by season and contains the plans of all seasons. Area filters: bed, '
-            'field, location, individual_location.'
+            'field, location, individual_location. Records are compact (crop, cultivation '
+            'type, dates, area, plant count); get_planting_plan returns the full plan with '
+            f'notes and findings. {PAGING_NOTE}'
         ),
         path='/api/planting-plans/',
         method='get',
@@ -604,6 +626,7 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
             'page_size',
         ),
         supports_season_header=True,
+        compact_list=True,
     ),
     McpToolSpec(
         name='get_planting_plan',
@@ -760,7 +783,9 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
         description=(
             'List project tasks. Pass season_id (an id from list_seasons) to get only the tasks '
             'of that season; without it tasks of all seasons are returned. Further filters: '
-            'status, date range, crop, planting plan, field and origin.'
+            'status, date range, crop, planting plan, field and origin. Records are compact '
+            '(title, status, due date, links); get_task returns the full task with its '
+            f'description. {PAGING_NOTE}'
         ),
         path='/api/tasks/',
         method='get',
@@ -783,6 +808,7 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
             'page_size',
         ),
         supports_season_header=True,
+        compact_list=True,
     ),
     McpToolSpec(
         name='get_task',
@@ -1403,6 +1429,8 @@ def _build_schema_for_spec(
     properties: dict[str, Any] = {}
     required: list[str] = []
     _apply_openapi_parameters(operation, components, properties, required)
+    if spec.compact_list:
+        properties.pop(COMPACT_QUERY_ARG, None)
     body_props, body_required = _extract_openapi_body_schema(operation, components)
     for field_name, field_schema in body_props.items():
         if field_name not in properties:

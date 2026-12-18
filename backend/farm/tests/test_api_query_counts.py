@@ -670,6 +670,82 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
                 expected_rows=ROW_COUNT * 2 + (batch + 1) * 3,
             )
 
+    def assert_compact_list_is_flat(
+        self, url: str, expected_queries: int, expected_rows: int, add_rows,
+    ) -> None:
+        """A compact list costs the same queries after ``add_rows`` makes it longer (#2747)."""
+        self.assert_list_query_count(url, expected_queries, expected_rows)
+        add_rows()
+        self.assert_list_query_count(url, expected_queries, expected_rows + ROW_COUNT)
+
+    def test_compact_crops_list_query_count_is_flat(self) -> None:
+        """Only the crop rows, their species translations, the plant families (two), the
+        Kultur index behind the effective planning type and the session lookups."""
+        def add_rows() -> None:
+            for index, crop in enumerate(self.crops):
+                Crop.objects.create(
+                    project=self.project, name=crop.name, variety=f'Compact sibling {index}',
+                    crop_species=crop.crop_species,
+                )
+
+        self.assert_compact_list_is_flat(
+            '/openfarmplanner/api/crops/?compact=true', 7, ROW_COUNT * 2, add_rows,
+        )
+
+    def test_compact_crops_search_query_count_is_flat(self) -> None:
+        """The ``q`` search adds three queries (its candidates, their species and the species
+        translations) to either list, whatever the number of crops."""
+        def add_rows() -> None:
+            for index in range(ROW_COUNT):
+                Crop.objects.create(
+                    project=self.project, name=f'Query count species {index}',
+                    variety=f'Search sibling {index}', crop_species=self.crops[index].crop_species,
+                )
+
+        url = '/openfarmplanner/api/crops/?q=Regional'
+        full_url = f'{url}&compact=true'
+        self.assert_compact_list_is_flat(full_url, 10, ROW_COUNT, add_rows)
+        with self.assertNumQueries(18):
+            response = self.client.get(url)
+        self.assertEqual(len(response.data['results']), ROW_COUNT * 2)
+
+    def test_compact_planting_plans_list_query_count_is_flat(self) -> None:
+        def add_rows() -> None:
+            for index in range(ROW_COUNT):
+                PlantingPlan.objects.create(
+                    crop=self.crops[index], bed=self.beds[index], planting_date=date(2026, 5, 1),
+                    area_usage_sqm=5, project=self.project, season=self.seasons[index],
+                )
+
+        self.assert_compact_list_is_flat(
+            '/openfarmplanner/api/planting-plans/?compact=true', 8, ROW_COUNT, add_rows,
+        )
+
+    def test_compact_tasks_list_query_count_is_flat(self) -> None:
+        def add_rows() -> None:
+            Task.objects.bulk_create([
+                Task(title=f'Compact task {index}', planting_plan_id=task.planting_plan_id,
+                     project=self.project, season_id=task.season_id, crop_id=task.crop_id)
+                for index, task in enumerate(Task.objects.filter(project=self.project))
+            ])
+
+        self.assert_compact_list_is_flat(
+            '/openfarmplanner/api/tasks/?compact=true', 5, ROW_COUNT, add_rows,
+        )
+
+    def test_compact_public_crops_list_query_count_is_flat(self) -> None:
+        def add_rows() -> None:
+            for index in range(ROW_COUNT):
+                PublicCrop.objects.create(
+                    name=f'Compact public crop {index}', variety='Sorte',
+                    status=PublicCrop.STATUS_PUBLISHED, created_by=self.user,
+                    crop_species=self.public_crops[index].crop_species,
+                )
+
+        self.assert_compact_list_is_flat(
+            '/openfarmplanner/api/public-crops/?compact=true', 10, ROW_COUNT, add_rows,
+        )
+
     def test_crops_list_carries_species_search_names(self):
         """Page search resolves crop synonyms from `crop_species_search_names`;
         the names come from the prefetched species translations, so the list

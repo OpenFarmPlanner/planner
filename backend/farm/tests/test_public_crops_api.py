@@ -6646,6 +6646,60 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
         self.assertFalse(PublicCrop.objects.filter(id=public_crop.id).exists())
 
 
+class CompactPublicCropListTest(DRFAPITestCase):
+    """The opt-in compact library list serves identity fields only (#2747)."""
+
+    url = '/openfarmplanner/api/public-crops/'
+
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username='compact-library', email='compact-library@example.com', password='testpass',
+            is_active=True,
+        )
+        self.project = Project.objects.create(name='Compact Project', slug='compact-project')
+        ProjectMembership.objects.create(user=self.user, project=self.project, role='admin')
+        self.client.force_authenticate(user=self.user)
+        self.client.defaults['HTTP_X_PROJECT_ID'] = str(self.project.id)
+        self.species = CropSpecies.objects.create(name='Compact lettuce')
+        self.entry = PublicCrop.objects.create(
+            name='Compact lettuce', variety='Bijella', crop_species=self.species,
+            status=PublicCrop.STATUS_PUBLISHED, created_by=self.user,
+            notes='Long note ' * 50, growth_duration_days=50,
+        )
+        Crop.objects.create(
+            project=self.project, name='Compact lettuce', variety='Bijella',
+            source_public_crop=self.entry,
+        )
+
+    def test_compact_list_omits_notes_translations_and_publisher_ids(self):
+        full = self.client.get(self.url).data['results'][0]
+        compact = self.client.get(self.url, {'compact': 'true'}).data['results'][0]
+
+        self.assertEqual(compact['id'], self.entry.pk)
+        self.assertEqual(compact['variety'], 'Bijella')
+        self.assertEqual(compact['growth_duration_days'], 50)
+        self.assertEqual(compact['project_import_status']['crop_name'], 'Compact lettuce (Bijella)')
+        for omitted in ('notes', 'translations', 'trade_names', 'crop_species_translations'):
+            self.assertNotIn(omitted, compact)
+            self.assertIn(omitted, full)
+        self.assertNotIn('source_project', compact)
+        self.assertLess(len(str(compact)), len(str(full)) // 3)
+
+    def test_compact_list_keeps_the_search_filters(self):
+        PublicCrop.objects.create(
+            name='Compact carrot', status=PublicCrop.STATUS_PUBLISHED, created_by=self.user,
+        )
+
+        found = self.client.get(self.url, {'compact': 'true', 'q': 'bijella'})
+
+        self.assertEqual([row['id'] for row in found.data['results']], [self.entry.pk])
+
+    def test_detail_ignores_the_compact_switch(self):
+        detail = self.client.get(f'{self.url}{self.entry.pk}/', {'compact': 'true'})
+
+        self.assertIn('notes', detail.data)
+
+
 class PublicCropPendingSpeciesApiTest(DRFAPITestCase):
     """Entries published under a not-yet-reviewed species stay read-only.
 
