@@ -631,6 +631,7 @@ class McpConnectionEditTests(McpMultiProjectTestBase):
 
         attempts = {
             'other user': self._edit(outsider_browser, token.grant_id, payload).status_code,
+            'agent session': self._edit(agent_session, token.grant_id, payload).status_code,
             'mcp token': self._edit(mcp_client, token.grant_id, payload).status_code,
             'api token': self._edit(
                 self._pat(self.alpha.project, DELETE), token.grant_id, payload,
@@ -639,9 +640,15 @@ class McpConnectionEditTests(McpMultiProjectTestBase):
         }
 
         self.assertEqual(attempts['other user'], 404)
+        self.assertEqual(attempts['agent session'], 403)
         self.assertIn(attempts['mcp token'], {401, 403})
         self.assertIn(attempts['api token'], {401, 403})
         self.assertIn(attempts['anonymous'], {401, 403})
+        self.assertEqual(agent_session.get('/api/mcp/oauth/connections/').status_code, 403)
+        self.assertEqual(
+            agent_session.delete(f'/api/mcp/oauth/connections/{token.grant_id}/').status_code,
+            403,
+        )
         self.assertEqual(
             list(McpOAuthGrantProject.objects.filter(grant_id=token.grant_id).values_list(
                 'project_id', 'scope',

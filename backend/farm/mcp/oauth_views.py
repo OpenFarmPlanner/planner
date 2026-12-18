@@ -171,6 +171,16 @@ class McpOAuthAuthorizeView(APIView):
         return response
 
 
+def _reject_agent_session(request: Request) -> Response | None:
+    if request.session.get('agent_mode'):
+        return api_error_response(
+            code='agent_session_forbidden',
+            detail='Agent sessions cannot manage MCP connections.',
+            status_code=status.HTTP_403_FORBIDDEN,
+        )
+    return None
+
+
 class McpOAuthAuthorizeContextView(APIView):
     """Return validated OAuth client details and selectable projects for the consent screen."""
 
@@ -180,6 +190,9 @@ class McpOAuthAuthorizeContextView(APIView):
 
     @extend_schema(exclude=True)
     def get(self, request: Request) -> Response:
+        blocked = _reject_agent_session(request)
+        if blocked is not None:
+            return blocked
         params = _extract_authorize_param_dict(request.query_params)
         try:
             validated = validate_authorize_params(params, request)
@@ -220,6 +233,8 @@ def _decision_projects(data: dict[str, Any]) -> Any:
     if 'projects' in data or 'project_id' not in data:
         return data.get('projects')
     raw_project = data.get('project_id')
+    if isinstance(raw_project, bool):
+        return None
     try:
         project_id = int(raw_project)
     except (TypeError, ValueError):
@@ -237,6 +252,9 @@ class McpOAuthAuthorizeDecisionView(APIView):
 
     @extend_schema(exclude=True)
     def post(self, request: Request) -> Response:
+        blocked = _reject_agent_session(request)
+        if blocked is not None:
+            return blocked
         data = request.data if isinstance(request.data, dict) else {}
         params = _extract_authorize_param_dict(data)
         try:
@@ -413,12 +431,17 @@ class McpOAuthConnectionViewSet(viewsets.ViewSet):
 
     @extend_schema(exclude=True)
     def list(self, request: Request) -> Response:
+        blocked = _reject_agent_session(request)
+        if blocked is not None:
+            return blocked
         connections = self.get_queryset()
         project_id = request.query_params.get('project')
         if project_id:
             try:
                 connections = connections.filter(
                     grant_projects__project_id=int(project_id),
+                    grant_projects__project__is_active=True,
+                    grant_projects__project__deleted_at__isnull=True,
                 ).distinct()
             except ValueError:
                 return Response(
@@ -429,12 +452,9 @@ class McpOAuthConnectionViewSet(viewsets.ViewSet):
 
     @extend_schema(exclude=True)
     def partial_update(self, request: Request, pk: str | None = None) -> Response:
-        if request.session.get('agent_mode'):
-            return api_error_response(
-                code='agent_session_forbidden',
-                detail='Agent sessions cannot change MCP connections.',
-                status_code=status.HTTP_403_FORBIDDEN,
-            )
+        blocked = _reject_agent_session(request)
+        if blocked is not None:
+            return blocked
         grant = get_object_or_404(self.get_queryset(), pk=pk)
         if grant.is_revoked:
             return api_error_response(
@@ -454,6 +474,14 @@ class McpOAuthConnectionViewSet(viewsets.ViewSet):
                     detail='A revoked connection cannot be edited.',
                     status_code=status.HTTP_409_CONFLICT,
                 )
+            try:
+                require_member_projects(request.user, serializer.validated_data['projects'])
+            except ProjectSelectionError as exc:
+                return api_error_response(
+                    code=exc.code,
+                    detail=exc.message,
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                )
             set_grant_projects(locked, serializer.validated_data['projects'])
             locked.auto_add_new_projects = serializer.validated_data['auto_add_new_projects']
             locked.save(update_fields=['auto_add_new_projects', 'updated_at'])
@@ -462,6 +490,9 @@ class McpOAuthConnectionViewSet(viewsets.ViewSet):
 
     @extend_schema(exclude=True)
     def destroy(self, request: Request, pk: str | None = None) -> Response:
+        blocked = _reject_agent_session(request)
+        if blocked is not None:
+            return blocked
         grant = get_object_or_404(self.get_queryset(), pk=pk)
         grant.revoke()
         return Response(McpOAuthConnectionSerializer(grant).data, status=status.HTTP_200_OK)

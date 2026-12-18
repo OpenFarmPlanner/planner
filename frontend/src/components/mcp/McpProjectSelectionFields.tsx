@@ -94,6 +94,11 @@ export default function McpProjectSelectionFields({
             label={t('mcpOAuth.selection.selectAll')}
           />
         ) : null}
+        {error ? (
+          <FormHelperText role="alert" sx={{ mt: 0, mb: 0.75 }}>
+            {error}
+          </FormHelperText>
+        ) : null}
         <Box
           sx={{
             border: 1,
@@ -134,7 +139,7 @@ export default function McpProjectSelectionFields({
                       changeScope(project.id, event.target.value as ApiTokenScope)
                     }
                     disabled={disabled || !selected}
-                    sx={{ width: { xs: '100%', sm: 240 }, flexShrink: 0 }}
+                    sx={{ width: { xs: '100%', sm: 265 }, flexShrink: 0 }}
                     slotProps={{
                       select: {
                         SelectDisplayProps: {
@@ -156,7 +161,6 @@ export default function McpProjectSelectionFields({
             );
           })}
         </Box>
-        {error ? <FormHelperText role="alert">{error}</FormHelperText> : null}
         <FormHelperText error={false}>
           {t('mcpOAuth.selection.helper')}
         </FormHelperText>

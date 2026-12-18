@@ -12,11 +12,11 @@ class Migration(migrations.Migration):
     """Several projects per MCP connection, each with its own scope (#2752).
 
     The single project and scope of a grant and an access token become nullable
-    here; 0210 copies them into ``McpOAuthGrantProject`` and 0211 removes them.
+    here; 0211 copies them into ``McpOAuthGrantProject`` and 0212 removes them.
     """
 
     dependencies = [
-        ('farm', '0208_mcp_oauth_client_metadata_document'),
+        ('farm', '0209_contribution_messages'),
     ]
 
     operations = [

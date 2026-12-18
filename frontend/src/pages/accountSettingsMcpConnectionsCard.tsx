@@ -124,18 +124,19 @@ function McpConnectionsTable({ connections, onEdit, onRevoke }: McpConnectionsTa
         headerName: t('apiTokens.columns.action'),
         sortable: false,
         filterable: false,
-        width: 210,
+        width: 150,
         align: 'right',
         headerAlign: 'right',
         renderCell: (params) => (
-          <Stack direction="row" spacing={1}>
-            <Button size="small" variant="outlined" onClick={() => onEdit(params.row)}>
+          <Stack spacing={0.75} sx={{ py: 0.75, width: '100%' }}>
+            <Button size="small" variant="outlined" fullWidth onClick={() => onEdit(params.row)}>
               {t('common:actions.edit')}
             </Button>
             <Button
               size="small"
               color="error"
               variant="outlined"
+              fullWidth
               onClick={() => onRevoke(params.row)}
             >
               {t('apiTokens.actions.revoke')}
