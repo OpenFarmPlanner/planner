@@ -68,7 +68,7 @@ import {
   type PlantingPlan,
 } from "../api/api";
 import type { Crop, PlanActualHarvest, PlanCultivationType, TimingWindowFinding } from "../api/types";
-import { extractApiErrorMessage, isAreaInputSpacingMissingError, translateApiWarningCode } from "../api/errors";
+import { extractApiErrorMessage, isAreaInputSpacingMissingError, isPlantingDateOutsideSeasonError, translateApiWarningCode } from "../api/errors";
 import { HarvestDialog, type HarvestPlanContext } from "../harvests/HarvestDialog";
 import { formatHarvestQuantity, formatHarvestTotals } from "../harvests/harvestDisplay";
 import { CropLossDialog } from "../planting-plans/CropLossDialog";
@@ -83,6 +83,7 @@ import {
   type CropLossPlanContext,
 } from "../planting-plans/planRecordContext";
 import { showGlobalSnackbar } from "../utils/globalSnackbar";
+import { formatDateToAPI } from "../utils/isoDate";
 import {
   formatLocalizedNumber,
   formatLocalizedNumberForInput,
@@ -173,7 +174,8 @@ import {
 import {
   areaPlanInput,
   findPlanCrop,
-  planFormProblem,
+  planFormIssue,
+  planFormStartDates,
   plantingDateFromSowingDate,
   plantsPerSqmOf,
   propagationChange,
@@ -192,6 +194,7 @@ import {
 import { AreaValidationDialog } from "../components/planting-plans/AreaValidationDialog";
 import { MobilePlanFormDialog } from "../components/planting-plans/MobilePlanFormDialog";
 import { CropSpacingEditAction } from "../components/planting-plans/CropSpacingEditAction";
+import { RecordPlannedStartAction } from "../components/planting-plans/RecordPlannedStartAction";
 import { MobilePlanActionsMenu, type PlanMenuNavigationAction } from "../components/planting-plans/MobilePlanActionsMenu";
 import { getEntityDetailPath } from "../components/hierarchy/details/hierarchyDetailRoutes";
 import { isPlantingPlanDetailPath, plantingPlanDependencyPath, plantingPlanDetailPath, PLANTING_PLANS_PATH } from "../planting-plans/plantingPlanDetailRoutes";
@@ -208,7 +211,7 @@ import { useIndividualPlanGeneration } from '../planting-plans/useIndividualPlan
 import { IndividualPlanGenerationRequest } from '../planting-plans/IndividualPlanGenerationRequest';
 import {
   ACTUAL_DATE_FIELDS, displayedPlanDate, displayedPlanDates, getPlanColumnDates, PLANTING_PLAN_DATE_COLUMNS,
-  actualFieldStartPayload, getPlanDateReadOnlyReason, hasInformativeDateComparison, hasOnlyActualDate, showsActualOnlyHint, planDateDeviation, type PlantingPlanDateColumn, type PlantingPlanDateComparison,
+  actualFieldStartPayload, isRecordablePlannedStart, plantingDateActivity, getPlanDateReadOnlyReason, hasInformativeDateComparison, hasOnlyActualDate, showsActualOnlyHint, planDateDeviation, type PlantingPlanDateColumn, type PlantingPlanDateComparison,
 } from "../planting-plans/plantingPlanActualDates";
 import { usePlantingPlanDateMode } from "../planting-plans/usePlantingPlanDateMode";
 import { ActualOnlyPlanDateCell, ActualPlanDateCell, DateComparisonTooltipText, PlantingPlanDateModeSelect, RecordedPlanDateCell, type ActualPlanDateDrafts } from "../planting-plans/PlantingPlanDateCells";
@@ -323,8 +326,8 @@ function createPlanColumnDateReader(cropById: ReadonlyMap<Crop["id"], Crop>) {
     const cached = byRow.get(row);
     if (cached?.[field]) return cached[field];
     const planDates = getPlanColumnDates(row, field, cropById.get(row.crop ?? undefined));
-    const dates = row.isNew && field === 'planting_date'
-      ? { ...planDates, actual: row.actual_field_start_draft ?? null } : planDates;
+    const dates = field === 'planting_date' && (row.isNew || row.actual_field_start_draft)
+      ? { ...planDates, actual: row.actual_field_start_draft ?? planDates.actual } : planDates;
     byRow.set(row, { ...cached, [field]: dates });
     return dates;
   };
@@ -566,9 +569,42 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     return targetCropId ? <CropSpacingEditAction cropId={targetCropId} /> : null;
   }, [crops]);
 
+  // The planned start of the row saved last, whatever column it was typed in (#2772).
+  const lastSubmittedPlantingDateRef = useRef<{ rowId: number; date: string | null } | null>(null);
+  // Rows whose rejected planned start gives way to the actual start entered next to it (#2772).
+  const rejectedPlannedStartRowsRef = useRef(new Set<GridRowId>());
+  const getRecordablePlannedStart = useCallback((error: unknown, row: PlantingPlanRow): string | null => {
+    const submitted = lastSubmittedPlantingDateRef.current;
+    if (!activeSeason || submitted?.rowId !== row.id || isIndividualPlacement(row)
+      || !isPlantingDateOutsideSeasonError(error)) {
+      return null;
+    }
+    return isRecordablePlannedStart(submitted.date, activeSeason.start_date, formatDateToAPI(new Date()))
+      ? submitted.date : null;
+  }, [activeSeason]);
+
+  // Takes a planned start the season rejected over as the actual one (#2772).
+  const recordPlannedStartAsActual = useCallback((row: PlantingPlanRow, date: string): void => {
+    setDateMode('combined');
+    void gridCommandApiRef.current?.resolveSaveError?.(
+      row.id, { actual_field_start_draft: date, planting_date: null }, 'planting_date',
+    );
+  }, [setDateMode]);
+
+  const getGridSaveErrorMessage = useCallback((error: unknown, row: PlantingPlanRow): string | null => {
+    if (!activeSeason || !getRecordablePlannedStart(error, row)) return null;
+    const activity = plantingDateActivity(row, crops.find((item) => item.id === row.crop));
+    return t(`plantingPlans:validation.plannedStartBeforeSeason.${activity}`, { season: activeSeason.label });
+  }, [activeSeason, crops, getRecordablePlannedStart, t]);
+
   const getGridSaveErrorAction = useCallback(
-    (error: unknown, row: PlantingPlanRow): ReactNode => getCropSpacingErrorAction(error, row.crop),
-    [getCropSpacingErrorAction],
+    (error: unknown, row: PlantingPlanRow): ReactNode => {
+      const date = getRecordablePlannedStart(error, row);
+      return date
+        ? <RecordPlannedStartAction onClick={() => recordPlannedStartAsActual(row, date)} />
+        : getCropSpacingErrorAction(error, row.crop);
+    },
+    [getCropSpacingErrorAction, getRecordablePlannedStart, recordPlannedStartAsActual],
   );
 
   const showMobileSaveError = (error: unknown): void => {
@@ -1074,10 +1110,24 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     return editable ? <ActualPlanDateCell key={actualDateDraftState.key}
       params={params} drafts={actualDateDraftState.drafts}
       getEditDates={() => getColumnDates(getCurrentRow(), field)}
-      onSaveActual={(editedDates, value) => (row.isNew
-        ? gridCommandApiRef.current?.setDraftValues(params.id, { actual_field_start_draft: value }) ?? Promise.resolve()
-        : saveActualDate(params.row.id, editedDates, value))}>{cell}</ActualPlanDateCell> : cell;
-  }, [actualDateDraftState, displayDateMode, getColumnDates, getDateReadOnlyReason, isActualDateEditor, saveActualDate, activeSeasonId, cropById]);
+      onSaveActual={async (editedDates, value) => {
+        // A planned start the season rejects is dropped once the actual start is entered (#2772);
+        // a valid planned date stays independent of it (#2371). The typed value still sits in the
+        // row's edit state, so the drop is applied when the row is saved.
+        const dropsPlannedStart = field === 'planting_date' && value !== null
+          && !isPlantingDateWithinSeason(toIsoDateString(getCurrentRow().planting_date));
+        if (dropsPlannedStart) rejectedPlannedStartRowsRef.current.add(params.id);
+        if (row.isNew) {
+          await gridCommandApiRef.current?.setDraftValues(params.id, { actual_field_start_draft: value });
+        } else {
+          await saveActualDate(params.row.id, editedDates, value);
+        }
+        // Once the editor has closed: the season error of the rejected date no longer applies.
+        if (dropsPlannedStart) {
+          window.setTimeout(() => void gridCommandApiRef.current?.resolveSaveError?.(params.id, {}, field), 0);
+        }
+      }}>{cell}</ActualPlanDateCell> : cell;
+  }, [actualDateDraftState, displayDateMode, getColumnDates, getDateReadOnlyReason, isActualDateEditor, isPlantingDateWithinSeason, saveActualDate, activeSeasonId, cropById]);
 
   const plannedDateLabel = useCallback((row: PlantingPlanRow, field: PlantingPlanDateColumn) => {
     const { activity } = getColumnDates(row, field);
@@ -2012,6 +2062,9 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     plantingDateFromSowingDate(form, findPlanCrop(crops, form.crop));
   const getMobilePropagationChange = (form: MobileCreateFormState): Partial<PlantingPlan> =>
     propagationChange(form, findPlanCrop(crops, form.crop));
+  // A recorded start has no planned dates to send along (#2772).
+  const getMobilePlannedSchedule = (form: MobileCreateFormState): Partial<PlantingPlan> =>
+    form.records_actual_start ? {} : { ...getSupplementalPlannedDates(form), ...getMobilePropagationChange(form) };
 
   const getDisplayArea = (row: PlantingPlanRow): string => {
     if (isIndividualPlacement(row)) return "—";
@@ -2642,17 +2695,37 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     mobileCreateForm.planting_date,
   );
 
+  // Takes the typed planned start over as the actual one: the form then saves it without a planned date (#2772).
+  const recordMobilePlannedStart = (): void => {
+    setMobileCreateError("");
+    setMobileCreateForm((previous) => ({
+      ...previous, records_actual_start: true, sowing_date: "", ...clearSupplementalPlannedDates,
+    }));
+  };
+
   const validateMobileForm = (): boolean => {
-    const problem = planFormProblem(
+    const individual = Boolean(readIndividualPlacementChoice(mobileCreateForm.bed));
+    const issue = planFormIssue(
       mobileCreateForm, findPlanCrop(crops, mobileCreateForm.crop),
-      { bounds: seasonBounds, contains: isPlantingDateWithinSeason }, numberLocale, t,
       {
-        individual: Boolean(readIndividualPlacementChoice(mobileCreateForm.bed)),
-        requiresBed: !mobileDirectArea,
+        bounds: seasonBounds,
+        contains: isPlantingDateWithinSeason,
+        recordable: activeSeason && !individual ? {
+          label: activeSeason.label,
+          isRecordable: (isoDate) => isRecordablePlannedStart(isoDate, activeSeason.start_date, formatDateToAPI(new Date())),
+        } : undefined,
       },
+      numberLocale, t,
+      { individual, requiresBed: !mobileDirectArea },
     );
-    if (problem) setMobileCreateError(problem);
-    return problem === null;
+    if (issue) {
+      setMobileCreateError(issue.message);
+      setMobileCreateErrorAction({
+        message: issue.message,
+        action: issue.recordableStart ? <RecordPlannedStartAction onClick={recordMobilePlannedStart} /> : null,
+      });
+    }
+    return issue === null;
   };
 
   // Once the plan just created is in the list (first, see useCreatedPlanPin),
@@ -2722,21 +2795,19 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       ? { ...areaPlanInput({ ...mobileCreateForm, plants_count: "" }, "area_m2", numberLocale, t), ...mobileFormRows }
       : areaPlanInput(mobileCreateForm, mobileLastEditedField, numberLocale, t);
 
-    const plantingDateIso = toIsoDateString(parseGermanDateText(mobileCreateForm.planting_date)) ?? mobileCreateForm.planting_date;
-
     try {
-      const response = await plantingPlanAPI.create({
+      // The grid's write handlers also offer the season of a recorded start (#2371).
+      const response = await plantingPlanGridAPI.create({
         crop: Number(mobileCreateForm.crop),
         bed: Number(mobileCreateForm.bed),
-        planting_date: plantingDateIso,
-        ...getSupplementalPlannedDates(mobileCreateForm),
-        ...getMobilePropagationChange(mobileCreateForm),
+        ...planFormStartDates(mobileCreateForm, findPlanCrop(crops, mobileCreateForm.crop)),
+        ...getMobilePlannedSchedule(mobileCreateForm),
         cultivation_type: mobileCreateForm.cultivation_type,
         ...mobilePlanningTypeChange(mobileCreateForm),
         notes: mobileCreateForm.notes || "",
         ...areaPayload,
         ...getRotationAcceptancePayload(mobileRotationKey),
-      } as PlantingPlan);
+      } as PlantingPlanRow);
       closeMobileCreateDialog();
       await reloadPlans();
       if (typeof response.data.id === "number") {
@@ -2744,7 +2815,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
         revealCreatedMobileCard(response.data.id);
       }
     } catch (error) {
-      showMobileSaveError(error);
+      if (!isRecordedStartSeasonCanceled(error)) showMobileSaveError(error);
     }
   };
 
@@ -2901,19 +2972,18 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       };
     }
 
-    const updateDateIso = toIsoDateString(parseGermanDateText(mobileCreateForm.planting_date)) ?? mobileCreateForm.planting_date;
     try {
-      const { data: savedPlan } = await plantingPlanAPI.update(mobileEditId, {
+      const { data: savedPlan } = await plantingPlanGridAPI.update(mobileEditId, {
         crop: Number(mobileCreateForm.crop),
         bed: mobileDirectArea ? undefined : Number(mobileCreateForm.bed),
-        planting_date: updateDateIso,
-        ...getMobilePropagationChange(mobileCreateForm),
+        ...planFormStartDates(mobileCreateForm, findPlanCrop(crops, mobileCreateForm.crop)),
+        ...(mobileCreateForm.records_actual_start ? {} : getMobilePropagationChange(mobileCreateForm)),
         cultivation_type: mobileCreateForm.cultivation_type,
         ...mobilePlanningTypeChange(mobileCreateForm),
         notes: mobileCreateForm.notes || "",
         ...areaPayload,
         ...getRotationAcceptancePayload(mobileRotationKey),
-      } as PlantingPlan);
+      } as PlantingPlanRow);
       // Reopening the plan before the refresh arrives must show the saved values.
       gridCommandApiRef.current?.applySavedRowValues?.(mobileEditId, mapPlanToRow({ ...savedPlan, id: mobileEditId }));
       closeMobileCreateDialog();
@@ -3359,6 +3429,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
               isNew: true,
             })}
           getSaveErrorAction={getGridSaveErrorAction}
+          getSaveErrorMessage={getGridSaveErrorMessage}
           resolveSaveErrorFields={(fieldErrors) => {
             const resolved: Record<string, string> = {};
             const areaField = lastSubmittedAreaFieldRef.current;
@@ -3420,10 +3491,14 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
             // pair below picks its payload from lastEditedFieldRef rather
             // than trusting the grid's own row assembly.
             const crop = crops.find((item) => item.id === row.crop);
-            const plantingDate = row.generatedPositions ? toIsoDateString(row.planting_date) : getPlantingDateToSave(row, crop);
+            const typedPlantingDate = row.generatedPositions ? toIsoDateString(row.planting_date) : getPlantingDateToSave(row, crop);
+            const dropsRejectedPlannedStart = rejectedPlannedStartRowsRef.current.delete(row.id)
+              && !isPlantingDateWithinSeason(typedPlantingDate);
+            const plantingDate = dropsRejectedPlannedStart ? null : typedPlantingDate;
             const explicitPropagationStart = getExplicitPropagationStart(row, crop);
             const propagationStart = explicitPropagationStart ? toIsoDateString(row.sowing_date) : null;
             lastEditedDateFieldRef.current = null;
+            lastSubmittedPlantingDateRef.current = { rowId: row.id, date: plantingDate };
 
             if (typeof row.bed === "number" && row.bed !== 0) {
               bedId = row.bed;
@@ -3442,7 +3517,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
               bed: bedId,
               planting_date: plantingDate,
               ...(row.isNew ? getSupplementalPlannedDates(row) : {}),
-              ...(row.isNew ? actualFieldStartPayload(row, crop) : {}),
+              ...actualFieldStartPayload(row, crop),
               ...(propagationStart && propagationStart !== explicitPropagationStart
                 ? { planned_propagation_start_date: propagationStart } : {}),
               quantity: isIndividualPlacement(row) ? undefined : row.quantity,
@@ -3510,11 +3585,12 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
           getRowValidationErrors={(row) => {
             const errors: Record<string, string> = {};
             const plantingDateIso = toIsoDateString(row.planting_date);
-            // A recorded field start makes a new row complete without a planned date (#2371).
-            const hasRecordedStart = Boolean(row.isNew && row.actual_field_start_draft);
+            // A recorded field start makes a row complete without a planned date (#2371, #2772).
+            const hasRecordedStart = Boolean(getColumnDates(row, "planting_date").actual);
             if (!row.planting_date) {
               if (!hasRecordedStart) errors.planting_date = t("plantingPlans:validation.plantingDateRequired");
-            } else if (seasonBounds && !isPlantingDateWithinSeason(plantingDateIso)) {
+            } else if (seasonBounds && !isPlantingDateWithinSeason(plantingDateIso)
+              && !rejectedPlannedStartRowsRef.current.has(row.id)) {
               errors.planting_date = t("plantingPlans:validation.plantingDateOutsideSeason", {
                 start: seasonBounds.startLabel,
                 end: seasonBounds.endLabel,
@@ -3718,13 +3794,18 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
         getCropPlanningType={getCropPlanningType}
         numberLocale={numberLocale}
         plantingDateHelperText={
-          seasonBounds
+          seasonBounds && !mobileCreateForm.records_actual_start
             ? t("plantingPlans:hints.plantingDateSeasonRange", {
                 start: seasonBounds.startLabel,
                 end: seasonBounds.endLabel,
               })
             : undefined
         }
+        plantingDateLabel={mobileCreateForm.records_actual_start
+          ? t(`plantingPlans:actualDates.actualLabels.${plantingDateActivity(
+            mobileCreateForm, findPlanCrop(crops, mobileCreateForm.crop),
+          )}`)
+          : undefined}
         getPlantsPerSqm={getPlantsPerSqmForCrop}
         getSowingDateDisabledReason={getMobileSowingDateDisabledReason}
         getSowingDateFromPlantingDate={getMobileSowingDateFromPlantingDate}

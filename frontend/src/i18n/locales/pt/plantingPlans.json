@@ -105,6 +105,10 @@
     "bedRequired": "O canteiro é obrigatório",
     "cultivationTypeRequired": "O tipo de cultivo é obrigatório",
     "plantingDateOutsideSeason": "A data de transplantação tem de estar dentro da época ({{start}} – {{end}}).",
+    "plannedStartBeforeSeason": {
+      "sowing": "A data de sementeira planeada é anterior à época {{season}}. A cultura já está no canteiro? Então registe-a como data efetiva.",
+      "transplanting": "A data de transplantação planeada é anterior à época {{season}}. A cultura já está no canteiro? Então registe-a como data efetiva."
+    },
     "requiredFields": "É necessário preencher os seguintes campos obrigatórios: {{fields}}",
     "cropOrBedRequired": "A cultura ou o canteiro é obrigatório",
     "areaExceedsRemaining": "A área indicada excede a área restante disponível neste canteiro.",
@@ -596,6 +600,7 @@
     "missing": "Sem data",
     "onlyActualHint": "Registada como data real. Visível nas vistas «{{actual}}» e «{{combined}}».",
     "recordedActualOnly": "Data real registada",
+    "recordPlannedStart": "Registar como data efetiva",
     "same": "Na data planeada",
     "early_one": "{{count}} dia antes",
     "early_other": "{{count}} dias antes",

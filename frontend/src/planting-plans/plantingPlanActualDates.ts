@@ -182,6 +182,18 @@ export function getDetailHarvestDates(
   }));
 }
 
+/**
+ * The activity the planting-date column plans. This existing column also
+ * carries the planned bed start for direct sowing.
+ */
+export function plantingDateActivity(
+  plan: Parameters<typeof getPlanPropagationInfo>[0],
+  crop?: Crop,
+): 'sowing' | 'transplanting' {
+  const propagation = getPlanPropagationInfo(plan, crop);
+  return propagation.isPreCultivation || propagation.isPurchasedTransplant ? 'transplanting' : 'sowing';
+}
+
 export function getPlanColumnDates(
   plan: PlantingPlan,
   field: PlantingPlanDateColumn,
@@ -194,12 +206,11 @@ export function getPlanColumnDates(
     return harvestComparison(plan, 'harvestEnd');
   }
 
-  const propagation = getPlanPropagationInfo(plan, crop);
   if (field === 'planting_date') {
-    // This existing column also carries the planned bed start for direct sowing.
-    const activity = propagation.isPreCultivation || propagation.isPurchasedTransplant ? 'transplanting' : 'sowing';
+    const activity = plantingDateActivity(plan, crop);
     return { activity, planned: toIsoDateString(plan.planting_date), actual: plan[ACTUAL_DATE_FIELDS[activity]] ?? null };
   }
+  const propagation = getPlanPropagationInfo(plan, crop);
   const activity = propagation.isPreCultivation ? 'propagation' : 'sowing';
   return {
     activity,
@@ -208,13 +219,35 @@ export function getPlanColumnDates(
   };
 }
 
-/** A new row's actual field start as the date field of its establishment activity (#2371). */
+/** An actual field start as the date field of the plan's establishment activity (#2371). */
+export function actualFieldStartFields(
+  plan: Parameters<typeof plantingDateActivity>[0],
+  crop: Crop | undefined,
+  value: string | null | undefined,
+): Partial<PlantingPlanActualDates> {
+  return value ? { [ACTUAL_DATE_FIELDS[plantingDateActivity(plan, crop)]]: value } : {};
+}
+
+/** The actual field start a row carries before it is saved (#2371), as an API payload. */
 export function actualFieldStartPayload(
   plan: PlantingPlan & { actual_field_start_draft?: string | null },
   crop?: Crop,
 ): Partial<PlantingPlanActualDates> {
-  const value = plan.actual_field_start_draft;
-  return value ? { [ACTUAL_DATE_FIELDS[getPlanColumnDates(plan, 'planting_date', crop).activity]]: value } : {};
+  return actualFieldStartFields(plan, crop, plan.actual_field_start_draft);
+}
+
+/**
+ * Whether a planned start that the season rejects can be offered as the
+ * recorded one (#2772): it lies before the season and not in the future.
+ * A date after the season, or a future date before it, stays a plain season
+ * error because it cannot already have happened.
+ */
+export function isRecordablePlannedStart(
+  plannedIso: string | null | undefined,
+  seasonStartIso: string | null | undefined,
+  todayIso: string,
+): boolean {
+  return Boolean(plannedIso && seasonStartIso && plannedIso < seasonStartIso && plannedIso <= todayIso);
 }
 
 export function displayedPlanDate(dates: PlantingPlanDateComparison, mode: PlantingPlanDateMode): string | null {

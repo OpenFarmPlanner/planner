@@ -380,6 +380,15 @@ export function isAreaContainmentError(error: unknown): boolean {
   ));
 }
 
+/** Whether a planting-plan save was rejected because the planned planting date lies outside its season. */
+export function isPlantingDateOutsideSeasonError(error: unknown): boolean {
+  if (!axios.isAxiosError(error) || error.response?.status !== 400) return false;
+  const entries: unknown = error.response.data?.field_errors?.planting_date;
+  return (Array.isArray(entries) ? entries : [entries]).some(entry => (
+    !!entry && typeof entry === 'object' && 'code' in entry && entry.code === 'planting_date_outside_season'
+  ));
+}
+
 export class InvalidSaveResponse extends Error {}
 
 /** Resolve only application-owned translation keys. Payload strings never become UI text. */

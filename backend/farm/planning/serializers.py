@@ -1612,9 +1612,9 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
 
     def _validate_planting_date_within_season(self, attrs) -> None:
         """Hard boundary: planting_date must fall inside the season's period."""
-        planting_date = attrs.get('planting_date')
-        if planting_date is None and self.instance is not None:
-            planting_date = self.instance.planting_date
+        planting_date = attrs['planting_date'] if 'planting_date' in attrs else getattr(
+            self.instance, 'planting_date', None,
+        )
         if planting_date is None:
             return
         season = self._resolve_target_season(attrs)
