@@ -1604,6 +1604,7 @@
           "pendingIdentity": "Otra propuesta pendiente (#{{id}}) para «{{name}}» de {{contributor}} espera revisión.",
           "otherContributor": "Otra propuesta pendiente (#{{id}}) de {{contributor}} para la misma ficha (revisar por separado).",
           "mergeSuccess": "Las propuestas se han combinado.",
+          "mergeConflict": "No se pueden combinar las propuestas porque una propuesta ha cambiado mientras tanto.",
           "mergeError": "No se pudieron combinar las propuestas."
         },
         "filters": {

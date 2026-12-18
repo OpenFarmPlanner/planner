@@ -1604,6 +1604,7 @@
           "pendingIdentity": "Une autre proposition en attente (#{{id}}) pour « {{name}} » par {{contributor}} attend d'être examinée.",
           "otherContributor": "Une autre proposition en attente (#{{id}}) par {{contributor}} pour cette même fiche (à examiner séparément).",
           "mergeSuccess": "Les propositions ont été fusionnées.",
+          "mergeConflict": "Impossible de fusionner les propositions, car une proposition a changé entre-temps.",
           "mergeError": "Impossible de fusionner les propositions."
         },
         "filters": {

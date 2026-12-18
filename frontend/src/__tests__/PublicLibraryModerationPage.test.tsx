@@ -31,6 +31,7 @@ const apiMocks = vi.hoisted(() => ({
   rejectChangeProposal: vi.fn(),
   undoRejectChangeProposal: vi.fn(),
   reopenChangeProposal: vi.fn(),
+  mergeChangeProposal: vi.fn(),
   liveContributions: vi.fn(),
   markLiveContributionsSeen: vi.fn(),
   liveContributionRevertPreview: vi.fn(),
@@ -154,6 +155,7 @@ vi.mock('../api/api', () => ({
     rejectChangeProposal: apiMocks.rejectChangeProposal,
     undoRejectChangeProposal: apiMocks.undoRejectChangeProposal,
     reopenChangeProposal: apiMocks.reopenChangeProposal,
+    mergeChangeProposal: apiMocks.mergeChangeProposal,
     liveContributions: apiMocks.liveContributions,
     markLiveContributionsSeen: apiMocks.markLiveContributionsSeen,
     liveContributionRevertPreview: apiMocks.liveContributionRevertPreview,
@@ -1679,6 +1681,74 @@ describe('PublicLibraryModerationPage', () => {
         severity: 'error',
       })));
       await waitFor(() => expect(apiMocks.pendingChangeProposals.mock.calls.length).toBeGreaterThan(callsBefore));
+    } finally {
+      window.removeEventListener(GLOBAL_SNACKBAR_EVENT, onSnackbar);
+    }
+  });
+
+  it.each([
+    [
+      'proposal_merge_conflict',
+      'Die Vorschläge können nicht zusammengeführt werden, weil sich inzwischen ein Vorschlag geändert hat.',
+      true,
+    ],
+    [
+      'proposal_review_stale',
+      'Der Beitrag oder der Bibliothekseintrag hat sich während der Prüfung geändert. Prüfe ihn erneut.',
+      true,
+    ],
+    [
+      'unexpected_error',
+      'Die Vorschläge konnten nicht zusammengeführt werden.',
+      false,
+    ],
+  ])('handles merge failure (%s) with localized message and conditional queue reload (#2760)', async (
+    code,
+    expectedMessage,
+    shouldReload,
+  ) => {
+    const user = userEvent.setup();
+    const snackbars: GlobalSnackbarDetail[] = [];
+    const onSnackbar = (event: Event) => snackbars.push((event as CustomEvent<GlobalSnackbarDetail>).detail);
+    window.addEventListener(GLOBAL_SNACKBAR_EVENT, onSnackbar);
+
+    apiMocks.changeProposalReview.mockResolvedValueOnce({
+      data: growthReview({
+        merge_candidates: [{
+          proposal_id: 12,
+          public_crop_id: 42,
+          public_crop_label: 'Tomate (Roma)',
+          kind: 'edit',
+          match_reason: 'same_contributor_duplicate',
+          can_merge: true,
+          created_at: '2026-07-27T09:00:00Z',
+          updated_at: '2026-07-27T09:00:00Z',
+          contributor: { id: 77, display_name: 'Mara' },
+        }],
+      }),
+    });
+    apiMocks.mergeChangeProposal.mockRejectedValueOnce({
+      isAxiosError: true,
+      response: { status: shouldReload ? 409 : 500, data: { code } },
+    });
+
+    try {
+      renderPage();
+      await user.click(await screen.findByRole('button', { name: 'Prüfen' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Beitrag prüfen' });
+      const mergeButton = await within(dialog).findByRole('button', { name: 'Zusammenführen' });
+      const callsBefore = apiMocks.pendingChangeProposals.mock.calls.length;
+
+      await user.click(mergeButton);
+      await waitFor(() => expect(snackbars).toContainEqual(expect.objectContaining({
+        message: expectedMessage,
+        severity: 'error',
+      })));
+      if (shouldReload) {
+        await waitFor(() => expect(apiMocks.pendingChangeProposals.mock.calls.length).toBeGreaterThan(callsBefore));
+      } else {
+        expect(apiMocks.pendingChangeProposals.mock.calls.length).toBe(callsBefore);
+      }
     } finally {
       window.removeEventListener(GLOBAL_SNACKBAR_EVENT, onSnackbar);
     }

@@ -1602,6 +1602,7 @@
           "pendingIdentity": "Outra proposta pendente (#{{id}}) para «{{name}}» de {{contributor}} aguarda revisão.",
           "otherContributor": "Outra proposta pendente (#{{id}}) de {{contributor}} para a mesma entrada (rever separadamente).",
           "mergeSuccess": "As propostas foram fundidas.",
+          "mergeConflict": "Não é possível fundir as propostas porque uma proposta mudou entretanto.",
           "mergeError": "Não foi possível fundir as propostas."
         },
         "filters": {
