@@ -185,7 +185,7 @@ describe('PrivacyPolicyPage', () => {
   it('uses a concrete revision date instead of a generic month/year stamp', () => {
     renderPrivacyPolicyPage();
 
-    expect(screen.getByText(/Stand: 14\. Dezember 2026/)).toBeInTheDocument();
+    expect(screen.getByText(/Stand: 18\. Dezember 2026/)).toBeInTheDocument();
   });
 
   it('describes final account deletion instead of anonymization (#2307)', () => {

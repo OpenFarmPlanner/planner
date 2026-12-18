@@ -15,13 +15,14 @@ import { DataGrid, type GridColDef, type GridSortModel } from '@mui/x-data-grid'
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { mcpOAuthAPI } from '../api/api';
-import { MCP_DOCS_URL, MCP_ENDPOINT_PATH } from '../api/apiDocsUrl';
+import { MCP_ENDPOINT_PATH } from '../api/apiDocsUrl';
 import { extractApiErrorMessage } from '../api/errors';
 import type { McpOAuthConnection } from '../api/types';
 import { getDataGridLocaleText } from '../components/data-grid/localeText';
 import { SettingsSubsection } from '../components/settings/SettingsSection';
 import { settingsFlatAlertSx } from '../components/settings/settingsStyles';
 import { useTranslation } from '../i18n';
+import { useManualChapterHref } from '../manual/useManualChapterHref';
 import { getActiveFormattingLocale } from '../utils/numberLocalization';
 import { SectionAlerts } from './accountSettingsCards';
 
@@ -196,6 +197,8 @@ export default function AccountSettingsMcpConnectionsCard() {
     [connections],
   );
 
+  const guideHref = useManualChapterHref('ai-assistants');
+
   const endpointUrl = useMemo(() => {
     if (MCP_ENDPOINT_PATH.startsWith('http://') || MCP_ENDPOINT_PATH.startsWith('https://')) {
       return MCP_ENDPOINT_PATH;
@@ -209,7 +212,7 @@ export default function AccountSettingsMcpConnectionsCard() {
       description={
         <>
           {t('mcpOAuth.connections.description')}{' '}
-          <Link href={MCP_DOCS_URL} target="_blank" rel="noopener noreferrer">
+          <Link href={guideHref} target="_blank" rel="noopener">
             {t('mcpOAuth.connections.docsLink')}
           </Link>
         </>

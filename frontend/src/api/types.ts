@@ -4196,6 +4196,8 @@ export interface McpOAuthAuthorizeProject {
 export interface McpOAuthAuthorizeContext {
   client_id: string;
   client_name: string;
+  /** Host of a client ID metadata document URL (verified); empty for registered clients. */
+  client_id_host: string;
   client_uri: string;
   redirect_uri: string;
   redirect_host: string;

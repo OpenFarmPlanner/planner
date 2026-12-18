@@ -20,7 +20,7 @@ from drf_spectacular.generators import SchemaGenerator
 from farm.agent_api.schema import _is_legacy_alias, _public_api_prefix
 from farm.models import ProjectApiToken
 
-MCP_INVENTORY_VERSION = '2026-12-18.1'
+MCP_INVENTORY_VERSION = '2026-12-18.2'
 HTTP_METHODS = frozenset({'get', 'post', 'put', 'patch', 'delete'})
 MAX_SCHEMA_DEPTH = 12
 SEASON_HEADER_ARG = 'season_id'
@@ -39,6 +39,18 @@ PAGING_NOTE = (
     'carries count, page, page_size, total_pages, next_page and previous_page; request '
     'next_page as page until it is null.'
 )
+
+# Hint rule for write tools (#2748): every tool that is not read-only sets destructiveHint,
+# because it changes, replaces, restores or removes existing data, unless it is listed here.
+# A listed tool only adds new records (a crop, an import draft, planned planting plans) and
+# never changes an existing one; it must be a POST. Clients use the hint to ask the user for
+# confirmation. test_mcp_api_parity.py enforces the rule for every tool.
+MCP_ADDITIVE_WRITE_TOOLS: frozenset[str] = frozenset({
+    'create_crop',
+    'preview_crop_import',
+    'import_public_crop',
+    'create_planting_plans',
+})
 
 # Protocol/schema meta-operations deliberately excluded from MCP tools.
 MCP_EXCLUDED_OPERATIONS: dict[tuple[str, str], str] = {
@@ -197,7 +209,7 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
         method='put',
         required_scope=_WRITE,
         read_only=False,
-        destructive=False,
+        destructive=True,
         idempotent=True,
         path_params=('id',),
         supports_language_param=False,
@@ -210,7 +222,7 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
         method='patch',
         required_scope=_WRITE,
         read_only=False,
-        destructive=False,
+        destructive=True,
         idempotent=True,
         path_params=('id',),
         supports_language_param=False,
@@ -251,7 +263,7 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
         method='post',
         required_scope=_DELETE,
         read_only=False,
-        destructive=False,
+        destructive=True,
         idempotent=True,
         path_params=('id',),
         supports_language_param=False,
@@ -306,7 +318,7 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
         method='post',
         required_scope=_WRITE,
         read_only=False,
-        destructive=False,
+        destructive=True,
         idempotent=False,
         path_params=('id',),
         supports_language_param=False,
@@ -322,7 +334,7 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
         method='post',
         required_scope=_WRITE,
         read_only=False,
-        destructive=False,
+        destructive=True,
         idempotent=False,
         open_world=True,
         path_params=('id',),
@@ -369,7 +381,7 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
         method='post',
         required_scope=_WRITE,
         read_only=False,
-        destructive=False,
+        destructive=True,
         idempotent=True,
         path_params=('draft_id',),
         supports_language_param=False,
@@ -387,7 +399,7 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
         method='put',
         required_scope=_WRITE,
         read_only=False,
-        destructive=False,
+        destructive=True,
         idempotent=True,
         open_world=True,
         path_params=('id',),
@@ -405,7 +417,7 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
         method='patch',
         required_scope=_WRITE,
         read_only=False,
-        destructive=False,
+        destructive=True,
         idempotent=True,
         open_world=True,
         path_params=('id',),
@@ -771,7 +783,7 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
         method='patch',
         required_scope=_WRITE,
         read_only=False,
-        destructive=False,
+        destructive=True,
         idempotent=True,
         path_params=('id',),
         supports_season_header=True,
@@ -995,7 +1007,7 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
         method='post',
         required_scope=_WRITE,
         read_only=False,
-        destructive=False,
+        destructive=True,
         idempotent=False,
         open_world=True,
         requires_library_direct_edit=True,
@@ -1101,7 +1113,7 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
         method='post',
         required_scope=_WRITE,
         read_only=False,
-        destructive=False,
+        destructive=True,
         idempotent=True,
         open_world=True,
         requires_library_direct_edit=True,

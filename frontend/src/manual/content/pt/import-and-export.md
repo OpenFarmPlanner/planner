@@ -78,10 +78,4 @@ Em **Definições da conta → Privacidade e exportação de dados**, **Transfer
 
 O OpenFarmPlanner tem uma API documentada. Crie uma chave de acesso própria para scripts, automatizações e agentes de IA em **Definições da conta → Acesso à API**.
 
-### Ligar clientes de IA externos através de MCP
-
-É possível ligar clientes de IA externos compatíveis (como ChatGPT, Claude ou outros clientes MCP) a um único projeto através do ponto de acesso MCP remoto (`/api/mcp`). A autenticação utiliza OAuth 2.1 com consentimento explícito para um projeto e nível de permissões (**Leitura**, **Leitura e escrita** ou **Leitura, escrita e eliminação**); os clientes compatíveis também podem autenticar-se com um token de API de projeto.
-
-Os dados do projeto selecionado são transferidos para o cliente de IA externo dentro das permissões concedidas. Os endereços de e-mail dos outros membros do projeto não fazem parte: os membros aparecem apenas com o nome. Qualquer ligação MCP ou token de API pode ser terminado de imediato em **Definições da conta → Acesso à API** com **Revogar**.
-
-Com **Leitura e escrita**, um cliente ligado pode criar séries planeadas em épocas existentes, no máximo 50 de cada vez. Antes disso vê as mesmas verificações que vês ao planear: canteiros adequados com área livre, rotação de culturas e períodos. Se um canteiro estiver demasiado cheio, nada é criado; os avisos de rotação ou de período não bloqueiam. Nas séries planeadas pode alterar o canteiro, a data de plantação, as datas de colheita previstas, o tipo de cultivo, a área e as notas, desde que a série não tenha mudado desde que a leu; a área do canteiro é sempre verificada. As séries com trabalhos registados, plantas individuais ou uma área desenhada alteras tu. Um cliente não cria épocas, datas reais nem histórico, e não elimina séries. Cada chamada aparece no **Histórico de versões** como uma única entrada com o teu nome e a ligação (por exemplo «Por Martin através de Claude») e pode ser anulada aí num só passo.
+A ligação de assistentes de IA como o Claude ou o ChatGPT a um projeto através de MCP é explicada em [Ligar assistentes de IA](manual:ai-assistants).
