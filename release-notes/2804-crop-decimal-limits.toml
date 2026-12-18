@@ -1,0 +1,25 @@
+id = "2804-crop-decimal-limits"
+category = "fixed"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+summary = "Im Kulturen-Editor zeigen zu viele Nachkommastellen oder zu große Werte bei erwartetem Ertrag und 1000-Korn-Gewicht jetzt direkt am Feld eine Meldung."
+
+[text.en]
+summary = "Entering too many decimal places or digits for expected yield or thousand-kernel weight in the crop editor now shows an inline field error."
+
+[text.fr]
+summary = "Dans l’éditeur de cultures, un rendement prévu ou un poids de mille grains trop précis ou trop grand affiche désormais une erreur sur le champ."
+
+[text.es]
+summary = "En el editor de cultivos, un rendimiento previsto o peso de mil semillas demasiado grande o con más decimales muestra ahora un error en el campo."
+
+[text.it]
+summary = "Nell’editor delle colture, una resa prevista o un peso di mille semi troppo grande o con troppi decimali mostra ora un errore sul campo."
+
+[text.pt]
+summary = "No editor de culturas, um rendimento esperado ou peso de mil sementes demasiado grande ou com mais decimais mostra agora um erro no campo."
+
+[text.nl]
+summary = "In de gewasseneditor tonen te veel decimalen of te grote waarden bij verwachte opbrengst en duizendkorrelgewicht nu direct een melding bij het veld."

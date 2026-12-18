@@ -13,6 +13,7 @@ import { mergeVarietyFieldSx, type GetVarietyFieldHighlightSx } from '../variety
 import { libraryPinSelectSx } from '../libraryFieldPin';
 import type { GetLibraryFieldPinProps } from '../libraryFieldPinProps';
 import { HARVEST_UNITS } from '../../harvests/harvestDisplay';
+import { CROP_DECIMAL_INPUT_FORMAT_OPTIONS } from '../validation';
 
 interface YieldSectionProps {
   formData: Partial<Crop>;
@@ -61,6 +62,7 @@ export function YieldSection({ formData, errors, onChange, t, getFieldHighlightS
           placeholder={t('form.expectedYieldPlaceholder')}
           value={formData.expected_yield}
           onValueChange={(value) => onChange('expected_yield', value ?? undefined)}
+          formatOptions={CROP_DECIMAL_INPUT_FORMAT_OPTIONS}
           error={Boolean(errors.expected_yield)}
           // The number only means something with its unit; say where to set it.
           helperText={errors.expected_yield

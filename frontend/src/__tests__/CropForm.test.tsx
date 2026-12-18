@@ -8,12 +8,17 @@ import type { PublicCropSpeciesOption } from '../crops/publicCropNameSuggestions
 
 vi.mock('../i18n', async () => {
   const { default: crops } = await import('../i18n/locales/de/crops.json');
+  const { default: common } = await import('../i18n/locales/de/common.json');
   const { default: suppliers } = await import('../i18n/locales/de/suppliers.json');
   const translations: Record<string, string> = {
     'form.cropNameConflict': crops.form.cropNameConflict,
     'suppliers:duplicateName': suppliers.duplicateName,
     'common:errors.generic': 'Please try again.',
     'common:errors.unresolvedSave': "Saving failed. This shouldn't have happened – we've been notified automatically.",
+    'common:validation.maxDecimalPlaces': common.validation.maxDecimalPlaces,
+    'common:validation.numberTooLarge': common.validation.numberTooLarge,
+    'crops:form.expectedYield': crops.form.expectedYield,
+    'crops:form.thousandKernelWeightLabel': crops.form.thousandKernelWeightLabel,
     'crops:form.seedRateDirectValue': crops.form.seedRateDirectValue,
     'crops:form.seedRateDirectUnit': crops.form.seedRateDirectUnit,
     'crops:form.seedRatePreCultivationValue': crops.form.seedRatePreCultivationValue,
@@ -26,7 +31,14 @@ vi.mock('../i18n', async () => {
   };
   return {
     useTranslation: () => ({
-      t: (key: string) => translations[key] ?? key,
+      t: (key: string, options?: Record<string, unknown>) => {
+        const template = translations[key] ?? key;
+        if (!options) return template;
+        return Object.entries(options).reduce(
+          (result, [name, value]) => result.replaceAll(`{{${name}}}`, String(value)),
+          template,
+        );
+      },
     }),
   };
 });
@@ -203,9 +215,13 @@ vi.mock('../crops/sections/SeedingSection', () => ({
     <div>
       <input
         aria-label="thousand-kernel-input"
+        aria-invalid={errors.thousand_kernel_weight_g ? 'true' : undefined}
         value={formData.thousand_kernel_weight_g ?? ''}
-        onChange={(event) => onChange('thousand_kernel_weight_g', event.target.value === '' ? undefined : Number(event.target.value))}
+        onChange={(event) => onChange('thousand_kernel_weight_g', event.target.value === '' ? undefined : Number(event.target.value.replace(',', '.')))}
       />
+      {errors.thousand_kernel_weight_g ? (
+        <span data-testid="error-thousand_kernel_weight_g">{errors.thousand_kernel_weight_g}</span>
+      ) : null}
       <input
         aria-label="seed-rate-pre-cultivation-value-input"
         value={formData.seed_rate_pre_cultivation_value ?? ''}
@@ -2409,6 +2425,170 @@ describe('CropForm', () => {
         target: { value: 'seeds_per_plant' },
       });
       await waitFor(() => expect(screen.queryByTestId('error-seed_rate_pre_cultivation_unit')).not.toBeInTheDocument());
+    } finally {
+      send.mockRestore();
+    }
+  });
+
+  it.each([
+    { label: 'Kultur create', formKind: 'crop' as const, crop: undefined },
+    {
+      label: 'Kultur edit',
+      formKind: 'crop' as const,
+      crop: {
+        ...CROP_A,
+        variety: '',
+        harvest_method: 'per_sqm' as const,
+        expected_yield: 2.5,
+        thousand_kernel_weight_g: 3.5,
+      },
+    },
+    { label: 'Sorte create', formKind: 'variety' as const, crop: undefined },
+    {
+      label: 'Sorte edit',
+      formKind: 'variety' as const,
+      crop: {
+        ...CROP_A,
+        crop_species: 7,
+        harvest_method: 'per_sqm' as const,
+        expected_yield: 2.5,
+        thousand_kernel_weight_g: 3.5,
+        rotation_break_years: null,
+        effective_rotation_break_years: 4,
+        cultivation_types: ['pre_cultivation' as const],
+        seed_rate_pre_cultivation_value: 1,
+        seed_rate_pre_cultivation_unit: 'seeds_per_plant' as const,
+        inherited_fields: ['rotation_break_years'],
+        effective_values: { rotation_break_years: 4 },
+      },
+    },
+  ])('validates expected_yield and thousand_kernel_weight_g decimal limits inline ($label)', async ({ formKind, crop }) => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    render(<CropForm crop={crop} formKind={formKind} onSave={onSave} onCancel={() => {}} />);
+
+    if (!crop) {
+      fireEvent.change(screen.getByLabelText('name-input'), { target: { value: 'Rote Bete' } });
+      if (formKind === 'variety') {
+        fireEvent.change(screen.getByLabelText('variety-input'), { target: { value: 'Robuschka' } });
+      }
+      const yieldUnitControl = screen.getByText('form.yieldUnit', { selector: 'label' }).closest('.MuiFormControl-root') as HTMLElement;
+      fireEvent.mouseDown(within(yieldUnitControl).getByRole('combobox'));
+      fireEvent.click(screen.getByRole('option', { name: 'form.yieldUnitPerSqm' }));
+    }
+
+    const saveButton = screen.getByRole('button', { name: crop ? 'form.save' : 'form.create' });
+    const yieldInput = screen.getByLabelText('form.expectedYieldPerSqm');
+    const weightInput = screen.getByLabelText('thousand-kernel-input');
+
+    // Expected yield: > 2 decimals and > 8 whole digits show inline error and disable save.
+    fireEvent.change(yieldInput, { target: { value: '1,234' } });
+    expect(yieldInput).toHaveValue('1,234');
+    expect(yieldInput).toHaveAttribute('aria-invalid', 'true');
+    expect(yieldInput).toHaveAccessibleDescription('Gib höchstens 2 Nachkommastellen ein.');
+    expect(saveButton).toBeDisabled();
+
+    fireEvent.change(yieldInput, { target: { value: '123456789' } });
+    expect(yieldInput).toHaveValue('123456789');
+    expect(yieldInput).toHaveAttribute('aria-invalid', 'true');
+    expect(yieldInput).toHaveAccessibleDescription('Diese Zahl ist zu groß.');
+    expect(saveButton).toBeDisabled();
+
+    // Valid values (0, cleared, 1,23) clear the inline error.
+    fireEvent.change(yieldInput, { target: { value: '0' } });
+    expect(yieldInput).not.toHaveAttribute('aria-invalid', 'true');
+    fireEvent.change(yieldInput, { target: { value: '' } });
+    expect(yieldInput).not.toHaveAttribute('aria-invalid', 'true');
+    fireEvent.change(yieldInput, { target: { value: '1,23' } });
+    expect(yieldInput).not.toHaveAttribute('aria-invalid', 'true');
+
+    // Thousand-kernel weight: > 2 decimals and > 4 whole digits show inline error and disable save.
+    fireEvent.change(weightInput, { target: { value: '4,234' } });
+    expect(weightInput).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByTestId('error-thousand_kernel_weight_g')).toHaveTextContent('Gib höchstens 2 Nachkommastellen ein.');
+    expect(saveButton).toBeDisabled();
+
+    fireEvent.change(weightInput, { target: { value: '10000' } });
+    expect(weightInput).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByTestId('error-thousand_kernel_weight_g')).toHaveTextContent('Diese Zahl ist zu groß.');
+    expect(saveButton).toBeDisabled();
+
+    // Clearing optional weight and entering 4,23 both clear the error.
+    fireEvent.change(weightInput, { target: { value: '' } });
+    expect(screen.queryByTestId('error-thousand_kernel_weight_g')).not.toBeInTheDocument();
+    fireEvent.change(weightInput, { target: { value: '4,23' } });
+    expect(screen.queryByTestId('error-thousand_kernel_weight_g')).not.toBeInTheDocument();
+
+    if (!crop) {
+      await waitFor(() => expect(cropDuplicateCheckMock).toHaveBeenCalled());
+    }
+    await waitFor(() => expect(saveButton).toBeEnabled());
+    fireEvent.click(saveButton);
+
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+    const saved = onSave.mock.calls[0][0] as Crop;
+    expect(saved.expected_yield).toBe(1.23);
+    expect(saved.thousand_kernel_weight_g).toBe(4.23);
+    if (crop?.inherited_fields?.includes('rotation_break_years')) {
+      expect(saved.rotation_break_years).toBeNull();
+      expect(saved.seed_rate_pre_cultivation_value).toBe(1);
+      expect(saved.seed_rate_pre_cultivation_unit).toBe('seeds_per_plant');
+    }
+  });
+
+  it('shows server-side decimal-limit rejections inline at expected_yield and thousand_kernel_weight_g without reporting an incident', async () => {
+    const send = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 204 }));
+    try {
+      const onSave = vi.fn().mockRejectedValueOnce({
+        isAxiosError: true,
+        response: {
+          status: 400,
+          data: {
+            expected_yield: ['Ensure that there are no more than 8 digits before the decimal point.'],
+            thousand_kernel_weight_g: ['Ensure that there are no more than 2 decimal places.'],
+            code: 'validation_error',
+            field_errors: {
+              expected_yield: [{ code: 'max_whole_digits' }],
+              thousand_kernel_weight_g: [{ code: 'max_decimal_places', limit: 2 }],
+            },
+          },
+          headers: {
+            'x-save-validation': 'crop_update expected_yield:max_whole_digits thousand_kernel_weight_g:max_decimal_places',
+          },
+        },
+      });
+
+      render(
+        <CropForm
+          crop={{ ...CROP_A, harvest_method: 'per_sqm', expected_yield: 1.5, thousand_kernel_weight_g: 4.2 }}
+          onSave={onSave}
+          onCancel={() => {}}
+        />,
+      );
+      const yieldInput = screen.getByLabelText('form.expectedYieldPerSqm');
+      fireEvent.change(yieldInput, { target: { value: '2,5' } });
+      fireEvent.click(screen.getByRole('button', { name: 'form.save' }));
+
+      await waitFor(() => {
+        expect(yieldInput).toHaveAttribute('aria-invalid', 'true');
+        expect(yieldInput).toHaveAccessibleDescription('Diese Zahl ist zu groß.');
+        expect(screen.getByTestId('error-thousand_kernel_weight_g')).toHaveTextContent(
+          'Gib höchstens 2 Nachkommastellen ein.',
+        );
+      });
+      const alert = screen.getByRole('alert');
+      expect(alert).toHaveTextContent('Erwarteter Ertrag: Diese Zahl ist zu groß.');
+      expect(alert).toHaveTextContent('1000-Korn-Gewicht (g): Gib höchstens 2 Nachkommastellen ein.');
+      expect(screen.queryByText('Please try again.')).not.toBeInTheDocument();
+      expect(screen.queryByText(
+        "Saving failed. This shouldn't have happened – we've been notified automatically.",
+      )).not.toBeInTheDocument();
+      expect(send).not.toHaveBeenCalled();
+
+      // Editing each field clears its server error.
+      fireEvent.change(yieldInput, { target: { value: '1,23' } });
+      await waitFor(() => expect(yieldInput).not.toHaveAttribute('aria-invalid', 'true'));
+      fireEvent.change(screen.getByLabelText('thousand-kernel-input'), { target: { value: '4,2' } });
+      await waitFor(() => expect(screen.queryByTestId('error-thousand_kernel_weight_g')).not.toBeInTheDocument());
     } finally {
       send.mockRestore();
     }
