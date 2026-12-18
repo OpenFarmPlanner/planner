@@ -1563,6 +1563,7 @@
           "pendingIdentity": "Another pending proposal (#{{id}}) for “{{name}}” by {{contributor}} is awaiting review.",
           "otherContributor": "Another pending proposal (#{{id}}) by {{contributor}} for the same entry (review separately).",
           "mergeSuccess": "Proposals merged.",
+          "mergeConflict": "The proposals could not be merged because a proposal changed in the meantime.",
           "mergeError": "Could not merge the proposals."
         },
         "filters": {

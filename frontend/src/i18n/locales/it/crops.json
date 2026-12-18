@@ -1602,6 +1602,7 @@
           "pendingIdentity": "Un'altra proposta in attesa (#{{id}}) per «{{name}}» di {{contributor}} è in attesa di revisione.",
           "otherContributor": "Un'altra proposta in attesa (#{{id}}) di {{contributor}} per la stessa voce (esamina separatamente).",
           "mergeSuccess": "Le proposte sono state unite.",
+          "mergeConflict": "Impossibile unire le proposte perché una proposta è cambiata nel frattempo.",
           "mergeError": "Impossibile unire le proposte."
         },
         "filters": {
