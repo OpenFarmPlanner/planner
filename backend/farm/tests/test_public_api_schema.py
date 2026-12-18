@@ -124,6 +124,13 @@ class PublishedSurfaceTests(APITestCase):
     def test_publishes_exactly_the_token_allowlist(self):
         self.assertEqual(self._operations(), EXPECTED_OPERATIONS)
 
+    def test_audit_user_component_describes_the_token_view_without_email(self):
+        """Token and MCP responses never carry a member's address (#2746)."""
+        audit_user = self.schema['components']['schemas']['AuditUser']
+        self.assertEqual(
+            set(audit_user['properties']), {'id', 'display_name', 'display_label'},
+        )
+
     def test_legacy_prefix_and_aliases_are_not_published(self):
         for path in self.schema['paths']:
             self.assertFalse(path.startswith('/openfarmplanner/'), path)

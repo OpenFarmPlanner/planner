@@ -6,6 +6,16 @@ The format is based on Conventional Commits and is managed by Python Semantic Re
 
 ## Unreleased
 
+- Keep member email addresses out of API-token and MCP responses (#2746). For
+  token and MCP credentials, `created_by_user`, `updated_by_user` and
+  `rotation_conflict_accepted_by_user` on planting plans (`AuditUserSerializer`)
+  no longer contain `email`, and `display_name` / `display_label` are the
+  member's name or `Member #<id>` (no username, no `Name (email)`); `history_user`
+  and `actor_label` of `GET /api/crops/{id}/history/` use the same label. Browser
+  sessions and the UI are unchanged. The published schema describes the reduced
+  object; `farm/tests/test_token_member_privacy.py` calls every read tool and
+  REST endpoint and fails on any member address. Documented in `docs/mcp.md`,
+  `docs/agent-api.md` and `docs/api.md`.
 - Add growing-area import and aligned interchange exports in ODS, XLSX, CSV and
   JSON (`POST /api/growing-area-imports/preview/` and
   `POST /api/growing-area-imports/apply/`, session-only, #2125; documented in
