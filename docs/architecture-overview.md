@@ -299,8 +299,11 @@ would read alike. Tasks are a checklist: the checkbox on the left for members
 who can complete them, the title, then the due date with its non-colour
 urgency mark on the right. On a bed with several plantings each task names
 its planting. The first three open tasks show and "+N more" expands the rest
-in the same sidebar; completion, load errors and a new selection keep the
-count and rows in step. The Path spacing section in Graphic settings shows the Shift hint
+in the same sidebar; completed tasks sit below them in a collapsible group that
+starts collapsed on each selection, opens when a task is ticked (listing the
+just-completed task first, struck through), and lets members untick a completed
+task to reopen it (#2710). Completion, reopening, load errors and a new selection
+keep the count and rows in step. The Path spacing section in Graphic settings shows the Shift hint
 for keyboard interaction. The canvas Layers button offers Crops, Crops & tasks (the default)
 and Tasks. A saved `areas` preference migrates to Crops. Both crop views use
 the toolbar's crop-date navigator and show the footprint of a saved layout.

@@ -12,6 +12,7 @@ La vista gráfica muestra tus superficies de cultivo como plano a escala, tal co
 ## Seleccionar
 
 - Haz clic en un bancal, una parcela o una plantación para ver sus detalles y tareas en el panel lateral. En el móvil aparecen en un panel en la parte inferior.
+- Marca las tareas directamente en el panel lateral. Las tareas completadas pasan debajo a un grupo desplegable (plegado de forma predeterminada al cambiar de selección) y pueden reabrirse desmarcando la casilla; las tareas completadas también se pueden reabrir en las páginas de detalle de las superficies de cultivo.
 - `Mayús`, `Ctrl` o `⌘` + clic añade objetos a la selección o los quita.
 - Dibuja un rectángulo de selección desde un espacio vacío y, en **Editar superficies**, también desde el interior de una parcela no seleccionada; con `Mayús` se añade a la selección.
 - En pantallas táctiles, mantén pulsado un objeto, elige **Seleccionar varios** y toca otros objetos. **Seleccionar con un recuadro** está en las herramientas del plano.

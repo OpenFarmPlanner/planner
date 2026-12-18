@@ -1655,7 +1655,8 @@ test('keeps an individual plant task target and its open-task state across crop 
   await expect(marker).toHaveAccessibleDescription(/Überfällig.*4 offene Aufgaben/);
   await preview.getByRole('checkbox', { name: /Zeitraumstamm prüfen.*als erledigt markieren/ }).click();
   await expect(marker).toHaveAccessibleDescription(/3 offene Aufgaben/);
-  await expect(preview.getByText('Zeitraumstamm prüfen', { exact: true })).toHaveCount(0);
+  await expect(preview.getByRole('checkbox', { name: /Zeitraumstamm prüfen.*als erledigt markieren/ })).toHaveCount(0);
+  await expect(preview.getByRole('checkbox', { name: /Zeitraumstamm prüfen.*wieder öffnen/ })).toBeChecked();
   await expect(preview.getByText(/3 offene Aufgaben/)).toHaveCount(1);
   await preview.getByRole('button', { name: 'Anbauplan öffnen', exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/planting-plans/${plan.id}$`));

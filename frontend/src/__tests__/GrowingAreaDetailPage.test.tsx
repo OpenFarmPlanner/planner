@@ -643,11 +643,73 @@ describe('GrowingAreaDetailPage', () => {
 
   it('keeps area work and plans readable without edit or completion permissions', async () => {
     apiMocks.membership = undefined;
-    seedAreaWork();
+    const tasks = [
+      ...seedAreaWork(),
+      { ...taskRow(10, 'Bereits erledigt', { field: 10 }), status: 'completed' },
+    ];
+    apiMocks.tasks.mockResolvedValue(page(tasks).data);
     renderSeasonDetail('/app/fields-beds/fields/10');
     const section = within(await screen.findByRole('region', { name: 'Aufgaben', exact: true }));
     expect(await section.findByText('Tunnel lüften')).toBeVisible();
     expect(section.queryAllByRole('button', { name: /als erledigt markieren/ })).toHaveLength(0);
+    expect(section.queryAllByRole('button', { name: /wieder öffnen/ })).toHaveLength(0);
     expect(screen.queryByRole('button', { name: 'Bearbeiten', exact: true })).not.toBeInTheDocument();
+  });
+
+  it('reopens completed tasks on growing-area detail pages, keeps cancelled tasks read-only and explains unavailable parcels (#2710)', async () => {
+    const { AxiosError } = await import('axios');
+    const tasks = [
+      { ...taskRow(1, 'Tomaten pflegen', { planting_plan: 7 }), status: 'in_progress' },
+      { ...taskRow(2, 'Paprika prüfen', { planting_plan: 11 }), status: 'completed' },
+      { ...taskRow(3, 'Abgebrochene Arbeit', { planting_plan: 7 }), status: 'cancelled' },
+    ];
+    apiMocks.plans.mockResolvedValue(page([
+      { id: 7, bed: 100, crop: 3, crop_name: 'Tomate', planting_date: '2026-05-01' },
+      { id: 11, bed: 100, crop_name: 'Paprika', placement_mode: 'individual_bed', plants_count: 4 },
+    ]).data);
+    apiMocks.tasks.mockResolvedValue(page(tasks).data);
+    const user = userEvent.setup();
+    renderSeasonDetail('/app/fields-beds/beds/100');
+    const section = within(await screen.findByRole('region', { name: 'Aufgaben', exact: true }));
+
+    // Complete an in_progress task, then reopen it -> restores in_progress.
+    const completeBtn = await section.findByRole('button', { name: '„Tomaten pflegen“ als erledigt markieren' });
+    apiMocks.tasks.mockResolvedValueOnce(page(tasks.map(item => item.id === 1 ? { ...item, status: 'completed' } : item)).data);
+    await user.click(completeBtn);
+    expect(apiMocks.updateTaskStatus).toHaveBeenCalledWith(1, 'completed');
+    await waitFor(() => expect(section.getByText(/2 erledigte Aufgaben/)).toBeVisible());
+
+    await user.click(section.getByText(/2 erledigte Aufgaben/));
+    const reopenInProgress = section.getByRole('button', { name: '„Tomaten pflegen“ wieder öffnen' });
+    apiMocks.tasks.mockResolvedValueOnce(page(tasks.map(item => item.id === 1 ? { ...item, status: 'in_progress' } : item)).data);
+    await user.click(reopenInProgress);
+    expect(apiMocks.updateTaskStatus).toHaveBeenLastCalledWith(1, 'in_progress');
+    await waitFor(() => expect(section.getByRole('status')).toHaveTextContent(/1 offene Aufgabe/));
+
+    // Cancelled task stays without a reopen button.
+    await user.click(section.getByText(/1 abgebrochene Aufgabe/));
+    expect(section.getByText('Abgebrochene Arbeit')).toBeVisible();
+    expect(section.queryByRole('button', { name: '„Abgebrochene Arbeit“ wieder öffnen' })).not.toBeInTheDocument();
+
+    // Already-completed task reopens as pending; unavailable parcel error explains reason without retry.
+    const unavailable = new AxiosError('Bad Request', 'ERR_BAD_REQUEST', { method: 'patch' } as never, undefined, {
+      status: 400, statusText: 'Bad Request', headers: {}, config: {} as never,
+      data: { field: ['This growing area is unavailable on the task date.'] },
+    });
+    apiMocks.updateTaskStatus.mockRejectedValueOnce(unavailable).mockResolvedValueOnce({});
+    const reopenPending = section.getByRole('button', { name: '„Paprika prüfen“ wieder öffnen' });
+    await user.click(reopenPending);
+    expect(apiMocks.updateTaskStatus).toHaveBeenLastCalledWith(2, 'pending');
+    const alert = await section.findByRole('alert');
+    expect(alert).toHaveTextContent('Die Aufgabe kann nicht wieder geöffnet werden, weil die zugeordnete Parzelle am Aufgabentermin nicht verfügbar ist.');
+    expect(within(alert).queryByRole('button')).not.toBeInTheDocument();
+
+    apiMocks.tasks.mockResolvedValueOnce(page([
+      { ...tasks[0], status: 'in_progress' },
+      { ...tasks[1], status: 'pending' },
+      tasks[2],
+    ]).data);
+    await user.click(reopenPending);
+    await waitFor(() => expect(section.getByRole('status')).toHaveTextContent(/2 offene Aufgaben/));
   });
 });

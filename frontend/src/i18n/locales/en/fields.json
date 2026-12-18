@@ -136,6 +136,9 @@
       "undatedCount_other": "{{count}} with no due date",
       "complete": "Complete",
       "completeNamed": "Mark “{{title}}” done",
+      "reopen": "Reopen",
+      "reopenNamed": "Reopen “{{title}}”",
+      "reopenAreaUnavailable": "This task cannot be reopened because its assigned parcel is unavailable on the task date.",
       "allTasks": "All tasks"
     },
     "geometry": {

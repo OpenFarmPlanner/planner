@@ -12,6 +12,7 @@ A vista gráfica mostra as áreas de cultivo como planta à escala, tal como est
 ## Selecionar
 
 - Clique num canteiro, parcela ou plantação para ver os detalhes e as tarefas no painel lateral. No telemóvel, aparecem num painel na parte inferior.
+- Marque as tarefas diretamente no painel lateral. As tarefas concluídas passam para baixo num grupo recolhível (recolhido por predefinição numa nova seleção) e podem ser reabertas desmarcando a caixa; as tarefas concluídas também podem ser reabertas nas páginas de detalhe das áreas de cultivo.
 - `Shift`, `Ctrl` ou `⌘` + clique acrescenta objetos à seleção ou retira-os.
 - Trace um retângulo de seleção a partir de um espaço vazio e, em **Editar áreas**, também a partir do interior de uma parcela não selecionada; com `Shift` junta-se à seleção.
 - Nos ecrãs táteis, prima um objeto sem soltar, escolha **Selecionar vários** e toque nos outros objetos. **Selecionar com uma caixa** está nas ferramentas do esquema.
