@@ -10,8 +10,8 @@ export interface PortablePackage {
 
 /**
  * One supplier offer of a crop in a portable crop file (#2000). Field names
- * follow the offer API, except `legacy_price`, the offer-level amount without
- * package and currency, and the supplier's own name and homepage.
+ * follow the offer API, except the supplier's own name and homepage. The retired
+ * offer-level `legacy_price` is neither written nor kept when a file is read.
  */
 export interface PortableOffer {
   supplier_name: string;
@@ -24,7 +24,6 @@ export interface PortableOffer {
   seed_exemption_status: NonNullable<CropSupplierData['seed_exemption_status']>;
   germination_rate: number | null;
   package_currency: string;
-  legacy_price: string | null;
   notes: string;
   packages: PortablePackage[];
 }
@@ -33,7 +32,7 @@ export interface PortableOffer {
 export const PORTABLE_OFFER_VALUE_KEYS = [
   'supplier_name', 'supplier_homepage_url', 'supplier_product_name', 'supplier_product_url',
   'supplier_url', 'source_url', 'seed_status', 'seed_exemption_status', 'germination_rate',
-  'package_currency', 'legacy_price', 'notes',
+  'package_currency', 'notes',
 ] as const satisfies readonly (keyof PortableOffer)[];
 
 /** The homepage the inline supplier creation stores when none is known. */
@@ -69,7 +68,6 @@ export const toPortableOffers = (crop: Crop): PortableOffer[] => (
       seed_exemption_status: offer.seed_exemption_status ?? 'unknown',
       germination_rate: offer.germination_rate ?? null,
       package_currency: offer.package_currency ?? '',
-      legacy_price: decimalText(offer.price),
       notes: offer.notes ?? '',
       packages: toPortablePackages(offer),
     }];

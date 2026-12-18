@@ -41,6 +41,7 @@ const SAMPLE_RECORDS: PlantingPlanImportRowInput[] = [
     variety: 'Napoli',
     crop_id: 21,
     cultivation_type: 'direct_sowing',
+    planning_type: 'single_cycle',
     planned_planting_date: '2026-04-10',
     planned_harvest_start: '2026-06-20',
     planned_harvest_end: '2026-07-15',
@@ -61,6 +62,7 @@ const SAMPLE_RECORDS: PlantingPlanImportRowInput[] = [
     variety: 'Butterhead',
     crop_id: 22,
     cultivation_type: 'purchased_transplant',
+    planning_type: 'perennial',
     planned_planting_date: null,
     planned_harvest_start: null,
     planned_harvest_end: null,
@@ -129,6 +131,7 @@ describe('plantingPlanExchange', () => {
       expect(first.variety, format).toBe('Napoli');
       expect(first.crop_id, format).toBe(21);
       expect(first.cultivation_type, format).toBe('direct_sowing');
+      expect(first.planning_type, format).toBe('single_cycle');
       expect(first.planned_planting_date, format).toBe('2026-04-10');
       expect(first.planned_harvest_start, format).toBe('2026-06-20');
       expect(first.planned_harvest_end, format).toBe('2026-07-15');
@@ -139,6 +142,7 @@ describe('plantingPlanExchange', () => {
       expect(second.season, format).toBe('2025');
       expect(second.parcel, format).toBe('Parcel B');
       expect(second.cultivation_type, format).toBe('purchased_transplant');
+      expect(second.planning_type, format).toBe('perennial');
       expect(second.planned_planting_date ?? null, format).toBeNull();
       expect(second.actual_planting_date, format).toBe('2025-05-01');
       expect(second.actual_harvest_start, format).toBe('2025-06-10');
@@ -165,6 +169,25 @@ describe('plantingPlanExchange', () => {
     expect(parsed.parseErrors).toHaveLength(1);
     expect(parsed.parseErrors[0].code).toBe('formula_not_allowed');
     expect(parsed.parseErrors[0].row).toBe(3);
+  });
+
+  it('writes planning types as labels and reads them back as codes in every language', async () => {
+    for (const { code: lng } of SUPPORTED_LANGUAGES) {
+      const t = await getTranslator(lng);
+      const sheet = buildPlantingPlanExportSheet(t, 'Plans', SAMPLE_RECORDS, PLANTING_PLAN_EXPORT_COLUMNS);
+      const column = PLANTING_PLAN_EXPORT_COLUMNS.indexOf('planning_type');
+      expect(sheet.rows[0][column], lng).toBe(t('plantingPlans:columns.planningType'));
+      expect(sheet.rows[2][column], lng).toBe(t('plantingPlans:planningTypes.perennial'));
+      const bytes = writeTabularFile([sheet], 'csv');
+      const parsed = await parsePlantingPlanImportFile(makeFileWithArrayBuffer(bytes, 'plans.csv', 'text/csv'));
+      expect(parsed.plans.map(plan => plan.planning_type), lng).toEqual(['single_cycle', 'perennial']);
+    }
+  });
+
+  it('passes an unknown planning type on unchanged for the import check to report', async () => {
+    const csv = ['Kultur,Planungsart', 'Schnittlauch,Dauerkultur', 'Lauch,Wintersatz'].join('\n');
+    const parsed = await parsePlantingPlanImportFile(makeFileWithArrayBuffer(csv, 'import.csv', 'text/csv'));
+    expect(parsed.plans.map(plan => plan.planning_type)).toEqual(['perennial', 'Wintersatz']);
   });
 
   it('formats planting-plan import history summaries and undone entries', async () => {

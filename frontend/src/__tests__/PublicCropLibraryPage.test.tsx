@@ -563,7 +563,7 @@ describe('PublicCropLibraryPage', () => {
   it('shows the inherited standing time before the public variety harvest window', async () => {
     publicCropApiMocks.list.mockResolvedValue(paginated([
       { ...publicCrops[0], id: 20, name: 'Apfel', crop_species_name: 'Apfel', crop_species: 7, variety: '',
-        life_cycle: 'perennial', standing_time_years: 20, annual_harvest_window: '09-01/10-15' },
+        life_cycle: 'perennial', recommended_planning_type: 'perennial', standing_time_years: 20, annual_harvest_window: '09-01/10-15' },
       { ...publicCrops[0], id: 21, name: 'Apfel', crop_species_name: 'Apfel', crop_species: 7, variety: 'Gala' },
     ]));
     renderPage(['/app/crop-library?cropId=21']);

@@ -760,7 +760,6 @@
       "offerKey": "Chave dos dados do fornecedor",
       "supplierHomepage": "Sítio web do fornecedor",
       "offerSupplierUrl": "Ligação do fornecedor para esta cultura",
-      "legacyPrice": "Preço sem tamanho de embalagem",
       "infoKey": "Propriedade",
       "infoValue": "Valor",
       "offerLinks": "Dados do fornecedor",
@@ -3108,12 +3107,15 @@
   },
   "siteHealth": {
     "inheritedLight": "Herdada da cultura ({{value}})",
+    "inheritedPlanningType": "Herdado da cultura ({{value}})",
     "title": "Local e saúde das plantas",
     "pestsPlaceholder": "por exemplo mosca-da-cenoura: cobrir com rede anti-insetos",
     "fields": {
       "light_requirement": "Exposição solar adequada",
       "water_requirement": "Necessidades de água",
       "life_cycle": "Ciclo de vida",
+      "planning_type": "Tipo de planeamento",
+      "recommended_planning_type": "Tipo de planeamento recomendado",
       "winter_hardiness": "Resistência ao frio",
       "pests_diseases": "Pragas e doenças",
       "standing_time_years": "Vida útil da cultura (anos)"
@@ -3134,17 +3136,18 @@
         "biennial": "Bienal",
         "perennial": "Vivaz"
       },
+      "planning_type": {
+        "single_cycle": "Cultura de ciclo único",
+        "perennial": "Cultura permanente"
+      },
       "winter_hardiness": {
         "hardy": "Resistente ao frio",
         "with_protection": "Resistente ao frio com proteção de inverno",
         "not_hardy": "Não resistente ao frio"
       }
     },
-    "legacyLifeCycleOption": "{{value}} (valor existente)",
-    "legacyLifeCycleHint": "Este valor guardado é mantido, exceto se escolher outro ciclo de vida.",
     "standingTimeHelp": "Determina a data de fim da cultura sugerida.",
-    "standingTimeRequired": "Introduza um número inteiro igual ou superior a 1.",
-    "individualPlantLifecycleConflict": "As culturas com planos de plantas individuais têm de continuar a ser perenes."
+    "standingTimeRequired": "Introduza um número inteiro igual ou superior a 1."
   },
   "taskTemplates": {
     "title": "Modelos de tarefas",
@@ -3179,8 +3182,6 @@
   "supplierData": {
     "germination": "Germinação {{rate}} %",
     "source": "Fonte",
-    "legacyPrice": "Preço (anterior)",
-    "legacyPriceInfo": "Este valor vem de dados anteriores e não pode ser atribuído com segurança a um tamanho de embalagem nem a uma moeda.",
     "packagesAndPrices": "Tamanhos de embalagem e preços",
     "priceMissing": "Sem preço indicado",
     "price": "Preço",

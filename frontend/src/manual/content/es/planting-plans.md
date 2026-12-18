@@ -10,6 +10,8 @@ Una serie define qué cultivo crece en qué bancal y cuándo. Planificas en tres
 
 Con el clic derecho duplicas una serie, por ejemplo para una siembra escalonada. El campo de búsqueda y **Filtrar** encuentran de nuevo cada entrada.
 
+Cada serie tiene su propio **Tipo de planificación**, al principio el de su cultivo. Muestra la columna **Tipo de planificación** desde **Columnas** para cambiarlo o filtrar por él; en el móvil lo eliges en el formulario de la serie. Solo puedes cambiarlo en la temporada en la que se creó la serie y mientras no haya cosechas registradas.
+
 ## Fechas
 
 - La fecha de siembra y la de trasplante están vinculadas: si cambias una, la otra la sigue.

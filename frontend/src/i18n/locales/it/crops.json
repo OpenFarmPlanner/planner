@@ -760,7 +760,6 @@
       "offerKey": "Chiave dei dati del fornitore",
       "supplierHomepage": "Sito web del fornitore",
       "offerSupplierUrl": "Link del fornitore per questa coltura",
-      "legacyPrice": "Prezzo senza formato della confezione",
       "infoKey": "Proprietà",
       "infoValue": "Valore",
       "offerLinks": "Dati del fornitore",
@@ -3108,12 +3107,15 @@
   },
   "siteHealth": {
     "inheritedLight": "Ereditata dalla coltura ({{value}})",
+    "inheritedPlanningType": "Ereditato dalla coltura ({{value}})",
     "title": "Sito e salute delle piante",
     "pestsPlaceholder": "es. mosca della carota: copri con rete antinsetto",
     "fields": {
       "light_requirement": "Esposizione alla luce",
       "water_requirement": "Fabbisogno idrico",
       "life_cycle": "Ciclo di vita",
+      "planning_type": "Tipo di pianificazione",
+      "recommended_planning_type": "Tipo di pianificazione consigliato",
       "winter_hardiness": "Resistenza al freddo",
       "pests_diseases": "Parassiti e malattie",
       "standing_time_years": "Durata produttiva (anni)"
@@ -3134,17 +3136,18 @@
         "biennial": "Biennale",
         "perennial": "Perenne"
       },
+      "planning_type": {
+        "single_cycle": "Coltura a ciclo unico",
+        "perennial": "Coltura permanente"
+      },
       "winter_hardiness": {
         "hardy": "Resistente al freddo",
         "with_protection": "Con protezione invernale",
         "not_hardy": "Non resistente al freddo"
       }
     },
-    "legacyLifeCycleOption": "{{value}} (valore esistente)",
-    "legacyLifeCycleHint": "Questo valore salvato viene mantenuto se non scegli un altro ciclo di vita.",
     "standingTimeHelp": "Determina la data di fine coltivazione suggerita.",
-    "standingTimeRequired": "Inserisci un numero intero maggiore o uguale a 1.",
-    "individualPlantLifecycleConflict": "Le colture con piani di piante singole devono rimanere perenni."
+    "standingTimeRequired": "Inserisci un numero intero maggiore o uguale a 1."
   },
   "taskTemplates": {
     "title": "Modelli di attività",
@@ -3179,8 +3182,6 @@
   "supplierData": {
     "germination": "Germinazione {{rate}} %",
     "source": "Fonte",
-    "legacyPrice": "Prezzo (dati precedenti)",
-    "legacyPriceInfo": "Questo importo proviene da dati precedenti e non può essere assegnato con certezza a un formato di confezione né a una valuta.",
     "packagesAndPrices": "Formati delle confezioni e prezzi",
     "priceMissing": "Nessun prezzo indicato",
     "price": "Prezzo",

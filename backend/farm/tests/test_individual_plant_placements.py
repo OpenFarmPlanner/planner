@@ -535,6 +535,118 @@ class IndividualPlantPlacementTests(ProjectApiTestCase):
         self.assertNotIn(created['id'], (first['id'], second['id'], protected['id']))
         self.assertEqual(created['plants_count'], 1)
 
+    def place_one(self, point, plan=None):
+        """One plant of a direct session: the first creates or joins, later ones go by plan."""
+        data = self.append_data(point)
+        if plan is None:
+            group, = self.append_preview(data)
+            candidate = group['candidates'][0]['plan'] if group['candidates'] else None
+            data['append_choices'] = [{
+                'parent': group['parent'], 'match_token': group['match_token'], 'plan': candidate,
+            }]
+        else:
+            for name in ('crop', 'cultivation_type', 'planting_date'):
+                del data[name]
+            data.update({'plan': plan['id'], 'placement_updated_at': plan['updated_at']})
+        response = self.client.post(f'{URL}graphic-placement/', data, format='json')
+        self.assertEqual(response.status_code, 200, response.data)
+        return response.json()
+
+    def take_back(self, batch_id):
+        response = self.client.post(f'{HISTORY_BATCH_URL}{batch_id}/revert/')
+        self.assertEqual(response.status_code, 200, response.data)
+        return response.data['batch_id']
+
+    @patch('farm.planning.individual_append.localdate', return_value=date(2026, 5, 15))
+    def test_a_plan_with_a_growth_duration_is_recreated_by_redo(self, _today):
+        Crop.objects.filter(pk=self.apple.pk).update(growth_duration_days=60)
+        plan = self.place_one(self.graphic_point(self.field, 7, 6))
+        undo = plan['undo_batch_id']
+        before = self.client.get(f"{URL}{plan['plans'][0]['id']}/").json()
+        redo = self.take_back(undo)
+        self.assertFalse(PlantingPlan.objects.filter(project=self.project).exists())
+        self.take_back(redo)
+        after = self.client.get(f"{URL}{plan['plans'][0]['id']}/").json()
+        for name in ('id', 'planting_date', 'harvest_end_date', 'individual_positions'):
+            self.assertEqual(after[name], before[name], name)
+
+    @patch('farm.planning.individual_append.localdate', return_value=date(2026, 5, 15))
+    def test_single_plants_join_one_plan_and_are_taken_back_and_redone_one_at_a_time(self, _today):
+        ProjectMembership.objects.filter(project=self.project, user=self.user).update(
+            role=ProjectMembership.ROLE_MEMBER)
+        first = self.place_one(self.graphic_point(self.field, 7, 6))
+        plan = first['plans'][0]
+        second = self.place_one(self.graphic_point(self.field, 7, 7), plan)
+        plan = second['plans'][0]
+        third = self.place_one(self.graphic_point(self.field, 7, 8), plan)
+        plan = third['plans'][0]
+        self.assertEqual(plan['id'], first['plans'][0]['id'])
+        self.assertEqual(len(plan['individual_positions']), 3)
+        self.assertEqual(PlantingPlan.objects.filter(project=self.project).count(), 1)
+        receipts = [item['undo_batch_id'] for item in (first, second, third)]
+        self.assertTrue(all(receipts))
+        tasks = set(Task.objects.filter(planting_plan_id=plan['id']).values_list('pk', flat=True))
+        self.assertTrue(tasks)
+
+        redo = []
+        for expected in (2, 1):
+            redo.append(self.take_back(receipts.pop()))
+            positions = self.client.get(f"{URL}{plan['id']}/").json()['individual_positions']
+            self.assertEqual(len(positions), expected)
+        # The last plant also removes the plan with the tasks created for it.
+        redo.append(self.take_back(receipts.pop()))
+        self.assertFalse(PlantingPlan.objects.filter(pk=plan['id']).exists())
+        self.assertFalse(Task.objects.filter(pk__in=tasks).exists())
+
+        for expected in (1, 2, 3):
+            receipt = self.take_back(redo.pop())
+            self.assertTrue(receipt)
+            positions = self.client.get(f"{URL}{plan['id']}/").json()['individual_positions']
+            self.assertEqual(len(positions), expected)
+        self.assertEqual(
+            self.client.get(f"{URL}{plan['id']}/").json()['individual_positions'],
+            plan['individual_positions'],
+        )
+        self.assertEqual(Task.objects.filter(planting_plan_id=plan['id']).count(), len(tasks))
+        # A redone step is taken back like the original one, newest first.
+        self.take_back(receipt)
+        stored = self.client.get(f"{URL}{plan['id']}/").json()
+        self.assertEqual(len(stored['individual_positions']), 2)
+
+    @patch('farm.planning.individual_append.localdate', return_value=date(2026, 5, 15))
+    def test_a_plant_added_to_a_saved_plan_is_taken_back_alone_and_checks_later_edits(self, _today):
+        plan = self.create_plan(individual_count=5).json()
+        added = self.place_one(self.graphic_point(self.field, 7, 7), plan)
+        saved = added['plans'][0]
+        self.assertEqual((saved['positioned_plants_count'], saved['pending_plants_count']), (3, 2))
+        later = self.place_one(self.graphic_point(self.field, 7, 8), saved)
+        # The newer plant is not taken back out of order.
+        stale = self.client.post(f"{HISTORY_BATCH_URL}{added['undo_batch_id']}/revert/")
+        self.assertEqual(stale.status_code, 409, stale.data)
+        self.assertEqual(stale.data['code'], 'individual_placement_undo_changed')
+        redo = self.take_back(later['undo_batch_id'])
+        self.take_back(added['undo_batch_id'])
+        current = self.client.get(f"{URL}{plan['id']}/").json()
+        self.assertEqual(current['individual_positions'], plan['individual_positions'])
+        self.assertEqual(current['individual_count'], 5)
+        # Redo of the newer plant waits for the older one.
+        blocked = self.client.post(f'{HISTORY_BATCH_URL}{redo}/revert/')
+        self.assertEqual(blocked.status_code, 409, blocked.data)
+        self.assertEqual(blocked.data['code'], 'individual_placement_undo_changed')
+
+    @patch('farm.planning.individual_append.localdate', return_value=date(2026, 5, 15))
+    def test_single_plant_write_after_the_plan_changed_is_rejected_without_writing(self, _today):
+        plan = self.place_one(self.graphic_point(self.field, 7, 6))['plans'][0]
+        data = self.append_data(self.graphic_point(self.field, 7, 7))
+        for name in ('crop', 'cultivation_type', 'planting_date'):
+            del data[name]
+        data.update({'plan': plan['id'], 'placement_updated_at': '2020-01-01T00:00:00Z'})
+        response = self.client.post(f'{URL}graphic-placement/', data, format='json')
+        self.assertEqual(response.status_code, 409, response.data)
+        stored = self.client.get(f"{URL}{plan['id']}/").json()
+        self.assertEqual(len(stored['individual_positions']), 1)
+        self.assertFalse(BatchOperation.objects.filter(request_id=data['request_id']).exists())
+
     def test_graphic_placement_preview_keeps_ended_season_plans_out_of_automatic_append(self):
         plan = self.create_plan().json()
         data = self.append_data(self.graphic_point(self.field, 7, 7))

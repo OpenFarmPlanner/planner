@@ -23,6 +23,7 @@ La planificación usa los buenos y malos vecinos de un cultivo para comprobar la
 
 ## Cultivos plurianuales
 
+- El **Tipo de planificación** decide cómo se planifican las nuevas series de un cultivo: como **Cultivo de ciclo único** o como **Cultivo permanente**, que permanece varios años en el bancal. El **Ciclo de vida** (anual, bienal, perenne) es solo una información botánica. Si cambias el tipo de planificación, las series existentes conservan el suyo. La biblioteca de cultivos puede indicar un **Tipo de planificación recomendado**, que se usa como valor inicial al importar.
 - Si un periodo de cosecha termina antes de empezar, continúa al año siguiente.
 - El **plazo hasta la primera cosecha** cuenta desde el trasplante. Con 0 o un campo vacío, la cosecha es posible desde el trasplante.
 - Planifica árboles y arbustos como plantas individuales en la vista [gráfica](manual:graphic).

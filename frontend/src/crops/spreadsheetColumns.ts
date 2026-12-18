@@ -1,6 +1,6 @@
 import { SPECIFIC_PROPERTY_PREFIX, SPECIFIC_PROPERTY_REGISTRY } from './specificProperties';
 import { TEMPERATURE_REQUIREMENTS, GERMINATION_LIGHT_REQUIREMENTS } from './germination';
-import { SITE_HEALTH_CHOICES, type SiteHealthChoiceField } from './siteHealth';
+import { PLANNING_TYPES, SITE_HEALTH_CHOICES, type SiteHealthChoiceField } from './siteHealth';
 
 export type SpreadsheetColumnDef = {
   headerKey: string;
@@ -132,6 +132,10 @@ const SITE_HEALTH_IMPORT: Record<string, Record<string, string>> = {
   life_cycle: {
     annual: 'annual', einjährig: 'annual', biennial: 'biennial', zweijährig: 'biennial',
     perennial: 'perennial', mehrjährig: 'perennial', ausdauernd: 'perennial',
+  },
+  planning_type: {
+    single_cycle: 'single_cycle', 'single-cycle': 'single_cycle', satzkultur: 'single_cycle',
+    perennial: 'perennial', dauerkultur: 'perennial',
   },
   winter_hardiness: {
     hardy: 'hardy', winterhart: 'hardy', with_protection: 'with_protection', 'mit winterschutz': 'with_protection',
@@ -318,6 +322,7 @@ export const CROP_COLUMNS: SpreadsheetColumnDef[] = [
   },
   { key: 'water_requirement', headerKey: 'siteHealth.fields.water_requirement', aliases: ['wasser', 'wasserbedarf', 'water_requirement'], type: 'string', enumImport: SITE_HEALTH_IMPORT.water_requirement },
   { key: 'life_cycle', headerKey: 'siteHealth.fields.life_cycle', aliases: ['lebenszyklus', 'lebensdauer', 'life_cycle'], type: 'string', enumImport: SITE_HEALTH_IMPORT.life_cycle },
+  { key: 'planning_type', headerKey: 'siteHealth.fields.planning_type', aliases: ['planungsart', 'planning_type'], type: 'string', enumImport: SITE_HEALTH_IMPORT.planning_type },
   { key: 'standing_time_years', headerKey: 'siteHealth.fields.standing_time_years', aliases: ['standzeit', 'standzeit (jahre)', 'standing_time_years'], type: 'number' },
   { key: 'annual_harvest_window', headerKey: 'annualHarvest.window', aliases: ['annual_harvest_window'], type: 'string' },
   { key: 'first_harvest_delay_years', headerKey: 'annualHarvest.delay', aliases: ['first_harvest_delay_years'], type: 'number' },
@@ -559,6 +564,9 @@ export const getLocalizedEnumExport = (columnKey: string, t: SpreadsheetT): Reco
   if (columnKey === 'harvest_method') return buildYieldUnitExport(t);
   if (columnKey === 'default_harvest_unit') {
     return Object.fromEntries(['kg', 'g', 'piece', 'bunch'].map(value => [value, t(`form.harvestUnits.${value}`)]));
+  }
+  if (columnKey === 'planning_type') {
+    return Object.fromEntries(PLANNING_TYPES.map((value) => [value, t(`siteHealth.values.planning_type.${value}`)]));
   }
   if (columnKey in SITE_HEALTH_CHOICES) {
     const field = columnKey as SiteHealthChoiceField;

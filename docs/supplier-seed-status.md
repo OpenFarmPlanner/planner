@@ -71,8 +71,8 @@ offer uses one currency across its packages. Project Settings supplies the
 default for new offers, with an automatic EUR default for Germany and Austria
 or CHF for Switzerland. The editor shows the currency and lets users choose
 another one for the offer. Stored amounts retain their explicit currency when
-the project default changes. Previous offer-level amounts display as legacy
-prices with unknown package and currency.
+the project default changes. Previous offer-level amounts (`price`) are no longer
+shown or exported; the stored value stays unchanged.
 
 In the API, `package_currency` is the offer's currency code and each
 `packaging_sizes` entry can include a decimal `price` for that package. Zero

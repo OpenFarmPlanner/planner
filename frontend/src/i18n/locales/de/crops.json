@@ -739,7 +739,6 @@
       "offerKey": "Schlüssel der Lieferantendaten",
       "supplierHomepage": "Website des Lieferanten",
       "offerSupplierUrl": "Lieferanten-Link für diese Kultur",
-      "legacyPrice": "Preis ohne Packungsgröße",
       "infoKey": "Eigenschaft",
       "infoValue": "Wert",
       "offerLinks": "Lieferantendaten",
@@ -3013,12 +3012,15 @@
   },
   "siteHealth": {
     "inheritedLight": "Von der Kultur übernommen ({{value}})",
+    "inheritedPlanningType": "Von der Kultur übernommen ({{value}})",
     "title": "Standort und Pflanzengesundheit",
     "pestsPlaceholder": "z. B. Möhrenfliege: mit Kulturschutznetz abdecken",
     "fields": {
       "light_requirement": "Geeignete Lichtverhältnisse",
       "water_requirement": "Wasserbedarf",
       "life_cycle": "Lebensdauer",
+      "planning_type": "Planungsart",
+      "recommended_planning_type": "Empfohlene Planungsart",
       "winter_hardiness": "Winterhärte",
       "pests_diseases": "Schädlinge und Krankheiten",
       "standing_time_years": "Standzeit (Jahre)"
@@ -3039,17 +3041,18 @@
         "biennial": "Zweijährig",
         "perennial": "Mehrjährig"
       },
+      "planning_type": {
+        "single_cycle": "Satzkultur",
+        "perennial": "Dauerkultur"
+      },
       "winter_hardiness": {
         "hardy": "Winterhart",
         "with_protection": "Mit Winterschutz",
         "not_hardy": "Nicht winterhart"
       }
     },
-    "legacyLifeCycleOption": "{{value}} (Bestandswert)",
-    "legacyLifeCycleHint": "Dieser vorhandene Wert bleibt erhalten, solange du keine andere Lebensdauer wählst.",
     "standingTimeHelp": "Bestimmt das vorgeschlagene Räumungsdatum.",
-    "standingTimeRequired": "Gib eine ganze Zahl ab 1 ein.",
-    "individualPlantLifecycleConflict": "Kulturen mit Einzelpflanzenplänen müssen mehrjährig bleiben."
+    "standingTimeRequired": "Gib eine ganze Zahl ab 1 ein."
   },
   "taskTemplates": {
     "title": "Aufgabenvorlagen",
@@ -3082,8 +3085,6 @@
   "supplierData": {
     "germination": "Keimfähigkeit {{rate}} %",
     "source": "Quelle",
-    "legacyPrice": "Preis (Altdaten)",
-    "legacyPriceInfo": "Dieser Betrag stammt aus älteren Daten und lässt sich keiner Packungsgröße und keiner Währung sicher zuordnen.",
     "packagesAndPrices": "Verpackungsgrößen und Preise",
     "priceMissing": "Kein Preis angegeben",
     "price": "Preis",

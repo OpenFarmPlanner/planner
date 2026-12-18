@@ -377,7 +377,8 @@ erDiagram
   The offer's `packaging_sizes` entries can carry a decimal string `price`
   for the whole package, with one explicit `package_currency` per offer.
   `Project.default_currency` supplies the editor's default for new offers.
-  The original offer-level `price` column retains legacy amounts of unknown basis.
+  The original offer-level `price` column retains legacy amounts of unknown basis;
+  it is no longer shown, exported or imported, and stays only until a production check allows its removal (#2677).
   `Crop.selected_seed_demand_supplier` is the crop's single authoritative
   supplier choice (#1999). Users set it in Seed demand; it drives the
   calculation, the offer order on crop details and the exported supplier
@@ -1032,6 +1033,15 @@ of them is `farm/services/planning_type.py`.
   suggests one from the lifespan (an explicit `clearing_date` makes the
   lifespan unnecessary). Migration 0207 types plans whose crop was not
   perennial as single-cycle and keeps any removal date they carry.
+
+In the interface, the crop form edits the project default next to the life
+cycle and the library form the recommendation. The planting-plan table has an
+optional *Planungsart* column (hidden by default, shown through Columns,
+filterable) whose cell edits the plan's type; the mobile plan form has the
+same choice and the plan details show it. A form shows the crop's default
+until a type is chosen, and choosing another crop returns to that crop's
+default. The crop spreadsheet, the planting-plan exchange and the project
+tabular export carry the field with localized labels.
 
 Migrations 0206 (schema) and 0207 (data) backfill all three from the
 effective pre-#2395 life cycle: a plan is perennial exactly when its crop's

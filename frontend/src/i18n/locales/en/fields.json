@@ -563,6 +563,10 @@
     "parentSummary": "Stems by growing area",
     "appendExisting": "Add to existing planting plan",
     "appendNew": "Create a new planting plan",
+    "directChoice": {
+      "label": "Which planting plan?",
+      "hint": "Several planting plans match. The plant waits until you choose."
+    },
     "appendPlan": "Planting plan #{{id}} · {{date}}",
     "appendPreviewFailed": "Could not load compatible planting plans.",
     "appendChanged": "The compatible planting plans changed. Reload and review the choices.",
@@ -596,7 +600,7 @@
       "spacing": "Enter plant and row spacing of at least 0.01 m, with up to two decimal places.",
       "margin": "Enter margins of 0 m or more, with up to two decimal places.",
       "count": "Enter a positive whole number.",
-      "saveSingles": "Save or remove the individual plants in the draft first.",
+      "saveSingles": "Wait until the placed plants are saved, or discard them first.",
       "layoutOutside": "The planting layout must stay inside its growing area.",
       "layoutChildArea": "Draw the planting layout clear of the growing areas inside this one.",
       "noFit": "These spacings leave no room for more plants.",

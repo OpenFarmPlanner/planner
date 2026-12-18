@@ -23,6 +23,7 @@ La planification utilise les bons et mauvais voisins d’une culture pour vérif
 
 ## Cultures pluriannuelles
 
+- Le **Type de planification** détermine comment les nouvelles séries d’une culture sont planifiées : **Culture à cycle unique** ou **Culture permanente**, qui reste plusieurs années sur la planche. Le **Cycle de vie** (annuelle, bisannuelle, vivace) n’est qu’une information botanique. Si vous modifiez le type de planification, les séries existantes conservent le leur. La bibliothèque de cultures peut indiquer un **Type de planification recommandé** ; il sert de valeur de départ à l’import.
 - Si une période de récolte se termine avant de commencer, elle se poursuit l’année suivante.
 - Le **délai avant la première récolte** commence à la plantation. Avec 0 ou un champ vide, la récolte est possible dès la plantation.
 - Planifiez les arbres et arbustes comme plantes individuelles dans la vue [graphique](manual:graphic).

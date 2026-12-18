@@ -23,7 +23,8 @@ const buildTemplateCrops = (t: TemplateT, potatoSpecies: TemplateSpecies): Crop[
     germination_temperature_min_c: 12, germination_days_min: 7, germination_days_max: 14,
     germination_temperature_requirement: 'none', germination_light_requirement: 'dark', germination_types: ['dark'],
     germination_pretreatment: t('import.template.pretreatment'),
-    light_requirement: 'full_sun', water_requirement: 'high', life_cycle: 'annual', winter_hardiness: 'not_hardy',
+    light_requirement: 'full_sun', water_requirement: 'high', life_cycle: 'annual', planning_type: 'single_cycle',
+    winter_hardiness: 'not_hardy',
     pests_diseases: t('import.template.pestsDiseases'),
     plant_health: { entries: [{ name: t('plantHealth.templateEntry') }] },
     harvest_method: 'per_plant', expected_yield: 4,
@@ -47,7 +48,7 @@ const buildTemplateCrops = (t: TemplateT, potatoSpecies: TemplateSpecies): Crop[
         supplier_product_name: t('import.template.varietyName'), supplier_product_url: 'https://seeds.example/nantes',
         supplier_url: 'https://seeds.example/shop', source_url: 'https://seeds.example/catalogue',
         seed_status: 'organic', seed_exemption_status: 'not_required', germination_rate: 90,
-        package_currency: 'EUR', price: 4.5, notes: t('import.template.sampleNote'),
+        package_currency: 'EUR', notes: t('import.template.sampleNote'),
         packaging_sizes: [{ size_value: 100, size_unit: 'seeds', price: '4.50' }],
       },
       {
@@ -89,7 +90,7 @@ const buildTemplateCrops = (t: TemplateT, potatoSpecies: TemplateSpecies): Crop[
     botanical_name: 'Rheum rhabarbarum', crop_family: 'Polygonaceae',
     cultivation_type: 'pre_cultivation', cultivation_types: ['pre_cultivation'],
     annual_harvest_window: '04-15/06-24', first_harvest_delay_years: 1,
-    life_cycle: 'perennial', standing_time_years: 6, notes: t('import.template.sampleNote'),
+    life_cycle: 'perennial', planning_type: 'perennial', standing_time_years: 6, notes: t('import.template.sampleNote'),
   },
 ] as Crop[];
 

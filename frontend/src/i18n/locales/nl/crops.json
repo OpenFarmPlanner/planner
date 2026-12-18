@@ -739,7 +739,6 @@
       "offerKey": "Sleutel van de leveranciersgegevens",
       "supplierHomepage": "Website van de leverancier",
       "offerSupplierUrl": "Leverancierslink voor dit gewas",
-      "legacyPrice": "Prijs zonder verpakkingsgrootte",
       "infoKey": "Eigenschap",
       "infoValue": "Waarde",
       "offerLinks": "Leveranciersgegevens",
@@ -3013,12 +3012,15 @@
   },
   "siteHealth": {
     "inheritedLight": "Overgenomen van het gewas ({{value}})",
+    "inheritedPlanningType": "Overgenomen van het gewas ({{value}})",
     "title": "Standplaats en plantgezondheid",
     "pestsPlaceholder": "bijv. wortelvlieg: afdekken met insectengaas",
     "fields": {
       "light_requirement": "Geschikte lichtomstandigheden",
       "water_requirement": "Waterbehoefte",
       "life_cycle": "Levenscyclus",
+      "planning_type": "Planningstype",
+      "recommended_planning_type": "Aanbevolen planningstype",
       "winter_hardiness": "Winterhardheid",
       "pests_diseases": "Plagen en ziekten",
       "standing_time_years": "Productieve levensduur (jaren)"
@@ -3039,17 +3041,18 @@
         "biennial": "Tweejarig",
         "perennial": "Meerjarig"
       },
+      "planning_type": {
+        "single_cycle": "Eenmalige teelt",
+        "perennial": "Blijvende teelt"
+      },
       "winter_hardiness": {
         "hardy": "Winterhard",
         "with_protection": "Met winterbescherming",
         "not_hardy": "Niet winterhard"
       }
     },
-    "legacyLifeCycleOption": "{{value}} (bestaande waarde)",
-    "legacyLifeCycleHint": "Deze opgeslagen waarde blijft behouden, tenzij je een andere levenscyclus kiest.",
     "standingTimeHelp": "Bepaalt de voorgestelde einddatum van de teelt.",
-    "standingTimeRequired": "Voer een geheel getal van minstens 1 in.",
-    "individualPlantLifecycleConflict": "Gewassen met plannen voor individuele planten moeten meerjarig blijven."
+    "standingTimeRequired": "Voer een geheel getal van minstens 1 in."
   },
   "taskTemplates": {
     "title": "Taaksjablonen",
@@ -3082,8 +3085,6 @@
   "supplierData": {
     "germination": "Kiemkracht {{rate}}%",
     "source": "Bron",
-    "legacyPrice": "Prijs (oud)",
-    "legacyPriceInfo": "Dit bedrag komt uit oudere gegevens en kan niet betrouwbaar aan een verpakkingsgrootte of valuta worden toegewezen.",
     "packagesAndPrices": "Verpakkingsgroottes en prijzen",
     "priceMissing": "Geen prijs opgegeven",
     "price": "Prijs",

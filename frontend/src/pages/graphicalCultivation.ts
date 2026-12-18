@@ -2,6 +2,7 @@ import type { PlantingPlan, Season, SeasonalHarvestPeriod } from '../api/types';
 import { addUtcDays, formatDateToAPI, formatIsoDate, parseIsoDate } from '../utils/isoDate';
 import { getPlanPropagationInfo } from './planSowingDate';
 import { toOperationalPlan } from '../planting-plans/operationalDates';
+import { isPerennialPlan } from '../crops/planningType';
 
 export const GRAPHICAL_DISPLAY_MODES = ['crops', 'cropsAndTasks', 'tasks'] as const;
 export type GraphicalDisplayMode = typeof GRAPHICAL_DISPLAY_MODES[number];
@@ -100,7 +101,7 @@ export function cultivationPlan(plan: PlantingPlan & { id: number }): BedCultiva
   const planted = (isPreCultivation || isPurchasedTransplant
     ? plan.actual_transplanting_date : plan.actual_sowing_date) ?? null;
   const recurring = plan.seasonal_harvest;
-  const perennial = plan.crop_life_cycle === 'perennial' || Boolean(recurring);
+  const perennial = isPerennialPlan(plan) || Boolean(recurring);
   const recordedHarvest = plan.harvest_actual_occurrences?.flatMap(occurrence =>
     harvestInterval(occurrence.actual_start_date, occurrence.actual_end_date))
     ?? harvestInterval(recurring?.actual_start_date ?? plan.actual_harvest_start_date,

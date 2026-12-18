@@ -201,19 +201,6 @@ describe('extractApiErrorMessage', () => {
     },
   );
 
-  it.each(SUPPORTED_LANGUAGES.map(({ code }) => code))(
-    'localizes the individual-plant lifecycle conflict in %s', async (language) => {
-      await loadLanguages([language]);
-      const t = i18n.getFixedT(language, 'common');
-      const key = 'siteHealth.individualPlantLifecycleConflict';
-      const expected = i18n.getFixedT(language, 'crops')(key);
-      expect(expected).not.toBe(key);
-      expect(extractApiErrorMessage(createAxiosError(409, {
-        code: 'individual_plant_lifecycle_conflict',
-      }), t, fallbackMessage)).toBe(expected);
-    },
-  );
-
   it('localizes a parcel dimension conflict in the growing areas view', async () => {
     await loadLanguages(['fr']);
     const t = i18n.getFixedT('fr', 'hierarchy');

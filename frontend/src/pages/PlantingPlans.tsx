@@ -132,6 +132,8 @@ import type { CommandSpec } from "../commands/types";
 import { keywordList } from "../commands/keywordList";
 import { useProjectRequirement } from "../hooks/useProjectRequirement";
 import { useColumnVisibility } from "../hooks/useColumnVisibility";
+import { effectiveCropPlanningType } from "../crops/planningType";
+import { PLANNING_TYPES, isPlanningType, type PlanningType } from "../crops/siteHealth";
 import {
   getFirstMissingCultivationPlanRequirement,
   getTranslatedProjectSetupAction,
@@ -236,6 +238,7 @@ import {
   toPlanIsoDate,
   getVisibleMobileRows,
   isAutoAreaRequest,
+  mobilePlanningTypeChange,
   normalizeSelectionAfterBedChange,
   resolveBedCellValue,
   toAreaNumericValue,
@@ -270,7 +273,9 @@ const PLANTING_PLAN_DIALOG_EDIT_FIELDS = ["bed"];
  * render — visible as the header/toolbar jitter this constant fixes.
  */
 const DEFAULT_HIDDEN_FIELDS_ON_SMALL_SCREEN = ["harvest_date", "harvest_end_date"];
-const DEFAULT_HIDDEN_FIELDS = ["season_status", "actual_harvest", "crop_loss_count", "planting_pattern", "bed_metres"];
+const DEFAULT_HIDDEN_FIELDS = [
+  "season_status", "actual_harvest", "crop_loss_count", "planting_pattern", "bed_metres", "planning_type",
+];
 const FOCUSABLE_SUMMARY_FIELDS = ["actual_harvest", "crop_loss_count"];
 const DEFAULT_PLAN_SORT: GridSortModel = [{ field: "planting_date", sort: "asc" }];
 const PLAN_NOTES = {
@@ -310,7 +315,7 @@ const duplicatePlanRow = (row: PlantingPlanRow): PlantingPlanRow => ({
   __draft: true,
   note_attachment_count: 0,
 });
-const DIRECT_PLAN_EDIT_FIELDS = ["crop", "bed", "cultivation_type", "quantity", "notes", "area_m2", "plants_count"] as const;
+const DIRECT_PLAN_EDIT_FIELDS = ["crop", "bed", "cultivation_type", "quantity", "notes", "area_m2", "plants_count", "planning_type"] as const;
 
 function createPlanColumnDateReader(cropById: ReadonlyMap<Crop["id"], Crop>) {
   const byRow = new WeakMap<PlantingPlanRow, Partial<Record<PlantingPlanDateColumn, PlantingPlanDateComparison>>>();
@@ -1140,6 +1145,20 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
   const isAreaPartnerVisible = columnVisibilityModel.plants_count !== false;
   const isPlantsPartnerVisible = columnVisibilityModel.area_m2 !== false;
 
+  const planningTypeOptions = useMemo(() => PLANNING_TYPES.map((value) => ({
+    value, label: t(`plantingPlans:planningTypes.${value}`),
+  })), [t]);
+  const getCropPlanningType = useCallback((cropId: string): PlanningType | "" => {
+    const crop = cropById.get(Number(cropId));
+    return crop ? effectiveCropPlanningType(crop) : "";
+  }, [cropById]);
+  // A saved plan shows its stored type; a draft the type its crop would give it.
+  const getRowPlanningType = useCallback((row: PlantingPlanRow): PlanningType | "" => {
+    if (isPlanningType(row.planning_type)) return row.planning_type;
+    const crop = typeof row.crop === "number" ? cropById.get(row.crop) : undefined;
+    return crop ? effectiveCropPlanningType(crop) : "";
+  }, [cropById]);
+
   const columns: GridColDef[] = useMemo(() => {
     const formatPlannedGridDate = (params: GridRenderCellParams<PlantingPlanRow>, row: PlantingPlanRow) => {
       const value = row === params.row
@@ -1223,9 +1242,12 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
             getAllowedCultivationTypesForCrop(selectedCrop);
           const currentCultivationType = normalizeCultivationType(nextRow.cultivation_type);
 
+          const cropChanged = numericValue !== nextRow.crop;
           return {
             ...nextRow,
-            ...(numericValue !== nextRow.crop ? clearSupplementalPlannedDates : {}),
+            ...(cropChanged ? clearSupplementalPlannedDates : {}),
+            // Another crop brings its own default planning type, resolved on save (#2395).
+            ...(cropChanged ? { planning_type: undefined } : {}),
             crop: numericValue,
             cultivation_type: currentCultivationType && availableTypes.includes(currentCultivationType)
               ? currentCultivationType
@@ -1289,6 +1311,22 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
           ...params.props,
           error: !params.props.value,
         }),
+      },
+      {
+        // The plan's own planning type (#2395); a new plan starts with the crop's default.
+        field: "planning_type",
+        headerName: t("plantingPlans:columns.planningType"),
+        width: 152,
+        editable: true,
+        type: "singleSelect",
+        valueOptions: planningTypeOptions,
+        valueGetter: (_value, row: PlantingPlanRow) => getRowPlanningType(row),
+        valueSetter: (value, row, _column, apiRef) => {
+          const original = apiRef.current.getRow(row.id) as PlantingPlanRow | null;
+          // An untouched cell leaves the row alone, so a crop change can reset the type.
+          if (!isPlanningType(value) || (original && value === getRowPlanningType(original))) return row;
+          return { ...row, planning_type: value };
+        },
       },
       {
         field: "bed",
@@ -1737,6 +1775,8 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       getBedPath,
       getGridBedLabel,
       getRowHarvestOverlaps,
+      getRowPlanningType,
+      planningTypeOptions,
       renderCalculatedHarvestDateCell,
       getRowSowingSchedule,
       isActualDateEditor,
@@ -2660,6 +2700,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
         const { data } = await plantingPlanAPI.createIndividual({
           crop: cropId, ...placementParentFields(parent),
           planting_date: date, cultivation_type: mobileCreateForm.cultivation_type, notes: mobileCreateForm.notes,
+          ...mobilePlanningTypeChange(mobileCreateForm),
           ...getSupplementalPlannedDates(mobileCreateForm), ...getMobilePropagationChange(mobileCreateForm),
           individual_positions: positions, ...(count === null ? {} : { individual_count: count }),
         });
@@ -2691,6 +2732,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
         ...getSupplementalPlannedDates(mobileCreateForm),
         ...getMobilePropagationChange(mobileCreateForm),
         cultivation_type: mobileCreateForm.cultivation_type,
+        ...mobilePlanningTypeChange(mobileCreateForm),
         notes: mobileCreateForm.notes || "",
         ...areaPayload,
         ...getRotationAcceptancePayload(mobileRotationKey),
@@ -2721,6 +2763,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       crop: String(row.crop ?? ""),
       bed: String(row.bed ?? ""),
       cultivation_type: (row.cultivation_type as PlanCultivationType) || "",
+      planning_type: isPlanningType(row.planning_type) ? row.planning_type : "",
       sowing_date: formatDateAsGerman(getRowSowingSchedule(row)?.sowingDate ?? null),
       ...getSupplementalPlannedDates(row),
       planting_date: formatDateAsGerman(row.planting_date),
@@ -2817,6 +2860,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       crop: String(row.crop ?? ""),
       bed: getHistoricalAreaKind(row) ? "" : String(row.bed ?? ""),
       cultivation_type: (row.cultivation_type as PlanCultivationType) || "",
+      planning_type: isPlanningType(row.planning_type) ? row.planning_type : "",
       sowing_date: formatDateAsGerman(getRowSowingSchedule(row)?.sowingDate ?? null),
       ...getSupplementalPlannedDates(row),
       planting_date: formatDateAsGerman(row.planting_date),
@@ -2865,6 +2909,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
         planting_date: updateDateIso,
         ...getMobilePropagationChange(mobileCreateForm),
         cultivation_type: mobileCreateForm.cultivation_type,
+        ...mobilePlanningTypeChange(mobileCreateForm),
         notes: mobileCreateForm.notes || "",
         ...areaPayload,
         ...getRotationAcceptancePayload(mobileRotationKey),
@@ -3403,6 +3448,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
               quantity: isIndividualPlacement(row) ? undefined : row.quantity,
               notes: row.notes || "",
               cultivation_type: row.cultivation_type ?? "",
+              ...(isPlanningType(row.planning_type) ? { planning_type: row.planning_type } : {}),
               // A duplicate keeps the explicit rows of its source plan.
               ...(row.isNew && !isIndividualPlacement(row) ? explicitRowFields(row) : null),
             };
@@ -3668,6 +3714,8 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
         placementAreaSqm={mobileDirectArea?.layout ? getDerivedAreaFromRow(mobileDirectArea) : null}
         submitting={savingMobileIndividual}
         cultivationTypeOptions={cultivationTypeOptions}
+        planningTypeOptions={planningTypeOptions}
+        getCropPlanningType={getCropPlanningType}
         numberLocale={numberLocale}
         plantingDateHelperText={
           seasonBounds

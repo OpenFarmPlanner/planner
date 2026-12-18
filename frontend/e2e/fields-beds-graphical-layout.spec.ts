@@ -780,11 +780,11 @@ test.describe('responsive canvas tools', () => {
     await crop.click();
     await page.getByRole('option').first().click();
     for (const tool of ['Einzeln', 'Reihe', 'Bereich'] as const) await expect(placementTool(plants, tool)).toBeVisible();
-    // The open draft owns the Save and Cancel controls (#1777); the editor is not modal,
-    // so the mode switch stays visible but cannot leave the draft (#2117).
+    // The open session owns Cancel in the editor's header (#1777, #2715); the editor is not modal,
+    // so the mode switch stays visible but cannot leave it (#2117).
     await expect(addPlants).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Flächen bearbeiten' })).toBeDisabled();
-    await plants.getByRole('button', { name: 'Abbrechen' }).tap();
+    await page.getByRole('button', { name: 'Abbrechen', exact: true }).tap();
     await expect(plants).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Flächen bearbeiten' })).toBeEnabled();
     await expect(directRotation).toBeVisible();
@@ -2496,7 +2496,7 @@ test('keeps the Graphic workspace toolbar compact and focused on the current mod
   await plants.click();
   const plantEditor = individualPlantsPanel(page);
   await expect(plantEditor).toBeVisible();
-  await plantEditor.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+  await page.getByRole('button', { name: 'Abbrechen', exact: true }).click();
   await expect(plantEditor).toHaveCount(0);
   await expect(edit).toHaveAttribute('aria-pressed', 'false');
   expect(writes).toEqual([]);

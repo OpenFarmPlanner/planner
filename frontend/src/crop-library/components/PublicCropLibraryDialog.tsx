@@ -331,7 +331,9 @@ export function PublicCropLibraryDialog({
     }
   };
   const selectedParent = useMemo(() => findSpeciesCrop(selectedCrop, crops), [selectedCrop, crops]);
-  const isPerennial = (selectedCrop?.life_cycle || selectedParent?.life_cycle) === 'perennial';
+  const isPerennial = (
+    selectedCrop?.recommended_planning_type || selectedParent?.recommended_planning_type
+  ) === 'perennial';
   const annualWindow = selectedCrop?.annual_harvest_window || selectedParent?.annual_harvest_window;
   const firstHarvestDelay = selectedCrop?.first_harvest_delay_years ?? selectedParent?.first_harvest_delay_years;
 

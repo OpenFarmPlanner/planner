@@ -30,7 +30,6 @@ from .spreadsheet import (
 from .supplier_associations import parse_supplier_associations, supplier_association_diff
 from .supplier_offers import (
     INVALID_SUPPLIER_OFFERS,
-    LEGACY_PRICE_KEY,
     SELECTED_SUPPLIER_KEY,
     SELECTED_SUPPLIER_WITHOUT_OFFER,
     SUPPLIER_OFFERS_KEY,
@@ -71,8 +70,7 @@ def split_catalogue_keys(raw_item: dict) -> tuple[dict, dict[str, tuple[str, Any
 
 def _portable_offer(offer: IncomingOffer) -> dict[str, Any]:
     values = {
-        (LEGACY_PRICE_KEY if key == 'price' else key): (str(value) if value is not None else None)
-        if key in ('price', 'germination_rate') else value
+        key: (str(value) if value is not None else None) if key == 'germination_rate' else value
         for key, value in offer.values.items()
     }
     return {

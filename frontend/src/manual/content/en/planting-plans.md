@@ -10,6 +10,8 @@ A planting plan sets which crop grows in which bed and when. You plan in three v
 
 Right-click to duplicate a planting plan, for example for a succession sowing. The search field and **Filter** find individual entries again.
 
+Each planting plan has its own **Planning type**, initially that of its crop. Show the **Planning type** column through **Columns** to change it or filter by it; on a phone you choose it in the plan form. You can change it only in the season the plan was created in and as long as no harvest is recorded.
+
 ## Dates
 
 - Sowing date and planting date are linked: when you change one, the other follows.

@@ -1656,46 +1656,51 @@ describe('CropForm', () => {
   const saveLabel = (variant: 'project' | 'publicLibrary') => (
     variant === 'project' ? 'form.save' : 'library.page.edit.updateLibrary'
   );
+  const planningTypeLabel = (variant: 'project' | 'publicLibrary') => (
+    variant === 'project' ? 'siteHealth.fields.planning_type' : 'siteHealth.fields.recommended_planning_type'
+  );
 
-  it.each(['project', 'publicLibrary'] as const)('offers only annual and perennial life cycles in a new %s form', (variant) => {
+  it.each(['project', 'publicLibrary'] as const)('offers every life cycle and both planning types in a new %s form', (variant) => {
     render(<CropForm variant={variant} onSave={vi.fn()} onCancel={() => {}} />);
     const selector = screen.getByRole('combobox', { name: 'siteHealth.fields.life_cycle' });
     fireEvent.mouseDown(selector);
     const options = within(screen.getByRole('listbox'));
-    expect(options.getAllByRole('option')).toHaveLength(3);
-    expect(options.getByRole('option', { name: 'siteHealth.values.life_cycle.annual' })).toBeInTheDocument();
-    expect(options.getByRole('option', { name: 'siteHealth.values.life_cycle.perennial' })).toBeInTheDocument();
-    expect(options.queryByRole('option', { name: 'siteHealth.values.life_cycle.biennial' })).not.toBeInTheDocument();
-    expect(options.queryByRole('option', { name: 'siteHealth.legacyLifeCycleOption' })).not.toBeInTheDocument();
+    expect(options.getAllByRole('option').map(option => option.textContent)).toEqual([
+      'noData', 'siteHealth.values.life_cycle.annual', 'siteHealth.values.life_cycle.biennial',
+      'siteHealth.values.life_cycle.perennial',
+    ]);
+    fireEvent.keyDown(screen.getByRole('listbox'), { key: 'Escape' });
+
+    // The project form holds the crop's default, the library form a recommendation that may stay empty.
+    const planningLabel = variant === 'project'
+      ? 'siteHealth.fields.planning_type' : 'siteHealth.fields.recommended_planning_type';
+    const planningType = screen.getByRole('combobox', { name: planningLabel });
+    if (variant === 'project') expect(planningType).toHaveTextContent('siteHealth.values.planning_type.single_cycle');
+    else expect(planningType).not.toHaveTextContent(/\w/);
+    fireEvent.mouseDown(planningType);
+    expect(within(screen.getByRole('listbox')).getAllByRole('option').map(option => option.textContent)).toEqual([
+      ...(variant === 'project' ? [] : ['noData']),
+      'siteHealth.values.planning_type.single_cycle', 'siteHealth.values.planning_type.perennial',
+    ]);
   });
 
-  it('keeps an existing biennial value when another field is edited', async () => {
+  it('saves a biennial life cycle without changing the planning type', async () => {
     const onSave = vi.fn().mockResolvedValue(undefined);
-    render(<CropForm crop={{ ...CROP_A, life_cycle: 'biennial' }} onSave={onSave} onCancel={() => {}} />);
-    const selector = screen.getByRole('combobox', { name: 'siteHealth.fields.life_cycle' });
-    expect(selector).toHaveTextContent('siteHealth.values.life_cycle.biennial');
-    expect(screen.getByText('siteHealth.legacyLifeCycleHint')).toBeInTheDocument();
-    fireEvent.mouseDown(selector);
-    const legacy = screen.getByRole('option', { name: 'siteHealth.legacyLifeCycleOption' });
-    expect(legacy).toHaveAttribute('aria-disabled', 'true');
-    fireEvent.keyDown(screen.getByRole('listbox'), { key: 'Escape' });
-    await waitFor(() => expect(screen.queryByRole('listbox')).not.toBeInTheDocument());
-    fireEvent.change(screen.getByLabelText('name-input'), { target: { value: 'Updated carrot' } });
-    await waitFor(() => expect(cropDuplicateCheckMock).toHaveBeenCalledWith(
-      { name: 'Updated carrot', variety: 'Nantaise', exclude_id: 1 }, expect.any(AbortSignal),
-    ));
-    await waitFor(() => expect(screen.getByRole('button', { name: 'form.save' })).toBeEnabled());
+    render(<CropForm crop={CROP_A} onSave={onSave} onCancel={() => {}} />);
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'siteHealth.fields.life_cycle' }));
+    fireEvent.click(screen.getByRole('option', { name: 'siteHealth.values.life_cycle.biennial' }));
+    expect(screen.queryByRole('spinbutton', { name: 'siteHealth.fields.standing_time_years' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'form.save' }));
     await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
     expect(onSave.mock.calls[0][0].life_cycle).toBe('biennial');
+    expect(onSave.mock.calls[0][0].planning_type ?? '').toBe('');
   });
 
-  it('changes a legacy life cycle only after an explicit selection', async () => {
+  it('asks for the standing time once the planning type turns perennial, whatever the life cycle', async () => {
     const onSave = vi.fn().mockResolvedValue(undefined);
-    render(<CropForm crop={{ ...CROP_A, life_cycle: 'biennial' }} onSave={onSave} onCancel={() => {}} />);
-    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'siteHealth.fields.life_cycle' }));
-    fireEvent.click(screen.getByRole('option', { name: 'siteHealth.values.life_cycle.perennial' }));
-    expect(screen.queryByText('siteHealth.legacyLifeCycleHint')).not.toBeInTheDocument();
+    render(<CropForm crop={{ ...CROP_A, life_cycle: 'annual' }} onSave={onSave} onCancel={() => {}} />);
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'siteHealth.fields.planning_type' }));
+    fireEvent.click(screen.getByRole('option', { name: 'siteHealth.values.planning_type.perennial' }));
     fireEvent.click(screen.getByRole('button', { name: 'form.save' }));
     expect(screen.getByText('siteHealth.standingTimeRequired')).toBeVisible();
     expect(onSave).not.toHaveBeenCalled();
@@ -1704,13 +1709,14 @@ describe('CropForm', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: 'form.save' }));
     await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
-    expect(onSave.mock.calls[0][0].life_cycle).toBe('perennial');
-    expect(onSave.mock.calls[0][0].standing_time_years).toBe(6);
+    expect(onSave.mock.calls[0][0]).toMatchObject({
+      life_cycle: 'annual', planning_type: 'perennial', standing_time_years: 6,
+    });
   });
 
   it.each(['project', 'publicLibrary'] as const)('edits perennial harvest timing in the %s form', async (variant) => {
     const onSave = vi.fn().mockResolvedValue(undefined);
-    const crop = { ...CROP_A, life_cycle: 'perennial', standing_time_years: 15 } as Crop;
+    const crop = { ...CROP_A, life_cycle: 'perennial', planning_type: 'perennial', standing_time_years: 15 } as Crop;
     render(<CropForm crop={crop} variant={variant} onSave={onSave} onCancel={() => {}} />);
 
     expect(screen.queryByLabelText('form.growthDurationDays')).not.toBeInTheDocument();
@@ -1764,15 +1770,17 @@ describe('CropForm', () => {
   it.each(['project', 'publicLibrary'] as const)('keeps life-cycle fields above timing and preserves draft values in the %s form', async (variant) => {
     const onSave = vi.fn().mockResolvedValue(undefined);
     const crop: Crop = {
-      ...CROP_A, life_cycle: 'perennial', standing_time_years: 15,
+      ...CROP_A, life_cycle: 'perennial', planning_type: 'perennial', standing_time_years: 15,
       annual_harvest_window: '09-01/10-15', first_harvest_delay_years: 2,
       growth_duration_days: 70, harvest_duration_days: 20,
     };
     render(<CropForm crop={crop} variant={variant} onSave={onSave} onCancel={vi.fn()} />);
 
     const group = within(screen.getByRole('group', { name: 'form.generalInfoSectionTitle' }));
-    const select = group.getByRole('combobox', { name: 'siteHealth.fields.life_cycle' });
+    const lifeCycle = group.getByRole('combobox', { name: 'siteHealth.fields.life_cycle' });
+    const select = group.getByRole('combobox', { name: planningTypeLabel(variant) });
     const standing = group.getByRole('spinbutton', { name: 'siteHealth.fields.standing_time_years' });
+    expect(lifeCycle.compareDocumentPosition(select) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     const timing = screen.getByRole('heading', { name: 'form.sectionTiming' });
     expect(select.compareDocumentPosition(standing) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(standing.compareDocumentPosition(timing) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -1782,13 +1790,13 @@ describe('CropForm', () => {
 
     fireEvent.change(standing, { target: { value: '16' } });
     fireEvent.mouseDown(select);
-    fireEvent.click(screen.getByRole('option', { name: 'siteHealth.values.life_cycle.annual' }));
+    fireEvent.click(screen.getByRole('option', { name: 'siteHealth.values.planning_type.single_cycle' }));
     expect(group.queryByRole('spinbutton')).not.toBeInTheDocument();
     expect(screen.queryByRole('textbox', { name: 'annualHarvest.start' })).not.toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('row-spacing-input'), { target: { value: '71' } });
 
     fireEvent.mouseDown(select);
-    fireEvent.click(screen.getByRole('option', { name: 'siteHealth.values.life_cycle.perennial' }));
+    fireEvent.click(screen.getByRole('option', { name: 'siteHealth.values.planning_type.perennial' }));
     expect(group.getByRole('spinbutton')).toHaveValue(16);
     expect(screen.getByRole('textbox', { name: 'annualHarvest.start' })).toHaveValue('09/01');
     expect(screen.getByRole('textbox', { name: 'annualHarvest.end' })).toHaveValue('10/15');
@@ -1797,14 +1805,16 @@ describe('CropForm', () => {
     fireEvent.click(screen.getByRole('button', { name: saveLabel(variant) }));
     await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
     expect(onSave.mock.calls[0][0]).toMatchObject({
-      life_cycle: 'perennial', standing_time_years: 16,
+      life_cycle: 'perennial', planning_type: 'perennial', standing_time_years: 16,
       annual_harvest_window: '09-01/10-15', first_harvest_delay_years: 2, growth_duration_days: 70, row_spacing_cm: 71,
     });
   });
 
-  it('shows the upper standing-time field for a variety inheriting a perennial life cycle', () => {
-    const parent: Crop = { ...CROP_A, id: 8, variety: '', crop_species: 7, life_cycle: 'perennial', standing_time_years: 15 };
-    const variety: Crop = { ...CROP_A, crop_species: 7, life_cycle: '', standing_time_years: null };
+  it('shows the upper standing-time field for a variety inheriting a perennial planting', () => {
+    const parent: Crop = {
+      ...CROP_A, id: 8, variety: '', crop_species: 7, life_cycle: 'annual', planning_type: 'perennial', standing_time_years: 15,
+    };
+    const variety: Crop = { ...CROP_A, crop_species: 7, life_cycle: '', planning_type: '', standing_time_years: null };
     render(<CropForm crop={variety} formKind="variety" crops={[parent, variety]} onSave={vi.fn()} onCancel={vi.fn()} />);
 
     const group = within(screen.getByRole('group', { name: 'form.generalInfoSectionTitle' }));
@@ -1818,7 +1828,7 @@ describe('CropForm', () => {
 
   it('saves both harvest dates and the delay as optional when cleared', async () => {
     const crop: Crop = {
-      ...CROP_A, life_cycle: 'perennial', standing_time_years: 15,
+      ...CROP_A, life_cycle: 'perennial', planning_type: 'perennial', standing_time_years: 15,
       annual_harvest_window: '09-01/10-15', first_harvest_delay_years: 0,
     };
     const onSave = vi.fn().mockResolvedValue(undefined);
@@ -1834,9 +1844,11 @@ describe('CropForm', () => {
   it('keeps the harvest window and zero delay inherited after an unrelated variety edit', async () => {
     const variety: Crop = {
       ...CROP_A, general_crop: 8,
-      inherited_fields: ['life_cycle', 'standing_time_years', 'annual_harvest_window', 'first_harvest_delay_years'],
+      inherited_fields: [
+        'life_cycle', 'planning_type', 'standing_time_years', 'annual_harvest_window', 'first_harvest_delay_years',
+      ],
       effective_values: {
-        life_cycle: 'perennial', standing_time_years: 15,
+        life_cycle: 'perennial', planning_type: 'perennial', standing_time_years: 15,
         annual_harvest_window: '09-01/10-15', first_harvest_delay_years: 0,
       },
     };

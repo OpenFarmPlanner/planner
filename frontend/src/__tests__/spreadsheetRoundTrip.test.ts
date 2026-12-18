@@ -29,6 +29,7 @@ const ENUM_CROPS = [
   {
     name: 'Tomate',
     life_cycle: 'annual',
+    planning_type: 'single_cycle',
     germination_temperature_requirement: 'cold_stratification',
     germination_light_requirement: 'light',
     seed_type: 'open_pollinated',
@@ -60,11 +61,12 @@ const ENUM_CROPS = [
   },
   { name: 'Phacelia', seed_rate_direct_value: 2, seed_rate_direct_unit: 'g_per_lfm' },
   { name: 'Spinat', seed_rate_direct_value: 300, seed_rate_direct_unit: 'seeds_per_m2' },
-  { name: 'Rhabarber', life_cycle: 'perennial', standing_time_years: 6 },
+  { name: 'Rhabarber', life_cycle: 'perennial', planning_type: 'perennial', standing_time_years: 6 },
 ] as unknown as Crop[];
 
 const ENUM_KEYS = [
   'life_cycle',
+  'planning_type',
   'germination_temperature_requirement',
   'germination_light_requirement',
   'seed_type',
@@ -333,6 +335,7 @@ describe('crop spreadsheet export → import round trip', () => {
     light_requirement: 'partial_shade',
     water_requirement: 'high',
     life_cycle: 'perennial',
+    planning_type: 'perennial',
     standing_time_years: 4,
     annual_harvest_window: '12-15/02-29',
     first_harvest_delay_years: 0,
@@ -510,7 +513,7 @@ describe('crop spreadsheet export → import round trip', () => {
     expect(result.entries[0]?.bad_companions).toHaveLength(2);
     expect(result.entries[2]).toMatchObject({ germination_temperature_requirement: 'cold_stratification', stratification_days_min: 28, stratification_temperature_max_c: 5 });
     expect(result.entries[3]).toMatchObject({
-      life_cycle: 'perennial', standing_time_years: 6,
+      life_cycle: 'perennial', planning_type: 'perennial', standing_time_years: 6,
       annual_harvest_window: '04-15/06-24', first_harvest_delay_years: 1,
     });
     for (const entry of result.entries) expect(entry.notes).toContain(i18n.t('crops:import.template.sampleNote'));
@@ -727,14 +730,14 @@ describe('germination spreadsheet round trip', () => {
     const original = i18n.language;
     try {
       const crop = { name: 'Site crop', light_requirement: ['partial_shade', 'shade'], water_requirement: 'low',
-        life_cycle: 'perennial', winter_hardiness: 'not_hardy', pests_diseases: 'Slugs' } as Crop;
+        life_cycle: 'biennial', planning_type: 'perennial', winter_hardiness: 'not_hardy', pests_diseases: 'Slugs' } as Crop;
       const data = buildSpreadsheetFile(buildSheetData([crop], i18n.getFixedT(language, 'crops')), format);
       await i18n.changeLanguage('en');
       const parsed = await parseSpreadsheetFile(new File([data as BlobPart], `site.${format}`));
       expect(parsed.warnings).toEqual([]);
       expect(parsed.entries[0]).toMatchObject({
-        light_requirement: ['partial_shade', 'shade'], water_requirement: 'low', life_cycle: 'perennial',
-        winter_hardiness: 'not_hardy', pests_diseases: 'Slugs',
+        light_requirement: ['partial_shade', 'shade'], water_requirement: 'low', life_cycle: 'biennial',
+        planning_type: 'perennial', winter_hardiness: 'not_hardy', pests_diseases: 'Slugs',
       });
     } finally {
       await i18n.changeLanguage(original);
@@ -801,7 +804,6 @@ describe('portable crop export with supplier offers (#2000)', () => {
   /** Decimal strings differ in their trailing zeros between formats; the backend normalizes them. */
   const comparable = (offers: unknown) => (offers as PortableOffer[]).map(offer => ({
     ...offer,
-    legacy_price: offer.legacy_price === null ? null : Number(offer.legacy_price),
     packages: offer.packages.map(size => ({ ...size, price: size.price === null ? null : Number(size.price) })),
   }));
 
@@ -847,7 +849,7 @@ describe('portable crop export with supplier offers (#2000)', () => {
     });
     expect(comparable(result.entries[0].supplier_offers)[0]).toMatchObject({
       supplier_homepage_url: 'https://nord.example', supplier_product_url: 'https://nord.example/p?x=1&y=2',
-      notes: 'Zeile 1; "zitiert", ok\nZeile 2', legacy_price: 4,
+      notes: 'Zeile 1; "zitiert", ok\nZeile 2',
       packages: [
         { size_value: 100, size_unit: 'seeds', price: 4 },
         { size_value: 10, size_unit: 'g', price: 0 },
@@ -862,6 +864,31 @@ describe('portable crop export with supplier offers (#2000)', () => {
 
     expect(result.entries).toHaveLength(1);
     expect(comparable(result.entries[0].supplier_offers)).toEqual(comparable(expected[1].supplier_offers));
+  });
+
+  it('exports no offer-level legacy price in JSON or any sheet', () => {
+    expect(JSON.stringify(buildAllCropsExport(OFFER_CROPS))).not.toContain('legacy_price');
+    for (const language of ['de', 'en']) {
+      const sheets = buildCropExchangeSheets(OFFER_CROPS, i18n.getFixedT(language, 'crops'));
+      const cells = sheets.flatMap(sheet => Array.from(sheet.rows, row => [...row])).flat();
+      expect(cells.filter(cell => typeof cell === 'string' && /legacy_price|Preis ohne Packungsgröße|Price without package size/.test(cell)))
+        .toEqual([]);
+    }
+  });
+
+  it.each(['csv', 'xlsx'] as const)('ignores a legacy price column of a former export in %s', async format => {
+    const tables = materialize(buildCropExchangeSheets(OFFER_CROPS, i18n.getFixedT('de', 'crops')));
+    const offers = tables[1];
+    offers.rows.forEach((row, index) => row.push(index === 0 ? 'Preis ohne Packungsgröße' : 7));
+
+    const result = await parseSpreadsheetFile(writeFile(tables, format));
+
+    expect(result.blockingErrors).toBeUndefined();
+    expect(result.warnings).toEqual([]);
+    result.entries.forEach((entry, index) => {
+      expect(JSON.stringify(entry)).not.toContain('legacy_price');
+      expect(comparable(entry.supplier_offers)).toEqual(comparable(expected[index].supplier_offers));
+    });
   });
 
   const CULTURES = 0;

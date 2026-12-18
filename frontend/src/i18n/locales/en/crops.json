@@ -739,7 +739,6 @@
       "offerKey": "Supplier data key",
       "supplierHomepage": "Supplier website",
       "offerSupplierUrl": "Supplier link for this crop",
-      "legacyPrice": "Price without package size",
       "infoKey": "Property",
       "infoValue": "Value",
       "offerLinks": "Supplier data",
@@ -3013,12 +3012,15 @@
   },
   "siteHealth": {
     "inheritedLight": "Inherited from the crop ({{value}})",
+    "inheritedPlanningType": "Inherited from the crop ({{value}})",
     "title": "Site and plant health",
     "pestsPlaceholder": "e.g. carrot fly: cover with insect netting",
     "fields": {
       "light_requirement": "Suitable light conditions",
       "water_requirement": "Water requirement",
       "life_cycle": "Life cycle",
+      "planning_type": "Planning type",
+      "recommended_planning_type": "Recommended planning type",
       "winter_hardiness": "Winter hardiness",
       "pests_diseases": "Pests and diseases",
       "standing_time_years": "Productive lifespan (years)"
@@ -3039,17 +3041,18 @@
         "biennial": "Biennial",
         "perennial": "Perennial"
       },
+      "planning_type": {
+        "single_cycle": "Single-cycle crop",
+        "perennial": "Perennial planting"
+      },
       "winter_hardiness": {
         "hardy": "Hardy",
         "with_protection": "Hardy with winter protection",
         "not_hardy": "Not hardy"
       }
     },
-    "legacyLifeCycleOption": "{{value}} (existing value)",
-    "legacyLifeCycleHint": "This saved value is kept unless you choose a different life cycle.",
     "standingTimeHelp": "Determines the suggested clearing date.",
-    "standingTimeRequired": "Enter a whole number of at least 1.",
-    "individualPlantLifecycleConflict": "Crops used by individual plant plans must stay perennial."
+    "standingTimeRequired": "Enter a whole number of at least 1."
   },
   "taskTemplates": {
     "title": "Task templates",
@@ -3082,8 +3085,6 @@
   "supplierData": {
     "germination": "Germination {{rate}}%",
     "source": "Source",
-    "legacyPrice": "Price (legacy)",
-    "legacyPriceInfo": "This amount comes from older data and cannot be reliably assigned to a package size or currency.",
     "packagesAndPrices": "Package sizes and prices",
     "priceMissing": "No price specified",
     "price": "Price",

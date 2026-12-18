@@ -259,6 +259,7 @@
     "harvest_end_date": "Fine della raccolta",
     "quantity": "Piante",
     "cultivation_type": "Tipo di coltivazione",
+    "planning_type": "Tipo di pianificazione",
     "crop": "Coltura",
     "bed": "Aiuola",
     "field": "Appezzamento",

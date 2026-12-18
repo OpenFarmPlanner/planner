@@ -635,6 +635,22 @@ describe("PlantingPlans save-time area validation", () => {
     }));
   });
 
+  it("saves a row whose only change is the planning type (#2395)", async () => {
+    render(<MemoryRouter><PlantingPlans /></MemoryRouter>);
+    await waitForPlansToLoad();
+
+    const latestProps = commandApiSpies.gridProps.mock.calls.at(-1)?.[0];
+    const original = {
+      id: 7, crop: 2, bed: 101, cultivation_type: "direct_sowing", quantity: null, notes: "",
+      area_m2: 1, plants_count: 10, planting_date: "2026-04-01", planning_type: "single_cycle",
+    };
+    expect(await latestProps?.onBeforeSaveRow?.({ ...original }, original)).toBe("unchanged");
+
+    const changed = { ...original, planning_type: "perennial" };
+    expect(await latestProps?.onBeforeSaveRow?.(changed, original)).not.toBe("unchanged");
+    expect(await latestProps?.mapToApiData?.(changed)).toEqual(expect.objectContaining({ planning_type: "perennial" }));
+  });
+
   describe("coupled-field header line with a hidden partner column", () => {
     afterEach(() => {
       window.localStorage.removeItem("tableColumns.plantingPlans");

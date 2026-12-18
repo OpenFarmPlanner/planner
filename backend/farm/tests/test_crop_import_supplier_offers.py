@@ -123,7 +123,8 @@ class SupplierOfferImportTest(SupplierOfferImportCase):
             {'size_value': 25, 'size_unit': 'g', 'price': None},
         ])
         south = self.offer('Early', SOUTH)
-        self.assertEqual((south.package_currency, south.price), ('CHF', Decimal('9.90')))
+        self.assertEqual(south.package_currency, 'CHF')
+        self.assertIsNone(south.price, 'the legacy price of an old file is ignored')
         self.assertEqual(south.germination_rate, 87.5)
         self.assertEqual(south.supplier_url, 'https://sul.example.invalid')
         self.assertEqual(south.packaging_sizes[0]['price'], '12.5000')
@@ -134,6 +135,20 @@ class SupplierOfferImportTest(SupplierOfferImportCase):
         self.assertIsNone(late.selected_seed_demand_supplier_id)
         self.assertEqual(late.supplier_data.get().supplier, south.supplier)
         self.assertEqual(Supplier.objects.filter(project=self.project).count(), 2)
+
+    def test_importing_a_legacy_price_keeps_a_stored_one_and_lists_no_change(self) -> None:
+        self.apply(self.rows())
+        south = self.offer('Early', SOUTH)
+        CropSupplierData.objects.filter(pk=south.pk).update(price=Decimal('1.25'))
+        rows = self.rows()
+        rows[1]['supplier_offers'][1]['legacy_price'] = '77'
+
+        previews = self.preview(rows)
+
+        self.assertEqual([row['diff'] for row in previews], [[], [], []])
+        self.assertEqual(self.apply(rows)['errors'], [])
+        south.refresh_from_db()
+        self.assertEqual(south.price, Decimal('1.25'))
 
     def test_reimporting_the_same_file_changes_nothing(self) -> None:
         self.apply(self.rows())
@@ -354,7 +369,8 @@ class TokenSupplierOfferImportTest(SupplierOfferImportCase):
         self.assertEqual(offers['errors'], [])
         self.assertEqual([offer['supplier_name'] for offer in offers['api_value']], [NORTH, SOUTH])
         south = offers['api_value'][1]
-        self.assertEqual((south['legacy_price'], south['germination_rate']), ('9.90', '87.5'))
+        self.assertNotIn('legacy_price', south)
+        self.assertEqual(south['germination_rate'], '87.5')
         self.assertEqual(south['packages'], [
             {'size_value': 1000, 'size_unit': 'seeds', 'price': '12.5000'},
         ])
