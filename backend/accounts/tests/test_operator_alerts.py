@@ -15,7 +15,7 @@ from rest_framework.test import APIClient, APITestCase
 from accounts.models import AccountEmailChangeRequest
 from accounts.operator_alerts import COOLDOWN, Incident, report_rejected_save, reported_by_api
 from farm.common.validation_codes import unexplained_rejection
-from farm.models import Crop, Field, Location, PlantingPlan, Project, ProjectMembership
+from farm.models import Crop, Field, Location, PlantingPlan, Project, ProjectMembership, Supplier
 
 
 class CapturedTransport(EmailBackend):
@@ -504,6 +504,55 @@ class OperatorAlertsTest(APITestCase):
                 self.assertEqual(body['code'], 'validation_error')
                 self.assertEqual(body['field_errors'], {field: [{'code': code}]})
                 self.assertEqual(response['X-Save-Validation'], f'crop_update {field}:{code}')
+        self.assertFalse(mail.outbox)
+
+    def test_crop_supplier_data_rejections_preserve_child_codes_and_limits(self) -> None:
+        project = Project.objects.create(name='Synthetic')
+        ProjectMembership.objects.create(project=project, user=self.user, role='admin')
+        supplier = Supplier.objects.create(project=project, name='Link supplier')
+        crop = Crop.objects.create(project=project, name='Link crop')
+        args = {'format': 'json', 'HTTP_X_PROJECT_ID': str(project.id)}
+        cases = (
+            (
+                {'supplier_product_url': 'seeds.example/carrot'},
+                {'supplier_product_url': [{'code': 'invalid'}]},
+            ),
+            (
+                {'source_url': 'seeds.example/source'},
+                {'source_url': [{'code': 'invalid'}]},
+            ),
+            (
+                {'supplier_product_name': 'A' * 256},
+                {'supplier_product_name': [{'code': 'max_length', 'limit': 255}]},
+            ),
+        )
+        for row_fields, expected in cases:
+            with self.subTest(method='PATCH', fields=list(row_fields)):
+                response = self.client.patch(
+                    f'/openfarmplanner/api/crops/{crop.id}/',
+                    {'supplier_data_input': [{'supplier_id': supplier.id, **row_fields}]},
+                    **args,
+                )
+                self.assertEqual(response.status_code, 400)
+                body = response.json()
+                self.assertEqual(body['code'], 'validation_error')
+                self.assertEqual(body['field_errors'], expected)
+        created = self.client.post(
+            '/openfarmplanner/api/crops/',
+            {
+                'name': 'New link crop',
+                'supplier_data_input': [
+                    {'supplier_id': supplier.id, 'supplier_product_name': 'B' * 256},
+                ],
+            },
+            **args,
+        )
+        self.assertEqual(created.status_code, 400)
+        self.assertEqual(created.json()['code'], 'validation_error')
+        self.assertEqual(
+            created.json()['field_errors'],
+            {'supplier_product_name': [{'code': 'max_length', 'limit': 255}]},
+        )
         self.assertFalse(mail.outbox)
 
     def test_api_report_failure_keeps_the_rejection_response(self) -> None:

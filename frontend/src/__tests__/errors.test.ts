@@ -212,31 +212,82 @@ describe('extractApiErrorMessage', () => {
   });
 
   it.each(SUPPORTED_LANGUAGES.map(({ code }) => code))(
-    'identifies invalid crop supplier links in %s', async (language) => {
+    'identifies invalid supplier URLs from both flat and structured rejections in %s without reporting an incident',
+    async (language) => {
       await loadLanguages([language]);
       const t = i18n.getFixedT(language, 'crops');
+      const send = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 204 }));
       const message = t('suppliers:invalidUrl');
-      for (const [field, labelKey] of [
-        ['supplier_product_url', 'form.supplierProductUrl'],
-        ['source_url', 'form.supplierSourceUrl'],
-      ]) {
+      const fields: Record<string, string>[] = [];
+      const onFields = (messages: Record<string, string>) => { fields.push(messages); };
+      for (const [field, labelKey, operation] of [
+        ['supplier_product_url', 'form.supplierProductUrl', 'crop_save'],
+        ['source_url', 'form.supplierSourceUrl', 'crop_save'],
+        ['homepage_url', 'suppliers:homepage', 'supplier_save'],
+      ] as const) {
+        const expected = `${t(labelKey)}: ${message}`;
         expect(extractApiErrorMessage(createAxiosError(400, {
           [field]: ['Enter a valid URL.'],
-        }), t, fallbackMessage, 'crop_save')).toBe(`${t(labelKey)}: ${message}`);
+        }), t, fallbackMessage, operation, onFields)).toBe(expected);
+        expect(fields.at(-1)).toEqual({ [field]: message });
+        expect(extractApiErrorMessage(createAxiosError(400, {
+          [field]: ['Enter a valid URL.'],
+          code: 'validation_error',
+          field_errors: { [field]: [{ code: 'invalid' }] },
+        }), t, fallbackMessage, operation, onFields)).toBe(expected);
+        expect(fields.at(-1)).toEqual({ [field]: message });
       }
+      expect(send).not.toHaveBeenCalled();
     },
   );
 
   it.each(SUPPORTED_LANGUAGES.map(({ code }) => code))(
-    'explains the supplier product name limit in %s without reporting a known rejection', async language => {
+    'explains length limits from both flat and structured rejections in %s without reporting a known rejection',
+    async language => {
       await i18n.changeLanguage(language);
       const t = i18n.getFixedT(language, 'crops');
       const send = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 204 }));
+      const fields: Record<string, string>[] = [];
+      const onFields = (messages: Record<string, string>) => { fields.push(messages); };
       const limit = ['Ensure this field has no more than 255 characters.'];
-      const error = createAxiosError(400, { supplier_product_name: limit });
-      const message = extractApiErrorMessage(error, t, fallbackMessage, 'crop_save');
-      expect(message).toBe(`${t('form.supplierProductNameLabel')}: ${t('auth:error.messages.maxLength', { count: 255 })}`);
-      expect(message).toContain('255');
+      const expectedMax = t('auth:error.messages.maxLength', { count: 255 });
+      const expectedLabel = t('form.supplierProductNameLabel');
+
+      for (const error of [
+        createAxiosError(400, { supplier_product_name: limit }),
+        createAxiosError(400, {
+          supplier_product_name: limit,
+          code: 'validation_error',
+          field_errors: { supplier_product_name: [{ code: 'max_length', limit: 255 }] },
+        }),
+      ]) {
+        const message = extractApiErrorMessage(error, t, fallbackMessage, 'crop_save', onFields);
+        expect(message).toBe(`${expectedLabel}: ${expectedMax}`);
+        expect(message).toContain('255');
+        expect(fields.at(-1)).toEqual({ supplier_product_name: expectedMax });
+      }
+
+      const maxWithoutLimit = createAxiosError(400, {
+        code: 'validation_error',
+        field_errors: { supplier_product_name: [{ code: 'max_length' }] },
+      });
+      expect(extractApiErrorMessage(maxWithoutLimit, t, fallbackMessage, 'crop_save'))
+        .toBe(`${expectedLabel}: ${t('auth:error.messages.tooLong')}`);
+
+      const minWithLimit = createAxiosError(400, {
+        code: 'validation_error',
+        field_errors: { supplier_product_name: [{ code: 'min_length', limit: 3 }] },
+      });
+      expect(extractApiErrorMessage(minWithLimit, t, fallbackMessage, 'crop_save'))
+        .toBe(`${expectedLabel}: ${t('auth:error.messages.minLength', { count: 3 })}`);
+
+      const minWithoutLimit = createAxiosError(400, {
+        code: 'validation_error',
+        field_errors: { supplier_product_name: [{ code: 'min_length' }] },
+      });
+      expect(extractApiErrorMessage(minWithoutLimit, t, fallbackMessage, 'crop_save'))
+        .toBe(`${expectedLabel}: ${t('auth:error.messages.tooShort')}`);
+
       expect(send).not.toHaveBeenCalled();
 
       const unknown = createAxiosError(400, { private_field: limit });
