@@ -88,7 +88,9 @@ test('seed requirements save and reopen without overriding explicit, inherited o
           code: 'unknown', status: 400, locale: 'de',
           action: 'crop_update', source_field: 'thousand_kernel_weight_g', rule: 'max_decimal_places',
         });
-        await expect(dialog.getByRole('alert').filter({ hasText: 'Bitte versuche es erneut' })).toBeVisible();
+        await expect(dialog.getByRole('alert').filter({
+          hasText: 'Speichern fehlgeschlagen. Das hätte nicht passieren dürfen – wir wurden automatisch benachrichtigt.',
+        })).toBeVisible();
         await expect(dialog.getByRole('textbox', { name: 'Menge', exact: true })).toHaveValue('1');
         await weight.fill('4,2');
         await expect(save).toBeEnabled();

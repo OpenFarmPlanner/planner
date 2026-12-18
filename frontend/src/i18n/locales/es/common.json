@@ -155,6 +155,8 @@
   },
   "errors": {
     "generic": "Se ha producido un error inesperado. Inténtalo de nuevo.",
+    "unresolvedSave": "No se ha podido guardar. Esto no debería haber ocurrido – se nos ha notificado automáticamente.",
+    "unresolvedAction": "No se ha podido completar la acción. Esto no debería haber ocurrido – se nos ha notificado automáticamente.",
     "sessionExpired": "Tu sesión ha caducado. Vuelve a iniciar sesión.",
     "maintenanceSave": "OpenFarmPlanner se está actualizando. Podrás volver a guardar en un momento.",
     "maintenanceLoad": "OpenFarmPlanner se está actualizando. Inténtalo de nuevo en un momento.",
