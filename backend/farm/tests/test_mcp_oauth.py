@@ -6,12 +6,17 @@ import base64
 import hashlib
 import json
 import socket
+import threading
+import time
 from datetime import timedelta
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from unittest import mock
 from urllib.parse import parse_qs, urlencode, urlsplit
 
+import urllib3
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
+from django.test import SimpleTestCase
 from django.utils import timezone
 from rest_framework.test import APIClient, APITestCase
 
@@ -879,7 +884,7 @@ class _FakeResponse:
         self.headers = {'Content-Type': 'application/json', **(headers or {})}
         self._body = body
 
-    def read(self, amount: int) -> bytes:
+    def read1(self, amount: int) -> bytes:
         chunk, self._body = self._body[:amount], self._body[amount:]
         return chunk
 
@@ -935,12 +940,67 @@ class McpClientMetadataFetchTests(APITestCase):
             ['::1'],
             ['fd00::1'],
             ['::ffff:127.0.0.1'],
+            ['64:ff9b::a9fe:a9fe'],
+            ['64:ff9b::7f00:1'],
+            ['64:ff9b:1::a00:7'],
+            ['::ffff:0:a9fe:a9fe'],
+            ['::127.0.0.1'],
+            ['2002:7f00:1::1'],
+            ['2001:0:4136:e378:8000:63bf:3fff:fdd2'],
             ['93.184.215.14', '10.0.0.7'],
         ):
             with self.subTest(addresses=addresses):
                 with self.assertRaises(OAuthError) as raised:
                     self._fetch(addresses=addresses)
                 self.assertEqual(raised.exception.error, 'invalid_client')
+                self.assertEqual(
+                    raised.exception.description, client_metadata.UNREACHABLE_HOST_MESSAGE,
+                )
+
+    def test_translated_addresses_of_public_hosts_are_allowed(self) -> None:
+        for address in ('64:ff9b::5db8:d70e', '::ffff:0:5db8:d70e', '2606:4700::1111'):
+            with self.subTest(address=address):
+                (body, _seconds), pool_class, _pool = self._fetch(addresses=[address])
+                self.assertEqual(body, b'{}')
+                self.assertEqual(pool_class.call_args.kwargs['host'], address)
+
+    def test_unknown_and_private_hosts_get_the_same_answer(self) -> None:
+        parsed = client_metadata.validate_client_id_url(self.url)
+        with mock.patch.object(
+            client_metadata.socket, 'getaddrinfo', side_effect=socket.gaierror('no such name'),
+        ), self.assertLogs(client_metadata.logger, 'INFO') as logs:
+            with self.assertRaises(OAuthError) as raised:
+                client_metadata.fetch_metadata_document(parsed)
+        self.assertEqual(raised.exception.description, client_metadata.UNREACHABLE_HOST_MESSAGE)
+        self.assertIn('cannot be resolved', logs.output[0])
+
+    def test_slow_dns_is_bounded_by_the_deadline(self) -> None:
+        release = threading.Event()
+        self.addCleanup(release.set)
+
+        def hanging_lookup(*args, **kwargs):
+            release.wait(5)
+            raise socket.gaierror('released')
+
+        parsed = client_metadata.validate_client_id_url(self.url)
+        started = time.monotonic()
+        with mock.patch.object(client_metadata, 'TOTAL_TIMEOUT_SECONDS', 0.3), \
+                mock.patch.object(client_metadata.socket, 'getaddrinfo', hanging_lookup):
+            with self.assertRaises(OAuthError) as raised:
+                client_metadata.fetch_metadata_document(parsed)
+        self.assertLess(time.monotonic() - started, 2)
+        self.assertIn('too long', raised.exception.description)
+
+    def test_concurrent_fetches_are_capped_per_process(self) -> None:
+        slots = threading.BoundedSemaphore(1)
+        slots.acquire()
+        parsed = client_metadata.validate_client_id_url(self.url)
+        with mock.patch.object(client_metadata, '_fetch_slots', slots), \
+                mock.patch.object(client_metadata.socket, 'getaddrinfo') as lookup:
+            with self.assertRaises(OAuthError) as raised:
+                client_metadata.fetch_metadata_document(parsed)
+        self.assertEqual(raised.exception.status_code, 429)
+        lookup.assert_not_called()
 
     def test_redirects_errors_wrong_types_and_large_documents_are_refused(self) -> None:
         for response in (
@@ -958,6 +1018,63 @@ class McpClientMetadataFetchTests(APITestCase):
         self.assertEqual(client_metadata._cache_seconds('max-age=0'), 300)
         self.assertEqual(client_metadata._cache_seconds(''), 3600)
         self.assertEqual(client_metadata._cache_seconds('max-age=9999999'), 86400)
+
+
+class _DripHandler(BaseHTTPRequestHandler):
+    """Sends a JSON body one byte at a time, like a host that stalls a fetch."""
+
+    body = b'{"client_id": "' + b'x' * 30 + b'"}'
+    delay_seconds = 0.1
+
+    def do_GET(self) -> None:
+        self.send_response(200)
+        self.send_header('Content-Type', 'application/json')
+        self.send_header('Content-Length', str(len(self.body)))
+        self.end_headers()
+        try:
+            for byte in self.body:
+                self.wfile.write(bytes([byte]))
+                self.wfile.flush()
+                time.sleep(self.delay_seconds)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+
+    def log_message(self, *args) -> None:
+        pass
+
+
+class McpClientMetadataSlowBodyTests(SimpleTestCase):
+    """A body that trickles in cannot hold a worker past the fetch deadline."""
+
+    def setUp(self) -> None:
+        self.server = ThreadingHTTPServer(('127.0.0.1', 0), _DripHandler)
+        self.server.daemon_threads = True
+        thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        thread.start()
+        self.addCleanup(self.server.server_close)
+        self.addCleanup(self.server.shutdown)
+
+    def _open(self):
+        pool = urllib3.HTTPConnectionPool('127.0.0.1', self.server.server_address[1])
+        self.addCleanup(pool.close)
+        return pool.urlopen('GET', '/metadata', preload_content=False, retries=False)
+
+    def test_reading_stops_at_the_deadline_although_every_byte_arrives_in_time(self) -> None:
+        response = self._open()
+        started = time.monotonic()
+        with self.assertRaises(OAuthError) as raised:
+            client_metadata._read_limited(response, time.monotonic() + 0.5)
+        response.release_conn()
+        # Unbounded, the 46-byte body takes about 4.6 s.
+        self.assertLess(time.monotonic() - started, 1.5)
+        self.assertIn('too long', raised.exception.description)
+
+    def test_a_body_that_arrives_before_the_deadline_is_read_completely(self) -> None:
+        with mock.patch.object(_DripHandler, 'delay_seconds', 0.01):
+            response = self._open()
+            body = client_metadata._read_limited(response, time.monotonic() + 10)
+        response.release_conn()
+        self.assertEqual(body, _DripHandler.body)
 
 
 class McpOAuthTokenRateLimitTests(McpOAuthTestBase):

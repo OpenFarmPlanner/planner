@@ -8,17 +8,22 @@ JSON document at that URL to learn the client's name and redirect URIs
 The fetch is an outbound request to a URL chosen by an anonymous caller, so it
 is guarded against server-side request forgery: https on the default port only,
 a DNS name (no IP literal) whose every resolved address is public, a connection
-pinned to the checked address, no redirects, a 5 KiB body limit, short
-timeouts, a cache and a per-IP budget for fetches that miss the cache.
+pinned to the checked address, no redirects, a 5 KiB body limit, one
+wall-clock deadline for DNS, connect and body together, a process-wide cap on
+concurrent fetches, a cache and a per-IP budget for fetches that miss the cache.
 """
 
 from __future__ import annotations
 
 import ipaddress
 import json
+import logging
 import re
 import socket
+import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import TimeoutError as FutureTimeoutError
 from dataclasses import asdict, dataclass
 from hashlib import sha256
 from urllib.parse import SplitResult, urlsplit
@@ -38,10 +43,17 @@ from .oauth import (
     validate_redirect_uri,
 )
 
+logger = logging.getLogger(__name__)
+
 MAX_DOCUMENT_BYTES = 5 * 1024
+READ_CHUNK_BYTES = 1024
 CONNECT_TIMEOUT_SECONDS = 3.0
 READ_TIMEOUT_SECONDS = 3.0
+# Wall-clock limit for one fetch: DNS, connect, headers and body together.
 TOTAL_TIMEOUT_SECONDS = 5.0
+# Fetches running at once per process. With the deadline above this bounds how
+# many workers slow metadata hosts can hold, whatever the number of source IPs.
+MAX_CONCURRENT_FETCHES = 4
 DEFAULT_CACHE_SECONDS = 60 * 60
 MIN_CACHE_SECONDS = 5 * 60
 MAX_CACHE_SECONDS = 24 * 60 * 60
@@ -49,6 +61,26 @@ CACHE_KEY_PREFIX = 'mcp-cimd:v1:'
 USER_AGENT = 'OpenFarmPlanner-MCP-Authorization-Server'
 FORBIDDEN_DOCUMENT_KEYS = ('client_secret', 'client_secret_expires_at')
 MAX_AGE_RE = re.compile(r'(?:^|[,\s])max-age=(\d+)', re.IGNORECASE)
+UNREACHABLE_HOST_MESSAGE = 'The client metadata document host is not publicly reachable.'
+# IPv6 prefixes whose last 32 bits carry an IPv4 address that a translator
+# (NAT64, SIIT), an IPv4-mapped socket or a legacy stack would contact: the
+# embedded address decides whether the host is public.
+IPV4_EMBEDDING_NETWORKS = (
+    ipaddress.IPv6Network('64:ff9b::/96'),
+    ipaddress.IPv6Network('::ffff:0:0:0/96'),
+    ipaddress.IPv6Network('::ffff:0:0/96'),
+    ipaddress.IPv6Network('::/96'),
+)
+
+# Local-use NAT64 (RFC 8215) may embed the IPv4 address at several positions.
+LOCAL_NAT64_NETWORK = ipaddress.IPv6Network('64:ff9b:1::/48')
+
+_fetch_slots = threading.BoundedSemaphore(MAX_CONCURRENT_FETCHES)
+# getaddrinfo cannot be interrupted; lookups run here so a request can give up
+# after its deadline while the number of threads stuck in DNS stays bounded.
+_resolver = ThreadPoolExecutor(
+    max_workers=MAX_CONCURRENT_FETCHES, thread_name_prefix='mcp-cimd-dns',
+)
 
 
 @dataclass(frozen=True)
@@ -118,25 +150,51 @@ def validate_client_id_url(client_id: str) -> SplitResult:
     return parsed
 
 
+def _embedded_ipv4(address: ipaddress.IPv6Address) -> ipaddress.IPv4Address | None:
+    if any(address in network for network in IPV4_EMBEDDING_NETWORKS):
+        return ipaddress.IPv4Address(int(address) & 0xFFFFFFFF)
+    return None
+
+
 def _is_public_address(raw_address: str) -> bool:
     try:
         address = ipaddress.ip_address(raw_address.split('%', 1)[0])
     except ValueError:
         return False
-    if isinstance(address, ipaddress.IPv6Address) and address.ipv4_mapped:
-        address = address.ipv4_mapped
+    if isinstance(address, ipaddress.IPv6Address):
+        if address.sixtofour or address.teredo or address in LOCAL_NAT64_NETWORK:
+            return False
+        address = _embedded_ipv4(address) or address
     return address.is_global and not address.is_multicast
 
 
-def _resolve_public_address(host: str) -> str:
-    """Resolve ``host`` and return an address only when every result is public."""
+def _remaining(deadline: float) -> float:
+    remaining = deadline - time.monotonic()
+    if remaining <= 0:
+        raise _invalid_client('The client metadata document took too long to load.')
+    return remaining
+
+
+def _resolve_public_address(host: str, deadline: float) -> str:
+    """Resolve ``host`` and return an address only when every result is public.
+
+    Every failure gives the caller the same answer, so it cannot be used to
+    probe which names exist on the server's network; the detail is logged.
+    """
+    future = _resolver.submit(socket.getaddrinfo, host, 443, type=socket.SOCK_STREAM)
     try:
-        infos = socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)
+        infos = future.result(timeout=_remaining(deadline))
+    except FutureTimeoutError as exc:
+        future.cancel()
+        logger.info('Client metadata host %s did not resolve in time.', host)
+        raise _invalid_client('The client metadata document took too long to load.') from exc
     except (OSError, UnicodeError) as exc:
-        raise _invalid_client('The client metadata document host cannot be resolved.') from exc
+        logger.info('Client metadata host %s cannot be resolved: %s', host, exc)
+        raise _invalid_client(UNREACHABLE_HOST_MESSAGE) from exc
     addresses = [info[4][0] for info in infos]
     if not addresses or not all(_is_public_address(address) for address in addresses):
-        raise _invalid_client('The client metadata document host is not publicly reachable.')
+        logger.info('Client metadata host %s resolves to a non-public address.', host)
+        raise _invalid_client(UNREACHABLE_HOST_MESSAGE)
     return addresses[0]
 
 
@@ -146,16 +204,27 @@ def _cache_seconds(cache_control: str) -> int:
     return max(MIN_CACHE_SECONDS, min(seconds, MAX_CACHE_SECONDS))
 
 
-def _read_limited(response) -> bytes:
-    deadline = time.monotonic() + TOTAL_TIMEOUT_SECONDS
+def _limit_socket_timeout(response, seconds: float) -> None:
+    sock = getattr(getattr(response, 'connection', None), 'sock', None)
+    if sock is not None:
+        sock.settimeout(seconds)
+
+
+def _read_limited(response, deadline: float) -> bytes:
+    """Read the body until EOF, the size limit or ``deadline``, whichever comes first.
+
+    Each read waits at most for the time left and returns whatever one receive
+    delivers, so a host that sends a byte at a time cannot stretch the fetch.
+    """
     body = b''
-    while chunk := response.read(1024):
+    while True:
+        _limit_socket_timeout(response, _remaining(deadline))
+        chunk = response.read1(READ_CHUNK_BYTES)
+        if not chunk:
+            return body
         body += chunk
         if len(body) > MAX_DOCUMENT_BYTES:
             raise _invalid_client('The client metadata document is too large.')
-        if time.monotonic() > deadline:
-            raise _invalid_client('The client metadata document took too long to load.')
-    return body
 
 
 def _check_response(response) -> None:
@@ -174,8 +243,22 @@ def fetch_metadata_document(parsed: SplitResult) -> tuple[bytes, int]:
 
     Returns the body and the number of seconds it may be cached.
     """
+    if not _fetch_slots.acquire(blocking=False):
+        raise OAuthError(
+            'temporarily_unavailable',
+            'Too many client metadata documents are being loaded; try again later.',
+            status_code=429,
+        )
+    try:
+        return _fetch_within_deadline(parsed, time.monotonic() + TOTAL_TIMEOUT_SECONDS)
+    finally:
+        _fetch_slots.release()
+
+
+def _fetch_within_deadline(parsed: SplitResult, deadline: float) -> tuple[bytes, int]:
     host = parsed.hostname or ''
-    address = _resolve_public_address(host)
+    address = _resolve_public_address(host, deadline)
+    remaining = _remaining(deadline)
     target = parsed.path + (f'?{parsed.query}' if parsed.query else '')
     pool = urllib3.HTTPSConnectionPool(
         host=address,
@@ -184,7 +267,10 @@ def fetch_metadata_document(parsed: SplitResult) -> tuple[bytes, int]:
         assert_hostname=host,
         cert_reqs='CERT_REQUIRED',
         ca_certs=certifi.where(),
-        timeout=urllib3.Timeout(connect=CONNECT_TIMEOUT_SECONDS, read=READ_TIMEOUT_SECONDS),
+        timeout=urllib3.Timeout(
+            connect=min(CONNECT_TIMEOUT_SECONDS, remaining),
+            read=min(READ_TIMEOUT_SECONDS, remaining),
+        ),
         retries=False,
         maxsize=1,
     )
@@ -199,9 +285,9 @@ def fetch_metadata_document(parsed: SplitResult) -> tuple[bytes, int]:
             preload_content=False,
         )
         _check_response(response)
-        body = _read_limited(response)
+        body = _read_limited(response, deadline)
         return body, _cache_seconds(response.headers.get('Cache-Control', ''))
-    except urllib3.exceptions.HTTPError as exc:
+    except (urllib3.exceptions.HTTPError, OSError) as exc:
         raise _invalid_client('The client metadata document could not be loaded.') from exc
     finally:
         if response is not None:

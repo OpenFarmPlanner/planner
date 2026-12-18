@@ -774,8 +774,9 @@ an anonymous caller chooses, so it is guarded as described in
 [mcp.md](mcp.md#client-identification-metadata-documents-and-registration-2748):
 default https port, DNS names only, every resolved address public, the
 connection pinned to the checked address with TLS verified against the host
-name, no redirects or proxies, 5 KiB and 5 s limits, a cache, and a per-IP
-budget for cache misses. Validation writes nothing; the client row is stored on
+name, no redirects or proxies, a 5 KiB limit, one 5 s wall-clock deadline for
+DNS, connect and body, at most four concurrent fetches per process, a cache,
+and a per-IP budget for cache misses. Validation writes nothing; the client row is stored on
 a signed-in user's approval. A loopback redirect matches on any port (RFC 8252),
 for every client. The token endpoint limit rose from 60 to 300 requests per
 minute per IP, because Claude's code exchanges and refreshes share Anthropic's
@@ -793,8 +794,15 @@ Accepted residual risks:
   loopback client; PKCE `S256` keeps the code useless without the verifier, as
   RFC 8252 intends.
 - A token-endpoint flood from one address now reaches five requests per second.
-  Each is one indexed lookup of a 256-bit secret; a higher volume is left to the
-  reverse proxy and Cloudflare in front of the application.
+  Each is one indexed lookup of a 256-bit secret (codes are single-use and a
+  replay revokes the grant), so the limit is about load, not brute force; a
+  higher volume is left to the reverse proxy and Cloudflare in front of the
+  application.
+- Slow metadata hosts can keep up to four workers per process busy for up to
+  5 s each; further cache misses get `429` meanwhile, which can briefly delay a
+  new client's first sign-in during such an attack. Cached clients are not
+  affected. A DNS lookup that hangs keeps a resolver thread (at most four) until
+  the system resolver gives up.
 
 ### 2026-12-13 — Automatic Gemini review as a third model family
 
