@@ -182,11 +182,29 @@ vi.mock('../crops/sections/GerminationSection', () => ({ GerminationSection: () 
 vi.mock('../crops/sections/HarvestSection', () => ({ HarvestSection: () => null }));
 vi.mock('../crops/sections/SeedingSection', () => ({
   SeedingSection: ({ formData, onChange }: { formData: Partial<Crop>; onChange: <K extends keyof Crop>(name: K, value: Crop[K]) => void }) => (
-    <input
-      aria-label="thousand-kernel-input"
-      value={formData.thousand_kernel_weight_g ?? ''}
-      onChange={(event) => onChange('thousand_kernel_weight_g', event.target.value === '' ? undefined : Number(event.target.value))}
-    />
+    <div>
+      <input
+        aria-label="thousand-kernel-input"
+        value={formData.thousand_kernel_weight_g ?? ''}
+        onChange={(event) => onChange('thousand_kernel_weight_g', event.target.value === '' ? undefined : Number(event.target.value))}
+      />
+      <input
+        aria-label="seed-rate-pre-cultivation-value-input"
+        value={formData.seed_rate_pre_cultivation_value ?? ''}
+        onChange={(event) => onChange(
+          'seed_rate_pre_cultivation_value',
+          event.target.value === '' ? null : Number(event.target.value),
+        )}
+      />
+      <input
+        aria-label="seed-rate-direct-value-input"
+        value={formData.seed_rate_direct_value ?? ''}
+        onChange={(event) => onChange(
+          'seed_rate_direct_value',
+          event.target.value === '' ? null : Number(event.target.value),
+        )}
+      />
+    </div>
   ),
 }));
 vi.mock('../crops/sections/ColorSection', () => ({ ColorSection: () => null }));
@@ -2223,6 +2241,77 @@ describe('CropForm', () => {
     fireEvent.click(screen.getByRole('button', { name: 'form.save' }));
     await waitFor(() => expect(onSave).toHaveBeenCalledWith(expect.objectContaining({
       supplier_data: [expect.objectContaining({ seed_status: 'conventional', seed_exemption_status: 'approved' })],
+    }), undefined));
+  });
+
+  it('saves a variety pre-cultivation seed rate with its inherited unit instead of stripping the unit', async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    const varietyCrop: Crop = {
+      id: 21,
+      name: 'Salat',
+      variety: 'Lollo Bionda',
+      general_crop: 10,
+      cultivation_type: 'pre_cultivation',
+      cultivation_types: ['pre_cultivation'],
+      seed_rate_pre_cultivation_value: null,
+      seed_rate_pre_cultivation_unit: null,
+      inherited_fields: ['seed_rate_pre_cultivation_value', 'seed_rate_pre_cultivation_unit'],
+      effective_values: {
+        seed_rate_pre_cultivation_value: null,
+        seed_rate_pre_cultivation_unit: 'g_per_m2',
+      },
+    };
+
+    render(<CropForm crop={varietyCrop} onSave={onSave} onCancel={() => {}} />);
+    fireEvent.change(screen.getByLabelText('seed-rate-pre-cultivation-value-input'), {
+      target: { value: '0.25' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'form.save' }));
+
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith(expect.objectContaining({
+      seed_rate_pre_cultivation_value: 0.25,
+      seed_rate_pre_cultivation_unit: 'g_per_m2',
+    }), undefined));
+  });
+
+  it('saves a variety direct-sowing seed rate with its inherited unit and keeps unchanged pairs inherited', async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    const varietyCrop: Crop = {
+      id: 22,
+      name: 'Karotte',
+      variety: 'Nantaise',
+      general_crop: 11,
+      cultivation_type: 'direct_sowing',
+      cultivation_types: ['direct_sowing', 'pre_cultivation'],
+      seed_rate_direct_value: null,
+      seed_rate_direct_unit: null,
+      seed_rate_pre_cultivation_value: null,
+      seed_rate_pre_cultivation_unit: null,
+      inherited_fields: [
+        'seed_rate_direct_value',
+        'seed_rate_direct_unit',
+        'seed_rate_pre_cultivation_value',
+        'seed_rate_pre_cultivation_unit',
+      ],
+      effective_values: {
+        seed_rate_direct_value: null,
+        seed_rate_direct_unit: 'g_per_m2',
+        seed_rate_pre_cultivation_value: null,
+        seed_rate_pre_cultivation_unit: 'g_per_m2',
+      },
+    };
+
+    render(<CropForm crop={varietyCrop} onSave={onSave} onCancel={() => {}} />);
+    fireEvent.change(screen.getByLabelText('seed-rate-direct-value-input'), {
+      target: { value: '0.5' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'form.save' }));
+
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith(expect.objectContaining({
+      seed_rate_direct_value: 0.5,
+      seed_rate_direct_unit: 'g_per_m2',
+      seed_rate_pre_cultivation_value: null,
+      seed_rate_pre_cultivation_unit: null,
     }), undefined));
   });
 });
