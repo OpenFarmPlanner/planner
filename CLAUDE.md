@@ -255,6 +255,7 @@ Deploy scripts, cron/scheduling config, and infra are **not** in this repo — t
   [Preserve space for primary content](docs/ux-principles.md#preserve-space-for-primary-content).
 - Before adding or keeping a tooltip, apply the relevant
   [tooltip role](docs/ux-principles.md#tooltip-roles) and check the control's accessible name.
+- Keep form submit buttons enabled for correctable in-form input and show localized field errors on submit instead of hiding missing input in a disabled-button tooltip; follow [Form submission and field errors](docs/ux-principles.md#form-submission-and-field-errors).
 - Keep UI copy concise: before adding or keeping explanatory text, apply
   [Prefer concise UI copy](docs/ux-principles.md#prefer-concise-ui-copy) — no
   paragraphs or new info icons by default, details in page help, essentials

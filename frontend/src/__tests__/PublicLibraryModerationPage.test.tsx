@@ -1365,7 +1365,7 @@ describe('PublicLibraryModerationPage', () => {
     await waitFor(() => expect(apiMocks.revertLiveContribution).toHaveBeenCalledWith(21, 7));
   });
 
-  it('grants and records contributor trust with a reason, from a live contribution', async () => {
+  it('grants and records contributor trust with a reason, validating missing fields on submit (#2711)', async () => {
     apiMocks.liveContributions.mockResolvedValue({
       data: { count: 1, next: null, previous: null, results: [liveContribution()] },
     });
@@ -1378,29 +1378,85 @@ describe('PublicLibraryModerationPage', () => {
         }],
       }),
     });
+    const scrollIntoView = vi.fn();
+    const originalScrollIntoView = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = scrollIntoView;
     const user = userEvent.setup();
-    renderPage();
 
-    const row = await screen.findByTestId('live-contribution-row-21');
-    await user.click(within(row).getByRole('button', { name: 'Stufe verwalten' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Beitragsstufe von Mara' });
-    expect(await within(dialog).findByText('Keine Moderationsrechte.', { exact: false })).toBeInTheDocument();
-    const save = within(dialog).getByRole('button', { name: 'Stufe speichern' });
-    expect(save).toBeDisabled();
+    try {
+      renderPage();
 
-    await user.click(within(dialog).getByRole('radio', { name: /^Vertrauenswürdig/ }));
-    expect(save).toBeDisabled();
-    await user.type(within(dialog).getByRole('textbox', { name: /Grund/ }), 'Verlässliche Quellen');
-    await user.click(save);
+      const row = await screen.findByTestId('live-contribution-row-21');
+      await user.click(within(row).getByRole('button', { name: 'Stufe verwalten' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Beitragsstufe von Mara' });
+      expect(await within(dialog).findByText('Keine Moderationsrechte.', { exact: false })).toBeInTheDocument();
 
-    await waitFor(() => expect(apiMocks.setContributorTrust).toHaveBeenCalledWith(77, {
-      level: 'established', reason: 'Verlässliche Quellen', expected_level: 'new',
-      expected_decision_id: null,
-    }));
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Beitragsstufe von Mara' })).not.toBeInTheDocument());
+      const form = dialog.querySelector('form');
+      expect(form).toHaveAttribute('novalidate');
+
+      const save = within(dialog).getByRole('button', { name: 'Stufe speichern' });
+      const levelGroup = within(dialog).getByRole('radiogroup', { name: 'Stufe' });
+      const reasonInput = within(dialog).getByRole('textbox', { name: /Grund/ });
+      const hintText = within(dialog).getByText(
+        'Nur für die Moderation sichtbar. Sachlich und beitragsbezogen, ohne private Angaben.',
+      );
+
+      // Nothing is red and save stays enabled when the dialog opens.
+      expect(save).toBeEnabled();
+      expect(levelGroup).not.toHaveAttribute('aria-invalid', 'true');
+      expect(reasonInput).not.toHaveAttribute('aria-invalid', 'true');
+      expect(within(dialog).queryByText('Wähle eine andere Stufe.')).not.toBeInTheDocument();
+      expect(within(dialog).queryByText('Gib einen Grund an.')).not.toBeInTheDocument();
+
+      // Submitting with both level unchanged and reason empty shows both errors and focuses level first.
+      await user.click(save);
+      expect(apiMocks.setContributorTrust).not.toHaveBeenCalled();
+      const levelError = within(dialog).getByText('Wähle eine andere Stufe.');
+      const reasonError = within(dialog).getByText('Gib einen Grund an.');
+      expect(levelGroup).toHaveAttribute('aria-invalid', 'true');
+      expect(levelGroup).toHaveAttribute('aria-describedby', levelError.id);
+      expect(reasonInput).toHaveAttribute('aria-invalid', 'true');
+      expect(reasonInput.getAttribute('aria-describedby')).toContain(reasonError.id);
+      expect(reasonInput.getAttribute('aria-describedby')).toContain(hintText.id);
+      expect(hintText).toBeVisible();
+      expect(hintText).not.toHaveClass('Mui-error');
+      expect(within(dialog).getByRole('radio', { name: /^Standard/ })).toHaveFocus();
+      expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' });
+
+      // Picking a different level clears the level error while keeping the reason error.
+      await user.click(within(dialog).getByRole('radio', { name: /^Vertrauenswürdig/ }));
+      expect(within(dialog).queryByText('Wähle eine andere Stufe.')).not.toBeInTheDocument();
+      expect(levelGroup).not.toHaveAttribute('aria-invalid', 'true');
+      expect(within(dialog).getByText('Gib einen Grund an.')).toBeInTheDocument();
+
+      // Whitespace-only input does not clear the reason error and still sends no request.
+      scrollIntoView.mockClear();
+      await user.type(reasonInput, '   ');
+      expect(within(dialog).getByText('Gib einen Grund an.')).toBeInTheDocument();
+      await user.click(save);
+      expect(apiMocks.setContributorTrust).not.toHaveBeenCalled();
+      expect(reasonInput).toHaveValue('   ');
+      expect(reasonInput).toHaveFocus();
+      expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' });
+
+      // Entering a real reason clears the error and allows saving.
+      await user.clear(reasonInput);
+      await user.type(reasonInput, 'Verlässliche Quellen');
+      expect(within(dialog).queryByText('Gib einen Grund an.')).not.toBeInTheDocument();
+      expect(reasonInput).not.toHaveAttribute('aria-invalid', 'true');
+      await user.click(save);
+
+      await waitFor(() => expect(apiMocks.setContributorTrust).toHaveBeenCalledWith(77, {
+        level: 'established', reason: 'Verlässliche Quellen', expected_level: 'new',
+        expected_decision_id: null,
+      }));
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Beitragsstufe von Mara' })).not.toBeInTheDocument());
+    } finally {
+      Element.prototype.scrollIntoView = originalScrollIntoView;
+    }
   });
 
-  it('replaces the reason of the current decision without changing the level (#2531)', async () => {
+  it('replaces the reason of the current decision without changing the level (#2531, #2711)', async () => {
     const current = {
       from_level: 'new', to_level: 'review_required', reason: 'Spam von mara@example.com',
       actor: { display_name: 'Moderation' }, created_at: '2026-12-10T08:00:00Z',
@@ -1431,9 +1487,18 @@ describe('PublicLibraryModerationPage', () => {
       await within(dialog).findByText('Ersetzte Einträge werden spätestens 6 Monate danach gelöscht.'),
     ).toBeInTheDocument();
     const replace = within(dialog).getByRole('button', { name: 'Grund ersetzen' });
-    expect(replace).toBeDisabled();
+    const reasonInput = within(dialog).getByRole('textbox', { name: /Grund/ });
+    expect(replace).toBeEnabled();
 
-    await user.type(within(dialog).getByRole('textbox', { name: /Grund/ }), 'Wiederholt ungeprüfte Werte');
+    await user.click(replace);
+    expect(apiMocks.setContributorTrust).not.toHaveBeenCalled();
+    expect(within(dialog).queryByText('Wähle eine andere Stufe.')).not.toBeInTheDocument();
+    expect(within(dialog).getByText('Gib einen Grund an.')).toBeInTheDocument();
+    expect(reasonInput).toHaveAttribute('aria-invalid', 'true');
+    expect(reasonInput).toHaveFocus();
+
+    await user.type(reasonInput, 'Wiederholt ungeprüfte Werte');
+    expect(within(dialog).queryByText('Gib einen Grund an.')).not.toBeInTheDocument();
     await user.click(replace);
 
     await waitFor(() => expect(apiMocks.setContributorTrust).toHaveBeenCalledWith(77, {
@@ -1446,6 +1511,45 @@ describe('PublicLibraryModerationPage', () => {
     await user.click(within(await screen.findByTestId('live-contribution-row-21')).getByRole('button', { name: 'Stufe verwalten' }));
     const reopened = await screen.findByRole('dialog', { name: 'Beitragsstufe von Mara' });
     expect(await within(reopened).findByText('Wiederholt ungeprüfte Werte')).toBeInTheDocument();
+  });
+
+  it('submits the trust dialog with Enter and prevents double submission while saving (#2711)', async () => {
+    apiMocks.liveContributions.mockResolvedValue({
+      data: { count: 1, next: null, previous: null, results: [liveContribution()] },
+    });
+    let resolveSave: ((value: { data: ReturnType<typeof trustDetail> }) => void) | undefined;
+    apiMocks.setContributorTrust.mockImplementation(() => new Promise((resolve) => {
+      resolveSave = resolve;
+    }));
+    const user = userEvent.setup();
+    renderPage();
+
+    const row = await screen.findByTestId('live-contribution-row-21');
+    await user.click(within(row).getByRole('button', { name: 'Stufe verwalten' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Beitragsstufe von Mara' });
+    const standardRadio = await within(dialog).findByRole('radio', { name: /^Standard/ });
+    standardRadio.focus();
+
+    // Enter on an invalid form validates without sending a request.
+    await user.keyboard('{Enter}');
+    expect(apiMocks.setContributorTrust).not.toHaveBeenCalled();
+    expect(within(dialog).getByText('Wähle eine andere Stufe.')).toBeInTheDocument();
+    expect(within(dialog).getByText('Gib einen Grund an.')).toBeInTheDocument();
+
+    const establishedRadio = within(dialog).getByRole('radio', { name: /^Vertrauenswürdig/ });
+    await user.click(establishedRadio);
+    await user.type(within(dialog).getByRole('textbox', { name: /Grund/ }), 'Verlässliche Quellen');
+    establishedRadio.focus();
+
+    // Enter submits once; a second Enter or click while in flight is ignored and button shows loading state.
+    await user.keyboard('{Enter}');
+    const savingButton = within(dialog).getByRole('button', { name: 'Speichere…' });
+    expect(savingButton).toBeDisabled();
+    await user.keyboard('{Enter}');
+    expect(apiMocks.setContributorTrust).toHaveBeenCalledTimes(1);
+
+    resolveSave?.({ data: trustDetail({ trust_level: 'established' }) });
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Beitragsstufe von Mara' })).not.toBeInTheDocument());
   });
 
   it('returns focus to the opening button after the trust dialog closes (#2668)', async () => {
@@ -1558,33 +1662,85 @@ describe('PublicLibraryModerationPage', () => {
     expect(within(dialog).queryByRole('button', { name: 'Stufe speichern' })).not.toBeInTheDocument();
   });
 
-  it('pauses ordinary direct publication only with a reason', async () => {
-    apiMocks.setDirectPublication.mockResolvedValue({
-      data: {
-        direct_publication_enabled: false,
-        changed_at: '2026-12-10T08:00:00Z',
-        reason: 'Spamwelle',
-        history: [{
-          direct_publication_enabled: false, reason: 'Spamwelle', actor: { display_name: 'Moderation' },
-          created_at: '2026-12-10T08:00:00Z',
-        }],
-      },
-    });
-    const user = userEvent.setup();
-    renderPage();
-
-    const panel = await screen.findByTestId('contribution-policy-panel');
-    await user.click(await within(panel).findByRole('switch', { name: /Direkte Veröffentlichung für Standardkonten/ }));
-    const dialog = await screen.findByRole('dialog', { name: 'Direkte Veröffentlichung pausieren?' });
-    const confirm = within(dialog).getByRole('button', { name: 'Pausieren' });
-    expect(confirm).toBeDisabled();
-    await user.type(within(dialog).getByRole('textbox', { name: /Grund/ }), 'Spamwelle');
-    await user.click(confirm);
-
-    await waitFor(() => expect(apiMocks.setDirectPublication).toHaveBeenCalledWith({
-      direct_publication_enabled: false, reason: 'Spamwelle', expected_enabled: true,
+  it('pauses ordinary direct publication with field validation on submit and prevents double submit (#2711)', async () => {
+    let resolveToggle: ((value: { data: Record<string, unknown> }) => void) | undefined;
+    apiMocks.setDirectPublication.mockImplementation(() => new Promise((resolve) => {
+      resolveToggle = resolve;
     }));
-    expect(await within(panel).findByTestId('direct-publication-paused')).toBeInTheDocument();
+    const scrollIntoView = vi.fn();
+    const originalScrollIntoView = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = scrollIntoView;
+    const user = userEvent.setup();
+
+    try {
+      renderPage();
+
+      const panel = await screen.findByTestId('contribution-policy-panel');
+      await user.click(await within(panel).findByRole('switch', { name: /Direkte Veröffentlichung für Standardkonten/ }));
+      const dialog = await screen.findByRole('dialog', { name: 'Direkte Veröffentlichung pausieren?' });
+      expect(dialog.querySelector('form')).toHaveAttribute('novalidate');
+
+      const confirm = within(dialog).getByRole('button', { name: 'Pausieren' });
+      const reasonInput = within(dialog).getByRole('textbox', { name: /Grund/ });
+      const hintText = within(dialog).getByText(
+        'Nur für die Moderation sichtbar. Sachlich und beitragsbezogen, ohne private Angaben.',
+      );
+
+      // Button starts enabled and field is not red.
+      expect(confirm).toBeEnabled();
+      expect(reasonInput).not.toHaveAttribute('aria-invalid', 'true');
+      expect(within(dialog).queryByText('Gib einen Grund an.')).not.toBeInTheDocument();
+
+      // Clicking confirm without a reason shows the error, preserves the hint, scrolls and focuses the field.
+      await user.click(confirm);
+      expect(apiMocks.setDirectPublication).not.toHaveBeenCalled();
+      const reasonError = within(dialog).getByText('Gib einen Grund an.');
+      expect(reasonInput).toHaveAttribute('aria-invalid', 'true');
+      expect(reasonInput.getAttribute('aria-describedby')).toContain(reasonError.id);
+      expect(reasonInput.getAttribute('aria-describedby')).toContain(hintText.id);
+      expect(hintText).toBeVisible();
+      expect(hintText).not.toHaveClass('Mui-error');
+      expect(reasonInput).toHaveFocus();
+      expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' });
+
+      // Whitespace-only input does not clear the error or submit.
+      await user.type(reasonInput, '   ');
+      expect(within(dialog).getByText('Gib einen Grund an.')).toBeInTheDocument();
+      await user.click(confirm);
+      expect(apiMocks.setDirectPublication).not.toHaveBeenCalled();
+      expect(reasonInput).toHaveValue('   ');
+
+      // Entering a reason clears the error; submitting disables the button and blocks double submit.
+      await user.clear(reasonInput);
+      await user.type(reasonInput, 'Spamwelle');
+      expect(within(dialog).queryByText('Gib einen Grund an.')).not.toBeInTheDocument();
+      expect(reasonInput).not.toHaveAttribute('aria-invalid', 'true');
+
+      confirm.focus();
+      await user.keyboard('{Enter}');
+      const savingButton = within(dialog).getByRole('button', { name: 'Speichere…' });
+      expect(savingButton).toBeDisabled();
+      await user.keyboard('{Enter}');
+      expect(apiMocks.setDirectPublication).toHaveBeenCalledTimes(1);
+      expect(apiMocks.setDirectPublication).toHaveBeenCalledWith({
+        direct_publication_enabled: false, reason: 'Spamwelle', expected_enabled: true,
+      });
+
+      resolveToggle?.({
+        data: {
+          direct_publication_enabled: false,
+          changed_at: '2026-12-10T08:00:00Z',
+          reason: 'Spamwelle',
+          history: [{
+            direct_publication_enabled: false, reason: 'Spamwelle', actor: { display_name: 'Moderation' },
+            created_at: '2026-12-10T08:00:00Z',
+          }],
+        },
+      });
+      expect(await within(panel).findByTestId('direct-publication-paused')).toBeInTheDocument();
+    } finally {
+      Element.prototype.scrollIntoView = originalScrollIntoView;
+    }
   });
 
   it('switches the contributions queue to Rejected and reopens a rejected proposal (#2603)', async () => {
