@@ -142,8 +142,8 @@ named.
 
 The assignment is never silent: the row carries the info `assigned_first_season`
 (`date`, `season`), and the preview's `first_season_assignment` (`season`,
-`row_count`, `standing_time_expired_count`) adds a sentence to the history
-notice. When the proposed clearing date of a perennial (establishment plus
+`row_count`, `standing_time_expired_count`) shows an info notice in the import
+preview. When the proposed clearing date of a perennial (establishment plus
 standing time) does not reach past the start of that season, the row also
 carries `standing_time_expired` (`date`): the imported plan keeps that proposal
 and asks for a revised clearing date through the existing editing controls.
@@ -168,8 +168,11 @@ show the date. It opens on hover, on cell focus and by long press on touch.
 Editing targets are unchanged: Planned mode still edits the planned date. A
 cell with neither date, or with a planned date, is unchanged. The phone plan
 card lists the actual date, labelled as actual, when it has no planned date.
-The import preview's history notice names the same two views
-(`plantingPlans:import.historyNoticeVisibility`).
+In the import preview, each season row shows how many of its new rows are
+history (`history_count`, `plantingPlans:import.seasonRowCountsWithHistory`),
+and a tooltip on the history term states that history rows create no open tasks
+and no seed or young-plant demand
+(`plantingPlans:import.seasonRowHistoryTooltip`).
 
 For current and future seasons, normal save checks apply: bed capacity
 overflows and out-of-season dates block only their own row (leaving valid rows
