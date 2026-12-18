@@ -1521,6 +1521,8 @@
         "dialogIntroRestore": "Revê o pedido de restauro da versão {{version}} de «{{name}}».",
         "dialogIntroEdit": "Alterações propostas a «{{name}}».",
         "dialogIntroNewPublish": "«{{name}}» é proposta como novo registo da biblioteca. Permanece invisível até ser aprovada.",
+        "originalName": "Original: {{name}}",
+        "originalNameWithLanguage": "Original: {{name}} · {{language}}",
         "proposedBy": "Enviado por {{name}} em {{date}}",
         "columns": {
           "entry": "Registo",

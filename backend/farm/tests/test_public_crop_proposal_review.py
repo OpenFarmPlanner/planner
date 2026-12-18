@@ -333,6 +333,65 @@ class PublicCropProposalReviewTest(ProposalReviewCase):
             (entry.version, entry.version, BASE_RECORDED),
         )
 
+    def _queue_rows(self, language: str) -> dict[int, dict[str, Any]]:
+        listed = self.client.get(f'{API}pending-change-proposals/', {'language': language})
+        self.assertEqual(listed.status_code, status.HTTP_200_OK, listed.data)
+        return {row['id']: row for row in listed.data['results']}
+
+    def test_the_queue_names_entries_in_the_moderators_language(self):
+        """#2757: species name in the UI language, original name and language aside."""
+        species = CropSpecies.objects.create(name='Lettuce', status=CropSpecies.STATUS_PUBLISHED)
+        for code, name in (('de', 'Salat'), ('nl', 'Sla'), ('en', 'Lettuce')):
+            CropSpeciesTranslation.objects.create(species=species, language_code=code, common_name=name)
+        def entry(name: str, variety: str, species_: CropSpecies | None, language: str) -> PublicCrop:
+            return PublicCrop.objects.create(
+                name=name, variety=variety, status=PublicCrop.STATUS_PUBLISHED,
+                crop_species=species_, original_language_code=language,
+                created_by=self.moderator, growth_duration_days=50, harvest_duration_days=20,
+            )
+
+        dutch = entry('Sla', 'Saladin', species, 'nl')
+        german = entry('Salat', 'Hilde', species, 'de')
+        fallback = entry('Laitue', 'Merveille', species, 'fr')
+        legacy = entry('Mangold', 'Lucullus', None, 'de')
+        proposals = {
+            key: self._submit(entry, {'notes': f'note {key}'})
+            for key, entry in (('nl', dutch), ('de', german), ('fr', fallback), ('legacy', legacy))
+        }
+
+        german_ui = self._queue_rows('de')
+        dutch_ui = self._queue_rows('nl')
+
+        row = german_ui[proposals['nl'].pk]
+        self.assertEqual(
+            (row['public_crop_label'], row['public_crop_species_name'], row['public_crop_original_name'],
+             row['public_crop_original_language_code'], row['public_crop_species_id']),
+            ('Salat (Saladin)', 'Salat', 'Sla', 'nl', species.pk),
+        )
+        self.assertEqual(row['public_crop_name'], 'Sla')
+        same = german_ui[proposals['de'].pk]
+        self.assertEqual(
+            (same['public_crop_label'], same['public_crop_original_name'],
+             same['public_crop_original_language_code']),
+            ('Salat (Hilde)', '', ''),
+        )
+        unattested = german_ui[proposals['fr'].pk]
+        self.assertEqual(
+            (unattested['public_crop_original_name'], unattested['public_crop_original_language_code']),
+            ('Laitue', ''),
+        )
+        legacy_row = german_ui[proposals['legacy'].pk]
+        self.assertEqual(
+            (legacy_row['public_crop_label'], legacy_row['public_crop_original_name'],
+             legacy_row['public_crop_species_id']),
+            ('Mangold (Lucullus)', '', None),
+        )
+        dutch_row = dutch_ui[proposals['nl'].pk]
+        self.assertEqual(
+            (dutch_row['public_crop_label'], dutch_row['public_crop_original_name']),
+            ('Sla (Saladin)', ''),
+        )
+
     def test_an_edit_of_an_older_version_keeps_that_version_as_its_base(self):
         entry = self._entry(notes='Old note')
         loaded_version = entry.version

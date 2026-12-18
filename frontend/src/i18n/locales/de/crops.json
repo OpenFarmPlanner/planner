@@ -1482,6 +1482,8 @@
         "dialogIntroRestore": "Version {{version}} von „{{name}}“ soll wiederhergestellt werden.",
         "dialogIntroEdit": "Vorgeschlagene Änderungen an „{{name}}“.",
         "dialogIntroNewPublish": "„{{name}}“ soll neu in die Kulturbibliothek aufgenommen werden. Der Eintrag ist bis zur Freigabe unsichtbar.",
+        "originalName": "Original: {{name}}",
+        "originalNameWithLanguage": "Original: {{name}} · {{language}}",
         "proposedBy": "Eingereicht von {{name}} am {{date}}",
         "columns": {
           "entry": "Eintrag",

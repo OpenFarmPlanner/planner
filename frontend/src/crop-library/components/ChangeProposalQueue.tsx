@@ -49,7 +49,7 @@ import { AppTooltip } from '../../components/AppTooltip';
 import { PublicCropNameHintList } from './PublicCropNameHintList';
 import { DisabledActionTooltip } from '../../components/DisabledActionTooltip';
 import { useTranslation } from '../../i18n';
-import { FALLBACK_LANGUAGE, normalizeLanguageTag } from '../../i18n/languages';
+import { FALLBACK_LANGUAGE, getLanguageDisplayName, normalizeLanguageTag } from '../../i18n/languages';
 import type { TFunction } from 'i18next';
 import { formatHistoryChangeValue, getCropFieldLabel } from '../../pages/cropsHistoryUtils';
 import {
@@ -324,6 +324,17 @@ export default function ChangeProposalQueue({
     proposal.public_crop_label || String(proposal.public_crop)
   );
 
+  const originalNameLine = (proposal: PublicCropChangeProposal): string => {
+    const name = proposal.public_crop_original_name;
+    if (!name) return '';
+    const language = getLanguageDisplayName(
+      proposal.public_crop_original_language_code, i18n.resolvedLanguage ?? FALLBACK_LANGUAGE,
+    );
+    return language
+      ? t('library.moderation.contributions.originalNameWithLanguage', { name, language })
+      : t('library.moderation.contributions.originalName', { name });
+  };
+
   const isNewPublish = reviewing?.kind === 'new_publish';
   const restoreVersion = reviewing?.restore_version;
   const reviewLoading = reviewing !== null && !isReviewingRejected && groupReview === null && !groupReviewError;
@@ -462,6 +473,11 @@ export default function ChangeProposalQueue({
                   ) : null}
                   <TableCell>
                     {entryLabel(proposal)}
+                    {proposal.public_crop_original_name ? (
+                      <Typography variant="caption" color="text.secondary" sx={{ display: 'block', overflowWrap: 'anywhere' }}>
+                        {originalNameLine(proposal)}
+                      </Typography>
+                    ) : null}
                     {(bulkEnabled || isRejectedView) && isPhone ? (
                       <Box sx={{ mt: 0.5 }}>
                         <Chip
@@ -571,6 +587,11 @@ export default function ChangeProposalQueue({
                       name: entryLabel(reviewing), version: restoreVersion,
                     })
                     : t('library.moderation.contributions.dialogIntroEdit', { name: entryLabel(reviewing) })}
+                {reviewing.public_crop_original_name ? (
+                  <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
+                    {originalNameLine(reviewing)}
+                  </Typography>
+                ) : null}
               </Typography>
               <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap', alignItems: 'center' }}>
                 <Typography variant="body2" color="text.secondary">

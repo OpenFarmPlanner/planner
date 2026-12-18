@@ -1177,6 +1177,21 @@ class PublicCropChangeProposalBulkApprovalSerializer(serializers.Serializer):
         return value
 
 
+def _stored_name_language(entry: PublicCrop, stored_name: str) -> str:
+    """Language the entry's stored name really is in, or ``''`` if no translation shows it."""
+    if entry.crop_species_id is None or entry.crop_species is None:
+        return entry.original_language_code or ''
+    wanted = stored_name.casefold()
+    matching = [
+        translation.language_code
+        for translation in entry.crop_species.translations.all()
+        if (translation.common_name or '').strip().casefold() == wanted
+    ]
+    if entry.original_language_code in matching:
+        return entry.original_language_code
+    return matching[0] if matching else ''
+
+
 class PublicCropChangeProposalSerializer(serializers.ModelSerializer):
     proposed_by_label = serializers.SerializerMethodField()
     reviewed_by_label = serializers.SerializerMethodField()
@@ -1186,8 +1201,18 @@ class PublicCropChangeProposalSerializer(serializers.ModelSerializer):
     # queryset must `select_related('public_crop')` — see
     # farm/tests/test_api_query_counts.py.
     public_crop_label = serializers.SerializerMethodField()
-    # The crop the entry belongs to, for the queue's crop filter (#2394).
+    # The entry's own stored name, never localized (#2757).
     public_crop_name = serializers.CharField(source='public_crop.name', read_only=True)
+    # The crop species behind the entry, for the queue's crop filter (#2757).
+    public_crop_species_id = serializers.IntegerField(
+        source='public_crop.crop_species_id', read_only=True, allow_null=True,
+    )
+    # Species name in the moderator's language; the stored name without a species.
+    public_crop_species_name = serializers.SerializerMethodField()
+    # The stored name and its language, only when it differs from the species
+    # name shown (#2757); ``''`` language when the name's origin is unknown.
+    public_crop_original_name = serializers.SerializerMethodField()
+    public_crop_original_language_code = serializers.SerializerMethodField()
     # The entry version a moderator reviews, sent back on approval (#2414).
     public_crop_version = serializers.IntegerField(source='public_crop.version', read_only=True)
     base_status = serializers.SerializerMethodField()
@@ -1205,6 +1230,10 @@ class PublicCropChangeProposalSerializer(serializers.ModelSerializer):
             'public_crop',
             'public_crop_label',
             'public_crop_name',
+            'public_crop_species_id',
+            'public_crop_species_name',
+            'public_crop_original_name',
+            'public_crop_original_language_code',
             'public_crop_version',
             'kind',
             'origin_api',
@@ -1233,6 +1262,10 @@ class PublicCropChangeProposalSerializer(serializers.ModelSerializer):
             'public_crop',
             'public_crop_label',
             'public_crop_name',
+            'public_crop_species_id',
+            'public_crop_species_name',
+            'public_crop_original_name',
+            'public_crop_original_language_code',
             'public_crop_version',
             'kind',
             'origin_api',
@@ -1251,8 +1284,40 @@ class PublicCropChangeProposalSerializer(serializers.ModelSerializer):
             'updated_at',
         ]
 
+    def _localized_names(self, obj: PublicCropChangeProposal) -> tuple[str, str, str]:
+        """``(species name, original name, original language)`` in the caller's language.
+
+        Resolved like the crop library (``PublicCrop.display_name``). The
+        original name is ``''`` when it equals the shown name; its language is
+        ``''`` when no species translation attests where the stored name comes
+        from, so a fallback name is never labelled with a language it is not in.
+        """
+        cached = getattr(obj, '_localized_names_cache', None)
+        if cached is not None:
+            return cached
+        entry = obj.public_crop
+        request = self.context.get('request')
+        language = resolve_request_language(request) if request is not None else DEFAULT_LANGUAGE_CODE
+        shown = (entry.display_name(language)[0] or entry.name or '').strip() or entry.name
+        original = (entry.name or '').strip()
+        if not original or original.casefold() == shown.casefold():
+            result = (shown, '', '')
+        else:
+            result = (shown, original, _stored_name_language(entry, original))
+        obj._localized_names_cache = result  # type: ignore[attr-defined]
+        return result
+
     def get_public_crop_label(self, obj: PublicCropChangeProposal) -> str:
-        return format_crop_display_name(obj.public_crop.name, obj.public_crop.variety)
+        return format_crop_display_name(self._localized_names(obj)[0], obj.public_crop.variety) or ''
+
+    def get_public_crop_species_name(self, obj: PublicCropChangeProposal) -> str:
+        return self._localized_names(obj)[0]
+
+    def get_public_crop_original_name(self, obj: PublicCropChangeProposal) -> str:
+        return self._localized_names(obj)[1]
+
+    def get_public_crop_original_language_code(self, obj: PublicCropChangeProposal) -> str:
+        return self._localized_names(obj)[2]
 
     def get_restore_version(self, obj: PublicCropChangeProposal) -> int | None:
         return public_crop_proposed_restore_version(obj)

@@ -1523,6 +1523,8 @@
         "dialogIntroRestore": "Examinez la demande de restauration de la version {{version}} de « {{name}} ».",
         "dialogIntroEdit": "Modifications proposées pour « {{name}} ».",
         "dialogIntroNewPublish": "« {{name}} » est proposée comme nouvelle fiche de la bibliothèque de cultures. Elle reste invisible jusqu'à son approbation.",
+        "originalName": "Original : {{name}}",
+        "originalNameWithLanguage": "Original : {{name}} · {{language}}",
         "proposedBy": "Soumise par {{name}} le {{date}}",
         "columns": {
           "entry": "Fiche",

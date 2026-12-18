@@ -1521,6 +1521,8 @@
         "dialogIntroRestore": "Esamina la richiesta di ripristino della versione {{version}} di «{{name}}».",
         "dialogIntroEdit": "Modifiche proposte a «{{name}}».",
         "dialogIntroNewPublish": "«{{name}}» è proposta come nuova voce della biblioteca. Rimane invisibile fino all'approvazione.",
+        "originalName": "Originale: {{name}}",
+        "originalNameWithLanguage": "Originale: {{name}} · {{language}}",
         "proposedBy": "Inviata da {{name}} il {{date}}",
         "columns": {
           "entry": "Voce",
