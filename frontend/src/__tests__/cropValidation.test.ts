@@ -5,6 +5,12 @@ import {
   NON_NEGATIVE_FIELD_ERROR_KEYS,
   validateCrop,
 } from '../crops/validation';
+import {
+  formatPackageAmountIssue,
+  formatPackagePriceIssue,
+  getSupplierEntryIssues,
+  hasSupplierEntryIssue,
+} from '../crops/supplierOfferEntries';
 import i18n, { loadLanguages } from '../i18n/config';
 import { SUPPORTED_LANGUAGES } from '../i18n/languages';
 import deCrops from '../i18n/locales/de/crops.json';
@@ -483,6 +489,152 @@ describe('shared crop decimal limits (#2804, #2568)', () => {
         expect(result.errors.expected_yield).toBeUndefined();
         expect(result.errors.thousand_kernel_weight_g).toBeUndefined();
       }
+    },
+  );
+});
+
+describe('supplier offer entry validation (#2805)', () => {
+  const baseOffer = {
+    supplier_id: 1,
+    package_currency: 'EUR',
+    packaging_sizes: [
+      { size_value: 10, size_unit: 'g' as const, price: 3.5 },
+      { size_value: 50, size_unit: 'g' as const, price: null },
+    ],
+  };
+
+  it('validates germination_rate bounds (0..100)', () => {
+    for (const rate of [null, undefined, 0, 50, 85.5, 100]) {
+      const issues = getSupplierEntryIssues({ ...baseOffer, germination_rate: rate });
+      expect(issues.germinationRateInvalid).toBe(false);
+      expect(hasSupplierEntryIssue(issues, 'live')).toBe(false);
+      expect(hasSupplierEntryIssue(issues, 'submit')).toBe(false);
+    }
+
+    for (const rate of [-0.1, -5, 100.1, 120, Number.NaN, Number.POSITIVE_INFINITY]) {
+      const issues = getSupplierEntryIssues({ ...baseOffer, germination_rate: rate });
+      expect(issues.germinationRateInvalid).toBe(true);
+      expect(hasSupplierEntryIssue(issues, 'live')).toBe(true);
+      expect(hasSupplierEntryIssue(issues, 'submit')).toBe(true);
+    }
+  });
+
+  it('rejects empty, zero, negative, and duplicate priced package amounts while allowing valid decimals', () => {
+    const validDecimal = getSupplierEntryIssues({
+      ...baseOffer,
+      packaging_sizes: [
+        { size_value: 2.25, size_unit: 'g', price: 1.999 },
+        { size_value: 100, size_unit: 'seeds', price: 0 },
+        { size_value: 50, size_unit: 'g', price: null },
+      ],
+    });
+    expect(hasSupplierEntryIssue(validDecimal, 'submit')).toBe(false);
+
+    const clearedPriced = getSupplierEntryIssues({
+      ...baseOffer,
+      packaging_sizes: [{ size_value: null, size_unit: 'g', price: 3.5 }],
+    });
+    expect(clearedPriced.packages[0].amount).toBe('required');
+    expect(hasSupplierEntryIssue(clearedPriced, 'live')).toBe(false);
+    expect(hasSupplierEntryIssue(clearedPriced, 'submit')).toBe(true);
+
+    const clearedUnpriced = getSupplierEntryIssues({
+      ...baseOffer,
+      packaging_sizes: [{ size_value: null, size_unit: 'g', price: null }],
+    });
+    expect(clearedUnpriced.packages[0].amount).toBe('required');
+    expect(hasSupplierEntryIssue(clearedUnpriced, 'submit')).toBe(true);
+
+    for (const badSize of [0, -1, -0.5]) {
+      const issues = getSupplierEntryIssues({
+        ...baseOffer,
+        packaging_sizes: [{ size_value: badSize, size_unit: 'g', price: null }],
+      });
+      expect(issues.packages[0].amount).toBe('positive');
+      expect(hasSupplierEntryIssue(issues, 'live')).toBe(true);
+    }
+
+    const duplicatePriced = getSupplierEntryIssues({
+      ...baseOffer,
+      packaging_sizes: [
+        { size_value: 10, size_unit: 'g', price: 3.5 },
+        { size_value: 10, size_unit: 'g', price: null },
+      ],
+    });
+    expect(duplicatePriced.packages[0].amount).toBe('duplicate');
+    expect(duplicatePriced.packages[1].amount).toBe('duplicate');
+    expect(hasSupplierEntryIssue(duplicatePriced, 'live')).toBe(true);
+
+    // Same amount with a different unit is distinct and valid.
+    const differentUnits = getSupplierEntryIssues({
+      ...baseOffer,
+      packaging_sizes: [
+        { size_value: 10, size_unit: 'g', price: 3.5 },
+        { size_value: 10, size_unit: 'seeds', price: 2 },
+      ],
+    });
+    expect(hasSupplierEntryIssue(differentUnits, 'submit')).toBe(false);
+  });
+
+  it('enforces backend package price bounds and four-decimal precision', () => {
+    for (const price of [null, undefined, 0, '0.0000', 1.999, 1.9999, '3.5000', 99999999.9999]) {
+      const issues = getSupplierEntryIssues({
+        ...baseOffer,
+        packaging_sizes: [{ size_value: 10, size_unit: 'g', price }],
+      });
+      expect(issues.packages[0].price, String(price)).toBeUndefined();
+    }
+
+    expect(getSupplierEntryIssues({
+      ...baseOffer,
+      packaging_sizes: [{ size_value: 10, size_unit: 'g', price: -0.01 }],
+    }).packages[0].price).toBe('negative');
+
+    expect(getSupplierEntryIssues({
+      ...baseOffer,
+      packaging_sizes: [{ size_value: 10, size_unit: 'g', price: 123456789012 }],
+    }).packages[0].price).toBe('max_whole_digits');
+
+    expect(getSupplierEntryIssues({
+      ...baseOffer,
+      packaging_sizes: [{ size_value: 10, size_unit: 'g', price: 100000000 }],
+    }).packages[0].price).toBe('max_whole_digits');
+
+    expect(getSupplierEntryIssues({
+      ...baseOffer,
+      packaging_sizes: [{ size_value: 10, size_unit: 'g', price: 1.99995 }],
+    }).packages[0].price).toBe('max_decimal_places');
+  });
+
+  it.each(SUPPORTED_LANGUAGES.map(({ code }) => code))(
+    'formats all supplier-offer validation messages in %s without missing keys',
+    async (language) => {
+      await loadLanguages([language]);
+      const fixedT = i18n.getFixedT(language, ['crops', 'common']);
+
+      const requiredMsg = formatPackageAmountIssue('required', fixedT);
+      const positiveMsg = formatPackageAmountIssue('positive', fixedT);
+      const duplicateMsg = formatPackageAmountIssue('duplicate', fixedT);
+      const negativePriceMsg = formatPackagePriceIssue('negative', fixedT);
+      const tooLargePriceMsg = formatPackagePriceIssue('max_whole_digits', fixedT);
+      const maxDecimalPriceMsg = formatPackagePriceIssue('max_decimal_places', fixedT);
+      const invalidPriceMsg = formatPackagePriceIssue('invalid', fixedT);
+
+      for (const msg of [
+        requiredMsg,
+        positiveMsg,
+        duplicateMsg,
+        negativePriceMsg,
+        tooLargePriceMsg,
+        maxDecimalPriceMsg,
+        invalidPriceMsg,
+      ]) {
+        expect(msg).toBeTruthy();
+        expect(msg).not.toMatch(/^(?:form\.|common:|validation\.)/);
+        expect(msg).not.toContain('{{');
+      }
+      expect(negativePriceMsg).toContain('0');
+      expect(maxDecimalPriceMsg).toContain('4');
     },
   );
 });
