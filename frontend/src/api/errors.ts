@@ -313,18 +313,29 @@ function resolveFieldLabel(t: TFunction, field: string): string | undefined {
     ?? (bareFields.has(field) ? translateLabel(t, field) : undefined) ?? fieldLabelFallback(t, field);
 }
 
+const urlFields = new Set(['supplier_product_url', 'source_url', 'homepage_url']);
+
 type ValidationToken = {
   key?: string; code?: string; count?: number; params?: StructuredParams; standalone?: boolean; failure?: ApiCategory;
 };
 
+function structuredValidationToken(value: { code: string }, field: string): ValidationToken {
+  const { code } = value;
+  if (field === 'area_sqm' && (code === 'max_digits' || code === 'max_whole_digits')) return { key: 'hierarchy:validation.areaTooLarge', standalone: true };
+  if (code === 'invalid' && urlFields.has(field)) return { key: 'suppliers:invalidUrl', code };
+  const params = structuredParams(value);
+  if (params?.limit !== undefined && Number.isInteger(params.limit) && params.limit >= 0) {
+    if (code === 'max_length') return { key: 'auth:error.messages.maxLength', count: params.limit, code, params };
+    if (code === 'min_length') return { key: 'auth:error.messages.minLength', count: params.limit, code, params };
+  }
+  if (Object.hasOwn(standaloneCodes, code)) return { key: standaloneCodes[code], code, params, standalone: true };
+  return Object.hasOwn(structuredValidationKeys, code)
+    ? { key: structuredValidationKeys[code], code, params } : { failure: 'unknown_code', code };
+}
+
 function validationToken(value: unknown, field: string, operation: SaveOperation): ValidationToken {
   if (value && typeof value === 'object' && 'code' in value && typeof value.code === 'string') {
-    const code = value.code;
-    if (field === 'area_sqm' && (code === 'max_digits' || code === 'max_whole_digits')) return { key: 'hierarchy:validation.areaTooLarge', standalone: true };
-    const params = structuredParams(value);
-    if (Object.hasOwn(standaloneCodes, code)) return { key: standaloneCodes[code], code, params, standalone: true };
-    return Object.hasOwn(structuredValidationKeys, code)
-      ? { key: structuredValidationKeys[code], code, params } : { failure: 'unknown_code', code };
+    return structuredValidationToken(value as { code: string }, field);
   }
   if (typeof value !== 'string') return { failure: 'invalid_shape' };
   const normalized = value.trim().toLowerCase();

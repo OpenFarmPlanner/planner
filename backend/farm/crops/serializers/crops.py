@@ -28,7 +28,7 @@ from farm.common.serializer_fields import (
     LocalizedDecimalField,
     _resolve_active_project_from_serializer,
 )
-from farm.common.validation_codes import coded
+from farm.common.validation_codes import coded, validate_nested_serializer
 from farm.enum_normalization import normalize_seed_rate_unit
 from farm.germination import complete_germination_write
 from farm.history.records import (
@@ -1292,7 +1292,7 @@ class CropSerializer(serializers.ModelSerializer):
                     data=row_data,
                     context={**self.context, 'parent_crop': crop},
                 )
-                serializer.is_valid(raise_exception=True)
+                validate_nested_serializer(serializer)
                 serializer.save(crop=crop, project=crop.project)
         if isinstance(seed_packages, list):
             for package_data in seed_packages:
@@ -1425,7 +1425,7 @@ class CropSerializer(serializers.ModelSerializer):
             context={**self.context, 'parent_crop': crop},
             partial=instance_row is not None,
         )
-        serializer.is_valid(raise_exception=True)
+        validate_nested_serializer(serializer)
         saved_row = serializer.save(crop=crop, project=crop.project)
         return saved_row.id
 
