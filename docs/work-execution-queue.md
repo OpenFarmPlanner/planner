@@ -12,7 +12,16 @@ must never check a box on the owner's behalf. Live GitHub state decides
 whether implementation work remains. Open PR entries must be resolved before later work;
 merged PRs are skipped. A PR closed without merging stops reconciliation until
 a maintainer resolves or removes that entry. Missing entries, wrong types,
-duplicates and malformed rows also fail before labels change.
+duplicates and malformed rows also stop the readers of the queue.
+
+A row of another repository, written `- [ ] OpenFarmPlanner/ops#78`, is part of
+the displayed order but never a planner work item: the local QA launcher
+(`scripts/local_qa/rounds.py`) skips it for candidate selection, sync removals
+and refresh cards while still counting it for card positions, and the optional
+cloud worker accepts it, counts it for the duplicate check by `owner/repo#N`,
+never selects or labels it here and stops at an unchecked one instead of
+picking a later planner row. Its checkbox is the only completion signal the
+planner readers use for it.
 
 ## Execution and authorization
 
@@ -78,7 +87,7 @@ put queue checkbox rows in it. The coordinator writes and re-reads the assignmen
 before dispatching the worker; the worker verifies its exact assignment before
 coding. The coordinator maintains `queue:active` for these assignments; the
 label remains a compatibility hint and is not an atomic lock.
-Workers never self-select from `queue:next` or edit #1058 independently.
+Workers never self-select or edit #1058 independently.
 
 Active implementation capacity includes implementation, repair, CI/review waits,
 authorized maintenance and cross-repository tasks; parked owner-deferred items
@@ -237,8 +246,7 @@ For cleanup, re-fetch the queue immediately before writing, recheck the status
 and checked state of each candidate against that latest body, and remove only
 eligible rows. Preserve all other rows, their relative order and surrounding
 prose, then verify the live result. This standing cleanup authorization applies
-to agents following these instructions; the marker workflow only reconciles
-labels and does not remove rows.
+to agents following these instructions.
 
 The commissioned coordinator performs this maintenance directly. The optional
 API controller currently neither retains manual-test instructions in its author
@@ -485,7 +493,7 @@ for execution and trust requirements; unsigned reports still require its explici
 human contingency. If the constrained service, key or provider allowance is
 unavailable, leave the merge blocked and report the missing infrastructure and
 PR/run links. An existing generic SSH login is not an authorized substitute.
-Do not manufacture approval or describe the advisory marker as a review service.
+Do not manufacture approval or describe a label as a review service.
 
 ### Review fallback order
 
@@ -707,38 +715,6 @@ state before deliberately resetting a counter. Local subscription CLI execution
 remains available for manual recovery, but its ops timer is not installed or
 required for this cloud workflow.
 
-## Advisory marker and triggers
-
-`.github/workflows/work-queue.yml` reads the queue and puts `queue:next` on its
-first eligible issue or PR, removing obsolete markers even from closed items.
-It also retires the former `codex:next` markers. Marker changes do not trigger
-another reconciliation. This is an advisory first-pending-row marker, not a
-scheduler, assignment lock or independence check. It may still point to a
-claimed item; only the coordinator's verified assignment record dispatches work.
-No workflow/controller change or second marker is needed for supervised
-subscription delegation.
-
-The workflow runs for queue edits, changes to `blocked`/`needs-decision`,
-trusted issue close/reopen events and trusted PR close/reopen events. A trusted
-item is authored by an owner, member or collaborator. Merged fork PRs also
-refresh the queue. Untrusted state events are filtered before runner allocation.
-Refresh manually after closing/reopening an externally authored issue or
-closing an unmerged externally authored PR in the queue:
-
-```bash
-gh workflow run work-queue.yml --ref main
-```
-
-The former `codex-queue.yml` manual dispatch remains as a deprecated wrapper
-around the same implementation. It can be removed after existing commands and
-bookmarks migrate. There is no second ordering source or marker implementation.
-
-No PR code is checked out or executed. The workflow uses only GitHub's token
-with issue-write and pull-request-write permissions: GitHub requires PR write
-access to update labels on explicit PR gates. The deprecated dispatch wrapper
-passes through the same permissions. Eligible reconciliation jobs share a
-concurrency group so marker updates do not overlap.
-
 ## Native epic hierarchy
 
 `.github/workflows/issue-parent-link.yml` links trusted issues declaring
@@ -810,7 +786,7 @@ matched too). The native sub-issue list shows current assignments.
 
 ## Cost controls
 
-The advisory marker and epic-link workflows make no model requests. The separate
+The epic-link workflow makes no model requests. The separate
 cloud worker uses the bounded API route above; it does not consume the ChatGPT
 subscription allowance. GitHub Actions usage is billed separately.
 
@@ -820,9 +796,8 @@ false condition. Re-enabling it requires an explicit owner decision.
 ## Validation
 
 `node --test tests/test_codex_queue.cjs tests/test_work_queue_worker.cjs` checks ordering, PR gates, malformed
-input, marker migration, trigger admission and safe/idempotent epic linking
+input, cross-repository rows, trigger admission and safe/idempotent epic linking
 without GitHub writes. The existing test filename is retained for CI callers.
-After merging, dispatch the queue and confirm only its first eligible item has
-`queue:next`. Dispatch the parent workflow for an existing declared child and
+After merging, dispatch the parent workflow for an existing declared child and
 verify its native parent. A GitHub Project may visualize the queue but must not
 introduce a competing order.

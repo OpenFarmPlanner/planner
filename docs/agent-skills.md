@@ -14,7 +14,8 @@ The shared skills are `codebase-audit`, `django-migration`, `public-page`, `qa-s
 the local QA dashboard's verified Accepted rows from the queue (sync), then builds
 new cards for recently closed, merged queue work; `issue-and-queue` captures
 explicitly requested issue/queue operations and removes rows the owner checked
-in the queue. The execution order and worker
+in the queue. The queue's cross-repository rows (`OpenFarmPlanner/ops#N`) are
+skipped by `qa-refresh` but counted for positions. The execution order and worker
 handoff remain in [work-execution-queue.md](work-execution-queue.md).
 
 An explicit [codebase-audit](../.claude/skills/codebase-audit/SKILL.md)
