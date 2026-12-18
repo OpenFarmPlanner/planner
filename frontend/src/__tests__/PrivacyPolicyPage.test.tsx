@@ -272,4 +272,17 @@ describe('PrivacyPolicyPage', () => {
     expect(storage).toHaveTextContent(/14-tägigen Wiederherstellungsfrist/);
     expect(storage).toHaveTextContent(/E-Mail-Adressen Ihres Kontos/);
   });
+
+  it('describes the messages between contributor and moderators as a public-library bullet (#2753)', () => {
+    renderPrivacyPolicyPage();
+
+    const messages = screen.getByText(/können Sie und die Moderation kurze Nachrichten austauschen/);
+    expect(messages.tagName).toBe('LI');
+    expect(messages).toHaveTextContent(/nur für Sie und die Moderation sichtbar/);
+    expect(messages).toHaveTextContent(/werden zusammen mit dem Beitrag gelöscht/);
+    expect(messages).toHaveTextContent(/ohne Verweis auf das Konto/);
+    expect(messages).toHaveTextContent(/Datenexport/);
+    expect(messages).toHaveTextContent(/Art\. 6\(1\)\(b\) DSGVO/);
+    expect(messages).toHaveTextContent(/Art\. 6\(1\)\(f\) DSGVO/);
+  });
 });

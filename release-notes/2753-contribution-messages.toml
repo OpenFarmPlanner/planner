@@ -4,21 +4,28 @@ highlight = false
 
 [text.de]
 summary = "Die Moderation kann zu Beiträgen zur Kulturbibliothek Rückfragen stellen, und du kannst unter „Meine Beiträge“ antworten."
+details = "Nur du und die Moderation sehen diese Nachrichten. Die Datenschutzerklärung beschreibt sie jetzt; eine erneute Zustimmung ist nicht nötig."
 
 [text.en]
 summary = "Moderators can ask questions about crop library contributions, and you can reply under “My contributions”."
+details = "Only you and the moderators can see these messages. The privacy policy now describes them; you do not need to accept it again."
 
 [text.fr]
 summary = "La modération peut poser des questions sur les contributions à la bibliothèque, et vous pouvez répondre dans « Mes contributions »."
+details = "Ces messages ne sont visibles que par vous et l'équipe de modération. La politique de confidentialité les décrit désormais ; vous n'avez pas besoin de l'accepter à nouveau."
 
 [text.es]
 summary = "La moderación puede hacer preguntas sobre las contribuciones a la biblioteca, y puedes responder en «Mis contribuciones»."
+details = "Estos mensajes solo son visibles para ti y para el equipo de moderación. La política de privacidad ahora los describe; no necesitas volver a aceptarla."
 
 [text.it]
 summary = "La moderazione può fare domande sui contributi alla biblioteca e puoi rispondere in «I miei contributi»."
+details = "Questi messaggi sono visibili solo a te e al gruppo di moderazione. L'informativa sulla privacy ora li descrive; non devi accettarla di nuovo."
 
 [text.pt]
 summary = "A moderação pode fazer perguntas sobre as contribuições para a biblioteca, e a resposta é dada em «As minhas contribuições»."
+details = "Estas mensagens só são visíveis para a pessoa que contribuiu e para a equipa de moderação. A política de privacidade passa a descrevê-las; não é necessário aceitá-la novamente."
 
 [text.nl]
 summary = "De moderatie kan vragen stellen over bijdragen aan de bibliotheek, en je kunt antwoorden onder ‘Mijn bijdragen’."
+details = "Alleen jij en het moderatieteam zien deze berichten. De privacyverklaring beschrijft ze nu; je hoeft de verklaring niet opnieuw te accepteren."

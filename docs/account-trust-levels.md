@@ -584,7 +584,10 @@ replies (*Antworten*).
 - **Privacy.** Messages are deleted with their contribution. Account
   deletion erases the messages the account wrote as contributor; messages it
   wrote as moderator stay without the account reference. The data export
-  lists the account's own messages.
+  lists the account's own messages. The privacy policy describes this in the
+  crop-library section (`legal.privacy.sections.publicLibrary.bullets.moderationMessages`,
+  version 2026-12-18 together with #2748; information only, no renewed
+  consent).
 
 ### Where a moderator actually reviews them
 
