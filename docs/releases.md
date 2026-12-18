@@ -79,7 +79,8 @@ The version PR goes through the existing required CI and review policy. A
 small metadata-only change may receive the normal deterministic review
 exemption; there is no release-specific exemption or weakened verifier.
 Its heavy test jobs (`backend-tests`, `backend-postgres-tests`, …) are skipped
-because the PR is metadata-only (see `docs/testing-and-ci.md`). Branch protection
+because the PR is metadata-only (see `docs/testing-and-ci.md`); the always-running
+`postgres-migration-tests` gate reports `success` for it. Branch protection
 counts a skipped required check as passed, and so does publication: each required
 check's latest run must have completed with `success` or `skipped`.
 New main changes regenerate the version PR from the latest main, invalidating
@@ -209,6 +210,30 @@ For an older tag with a reviewed three-shard workflow, the Ops preflight require
 its original three jobs and three-checkout aggregate. Nightly runs diagnose
 regressions on main. Production evidence requires a successful manual dispatch on the release SHA.
 
+### Backend matrix and migration tests on PostgreSQL
+
+Python 3.12 and 3.14, PostgreSQL 16 and the PostgreSQL migration tests no longer
+run on every PR (see [testing and CI](testing-and-ci.md#backend-checks-that-run-only-when-relevant-2768)).
+They run nightly on `main` and for the exact release commit in
+`.github/workflows/backend-matrix.yml` ("Full backend matrix"), a workflow of its own
+so that a dispatch of `release-e2e.yml` starts only the browser suite. Before a
+production deploy, dispatch it at the release tag next to the browser run and wait
+for **Full backend matrix result**:
+
+```bash
+gh workflow run backend-matrix.yml --repo OpenFarmPlanner/planner --ref "$tag"
+gh run list --repo OpenFarmPlanner/planner --workflow backend-matrix.yml \
+  --event workflow_dispatch --commit "$(git rev-parse HEAD)" \
+  --json databaseId,headSha,status,conclusion,url
+```
+
+The Ops preflight requires that run, like the browser run, to be a successful
+manual dispatch for the exact release commit (`deploy/lib/release_tests_contract.json`;
+the contract revision for this workflow must be on ops `main` before the next
+production deploy of a planner release that contains `backend-matrix.yml`).
+A scheduled run is a diagnosis only. A failed nightly run on `main` blocks new
+merges and releases like a failed scheduled E2E run.
+
 The full suite is no longer a condition for every merge: it runs on `main` on
 a schedule (skipped for a commit that already passed) and before the merge of
 the risky PRs in [testing and CI](testing-and-ci.md#risky-prs-that-still-need-a-full-release-e2e-before-merge).
@@ -229,7 +254,12 @@ coverage. Record the exact paths when carrying part of a source commit. For a
 second hotfix before the next stable release, extend the currently deployed
 hotfix commit and keep all the backports listed in the plan.
 Open a review PR against a branch pointing at that stable release, and leave the
-PR open. Run CI, CodeQL, independent code and security review and the full release
+PR open. A PR whose base branch is `hotfix/*` runs every backend job (Python 3.12
+and 3.14, PostgreSQL 15 and 16, the PostgreSQL migration tests): the publisher
+requires `backend-compatibility-tests (3.12)`, `(3.14)`, `backend-postgres-tests (15)`,
+`(16)` and, when the hotfix's `ci.yml` defines it, `postgres-migration-tests` with both
+`backend-postgres-migration-tests` jobs to have **succeeded**; a skipped check is not
+evidence. Run CI, CodeQL, independent code and security review and the full release
 E2E workflow for its exact head (always, whatever the risky-PR list says). A base that
 predates the `Decide whether this run is needed` job must also carry the current
 `release-e2e.yml` and `scripts/ci/release_e2e_gate.py` as reviewed patch paths, because

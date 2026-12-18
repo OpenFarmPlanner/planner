@@ -467,12 +467,46 @@ class HotfixPublicationTests(unittest.TestCase):
                 self.assertIn('Review dependency changes', legacy_contexts)
                 self.assertIn('npm audit (frontend)', legacy_contexts)
                 self.assertIn('pip-audit (backend)', legacy_contexts)
+            self.assertNotIn('postgres-migration-tests', contexts)
             self.assertTrue(all(rule['app_id'] == 15368 for rule in rules))
             self.assertEqual(required.call_args.kwargs['passing_conclusions'], {'success'})
             require_code_review.assert_called_with(self.pr)
             self.pr['head']['sha'] = 'f' * 40
             with self.assertRaisesRegex(ValueError, 'PR head and production base'):
                 self.hotfix.validate(self.plan)
+
+    def test_hotfix_with_the_migration_gate_requires_every_backend_check_to_succeed(self):
+        ci_with_gate = b'jobs:\n  backend-postgres-tests:\n    needs: changes\n  postgres-migration-tests:\n    if: always()\n'
+        with (
+            patch.object(self.hotfix, 'tag_commit', return_value=self.base),
+            patch.object(self.hotfix, 'api', side_effect=self.api),
+            patch.object(self.hotfix, 'git', side_effect=self.git),
+            patch.object(self.hotfix, 'blob', return_value=ci_with_gate),
+            patch.object(self.hotfix, 'versions', return_value='1.2.3'),
+            patch.object(self.hotfix, 'validate_release_workflow', return_value=self.head),
+            patch.object(self.hotfix, 'require_checks') as required,
+            patch.object(self.hotfix, 'require_code_review'),
+        ):
+            self.hotfix.validate(self.plan)
+            contexts = [rule['context'] for rule in required.call_args.args[1]]
+            # The aggregate gate reports skipped for an irrelevant change, so a hotfix also needs the
+            # underlying jobs, which only the success conclusion satisfies.
+            for check in ('postgres-migration-tests', 'backend-postgres-migration-tests (15)',
+                          'backend-postgres-migration-tests (16)', 'backend-postgres-tests (15)',
+                          'backend-postgres-tests (16)', 'backend-compatibility-tests (3.12)',
+                          'backend-compatibility-tests (3.14)', 'backend-tests'):
+                self.assertIn(check, contexts)
+            self.assertEqual(required.call_args.kwargs['passing_conclusions'], {'success'})
+
+    def test_a_skipped_check_is_not_hotfix_evidence(self):
+        check = {'id': 1, 'name': 'backend-postgres-migration-tests (16)', 'status': 'completed',
+                 'conclusion': 'skipped', 'app': {'id': 15368}}
+        rules = [{'context': check['name'], 'app_id': 15368}]
+        pr = {'head': {'sha': self.head}}
+        with patch.object(release, 'run', return_value=json.dumps(check)):
+            release.require_checks(pr, rules)
+            with self.assertRaisesRegex(ValueError, 'has not passed'):
+                release.require_checks(pr, rules, passing_conclusions=frozenset({'success'}))
 
     def test_code_review_requires_exact_successful_claude_job_and_clean_summary(self):
         pull = {'number': 99, 'head': {'sha': self.head}, 'base': {'sha': self.base}}
