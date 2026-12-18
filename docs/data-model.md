@@ -100,10 +100,10 @@ erDiagram
   `McpOAuthGrant.auto_add_new_projects` adds projects the user creates later
   with `read`. Grants and access tokens no longer store a project or scope; a
   tool call binds the token to the project it names. Migrations
-  `0210_mcp_oauth_grant_projects` (new table and flag),
-  `0211_backfill_mcp_oauth_grant_projects` (each existing grant keeps its
+  `0211_mcp_oauth_grant_projects` (new table and flag),
+  `0212_backfill_mcp_oauth_grant_projects` (each existing grant keeps its
   project and scope, automatic option off) and
-  `0212_remove_mcp_oauth_single_project` (drops the old columns). See
+  `0213_remove_mcp_oauth_single_project` (drops the old columns). See
   [mcp.md](./mcp.md#several-projects-per-connection-2752).
 - Every API request that touches project-scoped data must send an
   `X-Project-Id` header (token-authenticated requests are the exception —

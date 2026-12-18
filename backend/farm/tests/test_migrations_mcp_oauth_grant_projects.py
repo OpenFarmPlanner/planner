@@ -10,8 +10,8 @@ from rest_framework.test import APIClient
 from farm.models import hash_mcp_token
 from farm.tests.migration_base import MigrationTestBase
 
-FROM: list[tuple[str, str]] = [('farm', '0210_mcp_oauth_grant_projects')]
-TO: list[tuple[str, str]] = [('farm', '0211_backfill_mcp_oauth_grant_projects')]
+FROM: list[tuple[str, str]] = [('farm', '0211_mcp_oauth_grant_projects')]
+TO: list[tuple[str, str]] = [('farm', '0212_backfill_mcp_oauth_grant_projects')]
 RESOURCE = 'http://testserver/api/mcp'
 RAW_ACCESS = 'ofp_mcp_at_' + 'a' * 43
 RAW_REFRESH = 'ofp_mcp_rt_' + 'b' * 43
@@ -151,7 +151,7 @@ class TestMigratedConnectionsKeepWorking(MigrationTestBase):
 @pytest.mark.django_db(transaction=True)
 class TestBackfillMcpOAuthGrantProjectsReverse(MigrationTestBase):
     migrate_from: ClassVar = FROM
-    migrate_to: ClassVar = [('farm', '0212_remove_mcp_oauth_single_project')]
+    migrate_to: ClassVar = [('farm', '0213_remove_mcp_oauth_single_project')]
 
     @classmethod
     def seed_before_migration(cls, apps: Apps) -> None:

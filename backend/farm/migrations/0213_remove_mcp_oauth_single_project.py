@@ -4,12 +4,12 @@ from django.db import migrations
 class Migration(migrations.Migration):
     """Drop the single project and scope of grants and access tokens (#2752).
 
-    0211 copied them into ``McpOAuthGrantProject``; an access token now reads its
+    0212 copied them into ``McpOAuthGrantProject``; an access token now reads its
     project and scope from its grant on every tool call.
     """
 
     dependencies = [
-        ('farm', '0211_backfill_mcp_oauth_grant_projects'),
+        ('farm', '0212_backfill_mcp_oauth_grant_projects'),
     ]
 
     operations = [

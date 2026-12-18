@@ -43,7 +43,7 @@ def restore_single_project(apps, schema_editor) -> None:
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('farm', '0210_mcp_oauth_grant_projects'),
+        ('farm', '0211_mcp_oauth_grant_projects'),
     ]
 
     operations = [
