@@ -45,7 +45,8 @@ export default function McpOAuthAuthorizePage() {
         }
         const data = res.data;
         setContext(data);
-        setScope(data.requested_scope);
+        // Least privilege: start with read access; the user can choose more.
+        setScope('read');
         if (data.projects.length > 0) {
           setProjectId(String(data.projects[0].id));
         }
@@ -104,8 +105,11 @@ export default function McpOAuthAuthorizePage() {
               <Typography variant="body2" color="text.secondary">
                 {t('mcpOAuth.authorize.subtitle', {
                   clientName: context.client_name,
-                  host: context.redirect_host,
+                  host: context.client_id_host || context.redirect_host,
                 })}
+                {context.client_id_host && context.client_id_host !== context.redirect_host
+                  ? ` ${t('mcpOAuth.authorize.redirectNotice', { host: context.redirect_host })}`
+                  : null}
               </Typography>
             ) : null}
           </Box>

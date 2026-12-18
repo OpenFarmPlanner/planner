@@ -78,10 +78,4 @@ Under **Account settings → Privacy & data export**, **Download my data** downl
 
 OpenFarmPlanner has a documented API. Create your own access key for scripts, automation and AI agents under **Account settings → API access**.
 
-### Connect external AI clients via MCP
-
-You can connect compatible external AI clients (such as ChatGPT, Claude or other MCP clients) to a single project through the remote MCP endpoint (`/api/mcp`). Sign-in uses OAuth 2.1 with explicit consent for one project and permission scope (**Read**, **Read and write** or **Read, write and delete**); compatible clients can also authenticate with a project API token.
-
-Data from the selected project is transferred to the connected external AI client within the granted scope. The email addresses of other project members are not part of it: members appear by name only. You can end any MCP connection or API token immediately under **Account settings → API access** using **Revoke**.
-
-With **Read and write**, a connected client can create planned planting plans in existing seasons, up to 50 at a time. Before that it sees the same checks you see while planning: suitable beds with free area, crop rotation and timing windows. If a bed is too full, nothing is created; rotation or timing hints do not block. On planned planting plans it can change the bed, planting date, planned harvest dates, cultivation type, area and notes, as long as the plan has not changed since it was read; the bed area is always checked. Plans with recorded work, individual plants or a drawn area stay yours to change. A client does not create seasons, actual dates or history, and does not delete planting plans. Each call appears in the **Version history** as one entry with your name and the connection (for example “By Martin via Claude”), and you can undo it there in one step.
+How to connect AI assistants such as Claude or ChatGPT to a project via MCP is described in [Connect AI assistants](manual:ai-assistants).

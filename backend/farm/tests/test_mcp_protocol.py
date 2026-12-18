@@ -1062,7 +1062,7 @@ class McpPlantingPlanTests(McpProtocolTestBase):
             'area_usage_sqm', 'notes',
         })
         self.assertIn('expected_updated_at', update['description'])
-        self.assertFalse(update['annotations']['destructiveHint'])
+        self.assertTrue(update['annotations']['destructiveHint'])
         self.assertFalse(update['annotations']['readOnlyHint'])
 
 

@@ -78,10 +78,4 @@ Onder **Accountinstellingen → Privacy en gegevensexport** downloadt **Mijn geg
 
 OpenFarmPlanner heeft een gedocumenteerde API. Maak onder **Accountinstellingen → API-toegang** je eigen toegangssleutel voor scripts, automatisering en AI-agents.
 
-### Externe AI-clients verbinden via MCP
-
-Je kunt compatibele externe AI-clients (zoals ChatGPT, Claude of andere MCP-clients) via het remote MCP-eindpunt (`/api/mcp`) met één project verbinden. Aanmelden gebeurt met OAuth 2.1 en expliciete toestemming voor één project en rechtenniveau (**Lezen**, **Lezen en schrijven** of **Lezen, schrijven en verwijderen**); compatibele clients kunnen ook een project-API-token gebruiken.
-
-Gegevens uit het gekozen project worden binnen de verleende rechten doorgestuurd naar de verbonden externe AI-client. De e-mailadressen van andere projectleden horen daar niet bij: leden verschijnen alleen met hun naam. Je kunt elke MCP-verbinding of elk API-token direct intrekken onder **Accountinstellingen → API-toegang** via **Intrekken**.
-
-Met **Lezen en schrijven** kan een verbonden client geplande teelten in bestaande seizoenen aanmaken, maximaal 50 tegelijk. Daarvoor ziet hij dezelfde controles als jij bij het plannen: geschikte bedden met vrije oppervlakte, vruchtwisseling en perioden. Is een bed te vol, dan wordt niets aangemaakt; hints over vruchtwisseling of perioden blokkeren niet. Bij geplande teelten kan hij bed, plantdatum, geplande oogstdata, teeltwijze, oppervlakte en notities wijzigen, zolang de teelt sinds het lezen niet is veranderd; de bedoppervlakte wordt altijd gecontroleerd. Teelten met geregistreerd werk, losse planten of een getekende oppervlakte wijzig je zelf. Een client maakt geen seizoenen, werkelijke data of geschiedenis aan en verwijdert geen teelten. Elke aanroep verschijnt in de **Versiegeschiedenis** als één item met je naam en de verbinding (bijvoorbeeld ‘Door Martin via Claude’) en is daar in één stap ongedaan te maken.
+Hoe je AI-assistenten zoals Claude of ChatGPT via MCP met een project verbindt, staat in [AI-assistenten verbinden](manual:ai-assistants).

@@ -78,10 +78,4 @@ In **Impostazioni account → Privacy ed esportazione dati**, **Scarica i miei d
 
 OpenFarmPlanner ha un’API documentata. Crea la tua chiave di accesso per script, automazioni e agenti di IA in **Impostazioni account → Accesso API**.
 
-### Collegare client IA esterni tramite MCP
-
-Puoi collegare client IA esterni compatibili (come ChatGPT, Claude o altri client MCP) a un singolo progetto tramite l’endpoint MCP remoto (`/api/mcp`). L’accesso usa OAuth 2.1 con consenso esplicito per un progetto e livello di permessi (**Lettura**, **Lettura e scrittura** o **Lettura, scrittura ed eliminazione**); i client compatibili possono anche usare un token API di progetto.
-
-I dati del progetto selezionato vengono trasferiti al client IA esterno nei limiti dei permessi concessi. Gli indirizzi e-mail degli altri membri del progetto non ne fanno parte: i membri compaiono solo con il loro nome. Puoi revocare subito qualsiasi connessione MCP o token API in **Impostazioni account → Accesso API** con **Revoca**.
-
-Con **Lettura e scrittura**, un client collegato può creare serie pianificate in stagioni esistenti, al massimo 50 alla volta. Prima vede gli stessi controlli che vedi tu durante la pianificazione: aiuole adatte con superficie libera, rotazione colturale e periodi. Se un’aiuola è troppo piena, non viene creato nulla; gli avvisi su rotazione o periodi non bloccano. Nelle serie pianificate può modificare aiuola, data di trapianto, date di raccolta previste, tipo di coltivazione, superficie e note, purché la serie non sia cambiata da quando l’ha letta; la superficie dell’aiuola viene sempre controllata. Le serie con lavori registrati, piante singole o una superficie disegnata le modifichi tu. Un client non crea stagioni, date effettive o cronologia e non elimina serie. Ogni chiamata compare nella **Cronologia delle versioni** come un’unica voce con il tuo nome e la connessione (ad esempio «Di Martin tramite Claude») e lì puoi annullarla in un solo passaggio.
+Come collegare assistenti IA come Claude o ChatGPT a un progetto tramite MCP è spiegato in [Collegare assistenti IA](manual:ai-assistants).

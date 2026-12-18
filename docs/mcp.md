@@ -13,6 +13,7 @@ user's project-bound permissions.
 
 - [Endpoint and transport](#endpoint-and-transport)
 - [Authentication (OAuth 2.1 and API tokens)](#authentication-oauth-21-and-api-tokens)
+- [Client identification: metadata documents and registration (#2748)](#client-identification-metadata-documents-and-registration-2748)
 - [Client setup and verified compatibility](#client-setup-and-verified-compatibility)
 - [Supported tools and API parity](#supported-tools-and-api-parity)
 - [List responses (#2747)](#list-responses-2747)
@@ -27,8 +28,8 @@ user's project-bound permissions.
 | --- | --- |
 | `POST /api/mcp` or `POST /api/mcp/` | MCP Streamable HTTP JSON-RPC 2.0 endpoint (`initialize`, `notifications/initialized`, `ping`, `tools/list`, `tools/call`) |
 | `GET /api/mcp/.well-known/oauth-protected-resource` | RFC 9728 OAuth 2.0 Protected Resource Metadata (also advertised via `WWW-Authenticate` on HTTP 401) |
-| `GET /api/mcp/.well-known/oauth-authorization-server` | RFC 8414 OAuth 2.0 Authorization Server Metadata (also served at `/api/mcp/.well-known/openid-configuration`) |
-| `POST /api/mcp/oauth/register/` | RFC 7591 dynamic client registration for public PKCE clients |
+| `GET /api/mcp/.well-known/oauth-authorization-server` | RFC 8414 OAuth 2.0 Authorization Server Metadata (also served at `/api/mcp/.well-known/openid-configuration`); advertises `client_id_metadata_document_supported: true` |
+| `POST /api/mcp/oauth/register/` | RFC 7591 dynamic client registration for public PKCE clients that do not identify themselves with a client ID metadata document |
 | `GET /api/mcp/oauth/authorize/` | OAuth 2.1 authorization entry point (redirects validated requests to `/app/mcp/authorize`) |
 | `POST /api/mcp/oauth/token/` | OAuth 2.1 token exchange (`authorization_code` with PKCE `S256` and rotating `refresh_token`) |
 | `POST /api/mcp/oauth/revoke/` | RFC 7009 token revocation |
@@ -56,15 +57,21 @@ return `413`.
 ### 1. OAuth 2.1 with PKCE (recommended for interactive external clients)
 
 1. The MCP client calls `/api/mcp`, receives `401` with the RFC 9728 `WWW-Authenticate`
-   metadata pointer, discovers authorization endpoints, and optionally registers as a
-   public PKCE client via `POST /api/mcp/oauth/register/`.
+   metadata pointer and discovers the authorization endpoints. It identifies itself
+   either with the https URL of its client ID metadata document as `client_id` (Claude,
+   Claude Code) or registers as a public PKCE client via `POST /api/mcp/oauth/register/`
+   ([client identification](#client-identification-metadata-documents-and-registration-2748)).
 2. The browser opens `/api/mcp/oauth/authorize/` with `response_type=code`,
-   `code_challenge_method=S256` (mandatory; `plain` is rejected), exact registered
-   `redirect_uri`, and optional RFC 8707 `resource`.
+   `code_challenge_method=S256` (mandatory; `plain` is rejected), a registered
+   `redirect_uri` (exact match; a loopback `http` redirect matches on any port), and
+   optional RFC 8707 `resource`.
 3. After signing in to OpenFarmPlanner (and accepting any pending legal consents), the
    user explicitly chooses **one active project** and a **permission scope** (`read`,
    `write`, or `delete`, capped to the requested scope) on `/app/mcp/authorize`, reviews
-   the external data-transfer notice, and approves or denies.
+   the external data-transfer notice, and approves or denies. The page starts with
+   `read` even when the client requests every scope (Claude requests all advertised
+   scopes); the user chooses more if needed. A decision without `granted_scope` grants
+   `read` (#2748).
 4. The client exchanges the single-use authorization code (60-second TTL) with its PKCE
    `code_verifier` for a short-lived access token (`ofp_mcp_at_…`, 1-hour TTL) and a
    rotating refresh token (`ofp_mcp_rt_…`, 30-day TTL).
@@ -72,6 +79,68 @@ return `413`.
 OAuth 2.1 tokens are strictly audience-bound to `/api/mcp` and rejected on direct REST
 endpoints. OAuth grants **never** enable `library_direct_edit` or
 `library_moderation_read`.
+
+### Client identification: metadata documents and registration (#2748)
+
+Claude and Claude Code identify themselves with a **client ID metadata document**
+(CIMD, draft-ietf-oauth-client-id-metadata-document, MCP authorization 2025-11-25):
+their `client_id` is an https URL (`https://claude.ai/oauth/mcp-oauth-client-metadata`,
+`https://claude.ai/oauth/claude-code-client-metadata`) that serves their name and
+redirect URIs. Claude selects CIMD because the authorization server metadata
+advertises `client_id_metadata_document_supported: true` and the auth method `none`.
+Without it, Claude would register a new client on every fresh connection from
+Anthropic's shared address range, and every Claude user would share the per-IP
+registration limit. Dynamic registration stays available for every other client.
+
+`farm/mcp/client_metadata.py` resolves such a `client_id` when the authorize endpoint,
+the consent context or the consent decision validates a request:
+
+- **URL:** `https` on the default port, ASCII only (an internationalized host name is
+  given in its `xn--` form), a DNS name with a dot (no IP literal, no `localhost`), a
+  path other than `/`, no `.`/`..` segments, no user info or fragment, at most 512
+  characters.
+- **Fetch, guarded against SSRF:** every address the name resolves to must be public
+  (`ipaddress.is_global`, no multicast). IPv6 forms that carry an IPv4 address
+  (IPv4-mapped, NAT64 `64:ff9b::/96`, SIIT, IPv4-compatible) are judged by that IPv4
+  address; 6to4, Teredo and local-use NAT64 are refused. An unknown name and a
+  non-public one get the same error; the detail is only logged. The connection is
+  pinned to the checked address while TLS verifies the certificate against the original
+  host name, so a second DNS answer cannot redirect it. No redirects are followed and no
+  environment proxy is used. The request asks for `Accept-Encoding: identity`; the answer
+  must be `200` `application/json` without any other `Content-Encoding`, at most 5 KiB as
+  sent (the body is never decompressed).
+- **Time and concurrency:** one wall-clock deadline of 5 s covers DNS, connect, the TLS
+  handshake, the headers and the whole body. A per-fetch watchdog timer shuts the socket
+  down when the deadline passes, whatever phase is running, so a host that sends a byte
+  at a time cannot stretch any of them. DNS runs in a small thread pool so a request can
+  give up on a hanging lookup. At most four fetches run at once per process; another
+  cache miss meanwhile gets `429 temporarily_unavailable`. Together these bound how many
+  workers slow hosts can hold, however many addresses an attacker uses.
+- **Document:** a JSON object whose `client_id` equals the URL exactly, without
+  `client_secret`, with `token_endpoint_auth_method` `none` (or absent), allowing
+  `authorization_code` and `code` when it lists grant or response types (others such as
+  Claude's `jwt-bearer` are ignored), and 1 to 10 `redirect_uris` that are either
+  loopback `http` URIs or share the origin of the `client_id` URL. A missing or overlong
+  `client_name` falls back to the host.
+- **Cache and budget:** a validated document is cached (Django cache) for its
+  `Cache-Control` `max-age`, bounded to 5 minutes to 24 hours (1 hour without one).
+  Fetches that miss the cache draw on `mcp_oauth_client_metadata` (30 per hour per IP of
+  the signing-in browser); a cached document is served regardless.
+- **Storage:** validation never writes (the authorize and context endpoints are `GET`).
+  The `McpOAuthClient` row, keyed by the URL, is created or refreshed only when a
+  signed-in user approves, so all users of one client share one row and grants
+  reference it as usual. Setting `is_active=False` on that row blocks the client
+  before any fetch.
+- **Consent page:** the document's name is self-asserted, so the page names the host of
+  the `client_id` URL (`client_id_host`), for example "Claude Code (claude.ai)", and adds
+  the loopback redirect host when it differs.
+
+**Loopback redirects (RFC 8252 section 7.3).** Claude Code listens on an ephemeral port
+and declares `http://localhost/callback` and `http://127.0.0.1/callback`. A loopback
+`http` redirect URI (`localhost`, `127.0.0.1`, `::1`) matches a registered one when only
+the port differs; host, path and query must be equal. This applies to dynamically
+registered clients too. The code exchange still compares the exact `redirect_uri` of
+the authorization request.
 
 ### 2. Project API tokens (`ofp_pat_…`)
 
@@ -88,9 +157,9 @@ The retired browser `agent-login` flow is not used and never exposed via MCP.
 
 | Client | Auth mode | Setup & notes |
 | --- | --- | --- |
-| **Claude (web / desktop custom remote MCP connector)** | OAuth 2.1 (PKCE + RFC 9728/8414/7591) | Add `https://<your-host>/api/mcp` as a remote MCP server. Claude discovers OAuth metadata, opens `/app/mcp/authorize` to select one project and scope, and connects over Streamable HTTP. Note: if a deployment does not forward root `/.well-known/oauth-*` to Django and a client version probes only root well-known paths, add proxy routing for `/.well-known/oauth-protected-resource` and `/.well-known/oauth-authorization-server`. |
+| **Claude (web / desktop custom remote MCP connector)** | OAuth 2.1 (PKCE + RFC 9728/8414, client ID metadata document) | Add `https://<your-host>/api/mcp` as a remote MCP server. Claude discovers OAuth metadata, identifies itself with its client ID metadata document instead of registering, opens `/app/mcp/authorize` to select one project and scope, and connects over Streamable HTTP. Note: if a deployment does not forward root `/.well-known/oauth-*` to Django and a client version probes only root well-known paths, add proxy routing for `/.well-known/oauth-protected-resource` and `/.well-known/oauth-authorization-server`. |
 | **ChatGPT (MCP connector / Developer Mode)** | OAuth 2.1 (PKCE + RFC 9728/8414/7591) | Add `https://<your-host>/api/mcp` as an MCP connector with OAuth authentication. Same RFC 9728/8414 discovery and root-proxy note as above. |
-| **Claude Code / generic Streamable HTTP MCP clients & SDKs** | OAuth 2.1 or `ProjectApiToken` Bearer header | Point the client at `https://<your-host>/api/mcp` with either OAuth 2.1 or `Authorization: Bearer $OFP_TOKEN`. Loopback redirect URIs (`http://127.0.0.1:<port>/…`, `http://localhost:<port>/…`) are permitted for local OAuth clients per RFC 8252. |
+| **Claude Code / generic Streamable HTTP MCP clients & SDKs** | OAuth 2.1 or `ProjectApiToken` Bearer header | Point the client at `https://<your-host>/api/mcp` with either OAuth 2.1 or `Authorization: Bearer $OFP_TOKEN` (`claude mcp add --transport http openfarmplanner https://<your-host>/api/mcp`). Claude Code uses its client ID metadata document; loopback redirect URIs (`http://127.0.0.1:<port>/…`, `http://localhost:<port>/…`) match on any port per RFC 8252. |
 
 Automated integration tests verify protocol interoperability against the Streamable HTTP
 JSON-RPC 2.0 contract (`farm/tests/test_mcp_protocol.py` and `farm/tests/test_mcp_oauth.py`).
@@ -155,10 +224,18 @@ idempotency, or moderation code.
   through MCP. Adding new external capabilities happens on the REST API first
   (`api_token_actions`), never as MCP-only business logic.
 
-Every tool declares MCP annotations (`readOnlyHint`, `destructiveHint`, `idempotentHint`,
-`openWorldHint`). Annotations are advisory hints for client confirmation UX, never a
-security boundary — actual authorization is enforced server-side by
-`ApiTokenAccessPermission` and the underlying DRF views on every `tools/call`.
+Every tool declares a `title` and the MCP annotations (`readOnlyHint`, `destructiveHint`,
+`idempotentHint`, `openWorldHint`). **Destructive hint rule (#2748):** every tool that is
+not read-only sets `destructiveHint: true`, because it changes, replaces, restores or
+removes existing data (for example `replace_crop`, `update_crop`, `undelete_crop`,
+`apply_crop_import`, `update_planting_plan`, `sync_crop_with_public_library`,
+`relink_public_crop_species`), unless it is listed in `MCP_ADDITIVE_WRITE_TOOLS`: a `POST`
+that only adds new records (`create_crop`, `preview_crop_import`, `import_public_crop`,
+`create_planting_plans`). `test_mcp_api_parity.py` enforces the rule for every tool, so a
+new write tool is destructive unless it is deliberately listed. Annotations are advisory
+hints for client confirmation UX, never a security boundary — actual authorization is
+enforced server-side by `ApiTokenAccessPermission` and the underlying DRF views on every
+`tools/call`.
 
 ## List responses (#2747)
 
@@ -254,14 +331,32 @@ a new field is needed to identify, filter or choose an entry.
   - Crop imports enforce the exact same 500-row batch ceiling and per-project concurrency
     slot shared with REST and spreadsheet imports.
   - OAuth registration, token exchange, and revocation endpoints carry dedicated IP
-    throttles (`mcp_oauth_register`, `mcp_oauth_token`, `mcp_oauth_revoke`).
+    throttles (`mcp_oauth_register`, `mcp_oauth_token`, `mcp_oauth_revoke`); fetches of
+    client ID metadata documents that miss the cache carry `mcp_oauth_client_metadata`.
+  - **Limits for shared address ranges (#2748).** Code exchanges and refreshes of every
+    Claude user arrive from Anthropic's shared egress range, so `mcp_oauth_token` allows
+    300 requests per minute per IP (was 60): a burst of 300 connections or refreshes in
+    one minute, about 18,000 per hour, behind one address. Abuse protection holds
+    because codes and tokens are 256-bit secrets compared as keyed digests (guessing is
+    infeasible), a failed request costs one indexed lookup, and replay revokes the
+    grant. `mcp_oauth_register` stays at 20 per hour per IP: Claude no longer registers
+    (it uses its metadata document), and each registration stores a client row, so a
+    higher limit would only let one address create more unused rows. The browser
+    endpoints (authorize, consent) are per user; their metadata fetches are per IP of
+    the browser. All three limits can be overridden with `THROTTLE_MCP_OAUTH_TOKEN`,
+    `THROTTLE_MCP_OAUTH_REGISTER` and `THROTTLE_MCP_OAUTH_CLIENT_METADATA`.
 
 ## Privacy, external data transfer, and revocation
 
 Connecting an external AI client sends data from the **selected project** (crops,
 growing areas, planting plans, tasks, suppliers, and non-secret metadata within the
 granted scope) to that external client and its AI provider under their terms and privacy
-policy.
+policy. The privacy policy names such connections under "Data sharing" and
+"Third-country transfers" (version 2026-12-18, #2748; information only, no renewed
+consent). Users find the connection guide in the manual chapter **Connect AI
+assistants** (`frontend/src/manual/content/<lang>/ai-assistants.md`), linked from
+**Account settings → API access**; it is public and serves as the documentation URL of a
+connector directory listing.
 
 - Only one project is shared per OAuth connection or API token.
 - **Members appear by name only.** The email address of a project member is never part of

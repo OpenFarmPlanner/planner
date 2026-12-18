@@ -78,10 +78,4 @@ Sous **Paramètres du compte → Confidentialité et export des données**, **T�
 
 OpenFarmPlanner dispose d’une API documentée. Créez votre propre clé d’accès pour les scripts, l’automatisation et les agents d’IA sous **Paramètres du compte → Accès à l’API**.
 
-### Connecter des clients d’IA externes via MCP
-
-Vous pouvez connecter des clients d’IA externes compatibles (tels que ChatGPT, Claude ou d’autres clients MCP) à un seul projet via le point de terminaison MCP distant (`/api/mcp`). La connexion utilise OAuth 2.1 avec consentement explicite pour un projet et un niveau d’autorisation (**Lecture**, **Lecture et écriture** ou **Lecture, écriture et suppression**) ; les clients compatibles peuvent aussi utiliser un jeton API de projet.
-
-Les données du projet sélectionné sont transmises au client d’IA externe dans la limite des droits accordés. Les adresses e-mail des autres membres du projet n’en font pas partie : les membres apparaissent uniquement avec leur nom. Vous pouvez mettre fin immédiatement à toute connexion MCP ou à tout jeton API sous **Paramètres du compte → Accès à l’API** avec **Révoquer**.
-
-Avec **Lecture et écriture**, un client connecté peut créer des séries planifiées dans des saisons existantes, 50 au maximum à la fois. Auparavant, il voit les mêmes contrôles que vous lors de la planification : planches adaptées avec surface libre, rotation des cultures et périodes. Si une planche est trop pleine, rien n’est créé ; les indications de rotation ou de période ne bloquent pas. Sur les séries planifiées, il peut modifier la planche, la date de plantation, les dates de récolte prévues, le mode de culture, la surface et les notes, si la série n’a pas changé depuis sa lecture ; la surface de la planche est toujours contrôlée. Les séries avec des travaux saisis, des plantes individuelles ou une surface dessinée restent à modifier par vous. Un client ne crée ni saisons, ni dates réelles, ni historique, et ne supprime pas de séries. Chaque appel apparaît dans l’**Historique des versions** comme une seule entrée avec votre nom et la connexion (par exemple « Par Martin via Claude ») et peut y être annulé en une étape.
+La connexion d’assistants d’IA comme Claude ou ChatGPT à un projet via MCP est décrite dans [Connecter des assistants d’IA](manual:ai-assistants).

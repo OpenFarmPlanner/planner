@@ -233,6 +233,7 @@
     "authorize": {
       "title": "Autorizar conexión MCP",
       "subtitle": "{{clientName}} ({{host}}) solicita acceso a un proyecto de OpenFarmPlanner mediante MCP.",
+      "redirectNotice": "Después, el inicio de sesión vuelve a {{host}} en este dispositivo.",
       "loading": "Comprobando solicitud de autorización…",
       "invalidRequest": "La solicitud de autorización OAuth no es válida o ha caducado.",
       "submitFailed": "No se pudo enviar tu decisión.",
@@ -245,7 +246,7 @@
     "connections": {
       "title": "Conexiones MCP (OAuth)",
       "description": "Conecta clientes de IA externos compatibles (como ChatGPT o Claude) a un único proyecto mediante OAuth 2.1. Los clientes compatibles también pueden usar los tokens de API de proyecto de arriba.",
-      "docsLink": "Abrir documentación de MCP",
+      "docsLink": "Guía en el manual",
       "endpointLabel": "URL del servidor MCP:",
       "loading": "Cargando conexiones MCP…",
       "loadFailed": "No se pudieron cargar las conexiones MCP.",
