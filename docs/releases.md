@@ -92,7 +92,7 @@ the reserved branch and generated plan under workflow ownership.
 Pushes to main keep the one version PR current but leave it open, so several
 application merges share one version PR. A version merge moves main like any
 other merge: with strict up-to-date checks every open application PR then needs
-an update and a new full release E2E, so merging it after each application PR
+an update and fresh checks, so merging it after each application PR
 doubled that cost (owner decision, 2026-12-09).
 
 To release the batch, for example before a staging deploy, start **Release**
@@ -209,6 +209,17 @@ For an older tag with a reviewed three-shard workflow, the Ops preflight require
 its original three jobs and three-checkout aggregate. Nightly runs diagnose
 regressions on main. Production evidence requires a successful manual dispatch on the release SHA.
 
+The full suite is no longer a condition for every merge: it runs on `main` on
+a schedule (skipped for a commit that already passed) and before the merge of
+the risky PRs in [testing and CI](testing-and-ci.md#risky-prs-that-still-need-a-full-release-e2e-before-merge).
+A failed scheduled run on `main` blocks new merges until fixed or reverted, and no
+release or tag is made from that state. Scheduled runs and their green results
+are never production evidence; only the manual dispatch on the exact release
+commit counts, and it starts the browser suite only. The gate job added to the
+workflow is part of the reviewed contract in ops: merge the matching
+`deploy/lib/release_tests_contract.json` revision on ops `main` before the next
+production deploy of a release that contains the changed workflow.
+
 ## Backports from a deployed release
 
 Use this path when a fix has already merged to main and production must stay
@@ -219,7 +230,10 @@ second hotfix before the next stable release, extend the currently deployed
 hotfix commit and keep all the backports listed in the plan.
 Open a review PR against a branch pointing at that stable release, and leave the
 PR open. Run CI, CodeQL, independent code and security review and the full release
-E2E workflow for its exact head. Release E2E and the configured live staging
+E2E workflow for its exact head (always, whatever the risky-PR list says). A base that
+predates the `Decide whether this run is needed` job must also carry the current
+`release-e2e.yml` and `scripts/ci/release_e2e_gate.py` as reviewed patch paths, because
+the publisher requires the workflow to equal the one on main. Release E2E and the configured live staging
 check remain production gates.
 
 For code-review evidence, use a completed Claude code-review job for the exact
