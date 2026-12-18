@@ -78,6 +78,61 @@ export function DateComparisonTooltipText({ dates, readOnlyReason }: {
   </Stack>;
 }
 
+const EXPECTED_HARVEST_KEYS = {
+  transplanting: 'actualDates.expectedHarvest.fromTransplanting',
+  sowing: 'actualDates.expectedHarvest.fromSowing',
+  harvestStart: 'actualDates.expectedHarvest.fromHarvestStart',
+} as const;
+
+/**
+ * Compact tooltip for a Planned-mode harvest cell without a recorded actual
+ * harvest date (#2770): heading plus at most two short statements, omitting
+ * empty Plan/Ist lines and naming the recorded basis of any expected date.
+ */
+export function PlannedHarvestTooltipText({
+  dates,
+  missingReason,
+  readOnlyReason,
+}: {
+  dates: PlantingPlanDateComparison;
+  missingReason?: string | null;
+  readOnlyReason?: string | null;
+}) {
+  const { t, i18n } = useTranslation('plantingPlans');
+  const locale = resolveSeasonDateLocale(i18n);
+  const formatDate = (value: string) => formatSeasonDate(value, locale);
+  const hasMultiplePlanned = (dates.plannedDates?.length ?? 0) > 1;
+  const expectedLine = dates.estimate
+    ? dates.estimateBasis
+      ? t(EXPECTED_HARVEST_KEYS[dates.estimateBasis.activity], {
+        date: formatDate(dates.estimate),
+        basisDate: formatDate(dates.estimateBasis.date),
+      })
+      : t('actualDates.expectedHarvest.withoutBasis', { date: formatDate(dates.estimate) })
+    : null;
+  const statements = [
+    hasMultiplePlanned
+      ? `${t('actualDates.modes.planned')} ${dates.plannedDates!.map(formatDate).join(' · ')}`
+      : null,
+    missingReason || null,
+    expectedLine,
+    readOnlyReason || null,
+  ].filter((line): line is string => Boolean(line));
+
+  if (statements.length === 0) return null;
+
+  return (
+    <Stack component="span" spacing={0.25}>
+      <Typography component="span" variant="inherit" sx={{ fontWeight: 600 }}>
+        {t(`actualDates.activities.${dates.activity}`)}
+      </Typography>
+      {statements.map((line, index) => (
+        <Typography key={index} component="span" variant="inherit">{line}</Typography>
+      ))}
+    </Stack>
+  );
+}
+
 export const RecordedPlanDateCell = memo(function RecordedPlanDateCell({ dates, hasFocus, readOnlyReason }: {
   dates: PlantingPlanDateComparison;
   hasFocus: boolean;

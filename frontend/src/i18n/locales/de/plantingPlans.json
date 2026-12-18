@@ -598,6 +598,12 @@
       "actual": "Ist",
       "expected": "Voraussichtlich"
     },
+    "expectedHarvest": {
+      "fromTransplanting": "Voraussichtlich {{date}}, berechnet ab Ist-Pflanztermin ({{basisDate}}).",
+      "fromSowing": "Voraussichtlich {{date}}, berechnet ab Ist-Aussaattermin ({{basisDate}}).",
+      "fromHarvestStart": "Voraussichtlich {{date}}, berechnet ab Ist-Erntebeginn ({{basisDate}}).",
+      "withoutBasis": "Voraussichtlich {{date}}."
+    },
     "activities": {
       "propagation": "Anzuchtbeginn",
       "sowing": "Aussaattermin",

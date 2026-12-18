@@ -613,6 +613,12 @@
       "actual": "Effettivo",
       "expected": "Stimato"
     },
+    "expectedHarvest": {
+      "fromTransplanting": "Stimata per il {{date}}, calcolata dalla data effettiva di trapianto ({{basisDate}}).",
+      "fromSowing": "Stimata per il {{date}}, calcolata dalla data effettiva di semina ({{basisDate}}).",
+      "fromHarvestStart": "Stimata per il {{date}}, calcolata dall’inizio effettivo della raccolta ({{basisDate}}).",
+      "withoutBasis": "Stimata per il {{date}}."
+    },
     "activities": {
       "propagation": "Avvio in vivaio",
       "sowing": "Data di semina",

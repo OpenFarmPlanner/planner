@@ -253,12 +253,28 @@ their difference when available, but only when it tells more than the cell:
 a recorded date that differs from the plan, an expected harvest, or a locked
 cell's reason. A plan without a recorded date, or equal dates, get no tooltip;
 a comparison that is neither bold nor locked carries the dotted hint
-underline (#2373). Which field a mode edits is explained by the date-mode menu
+underline (#2373). In Planned mode, harvest cells without a recorded actual
+harvest date use `PlannedHarvestTooltipText` (#2770): the heading stays, empty
+Plan/Actual lines are omitted, and at most two short statements appear below
+it — the missing-date reason (missing planned planting date or missing crop
+duration) when no planned harvest date exists, the expected harvest date with
+its single recorded basis (actual planting date, actual sowing date for direct
+sowing, or actual harvest start for an expected harvest end matching backend
+`_with_recorded_harvest`; or only the expected date when no single recorded
+date explains it), and the calculated-date reason only when a planned harvest
+date exists. Perennial plans with several planned harvest periods keep their
+full planned-date list in the tooltip, and harvest cells with a recorded actual
+harvest date keep their comparison and #2659 hint while omitting the
+calculated-date reason when no planned harvest date exists. Harvest cells stay
+read-only in Planned mode (grey background, `aria-readonly="true"`, focus and
+touch tooltip) even when no calculated-date reason applies. Which field a mode
+edits is explained by the date-mode menu
 and page help, not per cell. Touch users
 can press and hold a comparison cell for the preview and use the rest of the row
 to open its actions. Each date cell reflects whether the active mode can edit
 that field. Locked cells have a grey background, the gridcell’s `aria-readonly`
-attribute and an explanation. Arrow keys can reach them. Tab and Shift+Tab
+attribute and an explanation (or `true` from `getCellReadOnlyReason` when
+locked without a separate `aria-description`). Arrow keys can reach them. Tab and Shift+Tab
 during editing skip them. An unsaved new row uses the planned date controls
 until the plan exists.
 Phone cards keep a labelled planned date. Open the plan from the card to record

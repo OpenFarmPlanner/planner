@@ -613,6 +613,12 @@
       "actual": "Réalisé",
       "expected": "Estimé"
     },
+    "expectedHarvest": {
+      "fromTransplanting": "Estimée au {{date}}, calculée à partir de la date réelle de plantation ({{basisDate}}).",
+      "fromSowing": "Estimée au {{date}}, calculée à partir de la date réelle de semis ({{basisDate}}).",
+      "fromHarvestStart": "Estimée au {{date}}, calculée à partir de la date réelle de début de récolte ({{basisDate}}).",
+      "withoutBasis": "Estimée au {{date}}."
+    },
     "activities": {
       "propagation": "Début des semis en pépinière",
       "sowing": "Date de semis",

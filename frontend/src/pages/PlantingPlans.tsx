@@ -164,7 +164,7 @@ import { PlantingPlanMobileSearchBar } from "../components/planting-plans/search
 import { PlantingPlanMobileListHeader } from "../components/planting-plans/search/PlantingPlanMobileListHeader";
 import { PlantingPlanFilterSheet } from "../components/planting-plans/search/PlantingPlanFilterSheet";
 import { PlantingPlanSearchEmptyState } from "../components/planting-plans/search/PlantingPlanSearchEmptyState";
-import { getEffectiveCropValue, resolveSpacingEditCropId } from "../crops/varietyValueSource";
+import { resolveSpacingEditCropId } from "../crops/varietyValueSource";
 import {
   getExplicitPropagationStart,
   getPlanSowingSchedule,
@@ -210,11 +210,11 @@ import { getPlantingPattern, PLANTING_PATTERN_LABELS, type PlantingPattern } fro
 import { useIndividualPlanGeneration } from '../planting-plans/useIndividualPlanGeneration';
 import { IndividualPlanGenerationRequest } from '../planting-plans/IndividualPlanGenerationRequest';
 import {
-  ACTUAL_DATE_FIELDS, displayedPlanDate, displayedPlanDates, getPlanColumnDates, PLANTING_PLAN_DATE_COLUMNS,
+  ACTUAL_DATE_FIELDS, displayedPlanDate, displayedPlanDates, getMissingPlannedHarvestReason, getPlanColumnDates, PLANTING_PLAN_DATE_COLUMNS,
   actualFieldStartPayload, isRecordablePlannedStart, plantingDateActivity, getPlanDateReadOnlyReason, hasInformativeDateComparison, hasOnlyActualDate, showsActualOnlyHint, planDateDeviation, type PlantingPlanDateColumn, type PlantingPlanDateComparison,
 } from "../planting-plans/plantingPlanActualDates";
 import { usePlantingPlanDateMode } from "../planting-plans/usePlantingPlanDateMode";
-import { ActualOnlyPlanDateCell, ActualPlanDateCell, DateComparisonTooltipText, PlantingPlanDateModeSelect, RecordedPlanDateCell, type ActualPlanDateDrafts } from "../planting-plans/PlantingPlanDateCells";
+import { ActualOnlyPlanDateCell, ActualPlanDateCell, DateComparisonTooltipText, PlannedHarvestTooltipText, PlantingPlanDateModeSelect, RecordedPlanDateCell, type ActualPlanDateDrafts } from "../planting-plans/PlantingPlanDateCells";
 import { ReadOnlyRotationWarning, RotationStatusIcon } from "../components/planting-plans/rotation/RotationStatusIcon";
 import { CompanionWarningIcon } from "../components/planting-plans/rotation/CompanionCheckAlert";
 import { SiteSuitabilityHints } from "../components/planting-plans/rotation/SiteSuitabilityHints";
@@ -1071,16 +1071,30 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     });
   }, [activeSeasonId, applySavedActualDates, plantingPlanGridAPI, reloadPlans]);
 
-  const getDateReadOnlyReason = useCallback((row: PlantingPlanRow, field: string) => {
-    if (!PLANTING_PLAN_DATE_COLUMNS.includes(field as PlantingPlanDateColumn)) return undefined;
+  const getMissingHarvestTooltipText = useCallback((row: PlantingPlanRow, field: 'harvest_date' | 'harvest_end_date') => {
     const crop = cropById.get(row.crop ?? undefined);
-    const reason = getPlanDateReadOnlyReason(row, field as PlantingPlanDateColumn, displayDateMode, Boolean(activeSeasonId), crop);
+    const key = getMissingPlannedHarvestReason(row, field, crop);
+    return t(`plantingPlans:tooltips.${key}`);
+  }, [cropById, t]);
+
+  const getDateReadOnlyReason = useCallback((row: PlantingPlanRow, field: string): string | boolean | null | undefined => {
+    if (!PLANTING_PLAN_DATE_COLUMNS.includes(field as PlantingPlanDateColumn)) return undefined;
+    const dateField = field as PlantingPlanDateColumn;
+    const crop = cropById.get(row.crop ?? undefined);
+    const reason = getPlanDateReadOnlyReason(row, dateField, displayDateMode, Boolean(activeSeasonId), crop);
     if (reason === null) return null;
+    if (reason === 'noPlannedHarvest') {
+      const dates = getColumnDates(row, dateField);
+      // Keep the cell read-only (grey background, focusable) without claiming a planned
+      // harvest date is calculated (#2770).
+      if (dates.actual || dates.plannedDates) return true;
+      return getMissingHarvestTooltipText(row, dateField as 'harvest_date' | 'harvest_end_date');
+    }
     if (reason === 'noOwnPropagation' || reason === 'missingPropagationDuration') {
       return t(`plantingPlans:tooltips.${reason}`);
     }
     return t(`plantingPlans:actualDates.readOnlyReasons.${reason}`);
-  }, [activeSeasonId, cropById, displayDateMode, t]);
+  }, [activeSeasonId, cropById, displayDateMode, getColumnDates, getMissingHarvestTooltipText, t]);
   const isActualDateEditor = useCallback((row: PlantingPlanRow, field: string) =>
     displayDateMode !== 'planned' && getDateReadOnlyReason(row, field) === null,
   [displayDateMode, getDateReadOnlyReason]);
@@ -1094,18 +1108,22 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       ? params.api.getRowWithUpdatedValues(params.id, field) as PlantingPlanRow : params.row;
     const row = getCurrentRow();
     const dates = getColumnDates(row, field);
+    const crop = cropById.get(row.crop ?? undefined);
+    const reasonCode = getPlanDateReadOnlyReason(row, field, displayDateMode, Boolean(activeSeasonId), crop);
     const readOnlyReason = getDateReadOnlyReason(row, field);
+    const tooltipReadOnlyReason = reasonCode === 'noPlannedHarvest' || typeof readOnlyReason !== 'string'
+      ? null : readOnlyReason;
     const editable = isActualDateEditor(row, field);
     const showsActual = displayDateMode === 'actual' || (displayDateMode === 'combined' && Boolean(dates.actual));
     // Only facts the shown date does not already tell get a tooltip (#2373);
     // a locked cell keeps its reason, marked by its grey background.
     const informative = !showsActual && hasInformativeDateComparison(dates, 'planned');
-    const comparison = informative || readOnlyReason
-      ? <DateComparisonTooltipText dates={dates} readOnlyReason={readOnlyReason} /> : null;
+    const comparison = informative || tooltipReadOnlyReason
+      ? <DateComparisonTooltipText dates={dates} readOnlyReason={tooltipReadOnlyReason} /> : null;
     const cell = showsActual
-      ? <RecordedPlanDateCell dates={dates} hasFocus={params.hasFocus} readOnlyReason={readOnlyReason} />
-      : displayDateMode === 'planned' && showsActualOnlyHint(dates, getPlanDateReadOnlyReason(row, field, 'planned', Boolean(activeSeasonId), cropById.get(row.crop ?? undefined)))
-        ? <ActualOnlyPlanDateCell dates={dates} hasFocus={params.hasFocus} readOnlyReason={readOnlyReason} />
+      ? <RecordedPlanDateCell dates={dates} hasFocus={params.hasFocus} readOnlyReason={tooltipReadOnlyReason} />
+      : displayDateMode === 'planned' && showsActualOnlyHint(dates, reasonCode)
+        ? <ActualOnlyPlanDateCell dates={dates} hasFocus={params.hasFocus} readOnlyReason={tooltipReadOnlyReason} />
         : renderPlanned(comparison, row, informative && !readOnlyReason);
     return editable ? <ActualPlanDateCell key={actualDateDraftState.key}
       params={params} drafts={actualDateDraftState.drafts}
@@ -1136,54 +1154,52 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
 
   const renderCalculatedHarvestDateCell = useCallback((
     params: GridRenderCellParams<PlantingPlanRow, Date | null>,
-  ) => renderDateCell(params, (comparison, _row, markComparison) => {
-    const row = params.row as PlantingPlanRow;
-    const dates = getColumnDates(row, params.field as PlantingPlanDateColumn);
+  ) => renderDateCell(params, (comparison, row, markComparison) => {
+    const field = params.field as 'harvest_date' | 'harvest_end_date';
+    const dates = getColumnDates(row, field);
+    const compactPlannedTooltip = displayDateMode === 'planned' && !dates.actual;
+    const hasPlannedHarvest = Boolean(dates.planned) || (dates.plannedDates?.length ?? 0) > 0;
+    const calculatedReason = hasPlannedHarvest ? t('plantingPlans:actualDates.readOnlyReasons.calculated') : null;
+
     if (dates.plannedDates) {
       const labels = dates.plannedDates.map(formatDateForDisplay);
       const hidesDates = labels.length > 1;
       const text = <SearchHighlightedText text={labels[0] ?? '—'} />;
-      return comparison || hidesDates
-        ? <FullCellTooltip describeChild touchPreview={Boolean(comparison)} title={comparison ?? labels.join(' · ')} cellHasFocus={params.hasFocus}>
+      const tooltip = compactPlannedTooltip
+        ? (hasPlannedHarvest ? <PlannedHarvestTooltipText dates={dates} readOnlyReason={calculatedReason} /> : null)
+        : (comparison ?? (hidesDates ? labels.join(' · ') : null));
+      return tooltip
+        ? <FullCellTooltip describeChild touchPreview={compactPlannedTooltip || Boolean(comparison)} title={tooltip} cellHasFocus={params.hasFocus}>
           <CellHint marked={markComparison || hidesDates}>{text}</CellHint>
         </FullCellTooltip>
         : <span>{text}</span>;
     }
     // Combined mode shows the harvest expected from a recorded start (#2371).
-    const plannedValue = params.field === "harvest_end_date" ? row.harvest_end_date : row.harvest_date;
+    const plannedValue = field === "harvest_end_date" ? row.harvest_end_date : row.harvest_date;
     const value = (displayDateMode === 'combined' ? dates.estimate : null) ?? plannedValue;
-    const crop = crops.find((item) => item.id === row.crop);
-    // Effective values: a Sorte that inherits its timing from the general
-    // Kultur has complete timing, so it must not be reported as missing.
-    const hasGrowthDuration = typeof getEffectiveCropValue(crop, "growth_duration_days") === "number";
-    const hasHarvestDuration = typeof getEffectiveCropValue(crop, "harvest_duration_days") === "number";
-    let missingDurationTooltip = t("plantingPlans:tooltips.missingGrowthDuration");
-    // A history row has only actual dates: nothing to calculate a harvest from (#2698).
-    if (!row.planting_date) {
-      missingDurationTooltip = t("plantingPlans:tooltips.noPlannedPlantingDate");
-    } else if (params.field === "harvest_end_date") {
-      if (!hasGrowthDuration && !hasHarvestDuration) {
-        missingDurationTooltip = t("plantingPlans:tooltips.missingGrowthAndHarvestDuration");
-      } else if (!hasHarvestDuration) {
-        missingDurationTooltip = t("plantingPlans:tooltips.missingHarvestDuration");
-      }
-    }
 
     if (!value) {
+      const missingDurationTooltip = getMissingHarvestTooltipText(row, field);
+      const tooltip = compactPlannedTooltip
+        ? <PlannedHarvestTooltipText dates={dates} missingReason={missingDurationTooltip} />
+        : <>{comparison}{missingDurationTooltip}</>;
       return (
-        <FullCellTooltip describeChild touchPreview={Boolean(comparison)} title={<>{comparison}{missingDurationTooltip}</>} cellHasFocus={params.hasFocus}>
+        <FullCellTooltip describeChild touchPreview={compactPlannedTooltip || Boolean(comparison)} title={tooltip} cellHasFocus={params.hasFocus}>
           <CellHint marked>—</CellHint>
         </FullCellTooltip>
       );
     }
 
-    const overlaps = params.field === "harvest_end_date" ? getRowHarvestOverlaps(row) : null;
+    const overlaps = field === "harvest_end_date" ? getRowHarvestOverlaps(row) : null;
+    const tooltipContent = compactPlannedTooltip
+      ? <PlannedHarvestTooltipText dates={dates} readOnlyReason={calculatedReason} />
+      : comparison;
     return (
-      <HarvestOverlapDateCell overlaps={overlaps} cellHasFocus={params.hasFocus} tooltipContent={comparison} markTooltipContent={markComparison}>
+      <HarvestOverlapDateCell overlaps={overlaps} cellHasFocus={params.hasFocus} tooltipContent={tooltipContent} markTooltipContent={markComparison}>
         <SearchHighlightedText text={formatDateForDisplay(value)} />
       </HarvestOverlapDateCell>
     );
-  }), [crops, displayDateMode, formatDateForDisplay, getColumnDates, getRowHarvestOverlaps, renderDateCell, t]);
+  }), [displayDateMode, formatDateForDisplay, getColumnDates, getMissingHarvestTooltipText, getRowHarvestOverlaps, renderDateCell, t]);
 
   // Read as primitive booleans, not the `columnVisibilityModel` object
   // itself, in the columns useMemo's dependency array below: the model's
