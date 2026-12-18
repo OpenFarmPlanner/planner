@@ -141,7 +141,8 @@ their entries).
 Use the [protected backport workflow](../../../docs/releases.md#backports-from-a-deployed-release).
 Identify the deployed stable base from the production marker, backport the
 approved changes and regression tests, then run CI, CodeQL, independent reviews
-and the full release E2E on the exact candidate. Check the merge tree with
+and the full release E2E on the exact candidate (always for a hotfix, unlike
+ordinary PRs, which need it only when risky). Check the merge tree with
 current main and rehearse migrations if either environment has a newer schema.
 The release owner publishes `vX.Y.Z-hotfix.N` from a reviewed plan on main.
 
@@ -176,6 +177,12 @@ Have the user test the change on `staging.openfarmplanner.org`.
 Only the same commit that passed staging. Production requires an exact tag, a
 clean checkout, a successful staging deploy marker for that commit, and waits
 until no app tabs are open (`./deploy/open_tabs.sh --env production`).
+It also requires a passing manual dispatch of the full release E2E on that exact
+commit (`make release-e2e`; see `docs/releases.md`). The full suite no longer
+runs before every merge, so scheduled runs are only a diagnosis: never release
+from a `main` whose latest scheduled full run failed, and never count a
+scheduled run as production evidence. A release containing a changed
+`release-e2e.yml` also needs the matching ops contract revision on ops `main`.
 
 ```bash
 ./deploy/deploy_all.sh --env production --dry-run

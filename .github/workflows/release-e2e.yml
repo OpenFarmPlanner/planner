@@ -2,15 +2,45 @@ name: Full release E2E
 
 on:
   workflow_dispatch:
+  # Three slots a day on main (UTC, GitHub may start them late). A scheduled run
+  # is skipped when main's head already has a successful full run; see the
+  # "Decide whether this run is needed" job and docs/testing-and-ci.md.
   schedule:
     - cron: '17 2 * * *'
+    - cron: '47 9 * * *'
+    - cron: '47 16 * * *'
 
 permissions:
   contents: read
 
 jobs:
+  plan:
+    name: Decide whether this run is needed
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      run: ${{ steps.decide.outputs.run }}
+    steps:
+      - name: Check out the gate script
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.sha }}
+          sparse-checkout: scripts/ci
+          persist-credentials: false
+
+      - name: Decide whether this run is needed
+        id: decide
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 scripts/ci/release_e2e_gate.py
+
   regression:
     name: Full Chromium (shard ${{ matrix.shard }}/4)
+    needs: plan
+    if: needs.plan.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
@@ -85,23 +115,34 @@ jobs:
 
   result:
     name: Full release E2E result
-    needs: regression
+    needs: [plan, regression]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Require successful regression matrix
         env:
+          PLAN_RESULT: ${{ needs.plan.result }}
+          RUN_NEEDED: ${{ needs.plan.outputs.run }}
           MATRIX_RESULT: ${{ needs.regression.result }}
-        run: test "$MATRIX_RESULT" = success
+        run: |
+          test "$PLAN_RESULT" = success
+          if [ "$RUN_NEEDED" = true ]; then
+            test "$MATRIX_RESULT" = success
+          else
+            # Only a scheduled run for a commit that already passed is skipped.
+            test "$MATRIX_RESULT" = skipped
+          fi
 
       - name: Download passing checkouts for this attempt
+        if: needs.plan.outputs.run == 'true'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           pattern: release-shard-*-attempt-${{ github.run_attempt }}
           path: receipts
 
       - name: Require four passing checkouts at the run SHA
+        if: needs.plan.outputs.run == 'true'
         run: |
           checkouts=(receipts/*)
           test "${#checkouts[@]}" -eq 4
