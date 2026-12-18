@@ -9,6 +9,7 @@ import type { GetLibraryFieldPinProps } from '../libraryFieldPinProps';
 import { getSeedRateValueInputProps } from '../seedRateConstraints';
 import { FieldInfoButton } from '../FieldInfoButton';
 import { buildFieldEndAdornment } from '../fieldEndAdornment';
+import { CROP_DECIMAL_INPUT_FORMAT_OPTIONS } from '../validation';
 
 interface SeedingSectionProps {
   formData: Partial<Crop>;
@@ -192,6 +193,7 @@ export function SeedingSection({
           label={t('form.thousandKernelWeightLabel')}
           value={formData.thousand_kernel_weight_g}
           onValueChange={(value) => onChange('thousand_kernel_weight_g', value ?? undefined)}
+          formatOptions={CROP_DECIMAL_INPUT_FORMAT_OPTIONS}
           error={Boolean(errors.thousand_kernel_weight_g)}
           helperText={errors.thousand_kernel_weight_g}
           slotProps={{

@@ -220,6 +220,8 @@ function isAuthenticationExpiredDetail(detail: string | null): boolean {
 
 const canonicalFields: Record<string, string> = {
   rotation_break_years: 'crops:form.rotationBreakYears',
+  expected_yield: 'crops:form.expectedYield',
+  thousand_kernel_weight_g: 'crops:form.thousandKernelWeightLabel',
   homepage_url: 'suppliers:homepage',
   supplier_product_name: 'crops:form.supplierProductNameLabel',
   supplier_product_url: 'crops:form.supplierProductUrl',
@@ -355,6 +357,19 @@ function validationToken(value: unknown, field: string, operation: SaveOperation
     || (operation === 'crop_save' && field === 'supplier_product_name')) {
     const limit = /^ensure this field has no more than (\d{1,8}) characters\.$/i.exec(value);
     if (limit) return { key: 'auth:error.messages.maxLength', count: Number(limit[1]), code: 'max_length' };
+  }
+  if (operation === 'crop_save' && (field === 'expected_yield' || field === 'thousand_kernel_weight_g')) {
+    const decimalPlaces = /^ensure that there are no more than (\d{1,2}) decimal places\.?$/.exec(normalized);
+    if (decimalPlaces) {
+      return {
+        key: 'common:validation.maxDecimalPlaces',
+        code: 'max_decimal_places',
+        params: { limit: Number(decimalPlaces[1]) },
+      };
+    }
+    if (/^ensure that there are no more than \d{1,2} digits(?: in total| before the decimal point)?\.?$/.test(normalized)) {
+      return { key: 'common:validation.numberTooLarge', code: 'max_whole_digits' };
+    }
   }
   return Object.hasOwn(backendMessageMap, normalized)
     ? { key: backendMessageMap[normalized] } : { failure: 'unknown_message' };
