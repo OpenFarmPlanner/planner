@@ -9,6 +9,7 @@ import {
   isGuestDemoRestrictedError,
   isMaintenanceRefusalError,
   isMissingProjectHeaderError,
+  isPlantingDateOutsideSeasonError,
 } from '../api/errors';
 import { SUPPORTED_LANGUAGES } from '../i18n/languages';
 import i18n, { loadLanguages } from '../i18n/config';
@@ -275,6 +276,20 @@ describe('extractApiErrorMessage', () => {
       expect(isAreaContainmentError(overflow)).toBe(false);
     },
   );
+
+  it('recognises a planting date rejected by the season only', () => {
+    const outside = createAxiosError(400, {
+      code: 'validation_error',
+      field_errors: { planting_date: [{ code: 'planting_date_outside_season', start: '2026-01-01', end: '2026-12-31' }] },
+    });
+    expect(isPlantingDateOutsideSeasonError(outside)).toBe(true);
+    expect(isPlantingDateOutsideSeasonError(createAxiosError(400, { field_errors: { planting_date: [{ code: 'invalid' }] } }))).toBe(false);
+    expect(isPlantingDateOutsideSeasonError(createAxiosError(400, { field_errors: { crop: [{ code: 'planting_date_outside_season' }] } }))).toBe(false);
+    expect(isPlantingDateOutsideSeasonError(createAxiosError(500, {
+      field_errors: { planting_date: [{ code: 'planting_date_outside_season' }] },
+    }))).toBe(false);
+    expect(isPlantingDateOutsideSeasonError(new Error('boom'))).toBe(false);
+  });
 
   it('does not treat other rejections as an area containment error', () => {
     expect(isAreaContainmentError(new Error('boom'))).toBe(false);

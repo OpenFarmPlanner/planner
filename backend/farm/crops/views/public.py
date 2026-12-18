@@ -58,7 +58,11 @@ from farm.models import (
     format_crop_display_name,
 )
 from farm.project_context import get_active_project_optional, get_active_project_or_400
-from farm.services import public_crop_proposal_bulk, public_crop_proposals
+from farm.services import (
+    contribution_messages,
+    public_crop_proposal_bulk,
+    public_crop_proposals,
+)
 from farm.services.crop_library_usage import record_crop_library_outcome
 from farm.services.public_crop_import_selection import (
     import_public_crop_batch,
@@ -222,6 +226,9 @@ _PUBLIC_CROP_IMPORT_SCHEMA = extend_schema(
     },
 )
 
+
+# The moderation queue view of contributions with an unhandled reply (#2753).
+NEW_REPLIES_QUEUE = 'new_replies'
 
 # Moderator actions on a proposal, whose entry may still be a draft.
 _PROPOSAL_REVIEW_ACTIONS = frozenset({
@@ -1441,7 +1448,7 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
 
     @action(detail=False, methods=['get'], url_path='pending-change-proposals')
     def pending_change_proposals(self, request: Request) -> Response:
-        """List pending (default) or rejected change proposals across all library entries.
+        """List pending (default), rejected or newly replied-to proposals across all entries.
 
         The per-entry `change-proposals` action above needs an entry id, which
         the moderation queue does not have — it is asking the opposite
@@ -1465,6 +1472,8 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
             'proposed_by__public_profile',
             'reviewed_by__public_profile',
         ).prefetch_related('public_crop__crop_species__translations')
+        base_qs = contribution_messages.annotate_thread_summary(base_qs)
+        decided_count = None
         if requested_status == PublicCropChangeProposal.STATUS_PENDING:
             proposals = base_qs.filter(
                 status=PublicCropChangeProposal.STATUS_PENDING,
@@ -1473,19 +1482,38 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
             proposals = base_qs.filter(
                 status=PublicCropChangeProposal.STATUS_REJECTED,
             ).order_by(F('reviewed_at').desc(nulls_last=True), '-updated_at', '-id')
+        elif requested_status == NEW_REPLIES_QUEUE:
+            if request.auth is not None:
+                # Message threads are a session-only surface; tokens and MCP
+                # clients keep the pending and rejected views only.
+                return api_error_response(
+                    code='session_required',
+                    detail='This view is only available in the web app.',
+                    status_code=status.HTTP_403_FORBIDDEN,
+                )
+            # Contributions of any status whose latest message is an unhandled
+            # reply (#2753). The badge adds the decided ones to the pending count.
+            proposals = contribution_messages.new_replies_queryset(base_qs)
+            decided_count = proposals.exclude(
+                status=PublicCropChangeProposal.STATUS_PENDING,
+            ).count()
         else:
             return api_error_response(
                 code='invalid_status',
-                detail='Status must be "pending" or "rejected".',
+                detail='Status must be "pending", "rejected" or "new_replies".',
                 status_code=status.HTTP_400_BAD_REQUEST,
             )
 
-        context = {'request': request}
+        # The thread state is shown to session moderators only, never to a token.
+        context = {'request': request, 'include_message_state': request.auth is None}
         page = self.paginate_queryset(proposals)
         if page is not None:
-            return self.get_paginated_response(
+            response = self.get_paginated_response(
                 PublicCropChangeProposalSerializer(page, many=True, context=context).data,
             )
+            if decided_count is not None:
+                response.data['decided_count'] = decided_count
+            return response
         return Response(
             PublicCropChangeProposalSerializer(proposals, many=True, context=context).data,
         )

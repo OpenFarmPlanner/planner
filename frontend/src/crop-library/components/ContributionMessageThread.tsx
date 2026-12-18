@@ -1,0 +1,338 @@
+import { useCallback, useEffect, useId, useState } from 'react';
+import {
+  Alert,
+  Box,
+  Button,
+  CircularProgress,
+  Paper,
+  Stack,
+  TextField,
+  Typography,
+} from '@mui/material';
+import DoneAllOutlinedIcon from '@mui/icons-material/DoneAllOutlined';
+import HelpOutlineOutlinedIcon from '@mui/icons-material/HelpOutlineOutlined';
+import ReplyOutlinedIcon from '@mui/icons-material/ReplyOutlined';
+import SendOutlinedIcon from '@mui/icons-material/SendOutlined';
+import { publicCropAPI } from '../../api/api';
+import { extractApiErrorCode, isGuestDemoRestrictedError } from '../../api/errors';
+import type {
+  ContributionMessageEntry,
+  ContributorMessageThread,
+  ModeratorMessageThread,
+} from '../../api/types';
+import { useTranslation } from '../../i18n';
+import { showGlobalSnackbar } from '../../utils/globalSnackbar';
+import { resolveLocaleFromLanguage } from '../../utils/numberLocalization';
+
+/** The backend's bound for one message (#2753); the thread payload repeats it. */
+const DEFAULT_MAX_LENGTH = 2000;
+
+/** Refusals that mean the contribution changed since the thread was loaded. */
+const STATE_CHANGED_CODES: ReadonlySet<string> = new Set([
+  'contribution_messages_closed',
+  'contribution_reply_not_available',
+  'contribution_reply_limit_reached',
+]);
+
+/** Field errors of the message text, keyed by the backend's code. */
+const FIELD_ERROR_KEYS: Readonly<Record<string, string>> = {
+  message_required: 'library.contributionMessages.errors.required',
+  message_too_long: 'library.contributionMessages.errors.tooLong',
+  invalid_message: 'library.contributionMessages.errors.invalid',
+};
+
+type Thread = ContributorMessageThread | ModeratorMessageThread;
+
+export type ContributionMessageThreadProps = {
+  contributionId: number;
+  /** Disables writing while the surrounding dialog is busy. */
+  disabled?: boolean;
+  /** Whether the decision note is part of the list; off where the dialog already shows it. */
+  showDecision?: boolean;
+} & (
+  | { role: 'contributor'; onChanged?: (thread: ContributorMessageThread) => void }
+  | { role: 'moderator'; onChanged?: (thread: ModeratorMessageThread) => void }
+);
+
+function isModeratorThread(thread: Thread): thread is ModeratorMessageThread {
+  return 'can_send' in thread;
+}
+
+/**
+ * The conversation on one crop-library contribution (#2753): the contributor
+ * and the moderators only, in time order, with the decision note at its place.
+ * Message texts are shown verbatim as plain text and never translated.
+ * Render it with `key={contributionId}` so another contribution starts fresh.
+ */
+export default function ContributionMessageThread(props: ContributionMessageThreadProps) {
+  const { contributionId, role, disabled = false, showDecision = true } = props;
+  const { t, i18n } = useTranslation('crops');
+  const headingId = useId();
+  const [thread, setThread] = useState<Thread | null>(null);
+  const [loadError, setLoadError] = useState(false);
+  const [reloadToken, setReloadToken] = useState(0);
+  const [composerOpen, setComposerOpen] = useState(false);
+  const [draft, setDraft] = useState('');
+  const [fieldError, setFieldError] = useState('');
+  const [sending, setSending] = useState(false);
+  const locale = resolveLocaleFromLanguage(i18n.resolvedLanguage);
+
+  const notifyChanged = useCallback((next: Thread): void => {
+    if (props.role === 'moderator' && isModeratorThread(next)) props.onChanged?.(next);
+    if (props.role === 'contributor' && !isModeratorThread(next)) props.onChanged?.(next);
+  }, [props]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const request = role === 'moderator'
+      ? publicCropAPI.moderatorContributionMessages(contributionId)
+      : publicCropAPI.myContributionMessages(contributionId);
+    request
+      .then(({ data }) => {
+        if (!cancelled) setThread(data);
+      })
+      .catch(() => {
+        if (!cancelled) setLoadError(true);
+      });
+    return () => { cancelled = true; };
+  }, [contributionId, role, reloadToken]);
+
+  const formatDateTime = (value: string): string => (
+    new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
+  );
+
+  const authorName = (entry: ContributionMessageEntry): string => {
+    if (entry.kind === 'decision') return t('library.contributions.moderatorCommentLabel');
+    if (entry.is_self) return t('library.contributionMessages.ownMessage');
+    if (entry.author_role === 'moderator') {
+      return entry.author_label || t('library.contributionMessages.moderators');
+    }
+    return entry.author_label || t('library.anonymousAuthor');
+  };
+
+  if (loadError) {
+    return (
+      <Alert
+        severity="error"
+        action={(
+          <Button
+            color="inherit"
+            size="small"
+            onClick={() => {
+              setLoadError(false);
+              setReloadToken((value) => value + 1);
+            }}
+          >
+            {t('common:actions.retry')}
+          </Button>
+        )}
+      >
+        {t('library.contributionMessages.loadError')}
+      </Alert>
+    );
+  }
+  if (!thread) {
+    return (
+      <Box sx={{ display: 'flex', justifyContent: 'center', py: 1 }}>
+        <CircularProgress size={20} aria-label={t('library.contributionMessages.heading')} />
+      </Box>
+    );
+  }
+
+  const isModerator = isModeratorThread(thread);
+  const canWrite = isModerator ? thread.can_send : thread.can_reply;
+  const limitReached = !isModerator && thread.reply_unavailable_reason === 'limit_reached';
+  const canMarkDone = isModerator && thread.has_unhandled_reply;
+  const maxLength = thread.max_length || DEFAULT_MAX_LENGTH;
+  const asksQuestion = isModerator && thread.status === 'pending';
+  const openLabel = asksQuestion ? t('library.contributionMessages.ask') : t('library.contributionMessages.reply');
+  const fieldLabel = isModerator
+    ? (asksQuestion ? t('library.contributionMessages.askLabel') : t('library.contributionMessages.answerLabel'))
+    : t('library.contributionMessages.replyLabel');
+  const sendLabel = asksQuestion
+    ? t('library.contributionMessages.sendQuestion')
+    : t('library.contributionMessages.sendReply');
+  const helper = isModerator
+    ? t('library.contributionMessages.moderatorHelper')
+    : t('library.contributionMessages.replyHelper');
+
+  const entries = showDecision
+    ? thread.entries
+    : thread.entries.filter((entry) => entry.kind !== 'decision');
+  if (entries.length === 0 && !canWrite && !canMarkDone) return null;
+
+  const applyThread = (next: Thread): void => {
+    setThread(next);
+    notifyChanged(next);
+  };
+
+  const handleError = (error: unknown, fallbackKey: string): void => {
+    const code = extractApiErrorCode(error) ?? '';
+    if (FIELD_ERROR_KEYS[code]) {
+      setFieldError(t(FIELD_ERROR_KEYS[code], { max: maxLength }));
+      return;
+    }
+    if (STATE_CHANGED_CODES.has(code)) {
+      setComposerOpen(false);
+      setReloadToken((value) => value + 1);
+      showGlobalSnackbar({ message: t('library.contributionMessages.changed'), severity: 'info' });
+      return;
+    }
+    const message = isGuestDemoRestrictedError(error)
+      ? t('common:guestDemo.restricted')
+      : code === 'library_contributions_disabled'
+        ? t('library.contributionErrors.disabled')
+        : t(fallbackKey);
+    showGlobalSnackbar({ message, severity: 'error' });
+  };
+
+  const send = async (): Promise<void> => {
+    const body = draft.trim();
+    if (!body) {
+      setFieldError(t('library.contributionMessages.errors.required'));
+      return;
+    }
+    setSending(true);
+    try {
+      const { data } = isModerator
+        ? await publicCropAPI.sendModeratorContributionMessage(contributionId, body)
+        : await publicCropAPI.sendContributionReply(contributionId, body);
+      applyThread(data);
+      setDraft('');
+      setFieldError('');
+      setComposerOpen(false);
+      showGlobalSnackbar({ message: t('library.contributionMessages.sent'), severity: 'success' });
+    } catch (error) {
+      handleError(error, 'library.contributionMessages.sendError');
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const markDone = async (): Promise<void> => {
+    setSending(true);
+    try {
+      const { data } = await publicCropAPI.markContributionRepliesDone(contributionId);
+      applyThread(data);
+      showGlobalSnackbar({ message: t('library.contributionMessages.markedDone'), severity: 'success' });
+    } catch (error) {
+      handleError(error, 'library.contributionMessages.markDoneError');
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const busy = disabled || sending;
+
+  return (
+    <Stack spacing={1} data-testid="contribution-messages">
+      <Typography component="h3" variant="subtitle2" id={headingId}>
+        {t('library.contributionMessages.heading')}
+      </Typography>
+      {entries.length > 0 ? (
+        <Stack component="ol" spacing={1} aria-labelledby={headingId} sx={{ listStyle: 'none', m: 0, p: 0 }}>
+          {entries.map((entry) => (
+            <Paper
+              key={entry.kind === 'decision' ? `decision-${entry.created_at}` : entry.id}
+              component="li"
+              variant="outlined"
+              data-testid={entry.kind === 'decision' ? 'contribution-moderator-comment' : 'contribution-message'}
+              sx={{
+                p: 1.5,
+                borderRadius: 1,
+                bgcolor: entry.author_role === 'moderator' ? 'action.hover' : 'background.paper',
+              }}
+            >
+              <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 0.5 }}>
+                {t('library.contributionMessages.entryMeta', {
+                  name: authorName(entry),
+                  date: formatDateTime(entry.created_at),
+                })}
+              </Typography>
+              <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
+                {entry.body}
+              </Typography>
+            </Paper>
+          ))}
+        </Stack>
+      ) : null}
+      {limitReached ? (
+        <Typography variant="body2" color="text.secondary" data-testid="contribution-reply-limit">
+          {t('library.contributionMessages.limitReached')}
+        </Typography>
+      ) : null}
+      {canWrite && composerOpen ? (
+        <Stack spacing={1}>
+          <TextField
+            label={fieldLabel}
+            helperText={fieldError || helper}
+            error={fieldError !== ''}
+            value={draft}
+            onChange={(event) => {
+              setDraft(event.target.value);
+              if (fieldError) setFieldError('');
+            }}
+            size="small"
+            multiline
+            minRows={3}
+            fullWidth
+            autoFocus
+            disabled={busy}
+            slotProps={{ htmlInput: { maxLength, 'data-testid': 'contribution-message-input' } }}
+          />
+          <Stack direction="row" spacing={1} useFlexGap sx={{ justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+            <Button
+              size="small"
+              disabled={busy}
+              onClick={() => {
+                setComposerOpen(false);
+                setFieldError('');
+              }}
+            >
+              {t('common:actions.cancel')}
+            </Button>
+            <Button
+              size="small"
+              variant="contained"
+              startIcon={<SendOutlinedIcon fontSize="small" />}
+              disabled={busy}
+              onClick={() => { void send(); }}
+              data-testid="contribution-message-send"
+            >
+              {sendLabel}
+            </Button>
+          </Stack>
+        </Stack>
+      ) : null}
+      {(canWrite && !composerOpen) || canMarkDone ? (
+        <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap' }}>
+          {canWrite && !composerOpen ? (
+            <Button
+              size="small"
+              variant="outlined"
+              startIcon={asksQuestion
+                ? <HelpOutlineOutlinedIcon fontSize="small" />
+                : <ReplyOutlinedIcon fontSize="small" />}
+              disabled={busy}
+              onClick={() => setComposerOpen(true)}
+              data-testid="contribution-message-open"
+            >
+              {openLabel}
+            </Button>
+          ) : null}
+          {canMarkDone ? (
+            <Button
+              size="small"
+              startIcon={<DoneAllOutlinedIcon fontSize="small" />}
+              disabled={busy}
+              onClick={() => { void markDone(); }}
+              data-testid="contribution-message-mark-done"
+            >
+              {t('library.contributionMessages.markDone')}
+            </Button>
+          ) : null}
+        </Stack>
+      ) : null}
+    </Stack>
+  );
+}

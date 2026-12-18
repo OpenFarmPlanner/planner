@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router';
 import {
   Alert,
   Box,
@@ -240,6 +241,8 @@ export default function PublicLibraryModerationPage() {
     revision?: number;
   }>>([]);
   const [reviewDialogOpen, setReviewDialogOpen] = useState(false);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [requestedReview, setRequestedReview] = useState<PublicCropChangeProposal | null>(null);
 
   const canModerate = Boolean(user?.is_public_library_moderator || user?.is_staff || user?.is_superuser);
   const contributorTrustEnabled = isContributorTrustEnabled(user);
@@ -257,10 +260,49 @@ export default function PublicLibraryModerationPage() {
   };
 
   const fetchProposalsForStatus = useCallback(async (statusView: ChangeProposalQueueStatusView): Promise<PublicCropChangeProposal[]> => {
-    const response = statusView === 'rejected'
-      ? await publicCropAPI.pendingChangeProposals({ status: 'rejected' })
-      : await publicCropAPI.pendingChangeProposals();
+    const response = statusView === 'pending'
+      ? await publicCropAPI.pendingChangeProposals()
+      : await publicCropAPI.pendingChangeProposals({ status: statusView });
     return response.data.results;
+  }, []);
+
+  /** Refreshes the shown queue view after a message, keeping the review dialog open (#2753). */
+  const refreshProposalsQuietly = useCallback(async (): Promise<void> => {
+    const seq = ++proposalRequestSeqRef.current;
+    try {
+      const results = await fetchProposalsForStatus(proposalStatusRef.current);
+      if (seq === proposalRequestSeqRef.current) setChangeProposals(results);
+    } catch {
+      // The dialog already reported the message itself; the list refreshes on the next load.
+    }
+  }, [fetchProposalsForStatus]);
+
+  // A reply notification links here with the contribution to open (#2753).
+  const requestedContributionId = Number(searchParams.get('contributionId'));
+  useEffect(() => {
+    if (!canModerate || !Number.isInteger(requestedContributionId) || requestedContributionId <= 0) return undefined;
+    let cancelled = false;
+    publicCropAPI.moderatorContributionMessages(requestedContributionId)
+      .then(({ data }) => {
+        if (!cancelled && data.proposal) setRequestedReview(data.proposal);
+      })
+      .catch(() => {
+        if (!cancelled) showGlobalSnackbar({ message: t('library.contributionMessages.loadError'), severity: 'error' });
+      })
+      .finally(() => {
+        if (cancelled) return;
+        setSearchParams((previous) => {
+          const next = new URLSearchParams(previous);
+          next.delete('contributionId');
+          return next;
+        }, { replace: true });
+      });
+    return () => { cancelled = true; };
+  }, [canModerate, requestedContributionId, setSearchParams, t]);
+
+  const handleReviewDialogOpenChange = useCallback((open: boolean) => {
+    setReviewDialogOpen(open);
+    if (open) setRequestedReview(null);
   }, []);
 
   const loadQueues = useCallback(async (): Promise<void> => {
@@ -811,7 +853,9 @@ export default function PublicLibraryModerationPage() {
               onBulkApprove={bulkApproveChangeProposals}
               onManageContributor={contributorTrustEnabled ? openTrustDialog : undefined}
               showRoutingDetails={contributorTrustEnabled}
-              onReviewDialogOpenChange={setReviewDialogOpen}
+              onReviewDialogOpenChange={handleReviewDialogOpenChange}
+              onMessagesChanged={() => { void refreshProposalsQuietly(); }}
+              requestedReview={requestedReview}
             />
 
             {/* Placed above the late-loading panels below so their loading never moves its controls. */}

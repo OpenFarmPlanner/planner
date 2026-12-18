@@ -104,6 +104,8 @@ export function bulkApprovalItems(previews: PublicCropBulkApprovalPreviewItem[])
 const KNOWN_REASONS = new Set([
   'not_pending', 'conflict', 'invalid', 'unknown_base', 'identity_conflict',
   'dependency_pending', 'parent_changed', 'protected', 'possible_duplicate', 'stale',
+  // An open question or an unread reply keeps a contribution in single review (#2753).
+  'question_open', 'reply_unread',
 ]);
 
 /** The i18n key of why a proposal was left to single review; unknown codes read as a failure. */

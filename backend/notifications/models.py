@@ -31,6 +31,12 @@ class Notification(models.Model):
     TYPE_PUBLIC_CROP_TRADE_NAME_REPORTED = 'public_crop_trade_name_reported'
     # One updated row per moderator instead of one per contribution (#2419).
     TYPE_CROP_LIBRARY_MODERATION_SUMMARY = 'crop_library_moderation_summary'
+    # Private messages on one crop-library contribution (#2753): a moderator's
+    # question before the decision, a moderator's message after it, and the
+    # contributor's reply to the moderators.
+    TYPE_CONTRIBUTION_QUESTION = 'public_crop_contribution_question'
+    TYPE_CONTRIBUTION_MESSAGE = 'public_crop_contribution_message'
+    TYPE_CONTRIBUTION_REPLY = 'public_crop_contribution_reply'
     TYPE_CHOICES = [
         (TYPE_CROP_SPECIES_PROPOSAL_ACCEPTED, 'Crop species proposal accepted'),
         (TYPE_CROP_SPECIES_PROPOSAL_REJECTED, 'Crop species proposal rejected'),
@@ -43,17 +49,23 @@ class Notification(models.Model):
         (TYPE_PUBLIC_CROP_CHANGE_PROPOSAL_REVIEWED, 'Public crop change proposal reviewed'),
         (TYPE_PUBLIC_CROP_TRADE_NAME_REPORTED, 'Public crop trade name reported'),
         (TYPE_CROP_LIBRARY_MODERATION_SUMMARY, 'Crop library moderation summary'),
+        (TYPE_CONTRIBUTION_QUESTION, 'Moderator question on a contribution'),
+        (TYPE_CONTRIBUTION_MESSAGE, 'Moderator message on a contribution'),
+        (TYPE_CONTRIBUTION_REPLY, 'Contributor reply on a contribution'),
     ]
 
     TARGET_CROP = 'crop'
     TARGET_PUBLIC_CROP = 'public_crop'
     TARGET_CROP_SPECIES = 'crop_species'
     TARGET_PUBLIC_LIBRARY_MODERATION = 'public_library_moderation'
+    # A crop-library contribution (``PublicCropChangeProposal``), #2753.
+    TARGET_CONTRIBUTION = 'public_crop_contribution'
     TARGET_TYPE_CHOICES = [
         (TARGET_CROP, 'Project crop'),
         (TARGET_PUBLIC_CROP, 'Public crop'),
         (TARGET_CROP_SPECIES, 'Crop species'),
         (TARGET_PUBLIC_LIBRARY_MODERATION, 'Public library moderation queue'),
+        (TARGET_CONTRIBUTION, 'Crop library contribution'),
     ]
 
     recipient = models.ForeignKey(

@@ -37,6 +37,7 @@ from farm.models import (
     Supplier,
     Task,
 )
+from farm.services.contribution_messages import exported_messages_of_account
 
 User = get_user_model()
 
@@ -67,6 +68,8 @@ def build_personal_data_export(user: User) -> dict[str, Any]:
         'public_library_trade_name_changes': _serialize_queryset(
             PublicCropTradeNameEvent.objects.filter(created_by=user).order_by('created_at', 'id')
         ),
+        # Own messages on crop-library contributions (#2753); never other people's.
+        'public_library_contribution_messages': exported_messages_of_account(user),
         'public_library_reports': [
             # Who resolved a report is the moderator's data, not the reporter's.
             {

@@ -5,6 +5,7 @@ import { formatRelativeTime } from '../utils/relativeTime';
 import {
   getNotificationGroupOutcomes,
   getNotificationMessage,
+  getNotificationModeratorMessage,
   getNotificationProposalLabel,
   getNotificationReviewNote,
 } from './notificationDisplay';
@@ -44,6 +45,7 @@ export function NotificationItemContent({
   // diff formatter, which resolves its keys in the `crops` namespace.
   const tCrops = i18n.getFixedT(null, 'crops');
   const reviewNote = getNotificationReviewNote(notification);
+  const moderatorMessage = getNotificationModeratorMessage(notification);
   const groupOutcomes = getNotificationGroupOutcomes(notification, t, tCrops);
   const proposalLabel = getNotificationProposalLabel(notification, t);
   const time = formatRelativeTime(notification.created_at, language);
@@ -88,6 +90,15 @@ export function NotificationItemContent({
             {reviewNote}
           </Typography>
         </Box>
+      ) : null}
+      {moderatorMessage ? (
+        <Typography
+          variant="body2"
+          data-testid="notification-moderator-message"
+          sx={{ ...feedbackSx, mt: 0.5 }}
+        >
+          {moderatorMessage}
+        </Typography>
       ) : null}
       <Typography variant="caption" color="text.secondary">
         {proposalLabel ? `${proposalLabel} · ${time}` : time}

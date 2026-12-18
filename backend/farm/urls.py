@@ -45,6 +45,10 @@ from .crops.views.bulk_library_update import (
     BulkCropLibraryUpdateApplyView,
     BulkCropLibraryUpdatePreviewView,
 )
+from .crops.views.contribution_messages import (
+    ContributorMessagesViewSet,
+    ModeratorMessagesViewSet,
+)
 from .crops.views.contributions import (
     MyContributionsViewSet,
     ProjectContributionsViewSet,
@@ -240,6 +244,22 @@ urlpatterns = [
         'public-crops/my-contributions/<int:pk>/withdraw/',
         MyContributionsViewSet.as_view({'post': 'withdraw'}),
         name='public-crop-my-contributions-withdraw',
+    ),
+    # Private messages on a contribution, session-only (#2753).
+    path(
+        'public-crops/my-contributions/<int:pk>/messages/',
+        ContributorMessagesViewSet.as_view({'get': 'thread', 'post': 'thread'}),
+        name='public-crop-my-contribution-messages',
+    ),
+    path(
+        'public-crops/contribution-messages/<int:pk>/',
+        ModeratorMessagesViewSet.as_view({'get': 'thread', 'post': 'thread'}),
+        name='public-crop-contribution-messages',
+    ),
+    path(
+        'public-crops/contribution-messages/<int:pk>/mark-done/',
+        ModeratorMessagesViewSet.as_view({'post': 'mark_done'}),
+        name='public-crop-contribution-messages-mark-done',
     ),
     path(
         'public-crops/project-contributions/',

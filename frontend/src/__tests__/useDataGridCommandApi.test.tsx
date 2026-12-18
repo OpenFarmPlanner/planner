@@ -20,6 +20,7 @@ const createDeps = () => ({
   commitDraftValues: vi.fn().mockResolvedValue(undefined),
   applyDialogEditValues: vi.fn().mockResolvedValue(true),
   applySavedRowValues: vi.fn(),
+  resolveSaveError: vi.fn().mockResolvedValue(undefined),
   reload: vi.fn().mockResolvedValue(undefined),
   focusTable: vi.fn(),
   openRowById: vi.fn(),
@@ -84,6 +85,7 @@ describe('publishing the api', () => {
       'getSelectedRowId',
       'openRowById',
       'reload',
+      'resolveSaveError',
       'setDraftValues',
     ]);
   });
@@ -178,6 +180,14 @@ describe('the plain pass-through commands', () => {
 
     expect(deps.applySavedRowValues).toHaveBeenCalledWith(7, { name: 'Möhre' });
     expect(deps.setRowModesModel).not.toHaveBeenCalled();
+  });
+
+  it('forwards a resolved save error with the cell to focus', async () => {
+    setup(deps, { commandApiRef: ref, selectedRowIds: [] });
+
+    await act(async () => { await published(ref).resolveSaveError?.(7, { name: 'Möhre' }, 'name'); });
+
+    expect(deps.resolveSaveError).toHaveBeenCalledWith(7, { name: 'Möhre' }, 'name');
   });
 });
 

@@ -229,3 +229,47 @@ describe('crop library contribution policy notifications (#2419)', () => {
       .toBeInTheDocument();
   });
 });
+
+describe('crop library contribution messages (#2753)', () => {
+  const TEXT = 'Welche Quelle nennt 80 Tage?\n<b>Danke</b> https://example.com';
+  const message = (type: string, context: Record<string, string> = {}): AppNotification => ({
+    id: 9,
+    notification_type: type,
+    message: 'English fallback',
+    context: { name: 'Spinat (Matador)', kind: 'edit', proposal: '12', ...context },
+    target_type: 'public_crop_contribution',
+    target_id: 12,
+    is_read: false,
+    created_at: new Date().toISOString(),
+  } as unknown as AppNotification);
+
+  it('shows a question before the decision with its text verbatim and links to the contribution', () => {
+    const question = message('public_crop_contribution_question', { text: TEXT });
+    const { container } = render(<NotificationItemContent notification={question} showFullReviewNote />);
+
+    expect(screen.getByText('Rückfrage zu deinem Beitrag „Spinat (Matador)“')).toBeInTheDocument();
+    expect(screen.getByTestId('notification-moderator-message').textContent).toBe(TEXT);
+    expect(container.querySelector('b, a')).toBeNull();
+    expect(screen.getByText(/^Änderungsvorschlag #12 · /)).toBeInTheDocument();
+    expect(getNotificationLink(question)).toBe('/app/crop-library?view=contributions&contributionId=12');
+  });
+
+  it('names a message after the decision as a message from the moderators', () => {
+    const later = message('public_crop_contribution_message', { text: 'Danke für die Quelle.' });
+    render(<NotificationItemContent notification={later} />);
+
+    expect(screen.getByText('Neue Nachricht der Moderation zu deinem Beitrag „Spinat (Matador)“')).toBeInTheDocument();
+    expect(screen.getByTestId('notification-moderator-message')).toHaveStyle({ overflow: 'hidden' });
+  });
+
+  it('opens the contribution on the moderation page from a reply, without its text', () => {
+    const reply = message('public_crop_contribution_reply');
+    render(<NotificationItemContent notification={reply} />);
+
+    expect(screen.getByText('Neue Antwort zum Beitrag „Spinat (Matador)“')).toBeInTheDocument();
+    expect(screen.queryByTestId('notification-moderator-message')).not.toBeInTheDocument();
+    expect(getNotificationLink(reply)).toBe('/app/public-library-moderation?contributionId=12');
+    expect(getNotificationLink(message('public_crop_contribution_reply', { proposal: 'x' })))
+      .toBe('/app/public-library-moderation');
+  });
+});

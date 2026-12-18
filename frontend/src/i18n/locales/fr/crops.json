@@ -1658,7 +1658,9 @@
             "protected": "Modifie une valeur protégée. Décidez-en individuellement.",
             "possible_duplicate": "Une autre proposition ouverte concerne la même fiche. Examinez-les individuellement.",
             "stale": "A changé depuis le résumé. Examinez-la à nouveau.",
-            "failed": "N’a pas pu être approuvée. Examinez-la individuellement."
+            "failed": "N’a pas pu être approuvée. Examinez-la individuellement.",
+            "question_open": "Question en attente. Attendez la réponse ou examinez-la individuellement.",
+            "reply_unread": "Nouvelle réponse de l’auteur. Examinez-la individuellement."
           }
         },
         "reviewReasons": "En attente car : {{reasons}}",
@@ -1685,7 +1687,8 @@
         "statusFilter": {
           "label": "Statut des contributions",
           "pending": "En attente",
-          "rejected": "Refusées"
+          "rejected": "Refusées",
+          "new_replies": "Nouvelles réponses"
         },
         "rejectedIntro": "Contributions refusées, les plus récentes en premier. Les contributions refusées par erreur peuvent être remises en attente ici.",
         "rejectedEmpty": "Aucune contribution refusée.",
@@ -1695,7 +1698,13 @@
         "rejectedNote": "Note : {{note}}",
         "reopenSuccess": "La contribution a été remise en attente dans la file.",
         "reopenConflict": "Cette contribution ne peut pas être rouverte, car son statut ou la fiche associée a changé entre-temps.",
-        "reopenError": "La contribution n’a pas pu être rouverte."
+        "reopenError": "La contribution n’a pas pu être rouverte.",
+        "messageState": {
+          "question_open": "Question en attente",
+          "reply_received": "Réponse reçue"
+        },
+        "newRepliesIntro": "Contributions dont l’auteur a répondu à la modération.",
+        "newRepliesEmpty": "Aucune nouvelle réponse."
       },
       "speciesList": {
         "title": "Espèces cultivées",
@@ -2734,6 +2743,34 @@
     "contributionErrors": {
       "disabled": "Vos contributions à la bibliothèque de cultures sont actuellement bloquées. Vous pouvez toujours modifier vos cultures dans le projet.",
       "invalidValues": "Certaines valeurs ne sont pas valides. Corrigez-les dans la culture et réessayez."
+    },
+    "contributionMessages": {
+      "heading": "Messages",
+      "ownMessage": "Votre message",
+      "moderators": "Modération",
+      "entryMeta": "{{name}} · {{date}}",
+      "loadError": "Impossible de charger les messages.",
+      "reply": "Répondre",
+      "replyLabel": "Réponse à la modération",
+      "replyHelper": "Seuls vous et la modération pouvez voir ces messages.",
+      "sendReply": "Envoyer la réponse",
+      "limitReached": "La modération répondra d’abord. Vous pourrez ensuite écrire à nouveau.",
+      "ask": "Poser une question",
+      "askLabel": "Question à l’auteur de la contribution",
+      "sendQuestion": "Envoyer la question",
+      "answerLabel": "Réponse à l’auteur de la contribution",
+      "moderatorHelper": "Seuls l’auteur de la contribution et la modération peuvent voir ces messages.",
+      "markDone": "Marquer comme traité",
+      "sent": "Message envoyé.",
+      "markedDone": "Marqué comme traité.",
+      "sendError": "Impossible d’envoyer le message.",
+      "markDoneError": "Impossible de marquer comme traité.",
+      "changed": "La contribution a changé entre-temps. Vérifiez à nouveau les messages.",
+      "errors": {
+        "required": "Saisissez un message.",
+        "tooLong": "{{max}} caractères au maximum.",
+        "invalid": "Le message doit être du texte brut."
+      }
     }
   },
   "commands": {

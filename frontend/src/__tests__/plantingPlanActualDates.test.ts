@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PlantingPlan, Season } from '../api/types';
 import {
-  actualFieldStartPayload, displayedPlanDate, displayedPlanDates, getPlanDateReadOnlyReason, PLANTING_PLAN_DATE_COLUMNS, getDetailHarvestDates, getPlanActivityDates, getPlanColumnDates, hasInformativeDateComparison, planDateDeviation, showsActualOnlyHint,
+  actualFieldStartFields, actualFieldStartPayload, displayedPlanDate, displayedPlanDates, getPlanDateReadOnlyReason, PLANTING_PLAN_DATE_COLUMNS, getDetailHarvestDates, getPlanActivityDates, getPlanColumnDates, hasInformativeDateComparison, isRecordablePlannedStart, planDateDeviation, plantingDateActivity, showsActualOnlyHint,
 } from '../planting-plans/plantingPlanActualDates';
 
 const plan: PlantingPlan = {
@@ -253,5 +253,39 @@ describe('showsActualOnlyHint (#2659)', () => {
   it('leaves a not-applicable sowing cell without the hint', () => {
     expect(showsActualOnlyHint(dates, getPlanDateReadOnlyReason(purchased, 'sowing_date', 'planned', true))).toBe(false);
     expect(showsActualOnlyHint(dates, getPlanDateReadOnlyReason(noDuration, 'sowing_date', 'planned', true))).toBe(false);
+  });
+});
+
+describe('recording a planned start before the season (#2772)', () => {
+  const season = '2026-01-01';
+
+  it.each([
+    ['before the season and in the past', '2025-12-19', true],
+    ['the last day before the season', '2025-12-31', true],
+    ['inside the season', '2026-03-01', false],
+    ['after the season', '2027-05-01', false],
+    ['unset', null, false],
+  ])('treats a planned start %s as recordable: %s', (_label, planned, recordable) => {
+    expect(isRecordablePlannedStart(planned, season, '2026-12-18')).toBe(recordable);
+  });
+
+  it('does not offer a start before the season that is still in the future', () => {
+    expect(isRecordablePlannedStart('2025-12-19', '2090-01-01', '2026-12-18')).toBe(true);
+    expect(isRecordablePlannedStart('2089-12-19', '2090-01-01', '2026-12-18')).toBe(false);
+    expect(isRecordablePlannedStart('2026-12-18', '2027-01-01', '2026-12-18')).toBe(true);
+    expect(isRecordablePlannedStart('2026-12-19', '2027-01-01', '2026-12-18')).toBe(false);
+  });
+
+  it('needs a season start', () => {
+    expect(isRecordablePlannedStart('2025-12-19', null, '2026-12-18')).toBe(false);
+  });
+
+  it('records the start under the activity the planting-date column plans', () => {
+    const direct = { ...plan, cultivation_type: 'direct_sowing' as const };
+    expect(plantingDateActivity(direct)).toBe('sowing');
+    expect(plantingDateActivity(plan)).toBe('transplanting');
+    expect(actualFieldStartFields(direct, undefined, '2025-12-19')).toEqual({ actual_sowing_date: '2025-12-19' });
+    expect(actualFieldStartFields(plan, undefined, '2025-12-19')).toEqual({ actual_transplanting_date: '2025-12-19' });
+    expect(actualFieldStartFields(plan, undefined, null)).toEqual({});
   });
 });
