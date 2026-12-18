@@ -52,6 +52,12 @@ def _message_error_response(error: contribution_messages.ContributionMessageErro
     )
 
 
+def _request_body(request: Request) -> Any:
+    """The ``body`` input; a non-object payload yields ``None`` (refused as invalid)."""
+    data = request.data
+    return data.get('body') if hasattr(data, 'get') else None
+
+
 class _SessionMessagesViewSet(viewsets.GenericViewSet):
     """Shared guards: a signed-in browser session, never a token."""
 
@@ -98,7 +104,7 @@ class ContributorMessagesViewSet(_SessionMessagesViewSet):
             return forbidden
         try:
             thread = contribution_messages.send_contributor_message(
-                proposal_id=pk or '', user=request.user, body=request.data.get('body'),
+                proposal_id=pk or '', user=request.user, body=_request_body(request),
             )
         except PublicCropChangeProposal.DoesNotExist:
             return _not_found()
@@ -143,7 +149,7 @@ class ModeratorMessagesViewSet(_SessionMessagesViewSet):
             return forbidden
         try:
             thread = contribution_messages.send_moderator_message(
-                proposal_id=pk or '', user=request.user, body=request.data.get('body'),
+                proposal_id=pk or '', user=request.user, body=_request_body(request),
             )
         except PublicCropChangeProposal.DoesNotExist:
             return _not_found()

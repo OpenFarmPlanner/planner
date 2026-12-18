@@ -227,10 +227,10 @@ _PUBLIC_CROP_IMPORT_SCHEMA = extend_schema(
 )
 
 
-# Moderator actions on a proposal, whose entry may still be a draft.
 # The moderation queue view of contributions with an unhandled reply (#2753).
 NEW_REPLIES_QUEUE = 'new_replies'
 
+# Moderator actions on a proposal, whose entry may still be a draft.
 _PROPOSAL_REVIEW_ACTIONS = frozenset({
     'change_proposal_review',
     'approve_change_proposal',

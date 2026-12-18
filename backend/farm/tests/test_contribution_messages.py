@@ -365,6 +365,14 @@ class MessageValidationTests(ContributionMessagesTestBase):
                 self.assertEqual(response.data['field'], 'body')
         self.assertFalse(Message.objects.exists())
 
+    def test_non_object_payload_is_refused_as_invalid_message(self) -> None:
+        proposal = self._proposal()
+        response = self._session(self.moderator).post(
+            _moderator_url(proposal.pk), ['not', 'an', 'object'], format='json',
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(response.data['code'], 'invalid_message')
+
     def test_markup_and_long_words_are_stored_verbatim(self) -> None:
         proposal = self._proposal()
         body = '<b>bold</b> <script>alert(1)</script> https://example.com ' + 'x' * 300
