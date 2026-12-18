@@ -188,7 +188,9 @@ exits 0. `status --json` prints `mode` (`none`, `write_lock`, `maintenance`),
 `write_lock`, `maintenance`, `since`, `retry_after`. All of these are
 idempotent.
 
-Intended deploy sequence (the ops side, not implemented here):
+Deploy sequence. The ops side is implemented in `ops` since
+OpenFarmPlanner/ops#68 (`deploy_all.sh --deploy-mode auto|announce|wait`; ops
+README "Deploy modes"); the differences from this list are noted after it.
 
 0. Five minutes ahead: `maintenance announce --in-minutes 5` (see
    [Deploy announcement](#deploy-announcement)). Open tabs show the countdown.
@@ -213,7 +215,18 @@ Intended deploy sequence (the ops side, not implemented here):
 
 Whether to keep the lock on after a failed readiness check, and the Apache
 `.maintenance` flag coordination, are ops decisions; the planner offers only
-the primitives above.
+the primitives above. What `ops` does:
+
+- It announces only in the `auto` (after up to 30 minutes of open tabs) and
+  `announce` modes, after every gate that can refuse the deploy; without an
+  announcement it neither locks nor clears. A live release whose
+  `status --json` lacks the announcement fields makes it wait for zero tabs
+  instead.
+- It skips step 3 (the Apache `.maintenance` flag covers SPA navigation) and
+  step 5's checks: readiness is `verify.sh` after the window closes.
+- At the end of the window it runs `unlock-writes` and `withdraw`. A run that
+  stops before the server changed, or is rolled back, runs `clear`; with the
+  window left open the lock stays until the operator recovers.
 
 ## Deploy announcement
 
@@ -294,9 +307,10 @@ Rules every writing screen must keep:
 
 - Interval (b) above: no contract while the backend process is down, until an
   ops-side gate exists.
-- The ops deploy scripts (OpenFarmPlanner/ops#68), which call `announce`,
-  `lock-writes` and `withdraw` at the right moments, are not part of this
-  repository.
+- The ops deploy scripts (OpenFarmPlanner/ops#68) call `announce`,
+  `lock-writes`, `unlock-writes`, `withdraw` and `clear`; they live in the `ops`
+  repository, and their first announced production deploy needs the staging
+  rehearsal named there.
 - Non-HTTP writers are not drained (see Limits).
 - Optimistic UI was audited by search for the patterns above; any new
   optimistic update must revert on a refusal as described.
