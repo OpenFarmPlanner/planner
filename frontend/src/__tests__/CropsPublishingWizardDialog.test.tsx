@@ -974,8 +974,15 @@ describe('CropsPublishingWizardDialog', () => {
     renderWizard(GENERAL_CROP);
     await waitFor(() => expect(publicCropListMock).toHaveBeenCalled());
     expect(screen.getByRole('dialog', { name: 'Kultur veröffentlichen' })).toBeVisible();
+    const speciesCombobox = screen.getByRole('combobox', { name: /Offizielle Kulturart/i });
     expect(screen.getAllByRole('combobox')).toHaveLength(1);
-    expect(screen.getByRole('button', { name: 'Jetzt veröffentlichen' })).toBeDisabled();
+    const publishButton = screen.getByRole('button', { name: 'Jetzt veröffentlichen' });
+    expect(publishButton).toBeEnabled();
+    expect(speciesCombobox).toHaveAttribute('aria-invalid', 'false');
+    fireEvent.click(publishButton);
+    expect(speciesCombobox).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByText('Bitte wähle eine offizielle Kulturart aus.')).toBeVisible();
+    await waitFor(() => expect(speciesCombobox).toHaveFocus());
     expect(publicSyncPreviewMock).not.toHaveBeenCalled();
   });
 
@@ -1736,27 +1743,34 @@ describe('CropsPublishingWizardDialog', () => {
       const growthInput = await screen.findByLabelText(/^Wachstumsdauer \(Tage\)/);
       expect(growthInput).toBeRequired();
       expect(growthInput).toHaveAccessibleDescription('Pflichtangabe für die Kulturbibliothek');
+      expect(growthInput).toHaveAttribute('aria-invalid', 'false');
       expect(screen.queryByText(/Alle Pflichtfelder sind ausgefüllt/)).not.toBeInTheDocument();
       expect(screen.queryByText(/Diese Angaben fehlen noch/)).not.toBeInTheDocument();
       expect(screen.queryByLabelText(/Erntedauer/)).not.toBeInTheDocument();
       expect(screen.getByRole('dialog').querySelector('.MuiAlert-root')).toBeNull();
 
-      const blockedButton = screen.getByRole('button', { name: 'Jetzt veröffentlichen' });
-      expect(blockedButton).toBeDisabled();
-      expect(blockedButton.parentElement).toHaveAttribute('title', 'Trag zuerst die Wachstumsdauer ein.');
-      expect(onPublish).not.toHaveBeenCalled();
+      const publishButton = screen.getByRole('button', { name: 'Jetzt veröffentlichen' });
+      expect(publishButton).toBeEnabled();
 
-      // The field stays on screen once it is filled; the check re-runs and enables the action.
       const user = userEvent.setup();
-      await user.type(growthInput, '60');
+      await user.click(publishButton);
+      expect(onPublish).not.toHaveBeenCalled();
+      expect(growthInput).toHaveAttribute('aria-invalid', 'true');
+      expect(screen.getByText('Trag die Wachstumsdauer ein.')).toBeVisible();
+      expect(screen.getByText('Pflichtangabe für die Kulturbibliothek')).toBeVisible();
+      await waitFor(() => expect(growthInput).toHaveFocus());
 
-      const publishButton = await findEnabledPublishButton();
+      // The field stays on screen once it is filled; the error disappears and publishing succeeds.
+      await user.type(growthInput, '60');
+      expect(screen.queryByText('Trag die Wachstumsdauer ein.')).not.toBeInTheDocument();
+
+      const enabledPublishButton = await findEnabledPublishButton();
       expect(screen.getByRole('dialog')).toBeVisible();
       expect(screen.getByLabelText(/^Wachstumsdauer \(Tage\)/)).toHaveValue(60);
       expect(screen.queryByText(/Alle Pflichtfelder sind ausgefüllt/)).not.toBeInTheDocument();
       expect(onPublish).not.toHaveBeenCalled();
 
-      await user.click(publishButton);
+      await user.click(enabledPublishButton);
       await waitFor(() => expect(onPublish).toHaveBeenCalledWith(expect.objectContaining({
         cropSpeciesId: 1,
         originalLanguageCode: 'de',
@@ -1795,7 +1809,7 @@ describe('CropsPublishingWizardDialog', () => {
       expect(onPublish.mock.calls[0][0]).not.toHaveProperty('fieldUpdates');
     });
 
-    it('asks a perennial for its harvest window with the matching tooltip and discards edits on cancel', async () => {
+    it('asks a perennial for its harvest window on submit and discards edits on cancel', async () => {
       publishPreviewMock.mockResolvedValue({
         data: {
           crop_species: { id: 1, name: 'Tomate' },
@@ -1815,15 +1829,25 @@ describe('CropsPublishingWizardDialog', () => {
       const onClose = vi.fn();
       renderWizard({ ...GENERAL_CROP, life_cycle: 'perennial' }, { onPublish, onClose });
 
-      expect(await screen.findByLabelText(/^Jährlicher Erntebeginn/)).toBeVisible();
-      expect(screen.getByLabelText(/^Jährliches Ernteende/)).toBeVisible();
+      const startInput = await screen.findByLabelText(/^Jährlicher Erntebeginn/);
+      const endInput = screen.getByLabelText(/^Jährliches Ernteende/);
+      expect(startInput).toBeVisible();
+      expect(endInput).toBeVisible();
       expect(screen.queryByLabelText(/Standzeit/)).not.toBeInTheDocument();
       expect(screen.getByText('Pflichtangabe für die Kulturbibliothek')).toBeVisible();
-      const blockedButton = screen.getByRole('button', { name: 'Jetzt veröffentlichen' });
-      expect(blockedButton).toBeDisabled();
-      expect(blockedButton.parentElement).toHaveAttribute('title', 'Trag zuerst das Erntefenster ein.');
 
-      await userEvent.setup().click(screen.getByRole('button', { name: 'Abbrechen', exact: true }));
+      const user = userEvent.setup();
+      const publishButton = screen.getByRole('button', { name: 'Jetzt veröffentlichen' });
+      expect(publishButton).toBeEnabled();
+      await user.click(publishButton);
+      expect(onPublish).not.toHaveBeenCalled();
+      expect(startInput).toHaveAttribute('aria-invalid', 'true');
+      expect(endInput).toHaveAttribute('aria-invalid', 'true');
+      expect(screen.getAllByText('Trag das Erntefenster ein.')).toHaveLength(2);
+      expect(screen.getByText('Pflichtangabe für die Kulturbibliothek')).toBeVisible();
+      await waitFor(() => expect(startInput).toHaveFocus());
+
+      await user.click(screen.getByRole('button', { name: 'Abbrechen', exact: true }));
 
       expect(onClose).toHaveBeenCalledOnce();
       expect(onPublish).not.toHaveBeenCalled();
@@ -1831,7 +1855,7 @@ describe('CropsPublishingWizardDialog', () => {
   });
 
   describe('contributor sources (#2629)', () => {
-    it('sends the chosen source with a sync push and blocks an unassigned additional source', async () => {
+    it('sends the chosen source with a sync push and shows an inline error for an unassigned additional source', async () => {
       publicCropGetMock.mockResolvedValue({
         data: { id: 55, status: 'published', name: 'Bohne', display_name: 'Bohne', variety: '', crop_species: 1, version: 6 },
       });
@@ -1856,15 +1880,18 @@ describe('CropsPublishingWizardDialog', () => {
       await user.click(screen.getByRole('button', { name: 'Quelle für bestimmte Werte hinzufügen' }));
       await user.click(within(screen.getByTestId('contributor-source-specific')).getByRole('button', { name: 'Andere' }));
 
-      const blocked = screen.getByRole('button', { name: 'Abgleichen' });
-      expect(blocked).toBeDisabled();
-      expect(blocked.parentElement).toHaveAttribute(
-        'title',
-        'Wähle aus, für welche Werte die zusätzliche Quelle gilt.',
-      );
+      const syncButton = screen.getByRole('button', { name: 'Abgleichen' });
+      expect(syncButton).toBeEnabled();
+      await user.click(syncButton);
+      expect(onSyncPublicCrop).not.toHaveBeenCalled();
+      const group = screen.getByRole('group', { name: 'Gilt für' });
+      expect(group).toHaveAttribute('aria-invalid', 'true');
+      expect(screen.getByText('Wähle aus, für welche Werte die zusätzliche Quelle gilt.')).toBeVisible();
+      expect(within(group).getAllByRole('button')[0]).toHaveFocus();
 
-      await user.click(within(screen.getByRole('group', { name: 'Gilt für' })).getAllByRole('button')[0]);
-      await user.click(screen.getByRole('button', { name: 'Abgleichen' }));
+      await user.click(within(group).getAllByRole('button')[0]);
+      expect(screen.queryByText('Wähle aus, für welche Werte die zusätzliche Quelle gilt.')).not.toBeInTheDocument();
+      await user.click(syncButton);
 
       await waitFor(() => expect(onSyncPublicCrop).toHaveBeenCalled());
       const provenance = onSyncPublicCrop.mock.calls[0][0].proposedProvenance;
@@ -1902,7 +1929,7 @@ describe('CropsPublishingWizardDialog', () => {
       expect(onPublish.mock.calls[0][0]).not.toHaveProperty('proposedProvenance');
     });
 
-    it('keeps the action disabled until the additional source has a field group, then maps both sources', async () => {
+    it('shows a field error until the additional source has a field group, then maps both sources', async () => {
       const onPublish = vi.fn().mockResolvedValue(true);
       renderWizard(GENERAL_CROP, { onPublish });
       const user = await expandSources();
@@ -1917,14 +1944,17 @@ describe('CropsPublishingWizardDialog', () => {
       expect(await findEnabledPublishButton()).toBeEnabled();
 
       await user.click(within(block).getByRole('button', { name: 'Saatgutanbieter' }));
-      const blocked = screen.getByRole('button', { name: 'Jetzt veröffentlichen' });
-      expect(blocked).toBeDisabled();
-      expect(blocked.parentElement).toHaveAttribute(
-        'title',
-        'Wähle aus, für welche Werte die zusätzliche Quelle gilt.',
-      );
+      const publishButton = screen.getByRole('button', { name: 'Jetzt veröffentlichen' });
+      expect(publishButton).toBeEnabled();
+      await user.click(publishButton);
+      expect(onPublish).not.toHaveBeenCalled();
+      const group = screen.getByRole('group', { name: 'Gilt für' });
+      expect(group).toHaveAttribute('aria-invalid', 'true');
+      expect(screen.getByText('Wähle aus, für welche Werte die zusätzliche Quelle gilt.')).toBeVisible();
+      expect(within(group).getAllByRole('button')[0]).toHaveFocus();
 
-      await user.click(within(screen.getByRole('group', { name: 'Gilt für' })).getByRole('button', { name: 'Erntedauer (Tage)' }));
+      await user.click(within(group).getByRole('button', { name: 'Erntedauer (Tage)' }));
+      expect(screen.queryByText('Wähle aus, für welche Werte die zusätzliche Quelle gilt.')).not.toBeInTheDocument();
       await user.click(await findEnabledPublishButton());
 
       await waitFor(() => expect(onPublish).toHaveBeenCalled());
@@ -1932,6 +1962,33 @@ describe('CropsPublishingWizardDialog', () => {
         growth_duration_days: { sources: [{ kind: 'reference', title: '', url: '' }], scope: '' },
         harvest_duration_days: { sources: [{ kind: 'seed_supplier', title: '', url: '' }], scope: '' },
       });
+    });
+
+    it('keeps submit enabled when contribution consent is unchecked and shows the error at the checkbox (#2711)', async () => {
+      const onPublish = vi.fn().mockResolvedValue(true);
+      renderWizard(GENERAL_CROP, { onPublish, termsAlreadyAccepted: false });
+      const user = userEvent.setup();
+
+      const publishButton = await findEnabledPublishButton();
+      await user.click(publishButton);
+
+      const checkbox = await screen.findByRole('checkbox', { name: /CC BY-SA|veröffentlichen/i });
+      expect(onPublish).not.toHaveBeenCalled();
+      expect(checkbox).not.toHaveAttribute('aria-invalid', 'true');
+      expect(publishButton).toBeEnabled();
+
+      await user.click(publishButton);
+      expect(onPublish).not.toHaveBeenCalled();
+      expect(checkbox).toHaveAttribute('aria-invalid', 'true');
+      expect(screen.getByText('Stimme den Beitragsbedingungen zu.')).toBeVisible();
+      await waitFor(() => expect(checkbox).toHaveFocus());
+
+      await user.click(checkbox);
+      expect(screen.queryByText('Stimme den Beitragsbedingungen zu.')).not.toBeInTheDocument();
+      await user.click(publishButton);
+      await waitFor(() => expect(onPublish).toHaveBeenCalledWith(expect.objectContaining({
+        acceptedPublicLibraryTerms: true,
+      })));
     });
 
     it('offers only backend-contributed groups for a variety and limits the main source to them (#2706)', async () => {

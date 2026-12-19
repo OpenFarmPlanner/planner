@@ -449,10 +449,19 @@ describe('PublicCropLibraryPage', () => {
 
     const removeDialog = await screen.findByRole('dialog', { name: 'Aus Bibliothek entfernen?' });
     const confirmButton = within(removeDialog).getByRole('button', { name: 'Aus Bibliothek entfernen' });
-    expect(confirmButton).toBeDisabled();
+    const reasonSelect = within(removeDialog).getByRole('combobox', { name: /^Grund/ });
+    expect(confirmButton).toBeEnabled();
+    expect(reasonSelect).not.toHaveAttribute('aria-invalid', 'true');
 
-    await user.click(within(removeDialog).getByLabelText('Grund'));
+    await user.click(confirmButton);
+    expect(publicCropApiMocks.remove).not.toHaveBeenCalled();
+    expect(within(removeDialog).getByText('Wähle einen Grund aus.')).toBeVisible();
+    expect(reasonSelect).toHaveAttribute('aria-invalid', 'true');
+    await waitFor(() => expect(reasonSelect).toHaveFocus());
+
+    await user.click(reasonSelect);
     await user.click(await screen.findByRole('option', { name: 'Duplikat' }));
+    expect(within(removeDialog).queryByText('Wähle einen Grund aus.')).not.toBeInTheDocument();
     expect(confirmButton).toBeEnabled();
 
     await user.click(confirmButton);
@@ -3252,6 +3261,138 @@ describe('PublicCropLibraryPage', () => {
       expect(
         screen.queryByText('Bearbeite öffentliche Kulturen direkt. Jede Änderung wird als Version gespeichert.'),
       ).not.toBeInTheDocument();
+    });
+  });
+
+  describe('discussion form submit validation (#2711)', () => {
+    it('keeps new-topic submit enabled, shows both field errors at once, focuses first invalid field, and submits after correction', async () => {
+      const user = userEvent.setup();
+      publicCropApiMocks.createDiscussionTopic.mockResolvedValue({
+        data: {
+          id: 99,
+          title: 'Abstand',
+          created_by_label: 'Hof A',
+          comment_count: 1,
+          created_at: '2026-03-01T10:00:00Z',
+          last_activity_at: '2026-03-01T10:00:00Z',
+          last_comment_preview: 'Erster Beitrag',
+        },
+      });
+      renderPage(['/app/crop-library?cropId=1&tab=discussion']);
+
+      await user.click(await screen.findByRole('button', { name: 'Neue Diskussion' }));
+      const titleInput = screen.getByLabelText(/Titel/);
+      const commentInput = screen.getByLabelText(/Kommentar/);
+      const createButton = screen.getByRole('button', { name: 'Diskussion starten' });
+
+      expect(createButton).toBeEnabled();
+      expect(titleInput).toHaveAttribute('aria-invalid', 'false');
+      expect(commentInput).toHaveAttribute('aria-invalid', 'false');
+
+      await user.click(createButton);
+      expect(publicCropApiMocks.createDiscussionTopic).not.toHaveBeenCalled();
+      expect(titleInput).toHaveAttribute('aria-invalid', 'true');
+      expect(commentInput).toHaveAttribute('aria-invalid', 'true');
+      expect(screen.getByText('Gib einen Titel ein.')).toBeVisible();
+      expect(screen.getByText('Gib einen Kommentar ein.')).toBeVisible();
+      expect(titleInput).toHaveFocus();
+
+      await user.type(titleInput, 'Abstand');
+      expect(screen.queryByText('Gib einen Titel ein.')).not.toBeInTheDocument();
+      expect(screen.getByText('Gib einen Kommentar ein.')).toBeVisible();
+
+      await user.click(createButton);
+      expect(publicCropApiMocks.createDiscussionTopic).not.toHaveBeenCalled();
+      expect(commentInput).toHaveFocus();
+
+      await user.type(commentInput, 'Erster Beitrag');
+      expect(screen.queryByText('Gib einen Kommentar ein.')).not.toBeInTheDocument();
+
+      await user.click(createButton);
+      await waitFor(() => {
+        expect(publicCropApiMocks.createDiscussionTopic).toHaveBeenCalledWith(1, {
+          title: 'Abstand',
+          body: 'Erster Beitrag',
+          revision: undefined,
+        });
+      });
+    });
+
+    it('keeps CommentForm submit enabled, shows field error on whitespace-only input, focuses input, and submits once filled', async () => {
+      const user = userEvent.setup();
+      publicCropApiMocks.discussionTopics.mockResolvedValue({
+        data: [
+          {
+            id: 50,
+            title: 'Ertrag',
+            created_by_label: 'Hof A',
+            comment_count: 1,
+            created_at: '2026-03-01T10:00:00Z',
+            last_activity_at: '2026-03-01T10:00:00Z',
+          },
+        ],
+      });
+      publicCropApiMocks.discussionComments.mockResolvedValue({
+        data: [
+          {
+            id: 500,
+            topic: 50,
+            parent: null,
+            body: 'Ausgangsbeitrag',
+            created_by_label: 'Hof A',
+            created_at: '2026-03-01T10:00:00Z',
+            updated_at: '2026-03-01T10:00:00Z',
+            is_edited: false,
+            is_own: false,
+            is_topic_starter: true,
+            can_edit: false,
+            can_delete: false,
+            can_moderate: false,
+            deleted_at: null,
+          },
+        ],
+      });
+      publicCropApiMocks.createDiscussionComment.mockResolvedValue({
+        data: {
+          id: 501,
+          topic: 50,
+          parent: null,
+          body: 'Gute Beobachtung',
+          created_by_label: 'Hof B',
+          created_at: '2026-03-02T10:00:00Z',
+          updated_at: '2026-03-02T10:00:00Z',
+          is_edited: false,
+          is_own: true,
+          is_topic_starter: false,
+          can_edit: true,
+          can_delete: true,
+          can_moderate: false,
+          deleted_at: null,
+        },
+      });
+
+      renderPage(['/app/crop-library?cropId=1&tab=discussion&discussionId=50']);
+
+      const commentInput = await screen.findByLabelText(/Kommentar/);
+      const submitButton = screen.getByRole('button', { name: 'Absenden' });
+      expect(submitButton).toBeEnabled();
+      expect(commentInput).toHaveAttribute('aria-invalid', 'false');
+
+      await user.type(commentInput, '   ');
+      await user.click(submitButton);
+      expect(publicCropApiMocks.createDiscussionComment).not.toHaveBeenCalled();
+      expect(commentInput).toHaveAttribute('aria-invalid', 'true');
+      expect(screen.getByText('Gib einen Kommentar ein.')).toBeVisible();
+      expect(commentInput).toHaveFocus();
+
+      await user.clear(commentInput);
+      await user.type(commentInput, 'Gute Beobachtung');
+      expect(screen.queryByText('Gib einen Kommentar ein.')).not.toBeInTheDocument();
+
+      await user.click(submitButton);
+      await waitFor(() => {
+        expect(publicCropApiMocks.createDiscussionComment).toHaveBeenCalledWith(1, 50, 'Gute Beobachtung', undefined);
+      });
     });
   });
 });
