@@ -1,7 +1,11 @@
 import type { Crop } from '../api/api';
+import type { PublicCropImportCandidateMatchType } from '../api/types';
 
 /** An existing culture offered as the target of a library import. */
-export type CropLinkCandidate = Pick<Crop, 'id' | 'name' | 'crop_display_name' | 'variety' | 'source_public_crop'> & { species_match?: boolean };
+export type CropLinkCandidate = Pick<Crop, 'id' | 'name' | 'crop_display_name' | 'variety' | 'source_public_crop'> & {
+  species_match?: boolean;
+  match_type?: PublicCropImportCandidateMatchType;
+};
 
 /**
  * The existing culture to preselect for a library import (#2308): the only

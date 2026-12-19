@@ -2339,6 +2339,11 @@
         "alreadyLinked": "Al gekoppeld",
         "linkedUpdate": "Gekoppeld · Update beschikbaar"
       },
+      "reviewReason": {
+        "synonym": "Alleen via een synoniem gevonden. Is dit hetzelfde gewas?",
+        "ambiguousName": "De naam is niet eenduidig. Is dit hetzelfde gewas?",
+        "multipleMatches": "Meerdere passende gewassen in het project. Welk gewas bedoel je?"
+      },
       "review": "Beoordelen",
       "reviewNamed": "{{name}} beoordelen",
       "update": "Bijwerken",

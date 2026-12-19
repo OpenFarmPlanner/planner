@@ -2339,6 +2339,11 @@
         "alreadyLinked": "Bereits verknüpft",
         "linkedUpdate": "Verknüpft · Aktualisierung verfügbar"
       },
+      "reviewReason": {
+        "synonym": "Nur über ein Synonym gefunden. Ist das dieselbe Kultur?",
+        "ambiguousName": "Der Name ist nicht eindeutig. Ist das dieselbe Kultur?",
+        "multipleMatches": "Mehrere passende Kulturen im Projekt. Welche ist gemeint?"
+      },
       "review": "Prüfen",
       "reviewNamed": "{{name}} prüfen",
       "update": "Aktualisieren",

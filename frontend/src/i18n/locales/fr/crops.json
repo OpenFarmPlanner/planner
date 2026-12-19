@@ -2401,6 +2401,11 @@
         "alreadyLinked": "Déjà lié",
         "linkedUpdate": "Lié · Mise à jour disponible"
       },
+      "reviewReason": {
+        "synonym": "Trouvée uniquement par un synonyme. Est-ce la même culture ?",
+        "ambiguousName": "Le nom est ambigu. Est-ce la même culture ?",
+        "multipleMatches": "Plusieurs cultures correspondantes dans le projet. De laquelle s’agit-il ?"
+      },
       "review": "Examiner",
       "reviewNamed": "Examiner {{name}}",
       "update": "Mettre à jour",

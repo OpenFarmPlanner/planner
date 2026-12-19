@@ -1,0 +1,25 @@
+id = "2841-bulk-import-exact-name-match"
+category = "improved"
+highlight = false
+link = "/app/crop-library"
+
+[text.de]
+summary = "In der Importvorschau der Kulturbibliothek sind eindeutige Namens-Treffer ohne extra Prüfung bereit; bei Synonymen oder mehreren Treffern steht der Grund dabei."
+
+[text.en]
+summary = "In the crop library import preview, exact official-name matches are ready without extra review; synonym or multiple matches explain why review is needed."
+
+[text.fr]
+summary = "Dans l’aperçu d’import, les correspondances par nom officiel exact sont prêtes sans vérification ; les synonymes ou doublons en indiquent la raison."
+
+[text.es]
+summary = "En la vista previa de importación, las coincidencias de nombre oficial exacto quedan listas sin revisión; los sinónimos o varios cultivos explican el motivo."
+
+[text.it]
+summary = "Nell’anteprima di importazione le corrispondenze per nome ufficiale esatto sono pronte senza verifica; sinonimi o più corrispondenze ne indicano il motivo."
+
+[text.pt]
+summary = "Na pré-visualização de importação, correspondências por nome oficial exato ficam prontas sem revisão; sinónimos ou várias correspondências explicam o motivo."
+
+[text.nl]
+summary = "In het importoverzicht staan exacte officiële naamtreffers direct klaar zonder controle; bij synoniemen of meerdere treffers staat de reden erbij."

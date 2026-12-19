@@ -21,6 +21,7 @@ import {
   type ContributorSourcesState,
 } from '../crop-library/contributorSources';
 import { findFirstInvalidControl, focusFirstInvalidField } from '../utils/formValidation';
+import { BATCH_IMPORT_REVIEW_REASON_KEYS, type BatchImportReviewReason } from '../crop-library/batchImport';
 
 export type { CropLinkCandidate };
 
@@ -28,6 +29,7 @@ export function ExistingCropLinkDialog({ publicCrop, candidates, onClose, onLink
   decisionProgress?: string;
   batchReview?: {
     decision?: PublicCropImportDecision | null;
+    reviewReason?: BatchImportReviewReason | null;
     onSkip: () => void;
   };
   onDecision?: (decision: PublicCropImportDecision, acceptedTerms: boolean, changes?: PublicCropSyncFieldChange[]) => void;
@@ -131,9 +133,11 @@ export function ExistingCropLinkDialog({ publicCrop, candidates, onClose, onLink
   const hasSelectable = candidates.some(candidate => !candidate.source_public_crop);
   const canSelectAnyTarget = hasSelectable || canCreate;
   // The intro names the open decision; it follows the opening state, so choosing a target does not reflow it.
-  const intro = !candidates.length ? 'library.importDecision.newCrop'
-    : typeof initialTarget === 'number' ? 'library.importDecision.existing'
-      : hasSelectable ? 'library.importDecision.chooseExisting' : null;
+  const reviewIntro = batchReview?.reviewReason ? BATCH_IMPORT_REVIEW_REASON_KEYS[batchReview.reviewReason] : null;
+  const intro = reviewIntro
+    ?? (!candidates.length ? 'library.importDecision.newCrop'
+      : typeof initialTarget === 'number' ? 'library.importDecision.existing'
+        : hasSelectable ? 'library.importDecision.chooseExisting' : null);
   const nonCorrectableDisabledReason = submitting
     ? t('common:disabledReasons.busy')
     : candidates.length > 0 && !canSelectAnyTarget

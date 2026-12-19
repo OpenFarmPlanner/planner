@@ -14,8 +14,8 @@ import { ExistingCropLinkDialog } from '../../crops/ExistingCropLinkDialog';
 import { useTranslation } from '../../i18n';
 import { formatLocalizedNumber, resolveLocaleFromLanguage } from '../../utils/numberLocalization';
 import {
-  BatchImportLimitError, buildBatchImportPlan, choiceForAction, isIdenticalBatchMatch, isNewBatchEntry, loadBatchImportPreview,
-  MAX_BATCH_ENTRIES, MAX_GROUP_VARIETIES, toBatchImportChangedFields,
+  BATCH_IMPORT_REVIEW_REASON_KEYS, BatchImportLimitError, buildBatchImportPlan, choiceForAction, isIdenticalBatchMatch, isNewBatchEntry,
+  loadBatchImportPreview, MAX_BATCH_ENTRIES, MAX_GROUP_VARIETIES, toBatchImportChangedFields,
   type BatchImportAction, type BatchImportChoice, type BatchImportPreview, type BatchImportRow,
 } from '../batchImport';
 import { getPublicCropTitle } from '../publicCropDisplay';
@@ -189,6 +189,7 @@ export function PublicCropBatchImportDialog({ open, projectId, initialParents, o
     candidates={comparison.candidates} allowSharing={false}
     batchReview={{
       decision: comparison.reviewDecision,
+      reviewReason: comparison.reviewReason,
       onSkip: () => { rememberChoice(comparison.crop.id, null); setComparison(null); },
     }}
     onClose={() => setComparison(null)} onLinked={() => undefined}
@@ -268,7 +269,9 @@ export function PublicCropBatchImportDialog({ open, projectId, initialParents, o
                   ? t(row.status === 'needsReview' ? 'library.batchImport.parentNeedsReview' : 'library.batchImport.parentSkipped')
                   : row.status === 'ready'
                     ? [t(actionLabelKey(row.action ?? 'link')), resultText].filter(Boolean).join(' · ')
-                    : t(`library.batchImport.rowStatus.${row.status}`);
+                    : row.reviewReason
+                      ? t(BATCH_IMPORT_REVIEW_REASON_KEYS[row.reviewReason])
+                      : t(`library.batchImport.rowStatus.${row.status}`);
                 const subtitle = isIdenticalMatch
                   ? (row.action ? t('library.batchImport.valueResult.none') : status)
                   : (!isNew || !row.action) ? status : '';

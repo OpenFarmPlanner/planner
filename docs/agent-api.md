@@ -251,7 +251,14 @@ instead of creating duplicates with `POST /api/crops/`:
   import_requires_confirmation`, and several crops linked to the same entry
   without `target_crop_id` `409 multiple_linked_crops` (`linked_crop_ids`).
   `GET /api/public-crops/{id}/import-preview/` (scope `read`) lists the
-  colliding project crops. Only an explicit `mode: "update"` with
+  colliding project crops and classifies each candidate's `match_type`:
+  `species` (same crop species), `official_name` (unclassified crop matching an
+  unambiguous official species name in any supported language), `ambiguous_name`
+  (official or legacy name that also resolves to another published species or
+  lacks a published species) or `alias` (synonym, regional name or scientific
+  name). `species_match` keeps its meaning, and API/MCP single-entry imports
+  still require explicit confirmation for every match. Only an explicit
+  `mode: "update"` with
   `target_crop_id` (overwrite that linked crop with the library version;
   omitting `target_crop_id` is deprecated and only works when a single crop is
   linked, and a target outside the bound project or not linked to the entry

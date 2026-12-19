@@ -678,4 +678,132 @@ describe('PublicCropBatchImportDialog row actions', () => {
       ],
     }]);
   });
+
+  it('imports an unlinked exact official-name match and its varieties without review (#2841)', async () => {
+    const broccoli = { id: 50, name: 'Brokkoli', crop_species: 50, version: 2 } as PublicCrop;
+    const calabrese = { id: 51, name: 'Brokkoli', variety: 'Calabrese', crop_species: 50, version: 2 } as PublicCrop;
+    const marathon = { id: 52, name: 'Brokkoli', variety: 'Marathon', crop_species: 50, version: 2 } as PublicCrop;
+    const localBroccoli = {
+      id: 500, name: 'Brokkoli', variety: '', source_public_crop: null,
+      species_match: false, match_type: 'official_name' as const,
+    };
+
+    apiMocks.importPreview.mockImplementation(async (id: number) => ({
+      data: { candidates: id === 50 ? [localBroccoli] : [] },
+    }));
+    apiMocks.publicSyncPreview.mockResolvedValue({
+      data: {
+        public_crop_id: 50, public_version: 2, crop_updated_at: '2026-12-19T10:00:00+00:00',
+        requires_moderation: false,
+        changes: [
+          { field: 'propagation_duration_days', local_value: null, public_value: 28, pushable: false },
+          { field: 'growth_duration_days', local_value: 65, public_value: 80, pushable: false, pinnable: true },
+          { field: 'harvest_duration_days', local_value: 21, public_value: 30, pushable: false, pinnable: true },
+        ],
+      },
+    });
+    apiMocks.importBatch.mockResolvedValue({
+      data: {
+        groups: [{
+          parent_id: 50,
+          entries: [
+            { public_crop_id: 50, operation: 'linked' },
+            { public_crop_id: 51, operation: 'created' },
+            { public_crop_id: 52, operation: 'created' },
+          ],
+        }],
+      },
+    });
+
+    setupNew([broccoli, calabrese, marathon], [broccoli]);
+    await screen.findByText(/Bereit \(3\)/);
+    expect(counts()).toContain('Prüfung nötig (0)');
+
+    const broccoliRow = rowOf('Brokkoli');
+    expect(broccoliRow).toHaveTextContent('Importieren und verknüpfen · 1 leeres Feld wird ergänzt, 2 eigene Werte bleiben');
+    expect(within(broccoliRow).getByRole('button', { name: text.batchImport.selectValuesNamed.replace('{{name}}', 'Brokkoli') })).toBeInTheDocument();
+    expect(actionBox('Brokkoli (Calabrese)')).toHaveTextContent(text.batchImport.link);
+    expect(actionBox('Brokkoli (Marathon)')).toHaveTextContent(text.batchImport.link);
+
+    // Follows Standardaktion (copy / skip / link).
+    const batchDefault = screen.getByRole('combobox', { name: text.batchImport.batchDefault });
+    await userEvent.click(batchDefault);
+    await userEvent.click(screen.getByRole('option', { name: text.batchImport.copy }));
+    expect(broccoliRow).toHaveTextContent('Einmalig importieren · 1 leeres Feld wird ergänzt, 2 eigene Werte bleiben');
+    await userEvent.click(batchDefault);
+    await userEvent.click(screen.getByRole('option', { name: text.batchImport.link }));
+
+    await userEvent.click(screen.getByRole('button', { name: text.batchImport.import }));
+    await screen.findByText('Bestehende Einträge verknüpft (1)');
+    expect(screen.getByText('Importiert (2)')).toBeInTheDocument();
+    expect(apiMocks.importBatch.mock.calls[0][0].groups).toEqual([{
+      parent_id: 50,
+      decisions: [
+        {
+          public_crop_id: 50,
+          base_version: 2,
+          link_to_library: true,
+          target_id: 500,
+          expected_updated_at: '2026-12-19T10:00:00+00:00',
+          pull_fields: ['propagation_duration_days'],
+          pin_fields: ['growth_duration_days', 'harvest_duration_days'],
+        },
+        { public_crop_id: 51, base_version: 2, link_to_library: true },
+        { public_crop_id: 52, base_version: 2, link_to_library: true },
+      ],
+    }]);
+  });
+
+  it('explains synonym, ambiguous-name and multiple-match reviews in both row and comparison (#2841)', async () => {
+    const tomato = { id: 60, name: 'Tomate', crop_species: 60, version: 1 } as PublicCrop;
+    const endive = { id: 61, name: 'Endivie', crop_species: 61, version: 1 } as PublicCrop;
+    const pea = { id: 62, name: 'Erbse', crop_species: 62, version: 1 } as PublicCrop;
+    apiMocks.importPreview.mockImplementation(async (id: number) => ({
+      data: {
+        candidates: id === 60
+          ? [{ id: 600, name: 'Paradeiser', variety: '', source_public_crop: null, species_match: false, match_type: 'alias' as const }]
+          : id === 61
+            ? [{ id: 601, name: 'Endivie', variety: '', source_public_crop: null, species_match: false, match_type: 'ambiguous_name' as const }]
+            : [
+              { id: 602, name: 'Erbse', variety: '', source_public_crop: null, species_match: false, match_type: 'official_name' as const },
+              { id: 603, name: 'Pal-Erbse', variety: '', source_public_crop: null, species_match: false, match_type: 'alias' as const },
+            ],
+      },
+    }));
+    apiMocks.publicSyncPreview.mockImplementation(async (_target: number, publicId: number) => ({
+      data: {
+        public_crop_id: publicId, public_version: 1, crop_updated_at: '2026-12-19T10:00:00+00:00',
+        requires_moderation: false, changes: [],
+      },
+    }));
+
+    setupNew([tomato, endive, pea], [tomato, endive, pea]);
+    await screen.findByText(/Prüfung nötig \(3\)/);
+    expect(screen.getByRole('button', { name: text.batchImport.import })).toBeDisabled();
+
+    // Synonym/regional-name match shows synonym question in row and dialog.
+    expect(rowOf('Tomate')).toHaveTextContent(text.batchImport.reviewReason.synonym);
+    await userEvent.click(within(rowOf('Tomate')).getByRole('button', { name: text.batchImport.reviewNamed.replace('{{name}}', 'Tomate') }));
+    const synonymDialog = await screen.findByRole('dialog', { name: text.importDecision.title });
+    expect(synonymDialog).toHaveTextContent(text.batchImport.reviewReason.synonym);
+    expect(synonymDialog).not.toHaveTextContent(text.importDecision.existing);
+    await userEvent.click(within(synonymDialog).getByRole('button', { name: 'Abbrechen' }));
+
+    // Ambiguous official name does not claim a synonym.
+    expect(rowOf('Endivie')).toHaveTextContent(text.batchImport.reviewReason.ambiguousName);
+    expect(rowOf('Endivie')).not.toHaveTextContent(text.batchImport.reviewReason.synonym);
+    await userEvent.click(within(rowOf('Endivie')).getByRole('button', { name: text.batchImport.reviewNamed.replace('{{name}}', 'Endivie') }));
+    const ambiguousDialog = await screen.findByRole('dialog', { name: text.importDecision.title });
+    expect(ambiguousDialog).toHaveTextContent(text.batchImport.reviewReason.ambiguousName);
+    expect(ambiguousDialog).not.toHaveTextContent(text.batchImport.reviewReason.synonym);
+    await userEvent.click(within(ambiguousDialog).getByRole('button', { name: 'Abbrechen' }));
+
+    // Multiple matches show the multi-match question and do not auto-select a target.
+    expect(rowOf('Erbse')).toHaveTextContent(text.batchImport.reviewReason.multipleMatches);
+    await userEvent.click(within(rowOf('Erbse')).getByRole('button', { name: text.batchImport.reviewNamed.replace('{{name}}', 'Erbse') }));
+    const multiDialog = await screen.findByRole('dialog', { name: text.importDecision.title });
+    expect(multiDialog).toHaveTextContent(text.batchImport.reviewReason.multipleMatches);
+    expect(within(multiDialog).getByRole('combobox', { name: text.linkExisting.localTarget })).not.toHaveTextContent(/Erbse|Pal-Erbse/);
+    await userEvent.click(within(multiDialog).getByRole('button', { name: 'Abbrechen' }));
+  });
 });

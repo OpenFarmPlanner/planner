@@ -368,4 +368,114 @@ describe('public library batch defaults', () => {
     const freed = buildBatchImportPlan(preview, skipParent, 'link');
     expect(freed.rows[4][1]).toMatchObject({ parentBlocked: false, status: 'ready', action: 'link' });
   });
+
+  it('marks unambiguous official-name matches ready without review and classifies review reasons (#2841)', async () => {
+    const broccoli = { id: 40, name: 'Brokkoli', crop_species: 40, version: 2 } as PublicCrop;
+    const calabrese = { ...broccoli, id: 41, variety: 'Calabrese' };
+    const marathon = { ...broccoli, id: 42, variety: 'Marathon' };
+    const identicalOfficial = { id: 43, name: 'Buschbohne', crop_species: 43, version: 1 } as PublicCrop;
+    const synonymCrop = { id: 44, name: 'Tomate', crop_species: 44, version: 1 } as PublicCrop;
+    const synonymVariety = { ...synonymCrop, id: 45, variety: 'Harzfeuer' };
+    const ambiguousNameCrop = { id: 46, name: 'Endivie', crop_species: 46, version: 1 } as PublicCrop;
+    const multiMatchCrop = { id: 47, name: 'Erbse', crop_species: 47, version: 1 } as PublicCrop;
+    const conflictOfficial = { id: 48, name: 'Brokkoli', crop_species: 48, version: 1 } as PublicCrop;
+    const linkedElsewhere = { id: 49, name: 'Spinat', crop_species: 49, version: 1 } as PublicCrop;
+
+    vi.mocked(publicCropAPI.listAll).mockResolvedValue({
+      results: [
+        broccoli, calabrese, marathon, identicalOfficial, synonymCrop, synonymVariety,
+        ambiguousNameCrop, multiMatchCrop, conflictOfficial, linkedElsewhere,
+      ],
+    } as Awaited<ReturnType<typeof publicCropAPI.listAll>>);
+    vi.mocked(publicCropAPI.importPreview).mockImplementation(async id => ({
+      data: {
+        candidates: id === broccoli.id
+          ? [{ id: 400, name: 'Brokkoli', variety: '', source_public_crop: null, species_match: false, match_type: 'official_name' as const }]
+          : id === identicalOfficial.id
+            ? [{ id: 403, name: 'Buschbohne', variety: '', source_public_crop: null, species_match: false, match_type: 'official_name' as const }]
+            : id === synonymCrop.id
+              ? [{ id: 404, name: 'Paradeiser', variety: '', source_public_crop: null, species_match: false, match_type: 'alias' as const }]
+              : id === ambiguousNameCrop.id
+                ? [{ id: 406, name: 'Endivie', variety: '', source_public_crop: null, species_match: false, match_type: 'ambiguous_name' as const }]
+                : id === multiMatchCrop.id
+                  ? [
+                    { id: 407, name: 'Erbse', variety: '', source_public_crop: null, species_match: false, match_type: 'official_name' as const },
+                    { id: 408, name: 'Zuckererbse', variety: '', source_public_crop: null, species_match: false, match_type: 'alias' as const },
+                  ]
+                  : id === conflictOfficial.id
+                    ? [{ id: 409, name: 'Broccoli', variety: '', source_public_crop: null, species_match: false, match_type: 'official_name' as const }]
+                    : id === linkedElsewhere.id
+                      ? [{ id: 410, name: 'Spinat', variety: '', source_public_crop: 999, species_match: false, match_type: 'official_name' as const }]
+                      : [],
+      },
+    }) as Awaited<ReturnType<typeof publicCropAPI.importPreview>>);
+    vi.mocked(cropAPI.publicSyncPreview).mockImplementation(async (_id, publicId) => {
+      if (publicId === broccoli.id) {
+        return syncResponse(broccoli, [
+          { field: 'propagation_duration_days', local_value: null, public_value: 28, pushable: false },
+          { field: 'growth_duration_days', local_value: 65, public_value: 80, pushable: false, pinnable: true },
+          { field: 'harvest_duration_days', local_value: 21, public_value: 30, pushable: false, pinnable: true },
+        ]);
+      }
+      if (publicId === identicalOfficial.id) return syncResponse(identicalOfficial, []);
+      return syncResponse(conflictOfficial, [
+        { field: 'name', local_value: 'Broccoli', public_value: 'Brokkoli', pushable: false, pinnable: false, pin_blocked_reason: 'identity' },
+      ]);
+    });
+
+    const preview = await loadBatchImportPreview(
+      [broccoli, identicalOfficial, synonymCrop, ambiguousNameCrop, multiMatchCrop, conflictOfficial, linkedElsewhere],
+      true, vi.fn(), vi.fn(),
+    );
+    // Only unambiguous official-name matches trigger publicSyncPreview (broccoli, identicalOfficial, conflictOfficial).
+    expect(cropAPI.publicSyncPreview).toHaveBeenCalledTimes(3);
+
+    const plan = buildBatchImportPlan(preview, new Map(), 'link');
+    const [broccoliGroup, identicalGroup, synonymGroup, ambiguousGroup, multiGroup, conflictGroup, linkedGroup] = plan.rows;
+
+    // Exact official-name match with safe diffs is ready and unblocks its varieties.
+    expect(broccoliGroup[0]).toMatchObject({
+      status: 'ready',
+      action: 'link',
+      reviewReason: null,
+      valueResult: { filled: 1, kept: 2, replaced: 0 },
+      decision: {
+        public_crop_id: broccoli.id,
+        target_id: 400,
+        link_to_library: true,
+        pull_fields: ['propagation_duration_days'],
+        pin_fields: ['growth_duration_days', 'harvest_duration_days'],
+      },
+    });
+    expect(broccoliGroup[1]).toMatchObject({ status: 'ready', parentBlocked: false, action: 'link' });
+    expect(broccoliGroup[2]).toMatchObject({ status: 'ready', parentBlocked: false, action: 'link' });
+
+    // Exact official-name match with zero diffs uses the inline action selection from #2782.
+    expect(isIdenticalBatchMatch(preview.groups[1][0])).toBe(true);
+    expect(identicalGroup[0]).toMatchObject({ status: 'ready', action: 'link', reviewReason: null });
+
+    // Follows batch default (copy / skip).
+    const copyBroccoli = buildBatchImportPlan(preview, new Map(), 'copy').rows[0][0];
+    expect(copyBroccoli).toMatchObject({
+      status: 'ready',
+      action: 'copy',
+      decision: { link_to_library: false, target_id: 400, pull_fields: ['propagation_duration_days'], pin_fields: [] },
+    });
+    const skipBroccoli = buildBatchImportPlan(preview, new Map(), 'skip').rows[0];
+    expect(skipBroccoli[0]).toMatchObject({ status: 'skipped', action: 'skip', decision: null });
+    expect(skipBroccoli[1]).toMatchObject({ status: 'skipped', action: 'skip', decision: null });
+    const skipOnlyParent = buildBatchImportPlan(preview, new Map([[broccoli.id, null]]), 'link').rows[0];
+    expect(skipOnlyParent[0]).toMatchObject({ status: 'skipped', action: 'skip', decision: null });
+    expect(skipOnlyParent[1]).toMatchObject({ status: 'skipped', parentBlocked: true, action: null });
+
+    // Synonym, ambiguous official name, and multiple matches stay in review with specific reasons.
+    expect(synonymGroup[0]).toMatchObject({ status: 'needsReview', reviewReason: 'synonym', decision: null });
+    expect(synonymGroup[1]).toMatchObject({ status: 'needsReview', parentBlocked: true, reviewReason: null });
+    expect(ambiguousGroup[0]).toMatchObject({ status: 'needsReview', reviewReason: 'ambiguousName', decision: null });
+    expect(multiGroup[0]).toMatchObject({ status: 'needsReview', reviewReason: 'multipleMatches', decision: null });
+
+    // Other review causes keep reviewReason: null (generic "Prüfung nötig").
+    expect(conflictGroup[0]).toMatchObject({ status: 'needsReview', reviewReason: null, differences: 1 });
+    expect(linkedGroup[0]).toMatchObject({ status: 'needsReview', reviewReason: null });
+  });
 });

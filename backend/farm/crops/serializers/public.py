@@ -50,6 +50,7 @@ from farm.services.crop_plant_health import canonical_public_plant_health
 from farm.services.planning_type import PERENNIAL, apply_legacy_planning_type
 from farm.services.public_crop_proposals import proposal_base_status
 from farm.services.public_crops import (
+    IMPORT_CANDIDATE_MATCH_TYPE_CHOICES,
     PUBLIC_CROP_EDITABLE_FIELDS,
     find_general_public_crop,
     is_project_crop_up_to_date,
@@ -1497,11 +1498,24 @@ class PublicCropImportCandidateSerializer(serializers.Serializer):
 
     id = serializers.IntegerField()
     name = serializers.CharField()
+    crop_display_name = serializers.CharField(
+        help_text='Localized display name of the project crop.',
+    )
     variety = serializers.CharField(allow_blank=True)
     source_public_crop = serializers.IntegerField(
         allow_null=True, help_text='Library entry the crop is linked to, or null when unlinked.',
     )
     species_match = serializers.BooleanField()
+    match_type = serializers.ChoiceField(
+        choices=IMPORT_CANDIDATE_MATCH_TYPE_CHOICES,
+        help_text=(
+            'How the candidate matched the entry: `species` (same crop species), '
+            '`official_name` (unclassified crop matching an unambiguous official species name '
+            'in any supported language), `ambiguous_name` (official or legacy name that also '
+            'resolves to another published species or lacks a published species), or `alias` '
+            '(matched only through a synonym, regional name or scientific name).'
+        ),
+    )
 
 
 class PublicCropImportPreviewSerializer(serializers.Serializer):
