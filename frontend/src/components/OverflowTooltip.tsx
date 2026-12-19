@@ -154,7 +154,7 @@ export function OverflowTooltip({
   const open = showTooltip && (
     headerFocused
     || openKind === 'click'
-    || openKind === 'focus'
+    || (openKind === 'focus' && (openOnTap || isFinePointer()))
     || (openKind === 'hover' && isFinePointer())
   );
 
