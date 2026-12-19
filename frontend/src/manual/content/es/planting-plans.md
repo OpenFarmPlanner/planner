@@ -10,6 +10,8 @@ Una serie define qué cultivo crece en qué bancal y cuándo. Planificas en tres
 
 Con el clic derecho duplicas una serie, por ejemplo para una siembra escalonada. El campo de búsqueda y **Filtrar** encuentran de nuevo cada entrada.
 
+Cada serie tiene su propio **Tipo de planificación**, al principio el de su cultivo. Muestra la columna **Tipo de planificación** desde **Columnas** para cambiarlo o filtrar por él; en el móvil lo eliges en el formulario de la serie. Solo puedes cambiarlo en la temporada en la que se creó la serie y mientras no haya cosechas registradas.
+
 ## Fechas
 
 - La fecha de siembra y la de trasplante están vinculadas: si cambias una, la otra la sigue.
@@ -36,13 +38,15 @@ La tabla tiene tres vistas de fechas:
 - **Reales**: fechas reales; los valores que faltan quedan en blanco.
 - **Reales o previstas**: la fecha real o, si falta, la prevista; en las cosechas, la cosecha estimada según las fechas reales.
 
-En **Reales** y **Reales o previstas** editas las fechas reales. La tabla recuerda la última vista en este navegador. En el móvil, registras las fechas reales en la serie abierta.
+En **Reales** y **Reales o previstas** editas las fechas reales. La tabla recuerda la última vista en este navegador. En el móvil, registras las fechas reales en la serie abierta. En **Previstas**, las celdas de fecha de las filas de historial importadas quedan vacías pero marcadas: solo tienen fechas reales, visibles en **Reales** y **Reales o previstas**.
 
-Si un cultivo ya está en el terreno, añade una fila en **Reales** o **Reales o previstas** e introduce la fecha real de siembra o de trasplante. La fila se guarda sin fecha prevista; después registras las demás fechas reales. Si la fecha está en otra temporada, eliges la temporada. Las fechas reales mueven el calendario, la ocupación y la previsión de rendimiento; las fechas previstas no cambian. Si muestran un conflicto con otras series, la fila se guarda igualmente y aparece un aviso. Un semillero por sí solo todavía no ocupa superficie.
+Si un cultivo ya está en el terreno, añade una fila en **Reales** o **Reales o previstas** e introduce la fecha real de siembra o de trasplante. La fila se guarda sin fecha prevista; después registras las demás fechas reales. Si la fecha está en otra temporada, eliges la temporada. Las fechas reales mueven el calendario, la ocupación y la previsión de rendimiento; las fechas previstas no cambian. Si muestran un conflicto con otras series, la fila se guarda igualmente y aparece un aviso. Un semillero por sí solo todavía no ocupa superficie. Si introduces en **Previstas** una fecha prevista anterior a la temporada que no esté en el futuro, el aviso de error pregunta si el cultivo ya está en el bancal. **Registrar como fecha real** convierte la fecha en fecha real y elimina la fecha prevista; la fila sigue en edición y solo se guarda después. En un plan de cultivo guardado es un único paso que puedes deshacer. En el móvil, el formulario ofrece el mismo botón.
+
+Esto también sirve para cultivos plantados antes de tu primera temporada, por ejemplo un seto de zarzamoras de 2006: introduce la fecha real verdadera. La serie pertenece a la primera temporada, conserva su fecha y no necesita ninguna temporada anterior; si la añades en una temporada posterior, se te ofrece la primera temporada. El calendario y el Gráfico la muestran desde el inicio de la temporada seleccionada, y no genera tareas ni demanda de semillas o plantones. En los cultivos perennes, la fecha de fin del cultivo se propone a partir de la fecha real de plantación más la **Vida útil del cultivo**, y la edad productiva cuenta desde la plantación. Si esa fecha ya es anterior a la temporada, aparece un icono de aviso junto al cultivo y la serie todavía no ocupa la superficie. Si el cultivo sigue en pie, abre **Detalles de la serie** e introduce la fecha prevista con **Editar la fecha de fin del cultivo**. En las temporadas siguientes continúa entonces como los demás cultivos perennes.
 
 ## Rotación de cultivos y bancales adecuados
 
-Al asignar un bancal se comprueba la rotación de cultivos. Si la misma familia botánica vuelve demasiado pronto al bancal, aparece un aviso. **Mostrar bancales adecuados** lista los bancales libres en el periodo que encajan con la rotación.
+Al asignar un bancal se comprueba la rotación de cultivos. Si la misma familia botánica vuelve demasiado pronto al bancal, aparece un aviso. **Mostrar bancales adecuados** lista los bancales libres en el periodo que encajan con la rotación. Un cultivo permanente también se comprueba, una sola vez, al plantarlo. Un cultivo posterior de la misma familia cuenta su pausa de rotación desde el año de la fecha de fin del cultivo permanente.
 
 ## Calendario de cultivos
 

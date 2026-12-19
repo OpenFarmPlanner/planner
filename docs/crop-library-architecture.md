@@ -278,8 +278,17 @@ The public Crop Library follows an open-data model:
   its parent's existing library entry when the parent is linked. The API
   checks that species under the project lock and returns
   `linked_parent_species_mismatch` for a different selection. The wizard can
-  link an unlinked parent to an existing general entry using the ordinary
-  versioned field comparison. If the species has no general library entry,
+  link an unlinked parent to an existing general entry, without showing a
+  comparison (deliberate exception, #2707, to "choose each value when linking"
+  and "pin only in the sync dialogs"; the explicit link and sync dialogs keep
+  theirs). The decision comes from `buildKeepOwnValuesSelection`: an empty
+  field takes the library value, a field with a value is pinned locally, and a
+  field that cannot be pinned (the crop name, ...) is left out of
+  `pull_fields` and `pin_fields`, so an existing project value is never
+  replaced. `cultivation_type` and `cultivation_types` stay a pair. The
+  versioned preview is still loaded for the stale-version check. The dialog
+  shows the species field, then the duplicate warning or name hints, then the
+  link sentence. If the species has no general library entry,
   `ensure_general_public_crop()` creates one from the private parent's own
   values and links that parent. Legacy varieties with no private parent still
   supply the species-level values themselves. The private parent link, field
@@ -293,6 +302,17 @@ The public Crop Library follows an open-data model:
   through the regular review flow. A variety in a co-published set can be
   approved once its general entry is published. An explicit parent decision
   on a queued variety is rechecked and applied on approval.
+  A parent that is already linked is only checked for its link and a still
+  usable general entry of the same crop species, so a newer entry version or a
+  later save of the parent crop does not block the approval. A parent that
+  still has to be linked is checked against the reviewed entry version and
+  save time; when either changed the review reports `parent_changed`, the
+  moderator confirms the current parent (`review_against_current`), and the
+  link then uses the current entry version. Bulk approval leaves such a
+  proposal to single review. Any other failed parent check answers `409`
+  (`variety_parent_changed`, `linked_parent_entry_unavailable`,
+  `linked_parent_species_mismatch`), which the moderation page explains and
+  reloads the queue for, and bulk approval skips as `stale`.
 
   Migration
   `0103_link_published_crops_to_owned_entries` backfills the link for
@@ -589,34 +609,68 @@ The public Crop Library follows an open-data model:
     never overwrites a pinned field. `unpin_fields` releases named pins first
     (400 `library_unpin_field_not_pinned` for a field that is not pinned); the
     release is part of the same, history-recorded save.
-    *Keeping a local change ("Nur lokal behalten").* Case 2 ranks before the
-    push, so a crop with an unpinned local change whose library entry moved on
-    never reaches the sync dialog — the pull is its only way to pin. Each
-    entry of `changes` in `GET public-update/` therefore carries
-    `locally_changed` (the copy differs from the entry's baseline revision as
-    well as from the entry now; without a baseline revision every differing
-    field of a modified copy counts) and `can_keep_local` (a locally changed,
-    pinnable field with a value; `public_update_keepable_fields`). The dialog
-    lists those fields in a "Lokal geändert" block next to the pinned one,
-    each with "Bibliothekswert übernehmen" (the default, the old behaviour)
-    or "Nur lokal behalten"; fields only the library changed stay in the
-    diff table. `import/` with `mode=update` takes `pin_fields` for the kept
-    fields (400 `library_pin_field_not_local_change` for any other field) and
-    `base_version`, the entry version the dialog showed: the apply runs in
-    one transaction under a row lock on the entry and is refused with 409
-    `stale_public_crop_version` when the entry moved on, so no decision is
-    applied to values the user has not seen. The overwrite warning shows only
-    while at least one local change is set to take the library value.
+    *Reviewing the update ("Nur lokal").* Case 2 ranks before the push, so a
+    crop with an unpinned local change whose library entry moved on never
+    reaches the sync dialog — the pull is its only way to pin. The pull dialog
+    (`PublicCropUpdateDialog`, from "Kultur aktualisieren", the crop library
+    and "Aktualisieren" in the bulk-import preview) therefore reviews the
+    update with the presentation of the sync dialog: the shared
+    `PublicCropSyncPanel` with two columns, "Bibliothek" (blue) and "Nur
+    lokal" (violet), the column shortcuts "Alle aus Bibliothek" / "Alle nur
+    lokal", and the crop form's labels, units and number format. Sharing is
+    deliberately not offered (`allowShare={false}`): the newer library version
+    is reviewed first, and sharing stays in the sync dialog afterwards. One
+    list holds every entry of `changes` (a local edit, a value only the
+    library changed, or one both sides changed) and every entry of
+    `pinned_changes`; the renamed-variety notice and the hint for a declined
+    version stay above it. Each entry of `changes` carries `locally_changed`
+    (the copy differs from the entry's baseline revision as well as from the
+    entry now; without a baseline revision every differing field of a modified
+    copy counts; the dialog's summary needs it), `pinnable` and, when it is
+    not, `pin_blocked_reason` (the sync preview's `identity` / `species_invariant` /
+    `empty`, from `library_pin_blocked_reason()`; the frontend never derives it).
+    `pinnable` is true for every differing field the crop may pin that holds
+    a value (`public_update_keepable_fields`). `can_keep_local` (a locally
+    changed, pinnable field) is deprecated: the dialog no longer reads it; it
+    stays for clients of the earlier dialog and can go once no open tab of the
+    previous frontend and no API or MCP integration reads it.
+    *Preselection* (`publicCropUpdateChoices.ts`): the library value, except
+    when it is empty or the field is already pinned — then the project value
+    ("Nur lokal"), so confirming alone never replaces a value with an empty
+    one. A field that cannot be pinned, or has no project value, stays on the
+    library side with the "Nur lokal" option disabled and the sync dialog's
+    reason as tooltip. Choosing "Nur lokal" on a field that is not pinned yet
+    sends it as `pin_fields`; choosing "Bibliothek" on a pinned field sends
+    it as `unpin_fields`; a pinned field left on "Nur lokal" sends nothing.
+    The summary replaces the old warning box ("4 Werte werden in deine Kultur
+    übernommen, davon ersetzen 3 deine eigenen Werte. 1 Wert bleibt nur
+    lokal."): "own" are the library values chosen for a locally changed or
+    pinned field. "Übernehmen" keeps the primary colour; "Abbrechen" and
+    "Ablehnen" are unchanged, and opening or closing stores nothing. With
+    every value on "Nur lokal" the apply keeps all project values, pins them
+    and still records the version as reviewed (no pending update is left).
+    `import/` with `mode=update` takes `pin_fields` for any differing,
+    pinnable field with a project value of the pending update (400
+    `library_pin_field_not_in_update` for any other field, an already pinned
+    one included; `library_pin_field_not_allowed` / `library_pin_field_empty`
+    from the general pin rule come first) and `base_version`, the entry
+    version the dialog showed: the apply runs in one transaction under a row
+    lock on the entry and is refused with 409 `stale_public_crop_version` when
+    the entry moved on, so no decision is applied to values the user has not
+    seen. `cultivation_types` and the deprecated single `cultivation_type` are
+    two rows with independent choices; `_align_cultivation_type` keeps the
+    stored pair consistent after a mixed decision: the list is authoritative,
+    a single type it does not contain follows its first entry, a single type
+    derived from a kept list is pinned with it, and a kept single type that
+    the library's list excludes is released. A decision that keeps neither
+    stores the library's values untouched.
     `GET public-update/` adds `pinned_changes` — pinned fields whose library
     value moved between the copy's baseline revision and now
     (`previous_public_value` → `public_value`), and only those: the pin is not
-    a notice. Without a baseline revision nothing is listed. The pull dialog
-    shows them in a "Lokal fixiert – bleibt unverändert" block with a
-    "Fixierung lösen und {Wert} übernehmen" checkbox per field, and the
-    summary "… Werte werden in deine Kultur übernommen, … Werte bleiben nur
-    lokal, … fixierte Werte bleiben erhalten." There is deliberately no other
-    hint when a pinned field's library value changes; the value is only shown
-    passively (the pin's tooltip in the form and in the read view).
+    a notice. Without a baseline revision nothing is listed. There is
+    deliberately no other hint when a pinned field's library value changes;
+    the value is only shown passively (the pin's tooltip in the form and in
+    the read view).
   - *Push.* `build_public_crop_payload` drops pinned fields, so no publish,
     republish, owned-entry update or moderated proposal shares them. In the
     sync, a pinned field is shared only when the decision names it under
@@ -719,6 +773,22 @@ The public Crop Library follows an open-data model:
   inherited value that differs from a value the variety entry sets itself,
   marked `local_inherited` ("von der Kultur übernommen"); the panel never
   preselects sharing it.
+- **Contributor sources follow the published payload** (#2706).
+  `contributed_provenance_groups_for_publication()` derives the contributed
+  field-group list from the same `build_public_crop_payload()` rules (omitting
+  species-invariant fields, inherited fields unless a new general entry is
+  created alongside the variety or an existing general entry lacks a required
+  value, and locally pinned fields), and `build_publishing_check_result()`
+  returns it as `contributed_provenance_groups` on `publish-public/preview/`.
+  Both `CropsPublishingWizardDialog` and `RepublishPublicCropDialog` use that
+  list (merged with any inline required-field values entered in the dialog) for
+  the "Gilt für" / "Applies to" chips and main-source expansion so absent
+  groups are not offered and no assigned citation is silently dropped. Queued
+  new-entry publications (`_queue_new_crop_publication`) and direct republishes
+  filter `proposed_provenance` to the same contributed groups so moderators
+  never see sources for values outside the contribution. Sync push and link
+  push stay unchanged because they already scope sources to their explicit
+  `push_fields`.
 - The publishing wizard's comparison covers `variety` too. Before the Sorte
   became editable it was left out as immutable, which meant publishing an
   update could rename the public entry without the change ever appearing in
@@ -860,20 +930,37 @@ external URLs. Clearing `eppo_code` clears or allows a blank `eppo_source_url`.
 EPPO fields are editable only by moderators through the `CropSpecies` API
 (including `CropLibraryApiToken` bound to a moderator/admin), never by ordinary
 users. The UI has one editor for shared species data, `CropSpeciesEditDialog`
-("Kulturart bearbeiten", #2660): EPPO code, the species' Latin name
+("Kulturart bearbeiten", #2660, #2709): EPPO code, the species' Latin name
 (`scientific_name`, labelled "Lateinischer Name der Kulturart" so it is not
-confused with the entry's own Latin name) and the synonyms per language. It is
-opened from the identity box of "Öffentliche Kultur bearbeiten" (only when the
-entry has a linked species; the box shows the code read-only, or "Kein
-EPPO-Code hinterlegt") and from the "Kulturarten" section of the moderation
-page. It loads the species with `GET /api/crop-species/<id>/` when it opens,
-saves separately from the entry with a `PATCH` that carries only the changed
-fields, and warns that a change applies to all entries and varieties of the
-species. Moderators never type the source URL: the client derives
-`eppo_source_url` as `https://gd.eppo.int/taxon/<CODE>` (cleared with the code),
-the species approval dialog works the same way, and a "In der EPPO-Datenbank
-prüfen" link lets the moderator check the code, because the server validates
-the format only.
+confused with the entry's own Latin name), and every language from
+`SUPPORTED_LANGUAGES` in the shared row layout (`SpeciesLanguageFieldRow`,
+current UI language first, remaining languages in shared order). Existing
+stored names stay read-only text (renaming remains out of scope), while
+missing languages show an editable name field alongside a synonym field that
+stays disabled with visible helper text until a name is entered; clearing a
+newly entered name while synonyms remain blocks saving with an inline error at
+that name field instead of dropping the synonyms. No language is mandatory in
+this dialog, so changing only EPPO code or Latin name sends no translations
+and omitted languages create no empty translations. It is opened from the
+identity box of "Öffentliche Kultur bearbeiten" (only when the entry has a
+linked species; the box shows the code read-only, or "Kein EPPO-Code
+hinterlegt") and from the "Kulturarten" section of the moderation page. It
+loads the species with `GET /api/crop-species/<id>/` when it opens, saves
+separately from the entry with a `PATCH` that carries only the changed fields,
+and warns that a change applies to all entries and varieties of the species.
+On `PUT`/`PATCH`, `CropSpeciesViewSet` checks newly added or changed
+translation `common_name` values against other published species in the same
+language (same spelling in another language is allowed; unchanged stored names
+are skipped so existing data never blocks an unrelated save) and rejects
+conflicts with `409 duplicate_species_translation` naming the conflicting
+species per language so the dialog shows localized inline errors while keeping
+the moderator's other input. Adding a translation runs
+`sync_public_crop_names_for_species` on save so linked library entries pick up
+the new canonical name. Moderators never type the source URL: the client
+derives `eppo_source_url` as `https://gd.eppo.int/taxon/<CODE>` (cleared with
+the code), the species approval dialog works the same way, and a "In der
+EPPO-Datenbank prüfen" link lets the moderator check the code, because the
+server validates the format only.
 The code is exposed read-only on `PublicCropSerializer`,
 `crops.serializers.CropSerializer`, and project `CropSerializer` (for exports),
 rendered read-only in public crop library details next to the scientific name
@@ -1246,7 +1333,7 @@ topbar action of the crop library (`/app/crop-library?view=contributions`, #2502
 contribution review notifications (`public_crop_change_proposal_reviewed`) and
 from the clickable "Vorschlag in Prüfung" chip on project crops. It lists all
 own proposals newest first across statuses (`pending`, `live`, `approved`,
-`partially_approved`, `rejected`, `reverted`, `withdrawn`, `merged`) with header status
+`partially_approved`, `rejected`, `reverted`, `withdrawn`, `closed`, `merged`) with header status
 counts, status/crop filters, the #2415 field-group diff against the base
 revision (reusing `ChangeProposalGroupReview` in read-only mode), per-field
 outcomes, verbatim moderator comments, and a link to the live library entry.
@@ -1272,7 +1359,13 @@ Pending proposals can be withdrawn with explicit confirmation
 (`POST /api/public-crops/my-contributions/{id}/withdraw/`), which removes them
 from the moderation queue, non-destructively retires a still-draft new publish
 entry (`REMOVAL_REASON_PROPOSAL_WITHDRAWN`), clears the pending chip, and keeps
-the proposal in history. Project admins can switch to the read-only
+the proposal in history. When a contributor withdraws their own published
+library entry (`POST /api/public-crops/{id}/remove/`, status `withdrawn`), all
+pending proposals for that entry leave the moderation queue in the same
+transaction (#2598): the contributor's own pending proposals become `withdrawn`
+without an extra notification, while other users' pending proposals become
+`closed` with one `public_crop_change_proposal_closed` notification per user.
+Republishing the entry does not reopen closed proposals. Project admins can switch to the read-only
 **"Contributions from this project"** view
 (`GET /api/public-crops/project-contributions/`), strictly filtered to
 `source_project=active_project` so contributions a member made from other
@@ -1711,16 +1804,17 @@ The single-choice fields remain
 all light choices on a variety restores inheritance. Selecting even the same
 choices as the parent stores an explicit override.
 
-- **Life-cycle selection and legacy data (#1008).** The shared project/library
-  form offers Annual and Perennial (blank still means unknown). Existing
-  Biennial values remain readable, appear as a disabled existing-value option
-  with an explanation, and survive edits to other fields. Choosing another
-  value or clearing the field is explicit. `SITE_HEALTH_CHOICES`, the backend
-  enum, display labels and spreadsheet mappings retain Biennial for storage,
-  history and lossless exchange; `selectableSiteHealthChoices` restricts new
-  UI selections. No data migration or automatic conversion takes place.
-  Current crop/library filter popovers have no life-cycle selector; this
-  change does not introduce one.
+- **Life-cycle selection (#1008, #2395).** The shared project/library form
+  offers Annual, Biennial and Perennial (blank still means unknown). Since the
+  life cycle no longer decides how a crop is planned (#2395), Biennial is an
+  ordinary choice again; #1008 had hidden it for new selections. Next to it
+  the form shows the planning type: the project's default (*Planungsart*,
+  blank shows as single-cycle, a species-linked variety may inherit its
+  Kultur's) or, in the library form, the optional recommendation
+  (*Empfohlene Planungsart*). The standing time and the perennial harvest
+  fields follow the planning type, not the life cycle. Current crop/library
+  filter popovers have no life-cycle selector; this change does not introduce
+  one.
 - **Recurring perennial harvest.** In the shared timing form, the start and
   end fields accept a localized month and day by typing or through a calendar
   picker. Errors appear on the affected endpoint. Both dates may be blank, and
@@ -1747,6 +1841,18 @@ choices as the parent stores an explicit override.
   for several. Existing scalar snapshots restore to a one-choice list.
 - **Planning.** [Site suitability](./growing-area-site-conditions.md#site-suitability-in-planning)
   compares the effective crop light and water choices with the selected bed.
+  The life cycle is botanical information only. How a crop is planned is its
+  planning type (#2395, [data model](./data-model.md#planning-type-2395)).
+- **Recommended planning type.** `PublicCrop.recommended_planning_type`
+  (`single_cycle` / `perennial`, optional) is edited and moderated in the
+  `life_cycle` provenance group and inherited by a variety entry from its
+  general entry; without one the recommendation is single-cycle. It is
+  editable library data (`PUBLIC_CROP_EDITABLE_FIELDS`, proposable,
+  revisions) but **not** a copy field: a crop imported from the library
+  starts with the effective recommendation as its own `Crop.planning_type`,
+  and afterwards neither the update diff, pull, push, pins nor `public-sync`
+  touch the project's default. A new library entry is seeded with the
+  publishing crop's chosen default.
 
 ### Project-only crop data
 
@@ -1764,6 +1870,8 @@ update diff and the sync dialogs.
   planned in #872. Rules: [timing-windows.md](./timing-windows.md).
 - **Tags** and **display colour**, see [crop-tags.md](./crop-tags.md) and the
   compared set above.
+- **Planning type** (`Crop.planning_type`) after the first import: the
+  library's recommendation only prefills it (see above).
 
 ## 1. The current situation (before this pass)
 
@@ -2956,12 +3064,33 @@ where supported. A conflicting value that cannot be pinned, or an uncertain
 identity match, needs review before that entry can be imported. If its parent
 needs review, its varieties also wait. Ready entries can be imported immediately.
 
-Use **Review** to change a row to a one-time import, choose field values, or
-skip it. The batch default applies to ready rows that have no individual
-decision. A refreshed preview retains a reviewed target only while it can
-verify the same public version and local snapshot. The preview shows ready, needs-review and skipped counts and explains
-which entries will be excluded. Already linked entries stay unchanged and show
-whether a library update is available. A row marked "Linked · update available"
+Each row names its action in the same terms as **Batch default**: **Import and
+link**, **Import once** or **Skip**. An entry without a possible match in the
+project has no comparison: its row holds a compact selection (accessible name
+"Action for <name>") that starts with the batch default, and an individual
+choice takes effect in the counts at once. A ready single preselected existing
+match without differing values (`isIdenticalBatchMatch`) uses the same compact
+per-row selection (without "Import as new crop", which stays in single-crop
+import), keeps the short note "No differing values" below the name, and omits
+**Choose values**. An entry with a possible match that has differing values
+describes what happens to its values ("2 empty fields are filled, 3 own values
+stay", plus "1 own value is replaced" when the user chose library values for a
+filled field) and offers **Choose values**; entries that still need a target or
+conflict decision stay in **Needs review** with **Review**, even when a
+candidate has zero differing values. The comparison opens only on click, starts
+with the action that applies to the row (a batch default of one-time import
+preselects that mode, skip starts with linking), hides the value-choice hint
+(`library.batchImport.linkHelp`) when the chosen target has no differing values,
+and returns to the list with **Apply selection**; cancelling keeps the previous
+choice. The batch default applies to ready rows that have no individual
+decision. One-time import through the batch default is the safe copy: differing
+project values are kept and only empty project fields are filled. Skipping a
+general crop blocks its varieties until an import action is selected again. A
+refreshed preview retains a reviewed target only while it can verify the same
+public version and local snapshot. The preview shows ready, needs-review and
+skipped counts and explains which entries will be excluded. Already linked
+entries stay unchanged and show whether a library update is available. A row
+marked "Linked · update available"
 (`project_import_status.is_up_to_date` is false) also offers **Update**
 (`BatchImportUpdateAction`). It opens the single-entry update flow
 (`usePublicCropUpdate` / `PublicCropUpdateDialog`, with version check, local and

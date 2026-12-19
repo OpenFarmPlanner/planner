@@ -1,0 +1,25 @@
+id = "2798-variety-seed-rate-inherited-unit"
+category = "fixed"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+summary = "Eine eigene Saatstärke für eine Sorte lässt sich jetzt auch in der von der Kultur geerbten Einheit speichern."
+
+[text.en]
+summary = "Saving a variety’s own seed rate now also works when keeping the unit inherited from its crop."
+
+[text.fr]
+summary = "La dose de semis propre à une variété s’enregistre désormais aussi avec l’unité héritée de sa culture."
+
+[text.es]
+summary = "Ahora puedes guardar una dosis de siembra propia de una variedad manteniendo la unidad heredada del cultivo."
+
+[text.it]
+summary = "Ora puoi salvare una dose di semina specifica per una varietà mantenendo l’unità ereditata dalla coltura."
+
+[text.pt]
+summary = "Agora é possível guardar uma taxa de sementeira própria de uma variedade mantendo a unidade herdada da cultura."
+
+[text.nl]
+summary = "Een eigen zaaidichtheid voor een ras kun je nu ook opslaan met de eenheid die van het gewas is overgenomen."

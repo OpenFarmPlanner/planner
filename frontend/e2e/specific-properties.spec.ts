@@ -71,8 +71,12 @@ test('species switching preserves values until the explicit clear action', async
   const dialog = page.getByRole('dialog');
   await chooseSpecies(page, ordinary);
   const clear = dialog.getByRole('button', { name: 'Nicht passende Werte entfernen', exact: true });
+  const save = dialog.getByRole('button', { name: 'Speichern', exact: true });
   await expect(clear).toBeVisible();
-  await expect(dialog.getByRole('button', { name: 'Speichern', exact: true })).toBeDisabled();
+  await expect(save).toBeEnabled();
+  await save.click();
+  await expect(dialog).toBeVisible();
+  await expect(clear).toBeFocused();
   expect((await apiRequest<Crop>(page, 'GET', `/crops/${crop.id}/`)).specific_properties).toEqual({ cooking_type: 'waxy' });
   expect(await dialog.evaluate((element) => element.scrollWidth > element.clientWidth + 1)).toBe(false);
   await page.screenshot({ animations: 'disabled', path: testInfo.outputPath('species-switch-375.png') });
@@ -80,7 +84,7 @@ test('species switching preserves values until the explicit clear action', async
   await expect(dialog.getByRole('combobox', { name: 'Kochtyp', exact: true })).toHaveText('Festkochend');
   await chooseSpecies(page, ordinary);
   await clear.click();
-  await dialog.getByRole('button', { name: 'Speichern', exact: true }).click();
+  await save.click();
   await expect(dialog).toBeHidden();
   const saved = await apiRequest<Crop>(page, 'GET', `/crops/${crop.id}/`);
   expect(saved.crop_species).toBe(ordinary.id);

@@ -53,12 +53,61 @@ test('seed requirements save and reopen without overriding explicit, inherited o
       const save = dialog.getByRole('button', { name: 'Speichern', exact: true });
 
       if (crop === general) {
-        await rotation.fill('4,5');
-        await expect(rotation).toHaveValue('4,5');
-        await expect(rotation).toHaveAccessibleDescription(/Gib eine ganze Zahl/);
-        await expect(save).toBeDisabled();
-        await rotation.fill('4');
-        await expect(rotation).not.toHaveAttribute('aria-invalid', 'true');
+        const blockedWrites: string[] = [];
+        const recordBlockedWrite = (req: { url: () => string; method: () => string }) => {
+          if (new URL(req.url()).pathname === `/api/crops/${crop.id}/` && req.method() === 'PUT') {
+            blockedWrites.push(req.method());
+          }
+        };
+        page.on('request', recordBlockedWrite);
+        try {
+          await rotation.fill('4,5');
+          await expect(rotation).toHaveValue('4,5');
+          await expect(rotation).toHaveAccessibleDescription(/Gib eine ganze Zahl/);
+          await expect(save).toBeEnabled();
+          await save.click();
+          await expect(rotation).toHaveAttribute('aria-invalid', 'true');
+          await expect(rotation).toBeFocused();
+          await rotation.fill('4');
+          await expect(rotation).not.toHaveAttribute('aria-invalid', 'true');
+
+          const yieldUnit = dialog.getByRole('combobox', { name: 'Ertragseinheit' });
+          const expectedYield = dialog.getByRole('textbox', { name: /Erwarteter Ertrag/ });
+          await expectedYield.fill('1,234');
+          await expect(expectedYield).toHaveValue('1,234');
+          await expect(expectedYield).toHaveAttribute('aria-invalid', 'true');
+          await expect(expectedYield).toHaveAccessibleDescription(/Gib höchstens 2 Nachkommastellen ein\./);
+          await expect(save).toBeEnabled();
+          await save.click();
+          // Both fields are invalid on submit; visual order focuses yield unit first while expected yield keeps its error.
+          await expect(yieldUnit).toHaveAttribute('aria-invalid', 'true');
+          await expect(yieldUnit).toHaveAccessibleDescription(/Ertragseinheit ist bei angegebenem Ertrag erforderlich/);
+          await expect(yieldUnit).toBeFocused();
+          await expect(expectedYield).toHaveAttribute('aria-invalid', 'true');
+
+          await yieldUnit.click();
+          await page.getByRole('option', { name: 'Pro m²' }).click();
+          await expect(yieldUnit).not.toHaveAttribute('aria-invalid', 'true');
+          await save.click();
+          await expect(expectedYield).toHaveAttribute('aria-invalid', 'true');
+          await expect(expectedYield).toBeFocused();
+
+          await expectedYield.fill('123456789');
+          await expect(expectedYield).toHaveValue('123456789');
+          await expect(expectedYield).toHaveAttribute('aria-invalid', 'true');
+          await expect(expectedYield).toHaveAccessibleDescription(/Diese Zahl ist zu groß\./);
+          await expect(save).toBeEnabled();
+          await save.click();
+          await expect(expectedYield).toHaveAttribute('aria-invalid', 'true');
+          await expect(expectedYield).toBeFocused();
+          await expectedYield.fill('');
+          await expect(expectedYield).not.toHaveAttribute('aria-invalid', 'true');
+          await yieldUnit.click();
+          await page.getByRole('option', { name: 'Keine Angabe' }).click();
+          expect(blockedWrites).toEqual([]);
+        } finally {
+          page.off('request', recordBlockedWrite);
+        }
       }
 
       await dialog.getByRole('textbox', { name: 'Menge', exact: true }).fill('1');
@@ -68,30 +117,84 @@ test('seed requirements save and reopen without overriding explicit, inherited o
       await dialog.getByRole('textbox', { name: /1000-Korn-Gewicht/ }).fill('4,2');
       await expect(save).toBeEnabled();
       if (crop === linked) {
-        // A real full-form PUT. The editor accepts a third decimal place, DRF permits two.
+        // Inline decimal-limit validation explains 4,234 and 10000 at the field without reporting an incident (#2568, #2711).
         const weight = dialog.getByRole('textbox', { name: /1000-Korn-Gewicht/ });
-        await weight.fill('4,234');
-        const rejected = page.waitForResponse(response => response.url().endsWith(`/api/crops/${crop.id}/`)
-          && response.request().method() === 'PUT');
-        const incident = page.waitForResponse(response => response.url().endsWith('/api/client-errors/application/'));
-        await save.click();
-        const response = await rejected;
-        expect(response.status()).toBe(400);
-        expect(response.request().postDataJSON()).toMatchObject({
-          thousand_kernel_weight_g: 4.234, rotation_break_years: stored,
+        const incidentsDuringInlineValidation: string[] = [];
+        const blockedWrites: string[] = [];
+        const recordRequest = (req: { url: () => string; method: () => string }) => {
+          if (req.url().endsWith('/api/client-errors/application/')) {
+            incidentsDuringInlineValidation.push(req.url());
+          }
+          if (new URL(req.url()).pathname === `/api/crops/${crop.id}/` && req.method() === 'PUT') {
+            blockedWrites.push(req.method());
+          }
+        };
+        page.on('request', recordRequest);
+        try {
+          await weight.fill('4,234');
+          await expect(weight).toHaveValue('4,234');
+          await expect(weight).toHaveAttribute('aria-invalid', 'true');
+          await expect(weight).toHaveAccessibleDescription(/Gib höchstens 2 Nachkommastellen ein\./);
+          await expect(save).toBeEnabled();
+          await save.click();
+          await expect(weight).toHaveAttribute('aria-invalid', 'true');
+          await expect(weight).toBeFocused();
+          await weight.fill('10000');
+          await expect(weight).toHaveValue('10000');
+          await expect(weight).toHaveAttribute('aria-invalid', 'true');
+          await expect(weight).toHaveAccessibleDescription(/Diese Zahl ist zu groß\./);
+          await expect(save).toBeEnabled();
+          await save.click();
+          await expect(weight).toHaveAttribute('aria-invalid', 'true');
+          await expect(weight).toBeFocused();
+          await weight.fill('4,2');
+          await expect(weight).not.toHaveAttribute('aria-invalid', 'true');
+          await expect(save).toBeEnabled();
+          expect(incidentsDuringInlineValidation).toEqual([]);
+          expect(blockedWrites).toEqual([]);
+        } finally {
+          page.off('request', recordRequest);
+        }
+
+        // Preserve #2547 coverage of a genuinely unresolved crop_save rejection via a synthetic backend-only failure.
+        const cropUrlPattern = `**/api/crops/${crop.id}/`;
+        let injectedUnexplainedRejection = false;
+        await page.route(cropUrlPattern, async route => {
+          if (route.request().method() !== 'PUT' || injectedUnexplainedRejection) {
+            return route.continue();
+          }
+          injectedUnexplainedRejection = true;
+          await route.continue({
+            postData: JSON.stringify({ ...route.request().postDataJSON(), growth_duration_days: -1 }),
+          });
         });
-        expect(Object.keys(await response.json())).toEqual(['thousand_kernel_weight_g']);
-        const received = await incident;
-        expect(received.status()).toBe(204);
-        expect(received.request().postDataJSON()).toEqual({
-          category: 'unknown_field', operation: 'crop_save', field: 'unknown',
-          code: 'unknown', status: 400, locale: 'de',
-          action: 'crop_update', source_field: 'thousand_kernel_weight_g', rule: 'max_decimal_places',
-        });
-        await expect(dialog.getByRole('alert').filter({ hasText: 'Bitte versuche es erneut' })).toBeVisible();
-        await expect(dialog.getByRole('textbox', { name: 'Menge', exact: true })).toHaveValue('1');
-        await weight.fill('4,2');
-        await expect(save).toBeEnabled();
+        try {
+          const rejected = page.waitForResponse(response => response.url().endsWith(`/api/crops/${crop.id}/`)
+            && response.request().method() === 'PUT');
+          const incident = page.waitForResponse(response => response.url().endsWith('/api/client-errors/application/'));
+          await save.click();
+          const response = await rejected;
+          expect(response.status()).toBe(400);
+          expect(response.request().postDataJSON()).toMatchObject({
+            growth_duration_days: -1, rotation_break_years: stored,
+          });
+          expect(Object.keys(await response.json())).toEqual(['growth_duration_days', 'code', 'field_errors']);
+          const received = await incident;
+          expect(received.status()).toBe(204);
+          expect(received.request().postDataJSON()).toEqual({
+            category: 'unknown_message', operation: 'crop_save', field: 'unknown',
+            code: 'unknown', status: 400, locale: 'de',
+            action: 'crop_update', source_field: 'growth_duration_days', rule: 'unavailable',
+          });
+          await expect(dialog.getByRole('alert').filter({
+            hasText: 'Speichern fehlgeschlagen. Das hätte nicht passieren dürfen – wir wurden automatisch benachrichtigt.',
+          })).toBeVisible();
+          await expect(dialog.getByRole('textbox', { name: 'Menge', exact: true })).toHaveValue('1');
+          await expect(weight).toHaveValue('4,2');
+          await expect(save).toBeEnabled();
+        } finally {
+          await page.unroute(cropUrlPattern);
+        }
       }
       const saveResponse = page.waitForResponse(response => response.url().includes(`/api/crops/${crop.id}/`)
         && response.request().method() === 'PUT', { timeout: 10_000 });

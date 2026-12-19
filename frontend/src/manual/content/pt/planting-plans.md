@@ -10,6 +10,8 @@ Uma série define que cultura cresce em que canteiro e quando. Planeia em três 
 
 Com o botão direito, duplica uma série, por exemplo para uma sementeira escalonada. O campo de pesquisa e **Filtrar** voltam a encontrar registos individuais.
 
+Cada série tem o seu próprio **Tipo de planeamento**, inicialmente o da sua cultura. A coluna **Tipo de planeamento** é apresentada através de **Colunas** para o alterar ou filtrar; no telemóvel, é escolhido no formulário da série. Só pode ser alterado na época em que a série foi criada e enquanto não houver colheitas registadas.
+
 ## Datas
 
 - A data de sementeira e a data de transplantação estão ligadas: ao alterar uma, a outra acompanha.
@@ -36,13 +38,15 @@ A tabela tem três vistas de datas:
 - **Reais**: as datas registadas; os valores em falta ficam em branco.
 - **Reais ou planeadas**: a data real ou, se faltar, a data planeada; nas colheitas, a colheita estimada com base nas datas reais.
 
-As datas reais editam-se em **Reais** e **Reais ou planeadas**. A tabela guarda a última vista neste navegador. No telemóvel, registe as datas reais na série aberta.
+As datas reais editam-se em **Reais** e **Reais ou planeadas**. A tabela guarda a última vista neste navegador. No telemóvel, registe as datas reais na série aberta. Em **Planeadas**, as células de data das linhas de histórico importadas ficam vazias mas assinaladas: só têm datas reais, visíveis em **Reais** e **Reais ou planeadas**.
 
-Se uma cultura já estiver no terreno, adicione uma linha em **Reais** ou **Reais ou planeadas** e introduza a data real de sementeira ou de transplantação. A linha é guardada sem data planeada; as restantes datas reais registam-se depois. Se a data estiver noutra época, escolhe-se a época. As datas reais movem o calendário, a ocupação e a previsão de produção; as datas planeadas não se alteram. Se revelarem um conflito com outras séries, a linha é guardada na mesma e surge um aviso. Um viveiro por si só ainda não ocupa área.
+Se uma cultura já estiver no terreno, adicione uma linha em **Reais** ou **Reais ou planeadas** e introduza a data real de sementeira ou de transplantação. A linha é guardada sem data planeada; as restantes datas reais registam-se depois. Se a data estiver noutra época, escolhe-se a época. As datas reais movem o calendário, a ocupação e a previsão de produção; as datas planeadas não se alteram. Se revelarem um conflito com outras séries, a linha é guardada na mesma e surge um aviso. Um viveiro por si só ainda não ocupa área. Se introduzir em **Planeadas** uma data planeada anterior à época e que não esteja no futuro, o aviso de erro pergunta se a cultura já está no canteiro. **Registar como data efetiva** transforma a data em data efetiva e remove a data planeada; a linha continua em edição e só é guardada depois. Num plano de cultivo já guardado, é um único passo que pode anular. No telemóvel, o formulário oferece o mesmo botão.
+
+Isto também se aplica a culturas plantadas antes da sua primeira época, por exemplo uma sebe de amoras de 2006: introduza a verdadeira data real. A série pertence à primeira época, mantém a sua data e não precisa de nenhuma época anterior; se a adicionar numa época posterior, é-lhe proposta a primeira época. O calendário e o Gráfico mostram-na a partir do início da época selecionada, e não gera tarefas nem necessidades de sementes ou plantas jovens. Nas culturas perenes, a data de fim da cultura é proposta a partir da data real de plantação mais a **Vida útil da cultura**, e a idade produtiva conta a partir da plantação. Se essa data já for anterior à época, surge um ícone de aviso junto à cultura e a série ainda não ocupa a área. Se a cultura ainda estiver no terreno, abra **Detalhes da série** e introduza a data prevista com **Editar a data de fim da cultura**. Nas épocas seguintes continua depois como as outras culturas perenes.
 
 ## Rotação de culturas e canteiros adequados
 
-Ao atribuir um canteiro, a rotação de culturas é verificada. Se a mesma família botânica regressar demasiado cedo ao canteiro, aparece um aviso. **Mostrar canteiros adequados** lista canteiros livres no período e compatíveis com a rotação de culturas.
+Ao atribuir um canteiro, a rotação de culturas é verificada. Se a mesma família botânica regressar demasiado cedo ao canteiro, aparece um aviso. **Mostrar canteiros adequados** lista canteiros livres no período e compatíveis com a rotação de culturas. Uma cultura permanente também é verificada, uma única vez, quando é plantada. Uma cultura posterior da mesma família conta o intervalo de rotação a partir do ano da data de fim da cultura permanente.
 
 ## Calendário de cultivo
 

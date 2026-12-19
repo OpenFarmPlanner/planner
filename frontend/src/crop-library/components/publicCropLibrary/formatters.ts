@@ -313,6 +313,7 @@ export function getPublicCropFieldLabel(field: string, t: (key: string, options?
     light_requirement: 'siteHealth.fields.light_requirement',
     water_requirement: 'siteHealth.fields.water_requirement',
     life_cycle: 'siteHealth.fields.life_cycle',
+    recommended_planning_type: 'siteHealth.fields.recommended_planning_type',
     standing_time_years: 'siteHealth.fields.standing_time_years',
     winter_hardiness: 'siteHealth.fields.winter_hardiness',
   };
@@ -331,7 +332,7 @@ const normalizeComparisonValue = (value: unknown): unknown => {
 
 /** Label for one changed public-crop field, shared by every diff surface. */
 export function getPublicCropComparisonFieldLabel(field: string, t: TFunction): string {
-  if (field === 'plant_health' || field === 'pests_diseases' || field.startsWith('germination_') || field.startsWith('stratification_')) {
+  if (field === 'plant_health' || field === 'pests_diseases' || field === 'recommended_planning_type' || field.startsWith('germination_') || field.startsWith('stratification_')) {
     return getPublicCropFieldLabel(field, t);
   }
   return t(`library.publishWizard.comparison.fields.${field}`);
@@ -355,6 +356,7 @@ export function formatPublicCropValue(field: string, value: unknown, t: TFunctio
   const normalized = normalizeComparisonValue(value);
   if (normalized === null) return t('library.publishWizard.comparison.empty');
   if (field === 'seed_type') return getSeedTypeLabel(normalized, t);
+  if (field === 'recommended_planning_type') return formatSiteHealthValue('planning_type', normalized, t);
   if (field in SITE_HEALTH_CHOICES || field === 'pests_diseases') return formatSiteHealthValue(field as SiteHealthField, normalized, t);
   if (typeof normalized === 'boolean') {
     return t(normalized ? 'library.publishWizard.comparison.yes' : 'library.publishWizard.comparison.no');

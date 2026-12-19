@@ -1,0 +1,26 @@
+id = "2757-moderation-localized-names"
+category = "improved"
+highlight = false
+audience = "moderators"
+link = "/app/public-library-moderation"
+
+[text.de]
+summary = "Die Moderation zeigt Beiträge mit dem Kulturnamen in deiner Sprache und filtert nach Kulturart."
+
+[text.en]
+summary = "Moderation shows contributions with the crop name in your language and filters by crop species."
+
+[text.fr]
+summary = "La modération affiche les contributions avec le nom de la culture dans votre langue et filtre par espèce."
+
+[text.es]
+summary = "La moderación muestra las contribuciones con el nombre del cultivo en tu idioma y filtra por especie."
+
+[text.it]
+summary = "La moderazione mostra i contributi con il nome della coltura nella tua lingua e filtra per specie."
+
+[text.pt]
+summary = "A moderação mostra as contribuições com o nome da cultura no teu idioma e filtra por espécie."
+
+[text.nl]
+summary = "De moderatie toont bijdragen met de gewasnaam in jouw taal en filtert op gewassoort."

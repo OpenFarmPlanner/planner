@@ -154,6 +154,8 @@
   },
   "errors": {
     "generic": "Er is een onverwachte fout opgetreden. Probeer het opnieuw.",
+    "unresolvedSave": "Opslaan mislukt. Dit had niet mogen gebeuren – we zijn automatisch op de hoogte gebracht.",
+    "unresolvedAction": "Actie mislukt. Dit had niet mogen gebeuren – we zijn automatisch op de hoogte gebracht.",
     "sessionExpired": "Je sessie is verlopen. Meld je opnieuw aan.",
     "maintenanceSave": "OpenFarmPlanner wordt op dit moment bijgewerkt. Je kunt zo meteen weer opslaan.",
     "maintenanceLoad": "OpenFarmPlanner wordt op dit moment bijgewerkt. Probeer het zo meteen opnieuw.",
@@ -257,6 +259,7 @@
     "harvest_end_date": "Einde oogst",
     "quantity": "Planten",
     "cultivation_type": "Teeltwijze",
+    "planning_type": "Planningstype",
     "crop": "Gewas",
     "bed": "Bed",
     "field": "Perceel",
@@ -277,7 +280,6 @@
   "disabledReasons": {
     "busy": "De actie wordt momenteel verwerkt.",
     "noChanges": "Er zijn geen niet-opgeslagen wijzigingen.",
-    "invalidDateRange": "Voer eerst een geldige periode in.",
     "requiredFields": "Vul alle verplichte velden in.",
     "selectFile": "Kies eerst een bestand.",
     "cameraNotReady": "De camera is nog niet gereed.",

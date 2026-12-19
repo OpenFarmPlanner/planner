@@ -16,7 +16,12 @@
     "plantsCount": "Plants (≈)",
     "bedMetres": "Bed metres",
     "notes": "Notes",
-    "cultivationType": "Cultivation type"
+    "cultivationType": "Cultivation type",
+    "planningType": "Planning type"
+  },
+  "planningTypes": {
+    "single_cycle": "Single-cycle crop",
+    "perennial": "Perennial planting"
   },
   "labels": {
     "coupled": "coupled"
@@ -71,6 +76,7 @@
     "bedMetres": "Area ÷ bed width: the length of a fully used bed with this area. Not the occupied length of a partly used bed, and not the total row length. Entering a value changes the area.",
     "calculatedHarvestStartDate": "Calculated automatically from the planting date and the crop's growth duration. Perennials with an annual harvest window show the dates for the selected season.",
     "calculatedHarvestEndDate": "Calculated automatically from the harvest start and the crop's harvest duration. Perennials with an annual harvest window show the dates for the selected season.",
+    "noPlannedPlantingDate": "No planned planting date, so no planned harvest date.",
     "missingGrowthDuration": "Cannot be calculated because this crop has no growth duration.",
     "missingHarvestDuration": "Cannot be calculated because this crop has no harvest duration.",
     "missingGrowthAndHarvestDuration": "Cannot be calculated because this crop has neither a growth duration nor a harvest duration.",
@@ -94,10 +100,15 @@
   },
   "validation": {
     "plantingDateRequired": "Planting date is required",
+    "sowingDateRequired": "Enter a valid sowing date.",
     "cropRequired": "Crop is required",
     "bedRequired": "Bed is required",
     "cultivationTypeRequired": "Cultivation type is required",
     "plantingDateOutsideSeason": "Planting date must fall within the season ({{start}} – {{end}}).",
+    "plannedStartBeforeSeason": {
+      "sowing": "The planned sowing date is before the {{season}} season. Is the crop already in the bed? Then enter it as the actual date.",
+      "transplanting": "The planned planting date is before the {{season}} season. Is the crop already in the bed? Then enter it as the actual date."
+    },
     "requiredFields": "The following required fields must be filled in: {{fields}}",
     "cropOrBedRequired": "Crop or bed is required",
     "areaExceedsRemaining": "The specified area exceeds this bed's available remaining area.",
@@ -108,9 +119,11 @@
     "availableArea": "Available remaining area",
     "noAvailableArea": "No free area is available for this bed in the selected period anymore.",
     "perennialPlantingDateRequired": "A perennial crop needs a planting date.",
+    "planningTypeOriginSeasonRequired": "Change the planning type in the season the planting plan was created in.",
+    "planningTypeChangeRecordedHarvest": "Recorded harvests belong to the current planning type. Remove them before changing it.",
     "clearingDateRequired": "A perennial crop needs a crop removal date.",
     "clearingDateOutOfRange": "Enter an earlier crop removal date.",
-    "productiveLifespanMissing": "Enter the productive lifespan of this perennial crop first.",
+    "productiveLifespanMissing": "Enter the crop’s productive lifespan or a crop removal date first.",
     "harvestNeedsCropAndPlanting": "Choose a crop and a planting date first.",
     "perennialHarvestSeasonal": "Harvest dates of perennial crops are set per season.",
     "activeSeasonRequired": "Create a season first.",
@@ -573,6 +586,9 @@
     "saveError": "Could not save actual dates.",
     "unsaved": "Leaving will discard unsaved date changes.",
     "missing": "No date",
+    "onlyActualHint": "Recorded as an actual date. Shown in the “{{actual}}” and “{{combined}}” date views.",
+    "recordedActualOnly": "Actual date recorded",
+    "recordPlannedStart": "Use as actual date",
     "same": "On the planned date",
     "early_one": "{{count}} day early",
     "early_other": "{{count}} days early",
@@ -582,6 +598,12 @@
       "planned": "Planned",
       "actual": "Actual",
       "expected": "Expected"
+    },
+    "expectedHarvest": {
+      "fromTransplanting": "Expected {{date}}, calculated from the actual planting date ({{basisDate}}).",
+      "fromSowing": "Expected {{date}}, calculated from the actual sowing date ({{basisDate}}).",
+      "fromHarvestStart": "Expected {{date}}, calculated from the actual harvest start ({{basisDate}}).",
+      "withoutBasis": "Expected {{date}}."
     },
     "activities": {
       "propagation": "Propagation start",
@@ -618,6 +640,8 @@
     "reset": "Reset to calculated default",
     "empty": "This planting plan has no calculated harvest window yet.",
     "conflict": "The saved dates no longer fit this occurrence. The forecast uses the calculated dates when available.",
+    "startRequired": "Enter a harvest start date.",
+    "endRequired": "Enter a harvest end date.",
     "invalidOrder": "The harvest end must be on or after the harvest start.",
     "invalidWindow": "Choose dates within this year’s eligible harvest period, with no overlap with another harvest window.",
     "saveFailed": "The harvest window could not be saved.",
@@ -644,7 +668,11 @@
     "years_one": "{{count, number}} year",
     "years_other": "{{count, number}} years",
     "insufficientArea": "There is insufficient free bed area through this removal date.",
-    "unsaved": "Your change to the crop removal date is unsaved."
+    "unsaved": "Your change to the crop removal date is unsaved.",
+    "standingTimeExpired": "The usual productive lifespan ended on {{date}}, before this season. If the crop is still standing, enter its expected crop removal date.",
+    "clearingDateBeforeSeason": "The crop removal date is missing or lies before this season. If the crop is still standing, enter its expected crop removal date.",
+    "standingTimeExpiredHint": "Productive lifespan ended on {{date}}. If the crop is still standing, enter the crop removal date in Plan details.",
+    "clearingDateBeforeSeasonHint": "Crop removal date missing or before this season. If the crop is still standing, enter it in Plan details."
   },
   "seasonStatus": {
     "column": "Season status",
@@ -745,6 +773,7 @@
   "seasonChoice": {
     "title": "Choose season",
     "message": "The actual date falls in the {{season}} season. Where should the planting plan be saved?",
+    "beforeFirstMessage": "The actual date lies before the first season. Existing plantings belong to the first season, {{season}}. Where should the planting plan be saved?",
     "keepIn": "Keep in {{season}}",
     "keep": "Keep in current season",
     "saveIn": "Save in {{season}}",
@@ -775,12 +804,16 @@
     "seasonExists": "Exists",
     "seasonNew": "Will be created",
     "seasonRowCounts": "{{create}} new · {{duplicate}} duplicates · {{error}} errors",
+    "seasonRowCountsWithHistory": "{{create}} new ({{history}} <history>history</history>) · {{duplicate}} duplicates · {{error}} errors",
+    "seasonRowHistoryTooltip": "No open tasks and no seed or young-plant demand.",
     "missingSeasonsTitle_one": "{{count}} season does not exist yet",
     "missingSeasonsTitle_other": "{{count}} seasons do not exist yet",
     "missingSeasonsList": "The following seasons will be created using your project season pattern: {{seasons}}",
     "confirmCreateSeasons": "Create missing seasons on import",
-    "historyNotice_one": "{{count}} row lies in the past or only has actual dates and will be imported as history (no open tasks and no seed or young-plant demand).",
-    "historyNotice_other": "{{count}} rows lie in the past or only have actual dates and will be imported as history (no open tasks and no seed or young-plant demand).",
+    "firstSeasonNotice_one": "{{count}} row with an actual date before the first season is assigned to the first season, {{season}}; its actual date is kept.",
+    "firstSeasonNotice_other": "{{count}} rows with actual dates before the first season are assigned to the first season, {{season}}; their actual dates are kept.",
+    "standingTimeExpiredNotice_one": "{{count}} perennial is past its usual productive lifespan: if it is still standing, enter its crop removal date after importing.",
+    "standingTimeExpiredNotice_other": "{{count}} perennials are past their usual productive lifespan: if they are still standing, enter their crop removal dates after importing.",
     "partialImportNotice": "{{valid}} valid rows can be imported; {{errors}} rows with errors will be skipped.",
     "noValidRowsNotice": "There are no valid rows ready to import.",
     "showErrors_one": "Show {{count}} error",
@@ -797,8 +830,6 @@
     "summary": {
       "create_one": "{{count}} ready to import",
       "create_other": "{{count}} ready to import",
-      "history_one": "{{count}} history",
-      "history_other": "{{count}} history",
       "duplicate_one": "{{count}} duplicate skipped",
       "duplicate_other": "{{count}} duplicates skipped",
       "skipped_one": "{{count}} skipped",
@@ -878,6 +909,7 @@
       "area_too_large": "Area is too large.",
       "invalid_bed_share": "Bed share must be between 0 and 1 (or 0% to 100%).",
       "invalid_cultivation_type": "Unknown cultivation type “{{value}}”.",
+      "invalid_planning_type": "Unknown planning type “{{value}}”.",
       "disallowed_cultivation_type": "This cultivation type is not enabled for the crop.",
       "season_required": "No season specified and no active season selected.",
       "invalid_season": "Season “{{value}}” could not be matched or parsed.",
@@ -900,6 +932,8 @@
       "rotation_conflict": "Crop rotation notice: {{family}} earliest again in {{earliest_year}}.",
       "rotation_hint": "Crop rotation notice: heavy feeder following heavy feeder.",
       "bed_capacity_exceeded": "Bed area exceeded ({{requested_area}} m² requested, {{used_area}} / {{bed_area}} m² used).",
+      "assigned_first_season": "Actual date {{date}} lies before the first season; assigned to the first season, {{season}}.",
+      "standing_time_expired": "Usual productive lifespan ended on {{date}}; if the crop is still standing, enter the crop removal date after importing.",
       "fallback": "Invalid value."
     }
   }

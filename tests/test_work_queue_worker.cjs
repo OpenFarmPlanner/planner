@@ -129,6 +129,24 @@ test('queue parsing bounds the section, ignores advisory checkboxes and rejects 
   }
 });
 
+test('cross-repository rows are accepted, counted for duplicates and never selected', () => {
+  const rows = parseQueue('## Ordered work items\n- [ ] OpenFarmPlanner/ops#78 \u2014 task\n- [x] PR other/ops#79\n- [ ] #3');
+  assert.deepEqual(rows, [{ number: 78, isPR: false, repo: 'OpenFarmPlanner/ops', checked: false },
+    { number: 79, isPR: true, repo: 'other/ops', checked: true }, { number: 3, isPR: false }]);
+  assert.throws(() => parseQueue('## Ordered work items\n- [ ] OpenFarmPlanner/ops#3\n- [x] OpenFarmPlanner/ops#3'), /Duplicate/);
+  assert.throws(() => parseQueue('## Ordered work items\n- [ ] #3\n- [ ] OpenFarmPlanner/planner#3'), /Duplicate/);
+  assert.doesNotThrow(() => parseQueue('## Ordered work items\n- [ ] #3\n- [ ] OpenFarmPlanner/ops#3'));
+  assert.throws(() => parseQueue('## Ordered work items\n- [ ] OpenFarmPlanner/ops#0'), /Invalid/);
+  assert.throws(() => parseQueue('## Ordered work items\n- [ ] OpenFarmPlanner/ops 78'), /Invalid/);
+  const issues = new Map([[3, { state: 'open', labels: [] }]]);
+  // The first unchecked foreign row holds the place: the planner row behind it is not picked.
+  assert.equal(selectItem(rows, issues, new Map()).repo, 'OpenFarmPlanner/ops');
+  rows[0].checked = true;
+  assert.equal(selectItem(rows, issues, new Map()).number, 3);
+  rows[0].checked = false;
+  assert.equal(selectItem([rows[2], rows[0]], issues, new Map()).number, 3);
+});
+
 test('live state controls order and an open PR remains a gate even with a blocked label', () => {
   const rows = [{ number: 1, isPR: false }, { number: 2, isPR: true }, { number: 3, isPR: false }];
   const issues = new Map([[1, { state: 'closed', labels: [] }],

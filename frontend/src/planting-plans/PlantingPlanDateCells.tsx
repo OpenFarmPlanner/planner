@@ -11,6 +11,7 @@ import { DateEditCell } from '../components/data-grid/DateEditCell';
 import { buildDialogEditCellKey, useDialogEditCellOpenRequest } from '../components/data-grid/DialogEditCellContext';
 import { dismissGridTooltipForEdit, useGridTooltipScope } from '../components/data-grid/gridTooltipState';
 import { FullCellTooltip } from '../components/data-grid/FullCellTooltip';
+import { CellHint } from '../components/data-grid/CellHint';
 import { cellHintUnderlineSx } from '../components/data-grid/styles';
 import { parseGermanDateText, toGridDateValue, toIsoDateString } from '../components/data-grid/dateEditCellUtils';
 import { useTranslation } from '../i18n';
@@ -77,6 +78,61 @@ export function DateComparisonTooltipText({ dates, readOnlyReason }: {
   </Stack>;
 }
 
+const EXPECTED_HARVEST_KEYS = {
+  transplanting: 'actualDates.expectedHarvest.fromTransplanting',
+  sowing: 'actualDates.expectedHarvest.fromSowing',
+  harvestStart: 'actualDates.expectedHarvest.fromHarvestStart',
+} as const;
+
+/**
+ * Compact tooltip for a Planned-mode harvest cell without a recorded actual
+ * harvest date (#2770): heading plus at most two short statements, omitting
+ * empty Plan/Ist lines and naming the recorded basis of any expected date.
+ */
+export function PlannedHarvestTooltipText({
+  dates,
+  missingReason,
+  readOnlyReason,
+}: {
+  dates: PlantingPlanDateComparison;
+  missingReason?: string | null;
+  readOnlyReason?: string | null;
+}) {
+  const { t, i18n } = useTranslation('plantingPlans');
+  const locale = resolveSeasonDateLocale(i18n);
+  const formatDate = (value: string) => formatSeasonDate(value, locale);
+  const hasMultiplePlanned = (dates.plannedDates?.length ?? 0) > 1;
+  const expectedLine = dates.estimate
+    ? dates.estimateBasis
+      ? t(EXPECTED_HARVEST_KEYS[dates.estimateBasis.activity], {
+        date: formatDate(dates.estimate),
+        basisDate: formatDate(dates.estimateBasis.date),
+      })
+      : t('actualDates.expectedHarvest.withoutBasis', { date: formatDate(dates.estimate) })
+    : null;
+  const statements = [
+    hasMultiplePlanned
+      ? `${t('actualDates.modes.planned')} ${dates.plannedDates!.map(formatDate).join(' · ')}`
+      : null,
+    missingReason || null,
+    expectedLine,
+    readOnlyReason || null,
+  ].filter((line): line is string => Boolean(line));
+
+  if (statements.length === 0) return null;
+
+  return (
+    <Stack component="span" spacing={0.25}>
+      <Typography component="span" variant="inherit" sx={{ fontWeight: 600 }}>
+        {t(`actualDates.activities.${dates.activity}`)}
+      </Typography>
+      {statements.map((line, index) => (
+        <Typography key={index} component="span" variant="inherit">{line}</Typography>
+      ))}
+    </Stack>
+  );
+}
+
 export const RecordedPlanDateCell = memo(function RecordedPlanDateCell({ dates, hasFocus, readOnlyReason }: {
   dates: PlantingPlanDateComparison;
   hasFocus: boolean;
@@ -95,6 +151,28 @@ export const RecordedPlanDateCell = memo(function RecordedPlanDateCell({ dates, 
         sx={[{ fontWeight: deviation ? 700 : undefined }, marked && cellHintUnderlineSx]}>
         {dates.actual ? formatSeasonDate(dates.actual, resolveSeasonDateLocale(i18n)) : '—'}
       </Typography>
+  </FullCellTooltip>;
+});
+
+export const ActualOnlyPlanDateCell = memo(function ActualOnlyPlanDateCell({ dates, hasFocus, readOnlyReason }: {
+  dates: PlantingPlanDateComparison;
+  hasFocus: boolean;
+  readOnlyReason?: string | null;
+}) {
+  const { t } = useTranslation('plantingPlans');
+  const title = <Stack component="span" spacing={0.5}>
+    <DateComparisonTooltipText dates={dates} readOnlyReason={readOnlyReason} />
+    <Typography component="span" variant="inherit">
+      {t('actualDates.onlyActualHint', {
+        actual: t('actualDates.displayModes.actual'), combined: t('actualDates.displayModes.combined'),
+      })}
+    </Typography>
+  </Stack>;
+  return <FullCellTooltip title={title} cellHasFocus={hasFocus} describeChild touchPreview>
+    <CellHint marked>
+      <span aria-hidden="true">—</span>
+      <Box component="span" sx={visuallyHidden}>{t('actualDates.recordedActualOnly')}</Box>
+    </CellHint>
   </FullCellTooltip>;
 });
 

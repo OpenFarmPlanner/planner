@@ -1,4 +1,5 @@
 import { forwardRef, useId, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
+import { createPortal } from 'react-dom';
 import { Box, Button, Stack, Typography } from '@mui/material';
 import ExpandLessIcon from '@mui/icons-material/ExpandLess';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
@@ -27,9 +28,17 @@ export const GraphicalPlantingEditor = forwardRef<HTMLElement, {
   onKeyDown?: (event: KeyboardEvent<HTMLElement>) => void;
   /** Part of the selection inspector (#2349), which already names the object and owns its actions. */
   embedded?: boolean;
+  /** Quiet save status shown beside the summary line (#2715). */
+  status?: ReactNode;
+  /**
+   * The docked sidebar's header (#2715): title and actions move there, where they stay visible while
+   * the content scrolls. `null` waits for the header to mount; `undefined` keeps them in the editor.
+   */
+  headerTarget?: HTMLElement | null;
 }>(function GraphicalPlantingEditor({
   title, label, count, target, summary, stickySummary = false, summaryTestId, actions, children, afterFields, footer,
   collapsedFeedback, disclosureRef, individual, initiallyExpanded, stableActions, primaryControl, testId, onKeyDown, embedded,
+  status, headerTarget,
 }, ref) {
   const [expanded, setExpanded] = useState(initiallyExpanded);
   const fieldsId = useId();
@@ -63,6 +72,14 @@ export const GraphicalPlantingEditor = forwardRef<HTMLElement, {
       {afterFields}
     </Box>;
   }
+  const inSidebarHeader = headerTarget !== undefined;
+  const summaryLine = (count || status) && (
+    <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 1, minWidth: 0 }}>
+      {count && <Typography component="span" variant="caption" role="status"
+        sx={{ display: 'block', overflowWrap: 'anywhere' }}>{count}</Typography>}
+      {status}
+    </Box>
+  );
   return <Box ref={ref} component="section" aria-label={label} tabIndex={-1}
     data-testid={testId} data-individual-plants-panel={individual || undefined} data-planting-editor
     onKeyDown={onKeyDown}
@@ -76,7 +93,17 @@ export const GraphicalPlantingEditor = forwardRef<HTMLElement, {
         maxHeight: `max(${theme.spacing(12)}, calc(var(--graphic-available-height, 100dvh) * 0.62))`,
       },
     })}>
-    <Stack direction="row" sx={theme => ({
+    {inSidebarHeader && headerTarget && createPortal(<>
+      <Typography component="h2" variant="subtitle2"
+        sx={{ flex: '1 1 0', minWidth: 0, overflowWrap: 'anywhere' }}>{title}</Typography>
+      <Stack direction="row" useFlexGap sx={{ gap: 0.5, flexShrink: 0, alignItems: 'center',
+        '& .MuiButton-root': { minHeight: 44 } }}>{actions}</Stack>
+    </>, headerTarget)}
+    {inSidebarHeader ? (target || summaryLine) && <Box sx={{ minWidth: 0, pb: 0.5 }}>
+      {target && <Typography component="span" variant="caption" data-testid="planting-target"
+        sx={{ display: 'block', color: 'text.secondary', overflowWrap: 'anywhere' }}>{target}</Typography>}
+      {summaryLine}
+    </Box> : <Stack direction="row" sx={theme => ({
       alignItems: 'center', gap: 0.5, flexShrink: 0, flexWrap: 'wrap', minWidth: 0,
       ...(stableActions && { display: { xs: 'contents', md: 'flex' }, flexDirection: 'column-reverse', alignItems: 'stretch' }),
       [theme.breakpoints.up('md')]: { pb: 0.5 },
@@ -104,8 +131,7 @@ export const GraphicalPlantingEditor = forwardRef<HTMLElement, {
         </Button>
         {target && <Typography component="span" variant="caption" data-testid="planting-target"
           sx={{ display: 'block', color: 'text.secondary', overflowWrap: 'anywhere' }}>{target}</Typography>}
-        {count && <Typography component="span" variant="caption" role="status"
-          sx={{ display: 'block', overflowWrap: 'anywhere' }}>{count}</Typography>}
+        {summaryLine}
       </Box>
       <Stack direction="row" useFlexGap sx={theme => ({
         gap: 0.5, flexWrap: 'wrap', alignItems: 'center', ml: 'auto',
@@ -115,7 +141,7 @@ export const GraphicalPlantingEditor = forwardRef<HTMLElement, {
         },
         '& .MuiButton-root': { minHeight: 44, minWidth: { xs: 44, md: undefined }, px: { xs: 1, md: undefined } },
       })}>{actions}</Stack>
-    </Stack>
+    </Stack>}
     {stickySummary && summary && <Box data-testid="graphic-planting-summary"
       sx={{ flexShrink: 0, pb: 0.75, borderBottom: '1px solid', borderColor: 'divider' }}>
       {summary}

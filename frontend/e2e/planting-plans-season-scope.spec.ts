@@ -1,4 +1,4 @@
-import { expect, test, type Request } from '@playwright/test';
+import { expect, test, type APIRequestContext, type Page, type Request } from '@playwright/test';
 import common from '../src/i18n/locales/de/common.json' with { type: 'json' };
 import calendar from '../src/i18n/locales/de/ganttChart.json' with { type: 'json' };
 import navigation from '../src/i18n/locales/de/navigation.json' with { type: 'json' };
@@ -162,60 +162,82 @@ test('the Crop Calendar follows the selected season and includes carried plans',
   }
 });
 
+type PerennialScenarioOptions = { firstHarvestDelayYears?: number; clearingDate?: string };
+
+// Shared fixture of the recurring-harvest tests: four seasons, an eight-year
+// perennial plan planted in 2025 and the table and calendar locators they use.
+async function openPerennialScenario(
+  page: Page,
+  request: APIRequestContext,
+  scenario: string,
+  options: PerennialScenarioOptions = {},
+) {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginWithDeterministicProject(page, request, scenario, { loginAsAdmin: true });
+  const create = (path: string, data: Record<string, unknown>) => apiRequest<{ id: number }>(page, 'POST', path, data);
+  const seasons = [];
+  for (const year of [2025, 2026, 2027, 2028]) {
+    seasons.push(await create('/seasons/', {
+      start_date: `${year}-01-01`, end_date: `${year}-12-31`, custom_label: `Obstjahr ${year}`,
+    }));
+  }
+  const location = await create('/locations/', { name: 'Obstgarten' });
+  const field = await create('/fields/', { location: location.id, name: 'Obstparzelle' });
+  const bed = await create('/beds/', { field: field.id, name: 'Obstbeet', area_sqm: 12 });
+  const crop = await create('/crops/', {
+    name: 'Versuchsapfel', life_cycle: 'perennial', standing_time_years: 8,
+    annual_harvest_window: '09-01/10-15', first_harvest_delay_years: options.firstHarvestDelayYears ?? 2,
+    cultivation_type: 'direct_sowing', cultivation_types: ['direct_sowing'],
+  });
+  const plan = await create('/planting-plans/', {
+    crop: crop.id, bed: bed.id, season: seasons[0].id, planting_date: '2025-03-15',
+    area_usage_sqm: 8, cultivation_type: 'direct_sowing',
+    clearing_date: options.clearingDate ?? '2028-09-10', actual_harvest_start_date: '2025-10-03',
+  });
+
+  await page.addInitScript(() => {
+    localStorage.setItem('tableColumns.plantingPlans', JSON.stringify({
+      harvest_date: true, harvest_end_date: true,
+    }));
+  });
+
+  const switchSeason = async (year: number) => {
+    await page.getByRole('button', { name: navigation.seasonSwitcher.ariaLabel }).click();
+    await page.getByRole('menuitem', { name: new RegExp(`Obstjahr ${year}`) }).click();
+    await expect(page.getByRole('button', { name: navigation.seasonSwitcher.ariaLabel }))
+      .toContainText(`Obstjahr ${year}`);
+  };
+  const mode = page.getByRole('button', { name: new RegExp(`^${plans.actualDates.modeLabel} `) });
+  const selectMode = async (value: keyof typeof plans.actualDates.displayModes) => {
+    await mode.click();
+    await page.getByRole('menuitemradio', { name: plans.actualDates.displayModes[value], exact: true }).click();
+  };
+  const row = page.locator(`[role="row"][data-id="${plan.id}"]`);
+  const harvestStart = row.locator('[data-field="harvest_date"]');
+  const harvestEnd = row.locator('[data-field="harvest_end_date"]');
+  const plantingDate = row.locator('[data-field="planting_date"]');
+
+  const bar = page.getByTestId(`task-plan-${plan.id}-occupancy`);
+  const phase = bar.locator('[data-rmg-component="task-phase-band"]');
+  return {
+    create, seasons, field, bed, crop, plan, switchSeason, selectMode, harvestStart, harvestEnd,
+    plantingDate, row, bar, phase,
+  };
+}
+
 test.describe('recurring harvest dates', () => {
   test.use({ timezoneId: 'America/Los_Angeles' });
 
-  test('one perennial plan shows eligible harvest dates in each season', async ({ page, request }, info) => {
+  test('shows the actual-date hint in the origin season and no harvest in the following one', async ({ page, request }) => {
     const scenario = `recurring-harvest-scope-${Date.now()}`;
     try {
-      await page.setViewportSize({ width: 1440, height: 900 });
-      await loginWithDeterministicProject(page, request, scenario, { loginAsAdmin: true });
-      const create = (path: string, data: Record<string, unknown>) => apiRequest<{ id: number }>(page, 'POST', path, data);
-      const seasons = [];
-      for (const year of [2025, 2026, 2027, 2028]) {
-        seasons.push(await create('/seasons/', {
-          start_date: `${year}-01-01`, end_date: `${year}-12-31`, custom_label: `Obstjahr ${year}`,
-        }));
-      }
-      const location = await create('/locations/', { name: 'Obstgarten' });
-      const field = await create('/fields/', { location: location.id, name: 'Obstparzelle' });
-      const bed = await create('/beds/', { field: field.id, name: 'Obstbeet', area_sqm: 12 });
-      const crop = await create('/crops/', {
-        name: 'Versuchsapfel', life_cycle: 'perennial', standing_time_years: 8,
-        annual_harvest_window: '09-01/10-15', first_harvest_delay_years: 2,
-        cultivation_type: 'direct_sowing', cultivation_types: ['direct_sowing'],
-      });
-      const plan = await create('/planting-plans/', {
-        crop: crop.id, bed: bed.id, season: seasons[0].id, planting_date: '2025-03-15',
-        area_usage_sqm: 8, cultivation_type: 'direct_sowing',
-        clearing_date: '2028-09-10', actual_harvest_start_date: '2025-10-03',
-      });
-
-      await page.addInitScript(() => {
-        localStorage.setItem('tableColumns.plantingPlans', JSON.stringify({
-          harvest_date: true, harvest_end_date: true,
-        }));
-      });
+      const { switchSeason, selectMode, harvestStart, plantingDate, bar, phase } = await openPerennialScenario(page, request, scenario);
       await page.goto('/app/planting-plans');
-      const switchSeason = async (year: number) => {
-        await page.getByRole('button', { name: navigation.seasonSwitcher.ariaLabel }).click();
-        await page.getByRole('menuitem', { name: new RegExp(`Obstjahr ${year}`) }).click();
-        await expect(page.getByRole('button', { name: navigation.seasonSwitcher.ariaLabel }))
-          .toContainText(`Obstjahr ${year}`);
-      };
-      const mode = page.getByRole('button', { name: new RegExp(`^${plans.actualDates.modeLabel} `) });
-      const selectMode = async (value: keyof typeof plans.actualDates.displayModes) => {
-        await mode.click();
-        await page.getByRole('menuitemradio', { name: plans.actualDates.displayModes[value], exact: true }).click();
-      };
-      const row = page.locator(`[role="row"][data-id="${plan.id}"]`);
-      const harvestStart = row.locator('[data-field="harvest_date"]');
-      const harvestEnd = row.locator('[data-field="harvest_end_date"]');
-      const plantingDate = row.locator('[data-field="planting_date"]');
-
       await switchSeason(2025);
       await selectMode('planned');
-      await expect(harvestStart).toHaveText('—');
+      // No planned harvest, but a recorded one: the empty cell carries the actual-date hint (#2659).
+      await expect(harvestStart.getByTestId('cell-hint')).toHaveText(/Ist-Termin erfasst/);
+      await expect(harvestStart).not.toContainText('2025');
       await expect(plantingDate).toHaveText('15.3.2025');
       await selectMode('actual');
       await expect(harvestStart).toHaveText('3.10.2025');
@@ -231,11 +253,19 @@ test.describe('recurring harvest dates', () => {
       await expect(harvestStart).toHaveText('—');
       await expect(plantingDate).toHaveText('15.3.2025');
       await page.goto('/app/gantt-chart?view=field');
-      const bar = page.getByTestId(`task-plan-${plan.id}-occupancy`);
-      const phase = bar.locator('[data-rmg-component="task-phase-band"]');
       await expect(bar).toHaveAccessibleName(new RegExp(calendar.tooltip.noSeasonalHarvest.replace('.', '\\.')));
       await expect(phase).toHaveCount(0);
 
+    } finally {
+      await resetE2EScenario(request, scenario);
+    }
+  });
+
+  test('draws the eligible harvest in the 2027 calendar and the table, and edits the actual start', async ({ page, request }, info) => {
+    const scenario = `recurring-harvest-scope-${Date.now()}`;
+    try {
+      const { create, crop, plan, switchSeason, selectMode, harvestStart, harvestEnd, plantingDate, bar, phase } = await openPerennialScenario(page, request, scenario);
+      await page.goto('/app/gantt-chart?view=field');
       await switchSeason(2027);
       await expect(bar).toHaveAccessibleName(/Versuchsapfel.*Obstjahr 2025.*Geplante Saisonernte.*1\.9\.2027.*15\.10\.2027/);
       await expect(phase).toHaveCount(1);
@@ -299,6 +329,16 @@ test.describe('recurring harvest dates', () => {
       await page.screenshot({ path: info.outputPath('recurring-combined-dates-tablet.png'), animations: 'disabled' });
       await page.setViewportSize({ width: 1440, height: 900 });
 
+    } finally {
+      await resetE2EScenario(request, scenario);
+    }
+  });
+
+  test('shows the 2028 harvest in the mobile card and opens the origin season', async ({ page, request }, info) => {
+    const scenario = `recurring-harvest-scope-${Date.now()}`;
+    try {
+      const { seasons, bed, plan, switchSeason, harvestEnd } = await openPerennialScenario(page, request, scenario);
+      await page.goto('/app/planting-plans');
       await switchSeason(2028);
       await expect(harvestEnd).toHaveText('10.9.2028');
       await page.setViewportSize({ width: 375, height: 800 });
@@ -318,186 +358,227 @@ test.describe('recurring harvest dates', () => {
         id: plan.id, season: seasons[0].id, bed: bed.id, planting_date: '2025-03-15',
         clearing_date: '2028-09-10', actual_harvest_start_date: '2025-10-03',
       });
+    } finally {
+      await resetE2EScenario(request, scenario);
+    }
+  });
 
-      await test.step('edit a single future harvest in origin details and reset it', async () => {
-        const detailsUrl = `/app/planting-plans/${plan.id}`;
-        await page.goto(detailsUrl);
-        const heading = page.getByRole('heading', { name: plans.harvestWindows.title });
-        const year = page.getByRole('combobox', { name: plans.harvestWindows.year });
-        const edit = page.getByRole('button', { name: plans.harvestWindows.edit });
-        const reset = page.getByRole('button', { name: plans.harvestWindows.reset });
-        const start = page.getByLabel(plans.columns.harvestStartDate, { exact: true });
-        const end = page.getByLabel(plans.columns.harvestEndDate, { exact: true });
-        await expect(heading).toBeVisible();
-        await year.selectOption('2027');
-        await edit.press('Enter');
-        await expect(start).toBeFocused();
-        await start.fill('2027-09-10');
-        await start.press('Escape');
-        await expect(year).toBeFocused();
-        await expect(reset).toHaveCount(0);
+  test('edit a single future harvest in origin details and reset it', async ({ page, request }, info) => {
+    const scenario = `recurring-harvest-scope-${Date.now()}`;
+    try {
+      const { plan, switchSeason, selectMode, harvestStart, harvestEnd, bar } = await openPerennialScenario(page, request, scenario);
+      const detailsUrl = `/app/planting-plans/${plan.id}`;
+      await page.goto(detailsUrl);
+      // The plan is only editable in its origin season; do not rely on the default season.
+      await switchSeason(2025);
+      const heading = page.getByRole('heading', { name: plans.harvestWindows.title });
+      const year = page.getByRole('combobox', { name: plans.harvestWindows.year });
+      const edit = page.getByRole('button', { name: plans.harvestWindows.edit });
+      const reset = page.getByRole('button', { name: plans.harvestWindows.reset });
+      const start = page.getByLabel(plans.columns.harvestStartDate, { exact: true });
+      const end = page.getByLabel(plans.columns.harvestEndDate, { exact: true });
+      await expect(heading).toBeVisible();
+      await year.selectOption('2027');
+      await edit.press('Enter');
+      await expect(start).toBeFocused();
+      await start.fill('2027-09-10');
+      await start.press('Escape');
+      await expect(year).toBeFocused();
+      await expect(reset).toHaveCount(0);
 
-        await edit.click();
-        await start.fill('2027-09-10');
-        await end.fill('2027-10-20');
-        for (const [width, height] of [[375, 800], [800, 375], [768, 900], [1024, 900], [1440, 900]]) {
-          await page.setViewportSize({ width, height });
-          await start.scrollIntoViewIfNeeded();
-          await expectNoHorizontalPageOverflow(page);
-          await page.screenshot({ path: info.outputPath(`harvest-window-editor-${width}.png`), animations: 'disabled' });
-        }
-        const refreshedDetail = page.waitForResponse(response => {
-          const url = new URL(response.url());
-          return response.request().method() === 'GET' && response.ok()
-            && url.pathname.endsWith(`/planting-plans/${plan.id}/`)
-            && url.searchParams.get('harvest_year') === '2027';
-        });
-        await page.getByRole('button', { name: common.actions.save, exact: true }).click();
-        await refreshedDetail;
-        await expect(reset).toBeVisible();
-        await expect(page.getByText('10.9.2027 – 20.10.2027', { exact: true })).toBeVisible();
-
-        await switchSeason(2027);
-        await expect(page.getByText('10.9.2027 – 20.10.2027', { exact: true })).toBeVisible();
-        await expect(edit).toHaveCount(0);
-        await expect(reset).toHaveCount(0);
-        await page.goto('/app/planting-plans');
-        await selectMode('planned');
-        await expect(harvestStart).toHaveText('10.9.2027');
-        await expect(harvestEnd).toHaveText('20.10.2027');
-        await page.goto('/app/gantt-chart?view=field');
-        await expect(bar).toHaveAccessibleName(/Versuchsapfel.*10\.9\.2027.*20\.10\.2027/);
-
-        await switchSeason(2028);
-        await page.goto('/app/planting-plans');
-        await expect(harvestEnd).toHaveText('10.9.2028');
-        await page.goto(detailsUrl);
-        await page.getByRole('button', { name: plans.carriedOver.openOrigin }).click();
-        await expect(edit).toBeVisible();
-        await year.selectOption('2027');
-        await reset.click();
-        await expect(reset).toHaveCount(0);
-        await expect(page.getByText('1.9.2027 – 15.10.2027', { exact: true })).toBeVisible();
-        await expect(year).toBeFocused();
-
-        await apiRequest(page, 'PATCH', `/planting-plans/${plan.id}/`, { clearing_date: '2070-12-31' });
-        await page.reload();
-        await expect(year.locator('option')).toHaveCount(20);
-        await page.getByRole('button', { name: plans.harvestWindows.nextYears }).click();
-        await expect(year).toHaveValue('2047');
-        await expect(year.locator('option')).toHaveCount(20);
-        await page.getByRole('button', { name: plans.harvestWindows.previousYears }).click();
-        await expect(year).toHaveValue('2046');
-        await switchSeason(2027);
-        await expect(year).toHaveValue('2027');
-        await page.getByRole('button', { name: plans.carriedOver.openOrigin }).click();
-        await expect(edit).toBeVisible();
-        await apiRequest(page, 'PATCH', `/planting-plans/${plan.id}/`, { clearing_date: '2028-09-10' });
+      await edit.click();
+      await start.fill('2027-09-10');
+      await end.fill('2027-10-20');
+      for (const [width, height] of [[375, 800], [800, 375], [768, 900], [1024, 900], [1440, 900]]) {
+        await page.setViewportSize({ width, height });
+        await start.scrollIntoViewIfNeeded();
+        await expectNoHorizontalPageOverflow(page);
+        await page.screenshot({ path: info.outputPath(`harvest-window-editor-${width}.png`), animations: 'disabled' });
+      }
+      const refreshedDetail = page.waitForResponse(response => {
+        const url = new URL(response.url());
+        return response.request().method() === 'GET' && response.ok()
+          && url.pathname.endsWith(`/planting-plans/${plan.id}/`)
+          && url.searchParams.get('harvest_year') === '2027';
       });
+      await page.getByRole('button', { name: common.actions.save, exact: true }).click();
+      await refreshedDetail;
+      await expect(reset).toBeVisible();
+      await expect(page.getByText('10.9.2027 – 20.10.2027', { exact: true })).toBeVisible();
 
-      await test.step('moving the occupancy bar keeps the harvest band on its calendar dates', async () => {
-        await apiRequest(page, 'PATCH', `/crops/${crop.id}/`, { first_harvest_delay_years: 0 });
-        const earlierBed = await create('/beds/', { field: field.id, name: 'Frühes Obstbeet', area_sqm: 12 });
-        await create('/planting-plans/', {
-          crop: crop.id, bed: earlierBed.id, season: seasons[0].id, planting_date: '2025-01-01',
-          area_usage_sqm: 8, cultivation_type: 'direct_sowing', clearing_date: '2025-02-28',
-        });
-        await page.setViewportSize({ width: 1440, height: 900 });
-        await page.goto('/app/gantt-chart?view=field');
-        await page.getByRole('button', { name: /^Zeitraum verschieben/ }).click();
-        await expect(phase).toHaveCount(1);
-        await page.getByTestId('gantt-virtual-viewport').locator('.rmg-container').evaluate(element => {
-          element.scrollTo({ left: 0, behavior: 'instant' });
-        });
-        const originalBar = (await bar.boundingBox())!;
-        const originalPhase = (await phase.boundingBox())!;
-        const x = originalBar.x + 50;
-        const y = originalBar.y + originalBar.height / 2;
+      await switchSeason(2027);
+      await expect(page.getByText('10.9.2027 – 20.10.2027', { exact: true })).toBeVisible();
+      await expect(edit).toHaveCount(0);
+      await expect(reset).toHaveCount(0);
+      await page.goto('/app/planting-plans');
+      await selectMode('planned');
+      await expect(harvestStart).toHaveText('10.9.2027');
+      await expect(harvestEnd).toHaveText('20.10.2027');
+      await page.goto('/app/gantt-chart?view=field');
+      await expect(bar).toHaveAccessibleName(/Versuchsapfel.*10\.9\.2027.*20\.10\.2027/);
+
+      await switchSeason(2028);
+      await page.goto('/app/planting-plans');
+      await expect(harvestEnd).toHaveText('10.9.2028');
+      await page.goto(detailsUrl);
+      await page.getByRole('button', { name: plans.carriedOver.openOrigin }).click();
+      await expect(edit).toBeVisible();
+      await year.selectOption('2027');
+      await reset.click();
+      await expect(reset).toHaveCount(0);
+      await expect(page.getByText('1.9.2027 – 15.10.2027', { exact: true })).toBeVisible();
+      await expect(year).toBeFocused();
+    } finally {
+      await resetE2EScenario(request, scenario);
+    }
+  });
+
+  test('pages through the harvest years of a long-standing plan', async ({ page, request }) => {
+    const scenario = `recurring-harvest-scope-${Date.now()}`;
+    try {
+      const { plan, switchSeason } = await openPerennialScenario(page, request, scenario, { clearingDate: '2070-12-31' });
+      const year = page.getByRole('combobox', { name: plans.harvestWindows.year });
+      const edit = page.getByRole('button', { name: plans.harvestWindows.edit });
+      await page.goto(`/app/planting-plans/${plan.id}`);
+      // Start in the origin season; do not rely on the default season.
+      await switchSeason(2025);
+      await expect(year.locator('option')).toHaveCount(20);
+      await page.getByRole('button', { name: plans.harvestWindows.nextYears }).click();
+      await expect(year).toHaveValue('2047');
+      await expect(year.locator('option')).toHaveCount(20);
+      await page.getByRole('button', { name: plans.harvestWindows.previousYears }).click();
+      await expect(year).toHaveValue('2046');
+      await switchSeason(2027);
+      await expect(year).toHaveValue('2027');
+      await page.getByRole('button', { name: plans.carriedOver.openOrigin }).click();
+      await expect(edit).toBeVisible();
+    } finally {
+      await resetE2EScenario(request, scenario);
+    }
+  });
+
+  test('moving the occupancy bar keeps the harvest band on its calendar dates', async ({ page, request }) => {
+    const scenario = `recurring-harvest-scope-${Date.now()}`;
+    try {
+      const { create, seasons, field, crop, plan, switchSeason, bar, phase } = await openPerennialScenario(page, request, scenario, { firstHarvestDelayYears: 0 });
+      await page.goto('/app/planting-plans');
+      await switchSeason(2025);
+      const earlierBed = await create('/beds/', { field: field.id, name: 'Frühes Obstbeet', area_sqm: 12 });
+      await create('/planting-plans/', {
+        crop: crop.id, bed: earlierBed.id, season: seasons[0].id, planting_date: '2025-01-01',
+        area_usage_sqm: 8, cultivation_type: 'direct_sowing', clearing_date: '2025-02-28',
+      });
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.goto('/app/gantt-chart?view=field');
+      await page.getByRole('button', { name: /^Zeitraum verschieben/ }).click();
+      await expect(phase).toHaveCount(1);
+      await page.getByTestId('gantt-virtual-viewport').locator('.rmg-container').evaluate(element => {
+        element.scrollTo({ left: 0, behavior: 'instant' });
+      });
+      const originalBar = (await bar.boundingBox())!;
+      const originalPhase = (await phase.boundingBox())!;
+      const x = originalBar.x + 50;
+      const y = originalBar.y + originalBar.height / 2;
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x - 75, y, { steps: 8 });
+      await expect.poll(async () => (await bar.boundingBox())!.x).toBeLessThan(originalBar.x - 35);
+      expect((await phase.boundingBox())!.x).toBeCloseTo(originalPhase.x, 0);
+      await page.keyboard.press('Escape');
+      await page.mouse.up();
+      await expect.poll(async () => (await bar.boundingBox())!.x).toBeCloseTo(originalBar.x, 0);
+
+      const planEndpoint = (url: URL) => url.pathname === `/api/planting-plans/${plan.id}/`;
+      const isPlanUpdate = (request: Request) => request.method() === 'PUT' && planEndpoint(new URL(request.url()));
+      let releaseWrite!: () => void;
+      const writeHeld = new Promise<void>(resolve => { releaseWrite = resolve; });
+      await page.route(planEndpoint, async route => {
+        if (route.request().method() === 'PUT') await writeHeld;
+        await route.continue();
+      });
+      const nextSave = page.waitForResponse(response => isPlanUpdate(response.request()));
+      try {
         await page.mouse.move(x, y);
         await page.mouse.down();
-        await page.mouse.move(x - 75, y, { steps: 8 });
+        await page.mouse.move(x - 60, y, { steps: 8 });
+        await expect.poll(async () => (await bar.boundingBox())!.x).toBeLessThan(originalBar.x - 35);
+        const pendingWrite = page.waitForRequest(isPlanUpdate);
+        await page.mouse.up();
+        expect(new URL((await pendingWrite).url()).searchParams.get('check_bed_area')).toBe('true');
+        await expect(bar).toHaveAttribute('data-dragging', 'false');
         await expect.poll(async () => (await bar.boundingBox())!.x).toBeLessThan(originalBar.x - 35);
         expect((await phase.boundingBox())!.x).toBeCloseTo(originalPhase.x, 0);
-        await page.keyboard.press('Escape');
-        await page.mouse.up();
-        await expect.poll(async () => (await bar.boundingBox())!.x).toBeCloseTo(originalBar.x, 0);
-
-        const planEndpoint = (url: URL) => url.pathname === `/api/planting-plans/${plan.id}/`;
-        const isPlanUpdate = (request: Request) => request.method() === 'PUT' && planEndpoint(new URL(request.url()));
-        let releaseWrite!: () => void;
-        const writeHeld = new Promise<void>(resolve => { releaseWrite = resolve; });
-        await page.route(planEndpoint, async route => {
-          if (route.request().method() === 'PUT') await writeHeld;
-          await route.continue();
-        });
-        const nextSave = page.waitForResponse(response => isPlanUpdate(response.request()));
-        try {
-          await page.mouse.move(x, y);
-          await page.mouse.down();
-          await page.mouse.move(x - 60, y, { steps: 8 });
-          await expect.poll(async () => (await bar.boundingBox())!.x).toBeLessThan(originalBar.x - 35);
-          const pendingWrite = page.waitForRequest(isPlanUpdate);
-          await page.mouse.up();
-          expect(new URL((await pendingWrite).url()).searchParams.get('check_bed_area')).toBe('true');
-          await expect(bar).toHaveAttribute('data-dragging', 'false');
-          await expect.poll(async () => (await bar.boundingBox())!.x).toBeLessThan(originalBar.x - 35);
-          expect((await phase.boundingBox())!.x).toBeCloseTo(originalPhase.x, 0);
-        } finally {
-          releaseWrite();
-        }
-        expect((await nextSave).ok()).toBe(true);
-        await page.unroute(planEndpoint);
-        await apiRequest(page, 'PATCH', `/planting-plans/${plan.id}/`, {
-          planting_date: '2025-03-15', clearing_date: '2028-09-10',
-        });
+      } finally {
+        releaseWrite();
+      }
+      expect((await nextSave).ok()).toBe(true);
+      await page.unroute(planEndpoint);
+      await apiRequest(page, 'PATCH', `/planting-plans/${plan.id}/`, {
+        planting_date: '2025-03-15', clearing_date: '2028-09-10',
       });
+    } finally {
+      await resetE2EScenario(request, scenario);
+    }
+  });
 
-      await test.step('earlier recorded sowing can start a zero-delay harvest before the planned date', async () => {
-        await apiRequest(page, 'PATCH', `/crops/${crop.id}/`, { annual_harvest_window: '03-11/03-12' });
-        await apiRequest(page, 'PATCH', `/planting-plans/${plan.id}/`, { actual_sowing_date: '2025-03-10' });
-        await page.reload();
-        await expect(bar).toHaveAccessibleName(/Geplante Saisonernte.*11\.3\.2025.*12\.3\.2025/);
-        await expect(phase).toHaveCount(1);
-        expect((await phase.boundingBox())!.x).toBeGreaterThan((await bar.boundingBox())!.x);
-        expect((await phase.boundingBox())!.width).toBeGreaterThan(1);
-        const moveMode = page.getByRole('button', { name: /^Zeitraum verschieben/ });
-        if (await moveMode.getAttribute('aria-pressed') === 'false') await moveMode.click();
-        await expect(moveMode).toHaveAttribute('aria-pressed', 'true');
-        await expect(bar).toHaveCSS('cursor', 'default');
-        await bar.focus();
-        const earlyHarvest = page.getByRole('tooltip').filter({ hasText: '11.3.2025' });
-        // The bar starts at the recorded sowing; the planned start stays named (#2371).
-        await expect(earlyHarvest).toContainText(`${calendar.tooltip.plantingDate}: 10.3.2025`);
-        await expect(earlyHarvest).toContainText(`${calendar.tooltip.plannedStart}: 15.3.2025`);
-        await expect(earlyHarvest).toContainText(calendar.tooltip.recordedPlantingEdit);
-        await page.keyboard.press('Escape');
-        await bar.click({ button: 'right' });
-        await expect(page.getByRole('menuitem', { name: 'Bearbeiten' })).toBeVisible();
-        await page.goto('/app/planting-plans');
-        await selectMode('planned');
-        await expect(plantingDate).toHaveText('15.3.2025');
-        await expect(harvestStart).toHaveText('11.3.2025');
-      });
+  test('earlier recorded sowing can start a zero-delay harvest before the planned date', async ({ page, request }) => {
+    const scenario = `recurring-harvest-scope-${Date.now()}`;
+    try {
+      const { crop, plan, switchSeason, selectMode, harvestStart, plantingDate, bar, phase } = await openPerennialScenario(page, request, scenario, { firstHarvestDelayYears: 0 });
+      await page.goto('/app/planting-plans');
+      await switchSeason(2025);
+      await page.goto('/app/gantt-chart?view=field');
+      await apiRequest(page, 'PATCH', `/crops/${crop.id}/`, { annual_harvest_window: '03-11/03-12' });
+      await apiRequest(page, 'PATCH', `/planting-plans/${plan.id}/`, { actual_sowing_date: '2025-03-10' });
+      await page.reload();
+      await expect(bar).toHaveAccessibleName(/Geplante Saisonernte.*11\.3\.2025.*12\.3\.2025/);
+      await expect(phase).toHaveCount(1);
+      expect((await phase.boundingBox())!.x).toBeGreaterThan((await bar.boundingBox())!.x);
+      expect((await phase.boundingBox())!.width).toBeGreaterThan(1);
+      const moveMode = page.getByRole('button', { name: /^Zeitraum verschieben/ });
+      if (await moveMode.getAttribute('aria-pressed') === 'false') await moveMode.click();
+      await expect(moveMode).toHaveAttribute('aria-pressed', 'true');
+      await expect(bar).toHaveCSS('cursor', 'default');
+      await bar.focus();
+      const earlyHarvest = page.getByRole('tooltip').filter({ hasText: '11.3.2025' });
+      // The bar starts at the recorded sowing; the planned start stays named (#2371).
+      await expect(earlyHarvest).toContainText(`${calendar.tooltip.plantingDate}: 10.3.2025`);
+      await expect(earlyHarvest).toContainText(`${calendar.tooltip.plannedStart}: 15.3.2025`);
+      await expect(earlyHarvest).toContainText(calendar.tooltip.recordedPlantingEdit);
+      await page.keyboard.press('Escape');
+      await bar.click({ button: 'right' });
+      await expect(page.getByRole('menuitem', { name: 'Bearbeiten' })).toBeVisible();
+      await page.goto('/app/planting-plans');
+      await selectMode('planned');
+      await expect(plantingDate).toHaveText('15.3.2025');
+      await expect(harvestStart).toHaveText('11.3.2025');
+    } finally {
+      await resetE2EScenario(request, scenario);
+    }
+  });
 
-      await test.step('an actual start in the preceding season keeps the original plan read-only there', async () => {
-        await create('/seasons/', {
-          start_date: '2024-01-01', end_date: '2024-12-31', custom_label: 'Obstjahr 2024',
-        });
-        await apiRequest(page, 'PATCH', `/crops/${crop.id}/`, { annual_harvest_window: '12-20/12-25' });
-        await apiRequest(page, 'PATCH', `/planting-plans/${plan.id}/`, { actual_sowing_date: '2024-12-17' });
-        await page.reload();
-        await switchSeason(2024);
-        await expect(harvestStart).toHaveText('20.12.2024');
-        await expect(harvestEnd).toHaveText('25.12.2024');
-        const sourceLabel = plans.carriedOver.otherSeasonDescription.replace('{{season}}', 'Obstjahr 2025');
-        await expect(row.getByRole('button', { name: sourceLabel })).toBeVisible();
-        await page.goto('/app/gantt-chart?view=field');
-        await expect(bar).toHaveAccessibleName(/Obstjahr 2025.*20\.12\.2024.*25\.12\.2024/);
-        await expect(phase).toHaveCount(1);
-        await bar.click({ button: 'right' });
-        await expect(page.getByRole('menuitem', { name: 'Bearbeiten' })).toHaveCount(0);
-        await expect(page.getByRole('menuitem', { name: 'In ursprünglicher Saison öffnen' })).toBeVisible();
+  test('an actual start in the preceding season keeps the original plan read-only there', async ({ page, request }) => {
+    const scenario = `recurring-harvest-scope-${Date.now()}`;
+    try {
+      const { create, crop, plan, switchSeason, harvestStart, harvestEnd, row, bar, phase } = await openPerennialScenario(page, request, scenario, { firstHarvestDelayYears: 0 });
+      await page.goto('/app/planting-plans');
+      await create('/seasons/', {
+        start_date: '2024-01-01', end_date: '2024-12-31', custom_label: 'Obstjahr 2024',
       });
+      await apiRequest(page, 'PATCH', `/crops/${crop.id}/`, { annual_harvest_window: '12-20/12-25' });
+      await apiRequest(page, 'PATCH', `/planting-plans/${plan.id}/`, { actual_sowing_date: '2024-12-17' });
+      await page.reload();
+      await switchSeason(2024);
+      await expect(harvestStart).toHaveText('20.12.2024');
+      await expect(harvestEnd).toHaveText('25.12.2024');
+      const sourceLabel = plans.carriedOver.otherSeasonDescription.replace('{{season}}', 'Obstjahr 2025');
+      await expect(row.getByRole('button', { name: sourceLabel })).toBeVisible();
+      await page.goto('/app/gantt-chart?view=field');
+      await expect(bar).toHaveAccessibleName(/Obstjahr 2025.*20\.12\.2024.*25\.12\.2024/);
+      await expect(phase).toHaveCount(1);
+      await bar.click({ button: 'right' });
+      await expect(page.getByRole('menuitem', { name: 'Bearbeiten' })).toHaveCount(0);
+      await expect(page.getByRole('menuitem', { name: 'In ursprünglicher Saison öffnen' })).toBeVisible();
     } finally {
       await resetE2EScenario(request, scenario);
     }

@@ -23,6 +23,7 @@ from django.db import transaction
 from rest_framework.exceptions import APIException, ValidationError
 
 from farm.models import PublicCropChangeProposal
+from farm.services import contribution_messages
 from farm.services.public_crop_proposals import (
     BULK_BLOCKER_DEPENDENCY_PENDING,
     BULK_BLOCKER_IDENTITY_CONFLICT,
@@ -34,6 +35,10 @@ from farm.services.public_crop_proposals import (
     ProposalReview,
     approve_change_proposal,
     review_change_proposal,
+)
+from farm.services.public_crops import (
+    PUBLISH_BLOCKER_PARENT_ENTRY_UNAVAILABLE,
+    PUBLISH_BLOCKER_PARENT_SPECIES_MISMATCH,
 )
 
 logger = logging.getLogger(__name__)
@@ -61,6 +66,8 @@ _SKIP_REASONS: dict[str, str] = {
     'copublished_parent_not_approved': BULK_BLOCKER_DEPENDENCY_PENDING,
     'duplicate_public_crop': BULK_BLOCKER_IDENTITY_CONFLICT,
     'variety_parent_changed': REASON_STALE,
+    PUBLISH_BLOCKER_PARENT_ENTRY_UNAVAILABLE: REASON_STALE,
+    PUBLISH_BLOCKER_PARENT_SPECIES_MISMATCH: REASON_STALE,
 }
 
 
@@ -116,6 +123,7 @@ def _pending_proposals(proposal_ids: Sequence[int]) -> dict[int, PublicCropChang
         PublicCropChangeProposal.objects
         .filter(pk__in=proposal_ids, status=PublicCropChangeProposal.STATUS_PENDING)
         .select_related('public_crop', 'public_crop__crop_species')
+        .prefetch_related('public_crop__crop_species__translations')
     )
     return {proposal.pk: proposal for proposal in proposals}
 
@@ -134,6 +142,7 @@ def preview_bulk_approval(proposal_ids: Sequence[int]) -> list[BulkApprovalPrevi
     """
     _check_limit(len(proposal_ids))
     proposals = _pending_proposals(proposal_ids)
+    threads = contribution_messages.thread_summaries(proposals.keys())
     previews: list[BulkApprovalPreview] = []
     for proposal_id in proposal_ids:
         proposal = proposals.get(proposal_id)
@@ -141,7 +150,9 @@ def preview_bulk_approval(proposal_ids: Sequence[int]) -> list[BulkApprovalPrevi
             previews.append(BulkApprovalPreview(proposal_id, None, BULK_BLOCKER_NOT_PENDING))
             continue
         review = review_change_proposal(proposal, include_merge_candidates=True)
-        previews.append(BulkApprovalPreview(proposal_id, review, review.bulk_blocker))
+        # An open question or an unread reply waits for a moderator (#2753).
+        blocker = threads[proposal_id].bulk_blocker(proposal.status) or review.bulk_blocker
+        previews.append(BulkApprovalPreview(proposal_id, review, blocker))
 
     eligible_by_entry = {
         proposals[preview.proposal_id].public_crop_id: preview.proposal_id

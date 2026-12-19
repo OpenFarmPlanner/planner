@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import i18n from '../i18n';
 import {
   buildOccupancyTooltipDetails,
+  clipCarriedOverOccupancyTask,
   clipPerennialOccupancyTask,
   buildFieldOccupancyHierarchy,
   buildFieldOccupancyTaskGroups,
@@ -253,6 +254,30 @@ describe('getOccupancyCalendarRange', () => {
     expect(getMovedPlanDates({ planting_date: '2024-04-10', clearing_date: '2030-04-10' }, {
       id: 'plan-1-occupancy', startDate: parseIsoDate('2024-04-13')!,
     })).toMatchObject({ planting_date: '2024-04-13', clearing_date: '2030-04-13' });
+  });
+
+  it('starts a planting recorded before its season at the season start (#2700)', () => {
+    const perennial = toOperationalPlan({
+      id: 1, crop: 7, bed: 100, planting_date: null, cultivation_type: 'purchased_transplant',
+      actual_transplanting_date: '2006-01-01', operational_start_date: '2006-01-01',
+      operational_harvest_start_date: null, operational_harvest_end_date: null, clearing_date: '2035-12-31',
+    });
+    const annual = toOperationalPlan({
+      id: 2, crop: 8, bed: 101, planting_date: null, cultivation_type: 'direct_sowing',
+      actual_sowing_date: '2025-10-15', operational_start_date: '2025-10-15',
+      operational_harvest_start_date: '2026-06-12', operational_harvest_end_date: '2026-06-26',
+    });
+    const range = getOccupancyCalendarRange([perennial, annual], '2026-01-01', '2026-12-31');
+    expect(range).toEqual({ start: parseIsoDate('2026-01-01'), end: parseIsoDate('2026-12-31') });
+
+    const growth = { id: 'plan-2-growth', name: 'Garlic', percent: 100,
+      startDate: parseIsoDate('2025-10-15')!, endDate: parseIsoDate('2026-06-12')! };
+    expect(clipCarriedOverOccupancyTask(growth, range!.start)).toMatchObject({
+      startDate: parseIsoDate('2026-01-01'), endDate: parseIsoDate('2026-06-12'),
+    });
+    expect(clipCarriedOverOccupancyTask(
+      { ...growth, endDate: parseIsoDate('2025-12-01')! }, range!.start,
+    )).toBeNull();
   });
 
   it('returns null when the season has no scheduled plans', () => {

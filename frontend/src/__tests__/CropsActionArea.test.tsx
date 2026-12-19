@@ -415,11 +415,20 @@ describe('Crops action area', () => {
     expect(within(dialog).getByRole('combobox')).toHaveAttribute('aria-expanded', 'false');
 
     fireEvent.click(within(dialog).getByRole('button', { name: 'Jetzt veröffentlichen' }));
-    expect(await within(dialog).findByRole('checkbox', { name: /CC BY-SA 4\.0/ })).toBeInTheDocument();
-    expect(within(dialog).getByRole('button', { name: 'Jetzt veröffentlichen' })).toBeDisabled();
+    const consentCheckbox = await within(dialog).findByRole('checkbox', { name: /CC BY-SA 4\.0/ });
+    expect(consentCheckbox).toBeInTheDocument();
+    const publishButton = within(dialog).getByRole('button', { name: 'Jetzt veröffentlichen' });
+    expect(publishButton).toBeEnabled();
 
-    fireEvent.click(within(dialog).getByRole('checkbox', { name: /CC BY-SA 4\.0/ }));
-    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Jetzt veröffentlichen' })).toBeEnabled());
+    fireEvent.click(publishButton);
+    expect(publishPublicMock).not.toHaveBeenCalled();
+    expect(within(dialog).getByText('Stimme den Beitragsbedingungen zu.')).toBeVisible();
+    expect(consentCheckbox).toHaveAttribute('aria-invalid', 'true');
+    await waitFor(() => expect(consentCheckbox).toHaveFocus());
+
+    fireEvent.click(consentCheckbox);
+    expect(within(dialog).queryByText('Stimme den Beitragsbedingungen zu.')).not.toBeInTheDocument();
+    await waitFor(() => expect(publishButton).toBeEnabled());
     expect(publishPublicMock).not.toHaveBeenCalled();
 
     fireEvent.click(within(dialog).getByRole('button', { name: 'Abbrechen' }));

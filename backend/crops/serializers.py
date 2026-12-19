@@ -584,6 +584,7 @@ class CropSerializer(serializers.ModelSerializer):
             'light_requirement',
             'water_requirement',
             'life_cycle',
+            'recommended_planning_type',
             'winter_hardiness',
             'harvest_method',
             'expected_yield',

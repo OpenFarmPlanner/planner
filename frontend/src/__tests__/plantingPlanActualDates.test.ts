@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PlantingPlan, Season } from '../api/types';
 import {
-  actualFieldStartPayload, displayedPlanDate, displayedPlanDates, getPlanDateReadOnlyReason, PLANTING_PLAN_DATE_COLUMNS, getDetailHarvestDates, getPlanActivityDates, getPlanColumnDates, hasInformativeDateComparison, planDateDeviation,
+  actualFieldStartFields, actualFieldStartPayload, displayedPlanDate, displayedPlanDates, getPlanDateReadOnlyReason, PLANTING_PLAN_DATE_COLUMNS, getDetailHarvestDates, getPlanActivityDates, getPlanColumnDates, hasInformativeDateComparison, isRecordablePlannedStart, planDateDeviation, plantingDateActivity, showsActualOnlyHint,
 } from '../planting-plans/plantingPlanActualDates';
 
 const plan: PlantingPlan = {
@@ -33,6 +33,7 @@ describe('planting plan date editability', () => {
   const ownPlanned = [null, null, 'calculated', 'calculated'];
   const ownActual = [null, null, null, null];
   const carriedPlanned = ['originSeason', 'originSeason', 'calculated', 'calculated'];
+  const nonbearingPlanned = ['originSeason', 'originSeason', 'noPlannedHarvest', 'noPlannedHarvest'];
   const carriedActual = ['originSeason', 'originSeason', null, null];
 
   it.each([
@@ -40,7 +41,7 @@ describe('planting plan date editability', () => {
     ['carried annual', carriedAnnual, carriedPlanned, carriedActual],
     ['own perennial', perennial, ownPlanned, ownActual],
     ['carried perennial', carriedPerennial, carriedPlanned, carriedActual],
-    ['nonbearing perennial', nonbearing, carriedPlanned, ['originSeason', 'originSeason', 'noHarvestOccurrence', 'noHarvestOccurrence']],
+    ['nonbearing perennial', nonbearing, nonbearingPlanned, ['originSeason', 'originSeason', 'noHarvestOccurrence', 'noHarvestOccurrence']],
     ['purchased plants', purchased, ['noOwnPropagation', ...ownPlanned.slice(1)], ['noOwnPropagation', ...ownActual.slice(1)]],
     ['missing propagation duration', missingPropagation, ['missingPropagationDuration', ...ownPlanned.slice(1)], ownActual],
   ])('resolves every field in each mode for %s', (_label, row, planned, actual) => {
@@ -49,6 +50,18 @@ describe('planting plan date editability', () => {
     expect(reasons('planned')).toEqual(planned);
     expect(reasons('actual')).toEqual(actual);
     expect(reasons('combined')).toEqual(actual);
+  });
+
+  it('returns noPlannedHarvest instead of calculated when a harvest field has no planned date (#2770)', () => {
+    const historyRow: PlantingPlan = {
+      ...annual, planting_date: null, harvest_date: null, harvest_end_date: null, actual_transplanting_date: '2026-03-20',
+    };
+    const missingEndOnly: PlantingPlan = { ...annual, harvest_end_date: null };
+    expect(getPlanDateReadOnlyReason(historyRow, 'harvest_date', 'planned', true)).toBe('noPlannedHarvest');
+    expect(getPlanDateReadOnlyReason(historyRow, 'harvest_end_date', 'planned', true)).toBe('noPlannedHarvest');
+    expect(getPlanDateReadOnlyReason(missingEndOnly, 'harvest_date', 'planned', true)).toBe('calculated');
+    expect(getPlanDateReadOnlyReason(missingEndOnly, 'harvest_end_date', 'planned', true)).toBe('noPlannedHarvest');
+    expect(getPlanDateReadOnlyReason({ ...historyRow, isNew: true }, 'harvest_date', 'planned', true)).toBe('noPlannedHarvest');
   });
 
   it('requires an active season for occurrence edits', () => {
@@ -207,6 +220,89 @@ describe('operational harvest estimate (#2371)', () => {
     expect(getPlanColumnDates({ ...later, operational_harvest_start_date: '2026-05-04' }, 'harvest_date').estimate)
       .toBeUndefined();
   });
+
+  it('derives the single recorded basis for expected harvest dates (#2770)', () => {
+    expect(getPlanColumnDates(later, 'harvest_date').estimateBasis).toEqual({
+      activity: 'transplanting', date: '2026-04-06',
+    });
+    expect(getPlanColumnDates(later, 'harvest_end_date').estimateBasis).toEqual({
+      activity: 'transplanting', date: '2026-04-06',
+    });
+
+    const directHistory: PlantingPlan = {
+      crop: 1, bed: 2, cultivation_type: 'direct_sowing',
+      planting_date: null, harvest_date: null, harvest_end_date: null,
+      actual_sowing_date: '2026-07-01',
+      operational_harvest_start_date: '2026-10-09', operational_harvest_end_date: '2026-10-23',
+    };
+    expect(getPlanColumnDates(directHistory, 'harvest_date').estimateBasis).toEqual({
+      activity: 'sowing', date: '2026-07-01',
+    });
+    expect(getPlanColumnDates(directHistory, 'harvest_end_date').estimateBasis).toEqual({
+      activity: 'sowing', date: '2026-07-01',
+    });
+
+    const purchasedHistory: PlantingPlan = {
+      ...directHistory, cultivation_type: 'purchased_transplant',
+      actual_sowing_date: null, actual_transplanting_date: '2026-03-20',
+    };
+    expect(getPlanColumnDates(purchasedHistory, 'harvest_date').estimateBasis).toEqual({
+      activity: 'transplanting', date: '2026-03-20',
+    });
+
+    const fromHarvestStart: PlantingPlan = {
+      ...later, actual_transplanting_date: null, actual_harvest_start_date: '2026-05-08',
+      operational_harvest_start_date: '2026-05-08', operational_harvest_end_date: '2026-05-18',
+    };
+    expect(getPlanColumnDates(fromHarvestStart, 'harvest_end_date').estimateBasis).toEqual({
+      activity: 'harvestStart', date: '2026-05-08',
+    });
+
+    const historyFromHarvestStart: PlantingPlan = {
+      ...purchasedHistory, actual_harvest_start_date: '2026-05-25',
+      operational_harvest_start_date: '2026-05-25', operational_harvest_end_date: '2026-06-08',
+    };
+    expect(getPlanColumnDates(historyFromHarvestStart, 'harvest_end_date').estimateBasis).toEqual({
+      activity: 'harvestStart', date: '2026-05-25',
+    });
+  });
+
+  it('omits estimateBasis when no single recorded date explains the expected date (#2770)', () => {
+    // Expected harvest start capped by a recorded harvest end (with or without transplanting shift).
+    const cappedWithoutShift: PlantingPlan = {
+      ...later, actual_transplanting_date: null,
+      recorded_harvest_end_date: '2026-04-28', operational_harvest_start_date: '2026-04-28',
+    };
+    expect(getPlanColumnDates(cappedWithoutShift, 'harvest_date').estimateBasis).toBeUndefined();
+
+    const cappedWithShift: PlantingPlan = {
+      ...later,
+      recorded_harvest_end_date: '2026-05-01', operational_harvest_start_date: '2026-05-01',
+    };
+    expect(getPlanColumnDates(cappedWithShift, 'harvest_date').estimateBasis).toBeUndefined();
+
+    // Recorded harvest end after the expected start does not cap it: basis stays transplanting.
+    const uncappedWithRecordedEnd: PlantingPlan = {
+      ...later,
+      recorded_harvest_end_date: '2026-05-20', operational_harvest_start_date: '2026-05-06',
+    };
+    expect(getPlanColumnDates(uncappedWithRecordedEnd, 'harvest_date').estimateBasis).toEqual({
+      activity: 'transplanting', date: '2026-04-06',
+    });
+
+    // Nursery sowing alone is not a field start for pre_cultivation.
+    const nurseryOnly: PlantingPlan = {
+      ...later, actual_transplanting_date: null, actual_sowing_date: '2026-03-10',
+    };
+    expect(getPlanColumnDates(nurseryOnly, 'harvest_date').estimateBasis).toBeUndefined();
+
+    // Explicit harvest_end_date without harvest_date is not shifted from actual_harvest_start_date.
+    const noPlannedStartHarvest: PlantingPlan = {
+      ...later, harvest_date: null, actual_harvest_start_date: '2026-05-08',
+      operational_harvest_end_date: '2026-05-18',
+    };
+    expect(getPlanColumnDates(noPlannedStartHarvest, 'harvest_end_date').estimateBasis).toBeUndefined();
+  });
 });
 
 describe('actualFieldStartPayload (#2371)', () => {
@@ -235,5 +331,57 @@ describe('hasInformativeDateComparison (#2373)', () => {
   ])('treats %s as planned %s / actual %s', (_label, dates, planned, actual) => {
     expect(hasInformativeDateComparison(dates, 'planned')).toBe(planned);
     expect(hasInformativeDateComparison(dates, 'actual')).toBe(actual);
+  });
+});
+
+describe('showsActualOnlyHint (#2659)', () => {
+  const dates = { activity: 'sowing' as const, planned: null, actual: '2026-04-17' };
+  const purchased = { ...plan, cultivation_type: 'purchased_transplant' as const };
+  const noDuration = { ...plan, crop_propagation_duration_days: null };
+
+  it('hints an actual-only date where the activity applies', () => {
+    expect(showsActualOnlyHint(dates, getPlanDateReadOnlyReason(plan, 'sowing_date', 'planned', true))).toBe(true);
+    expect(showsActualOnlyHint(dates, 'calculated')).toBe(true);
+    expect(showsActualOnlyHint({ ...dates, actual: null }, null)).toBe(false);
+    expect(showsActualOnlyHint({ ...dates, planned: '2026-04-01' }, null)).toBe(false);
+  });
+
+  it('leaves a not-applicable sowing cell without the hint', () => {
+    expect(showsActualOnlyHint(dates, getPlanDateReadOnlyReason(purchased, 'sowing_date', 'planned', true))).toBe(false);
+    expect(showsActualOnlyHint(dates, getPlanDateReadOnlyReason(noDuration, 'sowing_date', 'planned', true))).toBe(false);
+  });
+});
+
+describe('recording a planned start before the season (#2772)', () => {
+  const season = '2026-01-01';
+
+  it.each([
+    ['before the season and in the past', '2025-12-19', true],
+    ['the last day before the season', '2025-12-31', true],
+    ['inside the season', '2026-03-01', false],
+    ['after the season', '2027-05-01', false],
+    ['unset', null, false],
+  ])('treats a planned start %s as recordable: %s', (_label, planned, recordable) => {
+    expect(isRecordablePlannedStart(planned, season, '2026-12-18')).toBe(recordable);
+  });
+
+  it('does not offer a start before the season that is still in the future', () => {
+    expect(isRecordablePlannedStart('2025-12-19', '2090-01-01', '2026-12-18')).toBe(true);
+    expect(isRecordablePlannedStart('2089-12-19', '2090-01-01', '2026-12-18')).toBe(false);
+    expect(isRecordablePlannedStart('2026-12-18', '2027-01-01', '2026-12-18')).toBe(true);
+    expect(isRecordablePlannedStart('2026-12-19', '2027-01-01', '2026-12-18')).toBe(false);
+  });
+
+  it('needs a season start', () => {
+    expect(isRecordablePlannedStart('2025-12-19', null, '2026-12-18')).toBe(false);
+  });
+
+  it('records the start under the activity the planting-date column plans', () => {
+    const direct = { ...plan, cultivation_type: 'direct_sowing' as const };
+    expect(plantingDateActivity(direct)).toBe('sowing');
+    expect(plantingDateActivity(plan)).toBe('transplanting');
+    expect(actualFieldStartFields(direct, undefined, '2025-12-19')).toEqual({ actual_sowing_date: '2025-12-19' });
+    expect(actualFieldStartFields(plan, undefined, '2025-12-19')).toEqual({ actual_transplanting_date: '2025-12-19' });
+    expect(actualFieldStartFields(plan, undefined, null)).toEqual({});
   });
 });

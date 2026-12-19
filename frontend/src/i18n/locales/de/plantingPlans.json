@@ -16,7 +16,12 @@
     "plantsCount": "Pflanzen (≈)",
     "bedMetres": "Beetmeter",
     "notes": "Notizen",
-    "cultivationType": "Anbauart"
+    "cultivationType": "Anbauart",
+    "planningType": "Planungsart"
+  },
+  "planningTypes": {
+    "single_cycle": "Satzkultur",
+    "perennial": "Dauerkultur"
   },
   "labels": {
     "coupled": "gekoppelt"
@@ -71,6 +76,7 @@
     "bedMetres": "Fläche ÷ Beetbreite: so lang wäre ein voll genutztes Beet mit dieser Fläche. Nicht die belegte Länge eines teilweise genutzten Beets und nicht die Reihenlänge. Eine Eingabe ändert die Fläche.",
     "calculatedHarvestStartDate": "Wird automatisch aus Pflanztermin und Wachstumsdauer der Kultur berechnet. Bei mehrjährigen Kulturen mit jährlichem Erntefenster gelten die Termine der gewählten Saison.",
     "calculatedHarvestEndDate": "Wird automatisch aus Erntebeginn und Erntedauer der Kultur berechnet. Bei mehrjährigen Kulturen mit jährlichem Erntefenster gelten die Termine der gewählten Saison.",
+    "noPlannedPlantingDate": "Kein geplanter Pflanztermin, daher kein geplanter Erntetermin.",
     "missingGrowthDuration": "Nicht berechenbar, da für diese Kultur keine Wachstumsdauer hinterlegt ist.",
     "missingHarvestDuration": "Nicht berechenbar, da für diese Kultur keine Erntedauer hinterlegt ist.",
     "missingGrowthAndHarvestDuration": "Nicht berechenbar, da für diese Kultur weder eine Wachstumsdauer noch eine Erntedauer hinterlegt ist.",
@@ -94,10 +100,15 @@
   },
   "validation": {
     "plantingDateRequired": "Pflanztermin ist ein Pflichtfeld",
+    "sowingDateRequired": "Gib einen gültigen Aussaattermin ein.",
     "cropRequired": "Kultur ist ein Pflichtfeld",
     "bedRequired": "Beet ist ein Pflichtfeld",
     "cultivationTypeRequired": "Anbauart ist ein Pflichtfeld",
     "plantingDateOutsideSeason": "Pflanztermin muss innerhalb der Saison liegen ({{start}} – {{end}}).",
+    "plannedStartBeforeSeason": {
+      "sowing": "Der geplante Aussaattermin liegt vor der Saison {{season}}. Steht die Kultur schon im Beet? Dann trage ihn als Ist-Termin ein.",
+      "transplanting": "Der geplante Pflanztermin liegt vor der Saison {{season}}. Steht die Kultur schon im Beet? Dann trage ihn als Ist-Termin ein."
+    },
     "requiredFields": "Folgende Pflichtfelder müssen ausgefüllt werden: {{fields}}",
     "cropOrBedRequired": "Kultur oder Beet ist ein Pflichtfeld",
     "areaExceedsRemaining": "Die angegebene Fläche überschreitet die verfügbare Restfläche dieses Beets.",
@@ -108,9 +119,11 @@
     "availableArea": "Verfügbare Restfläche",
     "noAvailableArea": "Für dieses Beet ist im gewählten Zeitraum keine freie Fläche mehr verfügbar.",
     "perennialPlantingDateRequired": "Eine mehrjährige Kultur braucht einen Pflanztermin.",
+    "planningTypeOriginSeasonRequired": "Ändere die Planungsart in der Saison, in der der Anbauplan angelegt wurde.",
+    "planningTypeChangeRecordedHarvest": "Erfasste Ernten gehören zur bisherigen Planungsart. Entferne sie, bevor du die Planungsart änderst.",
     "clearingDateRequired": "Eine mehrjährige Kultur braucht ein Räumungsdatum.",
     "clearingDateOutOfRange": "Gib ein früheres Räumungsdatum ein.",
-    "productiveLifespanMissing": "Trage zuerst die Standzeit dieser mehrjährigen Kultur ein.",
+    "productiveLifespanMissing": "Trage zuerst die Standzeit der Kultur oder ein Räumungsdatum ein.",
     "harvestNeedsCropAndPlanting": "Wähle zuerst eine Kultur und einen Pflanztermin.",
     "perennialHarvestSeasonal": "Erntetermine mehrjähriger Kulturen werden je Saison festgelegt.",
     "activeSeasonRequired": "Lege zuerst eine Saison an.",
@@ -573,6 +586,9 @@
     "saveError": "Ist-Termine konnten nicht gespeichert werden.",
     "unsaved": "Ungespeicherte Terminänderungen gehen beim Verlassen verloren.",
     "missing": "Kein Datum",
+    "onlyActualHint": "Als Ist-Termin erfasst. Sichtbar in den Terminansichten „{{actual}}“ und „{{combined}}“.",
+    "recordedActualOnly": "Ist-Termin erfasst",
+    "recordPlannedStart": "Als Ist-Termin übernehmen",
     "same": "Am geplanten Tag",
     "early_one": "{{count}} Tag früher",
     "early_other": "{{count}} Tage früher",
@@ -582,6 +598,12 @@
       "planned": "Plan",
       "actual": "Ist",
       "expected": "Voraussichtlich"
+    },
+    "expectedHarvest": {
+      "fromTransplanting": "Voraussichtlich {{date}}, berechnet ab Ist-Pflanztermin ({{basisDate}}).",
+      "fromSowing": "Voraussichtlich {{date}}, berechnet ab Ist-Aussaattermin ({{basisDate}}).",
+      "fromHarvestStart": "Voraussichtlich {{date}}, berechnet ab Ist-Erntebeginn ({{basisDate}}).",
+      "withoutBasis": "Voraussichtlich {{date}}."
     },
     "activities": {
       "propagation": "Anzuchtbeginn",
@@ -618,6 +640,8 @@
     "reset": "Auf berechnetes Erntefenster zurücksetzen",
     "empty": "Für diesen Anbauplan gibt es noch kein berechnetes Erntefenster.",
     "conflict": "Die gespeicherten Termine passen nicht mehr in den Erntezeitraum. Für die Planung gelten die berechneten Termine, sofern vorhanden.",
+    "startRequired": "Gib einen Erntebeginn ein.",
+    "endRequired": "Gib ein Ernteende ein.",
     "invalidOrder": "Das Ernteende muss am oder nach dem Erntebeginn liegen.",
     "invalidWindow": "Wähle Termine im verfügbaren Zeitraum dieses Erntejahrs. Das Erntefenster darf sich nicht mit einem anderen überschneiden.",
     "saveFailed": "Das Erntefenster konnte nicht gespeichert werden.",
@@ -644,7 +668,11 @@
     "years_one": "{{count, number}} Jahr",
     "years_other": "{{count, number}} Jahre",
     "insufficientArea": "Bis zu diesem Räumungsdatum ist auf dem Beet nicht genug Platz frei.",
-    "unsaved": "Deine Änderung am Räumungsdatum wurde noch nicht gespeichert."
+    "unsaved": "Deine Änderung am Räumungsdatum wurde noch nicht gespeichert.",
+    "standingTimeExpired": "Die übliche Standzeit endete am {{date}}, vor dieser Saison. Steht die Kultur noch, trage ihr voraussichtliches Räumungsdatum ein.",
+    "clearingDateBeforeSeason": "Das Räumungsdatum fehlt oder liegt vor dieser Saison. Steht die Kultur noch, trage ihr voraussichtliches Räumungsdatum ein.",
+    "standingTimeExpiredHint": "Standzeit am {{date}} abgelaufen. Steht die Kultur noch, trage das Räumungsdatum in den Anbauplan-Details ein.",
+    "clearingDateBeforeSeasonHint": "Räumungsdatum fehlt oder liegt vor dieser Saison. Steht die Kultur noch, trage es in den Anbauplan-Details ein."
   },
   "seasonStatus": {
     "column": "Saisonstatus",
@@ -745,6 +773,7 @@
   "seasonChoice": {
     "title": "Saison wählen",
     "message": "Der Ist-Termin liegt in der Saison {{season}}. Wo soll der Anbauplan gespeichert werden?",
+    "beforeFirstMessage": "Der Ist-Termin liegt vor der ersten Saison. Bestehende Kulturen gehören zur ersten Saison {{season}}. Wo soll der Anbauplan gespeichert werden?",
     "keepIn": "In {{season}} behalten",
     "keep": "In aktueller Saison behalten",
     "saveIn": "In {{season}} speichern",
@@ -775,12 +804,16 @@
     "seasonExists": "Vorhanden",
     "seasonNew": "Wird angelegt",
     "seasonRowCounts": "{{create}} neu · {{duplicate}} Duplikate · {{error}} Fehler",
+    "seasonRowCountsWithHistory": "{{create}} neu, davon {{history}} <history>Historie</history> · {{duplicate}} Duplikate · {{error}} Fehler",
+    "seasonRowHistoryTooltip": "Ohne offene Aufgaben und ohne Saatgut- oder Jungpflanzenbedarf.",
     "missingSeasonsTitle_one": "{{count}} Saison existiert noch nicht",
     "missingSeasonsTitle_other": "{{count}} Saisons existieren noch nicht",
     "missingSeasonsList": "Folgende Saisons werden nach deinem Projekt-Saisonmuster angelegt: {{seasons}}",
     "confirmCreateSeasons": "Fehlende Saisons beim Import anlegen",
-    "historyNotice_one": "{{count}} Zeile liegt in der Vergangenheit oder enthält nur Ist-Daten und wird als Historie importiert (ohne offene Aufgaben und ohne Saatgut- oder Jungpflanzenbedarf).",
-    "historyNotice_other": "{{count}} Zeilen liegen in der Vergangenheit oder enthalten nur Ist-Daten und werden als Historie importiert (ohne offene Aufgaben und ohne Saatgut- oder Jungpflanzenbedarf).",
+    "firstSeasonNotice_one": "{{count}} Zeile mit einem Ist-Termin vor der ersten Saison wird der ersten Saison {{season}} zugeordnet; der Ist-Termin bleibt erhalten.",
+    "firstSeasonNotice_other": "{{count}} Zeilen mit Ist-Terminen vor der ersten Saison werden der ersten Saison {{season}} zugeordnet; die Ist-Termine bleiben erhalten.",
+    "standingTimeExpiredNotice_one": "{{count}} mehrjährige Kultur hat ihre übliche Standzeit überschritten: Steht sie noch, trage nach dem Import ihr Räumungsdatum ein.",
+    "standingTimeExpiredNotice_other": "{{count}} mehrjährige Kulturen haben ihre übliche Standzeit überschritten: Stehen sie noch, trage nach dem Import ihr Räumungsdatum ein.",
     "partialImportNotice": "{{valid}} gültige Zeilen können importiert werden; {{errors}} fehlerhafte Zeilen werden übersprungen.",
     "noValidRowsNotice": "Keine gültigen Zeilen zum Importieren vorhanden.",
     "showErrors_one": "{{count}} Fehler anzeigen",
@@ -797,8 +830,6 @@
     "summary": {
       "create_one": "{{count}} zum Import bereit",
       "create_other": "{{count}} zum Import bereit",
-      "history_one": "{{count}} Historie",
-      "history_other": "{{count}} Historie",
       "duplicate_one": "{{count}} Duplikat übersprungen",
       "duplicate_other": "{{count}} Duplikate übersprungen",
       "skipped_one": "{{count}} übersprungen",
@@ -878,6 +909,7 @@
       "area_too_large": "Fläche ist zu groß.",
       "invalid_bed_share": "Beetanteil muss zwischen 0 und 1 (bzw. 0 % bis 100 %) liegen.",
       "invalid_cultivation_type": "Unbekannte Anbauart „{{value}}“.",
+      "invalid_planning_type": "Unbekannte Planungsart „{{value}}“.",
       "disallowed_cultivation_type": "Die Anbauart ist für diese Kultur nicht aktiviert.",
       "season_required": "Keine Saison angegeben und keine aktive Saison gewählt.",
       "invalid_season": "Saison „{{value}}“ konnte nicht zugeordnet werden.",
@@ -900,6 +932,8 @@
       "rotation_conflict": "Fruchtfolge-Hinweis: {{family}} frühestens wieder {{earliest_year}}.",
       "rotation_hint": "Fruchtfolge-Hinweis: Starkzehrer nach Starkzehrer.",
       "bed_capacity_exceeded": "Beetfläche überschritten ({{requested_area}} m² angefragt, {{used_area}} / {{bed_area}} m² belegt).",
+      "assigned_first_season": "Ist-Termin {{date}} liegt vor der ersten Saison; der ersten Saison {{season}} zugeordnet.",
+      "standing_time_expired": "Übliche Standzeit am {{date}} abgelaufen; steht die Kultur noch, trage nach dem Import das Räumungsdatum ein.",
       "fallback": "Ungültiger Wert."
     }
   }

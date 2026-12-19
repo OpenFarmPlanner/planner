@@ -119,7 +119,7 @@ for step-by-step procedures of recurring tasks, see the skills in
 - **[Tabular exports](./tabular-exports.md)** — project scope, column and sheet order, workbook types and CSV conventions.
 - **[Exporting a table](./table-export-actions.md)** — supported pages, filters, columns and how to add another table.
 - **[Growing-area import and export](./growing-area-import-export.md)** — unified ODS, XLSX, CSV and JSON interchange schema for locations, parcels and beds, order-independent hierarchy resolution, own vs. inherited site conditions, season-effective atomic import and history undo.
-- **[Planting-plan import and export](./planting-plan-import-export.md)** — unified ODS, XLSX, CSV and JSON interchange schema for planting plans across seasons, project-scoped crop/bed matching and ambiguity resolution, explicit multi-season creation, history rows without tasks or demand, atomic bulk import and single-step history undo.
+- **[Planting-plan import and export](./planting-plan-import-export.md)** — unified ODS, XLSX, CSV and JSON interchange schema for planting plans across seasons, project-scoped crop/bed matching and ambiguity resolution, explicit multi-season creation, history rows without tasks or demand, actual-only rows established before the first season placed in it, atomic bulk import and single-step history undo.
 - **[Crop spreadsheet and JSON import](./crop-spreadsheet-import.md)** — bounded
   preview/apply batches, cross-batch identity and neighbours, source rows,
   truthful partial results after an interrupted import, the multi-table
@@ -215,8 +215,9 @@ for step-by-step procedures of recurring tasks, see the skills in
   saved.
 - **[Seasons](./seasons-architecture.md)** — the project-scoped `Season` and
   `SeasonPattern` models, the season switcher and its "copy data" action, the
-  first-run setup that migrates a project's pre-existing planting plans, and
-  how `PlantingPlan` list requests get season-scoped via `X-Season-Id`.
+  first-run setup that migrates a project's pre-existing planting plans,
+  plantings established before the first season, and how `PlantingPlan` list
+  requests get season-scoped via `X-Season-Id`.
 
 ## Geplant / in Arbeit — noch nicht implementiert
 
@@ -253,7 +254,7 @@ table of what is and isn't implemented.
 - [`usage-analytics.md`](./usage-analytics.md) — admin dashboard populations,
   demo and activity metrics, stored identifiers, and retention windows.
 - [`work-execution-queue.md`](./work-execution-queue.md) — agent-independent
-  issue/PR ordering, advisory markers, native epic links and AI cost controls.
+  issue/PR ordering, native epic links and AI cost controls.
 - [`testing-and-ci.md`](./testing-and-ci.md) — how the frontend, backend and
   E2E suites are split across CI jobs, why the frontend is sharded and the
   backend runs under xdist, and where the runtime actually goes, plus the

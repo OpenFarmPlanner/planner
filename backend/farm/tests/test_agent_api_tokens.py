@@ -1,6 +1,6 @@
 """Tests for project-bound API tokens: storage, lifecycle, scope, and isolation."""
 
-from datetime import timedelta
+from datetime import date, timedelta
 
 from django.contrib.auth import get_user_model
 from django.utils import timezone
@@ -13,10 +13,15 @@ from farm.agent_api.authentication import (
 )
 from farm.models import (
     API_TOKEN_PREFIX,
+    Bed,
     Crop,
+    Field,
+    Location,
+    PlantingPlan,
     Project,
     ProjectApiToken,
     ProjectMembership,
+    Season,
     Supplier,
 )
 
@@ -361,6 +366,124 @@ class ApiTokenScopeTests(ApiTokenTestBase):
         self.assertTrue(Supplier.objects.filter(pk=supplier.id).exists())
 
 
+class ApiTokenSeasonTests(ApiTokenTestBase):
+    """Seasons are readable for tokens (#2693) and nothing else about them is."""
+
+    def setUp(self):
+        super().setUp()
+        self.season = Season.objects.create(
+            project=self.project, start_date=date(2027, 1, 1), end_date=date(2027, 12, 31),
+        )
+        self.earlier_season = Season.objects.create(
+            project=self.project, start_date=date(2026, 1, 1), end_date=date(2026, 12, 31),
+            custom_label='Pilot year',
+        )
+        self.deleted_season = Season.objects.create(
+            project=self.project, start_date=date(2025, 1, 1), end_date=date(2025, 12, 31),
+            deleted_at=timezone.now(),
+        )
+        self.foreign_season = Season.objects.create(
+            project=self.foreign_project, start_date=date(2027, 1, 1), end_date=date(2027, 12, 31),
+        )
+
+    def test_every_scope_lists_and_retrieves_the_bound_projects_seasons(self):
+        for scope in (
+            ProjectApiToken.SCOPE_READ, ProjectApiToken.SCOPE_WRITE, ProjectApiToken.SCOPE_DELETE,
+        ):
+            with self.subTest(scope=scope):
+                _, raw_token = self.issue_token(scope=scope)
+                client = self.bearer_client(raw_token)
+
+                listed = client.get('/api/seasons/')
+                detail = client.get(f'/api/seasons/{self.season.pk}/')
+
+                self.assertEqual(listed.status_code, 200)
+                self.assertEqual(
+                    [row['id'] for row in listed.data['results']],
+                    [self.season.pk, self.earlier_season.pk],
+                )
+                self.assertEqual(detail.status_code, 200)
+                self.assertEqual(detail.data['id'], self.season.pk)
+                self.assertEqual(detail.data['start_date'], '2027-01-01')
+                self.assertEqual(detail.data['end_date'], '2027-12-31')
+                self.assertTrue(detail.data['label'])
+                self.assertEqual(detail.data['planting_plan_count'], 0)
+
+    def test_a_custom_label_is_the_label_clients_see(self):
+        _, raw_token = self.issue_token()
+
+        response = self.bearer_client(raw_token).get(f'/api/seasons/{self.earlier_season.pk}/')
+
+        self.assertEqual(response.data['label'], 'Pilot year')
+
+    def test_other_projects_and_soft_deleted_seasons_are_not_exposed(self):
+        _, raw_token = self.issue_token()
+        client = self.bearer_client(raw_token)
+
+        listed_ids = {row['id'] for row in client.get('/api/seasons/').data['results']}
+
+        self.assertNotIn(self.foreign_season.pk, listed_ids)
+        self.assertNotIn(self.deleted_season.pk, listed_ids)
+        for hidden in (self.foreign_season, self.deleted_season):
+            self.assertEqual(client.get(f'/api/seasons/{hidden.pk}/').status_code, 404)
+
+    def test_a_header_naming_another_project_is_refused(self):
+        _, raw_token = self.issue_token()
+
+        response = self.bearer_client(raw_token).get(
+            '/api/seasons/', HTTP_X_PROJECT_ID=str(self.foreign_project.id),
+        )
+
+        self.assertEqual(response.status_code, 403)
+
+    def test_every_other_season_action_is_refused_for_every_scope(self):
+        detail = f'/api/seasons/{self.season.pk}/'
+        requests = (
+            ('post', '/api/seasons/', {'start_date': '2028-01-01', 'end_date': '2028-12-31'}),
+            ('post', '/api/seasons/create-first/', {'start_month': 1, 'start_year': 2028}),
+            ('post', '/api/seasons/create-transition/', {}),
+            ('get', '/api/seasons/creation-options/', None),
+            ('get', '/api/seasons/due-suggestion/', None),
+            ('put', detail, {'start_date': '2027-02-01', 'end_date': '2028-01-31'}),
+            ('patch', detail, {'custom_label': 'Renamed'}),
+            ('delete', detail, None),
+            ('post', f'/api/seasons/{self.deleted_season.pk}/undelete/', {}),
+            ('get', f'{detail}copy-preview/', None),
+            ('post', f'{detail}copy-from/', {'source_season_id': self.earlier_season.pk}),
+            ('get', '/api/season-pattern/', None),
+            ('get', '/api/season-setup/status/', None),
+        )
+        for scope in (
+            ProjectApiToken.SCOPE_READ, ProjectApiToken.SCOPE_WRITE, ProjectApiToken.SCOPE_DELETE,
+        ):
+            _, raw_token = self.issue_token(scope=scope)
+            client = self.bearer_client(raw_token)
+            for method, url, data in requests:
+                with self.subTest(scope=scope, method=method, url=url):
+                    response = getattr(client, method)(url, data, format='json')
+                    self.assertEqual(response.status_code, 403)
+
+        self.season.refresh_from_db()
+        self.deleted_season.refresh_from_db()
+        self.assertIsNone(self.season.deleted_at)
+        self.assertEqual(self.season.custom_label, '')
+        self.assertIsNotNone(self.deleted_season.deleted_at)
+        self.assertFalse(Season.objects.filter(start_date=date(2028, 1, 1)).exists())
+
+    def test_session_users_keep_the_full_season_surface(self):
+        client = APIClient()
+        client.force_authenticate(user=self.user)
+        client.defaults['HTTP_X_PROJECT_ID'] = str(self.project.id)
+
+        self.assertEqual(client.get('/api/seasons/').status_code, 200)
+        renamed = client.patch(
+            f'/api/seasons/{self.season.pk}/', {'custom_label': 'Renamed'}, format='json',
+        )
+        self.assertEqual(renamed.status_code, 200)
+        self.assertEqual(client.get('/api/seasons/creation-options/').status_code, 200)
+        self.assertEqual(client.delete(f'/api/seasons/{self.earlier_season.pk}/').status_code, 204)
+
+
 class ApiTokenHeaderCasingTests(ApiTokenTestBase):
     """The surface gate must see a token however the bearer scheme is spelled.
 
@@ -377,7 +500,7 @@ class ApiTokenHeaderCasingTests(ApiTokenTestBase):
     UNREACHABLE_PATHS = (
         '/api/auth/me/',
         '/api/auth/account/data-export/',
-        '/api/public-crops/',
+        '/api/public-crops/pending-change-proposals/',
     )
 
     SPELLINGS = ('Bearer {}', 'bearer {}', 'BEARER {}', 'BeArEr {}', 'Bearer  {}')
@@ -479,6 +602,101 @@ class ApiTokenForbiddenSurfaceTests(ApiTokenTestBase):
             '/api/history/project/restore/', {'history_id': 1}, format='json'
         )
         self.assertEqual(response.status_code, 403)
+
+
+class ApiTokenPlantingPlanCheckTests(ApiTokenTestBase):
+    """The planning dialog's checks are read-only token actions; plan writes are not (#2695)."""
+
+    def setUp(self):
+        super().setUp()
+        self.season = Season.objects.create(
+            project=self.project, start_date=date(2031, 1, 1), end_date=date(2031, 12, 31),
+        )
+        location = Location.objects.create(project=self.project, name='Hof')
+        field = Field.objects.create(project=self.project, location=location, name='Feld')
+        self.bed = Bed.objects.create(project=self.project, field=field, name='Beet', area_sqm=10)
+        foreign_location = Location.objects.create(project=self.foreign_project, name='Fremd')
+        foreign_field = Field.objects.create(
+            project=self.foreign_project, location=foreign_location, name='F',
+        )
+        self.foreign_bed = Bed.objects.create(
+            project=self.foreign_project, field=foreign_field, name='Beet', area_sqm=10,
+        )
+        self.plan = PlantingPlan.objects.create(
+            project=self.project, season=self.season, crop=self.crop, bed=self.bed,
+            planting_date=date(2031, 4, 1), area_usage_sqm=4,
+        )
+        _, raw_token = self.issue_token(scope=ProjectApiToken.SCOPE_READ)
+        self.client = self.bearer_client(raw_token)
+
+    def _params(self, **extra):
+        return {'crop_id': self.crop.id, 'planting_date': '2031-05-01', **extra}
+
+    def test_read_token_runs_every_check(self):
+        suggestions = self.client.get(
+            '/api/planting-plans/bed-suggestions/',
+            self._params(area_sqm='3', planting_date='2031-04-01'),
+        )
+        rotation = self.client.get(
+            '/api/planting-plans/rotation-check/', self._params(bed_id=self.bed.id),
+        )
+        timing = self.client.get(
+            '/api/planting-plans/timing-window-check/', self._params(bed_id=self.bed.id),
+        )
+
+        self.assertEqual(suggestions.status_code, 200, suggestions.data)
+        self.assertEqual([row['bed_id'] for row in suggestions.data['results']], [self.bed.id])
+        self.assertEqual(suggestions.data['results'][0]['bed_name'], 'Beet')
+        self.assertEqual(suggestions.data['results'][0]['free_area_sqm'], 6.0)
+        self.assertEqual(rotation.status_code, 200, rotation.data)
+        self.assertIn('status', rotation.data)
+        self.assertEqual(timing.status_code, 200, timing.data)
+        self.assertEqual(timing.data['timing_window_findings'], [])
+
+    def test_checks_refuse_crops_and_beds_of_other_projects(self):
+        foreign_crop = self._params(crop_id=self.foreign_crop.id)
+        for url in (
+            '/api/planting-plans/bed-suggestions/',
+            '/api/planting-plans/timing-window-check/',
+        ):
+            self.assertEqual(self.client.get(url, foreign_crop).status_code, 404, url)
+        self.assertEqual(
+            self.client.get(
+                '/api/planting-plans/rotation-check/', self._params(bed_id=self.foreign_bed.id),
+            ).status_code,
+            404,
+        )
+
+    def test_plan_writes_and_other_planning_actions_stay_closed(self):
+        _, raw_write = self.issue_token(scope=ProjectApiToken.SCOPE_WRITE)
+        _, raw_delete = self.issue_token(scope=ProjectApiToken.SCOPE_DELETE)
+        write_client = self.bearer_client(raw_write)
+        delete_client = self.bearer_client(raw_delete)
+        body = {
+            'crop': self.crop.id, 'bed': self.bed.id, 'season': self.season.id,
+            'planting_date': '2031-06-01', 'area_usage_sqm': 1,
+        }
+        url = f'/api/planting-plans/{self.plan.id}/'
+        update = {'notes': 'x', 'expected_updated_at': self.plan.updated_at.isoformat()}
+
+        for client in (self.client, write_client, delete_client):
+            self.assertEqual(
+                client.post('/api/planting-plans/', body, format='json').status_code, 403,
+            )
+            self.assertEqual(client.put(url, body, format='json').status_code, 403)
+            self.assertEqual(client.delete(url).status_code, 403)
+            self.assertEqual(
+                client.get(
+                    '/api/planting-plans/remaining-area/',
+                    {'bed_id': self.bed.id, 'start_date': '2031-05-01'},
+                ).status_code,
+                403,
+            )
+        # A read token cannot change a plan; writes go through the token contract (#2695).
+        self.assertEqual(self.client.patch(url, update, format='json').status_code, 403)
+        self.assertEqual(PlantingPlan.objects.filter(project=self.project).count(), 1)
+        self.plan.refresh_from_db()
+        self.assertEqual(self.plan.notes, '')
 
 
 class ApiTokenProjectIsolationTests(ApiTokenTestBase):

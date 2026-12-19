@@ -1,22 +1,48 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createTheme } from '@mui/material/styles';
-import type { ComponentProps, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CropForm } from '../crops/CropForm';
 import type { Crop, PublicCrop } from '../api/types';
 import type { PublicCropSpeciesOption } from '../crops/publicCropNameSuggestions';
 
 vi.mock('../i18n', async () => {
+  const { default: auth } = await import('../i18n/locales/de/auth.json');
   const { default: crops } = await import('../i18n/locales/de/crops.json');
+  const { default: common } = await import('../i18n/locales/de/common.json');
   const { default: suppliers } = await import('../i18n/locales/de/suppliers.json');
   const translations: Record<string, string> = {
+    'auth:error.messages.invalid': auth.error.messages.invalid,
     'form.cropNameConflict': crops.form.cropNameConflict,
     'suppliers:duplicateName': suppliers.duplicateName,
     'common:errors.generic': 'Please try again.',
+    'common:errors.unresolvedSave': "Saving failed. This shouldn't have happened – we've been notified automatically.",
+    'common:validation.minValue': common.validation.minValue,
+    'common:validation.maxDecimalPlaces': common.validation.maxDecimalPlaces,
+    'common:validation.numberTooLarge': common.validation.numberTooLarge,
+    'crops:annualHarvest.window': crops.annualHarvest.window,
+    'crops:form.expectedYield': crops.form.expectedYield,
+    'crops:form.thousandKernelWeightLabel': crops.form.thousandKernelWeightLabel,
+    'crops:form.seedRateDirectValue': crops.form.seedRateDirectValue,
+    'crops:form.seedRateDirectUnit': crops.form.seedRateDirectUnit,
+    'crops:form.seedRatePreCultivationValue': crops.form.seedRatePreCultivationValue,
+    'crops:form.seedRatePreCultivationUnit': crops.form.seedRatePreCultivationUnit,
+    'crops:form.seedRateUnitRequired': crops.form.seedRateUnitRequired,
+    'crops:form.seedRateValueRequired': crops.form.seedRateValueRequired,
+    'crops:form.seedRateUnitUnsupported': crops.form.seedRateUnitUnsupported,
+    'crops:form.seedRateValueWholeNumberRequired': crops.form.seedRateValueWholeNumberRequired,
+    'crops:form.seedRateValueBelowMinimum': crops.form.seedRateValueBelowMinimum,
   };
   return {
     useTranslation: () => ({
-      t: (key: string) => translations[key] ?? key,
+      t: (key: string, options?: Record<string, unknown>) => {
+        const template = translations[key] ?? key;
+        if (!options) return template;
+        return Object.entries(options).reduce(
+          (result, [name, value]) => result.replaceAll(`{{${name}}}`, String(value)),
+          template,
+        );
+      },
     }),
   };
 });
@@ -109,6 +135,7 @@ vi.mock('../crops/sections/BasicInfoSection', () => ({
       <span data-testid="botanical-fallback-hint">{botanicalNameFallbackHint ?? ''}</span>
       <input
         aria-label="name-input"
+        aria-invalid={Boolean(errors.name)}
         value={formData.name ?? ''}
         onChange={(event) => {
           onNameSearchChange?.(event.target.value);
@@ -131,6 +158,7 @@ vi.mock('../crops/sections/BasicInfoSection', () => ({
       {showVarietyField ? (
         <input
           aria-label="variety-input"
+          aria-invalid={Boolean(errors.variety)}
           value={formData.variety ?? ''}
           onChange={(event) => onChange('variety', event.target.value)}
         />
@@ -170,23 +198,73 @@ vi.mock('../crops/sections/SpacingSection', () => ({
   ),
 }));
 
-vi.mock('../crops/sections/TimingSection', async (importOriginal) => {
-  const { TimingSection } = await importOriginal<typeof import('../crops/sections/TimingSection')>();
-  return {
-    TimingSection: (props: ComponentProps<typeof TimingSection>) => props.isPerennial
-      ? <TimingSection {...props} />
-      : <>{props.getFieldPinProps?.('growth_duration_days')?.button ?? null}</>,
-  };
-});
 vi.mock('../crops/sections/GerminationSection', () => ({ GerminationSection: () => null }));
 vi.mock('../crops/sections/HarvestSection', () => ({ HarvestSection: () => null }));
 vi.mock('../crops/sections/SeedingSection', () => ({
-  SeedingSection: ({ formData, onChange }: { formData: Partial<Crop>; onChange: <K extends keyof Crop>(name: K, value: Crop[K]) => void }) => (
-    <input
-      aria-label="thousand-kernel-input"
-      value={formData.thousand_kernel_weight_g ?? ''}
-      onChange={(event) => onChange('thousand_kernel_weight_g', event.target.value === '' ? undefined : Number(event.target.value))}
-    />
+  SeedingSection: ({
+    formData,
+    errors,
+    onChange,
+  }: {
+    formData: Partial<Crop>;
+    errors: Record<string, string>;
+    onChange: <K extends keyof Crop>(name: K, value: Crop[K]) => void;
+  }) => (
+    <div>
+      <input
+        aria-label="thousand-kernel-input"
+        aria-invalid={errors.thousand_kernel_weight_g ? 'true' : undefined}
+        value={formData.thousand_kernel_weight_g ?? ''}
+        onChange={(event) => onChange('thousand_kernel_weight_g', event.target.value === '' ? undefined : Number(event.target.value.replace(',', '.')))}
+      />
+      {errors.thousand_kernel_weight_g ? (
+        <span data-testid="error-thousand_kernel_weight_g">{errors.thousand_kernel_weight_g}</span>
+      ) : null}
+      <input
+        aria-label="seed-rate-pre-cultivation-value-input"
+        value={formData.seed_rate_pre_cultivation_value ?? ''}
+        onChange={(event) => onChange(
+          'seed_rate_pre_cultivation_value',
+          event.target.value === '' ? null : Number(event.target.value),
+        )}
+      />
+      {errors.seed_rate_pre_cultivation_value ? (
+        <span data-testid="error-seed_rate_pre_cultivation_value">{errors.seed_rate_pre_cultivation_value}</span>
+      ) : null}
+      <input
+        aria-label="seed-rate-pre-cultivation-unit-input"
+        value={formData.seed_rate_pre_cultivation_unit ?? ''}
+        onChange={(event) => onChange(
+          'seed_rate_pre_cultivation_unit',
+          (event.target.value || null) as Crop['seed_rate_pre_cultivation_unit'],
+        )}
+      />
+      {errors.seed_rate_pre_cultivation_unit ? (
+        <span data-testid="error-seed_rate_pre_cultivation_unit">{errors.seed_rate_pre_cultivation_unit}</span>
+      ) : null}
+      <input
+        aria-label="seed-rate-direct-value-input"
+        value={formData.seed_rate_direct_value ?? ''}
+        onChange={(event) => onChange(
+          'seed_rate_direct_value',
+          event.target.value === '' ? null : Number(event.target.value),
+        )}
+      />
+      {errors.seed_rate_direct_value ? (
+        <span data-testid="error-seed_rate_direct_value">{errors.seed_rate_direct_value}</span>
+      ) : null}
+      <input
+        aria-label="seed-rate-direct-unit-input"
+        value={formData.seed_rate_direct_unit ?? ''}
+        onChange={(event) => onChange(
+          'seed_rate_direct_unit',
+          (event.target.value || null) as Crop['seed_rate_direct_unit'],
+        )}
+      />
+      {errors.seed_rate_direct_unit ? (
+        <span data-testid="error-seed_rate_direct_unit">{errors.seed_rate_direct_unit}</span>
+      ) : null}
+    </div>
   ),
 }));
 vi.mock('../crops/sections/ColorSection', () => ({ ColorSection: () => null }));
@@ -980,7 +1058,7 @@ describe('CropForm', () => {
     expect(section).not.toHaveStyle({ height: '100%' });
   });
 
-  it('shows duplicate crop validation and blocks saving', async () => {
+  it('shows duplicate crop validation and blocks saving on submit', async () => {
     const onSave = vi.fn().mockResolvedValue(undefined);
     cropDuplicateCheckMock.mockResolvedValueOnce({ data: { exists: true } });
 
@@ -994,13 +1072,15 @@ describe('CropForm', () => {
       expect.any(AbortSignal),
     ));
     expect(await screen.findByText('form.duplicateNameVariety')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'form.create' })).toBeDisabled();
+    const createButton = screen.getByRole('button', { name: 'form.create' });
+    expect(createButton).toBeEnabled();
 
-    fireEvent.click(screen.getByRole('button', { name: 'form.create' }));
+    fireEvent.click(createButton);
     expect(onSave).not.toHaveBeenCalled();
+    await waitFor(() => expect(screen.getByLabelText('variety-input')).toHaveFocus());
   });
 
-  it('disables saving a crop while its name already exists in the project', async () => {
+  it('keeps create enabled while a crop name already exists and focuses the name field on submit', async () => {
     const onSave = vi.fn().mockResolvedValue(undefined);
     cropDuplicateCheckMock.mockResolvedValueOnce({ data: { exists: false, name_exists: true } });
 
@@ -1013,10 +1093,12 @@ describe('CropForm', () => {
       expect.any(AbortSignal),
     ));
     expect(await screen.findByText(/Diese Kultur existiert bereits in diesem Projekt/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'form.create' })).toBeDisabled();
+    const createButton = screen.getByRole('button', { name: 'form.create' });
+    expect(createButton).toBeEnabled();
 
-    fireEvent.click(screen.getByRole('button', { name: 'form.create' }));
+    fireEvent.click(createButton);
     expect(onSave).not.toHaveBeenCalled();
+    await waitFor(() => expect(screen.getByLabelText('name-input')).toHaveFocus());
   });
 
   it('allows saving an existing crop name when a first variety is entered', async () => {
@@ -1657,45 +1739,58 @@ describe('CropForm', () => {
     variant === 'project' ? 'form.save' : 'library.page.edit.updateLibrary'
   );
 
-  it.each(['project', 'publicLibrary'] as const)('offers only annual and perennial life cycles in a new %s form', (variant) => {
+  it.each(['project', 'publicLibrary'] as const)('offers every life cycle and planning tabs without a planning-type dropdown in a new %s form', (variant) => {
     render(<CropForm variant={variant} onSave={vi.fn()} onCancel={() => {}} />);
     const selector = screen.getByRole('combobox', { name: 'siteHealth.fields.life_cycle' });
     fireEvent.mouseDown(selector);
     const options = within(screen.getByRole('listbox'));
-    expect(options.getAllByRole('option')).toHaveLength(3);
-    expect(options.getByRole('option', { name: 'siteHealth.values.life_cycle.annual' })).toBeInTheDocument();
-    expect(options.getByRole('option', { name: 'siteHealth.values.life_cycle.perennial' })).toBeInTheDocument();
-    expect(options.queryByRole('option', { name: 'siteHealth.values.life_cycle.biennial' })).not.toBeInTheDocument();
-    expect(options.queryByRole('option', { name: 'siteHealth.legacyLifeCycleOption' })).not.toBeInTheDocument();
+    expect(options.getAllByRole('option').map(option => option.textContent)).toEqual([
+      'noData', 'siteHealth.values.life_cycle.annual', 'siteHealth.values.life_cycle.biennial',
+      'siteHealth.values.life_cycle.perennial',
+    ]);
+    fireEvent.keyDown(screen.getByRole('listbox'), { key: 'Escape' });
+
+    // The planning-type dropdown was replaced by tabs inside Zeitplanung (#2797).
+    expect(screen.queryByRole('combobox', { name: 'siteHealth.fields.planning_type' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: 'siteHealth.fields.recommended_planning_type' })).not.toBeInTheDocument();
+
+    const tabs = screen.getAllByRole('tab');
+    expect(tabs).toHaveLength(2);
+    if (variant === 'project') {
+      expect(tabs[0]).toHaveAccessibleName('siteHealth.values.planning_type.single_cycle timingTabs.defaultBadge');
+      expect(tabs[1]).toHaveAccessibleName('siteHealth.values.planning_type.perennial');
+      expect(screen.getByText('timingTabs.defaultForNewPlans')).toBeVisible();
+    } else {
+      // Without a recommendation, neither tab carries the label and the form opens on single-cycle.
+      expect(tabs[0]).toHaveAccessibleName('siteHealth.values.planning_type.single_cycle');
+      expect(tabs[1]).toHaveAccessibleName('siteHealth.values.planning_type.perennial');
+      expect(screen.getByRole('button', { name: 'timingTabs.useAsRecommendation' })).toBeVisible();
+    }
+    expect(tabs[0]).toHaveAttribute('aria-selected', 'true');
   });
 
-  it('keeps an existing biennial value when another field is edited', async () => {
+  it('saves a biennial life cycle without changing the planning type', async () => {
     const onSave = vi.fn().mockResolvedValue(undefined);
-    render(<CropForm crop={{ ...CROP_A, life_cycle: 'biennial' }} onSave={onSave} onCancel={() => {}} />);
-    const selector = screen.getByRole('combobox', { name: 'siteHealth.fields.life_cycle' });
-    expect(selector).toHaveTextContent('siteHealth.values.life_cycle.biennial');
-    expect(screen.getByText('siteHealth.legacyLifeCycleHint')).toBeInTheDocument();
-    fireEvent.mouseDown(selector);
-    const legacy = screen.getByRole('option', { name: 'siteHealth.legacyLifeCycleOption' });
-    expect(legacy).toHaveAttribute('aria-disabled', 'true');
-    fireEvent.keyDown(screen.getByRole('listbox'), { key: 'Escape' });
-    await waitFor(() => expect(screen.queryByRole('listbox')).not.toBeInTheDocument());
-    fireEvent.change(screen.getByLabelText('name-input'), { target: { value: 'Updated carrot' } });
-    await waitFor(() => expect(cropDuplicateCheckMock).toHaveBeenCalledWith(
-      { name: 'Updated carrot', variety: 'Nantaise', exclude_id: 1 }, expect.any(AbortSignal),
-    ));
-    await waitFor(() => expect(screen.getByRole('button', { name: 'form.save' })).toBeEnabled());
+    render(<CropForm crop={CROP_A} onSave={onSave} onCancel={() => {}} />);
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'siteHealth.fields.life_cycle' }));
+    fireEvent.click(screen.getByRole('option', { name: 'siteHealth.values.life_cycle.biennial' }));
+    expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
+    expect(screen.queryByRole('spinbutton', { name: 'siteHealth.fields.standing_time_years' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'form.save' }));
     await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
     expect(onSave.mock.calls[0][0].life_cycle).toBe('biennial');
+    expect(onSave.mock.calls[0][0].planning_type ?? '').toBe('');
   });
 
-  it('changes a legacy life cycle only after an explicit selection', async () => {
+  it('asks for the standing time once the default turns perennial and preserves life cycle', async () => {
     const onSave = vi.fn().mockResolvedValue(undefined);
-    render(<CropForm crop={{ ...CROP_A, life_cycle: 'biennial' }} onSave={onSave} onCancel={() => {}} />);
+    render(<CropForm crop={{ ...CROP_A, life_cycle: '' }} onSave={onSave} onCancel={() => {}} />);
+    fireEvent.click(screen.getByRole('tab', { name: 'siteHealth.values.planning_type.perennial' }));
+    fireEvent.click(screen.getByRole('button', { name: 'timingTabs.useAsDefault' }));
     fireEvent.mouseDown(screen.getByRole('combobox', { name: 'siteHealth.fields.life_cycle' }));
-    fireEvent.click(screen.getByRole('option', { name: 'siteHealth.values.life_cycle.perennial' }));
-    expect(screen.queryByText('siteHealth.legacyLifeCycleHint')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('option', { name: 'siteHealth.values.life_cycle.annual' }));
+    // Annual crop with perennial default keeps both tabs visible.
+    expect(screen.getByRole('tablist')).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'form.save' }));
     expect(screen.getByText('siteHealth.standingTimeRequired')).toBeVisible();
     expect(onSave).not.toHaveBeenCalled();
@@ -1704,13 +1799,14 @@ describe('CropForm', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: 'form.save' }));
     await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
-    expect(onSave.mock.calls[0][0].life_cycle).toBe('perennial');
-    expect(onSave.mock.calls[0][0].standing_time_years).toBe(6);
+    expect(onSave.mock.calls[0][0]).toMatchObject({
+      life_cycle: 'annual', planning_type: 'perennial', standing_time_years: 6,
+    });
   });
 
   it.each(['project', 'publicLibrary'] as const)('edits perennial harvest timing in the %s form', async (variant) => {
     const onSave = vi.fn().mockResolvedValue(undefined);
-    const crop = { ...CROP_A, life_cycle: 'perennial', standing_time_years: 15 } as Crop;
+    const crop = { ...CROP_A, life_cycle: 'perennial', planning_type: 'perennial', standing_time_years: 15 } as Crop;
     render(<CropForm crop={crop} variant={variant} onSave={onSave} onCancel={() => {}} />);
 
     expect(screen.queryByLabelText('form.growthDurationDays')).not.toBeInTheDocument();
@@ -1734,7 +1830,11 @@ describe('CropForm', () => {
     fireEvent.change(start, { target: { value: '12/15' } });
     expect(start).toHaveAttribute('aria-invalid', 'false');
     expect(end).toHaveAccessibleDescription('annualHarvest.missingEnd');
-    expect(screen.getByRole('button', { name: saveLabel(variant) })).toBeDisabled();
+    const saveButton = screen.getByRole('button', { name: saveLabel(variant) });
+    expect(saveButton).toBeEnabled();
+    fireEvent.click(saveButton);
+    expect(onSave).not.toHaveBeenCalled();
+    await waitFor(() => expect(end).toHaveFocus());
     fireEvent.change(end, { target: { value: '02/' } });
     expect(end).toHaveValue('02/');
     fireEvent.change(end, { target: { value: '02/30' } });
@@ -1761,64 +1861,296 @@ describe('CropForm', () => {
     });
   });
 
-  it.each(['project', 'publicLibrary'] as const)('keeps life-cycle fields above timing and preserves draft values in the %s form', async (variant) => {
+  it.each(['project', 'publicLibrary'] as const)('keeps life cycle above timing, puts standing time in the perennial tab and preserves unsaved input across tab and default switches in the %s form', async (variant) => {
     const onSave = vi.fn().mockResolvedValue(undefined);
     const crop: Crop = {
-      ...CROP_A, life_cycle: 'perennial', standing_time_years: 15,
+      ...CROP_A, life_cycle: 'perennial', planning_type: 'perennial', standing_time_years: 15,
       annual_harvest_window: '09-01/10-15', first_harvest_delay_years: 2,
       growth_duration_days: 70, harvest_duration_days: 20,
     };
     render(<CropForm crop={crop} variant={variant} onSave={onSave} onCancel={vi.fn()} />);
 
     const group = within(screen.getByRole('group', { name: 'form.generalInfoSectionTitle' }));
-    const select = group.getByRole('combobox', { name: 'siteHealth.fields.life_cycle' });
-    const standing = group.getByRole('spinbutton', { name: 'siteHealth.fields.standing_time_years' });
+    const lifeCycle = group.getByRole('combobox', { name: 'siteHealth.fields.life_cycle' });
     const timing = screen.getByRole('heading', { name: 'form.sectionTiming' });
-    expect(select.compareDocumentPosition(standing) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(standing.compareDocumentPosition(timing) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const tablist = screen.getByRole('tablist');
+    const standing = screen.getByRole('spinbutton', { name: 'siteHealth.fields.standing_time_years' });
+    expect(lifeCycle.compareDocumentPosition(timing) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(timing.compareDocumentPosition(tablist) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(tablist.compareDocumentPosition(standing) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(timing.compareDocumentPosition(screen.getByRole('heading', { name: 'siteHealth.title' }))
       & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getAllByRole('combobox', { name: 'siteHealth.fields.life_cycle' })).toHaveLength(1);
 
+    // Edit perennial draft values, switch to single-cycle and change default back and forth:
+    // no unsaved input is ever reset.
     fireEvent.change(standing, { target: { value: '16' } });
-    fireEvent.mouseDown(select);
-    fireEvent.click(screen.getByRole('option', { name: 'siteHealth.values.life_cycle.annual' }));
-    expect(group.queryByRole('spinbutton')).not.toBeInTheDocument();
-    expect(screen.queryByRole('textbox', { name: 'annualHarvest.start' })).not.toBeInTheDocument();
+    fireEvent.change(screen.getByRole('textbox', { name: 'annualHarvest.start' }), { target: { value: '04/15' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'annualHarvest.end' }), { target: { value: '10/20' } });
+    fireEvent.change(screen.getByRole('spinbutton', { name: 'annualHarvest.delay' }), { target: { value: '1' } });
+
+    const useButtonName = variant === 'project' ? 'timingTabs.useAsDefault' : 'timingTabs.useAsRecommendation';
+    fireEvent.click(screen.getByRole('tab', { name: 'siteHealth.values.planning_type.single_cycle' }));
+    fireEvent.click(screen.getByRole('button', { name: useButtonName }));
+    fireEvent.change(screen.getByLabelText('form.growthDurationDays'), { target: { value: '75' } });
     fireEvent.change(screen.getByLabelText('row-spacing-input'), { target: { value: '71' } });
 
-    fireEvent.mouseDown(select);
-    fireEvent.click(screen.getByRole('option', { name: 'siteHealth.values.life_cycle.perennial' }));
-    expect(group.getByRole('spinbutton')).toHaveValue(16);
-    expect(screen.getByRole('textbox', { name: 'annualHarvest.start' })).toHaveValue('09/01');
-    expect(screen.getByRole('textbox', { name: 'annualHarvest.end' })).toHaveValue('10/15');
-    expect(screen.getByRole('spinbutton', { name: 'annualHarvest.delay' })).toHaveValue(2);
+    fireEvent.click(screen.getByRole('tab', { name: 'siteHealth.values.planning_type.perennial' }));
+    fireEvent.click(screen.getByRole('button', { name: useButtonName }));
+    expect(screen.getByRole('spinbutton', { name: 'siteHealth.fields.standing_time_years' })).toHaveValue(16);
+    expect(screen.getByRole('textbox', { name: 'annualHarvest.start' })).toHaveValue('04/15');
+    expect(screen.getByRole('textbox', { name: 'annualHarvest.end' })).toHaveValue('10/20');
+    expect(screen.getByRole('spinbutton', { name: 'annualHarvest.delay' })).toHaveValue(1);
     expect(screen.queryByLabelText('form.growthDurationDays')).not.toBeInTheDocument();
+
     fireEvent.click(screen.getByRole('button', { name: saveLabel(variant) }));
     await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
     expect(onSave.mock.calls[0][0]).toMatchObject({
-      life_cycle: 'perennial', standing_time_years: 16,
-      annual_harvest_window: '09-01/10-15', first_harvest_delay_years: 2, growth_duration_days: 70, row_spacing_cm: 71,
+      life_cycle: 'perennial', planning_type: 'perennial', standing_time_years: 16,
+      annual_harvest_window: '04-15/10-20', first_harvest_delay_years: 1,
+      growth_duration_days: 75, row_spacing_cm: 71,
     });
   });
 
-  it('shows the upper standing-time field for a variety inheriting a perennial life cycle', () => {
-    const parent: Crop = { ...CROP_A, id: 8, variety: '', crop_species: 7, life_cycle: 'perennial', standing_time_years: 15 };
-    const variety: Crop = { ...CROP_A, crop_species: 7, life_cycle: '', standing_time_years: null };
-    render(<CropForm crop={variety} formKind="variety" crops={[parent, variety]} onSave={vi.fn()} onCancel={vi.fn()} />);
+  it('shows inherited perennial default and standing-time placeholder for a variety and allows overriding and returning to inherited (#2797)', async () => {
+    const parent: Crop = {
+      ...CROP_A, id: 8, variety: '', crop_species: 7, life_cycle: 'annual', planning_type: 'perennial', standing_time_years: 15,
+    };
+    const variety: Crop = { ...CROP_A, crop_species: 7, life_cycle: '', planning_type: '', standing_time_years: null };
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    render(<CropForm crop={variety} formKind="variety" crops={[parent, variety]} onSave={onSave} onCancel={vi.fn()} />);
 
-    const group = within(screen.getByRole('group', { name: 'form.generalInfoSectionTitle' }));
-    const standing = group.getByRole('spinbutton', { name: 'siteHealth.fields.standing_time_years' });
+    expect(screen.getByRole('tab', { name: 'siteHealth.values.planning_type.perennial timingTabs.defaultBadge' }))
+      .toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByText('timingTabs.defaultInherited')).toBeVisible();
+    const standing = screen.getByRole('spinbutton', { name: 'siteHealth.fields.standing_time_years' });
     expect(standing).toHaveAttribute('placeholder', '15');
     expect(within(standing.closest('.MuiInputBase-root')!).getByTestId('field-info-button')).toBeEnabled();
     expect(standing).not.toHaveAccessibleDescription();
     expect(screen.getByRole('textbox', { name: 'annualHarvest.start' })).toBeVisible();
     expect(screen.queryByLabelText('form.growthDurationDays')).not.toBeInTheDocument();
+
+    // Override to single-cycle, then return to inherited default.
+    fireEvent.click(screen.getByRole('tab', { name: 'siteHealth.values.planning_type.single_cycle' }));
+    fireEvent.click(screen.getByRole('button', { name: 'timingTabs.useAsDefault' }));
+    expect(screen.getByText('timingTabs.defaultForNewPlans')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'timingTabs.useInheritedDefault' }));
+    expect(screen.getByRole('tab', { name: 'siteHealth.values.planning_type.perennial timingTabs.defaultBadge' })).toBeVisible();
+
+    // Saving after returning to inherited saves an empty planning_type (still inheriting).
+    fireEvent.change(screen.getByLabelText('row-spacing-input'), { target: { value: '42' } });
+    fireEvent.click(screen.getByRole('button', { name: 'form.save' }));
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+    expect(onSave.mock.calls[0][0]).toMatchObject({ planning_type: '', row_spacing_cm: 42 });
+  });
+
+  it('does not mark the form dirty or change the default when only viewing the other tab (#2797)', async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    const onCancel = vi.fn();
+    render(<CropForm crop={{ ...CROP_A, life_cycle: 'perennial', planning_type: 'single_cycle' }} onSave={onSave} onCancel={onCancel} />);
+
+    fireEvent.click(screen.getByRole('tab', { name: 'siteHealth.values.planning_type.perennial' }));
+    expect(screen.queryByText('messages.unsavedChanges')).not.toBeInTheDocument();
+
+    // Cancel closes directly without a discard dialog.
+    fireEvent.click(screen.getByRole('button', { name: 'form.cancel' }));
+    expect(screen.queryByText('form.discardChangesTitle')).not.toBeInTheDocument();
+    expect(onCancel).toHaveBeenCalledTimes(1);
+
+    // An unrelated edit while viewing the other tab keeps the default unchanged.
+    fireEvent.change(screen.getByLabelText('row-spacing-input'), { target: { value: '55' } });
+    fireEvent.click(screen.getByRole('button', { name: 'form.save' }));
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+    expect(onSave.mock.calls[0][0]).toMatchObject({ planning_type: 'single_cycle', row_spacing_cm: 55 });
+  });
+
+  it('saves both single-cycle (including seasonal harvest windows) and perennial values in one session with either default (#2797)', async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    const chives: Crop = {
+      ...CROP_A,
+      name: 'Schnittlauch',
+      variety: 'Staro',
+      life_cycle: 'perennial',
+      planning_type: 'single_cycle',
+      timing_windows: [],
+    };
+    render(<CropForm crop={chives} onSave={onSave} onCancel={vi.fn()} />);
+
+    // Enter single-cycle durations and a seasonal harvest window in the Satzkultur tab.
+    fireEvent.change(screen.getByLabelText('form.growthDurationDays'), { target: { value: '70' } });
+    fireEvent.change(screen.getByLabelText('form.harvestDurationDays'), { target: { value: '30' } });
+    const harvestGroup = screen.getByRole('group', { name: 'timingWindows.kinds.harvest' });
+    expect(screen.getByRole('tabpanel')).toContainElement(harvestGroup);
+    fireEvent.click(within(harvestGroup).getByRole('button', { name: /common:actions\.add/ }));
+    fireEvent.change(within(harvestGroup).getByLabelText('timingWindows.from: timingWindows.decade'), { target: { value: 'early' } });
+    fireEvent.change(within(harvestGroup).getByLabelText('timingWindows.from: timingWindows.month'), { target: { value: '4' } });
+    fireEvent.change(within(harvestGroup).getByLabelText('timingWindows.to: timingWindows.decade'), { target: { value: 'late' } });
+    fireEvent.change(within(harvestGroup).getByLabelText('timingWindows.to: timingWindows.month'), { target: { value: '10' } });
+
+    // Switch to Dauerkultur tab, enter perennial values, and make Dauerkultur the default.
+    fireEvent.click(screen.getByRole('tab', { name: 'siteHealth.values.planning_type.perennial' }));
+    fireEvent.change(screen.getByRole('spinbutton', { name: 'siteHealth.fields.standing_time_years' }), { target: { value: '5' } });
+    fireEvent.change(screen.getByRole('spinbutton', { name: 'annualHarvest.delay' }), { target: { value: '1' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'annualHarvest.start' }), { target: { value: '04/01' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'annualHarvest.end' }), { target: { value: '10/31' } });
+    fireEvent.click(screen.getByRole('button', { name: 'timingTabs.useAsDefault' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'form.save' }));
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+    expect(onSave.mock.calls[0][0]).toMatchObject({
+      planning_type: 'perennial',
+      growth_duration_days: 70,
+      harvest_duration_days: 30,
+      standing_time_years: 5,
+      first_harvest_delay_years: 1,
+      annual_harvest_window: '04-01/10-31',
+      timing_windows: [
+        expect.objectContaining({
+          kind: 'harvest',
+          unit: 'decade',
+          start_month: 4,
+          start_decade: 'early',
+          end_month: 10,
+          end_decade: 'late',
+        }),
+      ],
+    });
+  });
+
+  it('hides tabs for annual and biennial crops unless perennial is default or any perennial value exists (#2797)', () => {
+    const { rerender } = render(
+      <CropForm crop={{ ...CROP_A, life_cycle: 'annual', planning_type: '' }} onSave={vi.fn()} onCancel={vi.fn()} />,
+    );
+    expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('form.growthDurationDays')).toBeVisible();
+    expect(screen.getByRole('group', { name: 'timingWindows.kinds.harvest' })).toBeVisible();
+
+    rerender(<CropForm crop={{ ...CROP_A, life_cycle: 'biennial', planning_type: '' }} onSave={vi.fn()} onCancel={vi.fn()} />);
+    expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
+
+    // Any stored perennial value keeps both tabs visible even for an annual crop.
+    rerender(
+      <CropForm
+        crop={{ ...CROP_A, life_cycle: 'annual', planning_type: 'single_cycle', first_harvest_delay_years: 0 }}
+        onSave={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole('tablist')).toBeVisible();
+
+    rerender(
+      <CropForm
+        crop={{ ...CROP_A, life_cycle: 'annual', planning_type: 'single_cycle', standing_time_years: 3 }}
+        onSave={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole('tablist')).toBeVisible();
+
+    rerender(
+      <CropForm
+        crop={{ ...CROP_A, life_cycle: 'annual', planning_type: 'single_cycle', annual_harvest_window: '05-01/06-30' }}
+        onSave={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole('tablist')).toBeVisible();
+  });
+
+  it('supports setting, removing and inheriting recommendations in the crop library form (#2797)', async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    const general: Crop = { ...CROP_A, id: 10, variety: '', crop_species: 7, life_cycle: 'perennial', planning_type: '' };
+    const { rerender } = render(
+      <CropForm crop={general} variant="publicLibrary" onSave={onSave} onCancel={vi.fn()} />,
+    );
+
+    // No recommendation: neither tab has the badge, opens on Satzkultur.
+    expect(screen.getByRole('tab', { name: 'siteHealth.values.planning_type.single_cycle' }))
+      .toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: 'siteHealth.values.planning_type.perennial' }))
+      .toHaveAttribute('aria-selected', 'false');
+
+    // Set perennial as recommendation, then remove it again.
+    fireEvent.click(screen.getByRole('tab', { name: 'siteHealth.values.planning_type.perennial' }));
+    fireEvent.click(screen.getByRole('button', { name: 'timingTabs.useAsRecommendation' }));
+    expect(screen.getByRole('tab', { name: 'siteHealth.values.planning_type.perennial timingTabs.recommendedBadge' }))
+      .toBeVisible();
+    expect(screen.getByText('timingTabs.recommendedForNewPlans')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'timingTabs.removeRecommendation' }));
+    expect(screen.getByRole('tab', { name: 'siteHealth.values.planning_type.perennial' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'timingTabs.useAsRecommendation' })).toBeVisible();
+
+    // Library variety inherits recommendation from the general entry and can override/reset it.
+    const generalPerennial: Crop = { ...general, planning_type: 'perennial', standing_time_years: 10 };
+    const libVariety: Crop = { ...CROP_A, id: 11, variety: 'Staro', crop_species: 7, life_cycle: 'perennial', planning_type: '' };
+    rerender(
+      <CropForm crop={libVariety} crops={[generalPerennial, libVariety]} variant="publicLibrary" onSave={onSave} onCancel={vi.fn()} />,
+    );
+    expect(screen.getByRole('tab', { name: 'siteHealth.values.planning_type.perennial timingTabs.recommendedBadge' }))
+      .toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByText('timingTabs.recommendedInherited')).toBeVisible();
+    fireEvent.click(screen.getByRole('tab', { name: 'siteHealth.values.planning_type.single_cycle' }));
+    fireEvent.click(screen.getByRole('button', { name: 'timingTabs.useAsRecommendation' }));
+    expect(screen.getByRole('button', { name: 'timingTabs.useInheritedRecommendation' })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'timingTabs.useInheritedRecommendation' }));
+    expect(screen.getByRole('tab', { name: 'siteHealth.values.planning_type.perennial timingTabs.recommendedBadge' })).toBeVisible();
+  });
+
+  it('opens the closed tab and focuses its invalid field on submit for both client and server errors (#2797, #2711)', async () => {
+    const onSave = vi.fn().mockRejectedValueOnce({
+      isAxiosError: true,
+      response: {
+        status: 400,
+        data: {
+          annual_harvest_window: ['Invalid harvest window.'],
+          code: 'validation_error',
+          field_errors: {
+            annual_harvest_window: [{ code: 'invalid' }],
+          },
+        },
+      },
+    });
+
+    // 1. Client error in closed Dauerkultur tab (missing standing time for perennial default)
+    //    triggered via keyboard Ctrl+S while viewing Satzkultur tab.
+    render(<CropForm crop={{ ...CROP_A, life_cycle: 'perennial', planning_type: '' }} onSave={onSave} onCancel={vi.fn()} />);
+    await waitFor(() => expect(screen.getByLabelText('name-input')).toHaveFocus());
+    fireEvent.click(screen.getByRole('tab', { name: 'siteHealth.values.planning_type.perennial' }));
+    fireEvent.click(screen.getByRole('button', { name: 'timingTabs.useAsDefault' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'siteHealth.values.planning_type.single_cycle' }));
+    expect(screen.queryByRole('spinbutton', { name: 'siteHealth.fields.standing_time_years' })).not.toBeInTheDocument();
+
+    dispatchSaveShortcut();
+    const standing = await screen.findByRole('spinbutton', { name: 'siteHealth.fields.standing_time_years' });
+    expect(standing).toHaveAccessibleDescription('siteHealth.standingTimeRequired');
+    await waitFor(() => expect(standing).toHaveFocus());
+    expect(onSave).not.toHaveBeenCalled();
+
+    // Fix standing time, then create an incomplete harvest window in Satzkultur tab,
+    // switch back to Dauerkultur tab, and submit: opens Satzkultur tab and focuses the incomplete window.
+    fireEvent.change(standing, { target: { value: '5' } });
+    fireEvent.click(screen.getByRole('tab', { name: 'siteHealth.values.planning_type.single_cycle' }));
+    const harvestGroup = screen.getByRole('group', { name: 'timingWindows.kinds.harvest' });
+    fireEvent.click(within(harvestGroup).getByRole('button', { name: /common:actions\.add/ }));
+    fireEvent.change(within(harvestGroup).getByLabelText('timingWindows.from: timingWindows.month'), { target: { value: '5' } });
+
+    fireEvent.click(screen.getByRole('tab', { name: 'siteHealth.values.planning_type.perennial timingTabs.defaultBadge' }));
+    fireEvent.click(screen.getByRole('button', { name: 'form.save' }));
+    const reopenedHarvest = await screen.findByRole('group', { name: 'timingWindows.kinds.harvest' });
+    expect(within(reopenedHarvest).getByText('timingWindows.incomplete')).toBeVisible();
+    await waitFor(() => expect(reopenedHarvest.contains(document.activeElement)).toBe(true));
+
+    // Remove the incomplete harvest window and submit from Satzkultur tab -> server rejects
+    // annual_harvest_window on the closed Dauerkultur tab -> opens Dauerkultur and focuses start.
+    fireEvent.click(within(reopenedHarvest).getByRole('button', { name: /timingWindows\.removeWindow/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'form.save' }));
+    const annualStart = await screen.findByRole('textbox', { name: 'annualHarvest.start' });
+    await waitFor(() => expect(annualStart).toHaveFocus());
   });
 
   it('saves both harvest dates and the delay as optional when cleared', async () => {
     const crop: Crop = {
-      ...CROP_A, life_cycle: 'perennial', standing_time_years: 15,
+      ...CROP_A, life_cycle: 'perennial', planning_type: 'perennial', standing_time_years: 15,
       annual_harvest_window: '09-01/10-15', first_harvest_delay_years: 0,
     };
     const onSave = vi.fn().mockResolvedValue(undefined);
@@ -1834,9 +2166,11 @@ describe('CropForm', () => {
   it('keeps the harvest window and zero delay inherited after an unrelated variety edit', async () => {
     const variety: Crop = {
       ...CROP_A, general_crop: 8,
-      inherited_fields: ['life_cycle', 'standing_time_years', 'annual_harvest_window', 'first_harvest_delay_years'],
+      inherited_fields: [
+        'life_cycle', 'planning_type', 'standing_time_years', 'annual_harvest_window', 'first_harvest_delay_years',
+      ],
       effective_values: {
-        life_cycle: 'perennial', standing_time_years: 15,
+        life_cycle: 'perennial', planning_type: 'perennial', standing_time_years: 15,
         annual_harvest_window: '09-01/10-15', first_harvest_delay_years: 0,
       },
     };
@@ -2105,7 +2439,9 @@ describe('CropForm', () => {
       ));
       await waitFor(() => expect(screen.getByRole('button', { name: 'form.save' })).toBeEnabled());
       fireEvent.click(screen.getByRole('button', { name: 'form.save' }));
-      expect(await screen.findByText('Please try again.')).toBeInTheDocument();
+      expect(await screen.findByText(
+        "Saving failed. This shouldn't have happened – we've been notified automatically.",
+      )).toBeInTheDocument();
       expect(screen.getByLabelText('name-input')).toHaveValue('Unsaved name');
       expect(screen.queryByText(/rotation_break_years|A valid integer/)).not.toBeInTheDocument();
       expect(send).toHaveBeenCalledTimes(1);
@@ -2211,6 +2547,438 @@ describe('CropForm', () => {
     fireEvent.click(screen.getByRole('button', { name: 'form.save' }));
     await waitFor(() => expect(onSave).toHaveBeenCalledWith(expect.objectContaining({
       supplier_data: [expect.objectContaining({ seed_status: 'conventional', seed_exemption_status: 'approved' })],
+    }), undefined));
+  });
+
+  it('saves a variety pre-cultivation seed rate with its inherited unit instead of stripping the unit', async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    const varietyCrop: Crop = {
+      id: 21,
+      name: 'Salat',
+      variety: 'Lollo Bionda',
+      general_crop: 10,
+      cultivation_type: 'pre_cultivation',
+      cultivation_types: ['pre_cultivation'],
+      seed_rate_pre_cultivation_value: null,
+      seed_rate_pre_cultivation_unit: null,
+      inherited_fields: ['seed_rate_pre_cultivation_value', 'seed_rate_pre_cultivation_unit'],
+      effective_values: {
+        seed_rate_pre_cultivation_value: null,
+        seed_rate_pre_cultivation_unit: 'g_per_m2',
+      },
+    };
+
+    render(<CropForm crop={varietyCrop} onSave={onSave} onCancel={() => {}} />);
+    fireEvent.change(screen.getByLabelText('seed-rate-pre-cultivation-value-input'), {
+      target: { value: '0.25' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'form.save' }));
+
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith(expect.objectContaining({
+      seed_rate_pre_cultivation_value: 0.25,
+      seed_rate_pre_cultivation_unit: 'g_per_m2',
+    }), undefined));
+  });
+
+  it('saves a variety direct-sowing seed rate with its inherited unit and keeps unchanged pairs inherited', async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    const varietyCrop: Crop = {
+      id: 22,
+      name: 'Karotte',
+      variety: 'Nantaise',
+      general_crop: 11,
+      cultivation_type: 'direct_sowing',
+      cultivation_types: ['direct_sowing', 'pre_cultivation'],
+      seed_rate_direct_value: null,
+      seed_rate_direct_unit: null,
+      seed_rate_pre_cultivation_value: null,
+      seed_rate_pre_cultivation_unit: null,
+      inherited_fields: [
+        'seed_rate_direct_value',
+        'seed_rate_direct_unit',
+        'seed_rate_pre_cultivation_value',
+        'seed_rate_pre_cultivation_unit',
+      ],
+      effective_values: {
+        seed_rate_direct_value: null,
+        seed_rate_direct_unit: 'g_per_m2',
+        seed_rate_pre_cultivation_value: null,
+        seed_rate_pre_cultivation_unit: 'g_per_m2',
+      },
+    };
+
+    render(<CropForm crop={varietyCrop} onSave={onSave} onCancel={() => {}} />);
+    fireEvent.change(screen.getByLabelText('seed-rate-direct-value-input'), {
+      target: { value: '0.5' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'form.save' }));
+
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith(expect.objectContaining({
+      seed_rate_direct_value: 0.5,
+      seed_rate_direct_unit: 'g_per_m2',
+      seed_rate_pre_cultivation_value: null,
+      seed_rate_pre_cultivation_unit: null,
+    }), undefined));
+  });
+
+  it('shows a localized field error at the affected seed-rate field instead of the generic error and clears it on edit', async () => {
+    const send = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 204 }));
+    try {
+      const onSave = vi.fn().mockRejectedValueOnce({
+        isAxiosError: true,
+        response: {
+          status: 400,
+          data: {
+            seed_rate_pre_cultivation_unit: ['Pre-cultivation seed rate unit is required when pre-cultivation value is set.'],
+            code: 'validation_error',
+            field_errors: {
+              seed_rate_pre_cultivation_unit: [{ code: 'seed_rate_unit_required' }],
+            },
+          },
+          headers: { 'x-save-validation': 'crop_update seed_rate_pre_cultivation_unit:seed_rate_unit_required' },
+        },
+      });
+      const crop: Crop = {
+        ...CROP_A,
+        cultivation_types: ['pre_cultivation'],
+        seed_rate_pre_cultivation_value: 1,
+        seed_rate_pre_cultivation_unit: 'g_per_m2',
+      };
+
+      render(<CropForm crop={crop} onSave={onSave} onCancel={() => {}} />);
+      fireEvent.change(screen.getByLabelText('seed-rate-pre-cultivation-value-input'), {
+        target: { value: '2' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'form.save' }));
+
+      expect(await screen.findByTestId('error-seed_rate_pre_cultivation_unit')).toHaveTextContent(
+        'Wenn eine Menge angegeben wird, muss auch eine Einheit gewählt werden.',
+      );
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        'Pflanzung: Einheit: Wenn eine Menge angegeben wird, muss auch eine Einheit gewählt werden.',
+      );
+      expect(screen.queryByText('Please try again.')).not.toBeInTheDocument();
+      expect(screen.queryByText(
+        "Saving failed. This shouldn't have happened – we've been notified automatically.",
+      )).not.toBeInTheDocument();
+      expect(send).not.toHaveBeenCalled();
+
+      fireEvent.change(screen.getByLabelText('seed-rate-pre-cultivation-unit-input'), {
+        target: { value: 'seeds_per_plant' },
+      });
+      await waitFor(() => expect(screen.queryByTestId('error-seed_rate_pre_cultivation_unit')).not.toBeInTheDocument());
+    } finally {
+      send.mockRestore();
+    }
+  });
+
+  it.each([
+    { label: 'Kultur create', formKind: 'crop' as const, crop: undefined },
+    {
+      label: 'Kultur edit',
+      formKind: 'crop' as const,
+      crop: {
+        ...CROP_A,
+        variety: '',
+        harvest_method: 'per_sqm' as const,
+        expected_yield: 2.5,
+        thousand_kernel_weight_g: 3.5,
+      },
+    },
+    { label: 'Sorte create', formKind: 'variety' as const, crop: undefined },
+    {
+      label: 'Sorte edit',
+      formKind: 'variety' as const,
+      crop: {
+        ...CROP_A,
+        crop_species: 7,
+        harvest_method: 'per_sqm' as const,
+        expected_yield: 2.5,
+        thousand_kernel_weight_g: 3.5,
+        rotation_break_years: null,
+        effective_rotation_break_years: 4,
+        cultivation_types: ['pre_cultivation' as const],
+        seed_rate_pre_cultivation_value: 1,
+        seed_rate_pre_cultivation_unit: 'seeds_per_plant' as const,
+        inherited_fields: ['rotation_break_years'],
+        effective_values: { rotation_break_years: 4 },
+      },
+    },
+  ])('validates expected_yield and thousand_kernel_weight_g decimal limits inline ($label)', async ({ formKind, crop }) => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    render(<CropForm crop={crop} formKind={formKind} onSave={onSave} onCancel={() => {}} />);
+
+    if (!crop) {
+      fireEvent.change(screen.getByLabelText('name-input'), { target: { value: 'Rote Bete' } });
+      if (formKind === 'variety') {
+        fireEvent.change(screen.getByLabelText('variety-input'), { target: { value: 'Robuschka' } });
+      }
+      const yieldUnitControl = screen.getByText('form.yieldUnit', { selector: 'label' }).closest('.MuiFormControl-root') as HTMLElement;
+      fireEvent.mouseDown(within(yieldUnitControl).getByRole('combobox'));
+      fireEvent.click(screen.getByRole('option', { name: 'form.yieldUnitPerSqm' }));
+    }
+
+    const saveButton = screen.getByRole('button', { name: crop ? 'form.save' : 'form.create' });
+    const yieldInput = screen.getByLabelText('form.expectedYieldPerSqm');
+    const weightInput = screen.getByLabelText('thousand-kernel-input');
+
+    // Expected yield: > 2 decimals and > 8 whole digits show inline error and keep save enabled, blocking submit with focus.
+    fireEvent.change(yieldInput, { target: { value: '1,234' } });
+    expect(yieldInput).toHaveValue('1,234');
+    expect(yieldInput).toHaveAttribute('aria-invalid', 'true');
+    expect(yieldInput).toHaveAccessibleDescription('Gib höchstens 2 Nachkommastellen ein.');
+    expect(saveButton).toBeEnabled();
+    fireEvent.click(saveButton);
+    expect(onSave).not.toHaveBeenCalled();
+    await waitFor(() => expect(yieldInput).toHaveFocus());
+
+    fireEvent.change(yieldInput, { target: { value: '123456789' } });
+    expect(yieldInput).toHaveValue('123456789');
+    expect(yieldInput).toHaveAttribute('aria-invalid', 'true');
+    expect(yieldInput).toHaveAccessibleDescription('Diese Zahl ist zu groß.');
+    expect(saveButton).toBeEnabled();
+    fireEvent.click(saveButton);
+    expect(onSave).not.toHaveBeenCalled();
+    await waitFor(() => expect(yieldInput).toHaveFocus());
+
+    // Valid values (0, cleared, 1,23) clear the inline error.
+    fireEvent.change(yieldInput, { target: { value: '0' } });
+    expect(yieldInput).not.toHaveAttribute('aria-invalid', 'true');
+    fireEvent.change(yieldInput, { target: { value: '' } });
+    expect(yieldInput).not.toHaveAttribute('aria-invalid', 'true');
+    fireEvent.change(yieldInput, { target: { value: '1,23' } });
+    expect(yieldInput).not.toHaveAttribute('aria-invalid', 'true');
+
+    // Thousand-kernel weight: > 2 decimals and > 4 whole digits show inline error and keep save enabled, blocking submit with focus.
+    fireEvent.change(weightInput, { target: { value: '4,234' } });
+    expect(weightInput).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByTestId('error-thousand_kernel_weight_g')).toHaveTextContent('Gib höchstens 2 Nachkommastellen ein.');
+    expect(saveButton).toBeEnabled();
+    fireEvent.click(saveButton);
+    expect(onSave).not.toHaveBeenCalled();
+    await waitFor(() => expect(weightInput).toHaveFocus());
+
+    fireEvent.change(weightInput, { target: { value: '10000' } });
+    expect(weightInput).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByTestId('error-thousand_kernel_weight_g')).toHaveTextContent('Diese Zahl ist zu groß.');
+    expect(saveButton).toBeEnabled();
+    fireEvent.click(saveButton);
+    expect(onSave).not.toHaveBeenCalled();
+    await waitFor(() => expect(weightInput).toHaveFocus());
+
+    // Clearing optional weight and entering 4,23 both clear the error.
+    fireEvent.change(weightInput, { target: { value: '' } });
+    expect(screen.queryByTestId('error-thousand_kernel_weight_g')).not.toBeInTheDocument();
+    fireEvent.change(weightInput, { target: { value: '4,23' } });
+    expect(screen.queryByTestId('error-thousand_kernel_weight_g')).not.toBeInTheDocument();
+
+    if (!crop) {
+      await waitFor(() => expect(cropDuplicateCheckMock).toHaveBeenCalled());
+    }
+    await waitFor(() => expect(saveButton).toBeEnabled());
+    fireEvent.click(saveButton);
+
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+    const saved = onSave.mock.calls[0][0] as Crop;
+    expect(saved.expected_yield).toBe(1.23);
+    expect(saved.thousand_kernel_weight_g).toBe(4.23);
+    if (crop?.inherited_fields?.includes('rotation_break_years')) {
+      expect(saved.rotation_break_years).toBeNull();
+      expect(saved.seed_rate_pre_cultivation_value).toBe(1);
+      expect(saved.seed_rate_pre_cultivation_unit).toBe('seeds_per_plant');
+    }
+  });
+
+  it('uses noValidate, shows all missing required fields on submit, focuses the first one, and saves after fixing (#2711)', async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    render(<CropForm formKind="variety" onSave={onSave} onCancel={() => {}} />);
+
+    const form = screen.getByRole('dialog').querySelector('form');
+    expect(form).toHaveAttribute('novalidate');
+
+    const nameInput = screen.getByLabelText('name-input');
+    const varietyInput = screen.getByLabelText('variety-input');
+    const createButton = screen.getByRole('button', { name: 'form.create' });
+
+    // Nothing is red when the form opens.
+    expect(nameInput).toHaveAttribute('aria-invalid', 'false');
+    expect(varietyInput).toHaveAttribute('aria-invalid', 'false');
+    expect(createButton).toBeEnabled();
+
+    fireEvent.click(createButton);
+    expect(onSave).not.toHaveBeenCalled();
+    expect(nameInput).toHaveAttribute('aria-invalid', 'true');
+    expect(varietyInput).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByText('form.nameRequired')).toBeVisible();
+    expect(screen.getByText('form.varietyRequired')).toBeVisible();
+    await waitFor(() => expect(nameInput).toHaveFocus());
+
+    // Fixing name clears only the name error; submitting again moves focus to variety.
+    fireEvent.change(nameInput, { target: { value: 'Tomate' } });
+    expect(screen.queryByText('form.nameRequired')).not.toBeInTheDocument();
+    expect(screen.getByText('form.varietyRequired')).toBeVisible();
+
+    fireEvent.click(createButton);
+    expect(onSave).not.toHaveBeenCalled();
+    await waitFor(() => expect(varietyInput).toHaveFocus());
+
+    fireEvent.change(varietyInput, { target: { value: 'Harzfeuer' } });
+    expect(screen.queryByText('form.varietyRequired')).not.toBeInTheDocument();
+
+    fireEvent.click(createButton);
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+  });
+
+  it('shows server-side decimal-limit rejections inline at expected_yield and thousand_kernel_weight_g without reporting an incident', async () => {
+    const send = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 204 }));
+    try {
+      const onSave = vi.fn().mockRejectedValueOnce({
+        isAxiosError: true,
+        response: {
+          status: 400,
+          data: {
+            expected_yield: ['Ensure that there are no more than 8 digits before the decimal point.'],
+            thousand_kernel_weight_g: ['Ensure that there are no more than 2 decimal places.'],
+            code: 'validation_error',
+            field_errors: {
+              expected_yield: [{ code: 'max_whole_digits' }],
+              thousand_kernel_weight_g: [{ code: 'max_decimal_places', limit: 2 }],
+            },
+          },
+          headers: {
+            'x-save-validation': 'crop_update expected_yield:max_whole_digits thousand_kernel_weight_g:max_decimal_places',
+          },
+        },
+      });
+
+      render(
+        <CropForm
+          crop={{ ...CROP_A, harvest_method: 'per_sqm', expected_yield: 1.5, thousand_kernel_weight_g: 4.2 }}
+          onSave={onSave}
+          onCancel={() => {}}
+        />,
+      );
+      const yieldInput = screen.getByLabelText('form.expectedYieldPerSqm');
+      fireEvent.change(yieldInput, { target: { value: '2,5' } });
+      fireEvent.click(screen.getByRole('button', { name: 'form.save' }));
+
+      await waitFor(() => {
+        expect(yieldInput).toHaveAttribute('aria-invalid', 'true');
+        expect(yieldInput).toHaveAccessibleDescription('Diese Zahl ist zu groß.');
+        expect(screen.getByTestId('error-thousand_kernel_weight_g')).toHaveTextContent(
+          'Gib höchstens 2 Nachkommastellen ein.',
+        );
+      });
+      const alert = screen.getByRole('alert');
+      expect(alert).toHaveTextContent('Erwarteter Ertrag: Diese Zahl ist zu groß.');
+      expect(alert).toHaveTextContent('1000-Korn-Gewicht (g): Gib höchstens 2 Nachkommastellen ein.');
+      expect(screen.queryByText('Please try again.')).not.toBeInTheDocument();
+      expect(screen.queryByText(
+        "Saving failed. This shouldn't have happened – we've been notified automatically.",
+      )).not.toBeInTheDocument();
+      expect(send).not.toHaveBeenCalled();
+
+      // Editing each field clears its server error.
+      fireEvent.change(yieldInput, { target: { value: '1,23' } });
+      await waitFor(() => expect(yieldInput).not.toHaveAttribute('aria-invalid', 'true'));
+      fireEvent.change(screen.getByLabelText('thousand-kernel-input'), { target: { value: '4,2' } });
+      await waitFor(() => expect(screen.queryByTestId('error-thousand_kernel_weight_g')).not.toBeInTheDocument());
+    } finally {
+      send.mockRestore();
+    }
+  });
+
+  it('expands a collapsed supplier entry with an invalid germination rate and focuses it on save (#2805)', async () => {
+    supplierListMock.mockResolvedValueOnce({
+      data: { results: [{ id: 10, name: 'Bingenheimer' }, { id: 11, name: 'Dreschflegel' }] },
+    });
+    const onSave = vi.fn().mockResolvedValue(undefined);
+
+    render(
+      <CropForm section="supplierData" hasExternalChanges
+        crop={{
+          ...CROP_A,
+          supplier_data: [
+            { id: 1, supplier_id: 10, supplier_name: 'Bingenheimer', package_currency: 'EUR', packaging_sizes: [] },
+            { id: 2, supplier_id: 11, supplier_name: 'Dreschflegel', germination_rate: 120, packaging_sizes: [] },
+          ],
+        }}
+        onSave={onSave}
+        onCancel={() => {}}
+      />,
+    );
+
+    const [, second] = await screen.findAllByTestId('crop-supplier-data-row');
+    const secondToggle = within(within(second).getByRole('heading', { level: 3 })).getByRole('button');
+    expect(secondToggle).toHaveAttribute('aria-expanded', 'false');
+    await waitFor(() => expect(within(second).getByRole('heading', { level: 3 })).toHaveTextContent('Dreschflegel'));
+
+    fireEvent.click(screen.getByRole('button', { name: 'form.save' }));
+
+    expect(onSave).not.toHaveBeenCalled();
+    expect(secondToggle).toHaveAttribute('aria-expanded', 'true');
+    const germinationInput = within(second).getByRole('textbox', { name: 'form.germinationRate' });
+    expect(germinationInput).toHaveAttribute('aria-invalid', 'true');
+    expect(germinationInput).toHaveAccessibleDescription('form.germinationRateError');
+    await waitFor(() => expect(germinationInput).toHaveFocus());
+  });
+
+  it('starts a new package row blank without an error until submit and flags duplicate priced sizes (#2805)', async () => {
+    supplierListMock.mockResolvedValueOnce({ data: { results: [{ id: 10, name: 'Bingenheimer' }] } });
+    const onSave = vi.fn().mockResolvedValue(undefined);
+
+    render(
+      <CropForm section="supplierData"
+        crop={{
+          ...CROP_A,
+          supplier_data: [{
+            id: 5,
+            supplier_id: 10,
+            supplier_name: 'Bingenheimer',
+            package_currency: 'EUR',
+            packaging_sizes: [{ size_value: 10, size_unit: 'g', price: 3.5 }],
+          }],
+        }}
+        onSave={onSave}
+        onCancel={() => {}}
+      />,
+    );
+
+    await screen.findByRole('button', { name: 'form.addSeedPackage' });
+    fireEvent.click(screen.getByRole('button', { name: 'form.addSeedPackage' }));
+    const amounts = screen.getAllByRole('textbox', { name: 'form.seedAmountLabel' });
+    expect(amounts).toHaveLength(2);
+    expect(amounts[1]).toHaveValue('');
+    expect(amounts[1]).not.toHaveAttribute('aria-invalid', 'true');
+
+    // Submitting with the empty row explains the missing positive amount and does not save.
+    fireEvent.click(screen.getByRole('button', { name: 'form.save' }));
+    expect(onSave).not.toHaveBeenCalled();
+    expect(amounts[1]).toHaveAttribute('aria-invalid', 'true');
+    expect(amounts[1]).toHaveAccessibleDescription('form.seedRateValueRequired');
+
+    // Entering the same size & unit as the priced 10 g package flags duplicate on both rows.
+    fireEvent.change(amounts[1], { target: { value: '10' } });
+    expect(amounts[0]).toHaveAttribute('aria-invalid', 'true');
+    expect(amounts[1]).toHaveAttribute('aria-invalid', 'true');
+    expect(amounts[1]).toHaveAccessibleDescription('form.offerPackageSizeDuplicate');
+
+    fireEvent.click(screen.getByRole('button', { name: 'form.save' }));
+    expect(onSave).not.toHaveBeenCalled();
+
+    // Changing the duplicate to a distinct amount clears the error and saves cleanly.
+    fireEvent.change(amounts[1], { target: { value: '25' } });
+    expect(amounts[0]).not.toHaveAttribute('aria-invalid', 'true');
+    expect(amounts[1]).not.toHaveAttribute('aria-invalid', 'true');
+
+    fireEvent.click(screen.getByRole('button', { name: 'form.save' }));
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith(expect.objectContaining({
+      supplier_data: [expect.objectContaining({
+        packaging_sizes: [
+          expect.objectContaining({ size_value: 10, size_unit: 'g', price: 3.5 }),
+          expect.objectContaining({ size_value: 25, size_unit: 'g' }),
+        ],
+      })],
     }), undefined));
   });
 });

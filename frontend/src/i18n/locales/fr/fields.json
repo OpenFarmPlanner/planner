@@ -140,6 +140,9 @@
       "undatedCount_other": "{{count}} sans date",
       "complete": "Terminer",
       "completeNamed": "Marquer « {{title}} » comme terminée",
+      "reopen": "Rouvrir",
+      "reopenNamed": "Rouvrir « {{title}} »",
+      "reopenAreaUnavailable": "Impossible de rouvrir cette tâche, car la parcelle associée n’est pas disponible à la date de la tâche.",
       "allTasks": "Toutes les tâches",
       "outstanding_many": "{{count}} tâches ouvertes",
       "undatedCount_many": "{{count}} sans date"
@@ -316,7 +319,8 @@
       "moveHint": "Faites glisser le rectangle ou utilisez les flèches ici (avec Maj par pas de 10 cm).",
       "unmeasuredParcel": "Saisissez d’abord la longueur et la largeur de la parcelle pour placer les planches à l’échelle.",
       "created": "« {{name}} » créée.",
-      "saveError": "La surface n’a pas pu être enregistrée."
+      "saveError": "La surface n’a pas pu être enregistrée.",
+      "nameRequired": "Saisissez un nom."
     },
     "draw": {
       "parcel": "Tracer une parcelle dans « {{parent}} »",
@@ -337,12 +341,15 @@
       "reviewedMissing": "Les dimensions enregistrées sont incomplètes. Vérifiez votre brouillon avant de l’enregistrer.",
       "loadFailed": "Impossible de charger les dimensions actuelles.",
       "invalid": "Saisissez une longueur et une largeur complètes et supérieures à zéro.",
+      "areaRequired": "Saisissez une surface.",
+      "oneSideRequired": "Saisissez au moins la longueur ou la largeur.",
       "notSaved": "Les dimensions sont restées identiques.",
       "saving": "Enregistrement des dimensions…",
       "retry": "Réessayer"
     },
     "cropLayout": {
       "automatic": "Disposition automatique",
+      "automaticHint": "La première modification fixe sa position.",
       "notArranged": "Non disposé automatiquement",
       "fragmented": "La surface suffit, mais aucune bande continue n’est libre.",
       "missing": "Surface, dates ou dimensions de la planche manquantes pour une disposition automatique.",
@@ -436,6 +443,12 @@
         "overlap": "Les dispositions d’un même plan ne doivent pas se chevaucher.",
         "resized": "Redimensionnez chaque disposition séparément.",
         "problem": "{{name}} : {{problem}}"
+      },
+      "drawMore": {
+        "readOnly": "Accès en lecture seule : ce plan ne peut pas être modifié.",
+        "protected": "Ce plan ne peut pas être modifié pendant cette saison.",
+        "recordedWork": "Des travaux sont déjà enregistrés pour ce plan.",
+        "partLimit": "Ce plan a déjà le nombre maximal de dispositions ({{max}})."
       }
     },
     "optionalPlanning": {
@@ -511,6 +524,11 @@
         "readOnlyBody": "Cette forme est un espace réservé qui n'est pas à l'échelle. Une personne autorisée à modifier les surfaces de culture peut saisir la longueur et la largeur.",
         "enterDimensions": "Saisir les dimensions"
       }
+    },
+    "drawing": {
+      "done": "Terminé",
+      "saved": "Enregistré",
+      "discard": "Abandonner"
     }
   },
   "commands": {
@@ -570,6 +588,10 @@
     "parentSummary": "Plantes par zone de culture",
     "appendExisting": "Ajouter au plan de culture existant",
     "appendNew": "Créer un nouveau plan de culture",
+    "directChoice": {
+      "label": "Quel plan de culture ?",
+      "hint": "Plusieurs plans de culture correspondent. La plante attend votre choix."
+    },
     "appendPlan": "Plan de culture nº {{id}} · {{date}}",
     "appendPreviewFailed": "Impossible de charger les plans de culture compatibles.",
     "appendChanged": "Les plans de culture compatibles ont changé. Rechargez et vérifiez les options.",
@@ -604,15 +626,17 @@
       "spacing": "Saisissez des espacements entre plants et rangs d’au moins 0,01 m, avec deux décimales au maximum.",
       "margin": "Saisissez des marges à partir de 0 m, avec deux décimales au maximum.",
       "count": "Saisissez un nombre entier positif.",
-      "saveSingles": "Enregistrez ou retirez d’abord les plants individuels du brouillon.",
+      "saveSingles": "Attendez que les plants posés soient enregistrés, ou abandonnez-les d’abord.",
       "layoutOutside": "La disposition doit rester dans sa zone de culture.",
       "layoutChildArea": "Tracez la disposition en dehors des zones de culture qu’elle contient.",
-      "draftBoundOtherArea": "Ce brouillon appartient à {{bound}}. Enregistrez ou annulez d’abord pour tracer sur {{other}}.",
-      "draftBoundArea": "Ce brouillon appartient à {{bound}}. Enregistrez ou annulez d’abord pour tracer sur une autre zone.",
       "noFit": "Ces espacements ne permettent pas d’ajouter de plants.",
       "cap": "La grille offre {{free}} positions libres. Chaque plan accepte jusqu’à {{cap}} tiges. Choisissez jusqu’à {{max}} plants supplémentaires.",
       "notEnough": "Ces espacements permettent d’ajouter jusqu’à {{max}} plants.",
-      "apply": "Appliquer les positions"
+      "apply": "Appliquer les positions",
+      "drawOverlap": "La disposition chevauche une autre disposition de ce plan et n’a pas été ajoutée.",
+      "drawPartLimit": "Un plan peut avoir au plus {{max}} dispositions.",
+      "drawUnsaved": "La dernière disposition n’est pas encore enregistrée. Réessayez ou abandonnez-la avant de continuer à tracer.",
+      "drawLoadFailed": "Le plan de cette zone n’a pas pu être chargé. Tracez à nouveau."
     },
     "coordinateRanges": "Depuis le coin supérieur gauche de la zone avant rotation. X 0–{{width}} m, Y 0–{{length}} m.",
     "coordinateHelp": "Aide sur les coordonnées",
@@ -640,6 +664,7 @@
     "noCrops": "Ajoutez d’abord une culture.",
     "placementLesson": "Touchez le dessin ou cliquez dessus pour placer une plante.",
     "placementNeedsInputs": "Sélectionnez une culture, un mode de culture et une date de plantation dans la saison.",
+    "chooseCropFirst": "Choisissez d’abord une culture.",
     "positionIndex": "Plant {{index}}",
     "positionInPlan": "Plant {{index}} sur {{total}}",
     "noOpenTasks": "Aucune tâche ouverte pour ce plan de culture.",

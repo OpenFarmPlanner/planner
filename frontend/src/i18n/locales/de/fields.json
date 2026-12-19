@@ -136,6 +136,9 @@
       "undatedCount_other": "{{count}} ohne Termin",
       "complete": "Erledigen",
       "completeNamed": "„{{title}}“ als erledigt markieren",
+      "reopen": "Wieder öffnen",
+      "reopenNamed": "„{{title}}“ wieder öffnen",
+      "reopenAreaUnavailable": "Die Aufgabe kann nicht wieder geöffnet werden, weil die zugeordnete Parzelle am Aufgabentermin nicht verfügbar ist.",
       "allTasks": "Alle Aufgaben"
     },
     "geometry": {
@@ -300,7 +303,8 @@
       "moveHint": "Rechteck ziehen oder hier Pfeiltasten drücken (mit Umschalttaste in 10-cm-Schritten).",
       "unmeasuredParcel": "Trage zuerst Länge und Breite der Parzelle ein, um Beete maßstabsgetreu zu platzieren.",
       "created": "„{{name}}“ angelegt.",
-      "saveError": "Die Fläche konnte nicht gespeichert werden."
+      "saveError": "Die Fläche konnte nicht gespeichert werden.",
+      "nameRequired": "Gib einen Namen ein."
     },
     "draw": {
       "parcel": "Parzelle in „{{parent}}“ aufziehen",
@@ -321,12 +325,15 @@
       "reviewedMissing": "Die gespeicherten Maße sind unvollständig. Prüfe deinen Entwurf vor dem Speichern.",
       "loadFailed": "Die aktuellen Maße konnten nicht geladen werden.",
       "invalid": "Gib eine vollständige Länge und Breite größer als null ein.",
+      "areaRequired": "Gib eine Fläche ein.",
+      "oneSideRequired": "Gib mindestens Länge oder Breite ein.",
       "notSaved": "Die Maße wurden nicht geändert.",
       "saving": "Maße werden gespeichert …",
       "retry": "Erneut versuchen"
     },
     "cropLayout": {
       "automatic": "Automatisch angeordnet",
+      "automaticHint": "Die erste Änderung legt die Position fest.",
       "notArranged": "Nicht automatisch angeordnet",
       "fragmented": "Die Fläche reicht, aber kein durchgehender Streifen ist frei.",
       "missing": "Für eine automatische Anordnung fehlen Fläche, Termine oder Beetmaße.",
@@ -417,6 +424,12 @@
         "overlap": "Die Pflanzmuster eines Plans dürfen sich nicht überschneiden.",
         "resized": "Ändere die Größe jedes Pflanzmusters einzeln.",
         "problem": "{{name}}: {{problem}}"
+      },
+      "drawMore": {
+        "readOnly": "Nur Lesezugriff: Dieser Plan kann nicht geändert werden.",
+        "protected": "Dieser Plan kann in dieser Saison nicht geändert werden.",
+        "recordedWork": "Für diesen Plan sind bereits Arbeiten erfasst.",
+        "partLimit": "Dieser Plan hat bereits die höchste Zahl an Pflanzmustern ({{max}})."
       }
     },
     "optionalPlanning": {
@@ -492,6 +505,11 @@
         "readOnlyBody": "Die Form ist ein Platzhalter und nicht maßstabsgetreu. Länge und Breite kann jemand mit Bearbeitungsrecht für Anbauflächen eintragen.",
         "enterDimensions": "Maße eintragen"
       }
+    },
+    "drawing": {
+      "done": "Fertig",
+      "saved": "Gespeichert",
+      "discard": "Verwerfen"
     }
   },
   "commands": {
@@ -551,6 +569,10 @@
     "parentSummary": "Pflanzen nach Anbaufläche",
     "appendExisting": "Zum bestehenden Anbauplan hinzufügen",
     "appendNew": "Neuen Anbauplan anlegen",
+    "directChoice": {
+      "label": "Zu welchem Anbauplan?",
+      "hint": "Mehrere Anbaupläne passen. Die Pflanze wartet, bis du wählst."
+    },
     "appendPlan": "Anbauplan Nr. {{id}} · {{date}}",
     "appendPreviewFailed": "Passende Anbaupläne konnten nicht geladen werden.",
     "appendChanged": "Die passenden Anbaupläne haben sich geändert. Auswahl neu laden und prüfen.",
@@ -584,15 +606,17 @@
       "spacing": "Gib für Pflanz- und Reihenabstand mindestens 0,01 m mit höchstens zwei Dezimalstellen ein.",
       "margin": "Gib Randabstände ab 0 m mit höchstens zwei Dezimalstellen ein.",
       "count": "Gib eine positive ganze Anzahl ein.",
-      "saveSingles": "Speichere oder entferne zuerst die einzelnen Pflanzen im Entwurf.",
+      "saveSingles": "Warte, bis die gesetzten Pflanzen gespeichert sind, oder verwirf sie zuerst.",
       "layoutOutside": "Das Pflanzmuster muss innerhalb seiner Anbaufläche liegen.",
       "layoutChildArea": "Zeichne das Pflanzmuster außerhalb der untergeordneten Anbauflächen.",
-      "draftBoundOtherArea": "Der Entwurf gehört zu {{bound}}. Speichere oder brich zuerst ab, um auf {{other}} zu zeichnen.",
-      "draftBoundArea": "Der Entwurf gehört zu {{bound}}. Speichere oder brich zuerst ab, um auf einer anderen Fläche zu zeichnen.",
       "noFit": "Mit diesen Abständen ist keine weitere Platzierung möglich.",
       "cap": "Das Raster bietet {{free}} freie Positionen. Pro Plan sind höchstens {{cap}} Stämme möglich. Wähle bis zu {{max}} zusätzliche Pflanzen.",
       "notEnough": "Bei diesen Abständen sind bis zu {{max}} zusätzliche Pflanzen möglich.",
-      "apply": "Positionen übernehmen"
+      "apply": "Positionen übernehmen",
+      "drawOverlap": "Das Pflanzmuster überschneidet ein anderes Pflanzmuster dieses Plans und wurde nicht übernommen.",
+      "drawPartLimit": "Ein Plan kann höchstens {{max}} Pflanzmuster haben.",
+      "drawUnsaved": "Das letzte Pflanzmuster ist noch nicht gespeichert. Versuche es erneut oder verwirf es, bevor du weiterzeichnest.",
+      "drawLoadFailed": "Der Plan dieser Fläche konnte nicht geladen werden. Zeichne erneut."
     },
     "coordinateRanges": "Ab der oberen linken Ecke des ungedrehten Bereichs. X 0–{{width}} m, Y 0–{{length}} m.",
     "coordinateHelp": "Koordinatenhilfe",
@@ -620,6 +644,7 @@
     "noCrops": "Lege zuerst eine Kultur an.",
     "placementLesson": "Tippe oder klicke in die Grafik, um eine Pflanze zu setzen.",
     "placementNeedsInputs": "Wähle eine Kultur, eine Anbauart und einen Pflanztermin innerhalb der Saison.",
+    "chooseCropFirst": "Wähle zuerst eine Kultur.",
     "positionIndex": "Pflanze {{index}}",
     "positionInPlan": "Pflanze {{index}} von {{total}}",
     "noOpenTasks": "Keine offenen Aufgaben für diesen Anbauplan.",

@@ -31,7 +31,10 @@ import {
   getHistoryActorLabel,
   getHistoryEntryTarget,
   getHistoryEntryTitle,
+  getImportUndoTextKeys,
   isBatchGroupEntry,
+  showsCropImportCaption,
+  usesChangeUndoWording,
 } from '../pages/cropsHistoryUtils';
 
 interface ProjectHistoryDialogProps {
@@ -67,7 +70,7 @@ export function ProjectHistoryDialog({
         <PersonOutlineIcon sx={{ fontSize: 14, mt: 0.5, color: 'text.secondary', flexShrink: 0 }} />
         <Typography component="span" variant="caption" sx={{ fontWeight: 600, color: 'text.secondary', minWidth: 0, overflowWrap: 'anywhere' }}>
           {t('commandPalette.historyBy', {
-            actor: getHistoryActorLabel(entry, t('commandPalette.unknownUser')),
+            actor: getHistoryActorLabel(entry, t('commandPalette.unknownUser'), tCrops),
           })}
         </Typography>
       </Box>
@@ -125,7 +128,7 @@ export function ProjectHistoryDialog({
           || (entry.batch_context?.reverted_operation_type === 'individual_placement'
             && Boolean(entry.batch_context?.reverted_batch_id))));
     const menuButton = hideRevert ? null : (
-        <IconButton aria-label={isImport ? tCrops('history.import.actions') : t('globalMenu.moreActions')}
+        <IconButton aria-label={isImport && !usesChangeUndoWording(entry) ? tCrops('history.import.actions') : t('globalMenu.moreActions')}
           sx={{ minWidth: { xs: 48, sm: 40 }, minHeight: { xs: 48, sm: 40 } }}
           onClick={event => setMenu({ element: event.currentTarget, entry })}>
           <MoreVertIcon />
@@ -141,12 +144,16 @@ export function ProjectHistoryDialog({
           <Stack spacing={1}>
             <Stack direction="row" spacing={1} sx={{ alignItems: 'flex-start' }}>
               <Box sx={{ flex: 1, minWidth: 0 }}>
-                <Typography variant="body2" sx={{ fontWeight: 600 }}>{summary}</Typography>
-                <Typography variant="caption" color="text.secondary" component="div">
-                  {tCrops('import.created', { count: Number(entry.batch_context?.created_count ?? 0) })}
-                  {' · '}
-                  {tCrops('import.updated', { count: Number(entry.batch_context?.updated_count ?? 0) })}
+                <Typography variant="body2" sx={{ fontWeight: 600, lineHeight: 1.35, overflowWrap: 'break-word' }}>
+                  {summary}
                 </Typography>
+                {showsCropImportCaption(entry) ? (
+                  <Typography variant="caption" color="text.secondary" component="div" sx={{ overflowWrap: 'break-word' }}>
+                    {tCrops('import.created', { count: Number(entry.batch_context?.created_count ?? 0) })}
+                    {' · '}
+                    {tCrops('import.updated', { count: Number(entry.batch_context?.updated_count ?? 0) })}
+                  </Typography>
+                ) : null}
                 {renderEntryMeta(entry)}
               </Box>
               {menuButton}
@@ -180,7 +187,7 @@ export function ProjectHistoryDialog({
         <Paper variant="outlined" sx={{ width: '100%', p: 1.25, borderRadius: 1.5 }}>
           <Stack spacing={1}>
             <Stack direction="row" spacing={1} sx={{ alignItems: 'flex-start' }}>
-              <Typography variant="body2" sx={{ flex: 1, fontWeight: 600, lineHeight: 1.35 }}>{summary}</Typography>
+              <Typography variant="body2" sx={{ flex: 1, minWidth: 0, fontWeight: 600, lineHeight: 1.35, overflowWrap: 'break-word' }}>{summary}</Typography>
               {menuButton}
             </Stack>
             {renderEntryMeta(entry)}
@@ -298,7 +305,7 @@ export function ProjectHistoryDialog({
         <MenuItem sx={{ whiteSpace: 'normal', maxWidth: 'calc(100vw - 32px)' }} onClick={() => {
           if (menu) onRevertBatch(menu.entry);
           setMenu(null);
-        }}>{tCrops(menu?.entry.batch_operation_type === 'crop_import' ? 'history.import.undo' : 'history.batch.undo')}</MenuItem>
+        }}>{tCrops(menu?.entry.batch_operation_type === 'crop_import' ? getImportUndoTextKeys(menu.entry).action : 'history.batch.undo')}</MenuItem>
       </Menu>
     </Dialog>
   );

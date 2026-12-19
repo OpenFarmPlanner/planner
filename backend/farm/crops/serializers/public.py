@@ -17,6 +17,7 @@ from crops.models import CropSpecies
 from crops.permissions import is_public_library_moderator
 from crops.plant_family_serializers import PlantFamilyField, plant_family_display_name
 from crops.specific_properties import crop_specific_property_errors
+from farm.agent_api.permissions import is_ordinary_api_credential
 from farm.common.serializer_fields import CentimetersField, CropLightField, LocalizedDecimalField
 from farm.companion_notes import (
     localize_companions,
@@ -45,6 +46,7 @@ from farm.services.crop_inheritance import (
     taxonomy_botanical_name_fallback,
 )
 from farm.services.crop_plant_health import canonical_public_plant_health
+from farm.services.planning_type import PERENNIAL, apply_legacy_planning_type
 from farm.services.public_crop_proposals import proposal_base_status
 from farm.services.public_crops import (
     PUBLIC_CROP_EDITABLE_FIELDS,
@@ -55,6 +57,8 @@ from farm.services.public_crops import (
 )
 from farm.services.public_pseudonyms import has_public_name, number_topic_authors
 from farm.sowing_depth import SOWING_DEPTH_FIELDS, complete_single_depth_write, sowing_depth_errors
+
+from .crops import CropSerializer
 
 PUBLIC_CROP_PROPOSABLE_FIELDS = {
     'seed_type',
@@ -88,6 +92,7 @@ PUBLIC_CROP_PROPOSABLE_FIELDS = {
     'light_requirement',
     'water_requirement',
     'life_cycle',
+    'recommended_planning_type',
     'standing_time_years',
     'winter_hardiness',
     'harvest_method',
@@ -328,6 +333,7 @@ class PublicCropSerializer(serializers.ModelSerializer):
             'light_requirement',
             'water_requirement',
             'life_cycle',
+            'recommended_planning_type',
             'standing_time_years',
             'winter_hardiness',
             'harvest_method',
@@ -581,6 +587,19 @@ class PublicCropSerializer(serializers.ModelSerializer):
             obj, species_entry=self._species_entry_from_page(obj),
         )
 
+    def to_representation(self, instance: PublicCrop) -> dict[str, Any]:
+        """Hide the publisher's project and crop IDs from ordinary API credentials (#2693).
+
+        Both IDs point into another account's project and are of no use to an
+        agent, so a token or MCP connection without direct library edit gets
+        ``null``; browser sessions and direct-edit tokens keep them.
+        """
+        data = super().to_representation(instance)
+        if is_ordinary_api_credential(self.context.get('request')):
+            data['source_project_crop'] = None
+            data['source_project'] = None
+        return data
+
 
 class PublicCropUpdateSerializer(serializers.ModelSerializer):
     base_version = serializers.IntegerField(required=False, min_value=1, write_only=True)
@@ -602,6 +621,7 @@ class PublicCropUpdateSerializer(serializers.ModelSerializer):
             'pests_diseases': {'required': False, 'allow_blank': True},
             'water_requirement': {'required': False, 'allow_blank': True},
             'life_cycle': {'required': False, 'allow_blank': True},
+            'recommended_planning_type': {'required': False, 'allow_blank': True},
             'winter_hardiness': {'required': False, 'allow_blank': True},
             'seed_rate_unit': {'required': False, 'allow_null': True, 'allow_blank': True},
             'seeding_requirement_type': {'required': False, 'allow_blank': True},
@@ -658,30 +678,39 @@ class PublicCropUpdateSerializer(serializers.ModelSerializer):
         return attrs
 
     def _validate_standing_time(self, attrs: dict[str, Any], errors: dict) -> None:
-        fields = ('variety', 'life_cycle', 'standing_time_years')
+        """A perennial recommendation needs a productive lifespan, own or inherited (#2395).
+
+        A single-cycle recommendation keeps a stored lifespan; the botanical
+        life cycle no longer decides either.
+        """
+        apply_legacy_planning_type(
+            attrs, getattr(self, 'initial_data', None), target='recommended_planning_type',
+        )
+        fields = ('variety', 'recommended_planning_type', 'standing_time_years')
         if self.instance is not None and not any(
             field in attrs and attrs[field] != getattr(self.instance, field) for field in fields
         ):
             return
-        variety, life_cycle, standing_time = (
+        variety, recommendation, standing_time = (
             attrs.get(field, getattr(self.instance, field, None)) for field in fields
         )
         species = getattr(self.instance, 'crop_species', None)
-        needs_parent_value = not life_cycle or (life_cycle == 'perennial' and not standing_time)
+        needs_parent_value = not recommendation or (
+            recommendation == PERENNIAL and not standing_time
+        )
         general = None
         if variety and species and needs_parent_value:
             general = find_general_public_crop(species)
-        effective_life_cycle = life_cycle or getattr(general, 'life_cycle', '')
-        if effective_life_cycle == 'perennial':
-            effective_standing_time = standing_time or getattr(general, 'standing_time_years', None)
-            if not effective_standing_time:
-                errors['standing_time_years'] = (
-                    'A productive lifespan is required for a perennial crop.'
-                )
-            elif standing_time is None:
-                attrs['standing_time_years'] = effective_standing_time
-        elif standing_time is not None:
-            attrs['standing_time_years'] = None
+        effective = recommendation or getattr(general, 'recommended_planning_type', '')
+        if effective != PERENNIAL:
+            return
+        effective_standing_time = standing_time or getattr(general, 'standing_time_years', None)
+        if not effective_standing_time:
+            errors['standing_time_years'] = (
+                'A productive lifespan is required for a perennial planting recommendation.'
+            )
+        elif standing_time is None:
+            attrs['standing_time_years'] = effective_standing_time
 
 
 class PublicCropTranslationsUpdateSerializer(serializers.Serializer):
@@ -1148,6 +1177,21 @@ class PublicCropChangeProposalBulkApprovalSerializer(serializers.Serializer):
         return value
 
 
+def _stored_name_language(entry: PublicCrop, stored_name: str) -> str:
+    """Language the entry's stored name really is in, or ``''`` if no translation shows it."""
+    if entry.crop_species_id is None or entry.crop_species is None:
+        return entry.original_language_code or ''
+    wanted = stored_name.casefold()
+    matching = [
+        translation.language_code
+        for translation in entry.crop_species.translations.all()
+        if (translation.common_name or '').strip().casefold() == wanted
+    ]
+    if entry.original_language_code in matching:
+        return entry.original_language_code
+    return matching[0] if matching else ''
+
+
 class PublicCropChangeProposalSerializer(serializers.ModelSerializer):
     proposed_by_label = serializers.SerializerMethodField()
     reviewed_by_label = serializers.SerializerMethodField()
@@ -1157,8 +1201,18 @@ class PublicCropChangeProposalSerializer(serializers.ModelSerializer):
     # queryset must `select_related('public_crop')` — see
     # farm/tests/test_api_query_counts.py.
     public_crop_label = serializers.SerializerMethodField()
-    # The crop the entry belongs to, for the queue's crop filter (#2394).
+    # The entry's own stored name, never localized (#2757).
     public_crop_name = serializers.CharField(source='public_crop.name', read_only=True)
+    # The crop species behind the entry, for the queue's crop filter (#2757).
+    public_crop_species_id = serializers.IntegerField(
+        source='public_crop.crop_species_id', read_only=True, allow_null=True,
+    )
+    # Species name in the moderator's language; the stored name without a species.
+    public_crop_species_name = serializers.SerializerMethodField()
+    # The stored name and its language, only when it differs from the species
+    # name shown (#2757); ``''`` language when the name's origin is unknown.
+    public_crop_original_name = serializers.SerializerMethodField()
+    public_crop_original_language_code = serializers.SerializerMethodField()
     # The entry version a moderator reviews, sent back on approval (#2414).
     public_crop_version = serializers.IntegerField(source='public_crop.version', read_only=True)
     base_status = serializers.SerializerMethodField()
@@ -1176,6 +1230,10 @@ class PublicCropChangeProposalSerializer(serializers.ModelSerializer):
             'public_crop',
             'public_crop_label',
             'public_crop_name',
+            'public_crop_species_id',
+            'public_crop_species_name',
+            'public_crop_original_name',
+            'public_crop_original_language_code',
             'public_crop_version',
             'kind',
             'origin_api',
@@ -1204,6 +1262,10 @@ class PublicCropChangeProposalSerializer(serializers.ModelSerializer):
             'public_crop',
             'public_crop_label',
             'public_crop_name',
+            'public_crop_species_id',
+            'public_crop_species_name',
+            'public_crop_original_name',
+            'public_crop_original_language_code',
             'public_crop_version',
             'kind',
             'origin_api',
@@ -1222,8 +1284,43 @@ class PublicCropChangeProposalSerializer(serializers.ModelSerializer):
             'updated_at',
         ]
 
+    def _localized_names(self, obj: PublicCropChangeProposal) -> tuple[str, str, str]:
+        """``(species name, original name, original language)`` in the caller's language.
+
+        Resolved like the crop library (``PublicCrop.display_name``). The
+        original name is ``''`` when it equals the shown name; its language is
+        ``''`` when no species translation attests where the stored name comes
+        from, so a fallback name is never labelled with a language it is not in.
+        """
+        cached = getattr(obj, '_localized_names_cache', None)
+        if cached is not None:
+            return cached
+        entry = obj.public_crop
+        request = self.context.get('request')
+        language = (
+            resolve_request_language(request) if request is not None else DEFAULT_LANGUAGE_CODE
+        )
+        shown = (entry.display_name(language)[0] or entry.name or '').strip() or entry.name
+        original = (entry.name or '').strip()
+        if not original or original.casefold() == shown.casefold():
+            result = (shown, '', '')
+        else:
+            result = (shown, original, _stored_name_language(entry, original))
+        obj._localized_names_cache = result  # type: ignore[attr-defined]
+        return result
+
     def get_public_crop_label(self, obj: PublicCropChangeProposal) -> str:
-        return format_crop_display_name(obj.public_crop.name, obj.public_crop.variety)
+        shown = self._localized_names(obj)[0]
+        return format_crop_display_name(shown, obj.public_crop.variety) or ''
+
+    def get_public_crop_species_name(self, obj: PublicCropChangeProposal) -> str:
+        return self._localized_names(obj)[0]
+
+    def get_public_crop_original_name(self, obj: PublicCropChangeProposal) -> str:
+        return self._localized_names(obj)[1]
+
+    def get_public_crop_original_language_code(self, obj: PublicCropChangeProposal) -> str:
+        return self._localized_names(obj)[2]
 
     def get_restore_version(self, obj: PublicCropChangeProposal) -> int | None:
         return public_crop_proposed_restore_version(obj)
@@ -1283,6 +1380,18 @@ class PublicCropChangeProposalSerializer(serializers.ModelSerializer):
     def get_reviewed_by_label(self, obj: PublicCropChangeProposal) -> str:
         return get_public_user_label(obj.reviewed_by)
 
+    def to_representation(self, instance: PublicCropChangeProposal) -> dict[str, Any]:
+        data = super().to_representation(instance)
+        # Only the moderators' session queue shows whether a question is open
+        # or a reply arrived (#2753); other responses stay unchanged.
+        if self.context.get('include_message_state'):
+            from farm.services.contribution_messages import annotated_summary
+
+            data['message_state'] = annotated_summary(instance).state(instance.status)
+            waiting_since = getattr(instance, 'thread_reply_waiting_since', None)
+            data['reply_waiting_since'] = waiting_since.isoformat() if waiting_since else None
+        return data
+
 
 class PublicCropImportDecisionSerializer(serializers.Serializer):
     public_crop_id = serializers.IntegerField(min_value=1)
@@ -1303,6 +1412,85 @@ class PublicCropImportDecisionSerializer(serializers.Serializer):
         ):
             raise serializers.ValidationError("Field choices require an existing target.")
         return attrs
+
+
+class PublicCropImportRequestSerializer(serializers.Serializer):
+    """Body of ``POST /public-crops/{id}/import/``, for the published reference only.
+
+    The view reads these keys straight from the request body; this class
+    documents them and is never used to validate a request.
+    """
+
+    mode = serializers.ChoiceField(
+        choices=['auto', 'update', 'new'], required=False, default='auto',
+        help_text=(
+            '`auto` creates the crop, or syncs an unmodified linked crop, and answers 409 '
+            'instead of guessing when the project already has a matching crop. `update` '
+            'overwrites the linked crop with the current library version after you reviewed '
+            'the local changes. `new` always creates another crop.'
+        ),
+    )
+    expected_project_id = serializers.IntegerField(
+        required=False, min_value=1,
+        help_text=(
+            'The project you intend to import into (see `GET /api/agent/context/`). A '
+            'different bound project is refused with 409 `public_crop_import_project_changed`.'
+        ),
+    )
+    link_to_library = serializers.BooleanField(
+        required=False, default=True,
+        help_text='Keep the crop linked to the library entry. `false` requires `base_version`.',
+    )
+    base_version = serializers.IntegerField(
+        required=False, min_value=1,
+        help_text='Library entry version you reviewed; a newer entry is refused with 409.',
+    )
+    unpin_fields = serializers.ListField(
+        child=serializers.CharField(), required=False,
+        help_text=(
+            'With `mode=update`: locally pinned fields to release, so they take the library '
+            'value too. Other pins keep the project value. A field that is not pinned is '
+            'refused with 400 `library_unpin_field_not_pinned`.'
+        ),
+    )
+    pin_fields = serializers.ListField(
+        child=serializers.CharField(), required=False,
+        help_text=(
+            'With `mode=update`: fields to keep locally ("Nur lokal") instead of taking the '
+            'library value. Any field the pending update changes (`GET /api/crops/{id}/'
+            'public-update/` -> `changes`) qualifies when the crop may pin it and it holds a '
+            'value (`pinnable`); anything else is refused with 400 '
+            '`library_pin_field_not_in_update` (or `library_pin_field_not_allowed` / '
+            '`library_pin_field_empty`).'
+        ),
+    )
+
+
+class PublicCropImportResultSerializer(serializers.Serializer):
+    """Payload of ``POST /public-crops/{id}/import/``."""
+
+    crop = CropSerializer(read_only=True)
+    operation = serializers.ChoiceField(
+        choices=['created', 'unchanged', 'updated'], read_only=True,
+    )
+
+
+class PublicCropImportCandidateSerializer(serializers.Serializer):
+    """One project crop that an import of the entry would collide with."""
+
+    id = serializers.IntegerField()
+    name = serializers.CharField()
+    variety = serializers.CharField(allow_blank=True)
+    source_public_crop = serializers.IntegerField(
+        allow_null=True, help_text='Library entry the crop is linked to, or null when unlinked.',
+    )
+    species_match = serializers.BooleanField()
+
+
+class PublicCropImportPreviewSerializer(serializers.Serializer):
+    """Payload of ``GET /public-crops/{id}/import-preview/``."""
+
+    candidates = PublicCropImportCandidateSerializer(many=True)
 
 
 class PublicCropImportSelectionSerializer(serializers.Serializer):
@@ -1341,3 +1529,33 @@ class PublicCropBatchImportSerializer(serializers.Serializer):
         if len(seen) > 2000:
             raise serializers.ValidationError('Choose up to 2000 library entries.')
         return groups
+
+
+class CompactPublicCropSerializer(PublicCropSerializer):
+    """Library list record for agents (#2747): what identifies, filters and chooses an entry.
+
+    Leaves out the notes, translations, trade-name maps, provenance and the other
+    long or nested values; the entry detail endpoint returns them.
+    """
+
+    class Meta(PublicCropSerializer.Meta):
+        fields = [
+            'id',
+            'name',
+            'variety',
+            'variety_display',
+            'display_name',
+            'crop_species',
+            'crop_species_scientific_name',
+            'crop_family',
+            'original_language_code',
+            'cultivation_types',
+            'growth_duration_days',
+            'version',
+            'project_import_status',
+        ]
+        read_only_fields = fields
+
+    def to_representation(self, instance: PublicCrop) -> dict[str, Any]:
+        # Skip PublicCropSerializer's source-project keys; the compact record has none.
+        return serializers.ModelSerializer.to_representation(self, instance)

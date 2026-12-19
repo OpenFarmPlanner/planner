@@ -1,6 +1,7 @@
 id = "2380-undo-contribution-rejection"
 category = "improved"
 highlight = false
+audience = "moderators"
 link = "/app/public-library-moderation"
 
 [text.de]

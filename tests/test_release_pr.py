@@ -14,6 +14,12 @@ from unittest.mock import patch
 
 from scripts.ci import dispatch_release_e2e, release_pr as release
 
+REAL_GATE = release.release_note_gate
+
+
+def subprocess_result(code: int, stdout: str, stderr: str):
+    return type('Result', (), {'returncode': code, 'stdout': stdout, 'stderr': stderr})()
+
 
 class ReleaseE2EDispatchTests(unittest.TestCase):
     def test_lightweight_and_annotated_remote_tags(self):
@@ -172,6 +178,7 @@ match = "^main$"
         self.addCleanup(patch.stopall)
         patch.object(release, 'api', side_effect=api).start()
         patch.object(release, 'run', side_effect=run).start()
+        self.gate = patch.object(release, 'release_note_gate').start()
 
     def merge_release(self):
         release.prepare()
@@ -222,6 +229,51 @@ match = "^main$"
             'gh', 'pr', 'merge', '17', '--repo', release.REPO, '--auto', '--squash',
             '--match-head-commit', self.pr['head']['sha'],
         )])
+
+    def test_release_request_runs_the_release_note_gate_before_auto_merge_is_enabled(self):
+        self.gate.side_effect = ValueError('editorial pass missing')
+        with patch.dict(os.environ, {'OFP_RELEASE_MERGE': 'true'}):
+            with self.assertRaisesRegex(ValueError, 'editorial pass missing'):
+                release.prepare()
+        self.gate.assert_called_once_with(self.source)
+        self.assertEqual(self.merge_requests(), [])
+        self.assertIsNone(self.pr)
+
+    def test_pushes_without_a_release_request_are_not_gated(self):
+        self.gate.side_effect = ValueError('must not run')
+        with patch.dict(os.environ, {'OFP_RELEASE_MERGE': 'false'}):
+            release.prepare()
+        self.gate.assert_not_called()
+        self.assertEqual(self.pr['state'], 'open')
+
+    def test_a_regenerated_head_with_armed_auto_merge_is_gated_and_disarmed_on_failure(self):
+        release.prepare()
+        self.pr['auto_merge'] = {'merge_method': 'squash'}
+        release.git('switch', 'main')
+        release.git('commit', '--allow-empty', '-m', 'feat: another actual change')
+        self.source = release.git('rev-parse', 'HEAD')
+        self.gate.side_effect = ValueError('editorial pass missing')
+        with patch.dict(os.environ, {'OFP_RELEASE_MERGE': 'false'}):
+            with self.assertRaises(ValueError):
+                release.prepare()
+        self.gate.assert_called_once_with(self.source)
+        self.assertEqual([call for call in self.merge_requests() if '--disable-auto' in call],
+                         [('gh', 'pr', 'merge', '17', '--repo', release.REPO, '--disable-auto')])
+
+    def test_a_passing_gate_enables_auto_merge(self):
+        with patch.dict(os.environ, {'OFP_RELEASE_MERGE': 'true'}):
+            release.prepare()
+        self.gate.assert_called_once_with(self.source)
+        self.assertEqual(len(self.merge_requests()), 1)
+
+    def test_release_note_gate_reports_the_script_output(self):
+        failure = subprocess_result(1, 'Release-note gate: x\n', 'error: missing summary\n')
+        with patch.object(release.subprocess, 'run', return_value=failure) as run_script, \
+                patch('sys.stdout'), patch('sys.stderr') as stderr:
+            with self.assertRaisesRegex(ValueError, 'editorial release-note pass'):
+                REAL_GATE('abc')
+        self.assertEqual(run_script.call_args.args[0][-3:], ['release-gate', '--revision', 'abc'])
+        self.assertIn('missing summary', ''.join(call.args[0] for call in stderr.write.call_args_list))
 
     def test_advanced_main_regenerates_the_release_branch_and_invalidates_old_head(self):
         release.prepare()
@@ -415,12 +467,46 @@ class HotfixPublicationTests(unittest.TestCase):
                 self.assertIn('Review dependency changes', legacy_contexts)
                 self.assertIn('npm audit (frontend)', legacy_contexts)
                 self.assertIn('pip-audit (backend)', legacy_contexts)
+            self.assertNotIn('postgres-migration-tests', contexts)
             self.assertTrue(all(rule['app_id'] == 15368 for rule in rules))
             self.assertEqual(required.call_args.kwargs['passing_conclusions'], {'success'})
             require_code_review.assert_called_with(self.pr)
             self.pr['head']['sha'] = 'f' * 40
             with self.assertRaisesRegex(ValueError, 'PR head and production base'):
                 self.hotfix.validate(self.plan)
+
+    def test_hotfix_with_the_migration_gate_requires_every_backend_check_to_succeed(self):
+        ci_with_gate = b'jobs:\n  backend-postgres-tests:\n    needs: changes\n  postgres-migration-tests:\n    if: always()\n'
+        with (
+            patch.object(self.hotfix, 'tag_commit', return_value=self.base),
+            patch.object(self.hotfix, 'api', side_effect=self.api),
+            patch.object(self.hotfix, 'git', side_effect=self.git),
+            patch.object(self.hotfix, 'blob', return_value=ci_with_gate),
+            patch.object(self.hotfix, 'versions', return_value='1.2.3'),
+            patch.object(self.hotfix, 'validate_release_workflow', return_value=self.head),
+            patch.object(self.hotfix, 'require_checks') as required,
+            patch.object(self.hotfix, 'require_code_review'),
+        ):
+            self.hotfix.validate(self.plan)
+            contexts = [rule['context'] for rule in required.call_args.args[1]]
+            # The aggregate gate reports skipped for an irrelevant change, so a hotfix also needs the
+            # underlying jobs, which only the success conclusion satisfies.
+            for check in ('postgres-migration-tests', 'backend-postgres-migration-tests (15)',
+                          'backend-postgres-migration-tests (16)', 'backend-postgres-tests (15)',
+                          'backend-postgres-tests (16)', 'backend-compatibility-tests (3.12)',
+                          'backend-compatibility-tests (3.14)', 'backend-tests'):
+                self.assertIn(check, contexts)
+            self.assertEqual(required.call_args.kwargs['passing_conclusions'], {'success'})
+
+    def test_a_skipped_check_is_not_hotfix_evidence(self):
+        check = {'id': 1, 'name': 'backend-postgres-migration-tests (16)', 'status': 'completed',
+                 'conclusion': 'skipped', 'app': {'id': 15368}}
+        rules = [{'context': check['name'], 'app_id': 15368}]
+        pr = {'head': {'sha': self.head}}
+        with patch.object(release, 'run', return_value=json.dumps(check)):
+            release.require_checks(pr, rules)
+            with self.assertRaisesRegex(ValueError, 'has not passed'):
+                release.require_checks(pr, rules, passing_conclusions=frozenset({'success'}))
 
     def test_code_review_requires_exact_successful_claude_job_and_clean_summary(self):
         pull = {'number': 99, 'head': {'sha': self.head}, 'base': {'sha': self.base}}

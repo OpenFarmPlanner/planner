@@ -2,7 +2,7 @@
 
 SQLite ignores `select_for_update()`, so these tests only prove something when
 the suite runs with `TEST_DB_ENGINE=postgres` (the `backend-postgres-tests` CI
-job runs every test marked `postgres`). PostgreSQL rejects `FOR UPDATE` on the
+job runs them on every PR). PostgreSQL rejects `FOR UPDATE` on the
 nullable side of an outer join, which `select_related()` on a nullable foreign
 key produces unless the lock is limited with `of=('self',)`.
 """
@@ -960,3 +960,505 @@ def test_supplierless_undeletes_cannot_create_duplicate_varieties_concurrently()
         statuses = list(executor.map(restore, [crop.pk for crop in targets]))
     assert sorted(statuses) == [200, 409]
     assert Crop.objects.filter(project=project, name='Carrot', variety='Nantes').count() == 1
+
+
+@pytest.mark.django_db(transaction=True)
+def test_concurrent_token_plan_creations_cannot_overfill_one_bed():
+    from concurrent.futures import ThreadPoolExecutor
+    from datetime import date
+    from decimal import Decimal
+    from threading import Barrier
+    from unittest.mock import patch
+    from uuid import uuid4
+
+    from django.db import close_old_connections, connection
+    from rest_framework.test import APIClient
+
+    from farm.models import (
+        Bed,
+        Crop,
+        Field,
+        Location,
+        PlantingPlan,
+        Project,
+        ProjectApiToken,
+        ProjectMembership,
+        Season,
+    )
+    from farm.planning import import_views
+    from farm.tests.api_base import User
+
+    if connection.vendor != 'postgresql':
+        pytest.skip('PostgreSQL row-lock regression')
+    user = User.objects.create_user(username='token-capacity-race-owner')
+    project = Project.objects.create(name='Capacity race', slug='token-capacity-race')
+    ProjectMembership.objects.create(project=project, user=user, role='admin')
+    season = Season.objects.create(
+        project=project, start_date=date(2031, 1, 1), end_date=date(2031, 12, 31),
+    )
+    location = Location.objects.create(project=project, name='Site')
+    field = Field.objects.create(project=project, location=location, name='Parcel A')
+    bed = Bed.objects.create(project=project, field=field, name='Bed 1', area_sqm=Decimal('15'))
+    Crop.objects.create(
+        project=project, name='Kopfsalat', cultivation_types=['direct_sowing'],
+        growth_duration_days=50, harvest_duration_days=14,
+    )
+    raw_keys = [
+        ProjectApiToken.create_token(
+            project=project, user=user, name=f'Race script {n}',
+            scope=ProjectApiToken.SCOPE_WRITE,
+        )[1]
+        for n in range(2)
+    ]
+    barrier = Barrier(2)
+    original_checkpoint = import_views.ensure_project_checkpoint
+
+    def synchronized_checkpoint(*args, **kwargs):
+        barrier.wait(timeout=10)
+        return original_checkpoint(*args, **kwargs)
+
+    def create_once(raw):
+        close_old_connections()
+        try:
+            client = APIClient()
+            response = client.post(
+                '/api/planting-plan-imports/apply/',
+                {
+                    'plans': [{
+                        'bed_id': bed.pk, 'crop': 'Kopfsalat',
+                        'planned_planting_date': '2031-04-01', 'area_usage_sqm': 10,
+                    }],
+                    'request_id': str(uuid4()),
+                },
+                format='json',
+                HTTP_AUTHORIZATION=f'Bearer {raw}',
+                HTTP_X_SEASON_ID=str(season.pk),
+            )
+            return response.status_code, response.data.get('code')
+        finally:
+            close_old_connections()
+
+    with patch.object(
+        import_views, 'ensure_project_checkpoint', side_effect=synchronized_checkpoint,
+    ):
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            futures = [pool.submit(create_once, raw) for raw in raw_keys]
+            outcomes = sorted(future.result(timeout=30) for future in futures)
+    # The loser either fails fast on the project lock (retryable) or, if the
+    # winner committed first, sees the saved plan and its row no longer fits.
+    assert outcomes[0] == (200, None)
+    assert outcomes[1] in {
+        (409, 'layout_allocation_busy'), (409, 'planting_plan_import_empty'),
+    }
+    assert PlantingPlan.objects.filter(project=project, bed=bed).count() == 1
+
+
+@pytest.mark.django_db(transaction=True)
+def test_concurrent_token_plan_updates_cannot_overfill_one_bed():
+    from concurrent.futures import ThreadPoolExecutor
+    from datetime import date
+    from decimal import Decimal
+    from threading import Barrier
+    from unittest.mock import patch
+
+    from django.db import close_old_connections, connection
+    from rest_framework.test import APIClient
+
+    from farm.history import project_restore
+    from farm.models import (
+        Bed,
+        Crop,
+        Field,
+        Location,
+        PlantingPlan,
+        Project,
+        ProjectApiToken,
+        ProjectMembership,
+        Season,
+    )
+    from farm.tests.api_base import User
+
+    if connection.vendor != 'postgresql':
+        pytest.skip('PostgreSQL row-lock regression')
+    user = User.objects.create_user(username='token-update-race-owner')
+    project = Project.objects.create(name='Update race', slug='token-update-race')
+    ProjectMembership.objects.create(project=project, user=user, role='admin')
+    season = Season.objects.create(
+        project=project, start_date=date(2031, 1, 1), end_date=date(2031, 12, 31),
+    )
+    location = Location.objects.create(project=project, name='Site')
+    field = Field.objects.create(project=project, location=location, name='Parcel A')
+    target = Bed.objects.create(project=project, field=field, name='Bed 1', area_sqm=Decimal('15'))
+    elsewhere = [
+        Bed.objects.create(project=project, field=field, name=f'Bed {n}', area_sqm=Decimal('15'))
+        for n in (2, 3)
+    ]
+    lettuce = Crop.objects.create(
+        project=project, name='Kopfsalat', cultivation_types=['direct_sowing'],
+        growth_duration_days=50, harvest_duration_days=14,
+    )
+    plans = [
+        PlantingPlan.objects.create(
+            project=project, season=season, crop=lettuce, bed=bed,
+            planting_date=date(2031, 4, 1), area_usage_sqm=Decimal('10'),
+            cultivation_type='direct_sowing',
+        )
+        for bed in elsewhere
+    ]
+    raw_keys = [
+        ProjectApiToken.create_token(
+            project=project, user=user, name=f'Race script {n}',
+            scope=ProjectApiToken.SCOPE_WRITE,
+        )[1]
+        for n in range(2)
+    ]
+    barrier = Barrier(2)
+    original_checkpoint = project_restore.ensure_project_checkpoint
+
+    def synchronized_checkpoint(*args, **kwargs):
+        barrier.wait(timeout=10)
+        return original_checkpoint(*args, **kwargs)
+
+    def move_once(raw, plan):
+        close_old_connections()
+        try:
+            response = APIClient().patch(
+                f'/api/planting-plans/{plan.pk}/',
+                {'bed': target.pk, 'expected_updated_at': plan.updated_at.isoformat()},
+                format='json',
+                HTTP_AUTHORIZATION=f'Bearer {raw}',
+                HTTP_X_SEASON_ID=str(season.pk),
+            )
+            return response.status_code, response.data.get('code')
+        finally:
+            close_old_connections()
+
+    with patch.object(
+        project_restore, 'ensure_project_checkpoint', side_effect=synchronized_checkpoint,
+    ):
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            futures = [
+                pool.submit(move_once, raw, plan) for raw, plan in zip(raw_keys, plans, strict=True)
+            ]
+            outcomes = sorted(future.result(timeout=30) for future in futures)
+    # The loser either fails fast on the project lock (retryable) or, if the
+    # winner committed first, no longer fits the bed.
+    assert outcomes[0] == (200, None)
+    assert outcomes[1] in {(409, 'layout_allocation_busy'), (409, 'bed_capacity_exceeded')}
+    assert PlantingPlan.objects.filter(project=project, bed=target).count() == 1
+
+
+def _contribution_message_race_fixture(slug: str):
+    """A pending contribution with a moderator question, for the #2753 races."""
+    from django.utils import timezone
+
+    from crops.models import CropSpecies
+    from crops.permissions import grant_public_library_moderator_access
+    from farm.models import (
+        PublicCrop,
+        PublicCropChangeProposal,
+        PublicCropChangeProposalMessage,
+    )
+    from farm.services.public_crop_proposals import edit_proposal_base
+    from farm.tests.api_base import User
+
+    contributor = User.objects.create_user(username=f'{slug}-contributor')
+    moderator = User.objects.create_user(username=f'{slug}-moderator')
+    grant_public_library_moderator_access(moderator)
+    species = CropSpecies.objects.create(name=f'{slug} species', status='published')
+    entry = PublicCrop.objects.create(
+        name=f'{slug} crop', crop_species=species, status='published', created_by=moderator,
+        growth_duration_days=75, version=1, published_at=timezone.now(),
+    )
+    proposal = PublicCropChangeProposal.objects.create(
+        public_crop=entry, proposed_by=contributor, summary='Race',
+        proposed_data={'growth_duration_days': 80},
+        **edit_proposal_base(entry, ['growth_duration_days']),
+    )
+    PublicCropChangeProposalMessage.objects.create(
+        proposal=proposal, author=moderator, body='Which source?',
+        author_role=PublicCropChangeProposalMessage.ROLE_MODERATOR,
+    )
+    return contributor, moderator, proposal
+
+
+def _run_while_contribution_is_locked(proposal_id, change, worker):
+    """Start `worker` while this transaction holds the contribution's row lock
+    and applies `change`; return the worker's result after the commit."""
+    import time
+    from concurrent.futures import ThreadPoolExecutor
+
+    from django.db import transaction
+
+    from farm.models import PublicCropChangeProposal
+
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        with transaction.atomic():
+            locked = (
+                PublicCropChangeProposal.objects.select_for_update(of=('self',))
+                .get(pk=proposal_id)
+            )
+            future = executor.submit(worker)
+            time.sleep(0.5)
+            assert not future.done(), 'the message must wait for the contribution lock'
+            change(locked)
+        return future.result(timeout=15)
+
+
+@pytest.mark.django_db(transaction=True)
+def test_contribution_reply_waits_for_a_concurrent_withdrawal():
+    from django.db import close_old_connections, connection
+    from django.utils import timezone
+
+    from farm.models import PublicCropChangeProposal, PublicCropChangeProposalMessage
+    from farm.services.contribution_messages import (
+        ContributionMessageError,
+        send_contributor_message,
+    )
+
+    if connection.vendor != 'postgresql':
+        pytest.skip('PostgreSQL row-lock regression')
+    contributor, _moderator, proposal = _contribution_message_race_fixture('reply-withdraw')
+
+    def reply():
+        close_old_connections()
+        try:
+            send_contributor_message(proposal_id=proposal.pk, user=contributor, body='Catalogue')
+        except ContributionMessageError as error:
+            return error.code
+        finally:
+            close_old_connections()
+        return 'sent'
+
+    def withdraw(locked):
+        locked.status = PublicCropChangeProposal.STATUS_WITHDRAWN
+        locked.active_dedupe_key = None
+        locked.withdrawn_at = timezone.now()
+        locked.save(update_fields=['status', 'active_dedupe_key', 'withdrawn_at', 'updated_at'])
+
+    assert _run_while_contribution_is_locked(proposal.pk, withdraw, reply) == (
+        'contribution_messages_closed'
+    )
+    assert not PublicCropChangeProposalMessage.objects.filter(
+        proposal=proposal, author_role=PublicCropChangeProposalMessage.ROLE_CONTRIBUTOR,
+    ).exists()
+
+
+@pytest.mark.django_db(transaction=True)
+def test_moderator_question_racing_a_decision_is_sent_as_a_message_after_it():
+    from django.db import close_old_connections, connection
+    from django.utils import timezone
+
+    from farm.models import PublicCropChangeProposal, PublicCropChangeProposalMessage
+    from farm.services.contribution_messages import send_moderator_message
+    from notifications.models import Notification
+
+    if connection.vendor != 'postgresql':
+        pytest.skip('PostgreSQL row-lock regression')
+    contributor, moderator, proposal = _contribution_message_race_fixture('question-decide')
+
+    def ask():
+        close_old_connections()
+        try:
+            return send_moderator_message(
+                proposal_id=proposal.pk, user=moderator, body='One more thing',
+            )['status']
+        finally:
+            close_old_connections()
+
+    def reject(locked):
+        locked.status = PublicCropChangeProposal.STATUS_REJECTED
+        locked.reviewed_by = moderator
+        locked.reviewed_at = timezone.now()
+        locked.active_dedupe_key = None
+        locked.save(update_fields=[
+            'status', 'reviewed_by', 'reviewed_at', 'active_dedupe_key', 'updated_at',
+        ])
+
+    assert _run_while_contribution_is_locked(proposal.pk, reject, ask) == (
+        PublicCropChangeProposal.STATUS_REJECTED
+    )
+    assert PublicCropChangeProposalMessage.objects.filter(proposal=proposal).count() == 2
+    notification = Notification.objects.get(recipient=contributor)
+    assert notification.notification_type == Notification.TYPE_CONTRIBUTION_MESSAGE
+
+
+@pytest.mark.django_db(transaction=True)
+def test_entry_withdrawal_racing_moderator_approval_leads_to_one_consistent_result():
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    from django.db import close_old_connections, connection
+    from django.utils import timezone
+
+    from crops.models import CropSpecies
+    from crops.permissions import grant_public_library_moderator_access
+    from farm.models import PublicCrop, PublicCropChangeProposal
+    from farm.services.public_crop_proposals import (
+        ChangeProposalReviewError,
+        approve_change_proposal,
+        edit_proposal_base,
+    )
+    from farm.services.public_crops import remove_public_crop
+    from farm.tests.api_base import User
+    from notifications.models import Notification
+
+    if connection.vendor != 'postgresql':
+        pytest.skip('PostgreSQL row-lock regression')
+
+    owner = User.objects.create_user(username='withdraw-race-owner')
+    proposer = User.objects.create_user(username='withdraw-race-proposer')
+    moderator = User.objects.create_user(username='withdraw-race-mod')
+    grant_public_library_moderator_access(moderator)
+    species = CropSpecies.objects.create(name='Withdraw race species', status='published')
+    entry = PublicCrop.objects.create(
+        name='Withdraw race crop',
+        crop_species=species,
+        status=PublicCrop.STATUS_PUBLISHED,
+        created_by=owner,
+        growth_duration_days=70,
+        version=1,
+        published_at=timezone.now(),
+    )
+    proposal = PublicCropChangeProposal.objects.create(
+        public_crop=entry,
+        proposed_by=proposer,
+        summary='Concurrent approval race',
+        proposed_data={'growth_duration_days': 85},
+        **edit_proposal_base(entry, ['growth_duration_days']),
+    )
+    expected_updated_at = proposal.updated_at.isoformat()
+    barrier = Barrier(2)
+
+    def withdraw_entry():
+        close_old_connections()
+        try:
+            target = PublicCrop.objects.get(pk=entry.pk)
+            actor = User.objects.get(pk=owner.pk)
+            barrier.wait(timeout=10)
+            remove_public_crop(public_crop=target, user=actor)
+            return 'withdrawn'
+        finally:
+            close_old_connections()
+
+    def approve_proposal():
+        close_old_connections()
+        try:
+            target = PublicCrop.objects.get(pk=entry.pk)
+            actor = User.objects.get(pk=moderator.pk)
+            barrier.wait(timeout=10)
+            try:
+                approve_change_proposal(
+                    public_crop=target,
+                    proposal_id=proposal.pk,
+                    user=actor,
+                    expected_version=1,
+                    expected_proposal_updated_at=expected_updated_at,
+                )
+                return 'approved'
+            except ChangeProposalReviewError as error:
+                return error.code
+        finally:
+            close_old_connections()
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        withdraw_future = executor.submit(withdraw_entry)
+        approve_future = executor.submit(approve_proposal)
+        withdraw_result = withdraw_future.result(timeout=30)
+        approve_result = approve_future.result(timeout=30)
+
+    assert withdraw_result == 'withdrawn'
+    entry.refresh_from_db()
+    proposal.refresh_from_db()
+    assert entry.status == PublicCrop.STATUS_WITHDRAWN
+    notifs = list(Notification.objects.filter(recipient=proposer))
+    assert len(notifs) == 1
+
+    if approve_result == 'approved':
+        assert proposal.status == PublicCropChangeProposal.STATUS_APPROVED
+        assert entry.version == 2
+        assert entry.growth_duration_days == 85
+        assert notifs[0].notification_type == Notification.TYPE_PUBLIC_CROP_CHANGE_PROPOSAL_REVIEWED
+    else:
+        assert approve_result == 'proposal_not_pending'
+        assert proposal.status == PublicCropChangeProposal.STATUS_CLOSED
+        assert entry.version == 1
+        assert entry.growth_duration_days == 70
+        assert notifs[0].notification_type == Notification.TYPE_PUBLIC_CROP_CHANGE_PROPOSAL_CLOSED
+
+
+@pytest.mark.django_db(transaction=True)
+def test_moderator_decision_waits_for_concurrent_entry_withdrawal_and_sees_closed_status():
+    import time
+    from concurrent.futures import ThreadPoolExecutor
+
+    from django.db import close_old_connections, connection, transaction
+    from django.utils import timezone
+
+    from crops.models import CropSpecies
+    from crops.permissions import grant_public_library_moderator_access
+    from farm.models import PublicCrop, PublicCropChangeProposal
+    from farm.services.public_crop_proposals import (
+        ChangeProposalReviewError,
+        edit_proposal_base,
+        reject_change_proposal,
+    )
+    from farm.services.public_crops import remove_public_crop
+    from farm.tests.api_base import User
+    from notifications.models import Notification
+
+    if connection.vendor != 'postgresql':
+        pytest.skip('PostgreSQL row-lock regression')
+
+    owner = User.objects.create_user(username='withdraw-wait-owner')
+    proposer = User.objects.create_user(username='withdraw-wait-proposer')
+    moderator = User.objects.create_user(username='withdraw-wait-mod')
+    grant_public_library_moderator_access(moderator)
+    species = CropSpecies.objects.create(name='Withdraw wait species', status='published')
+    entry = PublicCrop.objects.create(
+        name='Withdraw wait crop',
+        crop_species=species,
+        status=PublicCrop.STATUS_PUBLISHED,
+        created_by=owner,
+        growth_duration_days=70,
+        version=1,
+        published_at=timezone.now(),
+    )
+    proposal = PublicCropChangeProposal.objects.create(
+        public_crop=entry,
+        proposed_by=proposer,
+        summary='Wait for withdrawal',
+        proposed_data={'growth_duration_days': 85},
+        **edit_proposal_base(entry, ['growth_duration_days']),
+    )
+
+    def reject_in_worker():
+        close_old_connections()
+        try:
+            reject_change_proposal(
+                public_crop=PublicCrop.objects.get(pk=entry.pk),
+                proposal_id=proposal.pk,
+                user=User.objects.get(pk=moderator.pk),
+                review_note='Too late',
+            )
+            return 'rejected'
+        except ChangeProposalReviewError as error:
+            return error.code
+        finally:
+            close_old_connections()
+
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        with transaction.atomic():
+            PublicCrop.objects.select_for_update().get(pk=entry.pk)
+            future = executor.submit(reject_in_worker)
+            time.sleep(0.5)
+            assert not future.done(), 'moderator decision must wait for the entry lock'
+            remove_public_crop(public_crop=entry, user=owner)
+        assert future.result(timeout=15) == 'proposal_not_pending'
+
+    proposal.refresh_from_db()
+    assert proposal.status == PublicCropChangeProposal.STATUS_CLOSED
+    notifs = list(Notification.objects.filter(recipient=proposer))
+    assert len(notifs) == 1
+    assert notifs[0].notification_type == Notification.TYPE_PUBLIC_CROP_CHANGE_PROPOSAL_CLOSED
+

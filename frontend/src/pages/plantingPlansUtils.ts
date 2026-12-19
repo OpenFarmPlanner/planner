@@ -1,5 +1,6 @@
 import type { Bed, Crop, CultivationType, Field, PlanCultivationType, PlantingPlan } from '../api/types';
 import type { EditableRow } from '../components/data-grid/types';
+import type { PlanningType } from '../crops/siteHealth';
 import { getEffectiveCropValue } from '../crops/varietyValueSource';
 import { ACTUAL_DATE_FIELDS } from '../planting-plans/plantingPlanActualDates';
 import { formatLocalizedNumber, parseLocalizedNumber } from '../utils/numberLocalization';
@@ -130,7 +131,10 @@ export interface PlantingPlanRow extends PlantingPlan, EditableRow {
   bed_width_bed_id?: number | null;
   note_attachment_count?: number;
   generatedPositions?: import('../api/types').StemCoordinates[];
-  /** A new row's actual field start, entered in Actual or Combined mode and saved as its own activity date (#2371). */
+  /**
+   * An actual field start a row carries until it is saved as its own activity date: entered in
+   * Actual or Combined mode on a new row (#2371), or taken over from a rejected planned date (#2772).
+   */
   actual_field_start_draft?: string | null;
 }
 
@@ -154,12 +158,19 @@ export interface MobileCreateFormState extends SupplementalPlannedDates {
   crop: string;
   bed: string;
   cultivation_type: PlanCultivationType | "";
+  /** Blank follows the crop's default planning type (#2395). */
+  planning_type?: PlanningType | "";
   /** German-formatted date, using explicit propagation timing when available. */
   sowing_date: string;
   planting_date: string;
   area_m2: string;
   plants_count: string;
   notes: string;
+  /**
+   * The planting date field holds the actual date of the field start instead of a
+   * planned one: a planned date the season rejected was taken over as recorded (#2772).
+   */
+  records_actual_start?: boolean;
 }
 
 
@@ -340,6 +351,11 @@ export const resolveBedCellValue = (
   const rowBedId = toNumericValue(row.bed);
   return rowBedId ?? 0;
 };
+
+/** The explicit planning type of a mobile plan form; blank lets the backend apply the crop's default. */
+export const mobilePlanningTypeChange = (
+  form: Pick<MobileCreateFormState, "planning_type">,
+): { planning_type?: PlanningType } => (form.planning_type ? { planning_type: form.planning_type } : {});
 
 export const createEmptyMobileCreateForm = (): MobileCreateFormState => ({
   crop: "",

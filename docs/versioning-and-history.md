@@ -188,6 +188,13 @@ write per-entity revisions, without serializing the whole project again.
   actor/time and expandable affected-record labels. Private before/after images
   and checkpoints are never included in list responses. The list defers revision
   snapshots and loads each batch context once, with a constant query count.
+- A batch written through an API token or MCP connection (planting-plan
+  creates and changes, #2695; a change is a `crop_import` group with
+  `source="planting_plan_update"`) records the connection in its context as `origin`
+  (`{"kind": "api_token" | "mcp_connection", "name": ...}`, the token or MCP
+  client name). The history list returns it as `actor_origin` on the group and
+  its rows, and the app shows "<actor> via <connection>". Manual changes carry
+  no origin and look as before; no model field was added.
 
 Bulk public-library imports use the same history group and selective undo. A
 culture and its selected varieties use a savepoint, so a failed culture rolls
@@ -245,7 +252,11 @@ loss records depend on the layout. It restores only those layout and allocation
 fields. For layouts drawn in Graphic, each checked inverse returns a receipt for
 redo. A new layout's receipt checks the plan and generated tasks before undoing
 creation. Redo restores the plan ID and regenerates its tasks after checking
-geometry and capacity. A conversion receipt restores the previous representation
+geometry and capacity. Rows and areas drawn one after another into a plan
+(#2670) are one batch each, so Undo removes exactly the last one and undoing
+the first removes the created plan; the creation receipt also accepts its undo
+after the later rows were undone, and a restored plan keeps its original
+creation time so those rows can be redone in order. A conversion receipt restores the previous representation
 of the same plan and reuses the converted stem IDs on redo. Unplacing a layout,
 alone or as part of a Graphic selection, also returns a receipt, so Redo removes
 the same placement again (#2303). Members can reverse their own committed
@@ -537,6 +548,11 @@ manual changes in the fixture project.
   backup against their captured domain states.
 
 ## What participates in whole-project restore
+
+Planting-plan snapshots include the plan's `planning_type`; a snapshot from
+before #2395 restores with the crop's current default. Crop snapshots without
+`planning_type` derive it from their `life_cycle` (deprecated legacy mapping,
+see [planning type](data-model.md#planning-type-2395)).
 
 Planting-plan snapshots include custom perennial harvest windows. Restoring a
 version returns those windows to the selected version, including an empty set

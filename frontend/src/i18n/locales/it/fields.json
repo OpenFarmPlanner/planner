@@ -140,6 +140,9 @@
       "undatedCount_other": "{{count}} senza data",
       "complete": "Completa",
       "completeNamed": "Segna «{{title}}» come completata",
+      "reopen": "Riapri",
+      "reopenNamed": "Riapri «{{title}}»",
+      "reopenAreaUnavailable": "Impossibile riaprire questa attività perché l’appezzamento assegnato non è disponibile alla data dell’attività.",
       "allTasks": "Tutte le attività",
       "outstanding_many": "{{count}} attività aperte",
       "undatedCount_many": "{{count}} senza data"
@@ -316,7 +319,8 @@
       "moveHint": "Trascina il rettangolo o premi qui le frecce (con Maiusc a passi di 10 cm).",
       "unmeasuredParcel": "Inserisci prima lunghezza e larghezza dell’appezzamento per posizionare le aiuole in scala.",
       "created": "«{{name}}» creata.",
-      "saveError": "Non è stato possibile salvare la superficie."
+      "saveError": "Non è stato possibile salvare la superficie.",
+      "nameRequired": "Inserisci un nome."
     },
     "draw": {
       "parcel": "Traccia un appezzamento in «{{parent}}»",
@@ -337,12 +341,15 @@
       "reviewedMissing": "Le misure salvate sono incomplete. Controlla la bozza prima di salvarla.",
       "loadFailed": "Impossibile caricare le misure attuali.",
       "invalid": "Inserisci una lunghezza e una larghezza complete e maggiori di zero.",
+      "areaRequired": "Inserisci una superficie.",
+      "oneSideRequired": "Inserisci almeno la lunghezza o la larghezza.",
       "notSaved": "Le misure sono rimaste invariate.",
       "saving": "Salvataggio delle misure…",
       "retry": "Riprova"
     },
     "cropLayout": {
       "automatic": "Disposizione automatica",
+      "automaticHint": "La prima modifica ne fissa la posizione.",
       "notArranged": "Non disposto automaticamente",
       "fragmented": "La superficie basta, ma nessuna striscia continua è libera.",
       "missing": "Per una disposizione automatica mancano superficie, date o misure dell’aiuola.",
@@ -436,6 +443,12 @@
         "overlap": "Le disposizioni di uno stesso piano non devono sovrapporsi.",
         "resized": "Ridimensiona ogni disposizione separatamente.",
         "problem": "{{name}}: {{problem}}"
+      },
+      "drawMore": {
+        "readOnly": "Accesso in sola lettura: questo piano non può essere modificato.",
+        "protected": "Questo piano non può essere modificato in questa stagione.",
+        "recordedWork": "Per questo piano sono già registrati dei lavori.",
+        "partLimit": "Questo piano ha già il numero massimo di disposizioni ({{max}})."
       }
     },
     "optionalPlanning": {
@@ -511,6 +524,11 @@
         "readOnlyBody": "Questa forma è un segnaposto e non è in scala. Chi ha i permessi di modifica per le superfici coltivate può inserire lunghezza e larghezza.",
         "enterDimensions": "Inserisci dimensioni"
       }
+    },
+    "drawing": {
+      "done": "Fine",
+      "saved": "Salvato",
+      "discard": "Scarta"
     }
   },
   "commands": {
@@ -570,6 +588,10 @@
     "parentSummary": "Piante per area di coltivazione",
     "appendExisting": "Aggiungi al piano di coltivazione esistente",
     "appendNew": "Crea un nuovo piano di coltivazione",
+    "directChoice": {
+      "label": "A quale piano di coltivazione?",
+      "hint": "Più piani di coltivazione corrispondono. La pianta attende finché non scegli."
+    },
     "appendPlan": "Piano di coltivazione n. {{id}} · {{date}}",
     "appendPreviewFailed": "Impossibile caricare i piani di coltivazione compatibili.",
     "appendChanged": "I piani di coltivazione compatibili sono cambiati. Ricarica e verifica le opzioni.",
@@ -604,15 +626,17 @@
       "spacing": "Inserisci una distanza di almeno 0,01 m tra le piante e tra le file, con al massimo due decimali.",
       "margin": "Inserisci margini di almeno 0 m, con al massimo due decimali.",
       "count": "Inserisci un numero intero positivo.",
-      "saveSingles": "Salva o rimuovi prima le piante singole nella bozza.",
+      "saveSingles": "Attendi che le piante posizionate siano salvate o scartale prima.",
       "layoutOutside": "La disposizione deve rimanere nella propria area di coltivazione.",
       "layoutChildArea": "Disegna la disposizione fuori dalle aree di coltivazione che contiene.",
-      "draftBoundOtherArea": "Questa bozza appartiene a {{bound}}. Salva o annulla prima per disegnare su {{other}}.",
-      "draftBoundArea": "Questa bozza appartiene a {{bound}}. Salva o annulla prima per disegnare su un’altra area.",
       "noFit": "Queste distanze non lasciano spazio per altre piante.",
       "cap": "La griglia ha {{free}} posizioni libere. Ogni piano ammette fino a {{cap}} fusti. Scegli fino a {{max}} piante aggiuntive.",
       "notEnough": "Con queste distanze entrano fino a {{max}} piante aggiuntive.",
-      "apply": "Applica le posizioni"
+      "apply": "Applica le posizioni",
+      "drawOverlap": "La disposizione si sovrappone a un’altra disposizione di questo piano e non è stata aggiunta.",
+      "drawPartLimit": "Un piano può avere al massimo {{max}} disposizioni.",
+      "drawUnsaved": "L’ultima disposizione non è ancora salvata. Riprova o scartala prima di continuare a disegnare.",
+      "drawLoadFailed": "Non è stato possibile caricare il piano di quest’area. Disegna di nuovo."
     },
     "coordinateRanges": "Dall’angolo in alto a sinistra dell’area non ruotata. X 0–{{width}} m, Y 0–{{length}} m.",
     "coordinateHelp": "Aiuto sulle coordinate",
@@ -640,6 +664,7 @@
     "noCrops": "Aggiungi prima una coltura.",
     "placementLesson": "Tocca o fai clic sul disegno per posizionare una pianta.",
     "placementNeedsInputs": "Seleziona una coltura, un metodo di coltivazione e una data di impianto nella stagione.",
+    "chooseCropFirst": "Scegli prima una coltura.",
     "positionIndex": "Pianta {{index}}",
     "positionInPlan": "Pianta {{index}} di {{total}}",
     "noOpenTasks": "Nessuna attività aperta per questo piano colturale.",

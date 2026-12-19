@@ -24,6 +24,7 @@ export function SpecificPropertiesSection({ profile, values = {}, onChange, t, e
   const definitions = specificPropertyDefinitions(profile);
   const invalid = invalidSpecificPropertyKeys(profile, values);
   if (!Object.keys(definitions).length && !invalid.length) return null;
+  const hasIncompatibleError = invalid.some((key) => Boolean(errors[`specific_properties.${key}`]));
   const change = (key: string, value: SpecificPropertyValue | null) => {
     const next = { ...values };
     if (value === null || value === '') delete next[key];
@@ -35,15 +36,20 @@ export function SpecificPropertiesSection({ profile, values = {}, onChange, t, e
       <Typography variant="h6">{t('specificProperties.title')}</Typography>
       {getFieldPinProps?.('specific_properties')?.button}
     </Box>
-    {invalid.length ? <Alert severity="warning" sx={{
-      flexWrap: 'wrap',
-      '& .MuiAlert-message': { minWidth: 0, flex: '1 1 180px' },
-      '& .MuiAlert-action': { width: { xs: '100%', sm: 'auto' }, maxWidth: '100%', ml: { xs: 0, sm: 'auto' }, justifyContent: 'flex-end' },
-    }} action={
-      <Button color="inherit" onClick={() => onChange(Object.fromEntries(
-        Object.entries(values).filter(([key]) => !invalid.includes(key)),
-      ))}>{t('specificProperties.clearIncompatible')}</Button>
-    }>{t('specificProperties.incompatible')}</Alert> : null}
+    {invalid.length ? <Alert
+      severity="warning"
+      data-entry-invalid={hasIncompatibleError ? 'true' : undefined}
+      sx={{
+        flexWrap: 'wrap',
+        '& .MuiAlert-message': { minWidth: 0, flex: '1 1 180px' },
+        '& .MuiAlert-action': { width: { xs: '100%', sm: 'auto' }, maxWidth: '100%', ml: { xs: 0, sm: 'auto' }, justifyContent: 'flex-end' },
+      }}
+      action={
+        <Button type="button" color="inherit" onClick={() => onChange(Object.fromEntries(
+          Object.entries(values).filter(([key]) => !invalid.includes(key)),
+        ))}>{t('specificProperties.clearIncompatible')}</Button>
+      }
+    >{t('specificProperties.incompatible')}</Alert> : null}
     <Box sx={mergeVarietyFieldSx(formGridSx, undefined, getFieldPinProps?.('specific_properties')?.fieldSx)}>
       {Object.entries(definitions).map(([key, definition]) => {
         const label = t(definition.label_key);

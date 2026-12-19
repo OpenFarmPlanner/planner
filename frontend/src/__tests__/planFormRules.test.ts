@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TFunction } from 'i18next';
-import { areaPlanInput, planFormProblem, plantsPerSqmOf } from '../pages/planFormRules';
+import { areaPlanInput, planFormIssue, planFormProblem, planFormStartDates, plantsPerSqmOf, validatePlanForm } from '../pages/planFormRules';
 import { createEmptyMobileCreateForm, type MobileCreateFormState } from '../pages/plantingPlansUtils';
 
 const t = ((key: string, options?: Record<string, unknown>) => (
@@ -48,3 +48,129 @@ describe('planting-plan form rules shared by the plans page and Graphic (#1637)'
     expect(plantsPerSqmOf(undefined)).toBeNull();
   });
 });
+
+describe('validatePlanForm (#2711)', () => {
+  it('returns all invalid field errors at once for area plans', () => {
+    const result = validatePlanForm(
+      form({
+        crop: '',
+        bed: '',
+        planting_date: '',
+        area_m2: 'abc',
+        plants_count: 'xyz',
+      }),
+      undefined,
+      anySeason,
+      'de-DE',
+      t,
+    );
+    expect(result.recordableStartMessage).toBeNull();
+    expect(result.fieldErrors).toEqual({
+      crop: 'plantingPlans:validation.cropRequired',
+      bed: 'plantingPlans:validation.bedRequired',
+      planting_date: 'plantingPlans:validation.plantingDateRequired',
+      area_m2: 'common:validation.invalidNumberExample',
+      plants_count: 'common:validation.invalidNumberExample',
+    });
+  });
+
+  it('validates explicit propagation sowing date and respects requiresBed / hideAreaAndPlants / plantsFromRows', () => {
+    const result = validatePlanForm(
+      form({
+        bed: '',
+        cultivation_type: 'pre_cultivation',
+        planned_propagation_start_date: '2026-04-01',
+        sowing_date: '',
+        area_m2: 'bad',
+        plants_count: 'bad',
+      }),
+      { id: 1, name: 'Tomate', cultivation_types: ['pre_cultivation'], propagation_duration_days: 20 } as never,
+      anySeason,
+      'de-DE',
+      t,
+      { requiresBed: false, hideAreaAndPlants: true, plantsFromRows: true },
+    );
+    expect(result.fieldErrors).toEqual({
+      sowing_date: 'plantingPlans:validation.sowingDateRequired',
+    });
+  });
+
+  it('validates cultivation_type and exact count or max for individual placements', () => {
+    const invalid = validatePlanForm(
+      form({ cultivation_type: '', plants_count: '2,5' }),
+      undefined,
+      anySeason,
+      'de-DE',
+      t,
+      { individual: true },
+    );
+    expect(invalid.fieldErrors).toEqual({
+      cultivation_type: 'plantingPlans:validation.cultivationTypeRequired',
+      plants_count: 'fields:individualPlants.exactCountRequired',
+    });
+
+    const validMax = validatePlanForm(
+      form({ cultivation_type: 'direct_sowing', plants_count: 'max' }),
+      undefined,
+      anySeason,
+      'de-DE',
+      t,
+      { individual: true },
+    );
+    expect(validMax.fieldErrors).toEqual({});
+
+    const validCount = validatePlanForm(
+      form({ cultivation_type: 'direct_sowing', plants_count: '5' }),
+      undefined,
+      anySeason,
+      'de-DE',
+      t,
+      { individual: true },
+    );
+    expect(validCount.fieldErrors).toEqual({});
+  });
+
+  it('flags recordable planned starts before the season on planting_date and recordableStartMessage', () => {
+    const season = {
+      bounds: { startLabel: '1.1.2027', endLabel: '31.12.2027' },
+      contains: () => false,
+      recordable: { label: '2027', isRecordable: () => true },
+    };
+    const result = validatePlanForm(form({}), undefined, season, 'de-DE', t);
+    expect(result.recordableStartMessage).toBe('plantingPlans:validation.plannedStartBeforeSeason.sowing {"season":"2027"}');
+    expect(result.fieldErrors).toEqual({
+      planting_date: 'plantingPlans:validation.plannedStartBeforeSeason.sowing {"season":"2027"}',
+    });
+  });
+});
+
+describe('a planted date before the season (#2772)', () => {
+  const closed = { startLabel: '1.1.2027', endLabel: '31.12.2027' };
+  const season = (isRecordable: boolean) => ({
+    bounds: closed, contains: () => false, recordable: { label: '2027', isRecordable: () => isRecordable },
+  });
+
+  it('offers a start that already happened as the recorded one', () => {
+    expect(planFormIssue(form({}), undefined, season(true), 'de-DE', t)).toEqual({
+      message: 'plantingPlans:validation.plannedStartBeforeSeason.sowing {"season":"2027"}', recordableStart: true,
+    });
+  });
+
+  it('keeps the plain season error for a date that cannot be recorded', () => {
+    const issue = planFormIssue(form({}), undefined, season(false), 'de-DE', t);
+    expect(issue?.recordableStart).toBe(false);
+    expect(issue?.message).toMatch(/^plantingPlans:validation.plantingDateOutsideSeason/);
+  });
+
+  it('skips the season check once the date is taken over as the recorded start', () => {
+    expect(planFormIssue(form({ records_actual_start: true }), undefined, season(true), 'de-DE', t)).toBeNull();
+  });
+
+  it('sends a taken-over date as the actual start and no planned date', () => {
+    expect(planFormStartDates(form({}), undefined)).toEqual({ planting_date: '2026-05-15' });
+    expect(planFormStartDates(form({ records_actual_start: true }), undefined))
+      .toEqual({ planting_date: null, actual_sowing_date: '2026-05-15' });
+  });
+});
+
+

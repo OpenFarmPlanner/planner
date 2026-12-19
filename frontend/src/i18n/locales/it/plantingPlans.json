@@ -16,7 +16,12 @@
     "plantsCount": "Piante (≈)",
     "bedMetres": "Metri di aiuola",
     "notes": "Note",
-    "cultivationType": "Tipo di coltivazione"
+    "cultivationType": "Tipo di coltivazione",
+    "planningType": "Tipo di pianificazione"
+  },
+  "planningTypes": {
+    "single_cycle": "Coltura a ciclo unico",
+    "perennial": "Coltura permanente"
   },
   "labels": {
     "coupled": "collegati"
@@ -72,6 +77,7 @@
     "bedMetres": "Superficie ÷ larghezza dell’aiuola: lunghezza di un’aiuola usata per intero con questa superficie. Non è la lunghezza occupata di un’aiuola usata in parte né la lunghezza totale delle file. Un valore inserito modifica la superficie.",
     "calculatedHarvestStartDate": "Calcolato automaticamente dalla data di trapianto e dalla durata della coltura. Per le colture perenni con un periodo annuale di raccolta si mostrano le date della stagione selezionata.",
     "calculatedHarvestEndDate": "Calcolato automaticamente dall'inizio della raccolta e dalla durata della raccolta della coltura. Per le colture perenni con un periodo annuale di raccolta si mostrano le date della stagione selezionata.",
+    "noPlannedPlantingDate": "Nessuna data di trapianto pianificata, quindi nessuna data di raccolta pianificata.",
     "missingGrowthDuration": "Impossibile calcolare: per questa coltura non è impostata una durata della coltura.",
     "missingHarvestDuration": "Impossibile calcolare: per questa coltura non è impostata una durata della raccolta.",
     "missingGrowthAndHarvestDuration": "Impossibile calcolare: per questa coltura non sono impostate né la durata della coltura né la durata della raccolta.",
@@ -95,10 +101,15 @@
   },
   "validation": {
     "plantingDateRequired": "La data di trapianto è obbligatoria",
+    "sowingDateRequired": "Inserisci una data di semina valida.",
     "cropRequired": "La coltura è obbligatoria",
     "bedRequired": "L'aiuola è obbligatoria",
     "cultivationTypeRequired": "Il tipo di coltivazione è obbligatorio",
     "plantingDateOutsideSeason": "La data di trapianto deve rientrare nella stagione ({{start}} – {{end}}).",
+    "plannedStartBeforeSeason": {
+      "sowing": "La data di semina prevista è precedente alla stagione {{season}}. La coltura è già nell'aiuola? Allora inseriscila come data effettiva.",
+      "transplanting": "La data di trapianto prevista è precedente alla stagione {{season}}. La coltura è già nell'aiuola? Allora inseriscila come data effettiva."
+    },
     "requiredFields": "Compila i seguenti campi obbligatori: {{fields}}",
     "cropOrBedRequired": "La coltura o l'aiuola è obbligatoria",
     "areaExceedsRemaining": "La superficie indicata supera quella rimanente disponibile in questa aiuola.",
@@ -109,9 +120,11 @@
     "availableArea": "Superficie rimanente disponibile",
     "noAvailableArea": "Non c'è più superficie libera per questa aiuola nel periodo selezionato.",
     "perennialPlantingDateRequired": "Una coltura perenne ha bisogno di una data di trapianto.",
+    "planningTypeOriginSeasonRequired": "Modifica il tipo di pianificazione nella stagione in cui è stata creata la serie.",
+    "planningTypeChangeRecordedHarvest": "I raccolti registrati appartengono al tipo di pianificazione attuale. Rimuovili prima di modificarlo.",
     "clearingDateRequired": "Una coltura perenne ha bisogno di una data di fine coltivazione.",
     "clearingDateOutOfRange": "Inserisci una data di fine coltivazione precedente.",
-    "productiveLifespanMissing": "Inserisci prima la durata produttiva di questa coltura perenne.",
+    "productiveLifespanMissing": "Inserisci prima la durata produttiva della coltura o una data di fine coltivazione.",
     "harvestNeedsCropAndPlanting": "Scegli prima una coltura e una data di trapianto.",
     "perennialHarvestSeasonal": "Le date di raccolta delle colture perenni si fissano per stagione.",
     "activeSeasonRequired": "Crea prima una stagione.",
@@ -586,6 +599,9 @@
     "saveError": "Impossibile salvare le date effettive.",
     "unsaved": "Uscendo perderai le modifiche alle date non salvate.",
     "missing": "Nessuna data",
+    "onlyActualHint": "Registrata come data effettiva. Visibile nelle viste «{{actual}}» e «{{combined}}».",
+    "recordedActualOnly": "Data effettiva registrata",
+    "recordPlannedStart": "Usa come data effettiva",
     "same": "Nella data prevista",
     "early_one": "{{count}} giorno in anticipo",
     "early_other": "{{count}} giorni in anticipo",
@@ -597,6 +613,12 @@
       "planned": "Previsto",
       "actual": "Effettivo",
       "expected": "Stimato"
+    },
+    "expectedHarvest": {
+      "fromTransplanting": "Stimata per il {{date}}, calcolata dalla data effettiva di trapianto ({{basisDate}}).",
+      "fromSowing": "Stimata per il {{date}}, calcolata dalla data effettiva di semina ({{basisDate}}).",
+      "fromHarvestStart": "Stimata per il {{date}}, calcolata dall’inizio effettivo della raccolta ({{basisDate}}).",
+      "withoutBasis": "Stimata per il {{date}}."
     },
     "activities": {
       "propagation": "Avvio in vivaio",
@@ -634,6 +656,8 @@
     "reset": "Ripristina il periodo calcolato",
     "empty": "Per questa serie non è ancora disponibile un periodo di raccolta calcolato.",
     "conflict": "Le date salvate non rientrano più in questo periodo. La previsione usa le date calcolate, se disponibili.",
+    "startRequired": "Inserisci una data di inizio raccolta.",
+    "endRequired": "Inserisci una data di fine raccolta.",
     "invalidOrder": "La fine della raccolta deve coincidere con l’inizio o essere successiva.",
     "invalidWindow": "Scegli date nel periodo ammesso per quest’anno, senza sovrapposizioni con altri periodi di raccolta.",
     "saveFailed": "Impossibile salvare il periodo di raccolta.",
@@ -661,7 +685,11 @@
     "years_other": "{{count, number}} anni",
     "years_many": "{{count, number}} anni",
     "insufficientArea": "Nell’aiuola non c’è abbastanza superficie libera fino a questa data.",
-    "unsaved": "La modifica della data di fine coltivazione non è stata salvata."
+    "unsaved": "La modifica della data di fine coltivazione non è stata salvata.",
+    "standingTimeExpired": "La durata produttiva abituale è terminata il {{date}}, prima di questa stagione. Se la coltura è ancora in campo, inserisci la data di fine coltivazione prevista.",
+    "clearingDateBeforeSeason": "La data di fine coltivazione manca o precede questa stagione. Se la coltura è ancora in campo, inserisci la data di fine coltivazione prevista.",
+    "standingTimeExpiredHint": "Durata produttiva terminata il {{date}}. Se la coltura è ancora in campo, inserisci la data di fine coltivazione in Dettagli della serie.",
+    "clearingDateBeforeSeasonHint": "Data di fine coltivazione mancante o precedente a questa stagione. Se la coltura è ancora in campo, inseriscila in Dettagli della serie."
   },
   "seasonStatus": {
     "column": "Stato nella stagione",
@@ -764,6 +792,7 @@
   "seasonChoice": {
     "title": "Scegli la stagione",
     "message": "La data effettiva cade nella stagione {{season}}. Dove vuoi salvare la serie?",
+    "beforeFirstMessage": "La data effettiva precede la prima stagione. Le colture esistenti appartengono alla prima stagione, {{season}}. Dove vuoi salvare la serie?",
     "keepIn": "Mantieni in {{season}}",
     "keep": "Mantieni nella stagione attuale",
     "saveIn": "Salva in {{season}}",
@@ -794,14 +823,19 @@
     "seasonExists": "Esistente",
     "seasonNew": "Verrà creata",
     "seasonRowCounts": "{{create}} nuovi · {{duplicate}} duplicati · {{error}} errori",
+    "seasonRowCountsWithHistory": "{{create}} nuovi, di cui {{history}} <history>storico</history> · {{duplicate}} duplicati · {{error}} errori",
+    "seasonRowHistoryTooltip": "Senza attività aperte né fabbisogno di sementi o piantine.",
     "missingSeasonsTitle_one": "{{count}} stagione non esiste ancora",
     "missingSeasonsTitle_many": "{{count}} stagioni non esistono ancora",
     "missingSeasonsTitle_other": "{{count}} stagioni non esistono ancora",
     "missingSeasonsList": "Le seguenti stagioni verranno create secondo lo schema stagionale del progetto: {{seasons}}",
     "confirmCreateSeasons": "Crea le stagioni mancanti durante l’importazione",
-    "historyNotice_one": "{{count}} riga si riferisce al passato o contiene solo date effettive e verrà importata come storico (senza attività aperte né fabbisogno di sementi o piantine).",
-    "historyNotice_many": "{{count}} righe si riferiscono al passato o contengono solo date effettive e verranno importate come storico (senza attività aperte né fabbisogno di sementi o piantine).",
-    "historyNotice_other": "{{count}} righe si riferiscono al passato o contengono solo date effettive e verranno importate come storico (senza attività aperte né fabbisogno di sementi o piantine).",
+    "firstSeasonNotice_one": "{{count}} riga con data effettiva precedente alla prima stagione viene assegnata alla prima stagione, {{season}}; la data effettiva resta invariata.",
+    "firstSeasonNotice_many": "{{count}} righe con date effettive precedenti alla prima stagione vengono assegnate alla prima stagione, {{season}}; le date effettive restano invariate.",
+    "firstSeasonNotice_other": "{{count}} righe con date effettive precedenti alla prima stagione vengono assegnate alla prima stagione, {{season}}; le date effettive restano invariate.",
+    "standingTimeExpiredNotice_one": "{{count}} coltura perenne ha superato la durata produttiva abituale: se è ancora in campo, inserisci la data di fine coltivazione dopo l’importazione.",
+    "standingTimeExpiredNotice_many": "{{count}} colture perenni hanno superato la durata produttiva abituale: se sono ancora in campo, inserisci la data di fine coltivazione dopo l’importazione.",
+    "standingTimeExpiredNotice_other": "{{count}} colture perenni hanno superato la durata produttiva abituale: se sono ancora in campo, inserisci la data di fine coltivazione dopo l’importazione.",
     "partialImportNotice": "{{valid}} righe valide possono essere importate; {{errors}} righe con errori verranno saltate.",
     "noValidRowsNotice": "Nessuna riga valida pronta per l’importazione.",
     "showErrors_one": "Mostra {{count}} errore",
@@ -824,9 +858,6 @@
       "create_one": "{{count}} pronto da importare",
       "create_many": "{{count}} pronti da importare",
       "create_other": "{{count}} pronti da importare",
-      "history_one": "{{count}} storico",
-      "history_many": "{{count}} storico",
-      "history_other": "{{count}} storico",
       "duplicate_one": "{{count}} duplicato saltato",
       "duplicate_many": "{{count}} duplicati saltati",
       "duplicate_other": "{{count}} duplicati saltati",
@@ -910,6 +941,7 @@
       "area_too_large": "La superficie è troppo grande.",
       "invalid_bed_share": "La quota aiuola deve essere compresa tra 0 e 1 (o 0% e 100%).",
       "invalid_cultivation_type": "Tipo di coltivazione sconosciuto «{{value}}».",
+      "invalid_planning_type": "Tipo di pianificazione sconosciuto «{{value}}».",
       "disallowed_cultivation_type": "Questo tipo di coltivazione non è attivo per la coltura.",
       "season_required": "Nessuna stagione indicata e nessuna stagione attiva.",
       "invalid_season": "Impossibile riconoscere la stagione «{{value}}».",
@@ -932,6 +964,8 @@
       "rotation_conflict": "Rotazione: {{family}} non prima del {{earliest_year}}.",
       "rotation_hint": "Rotazione: coltura esigente dopo coltura esigente.",
       "bed_capacity_exceeded": "Superficie dell’aiuola superata ({{requested_area}} m² richiesti, {{used_area}} / {{bed_area}} m² occupati).",
+      "assigned_first_season": "La data effettiva {{date}} precede la prima stagione; assegnata alla prima stagione, {{season}}.",
+      "standing_time_expired": "Durata produttiva abituale terminata il {{date}}; se la coltura è ancora in campo, inserisci la data di fine coltivazione dopo l’importazione.",
       "fallback": "Valore non valido."
     }
   }

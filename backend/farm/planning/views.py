@@ -5,6 +5,7 @@ from copy import copy
 from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from typing import Any
+from uuid import uuid4
 
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
@@ -27,7 +28,13 @@ from django.http import Http404, QueryDict
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.utils.dateparse import parse_date
-from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import (
+    OpenApiParameter,
+    OpenApiResponse,
+    extend_schema,
+    extend_schema_view,
+)
 from rest_framework import generics, serializers, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import APIException
@@ -36,11 +43,21 @@ from rest_framework.response import Response
 
 from config.languages import resolve_request_language
 from config.responses import api_error_response
+from farm.agent_api.permissions import get_request_api_token
 from farm.agent_api.schema import SEASON_HEADER_PARAMETER
+from farm.agent_api.schema_serializers import (
+    ApiErrorSerializer,
+    BedSuggestionsSerializer,
+    RotationCheckSerializer,
+    TimingWindowCheckSerializer,
+)
+from farm.common.compact import COMPACT_PARAMETER, is_compact_list_request
 from farm.common.mixins import ProjectRevisionMixin, ProjectScopedMixin
 from farm.common.validation_codes import SaveValidationMixin
 from farm.history import _current_actor_label, _serialize_instance
+from farm.history.actors import request_history_origin
 from farm.history.graphic_conflicts import GraphicConflict
+from farm.history.import_operations import execute_import_request
 from farm.models import (
     Bed,
     Crop,
@@ -52,6 +69,16 @@ from farm.models import (
     Project,
     Season,
     Task,
+)
+from farm.planning.credential_updates import (
+    ALLOCATION_FIELDS,
+    PLANTING_PLAN_UPDATE_SOURCE,
+    PlantingPlanCredentialUpdateSerializer,
+    capacity_conflict_response,
+    ensure_saved_plan_fits,
+    plan_refusal_response,
+    refused_fields_response,
+    stale_plan_response,
 )
 from farm.planning.crop_layout_consequences import assess_crop_layout, read_layout_confirmation
 from farm.planning.crop_layout_conversion import (
@@ -107,7 +134,9 @@ from farm.services.actual_harvest import (
     update_harvest_actuals,
 )
 from farm.services.bed_capacity import (
+    CropLayoutAllocationBusy,
     HarvestOverlapIndex,
+    PlannedBedCapacityConflict,
     SuccessionRule,
     calculate_bed_capacity,
     lock_crop_layout_project,
@@ -117,15 +146,16 @@ from farm.services.bed_capacity import (
 from farm.services.crop_companions import CompanionService
 from farm.services.crop_display import format_crop_label
 from farm.services.crop_inheritance import (
+    GeneralCropIdentityConflict,
     GeneralCropIndex,
     build_general_crop_index,
     lock_crop_project,
-    resolve_crop_field,
 )
 from farm.services.crop_rotation import RotationService, suggest_beds
 from farm.services.germination_check import check_germination
 from farm.services.growing_area_geometry import geometry_view_date
 from farm.services.operational_dates import recorded_field_start
+from farm.services.planning_type import PERENNIAL, PLANNING_TYPES, resolve_crop_planning_type
 from farm.services.seasonal_harvest import (
     carried_into_season,
     harvest_occurrence_page,
@@ -155,6 +185,8 @@ from farm.services.yield_comparison import (
 
 from .season_context import resolve_record_season
 from .serializers import (
+    CompactPlantingPlanSerializer,
+    CompactTaskSerializer,
     CropLayoutAllocationSerializer,
     CropLayoutPlacementSerializer,
     GrowingAreaPlanHierarchySerializer,
@@ -204,6 +236,9 @@ def _parse_remaining_area_params(query_params) -> tuple[dict | None, str | None]
     clearing_date, error = _parse_clearing_date(query_params)
     if error:
         return None, error
+    planning_type, error = _parse_planning_type(query_params)
+    if error:
+        return None, error
 
     harvest_start_param = query_params.get('harvest_start_date')
     harvest_start_date = parse_date(harvest_start_param) if harvest_start_param else None
@@ -225,6 +260,7 @@ def _parse_remaining_area_params(query_params) -> tuple[dict | None, str | None]
         'start_date': start_date,
         'end_date': end_date,
         'clearing_date': clearing_date,
+        'planning_type': planning_type,
         'harvest_start_date': harvest_start_date,
         'exclude_plan_id': exclude_plan_id,
         'crop_id': crop_id,
@@ -242,6 +278,16 @@ def _parse_optional_decimal(value: str | None, name: str) -> tuple[Decimal | Non
     if not parsed.is_finite() or parsed < 0:
         return None, f'{name} must be a non-negative number.'
     return parsed, None
+
+
+def _parse_planning_type(query_params) -> tuple[str | None, str | None]:
+    """The optional ``planning_type`` of the plan being edited (#2395)."""
+    value = query_params.get('planning_type')
+    if not value:
+        return None, None
+    if value not in PLANNING_TYPES:
+        return None, f"planning_type must be one of: {', '.join(PLANNING_TYPES)}."
+    return value, None
 
 
 def _parse_clearing_date(query_params) -> tuple[date | None, str | None]:
@@ -262,15 +308,20 @@ def _capacity_interval(
     existing_plan: PlantingPlan | None,
     end_date: date | None,
     clearing_date: date | None,
+    planning_type: str | None = None,
 ) -> tuple[date | None, date | None, bool]:
-    """Return the occupancy end, any soft-phase harvest start, and perennial status."""
-    saved_clearing_date = (
-        existing_plan.clearing_date
-        if existing_plan is not None and draft.crop_id == existing_plan.crop_id else None
-    )
-    perennial = saved_clearing_date is not None or (
-        resolve_crop_field(draft.crop, 'life_cycle', crop_index) == 'perennial'
-    )
+    """Return the occupancy end, any soft-phase harvest start, and perennial status.
+
+    The requested ``planning_type`` wins; otherwise the saved plan's stored type
+    (same crop) or the crop's default (#2395). A saved removal date bounds the
+    occupancy for every type, as before #2395.
+    """
+    same_crop = existing_plan is not None and draft.crop_id == existing_plan.crop_id
+    saved_clearing_date = existing_plan.clearing_date if same_crop else None
+    if planning_type is None:
+        stored = existing_plan.planning_type if same_crop else None
+        planning_type = stored or resolve_crop_planning_type(draft.crop, crop_index)
+    perennial = saved_clearing_date is not None or planning_type == PERENNIAL
     if perennial:
         removal = clearing_date or saved_clearing_date or draft.suggested_clearing_date(crop_index)
         if removal is not None:
@@ -355,6 +406,9 @@ def _parse_rotation_params(query_params) -> tuple[dict | None, str | None]:
     clearing_date, error = _parse_clearing_date(query_params)
     if error:
         return None, error
+    planning_type, error = _parse_planning_type(query_params)
+    if error:
+        return None, error
     bed_id, error = _parse_optional_int(query_params.get('bed_id'), 'bed_id')
     if error:
         return None, error
@@ -366,6 +420,7 @@ def _parse_rotation_params(query_params) -> tuple[dict | None, str | None]:
         'planting_date': planting_date,
         'end_date': end_date,
         'clearing_date': clearing_date,
+        'planning_type': planning_type,
         'bed_id': bed_id,
         'exclude_plan_id': exclude_plan_id,
     }, None
@@ -490,6 +545,43 @@ class YieldComparisonView(generics.GenericAPIView):
         ))
 
 
+_ROTATION_CHECK_PARAMETERS = [
+    OpenApiParameter('crop_id', int, required=True, description='Crop of the plan.'),
+    OpenApiParameter(
+        'planting_date', OpenApiTypes.DATE, required=True,
+        description='Planned planting date in the bed.',
+    ),
+    OpenApiParameter(
+        'end_date', OpenApiTypes.DATE,
+        description=(
+            "Harvest end; estimated from the crop's growth and harvest duration when omitted."
+        ),
+    ),
+    OpenApiParameter(
+        'clearing_date', OpenApiTypes.DATE, description='Removal date of a perennial planting.',
+    ),
+    OpenApiParameter(
+        'planning_type', str, enum=list(PLANNING_TYPES),
+        description=(
+            "Planning type of the plan being edited; defaults to the saved plan's type, "
+            "else the crop's default planning type."
+        ),
+    ),
+    OpenApiParameter(
+        'area_sqm', OpenApiTypes.DECIMAL, description='Area of the plan in m².',
+    ),
+    OpenApiParameter(
+        'cultivation_type', str,
+        enum=['direct_sowing', 'pre_cultivation', 'purchased_transplant'],
+        description='Defaults to how the crop is usually grown.',
+    ),
+    OpenApiParameter(
+        'exclude_plan_id', int,
+        description='A saved plan of the project that does not count against itself.',
+    ),
+]
+
+
 @extend_schema_view(
     list=extend_schema(parameters=[
         SEASON_HEADER_PARAMETER,
@@ -506,11 +598,110 @@ class YieldComparisonView(generics.GenericAPIView):
             'growing_area_hierarchy', bool,
             description='Summarize crop plans assigned to an area in the selected season.',
         ),
+        COMPACT_PARAMETER,
     ]),
     retrieve=extend_schema(parameters=[SEASON_HEADER_PARAMETER, OpenApiParameter(
         'across_seasons', bool,
         description='Read a plan in any non-deleted season of the active project.',
     )]),
+    bed_suggestions=extend_schema(
+        description=(
+            'Every bed of the project for a crop and period, ranked by crop rotation fit, with '
+            'its free area in the period. With area_sqm, beds that cannot hold the plan are '
+            'flagged has_enough_area: false and listed last.'
+        ),
+        parameters=_ROTATION_CHECK_PARAMETERS,
+        responses={
+            200: BedSuggestionsSerializer, 400: ApiErrorSerializer, 404: ApiErrorSerializer,
+        },
+    ),
+    rotation_check=extend_schema(
+        description=(
+            'Crop rotation, companion planting and site findings for a crop on a bed in a '
+            'period, as the planting-plan dialog shows them. Findings never block saving.'
+        ),
+        parameters=[
+            OpenApiParameter('bed_id', int, required=True, description='Bed to check.'),
+            *_ROTATION_CHECK_PARAMETERS,
+        ],
+        responses={
+            200: RotationCheckSerializer, 400: ApiErrorSerializer, 404: ApiErrorSerializer,
+        },
+    ),
+    timing_window_check=extend_schema(
+        description=(
+            "Whether a planting date fits the crop's timing windows (sowing, planting), and "
+            'germination hints. Findings never block saving.'
+        ),
+        parameters=[
+            OpenApiParameter('crop_id', int, required=True, description='Crop of the plan.'),
+            OpenApiParameter(
+                'planting_date', OpenApiTypes.DATE, required=True,
+                description='Planned planting date in the bed.',
+            ),
+            OpenApiParameter(
+                'cultivation_type', str,
+                enum=['direct_sowing', 'pre_cultivation', 'purchased_transplant'],
+                description='Defaults to how the crop is usually grown.',
+            ),
+            OpenApiParameter(
+                'bed_id', int,
+                description=(
+                    "Bed of the plan; its parcel's growing environment selects the windows."
+                ),
+            ),
+            OpenApiParameter(
+                'parcel_id', int, description='Parcel of the plan when it has no bed.',
+            ),
+            OpenApiParameter(
+                'planned_sowing_date', OpenApiTypes.DATE,
+                description='Planned sowing date of own propagation.',
+            ),
+            OpenApiParameter(
+                'planned_propagation_start_date', OpenApiTypes.DATE,
+                description='Planned start of own propagation.',
+            ),
+        ],
+        responses={
+            200: TimingWindowCheckSerializer, 400: ApiErrorSerializer, 404: ApiErrorSerializer,
+        },
+    ),
+    partial_update=extend_schema(
+        description=(
+            'Change a planned planting plan: bed, planting date, planned harvest dates, '
+            'cultivation type, area and notes. Send expected_updated_at (the plan\'s updated_at '
+            'as last read); any other field is refused, not ignored. The bed\'s free area is '
+            'always checked; crop rotation, companion and timing-window findings are returned '
+            'with the plan and never block. Plans with recorded work, individual plants or a '
+            'drawn layout are changed in the app. The change is one entry in the project '
+            'history that can be undone in the app.'
+        ),
+        parameters=[SEASON_HEADER_PARAMETER],
+        request=PlantingPlanCredentialUpdateSerializer,
+        responses={
+            200: PlantingPlanSerializer,
+            400: OpenApiResponse(
+                ApiErrorSerializer,
+                description=(
+                    '`field_not_allowed`, `actual_dates_not_allowed`, '
+                    '`rotation_conflict_accepted_not_allowed` (with `fields`), or a field '
+                    'validation error such as a bed of another project.'
+                ),
+            ),
+            404: ApiErrorSerializer,
+            409: OpenApiResponse(
+                ApiErrorSerializer,
+                description=(
+                    '`planting_plan_changed`: the plan changed since it was read; nothing was '
+                    'saved and `current` holds its state. `bed_capacity_exceeded` (with '
+                    '`capacity`): the plan does not fit the bed. '
+                    '`planting_plan_changed_in_app_only` (with `reason`) and '
+                    '`area_follows_rows`: change it in the app. `layout_allocation_busy`: '
+                    'another change is being saved; retry.'
+                ),
+            ),
+        },
+    ),
 )
 class PlantingPlanViewSet(
     SaveValidationMixin, ProjectScopedMixin, ProjectRevisionMixin,
@@ -527,10 +718,16 @@ class PlantingPlanViewSet(
         serializer_class: PlantingPlanSerializer for serialization
     """
 
-    # Read-only for project-bound API tokens: agents may look these up to
-    # resolve references, but changing them stays session-only in this
-    # version (see farm/agent_api/permissions.py).
-    api_token_actions = {'list', 'retrieve'}
+    # API tokens read plans and run the planning dialog's read-only checks
+    # (#2695). They create plans through the planting-plan import endpoints
+    # (farm/planning/import_views.py) and change planned plans through
+    # partial_update, both under the token contract
+    # (farm/planning/credential_updates.py); create, PUT, delete and every
+    # layout or recorded-work action stay session-only.
+    api_token_actions = {
+        'list', 'retrieve', 'partial_update',
+        'bed_suggestions', 'rotation_check', 'timing_window_check',
+    }
     save_resource = 'plan'
     include_field_errors = True
     queryset = (
@@ -592,6 +789,8 @@ class PlantingPlanViewSet(
             return IndividualPlantHierarchySerializer
         if self._is_growing_area_hierarchy_read():
             return GrowingAreaPlanHierarchySerializer
+        if is_compact_list_request(self.request, self.action):
+            return CompactPlantingPlanSerializer
         return super().get_serializer_class()
 
     def get_serializer_context(self):
@@ -791,6 +990,63 @@ class PlantingPlanViewSet(
         # Serialize ordinary edits with amendments to the same plan's forecast.
         self._lock_plan()
         return super().update(request, *args, **kwargs)
+
+    def partial_update(self, request, *args, **kwargs):
+        if get_request_api_token(request) is None:
+            return super().partial_update(request, *args, **kwargs)
+        return self._credential_partial_update(request, *args, **kwargs)
+
+    def handle_exception(self, exc):
+        # The project lock is taken for every write; a token gets the retryable
+        # conflict when another change holds it, as on the import apply (#2695).
+        if type(exc) is GeneralCropIdentityConflict and get_request_api_token(self.request):
+            exc = CropLayoutAllocationBusy()
+        return super().handle_exception(exc)
+
+    @transaction.atomic
+    def _credential_partial_update(self, request: Request, *args, **kwargs) -> Response:
+        """Change a planned plan under the token contract, as one undoable history entry."""
+        refusal = refused_fields_response(request.data)
+        if refusal is not None:
+            return refusal
+        payload = PlantingPlanCredentialUpdateSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        changes = payload.validated_data
+        self._lock_plan()
+        plan = self.get_object()
+        if plan.season_id is not None and plan.season.deleted_at is not None:
+            raise Http404
+        refusal = plan_refusal_response(plan, changes)
+        if refusal is not None:
+            return refusal
+        if plan.updated_at != changes['expected_updated_at']:
+            return stale_plan_response(self.get_serializer(plan).data)
+        responses: list[Response] = []
+
+        def run() -> dict[str, Any]:
+            responses.append(self.update(request, *args, partial=True, **kwargs))
+            if changes.keys() & ALLOCATION_FIELDS:
+                ensure_saved_plan_fits(plan.pk)
+            return {
+                'source': PLANTING_PLAN_UPDATE_SOURCE, 'updated_count': 1,
+                'planting_plan_id': plan.pk,
+            }
+
+        origin = request_history_origin(request)
+        try:
+            execute_import_request(
+                request.active_project,
+                request_id=uuid4(),
+                actor_id=request.user.pk,
+                actor_label=_current_actor_label(request),
+                phase=None,
+                run=run,
+                request_fingerprint=f'{PLANTING_PLAN_UPDATE_SOURCE}:{plan.pk}',
+                context={'origin': origin} if origin else None,
+            )
+        except PlannedBedCapacityConflict as exc:
+            return capacity_conflict_response(exc)
+        return responses[0]
 
     @extend_schema(request=CropLayoutMoveSerializer, responses=CropLayoutMoveReceiptSerializer)
     @action(detail=False, methods=['post'], url_path='layout-move')
@@ -1127,7 +1383,12 @@ class PlantingPlanViewSet(
         self.record_revision(instance, EntityRevision.ACTION_UPDATED, previous_snapshot=previous_snapshot)
 
     def _requests_bed_area_check(self) -> bool:
-        """The Crop Calendar's moves ask for the bed's free area to be enforced (#1519)."""
+        """The Crop Calendar's moves ask for the bed's free area to be enforced (#1519).
+
+        Token and MCP updates always enforce it (#2695).
+        """
+        if get_request_api_token(self.request) is not None:
+            return True
         return self.request.query_params.get('check_bed_area') in {'1', 'true'}
 
     @staticmethod
@@ -1373,7 +1634,7 @@ class PlantingPlanViewSet(
             existing_plan = PlantingPlan.objects.filter(
                 id=params['exclude_plan_id'], project=active_project,
             ).only(
-                'crop_id', 'clearing_date', 'cultivation_type',
+                'crop_id', 'clearing_date', 'cultivation_type', 'planning_type',
                 'actual_sowing_date', 'actual_transplanting_date',
             ).first()
             if existing_plan is None:
@@ -1390,7 +1651,7 @@ class PlantingPlanViewSet(
         end_date, harvest_start, perennial = _capacity_interval(
             draft, crop_index,
             existing_plan=existing_plan, end_date=params['end_date'],
-            clearing_date=params['clearing_date'],
+            clearing_date=params['clearing_date'], planning_type=params['planning_type'],
         )
         end_date = end_date or start_date
         if end_date < start_date:
@@ -1471,13 +1732,14 @@ class PlantingPlanViewSet(
             existing_plan = PlantingPlan.objects.filter(
                 pk=params['exclude_plan_id'], project=active_project,
             ).only(
-                'crop_id', 'clearing_date', 'cultivation_type',
+                'crop_id', 'clearing_date', 'cultivation_type', 'planning_type',
                 'actual_sowing_date', 'actual_transplanting_date',
             ).first()
         draft = PlantingPlan(crop=crop, planting_date=params['planting_date'])
         params['end_date'], _, params['perennial'] = _capacity_interval(
             draft, service.general_crop_index, existing_plan=existing_plan,
             end_date=params['end_date'], clearing_date=params['clearing_date'],
+            planning_type=params['planning_type'],
         )
         params['occupancy_start'] = _capacity_start(
             draft, existing_plan, service.general_crop_index,
@@ -1600,6 +1862,7 @@ class PlantingPlanViewSet(
             start=params['occupancy_start'],
             end=params['end_date'],
             plan_id=params['exclude_plan_id'],
+            perennial=params['perennial'],
         )
         companion_findings = CompanionService(request.active_project.id).check(
             crop=crop,
@@ -1641,6 +1904,7 @@ class PlantingPlanViewSet(
             needed_area_sqm=params['area_sqm'],
             firm_occupancy=params['perennial'],
             occupancy_start=params['occupancy_start'],
+            perennial=params['perennial'],
         )
         return Response({
             'count': len(results),
@@ -1651,7 +1915,9 @@ class PlantingPlanViewSet(
         })
 
 
-@extend_schema_view(list=extend_schema(parameters=[TaskFilterSerializer, SEASON_HEADER_PARAMETER]))
+@extend_schema_view(list=extend_schema(
+    parameters=[TaskFilterSerializer, SEASON_HEADER_PARAMETER, COMPACT_PARAMETER],
+))
 class TaskViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.ModelViewSet):
     """ViewSet for Task model providing CRUD operations.
     
@@ -1671,6 +1937,11 @@ class TaskViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.ModelViewSe
         'planting_plan__crop', 'planting_plan__bed', 'planting_plan__parcel', 'planting_plan__site',
     )
     serializer_class = TaskSerializer
+
+    def get_serializer_class(self):
+        if is_compact_list_request(self.request, self.action):
+            return CompactTaskSerializer
+        return super().get_serializer_class()
 
     def get_queryset(self) -> QuerySet[Task]:
         queryset = super().get_queryset().filter(

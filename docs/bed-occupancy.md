@@ -24,8 +24,9 @@ when firm stages exceed the bed (the bed summary says why), *fragmented* when th
 total area suffices but no continuous strip is free, or *missing* when its area,
 dates or the bed’s dimensions are unknown. The layout action stays available
 except for missing inputs. Selecting a strip or opening the layout from plan
-details lets the grower move or resize it, or configure rows. Only a checked
-edit stores a position on the plan.
+details lets the grower move or resize it, or configure rows. A selected strip is
+edited like a saved layout (#2671); selecting it writes nothing, and only a checked
+edit, the first completed change, stores a position on the plan.
 
 ### Bed capacity status in Graphic (#2313)
 
@@ -65,8 +66,12 @@ nothing else.
 
 ## Firm and soft occupancy
 
-A plan occupies its bed from its operational start to its explicit perennial
-removal date if present. The ordinary fallback is the operational harvest end,
+A plan occupies its bed from its operational start to its explicit removal
+date (`clearing_date`) if present. Perennial plans get one suggested; a stored
+date bounds the occupancy of every plan type, and switching the plan's
+`planning_type` ([data model](data-model.md#planning-type-2395)) never clears
+it. "Perennial" always means the plan's stored type, never the crop's
+botanical life cycle. The ordinary fallback is the operational harvest end,
 then the operational harvest start, then the operational start. Plans without
 a bed or operational start never count. Two periods overlap when they share at
 least one day (inclusive bounds).
@@ -101,6 +106,11 @@ Planned edits, and a later plan that would conflict with the recorded one,
 are still checked with the same rules. The Crop Calendar draws one bar from
 the operational dates, marks a different planned start with a dashed line,
 and locks the bar against shifting when a recorded start anchors it.
+
+A plan recorded before its first season (#2700) keeps its historical start;
+its growing area is checked from the first day of its season, and views clip
+it to the selected season
+([existing plantings](./seasons-architecture.md#existing-plantings-before-the-first-season-2700)).
 
 A perennial with a recurring harvest window can occupy its bed from an
 earlier recorded direct sowing or transplant, like any other plan. The

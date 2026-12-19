@@ -1,8 +1,8 @@
 # Timing Windows (Saisonale Zeiträume)
 
 A crop can carry general **windows** from seed packets and growing guides.
-They describe propagation, direct sowing, transplanting and, for non-perennial
-crops, harvest. A window is general or limited to one growing environment
+They describe propagation, direct sowing, transplanting and, for crops
+planned as single-cycle crops, harvest. A window is general or limited to one growing environment
 (open field, polytunnel, greenhouse; #2361). The crop list filters by sowing
 month and environment, and the planting plan points out sowing and
 transplanting dates outside the windows that apply to its parcel.
@@ -36,10 +36,14 @@ planting stays harvestable, not the harvest window. See the
 
 A harvest window describes a general period for the crop. Concrete harvest
 dates come from the individual planting plan, using explicit dates or its
-planting date and the effective durations. For perennial crops, the separate
-annual month/day window and first-bearing delay govern the seasonal harvest.
-Previously saved general harvest windows stay stored when a crop becomes
-perennial and appear again when it returns to a non-perennial life cycle.
+planting date and the effective durations. For perennial plantings, the
+separate annual month/day window and first-bearing delay govern the seasonal
+harvest. What counts is the planning type (#2395), never the botanical life
+cycle: a crop whose default planning type is perennial hides its general
+harvest windows, and a plan's timing hints use the plan's own stored
+`planning_type`. Previously saved general harvest windows stay stored when
+the default becomes perennial and appear again when it returns to
+single-cycle.
 
 "Anzucht", not "Vorkultur": the glossary uses *Vorkultur* for the previous
 crop on a bed. Column names from seed catalogues ("Vorkultur", "Voranzucht",

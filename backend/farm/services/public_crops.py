@@ -107,6 +107,12 @@ from farm.services.crop_inheritance import (
 )
 from farm.services.crop_library_usage import record_crop_library_outcome
 from farm.services.crop_plant_health import canonical_public_plant_health, publication_plant_health
+from farm.services.planning_type import (
+    initial_crop_planning_type,
+    legacy_planning_type,
+    published_recommendation,
+    resolve_crop_planning_type,
+)
 from farm.services.public_crop_contribution_policy import (
     REASON_ENTRY_NOT_PUBLISHED,
     REASON_NEW_GENERAL_ENTRY,
@@ -206,6 +212,8 @@ CROP_COPY_FIELDS = [
     'seeding_requirement_type',
 ]
 
+CULTIVATION_TYPE_FIELDS = ('cultivation_types', 'cultivation_type')
+
 # A Kultur's neighbours (CropCompanion rows, not a Crop column), compared,
 # pulled, pushed and pinned like a copy field against a species-level entry.
 # See docs/crop-companions.md#crop-library.
@@ -244,6 +252,9 @@ PUBLIC_CROP_EDITABLE_FIELDS = [
     'light_requirement',
     'water_requirement',
     'life_cycle',
+    # Library only (#2395): never a copy field, so sync and pull leave the
+    # farm's own default planning type alone.
+    'recommended_planning_type',
     'standing_time_years',
     'winter_hardiness',
     'harvest_method',
@@ -314,6 +325,8 @@ class PublishingCheckResult:
     # Advisory only (#2421): never part of ``blocking_reasons``.
     name_suggestions: list[NameSuggestion] = dataclass_field(default_factory=list)
     type_name_match: TypeNameMatch | None = None
+    # Canonical provenance group keys whose values this publication actually contributes (#2706).
+    contributed_provenance_groups: list[str] = dataclass_field(default_factory=list)
 
     @property
     def can_publish(self) -> bool:
@@ -622,8 +635,8 @@ class LibraryPinnedFieldsError(Exception):
         'library_pin_field_not_allowed': 'These fields cannot be kept locally on this crop.',
         'library_pin_field_empty': 'A field without a value cannot be kept locally.',
         'library_unpin_field_not_pinned': 'These fields are not kept locally on this crop.',
-        'library_pin_field_not_local_change': (
-            'Only fields changed locally since the last library update can be kept locally here.'
+        'library_pin_field_not_in_update': (
+            'Only fields that differ in the pending library update can be kept locally here.'
         ),
     }
 
@@ -1149,6 +1162,9 @@ def public_crop_revision_values(
             {**item, 'notes': notes_of(item, language)} if isinstance(item, dict) else item
             for item in snapshot['companions']
         ]
+    if 'recommended_planning_type' not in snapshot:
+        # Versions from before #2395 planned perennially through the life cycle.
+        snapshot['recommended_planning_type'] = legacy_planning_type(snapshot.get('life_cycle'))
     values = {}
     for field in PUBLIC_CROP_EDITABLE_FIELDS:
         value = snapshot.get(field, {} if field == 'specific_properties' else None)
@@ -1157,6 +1173,7 @@ def public_crop_revision_values(
         if field in {
             'botanical_name', 'seed_type', 'pests_diseases',
             'water_requirement', 'life_cycle', 'winter_hardiness', 'annual_harvest_window',
+            'recommended_planning_type',
         } and value is None:
             value = ''
         values[field] = value
@@ -1380,8 +1397,14 @@ def build_public_crop_payload(
     companion_note_language: str | None = None,
     retained_public_crop: PublicCrop | None = None,
     explicit_fields: Collection[str] = (),
+    include_recommendation: bool = False,
 ) -> dict[str, Any]:
     """The public-entry fields taken from ``crop``.
+
+    ``include_recommendation`` (new entries only) seeds the library's
+    recommended planning type from the crop's effective default planning type
+    (#2395). Updates never send it: the recommendation is edited in the library
+    and a later change of the farm's default does not rewrite it.
 
     ``source_crop`` overrides which project crop the entry records as its
     origin. It differs from ``crop`` only when a Sorte's publish creates the
@@ -1463,7 +1486,138 @@ def build_public_crop_payload(
     # values, so it keeps its own — untouched from _copy_fields above.
     for field in left_out:
         payload.pop(field, None)
+    payload.update(_new_entry_recommendation(
+        crop, source_crop, effective_species,
+        is_general_entry=is_general_entry, include=include_recommendation,
+    ))
     return payload
+
+
+def _new_entry_recommendation(
+    crop: Crop, source_crop: Crop | None, species: CropSpecies | None, *,
+    is_general_entry: bool, include: bool,
+) -> dict[str, str]:
+    """A new entry's recommended planning type from the publishing crop (#2395).
+
+    A general entry takes its Kultur's effective default; a variety entry keeps
+    inheriting (blank) when its general entry already recommends the same.
+    Empty unless ``include`` (updates never send it).
+    """
+    if not include:
+        return {}
+    if is_general_entry:
+        source = source_crop or get_general_crop(crop) or crop
+        return {'recommended_planning_type': published_recommendation(source, None)}
+    general_entry = find_general_public_crop(species) if species is not None else None
+    return {'recommended_planning_type': published_recommendation(crop, general_entry)}
+
+
+# Identity and non-curatable fields never carry contributor source citations.
+_NON_CONTRIBUTOR_PROVENANCE_GROUPS = frozenset({'variety', 'seed_packages'})
+
+
+def _contributed_provenance_groups_from_payload(
+    payload: Mapping[str, Any],
+) -> list[str]:
+    """Canonical provenance group keys carrying a populated value in ``payload``."""
+    from farm.services.public_crop_provenance import field_group_key
+
+    groups: list[str] = []
+    seen: set[str] = set()
+    for field in PUBLIC_CROP_EDITABLE_FIELDS:
+        if field not in payload:
+            continue
+        if is_unset_crop_value(_json_safe(payload[field])):
+            continue
+        group_key = field_group_key(field)
+        if group_key in _NON_CONTRIBUTOR_PROVENANCE_GROUPS or group_key in seen:
+            continue
+        seen.add(group_key)
+        groups.append(group_key)
+    return groups
+
+
+def _preview_crop_for_species(
+    crop: Crop,
+    crop_species: CropSpecies | None,
+    parent: Crop | None,
+) -> Crop:
+    """In-memory copy of ``crop`` reflecting its target ``crop_species`` and ``parent``."""
+    if crop_species is None or crop.crop_species_id == crop_species.pk:
+        return crop
+    preview_crop = copy.copy(crop)
+    preview_crop.crop_species = crop_species
+    preview_crop._resolved_general_crop = parent
+    return preview_crop
+
+
+def _filter_provenance_to_groups(
+    provenance: Mapping[str, Any] | None,
+    allowed_groups: Collection[str],
+) -> dict[str, Any]:
+    if not provenance:
+        return {}
+    allowed = set(allowed_groups)
+    return {group: meta for group, meta in provenance.items() if group in allowed}
+
+
+def contributed_provenance_groups_for_publication(
+    *,
+    crop: Crop,
+    crop_species: CropSpecies | None,
+    original_language_code: str | None = None,
+    publish_as_general: bool = False,
+    parent: Crop | None = None,
+    update_target: PublicCrop | None = None,
+    companion_note_language: str | None = None,
+    primary_payload: Mapping[str, Any] | None = None,
+    pending_parent_id: int | None = None,
+) -> list[str]:
+    """Provenance groups whose values this publication actually contributes (#2706).
+
+    Derived directly from :func:`build_public_crop_payload` so the UI and
+    moderation queue follow the same inheritance, species-invariant, missing
+    required-field, and local-pin rules as the stored entry.
+    """
+    public_variety = _resolve_public_variety(publish_as_general)
+    effective_crop = _preview_crop_for_species(crop, crop_species, parent)
+    payload = primary_payload if primary_payload is not None else build_public_crop_payload(
+        effective_crop,
+        public_variety=public_variety,
+        crop_species=crop_species,
+        original_language_code=original_language_code,
+        companion_note_language=companion_note_language,
+        retained_public_crop=update_target,
+        include_recommendation=update_target is None,
+    )
+    groups = _contributed_provenance_groups_from_payload(payload)
+    resolved_variety = public_variety if public_variety is not None else crop.variety
+    is_general_entry = not (resolved_variety or '').strip()
+    creates_general_entry = (
+        not is_general_entry
+        and update_target is None
+        and pending_parent_id is None
+        and crop_species is not None
+        and find_general_public_crop(crop_species) is None
+    )
+    if creates_general_entry:
+        general_source = parent or effective_crop
+        general_payload = build_public_crop_payload(
+            general_source,
+            public_variety='',
+            source_crop=parent,
+            crop_species=crop_species,
+            original_language_code=original_language_code,
+            companion_note_language=companion_note_language,
+            include_recommendation=True,
+            include_specific_properties=False,
+        )
+        seen = set(groups)
+        for group_key in _contributed_provenance_groups_from_payload(general_payload):
+            if group_key not in seen:
+                seen.add(group_key)
+                groups.append(group_key)
+    return groups
 
 
 def normalize_language_code(value: str | None) -> str:
@@ -1583,7 +1737,10 @@ def get_public_required_field_gaps(crop: Crop, *, require_variety: bool = True) 
     if require_variety and not (crop.variety or '').strip():
         gaps.append(MissingRequiredField('variety', 'library.publishWizard.fields.variety'))
 
-    is_perennial = resolve_crop_field(crop, 'life_cycle') == 'perennial'
+    is_perennial = (
+        crop.recommended_planning_type if isinstance(crop, PublicCrop)
+        else resolve_crop_planning_type(crop)
+    ) == Crop.PLANNING_TYPE_PERENNIAL
     has_window = is_perennial and bool(resolve_crop_field(crop, 'annual_harvest_window'))
     if not has_window:
         missing_durations = [
@@ -2536,7 +2693,11 @@ def _provenance_for_fields(
 
     if not provenance:
         return {}
-    groups = {field_group_key(field) for field in data}
+    groups = {
+        field_group_key(field)
+        for field, value in data.items()
+        if not is_unset_crop_value(_json_safe(value))
+    }
     return {group: meta for group, meta in provenance.items() if group in groups}
 
 
@@ -3073,7 +3234,15 @@ def _variety_publication_parent(
 
 def _check_variety_parent_selection(
     target: VarietyPublicationParent | None, decision: dict[str, Any], species: CropSpecies,
+    *, review_against_current: bool = False,
 ) -> VarietyPublicationParent:
+    """Check that the reviewed parent is still usable for the variety.
+
+    An already-linked parent is not changed by the publication, so only its link
+    and its entry's usability matter. A parent that still has to be linked is
+    taken over at the reviewed versions, unless the moderator confirmed the
+    current state (``review_against_current``).
+    """
     if target and target.entry:
         entry = PublicCrop.objects.select_for_update().filter(pk=target.entry.pk).first()
         if (
@@ -3084,14 +3253,21 @@ def _check_variety_parent_selection(
                 'variety_parent_changed', 'The parent library entry changed.',
             )
         target = VarietyPublicationParent(target.crop, entry)
+    already_linked = bool(decision['already_linked'])
     if (
         target is None
         or target.crop.pk != decision['crop_id']
         or target.crop.source_public_crop_id != (
-            decision['public_crop_id'] if decision['already_linked'] else None
+            decision['public_crop_id'] if already_linked else None
         )
         or (target.entry.pk if target.entry else None) != decision['public_crop_id']
-        or target.crop.updated_at.isoformat() != decision['expected_updated_at']
+    ):
+        raise VarietyPublicationParentConflict(
+            'variety_parent_changed',
+            'The project crop or its library entry changed. Review the parent selection again.',
+        )
+    if not already_linked and not review_against_current and (
+        target.crop.updated_at.isoformat() != decision['expected_updated_at']
         or (target.entry.version if target.entry else None) != decision.get('base_version')
     ):
         raise VarietyPublicationParentConflict(
@@ -3099,6 +3275,52 @@ def _check_variety_parent_selection(
             'The project crop or its library entry changed. Review the parent selection again.',
         )
     return target
+
+
+def variety_parent_awaits_confirmation(decision: Mapping[str, Any]) -> bool:
+    """Whether a parent that still has to be linked changed since the contribution.
+
+    Read-only counterpart of ``_check_variety_parent_selection`` for the review:
+    the moderator then confirms the current parent. Anything the moderator cannot
+    confirm (linked, removed or unpublished parent) is left to the approval.
+    """
+    if decision.get('already_linked'):
+        return False
+    parent = Crop.objects.filter(pk=decision.get('crop_id')).first()
+    if parent is None or parent.source_public_crop_id is not None:
+        return False
+    entry_id = decision.get('public_crop_id')
+    entry = PublicCrop.objects.filter(pk=entry_id).first() if entry_id else None
+    if entry_id and (entry is None or entry.status != PublicCrop.STATUS_PUBLISHED):
+        return False
+    return (
+        parent.updated_at.isoformat() != decision.get('expected_updated_at')
+        or (entry.version if entry else None) != decision.get('base_version')
+    )
+
+
+def _decision_against_current(
+    target: VarietyPublicationParent, decision: dict[str, Any],
+) -> dict[str, Any]:
+    """The decision re-based onto the current parent and entry the moderator confirmed."""
+    return {
+        **decision,
+        'base_version': target.entry.version if target.entry else None,
+        'expected_updated_at': target.crop.updated_at.isoformat(),
+    }
+
+
+def _confirmed_variety_parent(
+    target: VarietyPublicationParent | None, decision: dict[str, Any], species: CropSpecies,
+    review_against_current: bool,
+) -> tuple[VarietyPublicationParent, dict[str, Any]]:
+    """The checked parent and the decision to apply, re-based when the moderator confirmed."""
+    checked = _check_variety_parent_selection(
+        target, decision, species, review_against_current=review_against_current,
+    )
+    if review_against_current and not decision['already_linked']:
+        decision = _decision_against_current(checked, decision)
+    return checked, decision
 
 
 def _apply_variety_parent_link(
@@ -3204,6 +3426,14 @@ def build_publishing_check_result(
         build_general_crop_notice(crop_species) if crop_species and not publish_as_general else None
     )
     kultur = parent if is_variety_crop(crop) else crop
+    contributed_provenance_groups = contributed_provenance_groups_for_publication(
+        crop=crop,
+        crop_species=crop_species,
+        original_language_code=language_code,
+        publish_as_general=publish_as_general,
+        parent=parent,
+        update_target=update_target,
+    )
     return PublishingCheckResult(
         crop_species=crop_species,
         original_language_code=language_code,
@@ -3222,6 +3452,7 @@ def build_publishing_check_result(
             resolve_crop_field(crop, 'plant_health'),
             existing_value=update_target.plant_health if update_target else None,
         )[1],
+        contributed_provenance_groups=contributed_provenance_groups,
     )
 
 
@@ -3348,6 +3579,7 @@ def ensure_general_public_crop(
             source_crop=parent,
             crop_species=crop_species,
             original_language_code=original_language_code,
+            include_recommendation=True,
             include_specific_properties=False,
         )),
     )
@@ -3636,6 +3868,9 @@ def _update_public_crop_from_project_crop(
         payload[COMPANIONS_FIELD] = merge_library_notes(
             payload[COMPANIONS_FIELD], public_crop.companions, companion_note_language or 'de',
         )
+    cleaned_provenance = _filter_provenance_to_groups(
+        cleaned_provenance, _contributed_provenance_groups_from_payload(payload),
+    )
     payload.pop('published_at', None)
     for field, value in payload.items():
         set_crop_field_value(public_crop, field, value)
@@ -4454,6 +4689,7 @@ def _preview_variety_draft_payload(
                 public_variety=public_variety,
                 crop_species=checks.crop_species,
                 original_language_code=checks.original_language_code,
+                include_recommendation=True,
             )
             transaction.set_rollback(True)
         crop.refresh_from_db()
@@ -4465,6 +4701,7 @@ def _preview_variety_draft_payload(
         public_variety=public_variety,
         crop_species=checks.crop_species,
         original_language_code=checks.original_language_code,
+        include_recommendation=True,
     )
 
 
@@ -4649,6 +4886,7 @@ def _publish_new_crop(
             public_variety=public_variety,
             crop_species=checks.crop_species,
             original_language_code=checks.original_language_code,
+            include_recommendation=True,
         )),
     )
     if cleaned_provenance:
@@ -4721,12 +4959,23 @@ def _queue_new_crop_publication(
             public_variety=public_variety,
             crop_species=checks.crop_species,
             original_language_code=checks.original_language_code,
+            include_recommendation=True,
         )
     from farm.services.public_crop_proposal_dedupe import (
         OUTCOME_UNCHANGED,
         submit_new_publish_proposal,
     )
 
+    allowed_groups = contributed_provenance_groups_for_publication(
+        crop=crop,
+        crop_species=checks.crop_species,
+        original_language_code=checks.original_language_code,
+        publish_as_general=publish_as_general,
+        parent=target.crop if target else find_variety_publication_parent(crop),
+        primary_payload=draft_payload or {},
+        pending_parent_id=pending_parent_id,
+    )
+    queued_provenance = _filter_provenance_to_groups(cleaned_provenance, allowed_groups)
     submission = submit_new_publish_proposal(
         crop=crop,
         user=user,
@@ -4738,7 +4987,7 @@ def _queue_new_crop_publication(
         origin_declared_agent=origin_declared_agent,
         parent_decision=parent_decision,
         pending_parent_id=pending_parent_id,
-        proposed_provenance=cleaned_provenance,
+        proposed_provenance=queued_provenance,
         proposal_reason=proposal_reason,
     )
     draft_public_crop = submission.proposal.public_crop
@@ -4920,6 +5169,7 @@ def _route_new_crop_publication(
             public_variety='',
             crop_species=checks.crop_species,
             original_language_code=checks.original_language_code,
+            include_recommendation=True,
             companion_note_language=companion_note_language,
         )
         return route_new_general_entry(policy, payload=payload, sourced_groups=sourced_groups)
@@ -5050,6 +5300,7 @@ def _create_live_general_entry_split(
         source_crop=parent,
         crop_species=checks.crop_species,
         original_language_code=checks.original_language_code,
+        include_recommendation=True,
         include_specific_properties=False,
         companion_note_language=companion_note_language,
     )
@@ -5147,6 +5398,7 @@ def _publish_new_entry_split(
         public_variety=public_variety,
         crop_species=checks.crop_species,
         original_language_code=checks.original_language_code,
+        include_recommendation=True,
         companion_note_language=companion_note_language,
     )
     if created_general_entry is not None:
@@ -5371,7 +5623,9 @@ def _publish_existing_crop(
             public_crop=updated_public_crop, created_general_entry=None, user=user, crop=crop,
             routing=ContributionRouting.build((), whole_live_reason=REASON_TRUSTED_CONTRIBUTOR),
             origin_api=origin_api, origin_declared_agent=origin_declared_agent,
-            cleaned_provenance=proposed_provenance or {},
+            cleaned_provenance=_filter_provenance_to_groups(
+                proposed_provenance, checks.contributed_provenance_groups,
+            ),
         )
     non_target_duplicates = [item for item in duplicates if item.id != update_target.id]
     return updated_public_crop, non_target_duplicates, 'updated'
@@ -5389,6 +5643,7 @@ def approve_new_publish_proposal(
     provenance_updates: Mapping[str, Any] | None = None,
     proposed_provenance: Mapping[str, Any] | None = None,
     proposal_author: User | None = None,
+    review_against_current: bool = False,
 ) -> PublicCrop:
     """Publish a draft PublicCrop created for a `KIND_NEW_PUBLISH` proposal.
 
@@ -5425,9 +5680,9 @@ def approve_new_publish_proposal(
     before = _serialize_instance(source_crop) if source_crop is not None else {}
     if not publish_as_general and source_crop is not None and public_crop.crop_species is not None:
         if parent_decision is not None:
-            target = _variety_publication_parent(parent, public_crop.crop_species)
-            target = _check_variety_parent_selection(
-                target, parent_decision, public_crop.crop_species,
+            target, parent_decision = _confirmed_variety_parent(
+                _variety_publication_parent(parent, public_crop.crop_species),
+                parent_decision, public_crop.crop_species, review_against_current,
             )
             with revision_actor(public_crop.created_by):
                 _prepare_variety_publication(
@@ -5606,9 +5861,13 @@ def dismiss_change_proposal_notifications(proposal: PublicCropChangeProposal) ->
         target_id=proposal.id,
         is_read=False,
     )
+    from farm.services.contribution_messages import CLOSED_STATUSES, resolve_reply_notifications
     from farm.services.live_contributions import refresh_moderation_summary
 
     refresh_moderation_summary(bump=False)
+    if proposal.status in CLOSED_STATUSES:
+        # A withdrawn or merged contribution leaves "New replies" (#2753).
+        resolve_reply_notifications(proposal.id)
     recipient_ids = list(unread_qs.values_list('recipient_id', flat=True).distinct())
     if not recipient_ids:
         return
@@ -5677,6 +5936,138 @@ def notify_change_proposal_reviewed(
     )
 
 
+def notify_change_proposal_closed(proposal: PublicCropChangeProposal) -> Any:
+    """Tell another user their pending proposal closed when the entry was withdrawn (#2598)."""
+    from notifications.models import Notification
+    from notifications.services import create_notification
+
+    if proposal.proposed_by_id is None:
+        return None
+    public_crop = proposal.public_crop
+    species_name = public_crop.display_name(_recipient_language(proposal.proposed_by))[0]
+    label = format_crop_display_name(species_name, public_crop.variety) or public_crop.name
+    return create_notification(
+        recipient=proposal.proposed_by,
+        notification_type=Notification.TYPE_PUBLIC_CROP_CHANGE_PROPOSAL_CLOSED,
+        message=(
+            f'Your proposal for “{label}” was closed because the entry '
+            f'was withdrawn from the crop library.'
+        ),
+        context={
+            'name': label,
+            'kind': proposal.kind,
+            'proposal': str(proposal.pk),
+        },
+        target_type=Notification.TARGET_CONTRIBUTION,
+        target_id=proposal.pk,
+    )
+
+
+def _dismiss_closed_proposal_notifications(
+    proposals: Sequence[PublicCropChangeProposal],
+) -> None:
+    """Mark stale moderator submission and reply notifications read for closed proposals (#2598)."""
+    if not proposals:
+        return
+    from farm.services.contribution_messages import CLOSED_STATUSES, resolve_reply_notifications
+    from farm.services.live_contributions import refresh_moderation_summary
+    from notifications.models import Notification
+    from notifications.realtime import schedule_notification_update
+
+    proposal_ids = [proposal.pk for proposal in proposals]
+    unread_qs = Notification.objects.filter(
+        notification_type=Notification.TYPE_PUBLIC_CROP_CHANGE_PROPOSAL_SUBMITTED,
+        target_type=Notification.TARGET_PUBLIC_LIBRARY_MODERATION,
+        target_id__in=proposal_ids,
+        is_read=False,
+    )
+    refresh_moderation_summary(bump=False)
+    for proposal in proposals:
+        if proposal.status in CLOSED_STATUSES:
+            resolve_reply_notifications(proposal.pk)
+    recipient_ids = list(unread_qs.values_list('recipient_id', flat=True).distinct())
+    if not recipient_ids:
+        return
+    unread_qs.update(is_read=True)
+    for recipient_id in recipient_ids:
+        schedule_notification_update(recipient_id, None)
+
+
+@transaction.atomic
+def _withdraw_public_crop_locked(
+    *,
+    public_crop: PublicCrop,
+    user: User | None,
+) -> tuple[PublicCrop, list[PublicCropChangeProposal]]:
+    """Withdraw the contributor's entry and close all pending proposals in one transaction (#2598).
+
+    Locks ``PublicCrop`` before its ``PublicCropChangeProposal`` rows (in PK order),
+    matching proposal decision/merge locking so a concurrent withdrawal and moderator
+    decision serialize cleanly without deadlocking.
+    """
+    locked = (
+        PublicCrop.objects
+        .select_for_update(of=('self',))
+        .select_related('crop_species')
+        .get(pk=public_crop.pk)
+    )
+    if locked.status != PublicCrop.STATUS_PUBLISHED:
+        raise PublicCropStatusTransitionError(
+            'Only published public crops can be removed from the library.',
+        )
+    _set_public_crop_status(
+        public_crop=locked,
+        status=PublicCrop.STATUS_WITHDRAWN,
+        user=user,
+    )
+    pending_proposals = list(
+        PublicCropChangeProposal.objects
+        .select_for_update(of=('self',))
+        .select_related('proposed_by')
+        .filter(public_crop=locked, status=PublicCropChangeProposal.STATUS_PENDING)
+        .order_by('pk')
+    )
+    now = timezone.now()
+    user_pk = getattr(user, 'pk', None)
+    proposal_by_other_user: dict[int, PublicCropChangeProposal] = {}
+    for proposal in pending_proposals:
+        proposal.active_dedupe_key = None
+        proposal.rejection_undo_token = None
+        proposal.rejection_undo_expires_at = None
+        proposal.rejection_notification_id = None
+        if user_pk is not None and proposal.proposed_by_id == user_pk:
+            proposal.status = PublicCropChangeProposal.STATUS_WITHDRAWN
+            proposal.withdrawn_at = now
+            proposal.save(update_fields=[
+                'status',
+                'active_dedupe_key',
+                'withdrawn_at',
+                'rejection_undo_token',
+                'rejection_undo_expires_at',
+                'rejection_notification_id',
+                'updated_at',
+            ])
+        else:
+            proposal.status = PublicCropChangeProposal.STATUS_CLOSED
+            proposal.save(update_fields=[
+                'status',
+                'active_dedupe_key',
+                'rejection_undo_token',
+                'rejection_undo_expires_at',
+                'rejection_notification_id',
+                'updated_at',
+            ])
+            if proposal.proposed_by_id is not None:
+                proposal.public_crop = locked
+                # Keep one notification per affected user (newest proposal as link target).
+                proposal_by_other_user[proposal.proposed_by_id] = proposal
+
+    for proposal in proposal_by_other_user.values():
+        notify_change_proposal_closed(proposal)
+
+    return locked, pending_proposals
+
+
 def is_public_crop_contributor(*, public_crop: PublicCrop, user: User | None) -> bool:
     """Whether `user` is the contributor who published this public crop."""
     return bool(user and user.is_authenticated and public_crop.created_by_id == user.id)
@@ -5695,7 +6086,10 @@ def remove_public_crop(
     to offer one "remove from library" action:
 
     - the contributor withdraws their own entry (`withdrawn`), which stays
-      reversible: publishing the project crop again republishes it;
+      reversible: publishing the project crop again republishes it. All pending
+      proposals for the entry leave the moderation queue in the same transaction
+      (own proposals become `withdrawn`, other users' proposals become `closed`
+      with one notification per user; #2598);
     - a moderator removes somebody else's entry (`removed`) and must supply a
       structured moderation reason.
 
@@ -5707,15 +6101,12 @@ def remove_public_crop(
     silently downgrade it to a self-reversible `withdrawn` with no reason.
     """
     if not force_moderator_reason and is_public_crop_contributor(public_crop=public_crop, user=user):
-        if public_crop.status != PublicCrop.STATUS_PUBLISHED:
-            raise PublicCropStatusTransitionError(
-                'Only published public crops can be removed from the library.',
-            )
-        return _set_public_crop_status(
+        locked, closed_proposals = _withdraw_public_crop_locked(
             public_crop=public_crop,
-            status=PublicCrop.STATUS_WITHDRAWN,
             user=user,
         )
+        _dismiss_closed_proposal_notifications(closed_proposals)
+        return locked
 
     if not _is_public_library_moderator(user):
         raise PublicCropPermissionError(
@@ -5813,6 +6204,22 @@ def _unique_project_crop_name(*, name: str, variety: str, project: Project) -> s
     return candidate_name
 
 
+def _imported_planning_type(crop: Crop, public_crop: PublicCrop) -> str:
+    """The default planning type a crop imported from ``public_crop`` starts with (#2395).
+
+    The entry's effective recommendation; a Sorte that would inherit the same
+    from the project's Kultur stays blank. Later library updates never change it.
+    """
+    general = (
+        find_general_crop(crop.project_id, crop.crop_species_id)
+        if (crop.variety or '').strip() and crop.crop_species_id else None
+    )
+    return initial_crop_planning_type(
+        public_crop,
+        inherited_default=resolve_crop_planning_type(general) if general is not None else None,
+    )
+
+
 def _create_crop_from_public(
     *, public_crop: PublicCrop, project: Project, unique_name: bool = False,
     establish_link: bool = True,
@@ -5830,6 +6237,7 @@ def _create_crop_from_public(
             )
         values = crop_model_kwargs(payload)
         crop = Crop(project=project, creation_origin=Crop.CREATION_LIBRARY_IMPORT, **values)
+        crop.planning_type = _imported_planning_type(crop, public_crop)
         validate_crop_identity(crop)
         crop.save(force_insert=True, record_history=False)
         if not (crop.variety or '').strip():
@@ -5903,6 +6311,30 @@ def _library_copied_fields(payload: dict[str, Any]) -> set[str]:
     return fields
 
 
+def _align_cultivation_type(crop: Crop, pins: set[str]) -> set[str]:
+    """Keep the single ``cultivation_type`` inside ``cultivation_types`` after a mixed decision.
+
+    The list and its deprecated single-value echo are compared and kept locally
+    as separate fields, so a decision can take one side from the library and
+    keep the other locally. The list is authoritative (as in
+    ``Crop._clean_cultivation_types``): a single type it does not contain
+    follows its first entry. A single type derived from a kept list is pinned
+    with it, so it does not come back as a library difference; a kept single
+    type that the library's list excludes is released. Without a kept side the
+    library's values stay as they are. Returns the pins after the alignment.
+    """
+    types = crop.cultivation_types
+    if (
+        not isinstance(types, list) or not types or crop.cultivation_type in types
+        or not pins.intersection(CULTIVATION_TYPE_FIELDS)
+    ):
+        return pins
+    crop.cultivation_type = types[0]
+    if 'cultivation_types' in pins:
+        return pins | {'cultivation_type'}
+    return pins - {'cultivation_type'}
+
+
 def _apply_public_crop_update(
     *,
     crop: Crop,
@@ -5914,9 +6346,9 @@ def _apply_public_crop_update(
     """Overwrite `crop`'s library-sourced fields with the current public crop.
 
     Pinned fields keep the crop's value. ``unpin_fields`` (the pull dialog's
-    "Fixierung lösen und … übernehmen") release those pins first, so they take
-    the entry's value like every other field; ``pin_fields`` (the pull dialog's
-    "Nur lokal behalten" on a locally changed field, validated by
+    "Bibliothek" on an already pinned field) release those pins first, so they
+    take the entry's value like every other field; ``pin_fields`` (the pull
+    dialog's "Nur lokal" on a differing field, validated by
     :func:`validate_public_update_pin_fields`) pin those fields so they keep
     the crop's value. Both are part of the same, history-recorded save.
     """
@@ -5943,6 +6375,7 @@ def _apply_public_crop_update(
         payload.pop('derived_from_public_crop', None)
         for field, value in payload.items():
             _set_project_library_value(crop, field, value)
+        crop.library_pinned_fields = sorted(_align_cultivation_type(crop, remaining_pins))
         errors = crop_specific_property_errors(crop)
         if errors:
             raise ApiValidationError(errors)
@@ -5973,9 +6406,15 @@ class PublicCropFieldChange:
     public_value: Any
     # The copy changed this field since its baseline version: a local edit,
     # not only a library change. Applying the update overwrites it unless it
-    # is kept locally, which ``can_keep_local`` allows ("Nur lokal behalten").
+    # is kept locally ("Nur lokal").
     locally_changed: bool = False
+    # Deprecated: ``locally_changed`` and ``pinnable``. Kept for clients of the
+    # earlier dialog, which could only keep locally changed fields.
     can_keep_local: bool = False
+    # Any differing field with a project value that may be kept locally.
+    pinnable: bool = False
+    # Why it may not (``PIN_BLOCKED_*``); ``None`` exactly when ``pinnable``.
+    pin_blocked_reason: str | None = None
 
 
 @dataclass(frozen=True)
@@ -6250,14 +6689,19 @@ def build_public_crop_update_status(crop: Crop) -> PublicCropUpdateStatus | None
         return None
     public_crop = crop.source_public_crop
     local_changes = public_update_local_changes(crop, public_crop)
-    keepable = public_update_keepable_fields(crop, public_crop, local_changes)
+    keepable = public_update_keepable_fields(crop, public_crop)
     changes = [
         PublicCropFieldChange(
             field=field,
             local_value=_json_safe(local_value),
             public_value=_json_safe(public_value),
             locally_changed=field in local_changes,
-            can_keep_local=field in keepable,
+            can_keep_local=field in local_changes and field in keepable,
+            pinnable=field in keepable,
+            pin_blocked_reason=(
+                None if field in keepable
+                else library_pin_blocked_reason(crop, field, local_value) or PIN_BLOCKED_EMPTY
+            ),
         )
         for field, local_value, public_value in public_crop_update_changes(crop)
     ]
@@ -6316,18 +6760,17 @@ def public_update_local_changes(crop: Crop, public_crop: PublicCrop) -> set[str]
     return {field for field in differing if changed_since_baseline(field)}
 
 
-def public_update_keepable_fields(
-    crop: Crop, public_crop: PublicCrop, local_changes: set[str] | None = None,
-) -> set[str]:
-    """The local changes of a pending update the copy may keep ("Nur lokal behalten").
+def public_update_keepable_fields(crop: Crop, public_crop: PublicCrop) -> set[str]:
+    """The differing fields of a pending update the copy may keep ("Nur lokal").
 
-    Only fields the crop may pin and that hold a value qualify.
+    Every field that differs between the copy and the entry qualifies when the
+    crop may pin it and it holds a value: a local edit, a value only the
+    library changed, or one both sides changed. Already pinned fields are not
+    part of the update (see :func:`public_crop_field_changes`).
     """
-    if local_changes is None:
-        local_changes = public_update_local_changes(crop, public_crop)
     pinnable = set(library_pinnable_fields(crop))
     return {
-        field for field in local_changes
+        field for field, _local, _public in public_crop_field_changes(crop, public_crop)
         if field in pinnable and _has_effective_value(crop, field)
     }
 
@@ -6335,14 +6778,14 @@ def public_update_keepable_fields(
 def validate_public_update_pin_fields(
     crop: Crop, public_crop: PublicCrop, pin_fields: Sequence[str],
 ) -> None:
-    """Reject ``pin_fields`` of a pull that are not locally changed fields of this update."""
+    """Reject ``pin_fields`` of a pull that are not keepable fields of this update."""
     requested = set(pin_fields)
     if not requested:
         return
     validate_library_pinned_fields(crop, sorted(requested))
     not_keepable = requested - public_update_keepable_fields(crop, public_crop)
     if not_keepable:
-        raise LibraryPinnedFieldsError(not_keepable, code='library_pin_field_not_local_change')
+        raise LibraryPinnedFieldsError(not_keepable, code='library_pin_field_not_in_update')
 
 
 def _pinned_public_crop_changes(
@@ -6500,7 +6943,7 @@ def import_public_crop_into_project(
         return crop, 'updated'
 
     if pin_fields:
-        raise LibraryPinnedFieldsError(pin_fields, code='library_pin_field_not_local_change')
+        raise LibraryPinnedFieldsError(pin_fields, code='library_pin_field_not_in_update')
 
     if existing.is_modified_from_source:
         raise PublicCropImportConfirmationRequiredError(existing_crop=existing)

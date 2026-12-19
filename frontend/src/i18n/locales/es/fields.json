@@ -140,6 +140,9 @@
       "undatedCount_other": "{{count}} sin fecha",
       "complete": "Completar",
       "completeNamed": "Marcar «{{title}}» como terminada",
+      "reopen": "Reabrir",
+      "reopenNamed": "Reabrir «{{title}}»",
+      "reopenAreaUnavailable": "No se puede reabrir esta tarea porque la parcela asignada no está disponible en la fecha de la tarea.",
       "allTasks": "Todas las tareas",
       "outstanding_many": "{{count}} tareas abiertas",
       "undatedCount_many": "{{count}} sin fecha"
@@ -316,7 +319,8 @@
       "moveHint": "Arrastra el rectángulo o pulsa aquí las flechas (con Mayús en pasos de 10 cm).",
       "unmeasuredParcel": "Introduce primero el largo y el ancho de la parcela para colocar los bancales a escala.",
       "created": "«{{name}}» creada.",
-      "saveError": "No se pudo guardar la superficie."
+      "saveError": "No se pudo guardar la superficie.",
+      "nameRequired": "Introduce un nombre."
     },
     "draw": {
       "parcel": "Trazar una parcela en «{{parent}}»",
@@ -337,12 +341,15 @@
       "reviewedMissing": "Las medidas guardadas están incompletas. Revisa el borrador antes de guardarlo.",
       "loadFailed": "No se pudieron cargar las medidas actuales.",
       "invalid": "Introduce un largo y un ancho completos, mayores que cero.",
+      "areaRequired": "Introduce una superficie.",
+      "oneSideRequired": "Introduce al menos la longitud o la anchura.",
       "notSaved": "No se cambiaron las medidas.",
       "saving": "Guardando medidas…",
       "retry": "Volver a intentar"
     },
     "cropLayout": {
       "automatic": "Distribución automática",
+      "automaticHint": "El primer cambio fija su posición.",
       "notArranged": "Sin distribución automática",
       "fragmented": "Hay superficie suficiente, pero no queda libre ninguna franja continua.",
       "missing": "Faltan la superficie, las fechas o las medidas del bancal para una distribución automática.",
@@ -436,6 +443,12 @@
         "overlap": "Las disposiciones de un mismo plan no deben solaparse.",
         "resized": "Cambia el tamaño de cada disposición por separado.",
         "problem": "{{name}}: {{problem}}"
+      },
+      "drawMore": {
+        "readOnly": "Acceso de solo lectura: este plan no se puede cambiar.",
+        "protected": "Este plan no se puede cambiar en esta temporada.",
+        "recordedWork": "Ya hay trabajos registrados para este plan.",
+        "partLimit": "Este plan ya tiene el número máximo de disposiciones ({{max}})."
       }
     },
     "optionalPlanning": {
@@ -511,6 +524,11 @@
         "readOnlyBody": "Esta forma es un marcador de posición y no está a escala. Alguien con permiso para editar superficies de cultivo puede introducir la longitud y la anchura.",
         "enterDimensions": "Introducir dimensiones"
       }
+    },
+    "drawing": {
+      "done": "Listo",
+      "saved": "Guardado",
+      "discard": "Descartar"
     }
   },
   "commands": {
@@ -570,6 +588,10 @@
     "parentSummary": "Plantas por área de cultivo",
     "appendExisting": "Añadir al plan de cultivo existente",
     "appendNew": "Crear un plan de cultivo nuevo",
+    "directChoice": {
+      "label": "¿A qué plan de cultivo?",
+      "hint": "Varios planes de cultivo coinciden. La planta espera hasta que elijas."
+    },
     "appendPlan": "Plan de cultivo n.º {{id}} · {{date}}",
     "appendPreviewFailed": "No se pudieron cargar los planes de cultivo compatibles.",
     "appendChanged": "Los planes de cultivo compatibles han cambiado. Vuelve a cargar y revisa las opciones.",
@@ -604,15 +626,17 @@
       "spacing": "Introduce distancias de al menos 0,01 m entre plantas y filas, con dos decimales como máximo.",
       "margin": "Introduce márgenes de 0 m o más, con dos decimales como máximo.",
       "count": "Introduce un número entero positivo.",
-      "saveSingles": "Guarda o elimina primero las plantas individuales del borrador.",
+      "saveSingles": "Espera a que se guarden las plantas colocadas, o descártalas primero.",
       "layoutOutside": "La distribución debe quedar dentro de su superficie de cultivo.",
       "layoutChildArea": "Dibuja la distribución fuera de las superficies de cultivo que contiene.",
-      "draftBoundOtherArea": "Este borrador pertenece a {{bound}}. Guarda o cancela primero para dibujar en {{other}}.",
-      "draftBoundArea": "Este borrador pertenece a {{bound}}. Guarda o cancela primero para dibujar en otra superficie.",
       "noFit": "Estas distancias no dejan espacio para más plantas.",
       "cap": "La cuadrícula tiene {{free}} posiciones libres. Cada plan admite hasta {{cap}} tallos. Elige hasta {{max}} plantas adicionales.",
       "notEnough": "Con estas distancias caben hasta {{max}} plantas adicionales.",
-      "apply": "Aplicar posiciones"
+      "apply": "Aplicar posiciones",
+      "drawOverlap": "La disposición se solapa con otra disposición de este plan y no se añadió.",
+      "drawPartLimit": "Un plan puede tener como máximo {{max}} disposiciones.",
+      "drawUnsaved": "La última disposición aún no está guardada. Reinténtalo o descártala antes de seguir dibujando.",
+      "drawLoadFailed": "No se pudo cargar el plan de esta superficie. Dibuja de nuevo."
     },
     "coordinateRanges": "Desde la esquina superior izquierda de la zona sin girar. X 0–{{width}} m, Y 0–{{length}} m.",
     "coordinateHelp": "Ayuda con las coordenadas",
@@ -640,6 +664,7 @@
     "noCrops": "Añade primero un cultivo.",
     "placementLesson": "Toca o haz clic en el dibujo para colocar una planta.",
     "placementNeedsInputs": "Selecciona un cultivo, un método de cultivo y una fecha de plantación dentro de la temporada.",
+    "chooseCropFirst": "Elige primero un cultivo.",
     "positionIndex": "Planta {{index}}",
     "positionInPlan": "Planta {{index}} de {{total}}",
     "noOpenTasks": "No hay tareas pendientes para este plan de cultivo.",

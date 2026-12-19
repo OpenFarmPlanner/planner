@@ -155,6 +155,8 @@
   },
   "errors": {
     "generic": "Se ha producido un error inesperado. Inténtalo de nuevo.",
+    "unresolvedSave": "No se ha podido guardar. Esto no debería haber ocurrido – se nos ha notificado automáticamente.",
+    "unresolvedAction": "No se ha podido completar la acción. Esto no debería haber ocurrido – se nos ha notificado automáticamente.",
     "sessionExpired": "Tu sesión ha caducado. Vuelve a iniciar sesión.",
     "maintenanceSave": "OpenFarmPlanner se está actualizando. Podrás volver a guardar en un momento.",
     "maintenanceLoad": "OpenFarmPlanner se está actualizando. Inténtalo de nuevo en un momento.",
@@ -259,6 +261,7 @@
     "harvest_end_date": "Fin de cosecha",
     "quantity": "Plantas",
     "cultivation_type": "Tipo de cultivo",
+    "planning_type": "Tipo de planificación",
     "crop": "Cultivo",
     "bed": "Bancal",
     "field": "Parcela",
@@ -279,7 +282,6 @@
   "disabledReasons": {
     "busy": "La acción se está procesando.",
     "noChanges": "No hay cambios sin guardar.",
-    "invalidDateRange": "Introduce primero un periodo válido.",
     "requiredFields": "Completa todos los campos obligatorios.",
     "selectFile": "Selecciona primero un archivo.",
     "cameraNotReady": "La cámara todavía no está lista.",

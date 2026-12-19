@@ -221,9 +221,24 @@ test('corrects a partial parcel measurement without filling in the missing side'
   const save = panel.getByRole('button', { name: 'Speichern', exact: true });
   await expect(width).toHaveValue('');
   await width.fill('ungültig');
-  await expect(save).toBeDisabled();
+  await expect(save).toBeEnabled();
+  let invalidDimensionWrites = 0;
+  const trackDimensionWrite = (req: { method(): string; url(): string }) => {
+    if (['PATCH', 'POST', 'PUT'].includes(req.method()) && new URL(req.url()).pathname.includes('/api/')) {
+      invalidDimensionWrites += 1;
+    }
+  };
+  page.on('request', trackDimensionWrite);
+  await save.click();
+  await expect(width).toHaveAttribute('aria-invalid', 'true');
+  await expect(panel.getByText('Muss größer als 0 sein.')).toBeVisible();
+  await expect(width).toBeFocused();
+  await expect(width).toHaveValue('ungültig');
+  expect(invalidDimensionWrites).toBe(0);
+  page.off('request', trackDimensionWrite);
   await panel.getByRole('button', { name: 'Rückgängig' }).click();
   await expect(width).toHaveValue('');
+  await expect(width).toHaveAttribute('aria-invalid', 'false');
   await panel.getByRole('button', { name: 'Wiederholen' }).click();
   await expect(save).toBeEnabled();
   await save.click();

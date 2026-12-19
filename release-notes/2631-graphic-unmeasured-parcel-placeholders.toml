@@ -2,31 +2,39 @@ id = "2631-graphic-unmeasured-parcel-placeholders"
 category = "improved"
 highlight = false
 link = "/app/graphic-planning"
+replaces = ["2313-graphic-bed-capacity", "2347-graphic-crop-labels", "2352-single-location-toolbar", "2358-empty-location-guidance", "2486-graphic-area-creation-draw", "2562-graphic-task-count-crop-labels", "2665-graphic-marker-label-overlap"]
 
 [text.de]
-title = "Parzellen ohne Maße als Platzhalter in der Grafik"
-summary = "Unvermessene Parzellen erscheinen schraffiert und gestrichelt mit Hinweis-Chip, passen gemessene Beete ein und verlinken direkt zu „Maße eintragen“."
+title = "Grafik: übersichtlichere Flächen und Beschriftungen"
+summary = "Die Grafik zeigt Parzellen ohne Maße als Platzhalter, markiert überbelegte Beete und hält Kulturnamen und Aufgabenzahlen lesbar."
+details = "Parzellen ohne Maße erscheinen schraffiert, umfassen die vermessenen Beete und führen direkt zu „Maße eintragen“. Bei überbelegten Beeten steht der Überhang einmal pro Beet; erlaubte Ernteüberlappungen werden neutral erklärt.\n\nKulturnamen verdecken beim Herauszoomen keine Flächen und werden nie abgeschnitten, beim Hineinzoomen wachsen sie mit. Aufgabenzahlen passen sich mehrstelligen Zahlen an und verdecken keine Beetnamen mehr.\n\nNeue Parzellen und Beete bleiben im freien Bereich ihrer übergeordneten Fläche und lassen sich direkt beim Anlegen aufziehen. Hat ein Standort noch keine Parzellen, legst du direkt aus dem Hinweis eine an. Hat ein Projekt nur einen Standort, entfällt die Standortangabe oben."
 
 [text.en]
-title = "Unmeasured parcels marked as placeholders in Graphic"
-summary = "Parcels without length or width now render hatched with a status chip, size to contain measured beds, and offer a direct shortcut to enter dimensions."
+title = "Graphic: clearer areas and labels"
+summary = "The Graphic shows fields without dimensions as placeholders, marks overfilled beds and keeps crop names and task counts readable."
+details = "Fields without dimensions are hatched, contain the measured beds and lead straight to entering the dimensions. Overfilled beds show the excess once per bed; allowed harvest overlaps are explained neutrally.\n\nCrop names no longer cover areas when you zoom out and are never cut off, and they grow when you zoom in. Task counts adapt to numbers with several digits and no longer cover bed names.\n\nNew fields and beds stay in the free space of their parent area and can be drawn right while creating them. If a location has no fields yet, add one straight from the hint. If a project has only one location, the location label at the top is gone."
 
 [text.fr]
-title = "Parcelles sans dimensions affichées en espaces réservés"
-summary = "Les parcelles incomplètes apparaissent hachurées avec une étiquette, s’adaptent aux planches mesurées et donnent un accès direct à la saisie des dimensions."
+title = "Vue graphique : surfaces et libellés plus lisibles"
+summary = "La vue graphique montre les parcelles sans dimensions comme espaces réservés, signale les planches surchargées et garde lisibles noms et nombres de tâches."
+details = "Les parcelles sans dimensions apparaissent hachurées, englobent les planches mesurées et mènent directement à la saisie des dimensions. Sur une planche surchargée, le dépassement s'affiche une fois par planche ; les chevauchements de récolte autorisés sont expliqués de façon neutre.\n\nLes noms de cultures ne masquent plus les surfaces en dézoomant, ne sont jamais coupés et grandissent quand vous zoomez. Les nombres de tâches s'adaptent aux nombres à plusieurs chiffres et ne masquent plus les noms de planches.\n\nLes nouvelles parcelles et planches restent dans l'espace libre de leur surface parente et se tracent directement à la création. Si un site n'a pas encore de parcelle, vous en ajoutez une depuis le message. Si un projet n'a qu'un site, l'indication du site en haut disparaît."
 
 [text.es]
-title = "Parcelas sin dimensiones marcadas como marcadores en Gráfico"
-summary = "Las parcelas sin medidas completas se muestran rayadas con etiqueta, envuelven los bancales medidos y ofrecen acceso directo para introducir dimensiones."
+title = "Vista gráfica: superficies y etiquetas más claras"
+summary = "La vista gráfica muestra las parcelas sin medidas como marcadores, señala los bancales sobreocupados y mantiene legibles nombres y números de tareas."
+details = "Las parcelas sin medidas aparecen rayadas, abarcan los bancales medidos y llevan directamente a introducir las medidas. En los bancales sobreocupados el exceso aparece una vez por bancal; los solapamientos de cosecha permitidos se explican de forma neutra.\n\nLos nombres de cultivos ya no tapan superficies al alejar el zoom, nunca se cortan y crecen al acercarlo. Los números de tareas se adaptan a cifras de varios dígitos y ya no tapan los nombres de los bancales.\n\nLas parcelas y bancales nuevos quedan en el espacio libre de su superficie superior y se pueden trazar al crearlos. Si una ubicación aún no tiene parcelas, añades una desde el aviso. Si un proyecto solo tiene una ubicación, desaparece la indicación de arriba."
 
 [text.it]
-title = "Appezzamenti senza dimensioni come segnaposto nella Grafica"
-summary = "Gli appezzamenti senza misure complete appaiono tratteggiati con etichetta, racchiudono le aiuole misurate e portano subito a inserire le dimensioni."
+title = "Vista grafica: superfici ed etichette più chiare"
+summary = "La vista grafica mostra gli appezzamenti senza misure come segnaposto, segnala le aiuole sovraffollate e mantiene leggibili nomi e numeri di attività."
+details = "Gli appezzamenti senza misure appaiono tratteggiati, racchiudono le aiuole misurate e portano subito all'inserimento delle dimensioni. Nelle aiuole sovraffollate l'eccedenza compare una volta per aiuola; le sovrapposizioni delle raccolte consentite sono spiegate in modo neutro.\n\nI nomi delle colture non coprono più le superfici quando riduci lo zoom, non vengono mai tagliati e crescono quando lo aumenti. I numeri di attività si adattano a cifre con più numeri e non coprono più i nomi delle aiuole.\n\nNuovi appezzamenti e aiuole restano nello spazio libero della superficie superiore e si tracciano già durante la creazione. Se un sito non ha ancora appezzamenti, ne aggiungi uno direttamente dall'avviso. Se un progetto ha un solo sito, l'indicazione del sito in alto scompare."
 
 [text.pt]
-title = "Parcelas sem dimensões marcadas como marcadores no Gráfico"
-summary = "As parcelas sem medidas completas surgem tracejadas com etiqueta, ajustam-se aos canteiros medidos e oferecem um atalho direto para introduzir dimensões."
+title = "Vista gráfica: áreas e etiquetas mais claras"
+summary = "A vista gráfica mostra parcelas sem medidas como marcadores, assinala canteiros sobrelotados e mantém legíveis nomes e números de tarefas."
+details = "As parcelas sem medidas surgem tracejadas, envolvem os canteiros medidos e levam diretamente à introdução das medidas. Nos canteiros sobrelotados, o excesso aparece uma vez por canteiro; as sobreposições de colheitas permitidas são explicadas de forma neutra.\n\nOs nomes das culturas já não tapam áreas ao afastar o zoom, nunca são cortados e crescem ao aproximar. Os números de tarefas adaptam-se a números com vários dígitos e já não tapam os nomes dos canteiros.\n\nParcelas e canteiros novos ficam no espaço livre da área superior e podem ser traçados logo ao criar. Se uma exploração ainda não tem parcelas, acrescenta-se uma diretamente a partir do aviso. Se um projeto tem só uma exploração, a indicação no topo desaparece."
 
 [text.nl]
-title = "Percelen zonder afmetingen als tijdelijke vorm in Grafisch"
-summary = "Percelen zonder volledige maten worden gearceerd getoond met label, omvatten opgemeten bedden en bieden een directe knop om afmetingen in te vullen."
+title = "Grafische weergave: duidelijkere vlakken en labels"
+summary = "De grafische weergave toont percelen zonder maten als tijdelijke vlakken, markeert overvolle bedden en houdt gewasnamen en taakaantallen leesbaar."
+details = "Percelen zonder maten worden gearceerd getoond, omvatten de opgemeten bedden en leiden direct naar het invullen van de maten. Bij overvolle bedden staat het teveel eenmaal per bed; toegestane oogstoverlap wordt neutraal uitgelegd.\n\nGewasnamen bedekken bij uitzoomen geen vlakken meer, worden nooit afgekapt en groeien mee bij inzoomen. Taakaantallen passen zich aan getallen met meerdere cijfers aan en bedekken geen bednamen meer.\n\nNieuwe percelen en bedden blijven in de vrije ruimte van hun bovenliggende vlak en zijn direct bij het aanmaken te tekenen. Heeft een locatie nog geen percelen, dan voeg je er direct vanuit de hint een toe. Heeft een project maar één locatie, dan vervalt de locatieaanduiding bovenaan."

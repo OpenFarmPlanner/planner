@@ -21,7 +21,7 @@ export interface QueueFilters {
   /** A contributor's public label; `''` for every contributor. */
   contributor: string | null;
   kind: PublicCropChangeProposalKind | '';
-  /** The entry's crop name; `''` for every crop. */
+  /** A crop option key (see `cropKey`); `''` for every crop. */
   crop: string;
   submitted: QueueSubmittedFilter;
 }
@@ -29,6 +29,18 @@ export interface QueueFilters {
 export const EMPTY_QUEUE_FILTERS: QueueFilters = { contributor: null, kind: '', crop: '', submitted: '' };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** The crop value of a row: the species, or the stored name of an entry without one (#2757). */
+export const cropKey = (proposal: PublicCropChangeProposal): string => (
+  typeof proposal.public_crop_species_id === 'number'
+    ? `species:${proposal.public_crop_species_id}`
+    : `name:${proposal.public_crop_name ?? ''}`
+);
+
+export interface QueueCropOption {
+  key: string;
+  label: string;
+}
 
 /** The contributor value of a row: anonymous contributors share the empty label. */
 export const contributorKey = (proposal: PublicCropChangeProposal): string => proposal.proposed_by_label ?? '';
@@ -50,7 +62,7 @@ export function filterQueue(
   return proposals.filter((proposal) => (
     (filters.contributor === null || contributorKey(proposal) === filters.contributor)
     && (!filters.kind || (proposal.kind ?? 'edit') === filters.kind)
-    && (!filters.crop || proposal.public_crop_name === filters.crop)
+    && (!filters.crop || cropKey(proposal) === filters.crop)
     && matchesSubmitted(proposal, filters.submitted, now)
   ));
 }
@@ -66,13 +78,16 @@ const sortedDistinct = (values: string[], locale?: string): string[] => (
 export function queueFilterOptions(
   proposals: PublicCropChangeProposal[],
   locale?: string,
-): { contributors: string[]; crops: string[] } {
+): { contributors: string[]; crops: QueueCropOption[] } {
+  const crops = new Map<string, string>();
+  proposals.forEach((proposal) => {
+    const label = proposal.public_crop_species_name || proposal.public_crop_name || '';
+    if (label && !crops.has(cropKey(proposal))) crops.set(cropKey(proposal), label);
+  });
   return {
     contributors: sortedDistinct(proposals.map(contributorKey), locale),
-    crops: sortedDistinct(
-      proposals.map((proposal) => proposal.public_crop_name ?? '').filter(Boolean),
-      locale,
-    ),
+    crops: [...crops].map(([key, label]) => ({ key, label }))
+      .sort((a, b) => a.label.localeCompare(b.label, locale)),
   };
 }
 
@@ -88,7 +103,9 @@ export function bulkApprovalItems(previews: PublicCropBulkApprovalPreviewItem[])
 
 const KNOWN_REASONS = new Set([
   'not_pending', 'conflict', 'invalid', 'unknown_base', 'identity_conflict',
-  'dependency_pending', 'protected', 'possible_duplicate', 'stale',
+  'dependency_pending', 'parent_changed', 'protected', 'possible_duplicate', 'stale',
+  // An open question or an unread reply keeps a contribution in single review (#2753).
+  'question_open', 'reply_unread',
 ]);
 
 /** The i18n key of why a proposal was left to single review; unknown codes read as a failure. */

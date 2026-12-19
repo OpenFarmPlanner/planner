@@ -1,71 +1,20 @@
-import { openPlanningDestination } from './planning-navigation';
 import type Konva from 'konva';
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import type { PlantingPlan } from '../src/api/types';
 import {
-  activateCanvasTool, apiRequest, graphicSelectionKeys, individualPlantsPanel, loginWithDeterministicProject,
-  openAddIndividualPlants, placementTool, toggleGraphicEdit,
+  activateCanvasTool, apiRequest, graphicSelectionKeys, individualPlantsPanel, openAddIndividualPlants, placementTool,
+  toggleGraphicEdit,
 } from './utils';
+import {
+  alongLongerSide, at, contains, drag, expectOutlined, inside, layoutInspector, layoutToolbar, nestedHierarchy, openCustomRowTool,
+  outlineCount, plansOf, screenRect, setUp, settledTarget, targetName, toolLabel,
+} from './graphic-planting-helpers';
 
 // The direct Single, Row and Area tools of the Graphic planting editor (#2117).
 test.use({ serviceWorkers: 'block' });
 
-type ScreenRect = { x: number; y: number; width: number; height: number };
 
-async function screenRect(page: Page, testId: string): Promise<ScreenRect> {
-  await expect.poll(() => page.evaluate(id => Boolean((window as unknown as { Konva?: { stages: Konva.Stage[] } }).Konva?.stages
-    .find(item => item.container()?.isConnected)?.findOne((node: Konva.Node) => node.getAttr('data-testid') === id)), testId))
-    .toBe(true);
-  return page.evaluate(id => {
-    const stage = (window as unknown as { Konva: { stages: Konva.Stage[] } }).Konva.stages.find(item => item.container()?.isConnected)!;
-    const rect = stage.findOne((item: Konva.Node) => item.getAttr('data-testid') === id)!.getClientRect({ skipStroke: true });
-    const box = stage.container().getBoundingClientRect();
-    return { x: box.x + rect.x, y: box.y + rect.y, width: rect.width, height: rect.height };
-  }, testId);
-}
 
-const at = (rect: ScreenRect, x: number, y: number) => ({ x: rect.x + rect.width * x, y: rect.y + rect.height * y });
-
-async function drag(page: Page, from: { x: number; y: number }, to: { x: number; y: number }) {
-  await page.mouse.move(from.x, from.y);
-  await page.mouse.down();
-  await page.mouse.move(to.x, to.y, { steps: 6 });
-  await page.mouse.up();
-}
-
-async function setUp(page: Page, request: APIRequestContext, scenario: string) {
-  await page.clock.setFixedTime(new Date(2026, 4, 15, 12));
-  await loginWithDeterministicProject(page, request, scenario, { loginAsAdmin: true });
-  const { results: [location] } = await apiRequest<{ results: { id: number }[] }>(page, 'GET', '/locations/');
-  await apiRequest(page, 'PATCH', `/locations/${location.id}/`, { width_m: 24, length_m: 30 });
-  const meadow = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
-    location: location.id, name: 'Obstwiese', width_m: 12, length_m: 10,
-  });
-  const garden = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
-    location: location.id, name: 'Gemüsegarten', width_m: 6, length_m: 8,
-  });
-  const bed = await apiRequest<{ id: number }>(page, 'POST', '/beds/', {
-    field: garden.id, name: 'Salatbeet', width_m: 1.2, length_m: 6,
-  });
-  const season = await apiRequest<{ id: number }>(page, 'POST', '/seasons/', {
-    start_date: '2026-01-01', end_date: '2026-12-31',
-  });
-  const lettuce = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
-    name: 'Kopfsalat', life_cycle: 'annual', growth_duration_days: 60, cultivation_types: ['pre_cultivation'],
-    distance_within_row_cm: 50, row_spacing_cm: 50,
-  });
-  const currant = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
-    name: 'Johannisbeere', life_cycle: 'perennial', standing_time_years: 12, cultivation_types: ['pre_cultivation'],
-    distance_within_row_cm: 150, row_spacing_cm: 200, estimated_canopy_diameter_m: 1.2,
-  });
-  await page.goto('/app/fields-beds');
-  await openPlanningDestination(page, 'graphic-planning');
-  await expect(page.locator(`[data-graphical-object-target="field:${meadow.id}"]`)).toBeAttached();
-  return { location, meadow, garden, bed, season, lettuce, currant };
-}
-
-const plansOf = async (page: Page, crop: number) => (await apiRequest<{ results: PlantingPlan[] }>(
-  page, 'GET', '/planting-plans/?page_size=200')).results.filter(plan => plan.crop === crop);
 const plantCount = (page: Page) => individualPlantsPanel(page).getByText(/^\d+ Einzelpflanzen?$/);
 
 const camera = (page: Page) => page.evaluate(() => {
@@ -74,20 +23,6 @@ const camera = (page: Page) => page.evaluate(() => {
 });
 
 /** Wait for the camera and canvas to settle before using the target's screen coordinates. */
-async function settledTarget(page: Page, testId: string) {
-  let previous = '';
-  let result: { rect: ScreenRect; canvas: ScreenRect } | null = null;
-  await expect.poll(async () => {
-    const rect = await screenRect(page, testId);
-    const canvas = (await page.locator('.konvajs-content').boundingBox())!;
-    const settled = JSON.stringify([rect, canvas]) === previous;
-    previous = JSON.stringify([rect, canvas]);
-    result = { rect, canvas };
-    return settled && rect.x >= canvas.x - 1 && rect.y >= canvas.y - 1
-      && rect.x + rect.width <= canvas.x + canvas.width + 1 && rect.y + rect.height <= canvas.y + canvas.height + 1;
-  }).toBe(true);
-  return result!;
-}
 
 async function fittedTarget(page: Page, testId: string) {
   const result = await settledTarget(page, testId);
@@ -103,17 +38,12 @@ async function scaleBarMeters(page: Page) {
   return Number(value.replace(',', '.')) / (unit === 'cm' ? 100 : 1);
 }
 
-const layoutToolbar = (page: Page) => page.getByTestId('graphical-crop-layout');
-/** The inspector editing a selected saved layout (#2349). */
-const layoutInspector = (page: Page) => page.getByTestId('graphical-object-preview').getByTestId('graphical-crop-layout-inspector');
 
+/** Rows and areas are saved on release (#2670): wait for the saved status and return the newest plan. */
 async function saveNewLayout(page: Page) {
-  const created = page.waitForResponse(response => new URL(response.url()).pathname === '/api/planting-plans/'
-    && response.request().method() === 'POST');
-  await layoutToolbar(page).getByRole('button', { name: 'Speichern', exact: true }).click();
-  const response = await created;
-  expect(response.status(), await response.text()).toBe(201);
-  return await response.json() as PlantingPlan;
+  await expect(page.getByTestId('graphical-drawing-status')).toHaveAttribute('data-status', 'saved');
+  const { results } = await apiRequest<{ results: PlantingPlan[] }>(page, 'GET', '/planting-plans/?page_size=200');
+  return results.reduce((newest, plan) => (plan.id > newest.id ? plan : newest));
 }
 
 test('snaps an apple draft to orchard edges on move and resize and releases with Shift', async ({ page, request }) => {
@@ -190,9 +120,10 @@ test('moves a planting draft freely when the existing snapping preference is off
   const moved = await draft();
   expect(Math.round(moved.x - parcel.x)).toBe(5);
   expect(Math.round(moved.y - parcel.y)).toBe(5);
-  await layoutToolbar(page).getByRole('button', { name: 'Abbrechen', exact: true }).click();
-  await expect(layoutToolbar(page)).toHaveCount(0);
-  expect(await plansOf(page, lettuce.id)).toEqual([]);
+  // The move is saved like any edit of a saved pattern, at the free position and not snapped to the edge (#2670).
+  const saved = await saveNewLayout(page);
+  expect(saved.crop).toBe(lettuce.id);
+  expect(Number(saved.layout!.x_m)).toBeGreaterThan(0);
 });
 
 test('keeps pattern actions visible and edits the whole rectangle with numeric fields', async ({ page, request }, info) => {
@@ -204,29 +135,29 @@ test('keeps pattern actions visible and edits the whole rectangle with numeric f
   const { rect: parcel } = await settledTarget(page, `field-rect-${meadow.id}`);
   await drag(page, at(parcel, 0.26, 0.26), at(parcel, 0.67, 0.67));
   const editor = layoutToolbar(page);
-  const save = editor.getByRole('button', { name: 'Speichern', exact: true });
-  const cancel = editor.getByRole('button', { name: 'Abbrechen', exact: true });
+  const doneButton = page.getByRole('button', { name: 'Fertig', exact: true });
+  const savedStatus = editor.getByTestId('graphical-drawing-status');
   const x = editor.getByRole('textbox', { name: 'X (m)', exact: true });
   await expect(editor.getByTestId('planting-target')).toHaveText('Ziel: Obstwiese');
   await expect(editor.getByRole('button', { name: /^Pflanzen \(/ })).toHaveCount(0);
   const before = await screenRect(page, 'crop-layout-drag-proxy');
   await x.fill('2,');
-  await expect(save).toBeDisabled();
   const still = await screenRect(page, 'crop-layout-drag-proxy');
   expect(still).toEqual(before);
   await x.fill('2');
   await expect.poll(async () => await screenRect(page, 'crop-layout-drag-proxy')).not.toEqual(before);
+  await x.press('Enter');
   await editor.getByRole('button', { name: 'Weitere Optionen' }).click();
   const content = editor.getByTestId('graphic-planting-properties');
   await expect.poll(() => content.evaluate(node => node.scrollHeight - node.clientHeight)).toBeGreaterThan(0);
-  const header = (await save.boundingBox())!;
+  const header = (await doneButton.boundingBox())!;
   await content.evaluate(node => { node.scrollTop = node.scrollHeight; });
   await expect.poll(() => content.evaluate(node => node.scrollTop)).toBeGreaterThan(0);
-  expect((await save.boundingBox())?.y).toBeCloseTo(header.y, 0);
-  await expect(save).toBeInViewport();
-  await expect(cancel).toBeInViewport();
+  expect((await doneButton.boundingBox())?.y).toBeCloseTo(header.y, 0);
+  await expect(doneButton).toBeInViewport();
+  await expect(savedStatus).toBeInViewport();
   await page.screenshot({ path: info.outputPath('desktop-pattern-properties.png'), animations: 'disabled' });
-  expect(await plansOf(page, currant.id)).toEqual([]);
+  await expect.poll(async () => Number((await plansOf(page, currant.id))[0]?.layout?.x_m)).toBe(2);
   const saved = await saveNewLayout(page);
   expect(Number(saved.layout!.x_m)).toBe(2);
   expect(saved).toMatchObject({ parcel: meadow.id, layout: { kind: 'rows' }, individual_positions: [] });
@@ -256,12 +187,14 @@ test('changes apple spacing independently of diameter and retains a capped layou
   const spacing = editor.getByRole('textbox', { name: 'Pflanzabstand (m)' });
   const margin = editor.getByRole('textbox', { name: 'Seitlicher Rand (m)' });
   const cap = editor.getByRole('textbox', { name: 'Höchstzahl neuer Pflanzen' });
-  const save = editor.getByRole('button', { name: 'Speichern', exact: true });
   await expect(spacing).toHaveValue('4,00');
   await expect(margin).toHaveValue('2');
+  // The whole-area fill has saved the plan; an invalid spacing writes nothing.
+  await expect.poll(async () => (await plansOf(page, apple.id))[0]?.plants_count).toBe(6);
   await spacing.fill('0');
   await spacing.blur();
-  await expect(save).toBeDisabled();
+  await expect(spacing).toHaveAttribute('aria-invalid', 'true');
+  expect((await plansOf(page, apple.id))[0].plants_count).toBe(6);
   await spacing.fill('2');
   await spacing.blur();
   await expect(preview).toContainText('30 Pflanzen');
@@ -322,16 +255,18 @@ test('explains why a narrow planting pattern does not fit and respects zero marg
   const editor = layoutToolbar(page);
   const status = editor.getByTestId('graphic-planting-status');
   const notice = editor.getByTestId('planting-spacing-notice');
-  const save = editor.getByRole('button', { name: 'Speichern', exact: true });
+  const saveState = editor.getByTestId('graphical-drawing-status');
   const preview = editor.getByTestId('crop-layout-rows');
   await expect(preview).toContainText('1 Pflanze');
+  await expect.poll(async () => (await plansOf(page, apple.id))[0]?.plants_count).toBe(1);
   await expect(notice).toHaveCount(0);
   const width = editor.getByRole('textbox', { name: 'Breite (m)', exact: true });
   await width.fill('5');
   await width.blur();
   await expect(status).toContainText('Die Breite beträgt 5 m. Die Ränder benötigen zusammen 10 m.');
   await expect(preview).toHaveCount(0);
-  await expect(save).toBeDisabled();
+  // The pattern cannot be saved, so the saved plan keeps its plant.
+  expect((await plansOf(page, apple.id))[0].plants_count).toBe(1);
   await editor.getByRole('button', { name: 'Weitere Optionen' }).click();
   const side = editor.getByRole('textbox', { name: 'Seitlicher Rand (m)', exact: true });
   const end = editor.getByRole('textbox', { name: 'Rand an den Kopfenden (m)', exact: true });
@@ -341,17 +276,18 @@ test('explains why a narrow planting pattern does not fit and respects zero marg
   await side.blur();
   await end.fill('0');
   await end.blur();
-  await expect(preview).toContainText('3 Pflanzen');
+  // The saved plan keeps its direction, so the narrowed 5 × 10 m area holds two rows of two plants.
+  await expect(preview).toContainText('4 Pflanzen');
   await expect(notice).toContainText('Pflanzen überlappen sich.');
   await expect(notice).not.toContainText('enger als empfohlen');
-  await expect(save).toBeEnabled();
+  await expect(saveState).toHaveAttribute('data-status', 'saved');
   await notice.getByRole('button', { name: 'Abstandsdetails' }).click();
-  await expect(notice.getByRole('definition')).toHaveText(['4 m', '4 m', '10 m']);
+  await expect(notice.getByRole('definition')).toHaveText(['4 m', '4 m', '10 m', '6 m', '6 m', '10 m']);
   const limit = editor.getByRole('textbox', { name: 'Höchstzahl neuer Pflanzen', exact: true });
   await limit.fill('1');
   await limit.blur();
   await expect(notice).toHaveCount(0);
-  await expect(editor.getByText('Platz für 3 Pflanzen · Höchstzahl 1')).toBeVisible();
+  await expect(editor.getByText('Platz für 4 Pflanzen · Höchstzahl 1')).toBeVisible();
   const saved = await saveNewLayout(page);
   expect(saved).toMatchObject({ crop: apple.id, plants_count: 1, individual_positions: [], layout: { kind: 'rows' } });
   expect(Number(saved.layout!.margin_width_m)).toBe(0);
@@ -385,10 +321,11 @@ test('switches crops without retaining overrides and previews explicit spacing w
   await rows.fill('2');
   await panel.getByRole('button', { name: 'Ganze Fläche füllen' }).click();
   await expect(layoutToolbar(page).getByTestId('crop-layout-rows')).toContainText('30 Pflanzen');
-  await layoutToolbar(page).getByRole('button', { name: 'Abbrechen', exact: true }).click();
-  await expect(layoutToolbar(page)).toHaveCount(0);
+  // Filling the whole area saves it with the chosen crop and the explicit spacing (#2670).
+  await expect.poll(async () => (await plansOf(page, pear.id)).map(plan => plan.plants_count)).toEqual([30]);
   expect(await plansOf(page, currant.id)).toEqual([]);
-  expect(await plansOf(page, pear.id)).toEqual([]);
+  await page.getByRole('button', { name: 'Fertig', exact: true }).click();
+  await expect(layoutToolbar(page)).toHaveCount(0);
 });
 
 test('retains a drawn row for a custom crop with only within-row spacing', async ({ page, request }, info) => {
@@ -449,11 +386,15 @@ test('retains a drawn row for a custom crop with only within-row spacing', async
   await editSpacing.fill('0,6');
   await editSpacing.blur();
   await expect(summary).not.toContainText(`${count} Pflanzen`);
-  await toolbar.getByRole('button', { name: 'Rückgängig', exact: true }).click();
+  // The spacing change is saved like an edit of a saved pattern, so the workspace Undo and Redo step it (#2349, #2670).
+  const history = page.getByTestId('graphical-history-tools');
+  await expect(toolbar.getByTestId('graphical-drawing-status')).toHaveAttribute('data-status', 'saved');
+  await history.getByRole('button', { name: 'Rückgängig' }).click();
   await expect(summary).toContainText(`${count} Pflanzen`);
-  await toolbar.getByRole('button', { name: 'Wiederholen', exact: true }).click();
+  await history.getByRole('button', { name: 'Wiederholen' }).click();
   await expect(editSpacing).toHaveValue('0,60');
-  await toolbar.getByRole('button', { name: 'Rückgängig', exact: true }).click();
+  await history.getByRole('button', { name: 'Rückgängig' }).click();
+  await expect(summary).toContainText(`${count} Pflanzen`);
   const saved = await saveNewLayout(page);
   expect(saved).toMatchObject({ crop: crop.id, parcel: meadow.id, row_count: 1, plants_count: count, individual_positions: [] });
   await page.reload();
@@ -630,7 +571,8 @@ test('draws on a rotated canvas exactly where the area preview shows it', async 
   const from = at(parcel, 0.1, 0.1);
   const to = at(parcel, 0.6, 0.5);
   await drag(page, from, to);
-  const area = await screenRect(page, 'crop-layout-region--1');
+  const saved = await saveNewLayout(page);
+  const area = await screenRect(page, `crop-layout-region-${saved.id}`);
   // Centimetre snapping moves the corners by less than a few pixels.
   expect(Math.abs(area.x - from.x)).toBeLessThan(4);
   expect(Math.abs(area.y - from.y)).toBeLessThan(4);
@@ -714,16 +656,13 @@ test('stores one vegetable layout in a bed and keeps an explicitly placed shrub 
   await placementTool(panel, 'Bereich').click();
   const rect = await screenRect(page, `bed-rect-${bed.id}`);
   await drag(page, at(rect, 0.02, 0.1), at(rect, 0.98, 0.9));
-  // One editable group: the bed-bound crop layout editor takes over, nothing is saved yet.
+  // One editable group: the bed-bound crop layout editor takes over and the release has saved it (#2670).
   const toolbar = page.getByTestId('graphical-crop-layout');
   await expect(toolbar).toBeVisible();
   await expect(panel).toHaveCount(0);
-  expect(await plansOf(page, lettuce.id)).toEqual([]);
-  const created = page.waitForResponse(response => new URL(response.url()).pathname === '/api/planting-plans/'
-    && response.request().method() === 'POST');
-  await toolbar.getByRole('button', { name: 'Speichern' }).click();
-  const response = await created;
-  expect(response.status(), await response.text()).toBe(201);
+  await expect.poll(async () => (await plansOf(page, lettuce.id)).length).toBe(1);
+  await expect(page.getByTestId('graphical-drawing-status')).toHaveAttribute('data-status', 'saved');
+  await page.getByRole('button', { name: 'Fertig', exact: true }).click();
   const [layoutPlan] = await plansOf(page, lettuce.id);
   expect(layoutPlan).toMatchObject({ bed: bed.id, layout: expect.objectContaining({ kind: 'rows' }) });
   expect(layoutPlan.individual_positions ?? []).toEqual([]);
@@ -740,136 +679,78 @@ test('stores one vegetable layout in a bed and keeps an explicitly placed shrub 
   const shrub = at((await settledTarget(page, `field-rect-${meadow.id}`)).rect, 0.5, 0.5);
   await page.mouse.move(shrub.x, shrub.y);
   await expect(panel.getByText('Anbaufläche · Obstwiese')).toBeVisible();
-  await page.mouse.click(shrub.x, shrub.y);
-  await expect(plantCount(page)).toHaveText('1 Einzelpflanze');
+  // The plant is saved when it is placed (#2716).
   const save = page.waitForResponse(response => response.url().endsWith('/graphic-placement/') && response.request().method() === 'POST');
-  await panel.getByRole('button', { name: 'Speichern', exact: true }).click();
+  await page.mouse.click(shrub.x, shrub.y);
   expect((await save).ok()).toBe(true);
+  await expect(plantCount(page)).toHaveText('1 Einzelpflanze');
+  await expect(panel.getByRole('button', { name: 'Speichern', exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Fertig', exact: true }).click();
   const [shrubs] = await plansOf(page, currant.id);
   expect(shrubs).toMatchObject({ parcel: meadow.id, layout: null });
   expect(shrubs.individual_positions).toHaveLength(1);
 });
 
-test('draws several rows into one plan, edits them separately and saves them together (#2299)', async ({ page, request }) => {
+test('draws several rows into one plan that is saved on every release and edits them separately (#2299, #2670)', async ({ page, request }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const { meadow, lettuce } = await setUp(page, request, 'planting-tools-multiple-rows');
   await page.locator(`[data-graphical-object-target="field:${meadow.id}"]`).press('Enter');
   await openAddIndividualPlants(page, 'Kopfsalat');
   await placementTool(individualPlantsPanel(page), 'Reihe').click();
-  const { rect: parcel } = await settledTarget(page, `field-rect-${meadow.id}`);
-  const drawRow = (x: number, length: number) => drag(page, at(parcel, x, 0.1), at(parcel, x, 0.1 + length));
+  const drawRow = async (x: number, length: number) => {
+    const { rect: parcel } = await settledTarget(page, `field-rect-${meadow.id}`);
+    await drag(page, at(parcel, x, 0.1), at(parcel, x, 0.1 + length));
+  };
+  const parts = async () => (await plansOf(page, lettuce.id)).map(plan => plan.layout?.parts?.length ?? 1);
   await drawRow(0.2, 0.6);
+  await expect.poll(parts).toEqual([1]);
   const toolbar = layoutToolbar(page);
-  const drawing = toolbar.getByRole('button', { name: 'Weitere Reihe zeichnen', exact: true });
-  await expect(drawing).toHaveAttribute('aria-pressed', 'true');
   await expect(individualPlantsPanel(page)).toHaveCount(0);
-  // The tool stays on: further rows join the same draft without saving in between.
+  // Drawing stays on: further rows join the same plan, each saved on release.
   await drawRow(0.35, 0.4);
+  await expect.poll(parts).toEqual([2]);
   await drawRow(0.5, 0.8);
+  await expect.poll(parts).toEqual([3]);
+  const [plan] = await plansOf(page, lettuce.id);
   const summary = toolbar.getByTestId('crop-layout-rows');
   await expect(summary).toContainText('3 Reihen');
   await toolbar.getByRole('button', { name: 'Pflanzmuster (3)', exact: true }).click();
   const item = (name: RegExp) => toolbar.getByRole('button', { name });
   await expect(item(/^Reihe 3 · /)).toHaveAttribute('aria-current', 'true');
 
-  // A press on another layout selects it, even while the tool is on.
-  const second = await screenRect(page, `crop-layout-region-${-1}-part-1`);
+  // A press on another layout selects it, even while drawing is on.
+  const second = await screenRect(page, `crop-layout-region-${plan.id}-part-1`);
   await page.mouse.click(second.x + second.width / 2, second.y + second.height / 2);
   await expect(item(/^Reihe 2 · /)).toHaveAttribute('aria-current', 'true');
   const length = toolbar.getByRole('textbox', { name: 'Länge (m)', exact: true });
   await length.fill('5');
   await length.blur();
   await expect(item(/^Reihe 2 · 5 m$/)).toBeVisible();
+  await expect.poll(async () => Number((await plansOf(page, lettuce.id))[0].layout?.parts?.[1].length_m)).toBe(5);
   await toolbar.getByRole('button', { name: 'Reihe 3 entfernen', exact: true }).click();
-  await expect(toolbar.getByRole('button', { name: 'Pflanzmuster (2)', exact: true })).toBeVisible();
-  await toolbar.getByRole('button', { name: 'Rückgängig', exact: true }).click();
-  await expect(toolbar.getByRole('button', { name: 'Pflanzmuster (3)', exact: true })).toBeVisible();
+  await expect.poll(parts).toEqual([2]);
   await drawRow(0.65, 0.3);
-  await expect(summary).toContainText('4 Reihen');
+  await expect.poll(parts).toEqual([3]);
+  await expect(summary).toContainText('3 Reihen');
 
-  // Escape leaves the tool and never discards the drawn rows.
+  // Escape leaves drawing and never discards the saved rows.
   await page.keyboard.press('Escape');
-  await expect(drawing).toHaveAttribute('aria-pressed', 'false');
-  await page.keyboard.press('Escape');
-  await expect(toolbar.getByRole('button', { name: 'Pflanzmuster (4)', exact: true })).toBeVisible();
-  const total = Number((await summary.innerText()).match(/(\d+) Pflanzen/)![1]);
-  expect(await plansOf(page, lettuce.id)).toEqual([]);
-  const saved = await saveNewLayout(page);
-  expect(saved).toMatchObject({ parcel: meadow.id, row_count: 4, plants_count: total, individual_positions: [] });
-  expect(saved.layout?.parts).toHaveLength(4);
+  await expect(layoutToolbar(page)).toHaveCount(0);
+  const [saved] = await plansOf(page, lettuce.id);
+  expect(saved).toMatchObject({ parcel: meadow.id, row_count: 3, individual_positions: [] });
   expect(Number(saved.layout?.parts?.[1].length_m)).toBe(5);
   expect(await plansOf(page, lettuce.id)).toHaveLength(1);
 
-  const undo = page.waitForResponse(item => item.request().method() === 'POST' && item.url().endsWith('/revert/'));
-  await page.getByTestId('graphical-history-tools').getByRole('button', { name: 'Rückgängig' }).click();
-  expect((await undo).status()).toBe(200);
-  await expect.poll(async () => (await plansOf(page, lettuce.id)).length).toBe(0);
-  await page.getByTestId('graphical-history-tools').getByRole('button', { name: 'Wiederholen' }).click();
-  await expect.poll(async () => (await plansOf(page, lettuce.id))[0]?.layout?.parts?.length).toBe(4);
-
   await page.reload();
   const [restored] = await plansOf(page, lettuce.id);
-  for (const part of [0, 1, 2, 3]) await screenRect(page, `crop-layout-region-${restored.id}-part-${part}`);
+  for (const part of [0, 1, 2]) await screenRect(page, `crop-layout-region-${restored.id}-part-${part}`);
 });
 
-/**
- * A location → parcel → bed hierarchy with nonzero offsets on every level and nothing selected (#2351).
- * Earlier tests always selected the target first or drew in free location space, so they never asked
- * which area a row on a parcel or bed joins when Add plants starts from the location.
- */
-async function nestedHierarchy(page: Page, request: APIRequestContext, scenario: string) {
-  const setup = await setUp(page, request, scenario);
-  const { location, meadow, garden, bed } = setup;
-  await apiRequest(page, 'PUT', `/locations/${location.id}/layouts/`, {
-    location_boundary: { x: 36, y: 18 },
-    field_layouts: [{ field: meadow.id, x: 54, y: 54 }, { field: garden.id, x: 306, y: 72 }],
-    bed_layouts: [{ bed: bed.id, x: 27, y: 18 }],
-  });
-  const crop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
-    name: 'Zeilenkultur', life_cycle: 'annual', growth_duration_days: 60, cultivation_types: ['pre_cultivation'],
-  });
-  const { name } = await apiRequest<{ name: string }>(page, 'GET', `/locations/${location.id}/`);
-  await page.reload();
-  await expect(page.locator(`[data-graphical-object-target="bed:${bed.id}"]`)).toBeAttached();
-  expect(await graphicSelectionKeys(page)).toEqual([]);
-  return { ...setup, crop, locationName: name };
-}
-
-async function openCustomRowTool(page: Page, input: 'mouse' | 'touch' = 'mouse') {
-  await openAddIndividualPlants(page, 'Zeilenkultur', input);
-  const panel = individualPlantsPanel(page);
-  await placementTool(panel, 'Reihe')[input === 'touch' ? 'tap' : 'click']();
-  const spacing = panel.getByRole('textbox', { name: 'Pflanzabstand (m)' });
-  await spacing.fill('0,30');
-  await spacing.blur();
-  return panel;
-}
-
-const targetName = (page: Page) => individualPlantsPanel(page).getByTestId('planting-target');
-const toolLabel = (page: Page) => page.evaluate(() => (window as unknown as { Konva: { stages: Konva.Stage[] } }).Konva.stages
-  .find(stage => stage.container().isConnected)?.findOne<Konva.Text>((node: Konva.Node) => node.getAttr('data-testid') === 'planting-tool-label')?.text() ?? '');
-const outlineCount = (page: Page) => page.evaluate(() => (window as unknown as { Konva: { stages: Konva.Stage[] } }).Konva.stages
-  .find(stage => stage.container().isConnected)!.find((node: Konva.Node) => node.getAttr('data-testid') === 'planting-target-outline').length);
-
-async function expectOutlined(page: Page, rect: ScreenRect) {
-  const outline = await screenRect(page, 'planting-target-outline');
-  for (const key of ['x', 'y', 'width', 'height'] as const) expect(Math.abs(outline[key] - rect[key])).toBeLessThan(2);
-}
-
-const contains = (outer: ScreenRect, inner: ScreenRect) => inner.x >= outer.x - 1 && inner.y >= outer.y - 1
-  && inner.x + inner.width <= outer.x + outer.width + 1 && inner.y + inner.height <= outer.y + outer.height + 1;
-
-const inside = (rect: ScreenRect, point: { x: number; y: number }) => point.x >= rect.x && point.y >= rect.y
-  && point.x <= rect.x + rect.width && point.y <= rect.y + rect.height;
-/** A row across most of the longer side of a target, from `start` to `end` as fractions of it. */
-const alongLongerSide = (rect: ScreenRect, start: number, end: number) => rect.width > rect.height
-  ? [{ x: start, y: 0.5 }, { x: end, y: 0.5 }] : [{ x: 0.5, y: start }, { x: 0.5, y: end }];
-
 /** Expects a drawn draft where it was drawn: inside its target, centred between the drawn fractions. */
-async function expectDraftAt(page: Page, testId: string, fractions: { x: number; y: number }[]) {
+async function expectDraftAt(page: Page, testId: string, fractions: { x: number; y: number }[], planId: number) {
   // Creating a layout in a bed fits the bed, as for a selected bed, so the target is measured again.
   const { rect } = await settledTarget(page, testId);
-  const draft = await screenRect(page, 'crop-layout-region--1');
+  const draft = await screenRect(page, `crop-layout-region-${planId}`);
   expect(contains(rect, draft)).toBe(true);
   const middle = { x: (draft.x + draft.width / 2 - rect.x) / rect.width, y: (draft.y + draft.height / 2 - rect.y) / rect.height };
   expect(Math.abs(middle.x - (fractions[0].x + fractions[1].x) / 2)).toBeLessThan(0.05);
@@ -904,9 +785,8 @@ for (const target of ['location', 'parcel', 'bed'] as const) {
     const count = Number((await toolLabel(page)).match(/(\d+) Pflanzen/)![1]);
     await page.mouse.up();
     await expect(layoutToolbar(page).getByTestId('crop-layout-rows')).toContainText(`${count} Pflanzen`);
-    await expectDraftAt(page, testId, fractions);
-
     const saved = await saveNewLayout(page);
+    await expectDraftAt(page, testId, fractions, saved.id);
     const assignment = { location: { site: location.id, parcel: null, bed: null }, parcel: { parcel: meadow.id, bed: null },
       bed: { bed: bed.id } }[target];
     expect(saved).toMatchObject({ crop: crop.id, ...assignment, row_count: 1, plants_count: count, individual_positions: [] });
@@ -924,7 +804,9 @@ for (const target of ['location', 'parcel', 'bed'] as const) {
   });
 }
 
-test('joins further rows to the bed of the first and refuses a start outside it (#2299, #2351)', async ({ page, request }) => {
+test('joins further rows to the bed of the first and follows the hovered area for the next one (#2299, #2351, #2670)', async ({
+  page, request,
+}) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const { bed, crop } = await nestedHierarchy(page, request, 'row-target-continue');
   await openCustomRowTool(page);
@@ -933,7 +815,8 @@ test('joins further rows to the bed of the first and refuses a start outside it 
   const [from, to] = alongLongerSide(first.rect, 0.1, 0.9).map(point => at(first.rect, point.x, point.y));
   await drag(page, from, to);
   const toolbar = layoutToolbar(page);
-  await expect(toolbar.getByRole('button', { name: 'Weitere Reihe zeichnen', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'Fertig', exact: true })).toBeVisible();
+  await expect(toolbar.getByRole('button', { name: 'Weitere Reihe zeichnen', exact: true })).toHaveCount(0);
   const { rect } = await settledTarget(page, testId);
   const across = rect.width > rect.height ? { x: 0, y: 0.3 } : { x: 0.3, y: 0 };
   const [next, nextEnd] = alongLongerSide(rect, 0.1, 0.6)
@@ -941,16 +824,18 @@ test('joins further rows to the bed of the first and refuses a start outside it 
   await drag(page, next, nextEnd);
   const summary = toolbar.getByTestId('crop-layout-rows');
   await expect(summary).toContainText('2 Reihen');
-  // While further rows join the bed, the bed stays outlined, also over its parcel around it.
+  await expect.poll(async () => (await plansOf(page, crop.id)).map(plan => plan.layout?.parts?.length)).toEqual([2]);
+  // Before every further layout the target follows the hovered area, also the parcel around the bed.
   const parcelPoint = rect.width > rect.height ? { x: rect.x + rect.width / 2, y: rect.y - 30 }
     : { x: rect.x - 30, y: rect.y + rect.height / 2 };
   await page.mouse.move(parcelPoint.x, parcelPoint.y);
-  await expectOutlined(page, rect);
-  await drag(page, parcelPoint, { x: parcelPoint.x + (rect.width > rect.height ? 80 : 0), y: parcelPoint.y + (rect.width > rect.height ? 0 : 80) });
-  await expect(toolbar.getByTestId('graphic-planting-status').getByRole('alert'))
-    .toContainText(/Der Entwurf gehört zu Salatbeet\. Speichere oder brich zuerst ab/);
-  await expect(summary).toContainText('2 Reihen');
-  const saved = await saveNewLayout(page);
+  await expect(toolbar.getByTestId('planting-target')).toHaveText('Ziel: Gemüsegarten');
+  // Beside the rows, so that the pointer is on the bed and not on a drawn layout.
+  const free = rect.width > rect.height ? at(rect, 0.97, 0.5) : at(rect, 0.5, 0.97);
+  await page.mouse.move(free.x, free.y);
+  await expect(toolbar.getByTestId('planting-target')).toHaveText('Ziel: Salatbeet');
+  await expectOutlined(page, (await settledTarget(page, testId)).rect);
+  const [saved] = await plansOf(page, crop.id);
   expect(saved).toMatchObject({ crop: crop.id, bed: bed.id, row_count: 2 });
 });
 
@@ -988,11 +873,11 @@ test('keeps an explicitly selected parcel and its bed exclusion (#2117, #2351)',
   expect(await saveNewLayout(page)).toMatchObject({ crop: crop.id, parcel: garden.id, bed: null });
 });
 
-test('syncs hover target header for Row and Area before first layout and keeps bound target fixed afterwards (#2500)', async ({
+test('syncs hover target header for Row and Area before every layout (#2500, #2670)', async ({
   page, request,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  const { location, meadow, bed, locationName } = await nestedHierarchy(page, request, 'hover-target-header-sync');
+  const { location, meadow, bed, crop, locationName } = await nestedHierarchy(page, request, 'hover-target-header-sync');
   const panel = await openCustomRowTool(page);
   const { rect: locRect } = await settledTarget(page, `location-boundary-${location.id}`);
   const meadowRect = await screenRect(page, `field-rect-${meadow.id}`);
@@ -1025,19 +910,21 @@ test('syncs hover target header for Row and Area before first layout and keeps b
   await expect(targetName(page)).toHaveText('Ziel: Obstwiese');
   await placementTool(panel, 'Reihe').click();
 
-  // After drawing the first row in free location space, Target stays visibly fixed on the bound location.
+  // After the first row in free location space has been saved, Target still follows the hovered area before every layout.
   await drag(page, freeStart, freeMid);
   const toolbar = layoutToolbar(page);
+  await expect.poll(async () => (await plansOf(page, crop.id)).length).toBe(1);
   await expect(toolbar.getByTestId('planting-target')).toHaveText(`Ziel: ${locationName}`);
-  await page.mouse.move(at(bedRect, 0.5, 0.5).x, at(bedRect, 0.5, 0.5).y);
-  await expect(toolbar.getByTestId('planting-target')).toHaveText(`Ziel: ${locationName}`);
-  await expectOutlined(page, locRect);
-  await page.mouse.move(at(meadowRect, 0.5, 0.5).x, at(meadowRect, 0.5, 0.5).y);
-  await expect(toolbar.getByTestId('planting-target')).toHaveText(`Ziel: ${locationName}`);
-  await expectOutlined(page, locRect);
+  const rects = async (testId: string) => (await settledTarget(page, testId)).rect;
+  await page.mouse.move(at(await rects(`bed-rect-${bed.id}`), 0.5, 0.5).x, at(await rects(`bed-rect-${bed.id}`), 0.5, 0.5).y);
+  await expect(toolbar.getByTestId('planting-target')).toHaveText('Ziel: Salatbeet');
+  await expectOutlined(page, await rects(`bed-rect-${bed.id}`));
+  await page.mouse.move(at(await rects(`field-rect-${meadow.id}`), 0.5, 0.5).x, at(await rects(`field-rect-${meadow.id}`), 0.5, 0.5).y);
+  await expect(toolbar.getByTestId('planting-target')).toHaveText('Ziel: Obstwiese');
+  await expectOutlined(page, await rects(`field-rect-${meadow.id}`));
 });
 
-test('rejects excluded child areas immediately, flags crossing previews live, and draws on bed/parcel after saving (#2500)', async ({
+test('rejects excluded child areas immediately, flags crossing previews live and draws on bed/parcel without saving first (#2500, #2670)', async ({
   page, request,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -1046,7 +933,6 @@ test('rejects excluded child areas immediately, flags crossing previews live, an
   await placementTool(individualPlantsPanel(page), 'Reihe').click();
   const { rect: locRect } = await settledTarget(page, `location-boundary-${location.id}`);
   const meadowRect = await screenRect(page, `field-rect-${meadow.id}`);
-  const bedRect = await screenRect(page, `bed-rect-${bed.id}`);
   const freeStart = at(locRect, 0.12, 0.78);
   const freeMid = at(locRect, 0.35, 0.78);
   expect(inside(meadowRect, freeStart) || inside(meadowRect, freeMid)).toBe(false);
@@ -1056,38 +942,34 @@ test('rejects excluded child areas immediately, flags crossing previews live, an
     const node = stage?.findOne((item: Konva.Node) => item.getAttr('data-testid') === id);
     return node ? { present: true, invalid: node.getAttr('data-invalid') ?? null } : { present: false, invalid: null };
   }, testId);
+  const lettucePlans = async () => (await plansOf(page, lettuce.id)).map(plan => [plan.site, plan.parcel, plan.bed, plan.layout?.parts?.length ?? 1]);
 
-  // 1. Draw first row in free location space: draft binds to location.
+  // 1. The first row in free location space is saved on release and belongs to the location.
   await drag(page, freeStart, freeMid);
   const toolbar = layoutToolbar(page);
-  const summary = toolbar.getByTestId('crop-layout-rows');
-  const status = toolbar.getByTestId('graphic-planting-status');
   await expect(toolbar.getByTestId('planting-target')).toHaveText(`Ziel: ${locationName}`);
-  await expect(summary).toContainText('1 Reihe');
+  await expect.poll(lettucePlans).toEqual([[location.id, null, null, 1]]);
 
-  // 2. Attempting a second row starting inside excluded child bed is rejected immediately (never a blue preview).
-  const bedStart = at(bedRect, 0.5, 0.2);
-  const bedEnd = at(bedRect, 0.5, 0.8);
+  // 2. A row starting inside the child bed is not refused: it starts a separate plan in the bed, with nothing to save first.
+  const bedRect = (await settledTarget(page, `bed-rect-${bed.id}`)).rect;
+  const [bedStart, bedEnd] = alongLongerSide(bedRect, 0.2, 0.8).map(point => at(bedRect, point.x, point.y));
   await page.mouse.move(bedStart.x, bedStart.y);
-  await expect.poll(() => previewNodeState('planting-cursor-dot')).toEqual({ present: true, invalid: 'true' });
-  await page.mouse.down();
-  await page.mouse.move(bedEnd.x, bedEnd.y, { steps: 6 });
-  expect(await previewNodeState('planting-tool-row')).toEqual({ present: false, invalid: null });
-  expect(await toolLabel(page)).toBe('');
-  await expect(status.getByRole('alert')).toContainText(
-    `Der Entwurf gehört zu ${locationName}. Speichere oder brich zuerst ab, um auf Salatbeet zu zeichnen.`,
-  );
-  await page.mouse.up();
-  await expect(summary).toContainText('1 Reihe');
-  await expect(toolbar.getByRole('button', { name: 'Speichern', exact: true })).toBeInViewport();
-  await expect(toolbar.getByRole('button', { name: 'Abbrechen', exact: true })).toBeInViewport();
+  await expect(toolbar.getByTestId('planting-target')).toHaveText('Ziel: Salatbeet');
+  await drag(page, bedStart, bedEnd);
+  await expect.poll(async () => (await lettucePlans()).length).toBe(2);
+  expect(await lettucePlans()).toContainEqual([null, null, bed.id, 1]);
+  await expect(page.getByRole('button', { name: 'Fertig', exact: true })).toBeInViewport();
+  await expect(toolbar.getByTestId('graphical-drawing-status')).toBeInViewport();
   await expect(toolbar.getByTestId('graphic-planting-summary')).toBeInViewport();
 
-  // 3. Starting in free location space and crossing into excluded parcel marks live preview invalid before mouseup.
-  const crossStart = { x: meadowRect.x + meadowRect.width * 0.5, y: meadowRect.y + meadowRect.height + 40 };
+  // 3. Starting in free location space and crossing into the excluded parcel marks the live preview invalid before mouseup
+  // and writes nothing on release.
+  const locAfter = (await settledTarget(page, `location-boundary-${location.id}`)).rect;
+  const meadowAfter = await screenRect(page, `field-rect-${meadow.id}`);
+  const crossStart = { x: meadowAfter.x + meadowAfter.width * 0.5, y: meadowAfter.y + meadowAfter.height + 40 };
   const crossValid = { x: crossStart.x, y: crossStart.y - 22 };
-  const crossInside = at(meadowRect, 0.5, 0.5);
-  expect(inside(locRect, crossStart) && !inside(meadowRect, crossStart)).toBe(true);
+  const crossInside = at(meadowAfter, 0.5, 0.5);
+  expect(inside(locAfter, crossStart) && !inside(meadowAfter, crossStart)).toBe(true);
   await page.mouse.move(crossStart.x, crossStart.y);
   await page.mouse.down();
   await page.mouse.move(crossValid.x, crossValid.y, { steps: 4 });
@@ -1097,25 +979,9 @@ test('rejects excluded child areas immediately, flags crossing previews live, an
   await expect.poll(() => previewNodeState('planting-tool-row')).toEqual({ present: true, invalid: 'true' });
   await expect.poll(() => toolLabel(page)).toBe('Überlappt untergeordnete Fläche');
   await page.mouse.up();
-  await expect(status.getByRole('alert')).toContainText(
-    `Der Entwurf gehört zu ${locationName}. Speichere oder brich zuerst ab, um auf Obstwiese zu zeichnen.`,
-  );
-  await expect(summary).toContainText('1 Reihe');
+  expect(await lettucePlans()).toHaveLength(2);
 
-  // 4. After saving the location row, drawing directly on the bed and parcel works cleanly.
-  const savedLocation = await saveNewLayout(page);
-  expect(savedLocation).toMatchObject({ crop: lettuce.id, site: location.id, parcel: null, bed: null, row_count: 1 });
-
-  await page.keyboard.press('Escape');
-  await openAddIndividualPlants(page, 'Kopfsalat');
-  await placementTool(individualPlantsPanel(page), 'Reihe').click();
-  const bedAfter = (await settledTarget(page, `bed-rect-${bed.id}`)).rect;
-  const [bedFrom, bedTo] = alongLongerSide(bedAfter, 0.2, 0.8).map(point => at(bedAfter, point.x, point.y));
-  await page.mouse.move(bedFrom.x, bedFrom.y);
-  await expect(targetName(page)).toHaveText('Ziel: Salatbeet');
-  await drag(page, bedFrom, bedTo);
-  expect(await saveNewLayout(page)).toMatchObject({ crop: lettuce.id, bed: bed.id, row_count: 1 });
-
+  // 4. Drawing on the parcel works cleanly after ending drawing.
   await page.keyboard.press('Escape');
   await activateCanvasTool(page, 'Alles einpassen');
   await openAddIndividualPlants(page, 'Kopfsalat');
@@ -1126,6 +992,7 @@ test('rejects excluded child areas immediately, flags crossing previews live, an
   await expect(targetName(page)).toHaveText('Ziel: Obstwiese');
   await drag(page, parcelFrom, parcelTo);
   expect(await saveNewLayout(page)).toMatchObject({ crop: lettuce.id, parcel: meadow.id, bed: null, row_count: 1 });
+  expect(await lettucePlans()).toHaveLength(3);
 });
 
 test('flags narrow bed edge overhang live before release (#2500)', async ({ page, request }) => {
@@ -1199,12 +1066,13 @@ test('fills an area in the parcel it starts on, on a rotated canvas and without 
   await page.mouse.move(from.x, from.y);
   await expectOutlined(page, rect);
   await drag(page, from, to);
-  const area = await screenRect(page, 'crop-layout-region--1');
+  const saved = await saveNewLayout(page);
+  const area = await screenRect(page, `crop-layout-region-${saved.id}`);
   expect(Math.abs(area.x - Math.min(from.x, to.x))).toBeLessThan(4);
   expect(Math.abs(area.y - Math.min(from.y, to.y))).toBeLessThan(4);
   expect(Math.abs(area.width - Math.abs(to.x - from.x))).toBeLessThan(6);
   expect(Math.abs(area.height - Math.abs(to.y - from.y))).toBeLessThan(6);
-  expect(await saveNewLayout(page)).toMatchObject({ crop: crop.id, parcel: meadow.id, bed: null });
+  expect(saved).toMatchObject({ crop: crop.id, parcel: meadow.id, bed: null });
 });
 
 test.describe('on a phone', () => {
@@ -1222,7 +1090,8 @@ test.describe('on a phone', () => {
     await directSpacing.scrollIntoViewIfNeeded();
     await expect(directSpacing).toHaveValue('0,50');
     await expect(panel.getByRole('textbox', { name: 'Reihenabstand (m)' })).toHaveCount(0);
-    await expect(panel.getByRole('button', { name: 'Abbrechen', exact: true })).toBeInViewport();
+    // Nothing is drawn yet: Cancel leads the sheet's header row with the title (#2715).
+    await expect(page.getByRole('button', { name: 'Abbrechen', exact: true })).toBeInViewport();
     await panel.screenshot({ path: info.outputPath('phone-row-spacing.png'), animations: 'disabled' });
     expect(await panel.evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
     // Inside the visible part of the parcel, above the bottom sheet.
@@ -1243,8 +1112,8 @@ test.describe('on a phone', () => {
     await spacing.fill('0,25');
     await spacing.blur();
     await page.setViewportSize({ width: 375, height: 480 });
-    await expect(layoutToolbar(page).getByRole('button', { name: 'Speichern', exact: true })).toBeInViewport();
-    await expect(layoutToolbar(page).getByRole('button', { name: 'Abbrechen', exact: true })).toBeInViewport();
+    await expect(page.getByRole('button', { name: 'Fertig', exact: true })).toBeInViewport();
+    await expect(layoutToolbar(page).getByTestId('graphical-drawing-status')).toBeInViewport();
     await page.setViewportSize({ width: 375, height: 800 });
     const row = await saveNewLayout(page);
     expect(row).toMatchObject({ parcel: meadow.id, row_count: 1, individual_positions: [] });
@@ -1284,10 +1153,10 @@ test.describe('on a phone', () => {
       await page.touchscreen.tap(at(parcel, 0.15, 0.5).x, at(parcel, 0.15, 0.5).y);
       await page.touchscreen.tap(at(parcel, 0.85, 0.5).x, at(parcel, 0.85, 0.5).y);
       await expect(layoutToolbar(page).getByTestId('crop-layout-rows')).toContainText('Pflanzen');
-      await expect(layoutToolbar(page).getByRole('button', { name: 'Speichern', exact: true })).toBeInViewport();
-      await expect(layoutToolbar(page).getByRole('button', { name: 'Abbrechen', exact: true })).toBeInViewport();
-      // Fitting the target and drawing the row leave the layout unsaved.
-      expect(await plansOf(page, lettuce.id)).toEqual([]);
+      await expect(page.getByRole('button', { name: 'Fertig', exact: true })).toBeInViewport();
+      await expect(layoutToolbar(page).getByTestId('graphical-drawing-status')).toBeInViewport();
+      // The release of the second tap has saved the row (#2670).
+      await expect.poll(async () => (await plansOf(page, lettuce.id)).length).toBe(1);
       await page.screenshot({ path: info.outputPath(`phone-fit-${viewport.width}.png`), animations: 'disabled' });
     });
   }

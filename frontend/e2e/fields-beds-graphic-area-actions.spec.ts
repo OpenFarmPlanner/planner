@@ -1764,11 +1764,9 @@ test('creates a planting plan for the exact bed from its Graphic menu without le
   await editor.getByRole('button', { name: 'Ganze Fläche füllen' }).click();
   const toolbar = page.getByTestId('graphical-crop-layout');
   await expect(toolbar.getByText(/6 m²/)).toBeVisible();
-  const created = page.waitForResponse(response => (
-    new URL(response.url()).pathname === '/api/planting-plans/' && response.request().method() === 'POST'
-  ));
-  await toolbar.getByRole('button', { name: 'Speichern' }).click();
-  expect((await created).status()).toBe(201);
+  // The whole-area fill saves the plan at once; Done ends drawing (#2670).
+  await expect(page.getByTestId('graphical-drawing-status')).toHaveAttribute('data-status', 'saved');
+  await page.getByRole('button', { name: 'Fertig', exact: true }).click();
   await expect(toolbar).toBeHidden();
   await expect(page.getByRole('img', { name: 'Alle Änderungen gespeichert' })).toBeVisible();
   await expect(page.getByTestId('graphical-history-tools').getByRole('button', { name: 'Rückgängig' })).toBeEnabled();

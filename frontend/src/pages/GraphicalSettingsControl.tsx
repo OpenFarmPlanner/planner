@@ -1,10 +1,14 @@
-import { useId, useState, type FormEvent, type ReactNode } from 'react';
-import { Alert, Box, Button, Checkbox, FormControlLabel, Popover, Stack, TextField, Typography } from '@mui/material';
+import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import {
+  Alert, Box, Button, Checkbox, CircularProgress, FormControlLabel, Popover, Stack, TextField, Typography,
+} from '@mui/material';
 import SettingsOutlinedIcon from '@mui/icons-material/SettingsOutlined';
 import type { Location, LocationPathSpacing } from '../api/types';
 import { defaultLocationPathSpacing, getLocationPathSpacing } from '../components/hierarchy/utils/locationPathSpacing';
 import { useTranslation } from '../i18n';
 import { formatLocalizedNumberForInput, getActiveFormattingLocale, parseLocalizedNumber } from '../utils/numberLocalization';
+import { focusFirstInvalidField } from '../utils/formValidation';
+import { DisabledActionTooltip } from '../components/DisabledActionTooltip';
 import { ResponsiveToolbarAction } from '../components/buttons/ResponsiveToolbarAction';
 import { useTouchOnly } from '../hooks/useTouchOnly';
 import { getGraphicalPortalContainer } from './useGraphicalStageSize';
@@ -34,7 +38,7 @@ export function GraphicalSettingsControl({
   compact: boolean;
   children?: (openSettings: OpenGraphicalSettings) => ReactNode;
 }) {
-  const { t } = useTranslation('fields');
+  const { t } = useTranslation(['fields', 'common']);
   const locale = getActiveFormattingLocale();
   const id = useId();
   const touchOnly = useTouchOnly();
@@ -43,6 +47,11 @@ export function GraphicalSettingsControl({
   const [draft, setDraft] = useState<SpacingDraft>(() => toDraft(getLocationPathSpacing(location), locale));
   const [saving, setSaving] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
+  const savingRef = useRef(false);
+  const bedFieldRef = useRef<HTMLDivElement | null>(null);
+  const bedInputRef = useRef<HTMLInputElement | null>(null);
+  const parcelFieldRef = useRef<HTMLDivElement | null>(null);
+  const parcelInputRef = useRef<HTMLInputElement | null>(null);
   const bed = parseLocalizedNumber(draft.bed, locale);
   const parcel = parseLocalizedNumber(draft.parcel, locale);
 
@@ -55,7 +64,17 @@ export function GraphicalSettingsControl({
 
   const submit = async (event: FormEvent<HTMLFormElement>): Promise<void> => {
     event.preventDefault();
-    if (saving || location.id === undefined || !isValidSpacing(bed) || !isValidSpacing(parcel)) return;
+    if (savingRef.current || location.id === undefined) return;
+    const bedValid = isValidSpacing(bed);
+    const parcelValid = isValidSpacing(parcel);
+    if (!bedValid || !parcelValid) {
+      focusFirstInvalidField([
+        !bedValid && { focusTarget: bedInputRef.current, scrollTarget: bedFieldRef.current },
+        !parcelValid && { focusTarget: parcelInputRef.current, scrollTarget: parcelFieldRef.current },
+      ]);
+      return;
+    }
+    savingRef.current = true;
     setSaving(true);
     setSaveFailed(false);
     try {
@@ -68,6 +87,7 @@ export function GraphicalSettingsControl({
     } catch {
       setSaveFailed(true);
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   };
@@ -88,7 +108,7 @@ export function GraphicalSettingsControl({
       <Popover
         open={Boolean(anchor)}
         anchorEl={anchor}
-        onClose={() => { if (!saving) setAnchor(null); }}
+        onClose={() => { if (!savingRef.current) setAnchor(null); }}
         container={getGraphicalPortalContainer()}
         anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
         slotProps={{ paper: {
@@ -96,7 +116,7 @@ export function GraphicalSettingsControl({
           sx: { width: 380, maxWidth: 'calc(100% - 32px)', mt: 0.5 },
         } }}
       >
-        <Stack component="form" spacing={1.5} sx={{ p: 2 }} onSubmit={event => { void submit(event); }}>
+        <Stack component="form" noValidate spacing={1.5} sx={{ p: 2 }} onSubmit={event => { void submit(event); }}>
           <Typography id={`${id}-title`} component="h2" variant="subtitle1" sx={{ fontWeight: 600 }}>
             {t('graphical.settings')}
           </Typography>
@@ -106,6 +126,8 @@ export function GraphicalSettingsControl({
             return (
               <TextField
                 key={kind}
+                ref={kind === 'bed' ? bedFieldRef : parcelFieldRef}
+                inputRef={kind === 'bed' ? bedInputRef : parcelInputRef}
                 autoFocus={kind === 'bed'}
                 size="small"
                 slotProps={{ htmlInput: { inputMode: 'decimal' } }}
@@ -131,13 +153,20 @@ export function GraphicalSettingsControl({
           ) : null}
           {saveFailed ? <Alert severity="error">{t('graphical.spacing.saveError')}</Alert> : null}
           <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5, justifyContent: 'flex-end' }}>
-            <Button disabled={saving} onClick={() => setDraft(toDraft(defaultLocationPathSpacing, locale))}>
+            <Button type="button" disabled={saving} onClick={() => setDraft(toDraft(defaultLocationPathSpacing, locale))}>
               {t('graphical.spacing.reset')}
             </Button>
-            <Button disabled={saving} onClick={() => setAnchor(null)}>{t('cancel')}</Button>
-            <Button type="submit" variant="contained" disabled={saving || !isValidSpacing(bed) || !isValidSpacing(parcel)}>
-              {t('graphical.spacing.apply')}
-            </Button>
+            <Button type="button" disabled={saving} onClick={() => setAnchor(null)}>{t('cancel')}</Button>
+            <DisabledActionTooltip title={saving ? t('common:disabledReasons.busy') : ''}>
+              <Button
+                type="submit"
+                variant="contained"
+                disabled={saving}
+                startIcon={saving ? <CircularProgress size={16} color="inherit" /> : undefined}
+              >
+                {t('graphical.spacing.apply')}
+              </Button>
+            </DisabledActionTooltip>
           </Box>
         </Stack>
       </Popover>

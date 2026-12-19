@@ -15,6 +15,9 @@ class CropHistoryEntrySerializer(serializers.Serializer):
     object_display_name = serializers.CharField(required=False, allow_blank=True, allow_null=True)
     action = serializers.CharField(required=False, allow_blank=True)
     actor_label = serializers.CharField(required=False, allow_blank=True, allow_null=True)
+    # Present only for changes made through an API token or MCP connection
+    # (#2695): {"kind": "api_token" | "mcp_connection", "name": "<connection name>"}.
+    actor_origin = serializers.DictField(required=False)
     is_current_version = serializers.BooleanField(required=False)
     is_automatic_backup = serializers.BooleanField(required=False)
     changes = serializers.ListField(child=serializers.DictField(), required=False)

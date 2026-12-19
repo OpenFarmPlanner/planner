@@ -30,7 +30,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any
 
-from crops.models import CropSpecies, CropSpeciesTranslation
+from crops.models import CropSpecies
 from farm.models import PublicCrop, PublicCropTradeName
 from farm.services.public_crop_trade_names import variety_identity_query
 from farm.utils import normalize_search_text
@@ -219,11 +219,10 @@ def find_name_suggestions(
 def _species_names(crop_species: CropSpecies) -> Iterable[tuple[str, str, str]]:
     """Every canonical name of the species as ``(name, source, language_code)``."""
     yield crop_species.name, TYPE_NAME_SOURCE_NAME, ''
-    translations = CropSpeciesTranslation.objects.filter(species_id=crop_species.pk)
-    for translation in translations.values_list(
-        'language_code', 'common_name', 'synonyms', 'regional_names',
-    ):
-        language_code, common_name, synonyms, regional_names = translation
+    # ``.all()`` reuses a prefetch, so a batch of reviews loads the translations once.
+    for translation in crop_species.translations.all():
+        language_code, common_name = translation.language_code, translation.common_name
+        synonyms, regional_names = translation.synonyms, translation.regional_names
         yield common_name, TYPE_NAME_SOURCE_TRANSLATION, language_code
         for synonym in synonyms or []:
             yield str(synonym), TYPE_NAME_SOURCE_SYNONYM, language_code

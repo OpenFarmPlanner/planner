@@ -220,6 +220,9 @@
     "offerCurrency": "Moeda da oferta",
     "offerPackagePrice": "Preço da embalagem",
     "offerCurrencyRequired": "Escolhe uma moeda para os preços das embalagens.",
+    "offerPackageSizeDuplicate": "Este tamanho de embalagem já existe.",
+    "offerPackagePriceInvalid": "Introduza um preço não negativo com, no máximo, 4 casas decimais.",
+    "offerPricedPackageSizeInvalid": "Cada embalagem com preço precisa de uma quantidade única superior a 0 e de uma unidade.",
     "seedExemptionStatusHelpButton": "Ajuda sobre a derrogação para sementes",
     "supplierDataMissingSupplier": "Selecione um fornecedor ou remova os dados do fornecedor.",
     "removeSupplierData": "Remover dados do fornecedor",
@@ -328,6 +331,8 @@
     "seedRateUnitRequired": "Se for indicada uma quantidade, também é necessário selecionar uma unidade.",
     "seedRateValueRequired": "A quantidade tem de ser superior a 0.",
     "seedRateValueWholeNumberRequired": "A quantidade tem de ser um número inteiro para esta unidade.",
+    "seedRateUnitUnsupported": "Esta unidade não é suportada.",
+    "seedRateValueBelowMinimum": "A quantidade é inferior ao mínimo para esta unidade.",
     "thousandKernelWeightLabel": "Peso de mil sementes (g)",
     "seedPackagesLabel": "Tamanhos de embalagem no fornecedor",
     "thousandKernelWeightHelp": "Serve para converter entre o número de sementes e o peso.",
@@ -594,6 +599,7 @@
     "booleanNo": "Não",
     "closeButton": "Fechar",
     "unknownUser": "Utilizador desconhecido",
+    "actorViaConnection": "{{actor}} através de {{connection}}",
     "meta": "Versão de {{timestamp}} · Por {{actor}}",
     "emptyState": {
       "title": "Sem histórico de versões disponível.",
@@ -709,7 +715,29 @@
       "plantingPlansSummary_one": "{{count}} plano de cultivo importado",
       "plantingPlansSummary_many": "{{count}} planos de cultivo importados",
       "plantingPlansSummary_other": "{{count}} planos de cultivo importados",
-      "plantingPlansUndone": "Importação de planos de cultivo anulada"
+      "plantingPlansUndone": "Importação de planos de cultivo anulada",
+      "plantingPlanUpdated": "Série atualizada",
+      "plantingPlanUpdateUndone": "Alteração da série anulada",
+      "undoChange": "Anular apenas esta alteração",
+      "selectiveChangeNotice": "Apenas esta alteração será anulada. As outras alterações posteriores serão mantidas. A operação ficará registada no histórico.",
+      "restorePlantingPlan": "A série voltará ao estado anterior a esta alteração.",
+      "changeUndone": "Alteração anulada",
+      "changeAlreadyUndone": "Esta alteração já foi anulada. Usa «Repor esta versão» para escolher um estado anterior do projeto.",
+      "plantingPlansCreatedSummary_one": "{{count}} série criada",
+      "plantingPlansCreatedSummary_many": "{{count}} séries criadas",
+      "plantingPlansCreatedSummary_other": "{{count}} séries criadas",
+      "plantingPlansCreateUndone_one": "Criação de {{count}} série anulada",
+      "plantingPlansCreateUndone_many": "Criação de {{count}} séries anulada",
+      "plantingPlansCreateUndone_other": "Criação de {{count}} séries anulada",
+      "removeCreatedPlantingPlans_one": "Será removida {{count}} série recém-criada.",
+      "removeCreatedPlantingPlans_many": "Serão removidas {{count}} séries recém-criadas.",
+      "removeCreatedPlantingPlans_other": "Serão removidas {{count}} séries recém-criadas.",
+      "removeCreatedGrowingAreas_one": "Será removida {{count}} área de cultivo criada pela importação.",
+      "removeCreatedGrowingAreas_many": "Serão removidas {{count}} áreas de cultivo criadas pela importação.",
+      "removeCreatedGrowingAreas_other": "Serão removidas {{count}} áreas de cultivo criadas pela importação.",
+      "restoreUpdatedGrowingAreas_one": "{{count}} área de cultivo existente voltará ao estado anterior à importação.",
+      "restoreUpdatedGrowingAreas_many": "{{count}} áreas de cultivo existentes voltarão ao estado anterior à importação.",
+      "restoreUpdatedGrowingAreas_other": "{{count}} áreas de cultivo existentes voltarão ao estado anterior à importação."
     }
   },
   "shortcuts": {
@@ -752,7 +780,6 @@
       "offerKey": "Chave dos dados do fornecedor",
       "supplierHomepage": "Sítio web do fornecedor",
       "offerSupplierUrl": "Ligação do fornecedor para esta cultura",
-      "legacyPrice": "Preço sem tamanho de embalagem",
       "infoKey": "Propriedade",
       "infoValue": "Valor",
       "offerLinks": "Dados do fornecedor",
@@ -1200,9 +1227,12 @@
           "publicNameHelper": "Apresentado publicamente como autor das contribuições para a biblioteca de culturas, incluindo as anteriores.",
           "save": "Guardar",
           "cancel": "Cancelar",
-          "saveError": "Não foi possível guardar o nome."
+          "saveError": "Não foi possível guardar o nome.",
+          "publicNameRequired": "Introduza um nome."
         },
-        "topicMeta_many": "{{author}} · {{count}} mensagens · última atividade {{date}}"
+        "topicMeta_many": "{{author}} · {{count}} mensagens · última atividade {{date}}",
+        "titleRequired": "Introduza um título.",
+        "commentRequired": "Introduza um comentário."
       },
       "edit": {
         "open": "Editar",
@@ -1310,9 +1340,6 @@
       "gone": "Esta cultura já corresponde à versão atual da biblioteca.",
       "dialogTitle": "Atualizar da biblioteca",
       "dialogDescription": "A cultura pública «{{name}}» foi alterada. Reveja as alterações e decida se pretende aplicá-las à cultura do projeto.",
-      "changesAriaLabel": "Comparação entre a cultura do projeto e a biblioteca",
-      "localValue": "Cultura do projeto",
-      "publicValue": "Novo na biblioteca",
       "apply": "Aplicar",
       "applying": "A aplicar…",
       "applied": "As alterações a «{{name}}» foram aplicadas.",
@@ -1331,28 +1358,15 @@
         "update_rejected": "Foi recusada uma versão mais recente da biblioteca. Edite primeiro a cultura pública diretamente para alinhar as versões.",
         "no_local_changes": "A cópia local corresponde à versão pública atual. Edite-a localmente antes de publicar uma atualização."
       },
-      "pinnedTitle": "Fixado localmente: permanece inalterado",
-      "pinnedOwnValue": "Valor local: {{value}}",
-      "pinnedLibraryChange": "Biblioteca: {{from}} → {{to}}",
-      "pinnedRelease": "Desafixar e utilizar {{value}}",
       "summaryApply_one": "Será aplicado {{count}} valor à cultura",
       "summaryApply_other": "Serão aplicados {{count}} valores à cultura",
-      "summaryPinned_one": "É mantido {{count}} valor fixado",
-      "summaryPinned_other": "São mantidos {{count}} valores fixados",
-      "summaryBoth": "{{apply}}, {{pinned}}.",
       "summarySingle": "{{part}}.",
-      "localChangesTitle": "Alterado localmente",
-      "localChangesHint": "Estes valores foram alterados na cultura do projeto. Utilize o valor da biblioteca ou mantenha o valor apenas localmente; este fica então fixado e não é substituído por atualizações.",
-      "localChangeLibraryValue": "Biblioteca: {{value}}",
-      "localChangeTake": "Utilizar valor da biblioteca",
-      "localChangeKeep": "Manter apenas localmente",
-      "summaryKeptLocal_one": "{{count}} valor permanece apenas local",
-      "summaryKeptLocal_other": "{{count}} valores permanecem apenas locais",
-      "summaryTriple": "{{first}}, {{second}}, {{third}}.",
       "staleError": "A cultura na biblioteca voltou a ser alterada entretanto. Nada foi aplicado; reveja as alterações novamente.",
       "summaryApply_many": "Serão aplicados {{count}} valores à cultura",
-      "summaryPinned_many": "São mantidos {{count}} valores fixados",
-      "summaryKeptLocal_many": "{{count}} valores permanecem apenas locais"
+      "summaryApplyWithOwn": "{{apply}}, {{own}}",
+      "summaryReplacesOwn_one": "dos quais {{count}} substitui um valor próprio",
+      "summaryReplacesOwn_many": "dos quais {{count}} substituem valores próprios",
+      "summaryReplacesOwn_other": "dos quais {{count}} substituem valores próprios"
     },
     "publishing": "A publicar…",
     "libraryAction": {
@@ -1399,7 +1413,8 @@
       "title": "Remover da biblioteca?",
       "message": "«{{name}}» deixa de aparecer na biblioteca. As culturas já importadas para projetos são totalmente preservadas. É possível voltar a publicar a cultura mais tarde.",
       "moderationMessage": "Pretende remover «{{name}}» da biblioteca de culturas? Será removida para todos os utilizadores. As culturas já importadas para projetos permanecem inalteradas. Selecione o motivo de moderação.",
-      "reasonLabel": "Motivo"
+      "reasonLabel": "Motivo",
+      "reasonRequired": "Selecione um motivo."
     },
     "withdrawDialog": {
       "title": "Retirar da biblioteca?",
@@ -1418,6 +1433,7 @@
       "unlawful_content": "Conteúdo ilícito",
       "species_rejected": "Proposta de espécie cultivada rejeitada",
       "proposal_rejected": "Proposta de nova publicação rejeitada",
+      "proposal_withdrawn": "Proposta de nova publicação retirada",
       "other": "Outro",
       "contribution_reverted": "Publicação direta revertida"
     },
@@ -1433,6 +1449,9 @@
       "scientificNameLabel": "Nome latino da espécie cultivada",
       "synonymsLabel": "Nomes alternativos ({{language}})",
       "synonymsHelper": "Separe vários nomes alternativos com vírgulas. Apenas nomes da mesma cultura. Uma característica diferente de cultivo ou colheita pertence a uma espécie cultivada própria.",
+      "synonymsNameRequiredHint": "Introduza primeiro um nome neste idioma.",
+      "nameRequiredForSynonyms": "Introduza um nome neste idioma ou apague os nomes alternativos.",
+      "duplicateNameError": "Este nome já é utilizado pela espécie cultivada «{{species}}».",
       "eppoNone": "Nenhum código EPPO registado",
       "save": "Guardar",
       "saveSuccess": "A espécie cultivada foi guardada.",
@@ -1526,9 +1545,12 @@
         "baseConflict": "A ficha da biblioteca mudou durante a revisão. Revê a contribuição de novo: os grupos alterados só podem ser rejeitados.",
         "reviewStale": "A contribuição ou a ficha da biblioteca mudou durante a revisão. Analisa-a novamente.",
         "unknownBase": "Esta proposta é anterior à verificação de conflitos. Compara-a com a ficha atual: aprová-la aplica os valores propostos.",
+        "varietyParentChanged": "A cultura principal da variedade ou o seu registo geral mudou ou já não está disponível. Analisa a contribuição novamente.",
         "dialogIntroRestore": "Revê o pedido de restauro da versão {{version}} de «{{name}}».",
         "dialogIntroEdit": "Alterações propostas a «{{name}}».",
         "dialogIntroNewPublish": "«{{name}}» é proposta como novo registo da biblioteca. Permanece invisível até ser aprovada.",
+        "originalName": "Original: {{name}}",
+        "originalNameWithLanguage": "Original: {{name}} · {{language}}",
         "proposedBy": "Enviado por {{name}} em {{date}}",
         "columns": {
           "entry": "Registo",
@@ -1588,6 +1610,7 @@
           "conflictIntro": "Alguns valores mudaram desde a proposta. Esses grupos estão marcados para rejeição.",
           "invalid": "Com a ficha atual, esta proposta dá valores inválidos e só pode ser rejeitada.",
           "dependencyPending": "Revê primeiro a publicação do registo geral.",
+          "parentChanged": "A cultura principal ou o seu registo geral mudou após o envio. Aprovar liga a cultura principal atual.",
           "notPending": "Esta contribuição já foi decidida.",
           "identityConflict": "«{{name}}» já está na biblioteca. O novo registo só pode ser rejeitado.",
           "loadError": "Não foi possível carregar a revisão. Podes rejeitar a contribuição ou abrir a caixa de diálogo de novo.",
@@ -1605,6 +1628,7 @@
           "pendingIdentity": "Outra proposta pendente (#{{id}}) para «{{name}}» de {{contributor}} aguarda revisão.",
           "otherContributor": "Outra proposta pendente (#{{id}}) de {{contributor}} para a mesma entrada (rever separadamente).",
           "mergeSuccess": "As propostas foram fundidas.",
+          "mergeConflict": "Não é possível fundir as propostas porque uma proposta mudou entretanto.",
           "mergeError": "Não foi possível fundir as propostas."
         },
         "filters": {
@@ -1657,10 +1681,13 @@
             "unknown_base": "É anterior à verificação de conflitos. Revê-a individualmente.",
             "identity_conflict": "O registo já está na biblioteca. Revê-a individualmente.",
             "dependency_pending": "Aguarda a publicação do registo geral.",
+            "parent_changed": "Cultura principal ou registo alterado. Analisa individualmente.",
             "protected": "Altera um valor protegido. Decide individualmente.",
             "possible_duplicate": "Outra proposta pendente diz respeito ao mesmo registo. Revê ambas individualmente.",
             "stale": "Mudou desde o resumo. Revê-a novamente.",
-            "failed": "Não foi possível aprová-la. Revê-a individualmente."
+            "failed": "Não foi possível aprová-la. Revê-a individualmente.",
+            "question_open": "Pergunta pendente. Aguarde a resposta ou reveja-a individualmente.",
+            "reply_unread": "Nova resposta de quem a enviou. Reveja-a individualmente."
           }
         },
         "reviewReasons": "Em análise porque: {{reasons}}",
@@ -1687,7 +1714,8 @@
         "statusFilter": {
           "label": "Estado das contribuições",
           "pending": "Pendentes",
-          "rejected": "Rejeitadas"
+          "rejected": "Rejeitadas",
+          "new_replies": "Novas respostas"
         },
         "rejectedIntro": "Contribuições rejeitadas, começando pelas mais recentes. Aqui pode devolver à fila de pendentes as contribuições rejeitadas por engano.",
         "rejectedEmpty": "Sem contribuições rejeitadas.",
@@ -1697,7 +1725,13 @@
         "rejectedNote": "Nota: {{note}}",
         "reopenSuccess": "A contribuição voltou à fila de pendentes.",
         "reopenConflict": "Esta contribuição não pode ser reaberta porque o seu estado ou a entrada associada mudou entretanto.",
-        "reopenError": "Não foi possível reabrir a contribuição."
+        "reopenError": "Não foi possível reabrir a contribuição.",
+        "messageState": {
+          "question_open": "Pergunta pendente",
+          "reply_received": "Resposta recebida"
+        },
+        "newRepliesIntro": "Contribuições em que quem as enviou respondeu à moderação.",
+        "newRepliesEmpty": "Sem novas respostas."
       },
       "speciesList": {
         "title": "Espécies cultivadas",
@@ -1831,8 +1865,7 @@
         "levelLabel": "Nível",
         "reason": "Motivo",
         "reasonHint": "Visível apenas para a moderação. Seja objetivo e refira-se às contribuições, sem dados privados.",
-        "reasonRequired": "Indique primeiro um motivo",
-        "chooseOtherLevel": "Escolha outro nível",
+        "chooseOtherLevel": "Escolha outro nível.",
         "cannotChange": "Não é possível alterar este nível.",
         "save": "Guardar nível",
         "replaceReason": "Substituir motivo",
@@ -1895,7 +1928,8 @@
       "linkMiddle": " e nos ",
       "termsLinkLabel": "termos de utilização",
       "linkSuffix": ".",
-      "confirmButton": "Publicar"
+      "confirmButton": "Publicar",
+      "acceptLicenseRequired": "Aceite os termos de contribuição."
     },
     "publishWizard": {
       "title": "Publicar a cultura",
@@ -1907,7 +1941,7 @@
         "linkedIntro": "A sua variedade será publicada no registo associado da biblioteca.",
         "linkedSpecies": "Espécie cultivada: {{name}}",
         "linkedHint": "Associada ao registo da sua cultura na biblioteca",
-        "linkExisting": "Ao publicar a sua variedade, também associará a cultura «{{name}}» a este registo da biblioteca.",
+        "linkExisting": "A sua cultura «{{name}}» será associada a este registo da biblioteca. Os seus próprios valores são mantidos e os campos vazios são preenchidos.",
         "create": "Ainda não existe um registo geral para esta espécie cultivada. Vamos criá-lo com os dados da sua cultura «{{name}}» e associar a cultura ao novo registo.",
         "unavailable": "O registo associado não está disponível. Verifique a associação na sua cultura.",
         "linkedVarietiesConflict": "Reveja a cultura e as variedades associadas antes de alterar a espécie cultivada.",
@@ -2063,9 +2097,9 @@
       "reviewNoticeMixed": "As novas entradas e os valores em falta são publicados diretamente. As alterações a valores existentes ou protegidos são primeiro analisadas pela moderação.",
       "contribute": "Contribuir",
       "requiredFieldHelper": "Obrigatório para a biblioteca de culturas",
-      "requiredFieldTooltip": {
-        "growth_duration_days": "Introduza primeiro a duração da cultura.",
-        "annual_harvest_window": "Introduza primeiro o período de colheita."
+      "requiredFieldErrors": {
+        "growth_duration_days": "Introduza a duração da cultura.",
+        "annual_harvest_window": "Introduza o período de colheita."
       }
     },
     "nameHints": {
@@ -2076,7 +2110,21 @@
         "similar_spelling": "Grafia semelhante: «{{name}}»"
       },
       "tradeName": "Registado como nome comercial ({{language}}).",
-      "typeName": "O nome da variedade corresponde ao nome da espécie cultivada («{{name}}»). Pode ser uma variedade real; a moderação revê a entrada.",
+      "typeName": {
+        "translation": "«{{name}}» é o nome em {{language}} de «{{species}}».",
+        "synonym": "«{{name}}» é outro nome de «{{species}}».",
+        "name": "«{{name}}» é o nome da espécie cultivada.",
+        "question": "É mesmo o nome da variedade? A moderação revê a entrada.",
+        "languages": {
+          "de": "alemão",
+          "en": "inglês",
+          "fr": "francês",
+          "es": "espanhol",
+          "it": "italiano",
+          "pt": "português",
+          "nl": "neerlandês"
+        }
+      },
       "reasonLabel": "Porque é uma variedade distinta? (opcional)",
       "reasonHelper": "Mostrado à moderação.",
       "moderation": {
@@ -2189,7 +2237,6 @@
       "noChanges": "Sem diferenças relativamente ao registo público.",
       "loading": "A carregar diferenças…",
       "loadError": "Não foi possível carregar as diferenças. Tente novamente.",
-      "acceptLicenseFirst": "Aceite primeiro os termos de contribuição.",
       "summaryPull_one": "Será aplicado {{count}} valor à cultura",
       "summaryPull_other": "Serão aplicados {{count}} valores à cultura",
       "summaryPush_one": "Será atualizado {{count}} valor na biblioteca de culturas",
@@ -2282,7 +2329,7 @@
         "library_pin_field_not_allowed": "Não é possível fixar este valor localmente nesta cultura.",
         "library_pin_field_empty": "Não é possível fixar localmente um campo sem valor.",
         "library_unpin_field_not_pinned": "Este valor não está fixado localmente. Recarregue a atualização.",
-        "library_pin_field_not_local_change": "Apenas os valores alterados localmente desde a última sincronização podem ser mantidos localmente aqui."
+        "library_pin_field_not_in_update": "Este valor não faz parte da atualização pendente e não pode ser mantido localmente aqui."
       },
       "chip_many": "{{count}} campos fixados localmente"
     },
@@ -2303,7 +2350,6 @@
       "keepLocalDescription": "Manter agora, comparar novamente mais tarde"
     },
     "importDecision": {
-      "selectTarget": "Selecione uma cultura existente e aguarde que a comparação seja carregada.",
       "shareUnavailable": "Esta conta não pode partilhar valores diretamente neste passo. É possível utilizar valores da biblioteca ou manter os valores próprios apenas localmente.",
       "title": "Importar valores da biblioteca de culturas",
       "existing": "Esta cultura já existe no projeto. Escolha os valores a importar.",
@@ -2317,7 +2363,8 @@
       "linkHelp": "Liga a cultura à biblioteca; as alterações posteriores são apresentadas para análise. Apenas os valores partilhados explicitamente se tornam públicos.",
       "failed": "Não foi possível importar os valores. Verifique novamente o destino e a comparação. Para uma nova cultura, feche este diálogo e recarregue a biblioteca.",
       "success": "Valores da biblioteca importados.",
-      "projectChanged": "O projeto ativo mudou. Feche este diálogo e reinicie a importação no projeto pretendido."
+      "projectChanged": "O projeto ativo mudou. Feche este diálogo e reinicie a importação no projeto pretendido.",
+      "targetRequired": "Selecione uma cultura."
     },
     "publishVarietiesSuccess_many": "Foram publicadas {{count}} variedades em conjunto.",
     "publishVarietiesPendingModeration_many": "Foram enviadas {{count}} variedades para análise.",
@@ -2357,6 +2404,24 @@
       "reviewNamed": "Rever {{name}}",
       "update": "Atualizar",
       "updateNamed": "Atualizar {{name}}",
+      "copy": "Importar uma vez",
+      "actionNamed": "Ação para {{name}}",
+      "selectValues": "Escolher valores",
+      "selectValuesNamed": "Escolher valores de {{name}}",
+      "applySelection": "Aplicar seleção",
+      "linkHelpNew": "Associa a nova cultura à biblioteca. Poderá rever futuras alterações da biblioteca.",
+      "valueResult": {
+        "none": "Nenhum valor diferente",
+        "filled_one": "{{count}} campo vazio é preenchido",
+        "filled_many": "{{count}} campos vazios são preenchidos",
+        "filled_other": "{{count}} campos vazios são preenchidos",
+        "kept_one": "{{count}} valor próprio mantém-se",
+        "kept_many": "{{count}} valores próprios mantêm-se",
+        "kept_other": "{{count}} valores próprios mantêm-se",
+        "replaced_one": "{{count}} valor próprio é substituído",
+        "replaced_many": "{{count}} valores próprios são substituídos",
+        "replaced_other": "{{count}} valores próprios são substituídos"
+      },
       "skip": "Ignorar",
       "linkHelp": "Escolha os valores da biblioteca ou mantenha os do projeto localmente. Poderá rever futuras alterações da biblioteca.",
       "resumePending": "Verificar o resultado da importação",
@@ -2373,7 +2438,8 @@
         "limit": "Podem ser importadas no máximo {{max}} entradas de cada vez (e no máximo {{maxVarieties}} variedades por cultura). Selecione menos culturas ou desative «Incluir variedades» para esta importação.",
         "request": "Não foi possível confirmar o resultado. Tente novamente para verificar a mesma importação.",
         "receipt": "O resultado não está disponível. Verifique as culturas do projeto antes de iniciar outra importação."
-      }
+      },
+      "chooseValueRequired": "Escolha uma opção."
     },
     "varietyImport": {
       "availableCount_one": "{{count}} variedade disponível",
@@ -2537,6 +2603,7 @@
         "partially_approved": "Parcialmente aprovada",
         "rejected": "Rejeitada",
         "withdrawn": "Retirada",
+        "closed": "Encerrada",
         "merged": "Fundida",
         "live": "Publicada diretamente",
         "reverted": "Revertida"
@@ -2578,6 +2645,7 @@
       "reviewedAt": "Decidida em {{date}}",
       "reviewedAtBy": "Decidida em {{date}} por {{name}}",
       "withdrawnAt": "Retirada em {{date}}",
+      "closedEntryWithdrawnMessage": "Esta proposta foi encerrada porque a entrada foi retirada da biblioteca de culturas.",
       "mergedShort": "Fundida com a proposta #{{id}}",
       "mergedIntoMessage": "Esta contribuição foi fundida com a proposta #{{id}} ({{entry}}).",
       "openMergedTarget": "Abrir proposta de destino",
@@ -2691,7 +2759,6 @@
         "urlPlaceholder": "https://…",
         "anonymousLine": "A fonte aparece sem nome.",
         "publicNamePlaceholder": "ex. nome próprio ou nome da quinta",
-        "publicNameRequired": "Introduza primeiro um nome.",
         "addSpecific": "Adicionar fonte para valores específicos",
         "specificTitle": "Fonte para valores específicos",
         "removeSpecific": "Remover fonte para valores específicos",
@@ -2706,6 +2773,34 @@
     "contributionErrors": {
       "disabled": "As contribuições desta conta para a biblioteca de culturas estão bloqueadas de momento. As culturas do projeto continuam editáveis.",
       "invalidValues": "Alguns valores são inválidos. Corrija-os na cultura e tente novamente."
+    },
+    "contributionMessages": {
+      "heading": "Mensagens",
+      "ownMessage": "Mensagem própria",
+      "moderators": "Moderação",
+      "entryMeta": "{{name}} · {{date}}",
+      "loadError": "Não foi possível carregar as mensagens.",
+      "reply": "Responder",
+      "replyLabel": "Resposta à moderação",
+      "replyHelper": "Só quem enviou a contribuição e a moderação podem ver estas mensagens.",
+      "sendReply": "Enviar resposta",
+      "limitReached": "A moderação responde primeiro. Depois, é possível escrever novamente.",
+      "ask": "Fazer uma pergunta",
+      "askLabel": "Pergunta a quem enviou a contribuição",
+      "sendQuestion": "Enviar pergunta",
+      "answerLabel": "Resposta a quem enviou a contribuição",
+      "moderatorHelper": "Só quem enviou a contribuição e a moderação podem ver estas mensagens.",
+      "markDone": "Marcar como tratado",
+      "sent": "Mensagem enviada.",
+      "markedDone": "Marcado como tratado.",
+      "sendError": "Não foi possível enviar a mensagem.",
+      "markDoneError": "Não foi possível marcar como tratado.",
+      "changed": "A contribuição foi alterada entretanto. Verifique novamente as mensagens.",
+      "errors": {
+        "required": "Escreva uma mensagem.",
+        "tooLong": "No máximo {{max}} caracteres.",
+        "invalid": "A mensagem tem de ser texto simples."
+      }
     }
   },
   "commands": {
@@ -2869,9 +2964,7 @@
   },
   "disabledReasons": {
     "requiredSpeciesNames": "Introduza primeiro um nome em cada idioma obrigatório.",
-    "requiredComment": "Introduza primeiro um comentário.",
     "selectEntry": "Selecione primeiro um registo.",
-    "selectRemovalReason": "Selecione primeiro um motivo.",
     "alreadyRejected": "Esta atualização já foi recusada."
   },
   "companions": {
@@ -3082,6 +3175,21 @@
     "invalidDelay": "Introduza um número inteiro maior ou igual a 0.",
     "importFormat": "Introduza o período anual de colheita em «{{window}}» no formato mês-dia/mês-dia, por exemplo 09-01/10-15. Em «{{delay}}», indique o número de anos completos após a plantação, por exemplo 2."
   },
+  "timingTabs": {
+    "singleCycleHint": "Um único ciclo de cultivo, ficando depois o canteiro livre.",
+    "perennialHint": "Permanece vários anos no canteiro.",
+    "defaultBadge": "Predefinido",
+    "recommendedBadge": "Recomendado",
+    "defaultForNewPlans": "Predefinido para novas séries",
+    "defaultInherited": "Predefinido (da cultura)",
+    "useAsDefault": "Usar como predefinido",
+    "useInheritedDefault": "Usar o predefinido da cultura",
+    "recommendedForNewPlans": "Recomendado para novas séries",
+    "recommendedInherited": "Recomendado (da cultura)",
+    "useAsRecommendation": "Usar como recomendação",
+    "useInheritedRecommendation": "Usar a recomendação da cultura",
+    "removeRecommendation": "Remover recomendação"
+  },
   "siteHealth": {
     "inheritedLight": "Herdada da cultura ({{value}})",
     "title": "Local e saúde das plantas",
@@ -3090,6 +3198,8 @@
       "light_requirement": "Exposição solar adequada",
       "water_requirement": "Necessidades de água",
       "life_cycle": "Ciclo de vida",
+      "planning_type": "Tipo de planeamento",
+      "recommended_planning_type": "Tipo de planeamento recomendado",
       "winter_hardiness": "Resistência ao frio",
       "pests_diseases": "Pragas e doenças",
       "standing_time_years": "Vida útil da cultura (anos)"
@@ -3110,17 +3220,18 @@
         "biennial": "Bienal",
         "perennial": "Vivaz"
       },
+      "planning_type": {
+        "single_cycle": "Cultura de ciclo único",
+        "perennial": "Cultura permanente"
+      },
       "winter_hardiness": {
         "hardy": "Resistente ao frio",
         "with_protection": "Resistente ao frio com proteção de inverno",
         "not_hardy": "Não resistente ao frio"
       }
     },
-    "legacyLifeCycleOption": "{{value}} (valor existente)",
-    "legacyLifeCycleHint": "Este valor guardado é mantido, exceto se escolher outro ciclo de vida.",
     "standingTimeHelp": "Determina a data de fim da cultura sugerida.",
-    "standingTimeRequired": "Introduza um número inteiro igual ou superior a 1.",
-    "individualPlantLifecycleConflict": "As culturas com planos de plantas individuais têm de continuar a ser perenes."
+    "standingTimeRequired": "Introduza um número inteiro igual ou superior a 1."
   },
   "taskTemplates": {
     "title": "Modelos de tarefas",
@@ -3155,8 +3266,6 @@
   "supplierData": {
     "germination": "Germinação {{rate}} %",
     "source": "Fonte",
-    "legacyPrice": "Preço (anterior)",
-    "legacyPriceInfo": "Este valor vem de dados anteriores e não pode ser atribuído com segurança a um tamanho de embalagem nem a uma moeda.",
     "packagesAndPrices": "Tamanhos de embalagem e preços",
     "priceMissing": "Sem preço indicado",
     "price": "Preço",

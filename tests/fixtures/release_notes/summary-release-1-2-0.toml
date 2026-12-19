@@ -1,0 +1,20 @@
+id = "release-1-2-0"
+covers = ["bed-rotation-hint", "seed-export-date-fix"]
+
+[[areas]]
+de = { label = "Beetplanung", text = "Die Beetplanung warnt dich, wenn eine Pflanzenfamilie zu früh zurückkehrt." }
+en = { label = "Bed planning", text = "Bed planning warns you when a plant family returns too early." }
+fr = { label = "Planification des planches", text = "La planification vous avertit si une famille de plantes revient trop tôt." }
+es = { label = "Planificación de bancales", text = "La planificación te avisa si una familia de plantas vuelve demasiado pronto." }
+it = { label = "Pianificazione delle aiuole", text = "La pianificazione ti avvisa se una famiglia botanica torna troppo presto." }
+pt = { label = "Planeamento de canteiros", text = "O planeamento avisa quando uma família de plantas regressa demasiado cedo." }
+nl = { label = "Bedplanning", text = "De bedplanning waarschuwt je als een plantenfamilie te vroeg terugkomt." }
+
+[[areas]]
+de = { label = "Export", text = "Der Export des Saatgutbedarfs zeigt Datumsangaben wieder richtig." }
+en = { label = "Export", text = "The seed demand export shows dates correctly again." }
+fr = { label = "Export", text = "L’export des besoins en semences affiche de nouveau correctement les dates." }
+es = { label = "Exportación", text = "La exportación de la demanda de semillas vuelve a mostrar bien las fechas." }
+it = { label = "Esportazione", text = "L’esportazione del fabbisogno di semi mostra di nuovo correttamente le date." }
+pt = { label = "Exportação", text = "A exportação das necessidades de sementes volta a mostrar as datas corretamente." }
+nl = { label = "Export", text = "De export van de zaadbehoefte toont de datums weer correct." }

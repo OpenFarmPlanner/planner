@@ -131,7 +131,10 @@ describe('selected library variety import', () => {
     candidates = [general, { ...general, id: 91, name: 'Möhre' }];
     setup(); await submit();
     expect(await screen.findByText(t('library.importDecision.chooseExisting'))).toBeVisible();
-    expect(screen.getByRole('button', { name: t('library.varietyImport.continue') })).toBeDisabled();
+    const continueButton = screen.getByRole('button', { name: t('library.varietyImport.continue') });
+    expect(continueButton).toBeEnabled();
+    fireEvent.click(continueButton);
+    expect(screen.getByText(t('library.importDecision.targetRequired'))).toBeVisible();
     expect(sync).not.toHaveBeenCalled();
     expect(commit).not.toHaveBeenCalled();
   });
@@ -172,8 +175,12 @@ describe('selected library variety import', () => {
     let next = await screen.findByRole('button', { name: t('library.varietyImport.continue') });
     await waitFor(() => expect(next).toBeEnabled());
     fireEvent.click(screen.getByTestId('public-crop-sync-row-notes').querySelector('input[value="mine"]')!);
-    expect(next).toBeDisabled();
+    expect(next).toBeEnabled();
+    fireEvent.click(next);
+    expect(screen.getByText(t('library.publishConfirm.acceptLicenseRequired'))).toBeVisible();
+    expect(sync).not.toHaveBeenCalledWith(94, 4);
     fireEvent.click(screen.getByRole('checkbox', { name: t('library.publishConfirm.acceptLicense') }));
+    expect(screen.queryByText(t('library.publishConfirm.acceptLicenseRequired'))).not.toBeInTheDocument();
     fireEvent.click(next);
     await waitFor(() => expect(sync).toHaveBeenCalledWith(94, 4));
     next = await screen.findByRole('button', { name: t('library.varietyImport.continue') });

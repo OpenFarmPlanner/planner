@@ -1,0 +1,32 @@
+id = "2698-history-harvest-hint"
+category = "fixed"
+highlight = false
+link = "/app/planting-plans"
+
+[text.de]
+title = "Klarer Hinweis bei fehlendem Erntetermin"
+summary = "Importierte Verlaufszeilen ohne geplanten Pflanztermin behaupten nicht mehr, die Wachstumsdauer der Kultur fehle."
+
+[text.en]
+title = "Clearer hint for a missing harvest date"
+summary = "Imported history rows without a planned planting date no longer claim that the crop's growth duration is missing."
+
+[text.fr]
+title = "Indication plus claire pour une date de récolte absente"
+summary = "Les lignes d'historique importées sans date de plantation prévue ne prétendent plus que la durée de croissance de la culture manque."
+
+[text.es]
+title = "Aviso más claro cuando falta la fecha de cosecha"
+summary = "Las filas de historial importadas sin fecha de plantación prevista ya no afirman que falte la duración de crecimiento del cultivo."
+
+[text.it]
+title = "Avviso più chiaro per la data di raccolta mancante"
+summary = "Le righe di storico importate senza data di trapianto pianificata non affermano più che manchi la durata di crescita della coltura."
+
+[text.pt]
+title = "Aviso mais claro quando falta a data de colheita"
+summary = "As linhas de histórico importadas sem data de plantio planeada já não afirmam que falta a duração de crescimento da cultura."
+
+[text.nl]
+title = "Duidelijkere melding bij ontbrekende oogstdatum"
+summary = "Geïmporteerde historierijen zonder geplande plantdatum beweren niet langer dat de groeiduur van het gewas ontbreekt."

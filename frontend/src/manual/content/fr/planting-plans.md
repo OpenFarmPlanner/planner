@@ -10,6 +10,8 @@ Une série définit quelle culture pousse sur quelle planche, et quand. Vous pla
 
 Un clic droit duplique une série, par exemple pour un semis échelonné. Le champ de recherche et **Filtrer** retrouvent une entrée.
 
+Chaque série a son propre **Type de planification**, au départ celui de sa culture. Affichez la colonne **Type de planification** via **Colonnes** pour le modifier ou filtrer ; sur mobile, vous le choisissez dans le formulaire de la série. Vous ne pouvez le modifier que dans la saison où la série a été créée et tant qu’aucune récolte n’est enregistrée.
+
 ## Dates
 
 - La date de semis et la date de plantation sont liées : si vous modifiez l’une, l’autre suit.
@@ -36,13 +38,15 @@ Le tableau propose trois affichages des dates :
 - **Réelles** : dates réelles ; les valeurs manquantes restent vides.
 - **Réelles ou prévues** : la date réelle ou, à défaut, la date prévue ; pour les récoltes, la récolte estimée d’après les dates réelles.
 
-Dans **Réelles** et **Réelles ou prévues**, vous modifiez les dates réelles. Le tableau mémorise le dernier affichage dans ce navigateur. Sur téléphone, saisissez les dates réelles dans la série ouverte.
+Dans **Réelles** et **Réelles ou prévues**, vous modifiez les dates réelles. Le tableau mémorise le dernier affichage dans ce navigateur. Sur téléphone, saisissez les dates réelles dans la série ouverte. Dans **Prévues**, les cellules de date des lignes d’historique importées restent vides mais marquées : elles n’ont que des dates réelles, visibles dans **Réelles** et **Réelles ou prévues**.
 
-Si une culture est déjà en place, ajoutez une ligne dans **Réelles** ou **Réelles ou prévues** et saisissez la date réelle de semis ou de plantation. La ligne est enregistrée sans date prévue ; saisissez ensuite les autres dates réelles. Si la date se situe dans une autre saison, vous choisissez la saison. Les dates réelles déplacent le calendrier, l’occupation et la prévision de rendement ; les dates prévues restent inchangées. Si elles révèlent un conflit avec d’autres séries, la ligne est tout de même enregistrée et un avertissement s’affiche. Une pépinière seule n’occupe encore aucune surface.
+Si une culture est déjà en place, ajoutez une ligne dans **Réelles** ou **Réelles ou prévues** et saisissez la date réelle de semis ou de plantation. La ligne est enregistrée sans date prévue ; saisissez ensuite les autres dates réelles. Si la date se situe dans une autre saison, vous choisissez la saison. Les dates réelles déplacent le calendrier, l’occupation et la prévision de rendement ; les dates prévues restent inchangées. Si elles révèlent un conflit avec d’autres séries, la ligne est tout de même enregistrée et un avertissement s’affiche. Une pépinière seule n’occupe encore aucune surface. Si vous saisissez dans **Prévues** une date prévue antérieure à la saison et qui n’est pas dans le futur, le message d’erreur demande si la culture est déjà en place. **Enregistrer comme date réelle** transforme la date en date réelle et supprime la date prévue ; la ligne reste en cours de modification et n’est enregistrée qu’ensuite. Pour un plan de culture déjà enregistré, c’est une seule étape que vous pouvez annuler. Sur téléphone, le formulaire propose le même bouton.
+
+Cela vaut aussi pour les cultures plantées avant votre première saison, par exemple une haie de mûres de 2006 : saisissez la vraie date réelle. La série appartient à la première saison, garde sa date et n’a besoin d’aucune saison antérieure ; si vous l’ajoutez dans une saison ultérieure, la première saison vous est proposée. Le calendrier et le Graphique l’affichent à partir du début de la saison choisie, et elle ne crée ni tâches ni besoin en semences ou plants. Pour les cultures vivaces, la date de fin de culture est proposée à partir de la date réelle de plantation et de la **Durée productive**, et l’âge de production compte depuis la plantation. Si cette date précède déjà la saison, une icône d’avertissement apparaît à côté de la culture et la série n’occupe pas encore la surface. Si la culture est toujours en place, ouvrez **Détails de la série** et saisissez la date prévue avec **Modifier la date de fin de culture**. Dans les saisons suivantes, elle se poursuit ensuite comme les autres cultures vivaces.
 
 ## Rotation des cultures et planches adaptées
 
-L’affectation d’une planche vérifie la rotation des cultures. Si la même famille botanique revient trop tôt sur la planche, un avertissement s’affiche. **Afficher les planches adaptées** liste les planches libres sur la période et compatibles avec la rotation.
+L’affectation d’une planche vérifie la rotation des cultures. Si la même famille botanique revient trop tôt sur la planche, un avertissement s’affiche. **Afficher les planches adaptées** liste les planches libres sur la période et compatibles avec la rotation. Une culture permanente est également contrôlée, une seule fois, à sa plantation. Une culture ultérieure de la même famille compte son délai de retour à partir de l’année de la date de fin de culture de la culture permanente.
 
 ## Calendrier de culture
 

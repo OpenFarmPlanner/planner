@@ -154,6 +154,8 @@
   },
   "errors": {
     "generic": "An unexpected error occurred. Please try again.",
+    "unresolvedSave": "Saving failed. This shouldn't have happened – we've been notified automatically.",
+    "unresolvedAction": "Action failed. This shouldn't have happened – we've been notified automatically.",
     "sessionExpired": "Your session has expired. Please sign in again.",
     "maintenanceSave": "OpenFarmPlanner is being updated. You will be able to save again shortly.",
     "maintenanceLoad": "OpenFarmPlanner is being updated. Please try again in a moment.",
@@ -257,6 +259,7 @@
     "harvest_end_date": "Harvest end",
     "quantity": "Plants",
     "cultivation_type": "Cultivation type",
+    "planning_type": "Planning type",
     "crop": "Crop",
     "bed": "Bed",
     "field": "Plot",
@@ -277,7 +280,6 @@
   "disabledReasons": {
     "busy": "The action is currently being processed.",
     "noChanges": "There are no unsaved changes.",
-    "invalidDateRange": "Enter a valid date range first.",
     "requiredFields": "Complete all required fields.",
     "selectFile": "Select a file first.",
     "cameraNotReady": "The camera is not ready yet.",

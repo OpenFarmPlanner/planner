@@ -411,6 +411,8 @@ variety, seed status describes one supplier's offer.
 | Lebensdauer | Life cycle | Cycle de vie | Ciclo de vida | ciclo di vita | ciclo de vida | levenscyclus |
 | Standzeit (Jahre) † | Productive lifespan (years) | Durée productive (années) | Vida útil del cultivo (años) | Durata produttiva (anni) | Vida útil da cultura (anos) | Productieve levensduur (jaren) |
 | Einjährig / Zweijährig / Mehrjährig | Annual / Biennial / Perennial | Annuelle / Bisannuelle / Vivace | Anual / Bienal / Perenne | annuale / biennale / perenne | anual / bienal / perene | eenjarig / tweejarig / meerjarig |
+| Planungsart / Empfohlene Planungsart | Planning type / Recommended planning type | Type de planification / Type de planification recommandé | Tipo de planificación / Tipo de planificación recomendado | tipo di pianificazione / tipo di pianificazione consigliato | tipo de planeamento / tipo de planeamento recomendado | planningstype / aanbevolen planningstype |
+| Satzkultur / Dauerkultur † | Single-cycle crop / Perennial planting | Culture à cycle unique / Culture permanente | Cultivo de ciclo único / Cultivo permanente | coltura a ciclo unico / coltura permanente | cultura de ciclo único / cultura permanente | eenmalige teelt / blijvende teelt |
 | Winterhärte | Winter hardiness | Rusticité | Resistencia al frío | resistenza al freddo | resistência ao frio | winterhardheid |
 | Winterhart / Mit Winterschutz / Nicht winterhart | Hardy / Hardy with winter protection / Not hardy | Rustique / Rustique avec protection hivernale / Non rustique | Resistente / Resistente con protección invernal / No resistente | resistente al freddo / con protezione invernale / non resistente al freddo | resistente ao frio / com proteção de inverno / não resistente ao frio | winterhard / met winterbescherming / niet winterhard |
 | Schädlinge und Krankheiten | Pests and diseases | Ravageurs et maladies | Plagas y enfermedades | parassiti e malattie | pragas e doenças | plagen en ziekten |
@@ -421,10 +423,15 @@ Horticultural usage was checked in French, Portuguese and Dutch.
 [SIRO](https://www.siro.pt/pt/programs/nwwwview.aspx?stamp=%21%21%21c4947g72f473ed7%3Ag7b557),
 [Wageningen University & Research](https://edepot.wur.nl/164960).
 
-Biennial labels remain valid for existing data and import/export. They are not
-new choices in the life-cycle selector. Existing values use the localized
-suffix “Bestandswert” / “existing value” / “valeur existante” / “valor existente”
-and a hint explaining that other edits preserve the value.
+The life cycle (*Lebensdauer*) is botanical information; Annual, Biennial
+and Perennial are all normal choices. The planning type (*Planungsart*)
+decides how a plan is scheduled and is independent of it: a biennial or
+perennial plant can still be planned as a *Satzkultur*. FR, ES, IT, PT and NL
+render *Dauerkultur* with the EU "permanent crop" wording (*culture
+permanente*, *cultivo permanente*, *coltura permanente*, *cultura permanente*,
+*blijvende teelt*), and *Satzkultur* as a crop with a single cycle, so neither
+term collides with the life-cycle value *Perennial* / *Vivace* / *Perenne*.
+The library field is the recommended planning type (*Empfohlene Planungsart*).
 
 The productive lifespan describes typical productive use in whole years.
 The crop removal date is the last occupied day of a particular planting.

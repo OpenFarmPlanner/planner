@@ -6,13 +6,16 @@ from collections import defaultdict
 from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import Decimal
-from typing import Any
+from typing import Any, NamedTuple
 
-from farm.models import Bed, Crop, Project, Season
+from farm.models import Bed, Crop, PlantingPlan, Project, Season
 from farm.services.bed_capacity import BedOccupancy, _peak_area, build_occupancy
 from farm.services.crop_inheritance import resolve_crop_field
 from farm.services.crop_rotation import STATUS_CONFLICT, STATUS_HINT
+from farm.services.planning_type import PERENNIAL, resolve_crop_planning_type
+from farm.services.timing_window_check import TimingWindowChecker
 
+from .credential_rules import add_timing_window_warnings, apply_credential_row_rules
 from .limits import (
     ImportIssue,
     ParsedPlanRow,
@@ -29,6 +32,7 @@ from .matching import (
     resolve_bed,
     resolve_crop,
     resolve_season,
+    season_info_from_existing,
 )
 from .validation import parse_plan_row
 
@@ -97,6 +101,24 @@ class PreviewPlan:
             'missing_seasons': len(self.missing_seasons_for_valid_rows()),
         }
 
+    def first_season_assignment(self) -> dict[str, Any] | None:
+        """Rows placed in the first season because they were established before it (#2700)."""
+        rows = [
+            item for item in self.items
+            if item.status == 'create'
+            and any(issue.code == 'assigned_first_season' for issue in item.warnings)
+        ]
+        if not rows or rows[0].season_info is None:
+            return None
+        return {
+            'season': rows[0].season_info.label,
+            'row_count': len(rows),
+            'standing_time_expired_count': sum(
+                any(issue.code == 'standing_time_expired' for issue in item.warnings)
+                for item in rows
+            ),
+        }
+
     @property
     def can_apply(self) -> bool:
         return self.summary()['create'] > 0
@@ -127,6 +149,7 @@ class PreviewPlan:
             'can_apply': self.can_apply,
             'seasons': season_list,
             'missing_seasons': missing_with_counts,
+            'first_season_assignment': self.first_season_assignment(),
             'unresolved_references': {
                 'crops': [ref.as_dict() for ref in self.unresolved_crops],
                 'beds': [ref.as_dict() for ref in self.unresolved_beds],
@@ -230,6 +253,33 @@ def _validate_date_ordering(
         ))
 
 
+def _date_outside_season(start: date, season_info: ResolvedSeasonInfo) -> ImportIssue:
+    return ImportIssue(
+        code='date_outside_season', severity='error', field='planned_planting_date',
+        detail=(
+            f'Planting date {start.isoformat()} lies outside season '
+            f'{season_info.label} ({season_info.start_date.isoformat()} – '
+            f'{season_info.end_date.isoformat()}).'
+        ),
+        params={
+            'date': start.isoformat(),
+            'season': season_info.label,
+            'start': season_info.start_date.isoformat(),
+            'end': season_info.end_date.isoformat(),
+        },
+    )
+
+
+class ResolvedDates(NamedTuple):
+    start: date | None
+    harvest_start: date | None
+    harvest_end: date | None
+    is_history: bool
+    is_actual_only: bool
+    # Placed by the first-season rule once every row's season is known (#2700).
+    starts_before_season: bool
+
+
 def _resolve_dates_and_history(
     parsed: ParsedPlanRow,
     crop: Crop | None,
@@ -237,8 +287,8 @@ def _resolve_dates_and_history(
     season_info: ResolvedSeasonInfo | None,
     target: TargetIndex,
     errors: list[ImportIssue],
-) -> tuple[date | None, date | None, date | None, bool, bool]:
-    """Return (effective_start, effective_h_start, effective_h_end, is_history, is_actual_only)."""
+) -> ResolvedDates:
+    """The row's effective schedule; planned starts must lie in their season."""
     actual_start = _resolve_actual_start(parsed, cultivation)
     _validate_date_ordering(
         parsed.planned_planting_date, parsed.planned_harvest_start,
@@ -254,22 +304,12 @@ def _resolve_dates_and_history(
     is_actual_only = parsed.planned_planting_date is None and has_actual
     effective_start = actual_start or parsed.planned_planting_date
 
+    starts_before_season = False
     if season_info is not None and effective_start is not None:
-        if not (season_info.start_date <= effective_start <= season_info.end_date):
-            errors.append(ImportIssue(
-                code='date_outside_season', severity='error', field='planned_planting_date',
-                detail=(
-                    f'Planting date {effective_start.isoformat()} lies outside season '
-                    f'{season_info.label} ({season_info.start_date.isoformat()} – '
-                    f'{season_info.end_date.isoformat()}).'
-                ),
-                params={
-                    'date': effective_start.isoformat(),
-                    'season': season_info.label,
-                    'start': season_info.start_date.isoformat(),
-                    'end': season_info.end_date.isoformat(),
-                },
-            ))
+        if is_actual_only and effective_start < season_info.start_date:
+            starts_before_season = True
+        elif not (season_info.start_date <= effective_start <= season_info.end_date):
+            errors.append(_date_outside_season(effective_start, season_info))
 
     est_h_start, est_h_end = _estimate_harvest_dates(crop, effective_start, target)
     eff_h_start = parsed.actual_harvest_start or parsed.planned_harvest_start or est_h_start
@@ -279,7 +319,9 @@ def _resolve_dates_and_history(
         eff_end_bound is not None and eff_end_bound < target.today
     )
     is_history = bool((season_info and season_info.is_past) or is_actual_only or all_past)
-    return effective_start, eff_h_start, eff_h_end, is_history, is_actual_only
+    return ResolvedDates(
+        effective_start, eff_h_start, eff_h_end, is_history, is_actual_only, starts_before_season,
+    )
 
 
 def _resolve_area(
@@ -365,6 +407,7 @@ def _check_rotation_and_capacity(
             bed_id=bed.pk,
             start=item.effective_start_date,
             end=end_date,
+            perennial=item.effective_planning_type == PERENNIAL,
         )
         rot_result = target.rotation_service.check(rot_occ)
         if rot_result.status in (STATUS_CONFLICT, STATUS_HINT):
@@ -479,9 +522,9 @@ def _build_initial_resolved_row(
         ))
 
     cultivation = _resolve_cultivation_type(parsed, crop, target, errors)
-    eff_start, eff_h_start, eff_h_end, is_history, is_actual_only = _resolve_dates_and_history(
-        parsed, crop, cultivation, season_info, target, errors,
-    )
+    (
+        eff_start, eff_h_start, eff_h_end, is_history, is_actual_only, starts_before_season,
+    ) = _resolve_dates_and_history(parsed, crop, cultivation, season_info, target, errors)
     day_for_area = eff_start or (season_info.start_date if season_info else target.today)
     resolved_area = _resolve_area(parsed, bed, day_for_area, target, errors)
 
@@ -494,44 +537,97 @@ def _build_initial_resolved_row(
         bed_id=bed.pk if bed else None,
         bed_label=format_bed_path(bed) if bed else '',
         effective_cultivation_type=cultivation,
+        effective_planning_type=(
+            parsed.planning_type
+            or resolve_crop_planning_type(crop, target.general_crop_index)
+        ),
         resolved_area_sqm=resolved_area,
         is_history=is_history,
         effective_start_date=eff_start,
         effective_harvest_start=eff_h_start,
         effective_harvest_end=eff_h_end,
+        starts_before_season=starts_before_season,
         errors=errors,
     )
     return item, crop, bed, is_actual_only
 
 
-def build_preview_plan(
-    project: Project,
-    active_season: Season | None,
-    raw_plans: list[Any],
-    *,
-    language_code: str = 'de',
-    source_project_id: int | None = None,
-    resolutions: dict[str, Any] | None = None,
-    today: date | None = None,
-) -> PreviewPlan:
-    """Parse, match, validate and check rotation/capacity for every incoming row."""
-    target = load_target_index(
-        project, active_season,
-        language_code=language_code,
-        source_project_id=source_project_id,
-        today=today,
+RecordRow = tuple[ResolvedPlanRow, Crop | None, Bed | None, bool]
+
+
+def _first_season_after_import(
+    records: list[RecordRow], target: TargetIndex,
+) -> ResolvedSeasonInfo | None:
+    """The earliest season once the import is applied: existing or created by a valid row."""
+    candidates = [
+        season_info_from_existing(season, target.today)
+        for season in target.seasons_by_id.values()
+    ] + [
+        rec[0].season_info for rec in records
+        if rec[0].status == 'create' and rec[0].season_info is not None
+    ]
+    return min(candidates, key=lambda info: info.start_date, default=None)
+
+
+def suggested_clearing_date(crop: Crop, start: date, target: TargetIndex) -> date | None:
+    """A perennial's clearing proposal: its field establishment plus the standing time."""
+    return PlantingPlan(crop=crop, planting_date=start).suggested_clearing_date(
+        target.general_crop_index,
     )
-    crop_resolutions, bed_resolutions = _normalize_resolutions(resolutions)
-    unresolved_crops: dict[str, UnresolvedReference] = {}
-    unresolved_beds: dict[str, UnresolvedReference] = {}
 
-    records: list[tuple[ResolvedPlanRow, Crop | None, Bed | None, bool]] = []
-    for idx, raw in enumerate(raw_plans):
-        parsed = parse_plan_row(idx, raw)
-        records.append(_build_initial_resolved_row(
-            parsed, target, crop_resolutions, bed_resolutions, unresolved_crops, unresolved_beds,
+
+def _expired_standing_time(
+    item: ResolvedPlanRow, crop: Crop | None, start: date, season_info: ResolvedSeasonInfo,
+    target: TargetIndex,
+) -> date | None:
+    """The proposed clearing date of a perennial when it lies before ``season_info``."""
+    if crop is None or item.effective_planning_type != PERENNIAL:
+        return None
+    proposal = suggested_clearing_date(crop, start, target)
+    return proposal if proposal is not None and proposal <= season_info.start_date else None
+
+
+def _assign_rows_before_first_season(records: list[RecordRow], target: TargetIndex) -> None:
+    """Place actual-only rows established before the first season in that season (#2700).
+
+    The first season is the earliest one after the import, including seasons
+    that valid rows create. A row whose establishment lies after it, but before
+    its own season, still lies outside its season.
+    """
+    pending = [rec for rec in records if rec[0].starts_before_season]
+    if not pending:
+        return
+    first = _first_season_after_import(records, target)
+    for item, crop, _bed, _actual_only in pending:
+        assert item.season_info is not None and item.effective_start_date is not None
+        start = item.effective_start_date
+        if first is None or start >= first.start_date:
+            item.errors.append(_date_outside_season(start, item.season_info))
+            item.status = 'error'
+            continue
+        item.season_info = first
+        item.warnings.append(ImportIssue(
+            code='assigned_first_season', severity='info', field='season',
+            detail=(
+                f'Established on {start.isoformat()}, before the first season; '
+                f'assigned to season {first.label}.'
+            ),
+            params={'date': start.isoformat(), 'season': first.label},
         ))
+        expired = _expired_standing_time(item, crop, start, first, target)
+        if expired is not None:
+            item.warnings.append(ImportIssue(
+                code='standing_time_expired', severity='info', field='season',
+                detail=(
+                    f'The usual productive lifespan ended on {expired.isoformat()}; '
+                    'enter the expected crop removal date if the crop is still standing.'
+                ),
+                params={'date': expired.isoformat()},
+            ))
 
+
+def _check_rows_in_order(records: list[RecordRow], target: TargetIndex) -> None:
+    """Check duplicates, rotation and bed capacity of the valid rows, oldest first."""
     # Walk valid rows chronologically (oldest first) so duplicates, rotation and
     # bed capacity see earlier seasons and earlier rows from the same file.
     occupancies_by_bed: dict[int, list[BedOccupancy]] = defaultdict(list)
@@ -565,6 +661,52 @@ def build_preview_plan(
                 if d is not None:
                     seen_in_file.add((item.season_info.key, item.crop_id, item.bed_id, d))
 
+
+def build_preview_plan(
+    project: Project,
+    active_season: Season | None,
+    raw_plans: list[Any],
+    *,
+    language_code: str = 'de',
+    source_project_id: int | None = None,
+    resolutions: dict[str, Any] | None = None,
+    today: date | None = None,
+    credential_rules: bool = False,
+) -> PreviewPlan:
+    """Parse, match, validate and check rotation/capacity for every incoming row.
+
+    ``credential_rules`` applies the narrower contract of API tokens and MCP
+    connections (``credential_rules.py``): planned plans in existing seasons
+    only, with timing-window findings reported as warnings.
+    """
+    target = load_target_index(
+        project, active_season,
+        language_code=language_code,
+        source_project_id=source_project_id,
+        today=today,
+    )
+    crop_resolutions, bed_resolutions = _normalize_resolutions(resolutions)
+    unresolved_crops: dict[str, UnresolvedReference] = {}
+    unresolved_beds: dict[str, UnresolvedReference] = {}
+
+    records: list[RecordRow] = []
+    for idx, raw in enumerate(raw_plans):
+        parsed = parse_plan_row(idx, raw)
+        record = _build_initial_resolved_row(
+            parsed, target, crop_resolutions, bed_resolutions, unresolved_crops, unresolved_beds,
+        )
+        if credential_rules:
+            apply_credential_row_rules(raw, record[0])
+        records.append(record)
+
+    _assign_rows_before_first_season(records, target)
+    _check_rows_in_order(records, target)
+
+    if credential_rules:
+        checker = TimingWindowChecker(project.pk, target.general_crop_index)
+        for item, crop, bed, _is_actual_only in records:
+            add_timing_window_warnings(project, item, crop, bed, checker)
+
     return PreviewPlan(
         project=project,
         target=target,
@@ -582,6 +724,7 @@ def preview_planting_plan_import(
     language_code: str = 'de',
     source_project_id: int | None = None,
     resolutions: dict[str, Any] | None = None,
+    credential_rules: bool = False,
 ) -> dict[str, Any]:
     """Read-only preview payload for the planting-plan import dialog."""
     plan = build_preview_plan(
@@ -589,5 +732,6 @@ def preview_planting_plan_import(
         language_code=language_code,
         source_project_id=source_project_id,
         resolutions=resolutions,
+        credential_rules=credential_rules,
     )
     return plan.as_dict()

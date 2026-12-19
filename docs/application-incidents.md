@@ -11,14 +11,19 @@ Use the incident category and operation in the email to choose the first investi
 | `mail_delivery` | Check the mail transport for project invitations, password resets or email changes. For an invitation the admin can still share the link or retry. A failed email change discards the pending change. The password-reset acknowledgement stays identical for existing and unknown accounts. |
 
 The browser resolver translates recognized DRF field errors, including lists and nested
-field errors, stable codes and known legacy messages. Unresolved content gets localized
-recovery text. Crop editing, planting-plan editing and notes, growing-area editing,
-supplier editing, project invitation/member actions and the shared data grid use this
-path. The renderer never submits the payload that caused the error. Operation-specific
-conflict, spacing, library-pinning and auth handlers retain their existing recovery.
-Session expiry, permission failures, transport cancellation, offline and maintenance
-responses, and HTTP 5xx are excluded. Django continues to handle server errors and
-the existing registration/activation alerts retain their own filtering.
+field errors, stable codes and known legacy messages. Unresolved content that triggers an
+incident report shows a localized notice that saving or the action failed and that we were
+notified automatically (`common:errors.unresolvedSave` for save operations,
+`common:errors.unresolvedAction` for `api_action`), without asking the user to retry;
+non-reported fallbacks (transport failures, HTTP 5xx, maintenance, non-Axios `api_action`
+errors) keep the generic retry wording (`common:errors.generic`). Crop editing,
+planting-plan editing and notes, growing-area editing, supplier editing, project
+invitation/member actions and the shared data grid use this path. The renderer never
+submits the payload that caused the error. Operation-specific conflict, spacing,
+library-pinning and auth handlers retain their existing recovery. Session expiry,
+permission failures, transport cancellation, offline and maintenance responses, and HTTP
+5xx are excluded. Django continues to handle server errors and the existing
+registration/activation alerts retain their own filtering.
 
 The route error boundaries (a nested content-area boundary inside `RootLayout` so the app navigation stays usable, plus the outer root boundary for layout, auth, public and demo errors) cover a render/loader failure even when a window event is absent.
 Global listeners only attribute errors to the first application-owned source location.

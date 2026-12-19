@@ -145,9 +145,14 @@ jobs:
           pdm run compilemessages
           pdm run test
 
+  # The supported floor (3.12) and the upgrade candidate (3.14). Pull requests
+  # test only the production Python (backend-tests); these run on a PR that
+  # changes backend dependencies or the version setup in CI (classifier output
+  # `backend_matrix`), on every protected hotfix PR, and nightly in
+  # backend-matrix.yml. An empty or failed classification runs them too.
   backend-compatibility-tests:
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.metadata_only != 'true' }}
+    if: ${{ !cancelled() && needs.changes.outputs.metadata_only != 'true' && needs.changes.outputs.backend_matrix != 'false' }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -158,17 +163,22 @@ jobs:
     steps: *backend_test_steps
 
   # SQLite ignores row locks (`select_for_update`), so regressions that only
-  # PostgreSQL raises are pinned by tests marked `postgres` and run here
-  # against a real PostgreSQL server. See docs/testing-and-ci.md.
+  # PostgreSQL raises are pinned by tests marked `postgres` and run here against
+  # a real PostgreSQL server. Every application PR runs them on PostgreSQL 15,
+  # the production major; PostgreSQL 16 only when `backend_matrix` says so (see
+  # backend-compatibility-tests). The data-migration tests are a separate job
+  # below. See docs/testing-and-ci.md.
   backend-postgres-tests:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.metadata_only != 'true' }}
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        postgres: [15, 16]
+        postgres: ${{ fromJSON(needs.changes.outputs.backend_matrix != 'false' && '[15, 16]' || '[15]') }}
+    env:
+      POSTGRES_TEST_MARKER: postgres and not data_migration
     services:
-      postgres:
+      postgres: &postgres_service
         image: postgres:${{ matrix.postgres }}
         env:
           POSTGRES_USER: farmplanner
@@ -181,7 +191,7 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
-    steps:
+    steps: &postgres_test_steps
       - name: Checkout
         uses: actions/checkout@v7
 
@@ -200,14 +210,65 @@ jobs:
           pdm lock --check
           pdm sync -G test
 
-      - name: Run PostgreSQL-only backend tests
+      # -v lists each test in the job log; xdist gives each worker its own test
+      # database.
+      - name: Run PostgreSQL backend tests (${{ env.POSTGRES_TEST_MARKER }})
         env:
           TEST_DB_ENGINE: postgres
           DB_HOST: localhost
           DB_PORT: '5432'
         run: |
           cd backend
-          pdm run test -m postgres -n0 --no-cov --create-db
+          pdm run test -m "$POSTGRES_TEST_MARKER" -v -n auto --no-cov --create-db
+
+  # Every `test_migrations_*.py` on PostgreSQL (#2735): SQLite cannot show
+  # PostgreSQL-only migration failures (`farm.0201`). A PR runs them only when
+  # the classifier (from the PR base) finds a changed migration, migration test
+  # or dependency of those; the `postgres-migration-tests` job below is the
+  # stable check that reports on every PR. Nightly and on the exact release
+  # commit, backend-matrix.yml runs them on PostgreSQL 15 and 16.
+  backend-postgres-migration-tests:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.metadata_only != 'true' && needs.changes.outputs.migration_tests != 'false' }}
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        postgres: ${{ fromJSON(needs.changes.outputs.backend_matrix != 'false' && '[15, 16]' || '[15]') }}
+    env:
+      POSTGRES_TEST_MARKER: data_migration
+    services:
+      postgres: *postgres_service
+    steps: *postgres_test_steps
+
+  # The one check that can be required in branch protection for the migration
+  # tests. A skipped job counts as passing for GitHub, so the conditional job
+  # above cannot be required itself: this job always runs, passes when the
+  # classifier found the tests irrelevant, and otherwise fails unless they
+  # succeeded. An unreadable classification counts as relevant.
+  postgres-migration-tests:
+    needs: [changes, backend-postgres-migration-tests]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require the migration tests when they are relevant
+        env:
+          CHANGES_RESULT: ${{ needs.changes.result }}
+          METADATA_ONLY: ${{ needs.changes.outputs.metadata_only }}
+          MIGRATION_TESTS: ${{ needs.changes.outputs.migration_tests }}
+          MIGRATION_RESULT: ${{ needs.backend-postgres-migration-tests.result }}
+        run: |
+          if [ "$CHANGES_RESULT" != success ]; then
+            echo "::error::The change classification did not succeed ($CHANGES_RESULT); the migration tests are required."
+            exit 1
+          fi
+          if [ "$METADATA_ONLY" = true ] || [ "$MIGRATION_TESTS" = false ]; then
+            echo "The migration tests are not relevant to this change; the job result was $MIGRATION_RESULT."
+            test "$MIGRATION_RESULT" = skipped
+            exit 0
+          fi
+          echo "The migration tests are relevant to this change; the job result was $MIGRATION_RESULT."
+          test "$MIGRATION_RESULT" = success
 
   security-review-completion:
     if: github.event_name == 'pull_request'
@@ -339,6 +400,20 @@ jobs:
 
       - name: Test quality finding and scanner failure handling
         run: node --test tests/test_quality_findings.cjs tests/test_classify_changes.cjs
+
+      # A migration that writes rows and then adds an index or constraint fails
+      # on PostgreSQL only (pending trigger events, #2728). Checked for files
+      # the PR adds or changes; HEAD^1 is the base of the PR merge commit.
+      - name: Check migrations for data steps followed by schema changes
+        if: github.event_name == 'pull_request'
+        run: |
+          python3 -m unittest discover -s tests -p test_check_migration_data_then_ddl.py
+          python3 scripts/ci/check_migration_data_then_ddl.py --base HEAD^1
+
+      # The migration-test gate, the lean pull-request backend set and the
+      # nightly matrix (#2768) are workflow definitions; this pins their rules.
+      - name: Test backend CI gates
+        run: python3 -m unittest discover -s tests -p test_backend_ci_gates.py
 
       - name: Test local QA launcher
         run: python3 -m unittest discover -s tests -p test_local_qa.py

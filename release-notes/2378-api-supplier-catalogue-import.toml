@@ -1,31 +1,32 @@
 id = "2378-api-supplier-catalogue-import"
 category = "improved"
 highlight = false
+replaces = ["2377-api-supplier-offers", "2393-light-requirement-list"]
 
 [text.de]
 summary = "Der Import per API-Token übernimmt jetzt wie der Tabellenimport Lieferantendaten mit Packungen und Preisen, Zeitfenster und Saatgutbedarf."
-details = "Auch der Lieferant für Saatgutbedarf wird übernommen. Eine Anfrage umfasst bis zu 500 Zeilen. Läuft in einem Projekt schon ein Import, meldet ein zweiter das; versuche es dann kurz darauf erneut."
+details = "Auch der Lieferant für Saatgutbedarf wird übernommen. Eine Anfrage umfasst bis zu 500 Zeilen. Läuft in einem Projekt schon ein Import, meldet ein zweiter das; versuche es dann kurz darauf erneut.\n\nLieferantendaten einer Kultur, die per API-Token in der Form gesendet werden, in der die API sie liefert, werden jetzt gespeichert statt verworfen. Die API gibt die geeigneten Lichtverhältnisse einer Kultur jetzt immer als Liste zurück, auch bei nur einem Wert. Für eigene Skripte und Agenten: Statt \"full_sun\" kommt jetzt [\"full_sun\"] zurück, statt eines leeren Texts eine leere Liste. Wer bisher einen Text erwartet hat, liest stattdessen die Liste. Einzelwerte werden beim Schreiben weiterhin angenommen."
 
 [text.en]
 summary = "Imports with an API token now take supplier data with packages and prices, time windows and seed requirements, like the spreadsheet import."
-details = "The seed demand supplier is imported too. One request takes up to 500 rows. If an import is already running in a project, a second one says so; try again shortly afterwards."
+details = "The seed demand supplier is imported too. One request takes up to 500 rows. If an import is already running in a project, a second one says so; try again shortly afterwards.\n\nSupplier data of a crop sent with an API token in the shape the API returns it is now saved instead of being silently dropped. The API now always returns a crop's suitable light conditions as a list, even for a single value. For your own scripts and agents: instead of \"full_sun\" you now get [\"full_sun\"], and an empty list instead of empty text. If you expected text so far, read the list instead. Single values are still accepted when writing."
 
 [text.fr]
 summary = "L'import par jeton d'API reprend désormais les données fournisseurs avec conditionnements et prix, les périodes et le besoin en semences."
-details = "Le fournisseur pour le besoin en semences est aussi repris. Une requête comprend jusqu'à 500 lignes. Si un import est déjà en cours dans un projet, un second le signale ; réessayez peu après."
+details = "Le fournisseur pour le besoin en semences est aussi repris. Une requête comprend jusqu'à 500 lignes. Si un import est déjà en cours dans un projet, un second le signale ; réessayez peu après.\n\nLes données fournisseurs d'une culture envoyées par jeton d'API sous la forme renvoyée par l'API sont désormais enregistrées. L'API renvoie désormais toujours l'exposition adaptée d'une culture sous forme de liste, même pour une seule valeur. Pour vos propres scripts et agents : au lieu de \"full_sun\", vous recevez désormais [\"full_sun\"], et une liste vide au lieu d'un texte vide. Si vous attendiez un texte jusqu'ici, lisez la liste à la place. Les valeurs uniques restent acceptées à l'écriture."
 
 [text.es]
 summary = "La importación con token de API ahora incluye los datos de proveedores con envases y precios, los periodos y la necesidad de semillas."
-details = "También se importa el proveedor para la necesidad de semillas. Una solicitud admite hasta 500 filas. Si ya hay una importación en curso en un proyecto, una segunda lo indica; vuelve a intentarlo poco después."
+details = "También se importa el proveedor para la necesidad de semillas. Una solicitud admite hasta 500 filas. Si ya hay una importación en curso en un proyecto, una segunda lo indica; vuelve a intentarlo poco después.\n\nLos datos de proveedores de un cultivo enviados con un token de API en la forma en que la API los devuelve ya se guardan. La API devuelve ahora siempre la exposición solar adecuada de un cultivo como lista, incluso con un solo valor. Para tus propios scripts y agentes: en lugar de \"full_sun\" recibes ahora [\"full_sun\"], y una lista vacía en lugar de un texto vacío. Si hasta ahora esperabas un texto, lee la lista en su lugar. Los valores únicos se siguen aceptando al escribir."
 
 [text.it]
 summary = "L'importazione con token API ora include i dati del fornitore con confezioni e prezzi, i periodi e il fabbisogno di sementi."
-details = "Viene importato anche il fornitore del fabbisogno di sementi. Una richiesta comprende fino a 500 righe. Se in un progetto è già in corso un'importazione, una seconda lo segnala; riprova poco dopo."
+details = "Viene importato anche il fornitore del fabbisogno di sementi. Una richiesta comprende fino a 500 righe. Se in un progetto è già in corso un'importazione, una seconda lo segnala; riprova poco dopo.\n\nI dati del fornitore di una coltura inviati con un token API nella forma restituita dall'API ora vengono salvati. L'API restituisce ora sempre l'esposizione alla luce di una coltura come elenco, anche con un solo valore. Per i tuoi script e agenti: invece di \"full_sun\" ora ricevi [\"full_sun\"], e un elenco vuoto invece di un testo vuoto. Se finora ti aspettavi un testo, leggi invece l'elenco. I valori singoli restano accettati in scrittura."
 
 [text.pt]
 summary = "A importação com token de API inclui agora os dados do fornecedor com embalagens e preços, os períodos e as necessidades de sementes."
-details = "O fornecedor das necessidades de sementes também é importado. Um pedido inclui até 500 linhas. Se já estiver em curso uma importação num projeto, uma segunda indica-o; tente novamente pouco depois."
+details = "O fornecedor das necessidades de sementes também é importado. Um pedido inclui até 500 linhas. Se já estiver em curso uma importação num projeto, uma segunda indica-o; tente novamente pouco depois.\n\nOs dados do fornecedor de uma cultura enviados com um token de API na forma devolvida pela API passam a ser guardados. A API devolve agora sempre a exposição solar adequada de uma cultura como lista, mesmo com um único valor. Para os seus próprios scripts e agentes: em vez de \"full_sun\" recebe agora [\"full_sun\"], e uma lista vazia em vez de um texto vazio. Quem esperava um texto até agora deve ler a lista. Os valores únicos continuam a ser aceites na escrita."
 
 [text.nl]
 summary = "De import met een API-token neemt nu leveranciersgegevens met verpakkingen en prijzen, periodes en zaadbehoefte over, net als de tabelimport."
-details = "Ook de leverancier voor zaadbehoefte wordt overgenomen. Een verzoek bevat tot 500 regels. Loopt er in een project al een import, dan meldt een tweede dat; probeer het kort daarna opnieuw."
+details = "Ook de leverancier voor zaadbehoefte wordt overgenomen. Een verzoek bevat tot 500 regels. Loopt er in een project al een import, dan meldt een tweede dat; probeer het kort daarna opnieuw.\n\nLeveranciersgegevens van een gewas die met een API-token worden verstuurd in de vorm die de API teruggeeft, worden nu opgeslagen. De API geeft de geschikte lichtomstandigheden van een gewas nu altijd als lijst terug, ook bij één waarde. Voor je eigen scripts en agents: in plaats van \"full_sun\" krijg je nu [\"full_sun\"] terug, en een lege lijst in plaats van lege tekst. Verwachtte je tot nu toe tekst, lees dan de lijst. Losse waarden worden bij het schrijven nog steeds geaccepteerd."

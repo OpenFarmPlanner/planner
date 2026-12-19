@@ -59,6 +59,7 @@ from farm.models import (
     format_crop_display_name,
 )
 from farm.models.crops import set_crop_field_value
+from farm.services import contribution_messages
 from farm.services.crop_inheritance import (
     CROP_INHERITABLE_FIELDS,
     is_unset_crop_value,
@@ -90,6 +91,7 @@ from farm.services.public_crops import (
     reject_new_publish_proposal,
     restore_rejected_new_publish_draft,
     update_public_crop_directly,
+    variety_parent_awaits_confirmation,
     withdraw_new_publish_proposal,
 )
 
@@ -139,6 +141,7 @@ REVIEW_UNKNOWN_BASE = 'unknown_base'
 REVIEW_INVALID = 'invalid'
 REVIEW_IDENTITY_CONFLICT = 'identity_conflict'
 REVIEW_DEPENDENCY_PENDING = 'dependency_pending'
+REVIEW_PARENT_CHANGED = 'parent_changed'
 REVIEW_NOT_PENDING = 'not_pending'
 
 # Why a bulk approval leaves a proposal to single review (#2394). The review
@@ -247,6 +250,9 @@ class ProposalReview:
     # the crop type's own names (#2421), with the contributor's own explanation.
     name_suggestions: tuple[dict[str, Any], ...] = ()
     type_name_match: dict[str, str] | None = None
+    # The species' canonical name and stored translations, so the client can name
+    # the species in the UI language when it describes the type-name match.
+    type_name_species: dict[str, Any] | None = None
     contributor_note: str = ''
 
     @property
@@ -298,6 +304,7 @@ class ProposalReview:
             'merge_candidates': list(self.merge_candidates),
             'name_suggestions': list(self.name_suggestions),
             'type_name_match': self.type_name_match,
+            'type_name_species': self.type_name_species,
             'contributor_note': self.contributor_note,
         }
 
@@ -696,6 +703,9 @@ def _review_new_publish(proposal: PublicCropChangeProposal, draft: PublicCrop) -
         return _review(proposal, draft, status=REVIEW_DEPENDENCY_PENDING, **details)
     if identity_conflict is not None:
         return _review(proposal, draft, status=REVIEW_IDENTITY_CONFLICT, **details)
+    parent_decision = proposal.proposed_data.get('_variety_parent')
+    if parent_decision and variety_parent_awaits_confirmation(parent_decision):
+        return _review(proposal, draft, status=REVIEW_PARENT_CHANGED, **details)
     return _review(proposal, draft, status=REVIEW_APPROVABLE, **details)
 
 
@@ -841,6 +851,10 @@ def _new_publish_name_review(
             )
         ),
         'type_name_match': match.as_dict() if match else None,
+        'type_name_species': (
+            {'name': species.name, 'translations': species.translations_by_language()}
+            if match else None
+        ),
     }
 
 
@@ -1316,17 +1330,20 @@ def _check_bulk_eligible(proposal: PublicCropChangeProposal, locked: PublicCrop)
     """Refuse a bulk approval of a proposal that needs a moderator's own decision (#2394).
 
     Runs under the row locks of the approval, so the review reflects every
-    earlier write, including earlier approvals of the same batch.
+    earlier write, including earlier approvals of the same batch. A message
+    on the contribution takes the same proposal lock, so an open question or
+    an unread reply (#2753) is seen here too.
     """
     _species_entry(locked, lock=True)
     proposal.public_crop = locked
     review = review_change_proposal(proposal, include_merge_candidates=True)
-    if review.bulk_blocker is not None:
+    blocker = contribution_messages.thread_bulk_blocker(proposal) or review.bulk_blocker
+    if blocker is not None:
         raise ChangeProposalReviewError(
             'bulk_approval_not_eligible',
             'This proposal needs a decision in the single review.',
             review=review,
-            reason=review.bulk_blocker,
+            reason=blocker,
         )
 
 
@@ -1345,8 +1362,8 @@ def _approve_locked(
     provenance_updates: Mapping[str, Any] | None = None,
     require_bulk_eligible: bool = False,
 ) -> PublicCropChangeProposal:
-    proposal = _lock_pending_proposal(public_crop, proposal_id)
     locked = PublicCrop.objects.select_for_update().get(pk=public_crop.pk)
+    proposal = _lock_pending_proposal(locked, proposal_id)
     _check_reviewed_state(
         proposal, locked,
         expected_version=expected_version,
@@ -1365,6 +1382,7 @@ def _approve_locked(
                 'Review the general crop publication before this variety.',
             )
         accepted_groups = [group.key for group in review.groups]
+        rejected_groups: set[str] = set()
         if decisions is not None:
             records = _resolve_group_decisions(
                 review, decisions, review_against_current=review_against_current,
@@ -1372,12 +1390,24 @@ def _approve_locked(
             accepted_groups = [
                 record['group'] for record in records if record['decision'] == DECISION_ACCEPT
             ]
+            rejected_groups = {
+                record['group'] for record in records if record['decision'] == DECISION_REJECT
+            }
             rejected_fields = _decided_fields(records, DECISION_REJECT)
             save_proposed_data = _snapshot_omitted_new_entry_values(
                 proposal, locked, rejected_fields,
             )
             _omit_new_entry_values(locked, rejected_fields)
         source_crop_id = proposal.proposed_data.get('_source_crop_id')
+        new_publish_provenance = (
+            {
+                group: meta
+                for group, meta in proposal.proposed_provenance.items()
+                if group not in rejected_groups
+            }
+            if isinstance(proposal.proposed_provenance, Mapping)
+            else None
+        )
         approve_new_publish_proposal(
             public_crop=locked,
             source_crop=Crop.objects.filter(pk=source_crop_id).first() if source_crop_id else None,
@@ -1386,10 +1416,9 @@ def _approve_locked(
             parent_decision=proposal.proposed_data.get('_variety_parent'),
             expected_source_version=proposal.proposed_data.get('_source_updated_at'),
             provenance_updates=_filter_provenance_for_groups(provenance_updates, accepted_groups),
-            proposed_provenance=_filter_provenance_for_groups(
-                proposal.proposed_provenance, accepted_groups,
-            ),
+            proposed_provenance=new_publish_provenance or None,
             proposal_author=proposal.proposed_by,
+            review_against_current=review_against_current,
         )
     elif public_crop_proposed_restore_version(proposal) is not None:
         if decisions is not None:
@@ -1523,8 +1552,8 @@ def _reject_locked(
     expected_proposal_updated_at: str | None = None,
     expected_proposal_revision: int | None = None,
 ) -> PublicCropChangeProposal:
-    proposal = _lock_pending_proposal(public_crop, proposal_id)
     locked = PublicCrop.objects.select_for_update().get(pk=public_crop.pk)
+    proposal = _lock_pending_proposal(locked, proposal_id)
     _check_optional_reject_state(
         proposal,
         locked,
@@ -1698,6 +1727,8 @@ def _validate_rejection_undo_target(
             or draft_changed_after_rejection
         ):
             raise _rejection_undo_conflict()
+    elif locked.status != PublicCrop.STATUS_PUBLISHED:
+        raise _rejection_undo_conflict()
 
     now = timezone.now()
     if proposal.rejection_undo_expires_at is None or now >= proposal.rejection_undo_expires_at:
@@ -1852,16 +1883,16 @@ def _undo_reject_locked(
             status_code=400,
         )
 
+    locked = PublicCrop.objects.select_for_update().get(pk=public_crop.pk)
     proposal = (
         PublicCropChangeProposal.objects
         .select_for_update(of=('self',))
         .select_related('proposed_by__public_profile', 'reviewed_by__public_profile')
-        .filter(public_crop=public_crop, pk=proposal_id)
+        .filter(public_crop=locked, pk=proposal_id)
         .first()
     )
     if proposal is None:
         raise PublicCropChangeProposal.DoesNotExist()
-    locked = PublicCrop.objects.select_for_update().get(pk=public_crop.pk)
 
     _validate_rejection_undo_target(
         proposal,
@@ -1913,16 +1944,16 @@ def _reopen_rejected_locked(
     expected_proposal_updated_at: str | None = None,
     expected_proposal_revision: int | None = None,
 ) -> PublicCropChangeProposal:
+    locked = PublicCrop.objects.select_for_update().get(pk=public_crop.pk)
     proposal = (
         PublicCropChangeProposal.objects
         .select_for_update(of=('self',))
         .select_related('proposed_by__public_profile', 'reviewed_by__public_profile')
-        .filter(public_crop=public_crop, pk=proposal_id)
+        .filter(public_crop=locked, pk=proposal_id)
         .first()
     )
     if proposal is None:
         raise PublicCropChangeProposal.DoesNotExist()
-    locked = PublicCrop.objects.select_for_update().get(pk=public_crop.pk)
 
     _validate_reopen_rejected_target(
         proposal,
@@ -1931,12 +1962,15 @@ def _reopen_rejected_locked(
         expected_proposal_revision=expected_proposal_revision,
     )
 
-    return _restore_rejected_proposal_to_pending(
+    reopened = _restore_rejected_proposal_to_pending(
         proposal,
         locked,
         user=user,
         unread_notification_only=True,
     )
+    # Reopening takes a waiting reply out of "New replies" (#2753).
+    contribution_messages.handle_replies_on_reopen(reopened, user)
+    return reopened
 
 
 def reopen_rejected_change_proposal(

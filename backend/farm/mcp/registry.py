@@ -20,11 +20,37 @@ from drf_spectacular.generators import SchemaGenerator
 from farm.agent_api.schema import _is_legacy_alias, _public_api_prefix
 from farm.models import ProjectApiToken
 
-MCP_INVENTORY_VERSION = '2026-12-10.2'
+MCP_INVENTORY_VERSION = '2026-12-18.2'
 HTTP_METHODS = frozenset({'get', 'post', 'put', 'patch', 'delete'})
 MAX_SCHEMA_DEPTH = 12
 SEASON_HEADER_ARG = 'season_id'
+SEASON_ARG_DESCRIPTION = (
+    'Optional season ID (sent as X-Season-Id); use the id of a season returned by '
+    'list_seasons. Omit it to apply no season filter.'
+)
 LANGUAGE_QUERY_ARG = 'language'
+# REST query parameter that switches a list endpoint to compact records (#2747). The list
+# tools of a ``compact_list`` spec always send it; it is not offered to the client.
+COMPACT_QUERY_ARG = 'compact'
+# Records per page of a compact list tool unless the client passes page_size (REST keeps 100).
+COMPACT_LIST_PAGE_SIZE = 50
+PAGING_NOTE = (
+    f'A page holds {COMPACT_LIST_PAGE_SIZE} records unless page_size is set. The response '
+    'carries count, page, page_size, total_pages, next_page and previous_page; request '
+    'next_page as page until it is null.'
+)
+
+# Hint rule for write tools (#2748): every tool that is not read-only sets destructiveHint,
+# because it changes, replaces, restores or removes existing data, unless it is listed here.
+# A listed tool only adds new records (a crop, an import draft, planned planting plans) and
+# never changes an existing one; it must be a POST. Clients use the hint to ask the user for
+# confirmation. test_mcp_api_parity.py enforces the rule for every tool.
+MCP_ADDITIVE_WRITE_TOOLS: frozenset[str] = frozenset({
+    'create_crop',
+    'preview_crop_import',
+    'import_public_crop',
+    'create_planting_plans',
+})
 
 # Protocol/schema meta-operations deliberately excluded from MCP tools.
 MCP_EXCLUDED_OPERATIONS: dict[tuple[str, str], str] = {
@@ -55,6 +81,7 @@ class McpToolSpec:
     query_params: tuple[str, ...] = ()
     supports_season_header: bool = False
     supports_language_param: bool = True
+    compact_list: bool = False
     fallback_schema: dict[str, Any] | None = None
 
     @property
@@ -128,8 +155,13 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
         name='list_crops',
         title='List Project Crops',
         description=(
-            'List crops (Kulturen and Sorten) in the bound project with pagination. '
-            'Set include_deleted=true to include soft-deleted crops.'
+            'List crops (Kulturen and Sorten) in the bound project as compact records: id, '
+            'name, variety, display name, species, family, cultivation and planning type, '
+            'growth duration and tags. Notes, translations, supplier offers and library '
+            'fields are left out; get_crop returns the full record. Search with q (free text '
+            'over names, varieties and species names in every language, for example "Tomate" '
+            'or "Paradeiser"; every word must match). Set include_deleted=true to include '
+            f'soft-deleted crops. {PAGING_NOTE}'
         ),
         path='/api/crops/',
         method='get',
@@ -137,7 +169,8 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
         read_only=True,
         destructive=False,
         idempotent=True,
-        query_params=('include_deleted', 'page', 'page_size'),
+        query_params=('q', 'include_deleted', 'page', 'page_size'),
+        compact_list=True,
     ),
     McpToolSpec(
         name='get_crop',
@@ -155,7 +188,9 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
         name='create_crop',
         title='Create Project Crop',
         description=(
-            'Create a new crop (Kultur or Sorte) in the bound project. Prefer seed_requirements '
+            'Create a new, unlinked crop (Kultur or Sorte) in the bound project. Before creating '
+            'one, search the public crop library with list_public_crops and import a matching '
+            'entry with import_public_crop instead of recreating it. Prefer seed_requirements '
             'and supplier_data_input for seed rates and supplier offers.'
         ),
         path='/api/crops/',
@@ -174,7 +209,7 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
         method='put',
         required_scope=_WRITE,
         read_only=False,
-        destructive=False,
+        destructive=True,
         idempotent=True,
         path_params=('id',),
         supports_language_param=False,
@@ -187,7 +222,7 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
         method='patch',
         required_scope=_WRITE,
         read_only=False,
-        destructive=False,
+        destructive=True,
         idempotent=True,
         path_params=('id',),
         supports_language_param=False,
@@ -228,7 +263,7 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
         method='post',
         required_scope=_DELETE,
         read_only=False,
-        destructive=False,
+        destructive=True,
         idempotent=True,
         path_params=('id',),
         supports_language_param=False,
@@ -283,7 +318,7 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
         method='post',
         required_scope=_WRITE,
         read_only=False,
-        destructive=False,
+        destructive=True,
         idempotent=False,
         path_params=('id',),
         supports_language_param=False,
@@ -299,7 +334,7 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
         method='post',
         required_scope=_WRITE,
         read_only=False,
-        destructive=False,
+        destructive=True,
         idempotent=False,
         open_world=True,
         path_params=('id',),
@@ -346,7 +381,7 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
         method='post',
         required_scope=_WRITE,
         read_only=False,
-        destructive=False,
+        destructive=True,
         idempotent=True,
         path_params=('draft_id',),
         supports_language_param=False,
@@ -364,7 +399,7 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
         method='put',
         required_scope=_WRITE,
         read_only=False,
-        destructive=False,
+        destructive=True,
         idempotent=True,
         open_world=True,
         path_params=('id',),
@@ -382,9 +417,122 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
         method='patch',
         required_scope=_WRITE,
         read_only=False,
+        destructive=True,
+        idempotent=True,
+        open_world=True,
+        path_params=('id',),
+        supports_language_param=False,
+    ),
+    # --- Public crop library (published entries, read and import; #2693) ---
+    McpToolSpec(
+        name='list_public_crops',
+        title='List Public Library Crops',
+        description=(
+            'Search the shared public crop library (published entries only; drafts and removed '
+            'entries are never returned). Filter with q (free text over names, varieties and '
+            'species names in every language, for example "Tomate" or "Tomato"), name, variety '
+            'or crop_species (species ID). Without a filter it returns the whole library page '
+            'by page. Records are compact (identity, species, family, cultivation type, growth '
+            'duration, version and whether the project already imported it); get_public_crop '
+            f'returns the full entry. Import a match with import_public_crop. {PAGING_NOTE}'
+        ),
+        path='/api/public-crops/',
+        method='get',
+        required_scope=_READ,
+        read_only=True,
         destructive=False,
         idempotent=True,
         open_world=True,
+        query_params=('q', 'name', 'variety', 'crop_species', 'page', 'page_size'),
+        compact_list=True,
+    ),
+    McpToolSpec(
+        name='get_public_crop',
+        title='Get Public Library Crop',
+        description=(
+            'Retrieve one published public crop library entry, including its version and, for '
+            'the bound project, whether it was already imported (project_import_status).'
+        ),
+        path='/api/public-crops/{id}/',
+        method='get',
+        required_scope=_READ,
+        read_only=True,
+        destructive=False,
+        idempotent=True,
+        open_world=True,
+        path_params=('id',),
+    ),
+    McpToolSpec(
+        name='preview_public_crop_import',
+        title='Preview Public Crop Import',
+        description=(
+            'List the crops of the bound project that importing this library entry would collide '
+            'with (already linked crops and unlinked crops with a matching name). Read-only; use '
+            'it to resolve a 409 from import_public_crop.'
+        ),
+        path='/api/public-crops/{id}/import-preview/',
+        method='get',
+        required_scope=_READ,
+        read_only=True,
+        destructive=False,
+        idempotent=True,
+        open_world=True,
+        path_params=('id',),
+    ),
+    McpToolSpec(
+        name='import_public_crop',
+        title='Import Public Library Crop',
+        description=(
+            'Import one published library entry into the bound project as a crop linked to it, '
+            'recorded in the project history. It never overwrites a project crop on its own: '
+            'when the project already has a matching crop the call fails with 409 '
+            '(existing_crop_requires_link, duplicate_general_crop or import_requires_confirmation) '
+            'and preview_public_crop_import names the crops involved. mode "update" then '
+            'overwrites the linked crop with the current library version, mode "new" creates '
+            'another crop. Pass expected_project_id (from get_agent_context) to be refused when '
+            'the connection is bound to another project.'
+        ),
+        path='/api/public-crops/{id}/import/',
+        method='post',
+        required_scope=_WRITE,
+        read_only=False,
+        destructive=False,
+        idempotent=False,
+        open_world=True,
+        path_params=('id',),
+        supports_language_param=False,
+    ),
+    # --- Seasons (read-only; #2693) ---
+    McpToolSpec(
+        name='list_seasons',
+        title='List Project Seasons',
+        description=(
+            'List the seasons of the bound project, newest first, with id, label, start_date, '
+            'end_date and planting_plan_count. Pass an id as season_id to list_planting_plans, '
+            'get_planting_plan or list_tasks to read one season.'
+        ),
+        path='/api/seasons/',
+        method='get',
+        required_scope=_READ,
+        read_only=True,
+        destructive=False,
+        idempotent=True,
+        query_params=('page', 'page_size'),
+        supports_language_param=False,
+    ),
+    McpToolSpec(
+        name='get_season',
+        title='Get Project Season',
+        description=(
+            'Retrieve one season of the bound project: id, label, start_date, end_date and '
+            'planting_plan_count.'
+        ),
+        path='/api/seasons/{id}/',
+        method='get',
+        required_scope=_READ,
+        read_only=True,
+        destructive=False,
+        idempotent=True,
         path_params=('id',),
         supports_language_param=False,
     ),
@@ -466,8 +614,13 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
         name='list_planting_plans',
         title='List Planting Plans',
         description=(
-            'List planting plans in the bound project. Optionally pass season_id (mapped to '
-            'X-Season-Id) and area filters (bed, field, location, individual_location).'
+            'List planting plans in the bound project. Pass season_id (an id from list_seasons) '
+            'to get the plans of that season plus those carried into it from other seasons; an '
+            'unknown season_id returns an empty list. Without season_id the list is not '
+            'filtered by season and contains the plans of all seasons. Area filters: bed, '
+            'field, location, individual_location. Records are compact (crop, cultivation '
+            'type, dates, area, plant count); get_planting_plan returns the full plan with '
+            f'notes and findings. {PAGING_NOTE}'
         ),
         path='/api/planting-plans/',
         method='get',
@@ -485,13 +638,16 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
             'page_size',
         ),
         supports_season_header=True,
+        compact_list=True,
     ),
     McpToolSpec(
         name='get_planting_plan',
         title='Get Planting Plan',
         description=(
-            'Retrieve details for one planting plan. Optionally pass season_id or '
-            'across_seasons=true.'
+            'Retrieve details for one planting plan. With season_id (an id from list_seasons) '
+            'only plans of that season or carried into it are found, otherwise the call returns '
+            '404; across_seasons=true finds the plan in any season of the project. Without '
+            'season_id the plan is found in any season.'
         ),
         path='/api/planting-plans/{id}/',
         method='get',
@@ -503,12 +659,145 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
         query_params=('across_seasons',),
         supports_season_header=True,
     ),
+    # --- Planting-plan checks (read) and creation (write) (#2695) ---
+    McpToolSpec(
+        name='suggest_beds',
+        title='Suggest Beds for a Crop',
+        description=(
+            'Rank every bed of the bound project for a crop and period by crop rotation fit, '
+            'with each bed\'s free area in m² for the period (free_area_sqm). Pass area_sqm to '
+            'flag beds that cannot hold the plan (has_enough_area: false, listed last). Use '
+            'the returned bed id as bed_id in preview_planting_plans and '
+            'create_planting_plans.'
+        ),
+        path='/api/planting-plans/bed-suggestions/',
+        method='get',
+        required_scope=_READ,
+        read_only=True,
+        destructive=False,
+        idempotent=True,
+        query_params=(
+            'crop_id', 'planting_date', 'end_date', 'clearing_date', 'planning_type', 'area_sqm',
+            'cultivation_type', 'exclude_plan_id',
+        ),
+    ),
+    McpToolSpec(
+        name='check_crop_rotation',
+        title='Check Crop Rotation',
+        description=(
+            'Check a crop on one bed for a period against the crop rotation rules, good and '
+            'bad neighbours and site suitability, as the planting-plan dialog does. Findings '
+            'never block creating a plan; report them to the user.'
+        ),
+        path='/api/planting-plans/rotation-check/',
+        method='get',
+        required_scope=_READ,
+        read_only=True,
+        destructive=False,
+        idempotent=True,
+        query_params=(
+            'bed_id', 'crop_id', 'planting_date', 'end_date', 'clearing_date', 'planning_type',
+            'area_sqm', 'cultivation_type', 'exclude_plan_id',
+        ),
+    ),
+    McpToolSpec(
+        name='check_timing_windows',
+        title='Check Timing Windows',
+        description=(
+            'Check whether a planting date fits the crop\'s sowing and planting windows in the '
+            'growing environment of the bed, plus germination hints. Findings never block '
+            'creating a plan; report them to the user.'
+        ),
+        path='/api/planting-plans/timing-window-check/',
+        method='get',
+        required_scope=_READ,
+        read_only=True,
+        destructive=False,
+        idempotent=True,
+        query_params=(
+            'crop_id', 'planting_date', 'cultivation_type', 'bed_id', 'parcel_id',
+            'planned_sowing_date', 'planned_propagation_start_date',
+        ),
+    ),
+    McpToolSpec(
+        name='preview_planting_plans',
+        title='Preview Planting Plans',
+        description=(
+            'Check up to 50 planned planting plans without saving anything. Name crops and '
+            'beds as the user does (or pass crop_id and bed_id); unknown or ambiguous names '
+            'come back with candidates under unresolved_references and are never guessed. Pass '
+            'season_id (from list_seasons) or a season label per row; only existing seasons, '
+            'planned dates and an area (area_usage_sqm or bed_share) are accepted. Each row '
+            'reports errors (exceeded bed capacity blocks it) and warnings (crop rotation, '
+            'timing windows). Recommended before create_planting_plans; create checks '
+            'everything again.'
+        ),
+        path='/api/planting-plan-imports/preview/',
+        method='post',
+        required_scope=_WRITE,
+        read_only=True,
+        destructive=False,
+        idempotent=True,
+        supports_season_header=True,
+        supports_language_param=False,
+    ),
+    McpToolSpec(
+        name='create_planting_plans',
+        title='Create Planting Plans',
+        description=(
+            'Create up to 50 planned planting plans in one transaction, with the same rows '
+            'and rules as preview_planting_plans, which is recommended first. Every row is '
+            'checked again: rows that are blocked or duplicate an existing plan are skipped, '
+            'and items names each row with its outcome, the new planting_plan_id and its '
+            'rotation and timing warnings, which you should report. Send a request_id (UUID) '
+            'and reuse it on a retry; the same request_id never creates the plans twice. The '
+            'plans appear as one entry in the project history, named after this connection, '
+            'and the user can undo it in the app. Seasons, actual dates and accepting a '
+            'rotation conflict are left to the app.'
+        ),
+        path='/api/planting-plan-imports/apply/',
+        method='post',
+        required_scope=_WRITE,
+        read_only=False,
+        destructive=False,
+        idempotent=True,
+        supports_season_header=True,
+        supports_language_param=False,
+    ),
+    McpToolSpec(
+        name='update_planting_plan',
+        title='Update Planting Plan',
+        description=(
+            'Change a planned planting plan: bed, planting_date, planned harvest dates, '
+            'cultivation_type, area_usage_sqm and notes. Read the plan first (get_planting_plan) '
+            'and send its updated_at as expected_updated_at; if the plan changed since, nothing '
+            'is saved and the error carries the current state to retry from. Any other field '
+            'is refused, not ignored. The bed\'s free area is always checked (suggest_beds with '
+            'exclude_plan_id shows it); crop rotation and timing-window findings come back '
+            'with the plan and never block, so report them to the user. Plans with recorded '
+            'work, individual plants or a drawn layout, crops, seasons, actual dates and '
+            'accepting a rotation conflict are left to the app. The change appears in the '
+            'project history named after this connection, and the user can undo it there.'
+        ),
+        path='/api/planting-plans/{id}/',
+        method='patch',
+        required_scope=_WRITE,
+        read_only=False,
+        destructive=True,
+        idempotent=True,
+        path_params=('id',),
+        supports_season_header=True,
+        supports_language_param=False,
+    ),
     McpToolSpec(
         name='list_tasks',
         title='List Project Tasks',
         description=(
-            'List project tasks with optional season_id (X-Season-Id) and status/date/crop/'
-            'plan filters.'
+            'List project tasks. Pass season_id (an id from list_seasons) to get only the tasks '
+            'of that season; without it tasks of all seasons are returned. Further filters: '
+            'status, date range, crop, planting plan, field and origin. Records are compact '
+            '(title, status, due date, links); get_task returns the full task with its '
+            f'description. {PAGING_NOTE}'
         ),
         path='/api/tasks/',
         method='get',
@@ -531,6 +820,7 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
             'page_size',
         ),
         supports_season_header=True,
+        compact_list=True,
     ),
     McpToolSpec(
         name='get_task',
@@ -717,7 +1007,7 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
         method='post',
         required_scope=_WRITE,
         read_only=False,
-        destructive=False,
+        destructive=True,
         idempotent=False,
         open_world=True,
         requires_library_direct_edit=True,
@@ -795,39 +1085,6 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
         ),
     ),
     McpToolSpec(
-        name='list_public_crops',
-        title='List Public Library Crops',
-        description='Superuser library_direct_edit token only: list published public crop entries.',
-        path='/api/public-crops/',
-        method='get',
-        required_scope=_WRITE,
-        read_only=True,
-        destructive=False,
-        idempotent=True,
-        open_world=True,
-        requires_library_direct_edit=True,
-        query_params=('page', 'page_size', 'search', 'crop_species'),
-        fallback_schema=_list_schema({
-            'search': {'type': 'string'},
-            'crop_species': {'type': 'integer'},
-        }),
-    ),
-    McpToolSpec(
-        name='get_public_crop',
-        title='Get Public Library Crop',
-        description='Superuser library_direct_edit token only: retrieve one public crop entry.',
-        path='/api/public-crops/{id}/',
-        method='get',
-        required_scope=_WRITE,
-        read_only=True,
-        destructive=False,
-        idempotent=True,
-        open_world=True,
-        requires_library_direct_edit=True,
-        path_params=('id',),
-        fallback_schema=_id_path_schema(),
-    ),
-    McpToolSpec(
         name='list_public_crop_versions',
         title='List Public Crop Versions',
         description=(
@@ -856,7 +1113,7 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
         method='post',
         required_scope=_WRITE,
         read_only=False,
-        destructive=False,
+        destructive=True,
         idempotent=True,
         open_world=True,
         requires_library_direct_edit=True,
@@ -983,6 +1240,7 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
                     'partially_approved',
                     'rejected',
                     'withdrawn',
+                    'closed',
                     'merged',
                 ],
                 'description': 'Contribution status filter (default: all).',
@@ -1047,6 +1305,7 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
                     'partially_approved',
                     'rejected',
                     'withdrawn',
+                    'closed',
                     'merged',
                 ],
                 'description': 'Contribution status filter (default: all).',
@@ -1148,7 +1407,7 @@ def _apply_openapi_parameters(
             if name == 'X-Season-Id':
                 properties[SEASON_HEADER_ARG] = {
                     'type': 'integer',
-                    'description': param.get('description', 'Optional season ID (X-Season-Id).'),
+                    'description': SEASON_ARG_DESCRIPTION,
                 }
             continue
         if location not in {'path', 'query'} or not name:
@@ -1184,6 +1443,8 @@ def _build_schema_for_spec(
     properties: dict[str, Any] = {}
     required: list[str] = []
     _apply_openapi_parameters(operation, components, properties, required)
+    if spec.compact_list:
+        properties.pop(COMPACT_QUERY_ARG, None)
     body_props, body_required = _extract_openapi_body_schema(operation, components)
     for field_name, field_schema in body_props.items():
         if field_name not in properties:

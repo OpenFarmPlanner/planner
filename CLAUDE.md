@@ -68,7 +68,8 @@ commissioned queue execution, implementing them or adding them to #1058
 requires explicit owner instruction; during commissioned #1058 queue execution
 (owner decision 2026-12-14), the coordinator is authorized to fix reproducible
 pre-existing defects and `main` CI/build/release-E2E blockers in a separate
-narrowly scoped PR through the normal review and full-release-E2E gates when no
+narrowly scoped PR through the normal review gates (plus the full release E2E for
+risky paths) when no
 product, design or security-policy decision is needed (see
 [`docs/work-execution-queue.md`](docs/work-execution-queue.md#automatic-maintenance-during-commissioned-queue-execution)).
 If GitHub writes are unavailable, preserve the reproduction details in the
@@ -119,6 +120,19 @@ then the skill that applies it.
   and the asserted number must stay constant when the row count grows — if it
   grows per row, fix the queryset with `select_related`/`prefetch_related`
   instead of raising the expected number.
+- A PR that changes UI behaviour updates and runs the affected existing
+  Playwright specs, even when they are not part of the PR smoke journeys; the
+  full release E2E is required before merge only for the
+  [risky PRs](docs/testing-and-ci.md#risky-prs-that-still-need-a-full-release-e2e-before-merge)
+  (Graphic, the planting-plan table, shared E2E or build infrastructure,
+  frontend dependency updates).
+- A PR runs the production backend combination (Python 3.13, PostgreSQL 15).
+  The PostgreSQL migration tests (check `postgres-migration-tests`, which
+  reports on every PR) run on a PR that changes a migration, a migration test
+  or what they depend on; Python 3.12/3.14 and PostgreSQL 16 run on a PR that
+  changes backend dependencies or the CI version setup. All of them run nightly
+  on `main` and for the release commit. Details:
+  [testing and CI](docs/testing-and-ci.md#backend-checks-that-run-only-when-relevant-2768).
 - Prefer extending existing test files before creating new test structures.
 - A data-migration test goes in its own `test_migrations_<name>.py` file and
   is deleted once its migration runs in production; a scheduled workflow opens
@@ -141,9 +155,13 @@ then the skill that applies it.
 
 - Application PRs run the reviewed real-Django smoke journeys in
   `scripts/ci/pr-smoke/` under the three existing required E2E contexts.
-  Full production-build Chromium regression runs nightly and manually at each
-  release tag. Production preflight requires the exact commit's passing manual
-  run. See [testing and CI](docs/testing-and-ci.md#required-pr-smoke-journeys).
+  Full production-build Chromium regression runs on `main` on a schedule
+  (skipped for a commit that already passed), before the merge of the risky PRs
+  listed in [testing and CI](docs/testing-and-ci.md#risky-prs-that-still-need-a-full-release-e2e-before-merge),
+  and manually at each release tag. It is not a condition for every merge;
+  a failed scheduled run on `main` is fixed or reverted before new merges and no
+  release is made from that state. Production preflight requires the exact
+  commit's passing manual run. See [testing and CI](docs/testing-and-ci.md#required-pr-smoke-journeys).
 - CI uses functional assertions and deterministic responsive/layout checks;
   screenshot pixel comparisons and rebaseline approval are not merge gates.
 - Preserve screenshots and traces on failure for debugging.
@@ -237,6 +255,7 @@ Deploy scripts, cron/scheduling config, and infra are **not** in this repo — t
   [Preserve space for primary content](docs/ux-principles.md#preserve-space-for-primary-content).
 - Before adding or keeping a tooltip, apply the relevant
   [tooltip role](docs/ux-principles.md#tooltip-roles) and check the control's accessible name.
+- Keep form submit buttons enabled for correctable in-form input and show localized field errors on submit instead of hiding missing input in a disabled-button tooltip; follow [Form submission and field errors](docs/ux-principles.md#form-submission-and-field-errors).
 - Keep UI copy concise: before adding or keeping explanatory text, apply
   [Prefer concise UI copy](docs/ux-principles.md#prefer-concise-ui-copy) — no
   paragraphs or new info icons by default, details in page help, essentials
@@ -421,8 +440,9 @@ or changing a public page:
 - The seeded family defaults are initial reference values still to be verified
   against LfL Bayern / Bio Austria via the crop-data workflow. Details:
   [`docs/crop-library-architecture.md`](docs/crop-library-architecture.md#plant-families-pflanzenfamilien).
-- Timing windows (`CropTimingWindow`: Anzucht, Direktsaat, Pflanzung; no
-  harvest windows, the harvest follows from planting and growth duration)
+- Timing windows (`CropTimingWindow`: Anzucht, Direktsaat, Pflanzung and,
+  for crops planned as single-cycle crops, general Ernte windows; perennial
+  plantings use the annual harvest window and the first-bearing delay instead)
   are stored in their unit (thirds of a month or ISO weeks 1–52, never as
   dates) and resolved per year only in `farm/services/timing_windows.py`;
   import, planning hints and the sowing-month filter all go through it, the

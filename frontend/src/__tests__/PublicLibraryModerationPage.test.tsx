@@ -4,6 +4,7 @@ import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { GLOBAL_SNACKBAR_EVENT, type GlobalSnackbarDetail } from '../utils/globalSnackbar';
 import i18n, { loadLanguages } from '../i18n/config';
 import { SUPPORTED_LANGUAGES } from '../i18n/languages';
+import { MemoryRouter } from 'react-router';
 import PublicLibraryModerationPage from '../crop-library/pages/PublicLibraryModerationPage';
 
 const authUser = vi.hoisted(() => ({
@@ -30,6 +31,7 @@ const apiMocks = vi.hoisted(() => ({
   rejectChangeProposal: vi.fn(),
   undoRejectChangeProposal: vi.fn(),
   reopenChangeProposal: vi.fn(),
+  mergeChangeProposal: vi.fn(),
   liveContributions: vi.fn(),
   markLiveContributionsSeen: vi.fn(),
   liveContributionRevertPreview: vi.fn(),
@@ -40,7 +42,17 @@ const apiMocks = vi.hoisted(() => ({
   contributorTrustList: vi.fn(),
   contributorTrust: vi.fn(),
   setContributorTrust: vi.fn(),
+  moderatorContributionMessages: vi.fn(),
+  sendModeratorContributionMessage: vi.fn(),
+  markContributionRepliesDone: vi.fn(),
 }));
+
+/** The page reads `?contributionId=` from a reply notification's link (#2753). */
+const renderPage = (initialEntry = '/app/public-library-moderation') => render(
+  <MemoryRouter initialEntries={[initialEntry]}>
+    <PublicLibraryModerationPage />
+  </MemoryRouter>,
+);
 
 /** A new spinach variety an ordinary account published directly (#2419). */
 const liveContribution = (overrides: Record<string, unknown> = {}) => ({
@@ -143,6 +155,7 @@ vi.mock('../api/api', () => ({
     rejectChangeProposal: apiMocks.rejectChangeProposal,
     undoRejectChangeProposal: apiMocks.undoRejectChangeProposal,
     reopenChangeProposal: apiMocks.reopenChangeProposal,
+    mergeChangeProposal: apiMocks.mergeChangeProposal,
     liveContributions: apiMocks.liveContributions,
     markLiveContributionsSeen: apiMocks.markLiveContributionsSeen,
     liveContributionRevertPreview: apiMocks.liveContributionRevertPreview,
@@ -153,6 +166,9 @@ vi.mock('../api/api', () => ({
     contributorTrustList: apiMocks.contributorTrustList,
     contributorTrust: apiMocks.contributorTrust,
     setContributorTrust: apiMocks.setContributorTrust,
+    moderatorContributionMessages: apiMocks.moderatorContributionMessages,
+    sendModeratorContributionMessage: apiMocks.sendModeratorContributionMessage,
+    markContributionRepliesDone: apiMocks.markContributionRepliesDone,
   },
 }));
 
@@ -204,6 +220,12 @@ describe('PublicLibraryModerationPage', () => {
     apiMocks.moderatorRequestReject.mockResolvedValue({ data: { id: 3, status: 'rejected' } });
     apiMocks.publicCropList.mockResolvedValue({ data: { results: [] } });
     apiMocks.publicCropRestore.mockResolvedValue({ data: { id: 9, status: 'published' } });
+    apiMocks.moderatorContributionMessages.mockResolvedValue({
+      data: {
+        contribution: 11, status: 'pending', entries: [], state: null, max_length: 2000,
+        can_send: true, has_unhandled_reply: false,
+      },
+    });
     apiMocks.pendingChangeProposals.mockResolvedValue({
       data: {
         count: 1,
@@ -256,7 +278,7 @@ describe('PublicLibraryModerationPage', () => {
 
   it('approves a queued crop library contribution with a review note', async () => {
     const user = userEvent.setup();
-    render(<PublicLibraryModerationPage />);
+    renderPage();
 
     expect(await screen.findByText('Beiträge zur Kulturbibliothek')).toBeInTheDocument();
     expect(screen.getByText('Tomate (Roma)')).toBeInTheDocument();
@@ -282,13 +304,53 @@ describe('PublicLibraryModerationPage', () => {
     expect(within(dialog).queryByText(/älter als die Konfliktprüfung/)).not.toBeInTheDocument();
   });
 
+  it('opens the contribution a reply notification links to and refreshes the view after a message (#2753)', async () => {
+    const proposal = (await apiMocks.pendingChangeProposals()).data.results[0];
+    const reply = {
+      id: 5, kind: 'message', author_role: 'contributor', author_label: 'Mara', is_self: false,
+      status: null, body: 'Laut Katalog 55 Tage.', created_at: '2026-07-28T08:00:00Z', handled: false,
+    };
+    apiMocks.moderatorContributionMessages.mockResolvedValue({
+      data: {
+        contribution: 11, status: 'pending', entries: [reply], state: 'reply_received', max_length: 2000,
+        can_send: true, has_unhandled_reply: true, proposal,
+      },
+    });
+    apiMocks.markContributionRepliesDone.mockResolvedValue({
+      data: {
+        contribution: 11, status: 'pending', entries: [{ ...reply, handled: true }], state: 'reply_handled',
+        max_length: 2000, can_send: true, has_unhandled_reply: false,
+      },
+    });
+    const user = userEvent.setup();
+    renderPage('/app/public-library-moderation?contributionId=11');
+
+    const dialog = await screen.findByRole('dialog', { name: 'Beitrag prüfen' });
+    expect(await within(dialog).findByText('Laut Katalog 55 Tage.')).toBeInTheDocument();
+    expect(apiMocks.moderatorContributionMessages).toHaveBeenCalledWith(11);
+    const queueLoads = apiMocks.pendingChangeProposals.mock.calls.length;
+
+    await user.click(within(dialog).getByRole('button', { name: 'Als erledigt markieren' }));
+    await waitFor(() => expect(apiMocks.markContributionRepliesDone).toHaveBeenCalledWith(11));
+    await waitFor(() => expect(apiMocks.pendingChangeProposals.mock.calls.length).toBeGreaterThan(queueLoads));
+    expect(screen.getByRole('dialog', { name: 'Beitrag prüfen' })).toBeInTheDocument();
+  });
+
+  it('lists contributions with new replies in their own view (#2753)', async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole('button', { name: 'Neue Antworten' }));
+    await waitFor(() => expect(apiMocks.pendingChangeProposals).toHaveBeenCalledWith({ status: 'new_replies' }));
+  });
+
   it('confirms a proposal without a recorded base against the current entry', async () => {
     const proposal = (await apiMocks.pendingChangeProposals()).data.results[0];
     apiMocks.pendingChangeProposals.mockResolvedValue({
       data: { count: 1, results: [{ ...proposal, base_version: null, base_status: 'unknown' }] },
     });
     const user = userEvent.setup();
-    render(<PublicLibraryModerationPage />);
+    renderPage();
 
     await user.click(await screen.findByRole('button', { name: 'Prüfen' }));
     const dialog = await screen.findByRole('dialog', { name: 'Beitrag prüfen' });
@@ -302,10 +364,29 @@ describe('PublicLibraryModerationPage', () => {
     }, undefined));
   });
 
+  it('confirms a variety whose parent crop changed against the current parent', async () => {
+    apiMocks.changeProposalReview.mockResolvedValue({
+      data: growthReview({ status: 'parent_changed' }),
+    });
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole('button', { name: 'Prüfen' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Beitrag prüfen' });
+    expect(await within(dialog).findByText(/Die Freigabe verknüpft die aktuelle Kultur/)).toBeInTheDocument();
+    await user.click(await within(dialog).findByRole('button', { name: 'Annehmen' }));
+
+    await waitFor(() => expect(apiMocks.approveChangeProposal).toHaveBeenCalledWith(
+      42, 11, '', expect.objectContaining({ review_against_current: true }), undefined,
+    ));
+  });
+
   it.each([
     ['proposal_base_conflict', 'Der Bibliothekseintrag wurde während der Prüfung geändert', 2],
     ['proposal_review_stale', 'hat sich während der Prüfung geändert', 2],
     ['group_decisions_mismatch', 'hat sich während der Prüfung geändert', 2],
+    ['variety_parent_changed', 'Die übergeordnete Kultur der Sorte', 2],
+    ['linked_parent_entry_unavailable', 'Die übergeordnete Kultur der Sorte', 2],
     ['group_result_invalid', 'ergeben allein keinen gültigen Eintrag', 1],
   ])('explains a refused approval (%s)', async (code, message, loads) => {
     const snackbars: GlobalSnackbarDetail[] = [];
@@ -315,7 +396,7 @@ describe('PublicLibraryModerationPage', () => {
     const user = userEvent.setup();
 
     try {
-      render(<PublicLibraryModerationPage />);
+      renderPage();
       await user.click(await screen.findByRole('button', { name: 'Prüfen' }));
       const dialog = await screen.findByRole('dialog', { name: 'Beitrag prüfen' });
       await within(dialog).findByRole('region');
@@ -354,7 +435,7 @@ describe('PublicLibraryModerationPage', () => {
     const user = userEvent.setup();
 
     try {
-      render(<PublicLibraryModerationPage />);
+      renderPage();
       await user.click(await screen.findByRole('button', { name: 'Prüfen' }));
       const dialog = await screen.findByRole('dialog', { name: 'Beitrag prüfen' });
       const notes = await within(dialog).findByRole('region', { name: 'Notizen' });
@@ -381,7 +462,7 @@ describe('PublicLibraryModerationPage', () => {
 
   it('rejects a queued contribution and reloads the queue', async () => {
     const user = userEvent.setup();
-    render(<PublicLibraryModerationPage />);
+    renderPage();
 
     await user.click(await screen.findByRole('button', { name: 'Prüfen' }));
     const dialog = await screen.findByRole('dialog', { name: 'Beitrag prüfen' });
@@ -404,7 +485,7 @@ describe('PublicLibraryModerationPage', () => {
     };
     window.addEventListener(GLOBAL_SNACKBAR_EVENT, recordSnackbar);
     try {
-      render(<PublicLibraryModerationPage />);
+      renderPage();
 
       await user.click(await screen.findByRole('button', { name: 'Prüfen' }));
       const dialog = await screen.findByRole('dialog', { name: 'Beitrag prüfen' });
@@ -443,7 +524,7 @@ describe('PublicLibraryModerationPage', () => {
     };
     window.addEventListener(GLOBAL_SNACKBAR_EVENT, recordSnackbar);
     try {
-      render(<PublicLibraryModerationPage />);
+      renderPage();
 
       await user.click(await screen.findByRole('button', { name: 'Prüfen' }));
       const dialog = await screen.findByRole('dialog', { name: 'Beitrag prüfen' });
@@ -474,7 +555,7 @@ describe('PublicLibraryModerationPage', () => {
     };
     window.addEventListener(GLOBAL_SNACKBAR_EVENT, recordSnackbar);
     try {
-      render(<PublicLibraryModerationPage />);
+      renderPage();
 
       await user.click(await screen.findByRole('button', { name: 'Prüfen' }));
       const dialog = await screen.findByRole('dialog', { name: 'Beitrag prüfen' });
@@ -503,7 +584,7 @@ describe('PublicLibraryModerationPage', () => {
     };
     window.addEventListener(GLOBAL_SNACKBAR_EVENT, recordSnackbar);
     try {
-      render(<PublicLibraryModerationPage />);
+      renderPage();
 
       await user.click(await screen.findByRole('button', { name: 'Prüfen' }));
       const dialog = await screen.findByRole('dialog', { name: 'Beitrag prüfen' });
@@ -583,7 +664,7 @@ describe('PublicLibraryModerationPage', () => {
         },
       });
 
-    render(<PublicLibraryModerationPage />);
+    renderPage();
 
     const reviewButtons1 = await screen.findAllByRole('button', { name: 'Prüfen' });
     await user.click(reviewButtons1[0]);
@@ -634,7 +715,7 @@ describe('PublicLibraryModerationPage', () => {
       },
     });
     const user = userEvent.setup();
-    render(<PublicLibraryModerationPage />);
+    renderPage();
 
     expect(await screen.findByText('Neuer Eintrag')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Prüfen' }));
@@ -647,7 +728,7 @@ describe('PublicLibraryModerationPage', () => {
 
   it('shows an empty state when no contribution is waiting', async () => {
     apiMocks.pendingChangeProposals.mockResolvedValue({ data: { count: 0, results: [] } });
-    render(<PublicLibraryModerationPage />);
+    renderPage();
 
     expect(await screen.findByText('Keine offenen Beiträge.')).toBeInTheDocument();
   });
@@ -660,7 +741,7 @@ describe('PublicLibraryModerationPage', () => {
 
   it('reviews crop species proposals and admin moderator requests', async () => {
     const user = userEvent.setup();
-    render(<PublicLibraryModerationPage />);
+    renderPage();
 
     expect(await screen.findByText('Kulturart-Vorschläge')).toBeInTheDocument();
     expect(screen.getAllByText('Baumspinat')).toHaveLength(2);
@@ -714,7 +795,7 @@ describe('PublicLibraryModerationPage', () => {
       },
     });
 
-    render(<PublicLibraryModerationPage />);
+    renderPage();
 
     const speciesTable = await screen.findByRole('table', { name: 'Kulturart-Vorschläge' });
     await user.click(within(speciesTable).getByRole('button', { name: 'Annehmen' }));
@@ -763,7 +844,7 @@ describe('PublicLibraryModerationPage', () => {
       },
     });
 
-    render(<PublicLibraryModerationPage />);
+    renderPage();
 
     const speciesTable = await screen.findByRole('table', { name: 'Kulturart-Vorschläge' });
     expect(within(speciesTable).getByText('Cyperus esculentus')).toBeInTheDocument();
@@ -814,7 +895,7 @@ describe('PublicLibraryModerationPage', () => {
     const user = userEvent.setup();
     apiMocks.cropSpeciesList.mockResolvedValue({ data: { results: [completeProposal] } });
 
-    render(<PublicLibraryModerationPage />);
+    renderPage();
     const speciesTable = await screen.findByRole('table', { name: 'Kulturart-Vorschläge' });
     await user.click(within(speciesTable).getByRole('button', { name: 'Annehmen' }));
 
@@ -835,7 +916,7 @@ describe('PublicLibraryModerationPage', () => {
     const user = userEvent.setup();
     apiMocks.cropSpeciesList.mockResolvedValue({ data: { results: [completeProposal] } });
 
-    render(<PublicLibraryModerationPage />);
+    renderPage();
     const speciesTable = await screen.findByRole('table', { name: 'Kulturart-Vorschläge' });
     await user.click(within(speciesTable).getByRole('button', { name: 'Annehmen' }));
     const dialog = screen.getByRole('dialog', { name: 'Kulturart annehmen' });
@@ -858,7 +939,7 @@ describe('PublicLibraryModerationPage', () => {
     const user = userEvent.setup();
     apiMocks.cropSpeciesList.mockResolvedValue({ data: { results: [completeProposal] } });
 
-    render(<PublicLibraryModerationPage />);
+    renderPage();
     const speciesTable = await screen.findByRole('table', { name: 'Kulturart-Vorschläge' });
     await user.click(within(speciesTable).getByRole('button', { name: 'Annehmen' }));
     const dialog = screen.getByRole('dialog', { name: 'Kulturart annehmen' });
@@ -878,7 +959,7 @@ describe('PublicLibraryModerationPage', () => {
     });
     apiMocks.cropSpeciesApprove.mockRejectedValueOnce(conflict);
 
-    render(<PublicLibraryModerationPage />);
+    renderPage();
     const speciesTable = await screen.findByRole('table', { name: 'Kulturart-Vorschläge' });
     await user.click(within(speciesTable).getByRole('button', { name: 'Annehmen' }));
     const dialog = screen.getByRole('dialog', { name: 'Kulturart annehmen' });
@@ -900,7 +981,7 @@ describe('PublicLibraryModerationPage', () => {
       response: { status: 409, data: { code: 'shared_scientific_name', species: [{ id: 4, name: 'Kale' }] } },
     }));
 
-    render(<PublicLibraryModerationPage />);
+    renderPage();
     const speciesTable = await screen.findByRole('table', { name: 'Kulturart-Vorschläge' });
     await user.click(within(speciesTable).getByRole('button', { name: 'Annehmen' }));
     const dialog = screen.getByRole('dialog', { name: 'Kulturart annehmen' });
@@ -950,7 +1031,7 @@ describe('PublicLibraryModerationPage', () => {
     ));
 
     try {
-      render(<PublicLibraryModerationPage />);
+      renderPage();
       const speciesTable = await screen.findByRole('table', { name: 'Kulturart-Vorschläge' });
       expect(within(speciesTable).getByRole('checkbox', { name: '„Baumspinat“ auswählen' })).toBeDisabled();
       expect(screen.getByRole('button', { name: '0 ausgewählte annehmen' })).toBeDisabled();
@@ -1007,7 +1088,7 @@ describe('PublicLibraryModerationPage', () => {
     apiMocks.cropSpeciesList.mockImplementation((params?: { status?: string }) => Promise.resolve({
       data: { results: params?.status === 'proposed' ? [erdmandelProposal] : [] },
     }));
-    render(<PublicLibraryModerationPage />);
+    renderPage();
     const speciesTable = await screen.findByRole('table', { name: 'Kulturart-Vorschläge' });
     expect(within(speciesTable).getByRole('columnheader', { name: 'Deutsch' })).toBeInTheDocument();
     expect(within(speciesTable).queryByRole('columnheader', { name: 'Französisch' })).not.toBeInTheDocument();
@@ -1023,7 +1104,7 @@ describe('PublicLibraryModerationPage', () => {
     apiMocks.cropSpeciesList.mockImplementation((params?: { status?: string }) => Promise.resolve({
       data: { results: params?.status === 'proposed' ? [erdmandelProposal] : [] },
     }));
-    const { unmount } = render(<PublicLibraryModerationPage />);
+    const { unmount } = renderPage();
 
     const speciesTable = await screen.findByRole('table', { name: 'Kulturart-Vorschläge' });
     expect(within(speciesTable).getByRole('columnheader', { name: 'Deutsch' })).toBeInTheDocument();
@@ -1040,7 +1121,7 @@ describe('PublicLibraryModerationPage', () => {
     expect(window.localStorage.getItem('moderationSpeciesAllLanguages')).toBe('true');
 
     unmount();
-    render(<PublicLibraryModerationPage />);
+    renderPage();
     const reloadedTable = await screen.findByRole('table', { name: 'Kulturart-Vorschläge' });
     expect(within(reloadedTable).getByRole('columnheader', { name: 'Spanisch' })).toBeInTheDocument();
     window.localStorage.removeItem('moderationSpeciesAllLanguages');
@@ -1064,7 +1145,7 @@ describe('PublicLibraryModerationPage', () => {
     apiMocks.cropSpeciesList.mockImplementation((params?: { status?: string }) => Promise.resolve({
       data: { results: params?.status === 'proposed' ? proposals : [] },
     }));
-    render(<PublicLibraryModerationPage />);
+    renderPage();
     const full = await screen.findByRole('row', { name: /All seven/ });
     expect(within(full).getByLabelText('Übersetzungen: 7/7')).toBeInTheDocument();
     const required = screen.getByRole('row', { name: /Required only/ });
@@ -1113,7 +1194,7 @@ describe('PublicLibraryModerationPage', () => {
         ],
       },
     });
-    render(<PublicLibraryModerationPage />);
+    renderPage();
 
     expect(await screen.findByText('Entfernte Kulturen')).toBeInTheDocument();
     expect(apiMocks.publicCropList).toHaveBeenCalledWith({ status: 'removed' });
@@ -1125,8 +1206,31 @@ describe('PublicLibraryModerationPage', () => {
     await waitFor(() => expect(apiMocks.publicCropRestore).toHaveBeenCalledWith(9));
   });
 
+  it('renders a localized removal reason for withdrawn new-publish proposals', async () => {
+    apiMocks.publicCropList.mockResolvedValue({
+      data: {
+        results: [
+          {
+            id: 10,
+            name: 'Mangold',
+            variety: 'Bright Lights',
+            status: 'removed',
+            removal_reason: 'proposal_withdrawn',
+            updated_at: '2026-07-28T08:00:00Z',
+          },
+        ],
+      },
+    });
+    renderPage();
+
+    expect(await screen.findByText('Entfernte Kulturen')).toBeInTheDocument();
+    expect(screen.getByText('Mangold · Bright Lights')).toBeInTheDocument();
+    expect(screen.getByText('Veröffentlichungsvorschlag zurückgezogen')).toBeInTheDocument();
+    expect(screen.queryByText('library.removeReasons.proposal_withdrawn')).not.toBeInTheDocument();
+  });
+
   it('shows an empty state when there are no removed public crops', async () => {
-    render(<PublicLibraryModerationPage />);
+    renderPage();
 
     expect(await screen.findByText('Entfernte Kulturen')).toBeInTheDocument();
     expect(screen.getByText('Keine entfernten Kulturen.')).toBeInTheDocument();
@@ -1165,7 +1269,7 @@ describe('PublicLibraryModerationPage', () => {
       },
     });
 
-    render(<PublicLibraryModerationPage />);
+    renderPage();
 
     const speciesSection = await screen.findByRole('table', { name: 'Kulturarten' });
     expect(screen.getByRole('heading', { name: 'Kulturarten' })).toBeInTheDocument();
@@ -1201,7 +1305,7 @@ describe('PublicLibraryModerationPage', () => {
 
   it('hides moderator request management from non-admin moderators', async () => {
     authUser.is_staff = false;
-    render(<PublicLibraryModerationPage />);
+    renderPage();
 
     expect(await screen.findByText('Kulturart-Vorschläge')).toBeInTheDocument();
     expect(screen.queryByText('Moderator-Anfragen')).not.toBeInTheDocument();
@@ -1213,7 +1317,7 @@ describe('PublicLibraryModerationPage', () => {
     apiMocks.liveContributions.mockResolvedValue({
       data: { count: 1, next: null, previous: null, results: [liveContribution()] },
     });
-    render(<PublicLibraryModerationPage />);
+    renderPage();
 
     expect(await screen.findByText('Beiträge zur Kulturbibliothek')).toBeInTheDocument();
     expect(screen.queryByTestId('live-contributions-panel')).not.toBeInTheDocument();
@@ -1228,7 +1332,7 @@ describe('PublicLibraryModerationPage', () => {
       data: { count: 1, next: null, previous: null, results: [liveContribution()] },
     });
     const user = userEvent.setup();
-    render(<PublicLibraryModerationPage />);
+    renderPage();
 
     const feed = await screen.findByTestId('live-contributions-panel');
     const row = await within(feed).findByTestId('live-contribution-row-21');
@@ -1272,7 +1376,7 @@ describe('PublicLibraryModerationPage', () => {
       data: { contribution: liveContribution({ status: 'reverted' }), preview: {} },
     });
     const user = userEvent.setup();
-    render(<PublicLibraryModerationPage />);
+    renderPage();
 
     const row = await screen.findByTestId('live-contribution-row-21');
     await user.click(within(row).getByRole('button', { name: 'Zurücknehmen' }));
@@ -1284,7 +1388,7 @@ describe('PublicLibraryModerationPage', () => {
     await waitFor(() => expect(apiMocks.revertLiveContribution).toHaveBeenCalledWith(21, 7));
   });
 
-  it('grants and records contributor trust with a reason, from a live contribution', async () => {
+  it('grants and records contributor trust with a reason, validating missing fields on submit (#2711)', async () => {
     apiMocks.liveContributions.mockResolvedValue({
       data: { count: 1, next: null, previous: null, results: [liveContribution()] },
     });
@@ -1297,29 +1401,85 @@ describe('PublicLibraryModerationPage', () => {
         }],
       }),
     });
+    const scrollIntoView = vi.fn();
+    const originalScrollIntoView = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = scrollIntoView;
     const user = userEvent.setup();
-    render(<PublicLibraryModerationPage />);
 
-    const row = await screen.findByTestId('live-contribution-row-21');
-    await user.click(within(row).getByRole('button', { name: 'Stufe verwalten' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Beitragsstufe von Mara' });
-    expect(await within(dialog).findByText('Keine Moderationsrechte.', { exact: false })).toBeInTheDocument();
-    const save = within(dialog).getByRole('button', { name: 'Stufe speichern' });
-    expect(save).toBeDisabled();
+    try {
+      renderPage();
 
-    await user.click(within(dialog).getByRole('radio', { name: /^Vertrauenswürdig/ }));
-    expect(save).toBeDisabled();
-    await user.type(within(dialog).getByRole('textbox', { name: /Grund/ }), 'Verlässliche Quellen');
-    await user.click(save);
+      const row = await screen.findByTestId('live-contribution-row-21');
+      await user.click(within(row).getByRole('button', { name: 'Stufe verwalten' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Beitragsstufe von Mara' });
+      expect(await within(dialog).findByText('Keine Moderationsrechte.', { exact: false })).toBeInTheDocument();
 
-    await waitFor(() => expect(apiMocks.setContributorTrust).toHaveBeenCalledWith(77, {
-      level: 'established', reason: 'Verlässliche Quellen', expected_level: 'new',
-      expected_decision_id: null,
-    }));
-    expect(await within(dialog).findByText('Verlässliche Quellen')).toBeInTheDocument();
+      const form = dialog.querySelector('form');
+      expect(form).toHaveAttribute('novalidate');
+
+      const save = within(dialog).getByRole('button', { name: 'Stufe speichern' });
+      const levelGroup = within(dialog).getByRole('radiogroup', { name: 'Stufe' });
+      const reasonInput = within(dialog).getByRole('textbox', { name: /Grund/ });
+      const hintText = within(dialog).getByText(
+        'Nur für die Moderation sichtbar. Sachlich und beitragsbezogen, ohne private Angaben.',
+      );
+
+      // Nothing is red and save stays enabled when the dialog opens.
+      expect(save).toBeEnabled();
+      expect(levelGroup).not.toHaveAttribute('aria-invalid', 'true');
+      expect(reasonInput).not.toHaveAttribute('aria-invalid', 'true');
+      expect(within(dialog).queryByText('Wähle eine andere Stufe.')).not.toBeInTheDocument();
+      expect(within(dialog).queryByText('Gib einen Grund an.')).not.toBeInTheDocument();
+
+      // Submitting with both level unchanged and reason empty shows both errors and focuses level first.
+      await user.click(save);
+      expect(apiMocks.setContributorTrust).not.toHaveBeenCalled();
+      const levelError = within(dialog).getByText('Wähle eine andere Stufe.');
+      const reasonError = within(dialog).getByText('Gib einen Grund an.');
+      expect(levelGroup).toHaveAttribute('aria-invalid', 'true');
+      expect(levelGroup).toHaveAttribute('aria-describedby', levelError.id);
+      expect(reasonInput).toHaveAttribute('aria-invalid', 'true');
+      expect(reasonInput.getAttribute('aria-describedby')).toContain(reasonError.id);
+      expect(reasonInput.getAttribute('aria-describedby')).toContain(hintText.id);
+      expect(hintText).toBeVisible();
+      expect(hintText).not.toHaveClass('Mui-error');
+      expect(within(dialog).getByRole('radio', { name: /^Standard/ })).toHaveFocus();
+      expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' });
+
+      // Picking a different level clears the level error while keeping the reason error.
+      await user.click(within(dialog).getByRole('radio', { name: /^Vertrauenswürdig/ }));
+      expect(within(dialog).queryByText('Wähle eine andere Stufe.')).not.toBeInTheDocument();
+      expect(levelGroup).not.toHaveAttribute('aria-invalid', 'true');
+      expect(within(dialog).getByText('Gib einen Grund an.')).toBeInTheDocument();
+
+      // Whitespace-only input does not clear the reason error and still sends no request.
+      scrollIntoView.mockClear();
+      await user.type(reasonInput, '   ');
+      expect(within(dialog).getByText('Gib einen Grund an.')).toBeInTheDocument();
+      await user.click(save);
+      expect(apiMocks.setContributorTrust).not.toHaveBeenCalled();
+      expect(reasonInput).toHaveValue('   ');
+      expect(reasonInput).toHaveFocus();
+      expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' });
+
+      // Entering a real reason clears the error and allows saving.
+      await user.clear(reasonInput);
+      await user.type(reasonInput, 'Verlässliche Quellen');
+      expect(within(dialog).queryByText('Gib einen Grund an.')).not.toBeInTheDocument();
+      expect(reasonInput).not.toHaveAttribute('aria-invalid', 'true');
+      await user.click(save);
+
+      await waitFor(() => expect(apiMocks.setContributorTrust).toHaveBeenCalledWith(77, {
+        level: 'established', reason: 'Verlässliche Quellen', expected_level: 'new',
+        expected_decision_id: null,
+      }));
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Beitragsstufe von Mara' })).not.toBeInTheDocument());
+    } finally {
+      Element.prototype.scrollIntoView = originalScrollIntoView;
+    }
   });
 
-  it('replaces the reason of the current decision without changing the level (#2531)', async () => {
+  it('replaces the reason of the current decision without changing the level (#2531, #2711)', async () => {
     const current = {
       from_level: 'new', to_level: 'review_required', reason: 'Spam von mara@example.com',
       actor: { display_name: 'Moderation' }, created_at: '2026-12-10T08:00:00Z',
@@ -1341,7 +1501,7 @@ describe('PublicLibraryModerationPage', () => {
       }),
     });
     const user = userEvent.setup();
-    render(<PublicLibraryModerationPage />);
+    renderPage();
 
     const row = await screen.findByTestId('live-contribution-row-21');
     await user.click(within(row).getByRole('button', { name: 'Stufe verwalten' }));
@@ -1350,20 +1510,132 @@ describe('PublicLibraryModerationPage', () => {
       await within(dialog).findByText('Ersetzte Einträge werden spätestens 6 Monate danach gelöscht.'),
     ).toBeInTheDocument();
     const replace = within(dialog).getByRole('button', { name: 'Grund ersetzen' });
-    expect(replace).toBeDisabled();
+    const reasonInput = within(dialog).getByRole('textbox', { name: /Grund/ });
+    expect(replace).toBeEnabled();
 
-    await user.type(within(dialog).getByRole('textbox', { name: /Grund/ }), 'Wiederholt ungeprüfte Werte');
+    await user.click(replace);
+    expect(apiMocks.setContributorTrust).not.toHaveBeenCalled();
+    expect(within(dialog).queryByText('Wähle eine andere Stufe.')).not.toBeInTheDocument();
+    expect(within(dialog).getByText('Gib einen Grund an.')).toBeInTheDocument();
+    expect(reasonInput).toHaveAttribute('aria-invalid', 'true');
+    expect(reasonInput).toHaveFocus();
+
+    await user.type(reasonInput, 'Wiederholt ungeprüfte Werte');
+    expect(within(dialog).queryByText('Gib einen Grund an.')).not.toBeInTheDocument();
     await user.click(replace);
 
     await waitFor(() => expect(apiMocks.setContributorTrust).toHaveBeenCalledWith(77, {
       level: 'review_required', reason: 'Wiederholt ungeprüfte Werte', expected_level: 'review_required',
       expected_decision_id: 5,
     }));
-    expect(
-      await within(dialog).findByText(/Grund für „Prüfung erforderlich“ ersetzt \(Moderation\)/),
-    ).toBeInTheDocument();
-    await user.click(within(dialog).getByRole('radio', { name: /^Standard/ }));
-    expect(within(dialog).getByRole('button', { name: 'Stufe speichern' })).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Beitragsstufe von Mara' })).not.toBeInTheDocument());
+
+    apiMocks.contributorTrust.mockResolvedValue(await apiMocks.setContributorTrust.mock.results[0].value);
+    await user.click(within(await screen.findByTestId('live-contribution-row-21')).getByRole('button', { name: 'Stufe verwalten' }));
+    const reopened = await screen.findByRole('dialog', { name: 'Beitragsstufe von Mara' });
+    expect(await within(reopened).findByText('Wiederholt ungeprüfte Werte')).toBeInTheDocument();
+  });
+
+  it('submits the trust dialog with Enter and prevents double submission while saving (#2711)', async () => {
+    apiMocks.liveContributions.mockResolvedValue({
+      data: { count: 1, next: null, previous: null, results: [liveContribution()] },
+    });
+    let resolveSave: ((value: { data: ReturnType<typeof trustDetail> }) => void) | undefined;
+    apiMocks.setContributorTrust.mockImplementation(() => new Promise((resolve) => {
+      resolveSave = resolve;
+    }));
+    const user = userEvent.setup();
+    renderPage();
+
+    const row = await screen.findByTestId('live-contribution-row-21');
+    await user.click(within(row).getByRole('button', { name: 'Stufe verwalten' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Beitragsstufe von Mara' });
+    const standardRadio = await within(dialog).findByRole('radio', { name: /^Standard/ });
+    standardRadio.focus();
+
+    // Enter on an invalid form validates without sending a request.
+    await user.keyboard('{Enter}');
+    expect(apiMocks.setContributorTrust).not.toHaveBeenCalled();
+    expect(within(dialog).getByText('Wähle eine andere Stufe.')).toBeInTheDocument();
+    expect(within(dialog).getByText('Gib einen Grund an.')).toBeInTheDocument();
+
+    const establishedRadio = within(dialog).getByRole('radio', { name: /^Vertrauenswürdig/ });
+    await user.click(establishedRadio);
+    await user.type(within(dialog).getByRole('textbox', { name: /Grund/ }), 'Verlässliche Quellen');
+    establishedRadio.focus();
+
+    // Enter submits once; a second Enter or click while in flight is ignored and button shows loading state.
+    await user.keyboard('{Enter}');
+    const savingButton = within(dialog).getByRole('button', { name: 'Speichere…' });
+    expect(savingButton).toBeDisabled();
+    await user.keyboard('{Enter}');
+    expect(apiMocks.setContributorTrust).toHaveBeenCalledTimes(1);
+
+    resolveSave?.({ data: trustDetail({ trust_level: 'established' }) });
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Beitragsstufe von Mara' })).not.toBeInTheDocument());
+  });
+
+  it('returns focus to the opening button after the trust dialog closes (#2668)', async () => {
+    apiMocks.liveContributions.mockResolvedValue({
+      data: { count: 1, next: null, previous: null, results: [liveContribution()] },
+    });
+    apiMocks.setContributorTrust.mockResolvedValue({
+      data: trustDetail({ trust_level: 'established' }),
+    });
+    const user = userEvent.setup();
+    renderPage();
+
+    const row = await screen.findByTestId('live-contribution-row-21');
+    await user.click(within(row).getByRole('button', { name: 'Stufe verwalten' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Beitragsstufe von Mara' });
+    await user.click(await within(dialog).findByRole('radio', { name: /^Vertrauenswürdig/ }));
+    await user.type(within(dialog).getByRole('textbox', { name: /Grund/ }), 'Verlässliche Quellen');
+    await user.click(within(dialog).getByRole('button', { name: 'Stufe speichern' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Beitragsstufe von Mara' })).not.toBeInTheDocument());
+    await waitFor(() => expect(
+      within(screen.getByTestId('live-contribution-row-21')).getByRole('button', { name: 'Stufe verwalten' }),
+    ).toHaveFocus());
+  });
+
+  it('falls back to the section when the opening row disappears during the refresh (#2668)', async () => {
+    apiMocks.liveContributions
+      .mockResolvedValueOnce({ data: { count: 1, next: null, previous: null, results: [liveContribution()] } })
+      .mockResolvedValue({ data: { count: 0, next: null, previous: null, results: [] } });
+    apiMocks.setContributorTrust.mockResolvedValue({ data: trustDetail({ trust_level: 'established' }) });
+    const user = userEvent.setup();
+    renderPage();
+
+    const row = await screen.findByTestId('live-contribution-row-21');
+    await user.click(within(row).getByRole('button', { name: 'Stufe verwalten' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Beitragsstufe von Mara' });
+    await user.click(await within(dialog).findByRole('radio', { name: /^Vertrauenswürdig/ }));
+    await user.type(within(dialog).getByRole('textbox', { name: /Grund/ }), 'Verlässliche Quellen');
+    await user.click(within(dialog).getByRole('button', { name: 'Stufe speichern' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Beitragsstufe von Mara' })).not.toBeInTheDocument());
+    expect(screen.getByTestId('live-contributions-panel')).toBeInTheDocument();
+  });
+
+  it('keeps the trust dialog open with level and reason when saving fails (#2668)', async () => {
+    apiMocks.liveContributions.mockResolvedValue({
+      data: { count: 1, next: null, previous: null, results: [liveContribution()] },
+    });
+    apiMocks.setContributorTrust.mockRejectedValueOnce(new Error('boom'));
+    const user = userEvent.setup();
+    renderPage();
+
+    const row = await screen.findByTestId('live-contribution-row-21');
+    await user.click(within(row).getByRole('button', { name: 'Stufe verwalten' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Beitragsstufe von Mara' });
+    await user.click(await within(dialog).findByRole('radio', { name: /^Vertrauenswürdig/ }));
+    await user.type(within(dialog).getByRole('textbox', { name: /Grund/ }), 'Verlässliche Quellen');
+    await user.click(within(dialog).getByRole('button', { name: 'Stufe speichern' }));
+
+    await waitFor(() => expect(within(dialog).getByRole('alert')).toBeInTheDocument());
+    expect(screen.getByRole('dialog', { name: 'Beitragsstufe von Mara' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('textbox', { name: /Grund/ })).toHaveValue('Verlässliche Quellen');
+    expect(within(dialog).getByRole('radio', { name: /^Vertrauenswürdig/ })).toBeChecked();
   });
 
   it('reloads the decision when another moderator replaced it in the meantime (#2531)', async () => {
@@ -1378,7 +1650,7 @@ describe('PublicLibraryModerationPage', () => {
       response: { status: 409, data: { code: 'trust_decision_changed' } },
     });
     const user = userEvent.setup();
-    render(<PublicLibraryModerationPage />);
+    renderPage();
 
     const row = await screen.findByTestId('live-contribution-row-21');
     await user.click(within(row).getByRole('button', { name: 'Stufe verwalten' }));
@@ -1392,6 +1664,8 @@ describe('PublicLibraryModerationPage', () => {
     expect(
       await within(dialog).findByText('Eine andere Moderator:in hat die Entscheidung inzwischen geändert. Prüfe den aktuellen Stand.'),
     ).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Beitragsstufe von Mara' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('textbox', { name: /Grund/ })).toHaveValue('Einsicht');
     await waitFor(() => expect(apiMocks.contributorTrust.mock.calls.length).toBeGreaterThan(loads));
   });
 
@@ -1401,7 +1675,7 @@ describe('PublicLibraryModerationPage', () => {
     });
     apiMocks.contributorTrust.mockResolvedValue({ data: trustDetail({ can_change: false, is_moderator: true }) });
     const user = userEvent.setup();
-    render(<PublicLibraryModerationPage />);
+    renderPage();
 
     const row = await screen.findByTestId('live-contribution-row-21');
     await user.click(within(row).getByRole('button', { name: 'Stufe verwalten' }));
@@ -1411,33 +1685,85 @@ describe('PublicLibraryModerationPage', () => {
     expect(within(dialog).queryByRole('button', { name: 'Stufe speichern' })).not.toBeInTheDocument();
   });
 
-  it('pauses ordinary direct publication only with a reason', async () => {
-    apiMocks.setDirectPublication.mockResolvedValue({
-      data: {
-        direct_publication_enabled: false,
-        changed_at: '2026-12-10T08:00:00Z',
-        reason: 'Spamwelle',
-        history: [{
-          direct_publication_enabled: false, reason: 'Spamwelle', actor: { display_name: 'Moderation' },
-          created_at: '2026-12-10T08:00:00Z',
-        }],
-      },
-    });
-    const user = userEvent.setup();
-    render(<PublicLibraryModerationPage />);
-
-    const panel = await screen.findByTestId('contribution-policy-panel');
-    await user.click(await within(panel).findByRole('switch', { name: /Direkte Veröffentlichung für Standardkonten/ }));
-    const dialog = await screen.findByRole('dialog', { name: 'Direkte Veröffentlichung pausieren?' });
-    const confirm = within(dialog).getByRole('button', { name: 'Pausieren' });
-    expect(confirm).toBeDisabled();
-    await user.type(within(dialog).getByRole('textbox', { name: /Grund/ }), 'Spamwelle');
-    await user.click(confirm);
-
-    await waitFor(() => expect(apiMocks.setDirectPublication).toHaveBeenCalledWith({
-      direct_publication_enabled: false, reason: 'Spamwelle', expected_enabled: true,
+  it('pauses ordinary direct publication with field validation on submit and prevents double submit (#2711)', async () => {
+    let resolveToggle: ((value: { data: Record<string, unknown> }) => void) | undefined;
+    apiMocks.setDirectPublication.mockImplementation(() => new Promise((resolve) => {
+      resolveToggle = resolve;
     }));
-    expect(await within(panel).findByTestId('direct-publication-paused')).toBeInTheDocument();
+    const scrollIntoView = vi.fn();
+    const originalScrollIntoView = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = scrollIntoView;
+    const user = userEvent.setup();
+
+    try {
+      renderPage();
+
+      const panel = await screen.findByTestId('contribution-policy-panel');
+      await user.click(await within(panel).findByRole('switch', { name: /Direkte Veröffentlichung für Standardkonten/ }));
+      const dialog = await screen.findByRole('dialog', { name: 'Direkte Veröffentlichung pausieren?' });
+      expect(dialog.querySelector('form')).toHaveAttribute('novalidate');
+
+      const confirm = within(dialog).getByRole('button', { name: 'Pausieren' });
+      const reasonInput = within(dialog).getByRole('textbox', { name: /Grund/ });
+      const hintText = within(dialog).getByText(
+        'Nur für die Moderation sichtbar. Sachlich und beitragsbezogen, ohne private Angaben.',
+      );
+
+      // Button starts enabled and field is not red.
+      expect(confirm).toBeEnabled();
+      expect(reasonInput).not.toHaveAttribute('aria-invalid', 'true');
+      expect(within(dialog).queryByText('Gib einen Grund an.')).not.toBeInTheDocument();
+
+      // Clicking confirm without a reason shows the error, preserves the hint, scrolls and focuses the field.
+      await user.click(confirm);
+      expect(apiMocks.setDirectPublication).not.toHaveBeenCalled();
+      const reasonError = within(dialog).getByText('Gib einen Grund an.');
+      expect(reasonInput).toHaveAttribute('aria-invalid', 'true');
+      expect(reasonInput.getAttribute('aria-describedby')).toContain(reasonError.id);
+      expect(reasonInput.getAttribute('aria-describedby')).toContain(hintText.id);
+      expect(hintText).toBeVisible();
+      expect(hintText).not.toHaveClass('Mui-error');
+      expect(reasonInput).toHaveFocus();
+      expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' });
+
+      // Whitespace-only input does not clear the error or submit.
+      await user.type(reasonInput, '   ');
+      expect(within(dialog).getByText('Gib einen Grund an.')).toBeInTheDocument();
+      await user.click(confirm);
+      expect(apiMocks.setDirectPublication).not.toHaveBeenCalled();
+      expect(reasonInput).toHaveValue('   ');
+
+      // Entering a reason clears the error; submitting disables the button and blocks double submit.
+      await user.clear(reasonInput);
+      await user.type(reasonInput, 'Spamwelle');
+      expect(within(dialog).queryByText('Gib einen Grund an.')).not.toBeInTheDocument();
+      expect(reasonInput).not.toHaveAttribute('aria-invalid', 'true');
+
+      confirm.focus();
+      await user.keyboard('{Enter}');
+      const savingButton = within(dialog).getByRole('button', { name: 'Speichere…' });
+      expect(savingButton).toBeDisabled();
+      await user.keyboard('{Enter}');
+      expect(apiMocks.setDirectPublication).toHaveBeenCalledTimes(1);
+      expect(apiMocks.setDirectPublication).toHaveBeenCalledWith({
+        direct_publication_enabled: false, reason: 'Spamwelle', expected_enabled: true,
+      });
+
+      resolveToggle?.({
+        data: {
+          direct_publication_enabled: false,
+          changed_at: '2026-12-10T08:00:00Z',
+          reason: 'Spamwelle',
+          history: [{
+            direct_publication_enabled: false, reason: 'Spamwelle', actor: { display_name: 'Moderation' },
+            created_at: '2026-12-10T08:00:00Z',
+          }],
+        },
+      });
+      expect(await within(panel).findByTestId('direct-publication-paused')).toBeInTheDocument();
+    } finally {
+      Element.prototype.scrollIntoView = originalScrollIntoView;
+    }
   });
 
   it('switches the contributions queue to Rejected and reopens a rejected proposal (#2603)', async () => {
@@ -1470,7 +1796,7 @@ describe('PublicLibraryModerationPage', () => {
     apiMocks.reopenChangeProposal.mockResolvedValueOnce({ data: { ...rejectedItem, status: 'pending' } });
 
     try {
-      render(<PublicLibraryModerationPage />);
+      renderPage();
       const rejectedTab = await screen.findByRole('button', { name: 'Abgelehnt' });
       await user.click(rejectedTab);
 
@@ -1523,7 +1849,7 @@ describe('PublicLibraryModerationPage', () => {
     });
 
     try {
-      render(<PublicLibraryModerationPage />);
+      renderPage();
       await user.click(await screen.findByRole('button', { name: 'Abgelehnt' }));
       expect(await screen.findByText('Spinat (Conflict)')).toBeInTheDocument();
       const callsBefore = apiMocks.pendingChangeProposals.mock.calls.length;
@@ -1534,6 +1860,74 @@ describe('PublicLibraryModerationPage', () => {
         severity: 'error',
       })));
       await waitFor(() => expect(apiMocks.pendingChangeProposals.mock.calls.length).toBeGreaterThan(callsBefore));
+    } finally {
+      window.removeEventListener(GLOBAL_SNACKBAR_EVENT, onSnackbar);
+    }
+  });
+
+  it.each([
+    [
+      'proposal_merge_conflict',
+      'Die Vorschläge können nicht zusammengeführt werden, weil sich inzwischen ein Vorschlag geändert hat.',
+      true,
+    ],
+    [
+      'proposal_review_stale',
+      'Der Beitrag oder der Bibliothekseintrag hat sich während der Prüfung geändert. Prüfe ihn erneut.',
+      true,
+    ],
+    [
+      'unexpected_error',
+      'Die Vorschläge konnten nicht zusammengeführt werden.',
+      false,
+    ],
+  ])('handles merge failure (%s) with localized message and conditional queue reload (#2760)', async (
+    code,
+    expectedMessage,
+    shouldReload,
+  ) => {
+    const user = userEvent.setup();
+    const snackbars: GlobalSnackbarDetail[] = [];
+    const onSnackbar = (event: Event) => snackbars.push((event as CustomEvent<GlobalSnackbarDetail>).detail);
+    window.addEventListener(GLOBAL_SNACKBAR_EVENT, onSnackbar);
+
+    apiMocks.changeProposalReview.mockResolvedValueOnce({
+      data: growthReview({
+        merge_candidates: [{
+          proposal_id: 12,
+          public_crop_id: 42,
+          public_crop_label: 'Tomate (Roma)',
+          kind: 'edit',
+          match_reason: 'same_contributor_duplicate',
+          can_merge: true,
+          created_at: '2026-07-27T09:00:00Z',
+          updated_at: '2026-07-27T09:00:00Z',
+          contributor: { id: 77, display_name: 'Mara' },
+        }],
+      }),
+    });
+    apiMocks.mergeChangeProposal.mockRejectedValueOnce({
+      isAxiosError: true,
+      response: { status: shouldReload ? 409 : 500, data: { code } },
+    });
+
+    try {
+      renderPage();
+      await user.click(await screen.findByRole('button', { name: 'Prüfen' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Beitrag prüfen' });
+      const mergeButton = await within(dialog).findByRole('button', { name: 'Zusammenführen' });
+      const callsBefore = apiMocks.pendingChangeProposals.mock.calls.length;
+
+      await user.click(mergeButton);
+      await waitFor(() => expect(snackbars).toContainEqual(expect.objectContaining({
+        message: expectedMessage,
+        severity: 'error',
+      })));
+      if (shouldReload) {
+        await waitFor(() => expect(apiMocks.pendingChangeProposals.mock.calls.length).toBeGreaterThan(callsBefore));
+      } else {
+        expect(apiMocks.pendingChangeProposals.mock.calls.length).toBe(callsBefore);
+      }
     } finally {
       window.removeEventListener(GLOBAL_SNACKBAR_EVENT, onSnackbar);
     }

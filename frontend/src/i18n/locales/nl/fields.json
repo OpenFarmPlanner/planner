@@ -136,6 +136,9 @@
       "undatedCount_other": "{{count}} zonder datum",
       "complete": "Afronden",
       "completeNamed": "‘{{title}}’ als klaar markeren",
+      "reopen": "Heropenen",
+      "reopenNamed": "‘{{title}}’ heropenen",
+      "reopenAreaUnavailable": "Deze taak kan niet worden heropend omdat het toegewezen perceel op de taakdatum niet beschikbaar is.",
       "allTasks": "Alle taken"
     },
     "geometry": {
@@ -300,7 +303,8 @@
       "moveHint": "Sleep de rechthoek of druk hier op de pijltoetsen (met Shift in stappen van 10 cm).",
       "unmeasuredParcel": "Voer eerst de lengte en breedte van het perceel in om bedden op schaal te plaatsen.",
       "created": "‘{{name}}’ aangemaakt.",
-      "saveError": "Het oppervlak kon niet worden opgeslagen."
+      "saveError": "Het oppervlak kon niet worden opgeslagen.",
+      "nameRequired": "Voer een naam in."
     },
     "draw": {
       "parcel": "Perceel tekenen in ‘{{parent}}’",
@@ -321,12 +325,15 @@
       "reviewedMissing": "De opgeslagen afmetingen zijn onvolledig. Controleer je concept voordat je het opslaat.",
       "loadFailed": "De huidige afmetingen konden niet worden geladen.",
       "invalid": "Vul een volledige lengte en breedte groter dan nul in.",
+      "areaRequired": "Voer een oppervlakte in.",
+      "oneSideRequired": "Voer ten minste een lengte of een breedte in.",
       "notSaved": "De afmetingen zijn niet gewijzigd.",
       "saving": "Afmetingen opslaan…",
       "retry": "Opnieuw proberen"
     },
     "cropLayout": {
       "automatic": "Automatisch ingedeeld",
+      "automaticHint": "De eerste wijziging legt de positie vast.",
       "notArranged": "Niet automatisch ingedeeld",
       "fragmented": "Er is genoeg oppervlakte, maar geen aaneengesloten strook is vrij.",
       "missing": "Voor een automatische indeling ontbreken oppervlakte, datums of bedmaten.",
@@ -417,6 +424,12 @@
         "overlap": "De plantpatronen van één plan mogen elkaar niet overlappen.",
         "resized": "Pas de grootte van elk plantpatroon afzonderlijk aan.",
         "problem": "{{name}}: {{problem}}"
+      },
+      "drawMore": {
+        "readOnly": "Alleen-lezen toegang: dit plan kan niet worden gewijzigd.",
+        "protected": "Dit plan kan in dit seizoen niet worden gewijzigd.",
+        "recordedWork": "Voor dit plan is al werk vastgelegd.",
+        "partLimit": "Dit plan heeft al het maximale aantal plantpatronen ({{max}})."
       }
     },
     "optionalPlanning": {
@@ -492,6 +505,11 @@
         "readOnlyBody": "Deze vorm is een tijdelijke weergave en niet op schaal. Iemand met bewerkingsrechten voor teeltoppervlakken kan lengte en breedte invullen.",
         "enterDimensions": "Afmetingen invullen"
       }
+    },
+    "drawing": {
+      "done": "Gereed",
+      "saved": "Opgeslagen",
+      "discard": "Verwerpen"
     }
   },
   "commands": {
@@ -551,6 +569,10 @@
     "parentSummary": "Planten per teeltgebied",
     "appendExisting": "Toevoegen aan bestaand teeltplan",
     "appendNew": "Nieuw teeltplan maken",
+    "directChoice": {
+      "label": "Welk teeltplan?",
+      "hint": "Meerdere teeltplannen passen. De plant wacht tot je kiest."
+    },
     "appendPlan": "Teeltplan nr. {{id}} · {{date}}",
     "appendPreviewFailed": "Geschikte teeltplannen konden niet worden geladen.",
     "appendChanged": "De geschikte teeltplannen zijn gewijzigd. Laad de opties opnieuw en controleer ze.",
@@ -584,15 +606,17 @@
       "spacing": "Vul een plant- en rijafstand van minimaal 0,01 m in, met maximaal twee decimalen.",
       "margin": "Vul marges van minimaal 0 m in, met maximaal twee decimalen.",
       "count": "Vul een positief geheel getal in.",
-      "saveSingles": "Sla eerst de losse planten in het concept op of verwijder ze.",
+      "saveSingles": "Wacht tot de geplaatste planten zijn opgeslagen of verwerp ze eerst.",
       "layoutOutside": "De indeling moet binnen het teeltgebied blijven.",
       "layoutChildArea": "Teken de indeling buiten de teeltgebieden die hierin liggen.",
-      "draftBoundOtherArea": "Dit concept hoort bij {{bound}}. Sla eerst op of annuleer om op {{other}} te tekenen.",
-      "draftBoundArea": "Dit concept hoort bij {{bound}}. Sla eerst op of annuleer om op een ander teeltgebied te tekenen.",
       "noFit": "Met deze afstanden passen er geen extra planten.",
       "cap": "Het raster heeft {{free}} vrije posities. Elk plan kan maximaal {{cap}} stengels bevatten. Kies maximaal {{max}} extra planten.",
       "notEnough": "Met deze afstanden passen er maximaal {{max}} extra planten.",
-      "apply": "Posities toepassen"
+      "apply": "Posities toepassen",
+      "drawOverlap": "Het plantpatroon overlapt een ander plantpatroon van dit plan en is niet toegevoegd.",
+      "drawPartLimit": "Een plan kan maximaal {{max}} plantpatronen hebben.",
+      "drawUnsaved": "Het laatste plantpatroon is nog niet opgeslagen. Probeer het opnieuw of verwerp het voordat je verder tekent.",
+      "drawLoadFailed": "Het plan van dit teeltgebied kon niet worden geladen. Teken opnieuw."
     },
     "coordinateRanges": "Vanaf de linkerbovenhoek van het gebied vóór rotatie. X 0–{{width}} m, Y 0–{{length}} m.",
     "coordinateHelp": "Hulp bij coördinaten",
@@ -620,6 +644,7 @@
     "noCrops": "Voeg eerst een gewas toe.",
     "placementLesson": "Tik of klik in de tekening om een plant te plaatsen.",
     "placementNeedsInputs": "Kies een gewas, een teeltmethode en een plantdatum binnen het seizoen.",
+    "chooseCropFirst": "Kies eerst een gewas.",
     "positionIndex": "Plant {{index}}",
     "positionInPlan": "Plant {{index}} van {{total}}",
     "noOpenTasks": "Geen openstaande taken voor dit teeltplan.",

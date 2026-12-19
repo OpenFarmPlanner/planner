@@ -631,7 +631,7 @@ test('quick import dialog keeps its desktop split view without a back control', 
 });
 
 test('my contributions shows status, field diff, moderator comment, withdraw, and admin-only project scope', async ({ page, browser, request }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(180_000);
   const scenarioId = `my-contributions-${Date.now()}`;
   const memberContext = await browser.newContext({ locale: 'de-DE' });
   const memberPage = await memberContext.newPage();
@@ -746,6 +746,18 @@ test('my contributions shows status, field diff, moderator comment, withdraw, an
     await expect(memberPage.getByTestId('contributions-filter-pending')).toContainText('(1)');
     await expect(memberPage.getByTestId('contributions-filter-withdrawn')).toContainText('(1)');
 
+    // 4b. The moderator asks a question from the review dialog; the contribution stays pending (#2753).
+    await page.goto(`/app/public-library-moderation?contributionId=${syncProposalId}`);
+    await waitForPageStable(page);
+    const questionDialog = page.getByRole('dialog', { name: 'Beitrag prüfen' });
+    await questionDialog.getByRole('button', { name: 'Rückfrage stellen' }).click();
+    await questionDialog.getByRole('textbox', { name: 'Rückfrage an die einreichende Person' })
+      .fill('Woher stammen die 58 Tage?');
+    await questionDialog.getByRole('button', { name: 'Rückfrage senden' }).click();
+    await expect(questionDialog.getByTestId('contribution-message')).toContainText('Woher stammen die 58 Tage?');
+    await questionDialog.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+    await expect(page.getByTestId(`proposal-message-state-${syncProposalId}`)).toHaveText('Rückfrage offen');
+
     // 5. Moderator partially approves the project sync proposal with a comment.
     const review = await apiRequest<{ current_version: number; proposal_updated_at: string }>(
       page,
@@ -802,6 +814,29 @@ test('my contributions shows status, field diff, moderator comment, withdraw, an
     await expect(memberDialog.getByTestId('contribution-moderator-comment')).toContainText(
       'Notiz übernommen, Kulturdauer bleibt regional verschieden.',
     );
+    // The question comes before the decision note; the contributor replies afterwards (#2753).
+    await expect(memberDialog.getByTestId('contribution-message').first()).toContainText('Woher stammen die 58 Tage?');
+    await memberDialog.getByRole('button', { name: 'Antworten' }).click();
+    await memberDialog.getByRole('textbox', { name: 'Antwort an die Moderation' })
+      .fill('Aus dem Saatgutkatalog <b>2026</b>.');
+    await memberDialog.getByRole('button', { name: 'Antwort senden' }).click();
+    await expect(memberDialog.getByTestId('contribution-message').last()).toContainText('Aus dem Saatgutkatalog <b>2026</b>.');
+    await expect(memberDialog.getByTestId('contribution-detail-status')).toContainText('Teilweise angenommen');
+
+    // The moderators find the reply under "Neue Antworten" and mark it as done.
+    await page.goto('/app/public-library-moderation');
+    await waitForPageStable(page);
+    await page.getByRole('button', { name: 'Neue Antworten' }).click();
+    await expect(page.getByTestId(`proposal-message-state-${syncProposalId}`)).toHaveText('Antwort erhalten');
+    await page.getByRole('row').filter({ has: page.getByTestId(`proposal-message-state-${syncProposalId}`) })
+      .getByRole('button', { name: 'Details' }).click();
+    const repliesDialog = page.getByRole('dialog', { name: 'Beitrag prüfen' });
+    await expect(repliesDialog).toContainText('Aus dem Saatgutkatalog <b>2026</b>.');
+    await repliesDialog.getByRole('button', { name: 'Als erledigt markieren' }).click();
+    await expect(repliesDialog.getByRole('button', { name: 'Als erledigt markieren' })).toHaveCount(0);
+    await repliesDialog.getByRole('button', { name: 'Schließen', exact: true }).click();
+    await expect(page.getByTestId(`proposal-message-state-${syncProposalId}`)).toHaveCount(0);
+
     await memberDialog.getByTestId('contribution-open-library-entry').click();
     await expect(memberPage).toHaveURL(new RegExp(`/app/crop-library\\?.*cropId=${publicCrop.id}`));
 
@@ -1209,8 +1244,13 @@ test('a fresh account publishes a new variety directly, its override waits, and 
     await dialog.getByRole('radio', { name: /^Vertrauenswürdig/ }).check();
     await dialog.getByRole('textbox', { name: /Grund/ }).fill('Verlässliche Sortenangaben');
     await dialog.getByRole('button', { name: 'Stufe speichern' }).click();
-    await expect(dialog.getByText('Verlässliche Sortenangaben')).toBeVisible();
-    await dialog.getByRole('button', { name: 'Abbrechen' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(row.getByRole('button', { name: 'Stufe verwalten' })).toBeFocused();
+    await row.getByRole('button', { name: 'Stufe verwalten' }).click();
+    const reopened = page.getByRole('dialog', { name: /^Beitragsstufe von / });
+    await expect(reopened.getByText('Verlässliche Sortenangaben')).toBeVisible();
+    await reopened.getByRole('button', { name: 'Abbrechen' }).click();
+    await expect(reopened).toBeHidden();
     const feedRows = await apiRequest<{ results: Array<{ public_crop: { id: number }; contributor: { id: number } }> }>(
       page, 'GET', '/public-crops/live-contributions/?seen=all',
     );

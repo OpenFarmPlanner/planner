@@ -88,6 +88,14 @@ class SiteHealthImportTest(TestCase):
     def test_unknown_value_blocks_the_row(self):
         self.assertEqual(self._row(life_cycle='forever')['action'], ACTION_BLOCKED)
 
+    def test_planning_type_accepts_codes_and_german_terms(self):
+        item = self._row(planning_type='Dauerkultur', standing_time_years=5)
+        self.assertEqual(item['errors'], [])
+        self.assertEqual(self._value(item, 'planning_type'), 'perennial')
+        self.assertEqual(self._value(self._row(planning_type='Satzkultur'), 'planning_type'),
+                         'single_cycle')
+        self.assertEqual(self._row(planning_type='yearly')['action'], ACTION_BLOCKED)
+
 
 class ImportAnalysisTestCase(TestCase):
     """Base with one project and small helpers for reading a preview."""

@@ -516,8 +516,13 @@ test.describe('touch details', () => {
     const description = dialog.getByRole('textbox', { name: 'Beschreibung' });
     const save = dialog.getByRole('button', { name: 'Speichern' });
     await title.fill('   ');
-    await expect(save).toBeDisabled();
+    await expect(save).toBeEnabled();
+    await save.tap();
+    await expect(title).toHaveAttribute('aria-invalid', 'true');
+    await expect(title).toHaveAccessibleDescription('Gib einen Titel ein.');
+    await expect(title).toBeFocused();
     await title.fill('Mobile Aufgabe');
+    await expect(title).not.toHaveAttribute('aria-invalid', 'true');
     await description.fill('Vor der Ernte prüfen');
 
     const path = '**/api/tasks/';

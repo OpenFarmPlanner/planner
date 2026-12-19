@@ -32,6 +32,7 @@ const FALLBACK_LABEL_FIELDS = [
   'harvest_end_date',
   'quantity',
   'cultivation_type',
+  'planning_type',
   'crop',
   'bed',
   'field',
@@ -116,6 +117,11 @@ const backendMessageMap: Record<string, string> = {
   'supplier data for this crop already exists.': 'errors.supplierDataDuplicate',
   'supplier_data_missing_supplier': 'errors.supplierDataMissingSupplier',
   'select a supplier or remove the supplier information.': 'errors.supplierDataMissingSupplier',
+  'enter a percentage from 0 to 100.': 'crops:form.germinationRateError',
+  'germination rate must be between 0 and 100.': 'crops:form.germinationRateError',
+  'a priced package must have a unique positive size and unit.': 'crops:form.offerPricedPackageSizeInvalid',
+  'enter a non-negative package price with at most four decimal places.': 'crops:form.offerPackagePriceInvalid',
+  'select a valid currency.': 'crops:form.offerCurrencyRequired',
   'supplier_specific_tkg_unsupported': 'errors.supplierSpecificTkgUnsupported',
   'supplier-specific thousand-kernel weight is no longer supported.': 'errors.supplierSpecificTkgUnsupported',
   'supplier_project_mismatch': 'errors.supplierProjectMismatch',
@@ -125,7 +131,6 @@ const backendMessageMap: Record<string, string> = {
   'crop_project_mismatch': 'errors.cropProjectMismatch',
   'crop does not belong to the active project.': 'errors.cropProjectMismatch',
   'crop_variety_conflict': 'crops:form.duplicateNameVariety',
-  'individual_plant_lifecycle_conflict': 'crops:siteHealth.individualPlantLifecycleConflict',
   'bed_contains_individual_positions': 'fields:individualPlants.bedDimensionsConflict',
   'layout_preview_stale': 'fields:graphical.cropLayout.previewStale',
   'layout_scene_changed': 'fields:individualPlants.geometryUnknown',
@@ -220,10 +225,26 @@ function isAuthenticationExpiredDetail(detail: string | null): boolean {
 
 const canonicalFields: Record<string, string> = {
   rotation_break_years: 'crops:form.rotationBreakYears',
+  expected_yield: 'crops:form.expectedYield',
+  thousand_kernel_weight_g: 'crops:form.thousandKernelWeightLabel',
   homepage_url: 'suppliers:homepage',
   supplier_product_name: 'crops:form.supplierProductNameLabel',
   supplier_product_url: 'crops:form.supplierProductUrl',
   source_url: 'crops:form.supplierSourceUrl',
+  germination_rate: 'crops:form.germinationRate',
+  packaging_sizes: 'crops:form.packageSizesGroup',
+  package_currency: 'crops:form.offerCurrency',
+  seed_rate_value: 'crops:form.seedRateValue',
+  seed_rate_unit: 'crops:form.seedRateUnit',
+  seed_rate_direct_value: 'crops:form.seedRateDirectValue',
+  seed_rate_direct_unit: 'crops:form.seedRateDirectUnit',
+  seed_rate_pre_cultivation_value: 'crops:form.seedRatePreCultivationValue',
+  seed_rate_pre_cultivation_unit: 'crops:form.seedRatePreCultivationUnit',
+  growth_duration_days: 'crops:form.growthDurationDays',
+  harvest_duration_days: 'crops:form.harvestDurationDays',
+  standing_time_years: 'crops:siteHealth.fields.standing_time_years',
+  first_harvest_delay_years: 'crops:annualHarvest.delay',
+  annual_harvest_window: 'crops:annualHarvest.window',
 };
 const structuredValidationKeys: Record<string, string> = {
   required: 'common:validation.required', null: 'common:validation.required', blank: 'common:validation.required',
@@ -233,8 +254,19 @@ const structuredValidationKeys: Record<string, string> = {
   max_digits: 'common:validation.numberTooLarge', max_whole_digits: 'common:validation.numberTooLarge',
   max_decimal_places: 'common:validation.maxDecimalPlaces',
   does_not_exist: 'common:validation.relatedMissing', project_mismatch: 'common:validation.notInProject',
+  invalid_currency: 'crops:form.offerCurrencyRequired',
+  invalid_package_price: 'crops:form.offerPackagePriceInvalid',
+  invalid_priced_package_size: 'crops:form.offerPricedPackageSizeInvalid',
+  // Crop seed-rate writes (`farm/crops/serializers/crops.py`, `seed_rates.py`, #2799).
+  seed_rate_unit_required: 'crops:form.seedRateUnitRequired',
+  seed_rate_value_positive: 'crops:form.seedRateValueRequired',
+  seed_rate_unit_unsupported: 'crops:form.seedRateUnitUnsupported',
+  seed_rate_whole_number_required: 'crops:form.seedRateValueWholeNumberRequired',
+  seed_rate_below_unit_minimum: 'crops:form.seedRateValueBelowMinimum',
   // Planting-plan writes (`farm/planning/serializers.py`, #2471).
   perennial_planting_date_required: 'plantingPlans:validation.perennialPlantingDateRequired',
+  planning_type_origin_season_required: 'plantingPlans:validation.planningTypeOriginSeasonRequired',
+  planning_type_change_recorded_harvest: 'plantingPlans:validation.planningTypeChangeRecordedHarvest',
   clearing_date_required: 'plantingPlans:validation.clearingDateRequired',
   clearing_before_planting: 'plantingPlans:perennial.invalidDate',
   clearing_date_out_of_range: 'plantingPlans:validation.clearingDateOutOfRange',
@@ -251,6 +283,7 @@ const structuredValidationKeys: Record<string, string> = {
 };
 /** Codes whose message already names what is wrong, so no field label is prefixed. */
 const standaloneCodes: Record<string, string> = {
+  crop_variety_conflict: 'crops:form.duplicateNameVariety',
   planting_date_outside_season: 'plantingPlans:validation.plantingDateOutsideSeason',
   crop_or_bed_required: 'plantingPlans:validation.cropOrBedRequired',
   individual_planting_date_required: 'plantingPlans:validation.plantingDateRequired',
@@ -298,18 +331,29 @@ function resolveFieldLabel(t: TFunction, field: string): string | undefined {
     ?? (bareFields.has(field) ? translateLabel(t, field) : undefined) ?? fieldLabelFallback(t, field);
 }
 
+const urlFields = new Set(['supplier_product_url', 'source_url', 'homepage_url']);
+
 type ValidationToken = {
   key?: string; code?: string; count?: number; params?: StructuredParams; standalone?: boolean; failure?: ApiCategory;
 };
 
+function structuredValidationToken(value: { code: string }, field: string): ValidationToken {
+  const { code } = value;
+  if (field === 'area_sqm' && (code === 'max_digits' || code === 'max_whole_digits')) return { key: 'hierarchy:validation.areaTooLarge', standalone: true };
+  if (code === 'invalid' && urlFields.has(field)) return { key: 'suppliers:invalidUrl', code };
+  const params = structuredParams(value);
+  if (params?.limit !== undefined && Number.isInteger(params.limit) && params.limit >= 0) {
+    if (code === 'max_length') return { key: 'auth:error.messages.maxLength', count: params.limit, code, params };
+    if (code === 'min_length') return { key: 'auth:error.messages.minLength', count: params.limit, code, params };
+  }
+  if (Object.hasOwn(standaloneCodes, code)) return { key: standaloneCodes[code], code, params, standalone: true };
+  return Object.hasOwn(structuredValidationKeys, code)
+    ? { key: structuredValidationKeys[code], code, params } : { failure: 'unknown_code', code };
+}
+
 function validationToken(value: unknown, field: string, operation: SaveOperation): ValidationToken {
   if (value && typeof value === 'object' && 'code' in value && typeof value.code === 'string') {
-    const code = value.code;
-    if (field === 'area_sqm' && (code === 'max_digits' || code === 'max_whole_digits')) return { key: 'hierarchy:validation.areaTooLarge', standalone: true };
-    const params = structuredParams(value);
-    if (Object.hasOwn(standaloneCodes, code)) return { key: standaloneCodes[code], code, params, standalone: true };
-    return Object.hasOwn(structuredValidationKeys, code)
-      ? { key: structuredValidationKeys[code], code, params } : { failure: 'unknown_code', code };
+    return structuredValidationToken(value as { code: string }, field);
   }
   if (typeof value !== 'string') return { failure: 'invalid_shape' };
   const normalized = value.trim().toLowerCase();
@@ -329,6 +373,19 @@ function validationToken(value: unknown, field: string, operation: SaveOperation
     || (operation === 'crop_save' && field === 'supplier_product_name')) {
     const limit = /^ensure this field has no more than (\d{1,8}) characters\.$/i.exec(value);
     if (limit) return { key: 'auth:error.messages.maxLength', count: Number(limit[1]), code: 'max_length' };
+  }
+  if (operation === 'crop_save' && (field === 'expected_yield' || field === 'thousand_kernel_weight_g')) {
+    const decimalPlaces = /^ensure that there are no more than (\d{1,2}) decimal places\.?$/.exec(normalized);
+    if (decimalPlaces) {
+      return {
+        key: 'common:validation.maxDecimalPlaces',
+        code: 'max_decimal_places',
+        params: { limit: Number(decimalPlaces[1]) },
+      };
+    }
+    if (/^ensure that there are no more than \d{1,2} digits(?: in total| before the decimal point)?\.?$/.test(normalized)) {
+      return { key: 'common:validation.numberTooLarge', code: 'max_whole_digits' };
+    }
   }
   return Object.hasOwn(backendMessageMap, normalized)
     ? { key: backendMessageMap[normalized] } : { failure: 'unknown_message' };
@@ -378,6 +435,15 @@ export function isAreaContainmentError(error: unknown): boolean {
   ));
 }
 
+/** Whether a planting-plan save was rejected because the planned planting date lies outside its season. */
+export function isPlantingDateOutsideSeasonError(error: unknown): boolean {
+  if (!axios.isAxiosError(error) || error.response?.status !== 400) return false;
+  const entries: unknown = error.response.data?.field_errors?.planting_date;
+  return (Array.isArray(entries) ? entries : [entries]).some(entry => (
+    !!entry && typeof entry === 'object' && 'code' in entry && entry.code === 'planting_date_outside_season'
+  ));
+}
+
 export class InvalidSaveResponse extends Error {}
 
 /** Resolve only application-owned translation keys. Payload strings never become UI text. */
@@ -386,6 +452,10 @@ export function extractApiErrorMessage(
   onFields?: (messages: Record<string, string>) => void,
 ): string {
   const fallback = () => translateLabel(t, 'common:errors.generic') ?? fallbackMessage;
+  const unresolvedFallback = () => translateLabel(
+    t,
+    operation === 'api_action' ? 'common:errors.unresolvedAction' : 'common:errors.unresolvedSave',
+  ) ?? fallback();
   if (isExpectedTransportFailure(error)) return fallbackMessage;
   if (!axios.isAxiosError(error)) {
     if (operation !== 'api_action' && (error instanceof InvalidSaveResponse || error instanceof TypeError || error instanceof ReferenceError || error instanceof RangeError)) {
@@ -438,7 +508,7 @@ export function extractApiErrorMessage(
     } else if (status === 400) {
       failed(typeof code === 'string' ? 'unknown_code' : 'unknown_message');
     }
-    return unresolved ? fallback() : fallbackMessage;
+    return unresolved ? unresolvedFallback() : fallbackMessage;
   }
   if (status === 409) return fallbackMessage;
 
@@ -464,7 +534,7 @@ export function extractApiErrorMessage(
     messages.push(label && !token.standalone ? `${label}: ${message}` : message);
     if (field) fieldMessages[field] = [fieldMessages[field], message].filter(Boolean).join(' ');
   });
-  if (unresolved) messages.push(fallback());
+  if (unresolved) messages.push(unresolvedFallback());
   else if (messages.length) onFields?.(fieldMessages);
   return messages.join('\n') || fallback();
 }

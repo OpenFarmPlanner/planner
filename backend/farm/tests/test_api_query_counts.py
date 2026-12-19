@@ -20,6 +20,7 @@ from django.db import connection
 from django.test import override_settings
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
+from rest_framework.test import APIClient
 
 from accounts.models import AccountTrustProfile, PublicProfile, UserProjectSettings
 from crops.models import (
@@ -55,6 +56,7 @@ from farm.models import (
     ProjectMembership,
     PublicCrop,
     PublicCropChangeProposal,
+    PublicCropChangeProposalMessage,
     PublicCropReport,
     PublicCropTradeName,
     Season,
@@ -669,6 +671,82 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
                 expected_rows=ROW_COUNT * 2 + (batch + 1) * 3,
             )
 
+    def assert_compact_list_is_flat(
+        self, url: str, expected_queries: int, expected_rows: int, add_rows,
+    ) -> None:
+        """A compact list costs the same queries after ``add_rows`` makes it longer (#2747)."""
+        self.assert_list_query_count(url, expected_queries, expected_rows)
+        add_rows()
+        self.assert_list_query_count(url, expected_queries, expected_rows + ROW_COUNT)
+
+    def test_compact_crops_list_query_count_is_flat(self) -> None:
+        """Only the crop rows, their species translations, the plant families (two), the
+        Kultur index behind the effective planning type and the session lookups."""
+        def add_rows() -> None:
+            for index, crop in enumerate(self.crops):
+                Crop.objects.create(
+                    project=self.project, name=crop.name, variety=f'Compact sibling {index}',
+                    crop_species=crop.crop_species,
+                )
+
+        self.assert_compact_list_is_flat(
+            '/openfarmplanner/api/crops/?compact=true', 7, ROW_COUNT * 2, add_rows,
+        )
+
+    def test_compact_crops_search_query_count_is_flat(self) -> None:
+        """The ``q`` search adds three queries (its candidates, their species and the species
+        translations) to either list, whatever the number of crops."""
+        def add_rows() -> None:
+            for index in range(ROW_COUNT):
+                Crop.objects.create(
+                    project=self.project, name=f'Query count species {index}',
+                    variety=f'Search sibling {index}', crop_species=self.crops[index].crop_species,
+                )
+
+        url = '/openfarmplanner/api/crops/?q=Regional'
+        full_url = f'{url}&compact=true'
+        self.assert_compact_list_is_flat(full_url, 10, ROW_COUNT, add_rows)
+        with self.assertNumQueries(18):
+            response = self.client.get(url)
+        self.assertEqual(len(response.data['results']), ROW_COUNT * 2)
+
+    def test_compact_planting_plans_list_query_count_is_flat(self) -> None:
+        def add_rows() -> None:
+            for index in range(ROW_COUNT):
+                PlantingPlan.objects.create(
+                    crop=self.crops[index], bed=self.beds[index], planting_date=date(2026, 5, 1),
+                    area_usage_sqm=5, project=self.project, season=self.seasons[index],
+                )
+
+        self.assert_compact_list_is_flat(
+            '/openfarmplanner/api/planting-plans/?compact=true', 8, ROW_COUNT, add_rows,
+        )
+
+    def test_compact_tasks_list_query_count_is_flat(self) -> None:
+        def add_rows() -> None:
+            Task.objects.bulk_create([
+                Task(title=f'Compact task {index}', planting_plan_id=task.planting_plan_id,
+                     project=self.project, season_id=task.season_id, crop_id=task.crop_id)
+                for index, task in enumerate(Task.objects.filter(project=self.project))
+            ])
+
+        self.assert_compact_list_is_flat(
+            '/openfarmplanner/api/tasks/?compact=true', 5, ROW_COUNT, add_rows,
+        )
+
+    def test_compact_public_crops_list_query_count_is_flat(self) -> None:
+        def add_rows() -> None:
+            for index in range(ROW_COUNT):
+                PublicCrop.objects.create(
+                    name=f'Compact public crop {index}', variety='Sorte',
+                    status=PublicCrop.STATUS_PUBLISHED, created_by=self.user,
+                    crop_species=self.public_crops[index].crop_species,
+                )
+
+        self.assert_compact_list_is_flat(
+            '/openfarmplanner/api/public-crops/?compact=true', 10, ROW_COUNT, add_rows,
+        )
+
     def test_crops_list_carries_species_search_names(self):
         """Page search resolves crop synonyms from `crop_species_search_names`;
         the names come from the prefetched species translations, so the list
@@ -994,6 +1072,7 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
         for index in range(ROW_COUNT):
             crop = self.crops[index]
             crop.life_cycle = 'perennial'
+            crop.planning_type = 'perennial'
             crop.standing_time_years = 3 + index
             crop.save()
             PlantingPlan.objects.create(
@@ -1001,10 +1080,41 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
                 clearing_date=date(2030, 4, 1) if index % 2 else None,
                 area_usage_sqm=5, project=self.project, season=self.seasons[index],
             )
-
-        self.assert_list_query_count(
-            '/openfarmplanner/api/planting-plans/', 17, expected_rows=2 * ROW_COUNT,
+        # Plans store their own type (#2395): the fixture's plans of these crops are perennial too.
+        PlantingPlan.objects.filter(crop__in=self.crops[:ROW_COUNT]).update(
+            planning_type='perennial',
         )
+
+        # Perennial plans get a rotation check too (#2395): the bed history is
+        # loaded once per response, as for annual plans.
+        self.assert_list_query_count(
+            '/openfarmplanner/api/planting-plans/', 19, expected_rows=2 * ROW_COUNT,
+        )
+
+    def test_planting_plans_list_reviews_existing_perennials_without_per_row_queries(self):
+        """A perennial established before its season (#2700) reads its season from the
+        list join and its proposed removal date from the shared crop index."""
+        for index in range(ROW_COUNT):
+            crop = self.crops[index]
+            crop.life_cycle = 'perennial'
+            crop.planning_type = 'perennial'
+            crop.standing_time_years = 3 + index
+            crop.cultivation_types = ['pre_cultivation']
+            crop.save()
+            PlantingPlan.objects.create(
+                crop=crop, bed=self.beds[index], cultivation_type='purchased_transplant',
+                actual_transplanting_date=date(2000, 4, 1), clearing_date=date(2003 + index, 4, 1),
+                area_usage_sqm=5, project=self.project, season=self.seasons[index],
+            )
+        PlantingPlan.objects.filter(crop__in=self.crops[:ROW_COUNT]).update(
+            planning_type='perennial',
+        )
+
+        with self.assertNumQueries(19):
+            response = self.client.get('/openfarmplanner/api/planting-plans/')
+        reviews = [row['clearing_date_review'] for row in response.data['results']]
+        self.assertEqual(len(reviews), 2 * ROW_COUNT)
+        self.assertEqual(sum(review is not None for review in reviews), ROW_COUNT)
 
     def test_planting_plans_list_bed_layout_period_has_constant_queries(self):
         """The bed layout period resolves the project's succession rule and crop
@@ -1238,23 +1348,27 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
         plan_url = '/openfarmplanner/api/planting-plans/'
         yield_url = '/openfarmplanner/api/yield-calendar/'
         Crop.objects.filter(project=self.project).update(
-            life_cycle='perennial', annual_harvest_window='09-01/10-15',
+            life_cycle='perennial', planning_type='perennial',
+            annual_harvest_window='09-01/10-15',
             expected_yield=2, harvest_method='per_sqm',
         )
         counts = []
         for index in range(ROW_COUNT):
             PlantingPlan.objects.create(
+                planning_type='perennial',
                 crop=self.crops[index], bed=self.beds[index], planting_date=date(2026, 12, 31),
                 clearing_date=date(2027, 12, 31), area_usage_sqm=5,
                 project=self.project, season=self.seasons[index],
             )
             PlantingPlan.objects.create(
+                planning_type='perennial',
                 crop=self.crops[index], bed=self.beds[index], planting_date=date(2028, 1, 15),
                 actual_transplanting_date=date(2027, 8, 1), cultivation_type='purchased_transplant',
                 clearing_date=date(2029, 12, 31), area_usage_sqm=5,
                 project=self.project, season=later,
             )
             PlantingPlan.objects.create(
+                planning_type='perennial',
                 crop=self.crops[index], bed=self.beds[index], planting_date=date(2026, 6, 1),
                 clearing_date=date(2026, 12, 31), area_usage_sqm=5,
                 harvest_occurrence_actuals={'occurrences': {
@@ -1307,10 +1421,12 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
             project=self.project, start_date=date(2027, 1, 1), end_date=date(2027, 12, 31),
         )
         Crop.objects.filter(project=self.project).update(
-            life_cycle='perennial', annual_harvest_window='02-01/03-01',
+            life_cycle='perennial', planning_type='perennial',
+            annual_harvest_window='02-01/03-01',
         )
         for index in range(ROW_COUNT):
             plan = PlantingPlan.objects.create(
+                planning_type='perennial',
                 crop=self.crops[index], bed=self.beds[index], planting_date=date(2026, 12, 31),
                 clearing_date=date(2029, 12, 31), area_usage_sqm=5,
                 project=self.project, season=self.seasons[index],
@@ -1573,6 +1689,59 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
         for row in rows:
             self.assertTrue(row['crop_species_scientific_name'].startswith('Queryus species'))
 
+    def _token_list_query_count(self, url: str) -> int:
+        _token, raw = ProjectApiToken.create_token(
+            user=self.user, project=self.project,
+            name='Query count token', scope=ProjectApiToken.SCOPE_READ,
+        )
+        client = APIClient()
+        client.credentials(HTTP_AUTHORIZATION=f'Bearer {raw}')
+        with CaptureQueriesContext(connection) as queries:
+            response = client.get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.data['results']), len(self.seasons))
+        return len(queries)
+
+    def test_seasons_list_query_count_is_constant_for_tokens(self):
+        """Token reads of `/seasons/` (#2693) cost the same however many seasons exist."""
+        before = self._token_list_query_count('/openfarmplanner/api/seasons/')
+        for index in range(ROW_COUNT):
+            self.seasons.append(Season.objects.create(
+                project=self.project,
+                start_date=date(2040 + index, 1, 1), end_date=date(2040 + index, 12, 31),
+            ))
+
+        self.assertEqual(self._token_list_query_count('/openfarmplanner/api/seasons/'), before)
+
+    def test_public_crops_list_query_count_is_constant_for_tokens(self):
+        """Token reads of the library (#2693) keep the session list's per-page cost."""
+        url = '/openfarmplanner/api/public-crops/'
+        _token, raw = ProjectApiToken.create_token(
+            user=self.user, project=self.project,
+            name='Library token', scope=ProjectApiToken.SCOPE_READ,
+        )
+        client = APIClient()
+        client.credentials(HTTP_AUTHORIZATION=f'Bearer {raw}')
+
+        client.get(url)  # the first request of a token also records its last use
+
+        def count() -> tuple[int, int]:
+            with CaptureQueriesContext(connection) as queries:
+                response = client.get(url)
+            self.assertEqual(response.status_code, 200)
+            return len(queries), len(response.data['results'])
+
+        before, rows = count()
+        for index in range(ROW_COUNT):
+            PublicCrop.objects.create(
+                name=f'Extra public crop {index}', variety='Sorte',
+                status=PublicCrop.STATUS_PUBLISHED, created_by=self.user,
+            )
+        after, more_rows = count()
+
+        self.assertEqual(more_rows, rows + ROW_COUNT)
+        self.assertEqual(after, before)
+
     def test_projects_list_query_count(self):
         self.assert_list_query_count('/openfarmplanner/api/projects/', 4, expected_rows=1)
 
@@ -1656,22 +1825,27 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
             '/openfarmplanner/api/public-library/moderator-requests/', 4,
         )
 
-    def test_pending_change_proposals_list_query_count(self):
-        """Each pending proposal resolves its public crop plus the proposing
-        and reviewing users and their public profiles; all are
-        `select_related`, so the count must not grow with ROW_COUNT.
-
-        Two queries above the other list endpoints here: this one gates on
-        `is_public_library_moderator`, which reads the user's permissions.
-        That pair is per-request, not per-row. The entry version and base
-        status a moderator reviews (#2414) read only the selected row.
-        """
+    def _create_queued_proposals(self, *, status: str = 'pending') -> list:
+        """ROW_COUNT proposals, each on its own species with translations and
+        with a moderator question answered by its contributor (#2753)."""
         grant_public_library_moderator_access(self.user)
+        proposals = []
         for index in range(ROW_COUNT):
+            # One species with translations per row: the localized names (#2757)
+            # must come from one prefetch, not a query per row.
+            species = CropSpecies.objects.create(
+                name=f'Queued species {index}', status=CropSpecies.STATUS_PUBLISHED,
+            )
+            for code in ('de', 'nl', 'en'):
+                CropSpeciesTranslation.objects.create(
+                    species=species, language_code=code, common_name=f'{code} {index}',
+                )
             entry = PublicCrop.objects.create(
                 name=f'Queued crop {index}',
                 variety=f'Sorte {index}',
                 status='published',
+                crop_species=species,
+                original_language_code='nl',
                 created_by=self.user,
                 version=1,
             )
@@ -1680,16 +1854,51 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
                 email=f'queue-proposer-{index}@example.com',
                 password='pw',
             )
-            PublicCropChangeProposal.objects.create(
+            proposal = PublicCropChangeProposal.objects.create(
                 public_crop=entry,
                 proposed_by=proposer,
                 summary=f'Proposal {index}',
                 proposed_data={'notes': f'note {index}'},
+                status=status,
                 **edit_proposal_base(entry, ['notes']),
             )
+            # The thread state per row (#2753) must come from annotations.
+            for role, author in (
+                (PublicCropChangeProposalMessage.ROLE_MODERATOR, self.user),
+                (PublicCropChangeProposalMessage.ROLE_CONTRIBUTOR, proposer),
+            ):
+                PublicCropChangeProposalMessage.objects.create(
+                    proposal=proposal, author=author, author_role=role, body=f'{role} {index}',
+                )
+            proposals.append(proposal)
+        return proposals
 
+    def test_pending_change_proposals_list_query_count(self):
+        """Each pending proposal resolves its public crop plus the proposing
+        and reviewing users and their public profiles; all are
+        `select_related`, so the count must not grow with ROW_COUNT.
+
+        Two queries above the other list endpoints here: this one gates on
+        `is_public_library_moderator`, which reads the user's permissions.
+        That pair is per-request, not per-row. The entry version and base
+        status a moderator reviews (#2414) read only the selected row. The
+        localized names (#2757) add the moderator's language setting
+        (per-request) and one species-translations prefetch. The message
+        thread state (#2753) is annotated on the list query itself.
+        """
+        self._create_queued_proposals()
         self.assert_list_query_count(
-            '/openfarmplanner/api/public-crops/pending-change-proposals/', 6,
+            '/openfarmplanner/api/public-crops/pending-change-proposals/', 8,
+        )
+
+    def test_new_replies_queue_list_query_count(self):
+        """The "New replies" view (#2753) lists contributions of any status
+        whose latest message is an unhandled reply. One query above the
+        pending list: the per-request count of decided contributions the
+        moderation badge adds to the pending count."""
+        self._create_queued_proposals(status=PublicCropChangeProposal.STATUS_REJECTED)
+        self.assert_list_query_count(
+            '/openfarmplanner/api/public-crops/pending-change-proposals/?status=new_replies', 9,
         )
 
     def test_public_crop_moderation_queue_list_query_count(self):
@@ -1725,6 +1934,49 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
         self.assert_list_query_count(
             '/openfarmplanner/api/public-crops/moderation-queue/', 7,
         )
+
+    def test_bulk_approval_preview_loads_species_translations_once(self):
+        """Type-name matches (#2714) read the species translations of all
+        proposals from one prefetch, however many proposals match."""
+        from farm.services.public_crop_proposal_bulk import preview_bulk_approval
+
+        species = CropSpecies.objects.create(
+            name='TypeName species', status=CropSpecies.STATUS_PUBLISHED,
+        )
+        CropSpeciesTranslation.objects.create(
+            species=species, language_code='en', common_name='Typename', synonyms=['Alias'],
+        )
+
+        def proposal_ids(count: int) -> list[int]:
+            ids = []
+            for index in range(count):
+                draft = PublicCrop.objects.create(
+                    name=species.name, variety='Alias', status=PublicCrop.STATUS_DRAFT,
+                    crop_species=species, created_by=self.user, version=1,
+                )
+                ids.append(PublicCropChangeProposal.objects.create(
+                    public_crop=draft, proposed_by=self.user,
+                    kind=PublicCropChangeProposal.KIND_NEW_PUBLISH,
+                    summary=f'TypeName proposal {index}', proposed_data={},
+                ).pk)
+            return ids
+
+        def translation_queries(ids: list[int]) -> int:
+            with CaptureQueriesContext(connection) as queries:
+                previews = preview_bulk_approval(ids)
+            self.assertTrue(all(
+                item.review and item.review.type_name_match['source'] == 'synonym'
+                and item.review.type_name_species['translations'] == {'en': 'Typename'}
+                for item in previews
+            ))
+            return sum(
+                'crops_cropspeciestranslation' in query['sql'] for query in queries.captured_queries
+            )
+
+        two = translation_queries(proposal_ids(2))
+        four = translation_queries(proposal_ids(4))
+        self.assertEqual(two, four)
+        self.assertEqual(four, 1)
 
     @override_settings(CROP_LIBRARY_CONTRIBUTOR_TRUST_ENABLED=True)
     def test_live_contribution_feed_list_query_count(self):

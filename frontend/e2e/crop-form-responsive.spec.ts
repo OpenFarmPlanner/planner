@@ -119,17 +119,21 @@ test('edits and reloads the perennial harvest window by keyboard on a phone', as
   await expect(dialog.getByLabel('Wachstumsdauer (Tage)', { exact: true })).toHaveCount(0);
   await expect(dialog.getByLabel('Erntedauer (Tage)', { exact: true })).toHaveCount(0);
   const lifeCycle = dialog.getByRole('combobox', { name: 'Lebensdauer', exact: true });
+  await expect(dialog.getByRole('combobox', { name: 'Planungsart', exact: true })).toHaveCount(0);
+  const singleTab = dialog.getByRole('tab', { name: 'Satzkultur', exact: true });
+  const perennialTab = dialog.getByRole('tab', { name: 'Dauerkultur Standard', exact: true });
   const standingTime = dialog.getByRole('spinbutton', { name: 'Standzeit (Jahre)', exact: true });
-  await lifeCycle.click();
-  await page.getByRole('option', { name: 'Einjährig', exact: true }).click();
+  await expect(perennialTab).toHaveAttribute('aria-selected', 'true');
+  await perennialTab.focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect(singleTab).toHaveAttribute('aria-selected', 'true');
   await expect(standingTime).toHaveCount(0);
   await expect(start).toHaveCount(0);
   await expect(dialog.getByLabel('Wachstumsdauer (Tage)', { exact: true })).toHaveValue('760');
-  await lifeCycle.click();
-  await page.getByRole('option', { name: 'Mehrjährig', exact: true }).click();
-  await lifeCycle.focus();
-  await page.keyboard.press('Tab');
-  await expect(standingTime).toBeFocused();
+  // Switching tabs never changes the default.
+  await expect(perennialTab).toBeVisible();
+  await page.keyboard.press('ArrowRight');
+  await expect(perennialTab).toHaveAttribute('aria-selected', 'true');
   await expect(standingTime).toHaveValue('20');
   await expect(standingTime).toHaveAccessibleDescription('');
   for (const label of [de.annualHarvest.start, de.annualHarvest.end, de.annualHarvest.delay]) {
@@ -140,6 +144,7 @@ test('edits and reloads the perennial harvest window by keyboard on a phone', as
   const standingHelp = dialog.getByRole('button', {
     name: de.form.fieldInfoAriaLabel.replace('{{field}}', de.siteHealth.fields.standing_time_years), exact: true,
   });
+  await standingTime.focus();
   await page.keyboard.press('Tab');
   await expect(standingHelp).toBeFocused();
   await page.keyboard.press('Enter');
@@ -300,17 +305,17 @@ test.describe('crop edit dialog compact layout', () => {
     // Compact fields: the small MUI field height.
     expect(nameBox.height).toBeLessThan(48);
 
-    // The three durations share one row beneath cultivation type.
+    // Cultivation type and propagation duration share one row above the tabs;
+    // growth and harvest durations share one row inside the Satzkultur tab below.
     const cultivationBox = await fieldBox(dialog.getByRole('combobox', { name: 'Anbauart' }));
-    const durationBoxes = [
-      await fieldBox(dialog.getByLabel('Anzuchtdauer (Tage)', { exact: true })),
-      await fieldBox(dialog.getByLabel('Wachstumsdauer (Tage)', { exact: true })),
-      await fieldBox(dialog.getByLabel('Erntedauer (Tage)', { exact: true })),
-    ];
-    await expectOneRow(durationBoxes);
-    expect(durationBoxes[0].y).toBeGreaterThan(cultivationBox.y + cultivationBox.height);
-    expect(durationBoxes[0].x).toBeLessThan(durationBoxes[1].x);
-    expect(durationBoxes[1].x).toBeLessThan(durationBoxes[2].x);
+    const propagationBox = await fieldBox(dialog.getByLabel('Anzuchtdauer (Tage)', { exact: true }));
+    const growthBox = await fieldBox(dialog.getByLabel('Wachstumsdauer (Tage)', { exact: true }));
+    const harvestBox = await fieldBox(dialog.getByLabel('Erntedauer (Tage)', { exact: true }));
+    await expectOneRow([cultivationBox, propagationBox]);
+    expect(cultivationBox.x).toBeLessThan(propagationBox.x);
+    await expectOneRow([growthBox, harvestBox]);
+    expect(growthBox.y).toBeGreaterThan(propagationBox.y + propagationBox.height);
+    expect(growthBox.x).toBeLessThan(harvestBox.x);
     await expectOneRow([
       // The yield unit select has no labelled combobox: find it by its label.
       await inputBox(dialog.locator('.MuiFormControl-root')
@@ -515,10 +520,11 @@ test.describe('crop form timing windows section', () => {
     await page.screenshot({ path: test.info().outputPath('timing-windows-375.png'), fullPage: false });
   });
 
-  test('stacks all four categories and keeps collapsed ranges aligned on desktop and tablet', async ({ page }) => {
+  test('stacks seasonal categories and places harvest windows inside the Satzkultur tab on desktop and tablet', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     const dialog = await openEditCropDialog(page);
-    const categories = ['Anzuchtfenster', 'Direktsaatfenster', 'Pflanzfenster', 'Erntefenster']
+    await expect(dialog.getByRole('tabpanel').getByRole('group', { name: 'Erntefenster', exact: true })).toBeVisible();
+    const categories = ['Anzuchtfenster', 'Direktsaatfenster', 'Pflanzfenster']
       .map(name => dialog.getByRole('group', { name, exact: true }));
     const assertStacked = async () => {
       const boxes = await Promise.all(categories.map(inputBox));

@@ -8,6 +8,7 @@ import json
 import os
 import re
 import subprocess
+import sys
 import tomllib
 from pathlib import Path
 from typing import Any
@@ -17,6 +18,7 @@ BRANCH = 'automation/release'
 FILES = {'backend/config/version.py', 'backend/pyproject.toml'}
 ALLOWED_FILES = FILES | {'CHANGELOG.md'}
 VERSION = r'(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)'
+RELEASE_NOTES_SCRIPT = Path(__file__).resolve().parent.parent / 'release_notes.py'
 MARKER = re.compile(r'^<!-- ofp-release-plan:v1 (\{.*\}) -->$', re.MULTILINE)
 
 
@@ -198,6 +200,34 @@ def publish(candidate: dict[str, Any]) -> None:
     print(f'Published {tag} at checked merge commit {sha}.')
 
 
+def release_note_gate(revision: str) -> None:
+    """Fail unless the unshipped release notes are editorially complete (docs/user-release-notes.md)."""
+    result = subprocess.run([sys.executable, str(RELEASE_NOTES_SCRIPT), 'release-gate', '--revision', revision],
+                            text=True, capture_output=True, timeout=120)
+    print(result.stdout, end='')
+    if result.returncode:
+        print(result.stderr, end='', file=sys.stderr)
+        raise ValueError('Release-note gate failed: the editorial release-note pass is missing or incomplete. '
+                         'See the errors above and the release-deploy skill.')
+
+
+def enforce_release_note_gate(source: str, existing: dict[str, Any] | None) -> None:
+    """Gate a requested release, and a version PR that already has auto-merge enabled.
+
+    A pushed-only run (no merge request, no auto-merge) is not gated. If the gate fails while
+    auto-merge is armed, disable it so a regenerated head cannot merge without the editorial pass.
+    """
+    armed = bool(existing and existing.get('auto_merge'))
+    if os.environ.get('OFP_RELEASE_MERGE') != 'true' and not armed:
+        return
+    try:
+        release_note_gate(source)
+    except ValueError:
+        if armed:
+            run('gh', 'pr', 'merge', str(existing['number']), '--repo', REPO, '--disable-auto')
+        raise
+
+
 def prepare() -> None:
     identity = json.loads(run('gh', 'api', 'user'))
     if identity.get('id') != 159707412 or identity.get('login') != 'stipsitzm':
@@ -229,6 +259,7 @@ def prepare() -> None:
         return
     if tuple(map(int, printed.split('.'))) <= tuple(map(int, current.split('.'))):
         raise ValueError('The calculated version must advance the current version.')
+    enforce_release_note_gate(source, existing)
     if not existing:
         closed = release_pulls('closed')
         if closed and not closed[0].get('merged_at'):

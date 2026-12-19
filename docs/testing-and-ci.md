@@ -14,9 +14,14 @@ gates to run locally, see the "Testing Rules" section of
 | --- | --- | --- | --- |
 | `frontend-tests (1-3)` | `vitest run --shard=N/3` | 1m43s-2m36s | 1m58s-2m47s |
 | `backend-tests` | `pytest` on production Python 3.13.18 (xdist, with coverage) | 3m14s | 3m58s |
-| `backend-compatibility-tests` | Same suite on the supported floor (3.12) and upgrade candidate (3.14) | — | — |
-| `backend-postgres-tests` | `pytest -m postgres` on production Python against PostgreSQL 15 and 16 | — | — |
+| `backend-compatibility-tests` | Same suite on the supported floor (3.12) and upgrade candidate (3.14). **Only** on a PR that changes backend dependencies or the CI version setup, on protected hotfix PRs and nightly | — | 8m30s (3.12), 11m15s (3.14) |
+| `backend-postgres-tests` | `pytest -m "postgres and not data_migration"` (the row-lock regressions) on production Python against PostgreSQL 15 on every application PR; PostgreSQL 16 too where the version matrix runs | — | 4m03s (15), 5m16s (16) |
+| `backend-postgres-migration-tests` | `pytest -m data_migration` (every `test_migrations_*.py`) against PostgreSQL 15 (and 16 where the version matrix runs). **Only** on a PR that changes a migration, a migration test or what they depend on, and on protected hotfix PRs | — | — |
+| `postgres-migration-tests` | Always-running gate that reports the migration tests under one stable check name on every PR; see [below](#backend-checks-that-run-only-when-relevant-2768) | — | seconds |
 | `quality` | ruff, radon, ESLint, madge | 38s | 1m18s |
+
+The whole-job times of the compatibility and PostgreSQL rows are from
+the `main` push run 50288334152 (18 Dec 2026), before the lean set of #2768.
 
 Frontend and `quality` from run 36112871261 (25 Sep 2026). `backend-tests`
 from PR #703's first CI run (29 Sep 2026), which introduced the changes
@@ -61,12 +66,72 @@ Required checks must still report, so they are skipped with `if:`, never with
 trigger-level `paths:`. A skipped job counts as passing, but a skipped matrix job
 would not report its expanded names (`frontend-tests (1)`, `e2e (shard 1/3)`),
 so those matrix jobs still start and skip only their steps. `backend-tests`,
-`backend-postgres-tests`, cross-browser, ZAP and both dependency audits are
-skipped as whole jobs. `security-review-completion`, `quality` (which also
+`backend-compatibility-tests`, the two PostgreSQL jobs, cross-browser, ZAP and
+both dependency audits are skipped as whole jobs; none of the matrix jobs among
+them is a required check, and the one backend check that is meant to become
+required has a gate job (next section). `security-review-completion`, `quality` (which also
 checks that the two version declarations agree and validates and rebuilds the
 [user release notes](user-release-notes.md#ci)), CodeQL and dependency review
 always run. `tests/test_classify_changes.cjs` covers the classifier and runs in
 `quality`.
+
+### Backend checks that run only when relevant (#2768)
+
+Three of the backend jobs were running on every head of every PR although they
+rarely find anything the others do not (owner decision 2026-12-18). A PR now runs
+the production combination only, and the rest where it can matter:
+
+| Check | Every application PR | Only when |
+| --- | --- | --- |
+| `backend-tests` (Python 3.13) and `backend-postgres-tests` (PostgreSQL 15, row-lock tests) | yes | - |
+| `postgres-migration-tests` (all `test_migrations_*.py` on PostgreSQL 15) | reports on every PR, runs the tests when relevant | the PR changes a migration (`backend/*/migrations/`), a migration test (`test_migrations_*.py`), `backend/farm/tests/migration_base.py`, `backend/conftest.py`, `backend/pytest.ini`, `backend/config/settings*.py`, `backend/config/sqlite_options.py`, backend dependencies (`backend/pyproject.toml`, `backend/pdm.lock`), a project module that a migration or migration test imports (read from the base, for example `farm/utils`, `crops/plant_families.py`), or the CI definition of the job (`ci.yml`, `backend-matrix.yml`, `classify-changes.yml`, `scripts/ci/classify_changes.cjs`) |
+| `backend-compatibility-tests` (Python 3.12, 3.14) and PostgreSQL 16 in both PostgreSQL jobs | no | the PR changes backend dependencies or the version setup in CI (`backend/pyproject.toml`, `backend/pdm.lock`, `ci.yml`, `backend-matrix.yml`, `classify-changes.yml`, `scripts/ci/classify_changes.cjs`) |
+
+`scripts/ci/classify_changes.cjs` decides this together with the metadata rule
+and outputs `migration_tests` and `backend_matrix` next to `metadata_only`. The
+rule comes from the PR's **base** (the classifier and the imported-module scan
+read the base commit), so a PR cannot switch off its own tests. It fails closed:
+a failed or missing classification, a base without the classifier outputs, an
+unreadable diff or an unexpected error means every backend job runs. A pull
+request whose base branch is `hotfix/*` always runs all of them, because
+`scripts/ci/hotfix_release.py` requires each to have succeeded. A push to `main`
+gets the lean set (the same as an ordinary PR without relevance): the merged
+commit was tested on its PR head, and the nightly run plus the exact release
+commit cover the rest. A defect only the full set finds is noticed by the next
+nightly run, before production.
+
+**One stable check for the migration tests.** GitHub counts a skipped job as
+passed, and a skipped matrix job does not even report its expanded names, so
+`backend-postgres-migration-tests (15)` cannot be made a required check: it
+would either pass by being skipped or hang a PR that never starts it. The job
+`postgres-migration-tests` in `ci.yml` always runs, after the classification and
+the migration job. It fails when the classification did not succeed, when the
+tests were relevant (or the output is unknown or empty) and the job did not
+succeed (a skipped, failed or cancelled job all fail), and when they were
+irrelevant but ran anyway. It passes only for a verified skip or a verified
+pass, on every PR including release, docs-only and metadata-only ones.
+`tests/test_backend_ci_gates.py` runs the gate script against these cases.
+
+**Owner step (not part of the PR).** After the merge, once the check has reported
+as `postgres-migration-tests` on a few ordinary PRs and on a release PR, add
+`postgres-migration-tests` (GitHub Actions app) to the required status checks of
+`main`. Do not add the matrix job names. Until then a broken migration still fails
+the PR check but does not block the merge button.
+
+**Nightly and release evidence.** `.github/workflows/backend-matrix.yml` ("Full
+backend matrix") runs Python 3.12 and 3.14 (full suite), and PostgreSQL 15 and 16
+with `-m postgres` (the row-lock tests and every data-migration test) on `main`
+every night (03:31 UTC; GitHub may start it late, so a late run is a diagnosis)
+and on manual dispatch. Its final job **Full backend matrix result** fails if any
+of them failed, so a failure in any version fails the run. The exact release commit
+needs a successful manual dispatch of this workflow (see
+[releases](releases.md#full-browser-regression-evidence)); a scheduled run is
+never release evidence. It is a separate workflow because
+`release-e2e.yml` is pinned by digest in ops and a dispatch for a risky PR must
+start only the browser suite, and because a `schedule` in `ci.yml` would also run
+the frontend suites, the quality gate and the review checks every night. A failed
+nightly run is handled like a failed scheduled E2E run: fix or revert before new
+merges, and no release from that state.
 
 **Superseded runs and non-required workflows (#1210).** `ci.yml` has a
 per-PR `concurrency` group: a new push, reopen, ready-for-review or base change
@@ -396,19 +461,37 @@ nullable foreign key is an outer join, and PostgreSQL refuses `FOR UPDATE`
 on its nullable side (#951; lock only the own row with
 `select_for_update(of=('self',))`). Tests for such behavior carry the
 `postgres` marker and also run in the separate `backend-postgres-tests`
-job against PostgreSQL 15 (production major) and 16; in `backend-tests` they only check the
+job against PostgreSQL 15 (production major) on every application PR, and 16 where the
+[version matrix](#backend-checks-that-run-only-when-relevant-2768) runs; in
+`backend-tests` they only check the
 functional result. `settings_test` switches to PostgreSQL when
 `TEST_DB_ENGINE=postgres` is set and reads the connection from the same
 `DB_*` variables as `settings.py`. Locally:
 
 ```bash
 cd backend
-TEST_DB_ENGINE=postgres pdm run test -m postgres -n0 --no-cov --create-db
+TEST_DB_ENGINE=postgres pdm run test -m postgres -n auto --no-cov --create-db
 ```
 
-The job runs only the marked tests, not the whole suite on PostgreSQL:
-that is a separate decision (it would double the backend CI time and
-surface unrelated backend differences).
+The jobs run them with xdist (`-n auto`, one test database per worker); the
+migration tests take about 2.5 minutes on four cores (about 6.5 serial).
+
+Every data-migration test also runs on PostgreSQL: `backend/conftest.py`
+adds the `postgres` and `data_migration` markers to each test in a
+`test_migrations_*.py` file, in any app, so a new migration test is covered
+without a per-file marker. A PR that touches migrations (see the relevance
+rule above) runs them in `backend-postgres-migration-tests`, selected with
+`-m data_migration`, and a migration that fails only on PostgreSQL fails
+`postgres-migration-tests` before merge (`farm.0201`, "pending trigger events",
+#2726, passed SQLite and broke the production deploy). `backend-postgres-tests`
+selects `postgres and not data_migration`, so the row-lock tests are never run
+twice. Nightly and for the release commit `backend-matrix.yml` runs plain
+`-m postgres`, i.e. both. The job log lists each test. Locally, run only the
+migration tests with `-m data_migration` (or `-k test_migrations`).
+
+The jobs run only the marked tests (the lock regressions and the migration
+tests), not the whole suite on PostgreSQL: that is a separate decision (it
+would double the backend CI time and surface unrelated backend differences).
 
 ### History-completeness guard
 
@@ -450,6 +533,35 @@ version and its automatic backup is restored and compared, as are import undo
 and legacy batch revert followed by their backups. Refusals are checked for
 atomicity, and per-crop restore is compared with full project restore. Expected
 failures name their issue (#1194, #1195, #1196) and fail once fixed.
+
+### Data step followed by schema change in one migration
+
+A migration must not run a data step (`RunPython`, or `RunSQL` that writes
+rows) and then add an index, constraint or other DDL on a table the step may
+have written. PostgreSQL defers foreign-key checks to the end of the
+transaction, so after the data step they are still pending and the next
+`CREATE INDEX` or `ALTER TABLE` fails with "cannot CREATE INDEX ... because it
+has pending trigger events". SQLite does not defer, and an empty test database
+has no rows to update, so neither `backend-tests` nor a migration test on a
+fixture-free database shows it; it broke the v1.362.0 deploy (`farm.0201`,
+#2726). Split the DDL into its own migration, or put a PostgreSQL-only
+`SET CONSTRAINTS ALL IMMEDIATE` step between the two (the pattern of `0201`).
+
+`scripts/ci/check_migration_data_then_ddl.py` enforces this. It walks the
+`operations` list of a migration with `ast` and reports each file with the
+data operation and the schema operation that follows it (`AddField`,
+`RemoveField`, `AlterField`, `AddIndex`, `AddConstraint`,
+`AlterUniqueTogether`, `CreateModel`, ...). A `SET CONSTRAINTS ALL IMMEDIATE`
+step (a `RunSQL`, or a `RunPython` function containing the statement) between
+them, or the comment `# migration-check: data-then-ddl reviewed (#<issue>)`,
+clears the finding. A `RunPython`/`RunSQL` with `noop` is not a data step.
+
+- The `quality` job runs it on pull requests with `--base HEAD^1`, so only
+  migrations the PR adds or changes are checked; historical migrations that
+  predate the rule are never rechecked. Locally:
+  `python3 scripts/ci/check_migration_data_then_ddl.py --base origin/main`,
+  or pass file paths, or `--all` to list the historical hits.
+- Tests: `tests/test_check_migration_data_then_ddl.py`.
 
 ### Retiring migration tests
 
@@ -654,14 +766,103 @@ node ../scripts/ci/verify_pr_smoke.cjs 1
 
 ## Full release and nightly browser regressions
 
-`.github/workflows/release-e2e.yml` runs nightly at 02:17 UTC on main and on
-manual dispatch at a selected ref. Each shard checks out the immutable event SHA,
+The full production-build Chromium suite is not a condition for every merge
+(owner decision 2026-12-18, #2768). Application PRs keep the required
+[PR smoke journeys](#required-pr-smoke-journeys) and the affected existing specs;
+the full suite runs on `main` on a schedule, before the merge of the risky PRs
+listed [below](#risky-prs-that-still-need-a-full-release-e2e-before-merge), and
+on the exact release commit before every production deploy.
+
+`.github/workflows/release-e2e.yml` runs on `main` three times a day (02:17,
+09:47 and 16:47 UTC; GitHub may start a scheduled run late, so a late run is a
+diagnosis, not release evidence) and on manual dispatch at a selected ref. A
+cheap first job, **Decide whether this run is needed**
+(`scripts/ci/release_e2e_gate.py`, read-only `actions: read`), skips a
+scheduled run when the commit already has a successful full run: it looks up
+the runs of this workflow for the exact head SHA of `main` and accepts only a
+completed, successful run of this repository whose **Full release E2E result**
+job passed its checkout-receipt step. A scheduled run that skipped its shards
+has that step skipped and therefore never counts. A manual dispatch always runs.
+The job fails closed: outside `main`, with an unvalidated SHA, or when the API
+cannot be read or parsed, the suite runs. The shard and aggregate job names are
+unchanged. The gate job is part of the reviewed workflow contract in ops
+(`deploy/lib/release_tests_contract.json`), which keeps requiring the
+manually dispatched, passing full run on the exact release commit; scheduled runs
+are never production evidence.
+
+Do not add other jobs (for example the nightly backend jobs of #2768) to this
+workflow. The ops gate rejects any job it does not know, and a dispatch on a PR
+branch must start only the browser suite. The nightly backend jobs live in
+`.github/workflows/backend-matrix.yml`
+([above](#backend-checks-that-run-only-when-relevant-2768)).
+
+A failed scheduled run on `main` is handled before anything else: fix or revert
+before new merges, and no release is made from that state. A later green run on
+the same or a newer commit lifts the block. Re-run a suspected flake only with a
+reason you can name (see the CI re-run rule in `CLAUDE.md`); do not re-run until
+it passes.
+
+Each shard checks out the immutable event SHA,
 verifies HEAD, builds the frontend and starts isolated local servers through
 the standard production-build Playwright configuration. The duration-balanced
 partitions cover both Chromium projects. Full verification checks discovery
 against the spec inventory and compares the completed tests with the discovered
 IDs and projects. Each test must pass once. Missing tests, skips, focused tests
 and empty partitions fail the run.
+
+### Risky PRs that still need a full release E2E before merge
+
+This is the only list. The coordinator does not guess: a PR that changes one of
+these paths is not merged until **Full release E2E result** passed for its exact
+current head (dispatch `release-e2e.yml` on the PR branch; the run starts only the
+browser suite). Any change that lands on the PR afterwards needs a fresh run.
+
+| Area | Paths (any change) |
+| --- | --- |
+| Graphic (fields and beds canvas, individual plants) | `frontend/src/pages/Graphical*.tsx`, `frontend/src/pages/graphical*.ts`, `frontend/src/pages/useGraphic*.ts`, `frontend/src/pages/useCommittedGraphicUndo.ts`, `frontend/src/pages/trackGraphicalMouseBox.ts`, `frontend/src/pages/individualPlant*.ts`, `frontend/src/pages/useIndividualPlants.ts`, `frontend/src/pages/Individual*.tsx`, `frontend/src/utils/graphic*.ts`, `frontend/src/pages/FieldsBedsPage.tsx` |
+| Planting-plan table | `frontend/src/pages/PlantingPlans*.tsx`, `frontend/src/pages/usePlantingPlan*.ts`, `frontend/src/pages/plantingPlan*.ts`, `frontend/src/planting-plans/**`, `frontend/src/components/planting-plans/**`, `frontend/src/components/data-grid/**` (the grid the table is built on) |
+| Shared E2E or build infrastructure | `frontend/e2e/utils.ts`, `frontend/e2e/planning-navigation.ts`, `frontend/e2e/graphic-planting-helpers.ts`, `frontend/playwright*.ts`, `frontend/vite.config.ts`, `frontend/tsconfig*.json`, `frontend/build/**`, `frontend/index.html`, `scripts/ci/run_e2e_shard.cjs`, `scripts/ci/playwright_timings.cjs`, `scripts/ci/install-playwright-chrome.sh`, `scripts/ci/e2e_timings.json`, `scripts/ci/pr-smoke/**`, `.github/workflows/e2e.yml`, `.github/workflows/release-e2e.yml`, `backend/farm/e2e_urls.py`, `backend/farm/e2e_views.py`, `backend/accounts/e2e_whats_new.py` |
+| Frontend dependency updates | `frontend/package.json`, `frontend/package-lock.json` (including Dependabot PRs and `npm`/Actions bumps that change the browser toolchain) |
+
+A PR that touches none of these keeps the normal gate set: required checks, the
+PR smoke journeys and reviews. The same applies to maintenance PRs (flake and
+build repairs) unless they change a path above; a repair that changes a spec
+still runs that spec, with the flake's reproduction evidence, and the next
+scheduled run on `main` is its full verification. When unsure whether a change
+belongs in a row, treat it as risky and dispatch the full run; the cost of an
+extra run is lower than a defect that only the full suite finds.
+
+Standing rules for every other PR:
+
+- A PR that changes UI behaviour updates and runs the affected existing specs
+  (`npm run test:e2e -- <specs>`), even when they are not part of the smoke
+  journeys, and records them in its description.
+- Accepted trade-off: a defect that only the full suite finds can reach `main`
+  and is noticed hours later by the next scheduled run, but before production,
+  because the release commit needs its own passing full run.
+
+Estimated saving (from the #2768 measurement, not yet re-measured): the full
+suite was about 40 % of the roughly 475 runner minutes an application PR used,
+1.6 runs per PR at 33 to 44 minutes of waiting each, so roughly 120 runner
+minutes per run and 190 per PR. Now an ordinary PR spends none of it, and the
+scheduled runs cost at most three runs (about 360 runner minutes) per day
+however many PRs merge. Compare real runs after the first week and replace
+this estimate with the measured numbers.
+
+Estimated saving of the backend part (#2768, parts 1 and 2; whole-job times of
+the `main` push run 50288334152): before, every head and every push to `main`
+ran `backend-compatibility-tests` (8m30s + 11m15s), `backend-postgres-tests (15)`
+and `(16)` (4m03s + 5m16s), about 29 runner minutes. Now an ordinary head runs only
+the PostgreSQL 15 row-lock job (about 2 minutes, the time of that job before the
+migration tests joined it in #2735), so about 27 runner minutes less per head and
+per push to `main`. The #2768 measurement attributes about 14 % of the roughly 475
+runner minutes per PR to these jobs, i.e. about 65 minutes per PR; the share that
+remains is the row-lock job. The backend side of the waiting time falls from the
+slowest job (Python 3.14, 11m15s) to `backend-tests` (8m37s) on that run; the
+frontend and PR smoke checks may now be the critical path. The nightly matrix costs
+about 30 to 40 runner minutes once a day. A PR that changes migrations adds one PostgreSQL job (about 4 minutes);
+one that changes backend dependencies or CI pays the old full set. Re-measure
+after the first week.
 
 The four full release jobs each allow 45 minutes for setup, production build,
 tests and artifact upload. Each shard retains timings, failure screenshots and
@@ -730,7 +931,7 @@ would not shorten that path. The backend test step accounts for 373 of its
 caches would not address either test-execution cost or the PR critical path.
 Aggregate runner time across the nine PR
 workflows is 83.42 minutes (including review/gate waiting jobs;
-excluding queue and the later advisory queue-marker run).
+excluding the queue run).
 
 CI now keeps `e2e-timings-shard-N` JSON artifacts for seven days and emits
 `E2E_TIMING_RUN`, `E2E_TIMING_SELECTED`, `E2E_TIMING_TEST` and
@@ -1033,7 +1234,7 @@ they are not a general detector of arbitrary visual overlaps.
 
 `.github/workflows/e2e-cross-browser.yml` runs all six projects on pull
 requests to `main`, via `run-in-docker.sh`. The full Chromium functional and responsive
-suite runs nightly and at release, alongside the required Chromium PR smoke journeys. Existing check names and branch
+suite runs on `main` on a schedule and at release, alongside the required Chromium PR smoke journeys. Existing check names and branch
 protection are unchanged. Both configs retain screenshots and traces on
 failure; failing jobs upload `playwright-report/` and `test-results/` as
 `playwright-cross-browser-<project>` or `playwright-report-shard-N`.
@@ -1138,6 +1339,9 @@ The workspace supplies its own project fixtures and reviewer account.
 Queue candidate selection, relationship lookup and assistant startup live in
 `scripts/local_qa/rounds.py` and `qa_references.py`. The initialized workspace
 supplies `test-data/round-sync.txt` and `round-refresh.txt` as its task instructions.
+Rows of other repositories in the queue (`- [ ] OpenFarmPlanner/ops#78`) are skipped
+for candidate selection, sync removals and refresh cards but still count for card
+positions; any other malformed or duplicate row stops the launcher.
 Use the project's Python, PDM and Node/npm prerequisites and Git credentials
 with read access to `origin`.
 

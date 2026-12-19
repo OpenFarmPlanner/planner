@@ -109,7 +109,8 @@ class Command(LocalFixtureCommand):
             harvest_duration_days=14,
         )
         perennial = Crop.objects.create(
-            project=project, name='Erdbeeren', life_cycle='perennial', growth_duration_days=45,
+            project=project, name='Erdbeeren', life_cycle='perennial',
+            planning_type='perennial', growth_duration_days=45,
             harvest_duration_days=14, annual_harvest_window='06-01/07-15',
         )
         PlantingPlan.objects.create(

@@ -63,6 +63,7 @@
     "projects": "Projekte",
     "createDialogTitle": "Projekt anlegen",
     "createNameLabel": "Projektname",
+    "createNameRequired": "Gib einen Projektnamen ein.",
     "createCancel": "Abbrechen",
     "createSubmit": "Projekt anlegen",
     "createError": "Projekt konnte nicht erstellt werden.",
@@ -95,6 +96,8 @@
       "endLabel": "Enddatum",
       "currentPeriod": "Bisheriger Zeitraum: {{period}}",
       "endBeforeStart": "Das Enddatum muss nach dem Startdatum liegen.",
+      "startRequired": "Gib ein Startdatum ein.",
+      "endRequired": "Gib ein Enddatum ein.",
       "save": "Speichern",
       "error": "Der Zeitraum konnte nicht geändert werden.",
       "unknownCrop": "Unbekannte Kultur",
@@ -125,6 +128,7 @@
           "overlap": "Die neue Saison überlappt sich mit der letzten Saison „{{label}}“ ({{period}}). Wähle, wie du fortfahren möchtest:"
         },
         "chooseLabel": "Wie soll die neue Saison beginnen?",
+        "choiceRequired": "Wähle aus, wie die neue Saison beginnen soll.",
         "adopt": {
           "gap": "Lücke übernehmen (Saison exakt nach Muster-Berechnung)",
           "overlap": "Überlappung übernehmen (Saison exakt nach Muster-Berechnung)"
@@ -134,6 +138,7 @@
         "manual": "Beginn manuell wählen",
         "manualCaption": "Die Saison schließt die Lücke ab dem gewählten Datum und läuft bis zum Ende der darauffolgenden regulären Muster-Periode.",
         "manualStartLabel": "Startdatum",
+        "manualStartRequired": "Gib ein Startdatum ein.",
         "manualMonthLabel": "Startmonat",
         "manualExact": "Exaktes Startdatum (nicht am Monatsersten)",
         "manualSeamlessExact": "Die letzte Saison endet am {{date}}. Mit dem exakten Datum schließt die neue Saison nahtlos an.",
@@ -152,8 +157,7 @@
         "copyPreviewPartial_other": "{{copied}} von {{count}} Anbauplänen aus {{label}} werden übernommen – {{skipped}} liegen außerhalb des Zeitraums und werden nicht übernommen.",
         "copyPreviewFollowup_one": "In die Folgesaison „{{label}}“ werden {{copied}} von {{count}} Anbauplan übernommen.",
         "copyPreviewFollowup_other": "Folge-Saison {{label}}: {{copied}} von {{count}} Anbauplänen werden übernommen."
-      },
-      "createDisabledTooltip": "Bitte zuerst eine Option für den Saisonübergang auswählen."
+      }
     },
     "renameDialog": {
       "title": "Saison umbenennen",
@@ -584,6 +588,10 @@
     "readMoreCount_other": "{{count}} weitere Neuerungen ansehen",
     "openDestination": "{{destination}} öffnen",
     "showDetails": "Details zu {{label}} anzeigen",
-    "hideDetails": "Details zu {{label}} ausblenden"
+    "hideDetails": "Details zu {{label}} ausblenden",
+    "seeAllChanges": "Alle Änderungen ansehen",
+    "summaryMore": "Dazu kommen viele kleinere Verbesserungen und Korrekturen.",
+    "summaryHeading": "Auf einen Blick",
+    "areaLabel": "{{label}}:"
   }
 }

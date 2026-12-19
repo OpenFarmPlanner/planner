@@ -3,6 +3,7 @@ import { cropAPI } from '../api/api';
 import { extractApiErrorMessage, isGeometryUndoConflict } from '../api/errors';
 import type { CropHistoryEntry, ProjectRestorePreview } from '../api/types';
 import { useTranslation } from '../i18n';
+import { getImportUndoTextKeys } from '../pages/cropsHistoryUtils';
 
 type ShowSnackbar = (message: string, severity: 'success' | 'error' | 'info') => void;
 type RestorePreviewFailure = 'unavailable' | 'conflict' | 'geometry_conflict' | 'stale' | 'too_large' | 'throttled';
@@ -98,7 +99,7 @@ export function useProjectHistory(showSnackbar: ShowSnackbar): ProjectHistory {
       await cropAPI.revertBatch(pendingImportUndo.batch_id);
       cancelImportUndo();
       setOpen(false);
-      showSnackbar(t('crops:history.import.undone'), 'success');
+      showSnackbar(t(`crops:${getImportUndoTextKeys(pendingImportUndo).done}`), 'success');
       window.location.reload();
     } catch {
       // A later edit can invalidate a preview; refresh the same checks before retry.

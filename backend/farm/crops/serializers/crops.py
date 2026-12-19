@@ -28,7 +28,7 @@ from farm.common.serializer_fields import (
     LocalizedDecimalField,
     _resolve_active_project_from_serializer,
 )
-from farm.common.validation_codes import coded
+from farm.common.validation_codes import coded, validate_nested_serializer
 from farm.enum_normalization import normalize_seed_rate_unit
 from farm.germination import complete_germination_write
 from farm.history.records import (
@@ -96,6 +96,11 @@ from farm.services.crop_inheritance import (
 )
 from farm.services.crop_plant_health import canonical_plant_health
 from farm.services.crop_tags import canonical_tags
+from farm.services.planning_type import (
+    PERENNIAL,
+    apply_legacy_planning_type,
+    resolve_crop_planning_type,
+)
 from farm.services.public_crops import (
     LibraryPinnedFieldsError,
     can_republish_withdrawn_entry,
@@ -126,6 +131,9 @@ from .seed_packages import SeedPackageSerializer
 from .seed_rates import (
     EMPTY_SEED_RATE_UNIT_VALUES,
     PRE_CULTIVATION_SEED_RATE_UNITS,
+    SEED_RATE_UNIT_REQUIRED,
+    SEED_RATE_UNIT_UNSUPPORTED,
+    SEED_RATE_VALUE_POSITIVE,
     _normalize_seed_rate_unit_value,
     _seed_rate_entry_error,
 )
@@ -561,6 +569,16 @@ class CropSerializer(serializers.ModelSerializer):
         return self._get_supplier_data_serializer().to_representation(rows)
 
     creation_origin = serializers.SerializerMethodField()
+    effective_planning_type = serializers.SerializerMethodField(
+        help_text=(
+            'The default planning type new plans of this crop start with: the own value, '
+            "else the general crop's, else single_cycle (#2395)."
+        ),
+    )
+
+    @extend_schema_field(serializers.ChoiceField(choices=Crop.PLANNING_TYPE_CHOICES))
+    def get_effective_planning_type(self, obj: Crop) -> str:
+        return resolve_crop_planning_type(obj, self._general_crop_index(obj))
 
     @extend_schema_field(serializers.CharField(allow_null=True))
     def get_creation_origin(self, obj: Crop) -> str | None:
@@ -1274,7 +1292,7 @@ class CropSerializer(serializers.ModelSerializer):
                     data=row_data,
                     context={**self.context, 'parent_crop': crop},
                 )
-                serializer.is_valid(raise_exception=True)
+                validate_nested_serializer(serializer)
                 serializer.save(crop=crop, project=crop.project)
         if isinstance(seed_packages, list):
             for package_data in seed_packages:
@@ -1407,7 +1425,7 @@ class CropSerializer(serializers.ModelSerializer):
             context={**self.context, 'parent_crop': crop},
             partial=instance_row is not None,
         )
-        serializer.is_valid(raise_exception=True)
+        validate_nested_serializer(serializer)
         saved_row = serializer.save(crop=crop, project=crop.project)
         return saved_row.id
 
@@ -1561,7 +1579,13 @@ class CropSerializer(serializers.ModelSerializer):
         return attrs
 
     def _validate_standing_time(self, attrs: dict[str, Any], errors: dict) -> None:
-        fields = ('crop_species', 'variety', 'life_cycle', 'standing_time_years')
+        """A perennial default planning type needs a productive lifespan (#2395).
+
+        The botanical life cycle no longer decides it, and a single-cycle
+        default keeps a stored lifespan for perennial plans of the crop.
+        """
+        apply_legacy_planning_type(attrs, getattr(self, 'initial_data', None))
+        fields = ('crop_species', 'variety', 'planning_type', 'standing_time_years')
         if self.instance is not None and not any(
             field in attrs and attrs[field] != getattr(self.instance, field) for field in fields
         ):
@@ -1571,13 +1595,12 @@ class CropSerializer(serializers.ModelSerializer):
             **{field: attrs.get(field, getattr(self.instance, field, None)) for field in fields},
         )
         candidate.pk = getattr(self.instance, 'pk', None)
-        if resolve_crop_field(candidate, 'life_cycle') == 'perennial':
-            if not resolve_crop_field(candidate, 'standing_time_years'):
-                errors['standing_time_years'] = (
-                    'A productive lifespan is required for a perennial crop.'
-                )
-        elif candidate.standing_time_years is not None:
-            attrs['standing_time_years'] = None
+        if resolve_crop_planning_type(candidate) == PERENNIAL and not resolve_crop_field(
+            candidate, 'standing_time_years',
+        ):
+            errors['standing_time_years'] = (
+                'A productive lifespan is required for a perennial default planning type.'
+            )
 
     def validate_library_pinned_fields(self, value: list[str]) -> list[str]:
         return list(dict.fromkeys(value))
@@ -2081,58 +2104,78 @@ class CropSerializer(serializers.ModelSerializer):
             attrs['seed_rate_value'] = float(primary.get('value'))
             attrs['seed_rate_unit'] = primary.get('unit')
 
+    def _validate_flat_seed_rate_pair(
+        self,
+        attrs: dict[str, Any],
+        errors: dict[str, Any],
+        *,
+        method: str,
+        label: str,
+        value_field: str,
+        unit_field: str,
+        allowed_units: set[str] | frozenset[str],
+        active: bool,
+    ) -> None:
+        """Validate one flat seed-rate value/unit pair with stable error codes."""
+        value = attrs.get(
+            value_field,
+            getattr(self.instance, value_field, None) if self.instance else None,
+        )
+        raw_unit = attrs.get(
+            unit_field,
+            getattr(self.instance, unit_field, None) if self.instance else None,
+        )
+        try:
+            unit = _normalize_seed_rate_unit_value(raw_unit)
+        except serializers.ValidationError:
+            errors[unit_field] = coded(
+                f'{label} seed rate unit is unsupported.',
+                SEED_RATE_UNIT_UNSUPPORTED,
+            )
+            unit = None
+        else:
+            if unit_field in attrs:
+                attrs[unit_field] = unit
+
+        if active and value is not None and not unit and unit_field not in errors:
+            errors[unit_field] = coded(
+                f'{label} seed rate unit is required when {label.lower()} value is set.',
+                SEED_RATE_UNIT_REQUIRED,
+            )
+        if value is not None and value <= 0:
+            errors[value_field] = coded(
+                f'{label} seed rate value must be greater than zero.',
+                SEED_RATE_VALUE_POSITIVE,
+            )
+        if value is not None and unit and unit not in allowed_units:
+            errors[unit_field] = coded(
+                f'{label} seed rate unit is unsupported.',
+                SEED_RATE_UNIT_UNSUPPORTED,
+            )
+        _add_seed_rate_unit_constraint_error(errors, value_field, method, value, unit)
+
     def _validate_seed_rate_fields(self, attrs, errors, cultivation_types):
         """Validate the flat direct-sowing / pre-cultivation seed rate fields."""
-        direct_value = attrs.get(
-            'seed_rate_direct_value',
-            getattr(self.instance, 'seed_rate_direct_value', None) if self.instance else None,
-        )
-        direct_unit = attrs.get(
-            'seed_rate_direct_unit',
-            getattr(self.instance, 'seed_rate_direct_unit', None) if self.instance else None,
-        )
-        pre_value = attrs.get(
-            'seed_rate_pre_cultivation_value',
-            getattr(self.instance, 'seed_rate_pre_cultivation_value', None) if self.instance else None,
-        )
-        pre_unit = attrs.get(
-            'seed_rate_pre_cultivation_unit',
-            getattr(self.instance, 'seed_rate_pre_cultivation_unit', None) if self.instance else None,
-        )
         active_types = set(self._effective_cultivation_types(attrs, cultivation_types))
-        direct_unit = _normalize_seed_rate_unit_value(direct_unit)
-        pre_unit = _normalize_seed_rate_unit_value(pre_unit)
-        if 'seed_rate_direct_unit' in attrs:
-            attrs['seed_rate_direct_unit'] = direct_unit
-        if 'seed_rate_pre_cultivation_unit' in attrs:
-            attrs['seed_rate_pre_cultivation_unit'] = pre_unit
-
-        if 'direct_sowing' in active_types and direct_value is not None and not direct_unit:
-            errors['seed_rate_direct_unit'] = 'Direct sowing seed rate unit is required when direct sowing value is set.'
-        if direct_value is not None and direct_value <= 0:
-            errors['seed_rate_direct_value'] = 'Direct sowing seed rate value must be greater than zero.'
-        if direct_value is not None and direct_unit and direct_unit not in SEED_RATE_UNITS:
-            errors['seed_rate_direct_unit'] = 'Direct sowing seed rate unit is unsupported.'
-        _add_seed_rate_unit_constraint_error(
+        self._validate_flat_seed_rate_pair(
+            attrs,
             errors,
-            'seed_rate_direct_value',
-            'direct_sowing',
-            direct_value,
-            direct_unit,
+            method='direct_sowing',
+            label='Direct sowing',
+            value_field='seed_rate_direct_value',
+            unit_field='seed_rate_direct_unit',
+            allowed_units=SEED_RATE_UNITS,
+            active='direct_sowing' in active_types,
         )
-
-        if 'pre_cultivation' in active_types and pre_value is not None and not pre_unit:
-            errors['seed_rate_pre_cultivation_unit'] = 'Pre-cultivation seed rate unit is required when pre-cultivation value is set.'
-        if pre_value is not None and pre_value <= 0:
-            errors['seed_rate_pre_cultivation_value'] = 'Pre-cultivation seed rate value must be greater than zero.'
-        if pre_value is not None and pre_unit and pre_unit not in PRE_CULTIVATION_SEED_RATE_UNITS:
-            errors['seed_rate_pre_cultivation_unit'] = 'Pre-cultivation seed rate unit is unsupported.'
-        _add_seed_rate_unit_constraint_error(
+        self._validate_flat_seed_rate_pair(
+            attrs,
             errors,
-            'seed_rate_pre_cultivation_value',
-            'pre_cultivation',
-            pre_value,
-            pre_unit,
+            method='pre_cultivation',
+            label='Pre-cultivation',
+            value_field='seed_rate_pre_cultivation_value',
+            unit_field='seed_rate_pre_cultivation_unit',
+            allowed_units=PRE_CULTIVATION_SEED_RATE_UNITS,
+            active='pre_cultivation' in active_types,
         )
 
     def _validate_supplier_data_rows(self, attrs, errors):
@@ -2325,3 +2368,34 @@ class CropSerializer(serializers.ModelSerializer):
             temp_instance.clean()
         except ValidationError as e:
             raise serializers.ValidationError(e.message_dict) from e
+
+
+class CompactCropSerializer(CropSerializer):
+    """Crop list record for agents (#2747): what identifies, filters and chooses a crop.
+
+    Leaves out the notes, species translations and search names, supplier offers,
+    pinned and pinnable library fields and the other long or nested values; the
+    crop detail endpoint returns them.
+    """
+
+    class Meta(CropSerializer.Meta):
+        fields = [
+            'id',
+            'name',
+            'variety',
+            'crop_display_name',
+            'crop_species',
+            'crop_species_scientific_name',
+            'crop_family',
+            'cultivation_types',
+            'effective_planning_type',
+            'growth_duration_days',
+            'tags',
+            'source_public_crop',
+            'deleted_at',
+        ]
+        read_only_fields = fields
+
+    def to_representation(self, instance: Crop) -> dict[str, Any]:
+        # Skip CropSerializer's additions (seed requirements, spacing and colour extras).
+        return serializers.ModelSerializer.to_representation(self, instance)

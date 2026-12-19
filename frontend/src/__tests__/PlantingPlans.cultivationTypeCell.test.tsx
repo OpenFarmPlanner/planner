@@ -14,6 +14,7 @@ const apiMocks = vi.hoisted(() => ({
 
 const captured = vi.hoisted(() => ({
   columns: [] as GridColDef[],
+  columnVisibilityModel: {} as Record<string, boolean>,
 }));
 
 vi.mock("../hooks/useProjectRequirement", () => ({
@@ -55,8 +56,13 @@ vi.mock("@mui/x-data-grid", async () => {
   const base = await (await import("./helpers/muiDataGridEscapeFocusMock")).createMuiDataGridEscapeFocusMock();
   return {
     ...base,
-    DataGrid: (props: { rows: Array<{ id: number; [key: string]: unknown }>; columns: GridColDef[] }) => {
+    DataGrid: (props: {
+      rows: Array<{ id: number; [key: string]: unknown }>;
+      columns: GridColDef[];
+      columnVisibilityModel?: Record<string, boolean>;
+    }) => {
       captured.columns = props.columns;
+      captured.columnVisibilityModel = props.columnVisibilityModel ?? {};
       const col = props.columns.find((c) => c.field === "cultivation_type");
       return (
         <div>
@@ -163,5 +169,73 @@ describe("PlantingPlans cultivation_type cell (#2561)", () => {
     });
     await waitFor(() => expect(screen.queryByTestId("cultivation-cell-10")).not.toBeInTheDocument());
     expect(screen.getByTestId("cultivation-cell-30").querySelector("mark")).toHaveTextContent("Zukauf");
+  });
+});
+
+describe("PlantingPlans planning_type column (#2395)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    localStorage.clear();
+    captured.columns = [];
+    apiMocks.cropList.mockResolvedValue({
+      data: {
+        results: [
+          { id: 5, name: "Salat", cultivation_types: ["direct_sowing"] },
+          { id: 6, name: "Schnittlauch", cultivation_types: ["direct_sowing"], planning_type: "perennial" },
+        ],
+      },
+    });
+    apiMocks.locationList.mockResolvedValue({ data: { results: [{ id: 1, name: "Hof" }] } });
+    apiMocks.fieldList.mockResolvedValue({ data: { results: [{ id: 11, name: "Feld", location: 1 }] } });
+    apiMocks.bedList.mockResolvedValue({
+      data: { results: [{ id: 101, name: "Beet 1", field: 11, field_name: "Feld", area_sqm: 10 }] },
+    });
+    apiMocks.planList.mockResolvedValue({
+      data: {
+        results: [{
+          id: 10, bed: 101, crop: 6, cultivation_type: "direct_sowing", planning_type: "single_cycle",
+          planting_date: "2026-04-01", harvest_date: "2026-05-01", area_usage_sqm: 3, notes: "",
+        }],
+      },
+    });
+  });
+
+  type Setter = (value: unknown, row: Record<string, unknown>, column: unknown, apiRef: unknown) => Record<string, unknown>;
+  type Getter = (value: unknown, row: Record<string, unknown>) => unknown;
+  const column = (field: string) => captured.columns.find((item) => item.field === field)!;
+  const apiRefFor = (original: Record<string, unknown>) => ({ current: { getRow: () => original } });
+
+  it("is an optional, filterable choice column hidden by default", async () => {
+    render(<MemoryRouter><PlantingPlans /></MemoryRouter>);
+    await waitFor(() => expect(captured.columns.some((item) => item.field === "planning_type")).toBe(true));
+
+    const planningType = column("planning_type");
+    expect(captured.columnVisibilityModel.planning_type).toBe(false);
+    expect(planningType).toMatchObject({ headerName: "Planungsart", type: "singleSelect", editable: true });
+    expect(planningType.filterable).not.toBe(false);
+    expect(planningType.valueOptions).toEqual([
+      { value: "single_cycle", label: "Satzkultur" },
+      { value: "perennial", label: "Dauerkultur" },
+    ]);
+  });
+
+  it("shows the stored type, a draft's crop default, and lets a crop change reset an untouched type", async () => {
+    render(<MemoryRouter><PlantingPlans /></MemoryRouter>);
+    await waitFor(() => expect(captured.columns.some((item) => item.field === "planning_type")).toBe(true));
+    const getter = column("planning_type").valueGetter as unknown as Getter;
+    const setter = column("planning_type").valueSetter as unknown as Setter;
+    const cropSetter = column("crop").valueSetter as unknown as Setter;
+
+    const saved = { id: 10, crop: 6, planning_type: "single_cycle", cultivation_type: "direct_sowing" };
+    expect(getter(undefined, saved)).toBe("single_cycle");
+    expect(getter(undefined, { id: -1, crop: 6 })).toBe("perennial");
+    expect(getter(undefined, { id: -1, crop: 5 })).toBe("single_cycle");
+
+    // Another crop clears the stored type, so the backend applies the new crop's default.
+    const withOtherCrop = cropSetter(5, saved, undefined, undefined);
+    expect(withOtherCrop.planning_type).toBeUndefined();
+    expect(setter("single_cycle", withOtherCrop, undefined, apiRefFor(saved))).toBe(withOtherCrop);
+    // An explicit choice is kept.
+    expect(setter("perennial", saved, undefined, apiRefFor(saved))).toMatchObject({ planning_type: "perennial" });
   });
 });

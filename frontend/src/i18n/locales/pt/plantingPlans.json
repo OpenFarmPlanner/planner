@@ -16,7 +16,12 @@
     "plantsCount": "Plantas (≈)",
     "bedMetres": "Metros de canteiro",
     "notes": "Notas",
-    "cultivationType": "Tipo de cultivo"
+    "cultivationType": "Tipo de cultivo",
+    "planningType": "Tipo de planeamento"
+  },
+  "planningTypes": {
+    "single_cycle": "Cultura de ciclo único",
+    "perennial": "Cultura permanente"
   },
   "labels": {
     "coupled": "associados"
@@ -72,6 +77,7 @@
     "bedMetres": "Área ÷ largura do canteiro: comprimento de um canteiro totalmente utilizado com esta área. Não é o comprimento ocupado de um canteiro parcialmente utilizado nem o comprimento total das linhas. Um valor introduzido altera a área.",
     "calculatedHarvestStartDate": "Calculado automaticamente a partir da data de transplantação e da duração da cultura. Para as culturas perenes com um período anual de colheita, são apresentadas as datas da época selecionada.",
     "calculatedHarvestEndDate": "Calculado automaticamente a partir do início e da duração da colheita da cultura. Para as culturas perenes com um período anual de colheita, são apresentadas as datas da época selecionada.",
+    "noPlannedPlantingDate": "Sem data de plantio planeada, por isso não há data de colheita planeada.",
     "missingGrowthDuration": "Não é possível calcular porque esta cultura não tem a duração da cultura definida.",
     "missingHarvestDuration": "Não é possível calcular porque esta cultura não tem a duração da colheita definida.",
     "missingGrowthAndHarvestDuration": "Não é possível calcular porque esta cultura não tem a duração da cultura nem a duração da colheita definidas.",
@@ -95,10 +101,15 @@
   },
   "validation": {
     "plantingDateRequired": "A data de transplantação é obrigatória",
+    "sowingDateRequired": "Indique uma data de sementeira válida.",
     "cropRequired": "A cultura é obrigatória",
     "bedRequired": "O canteiro é obrigatório",
     "cultivationTypeRequired": "O tipo de cultivo é obrigatório",
     "plantingDateOutsideSeason": "A data de transplantação tem de estar dentro da época ({{start}} – {{end}}).",
+    "plannedStartBeforeSeason": {
+      "sowing": "A data de sementeira planeada é anterior à época {{season}}. A cultura já está no canteiro? Então registe-a como data efetiva.",
+      "transplanting": "A data de transplantação planeada é anterior à época {{season}}. A cultura já está no canteiro? Então registe-a como data efetiva."
+    },
     "requiredFields": "É necessário preencher os seguintes campos obrigatórios: {{fields}}",
     "cropOrBedRequired": "A cultura ou o canteiro é obrigatório",
     "areaExceedsRemaining": "A área indicada excede a área restante disponível neste canteiro.",
@@ -109,9 +120,11 @@
     "availableArea": "Área restante disponível",
     "noAvailableArea": "Já não existe área livre neste canteiro durante o período selecionado.",
     "perennialPlantingDateRequired": "Uma cultura perene precisa de uma data de transplantação.",
+    "planningTypeOriginSeasonRequired": "Altere o tipo de planeamento na época em que a série foi criada.",
+    "planningTypeChangeRecordedHarvest": "As colheitas registadas pertencem ao tipo de planeamento atual. Remova-as antes de alterar o tipo de planeamento.",
     "clearingDateRequired": "Uma cultura perene precisa de uma data de fim da cultura.",
     "clearingDateOutOfRange": "Introduza uma data de fim da cultura anterior.",
-    "productiveLifespanMissing": "Introduza primeiro a vida útil desta cultura perene.",
+    "productiveLifespanMissing": "Introduza primeiro a vida útil da cultura ou uma data de fim da cultura.",
     "harvestNeedsCropAndPlanting": "Escolha primeiro uma cultura e uma data de transplantação.",
     "perennialHarvestSeasonal": "As datas de colheita das culturas perenes são definidas por época.",
     "activeSeasonRequired": "Crie primeiro uma época.",
@@ -586,6 +599,9 @@
     "saveError": "Não foi possível guardar as datas reais.",
     "unsaved": "Se sair, perderá as alterações de datas que não guardou.",
     "missing": "Sem data",
+    "onlyActualHint": "Registada como data real. Visível nas vistas «{{actual}}» e «{{combined}}».",
+    "recordedActualOnly": "Data real registada",
+    "recordPlannedStart": "Registar como data efetiva",
     "same": "Na data planeada",
     "early_one": "{{count}} dia antes",
     "early_other": "{{count}} dias antes",
@@ -597,6 +613,12 @@
       "planned": "Planeado",
       "actual": "Realizado",
       "expected": "Estimado"
+    },
+    "expectedHarvest": {
+      "fromTransplanting": "Estimada para {{date}}, calculada a partir da data efetiva de transplantação ({{basisDate}}).",
+      "fromSowing": "Estimada para {{date}}, calculada a partir da data efetiva de sementeira ({{basisDate}}).",
+      "fromHarvestStart": "Estimada para {{date}}, calculada a partir da data efetiva de início da colheita ({{basisDate}}).",
+      "withoutBasis": "Estimada para {{date}}."
     },
     "activities": {
       "propagation": "Início do viveiro",
@@ -634,6 +656,8 @@
     "reset": "Repor o período calculado",
     "empty": "Esta série ainda não tem um período de colheita calculado.",
     "conflict": "As datas guardadas já não se enquadram neste período. A previsão usa as datas calculadas, se estiverem disponíveis.",
+    "startRequired": "Indique uma data de início da colheita.",
+    "endRequired": "Indique uma data de fim da colheita.",
     "invalidOrder": "O fim da colheita deve coincidir com o início ou ser posterior.",
     "invalidWindow": "Escolha datas no período admissível deste ano, sem sobreposição com outro período de colheita.",
     "saveFailed": "Não foi possível guardar o período de colheita.",
@@ -661,7 +685,11 @@
     "years_other": "{{count, number}} anos",
     "years_many": "{{count, number}} anos",
     "insufficientArea": "O canteiro não tem área livre suficiente até esta data.",
-    "unsaved": "A alteração à data de fim da cultura ainda não foi guardada."
+    "unsaved": "A alteração à data de fim da cultura ainda não foi guardada.",
+    "standingTimeExpired": "A vida útil habitual da cultura terminou a {{date}}, antes desta época. Se a cultura ainda estiver no terreno, introduza a data de fim da cultura prevista.",
+    "clearingDateBeforeSeason": "A data de fim da cultura está em falta ou é anterior a esta época. Se a cultura ainda estiver no terreno, introduza a data de fim da cultura prevista.",
+    "standingTimeExpiredHint": "A vida útil da cultura terminou a {{date}}. Se a cultura ainda estiver no terreno, introduza a data de fim da cultura em Detalhes da série.",
+    "clearingDateBeforeSeasonHint": "Data de fim da cultura em falta ou anterior a esta época. Se a cultura ainda estiver no terreno, introduza-a em Detalhes da série."
   },
   "seasonStatus": {
     "column": "Estado na época",
@@ -764,6 +792,7 @@
   "seasonChoice": {
     "title": "Escolher época",
     "message": "A data real situa-se na época {{season}}. Onde deve ser guardada a série?",
+    "beforeFirstMessage": "A data real é anterior à primeira época. As culturas existentes pertencem à primeira época, {{season}}. Onde deve ser guardada a série?",
     "keepIn": "Manter em {{season}}",
     "keep": "Manter na época atual",
     "saveIn": "Guardar em {{season}}",
@@ -794,14 +823,19 @@
     "seasonExists": "Existente",
     "seasonNew": "Será criada",
     "seasonRowCounts": "{{create}} novos · {{duplicate}} duplicados · {{error}} erros",
+    "seasonRowCountsWithHistory": "{{create}} novos ({{history}} de <history>histórico</history>) · {{duplicate}} duplicados · {{error}} erros",
+    "seasonRowHistoryTooltip": "Sem tarefas abertas nem necessidades de sementes ou plantas de viveiro.",
     "missingSeasonsTitle_one": "{{count}} época ainda não existe",
     "missingSeasonsTitle_many": "{{count}} épocas ainda não existem",
     "missingSeasonsTitle_other": "{{count}} épocas ainda não existem",
     "missingSeasonsList": "Serão criadas as seguintes épocas segundo o padrão do projeto: {{seasons}}",
     "confirmCreateSeasons": "Criar as épocas em falta durante a importação",
-    "historyNotice_one": "{{count}} linha situa-se no passado ou tem apenas datas reais e será importada como histórico (sem tarefas abertas nem necessidades de sementes ou plantas de viveiro).",
-    "historyNotice_many": "{{count}} linhas situam-se no passado ou têm apenas datas reais e serão importadas como histórico (sem tarefas abertas nem necessidades de sementes ou plantas de viveiro).",
-    "historyNotice_other": "{{count}} linhas situam-se no passado ou têm apenas datas reais e serão importadas como histórico (sem tarefas abertas nem necessidades de sementes ou plantas de viveiro).",
+    "firstSeasonNotice_one": "{{count}} linha com data real anterior à primeira época é atribuída à primeira época, {{season}}; a data real mantém-se.",
+    "firstSeasonNotice_many": "{{count}} linhas com datas reais anteriores à primeira época são atribuídas à primeira época, {{season}}; as datas reais mantêm-se.",
+    "firstSeasonNotice_other": "{{count}} linhas com datas reais anteriores à primeira época são atribuídas à primeira época, {{season}}; as datas reais mantêm-se.",
+    "standingTimeExpiredNotice_one": "{{count}} cultura perene ultrapassou a vida útil habitual: se ainda estiver no terreno, introduza a data de fim da cultura depois de importar.",
+    "standingTimeExpiredNotice_many": "{{count}} culturas perenes ultrapassaram a vida útil habitual: se ainda estiverem no terreno, introduza a data de fim da cultura depois de importar.",
+    "standingTimeExpiredNotice_other": "{{count}} culturas perenes ultrapassaram a vida útil habitual: se ainda estiverem no terreno, introduza a data de fim da cultura depois de importar.",
     "partialImportNotice": "{{valid}} linhas válidas podem ser importadas; {{errors}} linhas com erros serão ignoradas.",
     "noValidRowsNotice": "Não existem linhas válidas prontas a importar.",
     "showErrors_one": "Mostrar {{count}} erro",
@@ -824,9 +858,6 @@
       "create_one": "{{count}} pronto a importar",
       "create_many": "{{count}} prontos a importar",
       "create_other": "{{count}} prontos a importar",
-      "history_one": "{{count}} histórico",
-      "history_many": "{{count}} histórico",
-      "history_other": "{{count}} histórico",
       "duplicate_one": "{{count}} duplicado ignorado",
       "duplicate_many": "{{count}} duplicados ignorados",
       "duplicate_other": "{{count}} duplicados ignorados",
@@ -910,6 +941,7 @@
       "area_too_large": "A área é demasiado grande.",
       "invalid_bed_share": "A fração do canteiro deve estar entre 0 e 1 (ou 0% e 100%).",
       "invalid_cultivation_type": "Tipo de cultivo desconhecido «{{value}}».",
+      "invalid_planning_type": "Tipo de planeamento desconhecido «{{value}}».",
       "disallowed_cultivation_type": "Este tipo de cultivo não está ativo para esta cultura.",
       "season_required": "Nenhuma época indicada e nenhuma época ativa selecionada.",
       "invalid_season": "Não foi possível reconhecer a época «{{value}}».",
@@ -932,6 +964,8 @@
       "rotation_conflict": "Aviso de rotação: {{family}} no mínimo em {{earliest_year}}.",
       "rotation_hint": "Aviso de rotação: cultura exigente após cultura exigente.",
       "bed_capacity_exceeded": "Área do canteiro excedida ({{requested_area}} m² pedidos, {{used_area}} / {{bed_area}} m² ocupados).",
+      "assigned_first_season": "A data real {{date}} é anterior à primeira época; atribuída à primeira época, {{season}}.",
+      "standing_time_expired": "A vida útil habitual da cultura terminou a {{date}}; se a cultura ainda estiver no terreno, introduza a data de fim da cultura depois de importar.",
       "fallback": "Valor inválido."
     }
   }

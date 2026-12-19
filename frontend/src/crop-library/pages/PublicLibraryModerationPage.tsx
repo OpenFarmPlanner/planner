@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router';
 import {
   Alert,
   Box,
@@ -59,6 +60,7 @@ import ChangeProposalQueue, {
 } from '../components/ChangeProposalQueue';
 import ContributionPolicyPanel from '../components/ContributionPolicyPanel';
 import ContributorTrustDialog from '../components/ContributorTrustDialog';
+import { useTrustDialogFocus } from '../trustDialogFocus';
 import LiveContributionsPanel from '../components/LiveContributionsPanel';
 import { isContributorTrustEnabled } from '../contributorTrust';
 import { PlantHealthCataloguePanel } from '../plant-health/PlantHealthCataloguePanel';
@@ -90,19 +92,23 @@ const PROPOSAL_REVIEW_ERROR_MESSAGES: Record<string, string> = {
   proposal_review_stale: 'library.moderation.contributions.reviewStale',
   group_decisions_mismatch: 'library.moderation.contributions.reviewStale',
   group_result_invalid: 'library.moderation.contributions.groups.resultInvalid',
+  variety_parent_changed: 'library.moderation.contributions.varietyParentChanged',
+  linked_parent_entry_unavailable: 'library.moderation.contributions.varietyParentChanged',
+  linked_parent_species_mismatch: 'library.moderation.contributions.varietyParentChanged',
 };
 
 /** Codes after which the queue reloads, so the next review shows the current state. */
 const PROPOSAL_REVIEW_RELOAD_CODES = new Set([
   'proposal_base_conflict', 'proposal_review_stale', 'group_decisions_mismatch',
+  'variety_parent_changed', 'linked_parent_entry_unavailable', 'linked_parent_species_mismatch',
 ]);
 
 /**
  * The entry version and proposal revision the moderator saw, which the
  * approval must still match: those of the field-group review shown in the
  * dialog, otherwise those of the queue row. Opening the review dialog of a
- * proposal without a recorded base shows that it is reviewed against the
- * current entry.
+ * proposal without a recorded base, or of a variety whose parent crop changed,
+ * shows that it is reviewed against the current state.
  */
 const reviewedProposalState = (
   proposal: PublicCropChangeProposal,
@@ -113,7 +119,8 @@ const reviewedProposalState = (
   ...(review?.proposal_revision ?? proposal.revision
     ? { expected_proposal_revision: review?.proposal_revision ?? proposal.revision }
     : {}),
-  ...(proposal.base_status === 'unknown' ? { review_against_current: true } : {}),
+  ...(proposal.base_status === 'unknown' || review?.status === 'parent_changed'
+    ? { review_against_current: true } : {}),
 });
 
 const speciesSelectionCellSx = {
@@ -213,6 +220,15 @@ export default function PublicLibraryModerationPage() {
   const [editedSpeciesId, setEditedSpeciesId] = useState<number | null>(null);
 
   const [trustUserId, setTrustUserId] = useState<number | null>(null);
+  const { rememberOrigin: rememberTrustOrigin, restoreFocus: restoreTrustFocus } = useTrustDialogFocus();
+  const openTrustDialog = (userId: number): void => {
+    rememberTrustOrigin(userId);
+    setTrustUserId(userId);
+  };
+  const closeTrustDialog = (): void => {
+    setTrustUserId(null);
+    restoreTrustFocus();
+  };
   const [contributionRefreshToken, setContributionRefreshToken] = useState(0);
   const [pendingRejectionUndos, setPendingRejectionUndos] = useState<Array<{
     publicCropId: number;
@@ -225,6 +241,8 @@ export default function PublicLibraryModerationPage() {
     revision?: number;
   }>>([]);
   const [reviewDialogOpen, setReviewDialogOpen] = useState(false);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [requestedReview, setRequestedReview] = useState<PublicCropChangeProposal | null>(null);
 
   const canModerate = Boolean(user?.is_public_library_moderator || user?.is_staff || user?.is_superuser);
   const contributorTrustEnabled = isContributorTrustEnabled(user);
@@ -242,10 +260,49 @@ export default function PublicLibraryModerationPage() {
   };
 
   const fetchProposalsForStatus = useCallback(async (statusView: ChangeProposalQueueStatusView): Promise<PublicCropChangeProposal[]> => {
-    const response = statusView === 'rejected'
-      ? await publicCropAPI.pendingChangeProposals({ status: 'rejected' })
-      : await publicCropAPI.pendingChangeProposals();
+    const response = statusView === 'pending'
+      ? await publicCropAPI.pendingChangeProposals()
+      : await publicCropAPI.pendingChangeProposals({ status: statusView });
     return response.data.results;
+  }, []);
+
+  /** Refreshes the shown queue view after a message, keeping the review dialog open (#2753). */
+  const refreshProposalsQuietly = useCallback(async (): Promise<void> => {
+    const seq = ++proposalRequestSeqRef.current;
+    try {
+      const results = await fetchProposalsForStatus(proposalStatusRef.current);
+      if (seq === proposalRequestSeqRef.current) setChangeProposals(results);
+    } catch {
+      // The dialog already reported the message itself; the list refreshes on the next load.
+    }
+  }, [fetchProposalsForStatus]);
+
+  // A reply notification links here with the contribution to open (#2753).
+  const requestedContributionId = Number(searchParams.get('contributionId'));
+  useEffect(() => {
+    if (!canModerate || !Number.isInteger(requestedContributionId) || requestedContributionId <= 0) return undefined;
+    let cancelled = false;
+    publicCropAPI.moderatorContributionMessages(requestedContributionId)
+      .then(({ data }) => {
+        if (!cancelled && data.proposal) setRequestedReview(data.proposal);
+      })
+      .catch(() => {
+        if (!cancelled) showGlobalSnackbar({ message: t('library.contributionMessages.loadError'), severity: 'error' });
+      })
+      .finally(() => {
+        if (cancelled) return;
+        setSearchParams((previous) => {
+          const next = new URLSearchParams(previous);
+          next.delete('contributionId');
+          return next;
+        }, { replace: true });
+      });
+    return () => { cancelled = true; };
+  }, [canModerate, requestedContributionId, setSearchParams, t]);
+
+  const handleReviewDialogOpenChange = useCallback((open: boolean) => {
+    setReviewDialogOpen(open);
+    if (open) setRequestedReview(null);
   }, []);
 
   const loadQueues = useCallback(async (): Promise<void> => {
@@ -704,11 +761,24 @@ export default function PublicLibraryModerationPage() {
       });
       await loadQueues();
       return data;
-    } catch {
+    } catch (mergeError) {
+      const code = extractApiErrorCode(mergeError)
+        ?? (mergeError as { response?: { data?: { code?: string } } }).response?.data?.code;
+      const isConflict = code === 'proposal_merge_conflict'
+        || code === 'proposal_review_stale'
+        || code === 'proposal_not_pending';
+      const messageKey = code === 'proposal_review_stale'
+        ? 'library.moderation.contributions.reviewStale'
+        : isConflict
+          ? 'library.moderation.contributions.mergeCandidates.mergeConflict'
+          : 'library.moderation.contributions.mergeCandidates.mergeError';
       showGlobalSnackbar({
-        message: t('library.moderation.contributions.mergeCandidates.mergeError'),
+        message: t(messageKey),
         severity: 'error',
       });
+      if (isConflict) {
+        await loadQueues();
+      }
       return null;
     } finally {
       setBusyAction(null);
@@ -794,10 +864,15 @@ export default function PublicLibraryModerationPage() {
               onMerge={mergeChangeProposal}
               loadBulkPreview={loadBulkPreview}
               onBulkApprove={bulkApproveChangeProposals}
-              onManageContributor={contributorTrustEnabled ? setTrustUserId : undefined}
+              onManageContributor={contributorTrustEnabled ? openTrustDialog : undefined}
               showRoutingDetails={contributorTrustEnabled}
-              onReviewDialogOpenChange={setReviewDialogOpen}
+              onReviewDialogOpenChange={handleReviewDialogOpenChange}
+              onMessagesChanged={() => { void refreshProposalsQuietly(); }}
+              requestedReview={requestedReview}
             />
+
+            {/* Placed above the late-loading panels below so their loading never moves its controls. */}
+            <PlantHealthCataloguePanel />
 
             {/* Contributions published without review (#2419); "seen" is not a review.
                 Absent until the server activates contributor trust. */}
@@ -805,18 +880,16 @@ export default function PublicLibraryModerationPage() {
               <>
                 <LiveContributionsPanel
                   formatDate={formatDate}
-                  onManageContributor={setTrustUserId}
+                  onManageContributor={openTrustDialog}
                   onChanged={() => setContributionRefreshToken((value) => value + 1)}
                 />
                 <ContributionPolicyPanel
                   formatDate={formatDate}
-                  onManageContributor={setTrustUserId}
+                  onManageContributor={openTrustDialog}
                   refreshToken={contributionRefreshToken}
                 />
               </>
             ) : null}
-
-            <PlantHealthCataloguePanel />
 
             <Paper variant="outlined" sx={{ p: { xs: 1.5, sm: 2 }, borderRadius: 1 }}>
               <Stack direction="row" spacing={1} sx={{ mb: 1.5,
@@ -1278,7 +1351,7 @@ export default function PublicLibraryModerationPage() {
         <ContributorTrustDialog
           userId={trustUserId}
           formatDate={formatDate}
-          onClose={() => setTrustUserId(null)}
+          onClose={closeTrustDialog}
           onChanged={() => setContributionRefreshToken((value) => value + 1)}
         />
       ) : null}

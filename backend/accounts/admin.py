@@ -9,7 +9,12 @@ from django.db.models import Exists, F, OuterRef, QuerySet
 from django.http import HttpRequest
 from django.utils.translation import gettext_lazy as _
 
-from .models import ReleaseNoteEntry, ReleaseNotePublication, UserProjectSettings
+from .models import (
+    ReleaseNoteEntry,
+    ReleaseNotePublication,
+    ReleaseNoteSummary,
+    UserProjectSettings,
+)
 
 User = get_user_model()
 
@@ -101,7 +106,15 @@ class ReleaseNotePublicationAdmin(ReadOnlyReleaseNoteAdmin):
 @admin.register(ReleaseNoteEntry)
 class ReleaseNoteEntryAdmin(ReadOnlyReleaseNoteAdmin):
     list_display = [
-        'environment', 'entry_id', 'category', 'highlight', 'available', 'superseded_by',
+        'environment', 'entry_id', 'category', 'highlight', 'audience', 'available',
+        'superseded_by',
     ]
-    list_filter = ['environment', 'category', 'highlight', 'available']
+    list_filter = ['environment', 'category', 'highlight', 'audience', 'available']
     search_fields = ['entry_id']
+
+
+@admin.register(ReleaseNoteSummary)
+class ReleaseNoteSummaryAdmin(ReadOnlyReleaseNoteAdmin):
+    list_display = ['environment', 'summary_id', 'introduced_by', 'available', 'superseded_by']
+    list_filter = ['environment', 'available']
+    search_fields = ['summary_id']

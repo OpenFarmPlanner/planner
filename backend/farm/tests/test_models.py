@@ -1,13 +1,25 @@
+import json
 from datetime import date, timedelta
 
-from django.test import TestCase
-from django.utils import timezone
-
+from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.test import SimpleTestCase, TestCase
 
 from accounts.models import PublicProfile
+from config.languages import SUPPORTED_LANGUAGE_CODES
 from crops.models import CropSpecies
-from farm.models import Bed, Crop, Field, Location, PlantingPlan, Project, PublicCrop, Supplier, Task, is_supplier_domain
+from farm.models import (
+    Bed,
+    Crop,
+    Field,
+    Location,
+    PlantingPlan,
+    Project,
+    PublicCrop,
+    Supplier,
+    Task,
+    is_supplier_domain,
+)
 
 User = get_user_model()
 
@@ -775,3 +787,30 @@ class CropNormalizedFieldsTest(TestCase):
         )
         
         self.assertNotEqual(crop1.id, crop2.id)
+
+
+class PublicCropRemovalReasonI18nTest(SimpleTestCase):
+    """Every PublicCrop.REMOVAL_REASON_CHOICES value must have a localized UI label (#2529)."""
+
+    def test_all_removal_reasons_have_localized_labels_in_all_languages(self) -> None:
+        expected_reasons = {choice[0] for choice in PublicCrop.REMOVAL_REASON_CHOICES}
+        locales_dir = settings.BASE_DIR.parent / 'frontend' / 'src' / 'i18n' / 'locales'
+
+        for lang in SUPPORTED_LANGUAGE_CODES:
+            bundle_path = locales_dir / lang / 'crops.json'
+            bundle = json.loads(bundle_path.read_text(encoding='utf-8'))
+            labels = bundle['library']['removeReasons']
+            self.assertEqual(
+                set(labels.keys()),
+                expected_reasons,
+                f'library.removeReasons keys mismatch in {lang}/crops.json',
+            )
+            blank = sorted(
+                reason for reason, label in labels.items()
+                if not isinstance(label, str) or not label.strip()
+            )
+            self.assertEqual(
+                blank,
+                [],
+                f'Blank library.removeReasons labels in {lang}/crops.json: {blank}',
+            )

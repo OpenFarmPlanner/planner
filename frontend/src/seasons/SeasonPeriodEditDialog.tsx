@@ -1,12 +1,14 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   AlertTitle,
+  Box,
   Button,
   Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
+  FormHelperText,
   List,
   ListItem,
   ListItemText,
@@ -23,6 +25,7 @@ import type {
 import { useTranslation } from '../i18n';
 import { DisabledActionTooltip } from '../components/DisabledActionTooltip';
 import { extractApiErrorMessage } from '../api/errors';
+import { focusFirstInvalidField } from '../utils/formValidation';
 import { formatSeasonDate, formatSeasonPeriod, resolveSeasonDateLocale } from './formatSeasonDate';
 
 interface SeasonPeriodEditDialogProps {
@@ -51,28 +54,71 @@ function parsePeriodEditConflict(error: unknown): SeasonPeriodEditConflict | nul
 export function SeasonPeriodEditDialog({ open, season, onClose, onConfirm }: SeasonPeriodEditDialogProps) {
   const { t, i18n } = useTranslation(['navigation', 'common']);
   const locale = resolveSeasonDateLocale(i18n);
+  const endInputId = useId();
+  const endErrorId = `${endInputId}-error`;
+  const currentPeriodHintId = `${endInputId}-hint`;
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
+  const [startRequiredError, setStartRequiredError] = useState(false);
+  const [endRequiredError, setEndRequiredError] = useState(false);
+  const [invalidFocusRequest, setInvalidFocusRequest] = useState<{ seq: number; target: 'start' | 'end' } | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [conflict, setConflict] = useState<SeasonPeriodEditConflict | null>(null);
+  const submittingRef = useRef(false);
+  const startFieldRef = useRef<HTMLDivElement | null>(null);
+  const startInputRef = useRef<HTMLInputElement | null>(null);
+  const endFieldRef = useRef<HTMLDivElement | null>(null);
+  const endInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     setStartDate(season?.start_date ?? '');
     setEndDate(season?.end_date ?? '');
+    setStartRequiredError(false);
+    setEndRequiredError(false);
+    setInvalidFocusRequest(null);
     setError(null);
     setConflict(null);
-  }, [season]);
+  }, [season, open]);
+
+  useEffect(() => {
+    if (!invalidFocusRequest) {
+      return;
+    }
+    focusFirstInvalidField([
+      invalidFocusRequest.target === 'start' && { focusTarget: startInputRef.current, scrollTarget: startFieldRef.current },
+      invalidFocusRequest.target === 'end' && { focusTarget: endInputRef.current, scrollTarget: endFieldRef.current },
+    ]);
+  }, [invalidFocusRequest]);
 
   const rangeInvalid = Boolean(startDate && endDate && endDate <= startDate);
+  const showStartRequired = startRequiredError && !startDate;
+  const showEndRequired = endRequiredError && !endDate;
+  const endErrorText = showEndRequired
+    ? t('navigation:seasonSwitcher.periodEditDialog.endRequired')
+    : rangeInvalid
+      ? t('navigation:seasonSwitcher.periodEditDialog.endBeforeStart')
+      : '';
   const unchanged = Boolean(
     season && startDate === season.start_date && endDate === season.end_date,
   );
 
   const handleConfirm = async () => {
-    if (!season || rangeInvalid || unchanged || !startDate || !endDate) {
+    if (!season || unchanged || submittingRef.current) {
       return;
     }
+    const missingStart = !startDate;
+    const missingEnd = !endDate;
+    if (missingStart || missingEnd || rangeInvalid) {
+      setStartRequiredError(missingStart);
+      setEndRequiredError(missingEnd);
+      setInvalidFocusRequest((prev) => ({
+        seq: (prev?.seq ?? 0) + 1,
+        target: missingStart ? 'start' : 'end',
+      }));
+      return;
+    }
+    submittingRef.current = true;
     setSubmitting(true);
     setError(null);
     setConflict(null);
@@ -89,6 +135,7 @@ export function SeasonPeriodEditDialog({ open, season, onClose, onConfirm }: Sea
         ));
       }
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
     }
   };
@@ -103,30 +150,62 @@ export function SeasonPeriodEditDialog({ open, season, onClose, onConfirm }: Sea
   }
 
   return (
-    <Dialog open={open} onClose={onClose} fullWidth maxWidth="xs">
+    <Dialog open={open} onClose={submitting ? undefined : onClose} fullWidth maxWidth="xs">
       <DialogTitle>{t('navigation:seasonSwitcher.periodEditDialog.title')}</DialogTitle>
       <DialogContent>
         <Stack spacing={2} sx={{ mt: 0.5 }}>
           <TextField
+            ref={startFieldRef}
+            inputRef={startInputRef}
             type="date"
             label={t('navigation:seasonSwitcher.periodEditDialog.startLabel')}
             value={startDate}
-            onChange={(event) => setStartDate(event.target.value)}
+            onChange={(event) => {
+              const nextValue = event.target.value;
+              setStartDate(nextValue);
+              if (startRequiredError && nextValue) {
+                setStartRequiredError(false);
+              }
+            }}
+            disabled={submitting}
+            error={showStartRequired}
+            helperText={showStartRequired ? t('navigation:seasonSwitcher.periodEditDialog.startRequired') : undefined}
             slotProps={{ inputLabel: { shrink: true } }}
             fullWidth
           />
-          <TextField
-            type="date"
-            label={t('navigation:seasonSwitcher.periodEditDialog.endLabel')}
-            value={endDate}
-            onChange={(event) => setEndDate(event.target.value)}
-            error={rangeInvalid}
-            helperText={rangeInvalid
-              ? t('navigation:seasonSwitcher.periodEditDialog.endBeforeStart')
-              : t('navigation:seasonSwitcher.periodEditDialog.currentPeriod', { period: currentPeriod })}
-            slotProps={{ inputLabel: { shrink: true } }}
-            fullWidth
-          />
+          <Box ref={endFieldRef}>
+            <TextField
+              id={endInputId}
+              inputRef={endInputRef}
+              type="date"
+              label={t('navigation:seasonSwitcher.periodEditDialog.endLabel')}
+              value={endDate}
+              onChange={(event) => {
+                const nextValue = event.target.value;
+                setEndDate(nextValue);
+                if (endRequiredError && nextValue) {
+                  setEndRequiredError(false);
+                }
+              }}
+              disabled={submitting}
+              error={Boolean(endErrorText)}
+              slotProps={{
+                inputLabel: { shrink: true },
+                htmlInput: {
+                  'aria-describedby': endErrorText ? `${endErrorId} ${currentPeriodHintId}` : currentPeriodHintId,
+                },
+              }}
+              fullWidth
+            />
+            {endErrorText ? (
+              <FormHelperText id={endErrorId} error sx={{ mx: 1.75 }}>
+                {endErrorText}
+              </FormHelperText>
+            ) : null}
+            <FormHelperText id={currentPeriodHintId} sx={{ mx: 1.75 }}>
+              {t('navigation:seasonSwitcher.periodEditDialog.currentPeriod', { period: currentPeriod })}
+            </FormHelperText>
+          </Box>
 
           {conflict && conflict.planting_plan_conflicts.length > 0 ? (
             <Alert severity="warning">
@@ -172,7 +251,7 @@ export function SeasonPeriodEditDialog({ open, season, onClose, onConfirm }: Sea
         {/* Blocking edit: default focus stays on Cancel so a reflexive Enter
             never saves — the user must click Save (or Tab onto it) explicitly. */}
         <DisabledActionTooltip title={submitting ? t('common:disabledReasons.busy') : ''}>
-          <Button autoFocus onClick={onClose} disabled={submitting}>
+          <Button type="button" autoFocus onClick={onClose} disabled={submitting}>
             {t('common:actions.cancel')}
           </Button>
         </DisabledActionTooltip>
@@ -181,14 +260,13 @@ export function SeasonPeriodEditDialog({ open, season, onClose, onConfirm }: Sea
             ? t('common:disabledReasons.busy')
             : unchanged
               ? t('common:disabledReasons.noChanges')
-              : rangeInvalid || !startDate || !endDate
-                ? t('common:disabledReasons.invalidDateRange')
-                : ''}
+              : ''}
         >
           <Button
+            type="button"
             onClick={() => void handleConfirm()}
             variant="contained"
-            disabled={submitting || rangeInvalid || unchanged || !startDate || !endDate}
+            disabled={submitting || unchanged}
           >
             {t('navigation:seasonSwitcher.periodEditDialog.save')}
           </Button>

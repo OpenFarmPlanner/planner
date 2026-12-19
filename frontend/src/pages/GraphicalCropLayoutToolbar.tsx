@@ -3,6 +3,7 @@ import { Alert, Box, Button, Checkbox, FormControlLabel, Dialog, DialogActions, 
 import useEventCallback from '@mui/utils/useEventCallback';
 import { useTranslation } from '../i18n';
 import { Disclosure } from '../components/Disclosure';
+import LoadRetryButton from '../components/LoadRetryButton';
 import { LocalizedDecimalField } from '../components/inputs/LocalizedDecimalField';
 import { formatSeasonDate } from '../seasons/formatSeasonDate';
 import {
@@ -27,7 +28,7 @@ import {
   cropLayoutSpacing, isMultiPartCropLayout,
   type CropLayoutConfirmation, type CropLayoutEdit, type CropLayoutValues,
 } from './useCropLayoutEdit';
-import { GraphicalCropLayoutParts, type CropLayoutDrawing } from './GraphicalCropLayoutParts';
+import { GraphicalCropLayoutParts } from './GraphicalCropLayoutParts';
 import { GraphicalCropLayoutValues } from './GraphicalCropLayoutValues';
 import { cropLayoutPlantingValues, savedPlantingValues } from './cropLayoutPlantingValues';
 
@@ -103,8 +104,22 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
   onInputsBlur?: () => void;
   /** The layouts of a plan drawn as several (#2299). */
   parts?: { onSelect: (index: number) => void; onRemove: (index: number) => void };
-  /** The tool a new plan is drawn with, to draw its next layout. */
-  drawing?: CropLayoutDrawing;
+  /**
+   * Row or area drawing (#2670): drawn layouts are saved on release, so the editor offers Done and the
+   * save status instead of Save, Cancel and draft steps, and Retry and Discard for a layout that failed.
+   * Done is the one action; it is Cancel while the session has drawn nothing, which the Add plants panel shows (#2715).
+   */
+  drawing?: {
+    /** Why the last released row or area was not taken over. */
+    notice?: string | null;
+    status: ReactNode;
+    /** The docked sidebar's header slot for the title and Done; undefined where the sheet keeps them (#2715). */
+    headerTarget?: HTMLElement | null;
+    unsaved: boolean;
+    onDone: () => void;
+    onRetry: () => void;
+    onDiscard: () => void;
+  };
   /**
    * A direct edit in the selection inspector (#2349): values are saved on Enter, when the focus
    * leaves the fields, or at once for a choice, instead of with Save.
@@ -134,7 +149,7 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
   // Earlier row settings are offered for rows switched on in this editor, though a direct edit saves them at once (#2349).
   const [offersReuse] = useState(edit.plan.plant_count_method !== 'rows');
   const complete = values.rowsDisabled ? cropLayoutRect(values) !== null : Object.values(values).every(value => value !== null);
-  const placing = edit.placingExisting || Boolean(edit.creation);
+  const placing = edit.placingExisting || Boolean(edit.creation) || Boolean(edit.drawing);
   // Fields edit the selected layout; the count and area cover all layouts of the plan (#2299).
   const layout = activeCropLayout(edit);
   const multiPart = isMultiPartCropLayout(edit);
@@ -145,8 +160,9 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
   const disclosure = useRef<HTMLButtonElement>(null);
   useFocusAfterMenu(optionalRows ? rowCheckbox : lengthInput, edit.focusInputs, disclosure);
   const canSave = complete && !hasInvalidMetric && !problem && !saving && !recovery?.draft && (placing || cropLayoutChanged(edit));
-  const direct = Boolean(edit.direct && onCommit);
-  // A direct edit keeps the focus in its field while a value is saved; later typing stays a draft.
+  const embedded = Boolean(edit.direct && onCommit);
+  // A direct edit and a drawing (#2670) save a confirmed value at once and keep the focus in the field meanwhile.
+  const direct = Boolean((edit.direct || edit.drawing) && onCommit);
   const inputsDisabled = saving && !direct;
   const commit = () => { if (direct && !hasInvalidMetric) onCommit?.(); };
   const rows = cropLayoutRows(edit);
@@ -208,8 +224,9 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
   const summaryNode = <GraphicalCropLayoutValues current={plantingValues} saved={savedValues}
     partCount={summaries?.parts.length} compact={!stickySummary} />;
   return <>
-    <GraphicalPlantingEditor ref={ref} stableActions={optionalRows || hasPlacementOptions} initiallyExpanded={rowSettingsOnly || placing || Boolean(edit.proposed)} disclosureRef={disclosure}
+    <GraphicalPlantingEditor ref={ref} stableActions={!drawing && (optionalRows || hasPlacementOptions)} initiallyExpanded={rowSettingsOnly || placing || Boolean(edit.proposed)} disclosureRef={disclosure}
       summary={summaryNode} stickySummary={stickySummary} afterFields={afterFields}
+      status={drawing && !(error && drawing.unsaved) ? drawing.status : undefined} headerTarget={drawing?.headerTarget}
       primaryControl={optionalRows ? expand => <FormControlLabel
           control={<Checkbox slotProps={{ input: { ref: rowCheckbox } }} checked={rowsEnabled} disabled={inputsDisabled}
             onChange={(_, checked) => {
@@ -227,16 +244,28 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
       collapsedFeedback={values.lengthM == null || values.widthM == null ? t('fields:graphical.dimensions.invalid') : null}
       target={[targetName && t('fields:individualPlants.tools.target', { name: targetName }),
         edit.proposed && t('fields:graphical.cropLayout.automatic')].filter(Boolean).join(' · ')}
-      count={count} label={edit.proposed ? t('fields:graphical.cropLayout.automatic') : placing ? t('fields:graphical.cropLayout.place')
+      count={count} label={edit.proposed && !embedded ? t('fields:graphical.cropLayout.automatic') : placing ? t('fields:graphical.cropLayout.place')
       : t('fields:graphical.cropLayout.title', { name: edit.name })}
-      title={rowSettingsOnly ? t('plantingPlans:rows.title') : edit.name} testId={direct ? 'graphical-crop-layout-inspector' : 'graphical-crop-layout'} embedded={direct}
+      title={rowSettingsOnly ? t('plantingPlans:rows.title') : edit.name} testId={embedded ? 'graphical-crop-layout-inspector' : 'graphical-crop-layout'} embedded={embedded}
       footer={(error || problem || hasInvalidMetric || drawing?.notice || spacingDiagnostics.length > 0) && (
         <Stack spacing={0.5}>
-          {(error || problem) && <Alert severity="error" sx={{ py: 0.25 }} action={recovery && (
+          {(error || problem) && <Alert severity="error" sx={{ py: 0.25 }} action={!drawing && recovery && (
             <Button color="inherit" size="small" onClick={recovery.onReload} disabled={saving}>
               {t(recovery.draft ? 'fields:graphicConflict.discardDraft' : 'fields:graphicConflict.refresh')}
             </Button>
-          )}>{error ?? problem}</Alert>}
+          )}>
+            {drawing && error && drawing.unsaved ? (
+              <Stack spacing={0.5} sx={{ alignItems: 'flex-start' }}>
+                <span>{error}</span>
+                <Stack direction="row" sx={{ gap: 0.5, flexWrap: 'wrap' }}>
+                  <LoadRetryButton disabled={saving} onClick={drawing.onRetry} />
+                  <Button color="inherit" size="small" onClick={drawing.onDiscard} disabled={saving}>
+                    {t('fields:graphical.drawing.discard')}
+                  </Button>
+                </Stack>
+              </Stack>
+            ) : error ?? problem}
+          </Alert>}
           {!error && !problem && hasInvalidMetric && (
             <Alert severity="error" sx={{ py: 0.25 }}>{t('fields:individualPlants.invalidMetric')}</Alert>
           )}
@@ -249,13 +278,16 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
         </Stack>
       )}
       onKeyDown={event => {
-        if (event.key !== 'Escape' || spacingAnchor || (direct && !cropLayoutChanged(edit))) return;
+        if (event.key !== 'Escape' || spacingAnchor || ((direct || edit.drawing) && !cropLayoutChanged(edit))) return;
         event.preventDefault();
         event.stopPropagation();
         // A direct edit drops typed values while Graphic refreshes, e.g. after Redo; its own write guards Escape.
         if (!saving || direct) onEscape();
       }}
-      actions={<>
+      actions={drawing ? (
+        <Button variant="outlined" onClick={drawing.onDone} disabled={drawing.unsaved || saving}
+          sx={{ minHeight: 44 }}>{t('fields:graphical.drawing.done')}</Button>
+      ) : <>
         {history && (optionalRows || history.canUndo || history.canRedo) && (
           <DraftHistoryButtons showMobileRedo={optionalRows} canUndo={history.canUndo} canRedo={history.canRedo} disabled={saving}
             onUndo={history.onUndo} onRedo={history.onRedo} />
@@ -337,18 +369,18 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
             </Popover>
           </>}
         </>}
-        {parts && (drawing || summaries) && <GraphicalCropLayoutParts parts={summaries?.parts ?? []}
-          active={edit.activePart ?? 0} disabled={inputsDisabled} drawing={drawing}
+        {parts && summaries && <GraphicalCropLayoutParts parts={summaries.parts}
+          active={edit.activePart ?? 0} disabled={inputsDisabled}
           onSelect={parts.onSelect} onRemove={index => {
             parts.onRemove(index);
             commit();
           }} />}
         {!rowSettingsOnly && (optionalRows ? <Disclosure label={t('plantingPlans:rows.positionDimensions')} expanded={dimensionsOpen}
           onExpandedChange={setDimensionsOpen} buttonProps={{ sx: { minHeight: 44 } }}>{metrics}</Disclosure> : metrics)}
-        {direct && hasPlacementOptions && recommendedPlantSpacing !== null && <Typography variant="body2" color="text.secondary">
+        {embedded && hasPlacementOptions && recommendedPlantSpacing !== null && <Typography variant="body2" color="text.secondary">
           {t('fields:individualPlants.spacing', { distance: number(recommendedPlantSpacing, 3) })}
         </Typography>}
-        {!rowSettingsOnly && !direct && (edit.plan.planting_date || hasPlacementOptions) && <Stack component="section" spacing={0.75}
+        {!rowSettingsOnly && !embedded && (edit.plan.planting_date || hasPlacementOptions) && <Stack component="section" spacing={0.75}
           sx={{ width: '100%', minWidth: 0 }} aria-label={t('fields:individualPlants.planSection')}>
           <Typography component="h3" variant="subtitle2">{t('fields:individualPlants.planSection')}</Typography>
           {edit.plan.planting_date && <Typography variant="body2" color="text.secondary">

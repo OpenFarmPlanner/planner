@@ -9,6 +9,7 @@ import {
   isGuestDemoRestrictedError,
   isMaintenanceRefusalError,
   isMissingProjectHeaderError,
+  isPlantingDateOutsideSeasonError,
 } from '../api/errors';
 import { SUPPORTED_LANGUAGES } from '../i18n/languages';
 import i18n, { loadLanguages } from '../i18n/config';
@@ -201,19 +202,6 @@ describe('extractApiErrorMessage', () => {
     },
   );
 
-  it.each(SUPPORTED_LANGUAGES.map(({ code }) => code))(
-    'localizes the individual-plant lifecycle conflict in %s', async (language) => {
-      await loadLanguages([language]);
-      const t = i18n.getFixedT(language, 'common');
-      const key = 'siteHealth.individualPlantLifecycleConflict';
-      const expected = i18n.getFixedT(language, 'crops')(key);
-      expect(expected).not.toBe(key);
-      expect(extractApiErrorMessage(createAxiosError(409, {
-        code: 'individual_plant_lifecycle_conflict',
-      }), t, fallbackMessage)).toBe(expected);
-    },
-  );
-
   it('localizes a parcel dimension conflict in the growing areas view', async () => {
     await loadLanguages(['fr']);
     const t = i18n.getFixedT('fr', 'hierarchy');
@@ -224,39 +212,172 @@ describe('extractApiErrorMessage', () => {
   });
 
   it.each(SUPPORTED_LANGUAGES.map(({ code }) => code))(
-    'identifies invalid crop supplier links in %s', async (language) => {
+    'identifies invalid supplier URLs from both flat and structured rejections in %s without reporting an incident',
+    async (language) => {
       await loadLanguages([language]);
       const t = i18n.getFixedT(language, 'crops');
+      const send = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 204 }));
       const message = t('suppliers:invalidUrl');
-      for (const [field, labelKey] of [
-        ['supplier_product_url', 'form.supplierProductUrl'],
-        ['source_url', 'form.supplierSourceUrl'],
-      ]) {
+      const fields: Record<string, string>[] = [];
+      const onFields = (messages: Record<string, string>) => { fields.push(messages); };
+      for (const [field, labelKey, operation] of [
+        ['supplier_product_url', 'form.supplierProductUrl', 'crop_save'],
+        ['source_url', 'form.supplierSourceUrl', 'crop_save'],
+        ['homepage_url', 'suppliers:homepage', 'supplier_save'],
+      ] as const) {
+        const expected = `${t(labelKey)}: ${message}`;
         expect(extractApiErrorMessage(createAxiosError(400, {
           [field]: ['Enter a valid URL.'],
-        }), t, fallbackMessage, 'crop_save')).toBe(`${t(labelKey)}: ${message}`);
+        }), t, fallbackMessage, operation, onFields)).toBe(expected);
+        expect(fields.at(-1)).toEqual({ [field]: message });
+        expect(extractApiErrorMessage(createAxiosError(400, {
+          [field]: ['Enter a valid URL.'],
+          code: 'validation_error',
+          field_errors: { [field]: [{ code: 'invalid' }] },
+        }), t, fallbackMessage, operation, onFields)).toBe(expected);
+        expect(fields.at(-1)).toEqual({ [field]: message });
       }
+      expect(send).not.toHaveBeenCalled();
     },
   );
 
   it.each(SUPPORTED_LANGUAGES.map(({ code }) => code))(
-    'explains the supplier product name limit in %s without reporting a known rejection', async language => {
+    'explains length limits from both flat and structured rejections in %s without reporting a known rejection',
+    async language => {
       await i18n.changeLanguage(language);
       const t = i18n.getFixedT(language, 'crops');
       const send = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 204 }));
+      const fields: Record<string, string>[] = [];
+      const onFields = (messages: Record<string, string>) => { fields.push(messages); };
       const limit = ['Ensure this field has no more than 255 characters.'];
-      const error = createAxiosError(400, { supplier_product_name: limit });
-      const message = extractApiErrorMessage(error, t, fallbackMessage, 'crop_save');
-      expect(message).toBe(`${t('form.supplierProductNameLabel')}: ${t('auth:error.messages.maxLength', { count: 255 })}`);
-      expect(message).toContain('255');
+      const expectedMax = t('auth:error.messages.maxLength', { count: 255 });
+      const expectedLabel = t('form.supplierProductNameLabel');
+
+      for (const error of [
+        createAxiosError(400, { supplier_product_name: limit }),
+        createAxiosError(400, {
+          supplier_product_name: limit,
+          code: 'validation_error',
+          field_errors: { supplier_product_name: [{ code: 'max_length', limit: 255 }] },
+        }),
+      ]) {
+        const message = extractApiErrorMessage(error, t, fallbackMessage, 'crop_save', onFields);
+        expect(message).toBe(`${expectedLabel}: ${expectedMax}`);
+        expect(message).toContain('255');
+        expect(fields.at(-1)).toEqual({ supplier_product_name: expectedMax });
+      }
+
+      const maxWithoutLimit = createAxiosError(400, {
+        code: 'validation_error',
+        field_errors: { supplier_product_name: [{ code: 'max_length' }] },
+      });
+      expect(extractApiErrorMessage(maxWithoutLimit, t, fallbackMessage, 'crop_save'))
+        .toBe(`${expectedLabel}: ${t('auth:error.messages.tooLong')}`);
+
+      const minWithLimit = createAxiosError(400, {
+        code: 'validation_error',
+        field_errors: { supplier_product_name: [{ code: 'min_length', limit: 3 }] },
+      });
+      expect(extractApiErrorMessage(minWithLimit, t, fallbackMessage, 'crop_save'))
+        .toBe(`${expectedLabel}: ${t('auth:error.messages.minLength', { count: 3 })}`);
+
+      const minWithoutLimit = createAxiosError(400, {
+        code: 'validation_error',
+        field_errors: { supplier_product_name: [{ code: 'min_length' }] },
+      });
+      expect(extractApiErrorMessage(minWithoutLimit, t, fallbackMessage, 'crop_save'))
+        .toBe(`${expectedLabel}: ${t('auth:error.messages.tooShort')}`);
+
       expect(send).not.toHaveBeenCalled();
 
       const unknown = createAxiosError(400, { private_field: limit });
-      expect(extractApiErrorMessage(unknown, t, fallbackMessage, 'crop_save')).toBe(t('common:errors.generic'));
+      expect(extractApiErrorMessage(unknown, t, fallbackMessage, 'crop_save')).toBe(t('common:errors.unresolvedSave'));
       expect(send).toHaveBeenCalledTimes(1);
       expect(JSON.parse(String(send.mock.calls[0][1]?.body))).toEqual({
         category: 'unknown_field', operation: 'crop_save', field: 'unknown', code: 'unknown', status: 400, locale: language,
       });
+    },
+  );
+
+  it.each(SUPPORTED_LANGUAGES.map(({ code }) => code))(
+    'localizes expected_yield and thousand_kernel_weight_g decimal limits in %s without reporting an incident',
+    async language => {
+      await loadLanguages([language]);
+      const t = i18n.getFixedT(language, ['crops', 'common']);
+      const send = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 204 }));
+      const fields: Record<string, string>[] = [];
+      const onFields = (messages: Record<string, string>) => { fields.push(messages); };
+      const expectedDecimal = t('common:validation.maxDecimalPlaces', { limit: 2 });
+      const expectedTooLarge = t('common:validation.numberTooLarge');
+
+      for (const [field, labelKey, maxWholeDigits] of [
+        ['expected_yield', 'crops:form.expectedYield', 8],
+        ['thousand_kernel_weight_g', 'crops:form.thousandKernelWeightLabel', 4],
+      ] as const) {
+        const label = t(labelKey);
+        const flatDecimal = ['Ensure that there are no more than 2 decimal places.'];
+        const flatWhole = [`Ensure that there are no more than ${maxWholeDigits} digits before the decimal point.`];
+
+        for (const error of [
+          createAxiosError(400, {
+            [field]: flatDecimal,
+            code: 'validation_error',
+            field_errors: { [field]: [{ code: 'max_decimal_places', limit: 2 }] },
+          }, `crop_update ${field}:max_decimal_places`),
+          createAxiosError(400, { [field]: flatDecimal }),
+        ]) {
+          expect(extractApiErrorMessage(error, t, fallbackMessage, 'crop_save', onFields))
+            .toBe(`${label}: ${expectedDecimal}`);
+          expect(fields.at(-1)).toEqual({ [field]: expectedDecimal });
+        }
+
+        for (const error of [
+          createAxiosError(400, {
+            [field]: flatWhole,
+            code: 'validation_error',
+            field_errors: { [field]: [{ code: 'max_whole_digits' }] },
+          }, `crop_update ${field}:max_whole_digits`),
+          createAxiosError(400, {
+            [field]: ['Ensure that there are no more than 10 digits in total.'],
+            code: 'validation_error',
+            field_errors: { [field]: [{ code: 'max_digits' }] },
+          }, `crop_update ${field}:max_digits`),
+          createAxiosError(400, { [field]: flatWhole }),
+        ]) {
+          expect(extractApiErrorMessage(error, t, fallbackMessage, 'crop_save', onFields))
+            .toBe(`${label}: ${expectedTooLarge}`);
+          expect(fields.at(-1)).toEqual({ [field]: expectedTooLarge });
+        }
+      }
+      expect(send).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(SUPPORTED_LANGUAGES.map(({ code }) => code))(
+    'localizes supplier-offer germination_rate, packaging_sizes and currency 400 responses in %s without reporting an incident',
+    async language => {
+      await loadLanguages([language]);
+      const t = i18n.getFixedT(language, ['crops', 'common']);
+      const send = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 204 }));
+      const fields: Record<string, string>[] = [];
+      const onFields = (messages: Record<string, string>) => { fields.push(messages); };
+
+      const cases: Array<[string, string, string, string]> = [
+        ['germination_rate', 'Enter a percentage from 0 to 100.', 'crops:form.germinationRate', 'crops:form.germinationRateError'],
+        ['packaging_sizes', 'A priced package must have a unique positive size and unit.', 'crops:form.packageSizesGroup', 'crops:form.offerPricedPackageSizeInvalid'],
+        ['packaging_sizes', 'Enter a non-negative package price with at most four decimal places.', 'crops:form.packageSizesGroup', 'crops:form.offerPackagePriceInvalid'],
+        ['package_currency', 'Select a valid currency.', 'crops:form.offerCurrency', 'crops:form.offerCurrencyRequired'],
+      ];
+
+      for (const [field, rawMessage, labelKey, expectedKey] of cases) {
+        const expectedLabel = t(labelKey);
+        const expectedMessage = t(expectedKey);
+        const error = createAxiosError(400, { [field]: [rawMessage] });
+        expect(extractApiErrorMessage(error, t, fallbackMessage, 'crop_save', onFields))
+          .toBe(`${expectedLabel}: ${expectedMessage}`);
+        expect(fields.at(-1)).toEqual({ [field]: expectedMessage });
+      }
+      expect(send).not.toHaveBeenCalled();
     },
   );
 
@@ -288,6 +409,20 @@ describe('extractApiErrorMessage', () => {
       expect(isAreaContainmentError(overflow)).toBe(false);
     },
   );
+
+  it('recognises a planting date rejected by the season only', () => {
+    const outside = createAxiosError(400, {
+      code: 'validation_error',
+      field_errors: { planting_date: [{ code: 'planting_date_outside_season', start: '2026-01-01', end: '2026-12-31' }] },
+    });
+    expect(isPlantingDateOutsideSeasonError(outside)).toBe(true);
+    expect(isPlantingDateOutsideSeasonError(createAxiosError(400, { field_errors: { planting_date: [{ code: 'invalid' }] } }))).toBe(false);
+    expect(isPlantingDateOutsideSeasonError(createAxiosError(400, { field_errors: { crop: [{ code: 'planting_date_outside_season' }] } }))).toBe(false);
+    expect(isPlantingDateOutsideSeasonError(createAxiosError(500, {
+      field_errors: { planting_date: [{ code: 'planting_date_outside_season' }] },
+    }))).toBe(false);
+    expect(isPlantingDateOutsideSeasonError(new Error('boom'))).toBe(false);
+  });
 
   it('does not treat other rejections as an area containment error', () => {
     expect(isAreaContainmentError(new Error('boom'))).toBe(false);
@@ -478,22 +613,24 @@ describe('extractApiErrorMessage', () => {
     await i18n.changeLanguage(language);
     const t = i18n.getFixedT(language, ['crops', 'common']);
     const integerMessage = i18n.getResource(language, 'common', 'validation.integer');
-    const genericMessage = i18n.getResource(language, 'common', 'errors.generic');
+    const unresolvedSaveMessage = i18n.getResource(language, 'common', 'errors.unresolvedSave');
+    const unresolvedActionMessage = i18n.getResource(language, 'common', 'errors.unresolvedAction');
     expect(integerMessage).toEqual(expect.stringMatching(/\S/));
-    expect(genericMessage).toEqual(expect.stringMatching(/\S/));
+    expect(unresolvedSaveMessage).toEqual(expect.stringMatching(/\S/));
+    expect(unresolvedActionMessage).toEqual(expect.stringMatching(/\S/));
     const send = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 204 }));
     const required = createAxiosError(400, { field_errors: { rotation_break_years: [{ code: 'invalid_integer' }] }, code: 'validation_error' });
     expect(extractApiErrorMessage(required, t, fallbackMessage, 'crop_save')).toContain(integerMessage);
     expect(send).not.toHaveBeenCalled();
     const regression = createAxiosError(400, { rotation_break_years: ['A valid integer is required.'] });
-    expect(extractApiErrorMessage(regression, t, fallbackMessage, 'crop_save')).toBe(genericMessage);
+    expect(extractApiErrorMessage(regression, t, fallbackMessage, 'crop_save')).toBe(unresolvedSaveMessage);
     expect(JSON.parse(String(send.mock.calls[0][1]?.body))).toMatchObject({
       category: 'unknown_message', operation: 'crop_save', field: 'rotation_break_years', code: 'invalid_integer', status: 400, locale: language,
     });
     extractApiErrorMessage(regression, t, fallbackMessage, 'crop_save');
     expect(send).toHaveBeenCalledTimes(1);
     const nested = createAxiosError(400, { offers: [{ private_field: ['private user input'] }] });
-    expect(extractApiErrorMessage(nested, t, fallbackMessage)).toBe(genericMessage);
+    expect(extractApiErrorMessage(nested, t, fallbackMessage)).toBe(unresolvedActionMessage);
     expect(JSON.parse(String(send.mock.calls[1][1]?.body))).toMatchObject({ category: 'unknown_field', field: 'unknown' });
     expect(JSON.stringify(send.mock.calls)).not.toContain('private');
   });
@@ -532,8 +669,47 @@ describe('extractApiErrorMessage', () => {
       }
       expect(send).not.toHaveBeenCalled();
       const unknown = rejected('notes', { code: 'not_yet_known' });
-      expect(extractApiErrorMessage(unknown, t, fallbackMessage, 'grid_save')).toBe(t('common:errors.generic'));
+      expect(extractApiErrorMessage(unknown, t, fallbackMessage, 'grid_save')).toBe(t('common:errors.unresolvedSave'));
       expect(send).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it.each(SUPPORTED_LANGUAGES.map(({ code }) => code))(
+    'localizes rejected crop seed-rate values and units in %s without sending an incident', async (language) => {
+      await loadLanguages([language]);
+      const t = i18n.getFixedT(language, ['crops', 'common']);
+      const send = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 204 }));
+      const rejected = (field: string, code: string) => createAxiosError(400, {
+        [field]: ['English text for API clients.'],
+        code: 'validation_error',
+        field_errors: { [field]: [{ code }] },
+      }, `crop_update ${field}:${code}`);
+      const fields: Record<string, string>[] = [];
+      const onFields = (messages: Record<string, string>) => { fields.push(messages); };
+      const cases: [string, string, string, string][] = [
+        ['seed_rate_pre_cultivation_unit', 'seed_rate_unit_required', 'form.seedRatePreCultivationUnit', 'form.seedRateUnitRequired'],
+        ['seed_rate_direct_unit', 'seed_rate_unit_required', 'form.seedRateDirectUnit', 'form.seedRateUnitRequired'],
+        ['seed_rate_pre_cultivation_value', 'seed_rate_value_positive', 'form.seedRatePreCultivationValue', 'form.seedRateValueRequired'],
+        ['seed_rate_direct_value', 'seed_rate_value_positive', 'form.seedRateDirectValue', 'form.seedRateValueRequired'],
+        ['seed_rate_pre_cultivation_unit', 'seed_rate_unit_unsupported', 'form.seedRatePreCultivationUnit', 'form.seedRateUnitUnsupported'],
+        ['seed_rate_direct_unit', 'seed_rate_unit_unsupported', 'form.seedRateDirectUnit', 'form.seedRateUnitUnsupported'],
+        ['seed_rate_unit', 'seed_rate_unit_unsupported', 'form.seedRateUnit', 'form.seedRateUnitUnsupported'],
+        ['seed_rate_pre_cultivation_value', 'seed_rate_whole_number_required', 'form.seedRatePreCultivationValue', 'form.seedRateValueWholeNumberRequired'],
+        ['seed_rate_direct_value', 'seed_rate_below_unit_minimum', 'form.seedRateDirectValue', 'form.seedRateValueBelowMinimum'],
+      ];
+      for (const [field, code, labelKey, messageKey] of cases) {
+        const expectedLabel = t(labelKey);
+        const expectedMessage = t(messageKey);
+        expect(expectedLabel).not.toMatch(/^form\./);
+        expect(expectedMessage).not.toMatch(/^form\./);
+        expect(extractApiErrorMessage(rejected(field, code), t, fallbackMessage, 'crop_save', onFields))
+          .toBe(`${expectedLabel}: ${expectedMessage}`);
+        expect(fields.at(-1)).toEqual({ [field]: expectedMessage });
+      }
+      expect(extractApiErrorMessage(rejected('name', 'crop_variety_conflict'), t, fallbackMessage, 'crop_save', onFields))
+        .toBe(t('form.duplicateNameVariety'));
+      expect(fields.at(-1)).toEqual({ name: t('form.duplicateNameVariety') });
+      expect(send).not.toHaveBeenCalled();
     },
   );
 
@@ -583,7 +759,7 @@ describe('extractApiErrorMessage', () => {
     expect(JSON.stringify(send.mock.calls)).not.toMatch(/private|918273|\/api\/crops/);
   });
 
-  it('keeps uncoded planting-plan prose on the generic message with one incident', async () => {
+  it('shows the reported-save notice for uncoded planting-plan prose with one incident', async () => {
     await loadLanguages(['en']);
     const t = i18n.getFixedT('en', 'plantingPlans');
     const send = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 204 }));
@@ -591,10 +767,81 @@ describe('extractApiErrorMessage', () => {
       planting_date: ['A brand-new rule.'], code: 'validation_error',
       field_errors: { planting_date: ['A brand-new rule.'] },
     });
-    expect(extractApiErrorMessage(error, t, fallbackMessage, 'plan_save')).toBe(t('common:errors.generic'));
+    expect(extractApiErrorMessage(error, t, fallbackMessage, 'plan_save')).toBe(t('common:errors.unresolvedSave'));
     expect(send).toHaveBeenCalledTimes(1);
     expect(JSON.parse(String(send.mock.calls[0][1]?.body))).toMatchObject({ category: 'unknown_message', operation: 'plan_save' });
   });
+
+  it('uses the reported-save wording for unexplained save rejections and reported-action wording for api_action (#2806)', async () => {
+    await loadLanguages(['de', 'en']);
+    const tDe = i18n.getFixedT('de', ['crops', 'common']);
+    const tEn = i18n.getFixedT('en', ['crops', 'common']);
+    const send = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 204 }));
+
+    const saveReject = createAxiosError(400, { expected_yield_kg: ['Ensure that there are no more than 2 decimal places.'] });
+    expect(extractApiErrorMessage(saveReject, tDe, fallbackMessage, 'crop_save')).toBe(
+      'Speichern fehlgeschlagen. Das hätte nicht passieren dürfen – wir wurden automatisch benachrichtigt.',
+    );
+    expect(send).toHaveBeenCalledTimes(1);
+
+    const saveEnvelopeReject = createAxiosError(400, { code: 'unmapped_save_code', detail: 'Rejected.' });
+    expect(extractApiErrorMessage(saveEnvelopeReject, tEn, fallbackMessage, 'supplier_save')).toBe(
+      "Saving failed. This shouldn't have happened – we've been notified automatically.",
+    );
+    expect(send).toHaveBeenCalledTimes(2);
+
+    const actionFieldReject = createAxiosError(400, { expires_at: ['Expiry date must be in the future.'] });
+    expect(extractApiErrorMessage(actionFieldReject, tDe, fallbackMessage, 'api_action')).toBe(
+      'Aktion fehlgeschlagen. Das hätte nicht passieren dürfen – wir wurden automatisch benachrichtigt.',
+    );
+    expect(send).toHaveBeenCalledTimes(3);
+
+    const actionEnvelopeReject = createAxiosError(400, { detail: 'Unknown token rejection.' });
+    expect(extractApiErrorMessage(actionEnvelopeReject, tEn, fallbackMessage)).toBe(
+      "Action failed. This shouldn't have happened – we've been notified automatically.",
+    );
+    expect(send).toHaveBeenCalledTimes(4);
+  });
+
+  it('keeps explained field errors and non-reported fallbacks off the reported-incident wording (#2806)', async () => {
+    await loadLanguages(['de']);
+    const t = i18n.getFixedT('de', ['crops', 'common']);
+    const generic = t('common:errors.generic');
+    const send = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 204 }));
+
+    const explained = createAxiosError(400, { name: ['This field is required.'] });
+    expect(extractApiErrorMessage(explained, t, generic, 'crop_save')).toBe('Name: Dieses Feld ist erforderlich.');
+
+    expect(extractApiErrorMessage({ isAxiosError: true, code: 'ERR_NETWORK' }, t, generic, 'crop_save')).toBe(generic);
+    expect(extractApiErrorMessage(createAxiosError(500, { detail: 'Internal error' }), t, generic, 'crop_save')).toBe(generic);
+    expect(extractApiErrorMessage(
+      { ...createAxiosError(503, { code: 'write_locked', detail: 'Updating' }), config: { method: 'post' } },
+      t, generic, 'crop_save',
+    )).toBe(t('common:errors.maintenanceSave'));
+    expect(extractApiErrorMessage(new Error('non-axios failure'), t, fallbackMessage, 'api_action')).toBe(generic);
+    expect(extractApiErrorMessage(createAxiosError(409, { code: 'unknown_conflict' }), t, generic, 'crop_save')).toBe(generic);
+
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it.each(SUPPORTED_LANGUAGES.map(({ code }) => code))(
+    'provides non-empty, distinct unresolvedSave, unresolvedAction, and generic texts in %s (#2806)',
+    async (language) => {
+      await loadLanguages([language]);
+      const t = i18n.getFixedT(language, 'common');
+      const generic = t('errors.generic');
+      const unresolvedSave = t('errors.unresolvedSave');
+      const unresolvedAction = t('errors.unresolvedAction');
+      for (const text of [generic, unresolvedSave, unresolvedAction]) {
+        expect(text).toEqual(expect.stringMatching(/\S/));
+        expect(text).not.toContain('errors.');
+        expect(text).not.toContain('**');
+      }
+      expect(unresolvedSave).not.toBe(generic);
+      expect(unresolvedAction).not.toBe(generic);
+      expect(unresolvedSave).not.toBe(unresolvedAction);
+    },
+  );
 
   it('reports a missing active-language translation and unknown code even in English', async () => {
     const send = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline while reporting'));

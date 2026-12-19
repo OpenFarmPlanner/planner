@@ -1,4 +1,4 @@
-import { Box, CircularProgress } from '@mui/material';
+import { Box, CircularProgress, Typography } from '@mui/material';
 import { visuallyHidden } from '@mui/utils';
 import CloudDoneOutlinedIcon from '@mui/icons-material/CloudDoneOutlined';
 import CloudOffOutlinedIcon from '@mui/icons-material/CloudOffOutlined';
@@ -20,9 +20,22 @@ const icons = {
  * a neutral icon names the state in its tooltip and accessible status, and only a failed write uses
  * the error colour. The specific error and its recovery stay where the write failed.
  */
-export function GraphicalSaveStatus({ status }: { status: GraphicSaveStatus | null }) {
+export function GraphicalSaveStatus({ status, labelled = false }: { status: GraphicSaveStatus | null; labelled?: boolean }) {
   const { t } = useTranslation('fields');
-  const text = status ? t(`graphical.saveStatus.${status}`) : '';
+  const text = status ? t(status === 'saved' && labelled ? 'graphical.drawing.saved' : `graphical.saveStatus.${status}`) : '';
+  if (labelled) {
+    // Row and area drawing confirms quietly beside the summary line (#2715). It is not a live region:
+    // the toolbar status announces each state once, and a failed write shows its own error box.
+    if (!status) return null;
+    return (
+      <Box data-testid="graphical-drawing-status" data-status={status}
+        sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5, minWidth: 0,
+          color: status === 'failed' ? 'error.main' : 'text.secondary' }}>
+        {status === 'saving' ? <CircularProgress size={14} color="inherit" aria-hidden /> : icons[status]}
+        <Typography component="span" variant="caption">{text}</Typography>
+      </Box>
+    );
+  }
   return (
     <Box data-testid="graphical-save-status" data-status={status ?? undefined}
       sx={{ display: status ? 'inline-flex' : 'contents', flexShrink: 0 }}>

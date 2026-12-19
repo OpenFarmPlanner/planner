@@ -46,6 +46,19 @@ migrations that are already on `main`.
   without saying why in the PR.
 - Use `apps.get_model(...)`, never import application models or services.
 - Process large tables in batches (`.iterator()`, `bulk_update`).
+- Never follow a data step (`RunPython`, or `RunSQL` that writes rows) in the
+  same migration with `AddIndex`, `AddConstraint`, `AlterField`, `AddField`,
+  `RemoveField` or other DDL on a table the step may have written. PostgreSQL
+  defers foreign-key checks to the end of the transaction, so after the data
+  step they are still pending and `CREATE INDEX`/`ALTER TABLE` fails with
+  "cannot ... because it has pending trigger events". SQLite does not defer,
+  so tests only catch it when the step really updates rows; it broke the
+  v1.362.0 deploy (`farm.0201`, #2726). Either split the DDL into a separate
+  migration, or add a PostgreSQL-only `SET CONSTRAINTS ALL IMMEDIATE` step
+  between them (see `fire_deferred_constraint_checks` in
+  `farm/migrations/0201_*.py`). `scripts/ci/check_migration_data_then_ddl.py`
+  checks this for new or changed migrations in CI; a reviewed exception takes
+  the comment `# migration-check: data-then-ddl reviewed (#<issue>)`.
 - A hand-written migration triggers the automated Claude code review
   (`.github/workflows/claude-pr.yml`); expect it.
 - Test it in its own `test_migrations_<name>.py` file next to the app's other
@@ -62,6 +75,25 @@ cd backend
 pdm run test <app>/tests/test_<area>.py <app>/tests/test_migrations_<name>.py
 pdm run ruff check .
 ```
+
+CI runs every `test_migrations_*.py` twice: on SQLite in `backend-tests` and on
+PostgreSQL in `backend-postgres-migration-tests` (`backend/conftest.py` marks
+them `postgres` and `data_migration` automatically; no per-file marker). A PR
+that adds or changes a migration or a migration test (or what they depend on,
+for example `migration_base.py` or `conftest.py`) runs them on PostgreSQL 15; other PRs
+skip them. The check to watch is `postgres-migration-tests`, which
+reports on every PR and fails when the tests were relevant and did not succeed.
+The nightly "Full backend matrix" workflow runs them on PostgreSQL 15 and 16 on
+`main`, and the exact release commit needs a successful manual dispatch of it
+before production. A migration can pass SQLite and fail only on PostgreSQL, so run
+the migration test there when the migration does more than add a column:
+
+```bash
+TEST_DB_ENGINE=postgres pdm run test <app>/tests/test_migrations_<name>.py -n0 --no-cov --create-db
+```
+
+Details and the relevance rule:
+[`docs/testing-and-ci.md`](../../../docs/testing-and-ci.md#backend-checks-that-run-only-when-relevant-2768).
 
 If the model change touches a serializer with relational fields, extend
 `farm/tests/test_api_query_counts.py` (see "Testing Rules").

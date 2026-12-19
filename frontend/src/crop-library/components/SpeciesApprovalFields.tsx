@@ -1,4 +1,4 @@
-import type { JSX } from 'react';
+import type { JSX, ReactNode, Ref } from 'react';
 import { Box, Stack, TextField, Typography } from '@mui/material';
 
 import {
@@ -10,7 +10,109 @@ import {
   type SpeciesApprovalTranslations,
 } from '../../crops/cropSpeciesMatching';
 import { useTranslation } from '../../i18n';
-import { getLanguageDisplayName } from '../../i18n/languages';
+import { getLanguageDisplayName, type SupportedLanguage } from '../../i18n/languages';
+
+export interface SpeciesLanguageFieldRowProps {
+  languageCode: SupportedLanguage;
+  languageLabel: string;
+  /** Stored common name shown as read-only text; omit or pass null for an editable field. */
+  readOnlyCommonName?: string | null;
+  commonName?: string;
+  onCommonNameChange?: (value: string) => void;
+  commonNameRequired?: boolean;
+  commonNameError?: string;
+  commonNameInputRef?: Ref<HTMLInputElement>;
+  synonyms: string;
+  onSynonymsChange: (value: string) => void;
+  synonymsDisabled?: boolean;
+  synonymsHelperText?: string;
+  disabled?: boolean;
+  children?: ReactNode;
+}
+
+/**
+ * One language row (heading + name/synonyms pair), shared between the species
+ * approval form and the species editor dialog so both keep the same layout
+ * and responsive stacking.
+ */
+export function SpeciesLanguageFieldRow({
+  languageCode,
+  languageLabel,
+  readOnlyCommonName = null,
+  commonName = '',
+  onCommonNameChange,
+  commonNameRequired = false,
+  commonNameError,
+  commonNameInputRef,
+  synonyms,
+  onSynonymsChange,
+  synonymsDisabled = false,
+  synonymsHelperText,
+  disabled = false,
+  children,
+}: SpeciesLanguageFieldRowProps): JSX.Element {
+  const { t } = useTranslation('crops');
+  const commonNameLabel = t('library.moderation.species.commonNameLabel', { language: languageLabel });
+  const synonymsLabel = t('library.speciesEditor.synonymsLabel', { language: languageLabel });
+
+  return (
+    <Box data-testid={`species-language-row-${languageCode}`}>
+      <Typography variant="subtitle2" sx={{ mb: 1 }}>{languageLabel}</Typography>
+      <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} sx={{ alignItems: { sm: 'flex-start' } }}>
+        {readOnlyCommonName !== null ? (
+          <Box
+            sx={{
+              flex: 1,
+              minWidth: 0,
+              px: 1.5,
+              py: 1,
+              borderRadius: 1,
+              border: '1px solid',
+              borderColor: 'divider',
+              bgcolor: 'action.hover',
+              display: 'flex',
+              flexDirection: 'column',
+              justifyContent: 'center',
+              minHeight: { sm: 56 },
+            }}
+          >
+            <Typography variant="caption" color="text.secondary">
+              {commonNameLabel}
+            </Typography>
+            <Typography variant="body1" lang={languageCode} sx={{ fontWeight: 500, overflowWrap: 'anywhere' }}>
+              {readOnlyCommonName}
+            </Typography>
+          </Box>
+        ) : (
+          <TextField
+            inputRef={commonNameInputRef}
+            label={commonNameLabel}
+            value={commonName}
+            required={commonNameRequired}
+            error={Boolean(commonNameError)}
+            helperText={commonNameError || undefined}
+            fullWidth
+            disabled={disabled}
+            onChange={(event) => onCommonNameChange?.(event.target.value)}
+            slotProps={{ htmlInput: { maxLength: 200, lang: languageCode } }}
+            sx={{ flex: 1, minWidth: 0 }}
+          />
+        )}
+        <TextField
+          label={synonymsLabel}
+          value={synonyms}
+          fullWidth
+          disabled={disabled || synonymsDisabled}
+          helperText={synonymsHelperText || undefined}
+          onChange={(event) => onSynonymsChange(event.target.value)}
+          slotProps={{ htmlInput: { lang: languageCode } }}
+          sx={{ flex: 1, minWidth: 0 }}
+        />
+      </Stack>
+      {children}
+    </Box>
+  );
+}
 
 interface SpeciesApprovalFieldsProps {
   translations: SpeciesApprovalTranslations;
@@ -33,27 +135,17 @@ export function SpeciesApprovalFields({ translations, onChange, disabled = false
         const language = getLanguageDisplayName(languageCode, displayLanguage);
         const translation = translations[languageCode];
         return (
-          <Box key={languageCode}>
-            <Typography variant="subtitle2" sx={{ mb: 1 }}>{language}</Typography>
-            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
-              <TextField
-                label={t('library.moderation.species.commonNameLabel', { language })}
-                value={translation.commonName}
-                required
-                fullWidth
-                disabled={disabled}
-                onChange={(event) => onChange(languageCode, { commonName: event.target.value })}
-                slotProps={{ htmlInput: { lang: languageCode } }}
-              />
-              <TextField
-                label={t('library.speciesEditor.synonymsLabel', { language })}
-                value={translation.synonyms}
-                fullWidth
-                disabled={disabled}
-                onChange={(event) => onChange(languageCode, { synonyms: event.target.value })}
-                slotProps={{ htmlInput: { lang: languageCode } }}
-              />
-            </Stack>
+          <SpeciesLanguageFieldRow
+            key={languageCode}
+            languageCode={languageCode}
+            languageLabel={language}
+            commonName={translation.commonName}
+            onCommonNameChange={(commonName) => onChange(languageCode, { commonName })}
+            commonNameRequired
+            synonyms={translation.synonyms}
+            onSynonymsChange={(synonyms) => onChange(languageCode, { synonyms })}
+            disabled={disabled}
+          >
             {languageCode === SPECIES_REGIONAL_NAME_LANGUAGE ? (
               <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} sx={{ mt: 1.5 }}>
                 {SPECIES_REGIONAL_NAME_KEYS.map((region) => (
@@ -72,7 +164,7 @@ export function SpeciesApprovalFields({ translations, onChange, disabled = false
                 ))}
               </Stack>
             ) : null}
-          </Box>
+          </SpeciesLanguageFieldRow>
         );
       })}
       <Typography variant="body2" color="text.secondary">

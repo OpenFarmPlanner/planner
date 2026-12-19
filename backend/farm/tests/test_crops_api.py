@@ -4,9 +4,10 @@ from datetime import date, timedelta
 
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
+from django.utils import timezone
 from rest_framework import status
 
-from crops.models import CropSpecies, PlantFamily
+from crops.models import CropSpecies, CropSpeciesTranslation, PlantFamily
 from farm.crops.serializers.crops import CropSerializer
 from farm.models import (
     Crop,
@@ -45,6 +46,92 @@ class CropApiTest(ProjectApiTestCase):
         response = self.client.get('/openfarmplanner/api/crops/')
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(len(response.data['results']), 1)
+
+    def _search_crops(self, term: str, **params: str) -> list[str]:
+        response = self.client.get('/openfarmplanner/api/crops/', {'q': term, **params})
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        return [f"{row['name']} {row['variety'] or ''}".strip() for row in response.data['results']]
+
+    def test_crop_list_search_follows_the_page_search_rules(self):
+        tomato = CropSpecies.objects.create(
+            name='Solanum lycopersicum', scientific_name='Solanum lycopersicum L.',
+        )
+        CropSpeciesTranslation.objects.create(
+            species=tomato, language_code='de', common_name='Tomate',
+            synonyms=['Paradeiser'], regional_names={'austria': 'Paradeiser'},
+        )
+        CropSpeciesTranslation.objects.create(
+            species=tomato, language_code='fr', common_name='Tomate cerise',
+        )
+        beet = CropSpecies.objects.create(name='Beta vulgaris')
+        CropSpeciesTranslation.objects.create(species=beet, language_code='de', common_name='Rübe')
+        Crop.objects.create(
+            project=self.project, name='Fleischtomate', variety='Harzfeuer', crop_species=tomato,
+        )
+        Crop.objects.create(project=self.project, name='Rote Bete', crop_species=beet)
+        Crop.objects.create(project=self.project, name='Straße Beet', variety='Cœur de bœuf')
+
+        self.assertEqual(self._search_crops('harz'), ['Fleischtomate Harzfeuer'])
+        # Every name of the linked species, in every language, finds the crop.
+        self.assertEqual(self._search_crops('Paradeiser'), ['Fleischtomate Harzfeuer'])
+        self.assertEqual(self._search_crops('cerise'), ['Fleischtomate Harzfeuer'])
+        self.assertEqual(self._search_crops('lycopersicum'), ['Fleischtomate Harzfeuer'])
+        # Diacritics, ß and ligatures fold; terms combine with AND across the fields.
+        self.assertEqual(self._search_crops('rube'), ['Rote Bete'])
+        self.assertEqual(self._search_crops('strasse'), ['Straße Beet Cœur de bœuf'])
+        self.assertEqual(self._search_crops('coeur de boeuf'), ['Straße Beet Cœur de bœuf'])
+        self.assertEqual(self._search_crops('paradeiser harzfeuer'), ['Fleischtomate Harzfeuer'])
+        self.assertEqual(self._search_crops('paradeiser rote'), [])
+        self.assertEqual(self._search_crops('no such crop'), [])
+        self.assertEqual(len(self._search_crops('   ')), 4)
+
+    def test_crop_list_search_stays_in_the_active_project_and_honours_include_deleted(self):
+        other_project = Project.objects.create(name='Other project', slug='other-project')
+        Crop.objects.create(project=other_project, name='Searchterm elsewhere')
+        removed = Crop.objects.create(project=self.project, name='Searchterm removed')
+        Crop.objects.create(project=self.project, name='Searchterm kept')
+        removed.deleted_at = timezone.now()
+        removed.save(update_fields=['deleted_at'])
+
+        self.assertEqual(self._search_crops('searchterm'), ['Searchterm kept'])
+        self.assertEqual(
+            sorted(self._search_crops('searchterm', include_deleted='true')),
+            ['Searchterm kept', 'Searchterm removed'],
+        )
+
+    def test_crop_search_only_narrows_the_list(self):
+        response = self.client.get(f'/openfarmplanner/api/crops/{self.crop.pk}/', {'q': 'nomatch'})
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+    def test_compact_crop_list_returns_identity_fields_and_keeps_the_default_list_unchanged(self):
+        self.crop.notes = 'Long notes ' * 100
+        self.crop.save(update_fields=['notes'])
+        full = self.client.get('/openfarmplanner/api/crops/').data
+        compact = self.client.get('/openfarmplanner/api/crops/', {'compact': 'true'}).data
+
+        self.assertEqual(set(compact), {'count', 'next', 'previous', 'results'})
+        self.assertEqual(compact['count'], full['count'])
+        row = compact['results'][0]
+        self.assertEqual(row['id'], self.crop.pk)
+        self.assertEqual(row['name'], 'API Test Crop')
+        self.assertEqual(set(row), {
+            'id', 'name', 'variety', 'crop_display_name', 'crop_species',
+            'crop_species_scientific_name', 'crop_family', 'cultivation_types',
+            'effective_planning_type', 'growth_duration_days', 'tags', 'source_public_crop',
+            'deleted_at',
+        })
+        self.assertIn('notes', full['results'][0])
+        self.assertIn('library_pinnable_fields', full['results'][0])
+        self.assertLess(len(str(row)), len(str(full['results'][0])) // 5)
+        for value in ('1', 'True'):
+            switched = self.client.get('/openfarmplanner/api/crops/', {'compact': value})
+            self.assertNotIn('notes', switched.data['results'][0])
+        for value in ('false', '0', ''):
+            kept = self.client.get('/openfarmplanner/api/crops/', {'compact': value})
+            self.assertIn('notes', kept.data['results'][0])
+        detail = self.client.get(f'/openfarmplanner/api/crops/{self.crop.pk}/', {'compact': 'true'})
+        self.assertIn('notes', detail.data)
 
     def test_crop_list_query_count_does_not_scale_with_result_count(self):
         # Regression test: get_queryset() previously dropped the select_related/

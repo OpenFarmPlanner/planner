@@ -3,7 +3,8 @@
  * TimingSection).
  * @remarks Presentational, no internal state
  */
-import { Box, Typography, FormControl, InputLabel, MenuItem } from '@mui/material';
+import { useId } from 'react';
+import { Box, Typography, FormControl, FormHelperText, InputLabel, MenuItem } from '@mui/material';
 import type { Crop } from '../../api/types';
 import type { TFunction } from 'i18next';
 import { formGridFieldSx, formGridSx } from './styles.tsx';
@@ -13,6 +14,7 @@ import { mergeVarietyFieldSx, type GetVarietyFieldHighlightSx } from '../variety
 import { libraryPinSelectSx } from '../libraryFieldPin';
 import type { GetLibraryFieldPinProps } from '../libraryFieldPinProps';
 import { HARVEST_UNITS } from '../../harvests/harvestDisplay';
+import { CROP_DECIMAL_INPUT_FORMAT_OPTIONS } from '../validation';
 
 interface YieldSectionProps {
   formData: Partial<Crop>;
@@ -25,6 +27,8 @@ interface YieldSectionProps {
 }
 
 export function YieldSection({ formData, errors, onChange, t, getFieldHighlightSx, getFieldPinProps, showDefaultHarvestUnit }: YieldSectionProps) {
+  const yieldUnitLabelId = useId();
+  const yieldUnitErrorId = useId();
   const harvestMethodPin = getFieldPinProps?.('harvest_method');
   const expectedYieldPin = getFieldPinProps?.('expected_yield');
 
@@ -36,21 +40,26 @@ export function YieldSection({ formData, errors, onChange, t, getFieldHighlightS
           sx={mergeVarietyFieldSx(formGridFieldSx, getFieldHighlightSx?.('harvest_method'), harvestMethodPin?.fieldSx)}
           error={Boolean(errors.harvest_method)}
         >
-          <InputLabel>{t('form.yieldUnit')}</InputLabel>
+          <InputLabel id={yieldUnitLabelId}>{t('form.yieldUnit')}</InputLabel>
           <Select
             fullWidth
+            labelId={yieldUnitLabelId}
             value={formData.harvest_method || ''}
             onChange={e => onChange('harvest_method', e.target.value)}
             label={t('form.yieldUnit')}
             endAdornment={harvestMethodPin?.endAdornment}
             sx={harvestMethodPin ? libraryPinSelectSx : undefined}
+            SelectDisplayProps={{
+              'aria-invalid': Boolean(errors.harvest_method) || undefined,
+              'aria-describedby': errors.harvest_method ? yieldUnitErrorId : undefined,
+            }}
           >
             <MenuItem value="">{t('noData')}</MenuItem>
             <MenuItem value="per_plant">{t('form.yieldUnitPerPlant')}</MenuItem>
             <MenuItem value="per_sqm">{t('form.yieldUnitPerSqm')}</MenuItem>
           </Select>
           {errors.harvest_method && (
-            <Typography variant="caption" color="error">{t('form.yieldUnitRequired')}</Typography>
+            <FormHelperText id={yieldUnitErrorId}>{t('form.yieldUnitRequired')}</FormHelperText>
           )}
         </FormControl>
         <LocalizedDecimalField
@@ -61,6 +70,7 @@ export function YieldSection({ formData, errors, onChange, t, getFieldHighlightS
           placeholder={t('form.expectedYieldPlaceholder')}
           value={formData.expected_yield}
           onValueChange={(value) => onChange('expected_yield', value ?? undefined)}
+          formatOptions={CROP_DECIMAL_INPUT_FORMAT_OPTIONS}
           error={Boolean(errors.expected_yield)}
           // The number only means something with its unit; say where to set it.
           helperText={errors.expected_yield

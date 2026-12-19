@@ -17,6 +17,8 @@ import { SpecificPropertiesSection } from './sections/SpecificPropertiesSection'
 
 import { GerminationSection } from './sections/GerminationSection';
 import { LifeCycleFields } from './sections/LifeCycleFields';
+import { effectiveCropPlanningType } from './planningType';
+import { isPlanningType, type PlanningType } from './siteHealth';
 import { SiteHealthSection } from './sections/SiteHealthSection';
 import { PlantHealthField } from './sections/PlantHealthField';
 import { collectLocalPlantHealth, mergeOfficialPlantHealth } from './plantHealth';
@@ -25,6 +27,8 @@ import type { ReactNode } from 'react';
 import { useTranslation } from '../i18n';
 import type {
   Crop,
+  CropInheritableField,
+  CropTimingWindow,
   PublicCrop,
   PublicCropCompanion,
   SeedRateUnitConstraints,
@@ -61,7 +65,7 @@ import { hasEffectiveCropFormChanges } from './cropFormChangeDetection';
 import { isValidRotationBreakYears, validateCrop } from './validation';
 import { buildCropIdentityKey, normalizeCropIdentityValue } from './cropIdentity';
 import { BasicInfoSection } from './sections/BasicInfoSection';
-import { TimingSection } from './sections/TimingSection';
+import { TimingSection, type PlanningTypeFieldMode } from './sections/TimingSection';
 import { YieldSection } from './sections/YieldSection';
 import { SpacingSection } from './sections/SpacingSection';
 import { SeedingSection } from './sections/SeedingSection';
@@ -71,6 +75,7 @@ import { NotesSection } from './sections/NotesSection';
 import { CompanionsSection } from './sections/CompanionsSection';
 import { CropCompanionsSection } from './CropCompanionsSection';
 import { TimingWindowsSection } from './sections/TimingWindowsSection';
+import { HARVEST_TIMING_WINDOW_KINDS } from './timingWindows';
 import { collectProjectTags } from './cropTags';
 import { useCompanionFormRows } from './useCompanionFormRows';
 import type { CompanionFormRow } from './companions';
@@ -106,6 +111,7 @@ import { PublicCropSyncPanel } from './PublicCropSyncPanel';
 import { buildDefaultSyncChoices, type PublicCropSyncChoices } from './publicCropSync';
 import { pickLibraryChoices, pickLibraryLinkValues, planLibraryLink } from './libraryLink';
 import type { PublicCropSyncFieldChange } from '../api/types';
+import { findFirstInvalidControl, focusFirstInvalidField } from '../utils/formValidation';
 
 /**
  * The optional first variety created alongside a brand-new crop. `draft`
@@ -263,6 +269,132 @@ interface LibraryLinkConflict {
 }
 
 const DUPLICATE_CHECK_DEBOUNCE_MS = 400;
+
+const RELATED_SERVER_ERROR_FIELDS: Partial<Record<keyof Crop, readonly string[]>> = {
+  annual_harvest_window: ['annual_harvest_window', 'annual_harvest_window.start', 'annual_harvest_window.end'],
+  seed_rate_direct_value: ['seed_rate_direct_value', 'seed_rate_direct_unit'],
+  seed_rate_direct_unit: ['seed_rate_direct_value', 'seed_rate_direct_unit'],
+  seed_rate_pre_cultivation_value: ['seed_rate_pre_cultivation_value', 'seed_rate_pre_cultivation_unit'],
+  seed_rate_pre_cultivation_unit: ['seed_rate_pre_cultivation_value', 'seed_rate_pre_cultivation_unit'],
+  cultivation_types: [
+    'cultivation_types',
+    'seed_rate_direct_value',
+    'seed_rate_direct_unit',
+    'seed_rate_pre_cultivation_value',
+    'seed_rate_pre_cultivation_unit',
+  ],
+};
+
+const FIELDS_ABOVE_PLANNING_TABS = new Set([
+  'name',
+  'variety',
+  'botanical_name',
+  'crop_family',
+  'rotation_break_years',
+  'seed_type',
+  'nutrient_demand',
+  'tags',
+  'life_cycle',
+  'cultivation_types',
+  'cultivation_type',
+  'propagation_duration_days',
+]);
+
+const SINGLE_CYCLE_TAB_FIELDS = new Set(['growth_duration_days', 'harvest_duration_days']);
+
+const PERENNIAL_TAB_FIELDS = new Set([
+  'standing_time_years',
+  'first_harvest_delay_years',
+  'annual_harvest_window',
+  'annual_harvest_window.start',
+  'annual_harvest_window.end',
+]);
+
+function hasPerennialFieldError(errors: Readonly<Record<string, string>>): boolean {
+  return Object.keys(errors).some((key) => PERENNIAL_TAB_FIELDS.has(key));
+}
+
+function isSingleCycleTabErrorKey(key: string, windows: readonly CropTimingWindow[] | undefined): boolean {
+  if (SINGLE_CYCLE_TAB_FIELDS.has(key)) return true;
+  if (!key.startsWith('timing_windows.')) return false;
+  const index = Number(key.slice('timing_windows.'.length));
+  return Number.isInteger(index) && windows?.[index]?.kind === 'harvest';
+}
+
+function findClosedTabWithError(
+  errors: Readonly<Record<string, string>>,
+  windows: readonly CropTimingWindow[] | undefined,
+  activeTab: PlanningType,
+  hasErrorAboveTabs: boolean,
+): PlanningType | null {
+  const keys = Object.keys(errors);
+  if (keys.length === 0) return null;
+  if (
+    hasErrorAboveTabs
+    || keys.some((key) => FIELDS_ABOVE_PLANNING_TABS.has(key) || key.startsWith('specific_properties.'))
+  ) {
+    return null;
+  }
+  const hasSingleCycleError = keys.some((key) => isSingleCycleTabErrorKey(key, windows));
+  const hasPerennialError = hasPerennialFieldError(errors);
+  if (activeTab === 'single_cycle' && !hasSingleCycleError && hasPerennialError) return 'perennial';
+  if (activeTab === 'perennial' && !hasPerennialError && hasSingleCycleError) return 'single_cycle';
+  return null;
+}
+
+function resolveInheritedCropField<K extends CropInheritableField>(
+  parent: Partial<Crop> | null,
+  crop: Crop | undefined,
+  field: K,
+): Crop[K] | undefined {
+  if (
+    parent
+    && parent[field] !== undefined
+    && parent[field] !== null
+    && parent[field] !== ''
+  ) {
+    return parent[field];
+  }
+  if (crop?.inherited_fields?.includes(field)) {
+    return crop.effective_values?.[field] as Crop[K] | undefined;
+  }
+  return undefined;
+}
+
+function resolveInheritedPlanningType(
+  isProjectForm: boolean,
+  formKind: 'crop' | 'variety',
+  crop: Crop | undefined,
+  draft: Partial<Crop>,
+  parent: Partial<Crop> | null,
+): PlanningType | null {
+  const isLinkedVariety = isProjectForm && formKind === 'variety' && Boolean(draft.crop_species);
+  if (isLinkedVariety) {
+    return effectiveCropPlanningType(parent);
+  }
+  if (
+    isProjectForm
+    && formKind === 'variety'
+    && Boolean(crop?.general_crop)
+    && Boolean(crop?.inherited_fields?.includes('planning_type'))
+    && isPlanningType(crop?.effective_values?.planning_type)
+  ) {
+    return crop!.effective_values!.planning_type as PlanningType;
+  }
+  return isPlanningType(parent?.planning_type) ? parent.planning_type : null;
+}
+
+function resolveInheritedLifecycleValues(
+  parent: Partial<Crop> | null,
+  crop: Crop | undefined,
+) {
+  return {
+    lifeCycle: resolveInheritedCropField(parent, crop, 'life_cycle'),
+    standingTime: resolveInheritedCropField(parent, crop, 'standing_time_years'),
+    firstHarvestDelay: resolveInheritedCropField(parent, crop, 'first_harvest_delay_years'),
+    annualHarvestWindow: resolveInheritedCropField(parent, crop, 'annual_harvest_window'),
+  };
+}
 
 // The species-level ("no variety") entry a Kultur links to.
 const findGeneralLibraryEntry = (entries: PublicCrop[]): PublicCrop | undefined => entries.find((item) => (
@@ -441,8 +573,24 @@ export function CropForm({
     )
     : undefined;
   const lifecycleParent = !isProjectForm || isSpeciesLinkedVariety ? selectedSpeciesCrop : null;
-  const inheritedLifeCycle = lifecycleParent?.life_cycle;
-  const inheritedStandingTime = lifecycleParent?.standing_time_years;
+  const inheritedLifecycle = resolveInheritedLifecycleValues(lifecycleParent, crop);
+  const inheritedStandingTime = inheritedLifecycle.standingTime;
+  const hasInheritedPlanningTypeFromCrop = isProjectForm
+    && formKind === 'variety'
+    && Boolean(crop?.general_crop)
+    && Boolean(crop?.inherited_fields?.includes('planning_type'))
+    && isPlanningType(crop?.effective_values?.planning_type);
+  // The Kultur's effective default, or the general library entry's recommendation (#2395).
+  const inheritedPlanningType = resolveInheritedPlanningType(
+    isProjectForm,
+    formKind,
+    crop,
+    formData,
+    lifecycleParent,
+  );
+  const planningTypeMode: PlanningTypeFieldMode = !isProjectForm
+    ? 'recommendation'
+    : (isSpeciesLinkedVariety || hasInheritedPlanningTypeFromCrop) ? 'inherit' : 'default';
   const getFieldHighlightSx: GetVarietyFieldHighlightSx = useCallback((fields) => {
     if (!selectedSpeciesCrop) {
       return undefined;
@@ -466,6 +614,7 @@ export function CropForm({
     ? crop.library_pinnable_fields ?? []
     : [];
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [serverFieldErrors, setServerFieldErrors] = useState<Record<string, string>>({});
   const [invalidRotationBreakText, setInvalidRotationBreakText] = useState<string | null>(null);
   const [duplicateErrorKey, setDuplicateErrorKey] = useState<string>('');
   const [isDuplicateChecking, setIsDuplicateChecking] = useState(false);
@@ -489,12 +638,27 @@ export function CropForm({
   const [isDirty, setIsDirty] = useState(false);
   const [isValid, setIsValid] = useState(true);
   const [hasSubmitted, setHasSubmitted] = useState(false);
+  const [focusInvalidRequest, setFocusInvalidRequest] = useState(0);
   const [showDiscardConfirm, setShowDiscardConfirm] = useState(false);
   const [supplierCreateTargetIndex, setSupplierCreateTargetIndex] = useState<number | null>(null);
   const supplierEntries = useSupplierOfferEntries(formData.supplier_data?.length ?? 0);
   const resetSupplierEntries = supplierEntries.reset;
   const isSavingRef = useRef(false);
   const [userInteracted, setUserInteracted] = useState(false);
+  // Read inside the reset effect without re-running it (and wiping edits) when the crop list refetches.
+  const cropsRef = useRef(crops);
+  useEffect(() => {
+    cropsRef.current = crops;
+  }, [crops]);
+  const initialPlanningTab: PlanningType = (
+    (isPlanningType(formData.planning_type) ? formData.planning_type : inheritedPlanningType) === 'perennial'
+  ) ? 'perennial' : 'single_cycle';
+  const [activePlanningTab, setActivePlanningTab] = useState<PlanningType>(initialPlanningTab);
+  const tabTouchedByUserRef = useRef(false);
+  const handlePlanningTabChange = useCallback((nextTab: PlanningType) => {
+    tabTouchedByUserRef.current = true;
+    setActivePlanningTab(nextTab);
+  }, []);
   const createSupplierButtonRefs = useRef<Record<number, HTMLButtonElement | null>>({});
   const dialogContentRef = useDialogKeyboardScroll(true);
   const theme = useTheme();
@@ -523,6 +687,11 @@ export function CropForm({
     });
     return () => cancelAnimationFrame(raf);
   }, []);
+
+  useEffect(() => {
+    if (focusInvalidRequest === 0) return;
+    focusFirstInvalidField([findFirstInvalidControl(formRef.current)]);
+  }, [focusInvalidRequest]);
 
   const loadSuppliers = useCallback(async (): Promise<Supplier[]> => {
     try {
@@ -571,11 +740,28 @@ export function CropForm({
 
   /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
-    setFormData(buildInitialFormData(crop, initialDraft));
+    const nextInitial = buildInitialFormData(crop, initialDraft);
+    setFormData(nextInitial);
+    const nextParent = !isProjectForm || (isProjectForm && formKind === 'variety' && Boolean(nextInitial.crop_species))
+      ? (cropsRef.current ? findSpeciesCrop(nextInitial as Crop, cropsRef.current as Crop[]) : null)
+      : null;
+    const nextInheritedPlanningType = resolveInheritedPlanningType(
+      isProjectForm,
+      formKind,
+      crop,
+      nextInitial,
+      nextParent,
+    );
+    const nextEffective = isPlanningType(nextInitial.planning_type)
+      ? nextInitial.planning_type
+      : nextInheritedPlanningType;
+    setActivePlanningTab(nextEffective === 'perennial' ? 'perennial' : 'single_cycle');
+    tabTouchedByUserRef.current = false;
     setFirstVarietyName('');
     setFirstVarietyPublicCrop(null);
     pendingSpeciesPrefillRef.current = null;
     setErrors({});
+    setServerFieldErrors({});
     setInvalidRotationBreakText(null);
     setDuplicateErrorKey('');
     setIsDuplicateChecking(false);
@@ -585,10 +771,10 @@ export function CropForm({
     setHasSubmitted(false);
     setSaveError('');
     setSupplierCreateTargetIndex(null);
-    resetSupplierEntries(buildInitialFormData(crop, initialDraft).supplier_data?.length ?? 0);
+    resetSupplierEntries(nextInitial.supplier_data?.length ?? 0);
     isSavingRef.current = false;
     setUserInteracted(false);
-  }, [crop, initialDraft, resetSupplierEntries]);
+  }, [crop, formKind, initialDraft, isProjectForm, resetSupplierEntries]);
   /* eslint-enable react-hooks/set-state-in-effect */
 
   useEffect(() => {
@@ -631,32 +817,39 @@ export function CropForm({
   // Validate on every change
   const validateAndSet = useCallback((draft: Partial<Crop>, mode: 'live' | 'submit' = hasSubmitted ? 'submit' : 'live') => {
     if (showSupplierDataSection) {
+      const valid = !(draft.supplier_data ?? []).some((row) => (
+        hasSupplierEntryIssue(getSupplierEntryIssues(row), mode)
+      ));
       setErrors({});
-      setIsValid(true);
-      return true;
+      setIsValid(valid);
+      return { isValid: valid, errors: {} as Record<string, string> };
     }
-    const lifeCycle = draft.life_cycle || inheritedLifeCycle;
-    const result = validateCrop({ ...draft, life_cycle: lifeCycle }, t, mode, requireVariety, seedRateUnitConstraints);
+    const planningType = (isPlanningType(draft.planning_type) ? draft.planning_type : inheritedPlanningType) ?? '';
+    const result = validateCrop({ ...draft, planning_type: planningType }, t, mode, requireVariety, seedRateUnitConstraints);
     const canopy = draft.estimated_canopy_diameter_m;
     if (canopy != null && !(Number(canopy) >= 0.01 && Number(canopy) <= 99999.99)) {
       result.errors.estimated_canopy_diameter_m = t('fields:individualPlants.canopyInvalid');
       result.isValid = false;
     }
-    const standingTime = draft.standing_time_years ?? inheritedStandingTime;
-    const previousCycle = crop?.effective_values?.life_cycle ?? crop?.life_cycle;
+    const ownStandingTime = draft.standing_time_years;
+    const invalidOwnStandingTime = ownStandingTime != null
+      && (!Number.isInteger(ownStandingTime) || ownStandingTime < 1);
+    const standingTime = ownStandingTime ?? inheritedStandingTime;
+    const previousPlanningType = crop?.effective_planning_type
+      ?? crop?.effective_values?.planning_type ?? crop?.planning_type;
     const previousStandingTime = crop?.effective_values?.standing_time_years ?? crop?.standing_time_years;
-    const lifecycleChanged = !crop || lifeCycle !== previousCycle || standingTime !== previousStandingTime;
-    if (lifeCycle === 'perennial' && (
+    const lifecycleChanged = !crop || planningType !== previousPlanningType || standingTime !== previousStandingTime;
+    if (invalidOwnStandingTime || (planningType === 'perennial' && (
       standingTime != null ? !Number.isInteger(standingTime) || standingTime < 1
         : mode === 'submit' && lifecycleChanged
-    )) {
+    ))) {
       result.errors.standing_time_years = t('siteHealth.standingTimeRequired');
       result.isValid = false;
     }
     setErrors(result.errors);
     setIsValid(result.isValid);
-    return result.isValid;
-  }, [crop, hasSubmitted, inheritedLifeCycle, inheritedStandingTime, requireVariety, seedRateUnitConstraints, showSupplierDataSection, t]);
+    return result;
+  }, [crop, hasSubmitted, inheritedPlanningType, inheritedStandingTime, requireVariety, seedRateUnitConstraints, showSupplierDataSection, t]);
 
   useEffect(() => {
     if (!isProjectForm) {
@@ -769,14 +962,16 @@ export function CropForm({
   const handleChange = <K extends keyof Crop>(name: K, value: Crop[K]) => {
     setFormData((prev) => {
       const updated = { ...prev, [name]: value };
-      if (name === 'life_cycle' && (updated.life_cycle || inheritedLifeCycle) !== 'perennial') {
-        // Hidden perennial fields retain their saved values when the life cycle changes.
-        updated.annual_harvest_window = crop?.annual_harvest_window ?? '';
-        updated.first_harvest_delay_years = crop?.first_harvest_delay_years ?? null;
-      }
       setIsDirty(true);
       setUserInteracted(true);
       setSaveError('');
+      setServerFieldErrors((prevErrors) => {
+        const keysToClear = RELATED_SERVER_ERROR_FIELDS[name] ?? [String(name)];
+        if (!keysToClear.some((key) => key in prevErrors)) return prevErrors;
+        const nextErrors = { ...prevErrors };
+        for (const key of keysToClear) delete nextErrors[key];
+        return nextErrors;
+      });
       if (name === 'name' || name === 'variety') {
         setDuplicateErrorKey('');
       }
@@ -842,8 +1037,11 @@ export function CropForm({
   ) => {
     setPublicCropSearchTerm(getPublicCropDraftName(publicCrop));
     setLibraryEntryPickedInDialog(true);
+    const draft = buildDraftFromPublicCrop(publicCrop);
+    if (!tabTouchedByUserRef.current && isPlanningType(draft.planning_type)) {
+      setActivePlanningTab(draft.planning_type);
+    }
     setFormData((prev) => {
-      const draft = buildDraftFromPublicCrop(publicCrop);
       const updated = {
         ...prev,
         ...draft,
@@ -854,6 +1052,7 @@ export function CropForm({
       setIsDirty(true);
       setUserInteracted(true);
       setSaveError('');
+      setServerFieldErrors({});
       setDuplicateErrorKey('');
       validateAndSet(updated);
       return updated;
@@ -876,6 +1075,7 @@ export function CropForm({
         setIsDirty(true);
         setUserInteracted(true);
         setSaveError('');
+        setServerFieldErrors({});
         validateAndSet(updated);
         return updated;
       });
@@ -888,11 +1088,15 @@ export function CropForm({
   const finishLibraryLink = useCallback((entry: PublicCrop, values: Partial<Crop>) => {
     setPendingLibraryLink(entry);
     setLibraryLinkFilledCount(Object.keys(values).length);
+    if (!tabTouchedByUserRef.current && isPlanningType(values.planning_type)) {
+      setActivePlanningTab(values.planning_type);
+    }
     setFormData((prev) => {
       const updated = { ...prev, ...values, crop_species: entry.crop_species ?? prev.crop_species ?? null, specific_property_profile: entry.specific_property_profile ?? '' };
       setIsDirty(true);
       setUserInteracted(true);
       setSaveError('');
+      setServerFieldErrors({});
       validateAndSet(updated);
       return updated;
     });
@@ -1173,34 +1377,84 @@ export function CropForm({
   // Handle manual save (for Save button)
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (isSavingRef.current || hasInvalidRotationBreak) return;
+    if (isSavingRef.current) return;
     if (
       isEdit
       && !hasExternalChanges
       && !companionRows.dirty
+      && !hasInvalidRotationBreak
       && !hasEffectiveCropFormChanges(buildInitialFormData(crop, initialDraft), formData)
     ) {
       onCancel();
       return;
     }
     setHasSubmitted(true);
+    const { isValid: formValid, errors: validationErrors } = validateAndSet(formData, 'submit');
     const companionsValid = showSupplierDataSection || companionRows.validate();
-    if (!validateAndSet(formData, 'submit') || !companionsValid) return;
     if (showSupplierDataSection) {
       const entryIssues = (formData.supplier_data ?? []).map(getSupplierEntryIssues);
-      const affected = entryIssues.flatMap((issues, index) => (hasSupplierEntryIssue(issues) ? [index] : []));
+      const affected = entryIssues.flatMap((issues, index) => (hasSupplierEntryIssue(issues, 'submit') ? [index] : []));
       if (affected.length > 0) {
         setSaveError(entryIssues.some((issues) => issues.missingSupplier)
           ? t('form.supplierDataMissingSupplier')
-          : t('form.offerCurrencyRequired'));
+          : entryIssues.some((issues) => issues.currencyRequired)
+            ? t('form.offerCurrencyRequired')
+            : t('messages.fixErrors'));
         supplierEntries.reveal(affected);
+        setFocusInvalidRequest((count) => count + 1);
         return;
       }
     }
-    if (!showSupplierDataSection && (duplicateErrorKey || isDuplicateChecking)) return;
+    if (!formValid || !companionsValid || hasInvalidRotationBreak || (!showSupplierDataSection && Boolean(duplicateErrorKey))) {
+      const combinedErrors = { ...serverFieldErrors, ...validationErrors };
+      const tabToOpen = findClosedTabWithError(
+        combinedErrors,
+        formData.timing_windows,
+        activePlanningTab,
+        hasInvalidRotationBreak || (!showSupplierDataSection && Boolean(duplicateErrorKey)),
+      );
+      if (tabToOpen) {
+        setActivePlanningTab(tabToOpen);
+      }
+      setFocusInvalidRequest((count) => count + 1);
+      return;
+    }
     isSavingRef.current = true;
     setIsSaving(true);
+    setServerFieldErrors({});
     try {
+      if (isProjectForm && !showSupplierDataSection && isDuplicateChecking) {
+        const currentSequence = duplicateCheckSequenceRef.current + 1;
+        duplicateCheckSequenceRef.current = currentSequence;
+        const abortController = new AbortController();
+        try {
+          const response = await cropAPI.duplicateCheck(
+            {
+              name: formData.name ?? '',
+              variety: formData.variety ?? '',
+              exclude_id: crop?.id,
+            },
+            abortController.signal,
+          );
+          if (duplicateCheckSequenceRef.current === currentSequence) {
+            setIsDuplicateChecking(false);
+          }
+          const nextDuplicateError = formKind === 'crop' && !hasFirstVarietyName && response.data.name_exists
+            ? 'form.cropNameConflict'
+            : response.data.exists
+              ? 'form.duplicateNameVariety'
+              : '';
+          if (nextDuplicateError) {
+            setDuplicateErrorKey(nextDuplicateError);
+            setFocusInvalidRequest((count) => count + 1);
+            return;
+          }
+        } catch {
+          if (duplicateCheckSequenceRef.current === currentSequence) {
+            setIsDuplicateChecking(false);
+          }
+        }
+      }
       // The form shows the variety's inherited crop values — prefilled from the
       // crop when adding one (see Crops.tsx `handleAddVariety`), resolved by
       // the backend when editing one — purely so the user can see what the
@@ -1217,24 +1471,20 @@ export function CropForm({
         )
         : formData;
       // Per kind, the same for timing windows: a kind still equal to the
-      // inherited (or prefilled) windows stays inherited.
+      // inherited (or prefilled) windows stays inherited. Both tabs stay in
+      // sync, so harvest windows edited in the single-cycle tab are always kept.
       const timingWindowBaseline = isEdit ? buildInheritedTimingWindows(crop) : initialDraft?.timing_windows ?? [];
       const windows = formData.timing_windows ?? [];
-      // When the annual editor is hidden, keep the already stored references
-      // so a later life-cycle change can bring them back.
-      const windowsToSave = isPerennial
-        ? [...windows.filter(window => window.kind !== 'harvest'),
-          ...(crop?.timing_windows ?? []).filter(window => window.kind === 'harvest')]
-        : windows;
       const dataToSave = isProjectForm
         ? {
           ...strippedData,
-          timing_windows: stripTimingWindowsMatchingBaseline(windowsToSave, timingWindowBaseline),
+          timing_windows: stripTimingWindowsMatchingBaseline(windows, timingWindowBaseline),
         }
         : strippedData;
       if (showSupplierDataSection) {
         await onSave({ ...crop, ...formData } as Crop, undefined);
         setSaveError('');
+        setServerFieldErrors({});
         setIsDirty(false);
         setHasSubmitted(false);
         return;
@@ -1246,13 +1496,34 @@ export function CropForm({
         }) }
         : dataToSave);
       setSaveError('');
+      setServerFieldErrors({});
       setIsDirty(false);
       setHasSubmitted(false);
     } catch (error) {
-      setSaveError(
-        describeLibraryPinError(extractApiErrorCode(error), t)
-          ?? extractApiErrorMessage(error, t, t('messages.updateError'), 'crop_save'),
-      );
+      const libraryPinError = describeLibraryPinError(extractApiErrorCode(error), t);
+      if (libraryPinError) {
+        setServerFieldErrors({});
+        setSaveError(libraryPinError);
+      } else {
+        let resolvedFields: Record<string, string> = {};
+        const message = extractApiErrorMessage(error, t, t('messages.updateError'), 'crop_save', (fields) => {
+          resolvedFields = fields;
+        });
+        setServerFieldErrors(resolvedFields);
+        setSaveError(message);
+        if (Object.keys(resolvedFields).length > 0) {
+          const tabToOpen = findClosedTabWithError(
+            resolvedFields,
+            formData.timing_windows,
+            activePlanningTab,
+            false,
+          );
+          if (tabToOpen) {
+            setActivePlanningTab(tabToOpen);
+          }
+          setFocusInvalidRequest((count) => count + 1);
+        }
+      }
       if (showSupplierDataSection) {
         supplierEntries.reveal(supplierEntryIndexesForSaveError(error, formData.supplier_data ?? []));
       }
@@ -1263,18 +1534,18 @@ export function CropForm({
   };
 
   const supplierRows = formData.supplier_data ?? [];
+  const mergedErrors = useMemo(
+    () => ({ ...serverFieldErrors, ...errors }),
+    [serverFieldErrors, errors],
+  );
   const duplicateErrorField = duplicateErrorKey === 'form.cropNameConflict' ? 'name' : 'variety';
   const formErrors = duplicateErrorKey
-    ? { ...errors, [duplicateErrorField]: errors[duplicateErrorField] || t(duplicateErrorKey) }
-    : errors;
+    ? { ...mergedErrors, [duplicateErrorField]: mergedErrors[duplicateErrorField] || t(duplicateErrorKey) }
+    : mergedErrors;
   const displayErrors = hasInvalidRotationBreak
     ? { ...formErrors, rotation_break_years: t('form.rotationBreakYearsError') }
     : formErrors;
-  const isSaveDisabled = isSaving || (!showSupplierDataSection
-    && (!isValid || hasInvalidRotationBreak || Boolean(duplicateErrorKey) || isDuplicateChecking));
-  const saveDisabledTooltip = duplicateErrorKey === 'form.cropNameConflict'
-    ? t('form.cropNameConflict')
-    : '';
+  const isSaveDisabled = isSaving;
   const isSupplierCreateDialogOpen = supplierCreateTargetIndex !== null;
 
   const handleCreateSupplierClick = useCallback((supplierIndex: number): void => {
@@ -1399,28 +1670,24 @@ export function CropForm({
   // What every field section needs: values, errors, the variety highlight and library pins.
   const sectionProps = {
     formData,
-    errors,
+    errors: mergedErrors,
     onChange: handleChange,
     t,
     getFieldHighlightSx,
     getFieldPinProps,
   };
-  const isPerennial = (formData.life_cycle || inheritedLifeCycle) === 'perennial';
+  const isPerennial = (formData.planning_type || inheritedPlanningType) === 'perennial';
   const cancelAction = (
-    <Button variant="outlined" onClick={requestClose} disabled={isSaving}
+    <Button type="button" variant="outlined" onClick={requestClose} disabled={isSaving}
       sx={isPhoneOfferEditor ? phoneOfferActionSx : undefined}>
       {t('form.cancel')}
     </Button>
   );
   const saveAction = (
-    <AppTooltip title={saveDisabledTooltip}>
-      <Box component="span" sx={isPhoneOfferEditor ? { maxWidth: '100%' } : undefined}>
-        <Button type="submit" variant="contained" disabled={isSaveDisabled}
-          sx={isPhoneOfferEditor ? phoneOfferActionSx : undefined}>
-          {isSaving ? t('messages.saving') : isEdit ? t(isProjectForm ? 'form.save' : 'library.page.edit.updateLibrary') : t('form.create')}
-        </Button>
-      </Box>
-    </AppTooltip>
+    <Button type="submit" variant="contained" disabled={isSaveDisabled}
+      sx={isPhoneOfferEditor ? phoneOfferActionSx : undefined}>
+      {isSaving ? t('messages.saving') : isEdit ? t(isProjectForm ? 'form.save' : 'library.page.edit.updateLibrary') : t('form.create')}
+    </Button>
   );
 
   return (
@@ -1447,7 +1714,7 @@ export function CropForm({
     >
       {/* A column flexbox, so the content scrolls between the title and the
           fixed footer also when the dialog fills the screen on a phone. */}
-      <Box component="form" ref={formRef} onSubmit={handleSubmit}
+      <Box component="form" noValidate ref={formRef} onSubmit={handleSubmit}
         sx={[cropFormLayoutSx, isPhoneOfferEditor && { minWidth: 0, maxWidth: '100%' }]}>
         <Box sx={{ display: 'contents' }}>
           <DialogTitle id="crop-form-dialog-title" sx={[
@@ -1645,15 +1912,34 @@ export function CropForm({
                 seed demand, germination, site and health,
                 companion planting, display colour, notes. */}
             <Divider aria-hidden />
-            <LifeCycleFields {...sectionProps} isPerennial={isPerennial} inheritedStandingTime={inheritedStandingTime} />
-            <TimingSection {...sectionProps} isPerennial={isPerennial} language={i18n?.resolvedLanguage ?? i18n?.language} />
+            <LifeCycleFields {...sectionProps} />
+            <TimingSection
+              {...sectionProps}
+              isPerennial={isPerennial}
+              language={i18n?.resolvedLanguage ?? i18n?.language}
+              planningTypeMode={planningTypeMode}
+              inheritedPlanningType={inheritedPlanningType}
+              inheritedLifecycle={inheritedLifecycle}
+              activePlanningTab={activePlanningTab}
+              onActivePlanningTabChange={handlePlanningTabChange}
+              harvestWindowsSection={isProjectForm ? (
+                <TimingWindowsSection
+                  windows={formData.timing_windows ?? []}
+                  errors={mergedErrors}
+                  onChange={(windows) => handleChange('timing_windows', windows)}
+                  t={t}
+                  kinds={HARVEST_TIMING_WINDOW_KINDS}
+                  showTitle={false}
+                  getKindHighlightSx={getTimingWindowKindHighlightSx}
+                />
+              ) : null}
+            />
             {isProjectForm ? (
               <TimingWindowsSection
                 windows={formData.timing_windows ?? []}
-                errors={errors}
+                errors={mergedErrors}
                 onChange={(windows) => handleChange('timing_windows', windows)}
                 t={t}
-                isPerennial={isPerennial}
                 getKindHighlightSx={getTimingWindowKindHighlightSx}
               />
             ) : null}
@@ -1681,7 +1967,7 @@ export function CropForm({
               inheritedValue={isSpeciesLinkedVariety ? selectedSpeciesCrop?.plant_health : undefined}
               sx={mergeVarietyFieldSx({}, getFieldHighlightSx('plant_health'), getFieldPinProps('plant_health')?.fieldSx)}
               pinButton={getFieldPinProps('plant_health')?.button}
-              error={errors.plant_health}
+              error={mergedErrors.plant_health}
             />} />
             {isProjectForm
               ? crop ? <CropCompanionsSection crop={crop} crops={(crops ?? []) as Crop[]} onEdit={isSaving ? undefined : onEditCompanions} /> : null
@@ -1689,7 +1975,7 @@ export function CropForm({
             {isProjectForm ? (
               <ColorSection
                 formData={formData}
-                errors={errors}
+                errors={mergedErrors}
                 onChange={handleChange}
                 t={t}
                 defaultColor={DEFAULT_DISPLAY_COLOR}
@@ -1699,7 +1985,7 @@ export function CropForm({
               />
             ) : null}
             {isProjectForm ? (
-              <NotesSection formData={formData} onChange={handleChange} t={t} errors={errors} getFieldPinProps={getFieldPinProps} />
+              <NotesSection formData={formData} onChange={handleChange} t={t} errors={mergedErrors} getFieldPinProps={getFieldPinProps} />
             ) : null}
             {extraSections}
             </>}
@@ -1736,7 +2022,7 @@ export function CropForm({
               { flex: 1 },
               isPhoneOfferEditor && { flex: '1 1 8rem', minWidth: 0, overflowWrap: 'anywhere' },
             ]}>
-              {isValid && !duplicateErrorKey
+              {isValid && !duplicateErrorKey && !hasInvalidRotationBreak
                 ? t('messages.unsavedChanges')
                 : t('messages.fixErrors')}
             </Typography>

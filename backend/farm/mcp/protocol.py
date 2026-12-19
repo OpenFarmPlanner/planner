@@ -27,7 +27,10 @@ JSONRPC_RATE_LIMITED = -32029
 SERVER_INSTRUCTIONS = (
     'Project-scoped OpenFarmPlanner MCP server. Every tool runs against the single project '
     'bound to your OAuth connection or API token. Call get_agent_context first to inspect the '
-    'bound project and granted scope.'
+    'bound project and granted scope. List tools return count, page, page_size, total_pages, '
+    'next_page and previous_page; request next_page as page until it is null. Lists of crops, '
+    'planting plans, tasks and library crops are compact: use the matching get_* tool for '
+    'the full record.'
 )
 
 
@@ -152,7 +155,7 @@ def _handle_tools_call(msg_id: Any, params: Any, request) -> ProtocolResponse:
         structured = (
             dispatch.data if isinstance(dispatch.data, dict) else {'items': dispatch.data}
         )
-        text = json.dumps(dispatch.data, ensure_ascii=False)
+        text = json.dumps(dispatch.data, ensure_ascii=False, separators=(',', ':'))
 
     return ProtocolResponse(
         status_code=200,

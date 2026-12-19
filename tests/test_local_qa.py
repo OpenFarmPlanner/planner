@@ -450,6 +450,42 @@ class LocalQARoundTests(unittest.TestCase):
         self.assertIn("keep GitHub read-only", args[-1])
 
 
+class LiveQueueParsingTests(unittest.TestCase):
+    def parse(self, section):
+        body = f"## Ordered work items\n{section}\n\n## Notes\n- [ ] #99"
+        queue = {"state": "open", "body": body}
+        with patch.object(
+            qa.rounds, "run", side_effect=["", json.dumps(queue)]
+        ):
+            return qa.rounds.live_queue()[1]
+
+    def test_cross_repository_rows_are_skipped_but_counted_for_positions(self):
+        rows = self.parse(
+            "- [ ] #10 first\n"
+            "- [ ] OpenFarmPlanner/ops#78 \u2014 ops task\n"
+            "- [x] PR #11\n"
+            "- [ ] OpenFarmPlanner/ops#10\n"
+            "- [ ] OpenFarmPlanner/planner#12"
+        )
+        self.assertEqual(list(rows), [10, 11, 12])
+        self.assertEqual([rows[n]["position"] for n in rows], [1, 3, 5])
+        self.assertTrue(rows[11]["pr"] and rows[11]["checked"])
+
+    def test_malformed_or_duplicate_planner_rows_still_stop_the_launcher(self):
+        for section in (
+            "- [ ] #10\n- [ ] OpenFarmPlanner/ops#78\n- [ ] ops 79",
+            "- [ ] #10\n- [ ] #10",
+            "- [ ] #10\n- [ ] OpenFarmPlanner/planner#10",
+            "- [ ] OpenFarmPlanner/ops#78\n- [ ] OpenFarmPlanner/ops#78",
+            "- [ ] OpenFarmPlanner/ops#0",
+        ):
+            with (
+                self.subTest(section=section),
+                self.assertRaisesRegex(ValueError, "Malformed or duplicate"),
+            ):
+                self.parse(section)
+
+
 class DocumentationOnlySyncTests(unittest.TestCase):
     def live(self, *prs, state="CLOSED", reason="COMPLETED", more=False):
         return {

@@ -75,4 +75,69 @@ describe('SeasonPeriodEditDialog', () => {
     expect(await screen.findByText(/Tomate – Pflanztermin/)).toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
   });
+
+  it('keeps Save enabled when dates are cleared, shows both errors while preserving current period, focuses start date, and clears on fix', async () => {
+    const user = userEvent.setup();
+    const onConfirm = vi.fn().mockResolvedValue(undefined);
+    render(
+      <SeasonPeriodEditDialog open season={season} onClose={vi.fn()} onConfirm={onConfirm} />,
+    );
+
+    const start = screen.getByLabelText('Startdatum');
+    const end = screen.getByLabelText('Enddatum');
+    const save = screen.getByRole('button', { name: 'Speichern' });
+
+    await user.clear(start);
+    await user.clear(end);
+    expect(save).toBeEnabled();
+
+    await user.click(save);
+    expect(onConfirm).not.toHaveBeenCalled();
+    expect(screen.getByText('Gib ein Startdatum ein.')).toBeInTheDocument();
+    expect(screen.getByText('Gib ein Enddatum ein.')).toBeInTheDocument();
+    expect(screen.getByText(/Bisheriger Zeitraum:/)).toBeInTheDocument();
+    expect(start).toHaveAttribute('aria-invalid', 'true');
+    expect(end).toHaveAttribute('aria-invalid', 'true');
+    expect(start).toHaveFocus();
+
+    await user.type(start, '2026-02-01');
+    expect(screen.queryByText('Gib ein Startdatum ein.')).not.toBeInTheDocument();
+    expect(screen.getByText('Gib ein Enddatum ein.')).toBeInTheDocument();
+
+    await user.type(end, '2026-11-30');
+    expect(screen.queryByText('Gib ein Enddatum ein.')).not.toBeInTheDocument();
+
+    await user.click(save);
+    expect(onConfirm).toHaveBeenCalledWith(5, { start_date: '2026-02-01', end_date: '2026-11-30' });
+  });
+
+  it('keeps Save enabled when end date is before start date, preserves current period hint, and focuses end date on submit', async () => {
+    const user = userEvent.setup();
+    const onConfirm = vi.fn().mockResolvedValue(undefined);
+    render(
+      <SeasonPeriodEditDialog open season={season} onClose={vi.fn()} onConfirm={onConfirm} />,
+    );
+
+    const end = screen.getByLabelText('Enddatum');
+    const save = screen.getByRole('button', { name: 'Speichern' });
+
+    await user.clear(end);
+    await user.type(end, '2025-12-01');
+
+    expect(save).toBeEnabled();
+    expect(screen.getByText('Das Enddatum muss nach dem Startdatum liegen.')).toBeInTheDocument();
+    expect(screen.getByText(/Bisheriger Zeitraum:/)).toBeInTheDocument();
+
+    await user.click(save);
+    expect(onConfirm).not.toHaveBeenCalled();
+    expect(end).toHaveAttribute('aria-invalid', 'true');
+    expect(end).toHaveFocus();
+
+    await user.clear(end);
+    await user.type(end, '2026-10-31');
+    expect(screen.queryByText('Das Enddatum muss nach dem Startdatum liegen.')).not.toBeInTheDocument();
+
+    await user.click(save);
+    expect(onConfirm).toHaveBeenCalledWith(5, { start_date: '2026-01-01', end_date: '2026-10-31' });
+  });
 });

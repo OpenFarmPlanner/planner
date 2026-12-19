@@ -89,6 +89,33 @@ registered; the token authenticator returns `None` unless the request carries an
 `Authorization: Bearer ofp_pat_…` header, and every rule above is gated on a
 token actually being present.
 
+### Members in token responses (#2746)
+
+A token or MCP response never contains the email address of a project member:
+the client passes responses on to an external AI provider, and only the person
+who connected it agreed to that. The decision is made by the credential
+(`get_request_api_token(request)`), never by the endpoint, so every
+token-reachable serializer follows it:
+
+- `created_by_user`, `updated_by_user` (planting plans) and
+  `rotation_conflict_accepted_by_user` are the reduced user object
+  `{id, display_name, display_label}`. `display_name` and `display_label` are the
+  member's first and last name, or `Member #<id>` for a member without a name.
+  The username is not used as a fallback, because it is derived from the
+  address. The published schema (`/api/schema/`) describes this reduced object.
+- `history_user` and `actor_label` of `GET /api/crops/{id}/history/` use the
+  same label (resolved from the recorded account). A stored label of an older
+  entry that is an address is replaced by `Member`.
+- Task `assigned_to` is an id; contributions, the moderation queue and
+  `actor_origin` carry public display names or connection names only.
+
+Browser sessions keep the full object, including `email` and
+`display_label` of the form `Name (email)`. A serializer used without a request
+is treated like a token. A new endpoint that returns a user must reuse
+`AuditUserSerializer` or the labels in `farm/common/serializer_fields.py`;
+`farm/tests/test_token_member_privacy.py` calls every read tool and REST
+endpoint and fails on any member address.
+
 ### CSRF
 
 DRF views are CSRF-exempt at the middleware level; only `SessionAuthentication`
@@ -105,7 +132,7 @@ Three scopes:
 | Scope | HTTP methods | May do |
 |---|---|---|
 | `read` | `GET`, `HEAD`, `OPTIONS` | read the bound project's data |
-| `write` | `read` + `POST`, `PUT`, `PATCH` | additionally create and update crops, and run imports |
+| `write` | `read` + `POST`, `PUT`, `PATCH` | additionally create and update crops, run imports, and create and change planned planting plans |
 | `delete` | `write` + allowlisted `DELETE` | additionally soft-delete and restore crops |
 
 Reachable endpoints (everything else returns 403 for tokens):
@@ -119,14 +146,116 @@ Reachable endpoints (everything else returns 403 for tokens):
 | `GET /api/crops/duplicate-check/`, `GET /api/crops/{id}/history/` | ✅ | ✅ | ✅ |
 | `GET /api/crops/{id}/delete-preview/`, `GET /api/crops/seed-rate-constraints/` | ✅ | ✅ | ✅ |
 | `POST /api/crops/{id}/publish-public/` (moderated) | ❌ | ✅ | ✅ |
+| `GET /api/public-crops/`, `GET /api/public-crops/{id}/` (published entries only) | ✅ | ✅ | ✅ |
+| `GET /api/public-crops/{id}/import-preview/` | ✅ | ✅ | ✅ |
+| `POST /api/public-crops/{id}/import/` | ❌ | ✅ | ✅ |
 | `PUT`/`PATCH /api/public-crops/{id}/` (library moderators only, moderated) | ❌ | ✅ | ✅ |
 | `POST /api/crop-imports/preview/` | ❌ | ✅ | ✅ |
 | `GET /api/crop-imports/{draft_id}/` | ✅ | ✅ | ✅ |
 | `POST /api/crop-imports/{draft_id}/apply/` | ❌ | ✅ | ✅ |
 | `GET /api/agent/context/` | ✅ | ✅ | ✅ |
 | `GET /api/suppliers/`, `/seed-packages/`, `/crop-supplier-data/`, `/crop-companions/` | ✅ | ✅ | ✅ |
-| `GET /api/locations/`, `/fields/`, `/beds/`, `/planting-plans/`, `/tasks/` | ✅ | ✅ | ✅ |
+| `GET /api/locations/`, `/fields/`, `/beds/`, `/seasons/`, `/planting-plans/`, `/tasks/` | ✅ | ✅ | ✅ |
+| `GET /api/planting-plans/bed-suggestions/`, `/rotation-check/`, `/timing-window-check/` | ✅ | ✅ | ✅ |
+| `POST /api/planting-plan-imports/preview/`, `POST /api/planting-plan-imports/apply/` (planned plans, at most 50 per call) | ❌ | ✅ | ✅ |
+| `PATCH /api/planting-plans/{id}/` (planned plans, allowlisted fields, `expected_updated_at` required) | ❌ | ✅ | ✅ |
 | `GET /api/agent/openapi.json` | ✅ | ✅ | ✅ |
+
+### Compact lists and crop search (#2747)
+
+The crop, planting-plan, task and library lists return full records by default,
+which can be hundreds of kilobytes for a project with a few hundred crops. Add
+`compact=true` to `GET /api/crops/`, `GET /api/planting-plans/`,
+`GET /api/tasks/` or `GET /api/public-crops/` to get compact records: the
+fields needed to identify, filter and choose an entry, without notes, species
+translations and search names, supplier offers, pinned library fields,
+layouts, findings and the other long or nested values. Filters, search,
+ordering and pagination are unchanged, and `GET /api/<resource>/{id}/` always
+returns the full record. The MCP list tools of these four resources always
+send `compact=true` (see [mcp.md](./mcp.md#list-responses-2747)).
+
+`GET /api/crops/` also takes `q`, a free-text search over the crop name,
+variety and every name of the linked crop species in every language, following
+[search.md](./search.md) (whitespace-separated terms combine with AND,
+diacritics fold). It works with and without `compact`, and with
+`include_deleted`.
+
+### Seasons
+
+`GET /api/seasons/` and `GET /api/seasons/{id}/` return the seasons of the
+bound project (`id`, `label`, `start_date`, `end_date`, `planting_plan_count`),
+newest first. Seasons of other projects and soft-deleted seasons are not
+returned. Creating, renaming, deleting, restoring and copying seasons, and the
+season pattern and setup endpoints, are session-only for every scope.
+
+Pass a season `id` as the `X-Season-Id` header (MCP: `season_id`) to
+`GET /api/planting-plans/`, `GET /api/planting-plans/{id}/` and
+`GET /api/tasks/`. With it, planting plans are those of that season plus the
+plans carried into it from other seasons (an unknown ID returns an empty list)
+and tasks are those of that season. Without it nothing is filtered by season and
+the lists cover all seasons; the API never picks a default season.
+
+### Planting plans (#2695)
+
+`write` tokens create **planned** planting plans in existing seasons through
+the planting-plan import endpoints: preview first, then apply with a
+`request_id` (UUID) so a retry never creates a plan twice. At most 50 rows per
+call; each row names a crop, a bed, a planned planting date and an area. Bed
+capacity blocks a row and rolls the call back; crop-rotation and timing-window
+findings are returned as warnings and never block. Seasons are not created,
+actual dates and history rows are refused, and `rotation_conflict_accepted`
+cannot be set. The bed suggestions, rotation check and timing-window check the
+app uses while planning are readable with every scope; the bed suggestions
+and rotation check accept an optional `planning_type` (`single_cycle` /
+`perennial`, default: the saved plan's or the crop's default). Each call is one
+undoable entry in the project history, marked with the token name.
+
+`write` tokens change a planned plan with `PATCH /api/planting-plans/{id}/`:
+bed, planting date, planned harvest dates, cultivation type, area and notes,
+plus the plan's last read `updated_at` as `expected_updated_at`. Other fields,
+including the plan's `planning_type` (#2395), are refused with a message
+naming the next step; an outdated
+`expected_updated_at` returns 409 `planting_plan_changed` with the current
+state and changes nothing. The bed's free area is always enforced (no
+`check_bed_area` needed); rotation and timing findings come back with the plan.
+Plans with recorded work, individual plants or a drawn layout are changed in
+the app. Each change is one undoable history entry marked with the token name.
+`PUT` and deleting plans stay session-only, also with `delete` scope. Full
+contract:
+[`planting-plan-import-export.md`](./planting-plan-import-export.md#api-tokens-and-mcp-connections-2695).
+
+### Crop library for every token (#2693)
+
+Every token and MCP connection reads the **published** crop library and can
+bring an entry into its bound project, so agents take crops from the library
+instead of creating duplicates with `POST /api/crops/`:
+
+- `GET /api/public-crops/` searches with `q` (free text over names, varieties
+  and species names in every language, so "Tomate" and "Tomato" both find the
+  tomato entry), `name`, `variety` and `crop_species` (species ID), paginated.
+  `GET /api/public-crops/{id}/` returns one entry. Drafts, withdrawn and
+  removed entries are never returned and answer a plain 404, even when the
+  token's owner is a library moderator and sends `status=removed`: the
+  moderator view needs a browser session or a direct-edit token. The publisher's
+  `source_project` and `source_project_crop` IDs are `null` for these tokens;
+  the authorship label follows the same opt-in rule as in the browser.
+- `POST /api/public-crops/{id}/import/` (scope `write`) imports one entry into
+  the bound project as a crop linked to the entry and records it in the project
+  history. It reuses the browser's import and its conflict answers; the project
+  always comes from the token. Send `expected_project_id` (from
+  `GET /api/agent/context/`) to be refused with `409
+  public_crop_import_project_changed` should the binding differ. The import
+  never overwrites a project crop on its own: an unlinked crop with the same
+  name answers `409 existing_crop_requires_link`, several matching general crops
+  `409 duplicate_general_crop`, and a linked crop with local changes `409
+  import_requires_confirmation`. `GET /api/public-crops/{id}/import-preview/`
+  (scope `read`) lists the colliding project crops. Only an explicit
+  `mode: "update"` (overwrite the linked crop with the library version) or
+  `mode: "new"` (create another crop) acts on a conflict; an unmodified linked
+  crop is synced to a newer library version, as in the browser.
+- `versions`, `relink-species`, batch and selection imports and every other
+  library action stay refused; see the direct-edit section below for the
+  superuser opt-in.
 
 An ordinary token contributes to the public crop library from its project's
 own crops: `publish-public` queues a new entry or an edit as a change
@@ -140,8 +269,8 @@ A superuser can create a `write` or `delete` token for themselves with
 `library_direct_edit: true` (the account settings offer the switch only to
 them). Such a token keeps every rule above and additionally (#1650, #2404):
 
-- reads the library: `GET /api/public-crops/`, `GET /api/public-crops/{id}/`
-  and `GET /api/public-crops/{id}/versions/`;
+- reads the history of an entry, `GET /api/public-crops/{id}/versions/`, and
+  sees removed entries (`status=removed`) like a moderator's browser session;
 - previews and syncs a project crop with its entry:
   `GET`/`POST /api/crops/{id}/public-sync/`, `GET /api/crops/{id}/public-update/`
   and `GET /api/crops/{id}/publish-public-preview/`;
@@ -218,7 +347,7 @@ project admin of the bound project, contributions submitted from that project
 - `GET /api/public-crops/my-contributions/` — paginated list of the
   authenticated user's own contributions (newest first) with `status_counts`
   header counts and filters `status` (`all`, `pending`, `approved`,
-  `partially_approved`, `rejected`, `withdrawn`, `merged`), `crop_species`,
+  `partially_approved`, `rejected`, `withdrawn`, `closed`, `merged`), `crop_species`,
   `public_crop`, and `search`. When authenticated with a project API token,
   `source_project` is omitted for contributions made from other projects.
 - `GET /api/public-crops/my-contributions/{id}/` — full read-only detail of one
@@ -602,13 +731,15 @@ rules (`farm/services/crop_import/catalogue_fields.py` reuses
 
 | Key | Content |
 |---|---|
-| `supplier_offers` | every offer of the crop: `supplier_name`, `supplier_homepage_url`, product name and links, `notes`, `seed_status`, `seed_exemption_status`, `germination_rate`, `package_currency`, `legacy_price` and `packages` (`size_value`, `size_unit` `g`/`seeds`, `price`) |
+| `supplier_offers` | every offer of the crop: `supplier_name`, `supplier_homepage_url`, product name and links, `notes`, `seed_status`, `seed_exemption_status`, `germination_rate`, `package_currency` and `packages` (`size_value`, `size_unit` `g`/`seeds`, `price`) |
 | `selected_supplier_name` | the seed-demand supplier; it needs an offer on the crop. `null` clears it, an omitted key leaves it |
 | `supplier_names` | suppliers to associate without offer details |
 | `pre_cultivation_windows`, `direct_sowing_windows`, `planting_windows`, `harvest_windows` | windows of one kind as text; each replaces only its kind |
 | `timing_windows` | the crop's own windows as the crop endpoints write them |
 | `seed_requirements` | the seed-rate object of the crop endpoints, keyed by cultivation method |
 
+A `legacy_price` key in an offer (older exports) is accepted but ignored: it is
+neither stored nor listed as a change, and a stored `price` stays as it is.
 Offers are added or updated by supplier name. An empty value never clears a
 stored one, and offers or packages the row omits stay
 ([merge rules](supplier-seed-status.md)). The preview shows the normalized
@@ -694,8 +825,9 @@ naming the same crop is blocked with `duplicate_in_payload`.
   crops. Suppliers, locations, fields, beds, planting plans, tasks, projects,
   members, invitations, and account areas still cannot be deleted or restored
   with any token. Global history restore remains session-only.
-- **Read-only supporting data.** Suppliers, locations, fields, beds, planting
-  plans, and tasks can be read but not changed with a token. An import can
+- **Read-only supporting data.** Suppliers, locations, fields, beds and tasks
+  can be read but not changed with a token. Planned planting plans can be
+  created in existing seasons and changed (allowlisted fields), not deleted. An import can
   create suppliers indirectly through `supplier_name`, `supplier_offers` and
   `supplier_names`, but there is no supplier write endpoint.
 - **Three coarse scopes only.** There is no separate per-field or per-resource
@@ -728,6 +860,8 @@ naming the same crop is blocked with `duplicate_in_payload`.
 | `backend/farm/agent_api/middleware.py` | surface allowlist above DRF |
 | `backend/farm/agent_api/views.py` | token self-service, import endpoints |
 | `backend/farm/agent_api/openapi.py` | generated schema |
+| `backend/farm/common/compact.py` | the `compact` list switch (#2747) |
+| `backend/farm/services/crop_search.py` | crop list search `q` (#2747) |
 | `backend/farm/services/crop_import/field_specs.py` | units, bounds, enums — single source of truth |
 | `backend/farm/services/crop_import/units.py` | value/unit parsing and conversion |
 | `backend/farm/services/crop_import/analysis.py` | preview generation |

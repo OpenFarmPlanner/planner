@@ -83,7 +83,7 @@ describe('RepublishPublicCropDialog', () => {
     expect(onConfirm).toHaveBeenCalledWith({});
   });
 
-  it('submits a chosen source kind and blocks an additional source without a field group', async () => {
+  it('submits a chosen source kind and shows a field error for an additional source without a field group', async () => {
     publishPreviewMock.mockResolvedValue(previewWith([]));
     const onConfirm = renderDialog();
     await waitFor(() => expect(confirmButton()).toBeEnabled());
@@ -93,10 +93,17 @@ describe('RepublishPublicCropDialog', () => {
     await user.click(screen.getByRole('button', { name: 'Literatur / Merkblatt' }));
     await user.click(screen.getByRole('button', { name: 'Quelle für bestimmte Werte hinzufügen' }));
     await user.click(within(screen.getByTestId('contributor-source-specific')).getByRole('button', { name: 'Andere' }));
-    expect(confirmButton()).toBeDisabled();
-
-    await user.click(within(screen.getByRole('group', { name: 'Gilt für' })).getAllByRole('button')[0]);
     expect(confirmButton()).toBeEnabled();
+
+    await user.click(confirmButton());
+    expect(onConfirm).not.toHaveBeenCalled();
+    const group = screen.getByRole('group', { name: 'Gilt für' });
+    expect(group).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByText('Wähle aus, für welche Werte die zusätzliche Quelle gilt.')).toBeVisible();
+    expect(within(group).getAllByRole('button')[0]).toHaveFocus();
+
+    await user.click(within(group).getAllByRole('button')[0]);
+    expect(screen.queryByText('Wähle aus, für welche Werte die zusätzliche Quelle gilt.')).not.toBeInTheDocument();
     await user.click(confirmButton());
 
     const { proposedProvenance } = onConfirm.mock.calls[0][0];
@@ -104,7 +111,7 @@ describe('RepublishPublicCropDialog', () => {
       .toEqual(['other', 'reference']);
   });
 
-  it('requires an official crop species when the linked one is no longer available', async () => {
+  it('requires an official crop species on submit when the linked one is no longer available', async () => {
     publishPreviewMock.mockResolvedValue(previewWith(['crop_species_unavailable']));
     const onConfirm = renderDialog();
 
@@ -112,10 +119,17 @@ describe('RepublishPublicCropDialog', () => {
     expect(speciesInput).toBeRequired();
     // Prefilled with the crop's own name, like the publishing wizard.
     await waitFor(() => expect(speciesInput).toHaveValue('Lauchzwiebel'));
-    expect(confirmButton()).toBeDisabled();
+    expect(speciesInput).toHaveAttribute('aria-invalid', 'false');
+    expect(confirmButton()).toBeEnabled();
+
+    fireEvent.click(confirmButton());
+    expect(onConfirm).not.toHaveBeenCalled();
+    expect(speciesInput).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByText('Bitte wähle eine offizielle Kulturart aus.')).toBeVisible();
+    await waitFor(() => expect(speciesInput).toHaveFocus());
 
     fireEvent.click(await screen.findByRole('option', { name: 'Lauchzwiebel' }));
-    await waitFor(() => expect(confirmButton()).toBeEnabled());
+    await waitFor(() => expect(screen.queryByText('Bitte wähle eine offizielle Kulturart aus.')).not.toBeInTheDocument());
     fireEvent.click(confirmButton());
 
     expect(onConfirm).toHaveBeenCalledWith({ cropSpeciesId: 31 });
@@ -135,5 +149,47 @@ describe('RepublishPublicCropDialog', () => {
 
     expect(await screen.findByText(/konnte nicht geprüft werden/)).toBeInTheDocument();
     expect(confirmButton()).toBeEnabled();
+  });
+
+  it('offers only backend-contributed groups and expands the main source to them (#2706)', async () => {
+    const varietyWithInherited: Crop = {
+      ...CROP,
+      crop_family: '',
+      growth_duration_days: undefined,
+      harvest_duration_days: undefined,
+      seed_type: 'open_pollinated',
+      notes: 'Milde Sorte',
+      effective_values: {
+        crop_family: 'Amaryllidaceae',
+        growth_duration_days: 70,
+        harvest_duration_days: 30,
+      },
+    };
+    publishPreviewMock.mockResolvedValue({
+      data: {
+        ...previewWith([]).data,
+        contributed_provenance_groups: ['seed_type', 'notes'],
+      },
+    });
+    const onConfirm = renderDialog(vi.fn(), varietyWithInherited);
+    await waitFor(() => expect(confirmButton()).toBeEnabled());
+    const user = userEvent.setup();
+
+    await user.click(screen.getByTestId('contributor-source-toggle'));
+    await user.click(screen.getByRole('button', { name: 'Eigene Erfahrung' }));
+    await user.click(screen.getByRole('button', { name: 'Quelle für bestimmte Werte hinzufügen' }));
+
+    const groupChips = within(screen.getByRole('group', { name: 'Gilt für' })).getAllByRole('button');
+    expect(groupChips.map((chip) => chip.textContent)).toEqual(['Saatguttyp', 'Notizen']);
+
+    await user.click(screen.getByRole('button', { name: 'Quelle für bestimmte Werte entfernen' }));
+    await user.click(confirmButton());
+
+    expect(onConfirm).toHaveBeenCalledWith({
+      proposedProvenance: {
+        seed_type: { sources: [{ kind: 'community', title: '', url: '' }], scope: '' },
+        notes: { sources: [{ kind: 'community', title: '', url: '' }], scope: '' },
+      },
+    });
   });
 });

@@ -2,24 +2,32 @@ id = "2362-bed-metres-column"
 category = "new"
 highlight = false
 link = "/app/planting-plans"
+replaces = ["2596-bed-metres-no-routine-tooltip"]
 
 [text.de]
 summary = "Anbaupläne haben eine einblendbare Spalte „Beetmeter“: die Fläche als Länge eines voll genutzten Beets. Eine Eingabe dort berechnet Fläche und Pflanzenanzahl."
+details = "Beetmeter mit erfasster Beetbreite erscheinen jetzt ruhig ohne Unterstreichung und Tooltip; angenommene (≈) und fehlende (—) Breiten behalten ihren Hinweis."
 
 [text.en]
 summary = "Planting plans have an optional “Bed metres” column: the area as the length of a fully used bed. Entering a value there calculates area and plant count."
+details = "Bed metres with a recorded bed width now render as ordinary cells without underline or tooltip; assumed (≈) and unavailable (—) widths keep their hint."
 
 [text.fr]
 summary = "Le plan de culture a une colonne facultative « Mètres de planche » : la surface en longueur de planche entièrement utilisée. Une saisie y calcule la surface."
+details = "Les mètres de planche avec largeur enregistrée s’affichent sans soulignement ni infobulle ; les largeurs supposées (≈) et indisponibles (—) gardent l’indice."
 
 [text.es]
 summary = "El plan de cultivos tiene una columna opcional «Metros de bancal»: la superficie como longitud de un bancal completo. Si la editas, se calcula la superficie."
+details = "Los metros de bancal con anchura registrada se muestran sin subrayado ni aviso emergente; las anchuras supuestas (≈) y no disponibles (—) mantienen la ayuda."
 
 [text.it]
 summary = "Il piano colturale ha la colonna facoltativa «Metri di aiuola»: la superficie come lunghezza di un’aiuola piena. Inserendo un valore si calcola la superficie."
+details = "I metri di aiuola con larghezza registrata appaiono senza sottolineatura né tooltip; le larghezze assunte (≈) e non disponibili (—) mantengono il suggerimento."
 
 [text.pt]
 summary = "O plano de cultivo tem a coluna opcional «Metros de canteiro»: a área como comprimento de um canteiro cheio. Um valor introduzido calcula a área."
+details = "Os metros de canteiro com largura registada aparecem sem sublinhado nem dica; as larguras assumidas (≈) e indisponíveis (—) mantêm a indicação."
 
 [text.nl]
 summary = "Het teeltplan heeft een optionele kolom ‘Bedmeters’: de oppervlakte als lengte van een volledig gebruikt bed. Een invoer daar berekent de oppervlakte."
+details = "Bedmeters met vastgelegde bedbreedte worden zonder onderstreping of tooltip getoond; aangenomen (≈) en ontbrekende (—) breedtes behouden hun toelichting."

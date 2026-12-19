@@ -29,6 +29,7 @@ import {
   extractRoutingReasons,
 } from '../routingReasons';
 import ChangeProposalGroupReview from './ChangeProposalGroupReview';
+import ContributionMessageThread from './ContributionMessageThread';
 import { contributionStatusColor } from './contributionStatus';
 
 export interface ContributionDetailDialogProps {
@@ -240,6 +241,12 @@ export function ContributionDetailDialog({
               </Alert>
             ) : null}
 
+            {detail.status === 'closed' ? (
+              <Alert severity="info" data-testid="contribution-closed-notice">
+                {t('library.contributions.closedEntryWithdrawnMessage')}
+              </Alert>
+            ) : null}
+
             {detail.status === 'merged' && detail.merged_into ? (
               <Alert
                 severity="info"
@@ -261,23 +268,34 @@ export function ContributionDetailDialog({
               </Alert>
             ) : null}
 
-            {detail.review_note ? (
-              <Paper
-                variant="outlined"
-                sx={{ p: 1.5, borderRadius: 1, bgcolor: 'action.hover' }}
-                data-testid="contribution-moderator-comment"
-              >
-                <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 0.5 }}>
-                  {t('library.contributions.moderatorCommentLabel')}
-                </Typography>
-                <Typography
-                  variant="body2"
-                  sx={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}
+            {isProjectView ? (
+              detail.review_note ? (
+                <Paper
+                  variant="outlined"
+                  sx={{ p: 1.5, borderRadius: 1, bgcolor: 'action.hover' }}
+                  data-testid="contribution-moderator-comment"
                 >
-                  {detail.review_note}
-                </Typography>
-              </Paper>
-            ) : null}
+                  <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 0.5 }}>
+                    {t('library.contributions.moderatorCommentLabel')}
+                  </Typography>
+                  <Typography
+                    variant="body2"
+                    sx={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}
+                  >
+                    {detail.review_note}
+                  </Typography>
+                </Paper>
+              ) : null
+            ) : (
+              // The contributor's own view shows the decision note inside the
+              // conversation with the moderators, at its place in time (#2753).
+              <ContributionMessageThread
+                key={detail.id}
+                role="contributor"
+                contributionId={detail.id}
+                disabled={withdrawing}
+              />
+            )}
 
             <Divider />
 

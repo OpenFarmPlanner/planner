@@ -10,6 +10,8 @@ Ein Anbauplan legt fest, welche Kultur wann auf welchem Beet wächst. Du planst 
 
 Per Rechtsklick duplizierst du einen Anbauplan, zum Beispiel für eine Folgesaat. Über das Suchfeld und **Filter** findest du einzelne Einträge wieder.
 
+Jeder Anbauplan hat seine eigene **Planungsart**, anfangs die seiner Kultur. Blende die Spalte **Planungsart** über **Spalten** ein, um sie zu ändern oder danach zu filtern; auf dem Handy wählst du sie im Formular des Anbauplans. Ändern kannst du sie nur in der Saison, in der der Anbauplan angelegt wurde, und solange keine Ernte erfasst ist.
+
 ## Termine
 
 - Aussaat- und Pflanztermin sind gekoppelt: Änderst du einen, wird der andere mitgeführt.
@@ -36,13 +38,15 @@ Die Tabelle zeigt drei Datumsansichten:
 - **Tatsächlich**: Ist-Termine; fehlende Werte bleiben leer.
 - **Plan mit Ist**: der Ist-Termin oder, wenn er fehlt, der Plantermin; bei der Ernte die voraussichtliche Ernte nach den Ist-Terminen.
 
-In **Tatsächlich** und **Plan mit Ist** bearbeitest du Ist-Termine. Die Tabelle merkt sich die zuletzt gewählte Ansicht in diesem Browser. Auf dem Handy erfasst du Ist-Termine im geöffneten Anbauplan.
+In **Tatsächlich** und **Plan mit Ist** bearbeitest du Ist-Termine. Die Tabelle merkt sich die zuletzt gewählte Ansicht in diesem Browser. Auf dem Handy erfasst du Ist-Termine im geöffneten Anbauplan. In **Geplant** bleiben die Datumszellen importierter Historie-Zeilen leer, aber markiert: Sie haben nur Ist-Daten, die in **Tatsächlich** und **Plan mit Ist** stehen.
 
-Steht eine Kultur schon auf der Fläche, legst du in **Tatsächlich** oder **Plan mit Ist** eine neue Zeile an und trägst den Ist-Aussaat- bzw. Ist-Pflanztermin ein. Die Zeile wird ohne Plantermin gespeichert; weitere Ist-Termine trägst du danach ein. Liegt der Termin in einer anderen Saison, wählst du die Saison. Ist-Termine verschieben Kalender, Belegung und Ertragsprognose, die Plantermine bleiben unverändert. Zeigen sie einen Konflikt mit anderen Anbauplänen, wird trotzdem gespeichert und ein Hinweis erscheint. Eine Anzucht allein belegt noch keine Fläche.
+Steht eine Kultur schon auf der Fläche, legst du in **Tatsächlich** oder **Plan mit Ist** eine neue Zeile an und trägst den Ist-Aussaat- bzw. Ist-Pflanztermin ein. Die Zeile wird ohne Plantermin gespeichert; weitere Ist-Termine trägst du danach ein. Liegt der Termin in einer anderen Saison, wählst du die Saison. Ist-Termine verschieben Kalender, Belegung und Ertragsprognose, die Plantermine bleiben unverändert. Zeigen sie einen Konflikt mit anderen Anbauplänen, wird trotzdem gespeichert und ein Hinweis erscheint. Eine Anzucht allein belegt noch keine Fläche. Gibst du in **Geplant** einen Plantermin vor der Saison ein, der nicht in der Zukunft liegt, fragt der Fehlerhinweis, ob die Kultur schon im Beet steht. **Als Ist-Termin übernehmen** macht das Datum zum Ist-Termin und entfernt den Plantermin; die Zeile bleibt in Bearbeitung, gespeichert wird erst danach. Bei einem gespeicherten Anbauplan ist das ein Schritt, den du rückgängig machen kannst. Auf dem Handy bietet das Formular dieselbe Schaltfläche an.
+
+Das gilt auch für Kulturen, die schon vor deiner ersten Saison gepflanzt wurden, etwa eine Brombeerhecke von 2006: Trag den echten Ist-Termin ein. Der Anbauplan gehört zur ersten Saison, behält seinen Termin und braucht keine frühere Saison; legst du ihn in einer späteren Saison an, wird dir die erste Saison angeboten. Kalender und Grafik zeigen ihn ab Beginn der gewählten Saison, und er erzeugt weder Aufgaben noch Saatgut- oder Jungpflanzenbedarf. Bei mehrjährigen Kulturen wird das Räumungsdatum aus dem Ist-Pflanztermin und der **Standzeit** vorgeschlagen, das Ertragsalter zählt ab der Pflanzung. Liegt dieses Datum schon vor der Saison, erscheint neben der Kultur ein Warnsymbol, und der Anbauplan belegt die Fläche noch nicht. Steht die Kultur noch, öffne die **Anbauplan-Details** und trag unter **Räumungsdatum ändern** das voraussichtliche Räumungsdatum ein. In späteren Saisons läuft sie dann wie andere mehrjährige Kulturen weiter.
 
 ## Fruchtfolge und passende Beete
 
-Beim Zuordnen eines Beets wird die Fruchtfolge geprüft. Steht dieselbe Pflanzenfamilie zu früh wieder auf dem Beet, erscheint ein Hinweis. Mit **Passende Beete anzeigen** siehst du Beete, die im Zeitraum frei sind und zur Fruchtfolge passen.
+Beim Zuordnen eines Beets wird die Fruchtfolge geprüft. Steht dieselbe Pflanzenfamilie zu früh wieder auf dem Beet, erscheint ein Hinweis. Mit **Passende Beete anzeigen** siehst du Beete, die im Zeitraum frei sind und zur Fruchtfolge passen. Auch eine Dauerkultur wird geprüft, und zwar einmal bei ihrer Pflanzung. Eine spätere Kultur derselben Familie zählt die Anbaupause ab dem Jahr des Räumungsdatums der Dauerkultur.
 
 ## Anbaukalender
 

@@ -37,7 +37,30 @@ export interface WhatsNewEntry {
   text: Partial<Record<SupportedLanguage, WhatsNewText>>;
 }
 
+/** One area of a release summary: a short label and one sentence. */
+export interface WhatsNewAreaText {
+  label: string;
+  text: string;
+}
+
+export type WhatsNewArea = Partial<Record<SupportedLanguage, WhatsNewAreaText>>;
+
+/** A release summary written once per release; its areas keep their stored order. */
+export interface WhatsNewReleaseSummary {
+  id: string;
+  /** The publication that first activated the summary. */
+  release: number;
+  areas: WhatsNewArea[];
+}
+
+export interface WhatsNewOverviewSummary extends WhatsNewReleaseSummary {
+  /** The publication has unread entries the summary does not cover. */
+  more: boolean;
+}
+
 export interface WhatsNewRelease extends WhatsNewPublication {
+  /** Release summaries shown at the top of the section, newest first. */
+  summaries?: WhatsNewReleaseSummary[];
   entries: WhatsNewEntry[];
 }
 
@@ -48,7 +71,10 @@ export interface WhatsNewFeed extends WhatsNewStatus {
 
 export interface WhatsNewSummary {
   shown: boolean;
+  /** The highlights of a highlight overview; empty when a release summary is shown. */
   entries: WhatsNewEntry[];
+  /** The release summary the overview shows instead of single highlights. */
+  summary?: WhatsNewOverviewSummary | null;
   /** The publications the shown entries come from, newest first. */
   releases: WhatsNewPublication[];
   status: WhatsNewStatus;

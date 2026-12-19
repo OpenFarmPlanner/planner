@@ -274,7 +274,9 @@ stays on the task board. Open a bed's details to complete one of its tasks.
 In Farm Garden, open **Individual plants** with the tree button on a wide canvas
 or from **More canvas tools** when actions are grouped. Select the North Early
 Beds plot. Its three Topaz apple trees share one plan, with
-an estimated canopy diameter of 3.8 m. Their stems retain their IDs as the
+an estimated canopy diameter of 3.8 m. The apple crop and its Topaz variety
+are both planned as a perennial planting
+([#2395](https://github.com/OpenFarmPlanner/planner/issues/2395)). Their stems retain their IDs as the
 planting continues into the following season. Select a stem to inspect its
 coordinates. While editing, the panel separates the planting plan from the
 placement: **Place plants on the map** is the main action, and exact X/Y

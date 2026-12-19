@@ -11,6 +11,7 @@ export const FIELD_TO_PROVENANCE_GROUP: Readonly<Record<string, string>> = {
   seed_rate_by_cultivation: 'cultivation',
   propagation_duration_days: 'cultivation',
   life_cycle: 'life_cycle',
+  recommended_planning_type: 'life_cycle',
   standing_time_years: 'life_cycle',
   first_harvest_delay_years: 'life_cycle',
   annual_harvest_window: 'life_cycle',
@@ -48,7 +49,10 @@ export const CURATABLE_PROVENANCE_GROUPS: readonly ProvenanceGroupDescriptor[] =
   { key: 'seed_type', fields: ['seed_type'] },
   {
     key: 'life_cycle',
-    fields: ['life_cycle', 'standing_time_years', 'first_harvest_delay_years', 'annual_harvest_window'],
+    fields: [
+      'life_cycle', 'recommended_planning_type', 'standing_time_years', 'first_harvest_delay_years',
+      'annual_harvest_window',
+    ],
   },
   {
     key: 'cultivation',

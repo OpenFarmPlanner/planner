@@ -161,7 +161,7 @@ class HarvestApiTest(ProjectApiTestCase):
         perennial_crop = Crop.objects.create(
             project=self.project,
             name="Rhubarb",
-            life_cycle="perennial",
+            life_cycle="perennial", planning_type='perennial',
             standing_time_years=6,
         )
         perennial = self.plan(

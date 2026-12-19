@@ -136,6 +136,9 @@
       "undatedCount_other": "{{count}} with no due date",
       "complete": "Complete",
       "completeNamed": "Mark “{{title}}” done",
+      "reopen": "Reopen",
+      "reopenNamed": "Reopen “{{title}}”",
+      "reopenAreaUnavailable": "This task cannot be reopened because its assigned parcel is unavailable on the task date.",
       "allTasks": "All tasks"
     },
     "geometry": {
@@ -300,7 +303,8 @@
       "moveHint": "Drag the rectangle or press the arrow keys here (with Shift in 10 cm steps).",
       "unmeasuredParcel": "Enter the plot’s length and width first to place beds to scale.",
       "created": "“{{name}}” created.",
-      "saveError": "The area could not be saved."
+      "saveError": "The area could not be saved.",
+      "nameRequired": "Enter a name."
     },
     "draw": {
       "parcel": "Draw a plot in “{{parent}}”",
@@ -321,12 +325,15 @@
       "reviewedMissing": "The saved measurements are incomplete. Review your draft before saving.",
       "loadFailed": "The current measurements could not be loaded.",
       "invalid": "Enter a complete length and width greater than zero.",
+      "areaRequired": "Enter an area.",
+      "oneSideRequired": "Enter at least a length or a width.",
       "notSaved": "Measurements were not changed.",
       "saving": "Saving measurements…",
       "retry": "Try again"
     },
     "cropLayout": {
       "automatic": "Automatically arranged",
+      "automaticHint": "The first change fixes its position.",
       "notArranged": "Not arranged automatically",
       "fragmented": "Enough area, but no continuous strip is free.",
       "missing": "Area, dates or bed dimensions are missing for an automatic arrangement.",
@@ -417,6 +424,12 @@
         "overlap": "The layouts of one plan must not overlap.",
         "resized": "Resize each layout separately.",
         "problem": "{{name}}: {{problem}}"
+      },
+      "drawMore": {
+        "readOnly": "Read-only access: this plan cannot be changed.",
+        "protected": "This plan cannot be changed in this season.",
+        "recordedWork": "Work is already recorded for this plan.",
+        "partLimit": "This plan already has the maximum number of layouts ({{max}})."
       }
     },
     "optionalPlanning": {
@@ -492,6 +505,11 @@
         "readOnlyBody": "This shape is a placeholder and not to scale. Someone with permission to edit growing areas can enter length and width.",
         "enterDimensions": "Enter dimensions"
       }
+    },
+    "drawing": {
+      "done": "Done",
+      "saved": "Saved",
+      "discard": "Discard"
     }
   },
   "commands": {
@@ -551,6 +569,10 @@
     "parentSummary": "Stems by growing area",
     "appendExisting": "Add to existing planting plan",
     "appendNew": "Create a new planting plan",
+    "directChoice": {
+      "label": "Which planting plan?",
+      "hint": "Several planting plans match. The plant waits until you choose."
+    },
     "appendPlan": "Planting plan #{{id}} · {{date}}",
     "appendPreviewFailed": "Could not load compatible planting plans.",
     "appendChanged": "The compatible planting plans changed. Reload and review the choices.",
@@ -584,15 +606,17 @@
       "spacing": "Enter plant and row spacing of at least 0.01 m, with up to two decimal places.",
       "margin": "Enter margins of 0 m or more, with up to two decimal places.",
       "count": "Enter a positive whole number.",
-      "saveSingles": "Save or remove the individual plants in the draft first.",
+      "saveSingles": "Wait until the placed plants are saved, or discard them first.",
       "layoutOutside": "The planting layout must stay inside its growing area.",
       "layoutChildArea": "Draw the planting layout clear of the growing areas inside this one.",
-      "draftBoundOtherArea": "This draft belongs to {{bound}}. Save or cancel first to draw on {{other}}.",
-      "draftBoundArea": "This draft belongs to {{bound}}. Save or cancel first to draw on another area.",
       "noFit": "These spacings leave no room for more plants.",
       "cap": "The grid has {{free}} free positions. Each plan allows up to {{cap}} stems. Choose up to {{max}} additional plants.",
       "notEnough": "These spacings fit up to {{max}} additional plants.",
-      "apply": "Apply positions"
+      "apply": "Apply positions",
+      "drawOverlap": "The layout overlaps another layout of this plan and was not added.",
+      "drawPartLimit": "A plan can have at most {{max}} layouts.",
+      "drawUnsaved": "The last layout is not saved yet. Retry or discard it before you keep drawing.",
+      "drawLoadFailed": "This area's plan could not be loaded. Draw again."
     },
     "coordinateRanges": "From the top-left corner of the unrotated area. X 0–{{width}} m, Y 0–{{length}} m.",
     "coordinateHelp": "Coordinate help",
@@ -620,6 +644,7 @@
     "noCrops": "Add a crop first.",
     "placementLesson": "Tap or click the drawing to place a plant.",
     "placementNeedsInputs": "Choose a crop, a cultivation method and a planting date within the season.",
+    "chooseCropFirst": "Choose a crop first.",
     "positionIndex": "Plant {{index}}",
     "positionInPlan": "Plant {{index}} of {{total}}",
     "noOpenTasks": "No open tasks for this planting plan.",

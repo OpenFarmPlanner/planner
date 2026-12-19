@@ -2,16 +2,23 @@
 
 from __future__ import annotations
 
+from unittest.mock import patch
+
+from django.core.cache import cache
 from rest_framework import status
 from rest_framework.test import APIClient, APITestCase
 
 from accounts.consent import record_acceptance
 from accounts.models import DocumentConsent
+from accounts.throttling import UserWriteRateThrottle
 from accounts.trust import grant_established_trust
 from crops.models import CropSpecies
 from farm.agent_api.permissions import DECLARED_AGENT_CLIENT_TYPE
+from farm.agent_api.throttling import ApiTokenReadRateThrottle
+from farm.crops.views.public import PublicCropViewSet
 from farm.models import (
     Crop,
+    EntityRevision,
     Project,
     ProjectApiToken,
     ProjectMembership,
@@ -125,11 +132,17 @@ class LibraryAdminTokenLibraryTests(LibraryAdminTokenTestCase):
     def test_ordinary_tokens_keep_todays_surface_and_moderation(self) -> None:
         client = self._token_client(direct=False)
 
-        self.assertEqual(client.get(PUBLIC_CROPS).status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(client.get(PUBLIC_CROPS).status_code, status.HTTP_200_OK)
         self.assertEqual(
             client.get(f'{PUBLIC_CROPS}{self.entry.id}/versions/').status_code,
             status.HTTP_403_FORBIDDEN,
         )
+        relink = client.post(
+            f'{PUBLIC_CROPS}{self.entry.id}/relink-species/',
+            {'crop_species': self.species.id, 'base_version': self.entry.version},
+            format='json',
+        )
+        self.assertEqual(relink.status_code, status.HTTP_403_FORBIDDEN)
         response = self._patch(client, {'notes': 'Queued', 'base_version': self.entry.version})
 
         self.assertEqual(response.status_code, status.HTTP_202_ACCEPTED)
@@ -177,7 +190,10 @@ class LibraryAdminTokenLibraryTests(LibraryAdminTokenTestCase):
         self.admin.is_superuser = False
         self.admin.save(update_fields=['is_superuser'])
 
-        self.assertEqual(client.get(PUBLIC_CROPS).status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(
+            client.get(f'{PUBLIC_CROPS}{self.entry.id}/versions/').status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
         response = self._patch(
             client, {'notes': 'After demotion', 'base_version': self.entry.version})
 
@@ -376,3 +392,340 @@ class LibraryAdminTokenRelinkAndNameRepairTests(LibraryAdminTokenTestCase):
         self.assertEqual(demoted.status_code, status.HTTP_403_FORBIDDEN)
         self.entry.refresh_from_db()
         self.assertEqual(self.entry.name, 'Spinat')
+
+
+class OrdinaryTokenLibraryTestCase(LibraryAdminTokenTestCase):
+    """The published library as an ordinary token or MCP connection sees it (#2693)."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        cache.clear()
+        self.foreign_project = Project.objects.create(name='Publisher', slug='publisher')
+        self.source_crop = Crop.objects.create(project=self.foreign_project, name='Private source')
+        self.entry.source_project = self.foreign_project
+        self.entry.source_project_crop = self.source_crop
+        self.entry.save(update_fields=['source_project', 'source_project_crop'])
+        self.draft = PublicCrop.objects.create(
+            name='Draft entry', status=PublicCrop.STATUS_DRAFT, created_by=self.author,
+        )
+        self.removed = PublicCrop.objects.create(
+            name='Removed entry', status=PublicCrop.STATUS_REMOVED, created_by=self.author,
+        )
+        self.withdrawn = PublicCrop.objects.create(
+            name='Withdrawn entry', status=PublicCrop.STATUS_WITHDRAWN, created_by=self.author,
+        )
+
+    def _session(self, user: User) -> APIClient:
+        client = APIClient()
+        client.force_authenticate(user=user)
+        client.defaults['HTTP_X_PROJECT_ID'] = str(self.project.id)
+        return client
+
+    def _ids(self, response) -> set[int]:
+        return {row['id'] for row in response.data['results']}
+
+
+class OrdinaryTokenLibraryReadTests(OrdinaryTokenLibraryTestCase):
+    def test_every_scope_lists_and_retrieves_published_entries(self) -> None:
+        for scope in (
+            ProjectApiToken.SCOPE_READ, ProjectApiToken.SCOPE_WRITE, ProjectApiToken.SCOPE_DELETE,
+        ):
+            with self.subTest(scope=scope):
+                client = self._token_client(direct=False, scope=scope)
+
+                listing = client.get(PUBLIC_CROPS)
+                detail = client.get(f'{PUBLIC_CROPS}{self.entry.id}/')
+
+                self.assertEqual(listing.status_code, status.HTTP_200_OK)
+                self.assertEqual(self._ids(listing), {self.entry.id})
+                self.assertEqual(detail.status_code, status.HTTP_200_OK)
+                self.assertEqual(detail.data['id'], self.entry.id)
+                self.assertEqual(detail.data['version'], self.entry.version)
+
+    def test_search_filters_the_library(self) -> None:
+        other = PublicCrop.objects.create(
+            name='Carrot', status=PublicCrop.STATUS_PUBLISHED, created_by=self.author,
+        )
+        client = self._token_client(direct=False, scope=ProjectApiToken.SCOPE_READ)
+
+        everything = client.get(PUBLIC_CROPS)
+        by_query = client.get(PUBLIC_CROPS, {'q': 'Spinat'})
+        by_name = client.get(PUBLIC_CROPS, {'name': 'Carrot'})
+        by_species = client.get(PUBLIC_CROPS, {'crop_species': self.species.id})
+        ignored = client.get(PUBLIC_CROPS, {'search': 'Carrot'})
+
+        self.assertEqual(self._ids(everything), {self.entry.id, other.id})
+        self.assertEqual(self._ids(by_query), {self.entry.id})
+        self.assertEqual(self._ids(by_name), {other.id})
+        self.assertEqual(self._ids(by_species), {self.entry.id})
+        self.assertEqual(self._ids(ignored), {self.entry.id, other.id})
+
+    def test_unpublished_entries_are_never_visible(self) -> None:
+        client = self._token_client(direct=False, scope=ProjectApiToken.SCOPE_READ)
+
+        for entry in (self.draft, self.removed, self.withdrawn):
+            with self.subTest(status=entry.status):
+                self.assertNotIn(entry.id, self._ids(client.get(PUBLIC_CROPS)))
+                detail = client.get(f'{PUBLIC_CROPS}{entry.id}/')
+                self.assertEqual(detail.status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_a_moderator_owned_token_does_not_widen_the_view(self) -> None:
+        self.assertTrue(self.admin.is_superuser)
+        client = self._token_client(direct=False, scope=ProjectApiToken.SCOPE_READ)
+
+        listing = client.get(PUBLIC_CROPS, {'status': 'removed'})
+        detail = client.get(f'{PUBLIC_CROPS}{self.removed.id}/')
+
+        self.assertEqual(listing.status_code, status.HTTP_200_OK)
+        self.assertEqual(self._ids(listing), {self.entry.id})
+        self.assertEqual(detail.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertNotIn('code', detail.data)
+        self.assertNotIn('public_crop_id', detail.data)
+
+    def test_the_browser_session_and_direct_edit_tokens_keep_the_moderator_view(self) -> None:
+        session = self._session(self.admin)
+        direct = self._token_client(direct=True)
+
+        for client in (session, direct):
+            self.assertEqual(
+                self._ids(client.get(PUBLIC_CROPS, {'status': 'removed'})), {self.removed.id},
+            )
+        browser_detail = session.get(f'{PUBLIC_CROPS}{self.removed.id}/')
+        self.assertEqual(browser_detail.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(browser_detail.data['code'], 'public_crop_removed')
+
+    def test_the_publishers_project_ids_are_hidden_from_tokens_only(self) -> None:
+        token = self._token_client(direct=False, scope=ProjectApiToken.SCOPE_READ)
+        direct = self._token_client(direct=True)
+        session = self._session(self.admin)
+
+        for client in (token,):
+            for response in (
+                client.get(f'{PUBLIC_CROPS}{self.entry.id}/'),
+                client.get(PUBLIC_CROPS).data['results'][0],
+            ):
+                row = getattr(response, 'data', response)
+                self.assertIsNone(row['source_project'])
+                self.assertIsNone(row['source_project_crop'])
+        for client in (direct, session):
+            row = client.get(f'{PUBLIC_CROPS}{self.entry.id}/').data
+            self.assertEqual(row['source_project'], self.foreign_project.id)
+            self.assertEqual(row['source_project_crop'], self.source_crop.id)
+
+    def test_responses_carry_no_account_identity(self) -> None:
+        client = self._token_client(direct=False, scope=ProjectApiToken.SCOPE_READ)
+
+        body = client.get(f'{PUBLIC_CROPS}{self.entry.id}/').content.decode()
+
+        for private in (self.author.email, self.author.username, self.admin.email):
+            self.assertNotIn(private, body)
+
+    def test_reads_draw_on_the_token_read_budget(self) -> None:
+        client = self._token_client(direct=False, scope=ProjectApiToken.SCOPE_READ)
+        rates = {'api_token_read': '1/hour'}
+
+        with (
+            patch.object(ApiTokenReadRateThrottle, 'THROTTLE_RATES', rates),
+            patch.object(PublicCropViewSet, 'throttle_classes', [ApiTokenReadRateThrottle]),
+        ):
+            first = client.get(PUBLIC_CROPS)
+            second = client.get(PUBLIC_CROPS)
+
+        self.assertEqual(first.status_code, status.HTTP_200_OK)
+        self.assertEqual(second.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+
+
+class OrdinaryTokenLibrarySurfaceTests(OrdinaryTokenLibraryTestCase):
+    def test_every_other_library_action_stays_refused(self) -> None:
+        entry_url = f'{PUBLIC_CROPS}{self.entry.id}/'
+        requests = (
+            ('get', f'{entry_url}versions/', None),
+            ('post', f'{entry_url}relink-species/', {'crop_species': self.species.id}),
+            ('post', f'{entry_url}revert/', {'version': 1}),
+            ('post', f'{entry_url}remove/', {'reason': 'x'}),
+            ('post', f'{entry_url}restore/', {}),
+            ('post', f'{entry_url}hard-delete/', {}),
+            ('delete', entry_url, None),
+            ('get', f'{entry_url}translations/', None),
+            ('put', f'{entry_url}translations/', {}),
+            ('get', f'{entry_url}trade-names/', None),
+            ('post', f'{entry_url}reports/', {}),
+            ('post', f'{entry_url}discussion-topics/', {}),
+            ('get', f'{entry_url}change-proposals/', None),
+            ('post', f'{entry_url}change-proposals/', {}),
+            ('post', f'{entry_url}import-selection/', {}),
+            ('post', f'{PUBLIC_CROPS}import-batch/', {}),
+            ('get', f'{PUBLIC_CROPS}match/', None),
+            ('get', f'{PUBLIC_CROPS}reports/', None),
+            ('get', f'{PUBLIC_CROPS}pending-change-proposals/', None),
+        )
+        for scope in (
+            ProjectApiToken.SCOPE_READ, ProjectApiToken.SCOPE_WRITE, ProjectApiToken.SCOPE_DELETE,
+        ):
+            client = self._token_client(direct=False, scope=scope)
+            for method, url, data in requests:
+                with self.subTest(scope=scope, method=method, url=url):
+                    response = getattr(client, method)(url, data, format='json')
+                    self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+        self.entry.refresh_from_db()
+        self.assertEqual(self.entry.status, PublicCrop.STATUS_PUBLISHED)
+        self.assertEqual(self.entry.version, 1)
+
+    def test_direct_edit_tokens_keep_their_abilities(self) -> None:
+        client = self._token_client(direct=True)
+
+        listing = client.get(PUBLIC_CROPS)
+        versions = client.get(f'{PUBLIC_CROPS}{self.entry.id}/versions/')
+        relink = client.post(
+            f'{PUBLIC_CROPS}{self.entry.id}/relink-species/',
+            {'crop_species': self.species.id, 'base_version': self.entry.version},
+            format='json',
+        )
+
+        self.assertEqual(listing.status_code, status.HTTP_200_OK)
+        self.assertEqual(versions.status_code, status.HTTP_200_OK)
+        self.assertNotEqual(relink.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_browser_session_behavior_is_unchanged(self) -> None:
+        session = self._session(self.admin)
+
+        listing = session.get(PUBLIC_CROPS)
+        preview = session.get(f'{PUBLIC_CROPS}{self.entry.id}/import-preview/')
+        versions = session.get(f'{PUBLIC_CROPS}{self.entry.id}/versions/')
+
+        self.assertEqual(listing.status_code, status.HTTP_200_OK)
+        self.assertEqual(self._ids(listing), {self.entry.id})
+        self.assertEqual(preview.status_code, status.HTTP_200_OK)
+        self.assertEqual(versions.status_code, status.HTTP_200_OK)
+
+
+class OrdinaryTokenLibraryImportTests(OrdinaryTokenLibraryTestCase):
+    def _import(self, client: APIClient, data: dict | None = None, **extra):
+        return client.post(
+            f'{PUBLIC_CROPS}{self.entry.id}/import/', data or {}, format='json', **extra,
+        )
+
+    def test_a_write_token_imports_a_linked_crop_and_records_history(self) -> None:
+        client = self._token_client(direct=False)
+
+        response = self._import(client, {'expected_project_id': self.project.id})
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+        self.assertEqual(response.data['operation'], 'created')
+        crop = Crop.objects.get(pk=response.data['crop']['id'])
+        self.assertEqual(crop.project, self.project)
+        self.assertEqual(crop.source_public_crop, self.entry)
+        self.assertTrue(
+            EntityRevision.objects.filter(
+                project=self.project, entity_type='crop', object_id=crop.pk,
+                action=EntityRevision.ACTION_CREATED,
+            ).exists(),
+        )
+
+    def test_a_delete_token_may_import_too(self) -> None:
+        client = self._token_client(direct=False, scope=ProjectApiToken.SCOPE_DELETE)
+
+        self.assertEqual(self._import(client).status_code, status.HTTP_201_CREATED)
+
+    def test_a_read_token_is_refused_the_import_but_may_preview_it(self) -> None:
+        client = self._token_client(direct=False, scope=ProjectApiToken.SCOPE_READ)
+
+        refused = self._import(client)
+        preview = client.get(f'{PUBLIC_CROPS}{self.entry.id}/import-preview/')
+
+        self.assertEqual(refused.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertFalse(Crop.objects.filter(project=self.project).exists())
+        self.assertEqual(preview.status_code, status.HTTP_200_OK)
+        self.assertEqual(preview.data['candidates'], [])
+
+    def test_unpublished_entries_cannot_be_imported(self) -> None:
+        client = self._token_client(direct=False)
+
+        for entry in (self.draft, self.removed, self.withdrawn):
+            with self.subTest(status=entry.status):
+                response = client.post(f'{PUBLIC_CROPS}{entry.id}/import/', {}, format='json')
+                self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertFalse(Crop.objects.filter(project=self.project).exists())
+
+    def test_a_linked_crop_without_local_changes_is_reported_unchanged(self) -> None:
+        client = self._token_client(direct=False)
+        first = self._import(client)
+
+        second = self._import(client)
+
+        self.assertEqual(second.status_code, status.HTTP_200_OK, second.data)
+        self.assertEqual(second.data['operation'], 'unchanged')
+        self.assertEqual(second.data['crop']['id'], first.data['crop']['id'])
+        self.assertEqual(Crop.objects.filter(project=self.project).count(), 1)
+
+    def test_a_linked_crop_with_local_changes_is_never_overwritten_silently(self) -> None:
+        client = self._token_client(direct=False)
+        crop = Crop.objects.get(pk=self._import(client).data['crop']['id'])
+        Crop.objects.filter(pk=crop.pk).update(notes='Local notes', is_modified_from_source=True)
+        PublicCrop.objects.filter(pk=self.entry.pk).update(
+            version=self.entry.version + 1, notes='Newer library notes',
+        )
+
+        response = self._import(client)
+
+        self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
+        self.assertEqual(response.data['code'], 'import_requires_confirmation')
+        self.assertEqual(response.data['existing_crop_id'], crop.pk)
+        crop.refresh_from_db()
+        self.assertEqual(crop.notes, 'Local notes')
+        self.assertEqual(Crop.objects.filter(project=self.project).count(), 1)
+
+    def test_an_unlinked_crop_with_the_same_name_is_reported_not_replaced(self) -> None:
+        own = Crop.objects.create(
+            project=self.project, name='Spinat', notes='Own notes', growth_duration_days=11,
+        )
+        client = self._token_client(direct=False)
+
+        response = self._import(client)
+        preview = client.get(f'{PUBLIC_CROPS}{self.entry.id}/import-preview/')
+
+        self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
+        self.assertEqual(response.data['code'], 'existing_crop_requires_link')
+        self.assertEqual([row['id'] for row in preview.data['candidates']], [own.pk])
+        own.refresh_from_db()
+        self.assertEqual((own.notes, own.growth_duration_days), ('Own notes', 11))
+        self.assertIsNone(own.source_public_crop_id)
+        self.assertEqual(Crop.objects.filter(project=self.project).count(), 1)
+
+    def test_an_import_aimed_at_another_project_is_refused(self) -> None:
+        other = Project.objects.create(name='Other farm', slug='other-farm')
+        ProjectMembership.objects.create(user=self.admin, project=other, role='admin')
+        client = self._token_client(direct=False)
+
+        by_header = self._import(client, HTTP_X_PROJECT_ID=str(other.id))
+        by_expectation = self._import(client, {'expected_project_id': other.id})
+
+        self.assertEqual(by_header.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(by_expectation.status_code, status.HTTP_409_CONFLICT)
+        self.assertEqual(by_expectation.data['code'], 'public_crop_import_project_changed')
+        self.assertFalse(Crop.objects.filter(project__in=[self.project, other]).exists())
+
+    def test_a_token_cannot_import_into_a_project_its_owner_left(self) -> None:
+        client = self._token_client(direct=False)
+        ProjectMembership.objects.filter(user=self.admin, project=self.project).delete()
+
+        response = self._import(client)
+
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+        self.assertFalse(Crop.objects.filter(project=self.project).exists())
+
+    def test_imports_draw_on_the_owners_write_budget(self) -> None:
+        client = self._token_client(direct=False)
+        rates = {'user_write': '1/hour'}
+
+        with (
+            patch.object(UserWriteRateThrottle, 'THROTTLE_RATES', rates),
+            patch.object(PublicCropViewSet, 'throttle_classes', [UserWriteRateThrottle]),
+        ):
+            first = self._import(client)
+            second = self._import(client, {'mode': 'new'})
+
+        self.assertEqual(first.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(second.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+        self.assertEqual(Crop.objects.filter(project=self.project).count(), 1)

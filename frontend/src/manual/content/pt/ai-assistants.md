@@ -1,0 +1,59 @@
+Com um assistente de IA como o Claude ou o ChatGPT, é possível trabalhar com o projeto em linguagem corrente: fazer perguntas sobre culturas e séries, pedir sugestões de canteiros ou pedir-lhe que crie séries planeadas. O assistente liga-se através do Model Context Protocol (MCP), uma norma aberta para este tipo de ligação. O OpenFarmPlanner não executa um modelo de IA próprio; o modelo pertence ao assistente que é ligado.
+
+## O que um assistente pode fazer
+
+- **Ler:** consultar e pesquisar as culturas, a biblioteca de culturas, as explorações, parcelas, canteiros, épocas, séries, tarefas, fornecedores e sementes do projeto.
+- **Verificar:** sugerir canteiros adequados com área livre e verificar a rotação de culturas e os períodos.
+- **Alterar:** consoante as permissões, criar e editar culturas, adotar entradas da biblioteca de culturas e criar e alterar séries planeadas.
+
+Uma ligação aplica-se sempre a um único projeto. Os membros, os convites, as definições da conta e a administração do projeto ficam fechados aos assistentes.
+
+## Ligar
+
+O endereço do servidor encontra-se em **Definições da conta → Acesso à API**, junto a **URL do servidor MCP**, por exemplo `https://openfarmplanner.org/api/mcp`.
+
+1. Adicione no assistente um conector personalizado com este endereço. No Claude Code basta este comando:
+
+   ```
+   claude mcp add --transport http openfarmplanner https://openfarmplanner.org/api/mcp
+   ```
+
+2. O assistente abre o início de sessão do OpenFarmPlanner. Inicie sessão, se ainda não o tiver feito.
+3. Escolha o **Projeto** e as **Permissões**. **Leitura** está pré-selecionada.
+4. Confirme com **Permitir acesso**. **Recusar** cancela; nesse caso, não são transferidos dados.
+
+Os programas que não suportam este início de sessão podem utilizar em alternativa um token de API, criado na mesma página.
+
+## Permissões
+
+| Permissão | O que o assistente pode fazer |
+| --- | --- |
+| **Leitura** | Ler os dados do projeto e executar verificações. Não pode alterar nada. |
+| **Leitura e escrita** | Além disso, criar e editar culturas, adotar entradas da biblioteca de culturas, importar culturas e criar e alterar séries planeadas. |
+| **Leitura, escrita e eliminação** | Além disso, eliminar e restaurar culturas. |
+
+Escolha a permissão mais reduzida que seja suficiente para as perguntas. Para outra permissão, revogue a ligação e volte a ligar o assistente.
+
+### Séries
+
+Com **Leitura e escrita**, um assistente ligado pode criar séries planeadas em épocas existentes, no máximo 50 de cada vez. Antes disso vê as mesmas verificações que surgem ao planear: canteiros adequados com área livre, rotação de culturas e períodos. Se um canteiro estiver demasiado cheio, nada é criado; os avisos de rotação ou de período não bloqueiam. Nas séries planeadas pode alterar o canteiro, a data de plantação, as datas de colheita previstas, o tipo de cultivo, a área e as notas, desde que a série não tenha mudado desde que a leu; a área do canteiro é sempre verificada. As séries com trabalhos registados, plantas individuais ou uma área desenhada só podem ser alteradas manualmente. Um assistente não cria épocas, datas reais nem histórico, e não elimina séries. Cada chamada aparece no **Histórico de versões** como uma única entrada com o nome do utilizador e a ligação (por exemplo «Por Martin através de Claude») e pode ser anulada aí num só passo.
+
+## Desligar
+
+Em **Definições da conta → Acesso à API**, **Ligações MCP (OAuth)** apresenta cada ligação com o respetivo projeto e permissão. **Revogar** termina uma ligação de imediato; depois disso, o assistente deixa de ter acesso ao projeto. Quem for removido de um projeto perde automaticamente as suas ligações a esse projeto.
+
+## Proteção de dados
+
+Os dados do projeto selecionado são transferidos para o assistente ligado e para o seu fornecedor dentro da permissão concedida. Os endereços de e-mail dos outros membros do projeto não fazem parte: os membros aparecem apenas com o nome. O fornecedor trata os dados segundo a sua própria política de privacidade; os pormenores constam da nossa política de privacidade.
+
+## Perguntas de exemplo
+
+- «Que culturas estão em que canteiros na época de 2027?»
+- «Que canteiros ainda têm espaço para 200 plantas de alface em maio?»
+- «Verifica a rotação se eu puser batatas no canteiro 3.»
+- «Existe beterraba na biblioteca de culturas? Adota-a no meu projeto.»
+- «Cria três séries de rabanetes com duas semanas de intervalo na época de 2027.»
+
+## Detalhes técnicos
+
+A [documentação técnica do MCP](https://github.com/OpenFarmPlanner/planner/blob/main/docs/mcp.md) descreve os pontos de acesso, o início de sessão e todas as ferramentas.

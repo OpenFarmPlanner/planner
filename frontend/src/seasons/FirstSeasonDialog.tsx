@@ -1,7 +1,9 @@
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, Stack, TextField, Typography } from '@mui/material';
 import { extractApiErrorMessage } from '../api/errors';
+import { DisabledActionTooltip } from '../components/DisabledActionTooltip';
 import { useTranslation } from '../i18n';
+import { focusFirstInvalidField } from '../utils/formValidation';
 import { computeSeasonLabel, formatSeasonPeriod, resolveSeasonDateLocale } from './formatSeasonDate';
 import { computeFirstSeasonPeriod } from './seasonPeriodMath';
 import { LegacySeasonPatternNote, SeasonStartMonthField } from './SeasonStartMonthField';
@@ -19,12 +21,24 @@ export function FirstSeasonDialog({ defaultYear, defaultMonth, existingDay, onCr
   const [month, setMonth] = useState(defaultMonth);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [invalidFocusSeq, setInvalidFocusSeq] = useState(0);
   const saving = useRef(false);
+  const yearFieldRef = useRef<HTMLDivElement | null>(null);
+  const yearInputRef = useRef<HTMLInputElement | null>(null);
   const validYear = /^\d{1,4}$/.test(year) && Number(year) >= 1 && Number(year) <= 9998;
   const preview = validYear ? computeFirstSeasonPeriod(Number(year), month) : null;
 
+  useEffect(() => {
+    if (invalidFocusSeq === 0) return;
+    focusFirstInvalidField([{ focusTarget: yearInputRef.current, scrollTarget: yearFieldRef.current }]);
+  }, [invalidFocusSeq]);
+
   const submit = async () => {
-    if (!validYear || saving.current) return;
+    if (saving.current) return;
+    if (!validYear) {
+      setInvalidFocusSeq(seq => seq + 1);
+      return;
+    }
     saving.current = true;
     setSubmitting(true);
     setError(null);
@@ -38,6 +52,8 @@ export function FirstSeasonDialog({ defaultYear, defaultMonth, existingDay, onCr
     }
   };
 
+  const busyTooltip = submitting ? t('common:disabledReasons.busy') : '';
+
   return (
     <Dialog open onClose={submitting ? undefined : onClose} maxWidth="xs" fullWidth aria-labelledby={titleId}>
       <Stack component="form" noValidate onSubmit={event => { event.preventDefault(); void submit(); }}>
@@ -45,7 +61,7 @@ export function FirstSeasonDialog({ defaultYear, defaultMonth, existingDay, onCr
         <DialogContent>
           <Stack spacing={2} sx={{ pt: 0.75 }}>
             <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
-              <TextField autoFocus fullWidth label={t('navigation:firstSeason.year')}
+              <TextField ref={yearFieldRef} inputRef={yearInputRef} autoFocus fullWidth label={t('navigation:firstSeason.year')}
                 value={year} onChange={event => setYear(event.target.value)} disabled={submitting}
                 error={!validYear} helperText={!validYear ? t('navigation:firstSeason.yearRange') : undefined}
                 slotProps={{ htmlInput: { inputMode: 'numeric', maxLength: 4 } }} />
@@ -62,10 +78,14 @@ export function FirstSeasonDialog({ defaultYear, defaultMonth, existingDay, onCr
           </Stack>
         </DialogContent>
         <DialogActions>
-          <Button onClick={onClose} disabled={submitting}>{t('common:actions.cancel')}</Button>
-          <Button type="submit" variant="contained" disabled={!validYear || submitting}>
-            {t('navigation:seasonSwitcher.suggestion.create')}
-          </Button>
+          <DisabledActionTooltip title={busyTooltip}>
+            <Button type="button" onClick={onClose} disabled={submitting}>{t('common:actions.cancel')}</Button>
+          </DisabledActionTooltip>
+          <DisabledActionTooltip title={busyTooltip}>
+            <Button type="submit" variant="contained" disabled={submitting}>
+              {t('navigation:seasonSwitcher.suggestion.create')}
+            </Button>
+          </DisabledActionTooltip>
         </DialogActions>
       </Stack>
     </Dialog>

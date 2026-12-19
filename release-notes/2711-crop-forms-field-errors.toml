@@ -1,0 +1,25 @@
+id = "2711-crop-forms-field-errors"
+category = "improved"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+summary = "In Formularen für Kulturen und die Kulturbibliothek bleiben Speichern- und Bestätigen-Buttons aktiv und zeigen fehlende oder ungültige Angaben direkt am Feld."
+
+[text.en]
+summary = "In crop and crop-library forms, save and confirm buttons stay enabled and show missing or invalid input directly at the field."
+
+[text.fr]
+summary = "Dans les formulaires des cultures et de la bibliothèque, les boutons restent actifs et indiquent les champs manquants ou invalides directement sur le champ."
+
+[text.es]
+summary = "En los formularios de cultivos y de la biblioteca, los botones permanecen activos y muestran los datos que faltan o son inválidos directamente en el campo."
+
+[text.it]
+summary = "Nei moduli delle colture e della biblioteca i pulsanti restano attivi e mostrano i dati mancanti o non validi direttamente sul campo."
+
+[text.pt]
+summary = "Nos formulários das culturas e da biblioteca, os botões mantêm-se ativos e mostram os dados em falta ou inválidos diretamente no campo."
+
+[text.nl]
+summary = "In formulieren voor gewassen en de gewassenbibliotheek blijven knoppen actief en worden ontbrekende of ongeldige gegevens direct bij het veld getoond."

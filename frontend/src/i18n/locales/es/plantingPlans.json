@@ -16,7 +16,12 @@
     "plantsCount": "Plantas (≈)",
     "bedMetres": "Metros de bancal",
     "notes": "Notas",
-    "cultivationType": "Tipo de cultivo"
+    "cultivationType": "Tipo de cultivo",
+    "planningType": "Tipo de planificación"
+  },
+  "planningTypes": {
+    "single_cycle": "Cultivo de ciclo único",
+    "perennial": "Cultivo permanente"
   },
   "labels": {
     "coupled": "vinculados"
@@ -72,6 +77,7 @@
     "bedMetres": "Superficie ÷ anchura del bancal: longitud de un bancal usado por completo con esta superficie. No es la longitud ocupada de un bancal usado en parte ni la longitud total de filas. Si introduces un valor, cambia la superficie.",
     "calculatedHarvestStartDate": "Calculado automáticamente a partir de la fecha de plantación y de la duración del cultivo. Para los cultivos perennes con un periodo anual de cosecha se muestran las fechas de la temporada seleccionada.",
     "calculatedHarvestEndDate": "Calculado automáticamente a partir del inicio de cosecha y de la duración de la cosecha del cultivo. Para los cultivos perennes con un periodo anual de cosecha se muestran las fechas de la temporada seleccionada.",
+    "noPlannedPlantingDate": "Sin fecha de plantación prevista, por lo que no hay fecha de cosecha prevista.",
     "missingGrowthDuration": "No se puede calcular porque este cultivo no tiene duración del cultivo.",
     "missingHarvestDuration": "No se puede calcular porque este cultivo no tiene duración de la cosecha.",
     "missingGrowthAndHarvestDuration": "No se puede calcular porque este cultivo no tiene ni duración del cultivo ni duración de la cosecha.",
@@ -95,10 +101,15 @@
   },
   "validation": {
     "plantingDateRequired": "La fecha de plantación es obligatoria",
+    "sowingDateRequired": "Introduce una fecha de siembra válida.",
     "cropRequired": "El cultivo es obligatorio",
     "bedRequired": "El bancal es obligatorio",
     "cultivationTypeRequired": "El tipo de cultivo es obligatorio",
     "plantingDateOutsideSeason": "La fecha de plantación debe estar dentro de la temporada ({{start}} – {{end}}).",
+    "plannedStartBeforeSeason": {
+      "sowing": "La fecha de siembra prevista es anterior a la temporada {{season}}. ¿El cultivo ya está en el bancal? Entonces regístrala como fecha real.",
+      "transplanting": "La fecha de plantación prevista es anterior a la temporada {{season}}. ¿El cultivo ya está en el bancal? Entonces regístrala como fecha real."
+    },
     "requiredFields": "Deben completarse los siguientes campos obligatorios: {{fields}}",
     "cropOrBedRequired": "El cultivo o el bancal es obligatorio",
     "areaExceedsRemaining": "La superficie indicada supera la superficie restante disponible de este bancal.",
@@ -109,9 +120,11 @@
     "availableArea": "Superficie restante disponible",
     "noAvailableArea": "Ya no hay superficie libre disponible en este bancal durante el periodo seleccionado.",
     "perennialPlantingDateRequired": "Un cultivo perenne necesita una fecha de plantación.",
+    "planningTypeOriginSeasonRequired": "Cambia el tipo de planificación en la temporada en la que se creó la serie.",
+    "planningTypeChangeRecordedHarvest": "Las cosechas registradas corresponden al tipo de planificación actual. Elimínalas antes de cambiarlo.",
     "clearingDateRequired": "Un cultivo perenne necesita una fecha de fin del cultivo.",
     "clearingDateOutOfRange": "Introduce una fecha de fin del cultivo anterior.",
-    "productiveLifespanMissing": "Introduce primero la vida útil de este cultivo perenne.",
+    "productiveLifespanMissing": "Introduce primero la vida útil del cultivo o una fecha de fin del cultivo.",
     "harvestNeedsCropAndPlanting": "Elige primero un cultivo y una fecha de plantación.",
     "perennialHarvestSeasonal": "Las fechas de cosecha de los cultivos perennes se fijan por temporada.",
     "activeSeasonRequired": "Crea primero una temporada.",
@@ -586,6 +599,9 @@
     "saveError": "No se pudieron guardar las fechas reales.",
     "unsaved": "Al salir se perderán las fechas sin guardar.",
     "missing": "Sin fecha",
+    "onlyActualHint": "Registrada como fecha real. Visible en las vistas «{{actual}}» y «{{combined}}».",
+    "recordedActualOnly": "Fecha real registrada",
+    "recordPlannedStart": "Registrar como fecha real",
     "same": "En la fecha prevista",
     "early_one": "{{count}} día antes",
     "early_other": "{{count}} días antes",
@@ -597,6 +613,12 @@
       "planned": "Previsto",
       "actual": "Realizado",
       "expected": "Estimado"
+    },
+    "expectedHarvest": {
+      "fromTransplanting": "Estimada para el {{date}}, calculada a partir de la fecha real de trasplante ({{basisDate}}).",
+      "fromSowing": "Estimada para el {{date}}, calculada a partir de la fecha real de siembra ({{basisDate}}).",
+      "fromHarvestStart": "Estimada para el {{date}}, calculada a partir de la fecha real de inicio de la cosecha ({{basisDate}}).",
+      "withoutBasis": "Estimada para el {{date}}."
     },
     "activities": {
       "propagation": "Inicio del semillero",
@@ -634,6 +656,8 @@
     "reset": "Restablecer el periodo calculado",
     "empty": "Esta serie aún no tiene un periodo de cosecha calculado.",
     "conflict": "Las fechas guardadas ya no encajan en este periodo. La previsión usa las fechas calculadas cuando están disponibles.",
+    "startRequired": "Introduce una fecha de inicio de cosecha.",
+    "endRequired": "Introduce una fecha de fin de cosecha.",
     "invalidOrder": "El fin de cosecha debe ser igual o posterior al inicio.",
     "invalidWindow": "Elige fechas dentro del periodo admisible de este año, sin solaparlo con otro periodo de cosecha.",
     "saveFailed": "No se ha podido guardar el periodo de cosecha.",
@@ -661,7 +685,11 @@
     "years_other": "{{count, number}} años",
     "years_many": "{{count, number}} años",
     "insufficientArea": "No hay suficiente superficie libre en el bancal hasta esa fecha.",
-    "unsaved": "El cambio de la fecha de fin del cultivo está sin guardar."
+    "unsaved": "El cambio de la fecha de fin del cultivo está sin guardar.",
+    "standingTimeExpired": "La vida útil habitual del cultivo terminó el {{date}}, antes de esta temporada. Si el cultivo sigue en pie, introduce su fecha de fin del cultivo prevista.",
+    "clearingDateBeforeSeason": "Falta la fecha de fin del cultivo o es anterior a esta temporada. Si el cultivo sigue en pie, introduce su fecha de fin del cultivo prevista.",
+    "standingTimeExpiredHint": "La vida útil del cultivo terminó el {{date}}. Si el cultivo sigue en pie, introduce la fecha de fin del cultivo en Detalles de la serie.",
+    "clearingDateBeforeSeasonHint": "Falta la fecha de fin del cultivo o es anterior a esta temporada. Si el cultivo sigue en pie, introdúcela en Detalles de la serie."
   },
   "seasonStatus": {
     "column": "Estado en la temporada",
@@ -764,6 +792,7 @@
   "seasonChoice": {
     "title": "Elegir temporada",
     "message": "La fecha real está en la temporada {{season}}. ¿Dónde quieres guardar la serie?",
+    "beforeFirstMessage": "La fecha real es anterior a la primera temporada. Los cultivos existentes pertenecen a la primera temporada, {{season}}. ¿Dónde quieres guardar la serie?",
     "keepIn": "Mantener en {{season}}",
     "keep": "Mantener en la temporada actual",
     "saveIn": "Guardar en {{season}}",
@@ -794,14 +823,19 @@
     "seasonExists": "Existente",
     "seasonNew": "Se creará",
     "seasonRowCounts": "{{create}} nuevos · {{duplicate}} duplicados · {{error}} errores",
+    "seasonRowCountsWithHistory": "{{create}} nuevos ({{history}} de <history>historial</history>) · {{duplicate}} duplicados · {{error}} errores",
+    "seasonRowHistoryTooltip": "Sin tareas abiertas ni necesidad de semillas o plantel.",
     "missingSeasonsTitle_one": "{{count}} temporada aún no existe",
     "missingSeasonsTitle_many": "{{count}} temporadas aún no existen",
     "missingSeasonsTitle_other": "{{count}} temporadas aún no existen",
     "missingSeasonsList": "Se crearán las siguientes temporadas según el patrón de temporada del proyecto: {{seasons}}",
     "confirmCreateSeasons": "Crear las temporadas faltantes al importar",
-    "historyNotice_one": "{{count}} fila corresponde al pasado o solo tiene fechas reales y se importará como historial (sin tareas abiertas ni necesidad de semillas o plantel).",
-    "historyNotice_many": "{{count}} filas corresponden al pasado o solo tienen fechas reales y se importarán como historial (sin tareas abiertas ni necesidad de semillas o plantel).",
-    "historyNotice_other": "{{count}} filas corresponden al pasado o solo tienen fechas reales y se importarán como historial (sin tareas abiertas ni necesidad de semillas o plantel).",
+    "firstSeasonNotice_one": "{{count}} fila con fecha real anterior a la primera temporada se asigna a la primera temporada, {{season}}; su fecha real se conserva.",
+    "firstSeasonNotice_many": "{{count}} filas con fechas reales anteriores a la primera temporada se asignan a la primera temporada, {{season}}; sus fechas reales se conservan.",
+    "firstSeasonNotice_other": "{{count}} filas con fechas reales anteriores a la primera temporada se asignan a la primera temporada, {{season}}; sus fechas reales se conservan.",
+    "standingTimeExpiredNotice_one": "{{count}} cultivo perenne ha superado su vida útil habitual: si sigue en pie, introduce su fecha de fin del cultivo después de importar.",
+    "standingTimeExpiredNotice_many": "{{count}} cultivos perennes han superado su vida útil habitual: si siguen en pie, introduce su fecha de fin del cultivo después de importar.",
+    "standingTimeExpiredNotice_other": "{{count}} cultivos perennes han superado su vida útil habitual: si siguen en pie, introduce su fecha de fin del cultivo después de importar.",
     "partialImportNotice": "Se pueden importar {{valid}} filas válidas; se omitirán {{errors}} filas con errores.",
     "noValidRowsNotice": "No hay filas válidas listas para importar.",
     "showErrors_one": "Mostrar {{count}} error",
@@ -824,9 +858,6 @@
       "create_one": "{{count}} listo para importar",
       "create_many": "{{count}} listos para importar",
       "create_other": "{{count}} listos para importar",
-      "history_one": "{{count}} historial",
-      "history_many": "{{count}} historial",
-      "history_other": "{{count}} historial",
       "duplicate_one": "{{count}} duplicado omitido",
       "duplicate_many": "{{count}} duplicados omitidos",
       "duplicate_other": "{{count}} duplicados omitidos",
@@ -910,6 +941,7 @@
       "area_too_large": "La superficie es demasiado grande.",
       "invalid_bed_share": "La parte del bancal debe estar entre 0 y 1 (o 0 % y 100 %).",
       "invalid_cultivation_type": "Tipo de cultivo desconocido «{{value}}».",
+      "invalid_planning_type": "Tipo de planificación desconocido «{{value}}».",
       "disallowed_cultivation_type": "Este tipo de cultivo no está activado para este cultivo.",
       "season_required": "No se indicó ninguna temporada ni hay una temporada activa.",
       "invalid_season": "No se pudo reconocer la temporada «{{value}}».",
@@ -932,6 +964,8 @@
       "rotation_conflict": "Aviso de rotación: {{family}} como pronto en {{earliest_year}}.",
       "rotation_hint": "Aviso de rotación: cultivo exigente tras cultivo exigente.",
       "bed_capacity_exceeded": "Superficie del bancal superada ({{requested_area}} m² solicitados, {{used_area}} / {{bed_area}} m² ocupados).",
+      "assigned_first_season": "La fecha real {{date}} es anterior a la primera temporada; asignada a la primera temporada, {{season}}.",
+      "standing_time_expired": "La vida útil habitual del cultivo terminó el {{date}}; si el cultivo sigue en pie, introduce la fecha de fin del cultivo después de importar.",
       "fallback": "Valor no válido."
     }
   }

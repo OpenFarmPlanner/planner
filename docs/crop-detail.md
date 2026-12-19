@@ -135,7 +135,10 @@ harvest in general; the durations above count days of one planting. See
 
 ## Perennial harvest planning
 
-Annual crops retain their day-based growth and harvest durations. A perennial
+Whether a crop is planned this way is its planning type, not its botanical
+life cycle ([data model](data-model.md#planning-type-2395)); each plan stores
+its own type. Single-cycle crops retain their day-based growth and harvest
+durations. A perennial
 can declare one inclusive recurring harvest window, stored as `MM-DD/MM-DD`.
 For example, `09-01/10-15` is September 1 through October 15 each year.
 If the end precedes the start, it falls in the following calendar year.
@@ -178,20 +181,26 @@ Reason and note appear below linked names. General information is distinct from
 actual good/bad neighbours; see the companion documentation above.
 
 
-## Supplier data package list (#1475)
+## Supplier data package list (#1475, #2677)
 
 Each supplier offer in the read-only **Supplier data** section lists its
 package sizes as an always-expanded list ("Package sizes and prices", one row
 per size, quantity and unit on the left, price right-aligned) rendered by
 `crops/SupplierPackagePrices.tsx`. No collapse, nested scroll region or table.
-A stored price of 0 shows as a formatted zero in the offer's currency; a
-missing price shows a subdued dash with a visually hidden "no price" text. A
-legacy `price` without package and currency is a separate "Price (legacy)" row
-with an information tooltip; no currency or package is implied. While the
-list is narrow the package list spans the full metadata row; once the list
-switches to its wide layout (`cropDetailListStyles.ts`, shared with
-`CropDetailList`) it sits beside the product as before. Editing, storage and
-cost computations are unchanged.
+Seeds are listed before grams, each ascending by size; the order only affects
+this view, never the stored order or the editor. A size and its price always
+share one line (no wrapping). The list sits below the product name and link in
+one block that spans the metadata area up to 24em, in the narrow and the wide
+layout alike; germination and source follow below it. A stored price of 0
+shows as a formatted zero in the offer's currency; a missing price shows a
+subdued dash with a visually hidden "no price" text. The offer-level `price`
+(the former "Price (legacy)" amount without package and currency) is no longer
+shown: an offer with only that value stays listed by supplier name and row
+menu. The database column and its values stay (editing, importing into an
+existing crop and restoring history never clear it) until a read-only
+production check shows it can be removed. Editing, storage and cost
+computations are unchanged. `CropDetailListRow` and the task template rows are
+unchanged.
 
 ## Planting prerequisites
 

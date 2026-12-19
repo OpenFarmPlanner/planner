@@ -1,0 +1,25 @@
+id = "2713-import-preview-history-count"
+category = "improved"
+highlight = false
+link = "/app/planting-plans"
+
+[text.de]
+summary = "Die Vorschau beim Anbauplan-Import zeigt Historie-Zeilen jetzt direkt pro Saison mit kurzem Hinweis, statt als großen Infokasten und eigenes Feld."
+
+[text.en]
+summary = "The planting-plan import preview now shows history rows directly per season with a short tooltip instead of a large notice box and separate badge."
+
+[text.fr]
+summary = "L’aperçu de l’import des plans de culture indique désormais l’historique par saison avec une brève infobulle au lieu d’un grand encadré et d’un badge."
+
+[text.es]
+summary = "La vista previa de importación de planes de cultivo muestra ahora el historial por temporada con una breve ayuda en lugar de un gran aviso y una etiqueta."
+
+[text.it]
+summary = "L’anteprima di importazione dei piani colturali mostra ora lo storico per stagione con un breve suggerimento invece di un grande avviso e di un badge."
+
+[text.pt]
+summary = "A pré-visualização da importação de planos de cultivo mostra agora o histórico por época com uma breve dica em vez de um grande aviso e uma etiqueta."
+
+[text.nl]
+summary = "Het voorbeeld bij het importeren van teeltplannen toont historie nu direct per seizoen met een korte tooltip in plaats van een groot infovak en label."

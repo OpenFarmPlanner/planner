@@ -28,7 +28,7 @@ from accounts.trust import (
     resolve_trust_level,
     set_contributor_trust,
 )
-from crops.models import CropSpecies
+from crops.models import CropSpecies, CropSpeciesTranslation, PlantFamily
 from crops.permissions import grant_public_library_moderator_access
 from farm.models import (
     Crop,
@@ -2003,6 +2003,386 @@ class ContributorSourcesTests(LiveContributionTestBase):
         self.assertEqual(prov['sources'][0]['title'], SOURCE['title'])
         self.assertEqual(prov['scope'], 'Farm 2026')
 
+    def _plant_family(self) -> PlantFamily:
+        return PlantFamily.objects.order_by('pk').first() or PlantFamily.objects.create(
+            botanical_name='Solanaceae',
+            labels={'de': 'Nachtschattengewächse', 'en': 'Nightshade family'},
+        )
+
+    def _preview_groups(
+        self,
+        client: APIClient,
+        crop: Crop,
+        species: CropSpecies | None = None,
+        *,
+        as_general: bool = False,
+        field_updates: dict[str, Any] | None = None,
+    ) -> list[str]:
+        params: dict[str, Any] = {'original_language_code': 'de'}
+        if species is not None:
+            params['crop_species_id'] = species.id
+        if as_general:
+            params['publish_as_general'] = True
+        if field_updates is not None:
+            params['field_updates'] = field_updates
+            response = client.post(
+                f'{API}/crops/{crop.id}/publish-public/preview/', params, format='json',
+            )
+        else:
+            response = client.get(f'{API}/crops/{crop.id}/publish-public/preview/', params)
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        return response.data['contributed_provenance_groups']
+
+    def test_variety_with_existing_general_entry_excludes_inherited_groups_from_preview(
+        self,
+    ) -> None:
+        species = self._fresh_species('existing-general-groups')
+        family = self._plant_family()
+        PublicCrop.objects.create(
+            name=species.name,
+            variety='',
+            status=PublicCrop.STATUS_PUBLISHED,
+            crop_species=species,
+            original_language_code='de',
+            created_by=self.moderator,
+            version=1,
+            crop_family=family,
+            nutrient_demand='high',
+            growth_duration_days=75,
+            harvest_duration_days=30,
+            row_spacing_m=0.6,
+        )
+        self._local_crop(
+            species,
+            crop_family=family,
+            nutrient_demand='high',
+            growth_duration_days=75,
+            harvest_duration_days=30,
+            row_spacing_m=0.6,
+        )
+        variety = self._local_crop(
+            species,
+            variety='San Marzano',
+            growth_duration_days=None,
+            harvest_duration_days=None,
+            seed_type='open_pollinated',
+            notes='Aromatic plum tomato',
+        )
+
+        groups = self._preview_groups(self._client(self.trusted), variety, species)
+
+        self.assertEqual(groups, ['seed_type', 'notes'])
+
+        published = self._publish_species(
+            self._client(self.trusted),
+            variety,
+            species,
+            as_general=False,
+            proposed_provenance={
+                group: {'sources': [SOURCE], 'scope': ''} for group in groups
+            },
+        )
+        self.assertEqual(published.status_code, status.HTTP_201_CREATED, published.data)
+        entry = PublicCrop.objects.get(crop_species=species, variety='San Marzano')
+        self.assertEqual(set(entry.field_provenance.keys()), {'seed_type', 'notes'})
+
+    def test_variety_published_with_new_general_entry_offers_and_stores_inherited_groups(
+        self,
+    ) -> None:
+        species = self._fresh_species('co-created-general-groups')
+        family = self._plant_family()
+        self._local_crop(
+            species,
+            crop_family=family,
+            nutrient_demand='high',
+            growth_duration_days=75,
+            harvest_duration_days=30,
+            row_spacing_m=0.6,
+        )
+        variety = self._local_crop(
+            species,
+            variety='Early Girl',
+            growth_duration_days=None,
+            harvest_duration_days=None,
+            seed_type='f1_hybrid',
+            notes='Early fruit set',
+        )
+
+        groups = self._preview_groups(self._client(self.trusted), variety, species)
+
+        self.assertIn('crop_family', groups)
+        self.assertIn('nutrient_demand', groups)
+        self.assertIn('growth_duration_days', groups)
+        self.assertIn('harvest_duration_days', groups)
+        self.assertIn('row_spacing_m', groups)
+        self.assertIn('seed_type', groups)
+        self.assertIn('notes', groups)
+        self.assertNotIn('variety', groups)
+
+        published = self._publish_species(
+            self._client(self.trusted),
+            variety,
+            species,
+            as_general=False,
+            proposed_provenance={
+                'crop_family': {'sources': [SOURCE], 'scope': 'Botanical'},
+                'row_spacing_m': {'sources': [SOURCE], 'scope': 'Spacing'},
+                'seed_type': {'sources': [SOURCE], 'scope': 'Variety'},
+            },
+        )
+        self.assertEqual(published.status_code, status.HTTP_201_CREATED, published.data)
+        general_entry = PublicCrop.objects.get(crop_species=species, variety='')
+        variety_entry = PublicCrop.objects.get(crop_species=species, variety='Early Girl')
+        self.assertIn('crop_family', general_entry.field_provenance)
+        self.assertIn('row_spacing_m', general_entry.field_provenance)
+        self.assertEqual(
+            general_entry.field_provenance['crop_family']['sources'][0]['title'],
+            SOURCE['title'],
+        )
+        self.assertIn('seed_type', variety_entry.field_provenance)
+        self.assertNotIn('crop_family', variety_entry.field_provenance)
+
+    def test_variety_offers_and_stores_required_value_missing_on_existing_general_entry(
+        self,
+    ) -> None:
+        species = self._fresh_species('incomplete-general-groups')
+        family = self._plant_family()
+        general_entry = PublicCrop.objects.create(
+            name=species.name,
+            variety='',
+            status=PublicCrop.STATUS_PUBLISHED,
+            crop_species=species,
+            original_language_code='de',
+            created_by=self.moderator,
+            version=1,
+            crop_family=family,
+            growth_duration_days=None,
+            harvest_duration_days=30,
+            row_spacing_m=0.5,
+        )
+        self._local_crop(
+            species,
+            crop_family=family,
+            growth_duration_days=80,
+            harvest_duration_days=30,
+            row_spacing_m=0.5,
+        )
+        variety = self._local_crop(
+            species,
+            variety='Gap Filler',
+            growth_duration_days=None,
+            harvest_duration_days=None,
+            notes='Carries missing duration',
+        )
+
+        groups = self._preview_groups(self._client(self.trusted), variety, species)
+
+        self.assertEqual(groups, ['notes', 'growth_duration_days'])
+
+        published = self._publish_species(
+            self._client(self.trusted),
+            variety,
+            species,
+            as_general=False,
+            proposed_provenance={
+                'growth_duration_days': {'sources': [SOURCE], 'scope': 'Trial'},
+                'notes': {'sources': [SOURCE], 'scope': ''},
+            },
+        )
+        self.assertEqual(published.status_code, status.HTTP_201_CREATED, published.data)
+        general_entry.refresh_from_db()
+        variety_entry = PublicCrop.objects.get(crop_species=species, variety='Gap Filler')
+        self.assertEqual(variety_entry.growth_duration_days, 80)
+        self.assertIn('growth_duration_days', variety_entry.field_provenance)
+        self.assertIn('notes', variety_entry.field_provenance)
+        self.assertNotIn('growth_duration_days', general_entry.field_provenance or {})
+
+    def test_preview_omits_pinned_fields_and_includes_inline_required_updates(self) -> None:
+        species = self._fresh_species('pinned-and-inline-groups')
+        family = self._plant_family()
+        general_entry = PublicCrop.objects.create(
+            name=species.name,
+            variety='',
+            status=PublicCrop.STATUS_PUBLISHED,
+            crop_species=species,
+            original_language_code='de',
+            created_by=self.moderator,
+            version=1,
+            crop_family=family,
+            growth_duration_days=None,
+            harvest_duration_days=25,
+        )
+        self._local_crop(
+            species,
+            crop_family=family,
+            growth_duration_days=None,
+            harvest_duration_days=25,
+        )
+        variety = self._local_crop(
+            species,
+            variety='Pinned Inline',
+            growth_duration_days=None,
+            harvest_duration_days=None,
+            row_spacing_m=0.45,
+            notes='Own note',
+        )
+        # Pin row_spacing_m locally on a linked crop (e.g. withdrawn entry republish).
+        withdrawn_entry = PublicCrop.objects.create(
+            name=species.name,
+            variety='Pinned Inline',
+            status=PublicCrop.STATUS_WITHDRAWN,
+            crop_species=species,
+            original_language_code='de',
+            created_by=self.trusted,
+            source_project=self.project,
+            source_project_crop=variety,
+            version=1,
+            row_spacing_m=0.45,
+            notes='Own note',
+        )
+        Crop.objects.filter(pk=variety.pk).update(
+            source_public_crop=withdrawn_entry,
+            source_public_version=1,
+            library_pinned_fields=['row_spacing_m'],
+        )
+        variety.refresh_from_db()
+        self.assertIsNotNone(general_entry)
+
+        without_inline = self._preview_groups(self._client(self.trusted), variety, species)
+        self.assertEqual(without_inline, ['notes'])
+
+        with_inline = self._preview_groups(
+            self._client(self.trusted),
+            variety,
+            species,
+            field_updates={'growth_duration_days': 68},
+        )
+        self.assertEqual(with_inline, ['notes', 'growth_duration_days'])
+
+    def test_queued_variety_under_existing_general_drops_non_contributed_sources(self) -> None:
+        species = self._fresh_species('queued-existing-general-filter')
+        family = self._plant_family()
+        PublicCrop.objects.create(
+            name=species.name,
+            variety='',
+            status=PublicCrop.STATUS_PUBLISHED,
+            crop_species=species,
+            original_language_code='de',
+            created_by=self.moderator,
+            version=1,
+            crop_family=family,
+            growth_duration_days=75,
+            harvest_duration_days=30,
+            row_spacing_m=0.6,
+        )
+        self._local_crop(
+            species,
+            crop_family=family,
+            growth_duration_days=75,
+            harvest_duration_days=30,
+            row_spacing_m=0.6,
+        )
+        variety = self._local_crop(
+            species,
+            variety='Queued Filtered',
+            growth_duration_days=None,
+            harvest_duration_days=None,
+            notes='Crisp variety note',
+        )
+        set_contributor_trust(
+            subject=self.ordinary,
+            level=AccountTrustProfile.TRUST_REVIEW_REQUIRED,
+            actor=self.moderator,
+            reason='Force whole-entry moderation for source filtering test',
+        )
+
+        queued = self._publish_species(
+            self._client(self.ordinary),
+            variety,
+            species,
+            as_general=False,
+            proposed_provenance={
+                'crop_family': {'sources': [SOURCE], 'scope': ''},
+                'row_spacing_m': {'sources': [SOURCE], 'scope': ''},
+                'growth_duration_days': {'sources': [SOURCE], 'scope': ''},
+                'notes': {'sources': [SOURCE], 'scope': ''},
+            },
+        )
+        self.assertEqual(queued.status_code, status.HTTP_202_ACCEPTED, queued.data)
+        entry = PublicCrop.objects.get(crop_species=species, variety='Queued Filtered')
+        [proposal] = PublicCropChangeProposal.objects.filter(public_crop=entry)
+        self.assertEqual(list(proposal.proposed_provenance.keys()), ['notes'])
+
+        queue = self._client(self.moderator).get(f'{API}/public-crops/moderation-queue/')
+        self.assertEqual(queue.status_code, status.HTTP_200_OK, queue.data)
+        row = next(
+            item for item in queue.data['results'] if item['public_crop']['id'] == entry.pk
+        )
+        self.assertEqual(list(row['proposed_provenance'].keys()), ['notes'])
+
+    def test_queued_variety_with_new_general_keeps_general_sources_and_drops_empty_ones(
+        self,
+    ) -> None:
+        species = self._fresh_species('queued-new-general-filter')
+        family = self._plant_family()
+        self._local_crop(
+            species,
+            crop_family=family,
+            growth_duration_days=85,
+            harvest_duration_days=25,
+        )
+        variety = self._local_crop(
+            species,
+            variety='Queued CoGeneral',
+            growth_duration_days=None,
+            harvest_duration_days=None,
+            notes='Own variety note',
+        )
+        set_contributor_trust(
+            subject=self.ordinary,
+            level=AccountTrustProfile.TRUST_REVIEW_REQUIRED,
+            actor=self.moderator,
+            reason='Force whole-entry moderation for co-created general source test',
+        )
+
+        queued = self._publish_species(
+            self._client(self.ordinary),
+            variety,
+            species,
+            as_general=False,
+            proposed_provenance={
+                'crop_family': {'sources': [SOURCE], 'scope': 'Family'},
+                'growth_duration_days': {'sources': [SOURCE], 'scope': 'Duration'},
+                'notes': {'sources': [SOURCE], 'scope': 'Own'},
+                'sowing_depth': {'sources': [SOURCE], 'scope': 'Unset'},
+            },
+        )
+        self.assertEqual(queued.status_code, status.HTTP_202_ACCEPTED, queued.data)
+        entry = PublicCrop.objects.get(crop_species=species, variety='Queued CoGeneral')
+        [proposal] = PublicCropChangeProposal.objects.filter(public_crop=entry)
+        self.assertEqual(
+            set(proposal.proposed_provenance.keys()),
+            {'crop_family', 'growth_duration_days', 'notes'},
+        )
+
+        approved = self._client(self.moderator).post(
+            f'{API}/public-crops/{proposal.public_crop_id}/change-proposals/{proposal.pk}/approve/',
+            {
+                'expected_version': proposal.public_crop.version,
+                'expected_proposal_updated_at': proposal.updated_at.isoformat(),
+                'expected_proposal_revision': proposal.revision,
+            },
+            format='json',
+        )
+        self.assertEqual(approved.status_code, status.HTTP_200_OK, approved.data)
+        general_entry = PublicCrop.objects.get(crop_species=species, variety='')
+        entry.refresh_from_db()
+        self.assertIn('crop_family', general_entry.field_provenance)
+        self.assertIn('growth_duration_days', general_entry.field_provenance)
+        self.assertIn('notes', entry.field_provenance)
+        self.assertNotIn('crop_family', entry.field_provenance or {})
+        self.assertNotIn('sowing_depth', general_entry.field_provenance or {})
+
 
 class NameSuggestionRoutingTests(LiveContributionTestBase):
     """Advisory name hints for new varieties never block but always route to review (#2421)."""
@@ -2110,6 +2490,26 @@ class NameSuggestionRoutingTests(LiveContributionTestBase):
         self.assertEqual(
             response.data['contribution']['whole_review_reason'], 'identity_ambiguous',
         )
+
+    def test_review_carries_the_species_names_of_a_type_name_match(self) -> None:
+        CropSpeciesTranslation.objects.update_or_create(
+            species=self.species, language_code='en',
+            defaults={'common_name': 'Spinach', 'synonyms': ['Spinaci']},
+        )
+        crop = self._local_spinach(variety='Spinaci')
+        self._publish(self._client(self.trusted), crop, proposal_reason='Marketed cultivar name')
+        proposal = PublicCropChangeProposal.objects.get(
+            proposed_by=self.trusted, status=PublicCropChangeProposal.STATUS_PENDING,
+        )
+
+        detail = self._client(self.moderator).get(
+            f'{API}/public-crops/moderation-queue/{proposal.pk}/',
+        )
+
+        review = detail.data['review']
+        self.assertEqual(review['type_name_match']['source'], 'synonym')
+        self.assertEqual(review['type_name_species']['name'], 'Spinat')
+        self.assertEqual(review['type_name_species']['translations']['en'], 'Spinach')
 
     def test_name_hints_alone_block_a_bulk_approval(self) -> None:
         from farm.services.public_crop_proposals import REVIEW_APPROVABLE, ProposalReview

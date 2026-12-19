@@ -63,6 +63,7 @@
     "projects": "Projecten",
     "createDialogTitle": "Project maken",
     "createNameLabel": "Projectnaam",
+    "createNameRequired": "Voer een projectnaam in.",
     "createCancel": "Annuleren",
     "createSubmit": "Project maken",
     "createError": "Het project kon niet worden gemaakt.",
@@ -95,6 +96,8 @@
       "endLabel": "Einddatum",
       "currentPeriod": "Huidige periode: {{period}}",
       "endBeforeStart": "De einddatum moet na de begindatum liggen.",
+      "startRequired": "Voer een begindatum in.",
+      "endRequired": "Voer een einddatum in.",
       "save": "Opslaan",
       "error": "De periode kon niet worden gewijzigd.",
       "unknownCrop": "Onbekend gewas",
@@ -125,6 +128,7 @@
           "overlap": "Het nieuwe seizoen overlapt het laatste seizoen ‘{{label}}’ ({{period}}). Kies hoe je wilt doorgaan:"
         },
         "chooseLabel": "Hoe moet het nieuwe seizoen beginnen?",
+        "choiceRequired": "Kies hoe het nieuwe seizoen moet beginnen.",
         "adopt": {
           "gap": "Gat behouden (seizoen precies zoals berekend volgens het patroon)",
           "overlap": "Overlap behouden (seizoen precies zoals berekend volgens het patroon)"
@@ -134,6 +138,7 @@
         "manual": "Begin handmatig kiezen",
         "manualCaption": "Het seizoen sluit het gat vanaf de gekozen datum en loopt tot het einde van de volgende reguliere patroonperiode.",
         "manualStartLabel": "Begindatum",
+        "manualStartRequired": "Voer een begindatum in.",
         "manualMonthLabel": "Startmaand",
         "manualExact": "Exacte begindatum (niet op de 1e)",
         "manualSeamlessExact": "Het laatste seizoen eindigt op {{date}}. Met de exacte datum sluit het nieuwe seizoen naadloos aan.",
@@ -152,8 +157,7 @@
         "copyPreviewPartial_other": "{{copied}} van {{count}} teelten uit {{label}} worden gekopieerd. {{skipped}} vallen buiten de periode en worden niet gekopieerd.",
         "copyPreviewFollowup_one": "Volgend seizoen ‘{{label}}’ ontvangt {{copied}} van {{count}} teelt.",
         "copyPreviewFollowup_other": "Volgend seizoen {{label}}: {{copied}} van {{count}} teelten worden gekopieerd."
-      },
-      "createDisabledTooltip": "Kies eerst een optie voor de seizoensovergang."
+      }
     },
     "renameDialog": {
       "title": "Seizoen hernoemen",
@@ -584,6 +588,10 @@
     "readMoreCount_other": "{{count}} andere vernieuwingen bekijken",
     "openDestination": "{{destination}} openen",
     "showDetails": "Details voor {{label}} tonen",
-    "hideDetails": "Details voor {{label}} verbergen"
+    "hideDetails": "Details voor {{label}} verbergen",
+    "seeAllChanges": "Alle wijzigingen bekijken",
+    "summaryMore": "Daarnaast zijn er veel kleinere verbeteringen en correcties.",
+    "summaryHeading": "In het kort",
+    "areaLabel": "{{label}}:"
   }
 }

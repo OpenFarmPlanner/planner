@@ -1,6 +1,6 @@
 ---
 name: release-note
-description: Write the user-facing release note for a feat, fix, perf or breaking PR as a fragment in release-notes/ in all supported languages (de, en, fr, es, it, pt, nl), or declare the allowed no-note reason. Use whenever you implement or open a PR whose Conventional Commit type triggers a release, or edit, revert or backport a change that has a note.
+description: Write the user-facing release note for a feat, fix, perf or breaking PR as a fragment in release-notes/ in all supported languages (de, en, fr, es, it, pt, nl), or declare the allowed no-note reason. Use whenever you implement or open a PR whose Conventional Commit type triggers a release, or edit, revert or backport a change that has a note, or add or correct a release summary in release-summaries/.
 ---
 
 # User-facing release note
@@ -26,7 +26,9 @@ Terminology and forms of address: [`docs/i18n-glossary.md`](../../../docs/i18n-g
 5. **Otherwise create** `release-notes/<issue>-<slug>.toml` with `id`,
    `category` (`new`/`improved`/`fixed`), `highlight`, optional `link`
    (`/app/...`) and `[text.<lang>]` tables with `summary` (one line, ≤ 160
-   characters) and optional `details` (all languages or none).
+   characters) and optional `details` (all languages or none). Add
+   `audience = "moderators"` when the entry only describes crop-library
+   moderation tools; anything contributors experience stays for everyone.
 6. **Write German first**, then en, fr, es, it, pt (pt-PT), nl. Say what the
    grower can now do or what now works; no PR titles, code names, markup or
    URLs.
@@ -35,3 +37,10 @@ Terminology and forms of address: [`docs/i18n-glossary.md`](../../../docs/i18n-g
 8. **Reverts and backports**: follow "Lifecycle rules" in the doc (revert
    deletes the fragment; a partial backport gets its own entry that the full
    entry lists in `replaces`).
+9. **Release summaries** (`release-summaries/<summary-id>.toml`: `covers`,
+   one to five `[[areas]]` with `label` and `text` in all languages) belong to
+   the release flow, not to a feature PR. To correct one that has not reached
+   production, add a new ID that lists the old one in `replaces` and delete the
+   old file; never reuse an ID. See "Release summaries" in the doc. Merging,
+   folding and the summary of a whole release follow the "Editorial
+   release-note pass" in the `release-deploy` skill.

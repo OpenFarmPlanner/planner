@@ -209,7 +209,17 @@ test('previews with the keyboard, retries a failed save and draws the saved orie
   const submit = dialog.getByRole('button', { name: '3 Beete anlegen' });
   await dialog.getByRole('spinbutton', { name: 'Anzahl Beete' }).fill('3');
   await length.fill('invalid');
-  await expect(submit).toBeDisabled();
+  await expect(submit).toBeEnabled();
+  let invalidRequestSent = false;
+  await page.route('**/beds/bulk-create/', route => {
+    invalidRequestSent = true;
+    return route.continue();
+  });
+  await submit.click();
+  await expect(length).toHaveAttribute('aria-invalid', 'true');
+  await expect(length).toBeFocused();
+  expect(invalidRequestSent).toBe(false);
+  await page.unroute('**/beds/bulk-create/');
   await length.fill('4');
   await dialog.getByRole('radio', { name: 'Beete verlaufen entlang der Länge' }).focus();
   await page.keyboard.press('ArrowRight');
@@ -317,10 +327,16 @@ for (const viewport of VIEWPORTS.filter((preset) => preset.key !== 'mobile')) {
       await dialog.getByRole('textbox', { name: 'durch' }).fill('E 2');
       await expect(dialog.getByText(`Neue Parzelle ${newName}, 20 × 10 m, 2 Beete: E 2 1, E 2 2`)).toBeVisible();
 
-      // A taken name blocks the action.
-      await dialog.getByRole('textbox', { name: 'Name der neuen Parzelle' }).fill(fieldName);
-      await expect(dialog.getByRole('button', { name: 'Duplizieren' })).toBeDisabled();
-      await dialog.getByRole('textbox', { name: 'Name der neuen Parzelle' }).fill(newName);
+      // A taken name blocks saving on submit and focuses the name field.
+      const nameInput = dialog.getByRole('textbox', { name: 'Name der neuen Parzelle' });
+      const duplicateButton = dialog.getByRole('button', { name: 'Duplizieren' });
+      await nameInput.fill(fieldName);
+      await expect(duplicateButton).toBeEnabled();
+      await duplicateButton.click();
+      await expect(nameInput).toHaveAttribute('aria-invalid', 'true');
+      await expect(nameInput).toBeFocused();
+      await nameInput.fill(newName);
+      await expect(nameInput).not.toHaveAttribute('aria-invalid', 'true');
       await expectDialogFits(page, dialog);
       await attachScreenshot(page, `duplicate-dialog-${viewport.key}`);
 

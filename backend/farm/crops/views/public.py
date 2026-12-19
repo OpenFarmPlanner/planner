@@ -11,7 +11,12 @@ from django.db.models import Count, F, Max, OuterRef, Prefetch, Q, Subquery
 from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
-from drf_spectacular.utils import OpenApiResponse, extend_schema, extend_schema_view
+from drf_spectacular.utils import (
+    OpenApiParameter,
+    OpenApiResponse,
+    extend_schema,
+    extend_schema_view,
+)
 from rest_framework import permissions, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.request import Request
@@ -24,8 +29,13 @@ from config.responses import api_error_response
 from crops import services as crop_services
 from crops.permissions import is_public_library_moderator
 from crops.services import build_public_crop_search_query, find_exact_crop_match
-from farm.agent_api.permissions import ApiTokenAccessPermission, get_request_api_token
+from farm.agent_api.permissions import (
+    ApiTokenAccessPermission,
+    get_request_api_token,
+    is_ordinary_api_credential,
+)
 from farm.agent_api.schema_serializers import ApiErrorSerializer
+from farm.common.compact import COMPACT_PARAMETER, is_compact_list_request
 from farm.companion_notes import note_language
 from farm.crops.moderation import (
     ContributionOriginMixin,
@@ -48,7 +58,11 @@ from farm.models import (
     format_crop_display_name,
 )
 from farm.project_context import get_active_project_optional, get_active_project_or_400
-from farm.services import public_crop_proposal_bulk, public_crop_proposals
+from farm.services import (
+    contribution_messages,
+    public_crop_proposal_bulk,
+    public_crop_proposals,
+)
 from farm.services.crop_library_usage import record_crop_library_outcome
 from farm.services.public_crop_import_selection import (
     import_public_crop_batch,
@@ -97,11 +111,15 @@ from ..serializers import (
     PublicCropSerializer,
 )
 from ..serializers.public import (
+    CompactPublicCropSerializer,
     PublicCropBatchImportSerializer,
     PublicCropChangeProposalBulkApprovalSerializer,
     PublicCropChangeProposalSerializer,
     PublicCropDiscussionCommentSerializer,
     PublicCropDiscussionTopicSerializer,
+    PublicCropImportPreviewSerializer,
+    PublicCropImportRequestSerializer,
+    PublicCropImportResultSerializer,
     PublicCropImportSelectionSerializer,
     PublicCropReportResolveSerializer,
     PublicCropReportSerializer,
@@ -136,6 +154,82 @@ _PUBLIC_CROP_UPDATE_SCHEMA = extend_schema(
 )
 
 
+_PUBLIC_CROP_LIST_SCHEMA = extend_schema(
+    description=(
+        'Published entries of the shared crop library, sorted by name. Drafts, withdrawn '
+        'and removed entries are never listed.'
+    ),
+    parameters=[
+        OpenApiParameter(
+            'q', str,
+            description='Search the name, variety and species names in every language.',
+        ),
+        OpenApiParameter(
+            'name', str,
+            description='Search the crop name and species names in every language.',
+        ),
+        OpenApiParameter(
+            'variety', str,
+            description='Search the original variety name and the trade names.',
+        ),
+        OpenApiParameter(
+            'crop_species', int,
+            description='Only entries of this crop species ID.',
+        ),
+        COMPACT_PARAMETER,
+    ],
+)
+
+_PUBLIC_CROP_RETRIEVE_SCHEMA = extend_schema(
+    description='One published library entry. Unpublished entries answer 404.',
+)
+
+_PUBLIC_CROP_IMPORT_PREVIEW_SCHEMA = extend_schema(
+    description=(
+        'Project crops that importing this entry would collide with: crops already linked '
+        'to it and unlinked crops with a matching name. Read it to resolve a 409 from `import`.'
+    ),
+    responses={
+        200: PublicCropImportPreviewSerializer,
+        404: ApiErrorSerializer,
+    },
+)
+
+_PUBLIC_CROP_IMPORT_SCHEMA = extend_schema(
+    description=(
+        'Import one published library entry into the bound project as a crop linked to the '
+        'entry. The import never overwrites an existing project crop on its own: a matching '
+        'crop answers 409 and `import-preview` lists it. The change is recorded in the '
+        'project history.'
+    ),
+    request=PublicCropImportRequestSerializer,
+    responses={
+        200: OpenApiResponse(
+            PublicCropImportResultSerializer,
+            description='`operation` is `unchanged` or `updated` for an already linked crop.',
+        ),
+        201: OpenApiResponse(
+            PublicCropImportResultSerializer, description='`operation` is `created`.',
+        ),
+        400: ApiErrorSerializer,
+        404: ApiErrorSerializer,
+        409: OpenApiResponse(
+            ApiErrorSerializer,
+            description=(
+                'The entry cannot be imported as requested: `existing_crop_requires_link`, '
+                '`duplicate_general_crop`, `import_requires_confirmation` (the '
+                'linked crop has local changes), `public_crop_import_project_changed`, '
+                '`crop_species_pending` or a stale `base_version`.'
+            ),
+        ),
+        429: ApiErrorSerializer,
+    },
+)
+
+
+# The moderation queue view of contributions with an unhandled reply (#2753).
+NEW_REPLIES_QUEUE = 'new_replies'
+
 # Moderator actions on a proposal, whose entry may still be a draft.
 _PROPOSAL_REVIEW_ACTIONS = frozenset({
     'change_proposal_review',
@@ -157,7 +251,14 @@ def _optional_int(value: Any) -> int | None:
         return None
 
 
-@extend_schema_view(update=_PUBLIC_CROP_UPDATE_SCHEMA, partial_update=_PUBLIC_CROP_UPDATE_SCHEMA)
+@extend_schema_view(
+    list=_PUBLIC_CROP_LIST_SCHEMA,
+    retrieve=_PUBLIC_CROP_RETRIEVE_SCHEMA,
+    import_preview=_PUBLIC_CROP_IMPORT_PREVIEW_SCHEMA,
+    import_to_project=_PUBLIC_CROP_IMPORT_SCHEMA,
+    update=_PUBLIC_CROP_UPDATE_SCHEMA,
+    partial_update=_PUBLIC_CROP_UPDATE_SCHEMA,
+)
 class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, viewsets.ModelViewSet):
     """Public library for published crops with project import and direct edit actions.
 
@@ -166,14 +267,25 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
     Import actions also record the resulting changes in the destination project.
     """
 
-    # Only `update`/`partial_update` are opted into the ordinary token
-    # surface, and `_library_editor_forbidden` limits them to library
-    # moderators, whose token writes `requires_moderation_queue()`
-    # (farm/crops/moderation.py) still routes into the change-proposal queue.
-    # A token whose superuser owner opted it into direct library edits
-    # (#1650) also reads entries and their history, and its edits apply live.
-    api_token_actions = {'update', 'partial_update'}
-    api_token_library_admin_actions = {'list', 'retrieve', 'versions', 'relink_species'}
+    # Ordinary tokens and MCP connections read the published library
+    # (`list`, `retrieve`) and import one entry into their bound project
+    # (`import_to_project`, `import_preview`, #2693). Drafts, withdrawn and
+    # removed entries stay invisible to them (see `get_queryset` and
+    # `_unavailable_entry_response`). `update`/`partial_update` are limited by
+    # `_library_editor_forbidden` to library moderators, whose token writes
+    # `requires_moderation_queue()` (farm/crops/moderation.py) still routes into
+    # the change-proposal queue. A token whose superuser owner opted it into
+    # direct library edits (#1650) also reads entry history, relinks species and
+    # applies its edits live.
+    api_token_actions = {
+        'list',
+        'retrieve',
+        'import_preview',
+        'import_to_project',
+        'update',
+        'partial_update',
+    }
+    api_token_library_admin_actions = {'versions', 'relink_species'}
     history_actor_actions = frozenset({'import_to_project', 'import_selection', 'import_batch'})
 
     queryset = (
@@ -232,7 +344,11 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
         per result.
         """
         status_param = (self.request.query_params.get('status') or '').strip()
-        if status_param == PublicCrop.STATUS_REMOVED and is_public_library_moderator(self.request.user):
+        if (
+            status_param == PublicCrop.STATUS_REMOVED
+            and not is_ordinary_api_credential(self.request)
+            and is_public_library_moderator(self.request.user)
+        ):
             # Removed entries are hidden from every other list/detail call (the
             # class-level queryset filters to published-only) so a moderator
             # can find something to restore without exposing removed content
@@ -301,6 +417,8 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
     def get_serializer_class(self):
         if self.action in {'update', 'partial_update'}:
             return PublicCropUpdateSerializer
+        if is_compact_list_request(self.request, self.action):
+            return CompactPublicCropSerializer
         return super().get_serializer_class()
 
     @staticmethod
@@ -328,7 +446,7 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
         the plain 404 so unpublished entries cannot be probed across users.
         """
         pk = _optional_int(self.kwargs.get(self.lookup_url_kwarg or self.lookup_field))
-        if pk is None:
+        if pk is None or is_ordinary_api_credential(request):
             return None
         unpublished = (
             PublicCrop.objects
@@ -1330,7 +1448,7 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
 
     @action(detail=False, methods=['get'], url_path='pending-change-proposals')
     def pending_change_proposals(self, request: Request) -> Response:
-        """List pending (default) or rejected change proposals across all library entries.
+        """List pending (default), rejected or newly replied-to proposals across all entries.
 
         The per-entry `change-proposals` action above needs an entry id, which
         the moderation queue does not have — it is asking the opposite
@@ -1350,10 +1468,12 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
             request.query_params.get('status') or PublicCropChangeProposal.STATUS_PENDING
         ).strip().lower()
         base_qs = PublicCropChangeProposal.objects.select_related(
-            'public_crop',
+            'public_crop__crop_species',
             'proposed_by__public_profile',
             'reviewed_by__public_profile',
-        )
+        ).prefetch_related('public_crop__crop_species__translations')
+        base_qs = contribution_messages.annotate_thread_summary(base_qs)
+        decided_count = None
         if requested_status == PublicCropChangeProposal.STATUS_PENDING:
             proposals = base_qs.filter(
                 status=PublicCropChangeProposal.STATUS_PENDING,
@@ -1362,19 +1482,38 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
             proposals = base_qs.filter(
                 status=PublicCropChangeProposal.STATUS_REJECTED,
             ).order_by(F('reviewed_at').desc(nulls_last=True), '-updated_at', '-id')
+        elif requested_status == NEW_REPLIES_QUEUE:
+            if request.auth is not None:
+                # Message threads are a session-only surface; tokens and MCP
+                # clients keep the pending and rejected views only.
+                return api_error_response(
+                    code='session_required',
+                    detail='This view is only available in the web app.',
+                    status_code=status.HTTP_403_FORBIDDEN,
+                )
+            # Contributions of any status whose latest message is an unhandled
+            # reply (#2753). The badge adds the decided ones to the pending count.
+            proposals = contribution_messages.new_replies_queryset(base_qs)
+            decided_count = proposals.exclude(
+                status=PublicCropChangeProposal.STATUS_PENDING,
+            ).count()
         else:
             return api_error_response(
                 code='invalid_status',
-                detail='Status must be "pending" or "rejected".',
+                detail='Status must be "pending", "rejected" or "new_replies".',
                 status_code=status.HTTP_400_BAD_REQUEST,
             )
 
-        context = {'request': request}
+        # The thread state is shown to session moderators only, never to a token.
+        context = {'request': request, 'include_message_state': request.auth is None}
         page = self.paginate_queryset(proposals)
         if page is not None:
-            return self.get_paginated_response(
+            response = self.get_paginated_response(
                 PublicCropChangeProposalSerializer(page, many=True, context=context).data,
             )
+            if decided_count is not None:
+                response.data['decided_count'] = decided_count
+            return response
         return Response(
             PublicCropChangeProposalSerializer(proposals, many=True, context=context).data,
         )

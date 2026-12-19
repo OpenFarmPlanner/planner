@@ -1,13 +1,15 @@
 """Validate and assemble localized user-facing release notes from per-change fragments.
 
-Fragments live in ``release-notes/*.toml``; the manifest is assembled from the
-exact Git revision it describes. Rules and contract: docs/user-release-notes.md.
+Fragments live in ``release-notes/*.toml`` and release summaries in
+``release-summaries/*.toml``; the manifest is assembled from the exact Git
+revision it describes. Rules and contract: docs/user-release-notes.md.
 """
 
 from __future__ import annotations
 
 import argparse
 import hashlib
+import http.client
 import json
 import os
 import re
@@ -15,12 +17,15 @@ import subprocess
 import sys
 import tomllib
 import unicodedata
-from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+import urllib.request
+from collections.abc import Callable, Iterable, Mapping
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 FRAGMENT_DIR = 'release-notes'
+SUMMARY_DIR = 'release-summaries'
+FILE_KINDS = {FRAGMENT_DIR: 'fragment', SUMMARY_DIR: 'summary'}
 LANGUAGES = ('de', 'en', 'fr', 'es', 'it', 'pt', 'nl')
 CATEGORIES = ('new', 'improved', 'fixed')
 MANIFEST_FORMAT = 'openfarmplanner.user-release-notes'
@@ -31,6 +36,10 @@ FILENAME_PATTERN = re.compile(r'[a-z0-9]+(?:-[a-z0-9]+)*\.toml')
 TITLE_MAX_LENGTH = 80
 SUMMARY_MAX_LENGTH = 160
 DETAILS_MAX_LENGTH = 1200
+AREA_LABEL_MAX_LENGTH = 40
+AREA_TEXT_MAX_LENGTH = 160
+MAX_AREAS = 5
+AUDIENCES = ('moderators',)
 SEGMENT = r'[A-Za-z0-9_~-][A-Za-z0-9._~-]*'
 LINK_PATTERN = re.compile(
     rf'/app(?:/{SEGMENT})*/?(?:\?[A-Za-z0-9._~=&-]*)?(?:#[A-Za-z0-9._~-]*)?'
@@ -44,9 +53,12 @@ UNSAFE_TEXT = (
     (re.compile(r'://'), 'URLs (use the link field)'),
     (re.compile(r'(?i)\b(?:javascript|data|vbscript):'), 'script URLs'),
 )
-FRAGMENT_KEYS = {'id', 'category', 'highlight', 'link', 'replaces', 'text'}
+FRAGMENT_KEYS = {'id', 'category', 'highlight', 'link', 'replaces', 'audience', 'text'}
 REQUIRED_KEYS = {'id', 'category', 'highlight', 'text'}
 TEXT_KEYS = {'title', 'summary', 'details'}
+SUMMARY_KEYS = {'id', 'covers', 'replaces', 'areas'}
+SUMMARY_REQUIRED_KEYS = {'id', 'covers', 'areas'}
+AREA_KEYS = {'label', 'text'}
 VERSION_FILE = 'backend/config/version.py'
 VERSION_LINE = re.compile(r'^VERSION = "(\d+\.\d+\.\d+)"$', re.MULTILINE)
 RELEASE_TYPES = {'feat', 'fix', 'perf'}
@@ -57,6 +69,11 @@ NO_NOTE_MARKER = re.compile(
     re.IGNORECASE | re.MULTILINE,
 )
 NO_NOTE_REASON_MIN_LENGTH = 10
+PRODUCTION_VERSION_URL = 'https://openfarmplanner.org/api/version/'
+VERSION_RESPONSE_LIMIT = 4096
+FETCH_TIMEOUT_SECONDS = 20
+SUMMARY_FREE_ENTRY_LIMIT = 3
+STABLE_VERSION = re.compile(r'(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)')
 
 
 class ReleaseNotesError(Exception):
@@ -76,9 +93,10 @@ class Entry:
     replaces: tuple[str, ...]
     text: Mapping[str, Mapping[str, str | None]]
     path: str
+    audience: str | None = None
 
     def as_manifest(self) -> dict[str, Any]:
-        return {
+        manifest: dict[str, Any] = {
             'id': self.id,
             'category': self.category,
             'highlight': self.highlight,
@@ -86,6 +104,37 @@ class Entry:
             'replaces': list(self.replaces),
             'text': {language: dict(self.text[language]) for language in LANGUAGES},
         }
+        if self.audience is not None:
+            # Only present when set, so manifests and digests without audiences stay unchanged.
+            manifest['audience'] = self.audience
+        return manifest
+
+
+@dataclass(frozen=True)
+class Summary:
+    """A release summary: one to five areas, each a short label and one sentence per language."""
+
+    id: str
+    covers: tuple[str, ...]
+    replaces: tuple[str, ...]
+    areas: tuple[Mapping[str, Mapping[str, str]], ...]
+    path: str
+
+    def as_manifest(self) -> dict[str, Any]:
+        return {
+            'id': self.id,
+            'covers': list(self.covers),
+            'replaces': list(self.replaces),
+            'areas': [{language: dict(area[language]) for language in LANGUAGES} for area in self.areas],
+        }
+
+
+@dataclass(frozen=True)
+class ReleaseNotes:
+    entries: list[Entry]
+    replaced: dict[str, str]
+    summaries: list[Summary]
+    replaced_summaries: dict[str, str]
 
 
 @dataclass(frozen=True)
@@ -94,6 +143,7 @@ class Source:
     tree: str
     app_version: str
     files: Mapping[str, bytes]
+    summary_files: Mapping[str, bytes] = field(default_factory=dict)
 
 
 def git(repo: Path, *args: str, input_bytes: bytes | None = None) -> bytes:
@@ -199,6 +249,9 @@ def parse_fragment(path: str, content: bytes) -> tuple[Entry | None, list[str]]:
     if not isinstance(data.get('highlight'), bool):
         problems.append(f'{path}: highlight must be true or false')
     problems += check_link(data.get('link'), f'{path}: link')
+    audience = data.get('audience')
+    if audience is not None and audience not in AUDIENCES:
+        problems.append(f'{path}: audience must be {" or ".join(AUDIENCES)} (or omitted for everyone)')
     replaces = data.get('replaces', [])
     if not isinstance(replaces, list) or not all(
             isinstance(item, str) and ID_PATTERN.fullmatch(item) for item in replaces):
@@ -211,68 +264,162 @@ def parse_fragment(path: str, content: bytes) -> tuple[Entry | None, list[str]]:
     if problems:
         return None, problems
     return Entry(entry_id, data['category'], data['highlight'], data.get('link'),
-                 tuple(sorted(replaces)), text, path), []
+                 tuple(sorted(replaces)), text, path, audience), []
+
+
+def check_id_list(value: object, where: str, own_id: object, *, required: bool) -> tuple[list[str], list[str]]:
+    """Validate a list of distinct IDs that does not name ``own_id``."""
+    if not isinstance(value, list) or not all(
+            isinstance(item, str) and ID_PATTERN.fullmatch(item) for item in value):
+        return [], [f'{where} must be a list of IDs']
+    if required and not value:
+        return [], [f'{where} must name at least one ID']
+    if len(set(value)) != len(value) or own_id in value:
+        return [], [f'{where} must list distinct IDs' + ('' if own_id is None else ' other than the summary itself')]
+    return sorted(value), []
+
+
+def check_area(data: object, where: str) -> tuple[dict[str, dict[str, str]], list[str]]:
+    if not isinstance(data, dict):
+        return {}, [f'{where} must contain a table per language']
+    problems = [f'{where}.{language} is not a supported language' for language in sorted(set(data) - set(LANGUAGES))]
+    area: dict[str, dict[str, str]] = {}
+    for language in LANGUAGES:
+        values = data.get(language)
+        place = f'{where}.{language}'
+        if not isinstance(values, dict):
+            problems.append(f'{place} is missing (all of {", ".join(LANGUAGES)} are required)')
+            continue
+        problems += [f'{place}.{key} is not a known field' for key in sorted(set(values) - AREA_KEYS)]
+        problems += check_text(values.get('label'), f'{place}.label', multiline=False,
+                               max_length=AREA_LABEL_MAX_LENGTH)
+        problems += check_text(values.get('text'), f'{place}.text', multiline=False,
+                               max_length=AREA_TEXT_MAX_LENGTH)
+        area[language] = {'label': values.get('label'), 'text': values.get('text')}
+    return area, problems
+
+
+def parse_summary(path: str, content: bytes) -> tuple[Summary | None, list[str]]:
+    try:
+        data = tomllib.loads(content.decode('utf-8'))
+    except (UnicodeDecodeError, tomllib.TOMLDecodeError) as error:
+        return None, [f'{path}: not valid UTF-8 TOML ({error})']
+    problems = [f'{path}: "{key}" is not a known field' for key in sorted(set(data) - SUMMARY_KEYS)]
+    problems += [f'{path}: "{key}" is required' for key in sorted(SUMMARY_REQUIRED_KEYS - set(data))]
+    summary_id = data.get('id')
+    if not isinstance(summary_id, str) or not ID_PATTERN.fullmatch(summary_id) or len(summary_id) > ID_MAX_LENGTH:
+        problems.append(f'{path}: id must be lowercase words joined by hyphens, at most {ID_MAX_LENGTH} characters')
+    covers, cover_problems = check_id_list(data.get('covers', []), f'{path}: covers', None,
+                                           required='covers' in data)
+    replaces, replace_problems = check_id_list(data.get('replaces', []), f'{path}: replaces', summary_id,
+                                               required=False)
+    problems += cover_problems + replace_problems
+    raw_areas = data.get('areas', [])
+    areas: list[dict[str, dict[str, str]]] = []
+    if not isinstance(raw_areas, list) or not 1 <= len(raw_areas) <= MAX_AREAS:
+        problems.append(f'{path}: areas must list between 1 and {MAX_AREAS} areas ([[areas]] tables)')
+        raw_areas = raw_areas[:MAX_AREAS] if isinstance(raw_areas, list) else []
+    for index, item in enumerate(raw_areas, start=1):
+        area, area_problems = check_area(item, f'{path}: areas[{index}]')
+        problems += area_problems
+        areas.append(area)
+    if problems:
+        return None, problems
+    return Summary(summary_id, tuple(covers), tuple(replaces), tuple(areas), path), []
 
 
 def collect_entries(files: Mapping[str, bytes]) -> tuple[list[Entry], dict[str, str]]:
-    entries, problems = parse_fragments(files)
-    replaced, replacement_problems = collect_replacements(entries)
-    problems += duplicate_problems(entries) + replacement_problems
+    notes = collect_release_notes(files, {})
+    return notes.entries, notes.replaced
+
+
+def collect_release_notes(files: Mapping[str, bytes], summary_files: Mapping[str, bytes]) -> ReleaseNotes:
+    """Validate fragments and release summaries together, reporting every problem at once."""
+    entries, problems = parse_files(files, parse_fragment, FRAGMENT_DIR, 'entry-id')
+    replaced, replacement_problems = collect_replacements(entries, 'entry')
+    problems += duplicate_problems(entries, 'entry') + replacement_problems
+    summaries, summary_problems = parse_files(summary_files, parse_summary, SUMMARY_DIR, 'summary-id')
+    replaced_summaries, summary_replacement_problems = collect_replacements(summaries, 'summary')
+    problems += summary_problems + duplicate_problems(summaries, 'summary') + summary_replacement_problems
+    problems += coverage_problems(summaries, entries, replaced)
     if problems:
         raise ReleaseNotesError(problems)
-    return entries, replaced
+    return ReleaseNotes(entries, replaced, summaries, replaced_summaries)
+
+
+def parse_files(files: Mapping[str, bytes], parse: Callable[[str, bytes], tuple[Any, list[str]]],
+                directory: str, placeholder: str) -> tuple[list[Any], list[str]]:
+    problems: list[str] = []
+    items: list[Any] = []
+    for path in sorted(files):
+        if not FILENAME_PATTERN.fullmatch(path.rsplit('/', 1)[-1]):
+            problems.append(f'{path}: only lowercase "<{placeholder}>.toml" files belong in {directory}/')
+            continue
+        item, item_problems = parse(path, files[path])
+        problems += item_problems
+        if item is not None:
+            items.append(item)
+    return items, problems
 
 
 def parse_fragments(files: Mapping[str, bytes]) -> tuple[list[Entry], list[str]]:
-    problems: list[str] = []
-    entries: list[Entry] = []
-    for path in sorted(files):
-        if not FILENAME_PATTERN.fullmatch(path.rsplit('/', 1)[-1]):
-            problems.append(f'{path}: only lowercase "<entry-id>.toml" fragment files belong in {FRAGMENT_DIR}/')
-            continue
-        entry, entry_problems = parse_fragment(path, files[path])
-        problems += entry_problems
-        if entry is not None:
-            entries.append(entry)
-    return entries, problems
+    return parse_files(files, parse_fragment, FRAGMENT_DIR, 'entry-id')
 
 
-def duplicate_problems(entries: list[Entry]) -> list[str]:
+def duplicate_problems(items: list[Entry] | list[Summary], kind: str = 'entry') -> list[str]:
     first_path: dict[str, str] = {}
     problems: list[str] = []
-    for entry in entries:
-        if entry.id in first_path:
-            problems.append(f'duplicate entry ID "{entry.id}" in {first_path[entry.id]} and {entry.path}')
-        first_path.setdefault(entry.id, entry.path)
+    for item in items:
+        if item.id in first_path:
+            problems.append(f'duplicate {kind} ID "{item.id}" in {first_path[item.id]} and {item.path}')
+        first_path.setdefault(item.id, item.path)
     return problems
 
 
-def collect_replacements(entries: list[Entry]) -> tuple[dict[str, str], list[str]]:
-    """Map each replaced ID to its replacing entry; chains and double replacements are ambiguous."""
+def collect_replacements(items: list[Entry] | list[Summary], kind: str = 'entry') -> tuple[dict[str, str], list[str]]:
+    """Map each replaced ID to its replacement; chains and double replacements are ambiguous."""
     problems: list[str] = []
     replaced: dict[str, str] = {}
-    for entry in entries:
-        for old in entry.replaces:
-            if old in replaced and replaced[old] != entry.id:
-                problems.append(f'entry ID "{old}" is replaced by both "{replaced[old]}" and "{entry.id}"')
-            replaced.setdefault(old, entry.id)
-    replacing = {entry.id for entry in entries if entry.replaces}
-    problems += [f'"{new}" replaces "{old}", which itself replaces other entries; '
-                 'list every replaced ID on the newest entry instead'
+    for item in items:
+        for old in item.replaces:
+            if old in replaced and replaced[old] != item.id:
+                problems.append(f'{kind} ID "{old}" is replaced by both "{replaced[old]}" and "{item.id}" '
+                                f'({item.path})')
+            replaced.setdefault(old, item.id)
+    replacing = {item.id for item in items if item.replaces}
+    plural = 'entries' if kind == 'entry' else 'summaries'
+    problems += [f'"{new}" replaces "{old}", which itself replaces other {plural}; '
+                 f'list every replaced ID on the newest {kind} instead'
                  for old, new in replaced.items() if old in replacing]
     return dict(sorted(replaced.items())), problems
 
 
-def working_tree_files(repo: Path) -> dict[str, bytes]:
-    directory = repo / FRAGMENT_DIR
+def coverage_problems(summaries: list[Summary], entries: list[Entry], replaced: Mapping[str, str]) -> list[str]:
+    """Summaries cover shipped entries only and never reuse an entry ID."""
+    entry_ids = {entry.id for entry in entries}
+    problems: list[str] = []
+    for summary in summaries:
+        if summary.id in entry_ids or summary.id in replaced:
+            problems.append(f'{summary.path}: id "{summary.id}" is already used by a release-note entry')
+        for covered in summary.covers:
+            if covered in replaced:
+                problems.append(f'{summary.path}: covers "{covered}", which "{replaced[covered]}" replaces; '
+                                f'cover "{replaced[covered]}" instead')
+            elif covered not in entry_ids:
+                problems.append(f'{summary.path}: covers unknown entry ID "{covered}"')
+    return problems
+
+
+def working_tree_files(repo: Path, directory_name: str = FRAGMENT_DIR) -> dict[str, bytes]:
+    directory = repo / directory_name
     if not directory.exists():
         return {}
     files: dict[str, bytes] = {}
     problems: list[str] = []
     for item in sorted(directory.iterdir()):
-        relative = f'{FRAGMENT_DIR}/{item.name}'
+        relative = f'{directory_name}/{item.name}'
         if item.is_symlink() or not item.is_file():
-            problems.append(f'{relative}: only regular fragment files belong in {FRAGMENT_DIR}/')
+            problems.append(f'{relative}: only regular {FILE_KINDS[directory_name]} files belong in {directory_name}/')
             continue
         files[relative] = item.read_bytes()
     if problems:
@@ -280,25 +427,32 @@ def working_tree_files(repo: Path) -> dict[str, bytes]:
     return files
 
 
-def revision_source(repo: Path, revision: str) -> Source:
-    commit = git_text(repo, 'rev-parse', '--verify', '--end-of-options', f'{revision}^{{commit}}')
-    tree = git_text(repo, 'rev-parse', f'{commit}^{{tree}}')
-    listing = git(repo, 'ls-tree', '-z', '--full-tree', commit, '--', f'{FRAGMENT_DIR}/')
+def revision_objects(repo: Path, commit: str, directory: str) -> tuple[list[tuple[str, str]], list[str]]:
+    listing = git(repo, 'ls-tree', '-z', '--full-tree', commit, '--', f'{directory}/')
     problems: list[str] = []
     objects: list[tuple[str, str]] = []
     for record in filter(None, listing.decode().split('\0')):
         meta, path = record.split('\t', 1)
         mode, kind, oid = meta.split()
         if kind != 'blob' or mode not in {'100644', '100755'}:
-            problems.append(f'{path}: only regular fragment files belong in {FRAGMENT_DIR}/')
+            problems.append(f'{path}: only regular {FILE_KINDS[directory]} files belong in {directory}/')
         else:
             objects.append((path, oid))
+    return objects, problems
+
+
+def revision_source(repo: Path, revision: str) -> Source:
+    commit = git_text(repo, 'rev-parse', '--verify', '--end-of-options', f'{revision}^{{commit}}')
+    tree = git_text(repo, 'rev-parse', f'{commit}^{{tree}}')
+    objects, problems = revision_objects(repo, commit, FRAGMENT_DIR)
+    summary_objects, summary_problems = revision_objects(repo, commit, SUMMARY_DIR)
+    problems += summary_problems
     version_match = VERSION_LINE.findall(git(repo, 'show', f'{commit}:{VERSION_FILE}').decode())
     if len(version_match) != 1:
         problems.append(f'{VERSION_FILE} at {commit} must declare exactly one VERSION')
     if problems:
         raise ReleaseNotesError(problems)
-    return Source(commit, tree, version_match[0], read_blobs(repo, objects))
+    return Source(commit, tree, version_match[0], read_blobs(repo, objects), read_blobs(repo, summary_objects))
 
 
 def read_blobs(repo: Path, objects: list[tuple[str, str]]) -> dict[str, bytes]:
@@ -323,10 +477,16 @@ def canonical_json(value: object) -> bytes:
 
 
 def assemble(source: Source) -> dict[str, Any]:
-    entries, replaced = collect_entries(source.files)
-    shipped = [entry.as_manifest() for entry in sorted(entries, key=lambda item: item.id)
-               if entry.id not in replaced]
-    content = {'entries': shipped, 'replaced': replaced}
+    notes = collect_release_notes(source.files, source.summary_files)
+    shipped = [entry.as_manifest() for entry in sorted(notes.entries, key=lambda item: item.id)
+               if entry.id not in notes.replaced]
+    content: dict[str, Any] = {'entries': shipped, 'replaced': notes.replaced}
+    summaries = [summary.as_manifest() for summary in sorted(notes.summaries, key=lambda item: item.id)
+                 if summary.id not in notes.replaced_summaries]
+    if summaries:
+        # Optional (schema version 1 stays valid): omitted when there is no summary, so older
+        # manifests and their content hashes are unchanged.
+        content['summaries'] = summaries
     return {
         'format': MANIFEST_FORMAT,
         'schema_version': SCHEMA_VERSION,
@@ -352,8 +512,8 @@ class FragmentChanges:
     deleted: tuple[str, ...]
 
 
-def fragment_changes(repo: Path, base: str, head: str) -> FragmentChanges:
-    output = git_text(repo, 'diff', '--name-status', '--no-renames', base, head, '--', f'{FRAGMENT_DIR}/')
+def fragment_changes(repo: Path, base: str, head: str, directory: str = FRAGMENT_DIR) -> FragmentChanges:
+    output = git_text(repo, 'diff', '--name-status', '--no-renames', base, head, '--', f'{directory}/')
     changes: dict[str, list[str]] = {'A': [], 'M': [], 'D': []}
     for line in filter(None, output.splitlines()):
         status, path = line.split('\t', 1)
@@ -412,11 +572,184 @@ def check_pull_request(title: str, body: str, changes: FragmentChanges,
     return problems, notices
 
 
+@dataclass(frozen=True)
+class Base:
+    """The revision whose notes count as shipped, and how it was determined."""
+
+    revision: str
+    origin: str
+
+
+@dataclass(frozen=True)
+class Unshipped:
+    """Entries and summaries of a candidate revision that the base revision does not contain."""
+
+    base: Base
+    base_commit: str
+    candidate_commit: str
+    entries: tuple[Entry, ...]
+    superseded: tuple[Entry, ...]
+    summaries: tuple[Summary, ...]
+    superseded_summaries: tuple[Summary, ...]
+
+
+@dataclass(frozen=True)
+class GateResult:
+    problems: tuple[str, ...]
+    notices: tuple[str, ...]
+
+
+def fetch_url(url: str) -> bytes:
+    """Read a small HTTPS response; the only network access of the editorial tooling."""
+    if not url.startswith('https://'):
+        raise ValueError('only https URLs are fetched')
+    request = urllib.request.Request(url, headers={'Accept': 'application/json',
+                                                   'User-Agent': 'openfarmplanner-release-notes'})
+    with urllib.request.urlopen(request, timeout=FETCH_TIMEOUT_SECONDS) as response:  # noqa: S310
+        return response.read(VERSION_RESPONSE_LIMIT + 1)
+
+
+def production_version(url: str, fetch: Callable[[str], bytes]) -> str:
+    """The application version production reports; any doubt stops the command."""
+    try:
+        raw = fetch(url)
+    except (OSError, ValueError, http.client.HTTPException) as error:
+        raise ReleaseNotesError([f'Cannot read the production version from {url} ({error}). Pass the live '
+                                 'release tag explicitly with --base (for example --base v1.348.0).']) from error
+    try:
+        version = json.loads(raw[:VERSION_RESPONSE_LIMIT]).get('version')
+    except (ValueError, AttributeError):
+        version = None
+    if len(raw) > VERSION_RESPONSE_LIMIT or not isinstance(version, str) or not STABLE_VERSION.fullmatch(version):
+        raise ReleaseNotesError([f'{url} did not return a version such as {{"version": "1.2.3"}}; '
+                                 'pass the live release tag explicitly with --base.'])
+    return version
+
+
+def production_base_tag(repo: Path, version: str) -> str:
+    """The highest ``-hotfix.N`` tag of the version, otherwise its release tag (a hotfix keeps the version)."""
+    hotfix = re.compile(rf'v{re.escape(version)}-hotfix\.(\d+)')
+    hotfixes = [(int(match[1]), match[0]) for name in git_text(repo, 'tag', '--list', f'v{version}-hotfix.*').split()
+                if (match := hotfix.fullmatch(name))]
+    tag = max(hotfixes)[1] if hotfixes else f'v{version}'
+    if not git_text(repo, 'tag', '--list', tag):
+        raise ReleaseNotesError([f'Production runs {version} but the tag {tag} is not in this checkout. '
+                                 'Fetch the tags (git fetch --tags origin) or pass --base explicitly.'])
+    return tag
+
+
+def resolve_base(repo: Path, explicit: str | None, url: str, fetch: Callable[[str], bytes]) -> Base:
+    if explicit:
+        return Base(explicit, 'explicit base')
+    version = production_version(url, fetch)
+    return Base(production_base_tag(repo, version), f'production reports {version}')
+
+
+def declared_ids(files: Mapping[str, bytes]) -> set[str]:
+    """IDs declared by the files of a revision, read leniently: old files may predate today's rules."""
+    ids: set[str] = set()
+    for path, content in files.items():
+        try:
+            declared = tomllib.loads(content.decode('utf-8')).get('id')
+        except (UnicodeDecodeError, tomllib.TOMLDecodeError):
+            declared = None
+        ids.add(declared if isinstance(declared, str) else path.rsplit('/', 1)[-1].removesuffix('.toml'))
+    return ids
+
+
+def unshipped_between(candidate: Source, base: Source, base_info: Base) -> Unshipped:
+    notes = collect_release_notes(candidate.files, candidate.summary_files)
+    shipped = declared_ids(base.files) | declared_ids(base.summary_files)
+    new_entries = [entry for entry in sorted(notes.entries, key=lambda item: item.id) if entry.id not in shipped]
+    new_summaries = [summary for summary in sorted(notes.summaries, key=lambda item: item.id)
+                     if summary.id not in shipped]
+    return Unshipped(
+        base_info, base.commit, candidate.commit,
+        tuple(entry for entry in new_entries if entry.id not in notes.replaced),
+        tuple(entry for entry in new_entries if entry.id in notes.replaced),
+        tuple(summary for summary in new_summaries if summary.id not in notes.replaced_summaries),
+        tuple(summary for summary in new_summaries if summary.id in notes.replaced_summaries))
+
+
+def find_unshipped(repo: Path, revision: str, base: Base) -> Unshipped:
+    return unshipped_between(revision_source(repo, revision), revision_source(repo, base.revision), base)
+
+
+def user_visible(entries: Iterable[Entry]) -> list[Entry]:
+    """Entries every account sees; moderator-only entries never belong in the grower overview."""
+    return [entry for entry in entries if entry.audience is None]
+
+
+def gate_unshipped(unshipped: Unshipped) -> GateResult:
+    """Release gate: a summary above three visible entries; highlights covered; the rest is a notice."""
+    visible = user_visible(unshipped.entries)
+    covered = {entry_id for summary in unshipped.summaries for entry_id in summary.covers}
+    problems: list[str] = []
+    notices: list[str] = []
+    fix = ('Run the editorial release-note pass (release-deploy skill, section "Editorial release-note pass"): '
+           'merge the entries into a short list and add a release summary in release-summaries/, '
+           'merge that PR, then start the release again.')
+    if len(visible) > SUMMARY_FREE_ENTRY_LIMIT and not unshipped.summaries:
+        problems.append(f'{len(visible)} user-visible release-note entries are not in production '
+                        f'(base {unshipped.base.revision}), more than {SUMMARY_FREE_ENTRY_LIMIT}, and no unshipped '
+                        f'release summary exists. {fix} Uncovered entries: {", ".join(entry.id for entry in visible)}')
+    if unshipped.summaries:
+        uncovered = [entry.id for entry in visible if entry.highlight and entry.id not in covered]
+        if uncovered:
+            problems.append(f'Highlighted entries are not covered by the release summary: {", ".join(uncovered)}. '
+                            f'Add them to "covers" of the summary (or replace it). {fix}')
+        plain = [entry.id for entry in visible if not entry.highlight and entry.id not in covered]
+        if plain:
+            notices.append(f'Entries without highlight that the summary does not cover (allowed): {", ".join(plain)}')
+    return GateResult(tuple(problems), tuple(notices))
+
+
+def describe_unshipped(unshipped: Unshipped) -> str:
+    lines = [f'Base: {unshipped.base.revision} at {unshipped.base_commit} ({unshipped.base.origin})',
+             f'Candidate: {unshipped.candidate_commit}',
+             f'Unshipped entries: {len(unshipped.entries)} '
+             f'({len(user_visible(unshipped.entries))} visible to everyone), '
+             f'unshipped summaries: {len(unshipped.summaries)}']
+    for entry in unshipped.entries:
+        flags = [entry.category, 'highlight' if entry.highlight else 'plain',
+                 f'audience={entry.audience}' if entry.audience else 'everyone',
+                 f'link={entry.link}' if entry.link else 'no link']
+        if entry.replaces:
+            flags.append(f'replaces={",".join(entry.replaces)}')
+        lines += [f'- {entry.id} [{"; ".join(flags)}] {entry.path}', f'    de: {entry.text["de"]["summary"]}']
+    lines += [f'Hidden by newer unshipped entries: {entry.id} -> replaced ({entry.path})'
+              for entry in unshipped.superseded]
+    for summary in unshipped.summaries:
+        lines.append(f'- summary {summary.id} covers {len(summary.covers)} entries {summary.path}')
+    lines += [f'Hidden unshipped summary: {summary.id} ({summary.path})' for summary in unshipped.superseded_summaries]
+    return '\n'.join(lines)
+
+
+def unshipped_as_json(unshipped: Unshipped) -> dict[str, Any]:
+    def entry_json(entry: Entry) -> dict[str, Any]:
+        return {**entry.as_manifest(), 'path': entry.path}
+
+    return {
+        'base': {'revision': unshipped.base.revision, 'commit': unshipped.base_commit,
+                 'origin': unshipped.base.origin},
+        'candidate': unshipped.candidate_commit,
+        'entries': [entry_json(entry) for entry in unshipped.entries],
+        'superseded_entries': [entry_json(entry) for entry in unshipped.superseded],
+        'summaries': [{**summary.as_manifest(), 'path': summary.path} for summary in unshipped.summaries],
+        'superseded_summaries': [summary.id for summary in unshipped.superseded_summaries],
+    }
+
+
 def command_check(args: argparse.Namespace) -> None:
     repo = Path(args.repo)
-    files = revision_source(repo, args.revision).files if args.revision else working_tree_files(repo)
-    entries, replaced = collect_entries(files)
-    print(f'{len(entries)} release-note fragment(s) valid; {len(replaced)} replaced ID(s).')
+    if args.revision:
+        source = revision_source(repo, args.revision)
+        files, summary_files = source.files, source.summary_files
+    else:
+        files, summary_files = working_tree_files(repo), working_tree_files(repo, SUMMARY_DIR)
+    notes = collect_release_notes(files, summary_files)
+    print(f'{len(notes.entries)} release-note fragment(s) valid; {len(notes.replaced)} replaced ID(s); '
+          f'{len(notes.summaries)} release summary file(s) valid.')
 
 
 def command_build(args: argparse.Namespace) -> None:
@@ -436,13 +769,43 @@ def command_pr_check(args: argparse.Namespace) -> None:
     title = os.environ.get('PR_TITLE', '') if args.title is None else args.title
     body = os.environ.get('PR_BODY', '') if args.body is None else args.body
     changes = fragment_changes(repo, args.base, args.head)
-    entries, replaced = collect_entries(revision_source(repo, args.head).files)
-    added_ids = [entry.id for entry in entries if entry.path in changes.added]
+    summary_changes = fragment_changes(repo, args.base, args.head, SUMMARY_DIR)
+    source = revision_source(repo, args.head)
+    notes = collect_release_notes(source.files, source.summary_files)
+    added_ids = [item.id for item in [*notes.entries, *notes.summaries]
+                 if item.path in changes.added + summary_changes.added]
+    replaced = [*notes.replaced, *notes.replaced_summaries]
     problems, notices = check_pull_request(title, body, changes, replaced, added_ids)
     for notice in notices:
         print(notice)
     if problems:
         raise ReleaseNotesError(problems)
+
+
+def selected_unshipped(args: argparse.Namespace) -> Unshipped:
+    repo = Path(args.repo)
+    base = resolve_base(repo, args.base, args.production_url, fetch_url)
+    return find_unshipped(repo, args.revision, base)
+
+
+def command_unshipped(args: argparse.Namespace) -> None:
+    unshipped = selected_unshipped(args)
+    if args.json:
+        print(json.dumps(unshipped_as_json(unshipped), ensure_ascii=False, indent=2, sort_keys=True))
+    else:
+        print(describe_unshipped(unshipped))
+
+
+def command_release_gate(args: argparse.Namespace) -> None:
+    unshipped = selected_unshipped(args)
+    result = gate_unshipped(unshipped)
+    print(f'Release-note gate: base {unshipped.base.revision} ({unshipped.base.origin}), '
+          f'{len(unshipped.entries)} unshipped entries, {len(unshipped.summaries)} unshipped summaries.')
+    for notice in result.notices:
+        print(notice)
+    if result.problems:
+        raise ReleaseNotesError(list(result.problems))
+    print('Release-note gate passed.')
 
 
 def parser() -> argparse.ArgumentParser:
@@ -462,6 +825,17 @@ def parser() -> argparse.ArgumentParser:
     pr_check.add_argument('--title', help='PR title (default: $PR_TITLE)')
     pr_check.add_argument('--body', help='PR description (default: $PR_BODY)')
     pr_check.set_defaults(handler=command_pr_check)
+    for name, handler, text in (
+            ('unshipped', command_unshipped, 'list the entries and summaries that production does not have yet'),
+            ('release-gate', command_release_gate, 'fail when the unshipped notes need an editorial summary')):
+        command = commands.add_parser(name, help=text)
+        command.add_argument('--revision', default='HEAD', help='candidate revision (default: HEAD)')
+        command.add_argument('--base', help='explicit base revision; default: the tag of the version production '
+                                            'reports, including its highest -hotfix.N tag')
+        command.add_argument('--production-url', default=PRODUCTION_VERSION_URL, help=argparse.SUPPRESS)
+        if name == 'unshipped':
+            command.add_argument('--json', action='store_true', help='machine-readable output')
+        command.set_defaults(handler=handler)
     return root
 
 

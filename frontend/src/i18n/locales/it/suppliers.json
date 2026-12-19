@@ -47,5 +47,6 @@
   "emptyState": {
     "title": "Nessun fornitore ancora presente",
     "description": "I fornitori ti aiutano nella pianificazione del fabbisogno di sementi e nel confronto delle confezioni. Puoi iniziare anche senza fornitori."
-  }
+  },
+  "nameRequired": "Inserisci un nome."
 }

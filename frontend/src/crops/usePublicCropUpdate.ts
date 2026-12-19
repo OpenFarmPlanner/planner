@@ -34,7 +34,7 @@ export interface PublicCropUpdateController extends CropLibrarySyncFlags {
   /**
    * Takes the update over. `unpinFields` releases those locally pinned fields
    * so they take the new library value too; other pins keep the local value.
-   * `pinFields` keeps those locally changed fields ("Nur lokal behalten").
+   * `pinFields` keeps those differing fields locally ("Nur lokal") and pins them.
    */
   applyUpdate: (decision?: PublicCropUpdateDecision) => void;
   rejectUpdate: () => void;

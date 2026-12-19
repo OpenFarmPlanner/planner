@@ -299,8 +299,11 @@ would read alike. Tasks are a checklist: the checkbox on the left for members
 who can complete them, the title, then the due date with its non-colour
 urgency mark on the right. On a bed with several plantings each task names
 its planting. The first three open tasks show and "+N more" expands the rest
-in the same sidebar; completion, load errors and a new selection keep the
-count and rows in step. The Path spacing section in Graphic settings shows the Shift hint
+in the same sidebar; completed tasks sit below them in a collapsible group that
+starts collapsed on each selection, opens when a task is ticked (listing the
+just-completed task first, struck through), and lets members untick a completed
+task to reopen it (#2710). Completion, reopening, load errors and a new selection
+keep the count and rows in step. The Path spacing section in Graphic settings shows the Shift hint
 for keyboard interaction. The canvas Layers button offers Crops, Crops & tasks (the default)
 and Tasks. A saved `areas` preference migrates to Crops. Both crop views use
 the toolbar's crop-date navigator and show the footprint of a saved layout.
@@ -341,7 +344,8 @@ editor. Undo and Redo sit in the toolbar's icon group on wide layouts and inside
 the canvas tools disclosure on compact layouts. Ctrl/⌘+Z, Ctrl/⌘+Y and
 Ctrl/⌘+Shift+Z use the same checked history. An input keeps native text undo.
 In either crop view, clicking a placed crop layout (#1582)
-selects it. A saved layout of an editable plan is edited directly (#2349): the
+selects it. A saved layout of an editable plan, and an automatically arranged
+(`proposed`) one, is edited directly (#2349, #2671): the
 inspector embeds the layout fields (`GraphicalCropLayoutToolbar` with
 `onCommit`, `useCropLayoutEdit.startDirect`) and the canvas shows its handles.
 Dragging the layout uses the committed region move; resizing saves once on
@@ -359,7 +363,19 @@ its handles (less than three handle widths) can still be dragged as a whole;
 zooming in shows them. Fullscreen, like zoom and fit, keeps the selection, and
 so do the Undo and Redo buttons, like their shortcuts. A
 link to a layout outside the shown crop date opens the layout toolbar instead.
-New layouts, automatic strips and layouts that cannot be edited directly
+An automatically arranged planting is selected and edited like a saved layout
+(#2671): there is no explicit draft, Save or Cancel, selection follows clicks,
+and selecting, deselecting, zooming, the date and a reload write nothing. The
+inspector says that it is arranged automatically and that the first change fixes
+its position. That first completed change (move, resize, typed value, rows,
+direction) saves the layout of the same plan through the one checked
+layout-placement write and the rules above; no second plan is created and the
+automatic status disappears. `startDirect(…, proposed)` marks the edit, and an
+unchanged one restarts when the arrangement changes (`showsPlanVersion`). A
+rejected or declined write restores the automatic arrangement, an invalid typed
+value is never saved, and Undo returns the plan to its arrangement with its
+earlier area and quantities, Redo restores the layout.
+New layouts and layouts that cannot be edited directly
 keep *Edit planting pattern*, which opens the layout toolbar with length, width,
 planting spacing and a live draft. Dragging or arrow keys move the pattern. *Remove
 placement* preserves the plan's area and rows. Rows run along the bed's
@@ -451,14 +467,73 @@ parcel before location, as Single does per plant (#2351,
 and while drawing, the editor names it, and the tools work in its frame,
 bounds and exclusions. An unmeasured or overlapping start is named instead of
 falling back to a larger parent. A start outside a chosen area (a selected
-parcel or bed, or the area of a plan whose further rows are being drawn,
-#2299) is refused with the layout-outside message rather than clamped into
-it; a start outside the location is still clamped, as before. A selected
+parcel or bed) is refused with the layout-outside message rather than clamped
+into it; a start outside the location is still clamped, as before. A selected
 parcel or bed stays the target over its children, which keep their
 exclusion. Before #2351 the tools always drew into the editor's target, so a
 row on a parcel or bed drawn after Add plants on the location ran into the
 location's child exclusion; the browser tests had always selected the target
-first or drawn in free location space, which hid this. In an existing individual draft, a row places stems from start to
+first or drawn in free location space, which hid this. 
+
+Row and Area drawing saves on release (#2670). `useCropLayoutEdit` owns the
+session: `draw()` queues the released layout, a serialized queue creates the
+plan of the layout's growing area with one checked `POST /planting-plans/`,
+and every further layout of that area joins the plan through the edit's
+existing direct-commit path (#2349: `addPart` + `commit`, one
+`layout-placement` write each, recorded in the workspace Undo/Redo like any
+saved edit). A layout released while the plan is still created is added to the
+open edit and saved right after, so a quick second row never creates a second
+plan. Starting in another eligible area opens that area's plan (created, or
+loaded fresh when the session already drew in it, at most one plan per area per
+session) with the same crop, date and settings; no Save or Cancel exists.
+A failed write keeps the layout visible as unsaved with Retry and Discard
+and keeps leave-page protection. Done, or Escape after a started row or area was
+dropped, ends the session; saved layouts stay. "Draw another row/area" on a
+saved plan (`drawMoreFor`) resumes the same session on that plan. Placing an
+existing unplaced plan and parcel or bed creation keep Save and Cancel.
+
+The Single tool saves every plant when it is placed (#2716; `Draft.direct` in
+`useIndividualPlants`, started for a new placement and for "add" on a saved
+plan). The first plant of a growing area uses the checked placement write with
+the append preview: no matching plan creates a plan, exactly one is joined, and
+several are asked once (`Editor.question`, the plant stays visible as unsaved
+and nothing is written until the grower answers; the answer is kept per growing
+area in `areaChoices` for the session). Every further plant of that area is one
+`graphic-placement` write onto the session plan (`areaPlans`), with the plan
+version as precondition. The writes run one at a time, so plants placed while
+the plan is still created or saved wait their turn and join the same plan. The
+draft then holds the saved positions of its plan plus the plants not saved yet;
+saved plants are moved, removed and re-sized through the same checked writes as
+the plants of a saved plan (a diameter change is debounced). Rows, areas and
+fills used afterwards add individual plants, one write and one Undo step each.
+A failed write keeps the plant visible as not saved with the error box,
+Retry and Discard (`discardUnsaved`). Undo and Redo are the workspace's:
+`save_graphic_placement` records the same `_placement_undo` receipt for a plant
+appended to a plan as for a new placement, the history view reverts it plant by
+plant (newest first, through the revision restored by the previous undo) and
+`redo_individual_placement` re-applies it, recreating a plan the undo removed
+with its original id. Undoing the first plant of a new plan removes the plan
+and the tasks created with it; a plant that joined an existing plan only
+removes the plant. When a plan changes or is undone, the draft rebuilds itself
+from the loaded plans and returns to the "creating" state if its plan is gone.
+Direct sessions show no area handles for the placed plants.
+
+The drawing session's header lives in the docked sidebar (#2715):
+`GraphicalSidebar` exposes a header slot (`onHeaderTarget`) beside the leading
+collapse arrow, outside the scrolling content, and `GraphicalPlantingEditor`
+portals its title and one action into it (`headerTarget`; the phone sheet
+keeps them in the editor's own header row). The title is "Add plants" until a
+plan exists, then the crop name. The action is Cancel, a text button, from the
+Add plants panel while the session has drawn nothing, and Done, an outlined
+button, from `GraphicalCropLayoutToolbar` once a layout exists; Undo of the
+last layout returns to the panel and so to Cancel, and resuming a saved plan
+starts with Done. Saving is confirmed by a quiet "Saved" or "Saving" beside the
+summary line (`GraphicalSaveStatus` with `labelled`, no live region of its
+own; the toolbar status announces). A failed write replaces it with the error
+box with Retry and Discard. Before a crop is chosen the panel shows a neutral
+hint instead of the warning, which remains for real problems.
+
+In an existing individual draft, a row places stems from start to
 end and an area fills the available part of the rectangle at the effective
 spacing (`areaPlants`). These tools skip excluded child areas (#1669) and
 occupied positions. New layout drawings must fit clear of excluded growing
@@ -500,7 +575,8 @@ per-plant list, localized metric coordinates and keyboard preview action in
 one Plants disclosure. The placement lesson retires account-wide after dismissal
 or use and returns with the other account hints after reset. While placing,
 Pause releases the canvas for stem selection and movement without saving.
-Save and Cancel finalize the draft. The optional plant diameter field is
+Save and Cancel finalize the draft (a direct Single session ends with Done or
+Cancel instead, see above). The optional plant diameter field is
 always visible (#2116). A deliberate crop choice for a new individual plan
 prefills it with the crop or general crop's explicit diameter, otherwise with
 the effective within-row plant spacing as a rough estimate
@@ -775,7 +851,13 @@ measured width for multi-digit counts) whose bounds are reserved against crop
 and area labels, while crop-layout and individual-plant labels scale gently
 with zoom from compact overview sizes (11–12 px) to a firm 14 px detail cap
 (#2562). Selected labels receive placement priority within their kind without
-forcing overlap or clipping.
+forcing overlap or clipping. The markers the individual-plants layer draws are
+computed once in `graphicalTaskMarkers.ts` (one per plan: at the first visible
+plant, or at the group centre in the Tasks view) so every label reserves exactly
+what is drawn. A bed's own label (name, task badge, crop and task rows) keeps
+clear of them in `getBedLabelGeometry` by showing less (fewer rows, the badge
+symbol alone, a dot), moving the name to the top or bottom, and finally hiding
+a part, never by moving the marker (#2665).
 The location also keeps a fixed preview button when its boundary is unmeasured
 or outside the viewport. The canvas has no numeric zoom readout; the metric
 scale is the size reference (#1993).

@@ -222,6 +222,9 @@
     "offerCurrency": "Moneda de la oferta",
     "offerPackagePrice": "Precio del paquete",
     "offerCurrencyRequired": "Elige una moneda para los precios de los paquetes.",
+    "offerPackageSizeDuplicate": "Este tamaño de envase ya existe.",
+    "offerPackagePriceInvalid": "Introduce un precio no negativo con como máximo 4 decimales.",
+    "offerPricedPackageSizeInvalid": "Cada envase con precio necesita una cantidad única mayor que 0 y una unidad.",
     "seedExemptionStatusHelpButton": "Ayuda sobre la excepción de semillas",
     "supplierDataMissingSupplier": "Selecciona un proveedor o elimina los datos del proveedor.",
     "removeSupplierData": "Eliminar datos del proveedor",
@@ -331,6 +334,8 @@
     "seedRateUnitRequired": "Si se indica una cantidad, también hay que seleccionar una unidad.",
     "seedRateValueRequired": "La cantidad debe ser mayor que 0.",
     "seedRateValueWholeNumberRequired": "Para esta unidad, la cantidad debe ser un número entero.",
+    "seedRateUnitUnsupported": "Esta unidad no se admite.",
+    "seedRateValueBelowMinimum": "La cantidad está por debajo del mínimo para esta unidad.",
     "thousandKernelWeightLabel": "Peso de mil semillas (g)",
     "seedPackagesLabel": "Tamaños de envase en el proveedor",
     "thousandKernelWeightHelp": "Sirve para convertir entre cantidad de semillas y peso.",
@@ -594,6 +599,7 @@
     "booleanNo": "No",
     "closeButton": "Cerrar",
     "unknownUser": "Usuario desconocido",
+    "actorViaConnection": "{{actor}} a través de {{connection}}",
     "meta": "Versión del {{timestamp}} · Por {{actor}}",
     "emptyState": {
       "title": "No hay historial de versiones disponible.",
@@ -709,7 +715,29 @@
       "plantingPlansSummary_one": "{{count}} plan de cultivo importado",
       "plantingPlansSummary_many": "{{count}} planes de cultivo importados",
       "plantingPlansSummary_other": "{{count}} planes de cultivo importados",
-      "plantingPlansUndone": "Importación de planes de cultivo deshecha"
+      "plantingPlansUndone": "Importación de planes de cultivo deshecha",
+      "plantingPlanUpdated": "Serie actualizada",
+      "plantingPlanUpdateUndone": "Cambio de la serie deshecho",
+      "undoChange": "Deshacer solo este cambio",
+      "selectiveChangeNotice": "Solo se deshará este cambio. Los demás cambios posteriores se conservarán. La operación se guardará como una nueva entrada del historial.",
+      "restorePlantingPlan": "La serie volverá a su estado anterior a este cambio.",
+      "changeUndone": "Cambio deshecho",
+      "changeAlreadyUndone": "Este cambio ya se ha deshecho. Usa «Restaurar esta versión» para elegir un estado anterior del proyecto.",
+      "plantingPlansCreatedSummary_one": "{{count}} serie creada",
+      "plantingPlansCreatedSummary_many": "{{count}} series creadas",
+      "plantingPlansCreatedSummary_other": "{{count}} series creadas",
+      "plantingPlansCreateUndone_one": "Creación de {{count}} serie deshecha",
+      "plantingPlansCreateUndone_many": "Creación de {{count}} series deshecha",
+      "plantingPlansCreateUndone_other": "Creación de {{count}} series deshecha",
+      "removeCreatedPlantingPlans_one": "Se eliminará {{count}} serie recién creada.",
+      "removeCreatedPlantingPlans_many": "Se eliminarán {{count}} series recién creadas.",
+      "removeCreatedPlantingPlans_other": "Se eliminarán {{count}} series recién creadas.",
+      "removeCreatedGrowingAreas_one": "Se eliminará {{count}} superficie de cultivo recién creada.",
+      "removeCreatedGrowingAreas_many": "Se eliminarán {{count}} superficies de cultivo recién creadas.",
+      "removeCreatedGrowingAreas_other": "Se eliminarán {{count}} superficies de cultivo recién creadas.",
+      "restoreUpdatedGrowingAreas_one": "{{count}} superficie de cultivo existente volverá a su estado anterior a la importación.",
+      "restoreUpdatedGrowingAreas_many": "{{count}} superficies de cultivo existentes volverán a su estado anterior a la importación.",
+      "restoreUpdatedGrowingAreas_other": "{{count}} superficies de cultivo existentes volverán a su estado anterior a la importación."
     }
   },
   "shortcuts": {
@@ -752,7 +780,6 @@
       "offerKey": "Clave de los datos de proveedores",
       "supplierHomepage": "Sitio web del proveedor",
       "offerSupplierUrl": "Enlace del proveedor para este cultivo",
-      "legacyPrice": "Precio sin tamaño de envase",
       "infoKey": "Propiedad",
       "infoValue": "Valor",
       "offerLinks": "Datos de proveedores",
@@ -1201,8 +1228,11 @@
           "publicNameHelper": "Se muestra públicamente como autor de tus contribuciones a la biblioteca de cultivos, incluidas las anteriores.",
           "save": "Guardar",
           "cancel": "Cancelar",
-          "saveError": "No se ha podido guardar el nombre."
-        }
+          "saveError": "No se ha podido guardar el nombre.",
+          "publicNameRequired": "Introduce un nombre."
+        },
+        "titleRequired": "Introduce un título.",
+        "commentRequired": "Introduce un comentario."
       },
       "edit": {
         "open": "Editar",
@@ -1310,9 +1340,6 @@
       "gone": "Este cultivo ya coincide con la versión actual de la biblioteca.",
       "dialogTitle": "Actualizar desde la biblioteca",
       "dialogDescription": "El cultivo público «{{name}}» ha cambiado. Revisa los cambios y decide si quieres aplicarlos al cultivo de tu proyecto.",
-      "changesAriaLabel": "Comparación entre el cultivo de tu proyecto y la biblioteca",
-      "localValue": "El cultivo de tu proyecto",
-      "publicValue": "Nuevo en la biblioteca",
       "apply": "Aplicar",
       "applying": "Aplicando…",
       "applied": "Se han aplicado los cambios de «{{name}}».",
@@ -1331,28 +1358,15 @@
         "update_rejected": "Has rechazado una versión más reciente de la biblioteca. Edita primero directamente el cultivo público para alinear las versiones.",
         "no_local_changes": "Tu copia local coincide con la versión pública actual. Edítala primero localmente para publicar una actualización."
       },
-      "pinnedTitle": "Fijado localmente: no cambia",
-      "pinnedOwnValue": "Tu valor: {{value}}",
-      "pinnedLibraryChange": "Biblioteca: {{from}} → {{to}}",
-      "pinnedRelease": "Soltar la fijación y aplicar {{value}}",
       "summaryApply_one": "Se aplicará {{count}} valor a tu cultivo",
       "summaryApply_other": "Se aplicarán {{count}} valores a tu cultivo",
       "summaryApply_many": "Se aplicarán {{count}} valores a tu cultivo",
-      "summaryPinned_one": "Se mantiene {{count}} valor fijado",
-      "summaryPinned_other": "Se mantienen {{count}} valores fijados",
-      "summaryPinned_many": "Se mantienen {{count}} valores fijados",
-      "summaryBoth": "{{apply}}, {{pinned}}.",
       "summarySingle": "{{part}}.",
-      "localChangesTitle": "Cambiado localmente",
-      "localChangesHint": "Cambiaste estos valores en tu cultivo. Toma el valor de la biblioteca de cultivos o mantén tu valor solo en local: entonces queda fijado y las actualizaciones no lo sobrescriben.",
-      "localChangeLibraryValue": "Biblioteca: {{value}}",
-      "localChangeTake": "Tomar el valor de la biblioteca",
-      "localChangeKeep": "Mantener solo en local",
-      "summaryKeptLocal_one": "{{count}} valor queda solo en local",
-      "summaryKeptLocal_many": "{{count}} valores quedan solo en local",
-      "summaryKeptLocal_other": "{{count}} valores quedan solo en local",
-      "summaryTriple": "{{first}}, {{second}}, {{third}}.",
-      "staleError": "El cultivo de la biblioteca de cultivos ha vuelto a cambiar entretanto. No se ha aplicado nada; revisa de nuevo los cambios."
+      "staleError": "El cultivo de la biblioteca de cultivos ha vuelto a cambiar entretanto. No se ha aplicado nada; revisa de nuevo los cambios.",
+      "summaryApplyWithOwn": "{{apply}}, {{own}}",
+      "summaryReplacesOwn_one": "de los cuales {{count}} reemplaza tu propio valor",
+      "summaryReplacesOwn_many": "de los cuales {{count}} reemplazan tus propios valores",
+      "summaryReplacesOwn_other": "de los cuales {{count}} reemplazan tus propios valores"
     },
     "publishing": "Publicando…",
     "libraryAction": {
@@ -1401,7 +1415,8 @@
       "title": "¿Retirar de la biblioteca?",
       "message": "«{{name}}» desaparece de la biblioteca de cultivos. Los cultivos ya importados en proyectos se mantienen intactos. Puedes volver a publicar el cultivo más adelante.",
       "moderationMessage": "¿Seguro que quieres retirar «{{name}}» de la biblioteca de cultivos? Se retirará para todos los usuarios. Los cultivos de proyecto ya importados no cambian. Selecciona el motivo de moderación.",
-      "reasonLabel": "Motivo"
+      "reasonLabel": "Motivo",
+      "reasonRequired": "Selecciona un motivo."
     },
     "withdrawDialog": {
       "title": "¿Retirar de la biblioteca?",
@@ -1420,6 +1435,7 @@
       "unlawful_content": "Contenido ilícito",
       "species_rejected": "Propuesta de especie de cultivo rechazada",
       "proposal_rejected": "Propuesta de nueva publicación rechazada",
+      "proposal_withdrawn": "Propuesta de nueva publicación retirada",
       "other": "Otro",
       "contribution_reverted": "Publicación directa revertida"
     },
@@ -1435,6 +1451,9 @@
       "scientificNameLabel": "Nombre latino de la especie de cultivo",
       "synonymsLabel": "Alias ({{language}})",
       "synonymsHelper": "Separa varios alias con comas. Solo nombres de exactamente el mismo cultivo. Una característica de cultivo o de cosecha distinta corresponde a una especie de cultivo propia.",
+      "synonymsNameRequiredHint": "Introduce primero un nombre en este idioma.",
+      "nameRequiredForSynonyms": "Introduce un nombre en este idioma o borra los alias.",
+      "duplicateNameError": "Este nombre ya lo utiliza la especie de cultivo «{{species}}».",
       "eppoNone": "Sin código EPPO registrado",
       "save": "Guardar",
       "saveSuccess": "La especie de cultivo se ha guardado.",
@@ -1528,9 +1547,12 @@
         "baseConflict": "La ficha de la biblioteca ha cambiado durante la revisión. Vuelve a revisar la contribución: los grupos cambiados solo se pueden rechazar.",
         "reviewStale": "La contribución o la ficha de la biblioteca cambió durante tu revisión. Revísala de nuevo.",
         "unknownBase": "Esta propuesta es anterior a la comprobación de conflictos. Compárala con la ficha actual: aprobarla aplica los valores propuestos.",
+        "varietyParentChanged": "El cultivo principal de la variedad o su ficha general ha cambiado o ya no está disponible. Vuelve a revisar la contribución.",
         "dialogIntroRestore": "Revisa la solicitud para restaurar la versión {{version}} de «{{name}}».",
         "dialogIntroEdit": "Cambios propuestos para «{{name}}».",
         "dialogIntroNewPublish": "«{{name}}» se propone como nueva ficha de la biblioteca de cultivos. Permanece invisible hasta que se apruebe.",
+        "originalName": "Original: {{name}}",
+        "originalNameWithLanguage": "Original: {{name}} · {{language}}",
         "proposedBy": "Enviada por {{name}} el {{date}}",
         "columns": {
           "entry": "Ficha",
@@ -1590,6 +1612,7 @@
           "conflictIntro": "Algunos valores han cambiado desde la propuesta. Esos grupos están marcados para rechazarse.",
           "invalid": "Con la ficha actual, esta propuesta da valores no válidos y solo se puede rechazar.",
           "dependencyPending": "Revisa primero la publicación de la ficha general.",
+          "parentChanged": "El cultivo principal o su ficha general cambió tras el envío. Aprobar vincula el cultivo principal actual.",
           "notPending": "Esta contribución ya se ha decidido.",
           "identityConflict": "«{{name}}» ya está en la biblioteca. La ficha nueva solo se puede rechazar.",
           "loadError": "No se ha podido cargar la revisión. Puedes rechazar la contribución o volver a abrir el diálogo.",
@@ -1607,6 +1630,7 @@
           "pendingIdentity": "Otra propuesta pendiente (#{{id}}) para «{{name}}» de {{contributor}} espera revisión.",
           "otherContributor": "Otra propuesta pendiente (#{{id}}) de {{contributor}} para la misma ficha (revisar por separado).",
           "mergeSuccess": "Las propuestas se han combinado.",
+          "mergeConflict": "No se pueden combinar las propuestas porque una propuesta ha cambiado mientras tanto.",
           "mergeError": "No se pudieron combinar las propuestas."
         },
         "filters": {
@@ -1659,10 +1683,13 @@
             "unknown_base": "Es anterior a la comprobación de conflictos. Revísala por separado.",
             "identity_conflict": "La ficha ya está en la biblioteca. Revísala por separado.",
             "dependency_pending": "Espera a que se publique la ficha general.",
+            "parent_changed": "Cultivo principal o ficha modificados. Revísala de forma individual.",
             "protected": "Cambia un valor protegido. Decídelo por separado.",
             "possible_duplicate": "Otra propuesta abierta afecta a la misma ficha. Revisa ambas por separado.",
             "stale": "Cambió desde el resumen. Revísala de nuevo.",
-            "failed": "No se pudo aprobar. Revísala por separado."
+            "failed": "No se pudo aprobar. Revísala por separado.",
+            "question_open": "Pregunta pendiente. Espera la respuesta o revísala individualmente.",
+            "reply_unread": "Nueva respuesta de quien la envió. Revísala individualmente."
           }
         },
         "reviewReasons": "En revisión porque: {{reasons}}",
@@ -1689,7 +1716,8 @@
         "statusFilter": {
           "label": "Estado de las contribuciones",
           "pending": "Pendientes",
-          "rejected": "Rechazadas"
+          "rejected": "Rechazadas",
+          "new_replies": "Respuestas nuevas"
         },
         "rejectedIntro": "Contribuciones rechazadas, empezando por las más recientes. Aquí puedes devolver a pendientes las contribuciones rechazadas por error.",
         "rejectedEmpty": "No hay contribuciones rechazadas.",
@@ -1699,7 +1727,13 @@
         "rejectedNote": "Nota: {{note}}",
         "reopenSuccess": "La contribución volvió a la cola de pendientes.",
         "reopenConflict": "No se puede reabrir esta contribución porque su estado o la ficha asociada ha cambiado.",
-        "reopenError": "No se pudo reabrir la contribución."
+        "reopenError": "No se pudo reabrir la contribución.",
+        "messageState": {
+          "question_open": "Pregunta pendiente",
+          "reply_received": "Respuesta recibida"
+        },
+        "newRepliesIntro": "Contribuciones cuya persona remitente ha respondido a la moderación.",
+        "newRepliesEmpty": "No hay respuestas nuevas."
       },
       "speciesList": {
         "title": "Especies de cultivo",
@@ -1833,8 +1867,7 @@
         "levelLabel": "Nivel",
         "reason": "Motivo",
         "reasonHint": "Solo visible para la moderación. Sé objetivo y céntrate en las contribuciones, sin datos privados.",
-        "reasonRequired": "Indica primero un motivo",
-        "chooseOtherLevel": "Elige otro nivel",
+        "chooseOtherLevel": "Elige otro nivel.",
         "cannotChange": "No puedes cambiar este nivel.",
         "save": "Guardar nivel",
         "replaceReason": "Sustituir motivo",
@@ -1897,7 +1930,8 @@
       "linkMiddle": " y en los ",
       "termsLinkLabel": "términos de uso",
       "linkSuffix": ".",
-      "confirmButton": "Publicar"
+      "confirmButton": "Publicar",
+      "acceptLicenseRequired": "Acepta las condiciones de contribución."
     },
     "publishWizard": {
       "title": "Publicar el cultivo",
@@ -1909,7 +1943,7 @@
         "linkedIntro": "Tu variedad se publicará dentro de la ficha vinculada de la biblioteca.",
         "linkedSpecies": "Especie de cultivo: {{name}}",
         "linkedHint": "Vinculada a la ficha de tu cultivo en la biblioteca",
-        "linkExisting": "Al publicar tu variedad, también vincularás tu cultivo «{{name}}» con esta ficha de la biblioteca.",
+        "linkExisting": "Tu cultivo «{{name}}» se vinculará con esta ficha de la biblioteca. Tus propios valores se conservan y los campos vacíos se completan.",
         "create": "Todavía no hay una ficha general para esta especie de cultivo. La crearemos con los valores de tu cultivo «{{name}}» y vincularemos tu cultivo con ella.",
         "unavailable": "La ficha vinculada no está disponible. Revisa el vínculo en tu cultivo.",
         "linkedVarietiesConflict": "Revisa tu cultivo y sus variedades vinculadas antes de cambiar la especie de cultivo.",
@@ -2065,9 +2099,9 @@
       "reviewNoticeMixed": "Las entradas nuevas y los valores que faltan se publican directamente. Los cambios en valores existentes o protegidos los revisa primero la moderación.",
       "contribute": "Contribuir",
       "requiredFieldHelper": "Obligatorio para la biblioteca de cultivos",
-      "requiredFieldTooltip": {
-        "growth_duration_days": "Introduce primero la duración del cultivo.",
-        "annual_harvest_window": "Introduce primero el periodo de cosecha."
+      "requiredFieldErrors": {
+        "growth_duration_days": "Introduce la duración del cultivo.",
+        "annual_harvest_window": "Introduce el periodo de cosecha."
       }
     },
     "nameHints": {
@@ -2078,7 +2112,21 @@
         "similar_spelling": "Ortografía similar: «{{name}}»"
       },
       "tradeName": "Registrado como nombre comercial ({{language}}).",
-      "typeName": "El nombre de la variedad coincide con el de la especie de cultivo («{{name}}»). Puede ser una variedad real; la moderación revisará la ficha.",
+      "typeName": {
+        "translation": "«{{name}}» es el nombre en {{language}} de «{{species}}».",
+        "synonym": "«{{name}}» es otro nombre de «{{species}}».",
+        "name": "«{{name}}» es el nombre de la especie de cultivo.",
+        "question": "¿Es realmente el nombre de la variedad? La moderación revisará la ficha.",
+        "languages": {
+          "de": "alemán",
+          "en": "inglés",
+          "fr": "francés",
+          "es": "español",
+          "it": "italiano",
+          "pt": "portugués",
+          "nl": "neerlandés"
+        }
+      },
       "reasonLabel": "¿Por qué es una variedad distinta? (opcional)",
       "reasonHelper": "Se muestra a la moderación.",
       "moderation": {
@@ -2191,7 +2239,6 @@
       "noChanges": "No hay diferencias con la ficha pública.",
       "loading": "Cargando diferencias…",
       "loadError": "No se han podido cargar las diferencias. Inténtalo de nuevo.",
-      "acceptLicenseFirst": "Acepta primero las condiciones de contribución.",
       "summaryPull_one": "Se aplicará {{count}} valor a tu cultivo",
       "summaryPull_other": "Se aplicarán {{count}} valores a tu cultivo",
       "summaryPull_many": "Se aplicarán {{count}} valores a tu cultivo",
@@ -2285,7 +2332,7 @@
         "library_pin_field_not_allowed": "Este valor no se puede fijar localmente en este cultivo.",
         "library_pin_field_empty": "Un campo sin valor no se puede fijar localmente.",
         "library_unpin_field_not_pinned": "Este valor no está fijado localmente. Vuelve a cargar la actualización.",
-        "library_pin_field_not_local_change": "Aquí solo se pueden mantener en local los valores que cambiaste localmente desde la última sincronización."
+        "library_pin_field_not_in_update": "Este valor no forma parte de la actualización pendiente y no se puede mantener en local aquí."
       }
     },
     "linkExisting": {
@@ -2305,7 +2352,6 @@
       "keepLocalDescription": "Conservar ahora y comparar más adelante"
     },
     "importDecision": {
-      "selectTarget": "Selecciona un cultivo existente y espera a que se cargue la comparación.",
       "shareUnavailable": "Tu cuenta no puede compartir valores directamente en este paso. Puedes tomar los valores de la biblioteca o conservar los tuyos solo localmente.",
       "title": "Importar valores de la biblioteca de cultivos",
       "existing": "Este cultivo ya existe en el proyecto. Elige qué valores importar.",
@@ -2319,7 +2365,8 @@
       "linkHelp": "Vincula el cultivo a la biblioteca; los cambios posteriores se ofrecerán para su revisión. Solo se hacen públicos los valores que compartas expresamente.",
       "failed": "No se pudieron importar los valores. Vuelve a comprobar el destino y la comparación. Para un cultivo nuevo, cierra este diálogo y recarga la biblioteca.",
       "success": "Valores de la biblioteca importados.",
-      "projectChanged": "El proyecto activo ha cambiado. Cierra este diálogo y reinicia la importación en el proyecto deseado."
+      "projectChanged": "El proyecto activo ha cambiado. Cierra este diálogo y reinicia la importación en el proyecto deseado.",
+      "targetRequired": "Selecciona un cultivo."
     },
     "batchImport": {
       "selectCultures": "Seleccionar cultivos",
@@ -2357,6 +2404,24 @@
       "reviewNamed": "Revisar {{name}}",
       "update": "Actualizar",
       "updateNamed": "Actualizar {{name}}",
+      "copy": "Importar una sola vez",
+      "actionNamed": "Acción para {{name}}",
+      "selectValues": "Elegir valores",
+      "selectValuesNamed": "Elegir valores de {{name}}",
+      "applySelection": "Aplicar selección",
+      "linkHelpNew": "Vincula el nuevo cultivo con la biblioteca. Podrás revisar los cambios futuros de la biblioteca.",
+      "valueResult": {
+        "none": "Ningún valor distinto",
+        "filled_one": "Se completa {{count}} campo vacío",
+        "filled_many": "Se completan {{count}} campos vacíos",
+        "filled_other": "Se completan {{count}} campos vacíos",
+        "kept_one": "Se conserva {{count}} valor propio",
+        "kept_many": "Se conservan {{count}} valores propios",
+        "kept_other": "Se conservan {{count}} valores propios",
+        "replaced_one": "Se reemplaza {{count}} valor propio",
+        "replaced_many": "Se reemplazan {{count}} valores propios",
+        "replaced_other": "Se reemplazan {{count}} valores propios"
+      },
       "skip": "Omitir",
       "linkHelp": "Elige los valores de la biblioteca o conserva los del proyecto de forma local. Podrás revisar los cambios futuros de la biblioteca.",
       "resumePending": "Comprobar el resultado de la importación",
@@ -2373,7 +2438,8 @@
         "limit": "Se pueden importar como máximo {{max}} entradas a la vez (y como máximo {{maxVarieties}} variedades por cultivo). Selecciona menos cultivos o desactiva «Incluir variedades» para esta importación.",
         "request": "No se ha podido confirmar el resultado. Inténtalo de nuevo para comprobar la misma importación.",
         "receipt": "El resultado no está disponible. Revisa los cultivos del proyecto antes de iniciar otra importación."
-      }
+      },
+      "chooseValueRequired": "Elige una opción."
     },
     "varietyImport": {
       "availableCount_one": "{{count}} variedad disponible",
@@ -2537,6 +2603,7 @@
         "partially_approved": "Aprobada parcialmente",
         "rejected": "Rechazada",
         "withdrawn": "Retirada",
+        "closed": "Cerrada",
         "merged": "Fusionada",
         "live": "Publicada directamente",
         "reverted": "Revertida"
@@ -2578,6 +2645,7 @@
       "reviewedAt": "Decidida el {{date}}",
       "reviewedAtBy": "Decidida el {{date}} por {{name}}",
       "withdrawnAt": "Retirada el {{date}}",
+      "closedEntryWithdrawnMessage": "Esta propuesta se ha cerrado porque la ficha se ha retirado de la biblioteca de cultivos.",
       "mergedShort": "Fusionada con la propuesta #{{id}}",
       "mergedIntoMessage": "Esta contribución se fusionó con la propuesta #{{id}} ({{entry}}).",
       "openMergedTarget": "Abrir propuesta de destino",
@@ -2691,7 +2759,6 @@
         "urlPlaceholder": "https://…",
         "anonymousLine": "Tu fuente aparece sin nombre.",
         "publicNamePlaceholder": "p. ej. nombre de pila o nombre de la finca",
-        "publicNameRequired": "Introduce primero un nombre.",
         "addSpecific": "Añadir una fuente para valores concretos",
         "specificTitle": "Fuente para valores concretos",
         "removeSpecific": "Quitar la fuente para valores concretos",
@@ -2706,6 +2773,34 @@
     "contributionErrors": {
       "disabled": "Tus contribuciones a la biblioteca de cultivos están bloqueadas por ahora. Puedes seguir editando tus cultivos en el proyecto.",
       "invalidValues": "Algunos valores no son válidos. Corrígelos en el cultivo e inténtalo de nuevo."
+    },
+    "contributionMessages": {
+      "heading": "Mensajes",
+      "ownMessage": "Tu mensaje",
+      "moderators": "Moderación",
+      "entryMeta": "{{name}} · {{date}}",
+      "loadError": "No se han podido cargar los mensajes.",
+      "reply": "Responder",
+      "replyLabel": "Respuesta a la moderación",
+      "replyHelper": "Solo tú y la moderación podéis ver estos mensajes.",
+      "sendReply": "Enviar respuesta",
+      "limitReached": "La moderación responderá primero. Después podrás volver a escribir.",
+      "ask": "Hacer una pregunta",
+      "askLabel": "Pregunta a quien envió la contribución",
+      "sendQuestion": "Enviar pregunta",
+      "answerLabel": "Respuesta a quien envió la contribución",
+      "moderatorHelper": "Solo quien envió la contribución y la moderación pueden ver estos mensajes.",
+      "markDone": "Marcar como resuelto",
+      "sent": "Mensaje enviado.",
+      "markedDone": "Marcado como resuelto.",
+      "sendError": "No se ha podido enviar el mensaje.",
+      "markDoneError": "No se ha podido marcar como resuelto.",
+      "changed": "La contribución ha cambiado mientras tanto. Revisa de nuevo los mensajes.",
+      "errors": {
+        "required": "Escribe un mensaje.",
+        "tooLong": "Como máximo {{max}} caracteres.",
+        "invalid": "El mensaje debe ser texto sin formato."
+      }
     }
   },
   "commands": {
@@ -2869,9 +2964,7 @@
   },
   "disabledReasons": {
     "requiredSpeciesNames": "Introduce primero un nombre en cada idioma obligatorio.",
-    "requiredComment": "Introduce primero un comentario.",
     "selectEntry": "Selecciona primero una entrada.",
-    "selectRemovalReason": "Selecciona primero un motivo.",
     "alreadyRejected": "Esta actualización ya ha sido rechazada."
   },
   "companions": {
@@ -3082,6 +3175,21 @@
     "invalidDelay": "Introduce un número entero igual o mayor que 0.",
     "importFormat": "Escribe el periodo anual de cosecha en «{{window}}» como mes-día/mes-día, por ejemplo 09-01/10-15. En «{{delay}}», introduce el número de años completos desde la plantación, por ejemplo 2."
   },
+  "timingTabs": {
+    "singleCycleHint": "Un solo ciclo de cultivo y después el bancal queda libre.",
+    "perennialHint": "Permanece varios años en el bancal.",
+    "defaultBadge": "Predeterminado",
+    "recommendedBadge": "Recomendado",
+    "defaultForNewPlans": "Predeterminado para nuevas series",
+    "defaultInherited": "Predeterminado (del cultivo)",
+    "useAsDefault": "Usar como predeterminado",
+    "useInheritedDefault": "Usar el predeterminado del cultivo",
+    "recommendedForNewPlans": "Recomendado para nuevas series",
+    "recommendedInherited": "Recomendado (del cultivo)",
+    "useAsRecommendation": "Usar como recomendación",
+    "useInheritedRecommendation": "Usar la recomendación del cultivo",
+    "removeRecommendation": "Quitar recomendación"
+  },
   "siteHealth": {
     "inheritedLight": "Heredada del cultivo ({{value}})",
     "title": "Ubicación y sanidad vegetal",
@@ -3090,6 +3198,8 @@
       "light_requirement": "Exposición solar adecuada",
       "water_requirement": "Necesidad de agua",
       "life_cycle": "Ciclo de vida",
+      "planning_type": "Tipo de planificación",
+      "recommended_planning_type": "Tipo de planificación recomendado",
       "winter_hardiness": "Resistencia al frío",
       "pests_diseases": "Plagas y enfermedades",
       "standing_time_years": "Vida útil del cultivo (años)"
@@ -3110,17 +3220,18 @@
         "biennial": "Bienal",
         "perennial": "Perenne"
       },
+      "planning_type": {
+        "single_cycle": "Cultivo de ciclo único",
+        "perennial": "Cultivo permanente"
+      },
       "winter_hardiness": {
         "hardy": "Resistente",
         "with_protection": "Resistente con protección invernal",
         "not_hardy": "No resistente"
       }
     },
-    "legacyLifeCycleOption": "{{value}} (valor existente)",
-    "legacyLifeCycleHint": "Este valor guardado se conserva hasta que elijas otro ciclo de vida.",
     "standingTimeHelp": "Determina la fecha de fin del cultivo sugerida.",
-    "standingTimeRequired": "Introduce un número entero igual o superior a 1.",
-    "individualPlantLifecycleConflict": "Los cultivos con planes de plantas individuales deben seguir siendo perennes."
+    "standingTimeRequired": "Introduce un número entero igual o superior a 1."
   },
   "taskTemplates": {
     "title": "Plantillas de tareas",
@@ -3155,8 +3266,6 @@
   "supplierData": {
     "germination": "Germinación {{rate}} %",
     "source": "Fuente",
-    "legacyPrice": "Precio (anterior)",
-    "legacyPriceInfo": "Este importe procede de datos anteriores y no se puede asignar con seguridad a un tamaño de envase ni a una moneda.",
     "packagesAndPrices": "Tamaños de envase y precios",
     "priceMissing": "Sin precio indicado",
     "price": "Precio",

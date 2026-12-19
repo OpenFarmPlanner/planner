@@ -70,6 +70,12 @@ from farm.services.crop_inheritance import (
 )
 from farm.services.crop_rotation import RotationResult, RotationService
 from farm.services.demo_project import find_demo_crop_species, is_demo_project_description
+from farm.services.existing_plantings import (
+    ClearingDateReview,
+    area_check_day,
+    clearing_date_review,
+    first_season,
+)
 from farm.services.germination_check import check_germination
 from farm.services.growing_area_geometry import (
     AvailabilityIndex,
@@ -80,6 +86,7 @@ from farm.services.growing_area_geometry import (
 )
 from farm.services.harvests import HarvestTotals, plan_harvest_totals
 from farm.services.operational_dates import recorded_field_start
+from farm.services.planning_type import PERENNIAL, resolve_crop_planning_type
 from farm.services.plant_count import (
     area_estimate_plant_count,
     effective_in_row_spacing_m,
@@ -169,15 +176,22 @@ class PlannedHarvestDateInvalid(APIException):
 
 
 class RecordedStartSeasonChoice(APIException):
-    """A new recorded-only plan whose field start lies in another existing season (#2371)."""
+    """A new recorded-only plan whose field start lies in another existing season (#2371).
+
+    A field start before the first season offers that first season (#2700).
+    """
 
     status_code = 409
 
-    def __init__(self, season: Season) -> None:
+    def __init__(self, season: Season, *, before_first_season: bool = False) -> None:
         super().__init__({
             'code': 'recorded_start_in_other_season',
-            'detail': 'The recorded field start lies in another season.',
+            'detail': (
+                'The recorded field start lies before the first season.' if before_first_season
+                else 'The recorded field start lies in another season.'
+            ),
             'season': {'id': str(season.pk), 'label': season.label},
+            'before_first_season': before_first_season,
         })
 
 
@@ -453,9 +467,26 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
     crop_propagation_duration_days = serializers.SerializerMethodField(read_only=True)
     crop_cultivation_type = serializers.SerializerMethodField(read_only=True)
     crop_cultivation_types = serializers.SerializerMethodField(read_only=True)
-    crop_life_cycle = serializers.SerializerMethodField()
+    crop_life_cycle = serializers.SerializerMethodField(
+        help_text=(
+            'Deprecated (#2395): perennial for a perennial planting, otherwise the crop\'s '
+            'effective botanical life cycle unless that is perennial. Read planning_type '
+            'instead; remove once no client reads it.'
+        ),
+    )
+    crop_planning_type = serializers.SerializerMethodField(
+        help_text="The crop's effective default planning type; new plans start with it.",
+    )
     crop_standing_time_years = serializers.SerializerMethodField()
     suggested_clearing_date = serializers.SerializerMethodField()
+    clearing_date_review = serializers.SerializerMethodField(
+        help_text=(
+            'Set for a perennial established before its season whose crop removal date is '
+            'missing or does not reach into that season: enter the expected removal date if '
+            'the crop is still standing. standing_time_end is the expired end of the usual '
+            'productive lifespan, else null (#2700).'
+        ),
+    )
     actual_harvest = serializers.SerializerMethodField()
     crop_loss_count = serializers.SerializerMethodField()
     bed_name = serializers.SerializerMethodField(read_only=True)
@@ -872,17 +903,30 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
         return getattr(obj, 'carried_over', False)
 
     def get_crop_life_cycle(self, obj: PlantingPlan) -> str:
-        return resolve_crop_field(obj.crop, 'life_cycle', self._general_crop_index(obj)) or ''
+        if obj.is_perennial_planting:
+            return PERENNIAL
+        botanical = resolve_crop_field(obj.crop, 'life_cycle', self._general_crop_index(obj)) or ''
+        return '' if botanical == PERENNIAL else botanical
+
+    def get_crop_planning_type(self, obj: PlantingPlan) -> str | None:
+        if obj.crop is None:
+            return None
+        return resolve_crop_planning_type(obj.crop, self._general_crop_index(obj))
 
     def get_crop_standing_time_years(self, obj: PlantingPlan) -> int | None:
-        if self.get_crop_life_cycle(obj) != 'perennial':
+        if not obj.is_perennial_planting:
             return None
         return resolve_crop_field(obj.crop, 'standing_time_years', self._general_crop_index(obj))
 
     def get_suggested_clearing_date(self, obj: PlantingPlan) -> date | None:
-        if self.get_crop_life_cycle(obj) != 'perennial':
+        if not obj.is_perennial_planting:
             return None
         return obj.suggested_clearing_date(self._general_crop_index(obj))
+
+    def get_clearing_date_review(self, obj: PlantingPlan) -> ClearingDateReview | None:
+        if obj.season_id is None:
+            return None
+        return clearing_date_review(obj, obj.season, self._general_crop_index(obj))
 
     def get_actual_harvest(self, obj: PlantingPlan) -> dict | None:
         if obj.pk is None:
@@ -1023,6 +1067,7 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
         self._validate_planting_date_within_season(attrs)
         self._validate_recorded_start_season(attrs)
         self._validate_growing_area_available(attrs)
+        self._resolve_planning_type(attrs)
         self._resolve_clearing_date(attrs)
         self._apply_planned_harvest_dates(attrs)
         self._apply_planned_propagation_dates(attrs)
@@ -1305,17 +1350,60 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
         values['cultivation_type'] = values['cultivation_type'] or ''
         return recorded_field_start(PlantingPlan(crop=crop, **values))
 
+    def _resolve_planning_type(self, attrs: dict[str, Any]) -> None:
+        """Store a concrete planning type: requested, else the crop's default (#2395).
+
+        A new plan, or one that gets another crop, starts with the crop's
+        effective default unless the request names a type. Every other write
+        keeps the stored type; crop or library default changes never rewrite it.
+        """
+        current = self.instance
+        crop = attrs.get('crop', getattr(current, 'crop', None))
+        if 'planning_type' not in attrs:
+            if current is not None and crop == current.crop:
+                return
+            attrs['planning_type'] = resolve_crop_planning_type(crop)
+        if current is not None and attrs['planning_type'] != current.planning_type:
+            self._validate_planning_type_change(current)
+
+    def _validate_planning_type_change(self, current: PlantingPlan) -> None:
+        """Refuse a type change that would reinterpret recorded harvests or another season."""
+        request = self.context.get('request')
+        if request is not None and current.season_id is not None:
+            season_id = resolve_season_id_from_request(request)
+            if season_id is not None and season_id != current.season_id:
+                raise serializers.ValidationError({
+                    'planning_type': coded(
+                        'Change the planning type in the plan\'s originating season.',
+                        'planning_type_origin_season_required',
+                    ),
+                })
+        if (
+            current.actual_harvest_start_date or current.recorded_harvest_end_date
+            or current.harvest_occurrence_actuals or current.harvest_allocations.exists()
+        ):
+            raise serializers.ValidationError({
+                'planning_type': coded(
+                    'Recorded harvests belong to the current planning type. '
+                    'Remove them before changing it.',
+                    'planning_type_change_recorded_harvest',
+                ),
+            })
+
     def _resolve_clearing_date(self, attrs: dict[str, Any]) -> None:
         current = self.instance
         if current is not None and not any(
             key in attrs and attrs[key] != getattr(current, key)
-            for key in ('crop', 'planting_date', 'clearing_date')
+            for key in ('crop', 'planting_date', 'clearing_date', 'planning_type')
         ):
             return
         crop = attrs.get('crop', getattr(current, 'crop', None))
         crop_changed = current is not None and crop != current.crop
+        planning_type = attrs.get('planning_type', getattr(current, 'planning_type', None))
+        # An explicit removal date belongs to the plan, not to its type: a type
+        # switch keeps it, and it bounds occupancy for every type, as before #2395.
         previous = None if crop_changed else getattr(current, 'clearing_date', None)
-        if resolve_crop_field(crop, 'life_cycle') != 'perennial' and previous is None:
+        if planning_type != PERENNIAL and previous is None:
             if crop_changed or 'clearing_date' in attrs:
                 attrs['clearing_date'] = None
             return
@@ -1332,9 +1420,7 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
             })
         clearing = attrs.get('clearing_date', previous)
         if previous is None:
-            clearing = self._new_perennial_clearing_date(
-                crop, planted, clearing, require_standing_time=current is None or crop_changed,
-            )
+            clearing = self._new_perennial_clearing_date(crop, planted, clearing)
         elif clearing is None:
             raise serializers.ValidationError({
                 'clearing_date': coded(
@@ -1350,15 +1436,12 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
         attrs['clearing_date'] = clearing
 
     @staticmethod
-    def _new_perennial_clearing_date(
-        crop: Crop, planted: date, requested: date | None, *, require_standing_time: bool,
-    ) -> date:
-        if (require_standing_time or requested is None) and not resolve_crop_field(
-            crop, 'standing_time_years',
-        ):
+    def _new_perennial_clearing_date(crop: Crop, planted: date, requested: date | None) -> date:
+        """The requested removal date, else the crop's standing time from the planting."""
+        if requested is None and not resolve_crop_field(crop, 'standing_time_years'):
             raise serializers.ValidationError({
                 'crop': coded(
-                    'Set a productive lifespan on this perennial crop first.',
+                    'Enter a crop removal date or set a productive lifespan on the crop.',
                     'productive_lifespan_missing',
                 ),
             })
@@ -1402,7 +1485,7 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
         if not requested and not moving_planting:
             return
         proposed = copy(current) if current else PlantingPlan()
-        for field in ('crop', 'planting_date'):
+        for field in ('crop', 'planting_date', 'planning_type'):
             if field in attrs:
                 setattr(proposed, field, attrs[field])
         if proposed.crop is None or proposed.planting_date is None:
@@ -1411,7 +1494,7 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
                     'A crop and planting date are required.', 'harvest_needs_crop_and_planting',
                 )},
             )
-        if resolve_crop_field(proposed.crop, 'life_cycle') == 'perennial':
+        if proposed.is_perennial_planting:
             if requested:
                 raise serializers.ValidationError(
                     {'planned_harvest_start_date': coded(
@@ -1462,7 +1545,8 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
     def _moves_plan(self, attrs) -> bool:
         """Whether this write changes the plan's crop, bed or dates."""
         relevant_fields = (
-            'crop', 'bed', 'planting_date', 'clearing_date', *PLANNED_HARVEST_DATE_FIELDS,
+            'crop', 'bed', 'planting_date', 'clearing_date', 'planning_type',
+            *PLANNED_HARVEST_DATE_FIELDS,
         )
         return any(
             name in attrs and attrs[name] != getattr(self.instance, name)
@@ -1528,9 +1612,9 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
 
     def _validate_planting_date_within_season(self, attrs) -> None:
         """Hard boundary: planting_date must fall inside the season's period."""
-        planting_date = attrs.get('planting_date')
-        if planting_date is None and self.instance is not None:
-            planting_date = self.instance.planting_date
+        planting_date = attrs['planting_date'] if 'planting_date' in attrs else getattr(
+            self.instance, 'planting_date', None,
+        )
         if planting_date is None:
             return
         season = self._resolve_target_season(attrs)
@@ -1550,6 +1634,7 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
     def _validate_recorded_start_season(self, attrs) -> None:
         """Offer the origin season for a new plan recorded without a planned start (#2371).
 
+        A field start before the first season offers the first season (#2700).
         Its own season is not silently replaced; the grower confirms the
         offered season or keeps the target with ``confirm_season``.
         """
@@ -1563,9 +1648,11 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
         origin = Season.objects.filter(
             project_id=season.project_id, start_date__lte=recorded, end_date__gte=recorded,
         ).order_by('start_date').first()
-        if origin is None:
-            return
-        raise RecordedStartSeasonChoice(origin)
+        if origin is not None:
+            raise RecordedStartSeasonChoice(origin)
+        first = first_season(season.project_id)
+        if first is not None and first.pk != season.pk and recorded < first.start_date:
+            raise RecordedStartSeasonChoice(first, before_first_season=True)
 
     def _validate_growing_area_available(self, attrs) -> None:
         """A new or moved assignment needs an area available on the plan's date (#1634).
@@ -1589,16 +1676,15 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
         )
         if area is None:
             return
+        season = (
+            attrs.get('season', current.season) if current else self._resolve_target_season(attrs)
+        )
         day = attrs.get('planting_date', getattr(current, 'planting_date', None))
         if day is None:
             crop = attrs.get('crop', getattr(current, 'crop', None))
-            day = self._recorded_field_start(attrs, crop)
+            recorded = self._recorded_field_start(attrs, crop)
+            day = area_check_day(recorded, season) if recorded is not None else None
         if day is None:
-            season = (
-                attrs.get('season', current.season)
-                if current
-                else self._resolve_target_season(attrs)
-            )
             day = season.start_date if season is not None else geometry_view_date(None)
         kind, value = area
         index = AvailabilityIndex(value.project, **{f'{kind}s': [value.pk]})
@@ -1755,6 +1841,24 @@ class IndividualPlantHierarchySerializer(PlantingPlanSerializer):
 
     def get_plants_count(self, obj: PlantingPlan) -> int:
         return obj.individual_total
+
+
+class CompactPlantingPlanSerializer(PlantingPlanSerializer):
+    """Plan list record for agents (#2747): what identifies, places and dates a plan.
+
+    Leaves out the notes, layouts, individual positions, findings and the other long or
+    nested values; the plan detail endpoint returns them.
+    """
+
+    class Meta:
+        model = PlantingPlan
+        fields = (
+            'id', 'season', 'crop', 'crop_display_name', 'crop_variety', 'cultivation_type',
+            'planning_type', 'planned_sowing_date', 'planting_date', 'harvest_date',
+            'harvest_end_date', 'clearing_date', 'bed', 'bed_name', 'parcel', 'parcel_name',
+            'site', 'site_name', 'area_usage_sqm', 'plants_count', 'carried_over',
+        )
+        read_only_fields = fields
 
 
 class GrowingAreaPlanHierarchySerializer(PlantingPlanSerializer):
@@ -2138,6 +2242,22 @@ class TaskSerializer(serializers.ModelSerializer):
             attrs['due_date_overridden'] = True
         elif attrs.get('due_date_overridden') is True:
             raise serializers.ValidationError({'due_date': 'Supply the overridden date.'})
+
+
+class CompactTaskSerializer(TaskSerializer):
+    """Task list record for agents (#2747): what identifies, dates and places a task.
+
+    Leaves out the description and the generation bookkeeping; the task detail endpoint
+    returns them.
+    """
+
+    class Meta:
+        model = Task
+        fields = (
+            'id', 'title', 'status', 'due_date', 'origin', 'planting_plan', 'planting_plan_name',
+            'crop', 'season', 'field', 'assigned_to',
+        )
+        read_only_fields = fields
 
 
 class TaskFilterSerializer(serializers.Serializer):

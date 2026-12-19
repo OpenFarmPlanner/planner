@@ -63,6 +63,7 @@
     "projects": "Projets",
     "createDialogTitle": "Créer un projet",
     "createNameLabel": "Nom du projet",
+    "createNameRequired": "Saisissez un nom de projet.",
     "createCancel": "Annuler",
     "createSubmit": "Créer le projet",
     "createError": "Impossible de créer le projet.",
@@ -96,6 +97,8 @@
       "endLabel": "Date de fin",
       "currentPeriod": "Période actuelle : {{period}}",
       "endBeforeStart": "La date de fin doit être postérieure à la date de début.",
+      "startRequired": "Saisissez une date de début.",
+      "endRequired": "Saisissez une date de fin.",
       "save": "Enregistrer",
       "error": "Impossible de modifier la période.",
       "unknownCrop": "Culture inconnue",
@@ -127,6 +130,7 @@
           "overlap": "La nouvelle saison chevauche la dernière saison «  {{label}}  » ({{period}}). Choisissez comment procéder :"
         },
         "chooseLabel": "Comment la nouvelle saison doit-elle commencer ?",
+        "choiceRequired": "Choisissez comment la nouvelle saison doit commencer.",
         "adopt": {
           "gap": "Conserver l'intervalle (saison exactement telle que calculée par le modèle)",
           "overlap": "Conserver le chevauchement (saison exactement telle que calculée par le modèle)"
@@ -136,6 +140,7 @@
         "manual": "Choisir le début manuellement",
         "manualCaption": "La saison comble l'intervalle à partir de la date choisie et dure jusqu'à la fin de la période régulière suivante du modèle.",
         "manualStartLabel": "Date de début",
+        "manualStartRequired": "Saisissez une date de début.",
         "manualMonthLabel": "Mois de début",
         "manualExact": "Date de début exacte (pas le 1er du mois)",
         "manualSeamlessExact": "La dernière saison se termine le {{date}}. Avec la date exacte, la nouvelle saison s’enchaîne sans interruption.",
@@ -157,8 +162,7 @@
         "copyPreviewFollowup_one": "La saison suivante « {{label}} » reçoit {{copied}} série sur {{count}}.",
         "copyPreviewFollowup_other": "Saison suivante {{label}} : {{copied}} séries sur {{count}} seront copiées.",
         "copyPreviewFollowup_many": "Saison suivante {{label}} : {{copied}} séries sur {{count}} seront copiées."
-      },
-      "createDisabledTooltip": "Choisissez d'abord une option pour la transition entre saisons."
+      }
     },
     "renameDialog": {
       "title": "Renommer la saison",
@@ -607,6 +611,10 @@
     "readMoreCount_other": "Voir {{count}} autres nouveautés",
     "openDestination": "Ouvrir {{destination}}",
     "showDetails": "Afficher les détails pour {{label}}",
-    "hideDetails": "Masquer les détails pour {{label}}"
+    "hideDetails": "Masquer les détails pour {{label}}",
+    "seeAllChanges": "Voir toutes les modifications",
+    "summaryMore": "S’y ajoutent de nombreuses petites améliorations et corrections.",
+    "summaryHeading": "En bref",
+    "areaLabel": "{{label}} :"
   }
 }

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import http.client
 import json
 import os
 import subprocess
@@ -31,6 +32,14 @@ def fragment_files(*names: str) -> dict[str, bytes]:
     return {f'release-notes/{name}.toml': fixture(name).encode() for name in names}
 
 
+SUMMARY = 'summary-release-1-2-0'
+SUMMARY_PATH = 'release-summaries/release-1-2-0.toml'
+
+
+def summary_files(content: str | None = None, path: str = SUMMARY_PATH) -> dict[str, bytes]:
+    return {path: (fixture(SUMMARY) if content is None else content).encode()}
+
+
 class SyntheticRepo:
     """A throwaway repository with fixed identities and dates, so commit SHAs are reproducible."""
 
@@ -52,6 +61,9 @@ class SyntheticRepo:
 
     def add_fragment(self, name: str, content: str | None = None) -> None:
         self.write(f'release-notes/{name}.toml', fixture(name) if content is None else content)
+
+    def add_summary(self, content: str | None = None, path: str = SUMMARY_PATH) -> None:
+        self.write(path, fixture(SUMMARY) if content is None else content)
 
     def commit(self, message: str) -> str:
         self.git('add', '-A')
@@ -193,6 +205,109 @@ class FragmentValidationTests(unittest.TestCase):
             notes.collect_entries(files)
 
 
+    def test_audience_is_optional_and_limited_to_moderators(self) -> None:
+        base = fixture('seed-export-date-fix')
+        moderators = base.replace('highlight = false', 'highlight = false\naudience = "moderators"')
+        entries, _ = notes.collect_entries({'release-notes/moderators.toml': moderators.encode()})
+        self.assertEqual(entries[0].as_manifest()['audience'], 'moderators')
+        untargeted, _ = notes.collect_entries({'release-notes/everyone.toml': base.encode()})
+        self.assertNotIn('audience', untargeted[0].as_manifest())
+        for audience in ('"admins"', '"Moderators"', '""', 'true'):
+            with self.subTest(audience=audience):
+                self.assert_problem(base.replace('highlight = false', f'highlight = false\naudience = {audience}'),
+                                    'broken.toml: audience must be moderators')
+
+
+class SummaryValidationTests(unittest.TestCase):
+    ENTRIES = fragment_files('bed-rotation-hint', 'seed-export-columns', 'seed-export-date-fix')
+
+    def collect(self, content: str | None = None, files: dict[str, bytes] | None = None) -> notes.ReleaseNotes:
+        return notes.collect_release_notes(self.ENTRIES if files is None else files, summary_files(content))
+
+    def assert_problem(self, content: str | None, expected: str, files: dict[str, bytes] | None = None) -> None:
+        with self.assertRaises(notes.ReleaseNotesError) as raised:
+            self.collect(content, files)
+        self.assertTrue(any(expected in problem for problem in raised.exception.problems),
+                        raised.exception.problems)
+        self.assertTrue(all(SUMMARY_PATH in problem or 'summary ID' in problem
+                            for problem in raised.exception.problems), raised.exception.problems)
+
+    def test_fixture_summary_is_valid_and_keeps_the_area_order(self) -> None:
+        summary = self.collect().summaries[0].as_manifest()
+        self.assertEqual(summary['id'], 'release-1-2-0')
+        self.assertEqual(summary['covers'], ['bed-rotation-hint', 'seed-export-date-fix'])
+        self.assertEqual(summary['replaces'], [])
+        self.assertEqual([area['de']['label'] for area in summary['areas']], ['Beetplanung', 'Export'])
+        self.assertEqual(set(summary['areas'][0]), set(notes.LANGUAGES))
+
+    def test_every_language_and_field_is_required(self) -> None:
+        base = fixture(SUMMARY)
+        self.assert_problem(base.replace('nl = { label = "Export"', 'xx = { label = "Export"'),
+                            'areas[2].nl is missing')
+        self.assert_problem(base.replace('nl = { label = "Export"', 'xx = { label = "Export"'),
+                            'areas[2].xx is not a supported language')
+        self.assert_problem(base.replace('{ label = "Bed planning", ', '{ '), 'areas[1].en.label is required')
+        self.assert_problem(base.replace('label = "Bedplanning", ', 'label = "Bedplanning", note = "x", '),
+                            'areas[1].nl.note is not a known field')
+        self.assert_problem(base.replace('covers = [', 'published = true\ncovers = ['), '"published" is not a known field')
+        self.assert_problem(base.replace('id = "release-1-2-0"\n', ''), '"id" is required')
+        self.assert_problem(base.replace('covers = ["bed-rotation-hint", "seed-export-date-fix"]', 'covers = []'),
+                            'covers must name at least one ID')
+
+    def test_one_to_five_areas(self) -> None:
+        base = fixture(SUMMARY)
+        area = '\n[[areas]]' + base.split('[[areas]]')[1]
+        self.collect(base + area * 3)
+        self.assert_problem(base + area * 4, 'areas must list between 1 and 5 areas')
+        self.assert_problem(base.split('[[areas]]')[0], 'areas must list between 1 and 5 areas')
+
+    def test_unsafe_or_overlong_text_is_rejected(self) -> None:
+        base = fixture(SUMMARY)
+        for old, new, expected in [
+            ('"Bed planning warns you', '"<b>Bed</b> planning warns you', 'areas[1].en.text contains HTML markup'),
+            ('"Bed planning"', '"[Bed](https://example.org)"', 'areas[1].en.label contains Markdown link markup'),
+            ('"Export", text = "The', '"Ex\u202eport", text = "The', 'areas[2].en.label contains the control'),
+            ('"Bed planning"', '"' + 'x' * 41 + '"', 'areas[1].en.label is 41 characters; the limit is 40'),
+            ('"Bed planning warns you when a plant family returns too early."', '"' + 'x' * 161 + '"',
+             'the limit is 160'),
+            ('"Bed planning"', '"Bed\\nplanning"', 'must be a single line'),
+        ]:
+            with self.subTest(expected=expected):
+                self.assertIn(old, base)
+                self.assert_problem(base.replace(old, new), expected)
+
+    def test_covered_ids_must_be_shipped_entries(self) -> None:
+        base = fixture(SUMMARY)
+        self.assert_problem(base.replace('"seed-export-date-fix"]', '"no-such-entry"]'),
+                            'covers unknown entry ID "no-such-entry"')
+        replacing = dict(self.ENTRIES)
+        replacing['release-notes/seed-export-columns.toml'] = fixture('seed-export-columns').replace(
+            'highlight = ', REPLACES_DATE_FIX).encode()
+        self.assert_problem(base, 'covers "seed-export-date-fix", which "seed-export-columns" replaces', replacing)
+
+    def test_reused_or_duplicate_ids_are_rejected(self) -> None:
+        base = fixture(SUMMARY)
+        self.assert_problem(base.replace('"release-1-2-0"', '"bed-rotation-hint"'),
+                            'id "bed-rotation-hint" is already used by a release-note entry')
+        with self.assertRaisesRegex(notes.ReleaseNotesError, 'duplicate summary ID "release-1-2-0"'):
+            notes.collect_release_notes(self.ENTRIES, {**summary_files(),
+                                                       'release-summaries/copy.toml': base.encode()})
+        self.assert_problem(base.replace('covers = [', 'replaces = ["release-1-2-0"]\ncovers = ['),
+                            'replaces must list distinct IDs other than the summary itself')
+        chain = {
+            'release-summaries/a.toml': base.replace('"release-1-2-0"', '"summary-a"').replace(
+                'covers = [', 'replaces = ["summary-b"]\ncovers = [').encode(),
+            'release-summaries/b.toml': base.replace('"release-1-2-0"', '"summary-b"').replace(
+                'covers = [', 'replaces = ["summary-c"]\ncovers = [').encode(),
+        }
+        with self.assertRaisesRegex(notes.ReleaseNotesError, 'which itself replaces other summaries'):
+            notes.collect_release_notes(self.ENTRIES, chain)
+
+    def test_only_lowercase_toml_files_belong_in_the_summary_directory(self) -> None:
+        with self.assertRaisesRegex(notes.ReleaseNotesError, 'Notes.md: only lowercase "<summary-id>.toml" files'):
+            notes.collect_release_notes(self.ENTRIES, summary_files(path='release-summaries/Notes.md'))
+
+
 class AssemblyTests(unittest.TestCase):
     def setUp(self) -> None:
         self.directory = tempfile.TemporaryDirectory()
@@ -208,6 +323,38 @@ class AssemblyTests(unittest.TestCase):
         (self.repo.path / 'release-notes/bed-rotation-hint.toml').write_text('broken', encoding='utf-8')
         self.assertEqual(notes.build(self.repo.path, 'HEAD'), first)
         self.assertEqual(first, (FIXTURES / 'expected-manifest.json').read_bytes())
+
+    def test_summaries_are_optional_ordered_and_covered_by_the_content_hash(self) -> None:
+        self.repo.add_fragment('bed-rotation-hint')
+        self.repo.add_fragment('seed-export-date-fix')
+        self.repo.commit('feat: warn about early crop rotation')
+        without = self.repo.manifest()
+        self.assertNotIn('summaries', without)
+        self.repo.add_summary()
+        self.repo.commit('docs: summarize release 1.2.0')
+        first = notes.build(self.repo.path, 'HEAD')
+        self.assertEqual(first, (FIXTURES / 'expected-manifest-with-summary.json').read_bytes())
+        manifest = json.loads(first)
+        self.assertEqual(without['entries'], manifest['entries'])
+        self.assertNotEqual(without['content_sha256'], manifest['content_sha256'])
+        self.assertEqual([summary['id'] for summary in manifest['summaries']], ['release-1-2-0'])
+        corrected = fixture(SUMMARY).replace('"Export", text = "The', '"Exports", text = "The')
+        self.repo.add_summary(corrected)
+        self.repo.commit('docs: correct the summary label')
+        self.assertNotEqual(self.repo.manifest()['content_sha256'], manifest['content_sha256'])
+
+    def test_a_replacing_summary_supersedes_the_unpublished_one(self) -> None:
+        self.repo.add_fragment('bed-rotation-hint')
+        self.repo.add_fragment('seed-export-date-fix')
+        self.repo.add_summary()
+        self.repo.commit('feat: release 1.2.0 with its summary')
+        replacement = fixture(SUMMARY).replace('"release-1-2-0"', '"release-1-2-0-corrected"').replace(
+            'covers = [', 'replaces = ["release-1-2-0"]\ncovers = [')
+        self.repo.add_summary(replacement, 'release-summaries/release-1-2-0-corrected.toml')
+        self.repo.commit('docs: correct the release summary')
+        manifest = self.repo.manifest()
+        self.assertEqual([summary['id'] for summary in manifest['summaries']], ['release-1-2-0-corrected'])
+        self.assertEqual(manifest['summaries'][0]['replaces'], ['release-1-2-0'])
 
     def test_manifest_identifies_the_exact_commit_without_publication_state(self) -> None:
         self.repo.add_fragment('seed-export-date-fix')
@@ -385,6 +532,23 @@ class PullRequestPolicyTests(unittest.TestCase):
         self.assertIn('never reused', self.check('feat: x', added=('release-notes/a.toml',),
                                                  replaced=('old-id',), added_ids=('old-id',))[0])
 
+    def test_pr_check_rejects_a_summary_that_reuses_a_replaced_summary_id(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            repo = SyntheticRepo(directory)
+            repo.add_fragment('bed-rotation-hint')
+            repo.add_fragment('seed-export-date-fix')
+            repo.add_summary(fixture(SUMMARY).replace('"release-1-2-0"', '"release-1-2-0-corrected"').replace(
+                'covers = [', 'replaces = ["release-1-2-0"]\ncovers = ['), 'release-summaries/corrected.toml')
+            base = repo.commit('feat: rotation hint')
+            repo.add_summary()
+            repo.commit('docs: add a summary under the replaced ID')
+            args = ['--repo', directory, 'pr-check', '--base', base, '--head', 'HEAD', '--title', 'docs: x',
+                    '--body', '']
+            with patch('sys.stdout'), patch('sys.stderr') as stderr:
+                self.assertEqual(notes.main(args), 1)
+            self.assertIn('release-1-2-0 was already replaced',
+                          ''.join(call.args[0] for call in stderr.write.call_args_list))
+
     def test_pr_check_reads_the_git_diff_and_the_environment(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             repo = SyntheticRepo(directory)
@@ -398,6 +562,213 @@ class PullRequestPolicyTests(unittest.TestCase):
                 self.assertEqual(notes.main([*args[:-2], '--head', base, '--title', 'feat: x', '--body', '']), 1)
             changes = notes.fragment_changes(repo.path, base, 'HEAD')
             self.assertEqual(changes.added, ('release-notes/seed-export-date-fix.toml',))
+
+
+def entry_toml(entry_id: str, *, highlight: bool = False, audience: str | None = None,
+               replaces: tuple[str, ...] = ()) -> str:
+    header = f'id = "{entry_id}"\ncategory = "improved"\nhighlight = {str(highlight).lower()}\n'
+    if audience:
+        header += f'audience = "{audience}"\n'
+    if replaces:
+        header += f'replaces = [{", ".join(json.dumps(item) for item in replaces)}]\n'
+    texts = ''.join(f'\n[text.{language}]\nsummary = "Entry {entry_id} in {language}."\n'
+                    for language in notes.LANGUAGES)
+    return header + texts
+
+
+def summary_toml(summary_id: str, covers: tuple[str, ...]) -> str:
+    areas = ''.join(f'{language} = {{ label = "Area", text = "Summary text." }}\n' for language in notes.LANGUAGES)
+    return f'id = "{summary_id}"\ncovers = [{", ".join(json.dumps(item) for item in covers)}]\n\n[[areas]]\n{areas}'
+
+
+class UnshippedTests(unittest.TestCase):
+    """The base is what production runs: its release tag, or its highest hotfix tag, or an explicit revision."""
+
+    def setUp(self) -> None:
+        self._directory = tempfile.TemporaryDirectory()
+        self.addCleanup(self._directory.cleanup)
+        self.repo = SyntheticRepo(self._directory.name)
+        self.repo.write('release-notes/live-one.toml', entry_toml('live-one'))
+        self.repo.write('release-summaries/release-1-0-0.toml', summary_toml('release-1-0-0', ('live-one',)))
+        self.repo.commit('feat: live one')
+        self.repo.git('tag', 'v1.0.0')
+        self.repo.write('release-notes/hotfix-fix.toml', entry_toml('hotfix-fix'))
+        self.repo.commit('fix: hotfix')
+        self.repo.git('tag', 'v1.0.0-hotfix.1')
+        self.repo.git('tag', 'v1.0.0-hotfix.10')
+        self.repo.git('tag', 'v1.0.0-hotfix.2')
+        self.repo.write('release-notes/new-a.toml', entry_toml('new-a', highlight=True))
+        self.repo.write('release-notes/new-b.toml', entry_toml('new-b'))
+        self.repo.write('release-notes/new-c.toml', entry_toml('new-c', replaces=('new-d',)))
+        self.repo.write('release-notes/new-d.toml', entry_toml('new-d'))
+        self.repo.commit('feat: unshipped work')
+
+    def production(self, version: str) -> dict[str, object]:
+        return {'fetch': lambda url: json.dumps({'version': version}).encode(), 'url': notes.PRODUCTION_VERSION_URL}
+
+    def unshipped(self, base: str | None, version: str = '1.0.0') -> notes.Unshipped:
+        resolved = notes.resolve_base(self.repo.path, base, notes.PRODUCTION_VERSION_URL,
+                                      lambda url: json.dumps({'version': version}).encode())
+        return notes.find_unshipped(self.repo.path, 'HEAD', resolved)
+
+    @staticmethod
+    def ids(items: tuple) -> list[str]:
+        return [item.id for item in items]
+
+    def test_a_normal_base_is_the_release_tag_of_the_production_version(self) -> None:
+        self.repo.git('tag', '-d', 'v1.0.0-hotfix.1', 'v1.0.0-hotfix.2', 'v1.0.0-hotfix.10')
+        result = self.unshipped(None)
+        self.assertEqual(result.base.revision, 'v1.0.0')
+        self.assertEqual(self.ids(result.entries), ['hotfix-fix', 'new-a', 'new-b', 'new-c'])
+        self.assertEqual(self.ids(result.superseded), ['new-d'])
+        self.assertEqual(self.ids(result.summaries), [])
+
+    def test_a_hotfix_base_is_the_highest_hotfix_tag_and_counts_its_entries_as_shipped(self) -> None:
+        result = self.unshipped(None)
+        self.assertEqual(result.base.revision, 'v1.0.0-hotfix.10')
+        self.assertEqual(self.ids(result.entries), ['new-a', 'new-b', 'new-c'])
+
+    def test_an_explicit_base_replaces_the_production_lookup(self) -> None:
+        def unreachable(url: str) -> bytes:
+            raise OSError('no network')
+
+        base = notes.resolve_base(self.repo.path, 'v1.0.0', notes.PRODUCTION_VERSION_URL, unreachable)
+        self.assertEqual(base, notes.Base('v1.0.0', 'explicit base'))
+        self.assertEqual(self.ids(notes.find_unshipped(self.repo.path, 'HEAD', base).entries),
+                         ['hotfix-fix', 'new-a', 'new-b', 'new-c'])
+
+    def test_unshipped_summaries_are_listed_and_shipped_ones_are_not(self) -> None:
+        self.repo.write('release-summaries/release-1-1-0.toml', summary_toml('release-1-1-0', ('new-a',)))
+        self.repo.commit('docs: summary')
+        self.assertEqual(self.ids(self.unshipped(None).summaries), ['release-1-1-0'])
+
+    def test_an_unknown_base_is_reported_instead_of_guessed(self) -> None:
+        with self.assertRaisesRegex(notes.ReleaseNotesError, 'v9.9.9 is not in this checkout'):
+            self.unshipped(None, version='9.9.9')
+        with self.assertRaises(notes.ReleaseNotesError):
+            self.unshipped('no-such-tag')
+
+    def test_a_bad_production_answer_stops_with_instructions(self) -> None:
+        def broken(answer: bytes | Exception):
+            def fetch(url: str) -> bytes:
+                if isinstance(answer, Exception):
+                    raise answer
+                return answer
+            return fetch
+
+        for answer in (OSError('timeout'), http.client.IncompleteRead(b'{"ver'), b'<html>', b'{"version": "latest"}', b'[]', b'{}',
+                       b'{"version":"1.0.0"}' + b' ' * 5000):
+            with self.subTest(answer=answer):
+                with self.assertRaisesRegex(notes.ReleaseNotesError, '--base'):
+                    notes.production_version(notes.PRODUCTION_VERSION_URL, broken(answer))
+        self.assertEqual(notes.production_version('u', broken(b'{"version": "1.348.0"}')), '1.348.0')
+
+    def test_only_https_is_fetched(self) -> None:
+        with self.assertRaises(ValueError):
+            notes.fetch_url('http://example.invalid/api/version/')
+
+    def test_the_command_prints_text_and_json(self) -> None:
+        repo = str(self.repo.path)
+        with patch('sys.stdout') as stdout:
+            self.assertEqual(notes.main(['--repo', repo, 'unshipped', '--base', 'v1.0.0-hotfix.10']), 0)
+        printed = ''.join(call.args[0] for call in stdout.write.call_args_list)
+        self.assertIn('Unshipped entries: 3', printed)
+        self.assertIn('- new-a [improved; highlight; everyone; no link]', printed)
+        self.assertIn('new-d -> replaced', printed)
+        with patch('sys.stdout') as stdout:
+            self.assertEqual(notes.main(['--repo', repo, 'unshipped', '--base', 'v1.0.0', '--json']), 0)
+        data = json.loads(''.join(call.args[0] for call in stdout.write.call_args_list))
+        self.assertEqual([entry['id'] for entry in data['entries']], ['hotfix-fix', 'new-a', 'new-b', 'new-c'])
+        self.assertEqual(data['base']['revision'], 'v1.0.0')
+
+    def test_the_command_fails_when_the_base_cannot_be_determined(self) -> None:
+        with patch.object(notes, 'fetch_url', side_effect=OSError('offline')), \
+                patch('sys.stdout'), patch('sys.stderr') as stderr:
+            self.assertEqual(notes.main(['--repo', str(self.repo.path), 'unshipped']), 1)
+        self.assertIn('Pass the live release tag explicitly', ''.join(call.args[0] for call in stderr.write.call_args_list))
+
+
+class ReleaseGateTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self._directory = tempfile.TemporaryDirectory()
+        self.addCleanup(self._directory.cleanup)
+        self.repo = SyntheticRepo(self._directory.name)
+        self.repo.git('tag', 'v1.0.0')
+
+    def gate(self) -> notes.GateResult:
+        base = notes.Base('v1.0.0', 'explicit base')
+        return notes.gate_unshipped(notes.find_unshipped(self.repo.path, 'HEAD', base))
+
+    def add(self, count: int, **options: object) -> None:
+        for number in range(count):
+            self.repo.write(f'release-notes/entry-{number}.toml', entry_toml(f'entry-{number}', **options))
+        self.repo.commit('feat: entries')
+
+    def test_up_to_three_entries_need_no_summary_even_with_highlights(self) -> None:
+        self.add(3, highlight=True)
+        self.assertEqual(self.gate(), notes.GateResult((), ()))
+
+    def test_more_than_three_entries_without_a_summary_fail_naming_the_step_and_the_ids(self) -> None:
+        self.add(4)
+        (problem,) = self.gate().problems
+        self.assertIn('4 user-visible release-note entries', problem)
+        self.assertIn('Editorial release-note pass', problem)
+        for number in range(4):
+            self.assertIn(f'entry-{number}', problem)
+
+    def test_moderator_entries_and_hidden_entries_do_not_count(self) -> None:
+        self.add(3)
+        self.repo.write('release-notes/mod-only.toml', entry_toml('mod-only', audience='moderators'))
+        self.repo.write('release-notes/entry-9.toml', entry_toml('entry-9', replaces=('entry-0',)))
+        self.repo.commit('feat: moderator tool and a replacement')
+        self.assertEqual(self.gate().problems, ())
+
+    def test_a_covering_summary_passes_and_uncovered_plain_entries_are_only_a_notice(self) -> None:
+        self.add(5)
+        self.repo.write('release-notes/late-fix.toml', entry_toml('late-fix'))
+        self.repo.write('release-summaries/release-1-1-0.toml',
+                        summary_toml('release-1-1-0', tuple(f'entry-{number}' for number in range(5))))
+        self.repo.commit('docs: editorial pass')
+        result = self.gate()
+        self.assertEqual(result.problems, ())
+        self.assertIn('late-fix', result.notices[0])
+
+    def test_an_uncovered_highlight_fails_even_with_a_summary(self) -> None:
+        self.add(4)
+        self.repo.write('release-notes/entry-1.toml', entry_toml('entry-1', highlight=True))
+        self.repo.write('release-summaries/release-1-1-0.toml', summary_toml('release-1-1-0', ('entry-0',)))
+        self.repo.commit('docs: partial summary')
+        (problem,) = self.gate().problems
+        self.assertIn('not covered by the release summary: entry-1', problem)
+
+    def test_a_shipped_summary_does_not_satisfy_the_gate(self) -> None:
+        self.add(4)
+        self.repo.write('release-summaries/release-1-1-0.toml',
+                        summary_toml('release-1-1-0', tuple(f'entry-{number}' for number in range(4))))
+        self.repo.commit('docs: summary')
+        self.repo.git('tag', 'v1.1.0')
+        self.repo.write('release-notes/more-1.toml', entry_toml('more-1'))
+        self.repo.write('release-notes/more-2.toml', entry_toml('more-2'))
+        self.repo.write('release-notes/more-3.toml', entry_toml('more-3'))
+        self.repo.write('release-notes/more-4.toml', entry_toml('more-4'))
+        self.repo.commit('feat: next batch')
+        base = notes.Base('v1.1.0', 'explicit base')
+        result = notes.gate_unshipped(notes.find_unshipped(self.repo.path, 'HEAD', base))
+        self.assertEqual(len(result.problems), 1)
+
+    def test_the_command_exit_codes(self) -> None:
+        self.add(4)
+        repo = str(self.repo.path)
+        with patch('sys.stdout'), patch('sys.stderr') as stderr:
+            self.assertEqual(notes.main(['--repo', repo, 'release-gate', '--base', 'v1.0.0']), 1)
+        self.assertIn('no unshipped release summary', ''.join(call.args[0] for call in stderr.write.call_args_list))
+        with patch('sys.stdout'), patch('sys.stderr'):
+            self.assertEqual(notes.main(['--repo', repo, 'release-gate', '--base', 'HEAD']), 0)
+
+    def test_the_protected_hotfix_flow_is_not_gated(self) -> None:
+        root = Path(__file__).parent.parent
+        for path in ('scripts/ci/hotfix_release.py', '.github/workflows/hotfix-release.yml'):
+            self.assertNotIn('release-gate', (root / path).read_text(encoding='utf-8'))
 
 
 if __name__ == '__main__':

@@ -1,0 +1,32 @@
+id = "2748-privacy-external-applications"
+category = "improved"
+highlight = true
+link = "/app/account-settings"
+
+[text.de]
+summary = "Die Datenschutzerklärung nennt jetzt auch externe Anwendungen wie KI-Assistenten, die Mitglieder mit einem Projekt verbinden."
+details = "Verbindet jemand aus deinem Projekt eine externe Anwendung, erhält deren Anbieter die abgefragten Projektdaten einschließlich der Anzeigenamen der Mitglieder. Ohne eine solche Verbindung ändert sich nichts. Eine erneute Zustimmung ist nicht nötig."
+
+[text.en]
+summary = "The privacy policy now also covers external applications such as AI assistants that members connect to a project."
+details = "If someone in your project connects an external application, its provider receives the requested project data, including the display names of members. Without such a connection, nothing changes. You do not need to accept the policy again."
+
+[text.fr]
+summary = "La politique de confidentialité mentionne désormais aussi les applications externes, comme les assistants d'IA, que des membres connectent à un projet."
+details = "Si quelqu'un de votre projet connecte une application externe, son fournisseur reçoit les données du projet demandées, y compris les noms d'affichage des membres. Sans une telle connexion, rien ne change. Vous n'avez pas besoin d'accepter à nouveau la politique."
+
+[text.es]
+summary = "La política de privacidad ahora también menciona las aplicaciones externas, como los asistentes de IA, que los miembros conectan a un proyecto."
+details = "Si alguien de tu proyecto conecta una aplicación externa, su proveedor recibe los datos del proyecto solicitados, incluidos los nombres visibles de los miembros. Sin una conexión así, no cambia nada. No necesitas volver a aceptar la política."
+
+[text.it]
+summary = "L'informativa sulla privacy ora menziona anche le applicazioni esterne, come gli assistenti IA, che i membri collegano a un progetto."
+details = "Se qualcuno del tuo progetto collega un'applicazione esterna, il relativo fornitore riceve i dati del progetto richiesti, inclusi i nomi visualizzati dei membri. Senza un collegamento del genere non cambia nulla. Non devi accettare di nuovo l'informativa."
+
+[text.pt]
+summary = "A política de privacidade passa a mencionar também as aplicações externas, como assistentes de IA, que os membros ligam a um projeto."
+details = "Se alguém do projeto ligar uma aplicação externa, o respetivo fornecedor recebe os dados do projeto solicitados, incluindo os nomes de apresentação dos membros. Sem uma ligação deste tipo, nada muda. Não é necessário aceitar novamente a política."
+
+[text.nl]
+summary = "De privacyverklaring noemt nu ook externe toepassingen zoals AI-assistenten die leden met een project verbinden."
+details = "Verbindt iemand uit je project een externe toepassing, dan ontvangt de aanbieder daarvan de opgevraagde projectgegevens, inclusief de weergavenamen van de leden. Zonder zo'n verbinding verandert er niets. Je hoeft de verklaring niet opnieuw te accepteren."

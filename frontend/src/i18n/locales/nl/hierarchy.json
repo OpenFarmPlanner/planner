@@ -45,7 +45,10 @@
     "seeds": "zaden",
     "quantityOverride": "Handmatige hoeveelheid {{quantity}}",
     "previewChanged": "Het rotatievoorbeeld is gewijzigd. Controleer het opnieuw voordat je kopieert.",
-    "unavailableBed": "Het bed {{bed}} is in het doelseizoen niet beschikbaar."
+    "unavailableBed": "Het bed {{bed}} is in het doelseizoen niet beschikbaar.",
+    "nameRequired": "Voer een groepsnaam in.",
+    "parcelRequired": "Voeg minstens één perceel toe.",
+    "noAvailableParcels": "Geen vrije percelen beschikbaar voor deze rotatiegroep."
   },
   "title": "Teeltoppervlakken",
   "addField": "Perceel",
@@ -151,7 +154,8 @@
       "title": "Nog een locatie toevoegen",
       "description": "Locaties helpen je om oppervlakken op verschillende plaatsen afzonderlijk te beheren. Voor een project op slechts één plaats hoef je verder niets in te stellen.",
       "nameLabel": "Locatienaam",
-      "submit": "Locatie maken"
+      "submit": "Locatie maken",
+      "nameRequired": "Voer een locatienaam in."
     },
     "unsavedRow": {
       "title": "Rij niet opgeslagen",
@@ -219,7 +223,11 @@
       "submitCount_one": "{{count}} bed toevoegen",
       "submitCount_other": "{{count}} bedden toevoegen",
       "created_one": "{{count}} bed toegevoegd.",
-      "created_other": "{{count}} bedden toegevoegd."
+      "created_other": "{{count}} bedden toegevoegd.",
+      "lengthRequired": "Voer een lengte in.",
+      "widthRequired": "Voer een breedte in.",
+      "countRequired": "Voer het aantal bedden in.",
+      "firstNameRequired": "Voer een naam voor het eerste bed in."
     },
     "duplicateField": {
       "title": "Perceel dupliceren",
@@ -238,12 +246,12 @@
       "bedNamesConflict_other": "Na het vervangen zouden meerdere bedden een van deze namen delen: {{names}}",
       "invalidBedNames_one": "Na het vervangen zou deze bednaam leeg of te lang zijn: {{names}}",
       "invalidBedNames_other": "Na het vervangen zouden deze bednamen leeg of te lang zijn: {{names}}",
-      "bedNamesBlocked": "De vervanging leidt tot lege of dubbele bednamen.",
       "submit": "Dupliceren",
       "saveError": "Het perceel kon niet worden gedupliceerd. Er is niets opgeslagen.",
       "created": "Perceel ‘{{name}}’ toegevoegd",
       "createdWithBeds_one": "Perceel ‘{{name}}’ toegevoegd met {{count}} bed",
-      "createdWithBeds_other": "Perceel ‘{{name}}’ toegevoegd met {{count}} bedden"
+      "createdWithBeds_other": "Perceel ‘{{name}}’ toegevoegd met {{count}} bedden",
+      "nameRequired": "Voer een naam voor het nieuwe perceel in."
     },
     "duplicateBed": {
       "created": "Bed ‘{{name}}’ toegevoegd"

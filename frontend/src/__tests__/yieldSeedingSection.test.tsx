@@ -134,4 +134,85 @@ describe('YieldSection and SeedingSection', () => {
     expect(amountInput).toHaveAttribute('inputmode', 'numeric');
   });
 
+  it('displays inline errors on the pre-cultivation and direct-sowing seed-rate unit and value fields', () => {
+    render(
+      <SeedingSection
+        formData={{
+          cultivation_types: ['direct_sowing', 'pre_cultivation'],
+          seed_rate_direct_value: 0,
+          seed_rate_direct_unit: 'g_per_m2',
+          seed_rate_pre_cultivation_value: 2,
+          seed_rate_pre_cultivation_unit: null,
+        }}
+        errors={{
+          seed_rate_direct_value: t('form.seedRateValueRequired'),
+          seed_rate_pre_cultivation_unit: t('form.seedRateUnitRequired'),
+        }}
+        onChange={vi.fn()}
+        t={t}
+      />
+    );
+
+    const directValueContainer = document.querySelector('[data-demand-field="seed_rate_direct_value"]');
+    expect(directValueContainer).toHaveTextContent(t('form.seedRateValueRequired'));
+
+    const preUnitContainer = document.querySelector('[data-demand-field="seed_rate_pre_cultivation_unit"]');
+    expect(preUnitContainer).toHaveTextContent(t('form.seedRateUnitRequired'));
+    const preUnitError = document.getElementById('crop-seed_rate_pre_cultivation_unit-error');
+    expect(preUnitError).toHaveTextContent(t('form.seedRateUnitRequired'));
+  });
+
+  it('preserves over-precision drafts without silent rounding on blur and exposes inline errors on expected yield and thousand-kernel weight', () => {
+    const onYieldChange = vi.fn();
+    const { rerender: rerenderYield } = render(
+      <YieldSection
+        formData={{ harvest_method: 'per_sqm', expected_yield: 1.2345678 }}
+        errors={{ expected_yield: 'Gib höchstens 2 Nachkommastellen ein.' }}
+        onChange={onYieldChange}
+        t={t}
+      />
+    );
+
+    const yieldInput = screen.getByLabelText('Erwarteter Ertrag (kg/m²)');
+    expect(yieldInput).toHaveValue('1,2345678');
+    expect(yieldInput).toHaveAttribute('aria-invalid', 'true');
+    expect(yieldInput).toHaveAccessibleDescription('Gib höchstens 2 Nachkommastellen ein.');
+    fireEvent.blur(yieldInput);
+    expect(yieldInput).toHaveValue('1,2345678');
+
+    rerenderYield(
+      <YieldSection
+        formData={{ harvest_method: 'per_sqm', expected_yield: 123456789 }}
+        errors={{ expected_yield: 'Diese Zahl ist zu groß.' }}
+        onChange={onYieldChange}
+        t={t}
+      />
+    );
+    expect(yieldInput).toHaveValue('123456789');
+    expect(yieldInput).toHaveAttribute('aria-invalid', 'true');
+    expect(yieldInput).toHaveAccessibleDescription('Diese Zahl ist zu groß.');
+
+    const onWeightChange = vi.fn();
+    render(
+      <SeedingSection
+        formData={{ cultivation_types: ['pre_cultivation'], thousand_kernel_weight_g: 4.2345678 }}
+        errors={{ thousand_kernel_weight_g: 'Gib höchstens 2 Nachkommastellen ein.' }}
+        onChange={onWeightChange}
+        t={t}
+      />
+    );
+
+    const weightInput = screen.getByLabelText('1000-Korn-Gewicht (g)');
+    expect(weightInput).toHaveValue('4,2345678');
+    expect(weightInput).toHaveAttribute('aria-invalid', 'true');
+    expect(weightInput).toHaveAccessibleDescription('Gib höchstens 2 Nachkommastellen ein.');
+    fireEvent.blur(weightInput);
+    expect(weightInput).toHaveValue('4,2345678');
+
+    fireEvent.change(weightInput, { target: { value: '4.23' } });
+    expect(onWeightChange).toHaveBeenCalledWith('thousand_kernel_weight_g', 4.23);
+    fireEvent.change(weightInput, { target: { value: '' } });
+    expect(onWeightChange).toHaveBeenCalledWith('thousand_kernel_weight_g', undefined);
+  });
+
 });

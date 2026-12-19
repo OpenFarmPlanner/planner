@@ -63,6 +63,42 @@ export function getNotificationReviewNote(notification: AppNotification): string
   return typeof note === 'string' && note.trim() !== '' ? note : null;
 }
 
+/** Moderator messages to a contributor about their contribution (#2753). */
+const CONTRIBUTION_MESSAGE_TYPES: ReadonlySet<string> = new Set([
+  'public_crop_contribution_question',
+  'public_crop_contribution_message',
+]);
+
+/** Notifications about one crop-library contribution, which name its kind and number. */
+const CONTRIBUTION_NOTIFICATION_TYPES: ReadonlySet<string> = new Set([
+  'public_crop_change_proposal_reviewed',
+  'public_crop_change_proposal_closed',
+  ...CONTRIBUTION_MESSAGE_TYPES,
+  'public_crop_contribution_reply',
+]);
+
+/**
+ * A moderator's question or message to the contributor (#2753), or `null`.
+ * Shown verbatim: written by a person, never translated.
+ */
+export function getNotificationModeratorMessage(notification: AppNotification): string | null {
+  if (!CONTRIBUTION_MESSAGE_TYPES.has(notification.notification_type)) return null;
+  const text = notification.context?.text;
+  return typeof text === 'string' && text.trim() !== '' ? text : null;
+}
+
+/** The contribution id a notification is about, when its context names a valid one. */
+function contributionIdOf(notification: AppNotification): string | null {
+  const rawProposal: unknown = notification.context?.proposal;
+  if (typeof rawProposal === 'string' && /^\d+$/.test(rawProposal.trim())) {
+    return rawProposal.trim();
+  }
+  if (typeof rawProposal === 'number' && Number.isInteger(rawProposal) && rawProposal > 0) {
+    return String(rawProposal);
+  }
+  return null;
+}
+
 /**
  * Which contribution a review decision is about — its kind and number — so a
  * contributor with several proposals on one entry can tell them apart. An
@@ -74,7 +110,7 @@ export function getNotificationProposalLabel(
 ): string | null {
   const proposal = notification.context?.proposal;
   if (
-    notification.notification_type !== 'public_crop_change_proposal_reviewed'
+    !CONTRIBUTION_NOTIFICATION_TYPES.has(notification.notification_type)
     || typeof proposal !== 'string'
     || proposal === ''
   ) {
@@ -140,14 +176,22 @@ export const NOTIFICATION_HISTORY_ROUTE = '/app/notifications';
 
 /** In-app route for the referenced object, or `null` when there is nothing to open. */
 export function getNotificationLink(notification: AppNotification): string | null {
-  if (notification.notification_type === 'public_crop_change_proposal_reviewed') {
-    const rawProposal = notification.context?.proposal;
-    if (typeof rawProposal === 'string' && /^\d+$/.test(rawProposal.trim())) {
-      return `/app/crop-library?view=contributions&contributionId=${rawProposal.trim()}`;
+  if (
+    notification.notification_type === 'public_crop_change_proposal_reviewed'
+    || notification.notification_type === 'public_crop_change_proposal_closed'
+    || CONTRIBUTION_MESSAGE_TYPES.has(notification.notification_type)
+  ) {
+    const contributionId = contributionIdOf(notification);
+    if (contributionId) {
+      return `/app/crop-library?view=contributions&contributionId=${contributionId}`;
     }
-    if (typeof rawProposal === 'number' && Number.isInteger(rawProposal) && rawProposal > 0) {
-      return `/app/crop-library?view=contributions&contributionId=${rawProposal}`;
-    }
+  }
+  // A contributor's reply opens that contribution on the moderation page (#2753).
+  if (notification.notification_type === 'public_crop_contribution_reply') {
+    const contributionId = contributionIdOf(notification);
+    return contributionId
+      ? `/app/public-library-moderation?contributionId=${contributionId}`
+      : '/app/public-library-moderation';
   }
   // One summary per moderator, about the queue as a whole: it has no target row (#2419).
   if (notification.notification_type === 'crop_library_moderation_summary') {

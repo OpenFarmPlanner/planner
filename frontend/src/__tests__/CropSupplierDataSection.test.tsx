@@ -217,8 +217,8 @@ describe('CropSupplierDataSection', () => {
     const row = screen.getAllByRole('listitem').find(item => item.textContent?.includes('Second supplier'))!;
     expect(within(row).getByText('Second article')).toBeVisible();
     expect(within(row).getByText('250 Korn')).toBeVisible();
-    expect(within(row).getByText('Preis (Altdaten)')).toBeVisible();
-    expect(within(row).getByText('3,5')).toBeVisible();
+    expect(within(row).queryByText('Preis (Altdaten)')).not.toBeInTheDocument();
+    expect(within(row).queryByText('3,5')).not.toBeInTheDocument();
     expect(within(row).getByText('Keep offer notes')).toBeVisible();
   });
 
@@ -237,10 +237,10 @@ describe('CropSupplierDataSection', () => {
       const rows = within(screen.getByRole('list', { name: 'Verpackungsgrößen und Preise' })).getAllByRole('listitem');
       expect(rows).toHaveLength(3);
       expect(rows[0]).toHaveTextContent(/^100 Korn4,00\sEUR$/);
-      expect(rows[1]).toHaveTextContent(/^25 g0,00\sEUR$/);
-      expect(within(rows[1]).queryByText('–')).not.toBeInTheDocument();
-      expect(within(rows[2]).getByText('–')).toHaveAttribute('aria-hidden', 'true');
-      expect(within(rows[2]).getByText('Kein Preis angegeben')).toBeInTheDocument();
+      expect(rows[2]).toHaveTextContent(/^25 g0,00\sEUR$/);
+      expect(within(rows[2]).queryByText('–')).not.toBeInTheDocument();
+      expect(within(rows[1]).getByText('–')).toHaveAttribute('aria-hidden', 'true');
+      expect(within(rows[1]).getByText('Kein Preis angegeben')).toBeInTheDocument();
     });
 
     it('keeps ten or more packages visible without a collapse or scroll region', () => {
@@ -253,29 +253,204 @@ describe('CropSupplierDataSection', () => {
       expect(getComputedStyle(list).overflow).not.toMatch(/auto|scroll/);
     });
 
-    it('right-aligns prices without letting them break', () => {
-      render(<Harness crop={offer({ packaging_sizes: [{ size_value: 25, size_unit: 'g', price: 4.5 }] })} />);
+    it('right-aligns prices and keeps a size and its price on one line', () => {
+      render(<Harness crop={offer({ packaging_sizes: [{ size_value: 2500, size_unit: 'seeds', price: 4.5 }] })} />);
       const row = within(screen.getByRole('list', { name: 'Verpackungsgrößen und Preise' })).getByRole('listitem');
       expect(getComputedStyle(row).justifyContent).toBe('space-between');
-      // A size and price that no longer fit wrap instead of painting over each other.
-      expect(getComputedStyle(row).flexWrap).toBe('wrap');
+      expect(getComputedStyle(row).flexWrap).toBe('nowrap');
+      expect(getComputedStyle(within(row).getByText('2.500 Korn')).whiteSpace).toBe('nowrap');
       const price = within(row).getByText(/4,50/);
       expect(getComputedStyle(price).whiteSpace).toBe('nowrap');
       expect(getComputedStyle(price).textAlign).toBe('right');
     });
 
-    it('shows a legacy amount with its own label and explanation, without package rows or a currency', async () => {
+    it('lists seeds before grams, each ascending, without changing the stored order', () => {
+      const packaging_sizes = [
+        { size_value: 2500, size_unit: 'seeds' as const, price: 5 },
+        { size_value: 10, size_unit: 'g' as const, price: 3 },
+        { size_value: 10, size_unit: 'seeds' as const, price: 1 },
+        { size_value: 1000, size_unit: 'seeds' as const, price: 4 },
+        { size_value: 2, size_unit: 'g' as const, price: 2 },
+      ];
+      render(<Harness crop={offer({ packaging_sizes })} />);
+      const rows = within(screen.getByRole('list', { name: 'Verpackungsgrößen und Preise' })).getAllByRole('listitem');
+      expect(rows.map(row => row.textContent?.split(/\d,\d\d/)[0])).toEqual(
+        ['10 Korn', '1.000 Korn', '2.500 Korn', '2 g', '10 g'],
+      );
+      expect(packaging_sizes.map(pkg => pkg.size_value)).toEqual([2500, 10, 10, 1000, 2]);
+    });
+
+    it('shows the product name before the package list and no legacy amount', () => {
+      render(<Harness crop={offer({ supplier_product_name: 'Nantes', price: 3.5,
+        packaging_sizes: [{ size_value: 25, size_unit: 'g', price: 4 }] })} />);
+      const name = screen.getByText('Nantes');
+      const list = screen.getByRole('list', { name: 'Verpackungsgrößen und Preise' });
+      expect(name.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(screen.queryByText('Preis (Altdaten)')).not.toBeInTheDocument();
+      expect(screen.queryByText('3,5')).not.toBeInTheDocument();
+    });
+
+    it('keeps an offer with only a legacy amount listed by its supplier without package rows', () => {
       render(<Harness crop={offer({ package_currency: undefined, price: 3.5 })} />);
+      expect(screen.getByText('First supplier')).toBeVisible();
+      expect(screen.getByRole('button', { name: 'Weitere Aktionen — First supplier' })).toBeVisible();
       expect(screen.queryByRole('list', { name: 'Verpackungsgrößen und Preise' })).not.toBeInTheDocument();
-      expect(screen.getByText('Preis (Altdaten)')).toBeVisible();
-      expect(screen.getByText('3,5')).toBeVisible();
-      expect(screen.queryByText(/EUR/)).not.toBeInTheDocument();
-      expect(screen.getByLabelText(/lässt sich keiner Packungsgröße und keiner Währung sicher zuordnen/)).toHaveAttribute('tabindex', '0');
+      expect(screen.queryByText('3,5')).not.toBeInTheDocument();
     });
 
     it('renders no package list for an offer without usable packages', () => {
       render(<Harness crop={offer({ packaging_sizes: [{ size_value: 0, size_unit: 'g' }] })} />);
       expect(screen.queryByRole('list', { name: 'Verpackungsgrößen und Preise' })).not.toBeInTheDocument();
+    });
+  });
+
+  describe('offer editor inline validation (#2805)', () => {
+    const qaCrop: Crop = {
+      id: 8,
+      name: 'Rote Bete',
+      variety: 'Robuschka',
+      supplier_data: [{
+        id: 71,
+        supplier: suppliers[0],
+        package_currency: 'EUR',
+        packaging_sizes: [
+          { size_value: 10, size_unit: 'g', price: '3.5000' },
+          { size_value: 50, size_unit: 'g', price: null },
+        ],
+      }],
+    };
+
+    async function openQaEditor() {
+      server = structuredClone(qaCrop);
+      render(<Harness crop={server} />);
+      await openSupplierAction('Lieferantendaten bearbeiten: First supplier');
+      const dialog = screen.getByRole('dialog');
+      await waitFor(() => expect(within(dialog).getByRole('combobox', { name: 'Saatgutlieferant' })).toHaveTextContent('First supplier'));
+      return dialog;
+    }
+
+    it('blocks germination rate outside 0-100 at Keimrate and saves after correction', async () => {
+      const dialog = await openQaEditor();
+      const germinationInput = within(dialog).getByRole('textbox', { name: 'Keimrate (%)' });
+
+      fireEvent.change(germinationInput, { target: { value: '120' } });
+      expect(germinationInput).toHaveAttribute('aria-invalid', 'true');
+      expect(germinationInput).toHaveAccessibleDescription('Keimrate muss zwischen 0 und 100 liegen');
+
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+      expect(api.patch).not.toHaveBeenCalled();
+      expect(dialog).toBeInTheDocument();
+      expect(germinationInput).toHaveFocus();
+
+      fireEvent.change(germinationInput, { target: { value: '85' } });
+      expect(germinationInput).not.toHaveAttribute('aria-invalid', 'true');
+
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+      await waitFor(() => expect(dialog).not.toBeInTheDocument());
+      expect(api.patch).toHaveBeenCalledWith(8, [
+        expect.objectContaining({ id: 71, germination_rate: 85 }),
+      ]);
+    });
+
+    it('blocks cleared package amount on a priced package at Menge and saves after correction', async () => {
+      const dialog = await openQaEditor();
+      const amounts = within(dialog).getAllByRole('textbox', { name: 'Menge' });
+
+      fireEvent.change(amounts[0], { target: { value: '' } });
+      fireEvent.blur(amounts[0]);
+      expect(amounts[0]).toHaveValue('');
+
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+      expect(api.patch).not.toHaveBeenCalled();
+      expect(dialog).toBeInTheDocument();
+      expect(amounts[0]).toHaveAttribute('aria-invalid', 'true');
+      expect(amounts[0]).toHaveAccessibleDescription('Die Menge muss größer als 0 sein.');
+      expect(amounts[0]).toHaveFocus();
+
+      fireEvent.change(amounts[0], { target: { value: '2,25' } });
+      expect(amounts[0]).not.toHaveAttribute('aria-invalid', 'true');
+
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+      await waitFor(() => expect(dialog).not.toBeInTheDocument());
+      expect(api.patch).toHaveBeenCalledWith(8, [
+        expect.objectContaining({
+          id: 71,
+          packaging_sizes: [
+            expect.objectContaining({ size_value: 2.25, size_unit: 'g', price: '3.5000' }),
+            expect.objectContaining({ size_value: 50, size_unit: 'g', price: null }),
+          ],
+        }),
+      ]);
+    });
+
+    it('never saves a size-0 package when clearing Menge on an unpriced package', async () => {
+      const dialog = await openQaEditor();
+      const amounts = within(dialog).getAllByRole('textbox', { name: 'Menge' });
+
+      fireEvent.change(amounts[1], { target: { value: '' } });
+      fireEvent.blur(amounts[1]);
+      expect(amounts[1]).toHaveValue('');
+
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+      expect(api.patch).not.toHaveBeenCalled();
+      expect(dialog).toBeInTheDocument();
+      expect(amounts[1]).toHaveAttribute('aria-invalid', 'true');
+      expect(amounts[1]).toHaveAccessibleDescription('Die Menge muss größer als 0 sein.');
+      expect(amounts[1]).toHaveFocus();
+
+      // Removing the incomplete row saves cleanly without any size-0 package.
+      fireEvent.click(within(dialog).getAllByRole('button', { name: 'Packungsgröße entfernen' })[1]);
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+      await waitFor(() => expect(dialog).not.toBeInTheDocument());
+      expect(api.patch).toHaveBeenCalledWith(8, [
+        expect.objectContaining({
+          id: 71,
+          packaging_sizes: [expect.objectContaining({ size_value: 10, size_unit: 'g', price: '3.5000' })],
+        }),
+      ]);
+    });
+
+    it('blocks oversized, negative, and over-precision package prices and keeps 1,999 unrounded', async () => {
+      const dialog = await openQaEditor();
+      const prices = within(dialog).getAllByRole('textbox', { name: 'Packungspreis' });
+
+      fireEvent.change(prices[0], { target: { value: '123456789012' } });
+      expect(prices[0]).toHaveAttribute('aria-invalid', 'true');
+      expect(prices[0]).toHaveAccessibleDescription('Diese Zahl ist zu groß.');
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+      expect(api.patch).not.toHaveBeenCalled();
+      expect(dialog).toBeInTheDocument();
+      expect(prices[0]).toHaveFocus();
+
+      fireEvent.change(prices[0], { target: { value: '-1' } });
+      expect(prices[0]).toHaveAttribute('aria-invalid', 'true');
+      expect(prices[0]).toHaveAccessibleDescription('Gib einen Wert ab 0 ein.');
+
+      fireEvent.change(prices[0], { target: { value: '1,99995' } });
+      fireEvent.blur(prices[0]);
+      expect(prices[0]).toHaveValue('1,99995');
+      expect(prices[0]).toHaveAttribute('aria-invalid', 'true');
+      expect(prices[0]).toHaveAccessibleDescription('Gib höchstens 4 Nachkommastellen ein.');
+
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+      expect(api.patch).not.toHaveBeenCalled();
+
+      fireEvent.change(prices[0], { target: { value: '1,999' } });
+      fireEvent.blur(prices[0]);
+      expect(prices[0]).toHaveValue('1,999');
+      expect(prices[0]).not.toHaveAttribute('aria-invalid', 'true');
+
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+      await waitFor(() => expect(dialog).not.toBeInTheDocument());
+      expect(api.patch).toHaveBeenCalledWith(8, [
+        expect.objectContaining({
+          id: 71,
+          packaging_sizes: [
+            expect.objectContaining({ size_value: 10, size_unit: 'g', price: 1.999 }),
+            expect.objectContaining({ size_value: 50, size_unit: 'g', price: null }),
+          ],
+        }),
+      ]);
     });
   });
 });

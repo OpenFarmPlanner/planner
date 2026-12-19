@@ -13,6 +13,7 @@ from farm.models import (
     Bed,
     Crop,
     CropLoss,
+    EntityRevision,
     Field,
     GrowingAreaGeometryVersion,
     HarvestAllocation,
@@ -430,7 +431,9 @@ def _field_error_codes(response) -> dict[str, list[str]]:
 @pytest.mark.django_db
 def test_planting_plan_rejection_names_a_perennial_crop_without_lifespan():
     client, project, _crop, _season = _season_boundary_fixture('perennial-no-lifespan')
-    perennial = Crop.objects.create(name='Spargel', project=project, life_cycle='perennial')
+    perennial = Crop.objects.create(
+        name='Spargel', project=project, life_cycle='perennial', planning_type='perennial',
+    )
 
     response = client.post(
         '/openfarmplanner/api/planting-plans/',
@@ -438,14 +441,17 @@ def test_planting_plan_rejection_names_a_perennial_crop_without_lifespan():
     )
 
     assert _field_error_codes(response) == {'crop': ['productive_lifespan_missing']}
-    assert response.json()['crop'] == ['Set a productive lifespan on this perennial crop first.']
+    assert response.json()['crop'] == [
+        'Enter a crop removal date or set a productive lifespan on the crop.',
+    ]
 
 
 @pytest.mark.django_db
 def test_planting_plan_rejection_codes_a_crop_removal_before_planting():
     client, project, _crop, _season = _season_boundary_fixture('perennial-early-clearing')
     perennial = Crop.objects.create(
-        name='Rhabarber', project=project, life_cycle='perennial', standing_time_years=5,
+        name='Rhabarber', project=project, life_cycle='perennial', planning_type='perennial',
+        standing_time_years=5,
     )
 
     response = client.post(
@@ -510,6 +516,57 @@ def test_planting_plan_create_accepts_planting_date_inside_active_season():
     assert response.status_code == 201, response.content
     plan = PlantingPlan.objects.get(pk=response.json()['id'])
     assert plan.season_id == season.id
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize('method', ['put', 'patch'])
+def test_saved_plan_swaps_its_planned_date_for_an_actual_start_before_the_season(method):
+    """A recorded start replaces the planned date in one write and one history step (#2772)."""
+    client, _project, crop, _season = _season_boundary_fixture(f'season-record-{method}')
+    created = client.post('/openfarmplanner/api/planting-plans/', {
+        'crop': crop.id, 'planting_date': '2025-10-01', 'cultivation_type': 'direct_sowing',
+    }, format='json')
+    assert created.status_code == 201, created.content
+    plan = PlantingPlan.objects.get(pk=created.json()['id'])
+    url = f'/openfarmplanner/api/planting-plans/{plan.id}/'
+    steps = EntityRevision.objects.filter(entity_type='planting_plan', object_id=plan.id)
+    original = steps.latest('id')
+    payload = {'planting_date': None, 'actual_sowing_date': '2022-12-19'}
+    if method == 'put':
+        payload = {'crop': crop.id, 'cultivation_type': 'direct_sowing', **payload}
+
+    response = getattr(client, method)(url, data=payload, format='json')
+
+    assert response.status_code == 200, response.content
+    plan.refresh_from_db()
+    assert (plan.planting_date, plan.actual_sowing_date) == (None, date(2022, 12, 19))
+    assert steps.count() == 2
+
+    undone = client.post(
+        '/openfarmplanner/api/history/project/restore/', {'history_id': original.pk}, format='json',
+    )
+    assert undone.status_code == 200, undone.content
+    plan.refresh_from_db()
+    assert (plan.planting_date, plan.actual_sowing_date) == (date(2025, 10, 1), None)
+
+
+@pytest.mark.django_db
+def test_clearing_the_planned_date_is_not_checked_against_the_replaced_date():
+    """A plan whose planned date no longer fits its season can still drop that date (#2772)."""
+    client, project, crop, season = _season_boundary_fixture('season-clear-stale')
+    plan = PlantingPlan.objects.create(
+        crop=crop, project=project, season=season, planting_date=date(2026, 11, 1),
+        cultivation_type='direct_sowing',
+    )
+
+    response = client.patch(
+        f'/openfarmplanner/api/planting-plans/{plan.id}/',
+        data={'planting_date': None, 'actual_sowing_date': '2026-11-01'}, format='json',
+    )
+
+    assert response.status_code == 200, response.content
+    plan.refresh_from_db()
+    assert plan.planting_date is None
 
 
 @pytest.mark.django_db
@@ -1323,6 +1380,77 @@ def test_multi_part_layout_is_one_plan_with_exact_totals_and_one_creation_step()
     assert restored['layout'] == data['layout'] and restored['plants_count'] == 28
 
 
+def _grow_plan_by_a_row(client, plan: dict, row: dict) -> dict:
+    """Adds a row to a saved plan through the checked placement, as Graphic does (#2670)."""
+    url = f"/openfarmplanner/api/planting-plans/{plan['id']}/layout-placement/"
+    layout = plan['layout']
+    skipped = {'procedural', 'parts'}
+    parts = layout.get('parts') or [layout]
+    every = [*({k: v for k, v in part.items() if k not in skipped} for part in parts), row]
+    left = min(float(part['x_m']) for part in every)
+    top = min(float(part['y_m']) for part in every)
+    right = max(float(part['x_m']) + float(part['width_m']) for part in every)
+    bottom = max(float(part['y_m']) + float(part['length_m']) for part in every)
+    grown = {
+        'kind': 'rows', 'procedural': True, 'direction': 'along_length', 'x_m': left, 'y_m': top,
+        'width_m': round(right - left, 3), 'length_m': round(bottom - top, 3), 'parts': every,
+    }
+    stamp = plan['updated_at']
+    preview = client.post(url, {'layout': grown, 'expected_updated_at': stamp}, format='json')
+    assert preview.status_code == 200, preview.content
+    saved = client.post(url, {
+        'layout': grown, 'expected_updated_at': stamp,
+        'confirmed_allocation': preview.json()['after'],
+    }, format='json')
+    assert saved.status_code == 200, saved.content
+    return saved.json()
+
+
+@pytest.mark.django_db
+def test_a_drawn_plan_grows_row_by_row_and_every_step_undoes_and_redoes_in_order():
+    """Rows drawn one after another extend the saved plan; Undo removes the last row (#2670)."""
+    client, project, crop, bed = _inheritance_fixture('grow-by-rows')
+    today = timezone.localdate()
+    season = Season.objects.create(
+        project=project, start_date=today, end_date=today + timedelta(days=180))
+    client.defaults['HTTP_X_SEASON_ID'] = str(season.pk)
+    _measured_bed(bed, '3', '5')
+    root = '/openfarmplanner/api/planting-plans/'
+    revert = '/openfarmplanner/api/history/batch/{}/revert/'
+    first = {'kind': 'rows', 'angle_deg': 0, 'x_m': .2, 'y_m': 0, 'width_m': .25, 'length_m': 2}
+    created = client.post(root, {
+        'crop': crop.pk, 'bed': bed.pk, 'planting_date': today.isoformat(),
+        'cultivation_type': 'direct_sowing', 'in_row_spacing_m': .25, 'row_spacing_m': .25,
+        'layout': {'kind': 'rows', 'procedural': True, **first},
+    }, format='json')
+    assert created.status_code == 201, created.content
+    one = created.json()
+    tasks = Task.objects.filter(planting_plan_id=one['id']).count()
+    assert tasks > 0
+    two = _grow_plan_by_a_row(client, one, {
+        'kind': 'rows', 'angle_deg': 0, 'x_m': .8, 'y_m': 0, 'width_m': .25, 'length_m': 1})
+    three = _grow_plan_by_a_row(client, two, {
+        'kind': 'rows', 'angle_deg': 0, 'x_m': 1.4, 'y_m': 0, 'width_m': .25, 'length_m': 1})
+    assert [one['row_count'], two['row_count'], three['row_count']] == [1, 2, 3]
+    assert len(three['layout']['parts']) == 3
+    assert Task.objects.filter(planting_plan_id=one['id']).count() == tasks
+
+    undone = []
+    for step in (three, two, one):
+        response = client.post(revert.format(step['undo_batch_id']))
+        assert response.status_code == 200, response.content
+        undone.append(response.json()['batch_id'])
+    assert client.get(f"{root}{one['id']}/").status_code == 404
+    assert not Task.objects.filter(source_key__startswith=f"plan:{one['id']}:").exists()
+
+    for batch_id in reversed(undone):
+        response = client.post(revert.format(batch_id))
+        assert response.status_code == 200, response.content
+    restored = client.get(f"{root}{one['id']}/").json()
+    assert restored['layout'] == three['layout'] and restored['row_count'] == 3
+    assert Task.objects.filter(planting_plan_id=one['id']).count() == tasks
+
+
 @pytest.mark.django_db
 def test_multi_part_layout_rejects_overlapping_parts_outside_parts_and_a_resized_box():
     client, _, payload, layout = _multi_part_fixture('multi-part-invalid')
@@ -2079,8 +2207,9 @@ def test_configuring_perennial_schedule_keeps_a_recorded_conflicting_start(inher
     client, project, variety, bed = _inheritance_fixture(f'layout-crop-schedule-{inherited}')
     general = Crop.objects.get(project=project, crop_species=variety.crop_species, variety='')
     general.life_cycle = 'perennial'
+    general.planning_type = 'perennial'
     general.standing_time_years = 5
-    general.save(update_fields=['life_cycle', 'standing_time_years'])
+    general.save(update_fields=['life_cycle', 'planning_type', 'standing_time_years'])
     annual = Crop.objects.create(name='Earlier crop', project=project, growth_duration_days=9)
     _measured_bed(bed)
     _with_season(client, project)
@@ -2148,7 +2277,8 @@ def test_recorded_perennial_start_warns_about_a_placed_footprint(method, actual_
     client, project, annual, bed = _inheritance_fixture(f'layout-actual-{method}')
     Crop.objects.filter(pk=annual.pk).update(growth_duration_days=9, harvest_duration_days=0)
     perennial = Crop.objects.create(
-        name='Perennial', project=project, life_cycle='perennial', standing_time_years=5,
+        name='Perennial', project=project, life_cycle='perennial', planning_type='perennial',
+        standing_time_years=5,
         annual_harvest_window='06-01/07-31', cultivation_type=method, cultivation_types=[method],
     )
     _measured_bed(bed)

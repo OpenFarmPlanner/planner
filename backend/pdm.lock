@@ -4,8 +4,8 @@
 [metadata]
 groups = ["default", "dev", "quality", "test"]
 strategy = ["inherit_metadata"]
-lock_version = "4.5.1"
-content_hash = "sha256:aca4dd29c624c050557dd168062abfa353bd04836d087987984e0065bc8e0e68"
+lock_version = "4.6.0"
+content_hash = "sha256:2ef59b95cb3b13c3f15d2208a7254d769e89fbd849a795725da2629ba8589388"
 
 [[metadata.targets]]
 requires_python = ">=3.12"

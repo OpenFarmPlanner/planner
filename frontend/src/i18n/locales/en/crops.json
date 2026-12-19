@@ -217,6 +217,9 @@
     "offerCurrency": "Offer currency",
     "offerPackagePrice": "Package price",
     "offerCurrencyRequired": "Choose a currency for the package prices.",
+    "offerPackageSizeDuplicate": "This package size already exists.",
+    "offerPackagePriceInvalid": "Enter a non-negative price with at most 4 decimal places.",
+    "offerPricedPackageSizeInvalid": "Every priced package needs a unique quantity greater than 0 and a unit.",
     "seedExemptionStatusHelpButton": "Seed exemption help",
     "supplierDataMissingSupplier": "Please select a supplier or remove the supplier data.",
     "removeSupplierData": "Remove supplier data",
@@ -324,6 +327,8 @@
     "seedRateUnitRequired": "If a quantity is given, a unit must be selected as well.",
     "seedRateValueRequired": "The quantity must be greater than 0.",
     "seedRateValueWholeNumberRequired": "The quantity must be a whole number for this unit.",
+    "seedRateUnitUnsupported": "This unit is not supported.",
+    "seedRateValueBelowMinimum": "The quantity is below the minimum for this unit.",
     "thousandKernelWeightLabel": "Thousand-kernel weight (g)",
     "seedPackagesLabel": "Package sizes at the supplier",
     "thousandKernelWeightHelp": "Used to convert between seed count and weight.",
@@ -583,6 +588,7 @@
     "booleanNo": "No",
     "closeButton": "Close",
     "unknownUser": "Unknown user",
+    "actorViaConnection": "{{actor}} via {{connection}}",
     "meta": "Version from {{timestamp}} · By {{actor}}",
     "emptyState": {
       "title": "No version history available.",
@@ -688,7 +694,24 @@
       "growingAreasUndone": "Growing-area import undone",
       "plantingPlansSummary_one": "{{count}} planting plan imported",
       "plantingPlansSummary_other": "{{count}} planting plans imported",
-      "plantingPlansUndone": "Planting plan import undone"
+      "plantingPlansUndone": "Planting plan import undone",
+      "plantingPlanUpdated": "Planting plan changed",
+      "plantingPlanUpdateUndone": "Planting plan change undone",
+      "undoChange": "Undo only this change",
+      "selectiveChangeNotice": "Only this change will be undone. Other later changes will remain. The undo will be saved as a new history entry.",
+      "restorePlantingPlan": "The planting plan will return to its state before this change.",
+      "changeUndone": "Change undone",
+      "changeAlreadyUndone": "This change has already been undone. Use “Restore this version” to choose an earlier project state.",
+      "plantingPlansCreatedSummary_one": "{{count}} planting plan created",
+      "plantingPlansCreatedSummary_other": "{{count}} planting plans created",
+      "plantingPlansCreateUndone_one": "Creation of {{count}} planting plan undone",
+      "plantingPlansCreateUndone_other": "Creation of {{count}} planting plans undone",
+      "removeCreatedPlantingPlans_one": "{{count}} newly created planting plan will be removed.",
+      "removeCreatedPlantingPlans_other": "{{count}} newly created planting plans will be removed.",
+      "removeCreatedGrowingAreas_one": "{{count}} newly created growing area will be removed.",
+      "removeCreatedGrowingAreas_other": "{{count}} newly created growing areas will be removed.",
+      "restoreUpdatedGrowingAreas_one": "{{count}} existing growing area will return to its state before the import.",
+      "restoreUpdatedGrowingAreas_other": "{{count}} existing growing areas will return to their state before the import."
     }
   },
   "shortcuts": {
@@ -731,7 +754,6 @@
       "offerKey": "Supplier data key",
       "supplierHomepage": "Supplier website",
       "offerSupplierUrl": "Supplier link for this crop",
-      "legacyPrice": "Price without package size",
       "infoKey": "Property",
       "infoValue": "Value",
       "offerLinks": "Supplier data",
@@ -1169,8 +1191,11 @@
           "publicNameHelper": "Shown publicly as the author of your contributions to the crop library, including your earlier ones.",
           "save": "Save",
           "cancel": "Cancel",
-          "saveError": "The name could not be saved."
-        }
+          "saveError": "The name could not be saved.",
+          "publicNameRequired": "Enter a name."
+        },
+        "titleRequired": "Enter a title.",
+        "commentRequired": "Enter a comment."
       },
       "edit": {
         "open": "Edit",
@@ -1278,9 +1303,6 @@
       "gone": "This crop already matches the current library version.",
       "dialogTitle": "Update from the library",
       "dialogDescription": "The public crop \"{{name}}\" has changed. Review the changes and decide whether to apply them to your project crop.",
-      "changesAriaLabel": "Comparison between your project crop and the library",
-      "localValue": "Your project crop",
-      "publicValue": "New in the library",
       "apply": "Apply",
       "applying": "Applying…",
       "applied": "The changes to \"{{name}}\" have been applied.",
@@ -1299,25 +1321,13 @@
         "update_rejected": "You declined a newer version from the library. Edit the public crop directly first to align the versions.",
         "no_local_changes": "Your local copy matches the current public version. Edit it locally first to publish an update."
       },
-      "pinnedTitle": "Pinned locally – stays unchanged",
-      "pinnedOwnValue": "Your value: {{value}}",
-      "pinnedLibraryChange": "Library: {{from}} → {{to}}",
-      "pinnedRelease": "Unpin and take {{value}}",
       "summaryApply_one": "{{count}} value will be taken into your crop",
       "summaryApply_other": "{{count}} values will be taken into your crop",
-      "summaryPinned_one": "{{count}} pinned value is kept",
-      "summaryPinned_other": "{{count}} pinned values are kept",
-      "summaryBoth": "{{apply}}, {{pinned}}.",
       "summarySingle": "{{part}}.",
-      "localChangesTitle": "Changed locally",
-      "localChangesHint": "You changed these values in your crop. Take the value from the crop library or keep your value locally only – it is then pinned and not overwritten by updates.",
-      "localChangeLibraryValue": "Library: {{value}}",
-      "localChangeTake": "Take the library value",
-      "localChangeKeep": "Keep locally only",
-      "summaryKeptLocal_one": "{{count}} value stays local only",
-      "summaryKeptLocal_other": "{{count}} values stay local only",
-      "summaryTriple": "{{first}}, {{second}}, {{third}}.",
-      "staleError": "The crop in the crop library has changed again in the meantime. Nothing was applied; please review the changes again."
+      "staleError": "The crop in the crop library has changed again in the meantime. Nothing was applied; please review the changes again.",
+      "summaryApplyWithOwn": "{{apply}}, {{own}}",
+      "summaryReplacesOwn_one": "{{count}} of them replaces your own value",
+      "summaryReplacesOwn_other": "{{count}} of them replace your own values"
     },
     "publishing": "Publishing…",
     "libraryAction": {
@@ -1363,7 +1373,8 @@
       "title": "Remove from library?",
       "message": "\"{{name}}\" disappears from the crop library. Crops already imported into projects remain fully intact. You can publish the crop again later.",
       "moderationMessage": "Are you sure you want to remove \"{{name}}\" from the crop library? It will be removed for all users. Already imported project crops remain unchanged. Please select the moderation reason.",
-      "reasonLabel": "Reason"
+      "reasonLabel": "Reason",
+      "reasonRequired": "Select a reason."
     },
     "withdrawDialog": {
       "title": "Withdraw from library?",
@@ -1382,6 +1393,7 @@
       "unlawful_content": "Unlawful content",
       "species_rejected": "Crop species proposal rejected",
       "proposal_rejected": "New-publish proposal rejected",
+      "proposal_withdrawn": "New-publish proposal withdrawn",
       "other": "Other",
       "contribution_reverted": "Direct publication reverted"
     },
@@ -1397,6 +1409,9 @@
       "scientificNameLabel": "Latin name of the crop species",
       "synonymsLabel": "Aliases ({{language}})",
       "synonymsHelper": "Separate several aliases with commas. Only names for the very same crop. A different cultivation or harvest characteristic belongs in its own crop species.",
+      "synonymsNameRequiredHint": "Enter a name in this language first.",
+      "nameRequiredForSynonyms": "Enter a name in this language or clear the aliases.",
+      "duplicateNameError": "This name is already used by the crop species \"{{species}}\".",
       "eppoNone": "No EPPO code recorded",
       "save": "Save",
       "saveSuccess": "The crop species was saved.",
@@ -1486,9 +1501,12 @@
         "baseConflict": "The library entry changed during the review. Review the contribution again: changed groups can only be rejected.",
         "reviewStale": "The contribution or the library entry changed during your review. Review it again.",
         "unknownBase": "This proposal predates the conflict check. Compare it with the current entry: approving it applies the proposed values.",
+        "varietyParentChanged": "The parent crop of this variety or its general entry changed or is no longer available. Review the contribution again.",
         "dialogIntroRestore": "Review the request to restore version {{version}} of “{{name}}”.",
         "dialogIntroEdit": "Proposed changes to \"{{name}}\".",
         "dialogIntroNewPublish": "\"{{name}}\" is proposed as a new crop library entry. It stays invisible until approved.",
+        "originalName": "Original: {{name}}",
+        "originalNameWithLanguage": "Original: {{name}} · {{language}}",
         "proposedBy": "Submitted by {{name}} on {{date}}",
         "columns": {
           "entry": "Entry",
@@ -1548,6 +1566,7 @@
           "conflictIntro": "Some values changed since the proposal. Those groups are set to be rejected.",
           "invalid": "With the current entry, this proposal gives invalid values and can only be rejected.",
           "dependencyPending": "Review the publication of the general entry first.",
+          "parentChanged": "The parent crop or its general entry changed after submission. Approving links the current parent crop.",
           "notPending": "This contribution has already been decided.",
           "identityConflict": "“{{name}}” is already in the library. The new entry can only be rejected.",
           "loadError": "The review could not be loaded. You can reject the contribution or open the dialog again.",
@@ -1565,6 +1584,7 @@
           "pendingIdentity": "Another pending proposal (#{{id}}) for “{{name}}” by {{contributor}} is awaiting review.",
           "otherContributor": "Another pending proposal (#{{id}}) by {{contributor}} for the same entry (review separately).",
           "mergeSuccess": "Proposals merged.",
+          "mergeConflict": "The proposals could not be merged because a proposal changed in the meantime.",
           "mergeError": "Could not merge the proposals."
         },
         "filters": {
@@ -1615,10 +1635,13 @@
             "unknown_base": "Older than the conflict check. Review it individually.",
             "identity_conflict": "The entry is already in the library. Review it individually.",
             "dependency_pending": "Waits for the general entry to be published.",
+            "parent_changed": "Parent crop or entry changed. Review it individually.",
             "protected": "Changes a protected value. Decide on it individually.",
             "possible_duplicate": "Another open proposal concerns the same entry. Review both individually.",
             "stale": "Changed since the summary. Review it again.",
-            "failed": "Could not be approved. Review it individually."
+            "failed": "Could not be approved. Review it individually.",
+            "question_open": "Question open. Wait for the reply or review it individually.",
+            "reply_unread": "New reply from the contributor. Review it individually."
           }
         },
         "reviewReasons": "Queued because: {{reasons}}",
@@ -1645,7 +1668,8 @@
         "statusFilter": {
           "label": "Contribution status",
           "pending": "Pending",
-          "rejected": "Rejected"
+          "rejected": "Rejected",
+          "new_replies": "New replies"
         },
         "rejectedIntro": "Rejected contributions, most recently rejected first. Accidentally rejected contributions can be returned to the pending queue here.",
         "rejectedEmpty": "No rejected contributions.",
@@ -1655,7 +1679,13 @@
         "rejectedNote": "Note: {{note}}",
         "reopenSuccess": "The contribution was returned to the pending queue.",
         "reopenConflict": "This contribution cannot be reopened because its status or target entry has changed.",
-        "reopenError": "The contribution could not be reopened."
+        "reopenError": "The contribution could not be reopened.",
+        "messageState": {
+          "question_open": "Question open",
+          "reply_received": "Reply received"
+        },
+        "newRepliesIntro": "Contributions whose contributor replied to the moderators.",
+        "newRepliesEmpty": "No new replies."
       },
       "speciesList": {
         "title": "Crop species",
@@ -1784,8 +1814,7 @@
         "levelLabel": "Level",
         "reason": "Reason",
         "reasonHint": "Visible to the moderation team only. Keep it factual and about contributions, without private details.",
-        "reasonRequired": "Enter a reason first",
-        "chooseOtherLevel": "Choose a different level",
+        "chooseOtherLevel": "Choose a different level.",
         "cannotChange": "You cannot change this level.",
         "save": "Save level",
         "replaceReason": "Replace reason",
@@ -1848,7 +1877,8 @@
       "linkMiddle": " and the ",
       "termsLinkLabel": "terms of service",
       "linkSuffix": ".",
-      "confirmButton": "Publish"
+      "confirmButton": "Publish",
+      "acceptLicenseRequired": "Accept the contribution terms."
     },
     "publishWizard": {
       "title": "Publish crop",
@@ -1860,7 +1890,7 @@
         "linkedIntro": "Your variety will be published under the linked library entry.",
         "linkedSpecies": "Crop species: {{name}}",
         "linkedHint": "Linked to your crop’s library entry",
-        "linkExisting": "Publishing your variety will also link your crop “{{name}}” to this library entry.",
+        "linkExisting": "Your crop “{{name}}” will be linked to this library entry. Your own values are kept, and empty fields are filled in.",
         "create": "There is no general entry for this crop species yet. We’ll create one from the values of your crop “{{name}}” and link your crop to it.",
         "unavailable": "The linked library entry is unavailable. Check the link on your crop.",
         "linkedVarietiesConflict": "Review your crop and its linked varieties before changing crop species.",
@@ -2015,9 +2045,9 @@
       "reviewNoticeMixed": "New entries and missing values are published directly. Changes to existing or protected values are reviewed by the moderation team first.",
       "contribute": "Contribute",
       "requiredFieldHelper": "Required for the crop library",
-      "requiredFieldTooltip": {
-        "growth_duration_days": "Enter the growth duration first.",
-        "annual_harvest_window": "Enter the harvest window first."
+      "requiredFieldErrors": {
+        "growth_duration_days": "Enter the growth duration.",
+        "annual_harvest_window": "Enter the harvest window."
       }
     },
     "nameHints": {
@@ -2028,7 +2058,21 @@
         "similar_spelling": "Similar spelling: “{{name}}”"
       },
       "tradeName": "Recorded as a trade name ({{language}}).",
-      "typeName": "The variety name matches the name of the crop species (“{{name}}”). It can be a real variety; moderators will review the entry.",
+      "typeName": {
+        "translation": "“{{name}}” is the {{language}} name of {{species}}.",
+        "synonym": "“{{name}}” is another name for {{species}}.",
+        "name": "“{{name}}” is the name of the crop species.",
+        "question": "Is this really the variety name? Moderators will review the entry.",
+        "languages": {
+          "de": "German",
+          "en": "English",
+          "fr": "French",
+          "es": "Spanish",
+          "it": "Italian",
+          "pt": "Portuguese",
+          "nl": "Dutch"
+        }
+      },
       "reasonLabel": "Why is it a distinct variety? (optional)",
       "reasonHelper": "Shown to moderators.",
       "moderation": {
@@ -2141,7 +2185,6 @@
       "noChanges": "No differences from the public entry.",
       "loading": "Loading differences …",
       "loadError": "The differences could not be loaded. Please try again.",
-      "acceptLicenseFirst": "Please accept the contribution terms first.",
       "summaryPull_one": "{{count}} value will be applied to your crop",
       "summaryPull_other": "{{count}} values will be applied to your crop",
       "summaryPush_one": "{{count}} value will be updated in the crop library",
@@ -2228,7 +2271,7 @@
         "library_pin_field_not_allowed": "This value cannot be pinned locally on this crop.",
         "library_pin_field_empty": "A field without a value cannot be pinned locally.",
         "library_unpin_field_not_pinned": "This value is not pinned locally. Please reload the update.",
-        "library_pin_field_not_local_change": "Only values you changed locally since the last sync can be kept locally here."
+        "library_pin_field_not_in_update": "This value is not part of the pending update and cannot be kept locally here."
       }
     },
     "linkExisting": {
@@ -2248,7 +2291,6 @@
       "keepLocalDescription": "Keep now, compare again later"
     },
     "importDecision": {
-      "selectTarget": "Select an existing crop and wait for the comparison to load.",
       "shareUnavailable": "Your account cannot share values directly in this step. You can take library values or keep your own values local only.",
       "title": "Import values from the crop library",
       "existing": "This crop already exists in the project. Choose which values to import.",
@@ -2262,7 +2304,8 @@
       "linkHelp": "Links the crop to the library; later changes are offered for review. Only values you explicitly share become public.",
       "failed": "The values could not be imported. Check the target and comparison again. For a new crop, close this dialog and reload the library.",
       "success": "Library values imported.",
-      "projectChanged": "The active project has changed. Close this dialog and restart the import in the intended project."
+      "projectChanged": "The active project has changed. Close this dialog and restart the import in the intended project.",
+      "targetRequired": "Select a crop."
     },
     "batchImport": {
       "selectCultures": "Select crops",
@@ -2299,6 +2342,21 @@
       "reviewNamed": "Review {{name}}",
       "update": "Update",
       "updateNamed": "Update {{name}}",
+      "copy": "Import once",
+      "actionNamed": "Action for {{name}}",
+      "selectValues": "Choose values",
+      "selectValuesNamed": "Choose values for {{name}}",
+      "applySelection": "Apply selection",
+      "linkHelpNew": "Links the new crop to the library. Later library changes are offered for review.",
+      "valueResult": {
+        "none": "No differing values",
+        "filled_one": "{{count}} empty field is filled",
+        "filled_other": "{{count}} empty fields are filled",
+        "kept_one": "{{count}} own value stays",
+        "kept_other": "{{count}} own values stay",
+        "replaced_one": "{{count}} own value is replaced",
+        "replaced_other": "{{count}} own values are replaced"
+      },
       "skip": "Skip",
       "linkHelp": "Choose library values or keep project values local. Later library changes are offered for review.",
       "resumePending": "Check import result",
@@ -2314,7 +2372,8 @@
         "limit": "At most {{max}} entries (and at most {{maxVarieties}} varieties per crop) can be imported at once. Select fewer crops or turn off \"Include varieties\" for this import.",
         "request": "The result could not be confirmed. Try again to check the same import.",
         "receipt": "The result is unavailable. Check your project crops before starting another import."
-      }
+      },
+      "chooseValueRequired": "Choose an option."
     },
     "varietyImport": {
       "availableCount_one": "{{count}} variety available",
@@ -2464,6 +2523,7 @@
         "partially_approved": "Partially approved",
         "rejected": "Rejected",
         "withdrawn": "Withdrawn",
+        "closed": "Closed",
         "merged": "Merged",
         "live": "Published directly",
         "reverted": "Reverted"
@@ -2505,6 +2565,7 @@
       "reviewedAt": "Decided on {{date}}",
       "reviewedAtBy": "Decided on {{date}} by {{name}}",
       "withdrawnAt": "Withdrawn on {{date}}",
+      "closedEntryWithdrawnMessage": "This proposal was closed because the entry was withdrawn from the crop library.",
       "mergedShort": "Merged into proposal #{{id}}",
       "mergedIntoMessage": "This contribution was merged into proposal #{{id}} ({{entry}}).",
       "openMergedTarget": "Open target proposal",
@@ -2616,7 +2677,6 @@
         "urlPlaceholder": "https://…",
         "anonymousLine": "Your source appears without a name.",
         "publicNamePlaceholder": "e.g. first name or farm name",
-        "publicNameRequired": "Enter a name first.",
         "addSpecific": "Add a source for specific values",
         "specificTitle": "Source for specific values",
         "removeSpecific": "Remove source for specific values",
@@ -2631,6 +2691,34 @@
     "contributionErrors": {
       "disabled": "Your contributions to the crop library are currently blocked. You can still edit your crops in the project.",
       "invalidValues": "Some values are invalid. Correct them in the crop and try again."
+    },
+    "contributionMessages": {
+      "heading": "Messages",
+      "ownMessage": "Your message",
+      "moderators": "Moderators",
+      "entryMeta": "{{name}} · {{date}}",
+      "loadError": "The messages could not be loaded.",
+      "reply": "Reply",
+      "replyLabel": "Reply to the moderators",
+      "replyHelper": "Only you and the moderators can see these messages.",
+      "sendReply": "Send reply",
+      "limitReached": "The moderators answer next. You can write again after that.",
+      "ask": "Ask a question",
+      "askLabel": "Question to the contributor",
+      "sendQuestion": "Send question",
+      "answerLabel": "Reply to the contributor",
+      "moderatorHelper": "Only the contributor and the moderators can see these messages.",
+      "markDone": "Mark as done",
+      "sent": "Message sent.",
+      "markedDone": "Marked as done.",
+      "sendError": "The message could not be sent.",
+      "markDoneError": "Could not be marked as done.",
+      "changed": "The contribution changed in the meantime. Check the messages again.",
+      "errors": {
+        "required": "Write a message.",
+        "tooLong": "At most {{max}} characters.",
+        "invalid": "The message must be plain text."
+      }
     }
   },
   "commands": {
@@ -2780,9 +2868,7 @@
   },
   "disabledReasons": {
     "requiredSpeciesNames": "Enter a name in every required language first.",
-    "requiredComment": "Enter a comment first.",
     "selectEntry": "Select an entry first.",
-    "selectRemovalReason": "Select a reason first.",
     "alreadyRejected": "This update has already been declined."
   },
   "companions": {
@@ -2989,6 +3075,21 @@
     "invalidDelay": "Enter a whole number of 0 or more.",
     "importFormat": "Enter the annual harvest window in “{{window}}” as month-day/month-day, for example 09-01/10-15. In “{{delay}}”, enter the number of whole years after planting, for example 2."
   },
+  "timingTabs": {
+    "singleCycleHint": "One growing cycle, then the bed is free again.",
+    "perennialHint": "Stays on the bed for several years.",
+    "defaultBadge": "Default",
+    "recommendedBadge": "Recommended",
+    "defaultForNewPlans": "Default for new planting plans",
+    "defaultInherited": "Default (from the crop)",
+    "useAsDefault": "Use as default",
+    "useInheritedDefault": "Use crop default",
+    "recommendedForNewPlans": "Recommended for new planting plans",
+    "recommendedInherited": "Recommended (from the crop)",
+    "useAsRecommendation": "Use as recommendation",
+    "useInheritedRecommendation": "Use crop recommendation",
+    "removeRecommendation": "Remove recommendation"
+  },
   "siteHealth": {
     "inheritedLight": "Inherited from the crop ({{value}})",
     "title": "Site and plant health",
@@ -2997,6 +3098,8 @@
       "light_requirement": "Suitable light conditions",
       "water_requirement": "Water requirement",
       "life_cycle": "Life cycle",
+      "planning_type": "Planning type",
+      "recommended_planning_type": "Recommended planning type",
       "winter_hardiness": "Winter hardiness",
       "pests_diseases": "Pests and diseases",
       "standing_time_years": "Productive lifespan (years)"
@@ -3017,17 +3120,18 @@
         "biennial": "Biennial",
         "perennial": "Perennial"
       },
+      "planning_type": {
+        "single_cycle": "Single-cycle crop",
+        "perennial": "Perennial planting"
+      },
       "winter_hardiness": {
         "hardy": "Hardy",
         "with_protection": "Hardy with winter protection",
         "not_hardy": "Not hardy"
       }
     },
-    "legacyLifeCycleOption": "{{value}} (existing value)",
-    "legacyLifeCycleHint": "This saved value is kept unless you choose a different life cycle.",
     "standingTimeHelp": "Determines the suggested clearing date.",
-    "standingTimeRequired": "Enter a whole number of at least 1.",
-    "individualPlantLifecycleConflict": "Crops used by individual plant plans must stay perennial."
+    "standingTimeRequired": "Enter a whole number of at least 1."
   },
   "taskTemplates": {
     "title": "Task templates",
@@ -3060,8 +3164,6 @@
   "supplierData": {
     "germination": "Germination {{rate}}%",
     "source": "Source",
-    "legacyPrice": "Price (legacy)",
-    "legacyPriceInfo": "This amount comes from older data and cannot be reliably assigned to a package size or currency.",
     "packagesAndPrices": "Package sizes and prices",
     "priceMissing": "No price specified",
     "price": "Price",

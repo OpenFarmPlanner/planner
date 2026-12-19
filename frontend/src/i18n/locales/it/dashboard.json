@@ -93,7 +93,8 @@
     "none": "Nessun collegamento",
     "saveError": "Impossibile salvare l'attività. Verifica i dati inseriti e riprova.",
     "deleteConfirm": "Eliminare definitivamente «{{title}}»?",
-    "deleteError": "Impossibile eliminare l'attività. Riprova."
+    "deleteError": "Impossibile eliminare l'attività. Riprova.",
+    "titleRequired": "Inserisci un titolo."
   },
   "events": {
     "generic_sowing": "Semina",

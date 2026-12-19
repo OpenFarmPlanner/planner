@@ -17,7 +17,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from farm.models import McpOAuthGrant
+from farm.models import McpOAuthGrant, ProjectApiToken
 from farm.project_context import get_user_memberships
 
 from .oauth import (
@@ -181,10 +181,14 @@ class McpOAuthAuthorizeContextView(APIView):
             for membership in memberships
         ]
         redirect_host = urlsplit(validated.redirect_uri).netloc
+        client = validated.client
+        # The name in a metadata document is self-asserted; its host is verified.
+        client_id_host = urlsplit(client.client_id).netloc if client.uses_metadata_document else ''
         return _no_store_response({
-            'client_id': validated.client.client_id,
-            'client_name': validated.client.client_name,
-            'client_uri': validated.client.client_uri,
+            'client_id': client.client_id,
+            'client_name': client.client_name,
+            'client_id_host': client_id_host,
+            'client_uri': client.client_uri,
             'redirect_uri': validated.redirect_uri,
             'redirect_host': redirect_host,
             'requested_scope': validated.requested_scope,
@@ -230,9 +234,8 @@ class McpOAuthAuthorizeDecisionView(APIView):
             return _oauth_error_response(
                 OAuthError('invalid_request', 'A valid project_id is required.'),
             )
-        granted_scope = str(
-            data.get('granted_scope') or validated.requested_scope
-        ).strip()
+        # Least privilege: without an explicit choice the grant is read-only (#2748).
+        granted_scope = str(data.get('granted_scope') or ProjectApiToken.SCOPE_READ).strip()
         try:
             raw_code = issue_authorization_code(
                 validated=validated,

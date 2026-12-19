@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   Box,
   Button,
@@ -12,6 +12,7 @@ import {
 
 import { useTranslation } from '../i18n';
 import { DisabledActionTooltip } from '../components/DisabledActionTooltip';
+import { focusFirstInvalidField } from '../utils/formValidation';
 
 interface CreateProjectDialogProps {
   open: boolean;
@@ -35,8 +36,20 @@ export function CreateProjectDialog({
   onSubmit,
 }: CreateProjectDialogProps) {
   const { t } = useTranslation('navigation');
+  const fieldRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const hasAppliedOpeningFocusRef = useRef(false);
+  const [prevOpen, setPrevOpen] = useState(open);
+  const [nameRequiredError, setNameRequiredError] = useState(false);
+  const [invalidFocusSeq, setInvalidFocusSeq] = useState(0);
+
+  if (open !== prevOpen) {
+    setPrevOpen(open);
+    if (!open) {
+      setNameRequiredError(false);
+      setInvalidFocusSeq(0);
+    }
+  }
 
   const focusProjectNameInput = useCallback((input: HTMLInputElement): void => {
     input.focus({ preventScroll: true });
@@ -68,16 +81,49 @@ export function CreateProjectDialog({
     focusProjectNameInput(inputRef.current);
   }, [focusProjectNameInput, open]);
 
+  useEffect(() => {
+    if (invalidFocusSeq === 0) {
+      return;
+    }
+    focusFirstInvalidField([{ focusTarget: inputRef.current, scrollTarget: fieldRef.current }]);
+  }, [invalidFocusSeq]);
+
+  const showNameError = nameRequiredError && !name.trim();
+  const busyTooltip = isCreating ? t('common:disabledReasons.busy') : '';
+
+  const handleFormSubmit = (event: FormEvent<HTMLFormElement>): void => {
+    event.preventDefault();
+    if (isCreating) {
+      return;
+    }
+    if (!name.trim()) {
+      setNameRequiredError(true);
+      setInvalidFocusSeq((seq) => seq + 1);
+      return;
+    }
+    onSubmit(event);
+  };
+
   return (
-    <Dialog open={open} onClose={onClose} fullWidth maxWidth="xs">
-      <Box component="form" onSubmit={onSubmit}>
+    <Dialog open={open} onClose={isCreating ? undefined : onClose} fullWidth maxWidth="xs">
+      <Box component="form" noValidate onSubmit={handleFormSubmit}>
         <DialogTitle>{t('projectSwitcher.createDialogTitle')}</DialogTitle>
         <DialogContent sx={{ pt: 1, pb: 1 }}>
           <Stack spacing={1.5} sx={{ mt: 0.5 }}>
             <TextField
+              ref={fieldRef}
               label={t('projectSwitcher.createNameLabel')}
               value={name}
-              onChange={(event) => onNameChange(event.target.value)}
+              onChange={(event) => {
+                const nextValue = event.target.value;
+                onNameChange(nextValue);
+                if (nameRequiredError && nextValue.trim() !== '') {
+                  setNameRequiredError(false);
+                }
+              }}
+              error={showNameError}
+              helperText={showNameError ? t('projectSwitcher.createNameRequired') : undefined}
+              disabled={isCreating}
               autoFocus
               inputRef={setProjectNameInputRef}
               fullWidth
@@ -85,9 +131,13 @@ export function CreateProjectDialog({
           </Stack>
         </DialogContent>
         <DialogActions>
-          <Button type="button" onClick={onClose}>{t('projectSwitcher.createCancel')}</Button>
-          <DisabledActionTooltip title={isCreating ? t('common:disabledReasons.busy') : !name.trim() ? t('common:disabledReasons.requiredFields') : ''}>
-            <Button type="submit" variant="contained" disabled={!name.trim() || isCreating}>
+          <DisabledActionTooltip title={busyTooltip}>
+            <Button type="button" onClick={onClose} disabled={isCreating}>
+              {t('projectSwitcher.createCancel')}
+            </Button>
+          </DisabledActionTooltip>
+          <DisabledActionTooltip title={busyTooltip}>
+            <Button type="submit" variant="contained" disabled={isCreating}>
               {t('projectSwitcher.createSubmit')}
             </Button>
           </DisabledActionTooltip>

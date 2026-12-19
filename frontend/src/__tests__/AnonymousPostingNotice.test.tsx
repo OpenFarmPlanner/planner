@@ -73,7 +73,8 @@ describe('AnonymousPostingNotice', () => {
 
     const field = screen.getByRole('textbox', { name: 'Öffentlicher Name' });
     expect(field).toHaveAttribute('aria-invalid', 'true');
-    expect(field).toHaveAccessibleDescription('Dieser Name ist reserviert. Bitte wähle einen anderen.');
+    expect(field).toHaveAccessibleDescription(/Dieser Name ist reserviert\. Bitte wähle einen anderen\./);
+    expect(screen.getByText(/Wird öffentlich als Autor deiner Beiträge/)).toBeVisible();
     expect(onSaved).not.toHaveBeenCalled();
   });
 

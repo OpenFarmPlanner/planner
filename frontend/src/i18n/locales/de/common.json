@@ -154,6 +154,8 @@
   },
   "errors": {
     "generic": "Ein unerwarteter Fehler ist aufgetreten. Bitte versuche es erneut.",
+    "unresolvedSave": "Speichern fehlgeschlagen. Das hätte nicht passieren dürfen – wir wurden automatisch benachrichtigt.",
+    "unresolvedAction": "Aktion fehlgeschlagen. Das hätte nicht passieren dürfen – wir wurden automatisch benachrichtigt.",
     "sessionExpired": "Deine Sitzung ist abgelaufen. Melde dich bitte erneut an.",
     "maintenanceSave": "OpenFarmPlanner wird gerade aktualisiert. Du kannst gleich wieder speichern.",
     "maintenanceLoad": "OpenFarmPlanner wird gerade aktualisiert. Versuche es gleich noch einmal.",
@@ -257,6 +259,7 @@
     "harvest_end_date": "Ernteende",
     "quantity": "Pflanzen",
     "cultivation_type": "Anbauart",
+    "planning_type": "Planungsart",
     "crop": "Kultur",
     "bed": "Beet",
     "field": "Parzelle",
@@ -277,7 +280,6 @@
   "disabledReasons": {
     "busy": "Aktion wird gerade verarbeitet.",
     "noChanges": "Es gibt keine ungespeicherten Änderungen.",
-    "invalidDateRange": "Bitte einen gültigen Zeitraum eingeben.",
     "requiredFields": "Bitte alle Pflichtfelder ausfüllen.",
     "selectFile": "Bitte zuerst eine Datei auswählen.",
     "cameraNotReady": "Die Kamera ist noch nicht bereit.",

@@ -9,7 +9,7 @@ separate because each check answers a different security question.
 | Dependency Review | Pull requests to `main` | Prevent a pull request from introducing a dependency with a known high or critical vulnerability. |
 | CodeQL | Pull requests, pushes to `main`, weekly, manual | Scan Python and JavaScript/TypeScript source for security-relevant data-flow and coding defects. |
 | Django deployment checks | The backend CI job | Fail CI when Django reports a deployment security warning for the production-like CI configuration. |
-| Dependabot | Weekly | Propose updates for Python, npm, and GitHub Actions dependencies. |
+| Dependabot | Weekly | Propose updates for Python, npm, and GitHub Actions dependencies. Alerts can exist without a pull request; the work-queue coordinator then opens a narrow update PR (see [Dependabot alerts without a pull request](work-execution-queue.md#dependabot-alerts-without-a-pull-request)). |
 | ZAP passive baseline | Pull requests to `main`, manual | Observe anonymous responses from a disposable local build. Rollout findings are advisory; missing coverage or scanner failure fails the job. |
 
 The scheduled dependency and CodeQL scans are intentional: a vulnerability can
@@ -139,7 +139,9 @@ and baseline changes in an independently reviewed PR. Do not switch to `stable`,
 Workflow files cannot enable repository-level GitHub security features. A
 repository administrator should verify that these settings remain enabled:
 
-- Dependabot alerts and Dependabot security updates;
+- Dependabot alerts and Dependabot security updates (the coordinator reads
+  open alerts through the REST API and falls back to the scheduled `Dependency
+  Scan` run if the token cannot read them);
 - secret scanning and push protection;
 - code scanning alerts; and
 - branch protection or rulesets requiring the security checks used by the
@@ -761,6 +763,47 @@ node --test tests/test_codex_security_request.cjs tests/test_security_review_com
 ```
 
 ## Security decisions
+
+### 2026-12-18 — Client ID metadata documents for MCP OAuth (#2748)
+
+For the Claude connector directory, the MCP authorization server accepts an
+https URL as `client_id` and fetches the client's metadata document from it
+instead of requiring dynamic registration, which would put every Claude user
+behind one per-IP registration limit. The fetch is an outbound request to a URL
+an anonymous caller chooses, so it is guarded as described in
+[mcp.md](mcp.md#client-identification-metadata-documents-and-registration-2748):
+default https port, DNS names only, every resolved address public, the
+connection pinned to the checked address with TLS verified against the host
+name, no redirects, proxies or compression, a 5 KiB limit, one 5 s wall-clock
+deadline for DNS, connect, TLS, headers and body (enforced by a watchdog that
+shuts the socket down), at most four concurrent fetches per process, a cache,
+and a per-IP budget for cache misses. Validation writes nothing; the client row is stored on
+a signed-in user's approval. A loopback redirect matches on any port (RFC 8252),
+for every client. The token endpoint limit rose from 60 to 300 requests per
+minute per IP, because Claude's code exchanges and refreshes share Anthropic's
+egress range; registration stays at 20 per hour per IP.
+
+Accepted residual risks:
+
+- The server can be made to send small GET requests to public https hosts of an
+  anonymous caller's choice, at most 30 cache misses per hour per caller address.
+  The response is never returned to the caller beyond a generic error.
+- A metadata document's `client_name` is self-asserted. The consent page names
+  the verified host of the `client_id` URL, and non-loopback redirect URIs must
+  share that host's origin, so a document cannot send a code to another site.
+- Any local process can listen on a loopback port and receive a code for a
+  loopback client; PKCE `S256` keeps the code useless without the verifier, as
+  RFC 8252 intends.
+- A token-endpoint flood from one address now reaches five requests per second.
+  Each is one indexed lookup of a 256-bit secret (codes are single-use and a
+  replay revokes the grant), so the limit is about load, not brute force; a
+  higher volume is left to the reverse proxy and Cloudflare in front of the
+  application.
+- Slow metadata hosts can keep up to four workers per process busy for up to
+  5 s each; further cache misses get `429` meanwhile, which can briefly delay a
+  new client's first sign-in during such an attack. Cached clients are not
+  affected. A DNS lookup that hangs keeps a resolver thread (at most four) until
+  the system resolver gives up.
 
 ### 2026-12-13 — Automatic Gemini review as a third model family
 

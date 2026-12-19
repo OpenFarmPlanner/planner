@@ -3,7 +3,7 @@ import { expect, test, type APIRequestContext, type Page } from '@playwright/tes
 import type Konva from 'konva';
 import type { Crop, Field, IndividualPlantPosition, PaginatedResponse, PlantingPlan, Task } from '../src/api/types';
 import {
-  apiRequest, canvasInteractionPoint, individualPlantsPanel, loginWithDeterministicProject, pausePlacement, placementTool, selectGraphicDisplay,
+  apiRequest, canvasInteractionPoint, graphicZoom, individualPlantsPanel, loginWithDeterministicProject, pausePlacement, placementTool, selectGraphicDisplay,
 } from './utils';
 
 test.use({ serviceWorkers: 'block' });
@@ -240,6 +240,118 @@ test('shows phases and shared plan tasks on orchard and mixed-bed markers in all
   expect(await apiRequest(page, 'GET', `/planting-plans/${area.id}/`)).toMatchObject({ placement_mode: 'area' });
 });
 
+/** The task-count marker and the drawn text of every bed label of one bed, in the canvas's pixels (#2665). */
+async function markerAndBedLabels(page: Page, planId: number, bedId: number) {
+  return page.evaluate(({ planId, bedId }) => {
+    const stage = (window as unknown as { Konva?: { stages: Konva.Stage[] } }).Konva?.stages
+      .find(item => item.container()?.isConnected);
+    const texts = (stage?.find('Text') ?? []) as Konva.Text[];
+    const box = (node: Konva.Text, drawnWidth: boolean) => {
+      const rect = node.getClientRect();
+      const scale = node.getAbsoluteScale().x;
+      return { x: rect.x, y: rect.y, width: drawnWidth ? Math.min(rect.width, node.getTextWidth() * scale) : rect.width, height: rect.height };
+    };
+    const marker = texts.find(node => node.getAttr('data-testid') === `individual-task-count-${planId}`);
+    const labels = texts.filter(node => new RegExp(`^bed-(label|crop-label|task-label|more-tasks-label|task-due|task-icon)-${bedId}(-|$)`)
+      .test(String(node.getAttr('data-testid') ?? '')));
+    return {
+      marker: marker ? box(marker, false) : null,
+      labels: labels.map(node => ({ id: String(node.getAttr('data-testid')), text: node.text(), ...box(node, true) })),
+    };
+  }, { planId, bedId });
+}
+
+/** The issue's bed: five melons, one near the top next to the bed label, and 14 open tasks (#2665). */
+async function melonBedFixture(page: Page, request: APIRequestContext, scenario: string) {
+  const { orchard } = await fixture(page, request, scenario, true);
+  const species = await apiRequest<PaginatedResponse<{ id: number }>>(page, 'GET', '/crop-species/?page_size=1');
+  const melon = await apiRequest<Crop>(page, 'POST', '/crops/', {
+    name: 'Wassermelone', variety: 'Crimson Sweet', crop_species: species.results[0].id,
+    cultivation_types: ['direct_sowing'], growth_duration_days: 60, harvest_duration_days: 20,
+  });
+  const bed = await apiRequest<{ id: number; name: string }>(page, 'POST', '/beds/', {
+    field: orchard.parcel, name: 'Melonenbeet', width_m: 4, length_m: 6,
+  });
+  const plan = await apiRequest<SavedPlantPlan>(page, 'POST', '/planting-plans/', {
+    bed: bed.id, crop: melon.id, season: orchard.season, placement_mode: 'individual_bed',
+    planting_date: '2026-05-01', harvest_date: '2026-06-02', harvest_end_date: '2026-06-20', cultivation_type: 'direct_sowing',
+    individual_positions: [{ x_m: 0.5, y_m: 3 }, { x_m: 1.6, y_m: 5 }, { x_m: 2.2, y_m: 1 }, { x_m: 3, y_m: 3.5 }, { x_m: 3.6, y_m: 5.5 }],
+  });
+  const { results: open } = await apiRequest<PaginatedResponse<Task>>(page, 'GET', `/tasks/?planting_plan=${plan.id}`);
+  for (const task of open) await apiRequest(page, 'PATCH', `/tasks/${task.id}/`, { status: 'completed' });
+  for (let index = 0; index < 14; index += 1) {
+    await apiRequest(page, 'POST', '/tasks/', { title: `Melonen pflegen ${index + 1}`, due_date: '2026-05-12', planting_plan: plan.id,
+      status: 'pending', field: null, season: orchard.season, description: '', assigned_to: null });
+  }
+  return { plan, bed };
+}
+
+const scaleBarMeters = (text: string) => {
+  const [, value, unit] = /([\d,]+)\s*(cm|m)/.exec(text)!;
+  return Number(value.replace(',', '.')) / (unit === 'cm' ? 100 : 1);
+};
+
+/** Zooms around the bed until the scale bar reads `target`. */
+async function zoomToScaleBar(page: Page, bedId: number, target: string) {
+  const bar = page.getByTestId('graphical-scale-indicator');
+  const read = async () => (await bar.innerText()).replace(/\s+/g, ' ').trim();
+  for (let step = 0; step < 60 && await read() !== target; step += 1) {
+    const before = await graphicZoom(page);
+    const anchor = (await shape(page, `bed-rect-${bedId}`))!;
+    await page.mouse.move(anchor.x, anchor.y);
+    await page.mouse.wheel(0, scaleBarMeters(target) < scaleBarMeters(await read()) ? -140 : 140);
+    await expect.poll(() => graphicZoom(page)).not.toBe(before);
+  }
+  await expect.poll(read).toBe(target);
+  await page.waitForTimeout(300);
+}
+
+async function expectMarkerClearOfBedLabels(page: Page, planId: number, bedId: number, step: string) {
+  const { marker, labels } = await markerAndBedLabels(page, planId, bedId);
+  const overlaps = (a: { x: number; y: number; width: number; height: number }, b: typeof a) =>
+    a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
+  if (marker) for (const label of labels) {
+    expect(overlaps(marker, label), `${step}: ${label.id} "${label.text}" covers the marker`).toBe(false);
+  }
+  return { marker, labels };
+}
+
+const markerLabelScales = ['2 m', '50 cm', '5 m'];
+
+test('keeps bed labels and the task-count marker of an individual planting clear of each other at every zoom (#2665)', async ({ page, request }, info) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { plan, bed } = await melonBedFixture(page, request, 'individual-marker-label-obstacle');
+  await openGraphic(page);
+  await selectGraphicDisplay(page, 'Kulturen & Aufgaben');
+  await expect.poll(async () => (await markerAndBedLabels(page, plan.id, bed.id)).marker).not.toBeNull();
+  await page.getByTestId('graphical-sidebar-toggle').click();
+  await expect(page.getByTestId('graphical-sidebar')).toHaveAttribute('data-expanded', 'false');
+  let labelsSeen = 0;
+  for (const scale of markerLabelScales) {
+    await zoomToScaleBar(page, bed.id, scale);
+    const { labels } = await expectMarkerClearOfBedLabels(page, plan.id, bed.id, scale);
+    labelsSeen += labels.length;
+    await page.screenshot({ path: info.outputPath(`marker-label-${scale.replace(' ', '')}.png`) });
+  }
+  expect(labelsSeen).toBeGreaterThan(0);
+});
+
+test.describe('on a phone', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 375, height: 800 } });
+
+  test('keeps bed labels and the task-count marker clear of each other (#2665)', async ({ page, request }, info) => {
+    const { plan, bed } = await melonBedFixture(page, request, 'individual-marker-label-obstacle-phone');
+    await openGraphic(page);
+    await selectGraphicDisplay(page, 'Kulturen & Aufgaben');
+    await expect.poll(async () => (await markerAndBedLabels(page, plan.id, bed.id)).marker).not.toBeNull();
+    for (const scale of markerLabelScales) {
+      await zoomToScaleBar(page, bed.id, scale);
+      await expectMarkerClearOfBedLabels(page, plan.id, bed.id, scale);
+      await page.screenshot({ path: info.outputPath(`marker-label-phone-${scale.replace(' ', '')}.png`) });
+    }
+  });
+});
+
 test('opens exact plan actions by keyboard and removes the selected plant directly from Graphic', async ({ page, request }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const { plan } = await fixture(page, request, 'individual-display-context');
@@ -291,7 +403,8 @@ test('opens exact plan actions by keyboard and removes the selected plant direct
   const panel = individualPlantsPanel(page);
   await pausePlacement(panel);
   await expect(placementTool(panel, 'Einzeln')).toHaveAttribute('aria-pressed', 'false');
-  await panel.getByRole('button', { name: 'Schließen', exact: true }).click();
+  // The plan already exists, so the session ends with Done; nothing was added (#2716).
+  await page.getByRole('button', { name: 'Fertig', exact: true }).click();
   await expect(panel).toHaveCount(0);
   expect((await read()).individual_positions).toEqual([first]);
   await page.reload();

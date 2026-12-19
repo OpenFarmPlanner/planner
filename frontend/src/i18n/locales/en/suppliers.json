@@ -43,5 +43,6 @@
   "emptyState": {
     "title": "No suppliers yet",
     "description": "Suppliers help you with seed demand planning and package comparison. You can also start without any suppliers."
-  }
+  },
+  "nameRequired": "Enter a name."
 }

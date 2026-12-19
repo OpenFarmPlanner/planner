@@ -2,7 +2,9 @@ import type { SupportedLanguage } from '../i18n/languages';
 import type { SpecificProperties } from '../crops/specificProperties';
 export type GerminationTemperatureRequirement = '' | 'none' | 'cold_stratification' | 'frost_treatment';
 export type GerminationLightRequirement = '' | 'none' | 'light' | 'dark';
-import type { LifeCycle, LightRequirement, WaterRequirement, WinterHardiness } from '../crops/siteHealth';
+import type {
+  LifeCycle, LightRequirement, PlanningType, WaterRequirement, WinterHardiness,
+} from '../crops/siteHealth';
 export type GerminationType = 'cold' | 'frost' | 'light' | 'dark';
 
 export interface PlantHealthSelection {
@@ -271,6 +273,10 @@ export interface Crop {
   light_requirement?: LightRequirement | LightRequirement[] | '';
   water_requirement?: WaterRequirement | '';
   life_cycle?: LifeCycle | '';
+  /** Default planning type of new plans; blank on a variety inherits (#2395). */
+  planning_type?: PlanningType | '';
+  /** Read-only resolved default: own, else the Kultur's, else single-cycle. */
+  effective_planning_type?: PlanningType;
   standing_time_years?: number | null;
   estimated_canopy_diameter_m?: number | string | null;
   default_harvest_unit?: HarvestUnit | '';
@@ -404,6 +410,7 @@ export type CropInheritableField =
   | 'light_requirement'
   | 'water_requirement'
   | 'life_cycle'
+  | 'planning_type'
   | 'standing_time_years'
   | 'default_harvest_unit'
   | 'average_harvest_piece_weight_g'
@@ -430,7 +437,8 @@ export type CropInheritableField =
 export type SeedStatus = 'organic' | 'in_conversion' | 'conventional' | 'unknown';
 export type SeedExemptionStatus = 'approved' | 'not_approved' | 'not_required' | 'unknown';
 
-export interface SupplierSeedPackage extends SeedPackage {
+export interface SupplierSeedPackage extends Omit<SeedPackage, 'size_value'> {
+  size_value: number | null;
   price?: number | string | null;
 }
 
@@ -545,6 +553,8 @@ export interface PublicCrop {
   light_requirement?: LightRequirement | LightRequirement[] | '';
   water_requirement?: WaterRequirement | '';
   life_cycle?: LifeCycle | '';
+  /** Optional library recommendation; blank on a variety uses its general entry's (#2395). */
+  recommended_planning_type?: PlanningType | '';
   standing_time_years?: number | null;
   average_harvest_piece_weight_g?: number | string | null;
   average_harvest_bunch_weight_g?: number | string | null;
@@ -653,8 +663,12 @@ export interface PublicCropUpdateFieldChange {
   public_value: unknown;
   /** The copy changed this field since its baseline: applying overwrites a local edit. */
   locally_changed?: boolean;
-  /** The local change may be kept instead ("Nur lokal behalten" pins the field). */
+  /** @deprecated Use `locally_changed` with `pinnable`; kept for clients of the earlier dialog. */
   can_keep_local?: boolean;
+  /** May be kept locally ("Nur lokal"): a pinnable field with a project value. */
+  pinnable?: boolean;
+  /** Why it may not (backend `library_pin_blocked_reason`); null exactly when `pinnable`. */
+  pin_blocked_reason?: PublicCropSyncPinBlockedReason | null;
 }
 
 /** A locally pinned field whose library value moved since the copy's baseline. */
@@ -859,6 +873,7 @@ export type PublicCropChangeProposalStatus =
   | 'partially_approved'
   | 'rejected'
   | 'withdrawn'
+  | 'closed'
   | 'merged'
   /** Published directly without a moderator's review (#2419). */
   | 'live'
@@ -879,6 +894,7 @@ export interface CropLibraryContributionStatusCounts {
   partially_approved: number;
   rejected: number;
   withdrawn: number;
+  closed: number;
   merged: number;
   /** Only while contributor trust is active (#2419). */
   live?: number;
@@ -1082,6 +1098,7 @@ export type PublicCropProposalReviewStatus =
   | 'invalid'
   | 'identity_conflict'
   | 'dependency_pending'
+  | 'parent_changed'
   | 'not_pending';
 
 export interface PublicCropEntryReference {
@@ -1112,6 +1129,8 @@ export interface PublicCropProposalReview {
   /** Advisory name hints of a new variety within its species (#2421). */
   name_suggestions?: PublicCropNameSuggestion[];
   type_name_match?: PublicCropTypeNameMatch | null;
+  /** The species' canonical name and translations, to name it in the UI language. */
+  type_name_species?: PublicCropTypeNameSpecies | null;
   /** The contributor's own explanation submitted with a new publication. */
   contributor_note?: string;
 }
@@ -1124,8 +1143,13 @@ export type PublicCropBulkApprovalBlocker =
   | 'unknown_base'
   | 'identity_conflict'
   | 'dependency_pending'
+  | 'parent_changed'
   | 'protected'
-  | 'possible_duplicate';
+  | 'possible_duplicate'
+  /** A moderator question waits for the contributor's reply (#2753). */
+  | 'question_open'
+  /** The contributor's reply waits for a moderator (#2753). */
+  | 'reply_unread';
 
 /** One selected proposal in the bulk-approval preview (#2394). */
 export interface PublicCropBulkApprovalPreviewItem {
@@ -1171,8 +1195,16 @@ export interface PublicCropChangeProposal {
   public_crop: number;
   /** Display name of the entry, so the cross-entry queue can label a row. */
   public_crop_label?: string;
-  /** The crop name of the entry, for the queue's crop filter (#2394). */
+  /** The entry's stored name in its original language, never localized. */
   public_crop_name?: string;
+  /** The crop species of the entry, for the queue's crop filter (#2757); null without one. */
+  public_crop_species_id?: number | null;
+  /** Species name in the moderator's language (the stored name without a species). */
+  public_crop_species_name?: string;
+  /** The stored name, only when it differs from the species name shown. */
+  public_crop_original_name?: string;
+  /** Language the original name is in; empty when unknown. */
+  public_crop_original_language_code?: string;
   kind?: PublicCropChangeProposalKind;
   /** Submitted through a ProjectApiToken. Derived from the credential. */
   origin_api?: boolean;
@@ -1205,6 +1237,62 @@ export interface PublicCropChangeProposal {
   withdrawn_at?: string | null;
   created_at?: string;
   updated_at?: string;
+  /** Message thread state, in a moderator's own session only (#2753). */
+  message_state?: ContributionMessageState | null;
+  /** When the oldest reply still waiting for a moderator was sent, in the "New replies" view. */
+  reply_waiting_since?: string | null;
+}
+
+/** Where a contribution's conversation stands for the moderators (#2753). */
+export type ContributionMessageState = 'question_open' | 'reply_received' | 'reply_handled';
+
+/** The moderation queue views; `new_replies` lists contributions of any status (#2753). */
+export type PublicCropChangeProposalQueueStatus = 'pending' | 'rejected' | 'new_replies';
+
+/** A page of the moderation queue; the "New replies" view adds the decided ones the badge counts. */
+export interface PublicCropChangeProposalQueuePage extends PaginatedResponse<PublicCropChangeProposal> {
+  decided_count?: number;
+}
+
+/**
+ * One entry of a contribution's conversation (#2753): a message, or the
+ * moderators' decision note at its place in time. `body` is plain text
+ * written by a person; it is shown verbatim and never translated.
+ */
+export interface ContributionMessageEntry {
+  id: number | null;
+  kind: 'message' | 'decision';
+  author_role: 'contributor' | 'moderator';
+  author_label: string | null;
+  is_self: boolean;
+  status: PublicCropChangeProposalStatus | null;
+  body: string;
+  created_at: string;
+  handled: boolean;
+}
+
+export type ContributionReplyUnavailableReason = 'closed' | 'not_available' | 'limit_reached';
+
+interface ContributionMessageThreadBase {
+  contribution: number;
+  status: PublicCropChangeProposalStatus;
+  entries: ContributionMessageEntry[];
+  state: ContributionMessageState | null;
+  max_length: number;
+}
+
+/** The contributor's view of their contribution's conversation. */
+export interface ContributorMessageThread extends ContributionMessageThreadBase {
+  can_reply: boolean;
+  reply_unavailable_reason: ContributionReplyUnavailableReason | null;
+  streak_limit: number;
+}
+
+/** A moderator's view; `proposal` lets a notification open the contribution directly. */
+export interface ModeratorMessageThread extends ContributionMessageThreadBase {
+  can_send: boolean;
+  has_unhandled_reply: boolean;
+  proposal?: PublicCropChangeProposal;
 }
 
 export interface PublicCropChangeProposalRejectionUndo {
@@ -1352,6 +1440,7 @@ export type PublicCropRemovalReason =
   // rejected — never offered as a choice in the manual removal dialog.
   | 'species_rejected'
   | 'proposal_rejected'
+  | 'proposal_withdrawn'
   // A moderator reverted a new entry that was published directly (#2419).
   | 'contribution_reverted'
   | 'other';
@@ -1388,6 +1477,11 @@ export interface PublicCropTypeNameMatch {
   name: string;
   source: 'name' | 'translation' | 'synonym' | 'regional_name';
   language_code: string;
+}
+
+export interface PublicCropTypeNameSpecies {
+  name: string;
+  translations: Record<string, string>;
 }
 
 export interface GeneralCropNotice {
@@ -1809,6 +1903,8 @@ export interface PublishPublicCropPreview {
   /** Advisory name hints within the species; never blocking (#2421). */
   name_suggestions?: PublicCropNameSuggestion[];
   type_name_match?: PublicCropTypeNameMatch | null;
+  /** Canonical provenance group keys actually published by this contribution (#2706). */
+  contributed_provenance_groups?: string[];
 }
 
 export interface PublishPublicCropResponse {
@@ -2519,6 +2615,8 @@ export interface PlantingPlanImportRowInput {
   variety?: string | null;
   crop_id?: number | null;
   cultivation_type?: string | null;
+  /** Canonical code (`single_cycle`, `perennial`); blank takes the crop's default (#2395). */
+  planning_type?: string | null;
   planned_planting_date?: string | null;
   planned_harvest_start?: string | null;
   planned_harvest_end?: string | null;
@@ -2623,6 +2721,12 @@ export interface PlantingPlanImportPreviewResponse {
   can_apply: boolean;
   seasons: PlantingPlanImportSeasonSummary[];
   missing_seasons: PlantingPlanImportMissingSeason[];
+  /** Actual-only rows established before the first season and placed in it (#2700). */
+  first_season_assignment?: {
+    season: string;
+    row_count: number;
+    standing_time_expired_count: number;
+  } | null;
   unresolved_references: {
     crops: PlantingPlanImportUnresolvedReference[];
     beds: PlantingPlanImportUnresolvedReference[];
@@ -2967,6 +3071,8 @@ export interface PlantingPlan extends PlantingPlanActualDates {
   // draft as long as at least one of crop/bed is chosen.
   crop: number | null;
   cultivation_type?: PlanCultivationType | '';
+  /** Stored per plan; omitted on create, the crop's default applies (#2395). */
+  planning_type?: PlanningType;
   crop_name?: string | null;
   crop_display_name?: string | null;
   crop_display_language_code?: string | null;
@@ -2975,7 +3081,10 @@ export interface PlantingPlan extends PlantingPlanActualDates {
   crop_propagation_duration_days?: number | null;
   crop_cultivation_type?: CultivationType | '' | null;
   crop_cultivation_types?: CultivationType[] | null;
+  /** @deprecated Mirrors the plan type for older clients; read `planning_type`. */
   crop_life_cycle?: LifeCycle | '';
+  /** The crop's effective default planning type (#2395). */
+  crop_planning_type?: PlanningType;
   crop_standing_time_years?: number | null;
   actual_harvest?: PlanActualHarvest | null;
   crop_loss_count?: number;
@@ -3005,6 +3114,12 @@ export interface PlantingPlan extends PlantingPlanActualDates {
   planting_date: string | null;
   clearing_date?: string | null;
   suggested_clearing_date?: string | null;
+  /**
+   * A perennial established before its season whose removal date is missing or
+   * does not reach into that season (#2700); `standing_time_end` is the expired
+   * end of its usual productive lifespan.
+   */
+  clearing_date_review?: { standing_time_end: string | null } | null;
   planned_propagation_start_date?: string | null;
   planned_sowing_date?: string | null;
   /** Resolved dates, including explicitly planned overrides. */
@@ -4016,6 +4131,11 @@ export interface MediaFileRef {
   uploaded_at?: string;
 }
 
+export interface HistoryActorOrigin {
+  kind: 'api_token' | 'mcp_connection';
+  name: string;
+}
+
 export interface CropHistoryEntry {
   history_id: number;
   crop_id?: number;
@@ -4028,6 +4148,8 @@ export interface CropHistoryEntry {
   object_display_name?: string | null;
   action?: string;
   actor_label?: string | null;
+  /** Set when the change came through an API token or MCP connection. */
+  actor_origin?: HistoryActorOrigin;
   is_current_version?: boolean;
   is_automatic_backup?: boolean;
   changes?: CropHistoryChange[];
@@ -4140,6 +4262,8 @@ export interface McpOAuthAuthorizeProject {
 export interface McpOAuthAuthorizeContext {
   client_id: string;
   client_name: string;
+  /** Host of a client ID metadata document URL (verified); empty for registered clients. */
+  client_id_host: string;
   client_uri: string;
   redirect_uri: string;
   redirect_host: string;
@@ -4216,11 +4340,23 @@ export type NotificationType =
   | 'public_crop_removed'
   | 'public_crop_change_proposal_submitted'
   | 'public_crop_change_proposal_reviewed'
+  | 'public_crop_change_proposal_closed'
   | 'public_crop_trade_name_reported'
   /** One summary per moderator of queued and unseen live contributions (#2419). */
-  | 'crop_library_moderation_summary';
+  | 'crop_library_moderation_summary'
+  /** A moderator's question before the decision, or message after it, to the contributor (#2753). */
+  | 'public_crop_contribution_question'
+  | 'public_crop_contribution_message'
+  /** The contributor replied; one unread row per contribution and moderator (#2753). */
+  | 'public_crop_contribution_reply';
 
-export type NotificationTargetType = 'crop' | 'public_crop' | 'crop_species' | 'public_library_moderation' | '';
+export type NotificationTargetType =
+  | 'crop'
+  | 'public_crop'
+  | 'crop_species'
+  | 'public_library_moderation'
+  | 'public_crop_contribution'
+  | '';
 
 export interface AppNotification {
   id: number;

@@ -115,7 +115,7 @@ test('release success requires each discovered test to pass in the expected part
 
 test('the full release aggregate requires four checkout receipts from the same SHA and attempt', t => {
   const workflow = fs.readFileSync(path.join(__dirname, '../.github/workflows/release-e2e.yml'), 'utf8');
-  const script = workflow.match(/- name: Require four passing checkouts at the run SHA\n +run: \|\n((?: {10}.*\n)+)/)[1];
+  const script = workflow.match(/- name: Require four passing checkouts at the run SHA\n(?: +if: .*\n)? +run: \|\n((?: {10}.*\n)+)/)[1];
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'release-receipts-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const sha = '1'.repeat(40);

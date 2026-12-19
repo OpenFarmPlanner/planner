@@ -69,6 +69,14 @@ columns also split at `,` and line breaks, and neighbour cells keep reading
 line-separated entries, comma-separated names without a note and the legacy
 dash form. The help describes only the canonical `;`.
 
+The planning type column (`planning_type` in JSON: `single_cycle` or
+`perennial`, also the localized labels such as *Satzkultur* and
+*Dauerkultur*) sets the crop's default for new plans
+([planning type](data-model.md#planning-type-2395)); the life cycle column is
+botanical information only. A file without the planning type column but with a
+life cycle derives it as before (deprecated: `perennial` -> `perennial`,
+`annual`/`biennial` -> `single_cycle`).
+
 For perennials, the annual harvest window is one text cell in the form
 `MM-DD/MM-DD`, for example `09-01/10-15` or `12-15/01-20`. The first harvest
 delay is a separate column in whole years. Empty spreadsheet cells preserve
@@ -176,9 +184,11 @@ unsupported version. Nothing is guessed.
 
 A supplier data row carries the supplier name and homepage, product name and
 link, supplier link for this crop, source link, seed status, exemption note,
-germination rate, currency, the legacy price without package, notes and its
+germination rate, currency, notes and its
 package sizes with optional prices. `0` is a price and an empty cell is no
-price. The culture **Seed demand supplier** column states the selection: a
+price. The former legacy price column ("Price without package size", JSON
+`legacy_price`) is no longer exported; a file that still has it imports without
+an error or a listed change, and the value is ignored and never stored. The culture **Seed demand supplier** column states the selection: a
 name selects that supplier, an empty cell is an explicit "no selection". JSON
 sends `null` for that. Older flat sheets and #1986 JSON omit the key and
 leave the selection unchanged. The selection has to name a supplier with

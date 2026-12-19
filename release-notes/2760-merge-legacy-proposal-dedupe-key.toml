@@ -1,0 +1,26 @@
+id = "2760-merge-legacy-proposal-dedupe-key"
+category = "fixed"
+highlight = false
+audience = "moderators"
+link = "/app/public-library-moderation"
+
+[text.de]
+summary = "Doppelte offene Änderungsvorschläge derselben Person lassen sich jetzt auch zusammenführen, wenn noch ein weiterer offener Vorschlag existiert."
+
+[text.en]
+summary = "Duplicate pending change proposals from the same contributor can now be merged even when another pending proposal exists for the same entry."
+
+[text.fr]
+summary = "Les propositions de modification en attente en double d’une même personne peuvent être fusionnées même s’il existe une autre proposition en attente."
+
+[text.es]
+summary = "Las propuestas de cambio pendientes duplicadas de la misma persona ya se pueden combinar aunque exista otra propuesta pendiente para la misma ficha."
+
+[text.it]
+summary = "Le proposte di modifica in attesa duplicate della stessa persona si possono ora unire anche quando esiste un’altra proposta in attesa per la stessa voce."
+
+[text.pt]
+summary = "As propostas de alteração pendentes duplicadas da mesma pessoa já podem ser fundidas mesmo quando existe outra proposta pendente para a mesma entrada."
+
+[text.nl]
+summary = "Dubbele openstaande wijzigingsvoorstellen van dezelfde persoon kunnen nu ook worden samengevoegd als er nog een ander openstaand voorstel is."

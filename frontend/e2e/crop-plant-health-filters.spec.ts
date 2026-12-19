@@ -88,6 +88,7 @@ for (const [width, height] of [[375, 800], [768, 900], [1024, 900], [1440, 900],
       await page.goto(`/app/crops?cropId=${parent.id}`);
       const privateFilter = await openFilters(page);
       await privateFilter.input.fill(`Alias alpha ${scenario}`);
+      await expect(privateFilter.input).toHaveValue(`Alias alpha ${scenario}`);
       await page.getByRole('option', { name: new RegExp(`Syntheticus alpha ${scenario}`) }).click();
       await privateFilter.input.fill(localName);
       await page.getByRole('option', { name: localName, exact: true }).click();
@@ -107,13 +108,21 @@ for (const [width, height] of [[375, 800], [768, 900], [1024, 900], [1440, 900],
       await expect(page.getByRole('option', { name: empty.variety! })).toHaveCount(0);
       await expect(page.getByRole('option', { name: own.variety! })).toHaveCount(0);
 
+      // Hold the first public crop-list response so the list finishes loading while the filter is in use (#1370).
+      let listHeld = false;
+      await page.route(/\/api\/public-crops\/(\?|$)/, async route => {
+        if (!listHeld) { listHeld = true; await new Promise(resolve => setTimeout(resolve, 2_000)); }
+        await route.continue();
+      });
       await page.goto(`/app/crop-library?cropId=${publicOwn.id}`);
       const publicFilter = await openFilters(page, true);
       await publicFilter.input.fill(localName);
       await expect(page.getByRole('option', { name: localName, exact: true })).toHaveCount(0);
       await publicFilter.input.fill(`Alias alpha ${scenario}`);
+      await expect(publicFilter.input).toHaveValue(`Alias alpha ${scenario}`);
       await page.getByRole('option', { name: new RegExp(`Syntheticus alpha ${scenario}`) }).click();
       await publicFilter.input.fill(`Alias beta ${scenario}`);
+      await expect(publicFilter.input).toHaveValue(`Alias beta ${scenario}`);
       await page.getByRole('option', { name: new RegExp(`Syntheticus beta ${scenario}`) }).click();
       if (width === 375 || height === 375) {
         const reset = publicFilter.panel.getByRole('button', { name: de.filters.reset, exact: true });

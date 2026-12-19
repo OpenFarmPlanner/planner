@@ -49,16 +49,28 @@ EXPECTED_OPERATIONS = {
     ('/api/fields/{id}/', 'get'),
     ('/api/locations/', 'get'),
     ('/api/locations/{id}/', 'get'),
+    ('/api/planting-plan-imports/apply/', 'post'),
+    ('/api/planting-plan-imports/preview/', 'post'),
     ('/api/planting-plans/', 'get'),
     ('/api/planting-plans/{id}/', 'get'),
+    ('/api/planting-plans/{id}/', 'patch'),
+    ('/api/planting-plans/bed-suggestions/', 'get'),
+    ('/api/planting-plans/rotation-check/', 'get'),
+    ('/api/planting-plans/timing-window-check/', 'get'),
     ('/api/plant-families/', 'get'),
     ('/api/plant-families/{id}/', 'get'),
+    ('/api/public-crops/', 'get'),
     ('/api/public-crops/my-contributions/', 'get'),
     ('/api/public-crops/my-contributions/{id}/', 'get'),
     ('/api/public-crops/project-contributions/', 'get'),
     ('/api/public-crops/project-contributions/{id}/', 'get'),
+    ('/api/public-crops/{id}/', 'get'),
     ('/api/public-crops/{id}/', 'put'),
     ('/api/public-crops/{id}/', 'patch'),
+    ('/api/public-crops/{id}/import-preview/', 'get'),
+    ('/api/public-crops/{id}/import/', 'post'),
+    ('/api/seasons/', 'get'),
+    ('/api/seasons/{id}/', 'get'),
     ('/api/seed-packages/', 'get'),
     ('/api/seed-packages/{id}/', 'get'),
     ('/api/suppliers/', 'get'),
@@ -112,6 +124,13 @@ class PublishedSurfaceTests(APITestCase):
     def test_publishes_exactly_the_token_allowlist(self):
         self.assertEqual(self._operations(), EXPECTED_OPERATIONS)
 
+    def test_audit_user_component_describes_the_token_view_without_email(self):
+        """Token and MCP responses never carry a member's address (#2746)."""
+        audit_user = self.schema['components']['schemas']['AuditUser']
+        self.assertEqual(
+            set(audit_user['properties']), {'id', 'display_name', 'display_label'},
+        )
+
     def test_legacy_prefix_and_aliases_are_not_published(self):
         for path in self.schema['paths']:
             self.assertFalse(path.startswith('/openfarmplanner/'), path)
@@ -152,6 +171,37 @@ class PublishedSurfaceTests(APITestCase):
 
         for name in ('bed', 'field', 'location', 'individual_location'):
             self.assertEqual(filters[name], 'integer', name)
+
+    def test_library_search_filters_are_documented(self):
+        parameters = self.schema['paths']['/api/public-crops/']['get']['parameters']
+        names = {parameter['name'] for parameter in parameters if parameter['in'] == 'query'}
+
+        self.assertTrue({'q', 'name', 'variety', 'crop_species', 'page', 'page_size'} <= names)
+        self.assertNotIn('search', names)
+
+    def test_library_import_documents_its_body_and_conflict(self):
+        operation = self.schema['paths']['/api/public-crops/{id}/import/']['post']
+        body = operation['requestBody']['content']['application/json']['schema']
+        request = self.schema['components']['schemas'][body['$ref'].rsplit('/', 1)[-1]]
+
+        self.assertTrue(
+            {'mode', 'expected_project_id', 'link_to_library', 'base_version'}
+            <= set(request['properties'])
+        )
+        self.assertTrue({'200', '201', '409', '429'} <= set(operation['responses']))
+
+    def test_planting_plan_update_documents_only_the_token_fields(self):
+        operation = self.schema['paths']['/api/planting-plans/{id}/']['patch']
+        body = operation['requestBody']['content']['application/json']['schema']
+        request = self.schema['components']['schemas'][body['$ref'].rsplit('/', 1)[-1]]
+
+        self.assertEqual(set(request['properties']), {
+            'expected_updated_at', 'bed', 'planting_date', 'planned_harvest_start_date',
+            'planned_harvest_end_date', 'cultivation_type', 'area_usage_sqm', 'notes',
+        })
+        self.assertEqual(request['required'], ['expected_updated_at'])
+        self.assertIn('X-Season-Id', _header_names(operation))
+        self.assertTrue({'200', '400', '404', '409'} <= set(operation['responses']))
 
     def test_inherited_crop_fields_are_marked_as_raw_values(self):
         crop = self.schema['components']['schemas']['Crop']['properties']

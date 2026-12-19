@@ -8,7 +8,9 @@ import { CropTaskTemplatesSection } from './CropTaskTemplatesSection';
 
 import { CropGerminationDetails } from './CropGerminationDetails';
 import { getGerminationDetailRows } from './germination';
-import { SITE_HEALTH_FIELDS, formatSiteHealthValue, lifeCycleDetailFields } from './siteHealth';
+import {
+  SITE_HEALTH_FIELDS, formatSiteHealthValue, isPlanningType, lifeCycleDetailFields, type PlanningType,
+} from './siteHealth';
 import { PlantHealthChips } from './PlantHealthChips';
 import { matchesPlantHealthFilter, normalizePlantHealthSelections } from './plantHealth';
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -649,9 +651,15 @@ const detailSectionGridSx = {
     selectedCrop?.crop_species_scientific_name,
   );
   const showSeedType = !isSpeciesView && Boolean(selectedCrop?.variety);
-  const lifeCycle = getCropValue('life_cycle', selectedCrop?.life_cycle);
-  const lifeCycleRows = selectedCrop ? lifeCycleDetailFields(lifeCycle)
-    .map(field => ({ field, value: getCropValue(field, selectedCrop[field]) }))
+  const ownOrInheritedPlanningType = getCropValue('planning_type', selectedCrop?.planning_type);
+  // Without a default of its own or its Kultur's, a crop is planned single-cycle (#2395).
+  const planningType: PlanningType = isPlanningType(ownOrInheritedPlanningType)
+    ? ownOrInheritedPlanningType : 'single_cycle';
+  // The row shows a chosen default only; the single-cycle fallback needs no row of its own.
+  const lifeCycleRows = selectedCrop ? lifeCycleDetailFields(planningType)
+    .map(field => ({
+      field, value: field === 'planning_type' ? ownOrInheritedPlanningType : getCropValue(field, selectedCrop[field]),
+    }))
     .filter(row => hasDetailValue(row.value)) : [];
   const sowingDepth = getCropValue('sowing_depth_cm', selectedCrop?.sowing_depth_cm);
   const sowingDepthMax = getCropValue('sowing_depth_max_cm', selectedCrop?.sowing_depth_max_cm);
@@ -1231,7 +1239,7 @@ const detailSectionGridSx = {
                     {lifeCycleRows.map(({ field, value }) => (
                       <Box key={field} sx={{ minWidth: 0 }}>
                         <Typography variant="body2" color="text.secondary">{t(`siteHealth.fields.${field}`)}</Typography>
-                        <ValueWithLibraryPin pin={getLibraryPin(field)}>
+                        <ValueWithLibraryPin pin={field === 'planning_type' ? null : getLibraryPin(field)}>
                           <Typography sx={getOwnValueSx(field)}>{formatSiteHealthValue(field, value, t)}</Typography>
                         </ValueWithLibraryPin>
                       </Box>
@@ -1309,7 +1317,7 @@ const detailSectionGridSx = {
               <CropTimingDetails cultivationTypes={activeCultivationTypes}
                 cultivationSource={getCropValueSource('cultivation_types') === 'ownValue' || getCropValueSource('cultivation_type') === 'ownValue' ? 'ownValue' : null}
                 cultivationPin={getLibraryPin('cultivation_types')}
-                isPerennial={lifeCycle === 'perennial'}
+                isPerennial={planningType === 'perennial'}
                 annualWindow={getCropValue('annual_harvest_window', selectedCrop.annual_harvest_window)}
                 delay={getCropValue('first_harvest_delay_years', selectedCrop.first_harvest_delay_years)}
                 value={field => getCropValue(field, selectedCrop[field])} source={getCropValueSource}

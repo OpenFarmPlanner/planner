@@ -12,7 +12,7 @@ import { cropLayoutCorrectionMessage } from '../planting-plans/cropLayoutCorrect
 import { proposeCropLayout } from '../planting-plans/cropLayoutPlacement';
 import { useTranslation } from '../i18n';
 import {
-  generateRows, layoutExceedsBed, layoutIntersectsRect, layoutPartsOverlap, layoutRect, limitingRowClearance, partsBoundingBox,
+  generateRows, layoutExceedsBed, layoutIntersectsRect, layoutPartsOverlap, layoutRect, limitingRowClearance, MAX_LAYOUT_PARTS, partsBoundingBox,
   preferredRowDirection, rowFootprint, rowLayoutMargins,
   type GeneratedRows, type LayoutRect, type RowDirection,
 } from '../planting-plans/plantLayouts';
@@ -69,6 +69,34 @@ export interface CropLayoutCreation {
 
 export type CropLayoutConfirmation = CropLayoutPlacementPreview & { refreshed?: boolean };
 
+/** The growing area a drawing session writes into (#2670). */
+interface DrawnArea {
+  areaKey: string;
+  locationId: number;
+  scene?: GraphicPlacementScene;
+  bed: { widthM: number; lengthM: number };
+  excluded?: readonly LayoutRect[];
+}
+
+/** One row or area released on the canvas, in the frame of its growing area. */
+export interface DrawnLayout {
+  areaKey: string;
+  locationId: number;
+  scene?: GraphicPlacementScene;
+  layout: PlantLayout;
+  /** The plan the first layout of this area creates. */
+  creation: CropLayoutCreation;
+}
+
+/** Why a released layout was not taken over. */
+export type DrawRejection = 'overlap' | 'partLimit' | 'unsaved' | 'loadFailed';
+
+export interface DrawnLayoutHandlers {
+  onCreated: (plan: PlantingPlan) => void;
+  onSaved: (batchId: number | null, message: string, quiet?: boolean, canReapply?: boolean) => void;
+  onRejected: (reason: DrawRejection) => void;
+}
+
 export interface CropLayoutEdit {
   plan: PlantingPlan & { id: number };
   name: string;
@@ -97,7 +125,16 @@ export interface CropLayoutEdit {
    * saved at once and undone through the checked history, so the draft keeps no Save or steps.
    */
   direct?: boolean;
+  /**
+   * Row or area drawing (#2670): every drawn layout is saved on release, the first one creating the
+   * plan. The edit follows the plan of one growing area through the drawing session; it has no draft
+   * steps, Save or Cancel.
+   */
+  drawing?: { areaKey: string; excluded?: readonly LayoutRect[] };
 }
+
+/** An edit that saves its confirmed values at once instead of waiting for Save (#2349, #2670). */
+const commitsDirectly = (edit: CropLayoutEdit | null | undefined) => Boolean(edit?.direct || edit?.drawing);
 
 /** Everything one draft step restores: the layouts and which one is selected. */
 export interface CropLayoutDraftState {
@@ -148,8 +185,20 @@ function reloadedEdit(current: CropLayoutEdit, plan: PlantingPlan & { id: number
   const state = layoutDraftState(plan, current.activePart ?? 0);
   return state && {
     ...current, plan, siblings: undefined, activePart: undefined, originalParts: undefined, ...state,
-    original: state.originalParts?.[0] ?? state.values, history: undefined,
+    original: state.originalParts?.[0] ?? state.values, history: undefined, proposed: false,
   };
+}
+
+/**
+ * Whether a direct edit already shows `plan` or a newer version of it. An automatic arrangement
+ * (#2671) changes with the other plantings without a new plan version, so it must match too.
+ */
+export function showsPlanVersion(edit: CropLayoutEdit, plan: PlantingPlan, proposed: boolean): boolean {
+  const shown = edit.plan.updated_at ?? '';
+  const latest = plan.updated_at ?? '';
+  if (shown !== latest) return shown > latest;
+  return Boolean(edit.proposed) === proposed
+    && (!proposed || JSON.stringify(edit.plan.layout) === JSON.stringify(plan.layout));
 }
 
 /** Whether the draft has, or was saved with, more than one layout. */
@@ -173,7 +222,7 @@ const sameState = (a: CropLayoutDraftState, b: CropLayoutDraftState) => (
 
 /** Values typed in a direct edit (#2349) since `since` stay a draft on the reloaded saved state. */
 function withTypedValues(reloaded: CropLayoutEdit, current: CropLayoutEdit, since?: CropLayoutDraftState): CropLayoutEdit {
-  return since && current.direct && !sameState(draftState(current), since)
+  return since && commitsDirectly(current) && !sameState(draftState(current), since)
     ? { ...reloaded, values: current.values, siblings: current.siblings, activePart: current.activePart } : reloaded;
 }
 
@@ -269,7 +318,7 @@ function partLayout(edit: CropLayoutEdit, values: CropLayoutValues): PlantLayout
   if (values.rowsDisabled) return { kind: 'area', x_m: rect.x, y_m: rect.y, width_m: rect.width, length_m: rect.height };
   const changedSpacing = values.inRowSpacingM !== original.inRowSpacingM || values.rowSpacingM !== original.rowSpacingM;
   const addsRows = base.procedural && cropLayoutSpacing(values)
-    && (edit.creation || changedSpacing || hasCropLayoutRowOptions(values));
+    && (edit.creation || edit.drawing || changedSpacing || hasCropLayoutRowOptions(values));
   const kind = addsRows || values.direction ? 'rows' : base.kind;
   const direction = values.direction ?? preferredRowDirection(rect.height, rect.width);
   const capacity = values.requestedRows ? generateDraftRows(values, direction) : null;
@@ -387,6 +436,19 @@ function layoutValues(plan: PlantingPlan): CropLayoutValues | null {
   return original;
 }
 
+function drawingEditOf(plan: PlantingPlan & { id: number }, area: DrawnArea, creation?: CropLayoutCreation): CropLayoutEdit | null {
+  const state = layoutDraftState(plan);
+  if (!state) return null;
+  if (creation?.suggestDirection) state.values.suggestDirection = true;
+  return {
+    plan, name: creation?.name ?? formatCropDisplayName(plan), locationId: area.locationId, bed: area.bed, scene: area.scene,
+    original: state.originalParts?.[0] ?? state.values, ...state, focusInputs: false, creation,
+    drawing: { areaKey: area.areaKey, excluded: area.excluded },
+  };
+}
+
+const isNotFound = (failure: unknown) => isAxiosError(failure) && failure.response?.status === 404;
+
 export function useCropLayoutEdit() {
   const { t } = useTranslation(['fields', 'plantingPlans']);
   const [edit, setEdit] = useState<CropLayoutEdit | null>(null);
@@ -403,6 +465,14 @@ export function useCropLayoutEdit() {
   const editGeneration = useRef(0);
   const commitRequest = useRef<SavedCropLayout | null>(null);
   const [commitTick, setCommitTick] = useState(0);
+  // Drawing (#2670): the plan of each growing area drawn into, the layouts waiting for their turn, and
+  // the handlers of the session. Writes are serialized, so a layout released while the plan is still
+  // being created joins it and never creates a second one.
+  const drawnPlans = useRef(new Map<string, number>());
+  const drawQueue = useRef<{ item: DrawnLayout; handlers: DrawnLayoutHandlers }[]>([]);
+  const drawHandlers = useRef<DrawnLayoutHandlers | null>(null);
+  const opening = useRef(false);
+  const [queued, setQueued] = useState(0);
 
   /** `part` selects one layout of a plan saved as several (#2299). */
   const start = (plan: PlantingPlan & { id: number }, bed: { widthM: number; lengthM: number },
@@ -427,9 +497,12 @@ export function useCropLayoutEdit() {
     setEdit({ plan, name: creation?.name ?? formatCropDisplayName(plan), locationId, bed, scene, original, ...state,
       focusInputs, placingExisting, proposed, creation });
   };
-  /** Shows a selected saved layout's handles and values for direct editing (#2349); writes nothing. */
+  /**
+   * Shows a selected layout's handles and values for direct editing (#2349); writes nothing. A
+   * `proposed` layout is an automatic arrangement (#2671): its first confirmed change saves it as the plan's layout.
+   */
   const startDirect = (plan: PlantingPlan & { id: number }, bed: { widthM: number; lengthM: number },
-    locationId: number, scene?: GraphicPlacementScene, focusInputs = false) => {
+    locationId: number, scene?: GraphicPlacementScene, focusInputs = false, proposed = false) => {
     const state = plan.layout && layoutDraftState(plan);
     if (!state || pendingWrite.current) return;
     editGeneration.current += 1;
@@ -440,16 +513,26 @@ export function useCropLayoutEdit() {
     setRecovery(null);
     setConfirmation(null);
     setEdit({ plan, name: formatCropDisplayName(plan), locationId, bed, scene, original: state.originalParts?.[0] ?? state.values,
-      ...state, focusInputs, direct: true });
+      ...state, focusInputs, direct: true, proposed });
   };
   const startCreation = (creation: CropLayoutCreation, locationId: number) => {
     const { input, layout, spacing, recommendedSpacing, bed } = creation;
     start({ ...input, id: NEW_CROP_LAYOUT_ID, layout, layout_spacing: spacing, layout_recommended_spacing: recommendedSpacing },
       bed, locationId, true, false, creation);
   };
+  const openEdit = (next: CropLayoutEdit) => {
+    editGeneration.current += 1;
+    typing.current = false;
+    gesture.current = null;
+    commitRequest.current = null;
+    setError(null);
+    setRecovery(null);
+    setConfirmation(null);
+    setEdit(next);
+  };
   const withState = (current: CropLayoutEdit, before: CropLayoutDraftState, next: CropLayoutDraftState): CropLayoutEdit => {
     const updated = { ...current, values: next.values, siblings: next.siblings, activePart: next.activePart };
-    return current.direct || sameState(before, next) ? updated
+    return commitsDirectly(current) || sameState(before, next) ? updated
       : { ...updated, history: recordDraftStep(current.history ?? emptyDraftHistory(), before) };
   };
   const withStep = (current: CropLayoutEdit, before: CropLayoutValues, values: CropLayoutValues): CropLayoutEdit => (
@@ -578,7 +661,7 @@ export function useCropLayoutEdit() {
   const escape = () => {
     if (pendingWrite.current || cancelGesture()) return;
     typing.current = false;
-    if (edit?.creation) return;
+    if (edit?.creation || edit?.drawing) return;
     if (edit && cropLayoutChanged(edit)) setEdit({ ...edit, ...savedSelection(edit), history: undefined });
     else close();
   };
@@ -591,7 +674,7 @@ export function useCropLayoutEdit() {
       if (current.plan.layout?.procedural) return t('fields:individualPlants.generation.layoutOutside');
       return t('fields:graphical.cropLayout.outside');
     }
-    if (current.creation?.excluded?.some(child => layoutIntersectsRect(rect, child, values.angleDeg))) {
+    if ((current.creation?.excluded ?? current.drawing?.excluded)?.some(child => layoutIntersectsRect(rect, child, values.angleDeg))) {
       return t('fields:individualPlants.generation.layoutChildArea');
     }
     if (values.rowsDisabled) return null;
@@ -675,7 +758,11 @@ export function useCropLayoutEdit() {
         && (current.plan.updated_at ?? '') <= (data.updated_at ?? '')
         ? withTypedValues(reloadedEdit(current, { ...data, id }) ?? current, current, typedSince) : current);
       return loaded;
-    } catch { /* The edit can still show its last confirmed position and save error. */ }
+    } catch (failure) {
+      // Undoing the plan's creation removes it; the drawing session goes on without an edit (#2670).
+      if (isNotFound(failure) && editGeneration.current === generation && edit?.drawing && edit.plan.id === id) close();
+      /* Otherwise the edit can still show its last confirmed position and save error. */
+    }
     return false;
   };
 
@@ -703,7 +790,7 @@ export function useCropLayoutEdit() {
     const { id, updated_at } = currentEdit.plan;
     const generation = editGeneration.current;
     // An automatic move and a direct edit (#2349) stay selected and recover the saved values on failure.
-    const inPlace = automatic || Boolean(currentEdit.direct);
+    const inPlace = automatic || commitsDirectly(currentEdit);
     const spacing: CropLayoutSpacingInput = {};
     const { inRowSpacingM } = currentEdit.values;
     const rowSpacingM = cropLayoutSpacing(currentEdit.values)?.row_m;
@@ -762,7 +849,8 @@ export function useCropLayoutEdit() {
       if (conflict) {
         setRecovery(inPlace ? 'move' : 'draft');
       }
-      if (inPlace) {
+      // A drawn layout stays visible as unsaved, with Retry and Discard (#2670).
+      if (inPlace && !currentEdit.drawing) {
         setEdit(current => current?.plan.id === id ? { ...current, ...savedSelection(current) } : current);
         await refreshSaved(id, savedSelection(currentEdit));
       }
@@ -770,6 +858,7 @@ export function useCropLayoutEdit() {
       pendingWrite.current = false;
       setSaving(false);
       if (commitRequest.current) setCommitTick(tick => tick + 1);
+      setQueued(drawQueue.current.length);
     }
   };
   const save = (onSaved: SavedCropLayout, confirm = false, onCreated?: (plan: PlantingPlan) => void) => {
@@ -789,7 +878,7 @@ export function useCropLayoutEdit() {
     const active = gesture.current;
     gesture.current = null;
     if (!active || edit?.plan.id !== active.planId || sameValues(active.before, active.values)) return;
-    const next = edit.direct ? { ...edit, values: active.values }
+    const next = commitsDirectly(edit) ? { ...edit, values: active.values }
       : withStep({ ...edit, values: active.before }, active.before, active.values);
     setEdit(next);
     const layout = edit.plan.layout;
@@ -798,7 +887,7 @@ export function useCropLayoutEdit() {
       const moved = isMultiPartCropLayout(next) ? cropLayoutFromEdit(next)
         : { ...layout, x_m: active.values.xM, y_m: active.values.yM };
       if (moved) void write(next, moved, false, onSaved, true);
-    } else if (onSaved && next.direct) {
+    } else if (onSaved && commitsDirectly(next)) {
       // A finished resize is one checked edit (#2349); an invalid one stays visible with its problem.
       commit(onSaved);
     }
@@ -809,7 +898,13 @@ export function useCropLayoutEdit() {
     const onSaved = commitRequest.current;
     commitRequest.current = null;
     // Values waiting for their recorded-work decision are not sent again when the focus moves to it.
-    if (!onSaved || confirmation || !edit?.direct || !cropLayoutChanged(edit) || problemOf(edit)) return;
+    if (!onSaved || confirmation || !edit || !commitsDirectly(edit) || problemOf(edit)) return;
+    // A drawn plan that was not created yet is created again (#2670).
+    if (edit.creation) {
+      void postDrawn(edit);
+      return;
+    }
+    if (!cropLayoutChanged(edit)) return;
     const layout = cropLayoutFromEdit(edit);
     if (layout) void write(edit, layout, false, onSaved);
   });
@@ -819,15 +914,176 @@ export function useCropLayoutEdit() {
   /** A declined decision keeps a draft open, but restores a direct edit's saved values (#2349). */
   const dismissConfirmation = () => {
     setConfirmation(null);
-    if (edit?.direct) setEdit(current => current && { ...current, ...savedSelection(current) });
+    if (commitsDirectly(edit)) setEdit(current => current && { ...current, ...savedSelection(current) });
+  };
+
+  /** Creates the plan of a drawn area with every layout drawn so far; also retries a failed creation. */
+  const postDrawn = async (current: CropLayoutEdit) => {
+    const { creation, drawing } = current;
+    const layout = cropLayoutFromEdit(current);
+    if (!creation || !drawing || !layout || pendingWrite.current) return;
+    const { inRowSpacingM, rowSpacingM } = current.values;
+    const generation = editGeneration.current;
+    const since = draftState(current);
+    pendingWrite.current = true;
+    setSaving(true);
+    setError(null);
+    try {
+      const { data } = await plantingPlanAPI.create({
+        ...creation.input, layout,
+        ...(inRowSpacingM && inRowSpacingM !== creation.recommendedSpacing?.in_row_m && { in_row_spacing_m: inRowSpacingM }),
+        ...(rowSpacingM && rowSpacingM !== creation.recommendedSpacing?.row_m && { row_spacing_m: rowSpacingM }),
+      });
+      if (data.id === undefined) throw new Error('The created plan has no id.');
+      drawnPlans.current.set(drawing.areaKey, data.id);
+      if (editGeneration.current === generation) {
+        setEdit(latest => {
+          const reloaded = latest?.creation && latest.drawing?.areaKey === drawing.areaKey
+            ? reloadedEdit(latest, { ...data, id: data.id! }) : null;
+          return reloaded ? withTypedValues({ ...reloaded, creation: undefined }, latest!, since) : latest;
+        });
+      }
+      drawHandlers.current?.onCreated(data);
+      // Layouts released while the plan was created are saved as its next step.
+      if (drawHandlers.current) commit(drawHandlers.current.onSaved);
+    } catch (failure) {
+      if (editGeneration.current === generation) {
+        setError(extractApiErrorMessage(failure, t, t('fields:graphical.cropLayout.saveError')));
+      }
+    } finally {
+      pendingWrite.current = false;
+      setSaving(false);
+      if (commitRequest.current) setCommitTick(tick => tick + 1);
+      setQueued(drawQueue.current.length);
+    }
+  };
+  const rejectQueued = (reason: DrawRejection) => {
+    const entries = drawQueue.current;
+    drawQueue.current = [];
+    setQueued(0);
+    entries.forEach(entry => entry.handlers.onRejected(reason));
+  };
+  const appendDrawn = (current: CropLayoutEdit, { item, handlers }: { item: DrawnLayout; handlers: DrawnLayoutHandlers }) => {
+    const parts = cropLayoutParts(current);
+    if (error && (current.creation || cropLayoutChanged(current))) handlers.onRejected('unsaved');
+    else if (parts.length >= MAX_LAYOUT_PARTS) handlers.onRejected('partLimit');
+    else if (layoutPartsOverlap([...parts.flatMap(values => partLayout(current, values) ?? []), item.layout])) {
+      handlers.onRejected('overlap');
+    } else {
+      addPart(item.layout);
+      if (!current.creation) commit(handlers.onSaved);
+    }
+  };
+  const openDrawn = async (entry: { item: DrawnLayout; handlers: DrawnLayoutHandlers }) => {
+    const { item } = entry;
+    const area: DrawnArea = { areaKey: item.areaKey, locationId: item.locationId, scene: item.scene,
+      bed: item.creation.bed, excluded: item.creation.excluded };
+    const known = drawnPlans.current.get(item.areaKey);
+    opening.current = true;
+    try {
+      if (known !== undefined) {
+        // The plan is loaded fresh: rows of another session or an undo may have changed it.
+        try {
+          const { data } = await plantingPlanAPI.get(known);
+          const next = drawingEditOf({ ...data, id: known }, area);
+          if (next) {
+            openEdit(next);
+            return;
+          }
+        } catch (failure) {
+          if (!isNotFound(failure)) {
+            drawQueue.current.shift();
+            entry.handlers.onRejected('loadFailed');
+            return;
+          }
+        }
+        drawnPlans.current.delete(item.areaKey);
+      }
+      drawQueue.current.shift();
+      const { creation } = item;
+      const next = drawingEditOf({ ...creation.input, id: NEW_CROP_LAYOUT_ID, layout: creation.layout,
+        layout_spacing: creation.spacing, layout_recommended_spacing: creation.recommendedSpacing }, area, creation);
+      if (next) {
+        openEdit(next);
+        void postDrawn(next);
+      }
+    } finally {
+      opening.current = false;
+      setQueued(drawQueue.current.length);
+    }
+  };
+  const processDrawQueue = useEventCallback(() => {
+    const entry = drawQueue.current[0];
+    if (!entry || opening.current) return;
+    if (edit?.drawing?.areaKey === entry.item.areaKey) {
+      drawQueue.current.shift();
+      setQueued(drawQueue.current.length);
+      appendDrawn(edit, entry);
+      return;
+    }
+    // Another area waits until the open one is saved (#2670); an unsaved layout is never left behind.
+    if (pendingWrite.current || commitRequest.current || confirmation) return;
+    if (edit?.drawing && (edit.creation || cropLayoutChanged(edit))) {
+      rejectQueued('unsaved');
+      return;
+    }
+    void openDrawn(entry);
+  });
+  useEffect(() => { processDrawQueue(); });
+  /** A row or area released on the canvas: saved at once, creating the area's plan or joining it. */
+  const draw = (item: DrawnLayout, handlers: DrawnLayoutHandlers) => {
+    drawHandlers.current = handlers;
+    drawQueue.current.push({ item, handlers });
+    setQueued(drawQueue.current.length);
+  };
+  /** Continues drawing into a saved plan (#2670). */
+  const resumeDrawing = (plan: PlantingPlan & { id: number }, area: DrawnArea, handlers: DrawnLayoutHandlers) => {
+    const next = drawingEditOf(plan, area);
+    if (!next || pendingWrite.current || opening.current) return false;
+    drawHandlers.current = handlers;
+    drawnPlans.current.set(area.areaKey, plan.id);
+    openEdit(next);
+    return true;
+  };
+  const retryDrawn = async () => {
+    const handlers = drawHandlers.current;
+    if (!edit?.drawing || pendingWrite.current || !handlers) return;
+    setError(null);
+    if (recovery && !edit.creation) {
+      setRecovery(null);
+      await refreshSaved(edit.plan.id, savedSelection(edit));
+    }
+    commit(handlers.onSaved);
+  };
+  const discardDrawn = () => {
+    if (!edit?.drawing || pendingWrite.current) return;
+    if (edit.creation) {
+      close();
+      return;
+    }
+    setError(null);
+    setRecovery(null);
+    setEdit(current => current && { ...current, ...savedSelection(current), history: undefined });
+    void refreshSaved(edit.plan.id);
+  };
+  /** Whether a drawn layout is not saved yet: being written, waiting, or failed. */
+  const drawnUnsaved = Boolean(edit?.drawing && (edit.creation || cropLayoutChanged(edit))) || queued > 0 || saving;
+  /** Ends the drawing session; its saved layouts stay. Refused while a layout is not saved. */
+  const endDrawing = () => {
+    if (drawnUnsaved || pendingWrite.current || commitRequest.current) return false;
+    drawnPlans.current.clear();
+    drawHandlers.current = null;
+    if (edit?.drawing) close();
+    return true;
   };
 
   return {
     edit, saving, error, recovery, reloadConflict, problem, start, startDirect, commit, startCreation, change, changeDirection, endTyping, beginGesture, changeByGesture, endGesture, cancelGesture, nudge, close, escape, refreshSaved,
     addPart, selectPart, removePart,
+    draw, resumeDrawing, retryDrawn, discardDrawn, endDrawing, drawnUnsaved,
     confirmation, dismissConfirmation,
     /** A write or a requested commit is under way: the selection waits before it replaces the edit. */
-    isPending: () => pendingWrite.current || commitRequest.current !== null,
+    isPending: () => pendingWrite.current || commitRequest.current !== null || drawQueue.current.length > 0 || opening.current,
     save, undo: () => step('undo'), redo: () => step('redo'),
     canUndo: Boolean(edit?.history?.past.length), canRedo: Boolean(edit?.history?.future.length),
   };

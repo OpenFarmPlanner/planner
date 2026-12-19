@@ -2,24 +2,32 @@ id = "1343-ctrl-enter-save-row"
 category = "improved"
 highlight = false
 link = "/app/fields-beds"
+replaces = ["2499-table-edit-escape-cancel", "2649-ctrl-enter-open-dropdown"]
 
 [text.de]
 summary = "Mit Strg+Eingabe speicherst du eine bearbeitete Tabellenzeile jetzt aus jeder Zelle, auch wenn eine Auswahlliste wie Licht oder Bodenfeuchte den Fokus hat."
+details = "Strg+Eingabe in einer geöffneten Auswahlliste der Anbauflächen übernimmt jetzt die markierte Option und speichert die Zeile. Abgelehnte Änderungen in Tabellen lassen sich jetzt auch nach einem Klick neben die Zeile per Escape oder über „Änderungen verwerfen“ direkt zurücknehmen."
 
 [text.en]
 summary = "Press Ctrl+Enter to save an edited table row from any cell, even while a dropdown such as light or soil moisture has the focus."
+details = "Ctrl+Enter in an open dropdown list in Growing Areas now applies the highlighted option and saves the row. Rejected table edits can now be cancelled with Escape even after clicking outside the row, or via the Discard changes button beside the error."
 
 [text.fr]
 summary = "Ctrl+Entrée enregistre une ligne de tableau modifiée depuis n’importe quelle cellule, même si une liste déroulante comme la lumière en a le focus."
+details = "Ctrl+Entrée dans une liste déroulante ouverte du parcellaire applique désormais l’option en surbrillance et enregistre la ligne. Les modifications refusées dans les tableaux s’annulent désormais avec Échap même après un clic hors de la ligne, ou via « Abandonner les modifications »."
 
 [text.es]
 summary = "Con Ctrl+Intro guardas una fila de tabla editada desde cualquier celda, incluso cuando una lista desplegable como la luz o la humedad del suelo tiene el foco."
+details = "Ctrl+Intro en una lista desplegable abierta de las superficies ahora aplica la opción resaltada y guarda la fila. Los cambios rechazados en las tablas ahora pueden cancelarse con Esc incluso tras hacer clic fuera de la fila, o mediante «Descartar cambios» junto al error."
 
 [text.it]
 summary = "Con Ctrl+Invio salvi una riga di tabella modificata da qualsiasi cella, anche quando il focus è su un menu a tendina come luce o umidità del suolo."
+details = "Ctrl+Invio in un menu a tendina aperto delle superfici coltivate ora applica l’opzione evidenziata e salva la riga. Le modifiche rifiutate nelle tabelle si annullano ora con Esc anche dopo un clic fuori dalla riga, oppure con «Scarta modifiche» accanto all’errore."
 
 [text.pt]
 summary = "Prima Ctrl+Enter para guardar uma linha de tabela editada a partir de qualquer célula, mesmo quando uma lista como a luz tem o foco."
+details = "Ctrl+Enter numa lista aberta das áreas de cultivo passa a aplicar a opção realçada e a guardar a linha. As alterações recusadas nas tabelas podem agora ser canceladas com Esc mesmo depois de clicar fora da linha, ou através de «Descartar alterações» junto ao erro."
 
 [text.nl]
 summary = "Met Ctrl+Enter sla je een bewerkte tabelrij op vanuit elke cel, ook als een keuzelijst zoals licht of bodemvocht de focus heeft."
+details = "Ctrl+Enter in een geopende keuzelijst bij teeltoppervlakken past nu de gemarkeerde optie toe en slaat de rij op. Geweigerde tabelwijzigingen kunnen nu ook na een klik buiten de rij met Escape worden geannuleerd, of via ‘Wijzigingen verwerpen’ naast de foutmelding."

@@ -25,6 +25,7 @@ from accounts.models import (
     ReleaseNoteEntry,
     ReleaseNoteFeed,
     ReleaseNotePublication,
+    ReleaseNoteSummary,
     UserProjectSettings,
 )
 from accounts.release_note_activation import (
@@ -35,15 +36,12 @@ from accounts.release_note_activation import (
 )
 from accounts.release_note_manifest import LANGUAGES, ManifestError, content_digest, parse_manifest
 from config.version import get_version
+from crops.permissions import grant_public_library_moderator_access
 
 ROOT = '/openfarmplanner/api/auth/account/whats-new/'
-FIXTURE = (
-    Path(settings.BASE_DIR).parent
-    / 'tests'
-    / 'fixtures'
-    / 'release_notes'
-    / 'expected-manifest.json'
-)
+FIXTURES = Path(settings.BASE_DIR).parent / 'tests' / 'fixtures' / 'release_notes'
+FIXTURE = FIXTURES / 'expected-manifest.json'
+SUMMARY_FIXTURE = FIXTURES / 'expected-manifest-with-summary.json'
 COMMIT_A, COMMIT_B, COMMIT_C = 'a' * 40, 'b' * 40, 'c' * 40
 START = datetime(2026, 12, 1, 8, 0, tzinfo=UTC)
 
@@ -67,12 +65,34 @@ def entry(
     }
 
 
+def summary(
+    summary_id: str, covers: list[str], areas: int = 2, replaces: list[str] | None = None
+) -> dict[str, Any]:
+    return {
+        'id': summary_id,
+        'covers': covers,
+        'replaces': replaces or [],
+        'areas': [
+            {
+                language: {'label': f'Area {index} {language}', 'text': f'{summary_id} {index}.'}
+                for language in LANGUAGES
+            }
+            for index in range(1, areas + 1)
+        ],
+    }
+
+
+def moderators_only(item: dict[str, Any]) -> dict[str, Any]:
+    return {**item, 'audience': 'moderators'}
+
+
 def manifest_bytes(
     entries: list[dict[str, Any]],
     commit: str = COMMIT_A,
     *,
     replaced: dict[str, str] | None = None,
     version: str | None = None,
+    summaries: list[dict[str, Any]] | None = None,
     **overrides: Any,
 ) -> bytes:
     replaced = replaced or {}
@@ -81,9 +101,10 @@ def manifest_bytes(
         'schema_version': 1,
         'source': {'commit': commit, 'tree': 'f' * 40, 'app_version': version or get_version()},
         'languages': list(LANGUAGES),
-        'content_sha256': content_digest(entries, replaced),
+        'content_sha256': content_digest(entries, replaced, summaries),
         'entries': entries,
         'replaced': replaced,
+        **({'summaries': summaries} if summaries is not None else {}),
         **overrides,
     }
     return json.dumps(data).encode()
@@ -119,7 +140,10 @@ def activate(
 ) -> str:
     replaced = fields.pop('replaced', None)
     version = fields.pop('version', None)
-    manifest = parse_manifest(manifest_bytes(entries, commit, replaced=replaced, version=version))
+    summaries = fields.pop('summaries', None)
+    manifest = parse_manifest(
+        manifest_bytes(entries, commit, replaced=replaced, version=version, summaries=summaries)
+    )
     return activate_manifest(
         manifest, identity(deployment, commit, hours, **fields), running(version=version)
     ).status
@@ -156,6 +180,49 @@ class ManifestValidationTest(TestCase):
         for name, raw in cases.items():
             with self.subTest(name), self.assertRaises(ManifestError):
                 parse_manifest(raw)
+
+    def test_accepts_the_producers_golden_manifest_with_a_summary(self):
+        data = json.loads(SUMMARY_FIXTURE.read_text())
+        data['source']['app_version'] = get_version()
+        manifest = parse_manifest(json.dumps(data).encode())
+        (parsed,) = manifest.summaries
+        self.assertEqual(parsed.id, 'release-1-2-0')
+        self.assertEqual(parsed.covers, ('bed-rotation-hint', 'seed-export-date-fix'))
+        self.assertEqual([area['de']['label'] for area in parsed.areas], ['Beetplanung', 'Export'])
+        # The content hash covers the summaries: a changed area text no longer matches.
+        data['summaries'][0]['areas'][1]['fr']['text'] = 'Autre texte.'
+        with self.assertRaisesRegex(ManifestError, 'content_sha256 does not match'):
+            parse_manifest(json.dumps(data).encode())
+
+    def test_rejects_invalid_summaries_and_audiences(self):
+        items = [entry('one'), entry('two')]
+        missing_language = summary('s1', ['one'])
+        del missing_language['areas'][0]['nl']
+        unsafe = summary('s1', ['one'])
+        unsafe['areas'][1]['de']['text'] = 'Siehe <a href="x">hier</a>'
+        long_label = summary('s1', ['one'])
+        long_label['areas'][0]['en']['label'] = 'x' * 41
+        cases = {
+            'language': (items, [missing_language]),
+            'areas': (items, [summary('s1', ['one'], areas=6)]),
+            'no areas': (items, [summary('s1', ['one'], areas=0)]),
+            'unsafe': (items, [unsafe]),
+            'label': (items, [long_label]),
+            'unknown covered': (items, [summary('s1', ['missing'])]),
+            'no covered': (items, [summary('s1', [])]),
+            'duplicate': (items, [summary('s1', ['one']), summary('s1', ['two'])]),
+            'replaced present': (
+                items, [summary('s1', ['one']), summary('s2', ['two'], replaces=['s1'])]
+            ),
+            'self replacing': (items, [summary('s1', ['one'], replaces=['s1'])]),
+            'not a list': (items, {'s1': summary('s1', ['one'])}),
+            'audience': ([entry('one'), {**entry('two'), 'audience': 'admins'}], None),
+        }
+        for name, (manifest_entries, summaries) in cases.items():
+            with self.subTest(name), self.assertRaises(ManifestError):
+                parse_manifest(manifest_bytes(manifest_entries, summaries=summaries))
+        parsed = parse_manifest(manifest_bytes([moderators_only(entry('one'))]))
+        self.assertEqual(parsed.entries[0].audience, 'moderators')
 
     def test_ignores_unknown_optional_fields(self):
         item = {**entry('one'), 'future_field': 1}
@@ -240,6 +307,39 @@ class ActivationTest(TestCase):
         )
 
 
+class SummaryActivationTest(TestCase):
+    def summaries(self) -> dict[str, ReleaseNoteSummary]:
+        return {
+            row.summary_id: row
+            for row in ReleaseNoteSummary.objects.select_related('introduced_by')
+        }
+
+    def test_summary_keeps_its_first_publication_across_rollback_and_redeploy(self):
+        items = [entry('one'), entry('two')]
+        activate(items, 'release', COMMIT_A, hours=0, summaries=[summary('s1', ['one', 'two'])])
+        activate(items, 'hotfix', COMMIT_B, hours=1, summaries=[summary('s1', ['one', 'two'])])
+        self.assertEqual(self.summaries()['s1'].introduced_by.deployment_id, 'release')
+        activate([entry('one')], 'rollback', COMMIT_C, hours=2)
+        self.assertFalse(self.summaries()['s1'].available)
+        activate(items, 'redeploy', COMMIT_A, hours=3, summaries=[summary('s1', ['one', 'two'])])
+        row = self.summaries()['s1']
+        self.assertEqual((row.available, row.introduced_by.deployment_id), (True, 'release'))
+        self.assertEqual(row.areas[0]['de'], {'label': 'Area 1 de', 'text': 's1 1.'})
+
+    def test_a_replacing_summary_takes_over_the_replaced_publication(self):
+        items = [entry('one'), entry('two')]
+        activate(items, 'staging-1', COMMIT_A, hours=0, summaries=[summary('draft', ['one'])])
+        corrected = summary('final', ['one', 'two'], replaces=['draft'])
+        activate([*items, entry('three')], 'staging-2', COMMIT_B, hours=1, summaries=[corrected])
+        rows = self.summaries()
+        self.assertEqual((rows['draft'].available, rows['draft'].superseded_by), (False, 'final'))
+        self.assertEqual(rows['final'].introduced_by.deployment_id, 'staging-1')
+        # Where the replaced summary never arrived (production), the replacement is simply new.
+        ReleaseNoteSummary.objects.all().delete()
+        activate(items, 'production', COMMIT_C, hours=2, summaries=[corrected])
+        self.assertEqual(self.summaries()['final'].introduced_by.deployment_id, 'production')
+
+
 class ActivationCommandTest(TestCase):
     def run_command(self, raw: bytes, *extra: str, commit: str = COMMIT_A) -> dict[str, Any]:
         with tempfile.TemporaryDirectory() as directory:
@@ -284,7 +384,7 @@ class ActivationCommandTest(TestCase):
         self.assertEqual(conflict.exception.returncode, 4)
 
 
-class WhatsNewApiTest(APITestCase):
+class WhatsNewApiBase(APITestCase):
     def setUp(self):
         users = get_user_model().objects
         self.user = users.create_user(username='grower', password='testpass')
@@ -331,6 +431,28 @@ class WhatsNewApiTest(APITestCase):
 
     def event(self, **data: Any):
         return self.client.post(ROOT, {'account': self.user.pk, **data}, format='json')
+
+    def release(self, deployment: str) -> dict[str, Any]:
+        publication = ReleaseNotePublication.objects.get(deployment_id=deployment)
+        return {
+            'id': publication.pk,
+            'version': publication.app_version,
+            'date': publication.activated_at.isoformat(),
+        }
+
+    def sections(self) -> list[tuple[int, str, str, list[str]]]:
+        return [
+            (
+                release['id'],
+                release['version'],
+                release['date'],
+                [item['id'] for item in release['entries']],
+            )
+            for release in self.feed()['releases']
+        ]
+
+
+class WhatsNewApiTest(WhatsNewApiBase):
 
     def test_unpublished_state_is_quiet_and_reads_write_nothing(self):
         self.assertEqual(
@@ -469,25 +591,6 @@ class WhatsNewApiTest(APITestCase):
         self.assertEqual(
             self.client.get(f'{ROOT}?account={self.user.pk}&language=xx').status_code, 400
         )
-
-    def release(self, deployment: str) -> dict[str, Any]:
-        publication = ReleaseNotePublication.objects.get(deployment_id=deployment)
-        return {
-            'id': publication.pk,
-            'version': publication.app_version,
-            'date': publication.activated_at.isoformat(),
-        }
-
-    def sections(self) -> list[tuple[int, str, str, list[str]]]:
-        return [
-            (
-                release['id'],
-                release['version'],
-                release['date'],
-                [item['id'] for item in release['entries']],
-            )
-            for release in self.feed()['releases']
-        ]
 
     def test_single_release_names_its_activated_version_and_activation_date(self):
         # Deployed at 08:00, activated after verification at 08:30: the date is the activation.
@@ -638,7 +741,7 @@ class WhatsNewApiTest(APITestCase):
     def test_feed_query_count_is_constant(self):
         self.publish([entry(f'entry-{index}') for index in range(3)], 'r1', at=START)
         self.feed()
-        with self.assertNumQueries(5):
+        with self.assertNumQueries(6):
             self.feed()
         self.publish(
             [entry(f'entry-{index}') for index in range(12)],
@@ -646,7 +749,7 @@ class WhatsNewApiTest(APITestCase):
             COMMIT_B,
             at=START + timedelta(hours=1),
         )
-        with self.assertNumQueries(5):
+        with self.assertNumQueries(6):
             self.feed()
 
     def test_concurrent_claims_present_the_overview_once(self):
@@ -751,6 +854,269 @@ class WhatsNewApiTest(APITestCase):
         self.assertEqual(status_after['unread'], 12)
 
 
+class WhatsNewSummaryApiTest(WhatsNewApiBase):
+    """Release summaries in the overview and history, and moderator-only entries."""
+
+    def overview_areas(self, claimed: dict[str, Any], language: str = 'de') -> list[str]:
+        return [area[language]['label'] for area in claimed['summary']['areas']]
+
+    def feed_summaries(self, language: str = 'de') -> list[tuple[str, list[str], list[str]]]:
+        return [
+            (
+                release['version'],
+                [item['id'] for item in release['summaries']],
+                [
+                    area[language]['label']
+                    for item in release['summaries']
+                    for area in item['areas']
+                ],
+            )
+            for release in self.feed(language)['releases']
+        ]
+
+    def test_overview_shows_the_summary_areas_in_order_without_marking_entries_read(self):
+        items = [
+            entry('a'),
+            entry('b'),
+            entry('c', 'improved', False),
+            entry('fix', 'fixed', False),
+        ]
+        areas = summary('release', ['a', 'b', 'c'], areas=3)
+        areas['areas'].reverse()
+        self.publish(items, 'r1', at=START, version='1.8.0', summaries=[areas])
+        with self.at(START + timedelta(hours=1)):
+            self.assertTrue(self.status()['summary_due'])
+            claimed = self.claim()
+            self.assertFalse(self.claim()['shown'])
+        self.assertTrue(claimed['shown'])
+        self.assertEqual(claimed['entries'], [])
+        self.assertEqual(self.overview_areas(claimed), ['Area 3 de', 'Area 2 de', 'Area 1 de'])
+        self.assertEqual(
+            self.overview_areas(claimed, 'pt'), ['Area 3 pt', 'Area 2 pt', 'Area 1 pt']
+        )
+        self.assertEqual(set(claimed['summary']['areas'][0]), set(LANGUAGES))
+        self.assertEqual(claimed['summary']['id'], 'release')
+        self.assertTrue(claimed['summary']['more'])  # the fix is not covered
+        self.assertEqual(claimed['releases'], [self.release('r1')])
+        self.assertEqual(claimed['summary']['release'], self.release('r1')['id'])
+        # Showing the summary marks nothing as read: every entry stays unread.
+        self.assertEqual(claimed['status']['unread'], 4)
+        self.assertFalse(claimed['status']['summary_due'])
+        row = UserProjectSettings.objects.get(user=self.user)
+        self.assertEqual((row.whats_new_seen, row.whats_new_summarized), ([], []))
+        self.assertEqual(row.whats_new_summaries_shown, ['release'])
+        # The history shows the summary at the top of its release, in the requested language.
+        release = self.feed('fr')['releases'][0]
+        self.assertEqual(
+            release['summaries'],
+            [
+                {
+                    'id': 'release',
+                    'release': release['id'],
+                    'areas': [{'fr': area['fr']} for area in areas['areas']],
+                }
+            ],
+        )
+        self.assertEqual(self.status()['unread'], 4)
+
+    def test_closing_sentence_only_when_unread_entries_remain_outside_the_summary(self):
+        items = [entry('a'), entry('fix', 'fixed', False)]
+        self.publish(items, 'r1', at=START, summaries=[summary('s1', ['a', 'fix'])])
+        with self.at(START + timedelta(hours=1)):
+            self.assertFalse(self.claim()['summary']['more'])
+        self.client.force_authenticate(self.other)
+        self.client.post(
+            ROOT, {'account': self.other.pk, 'event': 'seen', 'entries': ['fix']}, format='json'
+        )
+        self.publish(
+            [*items, entry('late', 'improved', False)],
+            'r2',
+            COMMIT_B,
+            at=START + timedelta(hours=2),
+            summaries=[summary('s1', ['a', 'fix'])],
+        )
+        with self.at(START + timedelta(hours=3)):
+            claimed = self.claim(self.other)
+        # 'late' belongs to r2, not to the summary's publication.
+        self.assertEqual(claimed['summary']['id'], 's1')
+        self.assertFalse(claimed['summary']['more'])
+
+    def test_two_missed_summaries_show_only_the_newest_and_both_in_the_history(self):
+        first = [entry('a'), entry('b')]
+        self.publish(first, 'r1', at=START, version='1.8.0', summaries=[summary('s-1-8', ['a'])])
+        both = [summary('s-1-8', ['a']), summary('s-1-9', ['c'], areas=1)]
+        self.publish(
+            [*first, entry('c'), entry('d', 'improved', False)],
+            'r2',
+            COMMIT_B,
+            at=START + timedelta(days=1),
+            version='1.9.0',
+            summaries=both,
+        )
+        with self.at(START + timedelta(days=2)):
+            claimed = self.claim()
+        self.assertEqual(claimed['summary']['id'], 's-1-9')
+        self.assertEqual(claimed['releases'], [self.release('r2')])
+        self.assertEqual(
+            self.feed_summaries(),
+            [('1.9.0', ['s-1-9'], ['Area 1 de']), ('1.8.0', ['s-1-8'], ['Area 1 de', 'Area 2 de'])],
+        )
+        # The older summary never opens a later overview on its own.
+        with self.at(START + timedelta(days=20)):
+            self.assertFalse(self.status()['summary_due'])
+            self.assertFalse(self.claim()['shown'])
+
+    def test_one_activation_with_several_new_summaries_shows_the_newest_release(self):
+        items = [entry('a'), entry('b')]
+        self.publish(
+            items,
+            'r1',
+            at=START,
+            summaries=[summary('release-1-100-0', ['b']), summary('release-1-99-0', ['a'])],
+        )
+        with self.at(START + timedelta(hours=1)):
+            self.assertEqual(self.claim()['summary']['id'], 'release-1-100-0')
+        self.assertEqual(
+            self.feed_summaries()[0][1], ['release-1-100-0', 'release-1-99-0']
+        )
+
+    def test_without_a_summary_the_newest_publication_keeps_the_highlight_overview(self):
+        self.publish([entry('a')], 'r1', at=START, summaries=[summary('s1', ['a'])])
+        self.publish(
+            [entry('a'), entry('hotfix-highlight')], 'r2', COMMIT_B, at=START + timedelta(hours=1),
+            summaries=[summary('s1', ['a'])],
+        )
+        with self.at(START + timedelta(hours=2)):
+            claimed = self.claim()
+        self.assertIsNone(claimed['summary'])
+        self.assertEqual([item['id'] for item in claimed['entries']], ['hotfix-highlight', 'a'])
+
+    def test_redeploy_rollback_and_hotfix_never_announce_a_summary_twice(self):
+        items = [entry('a'), entry('b', 'improved', False)]
+        summaries = [summary('s1', ['a', 'b'])]
+        self.publish(items, 'r1', at=START, version='1.8.0', summaries=summaries)
+        with self.at(START + timedelta(hours=1)):
+            self.assertEqual(self.claim()['summary']['id'], 's1')
+        self.publish([entry('a')], 'rollback', COMMIT_C, at=START + timedelta(days=8))
+        self.assertEqual(self.feed_summaries(), [('1.8.0', [], [])])
+        self.publish(
+            items, 'redeploy', COMMIT_A, at=START + timedelta(days=9), summaries=summaries
+        )
+        self.assertEqual(self.feed_summaries()[0][1], ['s1'])
+        with self.at(START + timedelta(days=10)):
+            self.assertFalse(self.status()['summary_due'])
+            self.assertFalse(self.claim()['shown'])
+        # An unchanged-version hotfix: its new highlight opens an overview, never the summary
+        # again, and the highlights the summary already covered do not fill it.
+        self.publish(
+            [*items, entry('hotfix-fix', 'fixed', False), entry('hotfix-highlight')],
+            'hotfix',
+            COMMIT_B,
+            at=START + timedelta(days=11),
+            version='1.8.0',
+            summaries=summaries,
+        )
+        with self.at(START + timedelta(days=12)):
+            claimed = self.claim()
+        self.assertIsNone(claimed['summary'])
+        self.assertEqual([item['id'] for item in claimed['entries']], ['hotfix-highlight'])
+        self.assertEqual(ReleaseNoteSummary.objects.get().introduced_by.deployment_id, 'r1')
+
+    def test_a_replaced_summary_disappears_and_the_correction_is_not_announced_again(self):
+        items = [entry('a'), entry('b')]
+        self.publish(items, 's1', at=START, version='1.8.0', summaries=[summary('draft', ['a'])])
+        with self.at(START + timedelta(hours=1)):
+            self.assertEqual(self.claim()['summary']['id'], 'draft')
+        corrected = summary('final', ['a', 'b'], areas=3, replaces=['draft'])
+        self.publish(
+            items, 's2', COMMIT_B, at=START + timedelta(days=8), version='1.8.0',
+            summaries=[corrected],
+        )
+        self.assertEqual(
+            self.feed_summaries(), [('1.8.0', ['final'], ['Area 1 de', 'Area 2 de', 'Area 3 de'])]
+        )
+        with self.at(START + timedelta(days=9)):
+            self.assertFalse(self.claim()['shown'])
+            # An account that missed the draft sees the correction under the original release.
+            self.client.force_authenticate(self.other)
+            claimed = self.claim(self.other)
+        self.assertEqual(claimed['summary']['id'], 'final')
+        self.assertEqual(claimed['releases'], [self.release('s1')])
+
+    def test_moderator_entries_are_hidden_from_other_accounts(self):
+        items = [
+            entry('everyone'),
+            moderators_only(entry('queue-tools')),
+            moderators_only(entry('bulk-approve', 'improved', False)),
+        ]
+        self.publish(items, 'r1', at=START)
+        grant_public_library_moderator_access(self.other)
+        with self.at(START + timedelta(hours=1)):
+            status = self.status()
+            claimed = self.claim()
+        self.assertEqual(status['unread'], 1)
+        self.assertEqual([item['id'] for item in claimed['entries']], ['everyone'])
+        self.assertEqual(
+            [item['id'] for release in self.feed()['releases'] for item in release['entries']],
+            ['everyone'],
+        )
+        self.client.force_authenticate(self.other)
+        self.assertEqual(self.status(self.other)['unread'], 3)
+        with self.at(START + timedelta(hours=1)):
+            moderator = self.claim(self.other)
+        self.assertEqual([item['id'] for item in moderator['entries']], ['everyone', 'queue-tools'])
+        # A user who becomes a moderator later finds the entries in the history.
+        grant_public_library_moderator_access(self.user)
+        self.user = get_user_model().objects.get(pk=self.user.pk)
+        self.client.force_authenticate(self.user)
+        self.assertEqual(
+            {item['id'] for release in self.feed()['releases'] for item in release['entries']},
+            {'everyone', 'queue-tools', 'bulk-approve'},
+        )
+
+    def test_moderator_entries_never_count_for_a_summary_shown_to_others(self):
+        items = [entry('a'), moderators_only(entry('queue', 'improved', False))]
+        self.publish(items, 'r1', at=START, summaries=[summary('s1', ['a'])])
+        with self.at(START + timedelta(hours=1)):
+            claimed = self.claim()
+        self.assertFalse(claimed['summary']['more'])
+        self.assertEqual(claimed['status']['unread'], 1)
+        # A summary covering only moderator entries never opens an overview for others.
+        self.publish(
+            [*items, moderators_only(entry('mod-only'))],
+            'r2',
+            COMMIT_B,
+            at=START + timedelta(days=8),
+            summaries=[summary('s1', ['a']), summary('s2', ['mod-only'])],
+        )
+        with self.at(START + timedelta(days=9)):
+            self.assertFalse(self.status()['summary_due'])
+
+    def test_summary_queries_stay_constant(self):
+        for user in (self.user, self.other):
+            UserProjectSettings.objects.create(user=user)
+        entries = [entry('first-a'), moderators_only(entry('first-b'))]
+        summaries = [summary('s1', ['first-a'])]
+        self.publish(entries, 'r1', at=START, summaries=summaries)
+        with self.at(START + timedelta(hours=1)), self.assertNumQueries(11):
+            self.assertEqual(self.claim()['summary']['id'], 's1')
+        with self.assertNumQueries(6):
+            self.assertEqual(len(self.feed()['releases']), 1)
+        for index in range(2, 6):
+            entries = [*entries, entry(f'r{index}-a'), moderators_only(entry(f'r{index}-b'))]
+            summaries = [*summaries, summary(f's{index}', [f'r{index}-a'], areas=5)]
+            self.publish(
+                entries, f'r{index}', COMMIT_B, at=START + timedelta(hours=index),
+                summaries=summaries,
+            )
+        self.client.force_authenticate(self.other)
+        with self.at(START + timedelta(hours=10)), self.assertNumQueries(11):
+            self.assertEqual(self.claim(self.other)['summary']['id'], 's5')
+        self.client.force_authenticate(self.user)
+        with self.assertNumQueries(6):
+            self.assertEqual(len(self.feed()['releases']), 5)
+
+
 class E2ETimelineFixtureTest(TestCase):
     def test_publishes_scenario_timeline_and_resets_only_its_rows(self):
         from accounts import e2e_whats_new
@@ -771,6 +1137,19 @@ class E2ETimelineFixtureTest(TestCase):
         )
         with self.assertRaises(ValidationError):
             e2e_whats_new.publish('s1', 'r3', [{'key': 'a'}], [user.email], version='latest')
+        e2e_whats_new.publish(
+            's1',
+            'r3',
+            [{'key': 'a'}, {'key': 'mod', 'audience': 'moderators'}],
+            [user.email],
+            summaries=[{'key': 'sum', 'covers': ['a'], 'areas': 2}],
+        )
+        self.assertEqual(ReleaseNoteSummary.objects.get().summary_id, 'e2e-s1-sum')
+        self.assertEqual(ReleaseNoteEntry.objects.get(entry_id='e2e-s1-mod').audience, 'moderators')
+        invalid = ([{'key': 'x', 'covers': []}], [{'key': 'x', 'covers': ['a'], 'areas': 6}])
+        for summaries in invalid:
+            with self.assertRaises(ValidationError):
+                e2e_whats_new.publish('s1', 'r4', [{'key': 'a'}], [user.email], summaries=summaries)
         user.refresh_from_db()
         self.assertLess(user.date_joined, timezone.now() - timedelta(days=29))
         UserProjectSettings.objects.create(user=user, whats_new_summary_at=timezone.now())
@@ -779,5 +1158,6 @@ class E2ETimelineFixtureTest(TestCase):
         self.assertLess(row.whats_new_summary_at, timezone.now() - timedelta(days=7))
         e2e_whats_new.reset('s1')
         self.assertFalse(ReleaseNoteEntry.objects.exists())
+        self.assertFalse(ReleaseNoteSummary.objects.exists())
         self.assertFalse(ReleaseNotePublication.objects.exists())
         self.assertIsNone(ReleaseNoteFeed.objects.get().active)

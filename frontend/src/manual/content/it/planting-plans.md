@@ -10,6 +10,8 @@ Una serie stabilisce quale coltura cresce in quale aiuola e quando. Pianifichi i
 
 Con il clic destro duplichi una serie, ad esempio per una semina scalare. Il campo di ricerca e **Filtra** ritrovano ogni voce.
 
+Ogni serie ha il proprio **Tipo di pianificazione**, inizialmente quello della sua coltura. Mostra la colonna **Tipo di pianificazione** da **Colonne** per modificarlo o filtrare; sul telefono lo scegli nel modulo della serie. Puoi modificarlo solo nella stagione in cui è stata creata la serie e finché non sono registrati raccolti.
+
 ## Date
 
 - La data di semina e quella di trapianto sono collegate: se ne cambi una, l’altra segue.
@@ -36,13 +38,15 @@ La tabella ha tre viste delle date:
 - **Effettive**: date effettive; i valori mancanti restano vuoti.
 - **Effettive o pianificate**: la data effettiva o, se manca, quella pianificata; per le raccolte, la raccolta stimata in base alle date effettive.
 
-In **Effettive** e **Effettive o pianificate** modifichi le date effettive. La tabella ricorda l’ultima vista in questo browser. Sullo smartphone registri le date effettive nella serie aperta.
+In **Effettive** e **Effettive o pianificate** modifichi le date effettive. La tabella ricorda l’ultima vista in questo browser. Sullo smartphone registri le date effettive nella serie aperta. In **Pianificate** le celle data delle righe di storico importate restano vuote ma evidenziate: hanno solo date effettive, visibili in **Effettive** e **Effettive o pianificate**.
 
-Se una coltura è già a dimora, aggiungi una riga in **Effettive** o **Effettive o pianificate** e inserisci la data effettiva di semina o di trapianto. La riga viene salvata senza data pianificata; le altre date effettive le registri dopo. Se la data cade in un’altra stagione, scegli la stagione. Le date effettive spostano calendario, occupazione e previsione di resa; le date pianificate restano invariate. Se mostrano un conflitto con altre serie, la riga viene salvata comunque e compare un avviso. Il vivaio da solo non occupa ancora superficie.
+Se una coltura è già a dimora, aggiungi una riga in **Effettive** o **Effettive o pianificate** e inserisci la data effettiva di semina o di trapianto. La riga viene salvata senza data pianificata; le altre date effettive le registri dopo. Se la data cade in un’altra stagione, scegli la stagione. Le date effettive spostano calendario, occupazione e previsione di resa; le date pianificate restano invariate. Se mostrano un conflitto con altre serie, la riga viene salvata comunque e compare un avviso. Il vivaio da solo non occupa ancora superficie. Se in **Pianificate** inserisci una data pianificata precedente alla stagione e non futura, l’avviso di errore chiede se la coltura è già nell’aiuola. **Usa come data effettiva** trasforma la data in data effettiva e rimuove la data pianificata; la riga resta in modifica e viene salvata solo dopo. Per un piano di coltivazione salvato è un unico passaggio che puoi annullare. Sul telefono il modulo offre lo stesso pulsante.
+
+Vale anche per le colture messe a dimora prima della tua prima stagione, per esempio una siepe di more del 2006: inserisci la vera data effettiva. La serie appartiene alla prima stagione, mantiene la sua data e non richiede nessuna stagione precedente; se la aggiungi in una stagione successiva, ti viene proposta la prima stagione. Il calendario e la Grafica la mostrano dall’inizio della stagione selezionata, e non genera attività né fabbisogno di sementi o piantine. Per le colture perenni, la data di fine coltivazione viene proposta dalla data effettiva di trapianto più la **Durata produttiva**, e l’età produttiva conta dal trapianto. Se quella data precede già la stagione, accanto alla coltura compare un’icona di avviso e la serie non occupa ancora la superficie. Se la coltura è ancora in campo, apri **Dettagli della serie** e inserisci la data prevista con **Modifica la data di fine coltivazione**. Nelle stagioni successive prosegue poi come le altre colture perenni.
 
 ## Rotazione colturale e aiuole adatte
 
-Quando assegni un’aiuola viene verificata la rotazione colturale. Se la stessa famiglia botanica torna troppo presto nell’aiuola, compare un avviso. **Mostra aiuole adatte** elenca le aiuole libere nel periodo e compatibili con la rotazione.
+Quando assegni un’aiuola viene verificata la rotazione colturale. Se la stessa famiglia botanica torna troppo presto nell’aiuola, compare un avviso. **Mostra aiuole adatte** elenca le aiuole libere nel periodo e compatibili con la rotazione. Anche una coltura permanente viene verificata, una sola volta, al momento dell’impianto. Una coltura successiva della stessa famiglia conta l’intervallo di rotazione dall’anno della data di fine coltivazione della coltura permanente.
 
 ## Calendario colturale
 

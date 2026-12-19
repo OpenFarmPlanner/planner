@@ -51,7 +51,10 @@ dialog sends back the level and the current decision it loaded
 (`current_decision_id`); a different level answers `409 trust_level_changed`,
 a different current decision (for example a reason another moderator
 replaced in the meantime) `409 trust_decision_changed`, and the dialog
-reloads. Keeping the current level with a new reason
+reloads; the reason is kept. After a successful save the dialog closes with a
+snackbar and focus returns to the opening button (or its row or section once
+the lists have reloaded), while a failure keeps it open with the input.
+Keeping the current level with a new reason
 (*Grund ersetzen*) replaces the reason of the current decision, for example
 to remove details it no longer needs; it is recorded as a decision with the
 same from and to level, and is refused without a current decision
@@ -522,6 +525,70 @@ decisions (#2394) must reuse this service and its notification instead of
 adding another path. Undoing a rejection has to send its own decision notification,
 so the earlier rejection feedback is not left as the last word.
 
+#### Messages on a contribution (#2753)
+
+Moderators and the contributor can exchange short messages about one
+contribution (`PublicCropChangeProposalMessage`, rules in
+`farm/services/contribution_messages.py`). It is not a chat: a moderator asks
+before deciding (*Rückfrage stellen*) or writes after it, and the contributor
+replies (*Antworten*).
+
+- **Text.** Plain text, at most 2000 characters, stored verbatim apart from
+  outer whitespace and never translated: `400 message_required`,
+  `message_too_long` or `invalid_message` with `field: "body"`. No markup,
+  links or attachments are rendered, and a message is never edited or
+  deleted.
+- **Who.** Only the contributor and the public-library moderators, in a
+  signed-in browser session. Moderator status is checked on every request.
+  Every API token (project, MCP OAuth, crop-library token) gets
+  `403 session_required`; token and MCP responses are unchanged, and
+  project admins, other users and the public crop history or discussion
+  never see the messages. Names follow the reviewer/contributor rules (the
+  public display name, never an email). The guest demo and accounts whose
+  contributions are disabled cannot send.
+- **Endpoints.** The contributor uses
+  `GET/POST /public-crops/my-contributions/<id>/messages/`; moderators use
+  `GET/POST /public-crops/contribution-messages/<id>/` and
+  `POST …/<id>/mark-done/`. Each returns the whole thread: the messages in
+  time order plus the decision note at its place in time, the thread state
+  and what the caller may do next. The moderator `GET` also returns the
+  contribution, so a reply notification opens it directly
+  (`/app/public-library-moderation?contributionId=<id>`).
+- **When.** Moderators may write while a contribution is not withdrawn or
+  merged. The contributor may reply once a moderator wrote or the
+  contribution is decided (approved, partially approved, rejected,
+  reverted, also without a note; `409 contribution_reply_not_available`
+  before that). After five contributor messages in a row the moderators
+  answer next (`409 contribution_reply_limit_reached`); the field says so.
+  Withdrawn and merged contributions show their thread read-only
+  (`409 contribution_messages_closed`). A message changes neither the
+  status, the values, the revision nor `updated_at` of the contribution, so
+  a question keeps its queue place and a reviewed state stays current; a new
+  revision keeps the thread. Sending locks the contribution row like a
+  decision, withdrawal or merge, so a message and such an action are
+  serialized: a reply racing a withdrawal is refused, a question racing a
+  decision is stored after it and announced as a message.
+- **Queue state.** A pending contribution whose latest message is the
+  moderators' shows *Rückfrage offen*; one with a reply no moderator has
+  handled shows *Antwort erhalten*. Neither blocks a single decision. A reply
+  is handled when a moderator answers, marks it as done
+  (*Als erledigt markieren*) or reopens the rejected contribution; it is
+  then handled for every moderator. A decision alone does not handle it.
+- **Notifications.** The contributor gets an in-app notification per
+  moderator message, with its text, linked to the contribution:
+  `public_crop_contribution_question` before the decision,
+  `public_crop_contribution_message` after it. Moderators get
+  `public_crop_contribution_reply` without the reply text, at most one unread
+  per contribution and moderator; handling the reply marks it read for all.
+  No email is sent.
+- **Privacy.** Messages are deleted with their contribution. Account
+  deletion erases the messages the account wrote as contributor; messages it
+  wrote as moderator stay without the account reference. The data export
+  lists the account's own messages. The privacy policy describes this in the
+  crop-library section (`legal.privacy.sections.publicLibrary.bullets.moderationMessages`,
+  version 2026-12-18 together with #2748; information only, no renewed
+  consent).
+
 ### Where a moderator actually reviews them
 
 `/app/public-library-moderation` opens with the contributions queue
@@ -538,6 +605,15 @@ confirms the version and revision of the review the dialog showed.
 Approve/reject post to the per-entry actions above, with optional feedback
 that reaches the proposer through the reviewed notification (see "Feedback
 to the contributor"). The library page's moderation badge counts this queue too.
+
+The queue has three views: *Offen* (pending), *Abgelehnt* (#2603) and
+*Neue Antworten* (#2753, `?status=new_replies`): contributions of any status
+except withdrawn and merged whose contributor reply no moderator has handled,
+oldest reply first. Decided ones there open read-only with the thread; a
+rejected one can be reopened. The badge adds the response's `decided_count`
+to the pending count, so a pending contribution with a reply counts once.
+The thread state per row (`message_state`, `reply_waiting_since`) is
+annotated on the list query and returned only to a moderator's session.
 
 The list behind it is `GET /public-crops/pending-change-proposals/`, a
 moderator-only action added for this screen: the per-entry
@@ -584,7 +660,11 @@ notifications are those of a single approval
   another pending proposal for the same entry or identity, a similar name
   within its species or the crop type's own name (`possible_duplicate`,
   #2416, #2421) or waits for an unpublished general entry
-  (`dependency_pending`). A waiting variety is eligible when its general
+  (`dependency_pending`). An open question (`question_open`) or an unhandled
+  reply (`reply_unread`, #2753) keeps it in single review too; that check
+  lives in `contribution_messages.thread_bulk_blocker`, outside
+  `ProposalReview`, so the moderation-read token's review stays unchanged.
+  A waiting variety is eligible when its general
   entry's proposal is selected and eligible too. Nothing is ever approved in
   part: a bulk approval sends no `group_decisions`, so proposals needing a
   group decision stay in single review.
@@ -627,7 +707,12 @@ writes the library live is a superuser's opted-in direct library edit token
 (#1650); its extra reads and syncs are listed in
 `api_token_library_admin_actions` and granted by `ApiTokenAccessPermission`
 only while `edits_library_directly()` holds. Widening that exception needs an
-owner decision.
+owner decision. Reading the published library (`list`, `retrieve`) and importing
+one entry into the token's own project (`import_preview`, `import_to_project`)
+are open to every token and MCP connection since #2693; they change no library
+content, show only published entries (also to a moderator's token, see
+`is_ordinary_api_credential`) and use the owner's ordinary read and write
+budgets.
 
 ## Risk-based contributions
 
@@ -653,10 +738,12 @@ environment, production included. While it is off:
 The schema migrations ship either way. The owner decided (#2528) that the
 boundary is production processing, not merge order: switch the setting on in
 production only after the privacy text (#2528), the decided way of
-[informing existing accounts](#informing-existing-accounts-open-owner-decision)
-and the retention rule for the new records (#2531) are live. The user
-release note and the user-manual chapter ship with that activation, not
-before. Tests and the E2E backend (`frontend/playwright.webservers.ts`)
+[informing existing accounts](#informing-existing-accounts)
+and the retention rule for the new records (#2531) are live. Production
+activation was configured on 2026-12-16 (OpenFarmPlanner/ops#67, #2577) for
+the next production deploy; on the same day the owner decided to proceed
+without holding activation for the user-manual chapter, which follows in
+#2720. Tests and the E2E backend (`frontend/playwright.webservers.ts`)
 enable it explicitly where they cover the activated flow.
 
 ### The policy
@@ -932,19 +1019,22 @@ describe only the manual process: no automatic promotion, no score.
 date. Privacy stays out of `REQUIRED_DOCUMENTS`: bumping its stamp asks for no
 acceptance, and Terms are not asked again.
 
-### Informing existing accounts (open owner decision)
+### Informing existing accounts
 
-No notice reaches existing accounts today. #2528 added an in-app dialog, but
-it interrupted every account including those that never use the crop library,
-so the owner removed it again (#2669, 2026-12-15) before it was released. It
-left no setting, API field or stored state. The privacy policy and its
-version stamp are unchanged and no consent is requested.
+On 2026-12-16 the owner decided that **existing accounts are not informed
+separately** — neither by email nor by an in-app notice (#2577, #2720).
+#2528 had added an in-app dialog, but it interrupted every account including
+those that never use the crop library, so the owner removed it again (#2669,
+2026-12-15) before it was released, leaving no setting, API field or stored
+state. The updated privacy policy and its version stamp remain in place and
+no renewed consent is requested; nothing in the app or in this document
+claims that a separate notice was delivered.
 
-How existing accounts are informed before the expanded processing is
-activated is **not decided yet**. The owner has to settle it before
-activation (#2577); one option is a one-time account email in the recipient's
-language. Nothing in the app or in this document claims that a notice was
-delivered.
+Production activation of `CROP_LIBRARY_CONTRIBUTOR_TRUST_ENABLED` was
+configured on 2026-12-16 in OpenFarmPlanner/ops#67 to take effect with the
+next production deploy (#2577). On the same day the owner decided that
+activation proceeds without holding for the user-manual chapter, which
+follows in #2720.
 
 ### Rollout (activation boundary)
 

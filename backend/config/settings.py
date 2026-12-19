@@ -795,8 +795,14 @@ REST_FRAMEWORK = {
         'api_token_read': _env_str('THROTTLE_API_TOKEN_READ', '2000/hour'),
         'crop_library_token_read': _env_str('THROTTLE_CROP_LIBRARY_TOKEN_READ', '2000/hour'),
         'crop_library_token_write': _env_str('THROTTLE_CROP_LIBRARY_TOKEN_WRITE', '300/hour'),
+        # Per IP. Claude identifies itself with a client ID metadata document and does
+        # not register, so the registration limit only meets other clients (#2748).
         'mcp_oauth_register': _env_str('THROTTLE_MCP_OAUTH_REGISTER', '20/hour'),
-        'mcp_oauth_token': _env_str('THROTTLE_MCP_OAUTH_TOKEN', '60/minute'),
+        # Metadata documents fetched on a cache miss, per IP of the signing-in browser.
+        'mcp_oauth_client_metadata': _env_str('THROTTLE_MCP_OAUTH_CLIENT_METADATA', '30/hour'),
+        # Per IP, but code exchanges and refreshes of every Claude user arrive from
+        # Anthropic's shared egress range; tokens are 256-bit secrets (#2748).
+        'mcp_oauth_token': _env_str('THROTTLE_MCP_OAUTH_TOKEN', '300/minute'),
         'mcp_oauth_revoke': _env_str('THROTTLE_MCP_OAUTH_REVOKE', '60/minute'),
         'mcp_protocol': _env_str('THROTTLE_MCP_PROTOCOL', '2400/hour'),
     },
@@ -867,6 +873,7 @@ SPECTACULAR_SETTINGS = {
     'ENUM_NAME_OVERRIDES': {
         'CropCultivationTypeEnum': 'farm.models.crops.Crop.CULTIVATION_TYPE_CHOICES',
         'PlantingPlanCultivationTypeEnum': 'farm.models.planning.PlantingPlan.CULTIVATION_TYPE_CHOICES',
+        'PlanningTypeEnum': 'farm.models.crops.Crop.PLANNING_TYPE_CHOICES',
         'CompanionKindEnum': 'farm.models.crops.CropCompanion.KIND_CHOICES',
         'CompanionReasonEnum': 'farm.models.crops.CropCompanion.REASON_CHOICES',
         'TimingWindowKindEnum': 'farm.services.timing_windows.TIMING_WINDOW_KINDS',

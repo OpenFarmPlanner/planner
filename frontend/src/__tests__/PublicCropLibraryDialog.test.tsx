@@ -87,7 +87,7 @@ describe('PublicCropLibraryDialog', () => {
   it('shows a perennial first-harvest delay without an annual window', async () => {
     mockDesktopViewport();
     const perennial: PublicCrop = {
-      ...crop, name: 'Apfel', life_cycle: 'perennial', annual_harvest_window: '',
+      ...crop, name: 'Apfel', life_cycle: 'perennial', recommended_planning_type: 'perennial', annual_harvest_window: '',
       first_harvest_delay_years: 0,
     };
     renderDialog({

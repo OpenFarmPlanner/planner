@@ -470,8 +470,14 @@ for (const entryPoint of ['publish', 'import', 'copy', 'resolve', 'resolve-brows
       await share.focus();
       await share.press('Space');
       await expect(share).toBeChecked();
-      await expect(confirm).toBeDisabled();
-      await page.getByRole('checkbox', { name: labels.library.publishConfirm.acceptLicense, exact: true }).check();
+      const licenseCheckbox = page.getByRole('checkbox', { name: labels.library.publishConfirm.acceptLicense, exact: true });
+      await expect(confirm).toBeEnabled();
+      await confirm.click();
+      await expect(licenseCheckbox).toHaveAttribute('aria-invalid', 'true');
+      await expect(licenseCheckbox).toBeFocused();
+      await expect(page.getByText(labels.library.publishConfirm.acceptLicenseRequired, { exact: true })).toBeVisible();
+      await licenseCheckbox.check();
+      await expect(page.getByText(labels.library.publishConfirm.acceptLicenseRequired, { exact: true })).toHaveCount(0);
       await expect(confirm).toBeEnabled();
     }
     for (const viewport of [{ width: 375, height: 800 }, { width: 768, height: 900 },
@@ -631,7 +637,12 @@ test('an unambiguous existing culture is preselected in the library comparison a
   await openComparison();
   await expect(target).not.toHaveText(/\p{L}/u);
   await expect(dialog.getByText(labels.importDecision.chooseExisting, { exact: true })).toBeVisible();
-  await expect(dialog.getByRole('button', { name: labels.importDecision.link, exact: true })).toBeDisabled();
+  const linkButton = dialog.getByRole('button', { name: labels.importDecision.link, exact: true });
+  await expect(linkButton).toBeEnabled();
+  await linkButton.click();
+  await expect(target).toHaveAttribute('aria-invalid', 'true');
+  await expect(target).toBeFocused();
+  await expect(dialog.getByText(labels.importDecision.targetRequired, { exact: true })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('ambiguous-target.png'), animations: 'disabled' });
   await cancel();
 
@@ -1041,6 +1052,10 @@ test.describe('bulk library import', () => {
       await expect(confirmation.getByRole('button', { name: text.import, exact: true })).toBeInViewport();
       await expectNoHorizontalPageOverflow(page);
       await page.screenshot({ path: testInfo.outputPath('batch-preview-mobile.png'), animations: 'disabled' });
+      await page.setViewportSize({ width: 800, height: 375 });
+      await expect(confirmation.getByRole('button', { name: text.import, exact: true })).toBeInViewport();
+      await expectNoHorizontalPageOverflow(page);
+      await page.screenshot({ path: testInfo.outputPath('batch-preview-landscape.png'), animations: 'disabled' });
       await page.setViewportSize({ width: 1024, height: 900 });
       await include.uncheck();
       await expect(confirmation.getByText(text.varieties.replace('{{count}}', '1'), { exact: true })).toBeHidden();
@@ -1053,21 +1068,47 @@ test.describe('bulk library import', () => {
       await expect(confirmation.getByText(text.unresolvedExcluded, { exact: true })).toBeVisible();
       const existingRow = confirmation.getByRole('listitem').filter({ hasText: existing.name });
       await expect(existingRow).toContainText(text.link);
-      await expect(existingRow).toContainText(/Unterschiede \(\d+\)/);
+      await expect(existingRow).toContainText(/eigene[r]? Wert(e)? (bleibt|bleiben)/);
+      await expect(existingRow).not.toContainText(/Unterschiede/);
       await expect(confirmation.getByRole('listitem').filter({ hasText: ambiguous.name })).toContainText(text.rowStatus.needsReview);
-      const varietyReview = confirmation.getByRole('button', { name: new RegExp(variety.crop.variety) });
-      await varietyReview.press('Enter');
-      const comparison = page.getByRole('dialog', { name: germanCrops.library.importDecision.title });
-      await comparison.getByRole('radio', { name: germanCrops.library.importDecision.copy, exact: true }).check();
-      await comparison.getByRole('button', { name: germanCrops.library.varietyImport.continue, exact: true }).click();
-      await expect(varietyReview).toBeFocused();
+      await expect(confirmation.getByRole('button', { name: / prüfen$/ })).toHaveCount(1);
+
+      // The comparison of a matched entry opens only on click, with the action that applies to the row.
       const batchDefault = confirmation.getByRole('combobox', { name: text.batchDefault });
       await batchDefault.click();
-      await page.getByRole('option', { name: text.skip, exact: true }).click();
-      await expect(submit).toBeDisabled();
+      await expect(page.getByRole('option')).toHaveText([text.link, text.copy, text.skip]);
+      await page.getByRole('option', { name: text.copy, exact: true }).click();
+      await expect(existingRow).toContainText(text.copy);
+      await expect(existingRow).toContainText(/eigene[r]? Wert(e)? (bleibt|bleiben)/);
+      const comparison = page.getByRole('dialog', { name: germanCrops.library.importDecision.title });
+      await expect(comparison).toHaveCount(0);
+      await existingRow.getByRole('button', { name: `Werte für ${existing.name} auswählen` }).press('Enter');
+      await expect(comparison.getByRole('radio', { name: text.copy, exact: true })).toBeChecked();
+      await expect(comparison.getByRole('button', { name: germanCrops.library.varietyImport.continue, exact: true })).toHaveCount(0);
+      await comparison.getByRole('radio', { name: text.link, exact: true }).check();
+      await comparison.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+      await expect(existingRow).toContainText(text.copy);
+      await existingRow.getByRole('button', { name: `Werte für ${existing.name} auswählen` }).click();
+      await comparison.getByRole('radio', { name: text.link, exact: true }).check();
+      await comparison.getByRole('button', { name: text.applySelection, exact: true }).click();
+      await expect(existingRow).toContainText(text.link);
       await batchDefault.click();
       await page.getByRole('option', { name: text.link, exact: true }).click();
-      await expect(varietyReview.locator('..')).toContainText(germanCrops.library.importDecision.copy);
+
+      // New entries have a selection in the row instead of a comparison.
+      const varietyAction = confirmation.getByRole('combobox', { name: /^Aktion für .*Frühe Sorte/ });
+      await varietyAction.focus();
+      await page.keyboard.press('Enter');
+      await page.getByRole('option', { name: text.copy, exact: true }).click();
+      await expect(varietyAction).toHaveText(text.copy);
+      await batchDefault.click();
+      await page.getByRole('option', { name: text.skip, exact: true }).click();
+      // Only the individual choice of the matched entry stays; the variety of the skipped parent is blocked.
+      await expect(confirmation.getByRole('status')).toContainText(text.readyCount.replace('{{count}}', '1'));
+      await expect(confirmation.getByRole('listitem').filter({ hasText: variety.crop.variety })).toContainText(text.parentSkipped);
+      await batchDefault.click();
+      await page.getByRole('option', { name: text.link, exact: true }).click();
+      await expect(varietyAction).toHaveText(text.copy);
       await expect(submit).toBeEnabled();
       expect(await localRows()).toHaveLength(3);
 
@@ -1127,6 +1168,71 @@ test.describe('bulk library import', () => {
       await expect(mode).toBeFocused();
       await expect(search).toHaveValue(scenario);
       await expect(page.getByTestId('public-crop-link-status')).toHaveText('Bereits verknüpft');
+
+      // Resolving a row that starts in "Prüfung nötig" shows its real value result instead of "Keine abweichenden Werte" (#2725).
+      await mode.click();
+      await page.getByRole('checkbox', { name: selectName(ambiguous.name), exact: true }).click();
+      await page.getByRole('button', { name: text.import, exact: true }).click();
+      const reviewConfirm = page.getByRole('dialog', { name: text.confirmTitle_one.replace('{{count}}', '1'), exact: true });
+      const ambiguousRow = reviewConfirm.getByRole('listitem').filter({ hasText: ambiguous.name });
+      await expect(ambiguousRow).toContainText(text.rowStatus.needsReview);
+      await ambiguousRow.getByRole('button', { name: text.reviewNamed.replace('{{name}}', ambiguous.name), exact: true }).click();
+      await comparison.getByRole('radio', { name: text.copy, exact: true }).check();
+      await comparison.getByRole('button', { name: text.applySelection, exact: true }).click();
+      await expect(ambiguousRow).toContainText(text.copy);
+      await expect(ambiguousRow).toContainText(/leere[s]? Feld(er)? (wird|werden) ergänzt/);
+      await expect(ambiguousRow).toContainText(/eigene[r]? Wert(e)? (bleibt|bleiben)/);
+      await expect(ambiguousRow).not.toContainText(text.valueResult.none);
+      await ambiguousRow.getByRole('button', { name: text.selectValuesNamed.replace('{{name}}', ambiguous.name), exact: true }).click();
+      await comparison.getByRole('radio', { name: text.link, exact: true }).check();
+      await comparison.getByRole('button', { name: text.applySelection, exact: true }).click();
+      await expect(ambiguousRow).toContainText(text.link);
+      await expect(ambiguousRow).toContainText(/leere[s]? Feld(er)? (wird|werden) ergänzt/);
+      await expect(ambiguousRow).toContainText(/eigene[r]? Wert(e)? (bleibt|bleiben)/);
+      await expect(ambiguousRow).not.toContainText(text.valueResult.none);
+      await reviewConfirm.getByRole('button', { name: text.import, exact: true }).click();
+      await expect(result.getByText(text.linkedCount.replace('{{count}}', '1'), { exact: true })).toBeVisible();
+      await result.getByRole('button', { name: 'Schließen', exact: true }).click();
+      expect((await localRows()).find(row => row.id === unclassified.id)).toMatchObject({
+        source_public_crop: ambiguous.id,
+        growth_duration_days: 78,
+        notes: unclassified.notes,
+        library_pinned_fields: expect.arrayContaining(['notes']),
+      });
+
+      // An existing project culture without differing values chooses its action directly in the row (#2782).
+      const linkedLocal = (await localRows()).find(row => row.source_public_crop === linked.id)!;
+      expect(linkedLocal).toBeTruthy();
+      await apiRequest(page, 'POST', `/crops/${linkedLocal.id}/unlink-public-crop/`, {});
+      await page.goto('/app/crop-library');
+      await search.fill(scenario);
+      await mode.click();
+      await page.getByRole('checkbox', { name: selectName(linked.name), exact: true }).click();
+      await page.getByRole('button', { name: text.import, exact: true }).click();
+      const identicalConfirm = page.getByRole('dialog', { name: text.confirmTitle_one.replace('{{count}}', '1'), exact: true });
+      const identicalRow = identicalConfirm.getByRole('listitem').filter({ hasText: linked.name });
+      await expect(identicalRow).toContainText(text.valueResult.none);
+      await expect(identicalRow.getByRole('button', { name: text.selectValuesNamed.replace('{{name}}', linked.name), exact: true })).toHaveCount(0);
+      const identicalAction = identicalRow.getByRole('combobox', { name: text.actionNamed.replace('{{name}}', linked.name), exact: true });
+      await expect(identicalAction).toHaveText(text.link);
+      await page.setViewportSize({ width: 375, height: 800 });
+      await expectNoHorizontalPageOverflow(page);
+      await page.setViewportSize({ width: 1024, height: 900 });
+      await identicalAction.click();
+      await expect(page.getByRole('option')).toHaveText([text.link, text.copy, text.skip]);
+      await page.getByRole('option', { name: text.copy, exact: true }).click();
+      await expect(identicalAction).toHaveText(text.copy);
+      await identicalAction.click();
+      await page.getByRole('option', { name: text.link, exact: true }).click();
+      await expect(identicalAction).toHaveText(text.link);
+      await identicalConfirm.getByRole('button', { name: text.import, exact: true }).click();
+      await expect(result.getByText(text.linkedCount.replace('{{count}}', '1'), { exact: true })).toBeVisible();
+      await result.getByRole('button', { name: 'Schließen', exact: true }).click();
+      expect((await localRows()).find(row => row.id === linkedLocal.id)).toMatchObject({
+        source_public_crop: linked.id,
+        notes: linkedLocal.notes,
+        growth_duration_days: linkedLocal.growth_duration_days,
+      });
 
       for (const viewport of [
         { width: 375, height: 800 },

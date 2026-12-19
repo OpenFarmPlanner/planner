@@ -169,7 +169,9 @@ class TimingWindowChecker:
         if plan.crop is None or not self.windows:
             return []
         return applicable_windows(
-            resolve_effective_timing_window_list(plan.crop, self.windows, self.general_crop_index),
+            resolve_effective_timing_window_list(
+                plan.crop, self.windows, self.general_crop_index, plan.planning_type,
+            ),
             plan_environment(plan),
         )
 

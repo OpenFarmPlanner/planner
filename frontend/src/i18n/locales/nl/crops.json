@@ -217,6 +217,9 @@
     "offerCurrency": "Valuta van de aanbieding",
     "offerPackagePrice": "Verpakkingsprijs",
     "offerCurrencyRequired": "Kies een valuta voor de verpakkingsprijzen.",
+    "offerPackageSizeDuplicate": "Deze verpakkingsgrootte bestaat al.",
+    "offerPackagePriceInvalid": "Voer een prijs vanaf 0 met hoogstens 4 decimalen in.",
+    "offerPricedPackageSizeInvalid": "Elke verpakking met prijs heeft een unieke hoeveelheid groter dan 0 en een eenheid nodig.",
     "seedExemptionStatusHelpButton": "Hulp bij de zaadontheffing",
     "supplierDataMissingSupplier": "Kies een leverancier of verwijder de leveranciersgegevens.",
     "removeSupplierData": "Leveranciersgegevens verwijderen",
@@ -324,6 +327,8 @@
     "seedRateUnitRequired": "Als er een hoeveelheid is opgegeven, moet ook een eenheid worden gekozen.",
     "seedRateValueRequired": "De hoeveelheid moet groter zijn dan 0.",
     "seedRateValueWholeNumberRequired": "Voor deze eenheid moet de hoeveelheid een geheel getal zijn.",
+    "seedRateUnitUnsupported": "Deze eenheid wordt niet ondersteund.",
+    "seedRateValueBelowMinimum": "De hoeveelheid ligt onder het minimum voor deze eenheid.",
     "thousandKernelWeightLabel": "Duizendkorrelgewicht (g)",
     "seedPackagesLabel": "Verpakkingsgroottes bij de leverancier",
     "thousandKernelWeightHelp": "Wordt gebruikt om aantallen zaden en gewicht om te rekenen.",
@@ -583,6 +588,7 @@
     "booleanNo": "Nee",
     "closeButton": "Sluiten",
     "unknownUser": "Onbekende gebruiker",
+    "actorViaConnection": "{{actor}} via {{connection}}",
     "meta": "Versie van {{timestamp}} · Door {{actor}}",
     "emptyState": {
       "title": "Geen versiegeschiedenis beschikbaar.",
@@ -688,7 +694,24 @@
       "growingAreasUndone": "Import van teeltoppervlakken ongedaan gemaakt",
       "plantingPlansSummary_one": "{{count}} teeltplan geïmporteerd",
       "plantingPlansSummary_other": "{{count}} teeltplannen geïmporteerd",
-      "plantingPlansUndone": "Import van teeltplannen ongedaan gemaakt"
+      "plantingPlansUndone": "Import van teeltplannen ongedaan gemaakt",
+      "plantingPlanUpdated": "Teelt bijgewerkt",
+      "plantingPlanUpdateUndone": "Wijziging van de teelt ongedaan gemaakt",
+      "undoChange": "Alleen deze wijziging ongedaan maken",
+      "selectiveChangeNotice": "Alleen deze wijziging wordt teruggedraaid. Andere latere wijzigingen blijven behouden. De actie wordt opgeslagen als een nieuw geschiedenisitem.",
+      "restorePlantingPlan": "De teelt keert terug naar de toestand vóór deze wijziging.",
+      "changeUndone": "Wijziging ongedaan gemaakt",
+      "changeAlreadyUndone": "Deze wijziging is al ongedaan gemaakt. Gebruik ‘Deze versie herstellen’ om een eerdere projecttoestand te kiezen.",
+      "plantingPlansCreatedSummary_one": "{{count}} teelt aangemaakt",
+      "plantingPlansCreatedSummary_other": "{{count}} teelten aangemaakt",
+      "plantingPlansCreateUndone_one": "Aanmaken van {{count}} teelt ongedaan gemaakt",
+      "plantingPlansCreateUndone_other": "Aanmaken van {{count}} teelten ongedaan gemaakt",
+      "removeCreatedPlantingPlans_one": "{{count}} nieuw aangemaakte teelt wordt verwijderd.",
+      "removeCreatedPlantingPlans_other": "{{count}} nieuw aangemaakte teelten worden verwijderd.",
+      "removeCreatedGrowingAreas_one": "{{count}} nieuw aangemaakt teeltoppervlak wordt verwijderd.",
+      "removeCreatedGrowingAreas_other": "{{count}} nieuw aangemaakte teeltoppervlakken worden verwijderd.",
+      "restoreUpdatedGrowingAreas_one": "{{count}} bestaand teeltoppervlak keert terug naar de toestand vóór de import.",
+      "restoreUpdatedGrowingAreas_other": "{{count}} bestaande teeltoppervlakken keren terug naar de toestand vóór de import."
     }
   },
   "shortcuts": {
@@ -731,7 +754,6 @@
       "offerKey": "Sleutel van de leveranciersgegevens",
       "supplierHomepage": "Website van de leverancier",
       "offerSupplierUrl": "Leverancierslink voor dit gewas",
-      "legacyPrice": "Prijs zonder verpakkingsgrootte",
       "infoKey": "Eigenschap",
       "infoValue": "Waarde",
       "offerLinks": "Leveranciersgegevens",
@@ -1169,8 +1191,11 @@
           "publicNameHelper": "Wordt openbaar getoond als auteur van je bijdragen aan de gewassenbibliotheek, ook van eerdere bijdragen.",
           "save": "Opslaan",
           "cancel": "Annuleren",
-          "saveError": "De naam kon niet worden opgeslagen."
-        }
+          "saveError": "De naam kon niet worden opgeslagen.",
+          "publicNameRequired": "Voer een naam in."
+        },
+        "titleRequired": "Voer een titel in.",
+        "commentRequired": "Voer een reactie in."
       },
       "edit": {
         "open": "Bewerken",
@@ -1278,9 +1303,6 @@
       "gone": "Dit gewas komt al overeen met de huidige bibliotheekversie.",
       "dialogTitle": "Bijwerken vanuit de bibliotheek",
       "dialogDescription": "Het openbare gewas ‘{{name}}’ is gewijzigd. Bekijk de wijzigingen en beslis of je ze op je projectgewas wilt toepassen.",
-      "changesAriaLabel": "Vergelijking tussen je projectgewas en de bibliotheek",
-      "localValue": "Je projectgewas",
-      "publicValue": "Nieuw in de bibliotheek",
       "apply": "Toepassen",
       "applying": "Toepassen…",
       "applied": "De wijzigingen aan ‘{{name}}’ zijn toegepast.",
@@ -1299,25 +1321,13 @@
         "update_rejected": "Je hebt een nieuwere versie uit de bibliotheek geweigerd. Bewerk eerst het openbare gewas rechtstreeks om de versies gelijk te trekken.",
         "no_local_changes": "Je lokale kopie komt overeen met de huidige openbare versie. Bewerk deze eerst lokaal om een update te publiceren."
       },
-      "pinnedTitle": "Lokaal vastgezet, blijft ongewijzigd",
-      "pinnedOwnValue": "Je waarde: {{value}}",
-      "pinnedLibraryChange": "Bibliotheek: {{from}} → {{to}}",
-      "pinnedRelease": "Losmaken en {{value}} overnemen",
       "summaryApply_one": "{{count}} waarde wordt in je gewas overgenomen",
       "summaryApply_other": "{{count}} waarden worden in je gewas overgenomen",
-      "summaryPinned_one": "{{count}} vastgezette waarde blijft behouden",
-      "summaryPinned_other": "{{count}} vastgezette waarden blijven behouden",
-      "summaryBoth": "{{apply}}, {{pinned}}.",
       "summarySingle": "{{part}}.",
-      "localChangesTitle": "Lokaal gewijzigd",
-      "localChangesHint": "Je hebt deze waarden in je gewas gewijzigd. Neem de waarde uit de gewassenbibliotheek over of bewaar je eigen waarde uitsluitend lokaal. Deze wordt dan vastgezet en niet door updates overschreven.",
-      "localChangeLibraryValue": "Bibliotheek: {{value}}",
-      "localChangeTake": "Bibliotheekwaarde overnemen",
-      "localChangeKeep": "Alleen lokaal bewaren",
-      "summaryKeptLocal_one": "{{count}} waarde blijft uitsluitend lokaal",
-      "summaryKeptLocal_other": "{{count}} waarden blijven uitsluitend lokaal",
-      "summaryTriple": "{{first}}, {{second}}, {{third}}.",
-      "staleError": "Het gewas in de gewassenbibliotheek is ondertussen opnieuw gewijzigd. Er is niets toegepast. Bekijk de wijzigingen opnieuw."
+      "staleError": "Het gewas in de gewassenbibliotheek is ondertussen opnieuw gewijzigd. Er is niets toegepast. Bekijk de wijzigingen opnieuw.",
+      "summaryApplyWithOwn": "{{apply}}, {{own}}",
+      "summaryReplacesOwn_one": "waarvan {{count}} je eigen waarde vervangt",
+      "summaryReplacesOwn_other": "waarvan {{count}} je eigen waarden vervangen"
     },
     "publishing": "Publiceren…",
     "libraryAction": {
@@ -1363,7 +1373,8 @@
       "title": "Uit bibliotheek verwijderen?",
       "message": "‘{{name}}’ verdwijnt uit de gewassenbibliotheek. Gewassen die al in projecten zijn geïmporteerd, blijven volledig behouden. Je kunt het gewas later opnieuw publiceren.",
       "moderationMessage": "Wil je ‘{{name}}’ echt uit de gewassenbibliotheek verwijderen? Het wordt voor alle gebruikers verwijderd. Al geïmporteerde projectgewassen blijven ongewijzigd. Kies de moderatiereden.",
-      "reasonLabel": "Reden"
+      "reasonLabel": "Reden",
+      "reasonRequired": "Kies een reden."
     },
     "withdrawDialog": {
       "title": "Uit bibliotheek intrekken?",
@@ -1382,6 +1393,7 @@
       "unlawful_content": "Onrechtmatige inhoud",
       "species_rejected": "Gewassoortvoorstel afgewezen",
       "proposal_rejected": "Voorstel voor nieuwe publicatie afgewezen",
+      "proposal_withdrawn": "Voorstel voor nieuwe publicatie ingetrokken",
       "other": "Anders",
       "contribution_reverted": "Directe publicatie teruggedraaid"
     },
@@ -1397,6 +1409,9 @@
       "scientificNameLabel": "Latijnse naam van de gewassoort",
       "synonymsLabel": "Aliassen ({{language}})",
       "synonymsHelper": "Scheid meerdere aliassen met komma's. Alleen namen voor precies hetzelfde gewas. Een ander teelt- of oogstkenmerk hoort bij een eigen gewassoort.",
+      "synonymsNameRequiredHint": "Vul eerst een naam in deze taal in.",
+      "nameRequiredForSynonyms": "Vul een naam in deze taal in of wis de aliassen.",
+      "duplicateNameError": "Deze naam wordt al gebruikt door de gewassoort ‘{{species}}’.",
       "eppoNone": "Geen EPPO-code vastgelegd",
       "save": "Opslaan",
       "saveSuccess": "De gewassoort is opgeslagen.",
@@ -1486,9 +1501,12 @@
         "baseConflict": "De bibliotheekvermelding is tijdens de beoordeling gewijzigd. Beoordeel de bijdrage opnieuw: gewijzigde groepen kunnen alleen worden afgewezen.",
         "reviewStale": "De bijdrage of de bibliotheekvermelding is tijdens het beoordelen gewijzigd. Beoordeel de bijdrage opnieuw.",
         "unknownBase": "Dit voorstel is ouder dan de conflictcontrole. Vergelijk het met de huidige vermelding: goedkeuren past de voorgestelde waarden toe.",
+        "varietyParentChanged": "Het bovenliggende gewas van de ras of het algemene item is gewijzigd of niet meer beschikbaar. Beoordeel de bijdrage opnieuw.",
         "dialogIntroRestore": "Beoordeel het verzoek om versie {{version}} van ‘{{name}}’ te herstellen.",
         "dialogIntroEdit": "Voorgestelde wijzigingen aan ‘{{name}}’.",
         "dialogIntroNewPublish": "‘{{name}}’ is als nieuw bibliotheekitem voorgesteld. Het blijft onzichtbaar tot het is goedgekeurd.",
+        "originalName": "Origineel: {{name}}",
+        "originalNameWithLanguage": "Origineel: {{name}} · {{language}}",
         "proposedBy": "Ingediend door {{name}} op {{date}}",
         "columns": {
           "entry": "Item",
@@ -1548,6 +1566,7 @@
           "conflictIntro": "Sommige waarden zijn sinds het voorstel gewijzigd. Die groepen staan op afwijzen.",
           "invalid": "Met de huidige vermelding geeft dit voorstel ongeldige waarden en kan het alleen worden afgewezen.",
           "dependencyPending": "Beoordeel eerst de publicatie van het algemene item.",
+          "parentChanged": "Het bovenliggende gewas of het algemene item is na het indienen gewijzigd. Goedkeuren koppelt het huidige bovenliggende gewas.",
           "notPending": "Over deze bijdrage is al beslist.",
           "identityConflict": "‘{{name}}’ staat al in de bibliotheek. Het nieuwe item kan alleen worden afgewezen.",
           "loadError": "De beoordeling kon niet worden geladen. Je kunt de bijdrage afwijzen of het dialoogvenster opnieuw openen.",
@@ -1565,6 +1584,7 @@
           "pendingIdentity": "Er wacht nog een openstaand voorstel (#{{id}}) voor ‘{{name}}’ van {{contributor}} op beoordeling.",
           "otherContributor": "Nog een openstaand voorstel (#{{id}}) van {{contributor}} voor hetzelfde item (afzonderlijk beoordelen).",
           "mergeSuccess": "De voorstellen zijn samengevoegd.",
+          "mergeConflict": "De voorstellen kunnen niet worden samengevoegd omdat een voorstel intussen is gewijzigd.",
           "mergeError": "De voorstellen konden niet worden samengevoegd."
         },
         "filters": {
@@ -1615,10 +1635,13 @@
             "unknown_base": "Ouder dan de conflictcontrole. Beoordeel het afzonderlijk.",
             "identity_conflict": "Het item staat al in de bibliotheek. Beoordeel het afzonderlijk.",
             "dependency_pending": "Wacht op de publicatie van het algemene item.",
+            "parent_changed": "Bovenliggend gewas of item gewijzigd. Beoordeel het afzonderlijk.",
             "protected": "Wijzigt een beschermde waarde. Beslis hier afzonderlijk over.",
             "possible_duplicate": "Een ander openstaand voorstel betreft hetzelfde item. Beoordeel beide afzonderlijk.",
             "stale": "Gewijzigd sinds de samenvatting. Beoordeel het opnieuw.",
-            "failed": "Kon niet worden goedgekeurd. Beoordeel het afzonderlijk."
+            "failed": "Kon niet worden goedgekeurd. Beoordeel het afzonderlijk.",
+            "question_open": "Vraag open. Wacht op het antwoord of beoordeel hem afzonderlijk.",
+            "reply_unread": "Nieuw antwoord van de indiener. Beoordeel hem afzonderlijk."
           }
         },
         "reviewReasons": "Ter beoordeling omdat: {{reasons}}",
@@ -1645,7 +1668,8 @@
         "statusFilter": {
           "label": "Status van bijdragen",
           "pending": "Openstaand",
-          "rejected": "Afgewezen"
+          "rejected": "Afgewezen",
+          "new_replies": "Nieuwe antwoorden"
         },
         "rejectedIntro": "Afgewezen bijdragen, meest recent afgewezen eerst. Per ongeluk afgewezen bijdragen kunnen hier weer als openstaand worden teruggezet.",
         "rejectedEmpty": "Geen afgewezen bijdragen.",
@@ -1655,7 +1679,13 @@
         "rejectedNote": "Opmerking: {{note}}",
         "reopenSuccess": "De bijdrage is weer als openstaand teruggezet in de wachtrij.",
         "reopenConflict": "Deze bijdrage kan niet worden heropend omdat de status of de bijbehorende invoer intussen is gewijzigd.",
-        "reopenError": "De bijdrage kon niet worden heropend."
+        "reopenError": "De bijdrage kon niet worden heropend.",
+        "messageState": {
+          "question_open": "Vraag open",
+          "reply_received": "Antwoord ontvangen"
+        },
+        "newRepliesIntro": "Bijdragen waarvan de indiener op de moderatie heeft gereageerd.",
+        "newRepliesEmpty": "Geen nieuwe antwoorden."
       },
       "speciesList": {
         "title": "Gewassoorten",
@@ -1784,8 +1814,7 @@
         "levelLabel": "Niveau",
         "reason": "Reden",
         "reasonHint": "Alleen zichtbaar voor de moderatie. Zakelijk en over bijdragen, zonder privégegevens.",
-        "reasonRequired": "Geef eerst een reden op",
-        "chooseOtherLevel": "Kies een ander niveau",
+        "chooseOtherLevel": "Kies een ander niveau.",
         "cannotChange": "Je kunt dit niveau niet wijzigen.",
         "save": "Niveau opslaan",
         "replaceReason": "Reden vervangen",
@@ -1848,7 +1877,8 @@
       "linkMiddle": " en de ",
       "termsLinkLabel": "gebruiksvoorwaarden",
       "linkSuffix": ".",
-      "confirmButton": "Publiceren"
+      "confirmButton": "Publiceren",
+      "acceptLicenseRequired": "Accepteer de bijdragevoorwaarden."
     },
     "publishWizard": {
       "title": "Gewas publiceren",
@@ -1860,7 +1890,7 @@
         "linkedIntro": "Je ras wordt gepubliceerd onder de gekoppelde vermelding in de gewassenbibliotheek.",
         "linkedSpecies": "Gewassoort: {{name}}",
         "linkedHint": "Gekoppeld aan de bibliotheekvermelding van je gewas",
-        "linkExisting": "Als je je ras publiceert, koppel je ook je gewas ‘{{name}}’ aan deze vermelding in de gewassenbibliotheek.",
+        "linkExisting": "Je gewas ‘{{name}}’ wordt gekoppeld aan deze vermelding in de gewassenbibliotheek. Je eigen waarden blijven behouden, lege velden worden aangevuld.",
         "create": "Voor deze gewassoort is er nog geen algemene vermelding. We maken er een met de gegevens van je gewas ‘{{name}}’ en koppelen je gewas eraan.",
         "unavailable": "De gekoppelde bibliotheekvermelding is niet beschikbaar. Controleer de koppeling bij je gewas.",
         "linkedVarietiesConflict": "Controleer je gewas en de gekoppelde rassen voordat je de gewassoort wijzigt.",
@@ -2015,9 +2045,9 @@
       "reviewNoticeMixed": "Nieuwe vermeldingen en ontbrekende waarden worden direct gepubliceerd. Wijzigingen aan bestaande of beschermde waarden beoordeelt eerst de moderatie.",
       "contribute": "Bijdragen",
       "requiredFieldHelper": "Verplicht voor de gewassenbibliotheek",
-      "requiredFieldTooltip": {
-        "growth_duration_days": "Voer eerst de groeiduur in.",
-        "annual_harvest_window": "Voer eerst de oogstperiode in."
+      "requiredFieldErrors": {
+        "growth_duration_days": "Voer de groeiduur in.",
+        "annual_harvest_window": "Voer de oogstperiode in."
       }
     },
     "nameHints": {
@@ -2028,7 +2058,21 @@
         "similar_spelling": "Vergelijkbare spelling: “{{name}}”"
       },
       "tradeName": "Vastgelegd als handelsnaam ({{language}}).",
-      "typeName": "De rasnaam komt overeen met de naam van de gewassoort (“{{name}}”). Het kan een echt ras zijn; de moderatie controleert het item.",
+      "typeName": {
+        "translation": "“{{name}}” is de {{language}} naam van {{species}}.",
+        "synonym": "“{{name}}” is een andere naam voor {{species}}.",
+        "name": "“{{name}}” is de naam van de gewassoort.",
+        "question": "Is dit echt de rasnaam? De moderatie controleert het item.",
+        "languages": {
+          "de": "Duitse",
+          "en": "Engelse",
+          "fr": "Franse",
+          "es": "Spaanse",
+          "it": "Italiaanse",
+          "pt": "Portugese",
+          "nl": "Nederlandse"
+        }
+      },
       "reasonLabel": "Waarom is dit een apart ras? (optioneel)",
       "reasonHelper": "Wordt aan de moderatie getoond.",
       "moderation": {
@@ -2141,7 +2185,6 @@
       "noChanges": "Geen verschillen met het openbare item.",
       "loading": "Verschillen laden…",
       "loadError": "De verschillen konden niet worden geladen. Probeer het opnieuw.",
-      "acceptLicenseFirst": "Accepteer eerst de bijdragevoorwaarden.",
       "summaryPull_one": "{{count}} waarde wordt op je gewas toegepast",
       "summaryPull_other": "{{count}} waarden worden op je gewas toegepast",
       "summaryPush_one": "{{count}} waarde wordt in de gewassenbibliotheek bijgewerkt",
@@ -2228,7 +2271,7 @@
         "library_pin_field_not_allowed": "Deze waarde kan bij dit gewas niet lokaal worden vastgezet.",
         "library_pin_field_empty": "Een veld zonder waarde kan niet lokaal worden vastgezet.",
         "library_unpin_field_not_pinned": "Deze waarde is niet lokaal vastgezet. Laad de update opnieuw.",
-        "library_pin_field_not_local_change": "Alleen waarden die je sinds de laatste synchronisatie lokaal hebt gewijzigd, kunnen hier lokaal worden bewaard."
+        "library_pin_field_not_in_update": "Deze waarde maakt geen deel uit van de openstaande update en kan hier niet lokaal worden bewaard."
       }
     },
     "linkExisting": {
@@ -2248,7 +2291,6 @@
       "keepLocalDescription": "Nu behouden, later opnieuw vergelijken"
     },
     "importDecision": {
-      "selectTarget": "Kies een bestaand gewas en wacht tot de vergelijking is geladen.",
       "shareUnavailable": "Je account kan in deze stap geen waarden rechtstreeks delen. Je kunt bibliotheekwaarden overnemen of je eigen waarden uitsluitend lokaal bewaren.",
       "title": "Waarden uit de gewassenbibliotheek importeren",
       "existing": "Dit gewas bestaat al in het project. Kies welke waarden je importeert.",
@@ -2262,7 +2304,8 @@
       "linkHelp": "Koppelt het gewas aan de bibliotheek; latere wijzigingen worden ter beoordeling aangeboden. Alleen waarden die je expliciet deelt, worden openbaar.",
       "failed": "De waarden konden niet worden geïmporteerd. Controleer het doel en de vergelijking opnieuw. Sluit dit venster bij een nieuw gewas en laad de bibliotheek opnieuw.",
       "success": "Bibliotheekwaarden geïmporteerd.",
-      "projectChanged": "Het actieve project is gewijzigd. Sluit dit venster en start de import opnieuw in het bedoelde project."
+      "projectChanged": "Het actieve project is gewijzigd. Sluit dit venster en start de import opnieuw in het bedoelde project.",
+      "targetRequired": "Kies een gewas."
     },
     "batchImport": {
       "selectCultures": "Gewassen selecteren",
@@ -2299,6 +2342,21 @@
       "reviewNamed": "{{name}} beoordelen",
       "update": "Bijwerken",
       "updateNamed": "{{name}} bijwerken",
+      "copy": "Eenmalig importeren",
+      "actionNamed": "Actie voor {{name}}",
+      "selectValues": "Waarden kiezen",
+      "selectValuesNamed": "Waarden kiezen voor {{name}}",
+      "applySelection": "Keuze toepassen",
+      "linkHelpNew": "Koppelt het nieuwe gewas aan de bibliotheek. Latere bibliotheekwijzigingen kun je beoordelen.",
+      "valueResult": {
+        "none": "Geen afwijkende waarden",
+        "filled_one": "{{count}} leeg veld wordt aangevuld",
+        "filled_other": "{{count}} lege velden worden aangevuld",
+        "kept_one": "{{count}} eigen waarde blijft",
+        "kept_other": "{{count}} eigen waarden blijven",
+        "replaced_one": "{{count}} eigen waarde wordt vervangen",
+        "replaced_other": "{{count}} eigen waarden worden vervangen"
+      },
       "skip": "Overslaan",
       "linkHelp": "Kies bibliotheekwaarden of houd projectwaarden lokaal. Latere bibliotheekwijzigingen kun je beoordelen.",
       "resumePending": "Importresultaat controleren",
@@ -2314,7 +2372,8 @@
         "limit": "Er kunnen maximaal {{max}} vermeldingen tegelijk worden geïmporteerd (en maximaal {{maxVarieties}} rassen per gewas). Selecteer minder gewassen of schakel 'Rassen meenemen' uit voor deze import.",
         "request": "Het resultaat kon niet worden bevestigd. Probeer opnieuw om dezelfde import te controleren.",
         "receipt": "Het resultaat is niet beschikbaar. Controleer je projectgewassen voordat je opnieuw importeert."
-      }
+      },
+      "chooseValueRequired": "Kies een optie."
     },
     "varietyImport": {
       "availableCount_one": "{{count}} ras beschikbaar",
@@ -2464,6 +2523,7 @@
         "partially_approved": "Deels goedgekeurd",
         "rejected": "Afgewezen",
         "withdrawn": "Ingetrokken",
+        "closed": "Gesloten",
         "merged": "Samengevoegd",
         "live": "Direct gepubliceerd",
         "reverted": "Teruggedraaid"
@@ -2505,6 +2565,7 @@
       "reviewedAt": "Beoordeeld op {{date}}",
       "reviewedAtBy": "Beoordeeld op {{date}} door {{name}}",
       "withdrawnAt": "Ingetrokken op {{date}}",
+      "closedEntryWithdrawnMessage": "Dit voorstel is gesloten omdat het item uit de gewassenbibliotheek is ingetrokken.",
       "mergedShort": "Samengevoegd met voorstel #{{id}}",
       "mergedIntoMessage": "Deze bijdrage is samengevoegd met voorstel #{{id}} ({{entry}}).",
       "openMergedTarget": "Doelvoorstel openen",
@@ -2616,7 +2677,6 @@
         "urlPlaceholder": "https://…",
         "anonymousLine": "Je bron verschijnt zonder naam.",
         "publicNamePlaceholder": "bijv. voornaam of naam van het bedrijf",
-        "publicNameRequired": "Voer eerst een naam in.",
         "addSpecific": "Bron voor bepaalde waarden toevoegen",
         "specificTitle": "Bron voor bepaalde waarden",
         "removeSpecific": "Bron voor bepaalde waarden verwijderen",
@@ -2631,6 +2691,34 @@
     "contributionErrors": {
       "disabled": "Je bijdragen aan de gewassenbibliotheek zijn op dit moment geblokkeerd. Je kunt je gewassen in het project nog steeds bewerken.",
       "invalidValues": "Sommige waarden zijn ongeldig. Corrigeer ze in het gewas en probeer het opnieuw."
+    },
+    "contributionMessages": {
+      "heading": "Berichten",
+      "ownMessage": "Je bericht",
+      "moderators": "Moderatie",
+      "entryMeta": "{{name}} · {{date}}",
+      "loadError": "De berichten konden niet worden geladen.",
+      "reply": "Beantwoorden",
+      "replyLabel": "Antwoord aan de moderatie",
+      "replyHelper": "Alleen jij en de moderatie kunnen deze berichten zien.",
+      "sendReply": "Antwoord versturen",
+      "limitReached": "De moderatie antwoordt eerst. Daarna kun je weer schrijven.",
+      "ask": "Vraag stellen",
+      "askLabel": "Vraag aan de indiener",
+      "sendQuestion": "Vraag versturen",
+      "answerLabel": "Antwoord aan de indiener",
+      "moderatorHelper": "Alleen de indiener en de moderatie kunnen deze berichten zien.",
+      "markDone": "Markeren als afgehandeld",
+      "sent": "Bericht verstuurd.",
+      "markedDone": "Gemarkeerd als afgehandeld.",
+      "sendError": "Het bericht kon niet worden verstuurd.",
+      "markDoneError": "Kon niet als afgehandeld worden gemarkeerd.",
+      "changed": "De bijdrage is intussen gewijzigd. Bekijk de berichten opnieuw.",
+      "errors": {
+        "required": "Schrijf een bericht.",
+        "tooLong": "Maximaal {{max}} tekens.",
+        "invalid": "Het bericht moet platte tekst zijn."
+      }
     }
   },
   "commands": {
@@ -2780,9 +2868,7 @@
   },
   "disabledReasons": {
     "requiredSpeciesNames": "Voer eerst een naam in elke verplichte taal in.",
-    "requiredComment": "Voer eerst een reactie in.",
     "selectEntry": "Kies eerst een item.",
-    "selectRemovalReason": "Kies eerst een reden.",
     "alreadyRejected": "Deze update is al geweigerd."
   },
   "companions": {
@@ -2989,6 +3075,21 @@
     "invalidDelay": "Voer een geheel getal van 0 of hoger in.",
     "importFormat": "Vul in “{{window}}” de jaarlijkse oogstperiode in als maand-dag/maand-dag, bijvoorbeeld 09-01/10-15. Vul in “{{delay}}” het aantal hele jaren na het planten in, bijvoorbeeld 2."
   },
+  "timingTabs": {
+    "singleCycleHint": "Eén teeltcyclus, daarna komt het bed weer vrij.",
+    "perennialHint": "Blijft meerdere jaren op het bed.",
+    "defaultBadge": "Standaard",
+    "recommendedBadge": "Aanbevolen",
+    "defaultForNewPlans": "Standaard voor nieuwe teelten",
+    "defaultInherited": "Standaard (van het gewas)",
+    "useAsDefault": "Als standaard gebruiken",
+    "useInheritedDefault": "Standaard van het gewas gebruiken",
+    "recommendedForNewPlans": "Aanbevolen voor nieuwe teelten",
+    "recommendedInherited": "Aanbevolen (van het gewas)",
+    "useAsRecommendation": "Als aanbeveling gebruiken",
+    "useInheritedRecommendation": "Aanbeveling van het gewas gebruiken",
+    "removeRecommendation": "Aanbeveling verwijderen"
+  },
   "siteHealth": {
     "inheritedLight": "Overgenomen van het gewas ({{value}})",
     "title": "Standplaats en plantgezondheid",
@@ -2997,6 +3098,8 @@
       "light_requirement": "Geschikte lichtomstandigheden",
       "water_requirement": "Waterbehoefte",
       "life_cycle": "Levenscyclus",
+      "planning_type": "Planningstype",
+      "recommended_planning_type": "Aanbevolen planningstype",
       "winter_hardiness": "Winterhardheid",
       "pests_diseases": "Plagen en ziekten",
       "standing_time_years": "Productieve levensduur (jaren)"
@@ -3017,17 +3120,18 @@
         "biennial": "Tweejarig",
         "perennial": "Meerjarig"
       },
+      "planning_type": {
+        "single_cycle": "Eenmalige teelt",
+        "perennial": "Blijvende teelt"
+      },
       "winter_hardiness": {
         "hardy": "Winterhard",
         "with_protection": "Met winterbescherming",
         "not_hardy": "Niet winterhard"
       }
     },
-    "legacyLifeCycleOption": "{{value}} (bestaande waarde)",
-    "legacyLifeCycleHint": "Deze opgeslagen waarde blijft behouden, tenzij je een andere levenscyclus kiest.",
     "standingTimeHelp": "Bepaalt de voorgestelde einddatum van de teelt.",
-    "standingTimeRequired": "Voer een geheel getal van minstens 1 in.",
-    "individualPlantLifecycleConflict": "Gewassen met plannen voor individuele planten moeten meerjarig blijven."
+    "standingTimeRequired": "Voer een geheel getal van minstens 1 in."
   },
   "taskTemplates": {
     "title": "Taaksjablonen",
@@ -3060,8 +3164,6 @@
   "supplierData": {
     "germination": "Kiemkracht {{rate}}%",
     "source": "Bron",
-    "legacyPrice": "Prijs (oud)",
-    "legacyPriceInfo": "Dit bedrag komt uit oudere gegevens en kan niet betrouwbaar aan een verpakkingsgrootte of valuta worden toegewezen.",
     "packagesAndPrices": "Verpakkingsgroottes en prijzen",
     "priceMissing": "Geen prijs opgegeven",
     "price": "Prijs",

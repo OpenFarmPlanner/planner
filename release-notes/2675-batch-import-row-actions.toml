@@ -1,0 +1,33 @@
+id = "2675-batch-import-row-actions"
+category = "improved"
+highlight = false
+link = "/app/crop-library"
+replaces = ["1483-import-preview-update"]
+
+[text.de]
+summary = "Beim Import mehrerer Kulturen wählst du für neue Einträge die Aktion direkt in der Zeile, und bei vorhandenen siehst du, was mit deinen Werten passiert."
+details = "Die Importvorschau der Kulturbibliothek bietet bei verknüpften Kulturen mit verfügbarem Update jetzt direkt „Aktualisieren“ an."
+
+[text.en]
+summary = "When importing several crops, you choose the action for new entries right in the row, and for existing ones you see what happens to your values."
+details = "In the crop library import preview, you can now update already linked crops with an available update directly using \"Update\"."
+
+[text.fr]
+summary = "Import de plusieurs cultures : choisissez l'action des nouvelles entrées dans la ligne et voyez ce qu'il advient de vos valeurs pour les cultures existantes."
+details = "L'aperçu d'import de la bibliothèque propose « Mettre à jour » pour les cultures liées dont une mise à jour est disponible."
+
+[text.es]
+summary = "Al importar varios cultivos, eliges la acción de las entradas nuevas directamente en la fila y, en las existentes, ves qué ocurre con tus valores."
+details = "La vista previa de importación de la biblioteca ofrece «Actualizar» para los cultivos vinculados con una actualización disponible."
+
+[text.it]
+summary = "Quando importi più colture, scegli l'azione per le voci nuove direttamente nella riga e per quelle esistenti vedi cosa succede ai tuoi valori."
+details = "L'anteprima di importazione della libreria offre «Aggiorna» per le colture collegate con un aggiornamento disponibile."
+
+[text.pt]
+summary = "Ao importar várias culturas, escolhe a ação das entradas novas diretamente na linha e, nas existentes, vê o que acontece aos seus valores."
+details = "A pré-visualização de importação da biblioteca oferece «Atualizar» para as culturas associadas com atualização disponível."
+
+[text.nl]
+summary = "Bij het importeren van meerdere gewassen kies je de actie voor nieuwe items direct in de rij, en bij bestaande zie je wat er met je waarden gebeurt."
+details = "In het importoverzicht van de gewasbibliotheek kun je reeds gekoppelde gewassen met een beschikbare update nu rechtstreeks bijwerken met 'Bijwerken'."

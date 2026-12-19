@@ -10,6 +10,8 @@ A planting plan sets which crop grows in which bed and when. You plan in three v
 
 Right-click to duplicate a planting plan, for example for a succession sowing. The search field and **Filter** find individual entries again.
 
+Each planting plan has its own **Planning type**, initially that of its crop. Show the **Planning type** column through **Columns** to change it or filter by it; on a phone you choose it in the plan form. You can change it only in the season the plan was created in and as long as no harvest is recorded.
+
 ## Dates
 
 - Sowing date and planting date are linked: when you change one, the other follows.
@@ -36,13 +38,15 @@ The table has three date views:
 - **Actual**: recorded dates; missing values stay blank.
 - **Actual or planned**: the actual date, or the planned date where it is missing; for harvests, the expected harvest based on the actual dates.
 
-Edit actual dates in **Actual** and **Actual or planned**. The table remembers the last view in this browser. On a phone, record actual dates in the opened planting plan.
+Edit actual dates in **Actual** and **Actual or planned**. The table remembers the last view in this browser. On a phone, record actual dates in the opened planting plan. In **Planned**, the date cells of imported history rows stay empty but marked: they have actual dates only, shown in **Actual** and **Actual or planned**.
 
-If a crop is already in the ground, add a row in **Actual** or **Actual or planned** and enter the actual sowing or transplanting date. The row is saved without a planned date; add further actual dates afterwards. If the date lies in another season, you choose the season. Actual dates move the calendar, occupancy and yield forecast; the planned dates stay unchanged. If they reveal a conflict with other planting plans, the row is still saved and a notice appears. Propagation alone does not occupy any area yet.
+If a crop is already in the ground, add a row in **Actual** or **Actual or planned** and enter the actual sowing or transplanting date. The row is saved without a planned date; add further actual dates afterwards. If the date lies in another season, you choose the season. Actual dates move the calendar, occupancy and yield forecast; the planned dates stay unchanged. If they reveal a conflict with other planting plans, the row is still saved and a notice appears. Propagation alone does not occupy any area yet. If you enter a planned date before the season in **Planned** that is not in the future, the error notice asks whether the crop is already in the bed. **Use as actual date** turns the date into the actual date and removes the planned date; the row stays in edit mode and is saved only afterwards. For a saved planting plan this is one step you can undo. On a phone, the form offers the same button.
+
+This also works for crops planted before your first season, such as a blackberry hedge from 2006: enter the real actual date. The planting plan belongs to the first season, keeps its date and needs no earlier season; if you add it in a later season, the first season is offered. The calendar and the Graphic show it from the start of the selected season, and it creates no tasks and no seed or young plant demand. For perennial crops the crop removal date is proposed from the actual planting date plus the **Productive lifespan**, and the bearing age counts from planting. If that date already lies before the season, a warning icon appears next to the crop and the plan does not occupy the area yet. If the crop is still standing, open **Plan details** and enter the expected date with **Edit crop removal date**. In later seasons it then continues like other perennial crops.
 
 ## Crop rotation and suitable beds
 
-Assigning a bed checks the crop rotation. If the same crop family returns to the bed too early, a notice appears. **Show suitable beds** lists beds that are free in the period and fit the crop rotation.
+Assigning a bed checks the crop rotation. If the same crop family returns to the bed too early, a notice appears. **Show suitable beds** lists beds that are free in the period and fit the crop rotation. A perennial planting is checked too, once, when it is planted. A later crop of the same family counts its rotation break from the year of the perennial planting’s crop removal date.
 
 ## Planting calendar
 

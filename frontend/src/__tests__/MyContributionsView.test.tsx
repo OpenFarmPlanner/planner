@@ -5,6 +5,8 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { ThemeProvider } from '@mui/material/styles';
 import type {
+  ContributionMessageEntry,
+  ContributorMessageThread,
   CropLibraryContribution,
   CropLibraryContributionDetail,
   CropLibraryContributionsListResponse,
@@ -18,6 +20,8 @@ const apiMocks = vi.hoisted(() => ({
   withdrawContribution: vi.fn(),
   projectContributions: vi.fn(),
   projectContribution: vi.fn(),
+  myContributionMessages: vi.fn(),
+  sendContributionReply: vi.fn(),
 }));
 
 const authState = vi.hoisted(() => ({
@@ -37,6 +41,8 @@ vi.mock('../api/api', () => ({
     withdrawContribution: apiMocks.withdrawContribution,
     projectContributions: apiMocks.projectContributions,
     projectContribution: apiMocks.projectContribution,
+    myContributionMessages: apiMocks.myContributionMessages,
+    sendContributionReply: apiMocks.sendContributionReply,
   },
 }));
 
@@ -146,6 +152,7 @@ const LIST_RESPONSE: CropLibraryContributionsListResponse = {
     partially_approved: 1,
     rejected: 0,
     withdrawn: 0,
+    closed: 0,
     merged: 0,
     live: 0,
     reverted: 0,
@@ -166,6 +173,31 @@ const LIVE_DETAIL: CropLibraryContributionDetail = {
   review: { ...PARTIAL_DETAIL.review, proposal: 103, groups: [], decisions: [] },
   moderator_comments: [],
 };
+
+/** The decision note of the partially approved contribution, as the thread lists it (#2753). */
+const DECISION_ENTRY: ContributionMessageEntry = {
+  id: null,
+  kind: 'decision',
+  author_role: 'moderator',
+  author_label: 'Mona Reviewer',
+  is_self: false,
+  status: 'partially_approved',
+  body: 'Danke für die Beschreibung.',
+  created_at: '2026-12-10T12:00:00Z',
+  handled: true,
+};
+
+const messageThread = (overrides: Partial<ContributorMessageThread> = {}): ContributorMessageThread => ({
+  contribution: 102,
+  status: 'partially_approved',
+  entries: [DECISION_ENTRY],
+  state: null,
+  max_length: 2000,
+  can_reply: true,
+  reply_unavailable_reason: null,
+  streak_limit: 5,
+  ...overrides,
+});
 
 function renderView(props: Partial<ComponentProps<typeof MyContributionsView>> = {}) {
   return render(
@@ -189,6 +221,7 @@ describe('MyContributionsView', () => {
     authState.activeProjectId = 1;
     apiMocks.myContributions.mockResolvedValue({ data: LIST_RESPONSE });
     apiMocks.myContribution.mockResolvedValue({ data: PARTIAL_DETAIL });
+    apiMocks.myContributionMessages.mockResolvedValue({ data: messageThread() });
     apiMocks.projectContributions.mockResolvedValue({
       data: {
         ...LIST_RESPONSE,
@@ -219,7 +252,7 @@ describe('MyContributionsView', () => {
     await user.click(screen.getByTestId('contribution-open-102'));
 
     const dialog = await screen.findByTestId('contribution-detail-dialog');
-    expect(within(dialog).getByTestId('contribution-moderator-comment')).toHaveTextContent('Danke für die Beschreibung.');
+    expect(await within(dialog).findByTestId('contribution-moderator-comment')).toHaveTextContent('Danke für die Beschreibung.');
     expect(within(dialog).getByTestId('proposal-group-decision-notes')).toHaveTextContent('Übernommen');
     expect(within(dialog).getByTestId('proposal-group-decision-growth_duration_days')).toHaveTextContent('Nicht übernommen');
     expect(within(dialog).getByTestId('proposal-group-note-growth_duration_days')).toHaveTextContent('Bewährter Wert');
@@ -385,5 +418,179 @@ describe('MyContributionsView', () => {
     renderView();
     await screen.findByTestId('my-contributions-view');
     expect(screen.queryByRole('button', { name: 'Zurück zur Kulturbibliothek' })).not.toBeInTheDocument();
+  });
+
+  describe('messages with the moderators (#2753)', () => {
+    const openPartialDetail = async () => {
+      const user = userEvent.setup();
+      renderView();
+      await waitFor(() => expect(screen.getByTestId('contribution-open-102')).toBeInTheDocument());
+      await user.click(screen.getByTestId('contribution-open-102'));
+      const dialog = await screen.findByTestId('contribution-detail-dialog');
+      await within(dialog).findByTestId('contribution-messages');
+      return { user, dialog };
+    };
+
+    it('shows the conversation in time order with the decision note at its place', async () => {
+      apiMocks.myContributionMessages.mockResolvedValue({
+        data: messageThread({
+          entries: [
+            {
+              ...DECISION_ENTRY, id: 1, kind: 'message', status: null, body: 'Welche Quelle?',
+              created_at: '2026-12-10T11:00:00Z',
+            },
+            {
+              ...DECISION_ENTRY, id: 2, kind: 'message', status: null, author_role: 'contributor',
+              author_label: 'Bob Public', is_self: true, body: '<b>Katalog</b> https://example.com',
+              created_at: '2026-12-10T11:30:00Z',
+            },
+            DECISION_ENTRY,
+          ],
+        }),
+      });
+      const { dialog } = await openPartialDetail();
+
+      const messages = within(dialog).getByTestId('contribution-messages');
+      const items = within(messages).getAllByRole('listitem');
+      expect(items.map((item) => item.textContent)).toEqual([
+        expect.stringContaining('Welche Quelle?'),
+        expect.stringContaining('Eigene Nachricht'),
+        expect.stringContaining('Rückmeldung der Moderation'),
+      ]);
+      // A message is plain text: markup and links are shown, never rendered.
+      expect(items[1]).toHaveTextContent('<b>Katalog</b> https://example.com');
+      expect(within(items[1]).queryByRole('link')).not.toBeInTheDocument();
+      expect(apiMocks.myContributionMessages).toHaveBeenCalledWith(102);
+    });
+
+    it('sends a reply to the moderators without changing the contribution', async () => {
+      const reply: ContributionMessageEntry = {
+        ...DECISION_ENTRY, id: 3, kind: 'message', status: null, author_role: 'contributor',
+        author_label: 'Bob Public', is_self: true, body: 'Laut Saatgutkatalog 85 Tage.',
+        created_at: '2026-12-10T13:00:00Z', handled: false,
+      };
+      apiMocks.sendContributionReply.mockResolvedValue({
+        data: messageThread({ entries: [DECISION_ENTRY, reply], state: 'reply_received' }),
+      });
+      const { user, dialog } = await openPartialDetail();
+
+      await user.click(within(dialog).getByRole('button', { name: 'Antworten' }));
+      const field = within(dialog).getByRole('textbox', { name: 'Antwort an die Moderation' });
+      expect(within(dialog).getByText('Nur du und die Moderation können diese Nachrichten sehen.')).toBeInTheDocument();
+      await user.type(field, '  Laut Saatgutkatalog 85 Tage.  ');
+      await user.click(within(dialog).getByRole('button', { name: 'Antwort senden' }));
+
+      await waitFor(() => expect(apiMocks.sendContributionReply).toHaveBeenCalledWith(102, 'Laut Saatgutkatalog 85 Tage.'));
+      expect(await within(dialog).findByText('Laut Saatgutkatalog 85 Tage.')).toBeInTheDocument();
+      expect(within(dialog).queryByRole('textbox', { name: 'Antwort an die Moderation' })).not.toBeInTheDocument();
+      expect(within(dialog).getByTestId('contribution-detail-status')).toHaveTextContent('Teilweise angenommen');
+    });
+
+    it('refuses an empty reply at the field and shows a refused long one there too', async () => {
+      apiMocks.sendContributionReply.mockRejectedValue(Object.assign(new Error('refused'), {
+        isAxiosError: true,
+        response: { status: 400, data: { code: 'message_too_long', field: 'body' } },
+      }));
+      const { user, dialog } = await openPartialDetail();
+
+      await user.click(within(dialog).getByRole('button', { name: 'Antworten' }));
+      await user.click(within(dialog).getByRole('button', { name: 'Antwort senden' }));
+      expect(within(dialog).getByText('Schreib eine Nachricht.')).toBeInTheDocument();
+      expect(apiMocks.sendContributionReply).not.toHaveBeenCalled();
+
+      await user.type(within(dialog).getByRole('textbox', { name: 'Antwort an die Moderation' }), 'Zu lang');
+      await user.click(within(dialog).getByRole('button', { name: 'Antwort senden' }));
+      expect(await within(dialog).findByText('Höchstens 2000 Zeichen.')).toBeInTheDocument();
+    });
+
+    it('explains that the moderators answer next after five replies in a row', async () => {
+      apiMocks.myContributionMessages.mockResolvedValue({
+        data: messageThread({ can_reply: false, reply_unavailable_reason: 'limit_reached' }),
+      });
+      const { dialog } = await openPartialDetail();
+
+      expect(within(dialog).getByTestId('contribution-reply-limit')).toHaveTextContent(
+        'Die Moderation antwortet als Nächstes.',
+      );
+      expect(within(dialog).queryByRole('button', { name: 'Antworten' })).not.toBeInTheDocument();
+    });
+
+    it('keeps the conversation of a withdrawn contribution read-only', async () => {
+      apiMocks.myContributionMessages.mockResolvedValue({
+        data: messageThread({ status: 'withdrawn', can_reply: false, reply_unavailable_reason: 'closed' }),
+      });
+      const { dialog } = await openPartialDetail();
+
+      expect(within(dialog).getByText('Danke für die Beschreibung.')).toBeInTheDocument();
+      expect(within(dialog).queryByRole('button', { name: 'Antworten' })).not.toBeInTheDocument();
+    });
+
+    it('never loads the conversation in the read-only project view', async () => {
+      authState.user.memberships = [{ project_id: 1, project_name: 'Pilot Farm', role: 'admin' }];
+      apiMocks.projectContribution.mockResolvedValue({ data: PARTIAL_DETAIL });
+      const user = userEvent.setup();
+      renderView();
+      const toggle = await screen.findByTestId('contributions-scope-toggle');
+      await user.click(within(toggle).getByRole('button', { name: /Beiträge aus diesem Projekt/ }));
+      await user.click(await screen.findByTestId('contribution-open-201'));
+
+      const dialog = await screen.findByTestId('contribution-detail-dialog');
+      expect(await within(dialog).findByTestId('contribution-moderator-comment')).toHaveTextContent('Danke für die Beschreibung.');
+      expect(within(dialog).queryByTestId('contribution-messages')).not.toBeInTheDocument();
+      expect(apiMocks.myContributionMessages).not.toHaveBeenCalled();
+    });
+  });
+
+  it('shows a closed contribution filter chip and detail notice when an entry was withdrawn (#2598)', async () => {
+    const closedContribution: CropLibraryContribution = {
+      ...PENDING_CONTRIBUTION,
+      id: 199,
+      status: 'closed',
+      can_withdraw: false,
+      public_crop: { ...PENDING_CONTRIBUTION.public_crop, status: 'withdrawn' },
+    };
+    const closedDetail: CropLibraryContributionDetail = {
+      ...PARTIAL_DETAIL,
+      ...closedContribution,
+      reviewer: null,
+      reviewed_at: null,
+      review_note: '',
+      group_decisions: [],
+    };
+    apiMocks.myContributions.mockResolvedValue({
+      data: {
+        count: 1,
+        next: null,
+        previous: null,
+        status_counts: { ...LIST_RESPONSE.status_counts, all: 1, pending: 0, partially_approved: 0, closed: 1 },
+        results: [closedContribution],
+      },
+    });
+    apiMocks.myContribution.mockResolvedValue({ data: closedDetail });
+    apiMocks.myContributionMessages.mockResolvedValue({
+      data: messageThread({
+        contribution: 199,
+        status: 'closed',
+        entries: [],
+        can_reply: false,
+        reply_unavailable_reason: 'closed',
+      }),
+    });
+
+    const user = userEvent.setup();
+    renderView();
+
+    await waitFor(() => expect(screen.getByTestId('contribution-row-199')).toBeInTheDocument());
+    expect(screen.getByTestId('contributions-filter-closed')).toHaveTextContent('Geschlossen (1)');
+    expect(within(screen.getByTestId('contribution-row-199')).getByText('Geschlossen')).toBeInTheDocument();
+
+    await user.click(screen.getByTestId('contribution-open-199'));
+    const dialog = await screen.findByTestId('contribution-detail-dialog');
+    expect(within(dialog).getByTestId('contribution-detail-status')).toHaveTextContent('Geschlossen');
+    expect(within(dialog).getByTestId('contribution-closed-notice')).toHaveTextContent(
+      'Dieser Vorschlag wurde geschlossen, weil der Eintrag aus der Kulturbibliothek zurückgezogen wurde.',
+    );
+    expect(within(dialog).queryByTestId('contribution-detail-withdraw')).not.toBeInTheDocument();
+    expect(within(dialog).queryByTestId('contribution-open-library-entry')).not.toBeInTheDocument();
   });
 });

@@ -91,7 +91,10 @@ erDiagram
   as a keyed HMAC-SHA256 digest (`salted_hmac`), bound to one user, one project,
   one scope (`read`/`write`/`delete`, never `library_direct_edit`), and the
   canonical MCP resource URI. Replaying a single-use authorization code or
-  rotated refresh token revokes the entire grant. See [mcp.md](./mcp.md).
+  rotated refresh token revokes the entire grant. A client's `client_id` is
+  either a generated ID (dynamic registration) or, since migration
+  `0208_mcp_oauth_client_metadata_document` (#2748), the https URL of its
+  client ID metadata document (up to 512 characters). See [mcp.md](./mcp.md).
 - Every API request that touches project-scoped data must send an
   `X-Project-Id` header (token-authenticated requests are the exception —
   their project comes from the token row); `ProjectScopedMixin` (`backend/farm/common/mixins.py`)
@@ -332,7 +335,9 @@ erDiagram
   Past revisions contain the stored value, with no provenance distinguishing
   automatically generated colors from manually chosen ones. Existing values
   are preserved, including values that match the general crop color.
-  Perennials have a positive whole-year `standing_time_years`. Varieties
+  `planning_type` is the default for new plans ([planning type](#planning-type-2395)).
+  Crops planned as perennial plantings have a positive whole-year
+  `standing_time_years`. Varieties
   can inherit the value from their general crop. Existing perennial crops
   keep an unknown value until it is explicitly configured.
   Perennials can also record `annual_harvest_window` and
@@ -353,7 +358,9 @@ erDiagram
   [crop-library-architecture.md](./crop-library-architecture.md) for the
   full story of how this split is formalized into the `crops` Django app.
   Published perennial entries carry the productive lifespan along with
-  the life-cycle category and any configured harvest window and delay.
+  the life-cycle category and any configured harvest window and delay. Its
+  optional `recommended_planning_type` is described under
+  [planning type](#planning-type-2395).
 - **`Supplier`** stores a project supplier's name (up to 200 characters)
   and an optional homepage (up to 2,048 characters after trimming and adding
   the HTTPS scheme when omitted). Its project-unique comparison name allows up
@@ -373,7 +380,8 @@ erDiagram
   The offer's `packaging_sizes` entries can carry a decimal string `price`
   for the whole package, with one explicit `package_currency` per offer.
   `Project.default_currency` supplies the editor's default for new offers.
-  The original offer-level `price` column retains legacy amounts of unknown basis.
+  The original offer-level `price` column retains legacy amounts of unknown basis;
+  it is no longer shown, exported or imported, and stays only until a production check allows its removal (#2677).
   `Crop.selected_seed_demand_supplier` is the crop's single authoritative
   supplier choice (#1999). Users set it in Seed demand; it drives the
   calculation, the offer order on crop details and the exported supplier
@@ -549,10 +557,18 @@ erDiagram
   capacity and placement checks use each part's own footprint. A whole-plan
   move stays in its growing area; a transfer to another one returns
   `409 crop_layout_move_multi_part`. Conversion to individual plants
-  generates each part's positions. In the draft the drawing tool stays on, a
-  press on a drawn part selects it or reaches its handles, Escape leaves the
-  tool and never discards drawn parts (Cancel does), and one Save creates the
-  plan atomically.
+  generates each part's positions. Graphic saves every row or area on release
+  (#2670): the first creates the plan with `POST /planting-plans/`, each further
+  one in the same growing area is one `layout-placement` write with the plan's
+  full `parts` list, so every drawn layout is one checked history batch and
+  `generate_plan_tasks` never reruns (tasks follow the dates, not the layout).
+  Undoing the last layout restores the previous `parts`; undoing the first
+  deletes the created plan with its tasks, and redoing it restores the same plan
+  id and creation time (`restored_batch_revision` then accepts the redo of each
+  later layout). A layout released in another growing area creates its own
+  plan with the same crop, date and settings; Graphic keeps one plan per area
+  for the session. The part limit and overlap are refused by the server and
+  pre-checked in the browser.
   Rejections answer `{code, detail}` with a `layout_*` code.
   New or moved footprints and changed occupancy periods use the existing bed
   succession calendar. Exclusive rectangles may touch or share a footprint in
@@ -645,6 +661,7 @@ erDiagram
   [bed occupancy](./bed-occupancy.md#operational-dates-2371).
   The API's read-only `actual_harvest_end_date` is the calculated bed
   succession boundary. See [bed occupancy](./bed-occupancy.md).
+  Each plan stores its own `planning_type` ([planning type](#planning-type-2395)).
   A perennial plan stores its own `clearing_date`. The first save suggests
   the planting anniversary from the effective productive lifespan. The
   editable stored date controls bed occupancy, regardless of later changes
@@ -757,6 +774,7 @@ erDiagram
     PublicCropDiscussionComment ||--o{ PublicCropDiscussionComment : "parent / reply"
     PublicCropRevision ||--o{ PublicCropDiscussionTopic : "optionally discusses a version"
     PublicCrop ||--o{ PublicCropChangeProposal : "moderation queue for new/API-token writes"
+    PublicCropChangeProposal ||--o{ PublicCropChangeProposalMessage : "messages with the contributor"
     User ||--o{ PublicLibraryModeratorRequest : "requests moderator access"
 ```
 
@@ -817,8 +835,11 @@ erDiagram
   field-group review stores the moderator's decision on each group in
   `group_decisions`; a proposal with rejected groups ends as
   `partially_approved`. Contributors can withdraw pending proposals
-  (`status='withdrawn'`, `withdrawn_at`), and `merged_into` / `status='merged'`
-  records merges into another proposal (#2416, displayed in #2502). Pending
+  (`status='withdrawn'`, `withdrawn_at`), withdrawing a published library entry
+  marks the contributor's own pending proposals `withdrawn` and closes other
+  users' pending proposals (`status='closed'`, #2598), and `merged_into` /
+  `status='merged'` records merges into another proposal (#2416, displayed in
+  #2502). Pending
   deduplication (#2416) tracks `source_crop` (originating project crop for
   `new_publish` drafts), monotonic `revision` (incremented on every effective
   update to invalidate stale moderator reviews), `consolidation_events` (audit
@@ -834,6 +855,17 @@ erDiagram
   [account-trust-levels.md](./account-trust-levels.md). Moderators review
   them in the contributions queue on the moderation page; contributors follow
   their outcomes under "My contributions" in the crop library.
+- **`PublicCropChangeProposalMessage`** (#2753) is one message between the
+  moderators and the contributor about a contribution: `author_role`
+  (`contributor`/`moderator`), the plain-text `body` (at most 2000
+  characters), `created_at` and, for a contributor reply, `handled_at` /
+  `handled_by` once a moderator answered, marked it as done or reopened the
+  contribution (a partial index covers the unhandled ones the "New replies"
+  view and the bulk check read). Messages cascade with their contribution and
+  never touch its status, revision or `updated_at`. `author` is `SET_NULL`:
+  account deletion first erases the account's contributor-role messages, so
+  only moderator messages stay without their author. See
+  [account-trust-levels.md](./account-trust-levels.md#messages-on-a-contribution-2753).
 - **`AccountTrustTransition`** (accounts app, #2419) is the audit trail of a
   moderator's contributor-trust decisions: subject (`CASCADE` since #2531),
   actor (`SET_NULL`, so deleting a moderator keeps the decisions about others
@@ -975,6 +1007,95 @@ inherit. `water_requirement`, `life_cycle` and `winter_hardiness` retain their
 single choices, and `pests_diseases` is text. These fields take part in library
 sync. Planning checks compare light and water with effective bed conditions. See
 [crop-library-architecture.md](./crop-library-architecture.md#site-life-cycle-and-plant-health).
+`life_cycle` (`annual` / `biennial` / `perennial`) is botanical information only:
+it never drives dates, validation, rotation or occupancy. How a crop is planned
+is its [planning type](#planning-type-2395).
+
+## Planning type (#2395)
+
+Three fields, each with the choices `single_cycle` (*Satzkultur*, single-cycle
+crop) and `perennial` (*Dauerkultur*, perennial planting). The resolver for all
+of them is `farm/services/planning_type.py`.
+
+- **`PublicCrop.recommended_planning_type`** is the library's optional,
+  non-binding recommendation. Blank on a variety entry uses its general
+  entry's; without any, the recommendation is single-cycle, never inferred
+  from the life cycle. It is edited through contributions and moderation
+  (`PUBLIC_CROP_EDITABLE_FIELDS`, provenance group `life_cycle`) and stored in
+  revisions. A new entry is seeded with the publishing crop's chosen default
+  (blank when the crop only falls back to single-cycle). It is not part of
+  `CROP_COPY_FIELDS`: sync, pull, push and pins never touch it, because a
+  project's default is farm-specific.
+- **`Crop.planning_type`** is the project's default for new plans of the crop.
+  Blank on a variety inherits its general crop's
+  (`CROP_INHERITABLE_FIELDS`); otherwise blank means single-cycle. A crop
+  imported from the library starts with the entry's effective recommendation
+  (a variety stores it only when it differs from what it would inherit). A
+  later library re-sync never overwrites it, and changing it never rewrites
+  existing plans. The read-only `effective_planning_type` returns the resolved
+  default. A perennial default requires a productive lifespan
+  (`standing_time_years`), which is no longer cleared for single-cycle crops.
+- **`PlantingPlan.planning_type`** is the stored type every operational
+  consumer reads: occupancy and capacity, calendar and Graphic, season
+  scoping and copies, recurring harvests, tasks, demand, crop rotation and the
+  timing hints. A new plan without an explicit type takes the crop's effective
+  default (also through `bulk_create` and the plan import); a crop change
+  without an explicit type takes the new crop's default. There is no dynamic
+  "use crop default" state. A type change on an existing plan is rejected with
+  `planning_type_change_recorded_harvest` once harvest work is recorded and
+  with `planning_type_origin_season_required` outside the plan's own season;
+  it recalculates the prospective harvest projection. `clearing_date` stays
+  an explicit removal date for every plan type, as before: switching the type
+  never clears it, and a stored date keeps bounding occupancy, capacity,
+  rotation and geometry changes. Switching to perennial without a stored date
+  suggests one from the lifespan (an explicit `clearing_date` makes the
+  lifespan unnecessary). Migration 0207 types plans whose crop was not
+  perennial as single-cycle and keeps any removal date they carry.
+
+In the interface (#2797), *Zeitplanung* in the crop and library forms shows
+*Anbauart* and *Anzuchtdauer* above two tabs: *Satzkultur* (*Wachstumsdauer*,
+*Erntedauer*, and in the project form the seasonal *Ernte* windows) and
+*Dauerkultur* (*Standzeit*, *Jahre bis zur ersten Ernte*, *Jährlicher
+Erntebeginn*, *Jährliches Ernteende*). Switching tabs is view-only and does not
+change `planning_type` or mark the form dirty; the active default tab carries
+*Standard* (library: *Empfohlen*) and the other tab offers *Als Standard
+verwenden* (library: *Als Empfehlung verwenden*). Varieties show inherited
+defaults and can return to the crop's default; library entries can clear a
+recommendation. Saving preserves both tabs' values regardless of which tab is
+open or which type is the default, and validation errors on the closed tab open
+it and move focus there. For annual and biennial crops without a perennial
+default/recommendation or any own/inherited/draft perennial values, *Zeitplanung*
+hides the tabs and shows only the single-cycle fields; *Lebensdauer* remains
+display-only and never alters `planning_type` or stored values. The planting-plan
+table has an optional *Planungsart* column (hidden by default, shown through
+Columns, filterable) whose cell edits the plan's type; the mobile plan form has
+the same choice and the plan details show it. A form shows the crop's default
+until a type is chosen, and choosing another crop returns to that crop's
+default. The crop spreadsheet, the planting-plan exchange and the project
+tabular export carry the field with localized labels.
+
+Migrations 0206 (schema) and 0207 (data) backfill all three from the
+effective pre-#2395 life cycle: a plan is perennial exactly when its crop's
+effective `life_cycle` was `perennial` (own value, else the general crop's for
+a linked variety); crop and library rows copy their own value (`perennial` ->
+`perennial`, `annual`/`biennial` -> `single_cycle`, blank stays blank, so
+inheritance is preserved). `life_cycle` is left untouched.
+
+**Deprecated compatibility** (remove once the previous frontend's open tabs,
+agent integrations and spreadsheets exported before #2395 no longer send the
+old shape):
+
+- A crop or library write that sets `life_cycle` but omits `planning_type`
+  (`recommended_planning_type` for the library) derives it: `perennial` ->
+  `perennial`, `annual`/`biennial` -> `single_cycle`, blank -> blank. A
+  payload that names the new field always wins, even when blank.
+- A plan write that omits `planning_type` takes the crop default as above.
+- `crop_life_cycle` on plan reads is `perennial` for perennial plans and
+  otherwise the effective botanical value with `perennial` blanked;
+  `crop_planning_type` is its replacement.
+- Library revision snapshots and history snapshots from before #2395 derive
+  the missing field from the snapshot's `life_cycle`; a plan snapshot without
+  a type restores with its crop's current default.
 
 `Crop.plant_health` separately holds private structured selections as a nullable
 JSON object with an `entries` array (no fixed count limit). Entries distinguish a local

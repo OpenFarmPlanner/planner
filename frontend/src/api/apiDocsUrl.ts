@@ -22,7 +22,3 @@ export const API_IMPORT_GUIDE_URL =
 
 /** Remote MCP Streamable HTTP endpoint path served under the API prefix. */
 export const MCP_ENDPOINT_PATH = `${computeBaseURL(import.meta.env.PROD, import.meta.env.VITE_API_BASE_URL, import.meta.env.BASE_URL)}/mcp`;
-
-/** Remote MCP integration documentation (OAuth 2.1, clients, tools, privacy). */
-export const MCP_DOCS_URL =
-  'https://github.com/OpenFarmPlanner/planner/blob/main/docs/mcp.md';

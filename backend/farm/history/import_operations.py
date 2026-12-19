@@ -15,7 +15,7 @@ from farm.services.crop_inheritance import GeneralCropIdentityConflict, lock_cro
 from farm.services.growing_area_geometry import removable_with_area
 from farm.services.usage_capture import observe_entity_revision
 
-from .actors import verified_revision_account
+from .actors import history_origin, verified_revision_account
 from .project_restore import (
     PROJECT_STATE_MODELS,
     ProjectRestoreConflict,
@@ -191,13 +191,18 @@ def _record_changes(
 
 
 def _create_import_batch(
-    project: Project, identifier: UUID, actor_id: int, actor_label: str
+    project: Project,
+    identifier: UUID,
+    actor_id: int,
+    actor_label: str,
+    context: dict[str, Any] | None = None,
 ) -> BatchOperation:
     try:
         with transaction.atomic():
             return start_batch_operation(
                 project=project,
                 operation_type=BatchOperation.TYPE_CROP_IMPORT,
+                context=dict(context or {}),
                 user_name=actor_label,
                 request_id=identifier,
                 initiated_by_id=actor_id,
@@ -245,6 +250,12 @@ def _apply_custom_import_context(batch: BatchOperation, summary: dict[str, Any])
             if summary.get(key) is not None:
                 batch.context[key] = summary[key]
         return True
+    if source == "planting_plan_update":
+        # One plan changed through an API token or MCP connection (#2695).
+        batch.context["source"] = source
+        batch.context["created_count"] = 0
+        batch.context["updated_count"] = summary.get("updated_count", 0)
+        return True
     return False
 
 
@@ -290,8 +301,13 @@ def execute_import_request(
     phase: str | None,
     run: Callable[[], dict[str, Any]],
     request_fingerprint: str | None = None,
+    context: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """One logical client UUID groups all HTTP batches without timestamp heuristics."""
+    """One logical client UUID groups all HTTP batches without timestamp heuristics.
+
+    ``context`` seeds the context of a new import group, for example the
+    connection ``origin`` of an API token or MCP request (#2695).
+    """
     if request_id is None:
         return run()
     try:
@@ -304,7 +320,7 @@ def execute_import_request(
         if batch is None:
             if phase not in (None, "crops", "finalize"):
                 raise ImportOperationConflict("unknown import operation")
-            batch = _create_import_batch(project, identifier, actor_id, actor_label)
+            batch = _create_import_batch(project, identifier, actor_id, actor_label, context)
             if request_fingerprint is not None:
                 batch.context[_REQUEST_FINGERPRINT] = request_fingerprint
         else:
@@ -327,7 +343,7 @@ def _counted_labels_for_batch(batch: BatchOperation) -> set[str]:
     source = batch.context.get("source")
     if source == "growing_area_import":
         return {"location", "field", "bed"}
-    if source == "planting_plan_import":
+    if source in ("planting_plan_import", "planting_plan_update"):
         return {"planting_plan"}
     return {"crop"}
 
@@ -504,6 +520,8 @@ def undo_crop_import(project: Project, batch: BatchOperation, *, user_name: str)
         }
         if batch.context.get("source"):
             revert_context["source"] = batch.context["source"]
+        if history_origin(batch.context) is not None:
+            revert_context["reverted_from_connection"] = True
         revert = start_batch_operation(
             project=project,
             operation_type=BatchOperation.TYPE_REVERTED,

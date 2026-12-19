@@ -60,6 +60,11 @@ run_tool() {
 if [[ -d "$ROOT_DIR/backend" ]]; then
   if command -v pdm >/dev/null 2>&1; then
     run_tool "Backend Ruff" "backend-ruff.txt" "0" node "$ROOT_DIR/scripts/ci/quality_findings.cjs" ruff "$ARCHIVE_DIR"
+    # Migrations this branch adds or changes must not write data and then change the
+    # schema (#2728). CI runs the same check in its own step against the PR base.
+    if git -C "$ROOT_DIR" rev-parse --verify --quiet origin/main >/dev/null; then
+      run_tool "Migration data-then-DDL check" "migration-data-then-ddl.txt" "0" python3 "$ROOT_DIR/scripts/ci/check_migration_data_then_ddl.py" --base origin/main
+    fi
     run_tool "Backend Radon CC" "backend-radon-cc.txt" "0" bash -lc "cd \"$ROOT_DIR/backend\" && pdm run radon cc farm -s -a"
 
     if [[ "${SKIP_BACKEND_TESTS:-0}" == "1" ]]; then

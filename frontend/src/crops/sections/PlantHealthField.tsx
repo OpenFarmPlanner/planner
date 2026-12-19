@@ -10,6 +10,16 @@ import { usePlantHealthNames } from '../usePlantHealthNames';
 import { FieldInfoButton } from '../FieldInfoButton';
 import LoadRetryButton from '../../components/LoadRetryButton';
 
+// Callers often pass a fresh `{ entries: [...] }` per render. MUI Autocomplete treats a new value
+// reference as a selection change and clears the typed text, so keep the previous array while the
+// selected entries are unchanged.
+function useStableEntries(next: PlantHealthSelection[]): PlantHealthSelection[] {
+  const [stable, setStable] = useState(next);
+  const same = stable.length === next.length && next.every((entry, index) => plantHealthKey(entry) === plantHealthKey(stable[index]));
+  if (!same) setStable(next);
+  return same ? stable : next;
+}
+
 type Option = PlantHealthSelection & { display_name?: string; scientific_name?: string; kind?: PlantHealthKind };
 interface Props {
   value: PlantHealthSelections | null;
@@ -33,7 +43,7 @@ export function PlantHealthField({ value, localOptions, onChange, canInherit, in
   const { t, i18n } = useTranslation('crops');
   const fieldId = useId();
   const contextual = contextualHelp && existingOptions === undefined;
-  const entries = (value ?? inheritedValue)?.entries ?? [];
+  const entries = useStableEntries((value ?? inheritedValue)?.entries ?? []);
   const names = usePlantHealthNames(existingOptions ?? entries);
   const allowNewLocal = allowLocal && existingOptions === undefined;
   const [open, setOpen] = useState(false);

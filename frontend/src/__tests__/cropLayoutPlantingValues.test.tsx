@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, renderHook, screen, within } from '@testing-library/react';
 import { ThemeProvider } from '@mui/material/styles';
@@ -192,7 +193,7 @@ describe('planting values of a crop layout draft (#2348, #2485)', () => {
     expect(screen.getByTestId('graphic-planting-properties').contains(screen.getByTestId('graphic-planting-summary'))).toBe(true);
   });
 
-  it('shows drawing rejection notices as a prominent warning in graphic-planting-status without displacing actions or live values (#2500)', () => {
+  it('shows drawing rejection notices as a prominent warning in graphic-planting-status without displacing Done or live values (#2500, #2670)', () => {
     const notice = 'Der Entwurf gehört zu Versuchsgarten. Speichere oder brich zuerst ab, um auf Salatbeet zu zeichnen.';
     function CreationEditor({ sticky }: { sticky: boolean }) {
       const hook = useCropLayoutEdit();
@@ -224,7 +225,7 @@ describe('planting values of a crop layout draft (#2348, #2485)', () => {
             onDismissConfirmation={vi.fn()}
             stickySummary={sticky}
             parts={{ onSelect: hook.selectPart, onRemove: hook.removePart }}
-            drawing={{ tool: 'row', active: true, onToggle: vi.fn(), notice }}
+            drawing={{ notice, status: null, unsaved: false, onDone: vi.fn(), onRetry: vi.fn(), onDiscard: vi.fn() }}
           />
         </ThemeProvider>
       );
@@ -239,8 +240,8 @@ describe('planting values of a crop layout draft (#2348, #2485)', () => {
     expect(alert.className).toMatch(/MuiAlert-.*Warning/i);
     expect(within(properties).queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.getByTestId('planting-target')).toHaveTextContent('Ziel: Versuchsgarten');
-    expect(screen.getByRole('button', { name: 'Speichern' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Abbrechen' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Fertig' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Speichern' })).not.toBeInTheDocument();
     expect(summary.compareDocumentPosition(status) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(status.compareDocumentPosition(properties) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
@@ -248,5 +249,65 @@ describe('planting values of a crop layout draft (#2348, #2485)', () => {
     const mobileStatus = screen.getByTestId('graphic-planting-status');
     expect(within(mobileStatus).getByRole('alert')).toHaveTextContent(notice);
     expect(screen.getByTestId('graphic-planting-properties').contains(mobileStatus)).toBe(false);
+  });
+
+  describe('drawing header, quiet status and failed write (#2715)', () => {
+    function DrawingEditor({ error = null, unsaved = false, headerTarget, status = <span data-testid="graphical-drawing-status">Gespeichert</span>,
+      onDone = vi.fn(), onRetry = vi.fn(), onDiscard = vi.fn() }: {
+      error?: string | null; unsaved?: boolean; headerTarget?: HTMLElement | null; status?: ReactNode;
+      onDone?: () => void; onRetry?: () => void; onDiscard?: () => void;
+    }) {
+      const hook = useCropLayoutEdit();
+      if (!hook.edit) {
+        hook.start(carrot, { widthM: 3, lengthM: 6 }, 1);
+        return null;
+      }
+      return (
+        <ThemeProvider theme={theme}>
+          <GraphicalCropLayoutToolbar edit={hook.edit} saving={false} error={error} problem={null}
+            onChange={hook.change} onChangeDirection={hook.changeDirection} onSave={vi.fn()} onCancel={vi.fn()}
+            onEscape={hook.escape} confirmation={null} onConfirm={vi.fn()} onDismissConfirmation={vi.fn()}
+            drawing={{ status, headerTarget, unsaved, onDone, onRetry, onDiscard }} />
+        </ThemeProvider>
+      );
+    }
+
+    it('offers one outlined Done, no Cancel, and the saved status beside the summary line', () => {
+      const onDone = vi.fn();
+      render(<DrawingEditor onDone={onDone} />);
+      const done = screen.getByRole('button', { name: 'Fertig' });
+      expect(done.className).toMatch(/MuiButton-outlined/);
+      expect(screen.queryByRole('button', { name: 'Abbrechen' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Speichern' })).not.toBeInTheDocument();
+      expect(screen.getByTestId('graphical-drawing-status').parentElement).toContainElement(screen.getByTestId('crop-layout-rows'));
+      fireEvent.click(done);
+      expect(onDone).toHaveBeenCalledTimes(1);
+    });
+
+    it('moves the title and Done into the sidebar header while the content keeps the status', () => {
+      const target = document.createElement('div');
+      document.body.appendChild(target);
+      render(<DrawingEditor headerTarget={target} />);
+      expect(within(target).getByRole('heading', { name: 'Karotte' })).toBeInTheDocument();
+      expect(within(target).getByRole('button', { name: 'Fertig' })).toBeInTheDocument();
+      expect(within(screen.getByTestId('graphical-crop-layout')).queryByRole('button', { name: 'Fertig' })).not.toBeInTheDocument();
+      expect(screen.getByTestId('graphical-drawing-status')).toBeInTheDocument();
+      target.remove();
+    });
+
+    it('replaces the status with an error box that retries or discards, and keeps Done disabled', () => {
+      const onRetry = vi.fn();
+      const onDiscard = vi.fn();
+      render(<DrawingEditor error="Die Anordnung konnte nicht gespeichert werden." unsaved
+        onRetry={onRetry} onDiscard={onDiscard} />);
+      expect(screen.queryByTestId('graphical-drawing-status')).not.toBeInTheDocument();
+      const alert = screen.getByRole('alert');
+      expect(alert).toHaveTextContent('Die Anordnung konnte nicht gespeichert werden.');
+      fireEvent.click(within(alert).getByRole('button', { name: 'Erneut versuchen' }));
+      fireEvent.click(within(alert).getByRole('button', { name: 'Verwerfen' }));
+      expect(onRetry).toHaveBeenCalledTimes(1);
+      expect(onDiscard).toHaveBeenCalledTimes(1);
+      expect(screen.getByRole('button', { name: 'Fertig' })).toBeDisabled();
+    });
   });
 });

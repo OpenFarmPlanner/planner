@@ -93,7 +93,8 @@
     "none": "Keine Zuordnung",
     "saveError": "Die Aufgabe konnte nicht gespeichert werden. Prüfe deine Angaben und versuche es erneut.",
     "deleteConfirm": "Möchtest du „{{title}}“ endgültig löschen?",
-    "deleteError": "Die Aufgabe konnte nicht gelöscht werden. Versuche es erneut."
+    "deleteError": "Die Aufgabe konnte nicht gelöscht werden. Versuche es erneut.",
+    "titleRequired": "Gib einen Titel ein."
   },
   "events": {
     "generic_sowing": "Aussaat",

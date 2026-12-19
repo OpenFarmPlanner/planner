@@ -230,7 +230,11 @@ page help explains the modes. The date mode controls display, ordering, filter
 input and clipboard export. Combined shows recorded dates first and falls back
 to the plan. Actual shows a dash for unrecorded dates. The sowing column uses the
 start of propagation for a home-raised crop. The existing planting-date column
-also represents the start on the bed for direct sowing.
+also represents the start on the bed for direct sowing. In Planned, a date cell
+without a planned date but with an actual date for the same activity (imported
+history rows, #2659) renders the marked empty cell `ActualOnlyPlanDateCell`: the
+existing comparison tooltip, reachable by focus and long press, names the actual
+date and the views that show it. The cell still edits the planned date.
 
 Planting Plans header explanations use the
 [explanatory tooltip role](ux-principles.md#tooltip-roles). A header exposes
@@ -249,12 +253,28 @@ their difference when available, but only when it tells more than the cell:
 a recorded date that differs from the plan, an expected harvest, or a locked
 cell's reason. A plan without a recorded date, or equal dates, get no tooltip;
 a comparison that is neither bold nor locked carries the dotted hint
-underline (#2373). Which field a mode edits is explained by the date-mode menu
+underline (#2373). In Planned mode, harvest cells without a recorded actual
+harvest date use `PlannedHarvestTooltipText` (#2770): the heading stays, empty
+Plan/Actual lines are omitted, and at most two short statements appear below
+it — the missing-date reason (missing planned planting date or missing crop
+duration) when no planned harvest date exists, the expected harvest date with
+its single recorded basis (actual planting date, actual sowing date for direct
+sowing, or actual harvest start for an expected harvest end matching backend
+`_with_recorded_harvest`; or only the expected date when no single recorded
+date explains it), and the calculated-date reason only when a planned harvest
+date exists. Perennial plans with several planned harvest periods keep their
+full planned-date list in the tooltip, and harvest cells with a recorded actual
+harvest date keep their comparison and #2659 hint while omitting the
+calculated-date reason when no planned harvest date exists. Harvest cells stay
+read-only in Planned mode (grey background, `aria-readonly="true"`, focus and
+touch tooltip) even when no calculated-date reason applies. Which field a mode
+edits is explained by the date-mode menu
 and page help, not per cell. Touch users
 can press and hold a comparison cell for the preview and use the rest of the row
 to open its actions. Each date cell reflects whether the active mode can edit
 that field. Locked cells have a grey background, the gridcell’s `aria-readonly`
-attribute and an explanation. Arrow keys can reach them. Tab and Shift+Tab
+attribute and an explanation (or `true` from `getCellReadOnlyReason` when
+locked without a separate `aria-description`). Arrow keys can reach them. Tab and Shift+Tab
 during editing skip them. An unsaved new row uses the planned date controls
 until the plan exists.
 Phone cards keep a labelled planned date. Open the plan from the card to record
@@ -421,6 +441,25 @@ renders the same component, so both breakpoints offer the same fix. The link
 opens the general Kultur when a Sorte inherits its spacing, and opens the
 Sorte only when its own stored spacing overrides the Kultur with an unusable
 value (`resolveSpacingEditCropId`).
+
+A page can also reword the alert for an error it can fix (`getSaveErrorMessage`)
+and later resolve it through the command API's `resolveSaveError(rowId, values,
+focusField)`: it clears the alert, applies the values to the draft, keeps the
+row in edit mode and returns keyboard focus to the cell (the alert, and the
+button that was pressed, unmount with it). Planting plans use both for #2772:
+a planned planting or sowing date before the season that is not in the future
+is rejected by the API as `planting_date_outside_season`; the alert then asks
+whether the crop is already in the bed and offers "Als Ist-Termin übernehmen"
+(`RecordPlannedStartAction`) before "Änderungen verwerfen". Pressing it switches
+the date view to "Plan mit Ist", empties the planned date, enters the typed date
+as the actual start (`actual_field_start_draft` on a new row, the actual date of
+the activity on a saved plan, saved in one `PUT` and so one history step) and
+leaves saving to the user. A date after the season, or a future date before it,
+keeps the plain season message. Entering an actual start next to a planned date
+that the season rejects drops that planned date when the row is saved; a valid
+planned date is never dropped. The mobile form offers the same button
+(`records_actual_start` in the form state), relabels the date field as the
+actual date and sends `planting_date: null` with the actual date.
 
 ## Coupled field pairs
 

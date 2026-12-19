@@ -76,6 +76,7 @@ export const VARIETY_INHERITABLE_FIELDS: (keyof Crop)[] = [
   'light_requirement',
   'water_requirement',
   'life_cycle',
+  'planning_type',
   'standing_time_years',
   'winter_hardiness',
   'harvest_method',
@@ -100,6 +101,12 @@ export const VARIETY_INHERITABLE_FIELDS: (keyof Crop)[] = [
   'tags',
 ];
 
+const SELF_INHERITING_FIELDS: ReadonlySet<keyof Crop> = new Set([
+  'plant_health',
+  'light_requirement',
+  'planning_type',
+]);
+
 /**
  * Builds the prefill values for a new variety's form: every inheritable
  * field the crop actually has a value for. Left out of the result entirely
@@ -109,8 +116,8 @@ export const VARIETY_INHERITABLE_FIELDS: (keyof Crop)[] = [
 export function buildVarietyInheritanceBaseline(cropCrop: Crop): Partial<Crop> {
   const baseline: Partial<Crop> = {};
   for (const field of VARIETY_INHERITABLE_FIELDS) {
-    // The selection control renders inheritance from raw null itself.
-    if (field === 'plant_health' || field === 'light_requirement') continue;
+    // The selection control renders inheritance from raw empty/null itself.
+    if (SELF_INHERITING_FIELDS.has(field)) continue;
     const value = cropCrop[field];
     if (!isEmptyCropValue(value)) {
       (baseline as Record<string, unknown>)[field] = value;
@@ -119,12 +126,23 @@ export function buildVarietyInheritanceBaseline(cropCrop: Crop): Partial<Crop> {
   return baseline;
 }
 
+const SEED_RATE_VALUE_UNIT_PAIRS: readonly (readonly [keyof Crop, keyof Crop])[] = [
+  ['seed_rate_direct_value', 'seed_rate_direct_unit'],
+  ['seed_rate_pre_cultivation_value', 'seed_rate_pre_cultivation_unit'],
+];
+
+const SEED_RATE_PAIR_FIELDS = new Set<keyof Crop>(SEED_RATE_VALUE_UNIT_PAIRS.flat());
+
 /**
  * Given a saved variety draft and the crop baseline it was prefilled from,
  * returns a copy with any field that still matches the crop's value cleared
  * back out — so a variety the user didn't actually change from its prefilled
  * defaults keeps inheriting from the crop (including future crop edits)
  * instead of silently freezing a duplicate copy of today's crop values.
+ *
+ * Seed-rate value and unit form one pair per cultivation method: keeping a
+ * variety's own value also keeps the accompanying unit, even when that unit
+ * equals the parent Kultur's unit.
  */
 export function stripValuesMatchingBaseline<TDraft extends Partial<Crop>>(
   draft: TDraft,
@@ -134,12 +152,25 @@ export function stripValuesMatchingBaseline<TDraft extends Partial<Crop>>(
   const stripped: Record<string, unknown> = { ...draft };
   for (const field of VARIETY_INHERITABLE_FIELDS) {
     // An explicit selection stays an override even when it equals the parent.
-    if (field === 'plant_health' || field === 'light_requirement') continue;
+    if (SELF_INHERITING_FIELDS.has(field)) continue;
+    if (SEED_RATE_PAIR_FIELDS.has(field)) continue;
     if (!(field in baseline)) {
       continue;
     }
     if (areCropValuesEqual(stripped[field], baseline[field])) {
       stripped[field] = emptyValueFor(field);
+    }
+  }
+  for (const [valueField, unitField] of SEED_RATE_VALUE_UNIT_PAIRS) {
+    const valueMatches = areCropValuesEqual(stripped[valueField], baseline[valueField]);
+    const unitMatches = areCropValuesEqual(stripped[unitField], baseline[unitField]);
+    if (!isEmptyCropValue(stripped[valueField])) {
+      if (valueMatches && unitMatches) {
+        if (valueField in baseline) stripped[valueField] = emptyValueFor(valueField);
+        if (unitField in baseline) stripped[unitField] = emptyValueFor(unitField);
+      }
+    } else if (unitField in baseline && unitMatches) {
+      stripped[unitField] = emptyValueFor(unitField);
     }
   }
   return stripped as TDraft;
@@ -167,7 +198,7 @@ export function buildInheritedValueBaseline(
   }
   const baseline: Partial<Crop> = {};
   for (const field of crop.inherited_fields ?? []) {
-    if (field === 'plant_health' || field === 'light_requirement') continue;
+    if (SELF_INHERITING_FIELDS.has(field)) continue;
     const value = effectiveValues[field];
     if (!isEmptyCropValue(value)) {
       (baseline as Record<string, unknown>)[field] = value;
@@ -206,7 +237,7 @@ export function getVarietyOwnValueSource(
   if (isEmptyCropValue(ownValue)) {
     return null;
   }
-  if (field === 'plant_health' || field === 'light_requirement') return 'ownValue';
+  if (SELF_INHERITING_FIELDS.has(field)) return 'ownValue';
   const cropValue = speciesCrop[field];
   return areCropValuesEqual(ownValue, cropValue) ? null : 'ownValue';
 }

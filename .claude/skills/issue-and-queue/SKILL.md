@@ -123,10 +123,9 @@ reconciled safely. Never restore the whole old body as a recovery shortcut.
 
 ## 5. Verify and report
 
-Re-read the issue, queue order and native parent. Verify the existing advisory
-`queue:next` reconciliation after the automation finishes; use its documented
-manual refresh only if needed. Report issue/PR links, parent, priority and queue
-position, distinguishing pending automation from confirmed results. Do not claim
+Re-read the issue, queue order and native parent. Report issue/PR links,
+parent, priority and queue position, distinguishing pending automation from
+confirmed results. Do not claim
 that labels start workers or that skill files transfer GitHub credentials.
 
 For a commissioned worker, follow the canonical

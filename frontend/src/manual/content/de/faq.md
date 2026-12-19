@@ -38,7 +38,7 @@ Die Demo ohne Registrierung wird automatisch wieder gelöscht. Für echte Daten 
 
 ## Wie ziehe ich aus Tabellenkalkulationen nach OpenFarmPlanner um?
 
-Am saubersten klappt der Umstieg in dieser Reihenfolge: importiere zuerst deine **Anbauflächen** (Standorte, Parzellen, Beete), danach deine **Kulturen** und zuletzt deine **Anbaupläne** – am besten **älteste Saison zuerst**. So erkennen Fruchtfolge- und Beetbelegungsprüfungen direkt alle Vorjahre. Vergangene Saisonen werden automatisch als Historie ohne offene Aufgaben oder Saatgutbedarf angelegt. Details findest du unter [Import und Export](manual:import-and-export).
+Am saubersten klappt der Umstieg in dieser Reihenfolge: importiere zuerst deine **Anbauflächen** (Standorte, Parzellen, Beete), danach deine **Kulturen** und zuletzt deine **Anbaupläne** – am besten **älteste Saison zuerst**. So erkennen Fruchtfolge- und Beetbelegungsprüfungen direkt alle Vorjahre. Mehrere Saisonen passen in eine Datei, mit einer **Saison**-Spalte oder einem Tabellenblatt pro Saison. Zeilen vergangener Saisonen, Zeilen nur mit Ist-Daten und Zeilen, deren Pflanzung und Ernte komplett in der Vergangenheit liegen, werden als Historie ohne offene Aufgaben oder Saatgutbedarf angelegt; ihre Daten erscheinen in den Datumsansichten **Tatsächlich** und **Plan mit Ist**. Details findest du unter [Import und Export](manual:import-and-export).
 
 ## Wie bekomme ich meine Daten heraus?
 

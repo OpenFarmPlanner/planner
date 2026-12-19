@@ -140,6 +140,9 @@
       "undatedCount_other": "{{count}} sem data",
       "complete": "Concluir",
       "completeNamed": "Marcar «{{title}}» como concluída",
+      "reopen": "Reabrir",
+      "reopenNamed": "Reabrir «{{title}}»",
+      "reopenAreaUnavailable": "Não é possível reabrir esta tarefa porque a parcela associada não está disponível na data da tarefa.",
       "allTasks": "Todas as tarefas",
       "outstanding_many": "{{count}} tarefas em aberto",
       "undatedCount_many": "{{count}} sem data"
@@ -316,7 +319,8 @@
       "moveHint": "Arraste o retângulo ou prima aqui as setas (com Shift em passos de 10 cm).",
       "unmeasuredParcel": "Introduza primeiro o comprimento e a largura da parcela para posicionar os canteiros à escala.",
       "created": "«{{name}}» criada.",
-      "saveError": "Não foi possível guardar a área."
+      "saveError": "Não foi possível guardar a área.",
+      "nameRequired": "Introduza um nome."
     },
     "draw": {
       "parcel": "Traçar uma parcela em «{{parent}}»",
@@ -337,12 +341,15 @@
       "reviewedMissing": "As medidas guardadas estão incompletas. Revê o rascunho antes de o guardar.",
       "loadFailed": "Não foi possível carregar as medidas atuais.",
       "invalid": "Introduza um comprimento e uma largura completos e superiores a zero.",
+      "areaRequired": "Introduza uma área.",
+      "oneSideRequired": "Introduza pelo menos o comprimento ou a largura.",
       "notSaved": "As medidas não foram alteradas.",
       "saving": "A guardar as medidas…",
       "retry": "Tentar novamente"
     },
     "cropLayout": {
       "automatic": "Disposição automática",
+      "automaticHint": "A primeira alteração fixa a sua posição.",
       "notArranged": "Sem disposição automática",
       "fragmented": "A área é suficiente, mas não há nenhuma faixa contínua livre.",
       "missing": "Faltam a área, as datas ou as medidas do canteiro para uma disposição automática.",
@@ -436,6 +443,12 @@
         "overlap": "As disposições de um mesmo plano não se podem sobrepor.",
         "resized": "Redimensione cada disposição separadamente.",
         "problem": "{{name}}: {{problem}}"
+      },
+      "drawMore": {
+        "readOnly": "Acesso só de leitura: este plano não pode ser alterado.",
+        "protected": "Este plano não pode ser alterado nesta temporada.",
+        "recordedWork": "Já existem trabalhos registados para este plano.",
+        "partLimit": "Este plano já tem o número máximo de disposições ({{max}})."
       }
     },
     "optionalPlanning": {
@@ -511,6 +524,11 @@
         "readOnlyBody": "Esta forma é um marcador provisório e não está à escala. Alguém com permissão para editar áreas de cultivo pode introduzir o comprimento e a largura.",
         "enterDimensions": "Introduzir dimensões"
       }
+    },
+    "drawing": {
+      "done": "Concluído",
+      "saved": "Guardado",
+      "discard": "Descartar"
     }
   },
   "commands": {
@@ -570,6 +588,10 @@
     "parentSummary": "Plantas por área de cultivo",
     "appendExisting": "Adicionar ao plano de cultivo existente",
     "appendNew": "Criar um novo plano de cultivo",
+    "directChoice": {
+      "label": "A que plano de cultivo?",
+      "hint": "Vários planos de cultivo correspondem. A planta aguarda até escolheres."
+    },
     "appendPlan": "Plano de cultivo n.º {{id}} · {{date}}",
     "appendPreviewFailed": "Não foi possível carregar os planos de cultivo compatíveis.",
     "appendChanged": "Os planos de cultivo compatíveis mudaram. Recarregue e reveja as opções.",
@@ -604,15 +626,17 @@
       "spacing": "Introduza espaçamentos de pelo menos 0,01 m entre plantas e linhas, com até duas casas decimais.",
       "margin": "Introduza margens de pelo menos 0 m, com até duas casas decimais.",
       "count": "Introduza um número inteiro positivo.",
-      "saveSingles": "Guarda ou retira primeiro as plantas individuais do rascunho.",
+      "saveSingles": "Aguarda que as plantas colocadas sejam guardadas ou descarta-as primeiro.",
       "layoutOutside": "A disposição tem de ficar dentro da sua área de cultivo.",
       "layoutChildArea": "Desenha a disposição fora das áreas de cultivo que esta contém.",
-      "draftBoundOtherArea": "Este rascunho pertence a {{bound}}. Guarde ou cancele primeiro para desenhar em {{other}}.",
-      "draftBoundArea": "Este rascunho pertence a {{bound}}. Guarde ou cancele primeiro para desenhar noutra área.",
       "noFit": "Estes espaçamentos não deixam espaço para mais plantas.",
       "cap": "A grelha tem {{free}} posições livres. Cada plano admite até {{cap}} caules. Escolha até {{max}} plantas adicionais.",
       "notEnough": "Com estes espaçamentos cabem até {{max}} plantas adicionais.",
-      "apply": "Aplicar posições"
+      "apply": "Aplicar posições",
+      "drawOverlap": "A disposição sobrepõe-se a outra disposição deste plano e não foi adicionada.",
+      "drawPartLimit": "Um plano pode ter no máximo {{max}} disposições.",
+      "drawUnsaved": "A última disposição ainda não foi guardada. Tente novamente ou descarte-a antes de continuar a desenhar.",
+      "drawLoadFailed": "Não foi possível carregar o plano desta área. Desenhe novamente."
     },
     "coordinateRanges": "A partir do canto superior esquerdo da área antes da rotação. X 0–{{width}} m, Y 0–{{length}} m.",
     "coordinateHelp": "Ajuda com as coordenadas",
@@ -640,6 +664,7 @@
     "noCrops": "Adicione primeiro uma cultura.",
     "placementLesson": "Toque ou clique no desenho para colocar uma planta.",
     "placementNeedsInputs": "Selecione uma cultura, um método de cultivo e uma data de plantação dentro da época.",
+    "chooseCropFirst": "Escolha primeiro uma cultura.",
     "positionIndex": "Planta {{index}}",
     "positionInPlan": "Planta {{index}} de {{total}}",
     "noOpenTasks": "Não há tarefas em aberto para este plano de cultivo.",

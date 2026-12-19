@@ -217,6 +217,9 @@
     "offerCurrency": "Währung des Angebots",
     "offerPackagePrice": "Packungspreis",
     "offerCurrencyRequired": "Wähle eine Währung für die Packungspreise.",
+    "offerPackageSizeDuplicate": "Diese Packungsgröße ist bereits vorhanden.",
+    "offerPackagePriceInvalid": "Gib einen Preis ab 0 mit höchstens 4 Nachkommastellen ein.",
+    "offerPricedPackageSizeInvalid": "Jede Packung mit Preis braucht eine eindeutige Menge größer als 0 und eine Einheit.",
     "seedExemptionStatusHelpButton": "Hilfe zur Saatgut-Ausnahme",
     "supplierDataMissingSupplier": "Bitte einen Lieferanten auswählen oder die Lieferantendaten entfernen.",
     "removeSupplierData": "Lieferantendaten entfernen",
@@ -324,6 +327,8 @@
     "seedRateUnitRequired": "Wenn eine Menge angegeben wird, muss auch eine Einheit gewählt werden.",
     "seedRateValueRequired": "Die Menge muss größer als 0 sein.",
     "seedRateValueWholeNumberRequired": "Die Menge muss für diese Einheit eine ganze Zahl sein.",
+    "seedRateUnitUnsupported": "Diese Einheit wird nicht unterstützt.",
+    "seedRateValueBelowMinimum": "Die Menge liegt unter dem Mindestwert für diese Einheit.",
     "thousandKernelWeightLabel": "1000-Korn-Gewicht (g)",
     "seedPackagesLabel": "Verpackungsgrößen beim Lieferanten",
     "thousandKernelWeightHelp": "Dient zur Umrechnung zwischen Kornzahl und Gewicht.",
@@ -583,6 +588,7 @@
     "booleanNo": "Nein",
     "closeButton": "Schließen",
     "unknownUser": "Unbekannter Nutzer",
+    "actorViaConnection": "{{actor}} über {{connection}}",
     "meta": "Version vom {{timestamp}} · Von {{actor}}",
     "emptyState": {
       "title": "Kein Versionsverlauf verfügbar.",
@@ -688,7 +694,24 @@
       "growingAreasUndone": "Anbauflächen-Import rückgängig gemacht",
       "plantingPlansSummary_one": "{{count}} Anbauplan importiert",
       "plantingPlansSummary_other": "{{count}} Anbaupläne importiert",
-      "plantingPlansUndone": "Anbauplan-Import rückgängig gemacht"
+      "plantingPlansUndone": "Anbauplan-Import rückgängig gemacht",
+      "plantingPlanUpdated": "Anbauplan bearbeitet",
+      "plantingPlanUpdateUndone": "Bearbeitung des Anbauplans rückgängig gemacht",
+      "undoChange": "Nur diese Änderung rückgängig machen",
+      "selectiveChangeNotice": "Nur diese Änderung wird zurückgenommen. Andere spätere Änderungen bleiben erhalten. Die Rücknahme wird als neuer Eintrag gespeichert.",
+      "restorePlantingPlan": "Der Anbauplan wird auf seinen Stand vor dieser Änderung zurückgesetzt.",
+      "changeUndone": "Änderung rückgängig gemacht",
+      "changeAlreadyUndone": "Diese Änderung wurde bereits rückgängig gemacht. Einen früheren Projektstand kannst du über „Version wiederherstellen“ wählen.",
+      "plantingPlansCreatedSummary_one": "{{count}} Anbauplan angelegt",
+      "plantingPlansCreatedSummary_other": "{{count}} Anbaupläne angelegt",
+      "plantingPlansCreateUndone_one": "Anlegen von {{count}} Anbauplan rückgängig gemacht",
+      "plantingPlansCreateUndone_other": "Anlegen von {{count}} Anbauplänen rückgängig gemacht",
+      "removeCreatedPlantingPlans_one": "{{count}} neu angelegter Anbauplan wird entfernt.",
+      "removeCreatedPlantingPlans_other": "{{count}} neu angelegte Anbaupläne werden entfernt.",
+      "removeCreatedGrowingAreas_one": "{{count}} neu angelegte Anbaufläche wird entfernt.",
+      "removeCreatedGrowingAreas_other": "{{count}} neu angelegte Anbauflächen werden entfernt.",
+      "restoreUpdatedGrowingAreas_one": "{{count}} bestehende Anbaufläche wird auf ihren Stand vor dem Import zurückgesetzt.",
+      "restoreUpdatedGrowingAreas_other": "{{count}} bestehende Anbauflächen werden auf ihren Stand vor dem Import zurückgesetzt."
     }
   },
   "shortcuts": {
@@ -731,7 +754,6 @@
       "offerKey": "Schlüssel der Lieferantendaten",
       "supplierHomepage": "Website des Lieferanten",
       "offerSupplierUrl": "Lieferanten-Link für diese Kultur",
-      "legacyPrice": "Preis ohne Packungsgröße",
       "infoKey": "Eigenschaft",
       "infoValue": "Wert",
       "offerLinks": "Lieferantendaten",
@@ -1169,8 +1191,11 @@
           "publicNameHelper": "Wird öffentlich als Autor deiner Beiträge in der Kulturbibliothek angezeigt, auch bei deinen bisherigen Beiträgen.",
           "save": "Speichern",
           "cancel": "Abbrechen",
-          "saveError": "Der Name konnte nicht gespeichert werden."
-        }
+          "saveError": "Der Name konnte nicht gespeichert werden.",
+          "publicNameRequired": "Gib einen Namen ein."
+        },
+        "titleRequired": "Gib einen Titel ein.",
+        "commentRequired": "Gib einen Kommentar ein."
       },
       "edit": {
         "open": "Bearbeiten",
@@ -1278,9 +1303,6 @@
       "gone": "Diese Kultur ist bereits auf dem aktuellen Stand der Bibliothek.",
       "dialogTitle": "Aktualisierung aus der Bibliothek",
       "dialogDescription": "Die öffentliche Kultur „{{name}}“ wurde geändert. Prüfe die Änderungen und entscheide, ob sie in deine Projektkultur übernommen werden sollen.",
-      "changesAriaLabel": "Vergleich zwischen deiner Projektkultur und der Bibliothek",
-      "localValue": "Deine Projektkultur",
-      "publicValue": "Neu in der Bibliothek",
       "apply": "Übernehmen",
       "applying": "Übernehme…",
       "applied": "Die Änderungen an „{{name}}“ wurden übernommen.",
@@ -1299,25 +1321,13 @@
         "update_rejected": "Du hast eine neuere Version abgelehnt. Übernimm sie über das Update-Symbol bei der Sorte, um wieder veröffentlichen zu können.",
         "no_local_changes": "Deine lokale Kopie entspricht der aktuellen öffentlichen Version. Bearbeite sie zuerst lokal, um eine Aktualisierung zu veröffentlichen."
       },
-      "pinnedTitle": "Lokal fixiert – bleibt unverändert",
-      "pinnedOwnValue": "Dein Wert: {{value}}",
-      "pinnedLibraryChange": "Bibliothek: {{from}} → {{to}}",
-      "pinnedRelease": "Fixierung lösen und {{value}} übernehmen",
       "summaryApply_one": "{{count}} Wert wird in deine Kultur übernommen",
       "summaryApply_other": "{{count}} Werte werden in deine Kultur übernommen",
-      "summaryPinned_one": "{{count}} fixierter Wert bleibt erhalten",
-      "summaryPinned_other": "{{count}} fixierte Werte bleiben erhalten",
-      "summaryBoth": "{{apply}}, {{pinned}}.",
       "summarySingle": "{{part}}.",
-      "localChangesTitle": "Lokal geändert",
-      "localChangesHint": "Diese Werte hast du in deiner Kultur geändert. Übernimm den Wert aus der Kulturbibliothek oder behalte deinen Wert nur lokal – er wird dann fixiert und bei Updates nicht überschrieben.",
-      "localChangeLibraryValue": "Bibliothek: {{value}}",
-      "localChangeTake": "Bibliothekswert übernehmen",
-      "localChangeKeep": "Nur lokal behalten",
-      "summaryKeptLocal_one": "{{count}} Wert bleibt nur lokal",
-      "summaryKeptLocal_other": "{{count}} Werte bleiben nur lokal",
-      "summaryTriple": "{{first}}, {{second}}, {{third}}.",
-      "staleError": "Die Kultur in der Kulturbibliothek wurde inzwischen erneut geändert. Es wurde nichts übernommen; bitte prüfe die Änderungen noch einmal."
+      "staleError": "Die Kultur in der Kulturbibliothek wurde inzwischen erneut geändert. Es wurde nichts übernommen; bitte prüfe die Änderungen noch einmal.",
+      "summaryApplyWithOwn": "{{apply}}, {{own}}",
+      "summaryReplacesOwn_one": "davon ersetzt {{count}} deinen eigenen Wert",
+      "summaryReplacesOwn_other": "davon ersetzen {{count}} deine eigenen Werte"
     },
     "publishing": "Veröffentliche…",
     "libraryAction": {
@@ -1363,7 +1373,8 @@
       "title": "Aus Bibliothek entfernen?",
       "message": "„{{name}}“ verschwindet aus der Kulturbibliothek. Bereits importierte Kulturen in Projekten bleiben vollständig erhalten. Du kannst die Kultur später erneut veröffentlichen.",
       "moderationMessage": "Bist du sicher, dass du „{{name}}“ aus der Kulturbibliothek entfernen möchtest? Der Eintrag wird für alle Nutzer entfernt. Bereits importierte Projektkulturen bleiben unverändert. Bitte wähle den Moderationsgrund.",
-      "reasonLabel": "Grund"
+      "reasonLabel": "Grund",
+      "reasonRequired": "Wähle einen Grund aus."
     },
     "withdrawDialog": {
       "title": "Aus Bibliothek zurückziehen?",
@@ -1382,6 +1393,7 @@
       "unlawful_content": "Unzulässiger Inhalt",
       "species_rejected": "Kulturart-Vorschlag abgelehnt",
       "proposal_rejected": "Veröffentlichungsvorschlag abgelehnt",
+      "proposal_withdrawn": "Veröffentlichungsvorschlag zurückgezogen",
       "other": "Sonstiges",
       "contribution_reverted": "Direkte Veröffentlichung zurückgenommen"
     },
@@ -1397,6 +1409,9 @@
       "scientificNameLabel": "Lateinischer Name der Kulturart",
       "synonymsLabel": "Synonyme ({{language}})",
       "synonymsHelper": "Mehrere Synonyme mit Komma trennen. Nur Bezeichnungen für dieselbe Kulturart. Eine abweichende Anbau- oder Erntecharakteristik gehört als eigene Kulturart angelegt.",
+      "synonymsNameRequiredHint": "Trage zuerst einen Namen in dieser Sprache ein.",
+      "nameRequiredForSynonyms": "Trage einen Namen in dieser Sprache ein oder entferne die Synonyme.",
+      "duplicateNameError": "Diesen Namen trägt bereits die Kulturart „{{species}}“.",
       "eppoNone": "Kein EPPO-Code hinterlegt",
       "save": "Speichern",
       "saveSuccess": "Die Kulturart wurde gespeichert.",
@@ -1486,9 +1501,12 @@
         "baseConflict": "Der Bibliothekseintrag wurde während der Prüfung geändert. Prüfe den Beitrag erneut: Geänderte Gruppen können nur abgelehnt werden.",
         "reviewStale": "Der Beitrag oder der Bibliothekseintrag hat sich während der Prüfung geändert. Prüfe ihn erneut.",
         "unknownBase": "Dieser Vorschlag ist älter als die Konfliktprüfung. Vergleiche ihn mit dem aktuellen Eintrag: Die Freigabe übernimmt die vorgeschlagenen Werte.",
+        "varietyParentChanged": "Die übergeordnete Kultur der Sorte oder ihr allgemeiner Eintrag hat sich geändert oder ist nicht mehr verfügbar. Prüfe den Beitrag erneut.",
         "dialogIntroRestore": "Version {{version}} von „{{name}}“ soll wiederhergestellt werden.",
         "dialogIntroEdit": "Vorgeschlagene Änderungen an „{{name}}“.",
         "dialogIntroNewPublish": "„{{name}}“ soll neu in die Kulturbibliothek aufgenommen werden. Der Eintrag ist bis zur Freigabe unsichtbar.",
+        "originalName": "Original: {{name}}",
+        "originalNameWithLanguage": "Original: {{name}} · {{language}}",
         "proposedBy": "Eingereicht von {{name}} am {{date}}",
         "columns": {
           "entry": "Eintrag",
@@ -1548,6 +1566,7 @@
           "conflictIntro": "Einige Werte wurden seit dem Vorschlag geändert. Diese Gruppen sind zum Ablehnen vorgemerkt.",
           "invalid": "Der Vorschlag ergibt mit dem aktuellen Eintrag ungültige Werte und kann nur abgelehnt werden.",
           "dependencyPending": "Prüfe zuerst die Veröffentlichung des allgemeinen Eintrags.",
+          "parentChanged": "Die übergeordnete Kultur oder ihr allgemeiner Eintrag hat sich seit der Einreichung geändert. Die Freigabe verknüpft die aktuelle Kultur.",
           "notPending": "Dieser Beitrag wurde bereits entschieden.",
           "identityConflict": "„{{name}}“ ist bereits in der Bibliothek. Der neue Eintrag kann nur abgelehnt werden.",
           "loadError": "Die Prüfung konnte nicht geladen werden. Du kannst den Beitrag ablehnen oder den Dialog erneut öffnen.",
@@ -1565,6 +1584,7 @@
           "pendingIdentity": "Weiterer offener Vorschlag (#{{id}}) für „{{name}}“ von {{contributor}} wartet auf Prüfung.",
           "otherContributor": "Weiterer offener Vorschlag (#{{id}}) von {{contributor}} für denselben Eintrag (getrennt prüfen).",
           "mergeSuccess": "Die Vorschläge wurden zusammengeführt.",
+          "mergeConflict": "Die Vorschläge können nicht zusammengeführt werden, weil sich inzwischen ein Vorschlag geändert hat.",
           "mergeError": "Die Vorschläge konnten nicht zusammengeführt werden."
         },
         "filters": {
@@ -1615,10 +1635,13 @@
             "unknown_base": "Älter als die Konfliktprüfung. Prüfe ihn einzeln.",
             "identity_conflict": "Der Eintrag ist bereits in der Bibliothek. Prüfe ihn einzeln.",
             "dependency_pending": "Wartet auf die Veröffentlichung des allgemeinen Eintrags.",
+            "parent_changed": "Übergeordnete Kultur oder Eintrag geändert. Einzeln prüfen.",
             "protected": "Ändert einen geschützten Wert. Entscheide ihn einzeln.",
             "possible_duplicate": "Ein weiterer offener Vorschlag betrifft denselben Eintrag. Prüfe beide einzeln.",
             "stale": "Hat sich seit der Zusammenfassung geändert. Prüfe ihn erneut.",
-            "failed": "Konnte nicht angenommen werden. Prüfe ihn einzeln."
+            "failed": "Konnte nicht angenommen werden. Prüfe ihn einzeln.",
+            "question_open": "Rückfrage offen. Warte auf die Antwort oder prüfe ihn einzeln.",
+            "reply_unread": "Neue Antwort der einreichenden Person. Prüfe ihn einzeln."
           }
         },
         "reviewReasons": "Zur Prüfung, weil: {{reasons}}",
@@ -1645,7 +1668,8 @@
         "statusFilter": {
           "label": "Beitragsstatus",
           "pending": "Offen",
-          "rejected": "Abgelehnt"
+          "rejected": "Abgelehnt",
+          "new_replies": "Neue Antworten"
         },
         "rejectedIntro": "Abgelehnte Beiträge, zuletzt abgelehnte zuerst. Versehentlich abgelehnte Beiträge lassen sich hier wieder als offen einreihen.",
         "rejectedEmpty": "Keine abgelehnten Beiträge.",
@@ -1655,7 +1679,13 @@
         "rejectedNote": "Hinweis: {{note}}",
         "reopenSuccess": "Der Beitrag wurde wieder als offen in die Warteschlange verschoben.",
         "reopenConflict": "Dieser Beitrag kann nicht wieder geöffnet werden, weil sich sein Status oder der zugehörige Eintrag inzwischen geändert hat.",
-        "reopenError": "Der Beitrag konnte nicht wieder geöffnet werden."
+        "reopenError": "Der Beitrag konnte nicht wieder geöffnet werden.",
+        "messageState": {
+          "question_open": "Rückfrage offen",
+          "reply_received": "Antwort erhalten"
+        },
+        "newRepliesIntro": "Beiträge, deren einreichende Person der Moderation geantwortet hat.",
+        "newRepliesEmpty": "Keine neuen Antworten."
       },
       "speciesList": {
         "title": "Kulturarten",
@@ -1784,8 +1814,7 @@
         "levelLabel": "Stufe",
         "reason": "Grund",
         "reasonHint": "Nur für die Moderation sichtbar. Sachlich und beitragsbezogen, ohne private Angaben.",
-        "reasonRequired": "Gib zuerst einen Grund an",
-        "chooseOtherLevel": "Wähle eine andere Stufe",
+        "chooseOtherLevel": "Wähle eine andere Stufe.",
         "cannotChange": "Diese Stufe kannst du nicht ändern.",
         "save": "Stufe speichern",
         "replaceReason": "Grund ersetzen",
@@ -1848,7 +1877,8 @@
       "linkMiddle": " und den ",
       "termsLinkLabel": "Nutzungsbedingungen",
       "linkSuffix": ".",
-      "confirmButton": "Veröffentlichen"
+      "confirmButton": "Veröffentlichen",
+      "acceptLicenseRequired": "Stimme den Beitragsbedingungen zu."
     },
     "publishWizard": {
       "title": "Kultur veröffentlichen",
@@ -1860,7 +1890,7 @@
         "linkedIntro": "Deine Sorte wird unter dem verknüpften Bibliothekseintrag veröffentlicht.",
         "linkedSpecies": "Kulturart: {{name}}",
         "linkedHint": "Verknüpft mit dem Bibliothekseintrag deiner Kultur",
-        "linkExisting": "Deine Kultur „{{name}}“ wird bei der Veröffentlichung mit diesem Bibliothekseintrag verknüpft.",
+        "linkExisting": "Deine Kultur „{{name}}“ wird mit diesem Bibliothekseintrag verknüpft. Deine eigenen Werte bleiben erhalten, leere Felder werden ergänzt.",
         "create": "Für diese Kulturart gibt es noch keinen allgemeinen Eintrag. Wir legen ihn aus den Werten deiner Kultur „{{name}}“ an und verknüpfen deine Kultur damit.",
         "unavailable": "Der verknüpfte Bibliothekseintrag ist nicht verfügbar. Prüfe die Verknüpfung bei deiner Kultur.",
         "linkedVarietiesConflict": "Prüfe zuerst deine Kultur und ihre verknüpften Sorten, bevor du die Kulturart änderst.",
@@ -2015,9 +2045,9 @@
       "reviewNoticeMixed": "Neue Einträge und fehlende Werte werden direkt veröffentlicht. Änderungen an bestehenden oder geschützten Werten prüft zuerst die Moderation.",
       "contribute": "Beitragen",
       "requiredFieldHelper": "Pflichtangabe für die Kulturbibliothek",
-      "requiredFieldTooltip": {
-        "growth_duration_days": "Trag zuerst die Wachstumsdauer ein.",
-        "annual_harvest_window": "Trag zuerst das Erntefenster ein."
+      "requiredFieldErrors": {
+        "growth_duration_days": "Trag die Wachstumsdauer ein.",
+        "annual_harvest_window": "Trag das Erntefenster ein."
       }
     },
     "nameHints": {
@@ -2028,7 +2058,21 @@
         "similar_spelling": "Ähnliche Schreibweise: „{{name}}“"
       },
       "tradeName": "Als Handelsname ({{language}}) erfasst.",
-      "typeName": "Der Sortenname entspricht dem Namen der Kulturart („{{name}}“). Das kann eine echte Sorte sein; die Moderation prüft den Eintrag.",
+      "typeName": {
+        "translation": "„{{name}}“ ist der {{language}} Name von {{species}}.",
+        "synonym": "„{{name}}“ ist ein anderer Name für {{species}}.",
+        "name": "„{{name}}“ ist der Name der Kulturart.",
+        "question": "Ist das wirklich der Sortenname? Die Moderation prüft den Eintrag.",
+        "languages": {
+          "de": "deutsche",
+          "en": "englische",
+          "fr": "französische",
+          "es": "spanische",
+          "it": "italienische",
+          "pt": "portugiesische",
+          "nl": "niederländische"
+        }
+      },
       "reasonLabel": "Warum ist es eine eigene Sorte? (optional)",
       "reasonHelper": "Wird der Moderation angezeigt.",
       "moderation": {
@@ -2141,7 +2185,6 @@
       "noChanges": "Keine Abweichungen zum öffentlichen Eintrag.",
       "loading": "Abweichungen werden geladen …",
       "loadError": "Die Abweichungen konnten nicht geladen werden. Bitte versuche es erneut.",
-      "acceptLicenseFirst": "Bitte stimme zuerst den Beitragsbedingungen zu.",
       "summaryPull_one": "{{count}} Wert wird in deine Kultur übernommen",
       "summaryPull_other": "{{count}} Werte werden in deine Kultur übernommen",
       "summaryPush_one": "{{count}} Wert wird in der Kulturbibliothek aktualisiert",
@@ -2228,7 +2271,7 @@
         "library_pin_field_not_allowed": "Dieser Wert kann bei dieser Kultur nicht lokal fixiert werden.",
         "library_pin_field_empty": "Ein Feld ohne Wert kann nicht lokal fixiert werden.",
         "library_unpin_field_not_pinned": "Dieser Wert ist nicht lokal fixiert. Bitte lade die Aktualisierung neu.",
-        "library_pin_field_not_local_change": "Nur Werte, die du seit dem letzten Abgleich lokal geändert hast, können hier lokal behalten werden."
+        "library_pin_field_not_in_update": "Dieser Wert gehört nicht zur ausstehenden Aktualisierung und kann hier nicht lokal behalten werden."
       }
     },
     "linkExisting": {
@@ -2248,7 +2291,6 @@
       "keepLocalDescription": "Jetzt behalten, später erneut vergleichen"
     },
     "importDecision": {
-      "selectTarget": "Wähle eine vorhandene Kultur und warte, bis der Vergleich geladen ist.",
       "shareUnavailable": "Mit deinem Konto kannst du in diesem Schritt keine Werte direkt teilen. Du kannst Bibliothekswerte übernehmen oder eigene Werte nur lokal behalten.",
       "title": "Werte aus der Kulturbibliothek übernehmen",
       "existing": "Diese Kultur gibt es bereits im Projekt. Wähle, welche Werte du übernimmst.",
@@ -2262,7 +2304,8 @@
       "linkHelp": "Verknüpft die Kultur mit der Bibliothek, spätere Änderungen werden zur Prüfung angeboten. Öffentlich werden nur Werte, die du ausdrücklich teilst.",
       "failed": "Die Werte konnten nicht übernommen werden. Prüfe Ziel und Vergleich erneut. Bei einem neuen Eintrag schließe den Dialog und lade die Bibliothek neu.",
       "success": "Bibliothekswerte übernommen.",
-      "projectChanged": "Das aktive Projekt hat sich geändert. Schließe den Dialog und starte den Import im gewünschten Projekt neu."
+      "projectChanged": "Das aktive Projekt hat sich geändert. Schließe den Dialog und starte den Import im gewünschten Projekt neu.",
+      "targetRequired": "Wähle eine Kultur aus."
     },
     "batchImport": {
       "selectCultures": "Kulturen auswählen",
@@ -2299,6 +2342,21 @@
       "reviewNamed": "{{name}} prüfen",
       "update": "Aktualisieren",
       "updateNamed": "{{name}} aktualisieren",
+      "copy": "Einmalig importieren",
+      "actionNamed": "Aktion für {{name}}",
+      "selectValues": "Werte auswählen",
+      "selectValuesNamed": "Werte für {{name}} auswählen",
+      "applySelection": "Auswahl übernehmen",
+      "linkHelpNew": "Verknüpft die neue Kultur mit der Bibliothek. Spätere Änderungen werden zur Prüfung angeboten.",
+      "valueResult": {
+        "none": "Keine abweichenden Werte",
+        "filled_one": "{{count}} leeres Feld wird ergänzt",
+        "filled_other": "{{count}} leere Felder werden ergänzt",
+        "kept_one": "{{count}} eigener Wert bleibt",
+        "kept_other": "{{count}} eigene Werte bleiben",
+        "replaced_one": "{{count}} eigener Wert wird ersetzt",
+        "replaced_other": "{{count}} eigene Werte werden ersetzt"
+      },
       "skip": "Überspringen",
       "linkHelp": "Wähle Bibliothekswerte oder behalte Projektwerte lokal. Spätere Bibliotheksänderungen werden zur Prüfung angeboten.",
       "resumePending": "Importergebnis prüfen",
@@ -2314,7 +2372,8 @@
         "limit": "Pro Sammelimport sind höchstens {{max}} Einträge (und höchstens {{maxVarieties}} Sorten je Kultur) möglich. Wähle weniger Kulturen aus oder schalte „Sorten einbeziehen“ für diesen Import aus.",
         "request": "Das Ergebnis konnte nicht bestätigt werden. Versuche es erneut, um denselben Import zu prüfen.",
         "receipt": "Das Ergebnis ist nicht verfügbar. Prüfe deine Projektkulturen vor einem weiteren Import."
-      }
+      },
+      "chooseValueRequired": "Wähle eine Option aus."
     },
     "varietyImport": {
       "availableCount_one": "{{count}} Sorte verfügbar",
@@ -2464,6 +2523,7 @@
         "partially_approved": "Teilweise angenommen",
         "rejected": "Abgelehnt",
         "withdrawn": "Zurückgezogen",
+        "closed": "Geschlossen",
         "merged": "Zusammengeführt",
         "live": "Direkt veröffentlicht",
         "reverted": "Zurückgenommen"
@@ -2505,6 +2565,7 @@
       "reviewedAt": "Entschieden am {{date}}",
       "reviewedAtBy": "Entschieden am {{date}} von {{name}}",
       "withdrawnAt": "Zurückgezogen am {{date}}",
+      "closedEntryWithdrawnMessage": "Dieser Vorschlag wurde geschlossen, weil der Eintrag aus der Kulturbibliothek zurückgezogen wurde.",
       "mergedShort": "Zusammengeführt mit Vorschlag #{{id}}",
       "mergedIntoMessage": "Dieser Beitrag wurde mit Vorschlag #{{id}} ({{entry}}) zusammengeführt.",
       "openMergedTarget": "Zielvorschlag öffnen",
@@ -2616,7 +2677,6 @@
         "urlPlaceholder": "https://…",
         "anonymousLine": "Deine Quelle erscheint ohne Namen.",
         "publicNamePlaceholder": "z. B. Vorname oder Hofname",
-        "publicNameRequired": "Gib zuerst einen Namen ein.",
         "addSpecific": "Quelle für bestimmte Werte hinzufügen",
         "specificTitle": "Quelle für bestimmte Werte",
         "removeSpecific": "Quelle für bestimmte Werte entfernen",
@@ -2631,6 +2691,34 @@
     "contributionErrors": {
       "disabled": "Deine Beiträge zur Kulturbibliothek sind derzeit gesperrt. Deine Kulturen im Projekt kannst du weiter bearbeiten.",
       "invalidValues": "Einige Werte sind ungültig. Korrigiere sie in der Kultur und versuche es erneut."
+    },
+    "contributionMessages": {
+      "heading": "Nachrichten",
+      "ownMessage": "Eigene Nachricht",
+      "moderators": "Moderation",
+      "entryMeta": "{{name}} · {{date}}",
+      "loadError": "Die Nachrichten konnten nicht geladen werden.",
+      "reply": "Antworten",
+      "replyLabel": "Antwort an die Moderation",
+      "replyHelper": "Nur du und die Moderation können diese Nachrichten sehen.",
+      "sendReply": "Antwort senden",
+      "limitReached": "Die Moderation antwortet als Nächstes. Danach kannst du wieder schreiben.",
+      "ask": "Rückfrage stellen",
+      "askLabel": "Rückfrage an die einreichende Person",
+      "sendQuestion": "Rückfrage senden",
+      "answerLabel": "Antwort an die einreichende Person",
+      "moderatorHelper": "Nur die einreichende Person und die Moderation können diese Nachrichten sehen.",
+      "markDone": "Als erledigt markieren",
+      "sent": "Nachricht gesendet.",
+      "markedDone": "Als erledigt markiert.",
+      "sendError": "Die Nachricht konnte nicht gesendet werden.",
+      "markDoneError": "Konnte nicht als erledigt markiert werden.",
+      "changed": "Der Beitrag hat sich inzwischen geändert. Prüfe die Nachrichten erneut.",
+      "errors": {
+        "required": "Schreib eine Nachricht.",
+        "tooLong": "Höchstens {{max}} Zeichen.",
+        "invalid": "Die Nachricht muss reiner Text sein."
+      }
     }
   },
   "commands": {
@@ -2780,9 +2868,7 @@
   },
   "disabledReasons": {
     "requiredSpeciesNames": "Bitte zuerst in jeder erforderlichen Sprache einen Namen eingeben.",
-    "requiredComment": "Bitte zuerst einen Kommentar eingeben.",
     "selectEntry": "Wähle zuerst einen Eintrag aus.",
-    "selectRemovalReason": "Bitte zuerst einen Grund auswählen.",
     "alreadyRejected": "Dieses Update wurde bereits abgelehnt."
   },
   "companions": {
@@ -2989,6 +3075,21 @@
     "invalidDelay": "Gib eine ganze Zahl ab 0 ein.",
     "importFormat": "Schreibe das jährliche Erntefenster in „{{window}}“ als Monat-Tag/Monat-Tag, zum Beispiel 09-01/10-15. Trage in „{{delay}}“ die Anzahl ganzer Jahre ab Pflanzung ein, zum Beispiel 2."
   },
+  "timingTabs": {
+    "singleCycleHint": "Ein Anbauzyklus, danach wird das Beet frei.",
+    "perennialHint": "Bleibt mehrere Jahre auf dem Beet.",
+    "defaultBadge": "Standard",
+    "recommendedBadge": "Empfohlen",
+    "defaultForNewPlans": "Standard für neue Anbaupläne",
+    "defaultInherited": "Standard (von der Kultur)",
+    "useAsDefault": "Als Standard verwenden",
+    "useInheritedDefault": "Standard der Kultur verwenden",
+    "recommendedForNewPlans": "Empfohlen für neue Anbaupläne",
+    "recommendedInherited": "Empfohlen (von der Kultur)",
+    "useAsRecommendation": "Als Empfehlung verwenden",
+    "useInheritedRecommendation": "Empfehlung der Kultur verwenden",
+    "removeRecommendation": "Empfehlung entfernen"
+  },
   "siteHealth": {
     "inheritedLight": "Von der Kultur übernommen ({{value}})",
     "title": "Standort und Pflanzengesundheit",
@@ -2997,6 +3098,8 @@
       "light_requirement": "Geeignete Lichtverhältnisse",
       "water_requirement": "Wasserbedarf",
       "life_cycle": "Lebensdauer",
+      "planning_type": "Planungsart",
+      "recommended_planning_type": "Empfohlene Planungsart",
       "winter_hardiness": "Winterhärte",
       "pests_diseases": "Schädlinge und Krankheiten",
       "standing_time_years": "Standzeit (Jahre)"
@@ -3017,17 +3120,18 @@
         "biennial": "Zweijährig",
         "perennial": "Mehrjährig"
       },
+      "planning_type": {
+        "single_cycle": "Satzkultur",
+        "perennial": "Dauerkultur"
+      },
       "winter_hardiness": {
         "hardy": "Winterhart",
         "with_protection": "Mit Winterschutz",
         "not_hardy": "Nicht winterhart"
       }
     },
-    "legacyLifeCycleOption": "{{value}} (Bestandswert)",
-    "legacyLifeCycleHint": "Dieser vorhandene Wert bleibt erhalten, solange du keine andere Lebensdauer wählst.",
     "standingTimeHelp": "Bestimmt das vorgeschlagene Räumungsdatum.",
-    "standingTimeRequired": "Gib eine ganze Zahl ab 1 ein.",
-    "individualPlantLifecycleConflict": "Kulturen mit Einzelpflanzenplänen müssen mehrjährig bleiben."
+    "standingTimeRequired": "Gib eine ganze Zahl ab 1 ein."
   },
   "taskTemplates": {
     "title": "Aufgabenvorlagen",
@@ -3060,8 +3164,6 @@
   "supplierData": {
     "germination": "Keimfähigkeit {{rate}} %",
     "source": "Quelle",
-    "legacyPrice": "Preis (Altdaten)",
-    "legacyPriceInfo": "Dieser Betrag stammt aus älteren Daten und lässt sich keiner Packungsgröße und keiner Währung sicher zuordnen.",
     "packagesAndPrices": "Verpackungsgrößen und Preise",
     "priceMissing": "Kein Preis angegeben",
     "price": "Preis",
