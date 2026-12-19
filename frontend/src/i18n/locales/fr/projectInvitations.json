@@ -191,6 +191,7 @@
       "caption": "Légende",
       "companion_crop_id": "Culture associée",
       "companion_family_id": "Famille associée",
+      "companion_species_id": "Groupe d'espèces associé",
       "companion_text": "Association (texte libre)",
       "confirmed_area_sqm": "Surface confirmée (m²)",
       "conversion_source": "Source de conversion",

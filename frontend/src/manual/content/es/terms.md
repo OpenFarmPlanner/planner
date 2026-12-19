@@ -3,6 +3,7 @@ OpenFarmPlanner usa varios conceptos clave de forma uniforme en todas las vistas
 ## Especie, cultivo y variedad
 
 - **Especie (especie vegetal):** la especie botánica o general, por ejemplo zanahoria (*Daucus carota*). En la biblioteca de cultivos agrupa las variedades bajo la misma especie.
+- **Grupo de especies:** una especie de cultivo con binomio científico simple marcada por la moderación (por ejemplo *Solanum lycopersicum* para el tomate) que agrupa todas las especies de cultivo correspondientes para que las asociaciones se apliquen a toda la especie.
 - **Cultivo:** tu ficha en [Mis cultivos](manual:crops) con los valores por defecto de tu finca (marcos, duración, rendimiento, familia botánica).
 - **Variedad:** un cultivar concreto bajo un cultivo, por ejemplo «Nantesa 2» bajo «Zanahoria». Cualquier campo vacío en una variedad hereda automáticamente el valor de su cultivo. Ver [Cultivos y variedades](manual:crops#cultivos-y-variedades).
 

@@ -26,10 +26,12 @@ from . import services
 from .models import (
     SUPPORTED_REGIONAL_NAME_KEYS,
     CropSpecies,
+    CropSpeciesRevision,
     CropSpeciesTranslation,
     PublicLibraryModeratorRequest,
 )
 from .plant_family_serializers import PlantFamilyField, plant_family_display_name
+from .species_groups import get_request_species_group_index, validate_species_group_flag
 
 
 def get_request_language(context: dict) -> str:
@@ -166,6 +168,38 @@ class CropSpeciesSearchMatchSerializer(serializers.Serializer):
     )
 
 
+class CropSpeciesGroupSummarySerializer(serializers.Serializer):
+    """Species group (Sammelart) membership summary attached to a species or library entry."""
+
+    id = serializers.IntegerField()
+    name = serializers.CharField()
+    display_name = serializers.CharField()
+    scientific_name = serializers.CharField(allow_blank=True)
+    member_count = serializers.IntegerField()
+
+
+class CropSpeciesRevisionSerializer(serializers.ModelSerializer):
+    """Read-only audit entry for moderator edits and species-group flag changes."""
+
+    actor_label = serializers.SerializerMethodField()
+
+    class Meta:
+        model = CropSpeciesRevision
+        fields = [
+            'id',
+            'action',
+            'actor_label',
+            'origin_api',
+            'changes',
+            'snapshot',
+            'created_at',
+        ]
+        read_only_fields = fields
+
+    def get_actor_label(self, obj: CropSpeciesRevision) -> str:
+        return get_public_user_label(obj.actor)
+
+
 class CropSpeciesSerializer(serializers.ModelSerializer):
     """Official species that project crops may link to before publication.
 
@@ -182,6 +216,8 @@ class CropSpeciesSerializer(serializers.ModelSerializer):
     display_language_code = serializers.SerializerMethodField()
     search_names = serializers.SerializerMethodField()
     search_match = serializers.SerializerMethodField()
+    species_group = serializers.SerializerMethodField()
+    can_be_species_group = serializers.SerializerMethodField()
 
     class Meta:
         model = CropSpecies
@@ -194,6 +230,9 @@ class CropSpeciesSerializer(serializers.ModelSerializer):
             'specific_property_profile',
             'family',
             'categories',
+            'is_species_group',
+            'can_be_species_group',
+            'species_group',
             'status',
             'proposed_by_label',
             'reviewed_by_label',
@@ -209,6 +248,8 @@ class CropSpeciesSerializer(serializers.ModelSerializer):
         read_only_fields = [
             'specific_property_profile',
             'id',
+            'can_be_species_group',
+            'species_group',
             'status',
             'proposed_by_label',
             'reviewed_by_label',
@@ -248,6 +289,19 @@ class CropSpeciesSerializer(serializers.ModelSerializer):
         if hit is None:
             return None
         return {'source': hit.match_source, 'synonym': hit.matched_synonym}
+
+    @extend_schema_field(CropSpeciesGroupSummarySerializer(allow_null=True))
+    def get_species_group(self, obj: CropSpecies) -> dict | None:
+        index = get_request_species_group_index(self.context)
+        return index.serialize_group_for(
+            obj,
+            get_request_language(self.context),
+            get_request_region(self.context),
+        )
+
+    def get_can_be_species_group(self, obj: CropSpecies) -> bool:
+        index = get_request_species_group_index(self.context)
+        return index.can_be_species_group(obj)
 
     def create(self, validated_data: dict) -> CropSpecies:
         translations = validated_data.pop('translations', [])
@@ -431,6 +485,27 @@ class CropSpeciesSerializer(serializers.ModelSerializer):
             self.instance.eppo_source_url if self.instance is not None else '',
         )
         code, url, errors = collect_eppo_validation_errors(effective_code, effective_url)
+        effective_is_group = attrs.get(
+            'is_species_group',
+            self.instance.is_species_group if self.instance is not None else False,
+        )
+        effective_scientific = attrs.get(
+            'scientific_name',
+            self.instance.scientific_name if self.instance is not None else '',
+        )
+        effective_status = (
+            self.instance.status
+            if self.instance is not None
+            else CropSpecies.STATUS_PROPOSED
+        )
+        errors.update(
+            validate_species_group_flag(
+                self.instance,
+                is_species_group=bool(effective_is_group),
+                scientific_name=effective_scientific,
+                status=effective_status,
+            ),
+        )
         if errors:
             raise serializers.ValidationError(errors)
         if 'eppo_code' in attrs:
@@ -501,7 +576,13 @@ class CropSerializer(serializers.ModelSerializer):
     companions = serializers.SerializerMethodField()
 
     def get_companions(self, obj: PublicCrop) -> list[dict]:
-        return localize_companions(obj.companions, note_language(self.context), obj.original_language_code or 'de')
+        group_ids = get_request_species_group_index(self.context).group_ids()
+        return localize_companions(
+            obj.companions,
+            note_language(self.context),
+            obj.original_language_code or 'de',
+            species_group_ids=group_ids,
+        )
 
     display_language_code = serializers.SerializerMethodField()
     description = serializers.SerializerMethodField()
@@ -511,6 +592,7 @@ class CropSerializer(serializers.ModelSerializer):
     )
     crop_species_translations = serializers.SerializerMethodField()
     crop_species_search_names = serializers.SerializerMethodField()
+    crop_species_group = serializers.SerializerMethodField()
     variety_trade_name = serializers.SerializerMethodField(
         help_text=(
             'Trade name of the variety in the request language, or null. '
@@ -552,6 +634,7 @@ class CropSerializer(serializers.ModelSerializer):
             'crop_species',
             'crop_species_name',
             'crop_species_status',
+            'crop_species_group',
             'eppo_code',
             'original_language_code',
             'botanical_name',
@@ -659,6 +742,17 @@ class CropSerializer(serializers.ModelSerializer):
         if obj.crop_species is None:
             return []
         return obj.crop_species.search_names()
+
+    @extend_schema_field(CropSpeciesGroupSummarySerializer(allow_null=True))
+    def get_crop_species_group(self, obj: PublicCrop) -> dict | None:
+        if obj.crop_species is None:
+            return None
+        index = get_request_species_group_index(self.context)
+        return index.serialize_group_for(
+            obj.crop_species,
+            get_request_language(self.context),
+            get_request_region(self.context),
+        )
 
     def get_variety_trade_name(self, obj: PublicCrop) -> str | None:
         return obj.variety_trade_name(get_request_language(self.context))

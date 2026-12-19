@@ -330,8 +330,11 @@ def _with_legacy_snapshot_fields(model: type, snapshot: dict) -> dict:
         snapshot['light_requirement'] = normalize_crop_light(snapshot.get('light_requirement'))
         if 'crop_family_id' not in snapshot and 'crop_family' in snapshot:
             snapshot['crop_family_id'] = coerce_plant_family_key(snapshot['crop_family'])
-    if model is CropCompanion and 'notes' not in snapshot:
-        return {**snapshot, 'notes': {'de': snapshot['note']} if snapshot.get('note') else {}}
+    if model is CropCompanion:
+        upgraded = {'companion_species_id': None, **snapshot}
+        if 'notes' not in upgraded:
+            upgraded['notes'] = {'de': upgraded['note']} if upgraded.get('note') else {}
+        return upgraded
     if model is PlantingPlan:
         if 'planning_type' not in snapshot:
             snapshot = {**snapshot, 'planning_type': _legacy_plan_planning_type(snapshot)}

@@ -4,6 +4,7 @@ from typing import Any
 from urllib.parse import urlparse
 
 from django.core.exceptions import ValidationError as ModelValidationError
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from accounts.public_identity import get_public_user_label as get_public_user_label
@@ -16,6 +17,12 @@ from config.languages import (
 from crops.models import CropSpecies
 from crops.permissions import is_public_library_moderator
 from crops.plant_family_serializers import PlantFamilyField, plant_family_display_name
+from crops.serializers import (
+    CropSpeciesGroupSummarySerializer,
+    get_request_language,
+    get_request_region,
+)
+from crops.species_groups import get_request_species_group_index
 from crops.specific_properties import crop_specific_property_errors
 from farm.agent_api.permissions import is_ordinary_api_credential
 from farm.common.serializer_fields import CentimetersField, CropLightField, LocalizedDecimalField
@@ -150,6 +157,7 @@ class PublicCropCompanionSerializer(serializers.Serializer):
     note = serializers.CharField(required=False, allow_blank=True, max_length=500, trim_whitespace=False)
     notes = serializers.JSONField(required=False)
     note_language_code = serializers.CharField(required=False)
+    is_species_group = serializers.BooleanField(required=False, write_only=True)
 
     def validate_notes(self, value: Any) -> dict[str, str]:
         return validate_notes(value)
@@ -165,6 +173,7 @@ class PublicCropCompanionSerializer(serializers.Serializer):
                     f"Unsupported neighbour fields: {', '.join(unknown_fields)}",
                 )
         value = super().to_internal_value(data)
+        value.pop('is_species_group', None)
         if bool(value.get('species')) == bool(value.get('family')):
             raise serializers.ValidationError('A neighbour names either a species or a family.')
         value.setdefault('species', None)
@@ -198,7 +207,13 @@ class PublicCropSerializer(serializers.ModelSerializer):
     companions = serializers.SerializerMethodField()
 
     def get_companions(self, obj: PublicCrop) -> list[dict[str, Any]]:
-        return localize_companions(obj.companions, note_language(self.context), obj.original_language_code or 'de')
+        group_ids = get_request_species_group_index(self.context).group_ids()
+        return localize_companions(
+            obj.companions,
+            note_language(self.context),
+            obj.original_language_code or 'de',
+            species_group_ids=group_ids,
+        )
 
     crop_species_name = serializers.SerializerMethodField()
     crop_species_canonical_name = serializers.CharField(
@@ -220,6 +235,7 @@ class PublicCropSerializer(serializers.ModelSerializer):
         read_only=True,
         default='',
     )
+    crop_species_group = serializers.SerializerMethodField()
     eppo_code = serializers.SerializerMethodField()
     crop_species_scientific_name = serializers.SerializerMethodField(
         help_text=(
@@ -296,6 +312,7 @@ class PublicCropSerializer(serializers.ModelSerializer):
             'specific_property_profile',
             'crop_species_search_names',
             'crop_species_status',
+            'crop_species_group',
             'eppo_code',
             'crop_species_scientific_name',
             'display_name',
@@ -536,6 +553,17 @@ class PublicCropSerializer(serializers.ModelSerializer):
         if obj.crop_species is None:
             return []
         return obj.crop_species.search_names()
+
+    @extend_schema_field(CropSpeciesGroupSummarySerializer(allow_null=True))
+    def get_crop_species_group(self, obj: PublicCrop) -> dict[str, Any] | None:
+        if obj.crop_species is None:
+            return None
+        index = get_request_species_group_index(self.context)
+        return index.serialize_group_for(
+            obj.crop_species,
+            get_request_language(self.context),
+            get_request_region(self.context),
+        )
 
     def get_crop_species_scientific_name(self, obj: PublicCrop) -> str:
         if not obj.crop_species_id:

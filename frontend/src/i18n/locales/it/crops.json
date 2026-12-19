@@ -2089,7 +2089,8 @@
       "blockingReasons": {
         "missingCropSpecies": "Seleziona una specie coltivata ufficiale.",
         "cropSpeciesUnavailable": "La specie coltivata assegnata non è più disponibile nella biblioteca. Seleziona una specie coltivata ufficiale.",
-        "missingOriginalLanguage": "Seleziona la lingua originale."
+        "missingOriginalLanguage": "Seleziona la lingua originale.",
+        "speciesGroupNotPublishable": "Questa specie coltivata è contrassegnata come gruppo di specie e non può essere usata direttamente per nuove voci. Seleziona una specie coltivata più specifica."
       },
       "pendingDraftNotice": "Hai già una bozza di pubblicazione in attesa (revisione {{revision}}) per questa coltura. L'invio aggiornerà quella bozza.",
       "pendingDuplicatesNotice_one": "C'è già 1 proposta in attesa per la stessa voce. La moderazione verificherà eventuali sovrapposizioni.",
@@ -2101,7 +2102,8 @@
       "requiredFieldErrors": {
         "growth_duration_days": "Inserisci la durata della coltura.",
         "annual_harvest_window": "Inserisci il periodo di raccolta."
-      }
+      },
+      "speciesGroupNotice": "«{{name}}» è un gruppo di specie usato per le consociazioni. Seleziona una specie coltivata più specifica per una nuova voce della biblioteca."
     },
     "nameHints": {
       "intro": "Per questa specie coltivata esistono già nomi di varietà simili. Verifica se si tratta della stessa varietà. È solo un suggerimento; la moderazione verificherà la voce.",
@@ -2813,6 +2815,51 @@
         "tooLong": "Al massimo {{max}} caratteri.",
         "invalid": "Il messaggio deve essere testo semplice."
       }
+    },
+    "speciesGroup": {
+      "badge": "Gruppo di specie",
+      "detailLabel": "Gruppo di specie",
+      "isGroupSummary_one": "Gruppo di specie ({{count}} specie coltivata)",
+      "isGroupSummary_many": "Gruppo di specie ({{count}} di specie coltivate)",
+      "isGroupSummary_other": "Gruppo di specie ({{count}} specie coltivate)",
+      "belongsToSummary_one": "Appartiene al gruppo di specie {{group}} ({{count}} specie coltivata)",
+      "belongsToSummary_many": "Appartiene al gruppo di specie {{group}} ({{count}} di specie coltivate)",
+      "belongsToSummary_other": "Appartiene al gruppo di specie {{group}} ({{count}} specie coltivate)",
+      "flagLabel": "Usa come gruppo di specie per le consociazioni",
+      "flagRequiresPlainBinomial": "Disponibile solo per specie coltivate pubblicate con un binomio scientifico semplice (genere e specie senza sottospecie o varietà).",
+      "flagExistsForBinomial": "«{{group}}» è già contrassegnata come gruppo di specie per questo binomio scientifico.",
+      "unflagButton": "Rimuovi contrassegno di gruppo di specie",
+      "scientificNameEntersGroup": "Con questo nome scientifico questa specie coltivata apparterrà al gruppo di specie «{{group}}».",
+      "scientificNameLeavesGroup": "Con questo nome scientifico questa specie coltivata non apparterrà più al gruppo di specie «{{group}}».",
+      "scientificNameSwitchesGroup": "Con questo nome scientifico questa specie coltivata passerà dal gruppo di specie «{{from}}» a «{{to}}».",
+      "saveAnyway": "Salva comunque",
+      "unflagDialogTitle": "Rimuovi il contrassegno di gruppo di specie da «{{name}}»",
+      "unflagLoadError": "Impossibile caricare le consociazioni dipendenti.",
+      "unflagNoDependentsIntro": "Nessuna consociazione nella biblioteca delle colture o nei progetti punta attualmente a questo gruppo di specie.",
+      "unflagHasDependentsIntro_one": "{{count}} consociazione punta attualmente a questo gruppo di specie. Rimuovendo il contrassegno verrà suddivisa tra le singole specie coltivate.",
+      "unflagHasDependentsIntro_many": "{{count}} di consociazioni puntano attualmente a questo gruppo di specie. Rimuovendo il contrassegno verranno suddivise tra le singole specie coltivate.",
+      "unflagHasDependentsIntro_other": "{{count}} consociazioni puntano attualmente a questo gruppo di specie. Rimuovendo il contrassegno verranno suddivise tra le singole specie coltivate.",
+      "unflagMembersHeading_one": "Specie coltivata inclusa ({{count}})",
+      "unflagMembersHeading_many": "Specie coltivate incluse ({{count}})",
+      "unflagMembersHeading_other": "Specie coltivate incluse ({{count}})",
+      "unflagLibraryHeading_one": "Consociazione interessata nella biblioteca ({{count}})",
+      "unflagLibraryHeading_many": "Consociazioni interessate nella biblioteca ({{count}})",
+      "unflagLibraryHeading_other": "Consociazioni interessate nella biblioteca ({{count}})",
+      "unflagSplitLibraryCount_one": "Verrà suddivisa in {{count}} specie coltivata",
+      "unflagSplitLibraryCount_many": "Verrà suddivisa in {{count}} di specie coltivate",
+      "unflagSplitLibraryCount_other": "Verrà suddivisa in {{count}} specie coltivate",
+      "unflagProjectHeading_one": "Consociazione interessata nei progetti ({{count}})",
+      "unflagProjectHeading_many": "Consociazioni interessate nei progetti ({{count}})",
+      "unflagProjectHeading_other": "Consociazioni interessate nei progetti ({{count}})",
+      "unflagCustomProjectCrop": "Coltura personalizzata del progetto",
+      "unflagSplitProjectCount_one": "Verrà suddivisa in {{count}} coltura corrispondente nel progetto",
+      "unflagSplitProjectCount_many": "Verrà suddivisa in {{count}} di colture corrispondenti nel progetto",
+      "unflagSplitProjectCount_other": "Verrà suddivisa in {{count}} colture corrispondenti nel progetto",
+      "unflagProjectFallbackText": "Nessuna coltura corrispondente nel progetto — verrà mantenuta come testo libero",
+      "unflagConfirm": "Rimuovi contrassegno",
+      "unflagConfirmSplit": "Suddividi e rimuovi contrassegno",
+      "unflagSuccess": "Il contrassegno di gruppo di specie è stato rimosso.",
+      "unflagError": "Impossibile rimuovere il contrassegno di gruppo di specie."
     }
   },
   "commands": {
@@ -3028,7 +3075,8 @@
       "period": "{{crop}} (dal {{start}} al {{end}})",
       "viaFamily": "appartiene a: {{family}}",
       "tableTooltip": "Cattivo vicino nell'aiuola: {{names}}",
-      "tableAriaLabel": "Cattivi vicini nell'aiuola"
+      "tableAriaLabel": "Cattivi vicini nell'aiuola",
+      "viaSpeciesGroup": "appartiene a: {{species}}"
     },
     "import": {
       "created_one": "{{count}} vicino importato.",
@@ -3058,7 +3106,8 @@
     "publishSkipped_many": "{{count}} vicini restano nel progetto: sono testo libero o colture senza specie coltivata.",
     "noteShowMore": "Mostra di più",
     "noteShowLess": "Mostra meno",
-    "sourceLinkPage": "{{host}}, p. {{page}}"
+    "sourceLinkPage": "{{host}}, p. {{page}}",
+    "speciesGroupLabel": "{{name}} (tutte le specie coltivate)"
   },
   "timingWindows": {
     "sectionTitle": "Periodi stagionali",

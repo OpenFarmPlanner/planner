@@ -3,6 +3,7 @@ OpenFarmPlanner utilizza alcuni termini chiave in modo coerente in tutte le vist
 ## Specie, coltura e varietà
 
 - **Specie (specie colturale):** la specie botanica o generale, per esempio carota (*Daucus carota*). Nella biblioteca delle colture riunisce le varietà della stessa specie.
+- **Gruppo di specie:** una specie coltivata con binomio scientifico semplice contrassegnata dai moderatori (per esempio *Solanum lycopersicum* per il pomodoro) che raccoglie tutte le specie coltivate corrispondenti affinché le consociazioni valgano per l’intera specie.
 - **Coltura:** la tua scheda in [Le mie colture](manual:crops) con i valori predefiniti dell’azienda (sesti, durata, resa, famiglia botanica).
 - **Varietà:** una cultivar specifica sotto una coltura, per esempio «Nantese 2» sotto «Carota». Ogni campo lasciato vuoto su una varietà eredita automaticamente il valore della coltura. Vedi [Colture e varietà](manual:crops#colture-e-varieta).
 

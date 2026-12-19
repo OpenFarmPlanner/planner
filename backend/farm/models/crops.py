@@ -2730,6 +2730,14 @@ class CropCompanion(TimestampedModel):
         on_delete=models.CASCADE,
         related_name='companion_relations_as_partner',
     )
+    companion_species = models.ForeignKey(
+        'crops.CropSpecies',
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name='crop_companions',
+        help_text='Flagged species group (Sammelart) targeted by this companion relation.',
+    )
     companion_family = models.ForeignKey(
         'crops.PlantFamily',
         null=True,
@@ -2748,9 +2756,30 @@ class CropCompanion(TimestampedModel):
         constraints = [
             models.CheckConstraint(
                 condition=(
-                    (Q(companion_crop__isnull=False) & Q(companion_family__isnull=True) & Q(companion_text=''))
-                    | (Q(companion_crop__isnull=True) & Q(companion_family__isnull=False) & Q(companion_text=''))
-                    | (Q(companion_crop__isnull=True) & Q(companion_family__isnull=True) & ~Q(companion_text=''))
+                    (
+                        Q(companion_crop__isnull=False)
+                        & Q(companion_species__isnull=True)
+                        & Q(companion_family__isnull=True)
+                        & Q(companion_text='')
+                    )
+                    | (
+                        Q(companion_crop__isnull=True)
+                        & Q(companion_species__isnull=False)
+                        & Q(companion_family__isnull=True)
+                        & Q(companion_text='')
+                    )
+                    | (
+                        Q(companion_crop__isnull=True)
+                        & Q(companion_species__isnull=True)
+                        & Q(companion_family__isnull=False)
+                        & Q(companion_text='')
+                    )
+                    | (
+                        Q(companion_crop__isnull=True)
+                        & Q(companion_species__isnull=True)
+                        & Q(companion_family__isnull=True)
+                        & ~Q(companion_text='')
+                    )
                 ),
                 name='crop_companion_exactly_one_target',
             ),
@@ -2762,6 +2791,11 @@ class CropCompanion(TimestampedModel):
                 fields=['crop', 'companion_crop'],
                 condition=Q(companion_crop__isnull=False),
                 name='unique_crop_companion_pair',
+            ),
+            models.UniqueConstraint(
+                fields=['crop', 'companion_species'],
+                condition=Q(companion_species__isnull=False),
+                name='unique_crop_companion_species',
             ),
             models.UniqueConstraint(
                 fields=['crop', 'companion_family'],
@@ -2776,7 +2810,13 @@ class CropCompanion(TimestampedModel):
         ]
 
     def __str__(self) -> str:
-        return f"{self.crop} {self.kind} {self.companion_crop or self.companion_family_id or self.companion_text}"
+        target = (
+            self.companion_crop
+            or self.companion_species
+            or self.companion_family_id
+            or self.companion_text
+        )
+        return f"{self.crop} {self.kind} {target}"
 
 
 class CropTimingWindow(models.Model):

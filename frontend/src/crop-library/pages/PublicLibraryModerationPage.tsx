@@ -1105,10 +1105,28 @@ export default function PublicLibraryModerationPage() {
                         return (
                           <TableRow key={species.id}>
                             <TableCell>
-                              {species.display_name || species.name}
+                              <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', flexWrap: 'wrap', gap: 0.75 }}>
+                                <span>{species.display_name || species.name}</span>
+                                {species.is_species_group ? (
+                                  <Chip
+                                    size="small"
+                                    color="info"
+                                    variant="outlined"
+                                    label={t('library.speciesGroup.badge')}
+                                  />
+                                ) : null}
+                              </Box>
                               {species.scientific_name ? (
                                 <Typography variant="caption" color="text.secondary" sx={{ display: 'block', fontStyle: 'italic' }}>
                                   {species.scientific_name}
+                                </Typography>
+                              ) : null}
+                              {species.species_group && !species.is_species_group ? (
+                                <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
+                                  {t('library.speciesGroup.belongsToSummary', {
+                                    group: species.species_group.name,
+                                    count: species.species_group.member_count,
+                                  })}
                                 </Typography>
                               ) : null}
                               {species.eppo_code ? (

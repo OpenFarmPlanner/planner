@@ -32,7 +32,13 @@ from .agent_api.permissions import (
     CropLibraryTokenAccessPermission,
     get_request_crop_library_token,
 )
-from .models import CropSpecies, PlantFamily, PlantFamilyTranslation, PublicLibraryModeratorRequest
+from .models import (
+    CropSpecies,
+    CropSpeciesRevision,
+    PlantFamily,
+    PlantFamilyTranslation,
+    PublicLibraryModeratorRequest,
+)
 from .permissions import (
     grant_public_library_moderator_access,
     is_public_library_admin,
@@ -41,12 +47,14 @@ from .permissions import (
 from .plant_family_serializers import PlantFamilySerializer, PlantFamilyTranslationsUpdateSerializer
 from .serializers import (
     CropSerializer,
+    CropSpeciesRevisionSerializer,
     CropSpeciesSerializer,
     CropSpeciesTranslationSerializer,
     PublicLibraryModeratorRequestSerializer,
     get_request_language,
     get_request_region,
 )
+from .species_groups import record_species_revision, species_snapshot
 
 
 def _translation_payload_by_language(data) -> dict[str, dict]:
@@ -81,10 +89,13 @@ class CropSpeciesViewSet(viewsets.ModelViewSet):
         # `localized_name`; without the prefetch that is three queries per
         # species on a page that holds up to PAGE_SIZE of them.
         ).prefetch_related('translations').order_by('name')
-        include_proposed = (
-            self.request.query_params.get('include_proposed') in {'1', 'true', 'True'}
-        )
-        status_filter = (self.request.query_params.get('status') or '').strip()
+        params = self.request.query_params
+        if params.get('is_species_group') in {'1', 'true', 'True'}:
+            return queryset.filter(
+                status=CropSpecies.STATUS_PUBLISHED, is_species_group=True,
+            )
+        include_proposed = params.get('include_proposed') in {'1', 'true', 'True'}
+        status_filter = (params.get('status') or '').strip()
         can_review = is_public_library_moderator(self.request.user)
         if not can_review:
             queryset = services.public_species_mapping_targets(queryset)
@@ -92,6 +103,8 @@ class CropSpeciesViewSet(viewsets.ModelViewSet):
             queryset = queryset.filter(status=status_filter)
         elif not include_proposed:
             queryset = queryset.filter(status=CropSpecies.STATUS_PUBLISHED)
+        if params.get('exclude_species_groups') in {'1', 'true', 'True'}:
+            queryset = queryset.filter(is_species_group=False)
         return queryset
 
     def list(self, request, *args, **kwargs):
@@ -145,7 +158,11 @@ class CropSpeciesViewSet(viewsets.ModelViewSet):
             else self.get_serializer(data=request.data)
         )
         serializer.is_valid(raise_exception=True)
-        save_kwargs = {'status': CropSpecies.STATUS_PROPOSED, 'proposed_by': request.user}
+        save_kwargs = {
+            'status': CropSpecies.STATUS_PROPOSED,
+            'proposed_by': request.user,
+            'is_species_group': False,
+        }
         if revivable is not None:
             save_kwargs.update(reviewed_by=None, reviewed_at=None, review_note='')
             if not is_moderator:
@@ -183,13 +200,59 @@ class CropSpeciesViewSet(viewsets.ModelViewSet):
             name_normalized=normalized, status=CropSpecies.STATUS_REJECTED,
         ).first()
 
+    @staticmethod
+    def _check_unflag_via_update(request: Request, instance: CropSpecies) -> Response | None:
+        """Block unsetting ``is_species_group`` on plain PATCH/PUT."""
+        if not instance.is_species_group or 'is_species_group' not in request.data:
+            return None
+        raw = request.data.get('is_species_group')
+        unsetting = raw is False or (isinstance(raw, str) and raw.strip().lower() in {'0', 'false'})
+        if not unsetting:
+            return None
+        if get_request_crop_library_token(request) is not None:
+            return api_error_response(
+                code='species_group_unflag_web_only',
+                detail='Removing the species group flag is only available in the web UI.',
+                status_code=status.HTTP_403_FORBIDDEN,
+            )
+        return api_error_response(
+            code='species_group_unflag_requires_action',
+            detail='Use the unflag preview and confirm action to remove the species group flag.',
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+
     def perform_update(self, serializer) -> None:
+        origin_api = get_request_crop_library_token(self.request) is not None
+        before = species_snapshot(serializer.instance)
+        has_translations = 'translations' in serializer.validated_data
         with transaction.atomic():
             species = serializer.save()
+            after = species_snapshot(species)
+            changes = {
+                key: {'before': before[key], 'after': after[key]}
+                for key in ('name', 'scientific_name', 'eppo_code', 'eppo_source_url',
+                            'family', 'is_species_group')
+                if before[key] != after[key]
+            }
+            if has_translations:
+                changes['translations'] = True
+            if changes:
+                action = (
+                    CropSpeciesRevision.ACTION_GROUP_FLAGGED
+                    if not before['is_species_group'] and after['is_species_group']
+                    else CropSpeciesRevision.ACTION_UPDATED
+                )
+                record_species_revision(
+                    species,
+                    actor=self.request.user,
+                    action=action,
+                    changes=changes,
+                    origin_api=origin_api,
+                )
             services.sync_public_crop_names_for_species(
                 species,
                 user=self.request.user,
-                origin_api=get_request_crop_library_token(self.request) is not None,
+                origin_api=origin_api,
                 origin_declared_agent=client_declared_as_agent(self.request),
             )
 
@@ -198,6 +261,9 @@ class CropSpeciesViewSet(viewsets.ModelViewSet):
             return self._moderator_required_response()
         partial = kwargs.pop('partial', False)
         instance = self.get_object()
+        unflag_error = self._check_unflag_via_update(request, instance)
+        if unflag_error is not None:
+            return unflag_error
         serializer = self.get_serializer(instance, data=request.data, partial=partial)
         serializer.is_valid(raise_exception=True)
         translations = serializer.validated_data.get('translations')
@@ -247,8 +313,10 @@ class CropSpeciesViewSet(viewsets.ModelViewSet):
         except ProtectedError:
             return api_error_response(
                 code='species_has_protected_references',
-                detail=('This species is referenced by catalogue host evidence '
-                        'and cannot be deleted.'),
+                detail=(
+                    'This species is referenced by catalogue host evidence or '
+                    'companion relations and cannot be deleted.'
+                ),
                 status_code=status.HTTP_409_CONFLICT,
             )
 
@@ -499,6 +567,67 @@ class CropSpeciesViewSet(viewsets.ModelViewSet):
             services.remove_public_crops_for_rejected_species(species, request.user)
         services.notify_species_proposal_reviewed(species)
         return Response(self.get_serializer(species).data)
+
+    @action(detail=True, methods=['get'], url_path='unflag-preview')
+    def unflag_preview(self, request: Request, pk: str | None = None) -> Response:
+        """Preview all dependent library and project relations before unflagging a group."""
+        if not is_public_library_moderator(request.user):
+            return self._moderator_required_response()
+        species = self.get_object()
+        if not species.is_species_group:
+            return api_error_response(
+                code='not_a_species_group',
+                detail='This crop species is not currently marked as a species group.',
+                status_code=status.HTTP_400_BAD_REQUEST,
+            )
+        from farm.services.species_group_unflag import build_species_group_unflag_preview
+
+        context = self.get_serializer_context()
+        preview = build_species_group_unflag_preview(
+            species,
+            language=get_request_language(context),
+            region=get_request_region(context),
+        )
+        return Response(preview)
+
+    @action(detail=True, methods=['post'], url_path='unflag')
+    def unflag(self, request: Request, pk: str | None = None) -> Response:
+        """Remove ``is_species_group`` from a species, splitting dependent relations if any."""
+        if not is_public_library_moderator(request.user):
+            return self._moderator_required_response()
+        species = self.get_object()
+        split = bool(request.data.get('split', False))
+        from farm.services.species_group_unflag import (
+            SpeciesGroupUnflagError,
+            unflag_species_group,
+        )
+
+        try:
+            result = unflag_species_group(species, actor=request.user, split=split)
+        except SpeciesGroupUnflagError as error:
+            return api_error_response(
+                code=error.code,
+                detail=error.detail,
+                status_code=error.status_code,
+            )
+        refreshed = self.get_queryset().get(pk=result['species'].pk)
+        return Response({
+            'species': self.get_serializer(refreshed).data,
+            'split_project_relations': result['split_project_relations'],
+            'created_project_relations': result['created_project_relations'],
+            'split_library_entries': result['split_library_entries'],
+        })
+
+    @action(detail=True, methods=['get'], url_path='revisions')
+    def revisions(self, request: Request, pk: str | None = None) -> Response:
+        """Audit log of moderator edits and species-group flag toggles for one species."""
+        if not is_public_library_moderator(request.user):
+            return self._moderator_required_response()
+        species = self.get_object()
+        rows = species.revisions.select_related('actor__public_profile').order_by(
+            '-created_at', '-pk',
+        )[:50]
+        return Response(CropSpeciesRevisionSerializer(rows, many=True).data)
 
 
 class PublicLibraryModeratorRequestViewSet(viewsets.ModelViewSet):

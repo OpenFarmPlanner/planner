@@ -789,6 +789,7 @@ def _companion_fingerprint(crop: Crop) -> list[tuple[Any, ...]]:
             relation.pk,
             relation.crop_id,
             relation.companion_crop_id,
+            relation.companion_species_id,
             relation.companion_family_id,
             relation.companion_text,
             relation.kind,

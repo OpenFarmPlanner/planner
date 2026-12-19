@@ -143,6 +143,7 @@ FR/ES/IT: `_one`, `_many`, `_other`. French treats **0 as singular**
 | Sorte | Variety | Variété | Variedad | varietà | variedade | ras |
 | Handelsname (Sorte) | Trade name | Nom commercial | Nombre comercial | nome commerciale | nome comercial | handelsnaam |
 | Kulturart | Crop species | Espèce cultivée | Especie de cultivo | specie coltivata | espécie cultivada | gewassoort |
+| Sammelart | Species group | Groupe d'espèces | Grupo de especies | gruppo di specie | grupo de espécies | soortengroep |
 | Kulturbibliothek | Crop library | Bibliothèque de cultures | Biblioteca de cultivos | biblioteca delle colture | biblioteca de culturas | gewassenbibliotheek |
 | Pflanzenfamilie | Crop family | Famille botanique | Familia botánica | famiglia botanica | família botânica | plantenfamilie |
 | Lateinischer Name | Latin name | Nom latin | Nombre latino | nome latino | nome latino | Latijnse naam |

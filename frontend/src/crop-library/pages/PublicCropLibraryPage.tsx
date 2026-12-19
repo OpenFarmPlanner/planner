@@ -757,6 +757,7 @@ export default function PublicCropLibraryPage() {
         companionSourceCrop,
         crops,
         (familyKey) => t('companions.familyLabel', { name: plantFamilies.getName(familyKey) }),
+        (speciesName) => t('companions.speciesGroupLabel', { name: speciesName }),
       )
       : []),
     [companionSourceCrop, crops, plantFamilies, t],
@@ -2419,6 +2420,19 @@ export default function PublicCropLibraryPage() {
                                 <DetailRow
                                   label={t('library.eppoCode')}
                                   value={<EppoCodeLink code={getPublicFieldValue('eppo_code', selectedCrop.eppo_code)} />}
+                                />
+                              ) : null}
+                              {selectedCrop.crop_species_group ? (
+                                <DetailRow
+                                  label={t('library.speciesGroup.detailLabel')}
+                                  value={selectedCrop.crop_species_group.id === selectedCrop.crop_species
+                                    ? t('library.speciesGroup.isGroupSummary', {
+                                      count: selectedCrop.crop_species_group.member_count,
+                                    })
+                                    : t('library.speciesGroup.belongsToSummary', {
+                                      group: selectedCrop.crop_species_group.name,
+                                      count: selectedCrop.crop_species_group.member_count,
+                                    })}
                                 />
                               ) : null}
                               {publicLifeCycleRows.map(({ field, value }) => (
