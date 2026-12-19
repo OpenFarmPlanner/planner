@@ -35,7 +35,7 @@ import { useCommandContext, useRegisterCommands } from '../commands/useCommandCo
 import type { CommandSpec } from '../commands/types';
 import { createDocumentationCommands, createSettingsSearchCommands } from '../commands/globalSearchCommands';
 import { createRootCommands } from '../commands/commands';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
 import MenuIcon from '@mui/icons-material/Menu';
 import { CompactViewSwitch } from '../components/buttons/CompactViewSwitch';
