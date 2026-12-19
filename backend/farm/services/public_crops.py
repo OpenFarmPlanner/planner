@@ -1819,6 +1819,85 @@ class VarietyPublicationParentConflict(APIException):
         super().__init__({'code': code, 'detail': detail})
 
 
+IMPORT_CANDIDATE_MATCH_SPECIES = 'species'
+IMPORT_CANDIDATE_MATCH_OFFICIAL_NAME = 'official_name'
+IMPORT_CANDIDATE_MATCH_AMBIGUOUS_NAME = 'ambiguous_name'
+IMPORT_CANDIDATE_MATCH_ALIAS = 'alias'
+
+IMPORT_CANDIDATE_MATCH_TYPE_CHOICES: tuple[tuple[str, str], ...] = (
+    (IMPORT_CANDIDATE_MATCH_SPECIES, 'Species match'),
+    (IMPORT_CANDIDATE_MATCH_OFFICIAL_NAME, 'Unambiguous official species name match'),
+    (IMPORT_CANDIDATE_MATCH_AMBIGUOUS_NAME, 'Ambiguous name match'),
+    (IMPORT_CANDIDATE_MATCH_ALIAS, 'Synonym, regional name or alias match'),
+)
+
+
+def _official_species_names(species: CropSpecies) -> set[str]:
+    """Normalized canonical name and supported-language common names of ``species``."""
+    from config.languages import SUPPORTED_LANGUAGE_CODES
+    from farm.utils import normalize_text
+
+    names: set[str] = set()
+    canonical = species.name_normalized or normalize_text(species.name)
+    if canonical:
+        names.add(canonical)
+    for translation in species.translations.all():
+        if translation.language_code not in SUPPORTED_LANGUAGE_CODES:
+            continue
+        common = translation.common_name_normalized or normalize_text(translation.common_name)
+        if common:
+            names.add(common)
+    return names
+
+
+def _ambiguous_published_species_names(
+    *, names: set[str], exclude_species_id: int,
+) -> set[str]:
+    """Subset of ``names`` that also resolve to another published species."""
+    if not names:
+        return set()
+    alias_filter = Q(name_normalized__in=names) | Q(
+        translations__common_name_normalized__in=names,
+    )
+    for name in sorted(names):
+        alias_filter |= Q(translations__search_text_normalized__icontains=f'\n{name}\n')
+    rows = (
+        CropSpecies.objects.filter(status=CropSpecies.STATUS_PUBLISHED)
+        .exclude(pk=exclude_species_id)
+        .filter(alias_filter)
+        .values_list(
+            'name_normalized',
+            'translations__common_name_normalized',
+            'translations__search_text_normalized',
+        )
+    )
+    ambiguous: set[str] = set()
+    for species_name, common_name, search_text in rows:
+        if species_name in names:
+            ambiguous.add(species_name)
+        if common_name in names:
+            ambiguous.add(common_name)
+        if search_text:
+            ambiguous.update(names.intersection(search_text.splitlines()))
+    return ambiguous
+
+
+def _unclassified_candidate_match_type(
+    *,
+    has_published_species: bool,
+    normalized_name: str,
+    official_names: set[str],
+    ambiguous_names: set[str],
+) -> str:
+    if not has_published_species:
+        return IMPORT_CANDIDATE_MATCH_AMBIGUOUS_NAME
+    if normalized_name not in official_names:
+        return IMPORT_CANDIDATE_MATCH_ALIAS
+    if normalized_name in ambiguous_names:
+        return IMPORT_CANDIDATE_MATCH_AMBIGUOUS_NAME
+    return IMPORT_CANDIDATE_MATCH_OFFICIAL_NAME
+
+
 def public_crop_import_candidates(*, public_crop: PublicCrop, project: Project) -> list[Crop]:
     """Identity matches first; names/aliases only suggest unclassified rows."""
     from farm.utils import normalize_text
@@ -1844,6 +1923,47 @@ def public_crop_import_candidates(*, public_crop: PublicCrop, project: Project) 
     return sorted(
         rows, key=lambda row: (row.crop_species_id != public_crop.crop_species_id, row.pk),
     )
+
+
+def classify_public_crop_import_candidates(
+    *, public_crop: PublicCrop, candidates: Sequence[Crop],
+) -> dict[int, str]:
+    """Classify each ``import-preview`` candidate by how it matched ``public_crop``."""
+    from farm.utils import normalize_text
+
+    species = (
+        public_crop.crop_species
+        if public_crop.crop_species_id
+        and public_crop.crop_species.status == CropSpecies.STATUS_PUBLISHED
+        else None
+    )
+    official_names = _official_species_names(species) if species is not None else set()
+    unclassified_names: dict[int, str] = {}
+    official_candidates: set[str] = set()
+    result: dict[int, str] = {}
+    for crop in candidates:
+        if public_crop.crop_species_id and crop.crop_species_id == public_crop.crop_species_id:
+            result[crop.pk] = IMPORT_CANDIDATE_MATCH_SPECIES
+            continue
+        normalized = crop.name_normalized or normalize_text(crop.name) or ''
+        unclassified_names[crop.pk] = normalized
+        if normalized in official_names:
+            official_candidates.add(normalized)
+    ambiguous = (
+        _ambiguous_published_species_names(
+            names=official_candidates, exclude_species_id=species.pk,
+        )
+        if species is not None and official_candidates
+        else set()
+    )
+    for crop_id, normalized in unclassified_names.items():
+        result[crop_id] = _unclassified_candidate_match_type(
+            has_published_species=species is not None,
+            normalized_name=normalized,
+            official_names=official_names,
+            ambiguous_names=ambiguous,
+        )
+    return result
 
 
 def _record_library_crop_revision(

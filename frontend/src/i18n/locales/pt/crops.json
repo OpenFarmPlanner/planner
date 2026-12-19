@@ -2401,6 +2401,11 @@
         "alreadyLinked": "Já associado",
         "linkedUpdate": "Associado · Atualização disponível"
       },
+      "reviewReason": {
+        "synonym": "Encontrada apenas por um sinónimo. É a mesma cultura?",
+        "ambiguousName": "O nome não é único. É a mesma cultura?",
+        "multipleMatches": "Várias culturas correspondentes no projeto. Qual é a pretendida?"
+      },
       "review": "Rever",
       "reviewNamed": "Rever {{name}}",
       "update": "Atualizar",

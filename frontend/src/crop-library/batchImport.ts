@@ -1,10 +1,17 @@
 import { cropAPI, publicCropAPI } from '../api/api';
 import type { PublicCrop, PublicCropBatchImportRequest, PublicCropImportDecision, PublicCropSyncFieldChange } from '../api/types';
-import type { CropLinkCandidate } from '../crops/ExistingCropLinkDialog';
+import {
+  BATCH_IMPORT_REVIEW_REASON_KEYS,
+  isOfficialNameCanonicalization,
+  type BatchImportReviewReason,
+  type CropLinkCandidate,
+} from '../crops/importTargetPreselection';
 import { isCropSpeciesPending } from '../crops/cropSpeciesPending';
 import { buildSafeImportSyncChoices, splitSyncChoices } from '../crops/publicCropSync';
 import { isEmptyPublicValue } from './components/publicCropLibrary/formatters';
 import { loadImportEntryPreviews } from './importVarietyPreviews';
+
+export { BATCH_IMPORT_REVIEW_REASON_KEYS, isOfficialNameCanonicalization, type BatchImportReviewReason };
 
 export const MAX_GROUP_VARIETIES = 500;
 export const MAX_GROUP_ENTRIES = MAX_GROUP_VARIETIES + 1;
@@ -24,9 +31,12 @@ export interface BatchImportChangedField {
 }
 
 export function toBatchImportChangedFields(
-  changes: readonly Pick<PublicCropSyncFieldChange, 'field' | 'local_value'>[],
+  changes: readonly Pick<PublicCropSyncFieldChange, 'field' | 'local_value' | 'pinnable' | 'pin_blocked_reason'>[],
+  candidate?: CropLinkCandidate,
 ): BatchImportChangedField[] {
-  return changes.map(change => ({ field: change.field, localEmpty: isEmptyPublicValue(change.local_value) }));
+  return changes
+    .filter(change => !isOfficialNameCanonicalization(candidate, change))
+    .map(change => ({ field: change.field, localEmpty: isEmptyPublicValue(change.local_value) }));
 }
 
 export interface BatchImportEntry {
@@ -54,6 +64,17 @@ const oneTimeCopy = (decision: PublicCropImportDecision): PublicCropImportDecisi
   ...decision, link_to_library: false,
 });
 
+function isUnambiguousBatchCandidate(
+  candidate: CropLinkCandidate | undefined,
+): candidate is CropLinkCandidate & { id: number } {
+  return Boolean(
+    candidate
+    && candidate.id
+    && !candidate.source_public_crop
+    && (candidate.species_match || candidate.match_type === 'official_name'),
+  );
+}
+
 async function previewEntry(crop: PublicCrop, checkProject: () => void): Promise<BatchImportEntry> {
   const entry: BatchImportEntry = {
     crop, candidates: [], defaultDecision: null, copyDecision: null, differences: null, changedFields: [],
@@ -67,13 +88,19 @@ async function previewEntry(crop: PublicCrop, checkProject: () => void): Promise
   }
 
   const [candidate] = candidates;
-  if (candidates.length !== 1 || !candidate.species_match || !candidate.id || candidate.source_public_crop) return entry;
+  if (candidates.length !== 1 || !isUnambiguousBatchCandidate(candidate)) return entry;
 
   checkProject();
   const { data: preview } = await cropAPI.publicSyncPreview(candidate.id, crop.id);
   const choices = buildSafeImportSyncChoices(preview.changes, 'link');
-  entry.differences = preview.changes.length;
-  entry.changedFields = toBatchImportChangedFields(preview.changes);
+  for (const change of preview.changes) {
+    if (isOfficialNameCanonicalization(candidate, change)) {
+      choices[change.field] = 'library';
+    }
+  }
+  const changedFields = toBatchImportChangedFields(preview.changes, candidate);
+  entry.differences = changedFields.length;
+  entry.changedFields = changedFields;
   if (!preview.crop_updated_at || preview.public_crop_id !== crop.id || preview.public_version !== crop.version) return entry;
   entry.targetSnapshot = { id: candidate.id, updatedAt: preview.crop_updated_at };
   if (preview.changes.some(change => !choices[change.field])) return entry;
@@ -148,6 +175,7 @@ export interface BatchImportRow extends BatchImportEntry {
   action: BatchImportAction | null;
   decision: PublicCropImportDecision | null;
   reviewDecision: PublicCropImportDecision | null;
+  reviewReason: BatchImportReviewReason | null;
   valueResult: BatchImportValueResult | null;
   parentBlocked: boolean;
 }
@@ -189,6 +217,20 @@ function describeValueResult(
   return result;
 }
 
+function resolveReviewReason(
+  candidates: readonly CropLinkCandidate[],
+  status: RowStatus,
+): BatchImportReviewReason | null {
+  if (status !== 'needsReview') return null;
+  if (!candidates.some(candidate => !candidate.source_public_crop)) return null;
+  if (candidates.length > 1) return 'multipleMatches';
+  const [candidate] = candidates;
+  if (!candidate || candidate.species_match || candidate.match_type === 'official_name') return null;
+  if (candidate.match_type === 'ambiguous_name') return 'ambiguousName';
+  if (candidate.match_type === 'alias') return 'synonym';
+  return null;
+}
+
 function isCurrentReview(entry: BatchImportEntry, choice: NonNullable<BatchImportChoice>, previewId: symbol): boolean {
   const { decision } = choice;
   if (choice.reviewAgain) return false;
@@ -220,6 +262,7 @@ function planEntry(
     : [];
   return {
     ...entry, status, decision: ready, reviewDecision, parentBlocked: false,
+    reviewReason: resolveReviewReason(entry.candidates, status),
     action: ready ? (ready.link_to_library ? 'link' : 'copy') : status === 'skipped' ? 'skip' : null,
     valueResult: describeValueResult(changedFields, ready),
   };
@@ -240,7 +283,7 @@ export function buildBatchImportPlan(
         return row;
       }
       return {
-        ...row, decision: null, parentBlocked: true, action: null, valueResult: null,
+        ...row, decision: null, parentBlocked: true, action: null, valueResult: null, reviewReason: null,
         status: parent.status === 'needsReview' ? 'needsReview' as const : 'skipped' as const,
       };
     });

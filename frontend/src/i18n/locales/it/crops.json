@@ -2401,6 +2401,11 @@
         "alreadyLinked": "Già collegato",
         "linkedUpdate": "Collegato · Aggiornamento disponibile"
       },
+      "reviewReason": {
+        "synonym": "Trovata solo tramite un sinonimo. È la stessa coltura?",
+        "ambiguousName": "Il nome non è univoco. È la stessa coltura?",
+        "multipleMatches": "Più colture corrispondenti nel progetto. A quale ti riferisci?"
+      },
       "review": "Esamina",
       "reviewNamed": "Esamina {{name}}",
       "update": "Aggiorna",

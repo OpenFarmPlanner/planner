@@ -4443,6 +4443,8 @@ export interface CropTaskTemplate extends CropTaskTemplateWrite {
   project: number;
 }
 
+export type PublicCropImportCandidateMatchType = 'species' | 'official_name' | 'ambiguous_name' | 'alias';
+
 export interface PublicCropImportDecision {
   public_crop_id: number;
   base_version: number;

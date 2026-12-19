@@ -2339,6 +2339,11 @@
         "alreadyLinked": "Already linked",
         "linkedUpdate": "Linked · Update available"
       },
+      "reviewReason": {
+        "synonym": "Matched only by a synonym. Is this the same crop?",
+        "ambiguousName": "The name is not unique. Is this the same crop?",
+        "multipleMatches": "Multiple matching crops in the project. Which one do you mean?"
+      },
       "review": "Review",
       "reviewNamed": "Review {{name}}",
       "update": "Update",

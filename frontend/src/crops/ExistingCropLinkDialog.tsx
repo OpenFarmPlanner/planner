@@ -11,7 +11,13 @@ import { extractApiErrorCode } from '../api/errors';
 import { buildSafeImportSyncChoices, canKeepSyncFieldLocally, splitSyncChoices, type PublicCropSyncChoices } from './publicCropSync';
 import { PublicLibraryTermsConsent } from './PublicLibraryTermsConsent';
 import { DisabledActionTooltip } from '../components/DisabledActionTooltip';
-import { preselectedImportTarget, type CropLinkCandidate } from './importTargetPreselection';
+import {
+  BATCH_IMPORT_REVIEW_REASON_KEYS,
+  isOfficialNameCanonicalization,
+  preselectedImportTarget,
+  type BatchImportReviewReason,
+  type CropLinkCandidate,
+} from './importTargetPreselection';
 import { ContributorSourceSection } from './ContributorSourceSection';
 import {
   buildContributorProposedProvenance,
@@ -28,6 +34,7 @@ export function ExistingCropLinkDialog({ publicCrop, candidates, onClose, onLink
   decisionProgress?: string;
   batchReview?: {
     decision?: PublicCropImportDecision | null;
+    reviewReason?: BatchImportReviewReason | null;
     onSkip: () => void;
   };
   onDecision?: (decision: PublicCropImportDecision, acceptedTerms: boolean, changes?: PublicCropSyncFieldChange[]) => void;
@@ -77,7 +84,17 @@ export function ExistingCropLinkDialog({ publicCrop, candidates, onClose, onLink
     ...change, pushable: mode === 'copy' || (change.pushable && directSharingAllowed),
   })) ?? null;
   const reviewKey = `${snapshot}:${mode}`;
+  const selectedCandidate = targetId !== undefined
+    ? candidates.find(candidate => candidate.id === targetId)
+    : undefined;
   const choices = batchReview ? buildSafeImportSyncChoices(changes ?? [], mode) : { ...preview.choices };
+  if (batchReview && mode === 'link') {
+    for (const change of changes ?? []) {
+      if (isOfficialNameCanonicalization(selectedCandidate, change)) {
+        choices[change.field] = 'library';
+      }
+    }
+  }
   if (batchReview && savedDecision?.target_id === targetId && savedDecision?.expected_updated_at
     && savedDecision.expected_updated_at === preview.preview?.crop_updated_at
     && savedDecision.base_version === preview.preview?.public_version && savedDecision.link_to_library === (mode === 'link')) {
@@ -131,9 +148,11 @@ export function ExistingCropLinkDialog({ publicCrop, candidates, onClose, onLink
   const hasSelectable = candidates.some(candidate => !candidate.source_public_crop);
   const canSelectAnyTarget = hasSelectable || canCreate;
   // The intro names the open decision; it follows the opening state, so choosing a target does not reflow it.
-  const intro = !candidates.length ? 'library.importDecision.newCrop'
-    : typeof initialTarget === 'number' ? 'library.importDecision.existing'
-      : hasSelectable ? 'library.importDecision.chooseExisting' : null;
+  const reviewIntro = batchReview?.reviewReason ? BATCH_IMPORT_REVIEW_REASON_KEYS[batchReview.reviewReason] : null;
+  const intro = reviewIntro
+    ?? (!candidates.length ? 'library.importDecision.newCrop'
+      : typeof initialTarget === 'number' ? 'library.importDecision.existing'
+        : hasSelectable ? 'library.importDecision.chooseExisting' : null);
   const nonCorrectableDisabledReason = submitting
     ? t('common:disabledReasons.busy')
     : candidates.length > 0 && !canSelectAnyTarget

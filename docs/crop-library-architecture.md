@@ -132,8 +132,13 @@ The public Crop Library follows an open-data model:
   overwritten.
 - Initial imports first check project identities and unclassified name/alias
   suggestions. A name-only match is preselected only as the sole candidate
-  and still requires explicit confirmation; it never silently links or merges
-  rows. An explicit new-copy
+  and still requires explicit confirmation in single import, variety selection,
+  publish/link, API and MCP; it never silently links or merges rows. As a
+  deliberate exception in the bulk-import preview only (#2841), a single
+  unlinked unclassified candidate whose normalized name equals an unambiguous
+  official name of the entry's published species (and whose differing own values
+  can all be kept locally) is ready without an extra review step; the grower
+  still confirms the import with **Import**. An explicit new-copy
   choice can use a free name ("Paprika (2)"). Importing a variety leaves out
   its general crop when that name belongs to another general culture.
 - Library sync, initial link/copy and library updates use the same project
@@ -2907,7 +2912,9 @@ species match already linked elsewhere stay unselected; ties are never broken
 by order, ID or a linked row. A preselected target only fills the dropdown:
 the field comparison, the explicit confirmation and every server guard stay as
 before, and the user can still choose another culture or, where allowed, a new
-copy. Names never link automatically. Already-linked targets cannot
+copy. Names never link automatically in single import, variety selection,
+publish/link, API or MCP (for the bulk-import preview exception on unambiguous
+official names, see "Bulk import across cultures" below). Already-linked targets cannot
 be claimed by a different entry.
 
 Both entry points reuse `PublicCropSyncPanel` without publishing private fields
@@ -3063,12 +3070,25 @@ The library page, mobile selector and compact picker share selection scoped to
 the active project. The toolbar reports the number of eligible parents in the
 current search and filters. The preview expands selected parents to their
 published varieties when **Include varieties** is selected. **Import and link**
-is the default for new entries and unambiguous existing species matches. An
-existing match uses its field comparison and versioned target snapshot. Empty
-project fields can take library values, and differing project values are pinned
-where supported. A conflicting value that cannot be pinned, or an uncertain
-identity match, needs review before that entry can be imported. If its parent
-needs review, its varieties also wait. Ready entries can be imported immediately.
+is the default for new entries, unambiguous existing species matches
+(`match_type: "species"`), and — as a deliberate exception to the single-import
+rule (#2841) — a single unlinked unclassified candidate whose normalized name
+equals an official name of the entry's published species (canonical name or
+common name in any supported language) and does not also resolve to another
+published species as a name, synonym or regional name
+(`match_type: "official_name"`). An existing match uses its field comparison
+and versioned target snapshot. Empty project fields can take library values,
+and differing project values are pinned where supported; own values are never
+replaced without an explicit choice (for an `official_name` match whose stored
+name is the species' official name in another supported language, link mode
+aligns the canonical name without counting it as a replaced own value while
+one-time copy keeps the local name). A conflicting value that cannot be pinned,
+an already-linked candidate, an alias/regional-name match (`match_type: "alias"`),
+an ambiguous official or legacy name (`match_type: "ambiguous_name"`), or
+multiple candidates needs review before that entry can be imported. If its
+parent needs review, its varieties also wait; once a parent is ready (including
+via an unambiguous official-name match), its varieties are selectable. Ready
+entries can be imported immediately.
 
 Each row names its action in the same terms as **Batch default**: **Import and
 link**, **Import once** or **Skip**. An entry without a possible match in the
@@ -3083,12 +3103,17 @@ describes what happens to its values ("2 empty fields are filled, 3 own values
 stay", plus "1 own value is replaced" when the user chose library values for a
 filled field) and offers **Choose values**; entries that still need a target or
 conflict decision stay in **Needs review** with **Review**, even when a
-candidate has zero differing values. The comparison opens only on click, starts
-with the action that applies to the row (a batch default of one-time import
-preselects that mode, skip starts with linking), hides the value-choice hint
-(`library.batchImport.linkHelp`) when the chosen target has no differing values,
-and returns to the list with **Apply selection**; cancelling keeps the previous
-choice. The batch default applies to ready rows that have no individual
+candidate has zero differing values. When review is needed because of a
+synonym/regional-name match, an ambiguous name, or multiple selectable
+candidates, both the row and the opened comparison dialog show that specific
+question instead of the generic "Needs review" / "This crop already exists in
+the project" text; other review causes (such as a non-pinnable value conflict
+or an already-linked candidate) keep the generic label. The comparison opens
+only on click, starts with the action that applies to the row (a batch default
+of one-time import preselects that mode, skip starts with linking), hides the
+value-choice hint (`library.batchImport.linkHelp`) when the chosen target has
+no differing values, and returns to the list with **Apply selection**;
+cancelling keeps the previous choice. The batch default applies to ready rows that have no individual
 decision. One-time import through the batch default is the safe copy: differing
 project values are kept and only empty project fields are filled. Skipping a
 general crop blocks its varieties until an import action is selected again. A

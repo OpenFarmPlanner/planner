@@ -918,9 +918,17 @@ for (const width of [375, 1440]) {
   });
 }
 
-async function prepareSelectedVarietyParent(page: Page, scenario: string): Promise<CarrotEntry> {
+async function prepareSelectedVarietyParent(
+  page: Page,
+  scenario: string,
+  options: { synonyms?: string[] } = {},
+): Promise<CarrotEntry> {
   const name = `Synthetic Carrot ${scenario}`;
-  const translations = ['de', 'en', 'fr', 'es', 'it', 'pt', 'nl'].map(language_code => ({ language_code, common_name: name }));
+  const translations = ['de', 'en', 'fr', 'es', 'it', 'pt', 'nl'].map(language_code => ({
+    language_code,
+    common_name: name,
+    ...(language_code === 'de' && options.synonyms?.length ? { synonyms: options.synonyms } : {}),
+  }));
   const species = await apiRequest<CropSpecies>(page, 'POST', '/crop-species/', { name, translations });
   await apiRequest(page, 'POST', `/crop-species/${species.id}/approve/`, { translations });
   const crop = await apiRequest<CropRow>(page, 'POST', '/crops/', {
@@ -970,6 +978,19 @@ test.describe('bulk library import', () => {
       const linked = await prepareSelectedVarietyParent(source, `${scenario} Verknüpft`);
       const stale = await prepareSelectedVarietyParent(source, `${scenario} Geändert`);
       const ambiguous = await prepareSelectedVarietyParent(source, `${scenario} Unklar`);
+      // Another published species resolving to ambiguous.name makes the official name ambiguous (#2841).
+      const collisionName = `Synthetic Collision ${scenario}`;
+      const collisionTranslations = ['de', 'en', 'fr', 'es', 'it', 'pt', 'nl'].map(language_code => ({
+        language_code,
+        common_name: collisionName,
+        ...(language_code === 'de' ? { synonyms: [ambiguous.name] } : {}),
+      }));
+      const collisionSpecies = await apiRequest<CropSpecies>(source, 'POST', '/crop-species/', {
+        name: collisionName, translations: collisionTranslations,
+      });
+      await apiRequest(source, 'POST', `/crop-species/${collisionSpecies.id}/approve/`, {
+        translations: collisionTranslations,
+      });
       const variety = await publishVariety(source, { id: fresh.crop_species, name: fresh.name }, `Frühe Sorte ${scenario}`);
       await loginWithDeterministicProject(page, request, scenario, { loginAsAdmin: true });
       interface LocalCrop extends CropRow {
@@ -1070,7 +1091,7 @@ test.describe('bulk library import', () => {
       await expect(existingRow).toContainText(text.link);
       await expect(existingRow).toContainText(/eigene[r]? Wert(e)? (bleibt|bleiben)/);
       await expect(existingRow).not.toContainText(/Unterschiede/);
-      await expect(confirmation.getByRole('listitem').filter({ hasText: ambiguous.name })).toContainText(text.rowStatus.needsReview);
+      await expect(confirmation.getByRole('listitem').filter({ hasText: ambiguous.name })).toContainText(text.reviewReason.ambiguousName);
       await expect(confirmation.getByRole('button', { name: / prüfen$/ })).toHaveCount(1);
 
       // The comparison of a matched entry opens only on click, with the action that applies to the row.
@@ -1175,8 +1196,9 @@ test.describe('bulk library import', () => {
       await page.getByRole('button', { name: text.import, exact: true }).click();
       const reviewConfirm = page.getByRole('dialog', { name: text.confirmTitle_one.replace('{{count}}', '1'), exact: true });
       const ambiguousRow = reviewConfirm.getByRole('listitem').filter({ hasText: ambiguous.name });
-      await expect(ambiguousRow).toContainText(text.rowStatus.needsReview);
+      await expect(ambiguousRow).toContainText(text.reviewReason.ambiguousName);
       await ambiguousRow.getByRole('button', { name: text.reviewNamed.replace('{{name}}', ambiguous.name), exact: true }).click();
+      await expect(comparison).toContainText(text.reviewReason.ambiguousName);
       await comparison.getByRole('radio', { name: text.copy, exact: true }).check();
       await comparison.getByRole('button', { name: text.applySelection, exact: true }).click();
       await expect(ambiguousRow).toContainText(text.copy);
@@ -1290,6 +1312,111 @@ test.describe('bulk library import', () => {
       await expect(browserDialog).toBeVisible();
       await expect(dialogSearch).toHaveValue(fresh.name);
       expect(await localRows()).toHaveLength(6);
+    } finally {
+      await source.close();
+      await resetE2EScenario(request, scenario);
+      await resetE2EScenario(request, `${scenario}-source`);
+    }
+  });
+
+  test('imports exact official-name matches without review and explains synonym and multiple matches (#2841)', async ({ page, request, browser, baseURL }, testInfo) => {
+    test.setTimeout(120_000);
+    const scenario = `batch-exact-name-${Date.now()}`;
+    const source = await browser.newPage({ baseURL, locale: 'de-DE', serviceWorkers: 'block' });
+    const text = germanCrops.library.batchImport;
+    try {
+      await loginWithDeterministicProject(source, request, `${scenario}-source`, { loginAsAdmin: true, libraryModerator: true });
+      const exactParent = await prepareSelectedVarietyParent(source, `${scenario} Exakt`);
+      const calabrese = await publishVariety(source, { id: exactParent.crop_species, name: exactParent.name }, `Calabrese ${scenario}`);
+      const marathon = await publishVariety(source, { id: exactParent.crop_species, name: exactParent.name }, `Marathon ${scenario}`);
+      const synonymAlias = `Alias ${scenario}`;
+      const synonymParent = await prepareSelectedVarietyParent(source, `${scenario} Synonym`, { synonyms: [synonymAlias] });
+      const multiAlias = `MultiAlias ${scenario}`;
+      const multiParent = await prepareSelectedVarietyParent(source, `${scenario} Mehrfach`, { synonyms: [multiAlias] });
+
+      await loginWithDeterministicProject(page, request, scenario, { loginAsAdmin: true });
+      interface LocalCrop extends CropRow {
+        source_public_crop: number | null;
+        crop_species: number | null;
+        notes: string;
+        growth_duration_days: number | null;
+        harvest_duration_days: number | null;
+        library_pinned_fields: string[];
+      }
+      // Unlinked own culture without crop_species matching exact official name, with 65/21 days and empty notes.
+      const localExact = await apiRequest<LocalCrop>(page, 'POST', '/crops/', {
+        name: exactParent.name, variety: '', growth_duration_days: 65, harvest_duration_days: 21,
+      });
+      // Unlinked own culture matching only through a synonym.
+      const localSynonym = await apiRequest<LocalCrop>(page, 'POST', '/crops/', {
+        name: synonymAlias, variety: '', growth_duration_days: 50,
+      });
+      // Two matching own cultures for multiParent.
+      await apiRequest<LocalCrop>(page, 'POST', '/crops/', { name: multiParent.name, variety: '' });
+      await apiRequest<LocalCrop>(page, 'POST', '/crops/', { name: multiAlias, variety: '' });
+
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.goto('/app/crop-library');
+      const search = page.getByLabel(germanCrops.library.searchLabel, { exact: true });
+      await search.fill(scenario);
+      await page.getByRole('button', { name: text.selectCultures, exact: true }).click();
+      await page.getByRole('checkbox', { name: text.selectVisible.replace('{{count}}', '3'), exact: true }).click();
+      await page.getByRole('button', { name: text.import, exact: true }).click();
+
+      const confirmation = page.getByRole('dialog', { name: text.confirmTitle_other.replace('{{count}}', '3') });
+      await expect(confirmation.getByRole('status')).toContainText(text.readyCount.replace('{{count}}', '3'));
+      await expect(confirmation.getByRole('status')).toContainText(text.needsReviewCount.replace('{{count}}', '2'));
+
+      // Exact official-name match is ready without review and unblocks both varieties.
+      const exactRow = confirmation.getByRole('listitem').filter({ hasText: exactParent.name }).first();
+      await expect(exactRow).toContainText(text.link);
+      await expect(exactRow).toContainText(/leere[s]? Feld(er)? (wird|werden) ergänzt/);
+      await expect(exactRow).toContainText(/eigene[r]? Wert(e)? (bleibt|bleiben)/);
+      await expect(exactRow.getByRole('button', { name: text.selectValuesNamed.replace('{{name}}', exactParent.name), exact: true })).toBeVisible();
+      await expect(confirmation.getByRole('combobox', { name: new RegExp(calabrese.crop.variety) })).toHaveText(text.link);
+      await expect(confirmation.getByRole('combobox', { name: new RegExp(marathon.crop.variety) })).toHaveText(text.link);
+
+      // Synonym and multiple-match rows stay in review with specific reasons in row and comparison.
+      const synonymRow = confirmation.getByRole('listitem').filter({ hasText: synonymParent.name });
+      await expect(synonymRow).toContainText(text.reviewReason.synonym);
+      const multiRow = confirmation.getByRole('listitem').filter({ hasText: multiParent.name });
+      await expect(multiRow).toContainText(text.reviewReason.multipleMatches);
+
+      // Verify reason texts fit cleanly at 375px with long synthetic names.
+      await page.setViewportSize({ width: 375, height: 800 });
+      await expectNoHorizontalPageOverflow(page);
+      await page.screenshot({ path: testInfo.outputPath('batch-exact-name-375.png'), animations: 'disabled' });
+      await page.setViewportSize({ width: 1024, height: 900 });
+
+      const comparison = page.getByRole('dialog', { name: germanCrops.library.importDecision.title });
+      await synonymRow.getByRole('button', { name: text.reviewNamed.replace('{{name}}', synonymParent.name), exact: true }).click();
+      await expect(comparison).toContainText(text.reviewReason.synonym);
+      await comparison.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+
+      await multiRow.getByRole('button', { name: text.reviewNamed.replace('{{name}}', multiParent.name), exact: true }).click();
+      await expect(comparison).toContainText(text.reviewReason.multipleMatches);
+      await comparison.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+
+      // Importing directly links localExact, keeps 65 & 21, fills empty notes, creates both varieties, and excludes unresolved rows.
+      await confirmation.getByRole('button', { name: text.import, exact: true }).click();
+      const result = page.getByRole('dialog', { name: text.results, exact: true });
+      await expect(result.getByText(text.linkedCount.replace('{{count}}', '1'), { exact: true })).toBeVisible();
+      await expect(result.getByText(text.importedCount.replace('{{count}}', '2'), { exact: true })).toBeVisible();
+      await expect(result.getByText(text.excludedCount.replace('{{count}}', '2'), { exact: true })).toBeVisible();
+
+      const rows = (await apiRequest<{ results: LocalCrop[] }>(page, 'GET', '/crops/?page_size=50')).results;
+      const generalMatches = rows.filter(row => row.name === exactParent.name && !row.variety);
+      expect(generalMatches).toHaveLength(1);
+      expect(generalMatches[0]).toMatchObject({
+        id: localExact.id,
+        source_public_crop: exactParent.id,
+        crop_species: exactParent.crop_species,
+        growth_duration_days: 65,
+        harvest_duration_days: 21,
+        notes: 'Isolated synthetic selection fixture',
+        library_pinned_fields: expect.arrayContaining(['growth_duration_days']),
+      });
+      expect(rows.find(row => row.id === localSynonym.id)?.source_public_crop).toBeNull();
     } finally {
       await source.close();
       await resetE2EScenario(request, scenario);

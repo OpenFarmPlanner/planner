@@ -95,6 +95,7 @@ from farm.services.public_crops import (
     PublicCropStatusTransitionError,
     PublicCropSyncFieldsError,
     UnsupportedPublicCropFieldsError,
+    classify_public_crop_import_candidates,
     hard_delete_public_crop,
     import_public_crop_into_project,
     is_public_crop_contributor,
@@ -1002,6 +1003,9 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
         project = get_active_project_or_400(request)
         language = resolve_request_language(request)
         candidates = public_crop_import_candidates(public_crop=public_crop, project=project)
+        match_types = classify_public_crop_import_candidates(
+            public_crop=public_crop, candidates=candidates,
+        )
         return Response({'candidates': [
             {
                 'id': crop.pk,
@@ -1015,6 +1019,7 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
                     public_crop.crop_species_id
                     and crop.crop_species_id == public_crop.crop_species_id,
                 ),
+                'match_type': match_types[crop.pk],
             }
             for crop in candidates
         ]})

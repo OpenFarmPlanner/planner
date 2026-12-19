@@ -475,7 +475,12 @@ export const publicCropAPI = {
   }) => http.post<import('./types').PublicCropSelectionImportResult>(`/public-crops/${id}/import-selection/`, data),
   importBatch: (data: import('./types').PublicCropBatchImportRequest) =>
     http.post<import('./types').PublicCropBatchImportResult>('/public-crops/import-batch/', data),
-  importPreview: (id: number) => http.get<{ candidates: (Pick<Crop, 'id' | 'name' | 'variety' | 'source_public_crop'> & { species_match: boolean })[] }>(`/public-crops/${id}/import-preview/`),
+  importPreview: (id: number) => http.get<{
+    candidates: (Pick<Crop, 'id' | 'name' | 'crop_display_name' | 'variety' | 'source_public_crop'> & {
+      species_match: boolean;
+      match_type?: import('./types').PublicCropImportCandidateMatchType;
+    })[];
+  }>(`/public-crops/${id}/import-preview/`),
   importToProject: (
     id: number,
     mode?: 'update' | 'new',
