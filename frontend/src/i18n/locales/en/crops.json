@@ -3065,9 +3065,23 @@
     "invalidDelay": "Enter a whole number of 0 or more.",
     "importFormat": "Enter the annual harvest window in “{{window}}” as month-day/month-day, for example 09-01/10-15. In “{{delay}}”, enter the number of whole years after planting, for example 2."
   },
+  "timingTabs": {
+    "singleCycleHint": "One growing cycle, then the bed is free again.",
+    "perennialHint": "Stays on the bed for several years.",
+    "defaultBadge": "Default",
+    "recommendedBadge": "Recommended",
+    "defaultForNewPlans": "Default for new planting plans",
+    "defaultInherited": "Default (from the crop)",
+    "useAsDefault": "Use as default",
+    "useInheritedDefault": "Use crop default",
+    "recommendedForNewPlans": "Recommended for new planting plans",
+    "recommendedInherited": "Recommended (from the crop)",
+    "useAsRecommendation": "Use as recommendation",
+    "useInheritedRecommendation": "Use crop recommendation",
+    "removeRecommendation": "Remove recommendation"
+  },
   "siteHealth": {
     "inheritedLight": "Inherited from the crop ({{value}})",
-    "inheritedPlanningType": "Inherited from the crop ({{value}})",
     "title": "Site and plant health",
     "pestsPlaceholder": "e.g. carrot fly: cover with insect netting",
     "fields": {

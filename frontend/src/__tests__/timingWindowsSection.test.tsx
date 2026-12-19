@@ -9,7 +9,12 @@ import { SUPPORTED_LANGUAGES } from '../i18n/languages';
 import type { CropTimingWindow } from '../api/types';
 import { TimingWindowsSection } from '../crops/sections/TimingWindowsSection';
 import { validateCrop } from '../crops/validation';
-import { emptyTimingWindow, TIMING_WINDOW_KINDS } from '../crops/timingWindows';
+import {
+  emptyTimingWindow,
+  HARVEST_TIMING_WINDOW_KINDS,
+  SEASONAL_TIMING_WINDOW_KINDS,
+  TIMING_WINDOW_KINDS,
+} from '../crops/timingWindows';
 
 const t = i18n.getFixedT('de', 'crops') as unknown as TFunction;
 
@@ -18,13 +23,16 @@ const decade = (kind: CropTimingWindow['kind'], fields: Partial<CropTimingWindow
   ...fields,
 });
 
-function Harness({ initial, errors = {}, isPerennial }: {
-  initial: CropTimingWindow[]; errors?: Record<string, string>; isPerennial?: boolean;
+function Harness({ initial, errors = {}, kinds, showTitle }: {
+  initial: CropTimingWindow[];
+  errors?: Record<string, string>;
+  kinds?: readonly CropTimingWindow['kind'][];
+  showTitle?: boolean;
 }) {
   const [windows, setWindows] = useState(initial);
   return (
     <>
-      <TimingWindowsSection windows={windows} errors={errors} onChange={setWindows} t={t} isPerennial={isPerennial} />
+      <TimingWindowsSection windows={windows} errors={errors} onChange={setWindows} t={t} kinds={kinds} showTitle={showTitle} />
       <output data-testid="windows">{JSON.stringify(windows)}</output>
     </>
   );
@@ -34,20 +42,35 @@ const currentWindows = (): CropTimingWindow[] => JSON.parse(screen.getByTestId('
 const group = (name: string): HTMLElement => screen.getByRole('group', { name });
 
 describe('TimingWindowsSection', () => {
-  it('shows four kinds in order, each with an add button for a non-perennial crop', () => {
+  it('shows the three non-harvest seasonal kinds by default, each with an add button', () => {
     render(<Harness initial={[]} />);
     const groups = screen.getAllByRole('group');
     expect(groups.map((element) => element.getAttribute('aria-label')))
-      .toEqual(['Anzuchtfenster', 'Direktsaatfenster', 'Pflanzfenster', 'Erntefenster']);
+      .toEqual(['Anzuchtfenster', 'Direktsaatfenster', 'Pflanzfenster']);
     expect(groups.map((element) => element.textContent?.split('Hinzufügen')[0]))
-      .toEqual(['Anzucht', 'Direktsaat', 'Pflanzung', 'Ernte']);
-    expect(screen.getAllByRole('button', { name: /^Hinzufügen ·/ })).toHaveLength(4);
-  });
-
-  it('hides the harvest reference editor for perennial crops', () => {
-    render(<Harness initial={[]} isPerennial />);
+      .toEqual(['Anzucht', 'Direktsaat', 'Pflanzung']);
     expect(screen.queryByRole('group', { name: 'Erntefenster' })).toBeNull();
     expect(screen.getAllByRole('button', { name: /^Hinzufügen ·/ })).toHaveLength(3);
+  });
+
+  it('renders only harvest windows without section heading when embedded in the single-cycle tab and keeps other kinds intact', async () => {
+    const user = userEvent.setup();
+    const sowing = decade('direct_sowing', { start_month: 4, start_decade: 'early', end_month: 5, end_decade: 'late' });
+    render(<Harness initial={[sowing]} kinds={HARVEST_TIMING_WINDOW_KINDS} showTitle={false} />);
+    expect(screen.queryByRole('heading', { name: 'Saisonale Zeiträume' })).toBeNull();
+    expect(screen.getAllByRole('group').map((element) => element.getAttribute('aria-label'))).toEqual(['Erntefenster']);
+
+    await user.click(within(group('Erntefenster')).getByRole('button', { name: /^Hinzufügen ·/ }));
+    const harvestGroup = within(group('Erntefenster'));
+    await user.selectOptions(harvestGroup.getByLabelText('Von: Monatsdrittel'), 'Anfang');
+    await user.selectOptions(harvestGroup.getByLabelText('Von: Monat'), 'Juli');
+    await user.selectOptions(harvestGroup.getByLabelText('Bis: Monatsdrittel'), 'Ende');
+    await user.selectOptions(harvestGroup.getByLabelText('Bis: Monat'), 'August');
+
+    expect(currentWindows()).toEqual([
+      sowing,
+      decade('harvest', { start_month: 7, start_decade: 'early', end_month: 8, end_decade: 'late' }),
+    ]);
   });
 
   it('shows only its heading and add actions when empty', () => {
@@ -55,7 +78,7 @@ describe('TimingWindowsSection', () => {
     expect(screen.getByRole('heading', { name: 'Saisonale Zeiträume' })).toBeVisible();
     expect(screen.queryByRole('img')).toBeNull();
     expect(screen.queryByRole('combobox')).toBeNull();
-    expect(screen.getAllByRole('button')).toHaveLength(4);
+    expect(screen.getAllByRole('button')).toHaveLength(SEASONAL_TIMING_WINDOW_KINDS.length);
   });
 
   it('puts the third of the month before the month', () => {
@@ -180,7 +203,7 @@ describe('TimingWindowsSection', () => {
     const user = userEvent.setup();
     const first = decade('pre_cultivation', { start_month: 11, start_decade: 'mid', end_month: 2, end_decade: 'early' });
     const weeks = { ...emptyTimingWindow('harvest', 'iso_week'), start_week: 50, end_week: 3 };
-    render(<Harness initial={[first, weeks]} />);
+    render(<Harness initial={[first, weeks]} kinds={TIMING_WINDOW_KINDS} />);
     const harvest = within(group('Erntefenster'));
     const propagation = within(group('Anzuchtfenster'));
     await user.click(propagation.getByRole('button', { name: /^Hinzufügen/ }));
@@ -203,7 +226,7 @@ describe('TimingWindowsSection', () => {
   it('deletes the middle, last and first of three summaries by identity', async () => {
     const user = userEvent.setup();
     const initial = [8, 10, 12].map(start_week => ({ ...emptyTimingWindow('harvest', 'iso_week'), start_week, end_week: 16 }));
-    render(<Harness initial={initial} />);
+    render(<Harness initial={initial} kinds={HARVEST_TIMING_WINDOW_KINDS} showTitle={false} />);
     for (const [index, remaining] of [[2, [8, 12]], [2, [8]], [1, []]] as const) {
       await user.click(screen.getByRole('button', { name: new RegExp(`^Zeitraum entfernen · Erntefenster ${index} ·`) }));
       expect(currentWindows().map(window => window.start_week)).toEqual(remaining);
@@ -224,12 +247,13 @@ describe('TimingWindowsSection', () => {
 describe('validateCrop with timing windows', () => {
   const tValidation = i18n.getFixedT('de', 'crops') as unknown as TFunction;
 
-  it('refuses to save an incomplete row and names it', () => {
+  it('refuses to save an incomplete row and names it, including harvest windows on perennial crops', () => {
     const result = validateCrop({
       name: 'Möhre',
+      planning_type: 'perennial',
       timing_windows: [
         decade('direct_sowing', { start_month: 3, start_decade: 'early', end_month: 5, end_decade: 'late' }),
-        { ...emptyTimingWindow('planting', 'iso_week'), start_week: 30 },
+        { ...emptyTimingWindow('harvest', 'iso_week'), start_week: 30 },
       ],
     }, tValidation, 'submit', false);
     expect(result.isValid).toBe(false);
@@ -252,7 +276,7 @@ describe('TimingWindowsSection terminology (#2133)', () => {
   it.each(SUPPORTED_LANGUAGES.map(({ code }) => code))('shares the detail title and short headings, keeping standalone names for accessible labels (%s)', async (language) => {
     await i18n.changeLanguage(language);
     const localized = i18n.getFixedT(language, 'crops') as unknown as TFunction;
-    render(<TimingWindowsSection windows={[]} errors={{}} onChange={() => undefined} t={localized} />);
+    render(<TimingWindowsSection windows={[]} errors={{}} onChange={() => undefined} t={localized} kinds={TIMING_WINDOW_KINDS} />);
 
     expect(screen.getAllByRole('heading')[0]).toHaveTextContent(localized('timingWindows.sectionTitle'));
     const groups = screen.getAllByRole('group');

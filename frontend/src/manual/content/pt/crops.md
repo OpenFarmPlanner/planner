@@ -23,7 +23,7 @@ O planeamento usa os bons e maus vizinhos de uma cultura para verificar a consoc
 
 ## Culturas perenes
 
-- O **Tipo de planeamento** define como são planeadas as novas séries de uma cultura: como **Cultura de ciclo único** ou como **Cultura permanente**, que fica vários anos no canteiro. O **Ciclo de vida** (anual, bienal, vivaz) é apenas uma informação botânica. Ao alterar o tipo de planeamento, as séries existentes mantêm o seu. A biblioteca de culturas pode indicar um **Tipo de planeamento recomendado**, usado como valor inicial na importação.
+- Em **Planeamento temporal**, os valores de **Cultura de ciclo único** (incluindo os períodos sazonais de colheita) e de **Cultura permanente** aparecem em separadores próprios; em culturas anuais e bienais sem valores permanentes nem predefinido permanente, os separadores ficam ocultos. Mudar de separador não altera o valor predefinido: apenas **Usar como predefinido** define como são planeadas as novas séries, enquanto as séries existentes mantêm o seu tipo e ao guardar preservam-se os valores de ambos os separadores. As variedades herdam o predefinido da sua cultura e podem voltar a ele após uma escolha própria. Na biblioteca de culturas, **Usar como recomendação** define ou remove o **Tipo de planeamento recomendado**, usado como valor inicial na importação. O **Ciclo de vida** (anual, bienal, vivaz) é apenas uma informação botânica.
 - Se um período de colheita terminar antes de começar, continua no ano seguinte.
 - Os **anos até à primeira colheita** contam a partir da transplantação. Zero ou um campo vazio permite colher a partir da data de transplantação.
 - Planeie árvores e arbustos como plantas individuais na [vista gráfica](manual:graphic).

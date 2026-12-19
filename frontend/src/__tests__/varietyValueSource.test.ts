@@ -149,6 +149,22 @@ describe('stripValuesMatchingBaseline', () => {
     expect(getVarietyOwnValueSource({ ...variety, plant_health: null }, parent, 'plant_health')).toBeNull();
   });
 
+  it('keeps planning_type raw for inheritance rendering and preserves explicit overrides', () => {
+    const parent: Crop = { name: 'Schnittlauch', variety: '', planning_type: 'perennial' };
+    const variety: Crop = { name: 'Schnittlauch', variety: 'Staro', planning_type: 'perennial' };
+    expect(buildVarietyInheritanceBaseline(parent).planning_type).toBeUndefined();
+    expect(buildInheritedValueBaseline({
+      ...variety,
+      general_crop: 1,
+      planning_type: '',
+      inherited_fields: ['planning_type'],
+      effective_values: { planning_type: 'perennial' },
+    }).planning_type).toBeUndefined();
+    expect(stripValuesMatchingBaseline(variety, { planning_type: 'perennial' }, emptyValueFor).planning_type).toBe('perennial');
+    expect(getVarietyOwnValueSource(variety, parent, 'planning_type')).toBe('ownValue');
+    expect(getVarietyOwnValueSource({ ...variety, planning_type: '' }, parent, 'planning_type')).toBeNull();
+  });
+
   it('clears a field that still matches the baseline', () => {
     const draft = { name: 'Karotte', variety: 'Nantaise', row_spacing_cm: 30 };
     const baseline = { row_spacing_cm: 30 };

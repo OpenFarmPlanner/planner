@@ -348,7 +348,6 @@ export function validateCrop(
   // A started window needs both ends; it never saves half-filled.
   if (mode === 'submit') {
     (draft.timing_windows ?? []).forEach((window, index) => {
-      if (window.kind === 'harvest' && draft.planning_type === 'perennial') return;
       if (!isTimingWindowComplete(window)) {
         errors[`timing_windows.${index}`] = t('timingWindows.incomplete');
       }
