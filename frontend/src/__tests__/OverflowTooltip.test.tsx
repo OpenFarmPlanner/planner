@@ -145,6 +145,44 @@ describe('OverflowTooltip', () => {
     await user.click(screen.getByRole('button', { name: 'Outside' }));
     await waitFor(() => expect(screen.queryByRole('tooltip')).not.toBeInTheDocument());
   });
+
+  it('keeps keyboard focus silent on coarse pointers unless openOnTap is enabled', async () => {
+    mockFinePointer(false);
+    const user = userEvent.setup();
+
+    render(
+      <div>
+        <OverflowTooltip title="Standard gekürzt">
+          <span tabIndex={0}>Standard gekürzt</span>
+        </OverflowTooltip>
+        <OverflowTooltip title="Tippen erlaubt.xlsx" openOnTap>
+          <span tabIndex={0}>Tippen erlaubt.xlsx</span>
+        </OverflowTooltip>
+      </div>,
+    );
+
+    const defaultTrigger = screen.getByText('Standard gekürzt');
+    const tapTrigger = screen.getByText('Tippen erlaubt.xlsx');
+    mockElementOverflow(defaultTrigger, { clientWidth: 40, scrollWidth: 200 });
+    mockElementOverflow(tapTrigger, { clientWidth: 40, scrollWidth: 200 });
+
+    // Focusing default (non-openOnTap) OverflowTooltip on a coarse pointer opens nothing.
+    await user.tab();
+    expect(defaultTrigger).toHaveFocus();
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+
+    // Focusing an openOnTap OverflowTooltip on a coarse pointer reveals the full text.
+    await user.tab();
+    expect(tapTrigger).toHaveFocus();
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Tippen erlaubt.xlsx');
+
+    // Escape dismisses focus tooltip, and tapping still opens it on a coarse pointer.
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('tooltip')).not.toBeInTheDocument());
+
+    await user.click(tapTrigger);
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Tippen erlaubt.xlsx');
+  });
 });
 
 describe('isTextClipped (#2373)', () => {
