@@ -11,7 +11,7 @@ import { PlantingPlanImportDialog } from '../planting-plans/PlantingPlanImportDi
  */
 
 import { GerminationInfo } from "../components/planting-plans/GerminationInfo";
-import { useCallback, useState, useEffect, useId, useMemo, useRef, type Dispatch, type MouseEvent as ReactMouseEvent, type ReactNode, type SetStateAction } from "react";
+import { useCallback, useState, useEffect, useId, useMemo, useRef, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import { isTypingInEditableElement } from "../hooks/useKeyboardShortcuts";
 import { useLocation, useNavigate, useOutletContext, useSearchParams } from "react-router";
 import type {
@@ -2765,30 +2765,29 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     );
   };
 
-  const handleMobileFormChange: Dispatch<SetStateAction<MobileCreateFormState>> = (updater) => {
-    const next = typeof updater === "function" ? updater(mobileCreateForm) : updater;
-    setMobileCreateForm(next);
-    if (Object.keys(mobileFieldErrors).length > 0) {
-      const latest = validateMobileFormState(next);
-      const remaining: PlanFormFieldErrors = {};
-      let changed = false;
-      for (const field of Object.keys(mobileFieldErrors) as PlanFormField[]) {
-        if (latest.fieldErrors[field]) {
-          remaining[field] = latest.fieldErrors[field];
-          if (remaining[field] !== mobileFieldErrors[field]) changed = true;
-        } else {
-          changed = true;
-        }
-      }
-      if (changed) {
-        setMobileFieldErrors(remaining);
-      }
-      if (!latest.recordableStartMessage && mobileCreateErrorAction?.isRecordableStart) {
-        setMobileCreateError("");
-        setMobileCreateErrorAction(null);
+  // Re-validates the already flagged fields after every form change; the
+  // form itself is updated through the plain state setter so that several
+  // functional updates in one event never act on a stale snapshot.
+  useEffect(() => {
+    if (Object.keys(mobileFieldErrors).length === 0) return;
+    const latest = validateMobileFormState(mobileCreateForm);
+    const remaining: PlanFormFieldErrors = {};
+    let changed = false;
+    for (const field of Object.keys(mobileFieldErrors) as PlanFormField[]) {
+      if (latest.fieldErrors[field]) {
+        remaining[field] = latest.fieldErrors[field];
+        if (remaining[field] !== mobileFieldErrors[field]) changed = true;
+      } else {
+        changed = true;
       }
     }
-  };
+    if (changed) setMobileFieldErrors(remaining);
+    if (!latest.recordableStartMessage && mobileCreateErrorAction?.isRecordableStart) {
+      setMobileCreateError("");
+      setMobileCreateErrorAction(null);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mobileCreateForm]);
 
   const validateMobileForm = (): boolean => {
     const { fieldErrors, recordableStartMessage } = validateMobileFormState(mobileCreateForm);
@@ -3888,7 +3887,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
         isEdit={mobileEditId !== null}
         focusField={mobileEditId !== null ? demandFocusField : undefined}
         form={mobileCreateForm}
-        setForm={handleMobileFormChange}
+        setForm={setMobileCreateForm}
         error={mobileCreateError}
         errorAction={
           mobileCreateErrorAction?.message === mobileCreateError ? mobileCreateErrorAction.action : undefined
