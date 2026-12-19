@@ -63,6 +63,7 @@
     "projects": "Proyectos",
     "createDialogTitle": "Crear proyecto",
     "createNameLabel": "Nombre del proyecto",
+    "createNameRequired": "Introduce un nombre de proyecto.",
     "createCancel": "Cancelar",
     "createSubmit": "Crear proyecto",
     "createError": "No se ha podido crear el proyecto.",
@@ -96,6 +97,8 @@
       "endLabel": "Fecha de fin",
       "currentPeriod": "Periodo actual: {{period}}",
       "endBeforeStart": "La fecha de fin debe ser posterior a la fecha de inicio.",
+      "startRequired": "Introduce una fecha de inicio.",
+      "endRequired": "Introduce una fecha de fin.",
       "save": "Guardar",
       "error": "No se ha podido cambiar el periodo.",
       "unknownCrop": "Cultivo desconocido",
@@ -127,6 +130,7 @@
           "overlap": "La nueva temporada se solapa con la última temporada «{{label}}» ({{period}}). Elige cómo continuar:"
         },
         "chooseLabel": "¿Cómo debe empezar la nueva temporada?",
+        "choiceRequired": "Elige cómo debe empezar la nueva temporada.",
         "adopt": {
           "gap": "Mantener el hueco (temporada exactamente como la calcula el patrón)",
           "overlap": "Mantener el solapamiento (temporada exactamente como la calcula el patrón)"
@@ -136,6 +140,7 @@
         "manual": "Elegir el inicio manualmente",
         "manualCaption": "La temporada cierra el hueco a partir de la fecha elegida y dura hasta el final del siguiente periodo regular del patrón.",
         "manualStartLabel": "Fecha de inicio",
+        "manualStartRequired": "Introduce una fecha de inicio.",
         "manualMonthLabel": "Mes de inicio",
         "manualExact": "Fecha de inicio exacta (no el día 1)",
         "manualSeamlessExact": "La última temporada termina el {{date}}. Con la fecha exacta, la nueva temporada continúa sin interrupción.",
@@ -157,8 +162,7 @@
         "copyPreviewFollowup_one": "A la temporada siguiente «{{label}}» se copiará {{copied}} de {{count}} serie.",
         "copyPreviewFollowup_other": "Temporada siguiente {{label}}: se copiarán {{copied}} de {{count}} series.",
         "copyPreviewFollowup_many": "Temporada siguiente {{label}}: se copiarán {{copied}} de {{count}} series."
-      },
-      "createDisabledTooltip": "Selecciona primero una opción para la transición entre temporadas."
+      }
     },
     "renameDialog": {
       "title": "Cambiar el nombre de la temporada",

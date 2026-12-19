@@ -63,6 +63,7 @@
     "projects": "Projects",
     "createDialogTitle": "Create project",
     "createNameLabel": "Project name",
+    "createNameRequired": "Enter a project name.",
     "createCancel": "Cancel",
     "createSubmit": "Create project",
     "createError": "Project could not be created.",
@@ -95,6 +96,8 @@
       "endLabel": "End date",
       "currentPeriod": "Current period: {{period}}",
       "endBeforeStart": "The end date must be after the start date.",
+      "startRequired": "Enter a start date.",
+      "endRequired": "Enter an end date.",
       "save": "Save",
       "error": "The period could not be changed.",
       "unknownCrop": "Unknown crop",
@@ -125,6 +128,7 @@
           "overlap": "The new season overlaps the last season \"{{label}}\" ({{period}}). Choose how to proceed:"
         },
         "chooseLabel": "How should the new season start?",
+        "choiceRequired": "Choose how the new season should start.",
         "adopt": {
           "gap": "Keep the gap (season exactly as computed by the pattern)",
           "overlap": "Keep the overlap (season exactly as computed by the pattern)"
@@ -134,6 +138,7 @@
         "manual": "Choose the start manually",
         "manualCaption": "The season closes the gap from the chosen date and runs through the end of the following regular pattern period.",
         "manualStartLabel": "Start date",
+        "manualStartRequired": "Enter a start date.",
         "manualMonthLabel": "Start month",
         "manualExact": "Exact start date (not on the 1st)",
         "manualSeamlessExact": "The last season ends on {{date}}. With the exact date the new season follows it seamlessly.",
@@ -152,8 +157,7 @@
         "copyPreviewPartial_other": "{{copied}} of {{count}} planting plans from {{label}} will be copied – {{skipped}} lie outside the period and will not be copied.",
         "copyPreviewFollowup_one": "The follow-up season “{{label}}” receives {{copied}} of {{count}} planting plan.",
         "copyPreviewFollowup_other": "Follow-up season {{label}}: {{copied}} of {{count}} planting plans will be copied."
-      },
-      "createDisabledTooltip": "Select an option for the season transition first."
+      }
     },
     "renameDialog": {
       "title": "Rename season",

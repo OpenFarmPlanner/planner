@@ -282,7 +282,6 @@
   "disabledReasons": {
     "busy": "A ação está a ser processada.",
     "noChanges": "Não existem alterações não guardadas.",
-    "invalidDateRange": "Introduza primeiro um intervalo de datas válido.",
     "requiredFields": "Preencha todos os campos obrigatórios.",
     "selectFile": "Selecione primeiro um ficheiro.",
     "cameraNotReady": "A câmara ainda não está pronta.",
