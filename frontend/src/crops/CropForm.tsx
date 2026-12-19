@@ -645,6 +645,11 @@ export function CropForm({
   const resetSupplierEntries = supplierEntries.reset;
   const isSavingRef = useRef(false);
   const [userInteracted, setUserInteracted] = useState(false);
+  // Read inside the reset effect without re-running it (and wiping edits) when the crop list refetches.
+  const cropsRef = useRef(crops);
+  useEffect(() => {
+    cropsRef.current = crops;
+  }, [crops]);
   const initialPlanningTab: PlanningType = (
     (isPlanningType(formData.planning_type) ? formData.planning_type : inheritedPlanningType) === 'perennial'
   ) ? 'perennial' : 'single_cycle';
@@ -738,7 +743,7 @@ export function CropForm({
     const nextInitial = buildInitialFormData(crop, initialDraft);
     setFormData(nextInitial);
     const nextParent = !isProjectForm || (isProjectForm && formKind === 'variety' && Boolean(nextInitial.crop_species))
-      ? (crops ? findSpeciesCrop(nextInitial as Crop, crops as Crop[]) : null)
+      ? (cropsRef.current ? findSpeciesCrop(nextInitial as Crop, cropsRef.current as Crop[]) : null)
       : null;
     const nextInheritedPlanningType = resolveInheritedPlanningType(
       isProjectForm,
@@ -769,7 +774,7 @@ export function CropForm({
     resetSupplierEntries(nextInitial.supplier_data?.length ?? 0);
     isSavingRef.current = false;
     setUserInteracted(false);
-  }, [crop, crops, formKind, initialDraft, isProjectForm, resetSupplierEntries]);
+  }, [crop, formKind, initialDraft, isProjectForm, resetSupplierEntries]);
   /* eslint-enable react-hooks/set-state-in-effect */
 
   useEffect(() => {
