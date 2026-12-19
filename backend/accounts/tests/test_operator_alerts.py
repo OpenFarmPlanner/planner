@@ -681,14 +681,22 @@ class OperatorAlertsTest(APITestCase):
                 self.client.post(url, payload, format='json')
             self.assertFalse(mail.outbox)
 
-    def test_runtime_missing_translation_reports_key_and_namespace_with_cooldown(self) -> None:
+    def test_runtime_missing_translation_groups_cooldown_by_namespace_and_isolates_quota(
+        self,
+    ) -> None:
         anonymous = APIClient(enforce_csrf_checks=True)
         self.assertEqual(
             anonymous.post(URL, MISSING_TRANSLATION_REPORT, format='json').status_code,
             204,
         )
-        # Repeating the same namespace and key within the cooldown sends no second mail.
+        # Repeating the same key OR a distinct key in the same namespace shares the 15m cooldown.
         self.assertEqual(self.report(**MISSING_TRANSLATION_REPORT).status_code, 204)
+        self.assertEqual(
+            self.report(
+                **{**MISSING_TRANSLATION_REPORT, 'translation_key': 'form.other_missing_key'}
+            ).status_code,
+            204,
+        )
         self.assertEqual(len(mail.outbox), 1)
         body = mail.outbox[0].body
         for line in (
@@ -706,22 +714,40 @@ class OperatorAlertsTest(APITestCase):
             self.assertIn(line, body)
         self.assertNotIn(self.user.email, body)
 
-        # A distinct missing key gets its own cooldown bucket (still bounded by the shared quota).
-        other_key = {
-            **MISSING_TRANSLATION_REPORT,
-            'namespace': 'common',
-            'translation_key': 'actions.retry',
-        }
-        self.assertEqual(self.report(**other_key).status_code, 204)
-        self.assertEqual(len(mail.outbox), 2)
-        self.assertIn('Translation namespace: common', mail.outbox[1].body)
-        self.assertIn('Translation key: actions.retry', mail.outbox[1].body)
-
-        # After cooldown expires, the original key reports its accumulated occurrences.
+        # After cooldown expires, the namespace reports all accumulated occurrences.
         with patch('time.time', return_value=time.time() + COOLDOWN + 1):
-            self.assertEqual(self.report(**MISSING_TRANSLATION_REPORT).status_code, 204)
+            self.assertEqual(
+                self.report(
+                    **{**MISSING_TRANSLATION_REPORT, 'translation_key': 'form.later_missing_key'}
+                ).status_code,
+                204,
+            )
+        self.assertEqual(len(mail.outbox), 2)
+        self.assertIn('Occurrences: 3', mail.outbox[1].body)
+        self.assertIn('Translation key: form.later_missing_key', mail.outbox[1].body)
+
+        # Exhaust the dedicated missing_translation hourly sub-quota (3/hr) across namespaces.
+        cache.clear()
+        mail.outbox.clear()
+        for namespace in ('crops', 'common', 'navigation', 'fields'):
+            self.assertEqual(
+                anonymous.post(
+                    URL,
+                    {**MISSING_TRANSLATION_REPORT, 'namespace': namespace},
+                    format='json',
+                ).status_code,
+                204,
+            )
         self.assertEqual(len(mail.outbox), 3)
-        self.assertIn('Occurrences: 2', mail.outbox[2].body)
+
+        # Exhausting missing_translation must not starve authenticated browser or API-save alerts.
+        self.assertEqual(self.report().status_code, 204)
+        self.assertEqual(len(mail.outbox), 4)
+        self.assertIn('Operation: crop_save', mail.outbox[3].body)
+
+        report_rejected_save('bed_create', 'unknown_message', 'length_m', user=self.user)
+        self.assertEqual(len(mail.outbox), 5)
+        self.assertIn('Detected by: api', mail.outbox[4].body)
 
     def test_runtime_missing_translation_rejects_invalid_payloads_and_extra_fields(self) -> None:
         invalid_cases = [
@@ -730,6 +756,7 @@ class OperatorAlertsTest(APITestCase):
             {**MISSING_TRANSLATION_REPORT, 'translation_key': ''},
             {**MISSING_TRANSLATION_REPORT, 'translation_key': 'key with spaces'},
             {**MISSING_TRANSLATION_REPORT, 'translation_key': 'key\nHeader: injected'},
+            {**MISSING_TRANSLATION_REPORT, 'translation_key': 'form.name\n'},
             {**MISSING_TRANSLATION_REPORT, 'translation_key': 'user@example.test'},
             {**MISSING_TRANSLATION_REPORT, 'translation_key': 'https://openfarmplanner.org/app'},
             {**MISSING_TRANSLATION_REPORT, 'translation_key': 'crops:actions.retry'},

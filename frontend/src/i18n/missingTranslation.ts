@@ -22,7 +22,7 @@ export function formatMissingKeyFallback(key: string): string {
   const lastSegment = segments[segments.length - 1] ?? withoutNamespace;
   const words = lastSegment
     .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
-    .replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
+    .replace(/(?<=[A-Z])([A-Z][a-z])/g, ' $1')
     .replace(/[_-]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()

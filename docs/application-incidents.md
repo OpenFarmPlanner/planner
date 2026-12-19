@@ -192,7 +192,8 @@ because Playwright cannot route requests that pass through a worker there.
 
 Django sends the first eligible event immediately on a background thread. Identical
 category/operation/field/code combinations (and for runtime `missing_translation`,
-each distinct `namespace` + `translation_key` pair) share a 15-minute cooldown across clients,
+each finite allowlisted `namespace`, sampling the triggering event's `translation_key`
+into the email body without adding unbounded keys to the cache) share a 15-minute cooldown across clients,
 languages and releases. The next eligible event reports its own occurrence plus the
 ones suppressed since the previous send. Pending counts expire after 24 hours of
 inactivity. Quiet periods send no recovery email. A recurrence can notify again,
@@ -201,7 +202,10 @@ and counters, including the five-minute pairing counters keyed by action and has
 and 120 across all peers. It uses 256 fixed buckets derived from the trusted proxy
 middleware's resolved peer. Peers sharing a bucket share the limit. Twelve new
 emails per hour are allowed for browser incidents and API-detected rejected saves
-together, with a separate twelve for transactional delivery failures. Cache failure drops reports. The mailbox follows
+together, with a separate twelve for transactional delivery failures and a separate
+three per hour (`incident:mail:quota:missing_translation`) for runtime
+`missing_translation` reports so unauthenticated bursts cannot starve other alerts.
+Cache failure drops reports. The mailbox follows
 the operator's mailbox retention policy.
 
 Registration mail uses its existing dedicated alerts. Invitation failures were
