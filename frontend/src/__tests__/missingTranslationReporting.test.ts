@@ -1,13 +1,20 @@
-import i18next, { type i18n as I18nInstance } from 'i18next';
+import i18next, { type i18n as I18nInstance, type TFunction } from 'i18next';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { extractApiErrorMessage } from '../api/errors';
 import { reportApplicationIncident } from '../api/operatorAlerts';
+import { keywordList } from '../commands/keywordList';
+import { formatExchangeIssue } from '../crops/cropExchangeImport';
 import appI18n, { I18N_NAMESPACES } from '../i18n/config';
+import deCommon from '../i18n/locales/de/common.json';
+import deCrops from '../i18n/locales/de/crops.json';
+import dePlantingPlans from '../i18n/locales/de/plantingPlans.json';
 import {
   createMissingKeyHandler,
   formatMissingKeyFallback,
   hasExplicitDefaultValue,
   parseMissingKey,
 } from '../i18n/missingTranslation';
+import { formatOfferDiffChange } from '../pages/cropImportOffers';
 
 const ALLOWED_NAMESPACES: ReadonlySet<string> = new Set(I18N_NAMESPACES);
 
@@ -227,5 +234,70 @@ describe('production missing translation incident reporting', () => {
 
     expect(instance.t('crops:offline.missing_key')).toBe('Missing key');
     expect(post).not.toHaveBeenCalled();
+  });
+
+  it('suppresses stand-ins and missing_translation reports on speculative lookups while still reporting genuine missing UI keys', async () => {
+    const report = vi.fn();
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 204 }));
+    const instance = await createProductionTestI18n(
+      'de',
+      {
+        de: {
+          common: deCommon,
+          crops: deCrops,
+          plantingPlans: {
+            ...dePlantingPlans,
+            columns: { ...dePlantingPlans.columns, length_m: 'Länge (m)' },
+          },
+          navigation: {
+            globalSearch: { keywords: { export: 'exportieren, herunterladen' } },
+          },
+        },
+      },
+      report,
+    );
+
+    const tPlans = instance.getFixedT('de', 'plantingPlans') as (
+      key: string,
+      options?: Record<string, unknown>,
+    ) => string;
+    const makeError = (data: unknown) => ({ isAxiosError: true, response: { status: 400, data } });
+
+    expect(extractApiErrorMessage(makeError({ area_input_unit: ['This field is required.'] }), tPlans, 'Fallback'))
+      .toBe('Flächeneingabe: Dieses Feld ist erforderlich.');
+    expect(extractApiErrorMessage(makeError({ cultivation_type: ['This field is required.'] }), tPlans, 'Fallback'))
+      .toBe('Anbauart: Dieses Feld ist erforderlich.');
+    expect(extractApiErrorMessage(makeError({ length_m: ['This field is required.'] }), tPlans, 'Fallback'))
+      .toBe('Länge (m): Dieses Feld ist erforderlich.');
+    expect(extractApiErrorMessage(makeError({ planting_date: ['This field is required.'] }), tPlans, 'Fallback'))
+      .toBe('Pflanztermin: Dieses Feld ist erforderlich.');
+
+    // keywordList probes the active language and `en` (unloaded here) without injecting stand-ins.
+    const tNav = instance.getFixedT('de', 'navigation');
+    expect(keywordList(tNav, 'navigation:globalSearch.keywords.export')).toEqual(['exportieren', 'herunterladen']);
+    expect(keywordList(tNav, 'navigation:globalSearch.keywords.nonexistent_command')).toEqual([]);
+
+    // Unmapped raw field names in crop import formatters are not passed to t() as keys.
+    const tCrops = instance.getFixedT('de', 'crops') as TFunction<'crops'>;
+    expect(formatExchangeIssue({
+      code: 'invalid_value', table: 'supplier_offers', row: 2, field: 'unmapped_custom_col',
+    }, tCrops)).toContain('unmapped_custom_col');
+    expect(formatOfferDiffChange({
+      field: 'supplier_offer',
+      action: 'update',
+      supplier: 'BioSaat',
+      offer_field: 'unmapped_offer_col',
+      current: 'a',
+      new: 'b',
+    }, tCrops)).toContain('unmapped_offer_col');
+
+    expect(report).not.toHaveBeenCalled();
+    expect(fetchSpy).not.toHaveBeenCalled();
+
+    // Genuine missing literal UI keys still render the readable stand-in and report once.
+    expect(instance.t('crops:library.genuinely_missing_label')).toBe('Genuinely missing label');
+    expect(instance.t('crops:library.genuinely_missing_label')).toBe('Genuinely missing label');
+    expect(report).toHaveBeenCalledTimes(1);
+    expect(report).toHaveBeenCalledWith('crops', 'library.genuinely_missing_label');
   });
 });

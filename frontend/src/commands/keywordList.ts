@@ -13,14 +13,15 @@ import type { TFunction } from 'i18next';
  * palette worse without making it more German.
  */
 export function keywordList(t: TFunction, key: string): string[] {
-  const localized = splitKeywords(t(key) as string, key);
-  const english = splitKeywords(t(key, { lng: 'en' }) as string, key);
+  const localized = splitKeywords(t(key, { defaultValue: '' }) as string, key);
+  const english = splitKeywords(t(key, { lng: 'en', defaultValue: '' }) as string, key);
   return [...new Set([...localized, ...english])];
 }
 
 function splitKeywords(value: string, key: string): string[] {
-  // A missing key resolves to the key itself; treat that as "no aliases"
-  // rather than putting a dotted key path into the search index.
+  // Missing keys (or an unloaded English bundle) resolve to '' with
+  // defaultValue (or to the raw key in mock t() tests); treat both as "no
+  // aliases" rather than putting key paths or stand-ins into the search index.
   if (!value || value === key) {
     return [];
   }

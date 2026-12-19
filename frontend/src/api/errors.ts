@@ -58,9 +58,12 @@ const FALLBACK_LABEL_FIELDS = [
  * collide with a whole section of the caller's namespace. `returnObjects`
  * makes i18next hand back that section instead of its "returned an object
  * instead of string" warning text, so the collision is recognised and skipped.
+ * `defaultValue: ''` marks the lookup as speculative so production's
+ * `missingKeyHandler` and `parseMissingKeyHandler` neither send a spurious
+ * `missing_translation` incident nor replace missing keys with a stand-in.
  */
 function translateLabel(t: TFunction, key: string): string | undefined {
-  const result: unknown = t(key, { returnObjects: true, returnDetails: true });
+  const result: unknown = t(key, { returnObjects: true, returnDetails: true, defaultValue: '' });
   const details = result && typeof result === 'object' && 'res' in result ? result : null;
   const language = (t as { lng?: string }).lng ?? i18n.language;
   if (details && 'usedLng' in details && details.usedLng !== language) return undefined;

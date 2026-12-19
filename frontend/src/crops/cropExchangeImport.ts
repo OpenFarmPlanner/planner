@@ -714,7 +714,8 @@ export const formatExchangeIssue = (issue: ExchangeIssue, t: T): string => {
     supplier_offers: 'export.tables.supplierOffers', plant_health: 'export.tables.plantHealth',
   };
   const table = issue.table in tableKeys ? t(tableKeys[issue.table]) : issue.table;
-  const field = issue.heading ?? (issue.field ? t(issue.fieldLabelKey ?? FIELD_LABEL_KEYS.get(issue.field) ?? issue.field) : '');
+  const fieldLabelKey = issue.field ? (issue.fieldLabelKey ?? FIELD_LABEL_KEYS.get(issue.field)) : undefined;
+  const field = issue.heading ?? (fieldLabelKey ? t(fieldLabelKey) : (issue.field ?? ''));
   // The edited-entries message names the source, which the issue holds as a state code.
   const value = issue.code === 'plant_health_edited' && issue.value && issue.value in PLANT_HEALTH_STATE_LABELS
     ? t(PLANT_HEALTH_STATE_LABELS[issue.value as keyof typeof PLANT_HEALTH_STATE_LABELS]) : issue.value;
