@@ -3160,9 +3160,23 @@
     "invalidDelay": "Introduce un número entero igual o mayor que 0.",
     "importFormat": "Escribe el periodo anual de cosecha en «{{window}}» como mes-día/mes-día, por ejemplo 09-01/10-15. En «{{delay}}», introduce el número de años completos desde la plantación, por ejemplo 2."
   },
+  "timingTabs": {
+    "singleCycleHint": "Un solo ciclo de cultivo y después el bancal queda libre.",
+    "perennialHint": "Permanece varios años en el bancal.",
+    "defaultBadge": "Predeterminado",
+    "recommendedBadge": "Recomendado",
+    "defaultForNewPlans": "Predeterminado para nuevas series",
+    "defaultInherited": "Predeterminado (del cultivo)",
+    "useAsDefault": "Usar como predeterminado",
+    "useInheritedDefault": "Usar el predeterminado del cultivo",
+    "recommendedForNewPlans": "Recomendado para nuevas series",
+    "recommendedInherited": "Recomendado (del cultivo)",
+    "useAsRecommendation": "Usar como recomendación",
+    "useInheritedRecommendation": "Usar la recomendación del cultivo",
+    "removeRecommendation": "Quitar recomendación"
+  },
   "siteHealth": {
     "inheritedLight": "Heredada del cultivo ({{value}})",
-    "inheritedPlanningType": "Heredado del cultivo ({{value}})",
     "title": "Ubicación y sanidad vegetal",
     "pestsPlaceholder": "p. ej. mosca de la zanahoria: cubrir con malla antiinsectos",
     "fields": {

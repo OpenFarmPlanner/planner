@@ -3065,9 +3065,23 @@
     "invalidDelay": "Gib eine ganze Zahl ab 0 ein.",
     "importFormat": "Schreibe das jährliche Erntefenster in „{{window}}“ als Monat-Tag/Monat-Tag, zum Beispiel 09-01/10-15. Trage in „{{delay}}“ die Anzahl ganzer Jahre ab Pflanzung ein, zum Beispiel 2."
   },
+  "timingTabs": {
+    "singleCycleHint": "Ein Anbauzyklus, danach wird das Beet frei.",
+    "perennialHint": "Bleibt mehrere Jahre auf dem Beet.",
+    "defaultBadge": "Standard",
+    "recommendedBadge": "Empfohlen",
+    "defaultForNewPlans": "Standard für neue Anbaupläne",
+    "defaultInherited": "Standard (von der Kultur)",
+    "useAsDefault": "Als Standard verwenden",
+    "useInheritedDefault": "Standard der Kultur verwenden",
+    "recommendedForNewPlans": "Empfohlen für neue Anbaupläne",
+    "recommendedInherited": "Empfohlen (von der Kultur)",
+    "useAsRecommendation": "Als Empfehlung verwenden",
+    "useInheritedRecommendation": "Empfehlung der Kultur verwenden",
+    "removeRecommendation": "Empfehlung entfernen"
+  },
   "siteHealth": {
     "inheritedLight": "Von der Kultur übernommen ({{value}})",
-    "inheritedPlanningType": "Von der Kultur übernommen ({{value}})",
     "title": "Standort und Pflanzengesundheit",
     "pestsPlaceholder": "z. B. Möhrenfliege: mit Kulturschutznetz abdecken",
     "fields": {

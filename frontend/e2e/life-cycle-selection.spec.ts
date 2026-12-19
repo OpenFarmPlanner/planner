@@ -16,7 +16,8 @@ for (const viewport of [
     const dialog = page.getByRole('dialog');
     const lifeCycle = dialog.getByRole('combobox', { name: 'Lebensdauer', exact: true });
     await expect(lifeCycle).toHaveText('Zweijährig');
-    await expect(dialog.getByRole('combobox', { name: 'Planungsart', exact: true })).toHaveText('Satzkultur');
+    await expect(dialog.getByRole('combobox', { name: 'Planungsart', exact: true })).toHaveCount(0);
+    await expect(dialog.getByRole('tablist')).toHaveCount(0);
     await lifeCycle.click();
     await expect(page.getByRole('option', { name: 'Zweijährig', exact: true })).toBeEnabled();
     await expect(page.getByRole('option', { name: 'Einjährig', exact: true })).toBeEnabled();
@@ -48,14 +49,32 @@ for (const viewport of [
 }
 
 for (const language of [
-  { code: 'fr', label: 'Cycle de vie', value: 'Bisannuelle', planningLabel: 'Type de planification', planningValue: 'Culture à cycle unique' },
-  { code: 'es', label: 'Ciclo de vida', value: 'Bienal', planningLabel: 'Tipo de planificación', planningValue: 'Cultivo de ciclo único' },
+  {
+    code: 'fr',
+    label: 'Cycle de vie',
+    value: 'Vivace',
+    tablistLabel: 'Type de planification',
+    singleTab: 'Culture à cycle unique Par défaut',
+    perennialTab: 'Culture permanente',
+  },
+  {
+    code: 'es',
+    label: 'Ciclo de vida',
+    value: 'Perenne',
+    tablistLabel: 'Tipo de planificación',
+    singleTab: 'Cultivo de ciclo único Predeterminado',
+    perennialTab: 'Cultivo permanente',
+  },
 ]) {
-  test(`biennial life cycle and planning type fit on a phone in ${language.code}`, async ({ page, request }, testInfo) => {
+  test(`life cycle and planning-type tabs fit on a phone in ${language.code}`, async ({ page, request }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 800 });
     await loginWithDeterministicProject(page, request, `life-cycle-${language.code}`, { loginAsAdmin: true });
     const crop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
-      name: 'Biennial translated crop', growth_duration_days: 60, harvest_duration_days: 14, life_cycle: 'biennial',
+      name: 'Perennial translated crop',
+      growth_duration_days: 60,
+      harvest_duration_days: 14,
+      life_cycle: 'perennial',
+      planning_type: 'single_cycle',
     });
     await apiRequest(page, 'PUT', '/auth/account/language/', { ui_language: language.code });
     await page.evaluate(code => {
@@ -66,11 +85,13 @@ for (const language of [
     await expect(page.locator('html')).toHaveAttribute('lang', language.code);
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByRole('combobox', { name: language.label, exact: true })).toHaveText(language.value);
-    const planningType = dialog.getByRole('combobox', { name: language.planningLabel, exact: true });
-    await expect(planningType).toHaveText(language.planningValue);
-    await planningType.scrollIntoViewIfNeeded();
+    const tablist = dialog.getByRole('tablist', { name: language.tablistLabel, exact: true });
+    await expect(tablist.getByRole('tab', { name: language.singleTab, exact: true })).toHaveAttribute('aria-selected', 'true');
+    await expect(tablist.getByRole('tab', { name: language.perennialTab, exact: true })).toHaveAttribute('aria-selected', 'false');
+    await tablist.scrollIntoViewIfNeeded();
+    expect(await tablist.evaluate(element => element.scrollWidth > element.clientWidth + 1)).toBe(false);
     expect(await dialog.evaluate(element => element.scrollWidth > element.clientWidth + 1)).toBe(false);
-    await page.screenshot({ path: testInfo.outputPath(`biennial-life-cycle-${language.code}.png`), animations: 'disabled' });
+    await page.screenshot({ path: testInfo.outputPath(`planning-type-tabs-${language.code}.png`), animations: 'disabled' });
   });
 }
 

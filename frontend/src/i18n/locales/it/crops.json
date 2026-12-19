@@ -3160,9 +3160,23 @@
     "invalidDelay": "Inserisci un numero intero maggiore o uguale a 0.",
     "importFormat": "Inserisci il periodo annuale in «{{window}}» come mese-giorno/mese-giorno, ad esempio 09-01/10-15. In «{{delay}}», indica il numero di anni interi dal trapianto, ad esempio 2."
   },
+  "timingTabs": {
+    "singleCycleHint": "Un solo ciclo di coltivazione, poi l’aiuola torna libera.",
+    "perennialHint": "Resta nell’aiuola per più anni.",
+    "defaultBadge": "Predefinito",
+    "recommendedBadge": "Consigliato",
+    "defaultForNewPlans": "Predefinito per le nuove serie",
+    "defaultInherited": "Predefinito (dalla coltura)",
+    "useAsDefault": "Usa come predefinito",
+    "useInheritedDefault": "Usa il predefinito della coltura",
+    "recommendedForNewPlans": "Consigliato per le nuove serie",
+    "recommendedInherited": "Consigliato (dalla coltura)",
+    "useAsRecommendation": "Usa come consiglio",
+    "useInheritedRecommendation": "Usa il consiglio della coltura",
+    "removeRecommendation": "Rimuovi consiglio"
+  },
   "siteHealth": {
     "inheritedLight": "Ereditata dalla coltura ({{value}})",
-    "inheritedPlanningType": "Ereditato dalla coltura ({{value}})",
     "title": "Sito e salute delle piante",
     "pestsPlaceholder": "es. mosca della carota: copri con rete antinsetto",
     "fields": {

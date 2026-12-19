@@ -1,16 +1,18 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createTheme } from '@mui/material/styles';
-import type { ComponentProps, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CropForm } from '../crops/CropForm';
 import type { Crop, PublicCrop } from '../api/types';
 import type { PublicCropSpeciesOption } from '../crops/publicCropNameSuggestions';
 
 vi.mock('../i18n', async () => {
+  const { default: auth } = await import('../i18n/locales/de/auth.json');
   const { default: crops } = await import('../i18n/locales/de/crops.json');
   const { default: common } = await import('../i18n/locales/de/common.json');
   const { default: suppliers } = await import('../i18n/locales/de/suppliers.json');
   const translations: Record<string, string> = {
+    'auth:error.messages.invalid': auth.error.messages.invalid,
     'form.cropNameConflict': crops.form.cropNameConflict,
     'suppliers:duplicateName': suppliers.duplicateName,
     'common:errors.generic': 'Please try again.',
@@ -18,6 +20,7 @@ vi.mock('../i18n', async () => {
     'common:validation.minValue': common.validation.minValue,
     'common:validation.maxDecimalPlaces': common.validation.maxDecimalPlaces,
     'common:validation.numberTooLarge': common.validation.numberTooLarge,
+    'crops:annualHarvest.window': crops.annualHarvest.window,
     'crops:form.expectedYield': crops.form.expectedYield,
     'crops:form.thousandKernelWeightLabel': crops.form.thousandKernelWeightLabel,
     'crops:form.seedRateDirectValue': crops.form.seedRateDirectValue,
@@ -195,14 +198,6 @@ vi.mock('../crops/sections/SpacingSection', () => ({
   ),
 }));
 
-vi.mock('../crops/sections/TimingSection', async (importOriginal) => {
-  const { TimingSection } = await importOriginal<typeof import('../crops/sections/TimingSection')>();
-  return {
-    TimingSection: (props: ComponentProps<typeof TimingSection>) => props.isPerennial
-      ? <TimingSection {...props} />
-      : <>{props.getFieldPinProps?.('growth_duration_days')?.button ?? null}</>,
-  };
-});
 vi.mock('../crops/sections/GerminationSection', () => ({ GerminationSection: () => null }));
 vi.mock('../crops/sections/HarvestSection', () => ({ HarvestSection: () => null }));
 vi.mock('../crops/sections/SeedingSection', () => ({
@@ -1743,11 +1738,8 @@ describe('CropForm', () => {
   const saveLabel = (variant: 'project' | 'publicLibrary') => (
     variant === 'project' ? 'form.save' : 'library.page.edit.updateLibrary'
   );
-  const planningTypeLabel = (variant: 'project' | 'publicLibrary') => (
-    variant === 'project' ? 'siteHealth.fields.planning_type' : 'siteHealth.fields.recommended_planning_type'
-  );
 
-  it.each(['project', 'publicLibrary'] as const)('offers every life cycle and both planning types in a new %s form', (variant) => {
+  it.each(['project', 'publicLibrary'] as const)('offers every life cycle and planning tabs without a planning-type dropdown in a new %s form', (variant) => {
     render(<CropForm variant={variant} onSave={vi.fn()} onCancel={() => {}} />);
     const selector = screen.getByRole('combobox', { name: 'siteHealth.fields.life_cycle' });
     fireEvent.mouseDown(selector);
@@ -1758,17 +1750,23 @@ describe('CropForm', () => {
     ]);
     fireEvent.keyDown(screen.getByRole('listbox'), { key: 'Escape' });
 
-    // The project form holds the crop's default, the library form a recommendation that may stay empty.
-    const planningLabel = variant === 'project'
-      ? 'siteHealth.fields.planning_type' : 'siteHealth.fields.recommended_planning_type';
-    const planningType = screen.getByRole('combobox', { name: planningLabel });
-    if (variant === 'project') expect(planningType).toHaveTextContent('siteHealth.values.planning_type.single_cycle');
-    else expect(planningType).not.toHaveTextContent(/\w/);
-    fireEvent.mouseDown(planningType);
-    expect(within(screen.getByRole('listbox')).getAllByRole('option').map(option => option.textContent)).toEqual([
-      ...(variant === 'project' ? [] : ['noData']),
-      'siteHealth.values.planning_type.single_cycle', 'siteHealth.values.planning_type.perennial',
-    ]);
+    // The planning-type dropdown was replaced by tabs inside Zeitplanung (#2797).
+    expect(screen.queryByRole('combobox', { name: 'siteHealth.fields.planning_type' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: 'siteHealth.fields.recommended_planning_type' })).not.toBeInTheDocument();
+
+    const tabs = screen.getAllByRole('tab');
+    expect(tabs).toHaveLength(2);
+    if (variant === 'project') {
+      expect(tabs[0]).toHaveAccessibleName('siteHealth.values.planning_type.single_cycle timingTabs.defaultBadge');
+      expect(tabs[1]).toHaveAccessibleName('siteHealth.values.planning_type.perennial');
+      expect(screen.getByText('timingTabs.defaultForNewPlans')).toBeVisible();
+    } else {
+      // Without a recommendation, neither tab carries the label and the form opens on single-cycle.
+      expect(tabs[0]).toHaveAccessibleName('siteHealth.values.planning_type.single_cycle');
+      expect(tabs[1]).toHaveAccessibleName('siteHealth.values.planning_type.perennial');
+      expect(screen.getByRole('button', { name: 'timingTabs.useAsRecommendation' })).toBeVisible();
+    }
+    expect(tabs[0]).toHaveAttribute('aria-selected', 'true');
   });
 
   it('saves a biennial life cycle without changing the planning type', async () => {
@@ -1776,6 +1774,7 @@ describe('CropForm', () => {
     render(<CropForm crop={CROP_A} onSave={onSave} onCancel={() => {}} />);
     fireEvent.mouseDown(screen.getByRole('combobox', { name: 'siteHealth.fields.life_cycle' }));
     fireEvent.click(screen.getByRole('option', { name: 'siteHealth.values.life_cycle.biennial' }));
+    expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
     expect(screen.queryByRole('spinbutton', { name: 'siteHealth.fields.standing_time_years' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'form.save' }));
     await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
@@ -1783,11 +1782,15 @@ describe('CropForm', () => {
     expect(onSave.mock.calls[0][0].planning_type ?? '').toBe('');
   });
 
-  it('asks for the standing time once the planning type turns perennial, whatever the life cycle', async () => {
+  it('asks for the standing time once the default turns perennial and preserves life cycle', async () => {
     const onSave = vi.fn().mockResolvedValue(undefined);
-    render(<CropForm crop={{ ...CROP_A, life_cycle: 'annual' }} onSave={onSave} onCancel={() => {}} />);
-    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'siteHealth.fields.planning_type' }));
-    fireEvent.click(screen.getByRole('option', { name: 'siteHealth.values.planning_type.perennial' }));
+    render(<CropForm crop={{ ...CROP_A, life_cycle: '' }} onSave={onSave} onCancel={() => {}} />);
+    fireEvent.click(screen.getByRole('tab', { name: 'siteHealth.values.planning_type.perennial' }));
+    fireEvent.click(screen.getByRole('button', { name: 'timingTabs.useAsDefault' }));
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'siteHealth.fields.life_cycle' }));
+    fireEvent.click(screen.getByRole('option', { name: 'siteHealth.values.life_cycle.annual' }));
+    // Annual crop with perennial default keeps both tabs visible.
+    expect(screen.getByRole('tablist')).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'form.save' }));
     expect(screen.getByText('siteHealth.standingTimeRequired')).toBeVisible();
     expect(onSave).not.toHaveBeenCalled();
@@ -1858,7 +1861,7 @@ describe('CropForm', () => {
     });
   });
 
-  it.each(['project', 'publicLibrary'] as const)('keeps life-cycle fields above timing and preserves draft values in the %s form', async (variant) => {
+  it.each(['project', 'publicLibrary'] as const)('keeps life cycle above timing, puts standing time in the perennial tab and preserves unsaved input across tab and default switches in the %s form', async (variant) => {
     const onSave = vi.fn().mockResolvedValue(undefined);
     const crop: Crop = {
       ...CROP_A, life_cycle: 'perennial', planning_type: 'perennial', standing_time_years: 15,
@@ -1869,52 +1872,280 @@ describe('CropForm', () => {
 
     const group = within(screen.getByRole('group', { name: 'form.generalInfoSectionTitle' }));
     const lifeCycle = group.getByRole('combobox', { name: 'siteHealth.fields.life_cycle' });
-    const select = group.getByRole('combobox', { name: planningTypeLabel(variant) });
-    const standing = group.getByRole('spinbutton', { name: 'siteHealth.fields.standing_time_years' });
-    expect(lifeCycle.compareDocumentPosition(select) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     const timing = screen.getByRole('heading', { name: 'form.sectionTiming' });
-    expect(select.compareDocumentPosition(standing) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(standing.compareDocumentPosition(timing) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const tablist = screen.getByRole('tablist');
+    const standing = screen.getByRole('spinbutton', { name: 'siteHealth.fields.standing_time_years' });
+    expect(lifeCycle.compareDocumentPosition(timing) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(timing.compareDocumentPosition(tablist) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(tablist.compareDocumentPosition(standing) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(timing.compareDocumentPosition(screen.getByRole('heading', { name: 'siteHealth.title' }))
       & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getAllByRole('combobox', { name: 'siteHealth.fields.life_cycle' })).toHaveLength(1);
 
+    // Edit perennial draft values, switch to single-cycle and change default back and forth:
+    // no unsaved input is ever reset.
     fireEvent.change(standing, { target: { value: '16' } });
-    fireEvent.mouseDown(select);
-    fireEvent.click(screen.getByRole('option', { name: 'siteHealth.values.planning_type.single_cycle' }));
-    expect(group.queryByRole('spinbutton')).not.toBeInTheDocument();
-    expect(screen.queryByRole('textbox', { name: 'annualHarvest.start' })).not.toBeInTheDocument();
+    fireEvent.change(screen.getByRole('textbox', { name: 'annualHarvest.start' }), { target: { value: '04/15' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'annualHarvest.end' }), { target: { value: '10/20' } });
+    fireEvent.change(screen.getByRole('spinbutton', { name: 'annualHarvest.delay' }), { target: { value: '1' } });
+
+    const useButtonName = variant === 'project' ? 'timingTabs.useAsDefault' : 'timingTabs.useAsRecommendation';
+    fireEvent.click(screen.getByRole('tab', { name: 'siteHealth.values.planning_type.single_cycle' }));
+    fireEvent.click(screen.getByRole('button', { name: useButtonName }));
+    fireEvent.change(screen.getByLabelText('form.growthDurationDays'), { target: { value: '75' } });
     fireEvent.change(screen.getByLabelText('row-spacing-input'), { target: { value: '71' } });
 
-    fireEvent.mouseDown(select);
-    fireEvent.click(screen.getByRole('option', { name: 'siteHealth.values.planning_type.perennial' }));
-    expect(group.getByRole('spinbutton')).toHaveValue(16);
-    expect(screen.getByRole('textbox', { name: 'annualHarvest.start' })).toHaveValue('09/01');
-    expect(screen.getByRole('textbox', { name: 'annualHarvest.end' })).toHaveValue('10/15');
-    expect(screen.getByRole('spinbutton', { name: 'annualHarvest.delay' })).toHaveValue(2);
+    fireEvent.click(screen.getByRole('tab', { name: 'siteHealth.values.planning_type.perennial' }));
+    fireEvent.click(screen.getByRole('button', { name: useButtonName }));
+    expect(screen.getByRole('spinbutton', { name: 'siteHealth.fields.standing_time_years' })).toHaveValue(16);
+    expect(screen.getByRole('textbox', { name: 'annualHarvest.start' })).toHaveValue('04/15');
+    expect(screen.getByRole('textbox', { name: 'annualHarvest.end' })).toHaveValue('10/20');
+    expect(screen.getByRole('spinbutton', { name: 'annualHarvest.delay' })).toHaveValue(1);
     expect(screen.queryByLabelText('form.growthDurationDays')).not.toBeInTheDocument();
+
     fireEvent.click(screen.getByRole('button', { name: saveLabel(variant) }));
     await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
     expect(onSave.mock.calls[0][0]).toMatchObject({
       life_cycle: 'perennial', planning_type: 'perennial', standing_time_years: 16,
-      annual_harvest_window: '09-01/10-15', first_harvest_delay_years: 2, growth_duration_days: 70, row_spacing_cm: 71,
+      annual_harvest_window: '04-15/10-20', first_harvest_delay_years: 1,
+      growth_duration_days: 75, row_spacing_cm: 71,
     });
   });
 
-  it('shows the upper standing-time field for a variety inheriting a perennial planting', () => {
+  it('shows inherited perennial default and standing-time placeholder for a variety and allows overriding and returning to inherited (#2797)', async () => {
     const parent: Crop = {
       ...CROP_A, id: 8, variety: '', crop_species: 7, life_cycle: 'annual', planning_type: 'perennial', standing_time_years: 15,
     };
     const variety: Crop = { ...CROP_A, crop_species: 7, life_cycle: '', planning_type: '', standing_time_years: null };
-    render(<CropForm crop={variety} formKind="variety" crops={[parent, variety]} onSave={vi.fn()} onCancel={vi.fn()} />);
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    render(<CropForm crop={variety} formKind="variety" crops={[parent, variety]} onSave={onSave} onCancel={vi.fn()} />);
 
-    const group = within(screen.getByRole('group', { name: 'form.generalInfoSectionTitle' }));
-    const standing = group.getByRole('spinbutton', { name: 'siteHealth.fields.standing_time_years' });
+    expect(screen.getByRole('tab', { name: 'siteHealth.values.planning_type.perennial timingTabs.defaultBadge' }))
+      .toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByText('timingTabs.defaultInherited')).toBeVisible();
+    const standing = screen.getByRole('spinbutton', { name: 'siteHealth.fields.standing_time_years' });
     expect(standing).toHaveAttribute('placeholder', '15');
     expect(within(standing.closest('.MuiInputBase-root')!).getByTestId('field-info-button')).toBeEnabled();
     expect(standing).not.toHaveAccessibleDescription();
     expect(screen.getByRole('textbox', { name: 'annualHarvest.start' })).toBeVisible();
     expect(screen.queryByLabelText('form.growthDurationDays')).not.toBeInTheDocument();
+
+    // Override to single-cycle, then return to inherited default.
+    fireEvent.click(screen.getByRole('tab', { name: 'siteHealth.values.planning_type.single_cycle' }));
+    fireEvent.click(screen.getByRole('button', { name: 'timingTabs.useAsDefault' }));
+    expect(screen.getByText('timingTabs.defaultForNewPlans')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'timingTabs.useInheritedDefault' }));
+    expect(screen.getByRole('tab', { name: 'siteHealth.values.planning_type.perennial timingTabs.defaultBadge' })).toBeVisible();
+
+    // Saving after returning to inherited saves an empty planning_type (still inheriting).
+    fireEvent.change(screen.getByLabelText('row-spacing-input'), { target: { value: '42' } });
+    fireEvent.click(screen.getByRole('button', { name: 'form.save' }));
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+    expect(onSave.mock.calls[0][0]).toMatchObject({ planning_type: '', row_spacing_cm: 42 });
+  });
+
+  it('does not mark the form dirty or change the default when only viewing the other tab (#2797)', async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    const onCancel = vi.fn();
+    render(<CropForm crop={{ ...CROP_A, life_cycle: 'perennial', planning_type: 'single_cycle' }} onSave={onSave} onCancel={onCancel} />);
+
+    fireEvent.click(screen.getByRole('tab', { name: 'siteHealth.values.planning_type.perennial' }));
+    expect(screen.queryByText('messages.unsavedChanges')).not.toBeInTheDocument();
+
+    // Cancel closes directly without a discard dialog.
+    fireEvent.click(screen.getByRole('button', { name: 'form.cancel' }));
+    expect(screen.queryByText('form.discardChangesTitle')).not.toBeInTheDocument();
+    expect(onCancel).toHaveBeenCalledTimes(1);
+
+    // An unrelated edit while viewing the other tab keeps the default unchanged.
+    fireEvent.change(screen.getByLabelText('row-spacing-input'), { target: { value: '55' } });
+    fireEvent.click(screen.getByRole('button', { name: 'form.save' }));
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+    expect(onSave.mock.calls[0][0]).toMatchObject({ planning_type: 'single_cycle', row_spacing_cm: 55 });
+  });
+
+  it('saves both single-cycle (including seasonal harvest windows) and perennial values in one session with either default (#2797)', async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    const chives: Crop = {
+      ...CROP_A,
+      name: 'Schnittlauch',
+      variety: 'Staro',
+      life_cycle: 'perennial',
+      planning_type: 'single_cycle',
+      timing_windows: [],
+    };
+    render(<CropForm crop={chives} onSave={onSave} onCancel={vi.fn()} />);
+
+    // Enter single-cycle durations and a seasonal harvest window in the Satzkultur tab.
+    fireEvent.change(screen.getByLabelText('form.growthDurationDays'), { target: { value: '70' } });
+    fireEvent.change(screen.getByLabelText('form.harvestDurationDays'), { target: { value: '30' } });
+    const harvestGroup = screen.getByRole('group', { name: 'timingWindows.kinds.harvest' });
+    expect(screen.getByRole('tabpanel')).toContainElement(harvestGroup);
+    fireEvent.click(within(harvestGroup).getByRole('button', { name: /common:actions\.add/ }));
+    fireEvent.change(within(harvestGroup).getByLabelText('timingWindows.from: timingWindows.decade'), { target: { value: 'early' } });
+    fireEvent.change(within(harvestGroup).getByLabelText('timingWindows.from: timingWindows.month'), { target: { value: '4' } });
+    fireEvent.change(within(harvestGroup).getByLabelText('timingWindows.to: timingWindows.decade'), { target: { value: 'late' } });
+    fireEvent.change(within(harvestGroup).getByLabelText('timingWindows.to: timingWindows.month'), { target: { value: '10' } });
+
+    // Switch to Dauerkultur tab, enter perennial values, and make Dauerkultur the default.
+    fireEvent.click(screen.getByRole('tab', { name: 'siteHealth.values.planning_type.perennial' }));
+    fireEvent.change(screen.getByRole('spinbutton', { name: 'siteHealth.fields.standing_time_years' }), { target: { value: '5' } });
+    fireEvent.change(screen.getByRole('spinbutton', { name: 'annualHarvest.delay' }), { target: { value: '1' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'annualHarvest.start' }), { target: { value: '04/01' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'annualHarvest.end' }), { target: { value: '10/31' } });
+    fireEvent.click(screen.getByRole('button', { name: 'timingTabs.useAsDefault' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'form.save' }));
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+    expect(onSave.mock.calls[0][0]).toMatchObject({
+      planning_type: 'perennial',
+      growth_duration_days: 70,
+      harvest_duration_days: 30,
+      standing_time_years: 5,
+      first_harvest_delay_years: 1,
+      annual_harvest_window: '04-01/10-31',
+      timing_windows: [
+        expect.objectContaining({
+          kind: 'harvest',
+          unit: 'decade',
+          start_month: 4,
+          start_decade: 'early',
+          end_month: 10,
+          end_decade: 'late',
+        }),
+      ],
+    });
+  });
+
+  it('hides tabs for annual and biennial crops unless perennial is default or any perennial value exists (#2797)', () => {
+    const { rerender } = render(
+      <CropForm crop={{ ...CROP_A, life_cycle: 'annual', planning_type: '' }} onSave={vi.fn()} onCancel={vi.fn()} />,
+    );
+    expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('form.growthDurationDays')).toBeVisible();
+    expect(screen.getByRole('group', { name: 'timingWindows.kinds.harvest' })).toBeVisible();
+
+    rerender(<CropForm crop={{ ...CROP_A, life_cycle: 'biennial', planning_type: '' }} onSave={vi.fn()} onCancel={vi.fn()} />);
+    expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
+
+    // Any stored perennial value keeps both tabs visible even for an annual crop.
+    rerender(
+      <CropForm
+        crop={{ ...CROP_A, life_cycle: 'annual', planning_type: 'single_cycle', first_harvest_delay_years: 0 }}
+        onSave={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole('tablist')).toBeVisible();
+
+    rerender(
+      <CropForm
+        crop={{ ...CROP_A, life_cycle: 'annual', planning_type: 'single_cycle', standing_time_years: 3 }}
+        onSave={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole('tablist')).toBeVisible();
+
+    rerender(
+      <CropForm
+        crop={{ ...CROP_A, life_cycle: 'annual', planning_type: 'single_cycle', annual_harvest_window: '05-01/06-30' }}
+        onSave={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole('tablist')).toBeVisible();
+  });
+
+  it('supports setting, removing and inheriting recommendations in the crop library form (#2797)', async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    const general: Crop = { ...CROP_A, id: 10, variety: '', crop_species: 7, life_cycle: 'perennial', planning_type: '' };
+    const { rerender } = render(
+      <CropForm crop={general} variant="publicLibrary" onSave={onSave} onCancel={vi.fn()} />,
+    );
+
+    // No recommendation: neither tab has the badge, opens on Satzkultur.
+    expect(screen.getByRole('tab', { name: 'siteHealth.values.planning_type.single_cycle' }))
+      .toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: 'siteHealth.values.planning_type.perennial' }))
+      .toHaveAttribute('aria-selected', 'false');
+
+    // Set perennial as recommendation, then remove it again.
+    fireEvent.click(screen.getByRole('tab', { name: 'siteHealth.values.planning_type.perennial' }));
+    fireEvent.click(screen.getByRole('button', { name: 'timingTabs.useAsRecommendation' }));
+    expect(screen.getByRole('tab', { name: 'siteHealth.values.planning_type.perennial timingTabs.recommendedBadge' }))
+      .toBeVisible();
+    expect(screen.getByText('timingTabs.recommendedForNewPlans')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'timingTabs.removeRecommendation' }));
+    expect(screen.getByRole('tab', { name: 'siteHealth.values.planning_type.perennial' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'timingTabs.useAsRecommendation' })).toBeVisible();
+
+    // Library variety inherits recommendation from the general entry and can override/reset it.
+    const generalPerennial: Crop = { ...general, planning_type: 'perennial', standing_time_years: 10 };
+    const libVariety: Crop = { ...CROP_A, id: 11, variety: 'Staro', crop_species: 7, life_cycle: 'perennial', planning_type: '' };
+    rerender(
+      <CropForm crop={libVariety} crops={[generalPerennial, libVariety]} variant="publicLibrary" onSave={onSave} onCancel={vi.fn()} />,
+    );
+    expect(screen.getByRole('tab', { name: 'siteHealth.values.planning_type.perennial timingTabs.recommendedBadge' }))
+      .toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByText('timingTabs.recommendedInherited')).toBeVisible();
+    fireEvent.click(screen.getByRole('tab', { name: 'siteHealth.values.planning_type.single_cycle' }));
+    fireEvent.click(screen.getByRole('button', { name: 'timingTabs.useAsRecommendation' }));
+    expect(screen.getByRole('button', { name: 'timingTabs.useInheritedRecommendation' })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'timingTabs.useInheritedRecommendation' }));
+    expect(screen.getByRole('tab', { name: 'siteHealth.values.planning_type.perennial timingTabs.recommendedBadge' })).toBeVisible();
+  });
+
+  it('opens the closed tab and focuses its invalid field on submit for both client and server errors (#2797, #2711)', async () => {
+    const onSave = vi.fn().mockRejectedValueOnce({
+      isAxiosError: true,
+      response: {
+        status: 400,
+        data: {
+          annual_harvest_window: ['Invalid harvest window.'],
+          code: 'validation_error',
+          field_errors: {
+            annual_harvest_window: [{ code: 'invalid' }],
+          },
+        },
+      },
+    });
+
+    // 1. Client error in closed Dauerkultur tab (missing standing time for perennial default)
+    //    triggered via keyboard Ctrl+S while viewing Satzkultur tab.
+    render(<CropForm crop={{ ...CROP_A, life_cycle: 'perennial', planning_type: '' }} onSave={onSave} onCancel={vi.fn()} />);
+    await waitFor(() => expect(screen.getByLabelText('name-input')).toHaveFocus());
+    fireEvent.click(screen.getByRole('tab', { name: 'siteHealth.values.planning_type.perennial' }));
+    fireEvent.click(screen.getByRole('button', { name: 'timingTabs.useAsDefault' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'siteHealth.values.planning_type.single_cycle' }));
+    expect(screen.queryByRole('spinbutton', { name: 'siteHealth.fields.standing_time_years' })).not.toBeInTheDocument();
+
+    dispatchSaveShortcut();
+    const standing = await screen.findByRole('spinbutton', { name: 'siteHealth.fields.standing_time_years' });
+    expect(standing).toHaveAccessibleDescription('siteHealth.standingTimeRequired');
+    await waitFor(() => expect(standing).toHaveFocus());
+    expect(onSave).not.toHaveBeenCalled();
+
+    // Fix standing time, then create an incomplete harvest window in Satzkultur tab,
+    // switch back to Dauerkultur tab, and submit: opens Satzkultur tab and focuses the incomplete window.
+    fireEvent.change(standing, { target: { value: '5' } });
+    fireEvent.click(screen.getByRole('tab', { name: 'siteHealth.values.planning_type.single_cycle' }));
+    const harvestGroup = screen.getByRole('group', { name: 'timingWindows.kinds.harvest' });
+    fireEvent.click(within(harvestGroup).getByRole('button', { name: /common:actions\.add/ }));
+    fireEvent.change(within(harvestGroup).getByLabelText('timingWindows.from: timingWindows.month'), { target: { value: '5' } });
+
+    fireEvent.click(screen.getByRole('tab', { name: 'siteHealth.values.planning_type.perennial timingTabs.defaultBadge' }));
+    fireEvent.click(screen.getByRole('button', { name: 'form.save' }));
+    const reopenedHarvest = await screen.findByRole('group', { name: 'timingWindows.kinds.harvest' });
+    expect(within(reopenedHarvest).getByText('timingWindows.incomplete')).toBeVisible();
+    await waitFor(() => expect(reopenedHarvest.contains(document.activeElement)).toBe(true));
+
+    // Remove the incomplete harvest window and submit from Satzkultur tab -> server rejects
+    // annual_harvest_window on the closed Dauerkultur tab -> opens Dauerkultur and focuses start.
+    fireEvent.click(within(reopenedHarvest).getByRole('button', { name: /timingWindows\.removeWindow/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'form.save' }));
+    const annualStart = await screen.findByRole('textbox', { name: 'annualHarvest.start' });
+    await waitFor(() => expect(annualStart).toHaveFocus());
   });
 
   it('saves both harvest dates and the delay as optional when cleared', async () => {

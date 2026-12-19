@@ -3065,9 +3065,23 @@
     "invalidDelay": "Voer een geheel getal van 0 of hoger in.",
     "importFormat": "Vul in “{{window}}” de jaarlijkse oogstperiode in als maand-dag/maand-dag, bijvoorbeeld 09-01/10-15. Vul in “{{delay}}” het aantal hele jaren na het planten in, bijvoorbeeld 2."
   },
+  "timingTabs": {
+    "singleCycleHint": "Eén teeltcyclus, daarna komt het bed weer vrij.",
+    "perennialHint": "Blijft meerdere jaren op het bed.",
+    "defaultBadge": "Standaard",
+    "recommendedBadge": "Aanbevolen",
+    "defaultForNewPlans": "Standaard voor nieuwe teelten",
+    "defaultInherited": "Standaard (van het gewas)",
+    "useAsDefault": "Als standaard gebruiken",
+    "useInheritedDefault": "Standaard van het gewas gebruiken",
+    "recommendedForNewPlans": "Aanbevolen voor nieuwe teelten",
+    "recommendedInherited": "Aanbevolen (van het gewas)",
+    "useAsRecommendation": "Als aanbeveling gebruiken",
+    "useInheritedRecommendation": "Aanbeveling van het gewas gebruiken",
+    "removeRecommendation": "Aanbeveling verwijderen"
+  },
   "siteHealth": {
     "inheritedLight": "Overgenomen van het gewas ({{value}})",
-    "inheritedPlanningType": "Overgenomen van het gewas ({{value}})",
     "title": "Standplaats en plantgezondheid",
     "pestsPlaceholder": "bijv. wortelvlieg: afdekken met insectengaas",
     "fields": {

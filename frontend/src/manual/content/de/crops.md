@@ -23,7 +23,7 @@ Gute und schlechte Nachbarn einer Kultur nutzt die Planung, um Mischkultur auf d
 
 ## Mehrjährige Kulturen
 
-- Die **Planungsart** legt fest, wie neue Anbaupläne einer Kultur geplant werden: als **Satzkultur** oder als **Dauerkultur**, die über mehrere Jahre auf dem Beet bleibt. Die **Lebensdauer** (einjährig, zweijährig, mehrjährig) ist nur eine botanische Angabe. Änderst du die Planungsart, behalten bestehende Anbaupläne ihre eigene. Die Kulturbibliothek kann eine **Empfohlene Planungsart** angeben; sie gilt beim Import als Startwert.
+- Unter **Zeitplanung** stehen die Angaben für **Satzkultur** (einschließlich saisonaler Erntefenster) und **Dauerkultur** in eigenen Tabs – bei ein- und zweijährigen Kulturen ohne Dauerkultur-Werte und ohne Dauerkultur-Standard bleiben die Tabs ausgeblendet. Ein Tab-Wechsel ändert den Standard nicht; erst **Als Standard verwenden** legt fest, wie neue Anbaupläne standardmäßig geplant werden, während bestehende Anbaupläne ihre eigene Planungsart behalten und beim Speichern beide Wertesätze erhalten bleiben. Sorten übernehmen den Standard ihrer Kultur und können nach einer eigenen Wahl wieder zu ihm zurückkehren. In der Kulturbibliothek legst du analog mit **Als Empfehlung verwenden** eine **Empfohlene Planungsart** fest oder entfernst sie wieder; sie gilt beim Import als Startwert. Die **Lebensdauer** (einjährig, zweijährig, mehrjährig) ist nur eine botanische Angabe.
 - Liegt das Ende eines Erntefensters vor dem Beginn, reicht es ins nächste Jahr.
 - Die **Jahre bis zur ersten Ernte** zählen ab dem Pflanzdatum. Bei 0 oder leerem Feld ist die Ernte ab der Pflanzung möglich.
 - Bäume und Sträucher planst du als Einzelpflanzen in der [Grafik](manual:graphic).
