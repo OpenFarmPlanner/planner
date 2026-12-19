@@ -127,7 +127,10 @@ import { CropLayoutConversionDialog } from '../planting-plans/CropLayoutConversi
 import {
   GraphicalObjectHint, GraphicalObjectOverlays, GraphicalOptionalPlanningHint, type GraphicalAreaObject, type GraphicalObject,
 } from "./GraphicalObjectOverlays";
-import { GRAPHICAL_DRAG_DISTANCE, graphicalObjectAt, graphicalObjectKey, graphicalOverlayTarget, isAdditiveClick, useGraphicalObjectInteraction } from "./useGraphicalObjectInteraction";
+import {
+  GRAPHICAL_DRAG_DISTANCE, GRAPHICAL_HANDLE_NAME, graphicalObjectAt, graphicalObjectKey,
+  graphicalOverlayTarget, isAdditiveClick, isSelectionHandle, useGraphicalObjectInteraction,
+} from "./useGraphicalObjectInteraction";
 import { moveSelectionObjects, resolveGraphicalSelectionInspector } from './graphicalSelectionInspector';
 import { useContextMenuHint, useFirstUseHint } from "../components/data-grid/useContextMenuHint";
 import { useAfterCommit } from '../hooks/useAfterCommit';
@@ -179,6 +182,10 @@ import {
   layoutLabelFont, plantLabelFont, TASK_MARKER_FONT,
 } from './graphicalLabelFonts';
 import { bedCropRowEntries, getBedLabelGeometry } from './graphicalBedLabelLayout';
+import {
+  bedNameHitRect, hitAreaNameTarget, parcelNameTouchRect, stagePointerFromEvent, trackGraphicalAreaNameDrag,
+  type AreaNameTarget,
+} from './graphicalNameTargets';
 import { createGraphicPlacementContext, createParentLocalPlacement, parcelLayoutScene, type GraphicPlacementContext, type GraphicPlacementResolution } from "./graphicalPlantPlacement";
 import { GraphicalGeometryWarnings } from "./GraphicalGeometryWarnings";
 import { GraphicalScaleIndicator, QUALIFIED_SCALE_INDICATOR_CLEARANCE, SCALE_INDICATOR_CLEARANCE } from './GraphicalScaleIndicator';
@@ -318,6 +325,25 @@ const RESIZE_ANCHORS = [
 
 /** Snapping ids of the edited plan's other layouts, clear of every saved plan id (#2299). */
 const NEW_PART_NEIGHBOR_ID = -1000;
+
+function GraphicalNameTargetsBridge({
+  targets, targetsRef, fieldOptions, fieldOptionsRef,
+}: {
+  targets: readonly AreaNameTarget[];
+  targetsRef: { current: readonly AreaNameTarget[] };
+  fieldOptions: Map<number, AreaMoveDragOptions>;
+  fieldOptionsRef: { current: Map<number, AreaMoveDragOptions> };
+}) {
+  useLayoutEffect(() => {
+    targetsRef.current = targets;
+    fieldOptionsRef.current = fieldOptions;
+    return () => {
+      targetsRef.current = [];
+      fieldOptionsRef.current = new Map();
+    };
+  });
+  return null;
+}
 
 export default function GraphicalFields({
   projectId,
@@ -685,11 +711,30 @@ export default function GraphicalFields({
   const cancelMouseBox = useRef<(() => void) | null>(null);
   /** A mouse press that may still become a selection box, so a parcel under it does not drag (#2353). */
   const mouseBoxPress = useRef(false);
+  const areaNameTargetsRef = useRef<readonly AreaNameTarget[]>([]);
+  const fieldDragOptionsRef = useRef<Map<number, AreaMoveDragOptions>>(new Map());
+  const areaNameDragRef = useRef<{ cancel: (() => void) | null; active: boolean; consumed: boolean }>({
+    cancel: null, active: false, consumed: false,
+  });
   const [selectionBox, setSelectionBox] = useState<{
     locationId: number; start: Point; current: Point; additive: boolean;
     /** In Edit graphic the box feeds the move selection, otherwise the plant or area multi-selection. */
     target: 'move' | 'select';
   } | null>(null);
+  const nameTargetsDisabled = Boolean(
+    individualPlants.editor.placing || areaDraft || draftDraw || boxToolLocation !== null
+    || cropLayout.edit?.drawing || handTool,
+  );
+  const resolveAreaNameHit = useEventCallback((event: KonvaEventObject<MouseEvent | TouchEvent>): AreaNameTarget | null => {
+    if (!areaInteractionEnabled || nameTargetsDisabled || isSelectionHandle(event.target)) return null;
+    const point = stagePointerFromEvent(event);
+    if (!point) return null;
+    const touch = 'touches' in event.evt;
+    const rawKey = graphicalObjectAt(event);
+    const allowExpandedInside = editingAreas && !rawKey?.startsWith('bed:') && !rawKey?.startsWith('plant:')
+      && !(event.target as Konva.Node).getAttr?.('data-crop-layout-plan');
+    return hitAreaNameTarget(point, areaNameTargetsRef.current, { touch, allowExpandedInside });
+  });
   const objects = useGraphicalObjectInteraction(areaInteractionEnabled, activeLocationId, editingAreas,
     (key, additive, previewed, touch) => {
       if (key.startsWith('plant:')) {
@@ -713,7 +758,8 @@ export default function GraphicalFields({
       clearPlantSelection();
       toggleAreaSelection(key, previewed);
       return true;
-    });
+    },
+    event => resolveAreaNameHit(event)?.key ?? null);
   const cancelObjectPress = objects.cancelPress;
   // One rule for the inspector (#2336): exactly one selected object shows what a click on it shows,
   // whether it was clicked, boxed, added with a modifier, by keyboard or by touch, and two or more
@@ -1526,15 +1572,16 @@ export default function GraphicalFields({
     if (!activeLayout || !activeScene || !previewParcels) return null;
     if (!geometryPreview && !physicalPreview) return activeScene.savedGeometry;
     const saved = { ...activeScene.savedGeometry };
-    if (physicalPreview?.kind === 'field' && !physicalPreview.peers?.length) {
-      return analyzeGraphicalGeometry(activeLayout.location, activeLayout.boundary, previewParcels, activeScene.spacing,
-        activeLayout.rotation, null, true, { parcelReports: saved.parcelReports });
-    }
     if (physicalPreview) {
-      saved.parcelReports = new Map(saved.parcelReports);
-      for (const group of selectionGroups(physicalPreview)) {
-        if (group.kind === 'bed') saved.parcelReports.delete(group.parentId);
+      const groups = selectionGroups(physicalPreview);
+      const movedFields = new Set(groups.filter(group => group.kind === 'field').flatMap(group => group.items.map(item => item.id)));
+      const independentBedParents = groups.filter(group => group.kind === 'bed' && !movedFields.has(group.parentId));
+      if (!independentBedParents.length) {
+        return analyzeGraphicalGeometry(activeLayout.location, activeLayout.boundary, previewParcels, activeScene.spacing,
+          activeLayout.rotation, null, true, { parcelReports: saved.parcelReports });
       }
+      saved.parcelReports = new Map(saved.parcelReports);
+      for (const group of independentBedParents) saved.parcelReports.delete(group.parentId);
     }
     return analyzeGraphicalGeometry(activeLayout.location, activeLayout.boundary, previewParcels, activeScene.spacing,
       activeLayout.rotation, geometryPreview, true, saved);
@@ -1562,7 +1609,7 @@ export default function GraphicalFields({
         const key = graphicalObjectKey('bed', bed.id);
         const entity = bedsById.get(bed.id);
         if (entity) model.set(key, { key, id: bed.id, type: 'bed', name: bed.name, parent: field.name,
-          metrics: entity, rect: getBedWorldRect(parcel, bed, livePreview) });
+          parentKey: fieldKey, metrics: entity, rect: getBedWorldRect(parcel, bed, livePreview) });
       }
     }
     return model;
@@ -1952,16 +1999,29 @@ export default function GraphicalFields({
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [areaRemoval, currentAreaSelection.keys.length, currentAreaSelection.mode, selectionScope]);
-  /** The draft offset of a moved bed in the rendered frame, or null when it is not moved. */
+  /** The draft offset of a moved area in the rendered frame, or null when it is not moved independently. */
   const moveOffsetFor = (kind: 'bed' | 'field', id: number) => {
     const current = moveSelection.selection;
-    if (!current || !selectionGroups(current).some(group => group.kind === kind
-      && group.items.some(item => item.id === id))) return null;
+    if (!current) return null;
+    const groups = selectionGroups(current);
+    const match = groups.find(group => group.kind === kind && group.items.some(item => item.id === id));
+    if (!match) return null;
+    // A bed whose parent parcel is moving rides along inside its parcel group (#2742).
+    if (kind === 'bed' && groups.some(group => group.kind === 'field' && group.items.some(item => item.id === match.parentId))) {
+      return null;
+    }
     return moveDeltaToView(current, current.dx, current.dy);
   };
   const cancelAreaGesture = useEventCallback(() => {
     const keys = moveKeys.current;
-    if (!moveDrag.current && !keys) return false;
+    const hadNameDrag = areaNameDragRef.current.active || Boolean(areaNameDragRef.current.cancel);
+    if (areaNameDragRef.current.cancel) {
+      const stop = areaNameDragRef.current.cancel;
+      areaNameDragRef.current.cancel = null;
+      areaNameDragRef.current.active = false;
+      stop();
+    }
+    if (!moveDrag.current && !keys) return hadNameDrag;
     moveDrag.current = null;
     moveKeys.current = null;
     areaDrag.cancel();
@@ -2121,7 +2181,9 @@ export default function GraphicalFields({
     const groups = allGroups.filter(group => group.kind !== 'bed' || !movedFields.has(group.parentId));
     const primary = groups.find(group => group.kind === kind && group.parentId === target.parentId) ?? groups[0];
     if (!primary) return null;
-    const selection = { ...primary, peers: groups.filter(group => group !== primary), group: isMember, dx: 0, dy: 0 };
+    // Keep descendant beds in the visual selection so their outlines stay visible during the drag (#2742),
+    // while `groups` (used for checks and the move request) moves only the containing parcel.
+    const selection = { ...primary, peers: allGroups.filter(group => group !== primary), group: isMember, dx: 0, dy: 0 };
     const bases: AreaMoveSession['groups'] = [];
     for (const group of groups) {
       const { kind: groupKind, parentId, rotation } = group;
@@ -2202,18 +2264,19 @@ export default function GraphicalFields({
   };
 
   const selectAtStage = (locationId: number, event: KonvaEventObject<MouseEvent | TouchEvent>) => {
-    if (consumedBox.current) return;
+    if (consumedBox.current || areaNameDragRef.current.consumed) return;
+    const nameTarget = resolveAreaNameHit(event);
     if (layoutMoveSelection && !movePending.current && !isAdditiveClick(event.evt)
-      && !(event.target as Konva.Node).getAttr('data-crop-layout-plan') && 'button' in event.evt) {
+      && (nameTarget || !(event.target as Konva.Node).getAttr('data-crop-layout-plan')) && 'button' in event.evt) {
       selectionModel.clear();
       setMoveError(null);
     }
     // A click on empty space closes one shown plant like a clicked one; a group or touch selection stays (#2336).
-    if (selectionInspector.kind === 'single' && currentPlantSelection.keys.length && event.target === event.target.getStage()
+    if (!nameTarget && selectionInspector.kind === 'single' && currentPlantSelection.keys.length && event.target === event.target.getStage()
       && 'button' in event.evt && !isAdditiveClick(event.evt)) clearPlantSelection();
-    if ('button' in event.evt && isAdditiveClick(event.evt) && graphicalObjectAt(event)?.startsWith('plant:')) keepClickedLayout();
+    if (!nameTarget && 'button' in event.evt && isAdditiveClick(event.evt) && graphicalObjectAt(event)?.startsWith('plant:')) keepClickedLayout();
     objects.releaseStage(event, selectGraphicEditTarget);
-    if (isLocationEditMode(locationId) && event.target === event.target.getStage() && leaveDimensions()) {
+    if (!nameTarget && isLocationEditMode(locationId) && event.target === event.target.getStage() && leaveDimensions()) {
       setDimensionEdit(null);
       moveSelection.clear();
       setGraphicEditPlant(null);
@@ -4548,6 +4611,129 @@ export default function GraphicalFields({
     pinchStateRef.current[locationId] = { center, distance };
   };
 
+  const canDragPhysicalArea = canEditAreas && !moveSaving && !areaDraft && !cropDraftActive && !dimensionSaving
+    && !individualPlants.editor.saving && !(dimensionEdit && dimensionEditChanged(dimensionEdit));
+  const areaNameCursorRef = useRef(false);
+
+  const buildAreaDragOptions = (
+    node: Konva.Node,
+    session: AreaMoveSession,
+    kind: MoveSelection['kind'],
+    parentId: number,
+    options: AreaMoveDragOptions,
+  ): AreaDragOptions => {
+    const { selection, groups } = session;
+    const { toStoredDelta, ...rules } = areaMovePosition(session, options.area);
+    const offset = options.offset ?? { x: 0, y: 0 };
+    return {
+      ...options,
+      ...rules,
+      blocked: () => activePinches.current.has(selection.locationId),
+      neighbors: options.neighbors.filter(neighbor => !groups.some(group => group.request.kind === kind
+        && group.request.parent === parentId && group.request.ids.includes(neighbor.id))),
+      onPreview: position => {
+        if (position) {
+          const delta = toStoredDelta(position);
+          previewAreaMove(session, delta.dx, delta.dy);
+        } else {
+          moveSelection.show(session.previousSelection);
+          setMoveOverlapping(false);
+        }
+      },
+      onDrop: position => {
+        const delta = toStoredDelta(position);
+        void commitAreaMove(session, delta.dx, delta.dy).then(saved => {
+          if (!saved && node.getStage?.()) {
+            node.position({ x: options.area.x + offset.x, y: options.area.y + offset.y });
+            node.getLayer?.()?.batchDraw();
+          }
+        });
+      },
+    };
+  };
+
+  const beginAreaNameDrag = (
+    locationId: number,
+    event: KonvaEventObject<MouseEvent | TouchEvent>,
+  ): boolean => {
+    if (!editingAreas || !canDragPhysicalArea || nameTargetsDisabled || moveKeys.current
+      || activePinches.current.has(locationId) || !isLocationEditMode(locationId)) return false;
+    if ('button' in event.evt && event.evt.button !== 0) return false;
+    if ('touches' in event.evt && event.evt.touches.length !== 1) return false;
+    const hit = resolveAreaNameHit(event);
+    if (!hit || hit.kind !== 'field') return false;
+    const stage = stageRefs.current[locationId];
+    const initialOptions = fieldDragOptionsRef.current.get(hit.id);
+    if (!stage || !initialOptions) return false;
+    areaNameDragRef.current.cancel?.();
+    areaNameDragRef.current = { cancel: null, active: true, consumed: false };
+    let activeDrag: {
+      node: Konva.Node;
+      drag: AreaDragOptions;
+      startArea: Point;
+      worldStart: Point;
+    } | null = null;
+    const stop = trackGraphicalAreaNameDrag(stage, event.evt, {
+      start: (worldStart, worldCurrent, evt) => {
+        if (activePinches.current.has(locationId) || moveKeys.current) return false;
+        const described = moveTargets.get(hit.key);
+        const latestOptions = fieldDragOptionsRef.current.get(hit.id) ?? initialOptions;
+        const node = stage.findOne((item: Konva.Node) => item.getAttr('data-testid') === `field-group-${hit.id}`);
+        if (!described || !node) return false;
+        const session = startAreaMove(described);
+        if (!session) return false;
+        areaNameDragRef.current.consumed = true;
+        objects.cancelPress();
+        setGraphicEditPlant(null);
+        endPanSession(locationId);
+        stopKonvaDragging();
+        const drag = buildAreaDragOptions(node, session, 'field', described.target.parentId, latestOptions);
+        moveDrag.current = { node, drag };
+        activeDrag = { node, drag, startArea: { x: latestOptions.area.x, y: latestOptions.area.y }, worldStart };
+        const raw = {
+          x: latestOptions.area.x + (worldCurrent.x - worldStart.x),
+          y: latestOptions.area.y + (worldCurrent.y - worldStart.y),
+        };
+        areaDrag.step(node, raw, hasShift(evt), drag);
+        return true;
+      },
+      move: (worldCurrent, evt) => {
+        if (!activeDrag) return;
+        const raw = {
+          x: activeDrag.startArea.x + (worldCurrent.x - activeDrag.worldStart.x),
+          y: activeDrag.startArea.y + (worldCurrent.y - activeDrag.worldStart.y),
+        };
+        areaDrag.step(activeDrag.node, raw, hasShift(evt), activeDrag.drag);
+      },
+      end: (worldCurrent, evt) => {
+        const current = activeDrag;
+        activeDrag = null;
+        areaNameDragRef.current.cancel = null;
+        areaNameDragRef.current.active = false;
+        if (!current) return;
+        moveDrag.current = null;
+        const raw = worldCurrent ? {
+          x: current.startArea.x + (worldCurrent.x - current.worldStart.x),
+          y: current.startArea.y + (worldCurrent.y - current.worldStart.y),
+        } : null;
+        areaDrag.finish(current.node, raw, hasShift(evt), current.drag, !worldCurrent);
+      },
+      cancel: () => {
+        const current = activeDrag;
+        activeDrag = null;
+        areaNameDragRef.current.cancel = null;
+        areaNameDragRef.current.active = false;
+        if (!current) return;
+        areaNameDragRef.current.consumed = true;
+        moveDrag.current = null;
+        areaDrag.cancel();
+        setMoveOverlapping(false);
+      },
+    });
+    areaNameDragRef.current.cancel = stop;
+    return true;
+  };
+
   const handleStageMouseDown = (
     locationId: number,
     viewport: ViewportState,
@@ -4555,9 +4741,12 @@ export default function GraphicalFields({
   ): void => {
     cancelMouseBox.current?.();
     consumedBox.current = false;
+    areaNameDragRef.current.consumed = false;
     if (beginDraftMouseDraw(locationId, event)) return;
     if (areaDraft) return;
-    captureSavedStemPress(objects.beginStage(event));
+    objects.beginStage(event);
+    captureSavedStemPress(graphicalObjectAt(event));
+    if (beginAreaNameDrag(locationId, event)) return;
     if (beginMouseBox(locationId, event)) return;
     // An active row or area tool draws with the mouse instead of panning (#2117).
     const tool = individualPlants.editor.placing;
@@ -4571,22 +4760,43 @@ export default function GraphicalFields({
     event: KonvaEventObject<MouseEvent>,
   ): void => {
     if (moveDraftTapDraw(locationId, event)) return;
-    if (cancelDraftDrawMouse.current || cancelMouseBox.current) return;
+    if (cancelDraftDrawMouse.current || cancelMouseBox.current || areaNameDragRef.current.active) return;
     objects.moveStage(event);
-    if (editingAreas && hoverPointer && !event.evt.buttons) {
+    if (hoverPointer && !event.evt.buttons && !isSelectionHandle(event.target)) {
       const stage = event.target.getStage();
-      if (canDrawAreaDraft(locationId)) {
-        const point = stage?.getRelativePointerPosition();
-        const overDraft = isDraftOwnedNode(event.target as Konva.Node);
-        const canDrawHere = Boolean(point && isAvailableDraftDrawTarget(event, point));
-        if (stage) stage.container().style.cursor = overDraft ? 'move' : canDrawHere ? 'crosshair' : '';
-      } else {
-        const key = graphicalObjectAt(event);
-        const target = key ? event.target.getParent() : null;
-        const draggable = key && target?.getAttr('data-graphical-drag-key') === key && target.draggable();
-        const selectable = key && (canEditAreas && areaObjects.has(key) || editGraphicStems && plantObjects.has(key));
-        const boxes = draggable && target && boxesInsideParcel(target, event);
-        if (stage) stage.container().style.cursor = boxes ? 'crosshair' : draggable ? 'move' : selectable ? 'pointer' : '';
+      if (editingAreas) {
+        areaNameCursorRef.current = false;
+        if (canDrawAreaDraft(locationId)) {
+          const point = stage?.getRelativePointerPosition();
+          const overDraft = isDraftOwnedNode(event.target as Konva.Node);
+          const canDrawHere = Boolean(point && isAvailableDraftDrawTarget(event, point));
+          if (stage) stage.container().style.cursor = overDraft ? 'move' : canDrawHere ? 'crosshair' : '';
+        } else {
+          const nameHit = resolveAreaNameHit(event);
+          if (nameHit) {
+            if (stage) stage.container().style.cursor = canDragPhysicalArea ? 'move' : 'pointer';
+          } else {
+            const key = graphicalObjectAt(event);
+            const target = key ? event.target.getParent() : null;
+            const parentFieldId = key?.startsWith('bed:') ? bedsById.get(Number(key.slice(4)))?.field : undefined;
+            const movesParentParcel = parentFieldId !== undefined
+              && areaSelectedBeforePress('field', parentFieldId) && canDragPhysicalArea;
+            const draggable = Boolean(key && target?.getAttr('data-graphical-drag-key') === key && target.draggable())
+              || movesParentParcel;
+            const selectable = key && (canEditAreas && areaObjects.has(key) || editGraphicStems && plantObjects.has(key));
+            const boxes = !movesParentParcel && draggable && target && boxesInsideParcel(target, event);
+            if (stage) stage.container().style.cursor = boxes ? 'crosshair' : draggable ? 'move' : selectable ? 'pointer' : '';
+          }
+        }
+      } else if (stage) {
+        const nameHit = resolveAreaNameHit(event);
+        if (nameHit) {
+          stage.container().style.cursor = 'pointer';
+          areaNameCursorRef.current = true;
+        } else if (areaNameCursorRef.current) {
+          stage.container().style.cursor = '';
+          areaNameCursorRef.current = false;
+        }
       }
     }
     continuePanSession(locationId, event);
@@ -4603,6 +4813,7 @@ export default function GraphicalFields({
   ): void => {
     const touches = event.evt.touches;
     consumedBox.current = false;
+    areaNameDragRef.current.consumed = false;
     if (touches.length === 1 && canDrawAreaDraft(locationId)) {
       const point = stageRefs.current[locationId]?.getRelativePointerPosition();
       if (point && isAvailableDraftDrawTarget(event, point)) {
@@ -4620,8 +4831,10 @@ export default function GraphicalFields({
       else if (touches.length > 1) cancelObjectGesturesForPinch(locationId);
       return;
     }
-    captureSavedStemPress(objects.beginStage(event), true);
+    objects.beginStage(event);
+    captureSavedStemPress(graphicalObjectAt(event), true);
     if (touches.length === 1) {
+      if (beginAreaNameDrag(locationId, event)) return;
       beginPanSession(locationId, viewport, event);
       return;
     }
@@ -4662,8 +4875,9 @@ export default function GraphicalFields({
     }
     return canStartPanSession(event);
   };
-  /** Whether an area was selected before the press: open for its measurements or in the move selection. */
+  /** Whether an area was selected before the press: open for its measurements or in the move/area selection. */
   const areaSelectedBeforePress = (kind: 'field' | 'bed', id: number) => (dimensionEdit?.kind === kind && dimensionEdit.id === id)
+    || selectedAreaKeys.has(graphicalObjectKey(kind, id))
     || selectionGroups(moveSelection.selection).some(group => group.kind === kind && group.items.some(item => item.id === id));
   /**
    * In Edit areas a plain drag from the free interior of an unselected parcel draws the selection box
@@ -4727,7 +4941,12 @@ export default function GraphicalFields({
     });
     return true;
   };
-  useEffect(() => () => cancelMouseBox.current?.(), [moveScope]);
+  useEffect(() => () => {
+    cancelMouseBox.current?.();
+    areaNameDragRef.current.cancel?.();
+    areaNameDragRef.current.cancel = null;
+    areaNameDragRef.current.active = false;
+  }, [moveScope]);
   const insideBox = (rect: PlacementRect, point: Point) => point.x >= rect.x && point.y >= rect.y
     && point.x <= rect.x + rect.width && point.y <= rect.y + rect.height;
   const visibleAreaTargets = (rect?: PlacementRect) => {
@@ -5117,7 +5336,9 @@ export default function GraphicalFields({
   });
   const clickCropLayout = useEventCallback((event: KonvaEventObject<MouseEvent | TouchEvent>,
     key: string, planId: number, touch: boolean) => {
-    if (consumedBox.current || objects.menu) return;
+    if (consumedBox.current || areaNameDragRef.current.consumed || objects.menu) return;
+    // A click or tap on an area name selects that area, not the planting below it (#2742).
+    if (resolveAreaNameHit(event)) return;
     const tapToAdd = layoutMoveSelection?.group && !objects.menu && !activePinches.current.has(layoutMoveSelection.locationId);
     if (touch ? tapToAdd : isAdditiveClick(event.evt)) {
       if (selectLayoutMove(key, planId, !touch) || layoutMoveSelection) {
@@ -5143,42 +5364,26 @@ export default function GraphicalFields({
     kind: MoveSelection['kind'], id: number, options: AreaMoveDragOptions) => {
     if (event.target !== event.currentTarget) return;
     event.cancelBubble = true;
-    // A press that draws the selection box from a parcel's interior never moves it (#2353).
-    if (mouseBoxPress.current) {
+    // A press that draws the selection box from a parcel's interior or drags by parcel name never starts a second drag (#2353, #2742).
+    if (mouseBoxPress.current || areaNameDragRef.current.active) {
       event.target.stopDrag();
       return;
     }
     const key = graphicalObjectKey(kind, id);
     const described = moveTargets.get(key);
-    const session = objects.claimStageDrag(event, key) && !moveKeys.current && described ? startAreaMove(described) : null;
-    if (!session) {
+    const allowDescendantBed = kind === 'field' && areaSelectedBeforePress('field', id);
+    const session = described && objects.claimStageDrag(event, key, allowDescendantBed) && !moveKeys.current
+      ? startAreaMove(described) : null;
+    if (!described || !session) {
       event.target.stopDrag();
       return;
     }
     setGraphicEditPlant(null);
     endPanSession(session.selection.locationId);
-    const { selection, groups } = session;
-    const { toStoredDelta, ...rules } = areaMovePosition(session, options.area);
-    moveDrag.current = { node: event.target, drag: {
-      ...options,
-      ...rules,
-      blocked: () => activePinches.current.has(selection.locationId),
-      neighbors: options.neighbors.filter(neighbor => !groups.some(group => group.request.kind === kind
-        && group.request.parent === described?.target.parentId && group.request.ids.includes(neighbor.id))),
-      onPreview: position => {
-        if (position) {
-          const delta = toStoredDelta(position);
-          previewAreaMove(session, delta.dx, delta.dy);
-        } else {
-          moveSelection.show(session.previousSelection);
-          setMoveOverlapping(false);
-        }
-      },
-      onDrop: position => {
-        const delta = toStoredDelta(position);
-        void commitAreaMove(session, delta.dx, delta.dy);
-      },
-    } };
+    moveDrag.current = {
+      node: event.target,
+      drag: buildAreaDragOptions(event.target, session, kind, described.target.parentId, options),
+    };
   });
   const dragArea = useEventCallback((event: KonvaEventObject<Event>) => {
     const gesture = moveDrag.current;
@@ -5223,9 +5428,7 @@ export default function GraphicalFields({
       area: currentFieldRect, neighbors: fieldViewModels, snapping, onGuides: setActiveGuides,
     };
     if (!isDraft) return {
-      draggable: canEditAreas && !moveSaving && !areaDraft && !cropDraftActive && !dimensionSaving
-        && !individualPlants.editor.saving
-        && !(dimensionEdit && dimensionEditChanged(dimensionEdit)),
+      draggable: canDragPhysicalArea,
       ...areaMoveDrag('field', fieldId, options),
     };
     const drag: AreaDragOptions = {
@@ -5273,9 +5476,8 @@ export default function GraphicalFields({
       })),
     };
     if (!isDraft) return {
-      draggable: canEditAreas && !moveSaving && !areaDraft && !cropDraftActive && !dimensionSaving
-        && !individualPlants.editor.saving
-        && !(dimensionEdit && dimensionEditChanged(dimensionEdit)),
+      // While the containing parcel is selected, a drag starting on a bed moves the parcel instead (#2742).
+      draggable: canDragPhysicalArea && !areaSelectedBeforePress('field', currentFieldRect.id),
       ...areaMoveDrag('bed', bedVm.id, options),
     };
     const drag: AreaDragOptions = {
@@ -6124,6 +6326,76 @@ export default function GraphicalFields({
             return layoutAreaAnnotations(subjects, obstacles, viewportSize);
           })();
           const snapping = { enabled: pathSpacing.snap_to_path_spacing, zoom: viewport.scale };
+          const fieldSnapping: DragSnapping = {
+            ...snapping,
+            thresholdPx: FIELD_SNAP_THRESHOLD,
+            spacing: {
+              centimeters: pathSpacing.parcel_path_spacing_cm,
+              pixelsPerMeter: { x: FIELD_WORLD_PX_PER_METER, y: FIELD_WORLD_PX_PER_METER },
+            },
+          };
+          const fieldDragOptions = new Map<number, AreaMoveDragOptions>();
+          for (const { rect: currentFieldRect } of parcels) {
+            if (currentFieldRect.id === DRAFT_AREA_ID) continue;
+            fieldDragOptions.set(currentFieldRect.id, {
+              area: currentFieldRect,
+              neighbors: fieldViewModels,
+              snapping: fieldSnapping,
+              onGuides: setActiveGuides,
+            });
+          }
+          const areaNameTargets: AreaNameTarget[] = [];
+          for (const annotation of annotations) {
+            if (annotation.subject.kind !== 'field') continue;
+            const id = Number(annotation.subject.key.slice(6));
+            if (!Number.isFinite(id) || id === DRAFT_AREA_ID) continue;
+            areaNameTargets.push({
+              key: annotation.subject.key,
+              kind: 'field',
+              id,
+              rect: annotation.rect,
+              touchRect: parcelNameTouchRect(annotation.rect, annotation.leader),
+              outside: Boolean(annotation.leader),
+            });
+          }
+          if (visibility.showBedLabels) {
+            const shownMode = locationIsEditable ? 'geometry' : displayMode;
+            for (const { layout } of parcels) {
+              for (const bedVm of layout.bedRects) {
+                if (bedVm.id === DRAFT_AREA_ID || !bedDrawn(bedVm.id)) continue;
+                const bedKey = graphicalObjectKey('bed', bedVm.id);
+                const worldRect = areaObjects.get(bedKey)?.rect;
+                if (!worldRect) continue;
+                const { entries, tasks, urgency } = bedMarkerContent(bedVm.id);
+                const cropList = bedCropRowEntries(entries, shownMode);
+                const labelGeometry = getBedLabelGeometry(bedVm, viewport.scale, {
+                  cropCount: cropList.length, taskCount: tasks.length, urgency,
+                  tasksShown: includesTasks(shownMode),
+                }, measureText.task, bedLabelObstacles(bedVm.id));
+                if (!labelGeometry.name) continue;
+                const hasRows = Boolean(labelGeometry.cropRow) || labelGeometry.taskRows > 0 || labelGeometry.moreTasksRow;
+                const showBedTasks = includesTasks(shownMode) && tasks.length > 0 && urgency && urgency !== 'completed';
+                const nameText = visibility.showDetailedBedLabels && !hasRows && !cropList.length && !showBedTasks && !labelGeometry.name.compact
+                  ? `${bedVm.name} (${bedVm.area || '-'} ${t('common:units.squareMeters')})`
+                  : bedVm.name;
+                const measuredWidth = measureText.forFont({
+                  fontSize: labelGeometry.name.fontSize,
+                  fontFamily: 'Arial, sans-serif',
+                  fontStyle: 'normal',
+                })(nameText);
+                const hitRect = bedNameHitRect(
+                  projectViewportRect(worldRect, viewport),
+                  labelGeometry.name,
+                  measuredWidth,
+                  hasRows,
+                  viewport.scale,
+                );
+                if (hitRect) {
+                  areaNameTargets.push({ key: bedKey, kind: 'bed', id: bedVm.id, rect: hitRect });
+                }
+              }
+            }
+          }
           const focusArea = (rect: PlacementRect): void => {
             setViewportByLocation(previous => ({ ...previous, [locationId]: {
               scale: viewport.scale,
@@ -6612,10 +6884,21 @@ export default function GraphicalFields({
                 return editedField ? getParcelPlaceholderState(editedField) : null;
               })()
             : null;
+          const dimensionParentArea = dimensionEdit?.kind === 'bed'
+            ? (() => {
+                const parentFieldId = bedsById.get(dimensionEdit.id)?.field;
+                const parentField = parentFieldId === undefined ? undefined : fields.find(item => item.id === parentFieldId);
+                return parentField?.id != null ? {
+                  type: 'field' as const,
+                  name: parentField.name,
+                  onSelect: () => selectGraphicEditTarget(graphicalObjectKey('field', parentField.id!), false, false),
+                } : undefined;
+              })()
+            : undefined;
           const dimensionEditor = canEditPhysicalAreas && dimensionEdit?.locationId === locationId && (
                     <GraphicalDimensionToolbar ref={editorToolbarRef}
                       key={`dimensions-${dimensionEdit.kind}-${dimensionEdit.id}-${dimensionEdit.correction ? 'correction' : 'regular'}`}
-                      name={dimensionEdit.name} correction={dimensionEdit.correction} automatic={dimensionEdit.automatic}
+                      name={dimensionEdit.name} parentArea={dimensionParentArea} correction={dimensionEdit.correction} automatic={dimensionEdit.automatic}
                       values={dimensionEdit}
                       allowPartial={allowsPartialCorrection(dimensionEdit)}
                       notice={editedParcelPlaceholder ? reviewedMeasurements : (reviewedMeasurements ?? dimensionNotice)}
@@ -7087,7 +7370,7 @@ export default function GraphicalFields({
                             x={resizeRect.x} y={resizeRect.y + resizeRect.height + 6 / viewport.scale}
                             fontSize={12 / viewport.scale} fontStyle="bold" fill={theme.palette.primary.dark}
                             data-testid="graphical-resize-size" />
-                          <Transformer ref={resizeTransformerRef} rotateEnabled={false} flipEnabled={false}
+                          <Transformer ref={resizeTransformerRef} name={GRAPHICAL_HANDLE_NAME} rotateEnabled={false} flipEnabled={false}
                             keepRatio={false} enabledAnchors={RESIZE_ANCHORS} ignoreStroke
                             anchorSize={coarsePointer ? 22 : 11} anchorCornerRadius={2}
                             borderStroke={theme.palette.primary.main} anchorStroke={theme.palette.primary.main}
@@ -7149,6 +7432,12 @@ export default function GraphicalFields({
                     </Layer>
                     <GraphicalAreaAnnotations labels={annotations} viewport={viewport} />
                   </Stage>
+                  <GraphicalNameTargetsBridge
+                    targets={areaNameTargets}
+                    targetsRef={areaNameTargetsRef}
+                    fieldOptions={fieldDragOptions}
+                    fieldOptionsRef={fieldDragOptionsRef}
+                  />
                   <GraphicalDisplayLegend
                     mode={locationIsEditable ? 'geometry' : displayMode}
                     geometryOnly={locationIsEditable}

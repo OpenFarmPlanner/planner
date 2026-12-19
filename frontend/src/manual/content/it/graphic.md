@@ -12,6 +12,7 @@ La vista grafica mostra le tue superfici coltivate come pianta in scala, così c
 ## Selezionare
 
 - Fai clic su un’aiuola, un appezzamento o una piantagione per vederne dettagli e attività nel pannello laterale. Sullo smartphone compaiono in un pannello in basso.
+- Fai clic o tocca il nome di un appezzamento o di un’aiuola per selezionare quella superficie anche quando è completamente coperta da aiuole o piantagioni, oppure quando il nome dell’appezzamento compare all’esterno con una linea di richiamo. Inoltre, un collegamento nel pannello laterale (o nel pannello inferiore o nella barra degli strumenti su schermi stretti) porta da una piantagione o da un’aiuola selezionata direttamente alla superficie che la contiene.
 - Spunta le attività direttamente nel pannello laterale. Le attività completate si spostano sotto in un gruppo richiudibile (chiuso per impostazione predefinita a ogni nuova selezione) e si possono riaprire togliendo la spunta; le attività completate si possono riaprire anche nelle pagine di dettaglio delle superfici coltivate.
 - `Maiusc`, `Ctrl` o `⌘` + clic aggiunge oggetti alla selezione o li toglie.
 - Traccia un rettangolo di selezione da uno spazio vuoto e, in **Modifica superfici**, anche dall’interno di un appezzamento non selezionato; con `Maiusc` si aggiunge alla selezione.
@@ -47,7 +48,7 @@ Trascina una pianta salvata per correggerne la posizione; sul touchscreen toccal
 
 ## Modificare le superfici
 
-In modalità **Modifica superfici** aggiungi appezzamenti e aiuole, li sposti o ne cambi le dimensioni. Sposta un appezzamento dal bordo o, se selezionato, dall’interno. `Canc` verifica se puoi rimuovere la selezione.
+In modalità **Modifica superfici** aggiungi appezzamenti e aiuole, li sposti o ne cambi le dimensioni. Sposta un appezzamento dal bordo, dal suo nome o, se selezionato, dall’interno — anche trascinando da una delle sue aiuole (per spostare una singola aiuola in un appezzamento selezionato, fai prima clic sull’aiuola e poi trascinala). `Canc` verifica se puoi rimuovere la selezione.
 
 - Quando crei un appezzamento o un’aiuola, inserisci lunghezza e larghezza oppure traccia un rettangolo direttamente nello spazio libero della superficie superiore (sul touchscreen tocca due angoli). La bozza resta nello spazio libero, aggiorna le misure in tempo reale nello stesso modulo, può essere spostata o ridimensionata con le maniglie e viene creata solo con **Salva**; `Esc` annulla.
 - Se un sito non ha ancora appezzamenti, la scheda sopra il grafico offre **Aggiungi appezzamento** e **Vai alle superfici coltivate**. Puoi anche pianificare direttamente nel sito senza appezzamenti.

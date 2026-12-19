@@ -12,6 +12,7 @@ La vista gráfica muestra tus superficies de cultivo como plano a escala, tal co
 ## Seleccionar
 
 - Haz clic en un bancal, una parcela o una plantación para ver sus detalles y tareas en el panel lateral. En el móvil aparecen en un panel en la parte inferior.
+- Haz clic o toca el nombre de una parcela o un bancal para seleccionar esa superficie incluso si está cubierta por completo por bancales o plantaciones, o si el nombre de la parcela queda fuera con una línea de referencia. Además, un enlace en el panel lateral (o en el panel inferior o la barra de herramientas en pantallas estrechas) permite pasar directamente desde una plantación o un bancal seleccionado a la superficie que lo contiene.
 - Marca las tareas directamente en el panel lateral. Las tareas completadas pasan debajo a un grupo desplegable (plegado de forma predeterminada al cambiar de selección) y pueden reabrirse desmarcando la casilla; las tareas completadas también se pueden reabrir en las páginas de detalle de las superficies de cultivo.
 - `Mayús`, `Ctrl` o `⌘` + clic añade objetos a la selección o los quita.
 - Dibuja un rectángulo de selección desde un espacio vacío y, en **Editar superficies**, también desde el interior de una parcela no seleccionada; con `Mayús` se añade a la selección.
@@ -47,7 +48,7 @@ Arrastra una planta guardada para corregir su posición; en pantallas táctiles,
 
 ## Editar superficies
 
-En el modo **Editar superficies** añades parcelas y bancales, los mueves o cambias sus medidas. Mueve una parcela por su borde o, una vez seleccionada, desde dentro. `Supr` comprueba si se puede eliminar la selección.
+En el modo **Editar superficies** añades parcelas y bancales, los mueves o cambias sus medidas. Mueve una parcela por su borde, por su nombre o, una vez seleccionada, desde dentro — también arrastrando desde uno de sus bancales (para mover un solo bancal dentro de una parcela seleccionada, haz clic primero en el bancal y luego arrástralo). `Supr` comprueba si se puede eliminar la selección.
 
 - Al crear una parcela o un bancal, introduce el largo y el ancho o dibuja un rectángulo directamente en el espacio libre de la superficie superior (en pantallas táctiles, toca dos esquinas). El borrador permanece en el espacio libre, actualiza las medidas en directo en el mismo formulario, se puede mover o redimensionar con sus tiradores y solo se crea al pulsar **Guardar**; `Esc` cancela.
 - Si una ubicación aún no tiene parcelas, la tarjeta sobre el gráfico ofrece **Añadir parcela** e **Ir a las superficies de cultivo**. También puedes planificar directamente en la ubicación sin parcelas.

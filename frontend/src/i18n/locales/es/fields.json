@@ -112,6 +112,11 @@
         "bed": "Abrir los detalles del bancal",
         "plan": "Abrir la serie"
       },
+      "parentArea": {
+        "location": "Ubicación: {{name}}",
+        "field": "Parcela: {{name}}",
+        "bed": "Bancal: {{name}}"
+      },
       "moreTasks_one": "+{{count}} tarea más",
       "moreTasks_other": "+{{count}} tareas más",
       "fewerTasks": "Mostrar menos tareas",

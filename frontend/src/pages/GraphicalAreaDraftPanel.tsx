@@ -10,6 +10,7 @@ import { useTranslation } from '../i18n';
 import { normalizeAreaValue, parseAreaValue } from '../components/hierarchy/utils/hierarchyAreaParsing';
 import { focusFirstInvalidField } from '../utils/formValidation';
 import { DraftHistoryButtons, GraphicalContextToolbar } from './GraphicalContextToolbar';
+import type { GraphicalParentArea } from './GraphicalParentAreaLink';
 import { useFocusAfterMenu } from './useFocusAfterMenu';
 import {
   formatLocalizedNumber, formatLocalizedNumberForInput, getActiveFormattingLocale, parseLocalizedNumber,
@@ -342,6 +343,8 @@ export function GraphicalAreaDraftPanel({
  */
 export const GraphicalDimensionToolbar = forwardRef<HTMLElement, {
   name: string;
+  /** Containing area link (e.g. parcel of a selected bed, #2742). */
+  parentArea?: GraphicalParentArea;
   correction?: boolean;
   automatic?: boolean;
   allowPartial?: boolean;
@@ -371,7 +374,7 @@ export const GraphicalDimensionToolbar = forwardRef<HTMLElement, {
   /** The measurement group lost focus. */
   onInputsBlur?: () => void;
 }>(function GraphicalDimensionToolbar({
-  name, correction, automatic, allowPartial, values, notice, banner, saving, blocked, error, unchanged, focusInputs, onChange, onSave, onCancel, onEscape,
+  name, parentArea, correction, automatic, allowPartial, values, notice, banner, saving, blocked, error, unchanged, focusInputs, onChange, onSave, onCancel, onEscape,
   history, onInputsBlur, reviewCurrent, onDeclaredAreaChange, onRemove, extraActions,
 }, ref) {
   const { t } = useTranslation(['fields', 'common', 'hierarchy']);
@@ -453,7 +456,7 @@ export const GraphicalDimensionToolbar = forwardRef<HTMLElement, {
   const toolbarTitle = correction ? t('hierarchy:geometryChange.correction') : name;
   return (
     <GraphicalContextToolbar ref={ref} label={correction ? toolbarTitle : t('graphical.dimensions.title', { name })} title={toolbarTitle}
-      hint={notice} banner={banner} testId="graphical-area-dimensions"
+      parentArea={parentArea} hint={notice} banner={banner} testId="graphical-area-dimensions"
       footer={error && <Alert severity="error" sx={{ py: 0 }}>
         {error}
         {reviewCurrent && <Box>

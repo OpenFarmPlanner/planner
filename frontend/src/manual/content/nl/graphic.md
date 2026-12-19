@@ -12,6 +12,7 @@ De grafische weergave toont je teeltoppervlakken als plattegrond op schaal, zoal
 ## Selecteren
 
 - Klik op een bed, perceel of beplanting om details en taken in de zijbalk te zien. Op een telefoon verschijnen ze in een paneel onderaan.
+- Klik of tik op de naam van een perceel of bed om dat oppervlak ook te selecteren wanneer het volledig door bedden of beplantingen is bedekt, of wanneer de perceelnaam buiten het perceel met een verwijslijn staat. Daarnaast leidt een link in de zijbalk (of in het onderste paneel of de werkbalk op smalle schermen) vanaf een geselecteerde beplanting of een geselecteerd bed direct naar het bovenliggende oppervlak.
 - Vink taken direct in de zijbalk af. Voltooide taken verplaatsen zich daaronder naar een inklapbare groep (standaard ingeklapt bij een nieuwe selectie) en kunnen opnieuw worden geopend door het vinkje weg te halen; voltooide taken kunnen ook op de detailpagina’s van teeltoppervlakken worden heropend.
 - `Shift`, `Ctrl` of `⌘` + klik voegt objecten aan de selectie toe of haalt ze eruit.
 - Sleep vanuit een lege ruimte een selectierechthoek, in **Oppervlakten bewerken** ook vanuit een niet-geselecteerd perceel; met `Shift` vult die de selectie aan.
@@ -47,7 +48,7 @@ Versleep een opgeslagen plant om de positie te corrigeren; tik op een aanraaksch
 
 ## Oppervlakten bewerken
 
-In de modus **Oppervlakten bewerken** voeg je percelen en bedden toe, verplaats je ze of wijzig je hun afmetingen. Verplaats een perceel aan de rand of, als het geselecteerd is, vanuit het midden. `Delete` controleert of de selectie kan worden verwijderd.
+In de modus **Oppervlakten bewerken** voeg je percelen en bedden toe, verplaats je ze of wijzig je hun afmetingen. Verplaats een perceel aan de rand, aan de naam of, als het geselecteerd is, vanuit het midden — ook door op een van de bedden te slepen (om één bed in een geselecteerd perceel te verplaatsen, klik je eerst op het bed en sleep je het daarna). `Delete` controleert of de selectie kan worden verwijderd.
 
 - Tijdens het aanmaken van een perceel of bed voer je lengte en breedte in of sleep je direct een rechthoek in de vrije ruimte van het bovenliggende oppervlak (tik op een aanraakscherm twee hoeken aan). Het ontwerp blijft binnen de vrije ruimte, werkt de maten live bij in hetzelfde formulier, kan worden verplaatst of met de grepen worden aangepast en wordt pas aangemaakt na **Opslaan**; `Esc` annuleert.
 - Heeft een locatie nog geen percelen, dan biedt de kaart boven de grafiek **Perceel toevoegen** en **Naar de teeltoppervlakken**. Je kunt ook zonder percelen direct op de locatie plannen.
