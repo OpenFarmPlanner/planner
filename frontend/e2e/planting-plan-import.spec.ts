@@ -196,7 +196,12 @@ test('upload CSV with ambiguous crop and missing season, resolve in preview, imp
   await expect(confirmSeasonCheckbox).toBeVisible();
   await confirmSeasonCheckbox.check();
 
-  const confirmBtn = dialog.getByRole('button', { name: /3 Anbaupläne importieren/i });
+  // File row shows the chosen file name and the "Andere Datei" button (accessible name: "Andere Datei wählen").
+  await expect(dialog.getByTestId('import-preview-file-name')).toHaveText('onboarding-plans.csv');
+  const chooseAnotherBtn = dialog.getByRole('button', { name: plantingPlans.import.chooseAnotherFile, exact: true });
+  await expect(chooseAnotherBtn).toHaveText(plantingPlans.import.chooseAnotherFileShort);
+
+  const confirmBtn = dialog.getByRole('button', { name: '3 importieren', exact: true });
   await expect(confirmBtn).toBeEnabled();
   await page.waitForTimeout(200);
   await page.screenshot({ path: info.outputPath('desktop-1440-import-preview-ready.png') });
@@ -222,7 +227,7 @@ test('upload CSV with ambiguous crop and missing season, resolve in preview, imp
   await dialog.getByRole('combobox').first().click();
   await page.getByRole('option', { name: /Tomate.*Cherry/i }).click();
   await expect(dialog.getByText(/3 Duplikate/).first()).toBeVisible();
-  await expect(dialog.getByRole('button', { name: /0 Anbaupläne importieren/i })).toBeDisabled();
+  await expect(dialog.getByRole('button', { name: '0 importieren', exact: true })).toBeDisabled();
   await dialog.getByRole('button', { name: 'Abbrechen' }).click();
   await expect(dialog).toBeHidden();
 
@@ -301,7 +306,7 @@ test('roundtrips exported planting plans across all four formats (ODS, XLSX, CSV
       await expect(dialog).toBeVisible();
       await dialog.locator('input[type="file"]').setInputFiles(downloadedPaths.get(format)!);
 
-      const confirmBtn = dialog.getByRole('button', { name: /2 Anbaupläne importieren/i });
+      const confirmBtn = dialog.getByRole('button', { name: '2 importieren', exact: true });
       await expect(confirmBtn).toBeEnabled();
       await confirmBtn.click();
       await expect(dialog).toBeHidden();

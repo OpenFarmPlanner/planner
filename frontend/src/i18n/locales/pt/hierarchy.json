@@ -643,6 +643,7 @@
     "preparing": "A verificar o ficheiro e a preparar a pré-visualização…",
     "applying": "A importar áreas de cultivo…",
     "chooseAnotherFile": "Escolher outro ficheiro",
+    "chooseAnotherFileShort": "Outro ficheiro",
     "submit": "Importar",
     "templatesHint": "Descarregar modelos com exemplos:",
     "templates": {

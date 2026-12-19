@@ -610,6 +610,7 @@
     "preparing": "Checking file and building preview…",
     "applying": "Importing growing areas…",
     "chooseAnotherFile": "Choose another file",
+    "chooseAnotherFileShort": "Another file",
     "submit": "Import",
     "templatesHint": "Download templates with examples:",
     "templates": {

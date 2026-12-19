@@ -274,4 +274,85 @@ describe('GrowingAreaImportDialog', () => {
       expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
     });
   });
+
+  it('shows the chosen file row with accessible "Andere Datei wählen", replaces file on re-select, and keeps two footer actions (#2840)', async () => {
+    const user = userEvent.setup();
+    const previewMock = vi.mocked(growingAreaImportAPI.preview);
+
+    const makePreview = (bedName: string) => ({
+      data: {
+        project: { id: 5, name: 'Hof Sonnenacker' },
+        season: null,
+        view_date: '2026-01-01',
+        summary: {
+          total: 1, create: 1, skip: 0, conflict: 0, error: 0,
+          locations_to_create: 0, fields_to_create: 0, beds_to_create: 1,
+        },
+        can_apply: true,
+        items: [
+          {
+            index: 0, type: 'bed', name: bedName, location: 'Hof Nord', field: 'Parzelle A', bed: bedName,
+            status: 'create', matched_id: null, source_sheet: null, source_row: 1,
+            conflicts: [], errors: [],
+          },
+        ],
+      },
+    });
+
+    previewMock
+      .mockResolvedValueOnce(makePreview('Beet 1') as never)
+      .mockResolvedValueOnce(makePreview('Beet 99') as never);
+
+    const { container } = render(
+      <GrowingAreaImportDialog
+        open
+        projectId={5}
+        projectName="Hof Sonnenacker"
+        season={null}
+        onClose={vi.fn()}
+        onImported={vi.fn()}
+      />,
+    );
+
+    const makeJsonFile = (name: string) => {
+      const content = JSON.stringify({
+        format: 'openfarmplanner.growing_areas',
+        schema_version: 1,
+        areas: [{ type: 'location', name: 'Hof Nord' }],
+      });
+      const file = new File([content], name, { type: 'application/json' });
+      Object.defineProperty(file, 'arrayBuffer', {
+        value: async () => new TextEncoder().encode(content).buffer,
+      });
+      return file;
+    };
+
+    const firstInput = container.ownerDocument.querySelector('input[type="file"]') as HTMLInputElement;
+    await user.upload(firstInput, makeJsonFile('flaechen-erste-datei.json'));
+    await waitFor(() => expect(previewMock).toHaveBeenCalledTimes(1));
+
+    expect(screen.getByTestId('import-preview-file-name')).toHaveTextContent('flaechen-erste-datei.json');
+    const chooseAnotherBtn = screen.getByRole('button', { name: 'Andere Datei wählen' });
+    expect(chooseAnotherBtn).toHaveTextContent('Andere Datei');
+
+    // Footer has only Abbrechen (text) and Importieren (contained).
+    const footer = screen.getByTestId('import-dialog-actions');
+    const footerButtons = Array.from(footer.querySelectorAll('button'));
+    expect(footerButtons).toHaveLength(2);
+    expect(footerButtons[0]).toHaveTextContent('Abbrechen');
+    expect(footerButtons[0]).toHaveClass('MuiButton-text');
+    expect(footerButtons[1]).toHaveTextContent('Importieren');
+    expect(footerButtons[1]).toHaveClass('MuiButton-contained');
+
+    // Choosing another file returns to file selection and replaces preview and file name.
+    await user.click(chooseAnotherBtn);
+    expect(screen.queryByTestId('import-preview-file-row')).not.toBeInTheDocument();
+
+    const secondInput = container.ownerDocument.querySelector('input[type="file"]') as HTMLInputElement;
+    await user.upload(secondInput, makeJsonFile('flaechen-zweite-datei.json'));
+    await waitFor(() => expect(previewMock).toHaveBeenCalledTimes(2));
+
+    expect(screen.getByTestId('import-preview-file-name')).toHaveTextContent('flaechen-zweite-datei.json');
+    expect(screen.getByText(/Beet 99/)).toBeInTheDocument();
+  });
 });

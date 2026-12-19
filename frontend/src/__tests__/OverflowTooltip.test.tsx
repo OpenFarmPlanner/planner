@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { OverflowTooltip } from '../components/OverflowTooltip';
@@ -114,6 +114,36 @@ describe('OverflowTooltip', () => {
     await user.hover(screen.getByText('Mobile gekürzt'));
 
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+  });
+
+  it('pins and dismisses the tooltip on tap when openOnTap is enabled on coarse touch pointers', async () => {
+    mockFinePointer(false);
+    const user = userEvent.setup();
+
+    render(
+      <div>
+        <OverflowTooltip title="Sehr langer Dateiname.xlsx" openOnTap>
+          <span tabIndex={0}>Sehr langer Dateiname.xlsx</span>
+        </OverflowTooltip>
+        <button type="button">Outside</button>
+      </div>,
+    );
+
+    const trigger = screen.getByText('Sehr langer Dateiname.xlsx');
+    mockElementOverflow(trigger, { clientWidth: 40, scrollWidth: 220 });
+
+    await user.click(trigger);
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Sehr langer Dateiname.xlsx');
+
+    // Second tap dismisses it.
+    await user.click(trigger);
+    await waitFor(() => expect(screen.queryByRole('tooltip')).not.toBeInTheDocument());
+
+    // Tap again, then tapping outside dismisses it.
+    await user.click(trigger);
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Sehr langer Dateiname.xlsx');
+    await user.click(screen.getByRole('button', { name: 'Outside' }));
+    await waitFor(() => expect(screen.queryByRole('tooltip')).not.toBeInTheDocument());
   });
 });
 

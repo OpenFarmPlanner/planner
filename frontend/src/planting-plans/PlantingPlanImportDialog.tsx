@@ -9,7 +9,6 @@ import {
   CircularProgress,
   ClickAwayListener,
   Dialog,
-  DialogActions,
   DialogContent,
   DialogTitle,
   FormControl,
@@ -39,6 +38,7 @@ import type {
 import { AppTooltip } from '../components/AppTooltip';
 import { cellHintUnderlineSx } from '../components/data-grid/styles';
 import { Disclosure } from '../components/Disclosure';
+import { ImportDialogActions, ImportPreviewFileRow } from '../components/ImportDialogLayout';
 import { useTranslation } from '../i18n';
 import { showGlobalSnackbar } from '../utils/globalSnackbar';
 import { formatLocalizedNumber, resolveLocaleFromLanguage } from '../utils/numberLocalization';
@@ -652,6 +652,14 @@ export function PlantingPlanImportDialog({
 
           {stage === 'preview' && preview && parsed && (
             <>
+              <ImportPreviewFileRow
+                fileName={fileName}
+                actionLabel={t('plantingPlans:import.chooseAnotherFileShort')}
+                actionAriaLabel={t('plantingPlans:import.chooseAnotherFile')}
+                disabled={refreshingPreview}
+                onChooseAnotherFile={reset}
+              />
+
               <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap', alignItems: 'center' }}>
                 <Chip
                   color="success"
@@ -873,25 +881,16 @@ export function PlantingPlanImportDialog({
           )}
         </Stack>
       </DialogContent>
-      <DialogActions>
-        {stage === 'preview' && (
-          <Button onClick={reset} disabled={refreshingPreview}>
-            {t('plantingPlans:import.chooseAnotherFile')}
-          </Button>
-        )}
-        <Button onClick={handleClose} disabled={stage === 'preparing' || stage === 'applying'}>
-          {t('common:actions.cancel')}
-        </Button>
-        {stage === 'preview' && (
-          <Button
-            variant="contained"
-            disabled={!canConfirmImport}
-            onClick={() => void handleApply()}
-          >
-            {t('plantingPlans:import.confirmImport', { count: preview?.summary.create ?? 0 })}
-          </Button>
-        )}
-      </DialogActions>
+      <ImportDialogActions
+        cancelLabel={t('common:actions.cancel')}
+        cancelDisabled={stage === 'preparing' || stage === 'applying'}
+        onCancel={handleClose}
+        primaryAction={stage === 'preview' ? {
+          label: t('plantingPlans:import.confirmImport', { count: preview?.summary.create ?? 0 }),
+          disabled: !canConfirmImport,
+          onClick: () => { void handleApply(); },
+        } : null}
+      />
     </Dialog>
   );
 }

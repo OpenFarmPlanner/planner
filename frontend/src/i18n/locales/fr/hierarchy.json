@@ -643,6 +643,7 @@
     "preparing": "Vérification du fichier et préparation de l’aperçu…",
     "applying": "Importation des surfaces de culture…",
     "chooseAnotherFile": "Choisir un autre fichier",
+    "chooseAnotherFileShort": "Autre fichier",
     "submit": "Importer",
     "templatesHint": "Télécharger un modèle avec des exemples :",
     "templates": {
