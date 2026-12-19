@@ -19,7 +19,7 @@ doc's "deliberately deferred" section.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 from django.db import connection
 from django.db.models import (
@@ -145,6 +145,74 @@ def build_exact_species_identity_query(normalized_name: str) -> Q:
         | Q(translations__common_name_normalized=normalized_name)
         | Q(translations__search_text_normalized__icontains=f'\n{normalized_name}\n')
     )
+
+
+@dataclass(frozen=True)
+class SpeciesTranslationConflict:
+    """An added or changed translation whose common name matches another published species."""
+
+    language_code: str
+    common_name: str
+    species: CropSpecies
+
+
+def find_duplicate_species_translations(
+    species: CropSpecies,
+    translations: list[dict[str, Any]],
+) -> list[SpeciesTranslationConflict]:
+    """Return same-language common-name conflicts against other published species.
+
+    Same spelling in a different language is allowed. Unchanged stored names on
+    ``species`` are skipped so existing data never blocks an unrelated save.
+    """
+    from .models import CropSpecies, CropSpeciesTranslation
+
+    existing_by_language = {
+        translation.language_code: translation.common_name_normalized
+        for translation in species.translations.all()
+    }
+    candidates: list[tuple[str, str, str]] = []
+    for entry in translations:
+        language_code = entry.get('language_code') or ''
+        common_name = ' '.join((entry.get('common_name') or '').split())
+        normalized = normalize_text(common_name) or ''
+        if not language_code or not normalized:
+            continue
+        if existing_by_language.get(language_code) == normalized:
+            continue
+        candidates.append((language_code, common_name, normalized))
+    if not candidates:
+        return []
+
+    match_query = Q()
+    for language_code, _common_name, normalized in candidates:
+        match_query |= Q(language_code=language_code, common_name_normalized=normalized)
+
+    matched_rows = (
+        CropSpeciesTranslation.objects
+        .filter(species__status=CropSpecies.STATUS_PUBLISHED)
+        .exclude(species_id=species.pk)
+        .filter(match_query)
+        .select_related('species')
+        .prefetch_related('species__translations')
+        .order_by('species_id')
+    )
+    by_key: dict[tuple[str, str], CropSpecies] = {}
+    for row in matched_rows:
+        by_key.setdefault((row.language_code, row.common_name_normalized), row.species)
+
+    conflicts: list[SpeciesTranslationConflict] = []
+    for language_code, common_name, normalized in candidates:
+        other = by_key.get((language_code, normalized))
+        if other is not None:
+            conflicts.append(
+                SpeciesTranslationConflict(
+                    language_code=language_code,
+                    common_name=common_name,
+                    species=other,
+                ),
+            )
+    return conflicts
 
 
 class _WordSimilarity(Func):

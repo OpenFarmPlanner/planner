@@ -1,4 +1,4 @@
-import type { JSX } from 'react';
+import type { JSX, Ref } from 'react';
 import { Link, Stack, TextField } from '@mui/material';
 
 import { getEppoTaxonUrl } from '../../crops/eppoCode';
@@ -9,6 +9,7 @@ export interface SpeciesEppoFieldsProps {
   onEppoCodeChange: (value: string) => void;
   invalid?: boolean;
   disabled?: boolean;
+  inputRef?: Ref<HTMLInputElement>;
 }
 
 /**
@@ -21,6 +22,7 @@ export function SpeciesEppoFields({
   onEppoCodeChange,
   invalid = false,
   disabled = false,
+  inputRef,
 }: SpeciesEppoFieldsProps): JSX.Element {
   const { t } = useTranslation('crops');
   const taxonUrl = getEppoTaxonUrl(eppoCode);
@@ -28,6 +30,7 @@ export function SpeciesEppoFields({
   return (
     <Stack spacing={0.5}>
       <TextField
+        inputRef={inputRef}
         label={t('library.moderation.species.eppoCodeLabel')}
         value={eppoCode}
         onChange={(event) => onEppoCodeChange(event.target.value.toUpperCase())}
