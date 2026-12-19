@@ -7,9 +7,13 @@ import {
   cropLayoutFromEdit, cropLayoutPartSummaries, cropLayoutRows, showsPlanVersion, useCropLayoutEdit, type CropLayoutCreation, type CropLayoutValues,
 } from '../pages/useCropLayoutEdit';
 
-const { previewMock, saveMock, getMock } = vi.hoisted(() => ({ previewMock: vi.fn(), saveMock: vi.fn(), getMock: vi.fn() }));
+const { previewMock, saveMock, getMock, createMock } = vi.hoisted(() => ({
+  previewMock: vi.fn(), saveMock: vi.fn(), getMock: vi.fn(), createMock: vi.fn(),
+}));
 vi.mock('../api/api', () => ({
-  plantingPlanAPI: { previewCropLayoutPlacement: previewMock, saveCropLayoutPlacement: saveMock, get: getMock },
+  plantingPlanAPI: {
+    previewCropLayoutPlacement: previewMock, saveCropLayoutPlacement: saveMock, get: getMock, create: createMock,
+  },
 }));
 vi.mock('../i18n', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 
@@ -665,6 +669,140 @@ describe('crop-layout draft history', () => {
       expect(result.current.canUndo).toBe(false);
       act(() => { result.current.escape(); });
       expect(result.current.edit).toBeNull();
+    });
+  });
+
+  describe('drawn layout Undo and Redo (#2771)', () => {
+    const notFound = () => new AxiosError('not found', '404', undefined, undefined, {
+      status: 404, statusText: 'Not Found', headers: {}, config: { headers: new AxiosHeaders() }, data: {},
+    });
+    const row = (x: number, length: number) => ({
+      kind: 'rows' as const, procedural: true, angle_deg: 0, direction: 'along_length' as const,
+      x_m: x, y_m: 0, width_m: 0.25, length_m: length,
+    });
+    const areaLayout = () => ({
+      kind: 'rows' as const, procedural: true, direction: 'along_length' as const,
+      x_m: 0.2, y_m: 0.2, width_m: 1, length_m: 2,
+    });
+    const makeCreation = (bedId: number, layout = row(0.5, 2), name = 'Bohne') => ({
+      input: { crop: 3, planting_date: '2026-05-01', cultivation_type: 'direct_sowing', notes: '', bed: bedId, placement_mode: 'area' },
+      layout, name, bed: { widthM: 3, lengthM: 5 },
+      spacing: { in_row_m: 0.25, row_m: 0.25 }, recommendedSpacing: { in_row_m: 0.25, row_m: 0.25 },
+    }) as unknown as CropLayoutCreation;
+    const savedPlan = (id: number, bedId: number, layout = row(0.5, 2), version = 1, cropName = 'Bohne') => ({
+      id, bed: bedId, crop: 3, crop_name: cropName, updated_at: `2026-05-01T10:00:0${version}Z`,
+      layout, layout_spacing: { in_row_m: 0.25, row_m: 0.25 }, layout_recommended_spacing: { in_row_m: 0.25, row_m: 0.25 },
+    }) as unknown as PlantingPlan & { id: number };
+
+    it.each([
+      ['Row', row(0.5, 2)],
+      ['Area', areaLayout()],
+    ])('reopens the %s drawing edit with crop name when Redo restores the undone plan', async (_label, layout) => {
+      createMock.mockReset();
+      getMock.mockReset();
+      const created = savedPlan(55, 2, layout, 1, 'Bohne');
+      createMock.mockResolvedValueOnce({ data: created });
+      const handlers = { onCreated: vi.fn(), onSaved: vi.fn(), onRejected: vi.fn() };
+      const { result } = renderHook(() => useCropLayoutEdit());
+
+      act(() => {
+        result.current.draw({
+          areaKey: 'bed:2', locationId: 1, layout, creation: makeCreation(2, layout, 'Bohne'),
+        }, handlers);
+      });
+      await waitFor(() => expect(result.current.edit?.plan.id).toBe(55));
+      expect(result.current.edit?.drawing?.areaKey).toBe('bed:2');
+      expect(result.current.edit?.name).toBe('Bohne');
+
+      // Undo removes the plan (404): drawing edit closes so Add plants / Cancel shows.
+      getMock.mockRejectedValueOnce(notFound());
+      await act(async () => { await result.current.refreshSaved(undefined, undefined, 'undo'); });
+      expect(result.current.edit).toBeNull();
+
+      // Redo restores the plan (200): drawing edit reopens with crop name and Done.
+      getMock.mockResolvedValueOnce({ data: created });
+      await act(async () => { await result.current.refreshSaved(undefined, undefined, 'redo'); });
+      expect(result.current.edit).toMatchObject({
+        plan: { id: 55 }, name: 'Bohne', drawing: { areaKey: 'bed:2' },
+      });
+
+      // Undoing again returns to Cancel; redoing again restores Bohne.
+      getMock.mockRejectedValueOnce(notFound());
+      await act(async () => { await result.current.refreshSaved(undefined, undefined, 'undo'); });
+      expect(result.current.edit).toBeNull();
+      getMock.mockResolvedValueOnce({ data: created });
+      await act(async () => { await result.current.refreshSaved(undefined, undefined, 'redo'); });
+      expect(result.current.edit).toMatchObject({ plan: { id: 55 }, name: 'Bohne', drawing: { areaKey: 'bed:2' } });
+    });
+
+    it('falls back to another still-saved session area on Undo and restores both areas on Redo', async () => {
+      createMock.mockReset();
+      getMock.mockReset();
+      const plan1 = savedPlan(55, 2, row(0.5, 2), 1, 'Bohne');
+      const plan2 = savedPlan(56, 3, row(0.5, 2), 1, 'Bohne');
+      const stored = new Map<number, PlantingPlan & { id: number }>();
+      createMock.mockImplementationOnce(() => { stored.set(55, plan1); return Promise.resolve({ data: plan1 }); })
+        .mockImplementationOnce(() => { stored.set(56, plan2); return Promise.resolve({ data: plan2 }); });
+      getMock.mockImplementation((id: number) => {
+        const found = stored.get(id);
+        return found ? Promise.resolve({ data: found }) : Promise.reject(notFound());
+      });
+      const handlers = { onCreated: vi.fn(), onSaved: vi.fn(), onRejected: vi.fn() };
+      const { result } = renderHook(() => useCropLayoutEdit());
+
+      act(() => {
+        result.current.draw({ areaKey: 'bed:2', locationId: 1, layout: row(0.5, 2), creation: makeCreation(2) }, handlers);
+      });
+      await waitFor(() => expect(result.current.edit?.plan.id).toBe(55));
+
+      act(() => {
+        result.current.draw({ areaKey: 'bed:3', locationId: 1, layout: row(0.5, 2), creation: makeCreation(3) }, handlers);
+      });
+      await waitFor(() => expect(result.current.edit?.plan.id).toBe(56));
+
+      // Undo second bed: falls back to first bed (still saved -> header stays Done).
+      stored.delete(56);
+      await act(async () => { await result.current.refreshSaved(undefined, undefined, 'undo'); });
+      expect(result.current.edit).toMatchObject({ plan: { id: 55 }, drawing: { areaKey: 'bed:2' } });
+
+      // Undo first bed: nothing saved left -> closes to Cancel.
+      stored.delete(55);
+      await act(async () => { await result.current.refreshSaved(undefined, undefined, 'undo'); });
+      expect(result.current.edit).toBeNull();
+
+      // Redo first bed, then second bed.
+      stored.set(55, plan1);
+      await act(async () => { await result.current.refreshSaved(undefined, undefined, 'redo'); });
+      expect(result.current.edit).toMatchObject({ plan: { id: 55 }, drawing: { areaKey: 'bed:2' } });
+
+      stored.set(56, plan2);
+      await act(async () => { await result.current.refreshSaved(undefined, undefined, 'redo'); });
+      expect(result.current.edit).toMatchObject({ plan: { id: 56 }, drawing: { areaKey: 'bed:3' } });
+    });
+
+    it('clears undone-drawing tracking when endDrawing is called so unrelated Redo does not reopen it', async () => {
+      createMock.mockReset();
+      getMock.mockReset();
+      const created = savedPlan(55, 2, row(0.5, 2), 1, 'Bohne');
+      createMock.mockResolvedValueOnce({ data: created });
+      const handlers = { onCreated: vi.fn(), onSaved: vi.fn(), onRejected: vi.fn() };
+      const { result } = renderHook(() => useCropLayoutEdit());
+
+      act(() => {
+        result.current.draw({ areaKey: 'bed:2', locationId: 1, layout: row(0.5, 2), creation: makeCreation(2) }, handlers);
+      });
+      await waitFor(() => expect(result.current.edit?.plan.id).toBe(55));
+
+      getMock.mockRejectedValueOnce(notFound());
+      await act(async () => { await result.current.refreshSaved(undefined, undefined, 'undo'); });
+      expect(result.current.edit).toBeNull();
+
+      // Ending the session (cancel or switching tools) clears undoneDrawings.
+      act(() => { result.current.endDrawing(); });
+      getMock.mockResolvedValueOnce({ data: created });
+      await act(async () => { await result.current.refreshSaved(undefined, undefined, 'redo'); });
+      expect(result.current.edit).toBeNull();
+      expect(getMock).toHaveBeenCalledTimes(1);
     });
   });
 });
