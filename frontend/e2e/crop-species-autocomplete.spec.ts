@@ -73,7 +73,7 @@ for (const scenario of [
       await expect(first).toBeInViewport();
       await expect(second).toBeInViewport();
       await expect(wizard.getByTestId('propose-species-option')).toHaveCount(0);
-      await expect(publish).toBeDisabled();
+      await expect(publish).toBeEnabled();
       await expectNoHorizontalPageOverflow(page);
       await page.screenshot({ path: testInfo.outputPath('capped-exact-synonyms.png'), animations: 'disabled' });
 
@@ -83,6 +83,15 @@ for (const scenario of [
         await expectNoHorizontalPageOverflow(page);
         await page.screenshot({ path: testInfo.outputPath('capped-exact-synonyms-landscape.png'), animations: 'disabled' });
         await page.setViewportSize({ width, height });
+      }
+      await publish.click();
+      await expect(wizard.getByText(text.library.publishWizard.speciesRequired, { exact: true })).toBeVisible();
+      await expect(picker).toHaveAttribute('aria-invalid', 'true');
+      await expect(picker).toBeFocused();
+      if (await wizard.getByRole('listbox').count() === 0) {
+        await picker.click();
+      }
+      if (touch) {
         await second.tap();
       } else {
         await picker.press('ArrowDown');
@@ -90,6 +99,7 @@ for (const scenario of [
         await picker.press('Enter');
       }
       const selectedName = touch ? secondOfficialName : firstOfficialName;
+      await expect(picker).toHaveAttribute('aria-invalid', 'false');
       await expect(wizard.getByText(text.library.speciesPicker.publishAsHelp
         .replace('{{localName}}', query).replace('{{officialName}}', selectedName), { exact: true })).toBeVisible();
       await expect(publish).toBeEnabled();

@@ -1,10 +1,20 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { type AutocompleteInputChangeReason, Alert, Box, CircularProgress, Stack } from '@mui/material';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import {
+  type AutocompleteInputChangeReason,
+  Alert,
+  Box,
+  Button,
+  CircularProgress,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  Stack,
+} from '@mui/material';
 
 import { cropAPI, cropSpeciesAPI } from '../api/api';
 import type { Crop, CropSpecies, PublicCropProposedProvenance } from '../api/types';
 import { extractApiErrorMessage } from '../api/errors';
-import { ConfirmationDialog } from '../components/feedback/ConfirmationDialog';
 import { useTranslation } from '../i18n';
 import { formatCropDisplayName, getCropDisplayName } from './cropDisplay';
 import { CropSpeciesPicker } from './CropSpeciesPicker';
@@ -19,6 +29,7 @@ import {
   validateContributorSourcesState,
   type ContributorSourcesState,
 } from '../crop-library/contributorSources';
+import { findFirstInvalidControl, focusFirstInvalidField } from '../utils/formValidation';
 
 interface RepublishPublicCropDialogProps {
   open: boolean;
@@ -40,8 +51,8 @@ type CheckState = 'checking' | 'ready' | 'speciesRequired' | 'failed';
  *
  * The crop's own species link is normally reused, but it can be missing or
  * point at a species moderation has since rejected. The dialog asks the
- * backend first and, in that case, requires "Offizielle Kulturart" before the
- * confirm button is enabled instead of letting the publish fail server-side.
+ * backend first and, in that case, validates "Offizielle Kulturart" on submit
+ * before publishing.
  */
 export function RepublishPublicCropDialog({
   open,
@@ -59,13 +70,17 @@ export function RepublishPublicCropDialog({
   const [proposalName, setProposalName] = useState<string | null>(null);
   const [proposing, setProposing] = useState(false);
   const [proposeError, setProposeError] = useState('');
+  const [showSpeciesError, setShowSpeciesError] = useState(false);
   const [sourceState, setSourceState] = useState<ContributorSourcesState>(createEmptyContributorSourcesState);
   const [showSourceErrors, setShowSourceErrors] = useState(false);
+  const [focusInvalidRequest, setFocusInvalidRequest] = useState(0);
   const [previewContributedGroups, setPreviewContributedGroups] = useState<string[] | undefined>(undefined);
   // The picker only mounts once the pre-check asks for it, and MUI then resets
   // the input to the (empty) selection's label — which would wipe the crop-name
   // prefill the search starts from. That one empty reset is skipped.
   const skipMountResetRef = useRef(false);
+  const proposingRef = useRef(false);
+  const formRef = useRef<HTMLFormElement | null>(null);
   const cropId = crop?.id;
   const cropName = getCropDisplayName(crop ?? {});
   const speciesRequired = checkState === 'speciesRequired';
@@ -90,12 +105,14 @@ export function RepublishPublicCropDialog({
     let cancelled = false;
     queueMicrotask(() => {
       if (cancelled) return;
+      proposingRef.current = false;
       setCheckState('checking');
       setSelectedSpecies(null);
       setSpeciesInputValue(cropName);
       setSpeciesSearchQuery(cropName);
       setProposalName(null);
       setProposeError('');
+      setShowSpeciesError(false);
       setSourceState(createEmptyContributorSourcesState());
       setShowSourceErrors(false);
       setPreviewContributedGroups(undefined);
@@ -140,6 +157,11 @@ export function RepublishPublicCropDialog({
     };
   }, [cropId, open, originalLanguageCode, publishAsGeneral, selectedSpecies?.id, speciesRequired]);
 
+  useEffect(() => {
+    if (focusInvalidRequest === 0) return;
+    focusFirstInvalidField([findFirstInvalidControl(formRef.current)]);
+  }, [focusInvalidRequest]);
+
   const handleSpeciesInputChange = useCallback((value: string, reason?: AutocompleteInputChangeReason) => {
     const isMountReset = skipMountResetRef.current && reason === 'reset' && !value;
     skipMountResetRef.current = false;
@@ -153,16 +175,26 @@ export function RepublishPublicCropDialog({
 
   const handleSpeciesChange = useCallback((value: CropSpecies | null) => {
     setSelectedSpecies(value);
+    if (value) setShowSpeciesError(false);
   }, []);
 
   const handleProposalNameChange = useCallback((name: string | null) => {
     setProposalName(name);
-    if (name) setSelectedSpecies(null);
+    if (name) {
+      setSelectedSpecies(null);
+      setShowSpeciesError(false);
+    }
   }, []);
 
+  const speciesMissing = speciesRequired && !selectedSpecies && !proposalName;
+  const sourcesInvalid = checkState !== 'checking' && sourceGroups.length > 0 && !sourceValidation.valid;
+
   const handleConfirm = useCallback(async () => {
-    if (!sourceValidation.valid) {
-      setShowSourceErrors(true);
+    if (checkState === 'checking' || proposing || proposingRef.current) return;
+    if (speciesMissing || sourcesInvalid) {
+      if (speciesMissing) setShowSpeciesError(true);
+      if (sourcesInvalid) setShowSourceErrors(true);
+      setFocusInvalidRequest((count) => count + 1);
       return;
     }
     const proposedProvenance = buildContributorProposedProvenance(sourceState, sourceGroups);
@@ -178,6 +210,7 @@ export function RepublishPublicCropDialog({
     if (!proposalName) return;
     // Same as the publishing wizard: the proposal is filed only now, so
     // cancelling the dialog never leaves a stray proposal behind.
+    proposingRef.current = true;
     setProposing(true);
     setProposeError('');
     try {
@@ -186,85 +219,100 @@ export function RepublishPublicCropDialog({
       onConfirm({ cropSpeciesId: response.data.id, ...extra });
     } catch (error) {
       setProposeError(extractApiErrorMessage(error, t, t('library.publishWizard.proposeSpeciesError')));
+      setFocusInvalidRequest((count) => count + 1);
     } finally {
+      proposingRef.current = false;
       setProposing(false);
     }
   }, [
+    checkState,
     onConfirm,
     originalLanguageCode,
     proposalName,
+    proposing,
     selectedSpecies,
     sourceGroups,
     sourceState,
-    sourceValidation.valid,
+    sourcesInvalid,
+    speciesMissing,
     speciesRequired,
     t,
   ]);
 
-  const confirmDisabled = checkState === 'checking'
-    || proposing
-    || sourceValidation.specificNeedsGroups
-    || (speciesRequired && !selectedSpecies && !proposalName);
+  const handleSubmit = (event: FormEvent<HTMLFormElement>): void => {
+    event.preventDefault();
+    void handleConfirm();
+  };
+
+  const confirmDisabled = checkState === 'checking' || proposing;
+  const speciesErrorText = proposeError
+    || (showSpeciesError && speciesMissing ? t('library.publishWizard.blockingReasons.missingCropSpecies') : '');
 
   return (
-    <ConfirmationDialog
-      open={open}
-      title={t('library.republish.title')}
-      maxWidth="sm"
-      fullWidth
-      messageTypographyProps={{ component: 'div' }}
-      message={(
-        <Stack spacing={2}>
-          <Box component="span">
-            {t('library.republish.message', { name: crop ? formatCropDisplayName(crop) : '' })}
-          </Box>
-          {checkState === 'checking' ? (
-            <Box sx={{ display: 'flex', justifyContent: 'center' }}>
-              <CircularProgress size={24} aria-label={t('common:messages.loading')} />
+    <Dialog open={open} onClose={proposing ? undefined : onCancel} maxWidth="sm" fullWidth>
+      <Box
+        component="form"
+        ref={formRef}
+        noValidate
+        onSubmit={handleSubmit}
+        sx={{ display: 'flex', flexDirection: 'column', minHeight: 0, flex: 1 }}
+      >
+        <DialogTitle>{t('library.republish.title')}</DialogTitle>
+        <DialogContent>
+          <Stack spacing={2}>
+            <Box component="span">
+              {t('library.republish.message', { name: crop ? formatCropDisplayName(crop) : '' })}
             </Box>
-          ) : null}
-          {checkState === 'failed' ? (
-            <Alert severity="warning">{t('library.republish.checkError')}</Alert>
-          ) : null}
-          {speciesRequired ? (
-            <Stack spacing={2} data-testid="republish-species-required">
-              <Alert severity="info">{t('library.republish.speciesRequired')}</Alert>
-              <CropSpeciesPicker
-                species={speciesOptions}
-                loading={speciesLoading}
-                value={selectedSpecies}
-                onChange={handleSpeciesChange}
-                inputValue={speciesInputValue}
-                onInputValueChange={handleSpeciesInputChange}
-                proposalName={proposalName}
-                onProposalNameChange={handleProposalNameChange}
-                proposing={proposing}
-                localCropName={cropName}
-                errorText={proposeError}
-                required
-                serverSearched
+            {checkState === 'checking' ? (
+              <Box sx={{ display: 'flex', justifyContent: 'center' }}>
+                <CircularProgress size={24} aria-label={t('common:messages.loading')} />
+              </Box>
+            ) : null}
+            {checkState === 'failed' ? (
+              <Alert severity="warning">{t('library.republish.checkError')}</Alert>
+            ) : null}
+            {speciesRequired ? (
+              <Stack spacing={2} data-testid="republish-species-required">
+                <Alert severity="info">{t('library.republish.speciesRequired')}</Alert>
+                <CropSpeciesPicker
+                  species={speciesOptions}
+                  loading={speciesLoading}
+                  value={selectedSpecies}
+                  onChange={handleSpeciesChange}
+                  inputValue={speciesInputValue}
+                  onInputValueChange={handleSpeciesInputChange}
+                  proposalName={proposalName}
+                  onProposalNameChange={handleProposalNameChange}
+                  proposing={proposing}
+                  localCropName={cropName}
+                  errorText={speciesErrorText}
+                  required
+                  serverSearched
+                />
+              </Stack>
+            ) : null}
+            {checkState !== 'checking' && sourceGroups.length > 0 ? (
+              <ContributorSourceSection
+                value={sourceState}
+                onChange={setSourceState}
+                groups={sourceGroups}
+                validation={sourceValidation}
+                showErrors={showSourceErrors}
+                disabled={proposing}
               />
-            </Stack>
-          ) : null}
-          {checkState !== 'checking' && sourceGroups.length > 0 ? (
-            <ContributorSourceSection
-              value={sourceState}
-              onChange={setSourceState}
-              groups={sourceGroups}
-              validation={sourceValidation}
-              showErrors={showSourceErrors}
-              disabled={proposing}
-            />
-          ) : null}
-        </Stack>
-      )}
-      cancelLabel={t('common:actions.cancel')}
-      confirmLabel={t('library.republish.confirm')}
-      onCancel={onCancel}
-      onConfirm={() => void handleConfirm()}
-      actionsSx={{ px: 3, pb: 2.5, pt: 1 }}
-      cancelButtonProps={{ variant: 'outlined' }}
-      confirmButtonProps={{ variant: 'contained', color: 'primary', disabled: confirmDisabled }}
-    />
+            ) : null}
+          </Stack>
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2.5, pt: 1 }}>
+          <Button type="button" variant="outlined" onClick={onCancel} disabled={proposing}>
+            {t('common:actions.cancel')}
+          </Button>
+          <Button type="submit" variant="contained" color="primary" disabled={confirmDisabled}>
+            {t('library.republish.confirm')}
+          </Button>
+        </DialogActions>
+      </Box>
+    </Dialog>
   );
 }
+

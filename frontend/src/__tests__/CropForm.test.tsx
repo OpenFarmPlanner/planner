@@ -132,6 +132,7 @@ vi.mock('../crops/sections/BasicInfoSection', () => ({
       <span data-testid="botanical-fallback-hint">{botanicalNameFallbackHint ?? ''}</span>
       <input
         aria-label="name-input"
+        aria-invalid={Boolean(errors.name)}
         value={formData.name ?? ''}
         onChange={(event) => {
           onNameSearchChange?.(event.target.value);
@@ -154,6 +155,7 @@ vi.mock('../crops/sections/BasicInfoSection', () => ({
       {showVarietyField ? (
         <input
           aria-label="variety-input"
+          aria-invalid={Boolean(errors.variety)}
           value={formData.variety ?? ''}
           onChange={(event) => onChange('variety', event.target.value)}
         />
@@ -1061,7 +1063,7 @@ describe('CropForm', () => {
     expect(section).not.toHaveStyle({ height: '100%' });
   });
 
-  it('shows duplicate crop validation and blocks saving', async () => {
+  it('shows duplicate crop validation and blocks saving on submit', async () => {
     const onSave = vi.fn().mockResolvedValue(undefined);
     cropDuplicateCheckMock.mockResolvedValueOnce({ data: { exists: true } });
 
@@ -1075,13 +1077,15 @@ describe('CropForm', () => {
       expect.any(AbortSignal),
     ));
     expect(await screen.findByText('form.duplicateNameVariety')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'form.create' })).toBeDisabled();
+    const createButton = screen.getByRole('button', { name: 'form.create' });
+    expect(createButton).toBeEnabled();
 
-    fireEvent.click(screen.getByRole('button', { name: 'form.create' }));
+    fireEvent.click(createButton);
     expect(onSave).not.toHaveBeenCalled();
+    await waitFor(() => expect(screen.getByLabelText('variety-input')).toHaveFocus());
   });
 
-  it('disables saving a crop while its name already exists in the project', async () => {
+  it('keeps create enabled while a crop name already exists and focuses the name field on submit', async () => {
     const onSave = vi.fn().mockResolvedValue(undefined);
     cropDuplicateCheckMock.mockResolvedValueOnce({ data: { exists: false, name_exists: true } });
 
@@ -1094,10 +1098,12 @@ describe('CropForm', () => {
       expect.any(AbortSignal),
     ));
     expect(await screen.findByText(/Diese Kultur existiert bereits in diesem Projekt/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'form.create' })).toBeDisabled();
+    const createButton = screen.getByRole('button', { name: 'form.create' });
+    expect(createButton).toBeEnabled();
 
-    fireEvent.click(screen.getByRole('button', { name: 'form.create' }));
+    fireEvent.click(createButton);
     expect(onSave).not.toHaveBeenCalled();
+    await waitFor(() => expect(screen.getByLabelText('name-input')).toHaveFocus());
   });
 
   it('allows saving an existing crop name when a first variety is entered', async () => {
@@ -1821,7 +1827,11 @@ describe('CropForm', () => {
     fireEvent.change(start, { target: { value: '12/15' } });
     expect(start).toHaveAttribute('aria-invalid', 'false');
     expect(end).toHaveAccessibleDescription('annualHarvest.missingEnd');
-    expect(screen.getByRole('button', { name: saveLabel(variant) })).toBeDisabled();
+    const saveButton = screen.getByRole('button', { name: saveLabel(variant) });
+    expect(saveButton).toBeEnabled();
+    fireEvent.click(saveButton);
+    expect(onSave).not.toHaveBeenCalled();
+    await waitFor(() => expect(end).toHaveFocus());
     fireEvent.change(end, { target: { value: '02/' } });
     expect(end).toHaveValue('02/');
     fireEvent.change(end, { target: { value: '02/30' } });
@@ -2481,18 +2491,24 @@ describe('CropForm', () => {
     const yieldInput = screen.getByLabelText('form.expectedYieldPerSqm');
     const weightInput = screen.getByLabelText('thousand-kernel-input');
 
-    // Expected yield: > 2 decimals and > 8 whole digits show inline error and disable save.
+    // Expected yield: > 2 decimals and > 8 whole digits show inline error and keep save enabled, blocking submit with focus.
     fireEvent.change(yieldInput, { target: { value: '1,234' } });
     expect(yieldInput).toHaveValue('1,234');
     expect(yieldInput).toHaveAttribute('aria-invalid', 'true');
     expect(yieldInput).toHaveAccessibleDescription('Gib höchstens 2 Nachkommastellen ein.');
-    expect(saveButton).toBeDisabled();
+    expect(saveButton).toBeEnabled();
+    fireEvent.click(saveButton);
+    expect(onSave).not.toHaveBeenCalled();
+    await waitFor(() => expect(yieldInput).toHaveFocus());
 
     fireEvent.change(yieldInput, { target: { value: '123456789' } });
     expect(yieldInput).toHaveValue('123456789');
     expect(yieldInput).toHaveAttribute('aria-invalid', 'true');
     expect(yieldInput).toHaveAccessibleDescription('Diese Zahl ist zu groß.');
-    expect(saveButton).toBeDisabled();
+    expect(saveButton).toBeEnabled();
+    fireEvent.click(saveButton);
+    expect(onSave).not.toHaveBeenCalled();
+    await waitFor(() => expect(yieldInput).toHaveFocus());
 
     // Valid values (0, cleared, 1,23) clear the inline error.
     fireEvent.change(yieldInput, { target: { value: '0' } });
@@ -2502,16 +2518,22 @@ describe('CropForm', () => {
     fireEvent.change(yieldInput, { target: { value: '1,23' } });
     expect(yieldInput).not.toHaveAttribute('aria-invalid', 'true');
 
-    // Thousand-kernel weight: > 2 decimals and > 4 whole digits show inline error and disable save.
+    // Thousand-kernel weight: > 2 decimals and > 4 whole digits show inline error and keep save enabled, blocking submit with focus.
     fireEvent.change(weightInput, { target: { value: '4,234' } });
     expect(weightInput).toHaveAttribute('aria-invalid', 'true');
     expect(screen.getByTestId('error-thousand_kernel_weight_g')).toHaveTextContent('Gib höchstens 2 Nachkommastellen ein.');
-    expect(saveButton).toBeDisabled();
+    expect(saveButton).toBeEnabled();
+    fireEvent.click(saveButton);
+    expect(onSave).not.toHaveBeenCalled();
+    await waitFor(() => expect(weightInput).toHaveFocus());
 
     fireEvent.change(weightInput, { target: { value: '10000' } });
     expect(weightInput).toHaveAttribute('aria-invalid', 'true');
     expect(screen.getByTestId('error-thousand_kernel_weight_g')).toHaveTextContent('Diese Zahl ist zu groß.');
-    expect(saveButton).toBeDisabled();
+    expect(saveButton).toBeEnabled();
+    fireEvent.click(saveButton);
+    expect(onSave).not.toHaveBeenCalled();
+    await waitFor(() => expect(weightInput).toHaveFocus());
 
     // Clearing optional weight and entering 4,23 both clear the error.
     fireEvent.change(weightInput, { target: { value: '' } });
@@ -2534,6 +2556,46 @@ describe('CropForm', () => {
       expect(saved.seed_rate_pre_cultivation_value).toBe(1);
       expect(saved.seed_rate_pre_cultivation_unit).toBe('seeds_per_plant');
     }
+  });
+
+  it('uses noValidate, shows all missing required fields on submit, focuses the first one, and saves after fixing (#2711)', async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    render(<CropForm formKind="variety" onSave={onSave} onCancel={() => {}} />);
+
+    const form = screen.getByRole('dialog').querySelector('form');
+    expect(form).toHaveAttribute('novalidate');
+
+    const nameInput = screen.getByLabelText('name-input');
+    const varietyInput = screen.getByLabelText('variety-input');
+    const createButton = screen.getByRole('button', { name: 'form.create' });
+
+    // Nothing is red when the form opens.
+    expect(nameInput).toHaveAttribute('aria-invalid', 'false');
+    expect(varietyInput).toHaveAttribute('aria-invalid', 'false');
+    expect(createButton).toBeEnabled();
+
+    fireEvent.click(createButton);
+    expect(onSave).not.toHaveBeenCalled();
+    expect(nameInput).toHaveAttribute('aria-invalid', 'true');
+    expect(varietyInput).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByText('form.nameRequired')).toBeVisible();
+    expect(screen.getByText('form.varietyRequired')).toBeVisible();
+    await waitFor(() => expect(nameInput).toHaveFocus());
+
+    // Fixing name clears only the name error; submitting again moves focus to variety.
+    fireEvent.change(nameInput, { target: { value: 'Tomate' } });
+    expect(screen.queryByText('form.nameRequired')).not.toBeInTheDocument();
+    expect(screen.getByText('form.varietyRequired')).toBeVisible();
+
+    fireEvent.click(createButton);
+    expect(onSave).not.toHaveBeenCalled();
+    await waitFor(() => expect(varietyInput).toHaveFocus());
+
+    fireEvent.change(varietyInput, { target: { value: 'Harzfeuer' } });
+    expect(screen.queryByText('form.varietyRequired')).not.toBeInTheDocument();
+
+    fireEvent.click(createButton);
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
   });
 
   it('shows server-side decimal-limit rejections inline at expected_yield and thousand_kernel_weight_g without reporting an incident', async () => {

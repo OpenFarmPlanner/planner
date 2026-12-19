@@ -108,6 +108,7 @@ import { PublicCropSyncPanel } from './PublicCropSyncPanel';
 import { buildDefaultSyncChoices, type PublicCropSyncChoices } from './publicCropSync';
 import { pickLibraryChoices, pickLibraryLinkValues, planLibraryLink } from './libraryLink';
 import type { PublicCropSyncFieldChange } from '../api/types';
+import { findFirstInvalidControl, focusFirstInvalidField } from '../utils/formValidation';
 
 /**
  * The optional first variety created alongside a brand-new crop. `draft`
@@ -511,6 +512,7 @@ export function CropForm({
   const [isDirty, setIsDirty] = useState(false);
   const [isValid, setIsValid] = useState(true);
   const [hasSubmitted, setHasSubmitted] = useState(false);
+  const [focusInvalidRequest, setFocusInvalidRequest] = useState(0);
   const [showDiscardConfirm, setShowDiscardConfirm] = useState(false);
   const [supplierCreateTargetIndex, setSupplierCreateTargetIndex] = useState<number | null>(null);
   const supplierEntries = useSupplierOfferEntries(formData.supplier_data?.length ?? 0);
@@ -545,6 +547,11 @@ export function CropForm({
     });
     return () => cancelAnimationFrame(raf);
   }, []);
+
+  useEffect(() => {
+    if (focusInvalidRequest === 0) return;
+    focusFirstInvalidField([findFirstInvalidControl(formRef.current)]);
+  }, [focusInvalidRequest]);
 
   const loadSuppliers = useCallback(async (): Promise<Supplier[]> => {
     try {
@@ -1210,19 +1217,20 @@ export function CropForm({
   // Handle manual save (for Save button)
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (isSavingRef.current || hasInvalidRotationBreak) return;
+    if (isSavingRef.current) return;
     if (
       isEdit
       && !hasExternalChanges
       && !companionRows.dirty
+      && !hasInvalidRotationBreak
       && !hasEffectiveCropFormChanges(buildInitialFormData(crop, initialDraft), formData)
     ) {
       onCancel();
       return;
     }
     setHasSubmitted(true);
+    const formValid = validateAndSet(formData, 'submit');
     const companionsValid = showSupplierDataSection || companionRows.validate();
-    if (!validateAndSet(formData, 'submit') || !companionsValid) return;
     if (showSupplierDataSection) {
       const entryIssues = (formData.supplier_data ?? []).map(getSupplierEntryIssues);
       const affected = entryIssues.flatMap((issues, index) => (hasSupplierEntryIssue(issues, 'submit') ? [index] : []));
@@ -1233,14 +1241,50 @@ export function CropForm({
             ? t('form.offerCurrencyRequired')
             : t('messages.fixErrors'));
         supplierEntries.reveal(affected);
+        setFocusInvalidRequest((count) => count + 1);
         return;
       }
     }
-    if (!showSupplierDataSection && (duplicateErrorKey || isDuplicateChecking)) return;
+    if (!formValid || !companionsValid || hasInvalidRotationBreak || (!showSupplierDataSection && Boolean(duplicateErrorKey))) {
+      setFocusInvalidRequest((count) => count + 1);
+      return;
+    }
     isSavingRef.current = true;
     setIsSaving(true);
     setServerFieldErrors({});
     try {
+      if (isProjectForm && !showSupplierDataSection && isDuplicateChecking) {
+        const currentSequence = duplicateCheckSequenceRef.current + 1;
+        duplicateCheckSequenceRef.current = currentSequence;
+        const abortController = new AbortController();
+        try {
+          const response = await cropAPI.duplicateCheck(
+            {
+              name: formData.name ?? '',
+              variety: formData.variety ?? '',
+              exclude_id: crop?.id,
+            },
+            abortController.signal,
+          );
+          if (duplicateCheckSequenceRef.current === currentSequence) {
+            setIsDuplicateChecking(false);
+          }
+          const nextDuplicateError = formKind === 'crop' && !hasFirstVarietyName && response.data.name_exists
+            ? 'form.cropNameConflict'
+            : response.data.exists
+              ? 'form.duplicateNameVariety'
+              : '';
+          if (nextDuplicateError) {
+            setDuplicateErrorKey(nextDuplicateError);
+            setFocusInvalidRequest((count) => count + 1);
+            return;
+          }
+        } catch {
+          if (duplicateCheckSequenceRef.current === currentSequence) {
+            setIsDuplicateChecking(false);
+          }
+        }
+      }
       // The form shows the variety's inherited crop values — prefilled from the
       // crop when adding one (see Crops.tsx `handleAddVariety`), resolved by
       // the backend when editing one — purely so the user can see what the
@@ -1302,6 +1346,9 @@ export function CropForm({
         });
         setServerFieldErrors(resolvedFields);
         setSaveError(message);
+        if (Object.keys(resolvedFields).length > 0) {
+          setFocusInvalidRequest((count) => count + 1);
+        }
       }
       if (showSupplierDataSection) {
         supplierEntries.reveal(supplierEntryIndexesForSaveError(error, formData.supplier_data ?? []));
@@ -1324,11 +1371,7 @@ export function CropForm({
   const displayErrors = hasInvalidRotationBreak
     ? { ...formErrors, rotation_break_years: t('form.rotationBreakYearsError') }
     : formErrors;
-  const isSaveDisabled = isSaving || (!showSupplierDataSection
-    && (!isValid || hasInvalidRotationBreak || Boolean(duplicateErrorKey) || isDuplicateChecking));
-  const saveDisabledTooltip = duplicateErrorKey === 'form.cropNameConflict'
-    ? t('form.cropNameConflict')
-    : '';
+  const isSaveDisabled = isSaving;
   const isSupplierCreateDialogOpen = supplierCreateTargetIndex !== null;
 
   const handleCreateSupplierClick = useCallback((supplierIndex: number): void => {
@@ -1461,20 +1504,16 @@ export function CropForm({
   };
   const isPerennial = (formData.planning_type || inheritedPlanningType) === 'perennial';
   const cancelAction = (
-    <Button variant="outlined" onClick={requestClose} disabled={isSaving}
+    <Button type="button" variant="outlined" onClick={requestClose} disabled={isSaving}
       sx={isPhoneOfferEditor ? phoneOfferActionSx : undefined}>
       {t('form.cancel')}
     </Button>
   );
   const saveAction = (
-    <AppTooltip title={saveDisabledTooltip}>
-      <Box component="span" sx={isPhoneOfferEditor ? { maxWidth: '100%' } : undefined}>
-        <Button type="submit" variant="contained" disabled={isSaveDisabled}
-          sx={isPhoneOfferEditor ? phoneOfferActionSx : undefined}>
-          {isSaving ? t('messages.saving') : isEdit ? t(isProjectForm ? 'form.save' : 'library.page.edit.updateLibrary') : t('form.create')}
-        </Button>
-      </Box>
-    </AppTooltip>
+    <Button type="submit" variant="contained" disabled={isSaveDisabled}
+      sx={isPhoneOfferEditor ? phoneOfferActionSx : undefined}>
+      {isSaving ? t('messages.saving') : isEdit ? t(isProjectForm ? 'form.save' : 'library.page.edit.updateLibrary') : t('form.create')}
+    </Button>
   );
 
   return (
@@ -1501,7 +1540,7 @@ export function CropForm({
     >
       {/* A column flexbox, so the content scrolls between the title and the
           fixed footer also when the dialog fills the screen on a phone. */}
-      <Box component="form" ref={formRef} onSubmit={handleSubmit}
+      <Box component="form" noValidate ref={formRef} onSubmit={handleSubmit}
         sx={[cropFormLayoutSx, isPhoneOfferEditor && { minWidth: 0, maxWidth: '100%' }]}>
         <Box sx={{ display: 'contents' }}>
           <DialogTitle id="crop-form-dialog-title" sx={[
@@ -1791,7 +1830,7 @@ export function CropForm({
               { flex: 1 },
               isPhoneOfferEditor && { flex: '1 1 8rem', minWidth: 0, overflowWrap: 'anywhere' },
             ]}>
-              {isValid && !duplicateErrorKey
+              {isValid && !duplicateErrorKey && !hasInvalidRotationBreak
                 ? t('messages.unsavedChanges')
                 : t('messages.fixErrors')}
             </Typography>

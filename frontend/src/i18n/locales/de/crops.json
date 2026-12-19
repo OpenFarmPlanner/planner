@@ -1181,8 +1181,11 @@
           "publicNameHelper": "Wird öffentlich als Autor deiner Beiträge in der Kulturbibliothek angezeigt, auch bei deinen bisherigen Beiträgen.",
           "save": "Speichern",
           "cancel": "Abbrechen",
-          "saveError": "Der Name konnte nicht gespeichert werden."
-        }
+          "saveError": "Der Name konnte nicht gespeichert werden.",
+          "publicNameRequired": "Gib einen Namen ein."
+        },
+        "titleRequired": "Gib einen Titel ein.",
+        "commentRequired": "Gib einen Kommentar ein."
       },
       "edit": {
         "open": "Bearbeiten",
@@ -1360,7 +1363,8 @@
       "title": "Aus Bibliothek entfernen?",
       "message": "„{{name}}“ verschwindet aus der Kulturbibliothek. Bereits importierte Kulturen in Projekten bleiben vollständig erhalten. Du kannst die Kultur später erneut veröffentlichen.",
       "moderationMessage": "Bist du sicher, dass du „{{name}}“ aus der Kulturbibliothek entfernen möchtest? Der Eintrag wird für alle Nutzer entfernt. Bereits importierte Projektkulturen bleiben unverändert. Bitte wähle den Moderationsgrund.",
-      "reasonLabel": "Grund"
+      "reasonLabel": "Grund",
+      "reasonRequired": "Wähle einen Grund aus."
     },
     "withdrawDialog": {
       "title": "Aus Bibliothek zurückziehen?",
@@ -1859,7 +1863,8 @@
       "linkMiddle": " und den ",
       "termsLinkLabel": "Nutzungsbedingungen",
       "linkSuffix": ".",
-      "confirmButton": "Veröffentlichen"
+      "confirmButton": "Veröffentlichen",
+      "acceptLicenseRequired": "Stimme den Beitragsbedingungen zu."
     },
     "publishWizard": {
       "title": "Kultur veröffentlichen",
@@ -2026,9 +2031,9 @@
       "reviewNoticeMixed": "Neue Einträge und fehlende Werte werden direkt veröffentlicht. Änderungen an bestehenden oder geschützten Werten prüft zuerst die Moderation.",
       "contribute": "Beitragen",
       "requiredFieldHelper": "Pflichtangabe für die Kulturbibliothek",
-      "requiredFieldTooltip": {
-        "growth_duration_days": "Trag zuerst die Wachstumsdauer ein.",
-        "annual_harvest_window": "Trag zuerst das Erntefenster ein."
+      "requiredFieldErrors": {
+        "growth_duration_days": "Trag die Wachstumsdauer ein.",
+        "annual_harvest_window": "Trag das Erntefenster ein."
       }
     },
     "nameHints": {
@@ -2166,7 +2171,6 @@
       "noChanges": "Keine Abweichungen zum öffentlichen Eintrag.",
       "loading": "Abweichungen werden geladen …",
       "loadError": "Die Abweichungen konnten nicht geladen werden. Bitte versuche es erneut.",
-      "acceptLicenseFirst": "Bitte stimme zuerst den Beitragsbedingungen zu.",
       "summaryPull_one": "{{count}} Wert wird in deine Kultur übernommen",
       "summaryPull_other": "{{count}} Werte werden in deine Kultur übernommen",
       "summaryPush_one": "{{count}} Wert wird in der Kulturbibliothek aktualisiert",
@@ -2273,7 +2277,6 @@
       "keepLocalDescription": "Jetzt behalten, später erneut vergleichen"
     },
     "importDecision": {
-      "selectTarget": "Wähle eine vorhandene Kultur und warte, bis der Vergleich geladen ist.",
       "shareUnavailable": "Mit deinem Konto kannst du in diesem Schritt keine Werte direkt teilen. Du kannst Bibliothekswerte übernehmen oder eigene Werte nur lokal behalten.",
       "title": "Werte aus der Kulturbibliothek übernehmen",
       "existing": "Diese Kultur gibt es bereits im Projekt. Wähle, welche Werte du übernimmst.",
@@ -2287,7 +2290,8 @@
       "linkHelp": "Verknüpft die Kultur mit der Bibliothek, spätere Änderungen werden zur Prüfung angeboten. Öffentlich werden nur Werte, die du ausdrücklich teilst.",
       "failed": "Die Werte konnten nicht übernommen werden. Prüfe Ziel und Vergleich erneut. Bei einem neuen Eintrag schließe den Dialog und lade die Bibliothek neu.",
       "success": "Bibliothekswerte übernommen.",
-      "projectChanged": "Das aktive Projekt hat sich geändert. Schließe den Dialog und starte den Import im gewünschten Projekt neu."
+      "projectChanged": "Das aktive Projekt hat sich geändert. Schließe den Dialog und starte den Import im gewünschten Projekt neu.",
+      "targetRequired": "Wähle eine Kultur aus."
     },
     "batchImport": {
       "selectCultures": "Kulturen auswählen",
@@ -2354,7 +2358,8 @@
         "limit": "Pro Sammelimport sind höchstens {{max}} Einträge (und höchstens {{maxVarieties}} Sorten je Kultur) möglich. Wähle weniger Kulturen aus oder schalte „Sorten einbeziehen“ für diesen Import aus.",
         "request": "Das Ergebnis konnte nicht bestätigt werden. Versuche es erneut, um denselben Import zu prüfen.",
         "receipt": "Das Ergebnis ist nicht verfügbar. Prüfe deine Projektkulturen vor einem weiteren Import."
-      }
+      },
+      "chooseValueRequired": "Wähle eine Option aus."
     },
     "varietyImport": {
       "availableCount_one": "{{count}} Sorte verfügbar",
@@ -2658,7 +2663,6 @@
         "urlPlaceholder": "https://…",
         "anonymousLine": "Deine Quelle erscheint ohne Namen.",
         "publicNamePlaceholder": "z. B. Vorname oder Hofname",
-        "publicNameRequired": "Gib zuerst einen Namen ein.",
         "addSpecific": "Quelle für bestimmte Werte hinzufügen",
         "specificTitle": "Quelle für bestimmte Werte",
         "removeSpecific": "Quelle für bestimmte Werte entfernen",
@@ -2850,9 +2854,7 @@
   },
   "disabledReasons": {
     "requiredSpeciesNames": "Bitte zuerst in jeder erforderlichen Sprache einen Namen eingeben.",
-    "requiredComment": "Bitte zuerst einen Kommentar eingeben.",
     "selectEntry": "Wähle zuerst einen Eintrag aus.",
-    "selectRemovalReason": "Bitte zuerst einen Grund auswählen.",
     "alreadyRejected": "Dieses Update wurde bereits abgelehnt."
   },
   "companions": {

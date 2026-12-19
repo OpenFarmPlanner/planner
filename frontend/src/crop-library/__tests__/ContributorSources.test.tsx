@@ -394,11 +394,20 @@ describe('ContributorSourceSection (#2579, #2629)', () => {
     expect(field).toHaveAttribute('placeholder', 'z. B. Vorname oder Hofname');
     expect(screen.getByText(/Wird öffentlich als Autor deiner Beiträge/)).toBeInTheDocument();
     const save = screen.getByRole('button', { name: 'Speichern' });
-    expect(save).toBeDisabled();
-    expect(save.parentElement).toHaveAttribute('title', 'Gib zuerst einen Namen ein.');
+    expect(save).toBeEnabled();
 
+    await user.type(field, '   ');
+    await user.click(save);
+    expect(publicNameMocks.updatePublicDisplayName).not.toHaveBeenCalled();
+    expect(field).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByText('Gib einen Namen ein.')).toBeVisible();
+    expect(screen.getByText(/Wird öffentlich als Autor deiner Beiträge/)).toBeVisible();
+    expect(field).toHaveFocus();
+
+    await user.clear(field);
     await user.type(field, ' Hof Sonnenfeld ');
-    await user.click(screen.getByRole('button', { name: 'Speichern' }));
+    expect(screen.queryByText('Gib einen Namen ein.')).not.toBeInTheDocument();
+    await user.click(save);
     expect(publicNameMocks.updatePublicDisplayName).toHaveBeenCalledWith('Hof Sonnenfeld');
   });
 

@@ -35,6 +35,7 @@ import {
   DialogTitle,
   Divider,
   FormControl,
+  FormHelperText,
   IconButton,
   InputLabel,
   ListItemButton,
@@ -79,8 +80,8 @@ import { GuestDemoNotice } from '../../components/GuestDemoNotice';
 import PageContainer from '../../components/layout/PageContainer';
 import { DetailPageActions } from '../../components/layout/DetailPageActions';
 import { useTranslation } from '../../i18n';
-import { DisabledActionTooltip } from '../../components/DisabledActionTooltip';
 import { getLanguageDisplayName, normalizeLanguageTag } from '../../i18n/languages';
+import { findFirstInvalidControl, focusFirstInvalidField } from '../../utils/formValidation';
 import { showGlobalSnackbar } from '../../utils/globalSnackbar';
 import { dataCeilingMessage, extractApiErrorCode, LIBRARY_EDITOR_MODERATOR_REQUIRED_CODE } from '../../api/errors';
 import { LocalizedMarkdownNotes } from '../components/LocalizedMarkdownNotes';
@@ -272,10 +273,12 @@ export default function PublicCropLibraryPage() {
   const [newTopicOpen, setNewTopicOpen] = useState(false);
   const [topicTitle, setTopicTitle] = useState('');
   const [commentBody, setCommentBody] = useState('');
+  const [newTopicErrors, setNewTopicErrors] = useState<{ title: boolean; body: boolean }>({ title: false, body: false });
   const [topicRevision, setTopicRevision] = useState<number | undefined>();
   const [replyTo, setReplyTo] = useState<number | null>(null);
   const [editingCommentId, setEditingCommentId] = useState<number | null>(null);
   const [submittingComment, setSubmittingComment] = useState(false);
+  const submittingCommentRef = useRef(false);
   const [importingId, setImportingId] = useState<number | null>(null);
   const importInFlight = useRef(false);
   const [linkImport, setLinkImport] = useState<{ publicCrop: PublicCrop; candidates: CropLinkCandidate[] } | null>(null);
@@ -298,7 +301,10 @@ export default function PublicCropLibraryPage() {
   const [removeDialogIsOwn, setRemoveDialogIsOwn] = useState(false);
   const [removeDialogCropName, setRemoveDialogCropName] = useState('');
   const [removeReason, setRemoveReason] = useState<PublicCropRemovalReason | ''>('');
+  const [removeReasonError, setRemoveReasonError] = useState(false);
+  const [removeFocusRequest, setRemoveFocusRequest] = useState(0);
   const [removing, setRemoving] = useState(false);
+  const removingRef = useRef(false);
   const [descriptionDrafts, setDescriptionDrafts] = useState<Record<string, string>>({});
   const [mobileSelectorOpen, setMobileSelectorOpen] = useState(false);
   const [selectedSpeciesViewKey, setSelectedSpeciesViewKey] = useState<string | null>(null);
@@ -334,6 +340,10 @@ export default function PublicCropLibraryPage() {
   const savedCropsRef = useRef<Map<number, PublicCrop>>(new Map());
   const newTopicButtonRef = useRef<HTMLButtonElement>(null);
   const newTopicTitleInputRef = useRef<HTMLInputElement>(null);
+  const newTopicTitleContainerRef = useRef<HTMLDivElement>(null);
+  const newTopicBodyInputRef = useRef<HTMLInputElement>(null);
+  const newTopicBodyContainerRef = useRef<HTMLDivElement>(null);
+  const removeReasonFieldRef = useRef<HTMLDivElement>(null);
   const activeCommentFormInputRef = useRef<HTMLInputElement>(null);
   const replyActionRefs = useRef(new Map<number, HTMLButtonElement>());
   const commentRefs = useRef(new Map<number, HTMLDivElement>());
@@ -1385,6 +1395,11 @@ export default function PublicCropLibraryPage() {
     setTranslationDialogOpen(false);
   };
 
+  useEffect(() => {
+    if (removeFocusRequest === 0) return;
+    focusFirstInvalidField([findFirstInvalidControl(removeReasonFieldRef.current)]);
+  }, [removeFocusRequest]);
+
   const openRemoveDialog = useCallback((): void => {
     if (!selectedCrop) {
       return;
@@ -1392,6 +1407,7 @@ export default function PublicCropLibraryPage() {
     setRemoveDialogIsOwn(isOwnPublicCrop);
     setRemoveDialogCropName(getCropTitle(selectedCrop, t, language));
     setRemoveReason('');
+    setRemoveReasonError(false);
     setRemoveDialogOpen(true);
   }, [isOwnPublicCrop, language, selectedCrop, t]);
 
@@ -1401,14 +1417,21 @@ export default function PublicCropLibraryPage() {
     }
     setRemoveDialogOpen(false);
     setRemoveReason('');
+    setRemoveReasonError(false);
   };
 
   const handleConfirmRemove = async (): Promise<void> => {
-    if (!selectedCrop || (!isOwnPublicCrop && !removeReason)) {
+    if (!selectedCrop || removing || removingRef.current) {
+      return;
+    }
+    if (!isOwnPublicCrop && !removeReason) {
+      setRemoveReasonError(true);
+      setRemoveFocusRequest((count) => count + 1);
       return;
     }
     const targetCrop = selectedCrop;
     const withdrawingOwnEntry = isOwnPublicCrop;
+    removingRef.current = true;
     setRemoving(true);
     try {
       await publicCropAPI.remove(
@@ -1424,6 +1447,7 @@ export default function PublicCropLibraryPage() {
       });
       setRemoveDialogOpen(false);
       setRemoveReason('');
+      setRemoveReasonError(false);
       updateSelectedCropId(null, { replace: true });
       await loadCrops();
     } catch {
@@ -1432,6 +1456,7 @@ export default function PublicCropLibraryPage() {
         severity: 'error',
       });
     } finally {
+      removingRef.current = false;
       setRemoving(false);
     }
   };
@@ -1680,9 +1705,25 @@ export default function PublicCropLibraryPage() {
 
   const handleCommentSubmit = async (event: FormEvent<HTMLFormElement>): Promise<void> => {
     event.preventDefault();
-    if (!selectedCrop || !commentBody.trim() || (!selectedTopicId && !topicTitle.trim())) {
+    if (!selectedCrop || submittingComment || submittingCommentRef.current || isDiscussionWritingDisabled) {
       return;
     }
+    if (!selectedTopicId) {
+      const titleMissing = !topicTitle.trim();
+      const bodyMissing = !commentBody.trim();
+      if (titleMissing || bodyMissing) {
+        setNewTopicErrors({ title: titleMissing, body: bodyMissing });
+        focusFirstInvalidField([
+          titleMissing && { focusTarget: newTopicTitleInputRef.current, scrollTarget: newTopicTitleContainerRef.current },
+          bodyMissing && { focusTarget: newTopicBodyInputRef.current, scrollTarget: newTopicBodyContainerRef.current },
+        ]);
+        return;
+      }
+      setNewTopicErrors({ title: false, body: false });
+    } else if (!commentBody.trim()) {
+      return;
+    }
+    submittingCommentRef.current = true;
     setSubmittingComment(true);
     try {
       if (selectedTopicId) {
@@ -1705,6 +1746,7 @@ export default function PublicCropLibraryPage() {
         });
         setNewTopicOpen(false);
         setTopicTitle('');
+        setNewTopicErrors({ title: false, body: false });
         setTopicRevision(undefined);
       }
       setCommentBody('');
@@ -1714,6 +1756,7 @@ export default function PublicCropLibraryPage() {
     } catch {
       showGlobalSnackbar({ message: t('library.page.discussion.commentError'), severity: 'error' });
     } finally {
+      submittingCommentRef.current = false;
       setSubmittingComment(false);
     }
   };
@@ -1743,11 +1786,13 @@ export default function PublicCropLibraryPage() {
         replace: false,
       });
     }
+    setNewTopicErrors({ title: false, body: false });
     setNewTopicOpen(true);
     setTopicRevision(revision.id);
   };
 
   const openNewTopicForm = (): void => {
+    setNewTopicErrors({ title: false, body: false });
     setNewTopicOpen(true);
     setTopicRevision(undefined);
   };
@@ -1769,6 +1814,7 @@ export default function PublicCropLibraryPage() {
     if (value !== PUBLIC_CROP_TAB_INDEX_BY_PARAM.discussion) {
       setNewTopicOpen(false);
       setTopicTitle('');
+      setNewTopicErrors({ title: false, body: false });
       setTopicRevision(undefined);
     }
   };
@@ -1777,6 +1823,7 @@ export default function PublicCropLibraryPage() {
     setNewTopicOpen(false);
     setTopicTitle('');
     setCommentBody('');
+    setNewTopicErrors({ title: false, body: false });
     setTopicRevision(undefined);
     window.setTimeout(() => {
       newTopicButtonRef.current?.focus();
@@ -2694,10 +2741,47 @@ export default function PublicCropLibraryPage() {
                           ) : null}
                           {newTopicOpen ? anonymousPostingNotice : null}
                           {newTopicOpen ? (
-                            <Box component="form" onSubmit={(event) => void handleCommentSubmit(event)} sx={{ display: 'grid', gap: 1, pb: 1.25, borderBottom: '1px solid', borderColor: 'divider' }}>
+                            <Box component="form" noValidate onSubmit={(event) => void handleCommentSubmit(event)} sx={{ display: 'grid', gap: 1, pb: 1.25, borderBottom: '1px solid', borderColor: 'divider' }}>
                               <Typography variant="subtitle2">{t('library.page.discussion.newTopic')}</Typography>
-                              <TextField inputRef={newTopicTitleInputRef} label={t('library.page.discussion.titleLabel')} value={topicTitle} onChange={(event) => setTopicTitle(event.target.value)} />
-                              <TextField label={t('library.page.discussion.commentLabel')} value={commentBody} onChange={(event) => setCommentBody(event.target.value)} multiline minRows={2} maxRows={8} />
+                              <Box ref={newTopicTitleContainerRef}>
+                                <TextField
+                                  inputRef={newTopicTitleInputRef}
+                                  label={t('library.page.discussion.titleLabel')}
+                                  value={topicTitle}
+                                  onChange={(event) => {
+                                    const nextValue = event.target.value;
+                                    setTopicTitle(nextValue);
+                                    if (newTopicErrors.title && nextValue.trim()) {
+                                      setNewTopicErrors((prev) => ({ ...prev, title: false }));
+                                    }
+                                  }}
+                                  error={newTopicErrors.title}
+                                  helperText={newTopicErrors.title ? t('library.page.discussion.titleRequired') : undefined}
+                                  required
+                                  fullWidth
+                                />
+                              </Box>
+                              <Box ref={newTopicBodyContainerRef}>
+                                <TextField
+                                  inputRef={newTopicBodyInputRef}
+                                  label={t('library.page.discussion.commentLabel')}
+                                  value={commentBody}
+                                  onChange={(event) => {
+                                    const nextValue = event.target.value;
+                                    setCommentBody(nextValue);
+                                    if (newTopicErrors.body && nextValue.trim()) {
+                                      setNewTopicErrors((prev) => ({ ...prev, body: false }));
+                                    }
+                                  }}
+                                  error={newTopicErrors.body}
+                                  helperText={newTopicErrors.body ? t('library.page.discussion.commentRequired') : undefined}
+                                  required
+                                  fullWidth
+                                  multiline
+                                  minRows={2}
+                                  maxRows={8}
+                                />
+                              </Box>
                               {topicRevision ? (
                                 <Stack direction="row" spacing={1} sx={{ alignItems: "center", }} >
                                   <Typography variant="caption" color="text.secondary">{t('library.page.discussion.versionReference')}</Typography>
@@ -2705,8 +2789,8 @@ export default function PublicCropLibraryPage() {
                                 </Stack>
                               ) : null}
                               <Stack direction="row" spacing={1}>
-                                <Button type="submit" variant="contained" disabled={submittingComment || !topicTitle.trim() || !commentBody.trim()}>{t('library.page.discussion.create')}</Button>
-                                <Button onClick={cancelNewTopicForm}>{t('library.page.discussion.cancel')}</Button>
+                                <Button type="submit" variant="contained" disabled={submittingComment || isDiscussionWritingDisabled}>{t('library.page.discussion.create')}</Button>
+                                <Button type="button" onClick={cancelNewTopicForm} disabled={submittingComment}>{t('library.page.discussion.cancel')}</Button>
                               </Stack>
                             </Box>
                           ) : null}
@@ -2961,58 +3045,73 @@ export default function PublicCropLibraryPage() {
         varietyEditable={canManageModeratorRequests}
       />
       <Dialog open={removeDialogOpen} onClose={closeRemoveDialog} maxWidth="sm" fullWidth>
-        <DialogTitle>
-          {removeDialogIsOwn ? t('library.withdrawDialog.title') : t('library.removeDialog.title')}
-        </DialogTitle>
-        <DialogContent sx={{ pt: 1 }}>
-          <Typography variant="body1" color="text.secondary" sx={{ mb: removeDialogIsOwn ? 0 : 2 }}>
-            {t(removeDialogIsOwn ? 'library.withdrawDialog.message' : 'library.removeDialog.moderationMessage', {
-              name: removeDialogCropName,
-            })}
-          </Typography>
-          {!removeDialogIsOwn ? (
-            <FormControl fullWidth size="small">
-              <InputLabel id="public-crop-removal-reason-label">
-                {t('library.removeDialog.reasonLabel')}
-              </InputLabel>
-              <Select
-                labelId="public-crop-removal-reason-label"
-                value={removeReason}
-                label={t('library.removeDialog.reasonLabel')}
-                onChange={(event) => setRemoveReason(event.target.value as PublicCropRemovalReason)}
-              >
-                {([
-                  'accidental_publication',
-                  'test_data',
-                  'duplicate',
-                  'wrong_mapping',
-                  'unlawful_content',
-                  'other',
-                ] as PublicCropRemovalReason[]).map((reason) => (
-                  <MenuItem key={reason} value={reason}>
-                    {t(`library.removeReasons.${reason}`)}
-                  </MenuItem>
-                ))}
-              </Select>
-            </FormControl>
-          ) : null}
-        </DialogContent>
-        <DialogActions sx={{ px: 3, pb: 2.5, pt: 1 }}>
-          <Button variant="outlined" onClick={closeRemoveDialog} disabled={removing}>
-            {t('common:actions.cancel')}
-          </Button>
-          <DisabledActionTooltip
-            title={removing
-              ? t('common:disabledReasons.busy')
-              : !removeDialogIsOwn && !removeReason
-                ? t('disabledReasons.selectRemovalReason')
-                : ''}
-          >
+        <Box
+          component="form"
+          noValidate
+          onSubmit={(event) => {
+            event.preventDefault();
+            void handleConfirmRemove();
+          }}
+          sx={{ display: 'flex', flexDirection: 'column', minHeight: 0, flex: 1 }}
+        >
+          <DialogTitle>
+            {removeDialogIsOwn ? t('library.withdrawDialog.title') : t('library.removeDialog.title')}
+          </DialogTitle>
+          <DialogContent sx={{ pt: 1 }}>
+            <Typography variant="body1" color="text.secondary" sx={{ mb: removeDialogIsOwn ? 0 : 2 }}>
+              {t(removeDialogIsOwn ? 'library.withdrawDialog.message' : 'library.removeDialog.moderationMessage', {
+                name: removeDialogCropName,
+              })}
+            </Typography>
+            {!removeDialogIsOwn ? (
+              <FormControl ref={removeReasonFieldRef} fullWidth size="small" required error={removeReasonError}>
+                <InputLabel id="public-crop-removal-reason-label">
+                  {t('library.removeDialog.reasonLabel')}
+                </InputLabel>
+                <Select
+                  labelId="public-crop-removal-reason-label"
+                  value={removeReason}
+                  label={t('library.removeDialog.reasonLabel')}
+                  disabled={removing}
+                  SelectDisplayProps={{
+                    'aria-invalid': removeReasonError || undefined,
+                    'aria-describedby': removeReasonError ? 'public-crop-removal-reason-error' : undefined,
+                  }}
+                  onChange={(event) => {
+                    setRemoveReason(event.target.value as PublicCropRemovalReason);
+                    setRemoveReasonError(false);
+                  }}
+                >
+                  {([
+                    'accidental_publication',
+                    'test_data',
+                    'duplicate',
+                    'wrong_mapping',
+                    'unlawful_content',
+                    'other',
+                  ] as PublicCropRemovalReason[]).map((reason) => (
+                    <MenuItem key={reason} value={reason}>
+                      {t(`library.removeReasons.${reason}`)}
+                    </MenuItem>
+                  ))}
+                </Select>
+                {removeReasonError ? (
+                  <FormHelperText id="public-crop-removal-reason-error" error>
+                    {t('library.removeDialog.reasonRequired')}
+                  </FormHelperText>
+                ) : null}
+              </FormControl>
+            ) : null}
+          </DialogContent>
+          <DialogActions sx={{ px: 3, pb: 2.5, pt: 1 }}>
+            <Button type="button" variant="outlined" onClick={closeRemoveDialog} disabled={removing}>
+              {t('common:actions.cancel')}
+            </Button>
             <Button
+              type="submit"
               color="error"
               variant="contained"
-              disabled={(!removeDialogIsOwn && !removeReason) || removing}
-              onClick={() => void handleConfirmRemove()}
+              disabled={removing}
             >
               {removing
                 ? t('library.moderation.saving')
@@ -3020,8 +3119,8 @@ export default function PublicCropLibraryPage() {
                   ? t('library.withdrawDialog.confirm')
                   : t('library.removeAction')}
             </Button>
-          </DisabledActionTooltip>
-        </DialogActions>
+          </DialogActions>
+        </Box>
       </Dialog>
       {varietyImport ? <PublicCropVarietyImportDialog key={varietyImport.id} parent={varietyImport}
         termsAlreadyAccepted={Boolean(user?.public_library_terms_accepted)} onClose={() => setVarietyImport(null)}

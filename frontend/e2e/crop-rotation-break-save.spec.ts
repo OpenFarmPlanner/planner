@@ -53,26 +53,47 @@ test('seed requirements save and reopen without overriding explicit, inherited o
       const save = dialog.getByRole('button', { name: 'Speichern', exact: true });
 
       if (crop === general) {
-        await rotation.fill('4,5');
-        await expect(rotation).toHaveValue('4,5');
-        await expect(rotation).toHaveAccessibleDescription(/Gib eine ganze Zahl/);
-        await expect(save).toBeDisabled();
-        await rotation.fill('4');
-        await expect(rotation).not.toHaveAttribute('aria-invalid', 'true');
+        const blockedWrites: string[] = [];
+        const recordBlockedWrite = (req: { url: () => string; method: () => string }) => {
+          if (new URL(req.url()).pathname === `/api/crops/${crop.id}/` && req.method() === 'PUT') {
+            blockedWrites.push(req.method());
+          }
+        };
+        page.on('request', recordBlockedWrite);
+        try {
+          await rotation.fill('4,5');
+          await expect(rotation).toHaveValue('4,5');
+          await expect(rotation).toHaveAccessibleDescription(/Gib eine ganze Zahl/);
+          await expect(save).toBeEnabled();
+          await save.click();
+          await expect(rotation).toHaveAttribute('aria-invalid', 'true');
+          await expect(rotation).toBeFocused();
+          await rotation.fill('4');
+          await expect(rotation).not.toHaveAttribute('aria-invalid', 'true');
 
-        const expectedYield = dialog.getByRole('textbox', { name: /Erwarteter Ertrag/ });
-        await expectedYield.fill('1,234');
-        await expect(expectedYield).toHaveValue('1,234');
-        await expect(expectedYield).toHaveAttribute('aria-invalid', 'true');
-        await expect(expectedYield).toHaveAccessibleDescription(/Gib höchstens 2 Nachkommastellen ein\./);
-        await expect(save).toBeDisabled();
-        await expectedYield.fill('123456789');
-        await expect(expectedYield).toHaveValue('123456789');
-        await expect(expectedYield).toHaveAttribute('aria-invalid', 'true');
-        await expect(expectedYield).toHaveAccessibleDescription(/Diese Zahl ist zu groß\./);
-        await expect(save).toBeDisabled();
-        await expectedYield.fill('');
-        await expect(expectedYield).not.toHaveAttribute('aria-invalid', 'true');
+          const expectedYield = dialog.getByRole('textbox', { name: /Erwarteter Ertrag/ });
+          await expectedYield.fill('1,234');
+          await expect(expectedYield).toHaveValue('1,234');
+          await expect(expectedYield).toHaveAttribute('aria-invalid', 'true');
+          await expect(expectedYield).toHaveAccessibleDescription(/Gib höchstens 2 Nachkommastellen ein\./);
+          await expect(save).toBeEnabled();
+          await save.click();
+          await expect(expectedYield).toHaveAttribute('aria-invalid', 'true');
+          await expect(expectedYield).toBeFocused();
+          await expectedYield.fill('123456789');
+          await expect(expectedYield).toHaveValue('123456789');
+          await expect(expectedYield).toHaveAttribute('aria-invalid', 'true');
+          await expect(expectedYield).toHaveAccessibleDescription(/Diese Zahl ist zu groß\./);
+          await expect(save).toBeEnabled();
+          await save.click();
+          await expect(expectedYield).toHaveAttribute('aria-invalid', 'true');
+          await expect(expectedYield).toBeFocused();
+          await expectedYield.fill('');
+          await expect(expectedYield).not.toHaveAttribute('aria-invalid', 'true');
+          expect(blockedWrites).toEqual([]);
+        } finally {
+          page.off('request', recordBlockedWrite);
+        }
       }
 
       await dialog.getByRole('textbox', { name: 'Menge', exact: true }).fill('1');
@@ -82,32 +103,43 @@ test('seed requirements save and reopen without overriding explicit, inherited o
       await dialog.getByRole('textbox', { name: /1000-Korn-Gewicht/ }).fill('4,2');
       await expect(save).toBeEnabled();
       if (crop === linked) {
-        // Inline decimal-limit validation explains 4,234 and 10000 at the field without reporting an incident (#2568).
+        // Inline decimal-limit validation explains 4,234 and 10000 at the field without reporting an incident (#2568, #2711).
         const weight = dialog.getByRole('textbox', { name: /1000-Korn-Gewicht/ });
         const incidentsDuringInlineValidation: string[] = [];
-        const recordIncident = (req: { url: () => string }) => {
+        const blockedWrites: string[] = [];
+        const recordRequest = (req: { url: () => string; method: () => string }) => {
           if (req.url().endsWith('/api/client-errors/application/')) {
             incidentsDuringInlineValidation.push(req.url());
           }
+          if (new URL(req.url()).pathname === `/api/crops/${crop.id}/` && req.method() === 'PUT') {
+            blockedWrites.push(req.method());
+          }
         };
-        page.on('request', recordIncident);
+        page.on('request', recordRequest);
         try {
           await weight.fill('4,234');
           await expect(weight).toHaveValue('4,234');
           await expect(weight).toHaveAttribute('aria-invalid', 'true');
           await expect(weight).toHaveAccessibleDescription(/Gib höchstens 2 Nachkommastellen ein\./);
-          await expect(save).toBeDisabled();
+          await expect(save).toBeEnabled();
+          await save.click();
+          await expect(weight).toHaveAttribute('aria-invalid', 'true');
+          await expect(weight).toBeFocused();
           await weight.fill('10000');
           await expect(weight).toHaveValue('10000');
           await expect(weight).toHaveAttribute('aria-invalid', 'true');
           await expect(weight).toHaveAccessibleDescription(/Diese Zahl ist zu groß\./);
-          await expect(save).toBeDisabled();
+          await expect(save).toBeEnabled();
+          await save.click();
+          await expect(weight).toHaveAttribute('aria-invalid', 'true');
+          await expect(weight).toBeFocused();
           await weight.fill('4,2');
           await expect(weight).not.toHaveAttribute('aria-invalid', 'true');
           await expect(save).toBeEnabled();
           expect(incidentsDuringInlineValidation).toEqual([]);
+          expect(blockedWrites).toEqual([]);
         } finally {
-          page.off('request', recordIncident);
+          page.off('request', recordRequest);
         }
 
         // Preserve #2547 coverage of a genuinely unresolved crop_save rejection via a synthetic backend-only failure.

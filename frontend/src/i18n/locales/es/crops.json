@@ -1213,8 +1213,11 @@
           "publicNameHelper": "Se muestra públicamente como autor de tus contribuciones a la biblioteca de cultivos, incluidas las anteriores.",
           "save": "Guardar",
           "cancel": "Cancelar",
-          "saveError": "No se ha podido guardar el nombre."
-        }
+          "saveError": "No se ha podido guardar el nombre.",
+          "publicNameRequired": "Introduce un nombre."
+        },
+        "titleRequired": "Introduce un título.",
+        "commentRequired": "Introduce un comentario."
       },
       "edit": {
         "open": "Editar",
@@ -1397,7 +1400,8 @@
       "title": "¿Retirar de la biblioteca?",
       "message": "«{{name}}» desaparece de la biblioteca de cultivos. Los cultivos ya importados en proyectos se mantienen intactos. Puedes volver a publicar el cultivo más adelante.",
       "moderationMessage": "¿Seguro que quieres retirar «{{name}}» de la biblioteca de cultivos? Se retirará para todos los usuarios. Los cultivos de proyecto ya importados no cambian. Selecciona el motivo de moderación.",
-      "reasonLabel": "Motivo"
+      "reasonLabel": "Motivo",
+      "reasonRequired": "Selecciona un motivo."
     },
     "withdrawDialog": {
       "title": "¿Retirar de la biblioteca?",
@@ -1907,7 +1911,8 @@
       "linkMiddle": " y en los ",
       "termsLinkLabel": "términos de uso",
       "linkSuffix": ".",
-      "confirmButton": "Publicar"
+      "confirmButton": "Publicar",
+      "acceptLicenseRequired": "Acepta las condiciones de contribución."
     },
     "publishWizard": {
       "title": "Publicar el cultivo",
@@ -2075,9 +2080,9 @@
       "reviewNoticeMixed": "Las entradas nuevas y los valores que faltan se publican directamente. Los cambios en valores existentes o protegidos los revisa primero la moderación.",
       "contribute": "Contribuir",
       "requiredFieldHelper": "Obligatorio para la biblioteca de cultivos",
-      "requiredFieldTooltip": {
-        "growth_duration_days": "Introduce primero la duración del cultivo.",
-        "annual_harvest_window": "Introduce primero el periodo de cosecha."
+      "requiredFieldErrors": {
+        "growth_duration_days": "Introduce la duración del cultivo.",
+        "annual_harvest_window": "Introduce el periodo de cosecha."
       }
     },
     "nameHints": {
@@ -2215,7 +2220,6 @@
       "noChanges": "No hay diferencias con la ficha pública.",
       "loading": "Cargando diferencias…",
       "loadError": "No se han podido cargar las diferencias. Inténtalo de nuevo.",
-      "acceptLicenseFirst": "Acepta primero las condiciones de contribución.",
       "summaryPull_one": "Se aplicará {{count}} valor a tu cultivo",
       "summaryPull_other": "Se aplicarán {{count}} valores a tu cultivo",
       "summaryPull_many": "Se aplicarán {{count}} valores a tu cultivo",
@@ -2329,7 +2333,6 @@
       "keepLocalDescription": "Conservar ahora y comparar más adelante"
     },
     "importDecision": {
-      "selectTarget": "Selecciona un cultivo existente y espera a que se cargue la comparación.",
       "shareUnavailable": "Tu cuenta no puede compartir valores directamente en este paso. Puedes tomar los valores de la biblioteca o conservar los tuyos solo localmente.",
       "title": "Importar valores de la biblioteca de cultivos",
       "existing": "Este cultivo ya existe en el proyecto. Elige qué valores importar.",
@@ -2343,7 +2346,8 @@
       "linkHelp": "Vincula el cultivo a la biblioteca; los cambios posteriores se ofrecerán para su revisión. Solo se hacen públicos los valores que compartas expresamente.",
       "failed": "No se pudieron importar los valores. Vuelve a comprobar el destino y la comparación. Para un cultivo nuevo, cierra este diálogo y recarga la biblioteca.",
       "success": "Valores de la biblioteca importados.",
-      "projectChanged": "El proyecto activo ha cambiado. Cierra este diálogo y reinicia la importación en el proyecto deseado."
+      "projectChanged": "El proyecto activo ha cambiado. Cierra este diálogo y reinicia la importación en el proyecto deseado.",
+      "targetRequired": "Selecciona un cultivo."
     },
     "batchImport": {
       "selectCultures": "Seleccionar cultivos",
@@ -2415,7 +2419,8 @@
         "limit": "Se pueden importar como máximo {{max}} entradas a la vez (y como máximo {{maxVarieties}} variedades por cultivo). Selecciona menos cultivos o desactiva «Incluir variedades» para esta importación.",
         "request": "No se ha podido confirmar el resultado. Inténtalo de nuevo para comprobar la misma importación.",
         "receipt": "El resultado no está disponible. Revisa los cultivos del proyecto antes de iniciar otra importación."
-      }
+      },
+      "chooseValueRequired": "Elige una opción."
     },
     "varietyImport": {
       "availableCount_one": "{{count}} variedad disponible",
@@ -2735,7 +2740,6 @@
         "urlPlaceholder": "https://…",
         "anonymousLine": "Tu fuente aparece sin nombre.",
         "publicNamePlaceholder": "p. ej. nombre de pila o nombre de la finca",
-        "publicNameRequired": "Introduce primero un nombre.",
         "addSpecific": "Añadir una fuente para valores concretos",
         "specificTitle": "Fuente para valores concretos",
         "removeSpecific": "Quitar la fuente para valores concretos",
@@ -2941,9 +2945,7 @@
   },
   "disabledReasons": {
     "requiredSpeciesNames": "Introduce primero un nombre en cada idioma obligatorio.",
-    "requiredComment": "Introduce primero un comentario.",
     "selectEntry": "Selecciona primero una entrada.",
-    "selectRemovalReason": "Selecciona primero un motivo.",
     "alreadyRejected": "Esta actualización ya ha sido rechazada."
   },
   "companions": {
