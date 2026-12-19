@@ -91,6 +91,7 @@ describe('GeometryChangeDialog', () => {
   it('lets the grower preview and confirm a later season without changing the original selection', async () => {
     previewMock.mockResolvedValueOnce({ data: preview({
       can_confirm: false, token: null, conflicts: [{ code: 'geometry_physical_use' }],
+      physical_use: { source: 'plans', plans: preview().affected_plans },
       suggested_season: { id: 10, label: '27/28', start_date: '2027-10-01' },
     }) }).mockResolvedValueOnce({ data: preview({
       effective_from: '2027-10-01', previous: facts(1.2), token: 'signed-later',
@@ -101,8 +102,12 @@ describe('GeometryChangeDialog', () => {
       ...request, version_effective_from: '2026-11-28', physical_change_available: true,
     }} onDone={onDone} /></MemoryRouter>);
 
-    expect(await screen.findByText(/Der Anbau wurde bereits erfasst/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Maße speichern' })).toBeDisabled();
+    expect(await screen.findByRole('heading', {
+      name: 'Maße von „Beet 42“ können für 26/27 nicht geändert werden',
+    })).toBeInTheDocument();
+    expect(screen.getByText(/Auf diesem Beet wurde 26\/27 bereits angebaut oder der Pflanztermin ist erreicht:/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Maße speichern' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Schließen' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Saison 27/28 wählen' }));
     expect(previewMock).toHaveBeenLastCalledWith(expect.objectContaining({ action: 'physical_change', season: 10 }));
     expect(await screen.findByText(/Bisher: 10 × 1,2 m/)).toBeInTheDocument();
@@ -110,6 +115,158 @@ describe('GeometryChangeDialog', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Maße speichern' }));
     await waitFor(() => expect(onDone).toHaveBeenCalledWith('later_season'));
     expect(confirmMock).toHaveBeenCalledWith('signed-later', expect.any(String));
+  });
+
+  it('explains no later season, switches to correction with focus, and saves only after confirmation', async () => {
+    previewMock.mockResolvedValueOnce({ data: preview({
+      can_confirm: false, token: null, conflicts: [{ code: 'geometry_physical_use' }],
+      physical_use: { source: 'plans', plans: preview().affected_plans },
+      suggested_season: null,
+      later_season_block: { reason: 'no_later_season' },
+    }) }).mockResolvedValueOnce({ data: preview({
+      action: 'correction', effective_from: '2025-10-01', interval_end: '2026-09-30',
+      target_version: { id: 7, revision: 1, effective_from: '2025-10-01', origin: 'new_area' },
+      token: 'signed-correction',
+    }) });
+    confirmMock.mockResolvedValue({ data: { batch_id: 99 } });
+    const onDone = vi.fn();
+    render(<MemoryRouter><GeometryChangeDialog request={{ ...request, correction_available: true }} onDone={onDone} /></MemoryRouter>);
+
+    expect(await screen.findByText(/Wurde das Beet wirklich umgebaut\? Lege zuerst die nächste Saison an/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Salat / Beet 42' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Maße speichern' })).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Falsche Maße berichtigen' }));
+    const heading = await screen.findByRole('heading', { name: 'Falsche Maße berichtigen' });
+    expect(heading).toHaveFocus();
+    expect(previewMock).toHaveBeenLastCalledWith(expect.objectContaining({
+      action: 'correction', version_id: 7, revision: 1, width_m: 1.5, length_m: 10,
+    }));
+    expect(await screen.findByText(/ändern sich rückwirkend/)).toBeInTheDocument();
+    expect(confirmMock).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Maße speichern' }));
+    await waitFor(() => expect(onDone).toHaveBeenCalledWith(true));
+    expect(confirmMock).toHaveBeenCalledWith('signed-correction', expect.any(String));
+  });
+
+  it('hides the correction button without permission or an active recorded version', async () => {
+    const blocked = preview({
+      can_confirm: false, token: null, conflicts: [{ code: 'geometry_physical_use' }],
+      physical_use: { source: 'plans', plans: preview().affected_plans },
+      later_season_block: { reason: 'no_later_season' },
+    });
+    previewMock.mockResolvedValue({ data: blocked });
+
+    const { unmount } = render(
+      <MemoryRouter>
+        <GeometryChangeDialog request={{ ...request, correction_available: true }} canCorrectMeasurements={false} onDone={vi.fn()} />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText(/Wurde das Beet wirklich umgebaut/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Falsche Maße berichtigen' })).not.toBeInTheDocument();
+    unmount();
+
+    render(
+      <MemoryRouter>
+        <GeometryChangeDialog request={{ ...request, correction_available: false }} onDone={vi.fn()} />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText(/Wurde das Beet wirklich umgebaut/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Falsche Maße berichtigen' })).not.toBeInTheDocument();
+  });
+
+  it('shows the specific conflict and saves nothing when a switched correction does not fit', async () => {
+    previewMock.mockResolvedValueOnce({ data: preview({
+      can_confirm: false, token: null, conflicts: [{ code: 'geometry_physical_use' }],
+      physical_use: { source: 'plans', plans: preview().affected_plans },
+      later_season_block: { reason: 'no_later_season' },
+    }) }).mockResolvedValueOnce({ data: preview({
+      action: 'correction', can_confirm: false, token: null,
+      conflicts: [{ code: 'bed_larger_than_parcel', area_sqm: 30, limit: 20 }],
+    }) });
+    const onDone = vi.fn();
+    render(<MemoryRouter><GeometryChangeDialog request={{ ...request, correction_available: true }} onDone={onDone} /></MemoryRouter>);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Falsche Maße berichtigen' }));
+    expect(await screen.findByText('Das Beet ist größer als die Parzelle (20 m²).')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Maße speichern' })).toBeDisabled();
+    expect(confirmMock).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Abbrechen' }));
+    expect(onDone).toHaveBeenCalledWith(false);
+  });
+
+  it('names continuing cultivation with harvest end for annuals and unlocks the later season on recheck', async () => {
+    previewMock.mockResolvedValueOnce({ data: preview({
+      can_confirm: false, token: null, conflicts: [{ code: 'geometry_physical_use' }],
+      physical_use: { source: 'plans', plans: preview().affected_plans },
+      later_season_block: {
+        reason: 'continuing_cultivation',
+        season: { id: 10, label: '27/28', start_date: '2027-10-01' },
+        plans: [{ id: 5, label: 'Karotten / Beet 42', is_perennial: false, linkable: true }],
+        plan_count: 1,
+      },
+    }) }).mockResolvedValueOnce({ data: preview({
+      can_confirm: false, token: null, conflicts: [{ code: 'geometry_physical_use' }],
+      physical_use: { source: 'plans', plans: preview().affected_plans },
+      suggested_season: { id: 10, label: '27/28', start_date: '2027-10-01' },
+      later_season_block: null,
+    }) });
+    render(<MemoryRouter><GeometryChangeDialog request={request} onDone={vi.fn()} /></MemoryRouter>);
+
+    expect(await screen.findByText('Karotten / Beet 42 läuft noch. Erfasse zuerst das Ernteende oder den Räumungstermin.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Erneut prüfen' }));
+    expect(await screen.findByRole('button', { name: 'Saison 27/28 wählen' })).toBeInTheDocument();
+  });
+
+  it('asks only for the clearing date when a perennial crop blocks later seasons', async () => {
+    previewMock.mockResolvedValue({ data: preview({
+      can_confirm: false, token: null, conflicts: [{ code: 'geometry_physical_use' }],
+      physical_use: { source: 'plans', plans: preview().affected_plans },
+      later_season_block: {
+        reason: 'continuing_cultivation',
+        season: { id: 10, label: '27/28', start_date: '2027-10-01' },
+        plans: [{ id: 8, label: 'Spargel / Beet 42', is_perennial: true, linkable: true }],
+        plan_count: 1,
+      },
+    }) });
+    render(<MemoryRouter><GeometryChangeDialog request={request} onDone={vi.fn()} /></MemoryRouter>);
+
+    expect(await screen.findByText('Spargel / Beet 42 läuft noch. Erfasse zuerst den Räumungstermin.')).toBeInTheDocument();
+    expect(screen.queryByText(/Ernteende/)).not.toBeInTheDocument();
+  });
+
+  it('names another check failure in a later season instead of continuing cultivation', async () => {
+    previewMock.mockResolvedValue({ data: preview({
+      can_confirm: false, token: null, conflicts: [{ code: 'geometry_physical_use' }],
+      physical_use: { source: 'plans', plans: preview().affected_plans },
+      later_season_block: {
+        reason: 'conflict',
+        season: { id: 10, label: '27/28', start_date: '2027-10-01' },
+        conflicts: [{ code: 'geometry_capacity_exceeded', used_area_sqm: 12, area_sqm: 10 }],
+      },
+    }) });
+    render(<MemoryRouter><GeometryChangeDialog request={request} onDone={vi.fn()} /></MemoryRouter>);
+
+    expect(await screen.findByText(
+      'In Saison 27/28 nicht möglich: Die Anbaupläne belegen hier bis zu 12 m², die Fläche hätte nur 10 m².',
+    )).toBeInTheDocument();
+    expect(screen.queryByText(/läuft noch/)).not.toBeInTheDocument();
+  });
+
+  it('reports a task-only block without pointing to a planting plan', async () => {
+    previewMock.mockResolvedValue({ data: preview({
+      kind: 'field', name: 'Parzelle Nord',
+      can_confirm: false, token: null, conflicts: [{ code: 'geometry_physical_use' }],
+      physical_use: { source: 'tasks', plans: { count: 0, results: [] } },
+      later_season_block: { reason: 'no_later_season' },
+    }) });
+    render(<MemoryRouter><GeometryChangeDialog request={{ ...request, kind: 'field', name: 'Parzelle Nord' }} onDone={vi.fn()} /></MemoryRouter>);
+
+    expect(await screen.findByText('Auf dieser Parzelle gibt es für 26/27 bereits begonnene oder erledigte Aufgaben.')).toBeInTheDocument();
+    expect(screen.queryByText(/angebaut oder der Pflanztermin/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Salat / Beet 42' })).not.toBeInTheDocument();
   });
 
   it('requires a separate confirmation for an explicit correction', async () => {

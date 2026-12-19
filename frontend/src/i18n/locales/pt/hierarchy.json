@@ -497,7 +497,7 @@
       "geometry_capacity_exceeded": "As séries ocupam aqui até {{used}} m², mas a área teria apenas {{area}} m².",
       "geometry_positions_outside": "Algumas plantas individuais ficariam fora das novas medidas.",
       "geometry_layouts_outside": "Algumas disposições de culturas ficariam fora das novas medidas.",
-      "geometry_physical_use": "O cultivo foi registado ou pode já ter começado. Mantêm-se as medidas desta época.",
+      "geometry_physical_use": "O cultivo foi registado ou pode já ter começado.",
       "geometry_children_exceed_area": "As áreas que contém somam {{children}} m², mas teria apenas {{area}} m².",
       "bed_larger_than_parcel": "O canteiro é maior do que a parcela ({{limit}} m²).",
       "parcel_larger_than_location": "A parcela é maior do que a exploração ({{limit}} m²).",
@@ -523,7 +523,30 @@
       "geometry_undo_changed": "As medidas foram alteradas novamente depois e já não podem ser repostas.",
       "geometry_undo_blocked": "As séries existentes já não são compatíveis com as medidas anteriores.",
       "not_found": "Esta área já não existe."
-    }
+    },
+    "blockedTitle": "Não é possível alterar as medidas de «{{name}}» para {{season}}",
+    "blockedTitleFallback": "Não é possível alterar as medidas de «{{name}}»",
+    "blockedByPlans": {
+      "bed": "Neste canteiro já foi registado cultivo para {{season}} ou a data de plantação foi atingida:",
+      "field": "Nesta parcela já foi registado cultivo para {{season}} ou a data de plantação foi atingida:",
+      "location": "Nesta exploração já foi registado cultivo para {{season}} ou a data de plantação foi atingida:"
+    },
+    "blockedByTasks": {
+      "bed": "Este canteiro já tem tarefas iniciadas ou concluídas para {{season}}.",
+      "field": "Esta parcela já tem tarefas iniciadas ou concluídas para {{season}}.",
+      "location": "Esta exploração já tem tarefas iniciadas ou concluídas para {{season}}."
+    },
+    "correctionOfferHint": "As medidas foram introduzidas incorretamente? É possível corrigi-las para a versão apresentada.",
+    "createNextSeason": {
+      "bed": "O canteiro foi mesmo alterado? Crie primeiro a época seguinte e altere as medidas lá.",
+      "field": "A parcela foi mesmo alterada? Crie primeiro a época seguinte e altere as medidas lá.",
+      "location": "A exploração mudou mesmo? Crie primeiro a época seguinte e altere as medidas lá."
+    },
+    "continuingCultivation": "{{plan}} ainda está em curso. Registe primeiro o fim da colheita ou a data de fim da cultura.",
+    "continuingCultivationPerennial": "{{plan}} ainda está em curso. Registe primeiro a data de fim da cultura.",
+    "laterSeasonConflict": "Não é possível na época {{season}}: {{reason}}",
+    "laterSeasonUsedByPlans": "Na época {{season}} também já foi registado cultivo ou a data de plantação foi atingida. Crie primeiro uma época posterior.",
+    "laterSeasonUsedByTasks": "A época {{season}} também já tem tarefas iniciadas ou concluídas. Crie primeiro uma época posterior."
   },
   "plantCounts": {
     "crop": "Cultura",

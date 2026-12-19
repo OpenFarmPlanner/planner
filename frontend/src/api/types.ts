@@ -2305,6 +2305,7 @@ export interface GeometryPreviewRequired {
   graphic_position_edit?: boolean;
   graphic_resize?: PreviewedGraphicResize;
   physical_change_available?: boolean;
+  correction_available?: boolean;
   measurement_action?: Exclude<GeometryChangeAction, 'retirement'>;
 }
 
@@ -2443,11 +2444,41 @@ export interface AreaRemovalReceipt {
   };
 }
 
+export interface GeometryPhysicalUse {
+  source: 'plans' | 'tasks';
+  plans: GeometryChangePreview['affected_plans'];
+}
+
+export interface GeometryContinuingPlan extends GeometryDependency {
+  label: string;
+  is_perennial: boolean;
+}
+
+export type GeometryLaterSeasonBlock =
+  | { reason: 'no_later_season' }
+  | {
+    reason: 'continuing_cultivation';
+    season: SuggestedSeason;
+    plans: GeometryContinuingPlan[];
+    plan_count: number;
+  }
+  | {
+    reason: 'conflict';
+    season: SuggestedSeason;
+    conflicts: GeometryFinding[];
+  }
+  | {
+    reason: 'later_season_used';
+    season: SuggestedSeason;
+    source: 'plans' | 'tasks';
+  };
+
 export interface GeometryChangePreview {
   kind: GrowingAreaKind;
   id: number;
   name: string;
   action: GeometryChangeAction;
+  season?: SuggestedSeason | null;
   effective_from: string;
   interval_end: string | null;
   target_version: { id: number; revision: number; effective_from: string; origin: string };
@@ -2472,6 +2503,10 @@ export interface GeometryChangePreview {
   descendant_count: number;
   /** The first later season the same checks allow for the proposed change. */
   suggested_season?: SuggestedSeason | null;
+  /** Details when physical use blocks the previewed season (#2743). */
+  physical_use?: GeometryPhysicalUse | null;
+  /** Why no later season passed the checks for a physical change (#2743). */
+  later_season_block?: GeometryLaterSeasonBlock | null;
   conflicts: GeometryFinding[];
   warnings: GeometryFinding[];
   can_confirm: boolean;

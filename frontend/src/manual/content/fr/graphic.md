@@ -55,6 +55,7 @@ En mode **Modifier les surfaces**, vous ajoutez des parcelles et des planches, l
 - Le bleu clair montre l’espace libre hors des parcelles, le vert clair l’espace libre dans les parcelles hors des planches.
 - Les parcelles sans dimensions complètes apparaissent comme un espace réservé hachuré au bord pointillé avec une étiquette à côté du nom (sans erreur dans les avertissements de disposition). Une fois sélectionnées, **Saisir les dimensions** dans le panneau latéral ouvre directement l’éditeur de dimensions.
 - Un avertissement de disposition signale des passages trop étroits, un problème de disposition des chevauchements ou des surfaces hors limites.
+- Si une culture commencée ou des tâches effectuées bloquent le changement de dimensions dans la saison sélectionnée, la fenêtre en précise la raison, indique l’étape suivante (une saison ultérieure compatible, la création de la saison suivante ou la saisie d’une fin de récolte ou d’une date de fin de culture manquante) et propose directement **Corriger les mesures** avec les valeurs saisies.
 
 ## Enregistrer une perte dans le graphique
 

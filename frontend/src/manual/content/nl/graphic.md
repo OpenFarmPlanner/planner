@@ -55,6 +55,7 @@ In de modus **Oppervlakten bewerken** voeg je percelen en bedden toe, verplaats 
 - Lichtblauw toont vrije oppervlakte buiten percelen, lichtgroen vrije oppervlakte binnen percelen buiten de bedden.
 - Percelen zonder volledige afmetingen verschijnen als gearceerde tijdelijke vorm met een gestippelde rand en een label naast de naam (geen fout in de indelingswaarschuwingen). Na selectie opent **Afmetingen invullen** in de zijbalk direct de afmetingeneditor.
 - Een indelingswaarschuwing wijst op te smalle paden, een indelingsprobleem op overlappingen of oppervlakken buiten de grens.
+- Als een gestarte teelt of uitgevoerde taken het wijzigen van afmetingen in het gekozen seizoen blokkeren, noemt het venster de reden, de passende volgende stap (een geschikt later seizoen, het aanmaken van het volgende seizoen of het vastleggen van een ontbrekend einde oogst of een einddatum teelt) en biedt het direct **Afmetingen corrigeren** met de ingevoerde waarden aan.
 
 ## Uitval registreren in de grafische weergave
 
