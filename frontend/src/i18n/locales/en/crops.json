@@ -701,7 +701,17 @@
       "selectiveChangeNotice": "Only this change will be undone. Other later changes will remain. The undo will be saved as a new history entry.",
       "restorePlantingPlan": "The planting plan will return to its state before this change.",
       "changeUndone": "Change undone",
-      "changeAlreadyUndone": "This change has already been undone. Use “Restore this version” to choose an earlier project state."
+      "changeAlreadyUndone": "This change has already been undone. Use “Restore this version” to choose an earlier project state.",
+      "plantingPlansCreatedSummary_one": "{{count}} planting plan created",
+      "plantingPlansCreatedSummary_other": "{{count}} planting plans created",
+      "plantingPlansCreateUndone_one": "Creation of {{count}} planting plan undone",
+      "plantingPlansCreateUndone_other": "Creation of {{count}} planting plans undone",
+      "removeCreatedPlantingPlans_one": "{{count}} newly created planting plan will be removed.",
+      "removeCreatedPlantingPlans_other": "{{count}} newly created planting plans will be removed.",
+      "removeCreatedGrowingAreas_one": "{{count}} newly created growing area will be removed.",
+      "removeCreatedGrowingAreas_other": "{{count}} newly created growing areas will be removed.",
+      "restoreUpdatedGrowingAreas_one": "{{count}} existing growing area will return to its state before the import.",
+      "restoreUpdatedGrowingAreas_other": "{{count}} existing growing areas will return to their state before the import."
     }
   },
   "shortcuts": {

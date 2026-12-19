@@ -341,6 +341,12 @@ const BATCH_COUNT_KEYS: Record<string, string> = {
   updated: 'history.batch.countUpdated',
 };
 
+const NON_CROP_IMPORT_SOURCES = new Set([
+  'planting_plan_import',
+  'planting_plan_update',
+  'growing_area_import',
+]);
+
 /** A batch entry always renders as one row with a single revert action. */
 export function isBatchGroupEntry(entry: CropHistoryEntry): boolean {
   return Boolean(entry.is_batch);
@@ -352,9 +358,40 @@ export function isPlantingPlanUpdateEntry(entry: CropHistoryEntry | null | undef
     && entry.batch_context?.source === 'planting_plan_update';
 }
 
-/** Wording of the selective undo: an import group, or a single change made through a connection. */
+/** Planting plans imported from a file or created through a connection. */
+export function isPlantingPlanImportEntry(entry: CropHistoryEntry | null | undefined): boolean {
+  return entry?.batch_operation_type === 'crop_import'
+    && entry.batch_context?.source === 'planting_plan_import';
+}
+
+/** Planting plans created through an API token or MCP connection (#2724). */
+export function isConnectionPlantingPlanCreateEntry(
+  entry: CropHistoryEntry | null | undefined,
+): boolean {
+  return isPlantingPlanImportEntry(entry) && Boolean(entry?.actor_origin);
+}
+
+/** Growing areas imported from a file. */
+export function isGrowingAreaImportEntry(entry: CropHistoryEntry | null | undefined): boolean {
+  return entry?.batch_operation_type === 'crop_import'
+    && entry.batch_context?.source === 'growing_area_import';
+}
+
+/** Changes made through a connection use change-undo wording instead of import wording (#2724). */
+export function usesChangeUndoWording(entry: CropHistoryEntry | null | undefined): boolean {
+  return isPlantingPlanUpdateEntry(entry) || isConnectionPlantingPlanCreateEntry(entry);
+}
+
+/** Only crop imports and library bulk updates show the crop created/updated caption (#2724). */
+export function showsCropImportCaption(entry: CropHistoryEntry | null | undefined): boolean {
+  if (entry?.batch_operation_type !== 'crop_import') return false;
+  const source = entry.batch_context?.source;
+  return typeof source !== 'string' || !NON_CROP_IMPORT_SOURCES.has(source);
+}
+
+/** Wording of the selective undo: an import group, or a change made through a connection. */
 export function getImportUndoTextKeys(entry: CropHistoryEntry | null | undefined) {
-  return isPlantingPlanUpdateEntry(entry)
+  return usesChangeUndoWording(entry)
     ? {
       action: 'history.import.undoChange',
       notice: 'history.import.selectiveChangeNotice',
@@ -369,10 +406,36 @@ export function getImportUndoTextKeys(entry: CropHistoryEntry | null | undefined
     } as const;
 }
 
+/** Localized preview lines naming the records a selective undo will remove or restore (#2724). */
+export function getImportUndoPreviewLines(
+  entry: CropHistoryEntry | null | undefined,
+  preview: { created_count: number; updated_count: number },
+  t: TFunction<'crops'>,
+): string[] {
+  if (isPlantingPlanUpdateEntry(entry)) {
+    return [t('history.import.restorePlantingPlan')];
+  }
+  if (isPlantingPlanImportEntry(entry)) {
+    return [t('history.import.removeCreatedPlantingPlans', { count: preview.created_count })];
+  }
+  if (isGrowingAreaImportEntry(entry)) {
+    const lines = [t('history.import.removeCreatedGrowingAreas', { count: preview.created_count })];
+    if (preview.updated_count > 0) {
+      lines.push(t('history.import.restoreUpdatedGrowingAreas', { count: preview.updated_count }));
+    }
+    return lines;
+  }
+  return [
+    t('history.import.removeCreated', { count: preview.created_count }),
+    t('history.import.restoreUpdated', { count: preview.updated_count }),
+  ];
+}
+
 function batchBaseText(
   operationType: string | undefined,
   context: Record<string, unknown>,
   t: TFunction<'crops'>,
+  hasActorOrigin = false,
 ): string {
   if (operationType === 'crop_import') {
     if (context.source === 'public_library_bulk_update') {
@@ -382,7 +445,10 @@ function batchBaseText(
       return t('history.import.growingAreasSummary', { count: Number(context.created_count ?? 0) });
     }
     if (context.source === 'planting_plan_import') {
-      return t('history.import.plantingPlansSummary', { count: Number(context.created_count ?? 0) });
+      return t(
+        hasActorOrigin ? 'history.import.plantingPlansCreatedSummary' : 'history.import.plantingPlansSummary',
+        { count: Number(context.created_count ?? 0) },
+      );
     }
     if (context.source === 'planting_plan_update') {
       return t('history.import.plantingPlanUpdated');
@@ -430,6 +496,11 @@ export function getBatchSummary(entry: CropHistoryEntry, t: TFunction<'crops'>):
         return t('history.import.growingAreasUndone');
       }
       if (context.source === 'planting_plan_import') {
+        if (context.reverted_from_connection === true) {
+          return t('history.import.plantingPlansCreateUndone', {
+            count: Number(context.created_count ?? 0),
+          });
+        }
         return t('history.import.plantingPlansUndone');
       }
       if (context.source === 'planting_plan_update') {
@@ -442,8 +513,8 @@ export function getBatchSummary(entry: CropHistoryEntry, t: TFunction<'crops'>):
     });
   }
 
-  const base = batchBaseText(entry.batch_operation_type, context, t);
-  if (isPlantingPlanUpdateEntry(entry)) return base;
+  const base = batchBaseText(entry.batch_operation_type, context, t, Boolean(entry.actor_origin));
+  if (isPlantingPlanUpdateEntry(entry) || isPlantingPlanImportEntry(entry)) return base;
 
   // Only planting plans carry a count today; the primary entity's own revision
   // (e.g. the season) is described by the base text, not counted.

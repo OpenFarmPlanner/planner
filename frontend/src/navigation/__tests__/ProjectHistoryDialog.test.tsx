@@ -56,25 +56,47 @@ describe('ProjectHistoryDialog', () => {
     expect(screen.getByText(t('commandPalette.historyBy', { actor: 'Library editor' }))).toBeVisible();
   });
 
-  it('names the MCP connection of an agent-created plan batch and keeps its undo', async () => {
+  it('labels plans created through MCP without crop caption and uses change-undo wording', async () => {
     const user = userEvent.setup();
     const origin = { kind: 'mcp_connection' as const, name: 'Claude' };
-    const imported = entry({ is_batch: true, batch_id: 21, batch_operation_type: 'crop_import',
+    const created = entry({ is_batch: true, batch_id: 21, batch_operation_type: 'crop_import',
       actor_origin: origin,
       batch_context: { source: 'planting_plan_import', created_count: 3, updated_count: 0 },
       children: [
         entry({ object_type: 'planting_plan', object_id: 90, action: 'created', actor_origin: origin }),
+        entry({ object_type: 'planting_plan', object_id: 91, action: 'created', actor_origin: origin }),
+        entry({ object_type: 'planting_plan', object_id: 92, action: 'created', actor_origin: origin }),
       ] });
-    const { onRevertBatch } = renderDialog([imported, entry({ object_type: 'crop', object_display_name: 'Manual' })]);
+    const { onRevertBatch } = renderDialog([created, entry({ object_type: 'crop', object_display_name: 'Manual' })]);
 
+    expect(screen.getByText('3 Anbaupläne angelegt')).toBeVisible();
+    expect(screen.queryByText(/Kulturen erstellt|Kultur erstellt|Kulturen aktualisiert|Kultur aktualisiert/)).not.toBeInTheDocument();
     expect(screen.getByText(t('commandPalette.historyBy', { actor: 'Martin über Claude' }))).toBeVisible();
     expect(screen.getByText(t('commandPalette.historyBy', { actor: 'Martin' }))).toBeVisible();
+    await user.click(screen.getByRole('button', { name: t('globalMenu.moreActions') }));
+    await user.click(screen.getByRole('menuitem', { name: 'Nur diese Änderung rückgängig machen' }));
+    expect(onRevertBatch).toHaveBeenCalledWith(created);
+  });
+
+  it('labels a planting-plan file import without crop caption and keeps import-undo wording', async () => {
+    const user = userEvent.setup();
+    const imported = entry({ is_batch: true, batch_id: 25, batch_operation_type: 'crop_import',
+      batch_context: { source: 'planting_plan_import', created_count: 3, updated_count: 0 },
+      children: [
+        entry({ object_type: 'planting_plan', object_id: 95, action: 'created' }),
+        entry({ object_type: 'planting_plan', object_id: 96, action: 'created' }),
+        entry({ object_type: 'planting_plan', object_id: 97, action: 'created' }),
+      ] });
+    const { onRevertBatch } = renderDialog([imported]);
+
+    expect(screen.getByText('3 Anbaupläne importiert')).toBeVisible();
+    expect(screen.queryByText(/Kulturen erstellt|Kulturen aktualisiert/)).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Importaktionen' }));
     await user.click(screen.getByRole('menuitem', { name: 'Nur diesen Import rückgängig machen' }));
     expect(onRevertBatch).toHaveBeenCalledWith(imported);
   });
 
-  it('labels a plan changed through a connection as one change that can be undone', async () => {
+  it('labels a plan changed through a connection without crop caption as one undoable change', async () => {
     const user = userEvent.setup();
     const origin = { kind: 'api_token' as const, name: 'Planungsskript' };
     const changed = entry({ is_batch: true, batch_id: 22, batch_operation_type: 'crop_import',
@@ -87,10 +109,46 @@ describe('ProjectHistoryDialog', () => {
     const { onRevertBatch } = renderDialog([changed]);
 
     expect(screen.getByText('Anbauplan bearbeitet')).toBeVisible();
+    expect(screen.queryByText(/Kulturen erstellt|Kultur aktualisiert/)).not.toBeInTheDocument();
     expect(screen.getByText(t('commandPalette.historyBy', { actor: 'Martin über Planungsskript' }))).toBeVisible();
     await user.click(screen.getByRole('button', { name: t('globalMenu.moreActions') }));
     await user.click(screen.getByRole('menuitem', { name: 'Nur diese Änderung rückgängig machen' }));
     expect(onRevertBatch).toHaveBeenCalledWith(changed);
+  });
+
+  it('omits the crop caption for growing-area imports but keeps it for library bulk updates', () => {
+    renderDialog([
+      entry({ is_batch: true, batch_id: 23, batch_operation_type: 'crop_import',
+        batch_context: { source: 'growing_area_import', created_count: 4, updated_count: 0 } }),
+      entry({ is_batch: true, batch_id: 24, batch_operation_type: 'crop_import',
+        batch_context: { source: 'public_library_bulk_update', created_count: 0, updated_count: 2 } }),
+    ]);
+
+    expect(screen.getByText('4 Anbauflächen importiert')).toBeVisible();
+    expect(screen.queryByText('4 neue Kulturen erstellt · 0 Kulturen aktualisiert')).not.toBeInTheDocument();
+    expect(screen.getByText('0 neue Kulturen erstellt · 2 Kulturen aktualisiert')).toBeVisible();
+  });
+
+  it('labels the undo of connection-created plans with count and only the person who clicked undo', () => {
+    renderDialog([
+      entry({ is_batch: true, batch_id: 26, batch_operation_type: 'batch_reverted',
+        batch_context: {
+          reverted_operation_type: 'crop_import',
+          source: 'planting_plan_import',
+          created_count: 3,
+          reverted_from_connection: true,
+        } }),
+      entry({ is_batch: true, batch_id: 27, batch_operation_type: 'batch_reverted',
+        batch_context: {
+          reverted_operation_type: 'crop_import',
+          source: 'planting_plan_import',
+          created_count: 2,
+        } }),
+    ]);
+
+    expect(screen.getByText('Anlegen von 3 Anbauplänen rückgängig gemacht')).toBeVisible();
+    expect(screen.getByText('Anbauplan-Import rückgängig gemacht')).toBeVisible();
+    expect(screen.getAllByText(t('commandPalette.historyBy', { actor: 'Martin' }))).toHaveLength(2);
   });
 
   it('retains the legacy season undo as a secondary action', async () => {

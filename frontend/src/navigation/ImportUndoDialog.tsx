@@ -1,18 +1,20 @@
 import { Alert, CircularProgress, Stack, Typography } from '@mui/material';
 import { ConfirmationDialog } from '../components/feedback/ConfirmationDialog';
 import { useTranslation } from '../i18n';
-import { getImportUndoTextKeys, isPlantingPlanUpdateEntry } from '../pages/cropsHistoryUtils';
+import { getImportUndoPreviewLines, getImportUndoTextKeys } from '../pages/cropsHistoryUtils';
 import type { ProjectHistory } from './useProjectHistory';
 
 export function ImportUndoDialog({ history }: { history: ProjectHistory }) {
   const { t } = useTranslation('crops');
   const preview = history.importUndoPreview;
   const texts = getImportUndoTextKeys(history.pendingImportUndo);
+  const previewLines = preview ? getImportUndoPreviewLines(history.pendingImportUndo, preview, t) : [];
   const conflicts = [...new Set(preview?.conflicts.map(conflict => conflict.code) ?? [])];
   return <ConfirmationDialog
     open={Boolean(history.pendingImportUndo)}
     fullWidth
     title={t(texts.action)}
+    titleSx={{ overflowWrap: 'break-word' }}
     messageTypographyProps={{ component: 'div' }}
     message={<Stack spacing={2}>
       <Typography variant="body2">{t(texts.notice)}</Typography>
@@ -21,12 +23,9 @@ export function ImportUndoDialog({ history }: { history: ProjectHistory }) {
         {t(history.importUndoError === 'already_undone' ? texts.alreadyUndone : 'history.import.previewError')}
       </Alert> : null}
       {preview ? <>
-        {isPlantingPlanUpdateEntry(history.pendingImportUndo)
-          ? <Typography variant="body2">{t('history.import.restorePlantingPlan')}</Typography>
-          : <>
-            <Typography variant="body2">{t('history.import.removeCreated', { count: preview.created_count })}</Typography>
-            <Typography variant="body2">{t('history.import.restoreUpdated', { count: preview.updated_count })}</Typography>
-          </>}
+        {previewLines.map((line, index) => (
+          <Typography key={index} variant="body2">{line}</Typography>
+        ))}
         {conflicts.map(code => {
           const names = [...new Set(preview.conflicts.filter(conflict => conflict.code === code)
             .map(conflict => conflict.object_display_name || history.pendingImportUndo?.children?.find(child =>
@@ -48,5 +47,6 @@ export function ImportUndoDialog({ history }: { history: ProjectHistory }) {
     onConfirm={() => void history.confirmImportUndo()}
     cancelButtonProps={{ disabled: history.undoBusy }}
     confirmButtonProps={{ disabled: !preview || Boolean(conflicts.length) || history.undoBusy, variant: 'contained' }}
+    actionsSx={{ flexWrap: 'wrap', gap: 1, '& > button': { m: 0, maxWidth: '100%', overflowWrap: 'anywhere' } }}
   />;
 }

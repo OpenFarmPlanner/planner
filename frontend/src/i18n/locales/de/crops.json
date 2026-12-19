@@ -701,7 +701,17 @@
       "selectiveChangeNotice": "Nur diese Änderung wird zurückgenommen. Andere spätere Änderungen bleiben erhalten. Die Rücknahme wird als neuer Eintrag gespeichert.",
       "restorePlantingPlan": "Der Anbauplan wird auf seinen Stand vor dieser Änderung zurückgesetzt.",
       "changeUndone": "Änderung rückgängig gemacht",
-      "changeAlreadyUndone": "Diese Änderung wurde bereits rückgängig gemacht. Einen früheren Projektstand kannst du über „Version wiederherstellen“ wählen."
+      "changeAlreadyUndone": "Diese Änderung wurde bereits rückgängig gemacht. Einen früheren Projektstand kannst du über „Version wiederherstellen“ wählen.",
+      "plantingPlansCreatedSummary_one": "{{count}} Anbauplan angelegt",
+      "plantingPlansCreatedSummary_other": "{{count}} Anbaupläne angelegt",
+      "plantingPlansCreateUndone_one": "Anlegen von {{count}} Anbauplan rückgängig gemacht",
+      "plantingPlansCreateUndone_other": "Anlegen von {{count}} Anbauplänen rückgängig gemacht",
+      "removeCreatedPlantingPlans_one": "{{count}} neu angelegter Anbauplan wird entfernt.",
+      "removeCreatedPlantingPlans_other": "{{count}} neu angelegte Anbaupläne werden entfernt.",
+      "removeCreatedGrowingAreas_one": "{{count}} neu angelegte Anbaufläche wird entfernt.",
+      "removeCreatedGrowingAreas_other": "{{count}} neu angelegte Anbauflächen werden entfernt.",
+      "restoreUpdatedGrowingAreas_one": "{{count}} bestehende Anbaufläche wird auf ihren Stand vor dem Import zurückgesetzt.",
+      "restoreUpdatedGrowingAreas_other": "{{count}} bestehende Anbauflächen werden auf ihren Stand vor dem Import zurückgesetzt."
     }
   },
   "shortcuts": {
