@@ -303,7 +303,8 @@
       "moveHint": "Drag the rectangle or press the arrow keys here (with Shift in 10 cm steps).",
       "unmeasuredParcel": "Enter the plot’s length and width first to place beds to scale.",
       "created": "“{{name}}” created.",
-      "saveError": "The area could not be saved."
+      "saveError": "The area could not be saved.",
+      "nameRequired": "Enter a name."
     },
     "draw": {
       "parcel": "Draw a plot in “{{parent}}”",
@@ -324,6 +325,8 @@
       "reviewedMissing": "The saved measurements are incomplete. Review your draft before saving.",
       "loadFailed": "The current measurements could not be loaded.",
       "invalid": "Enter a complete length and width greater than zero.",
+      "areaRequired": "Enter an area.",
+      "oneSideRequired": "Enter at least a length or a width.",
       "notSaved": "Measurements were not changed.",
       "saving": "Saving measurements…",
       "retry": "Try again"

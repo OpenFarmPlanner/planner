@@ -441,6 +441,7 @@ export default function GraphicalFields({
   // A parcel or bed being created in Graphic (#1635), part of the layout until saved.
   const [areaDraft, setAreaDraft] = useState<AreaDraft | null>(null);
   const [draftSaving, setDraftSaving] = useState(false);
+  const draftSavingRef = useRef(false);
   // The length and width of an existing area being edited (#1636), previewed until saved.
   const [dimensionEdit, setDimensionEdit] = useState<DimensionEdit | null>(null);
   const [dimensionSaving, setDimensionSaving] = useState(false);
@@ -2777,9 +2778,10 @@ export default function GraphicalFields({
   };
   const saveAreaDraft = async () => {
     const position = draftStoredPosition();
-    if (!canEditPhysicalAreas || !areaDraft || draftBlockedReason || draftPlacementIssue
+    if (draftSavingRef.current || !canEditPhysicalAreas || !areaDraft || draftBlockedReason || draftPlacementIssue
       || !position || !areaDraft.lengthM || !areaDraft.widthM || !activeLayout) return;
     stopDraftDraw();
+    draftSavingRef.current = true;
     setDraftSaving(true);
     setDraftError(null);
     const values = { name: areaDraft.name.trim(), length_m: areaDraft.lengthM, width_m: areaDraft.widthM, layout: position };
@@ -2800,6 +2802,7 @@ export default function GraphicalFields({
     } catch (failure) {
       setDraftError(extractApiErrorMessage(failure, tHierarchy, t('fields:graphical.draft.saveError')));
     } finally {
+      draftSavingRef.current = false;
       setDraftSaving(false);
     }
   };

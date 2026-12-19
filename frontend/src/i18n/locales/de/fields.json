@@ -303,7 +303,8 @@
       "moveHint": "Rechteck ziehen oder hier Pfeiltasten drücken (mit Umschalttaste in 10-cm-Schritten).",
       "unmeasuredParcel": "Trage zuerst Länge und Breite der Parzelle ein, um Beete maßstabsgetreu zu platzieren.",
       "created": "„{{name}}“ angelegt.",
-      "saveError": "Die Fläche konnte nicht gespeichert werden."
+      "saveError": "Die Fläche konnte nicht gespeichert werden.",
+      "nameRequired": "Gib einen Namen ein."
     },
     "draw": {
       "parcel": "Parzelle in „{{parent}}“ aufziehen",
@@ -324,6 +325,8 @@
       "reviewedMissing": "Die gespeicherten Maße sind unvollständig. Prüfe deinen Entwurf vor dem Speichern.",
       "loadFailed": "Die aktuellen Maße konnten nicht geladen werden.",
       "invalid": "Gib eine vollständige Länge und Breite größer als null ein.",
+      "areaRequired": "Gib eine Fläche ein.",
+      "oneSideRequired": "Gib mindestens Länge oder Breite ein.",
       "notSaved": "Die Maße wurden nicht geändert.",
       "saving": "Maße werden gespeichert …",
       "retry": "Erneut versuchen"

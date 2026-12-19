@@ -1,0 +1,25 @@
+id = "2711-graphic-forms-field-errors"
+category = "improved"
+highlight = false
+link = "/app/fields-beds"
+
+[text.de]
+summary = "In den Grafik-Formularen für Wegeabstände, neue Flächen und Abmessungen bleiben die Buttons aktiv und zeigen Fehler direkt am Feld."
+
+[text.en]
+summary = "In Graphic forms for path spacing, new areas, and dimensions, submit buttons stay enabled and show missing or invalid input directly at the field."
+
+[text.fr]
+summary = "Dans les formulaires du graphique pour les allées, nouvelles surfaces et dimensions, les boutons restent actifs et affichent les erreurs au champ."
+
+[text.es]
+summary = "En los formularios del gráfico de pasos, nuevas superficies y medidas, los botones siguen activos y muestran los errores en el campo."
+
+[text.it]
+summary = "Nei moduli del grafico per passaggi, nuove superfici e misure i pulsanti restano attivi e mostrano gli errori direttamente sul campo."
+
+[text.pt]
+summary = "Nos formulários do gráfico para caminhos, novas áreas e medidas, os botões ficam ativos e mostram as entradas inválidas diretamente no campo."
+
+[text.nl]
+summary = "In de grafiekformulieren voor paden, nieuwe oppervlakken en maten blijven knoppen actief en verschijnen fouten direct bij het veld."
