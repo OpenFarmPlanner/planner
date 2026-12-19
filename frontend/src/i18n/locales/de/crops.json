@@ -2689,6 +2689,12 @@
         "appliesTo": "Gilt für",
         "appliesToHint": "Wähle aus, für welche Werte diese Quelle gilt.",
         "specificNeedsGroups": "Wähle aus, für welche Werte die zusätzliche Quelle gilt."
+      },
+      "popover": {
+        "title": "Quelle",
+        "appliesTo": "Gilt für:",
+        "buttonAriaLabel": "Quelle für {{field}}: {{status}}",
+        "buttonAriaLabelGeneric": "Quelle: {{status}}"
       }
     },
     "contributionOutcome": {

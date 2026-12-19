@@ -2771,6 +2771,12 @@
         "appliesTo": "Aplica-se a",
         "appliesToHint": "Selecione os valores a que esta fonte se aplica.",
         "specificNeedsGroups": "Selecione os valores a que a fonte adicional se aplica."
+      },
+      "popover": {
+        "title": "Fonte",
+        "appliesTo": "Aplica-se a:",
+        "buttonAriaLabel": "Fonte para {{field}}: {{status}}",
+        "buttonAriaLabelGeneric": "Fonte: {{status}}"
       }
     },
     "contributionOutcome": {
