@@ -2116,18 +2116,20 @@ def unlink_crop_from_public_entry(*, crop: Crop, user: User | None) -> Crop:
     Saved through `Crop.save()` so the change is a normal crop revision in the
     project history and can be restored from there.
     """
-    block = resolve_public_crop_unlink_block(crop, user)
-    if block is not None:
-        raise PublicCropUnlinkError(_UNLINK_BLOCK_MESSAGES[block], code=block)
-    public_crop = crop.source_public_crop
-    # Keep (or, for a link written by a queryset update, record) provenance.
-    crop.derived_from_public_crop_id = crop.derived_from_public_crop_id or public_crop.id
-    crop.source_public_crop = None
-    crop.source_public_version = None
-    crop.rejected_public_version = None
-    # Pins only mean something against a link.
-    crop.library_pinned_fields = []
-    crop.save()
+    with crop_identity_write(crop.project_id):
+        crop.refresh_from_db()
+        block = resolve_public_crop_unlink_block(crop, user)
+        if block is not None:
+            raise PublicCropUnlinkError(_UNLINK_BLOCK_MESSAGES[block], code=block)
+        public_crop = crop.source_public_crop
+        # Keep (or, for a link written by a queryset update, record) provenance.
+        crop.derived_from_public_crop_id = crop.derived_from_public_crop_id or public_crop.id
+        crop.source_public_crop = None
+        crop.source_public_version = None
+        crop.rejected_public_version = None
+        # Pins only mean something against a link.
+        crop.library_pinned_fields = []
+        crop.save()
     return crop
 
 
@@ -6867,6 +6869,21 @@ def _validate_import_link_choice(
         raise CropLinkConflictError('existing_crop_requires_link')
 
 
+MAX_DB_BIGINT = 2**63 - 1
+
+
+def _validate_target_crop_id(target_crop_id: object) -> None:
+    if (
+        not isinstance(target_crop_id, int)
+        or isinstance(target_crop_id, bool)
+        or not (1 <= target_crop_id <= MAX_DB_BIGINT)
+    ):
+        raise PublicCropImportTargetError(
+            code='invalid_target_crop_id',
+            message='target_crop_id must be a positive integer.',
+        )
+
+
 def _resolve_import_target_crop(
     *,
     public_crop: PublicCrop,
@@ -6881,6 +6898,7 @@ def _resolve_import_target_crop(
     """Return the linked project crop to update, or None when creating a new crop."""
     linked = Crop.objects.filter(project=project, source_public_crop=public_crop)
     if target_crop_id is not None:
+        _validate_target_crop_id(target_crop_id)
         if not establish_link:
             raise CropLinkConflictError('invalid_copy_confirmation')
         if mode == 'new':

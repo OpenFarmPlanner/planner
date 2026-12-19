@@ -1436,7 +1436,7 @@ class PublicCropImportRequestSerializer(serializers.Serializer):
         ),
     )
     target_crop_id = serializers.IntegerField(
-        required=False, min_value=1,
+        required=False, min_value=1, max_value=2**63 - 1,
         help_text=(
             'Project crop ID to update (`mode=update`, or `mode=auto` for an already linked '
             'crop). Must belong to the active project and be linked to this library entry '

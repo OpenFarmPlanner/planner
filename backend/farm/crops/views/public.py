@@ -80,6 +80,7 @@ from farm.services.public_crop_trade_names import (
     variety_search_query,
 )
 from farm.services.public_crops import (
+    MAX_DB_BIGINT,
     CropLinkConflictError,
     LibraryPinnedFieldsError,
     PublicCropEditConflictError,
@@ -1055,7 +1056,7 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
         is_valid_target = (
             isinstance(target_crop_id, int)
             and not isinstance(target_crop_id, bool)
-            and target_crop_id >= 1
+            and 1 <= target_crop_id <= MAX_DB_BIGINT
         )
         if target_crop_id is not None and not is_valid_target:
             return api_error_response(

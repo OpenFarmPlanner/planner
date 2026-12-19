@@ -11497,11 +11497,14 @@ class PublicCropUpdateTargetCropTests(DRFAPITestCase):
         self.assertEqual(foreign_crop.growth_duration_days, 65)
         self.assertEqual(foreign_crop.source_public_version, 1)
 
-        # Invalid types and incompatible mode/link combinations.
+        # Invalid types, out-of-range integers, and incompatible mode/link combinations.
         for label, payload, expected_status, expected_code in (
             ('mode_new', {'mode': 'new', 'target_crop_id': self.kultur.id}, 400,
              'invalid_target_crop_id'),
             ('zero', {'mode': 'update', 'target_crop_id': 0}, 400, 'invalid_target_crop_id'),
+            ('negative', {'mode': 'update', 'target_crop_id': -1}, 400, 'invalid_target_crop_id'),
+            ('overflow_bigint', {'mode': 'update', 'target_crop_id': 2**63}, 400,
+             'invalid_target_crop_id'),
             ('bool', {'mode': 'update', 'target_crop_id': True}, 400, 'invalid_target_crop_id'),
             ('string', {'mode': 'update', 'target_crop_id': str(self.kultur.id)}, 400,
              'invalid_target_crop_id'),
@@ -11513,6 +11516,21 @@ class PublicCropUpdateTargetCropTests(DRFAPITestCase):
                 res = self.client.post(self._import_url(), payload, format='json')
                 self.assertEqual(res.status_code, expected_status, res.data)
                 self.assertEqual(res.data['code'], expected_code)
+
+        from farm.services.public_crops import (
+            PublicCropImportTargetError,
+            import_public_crop_into_project,
+        )
+
+        with self.assertRaises(PublicCropImportTargetError) as ctx:
+            import_public_crop_into_project(
+                public_crop=self.entry,
+                project=self.project,
+                mode='update',
+                target_crop_id=2**63,
+                user=self.user,
+            )
+        self.assertEqual(ctx.exception.code, 'invalid_target_crop_id')
 
     def test_project_import_status_and_selection_import_prefer_matching_crop_level(self) -> None:
         detail = self.client.get(f'/openfarmplanner/api/public-crops/{self.entry.id}/')

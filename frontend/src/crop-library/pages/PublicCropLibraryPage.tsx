@@ -1317,6 +1317,11 @@ export default function PublicCropLibraryPage() {
         showGlobalSnackbar({ message: t('library.importMultipleLinked', { name }), severity: 'error' });
         return;
       }
+      if (code === 'target_crop_not_linked') {
+        setImportConflict(null);
+        showGlobalSnackbar({ message: t('library.importError'), severity: 'error' });
+        return;
+      }
       if (axios.isAxiosError(error) && error.response?.status === 409) {
         const conflict = error.response.data as ImportPublicCropConfirmationRequiredError | undefined;
         if (conflict?.code === 'import_requires_confirmation') {

@@ -195,6 +195,34 @@ describe('PublicCropUpdateDialog', () => {
     await waitFor(() => expect(apiMocks.rejectPublicUpdate).toHaveBeenCalledWith(101));
   });
 
+  it('discards stale preview responses and resets the dialog when the active crop changes', async () => {
+    const cropA: Crop = { ...importedCrop, id: 101, name: 'Tomate', variety: '' };
+    const cropB: Crop = { ...importedCrop, id: 202, name: 'Tomate', variety: 'Roma' };
+    let resolveA: (value: { data: CropPublicUpdate }) => void = () => undefined;
+    apiMocks.publicUpdate.mockImplementationOnce(
+      () => new Promise<{ data: CropPublicUpdate }>((resolve) => { resolveA = resolve; }),
+    );
+
+    const { rerender } = render(<DialogHarness crop={cropA} />);
+    await userEvent.click(screen.getByRole('button', { name: 'open' }));
+    expect(apiMocks.publicUpdate).toHaveBeenCalledWith(101);
+
+    // Switch to Crop B before Crop A's preview resolves.
+    rerender(<DialogHarness crop={cropB} />);
+    resolveA({ data: varietyRenameUpdate });
+    await waitFor(() => expect(screen.queryByText(t.publicUpdate.dialogTitle)).toBeNull());
+    expect(apiMocks.importToProject).not.toHaveBeenCalled();
+
+    // Open Crop B's preview, then switch back to Crop A: dialog must close immediately.
+    apiMocks.publicUpdate.mockResolvedValueOnce({ data: varietyRenameUpdate });
+    await userEvent.click(screen.getByRole('button', { name: 'open' }));
+    await screen.findByText(t.publicUpdate.dialogTitle);
+    expect(apiMocks.publicUpdate).toHaveBeenLastCalledWith(202);
+
+    rerender(<DialogHarness crop={cropA} />);
+    await waitFor(() => expect(screen.queryByText(t.publicUpdate.dialogTitle)).toBeNull());
+  });
+
   it('confirms in the primary colour and shows a summary instead of a warning box', async () => {
     await openDialog({ ...varietyRenameUpdate, has_local_changes: true });
 

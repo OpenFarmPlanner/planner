@@ -816,7 +816,9 @@ class McpSeasonAndLibraryTests(McpProtocolTestBase):
             tool['name']: tool
             for tool in self._rpc(client, 'tools/list').data['result']['tools']
         }
-        self.assertIn('target_crop_id', tools['import_public_crop']['inputSchema']['properties'])
+        target_schema = tools['import_public_crop']['inputSchema']['properties']['target_crop_id']
+        self.assertEqual(target_schema['minimum'], 1)
+        self.assertEqual(target_schema['maximum'], 2**63 - 1)
 
         kultur = Crop.objects.create(
             project=self.project,

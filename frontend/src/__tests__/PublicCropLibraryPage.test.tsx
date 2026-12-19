@@ -2772,6 +2772,35 @@ describe('PublicCropLibraryPage', () => {
       window.removeEventListener(GLOBAL_SNACKBAR_EVENT, snackbarSpy);
     });
 
+    it('closes the stale conflict dialog when the targeted crop is no longer linked', async () => {
+      const user = userEvent.setup();
+      const conflictError = {
+        isAxiosError: true,
+        response: {
+          status: 409,
+          data: {
+            code: 'import_requires_confirmation',
+            detail: 'This public crop was already imported and has local changes.',
+            existing_crop_id: 42,
+            existing_crop_name: 'Tomate (Roma)',
+          },
+        },
+      };
+      publicCropApiMocks.importToProject
+        .mockRejectedValueOnce(conflictError)
+        .mockRejectedValueOnce({
+          isAxiosError: true,
+          response: { status: 400, data: { code: 'target_crop_not_linked' } },
+        });
+      renderPage();
+
+      await importViaButton(user);
+      const dialog = await screen.findByRole('dialog', { name: 'Bereits importiert' });
+      await user.click(within(dialog).getByRole('button', { name: 'Aktualisieren' }));
+
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Bereits importiert' })).not.toBeInTheDocument());
+    });
+
     it('resolves the conflict dialog with "Als neue Kultur importieren" by re-importing with mode=new', async () => {
       const user = userEvent.setup();
       const snackbarSpy = vi.fn<(event: Event) => void>();

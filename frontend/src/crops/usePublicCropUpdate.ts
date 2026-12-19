@@ -8,7 +8,7 @@
  * hands it to the button and the dialog alike.
  */
 
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from '../i18n';
 import { cropAPI, publicCropAPI } from '../api/api';
 import type { Crop, CropPublicUpdate } from '../api/types';
@@ -21,6 +21,12 @@ import { getCropDisplayName } from './cropDisplay';
 export interface PublicCropUpdateDecision {
   unpinFields?: string[];
   pinFields?: string[];
+}
+
+interface LoadedPublicCropUpdate {
+  cropId: number;
+  cropName: string;
+  data: CropPublicUpdate;
 }
 
 export interface PublicCropUpdateController extends CropLibrarySyncFlags {
@@ -45,8 +51,8 @@ export function usePublicCropUpdate(
   onUpdated?: () => void,
 ): PublicCropUpdateController {
   const { t } = useTranslation(['crops', 'common']);
-  const [update, setUpdate] = useState<CropPublicUpdate | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
+  const [loaded, setLoaded] = useState<LoadedPublicCropUpdate | null>(null);
+  const [loadingCropId, setLoadingCropId] = useState<number | null>(null);
   const [isApplying, setIsApplying] = useState(false);
   const [isRejecting, setIsRejecting] = useState(false);
 
@@ -54,55 +60,80 @@ export function usePublicCropUpdate(
   const cropName = getCropDisplayName(crop ?? {});
   const { hasOpenUpdate, isRejected } = readCropLibrarySyncFlags(crop);
 
+  const activeCropIdRef = useRef<number | undefined>(cropId);
+  const loadSeqRef = useRef(0);
+  useEffect(() => {
+    activeCropIdRef.current = cropId;
+    loadSeqRef.current += 1;
+  }, [cropId]);
+
+  const currentLoaded = loaded && loaded.cropId === cropId ? loaded : null;
+  const update = currentLoaded?.data ?? null;
+  const isLoading = loadingCropId !== null && loadingCropId === cropId;
+
   const openDiff = useCallback((): void => {
     if (!cropId) {
       return;
     }
-    setIsLoading(true);
-    void cropAPI.publicUpdate(cropId)
+    const requestedCropId = cropId;
+    const requestedCropName = cropName;
+    const seq = ++loadSeqRef.current;
+    setLoadingCropId(requestedCropId);
+    void cropAPI.publicUpdate(requestedCropId)
       .then((response) => {
+        if (loadSeqRef.current !== seq || activeCropIdRef.current !== requestedCropId) {
+          return;
+        }
         if (!response.data.available) {
           // The entry moved on (or back) between the list load and this click.
           showGlobalSnackbar({ message: t('library.publicUpdate.gone'), severity: 'info' });
           onUpdated?.();
           return;
         }
-        setUpdate(response.data);
+        setLoaded({ cropId: requestedCropId, cropName: requestedCropName, data: response.data });
       })
       .catch(() => {
+        if (loadSeqRef.current !== seq || activeCropIdRef.current !== requestedCropId) {
+          return;
+        }
         showGlobalSnackbar({ message: t('library.publicUpdate.loadError'), severity: 'error' });
       })
       .finally(() => {
-        setIsLoading(false);
+        if (loadSeqRef.current === seq) {
+          setLoadingCropId(null);
+        }
       });
-  }, [cropId, onUpdated, t]);
+  }, [cropId, cropName, onUpdated, t]);
 
   const closeDiff = useCallback((): void => {
     if (isApplying || isRejecting) {
       return;
     }
-    setUpdate(null);
+    loadSeqRef.current += 1;
+    setLoadingCropId(null);
+    setLoaded(null);
   }, [isApplying, isRejecting]);
 
   const applyUpdate = useCallback((decision: PublicCropUpdateDecision = {}): void => {
-    const publicCropId = update?.public_crop_id;
-    if (!publicCropId || !cropId) {
+    const targetCropId = currentLoaded?.cropId;
+    const targetUpdate = currentLoaded?.data;
+    const publicCropId = targetUpdate?.public_crop_id;
+    if (!publicCropId || !targetCropId) {
       return;
     }
+    const targetName = targetUpdate.public_crop_name ?? currentLoaded.cropName;
     setIsApplying(true);
     void publicCropAPI.importToProject(publicCropId, 'update', {
       ...decision,
-      baseVersion: update?.public_version,
-      targetCropId: cropId,
+      baseVersion: targetUpdate.public_version,
+      targetCropId,
     })
       .then(() => {
         showGlobalSnackbar({
-          message: t('library.publicUpdate.applied', {
-            name: update?.public_crop_name ?? cropName,
-          }),
+          message: t('library.publicUpdate.applied', { name: targetName }),
           severity: 'success',
         });
-        setUpdate(null);
+        setLoaded((prev) => (prev?.cropId === targetCropId ? null : prev));
         onUpdated?.();
       })
       .catch((error: unknown) => {
@@ -110,7 +141,7 @@ export function usePublicCropUpdate(
           // The library moved on since the dialog loaded: nothing was applied,
           // so close it and let the user review the new version.
           showGlobalSnackbar({ message: t('library.publicUpdate.staleError'), severity: 'info' });
-          setUpdate(null);
+          setLoaded((prev) => (prev?.cropId === targetCropId ? null : prev));
           onUpdated?.();
           return;
         }
@@ -123,22 +154,22 @@ export function usePublicCropUpdate(
       .finally(() => {
         setIsApplying(false);
       });
-  }, [cropId, cropName, onUpdated, t, update]);
+  }, [currentLoaded, onUpdated, t]);
 
   const rejectUpdate = useCallback((): void => {
-    if (!cropId) {
+    const targetCropId = currentLoaded?.cropId;
+    if (!targetCropId) {
       return;
     }
+    const targetName = currentLoaded.data.public_crop_name ?? currentLoaded.cropName;
     setIsRejecting(true);
-    void cropAPI.rejectPublicUpdate(cropId)
+    void cropAPI.rejectPublicUpdate(targetCropId)
       .then(() => {
         showGlobalSnackbar({
-          message: t('library.publicUpdate.rejected', {
-            name: update?.public_crop_name ?? cropName,
-          }),
+          message: t('library.publicUpdate.rejected', { name: targetName }),
           severity: 'info',
         });
-        setUpdate(null);
+        setLoaded((prev) => (prev?.cropId === targetCropId ? null : prev));
         onUpdated?.();
       })
       .catch(() => {
@@ -147,7 +178,7 @@ export function usePublicCropUpdate(
       .finally(() => {
         setIsRejecting(false);
       });
-  }, [cropName, cropId, onUpdated, t, update]);
+  }, [currentLoaded, onUpdated, t]);
 
   return {
     update,
