@@ -111,6 +111,22 @@ describe('PublicCropUpdateDialog', () => {
     expect(radio('variety', keepLocal)).toBeDisabled();
   });
 
+  it('shows localized field names instead of translation keys for light, water and winter-hardiness rows', async () => {
+    await openDialog({
+      ...varietyRenameUpdate,
+      changes: [
+        { field: 'light_requirement', local_value: null, public_value: ['full_sun'], pinnable: false, pin_blocked_reason: 'empty' },
+        { field: 'water_requirement', local_value: 'low', public_value: 'medium', pinnable: true },
+        { field: 'winter_hardiness', local_value: null, public_value: 'hardy', pinnable: false, pin_blocked_reason: 'empty' },
+      ],
+    });
+
+    expect(within(row('light_requirement')).getByText(translations.crops.siteHealth.fields.light_requirement)).toBeInTheDocument();
+    expect(within(row('water_requirement')).getByText(translations.crops.siteHealth.fields.water_requirement)).toBeInTheDocument();
+    expect(within(row('winter_hardiness')).getByText(translations.crops.siteHealth.fields.winter_hardiness)).toBeInTheDocument();
+    expect(screen.queryByText(/library\.publishWizard\.comparison\.fields\./)).not.toBeInTheDocument();
+  });
+
   it('shows the two columns of the sync dialog without a sharing column', async () => {
     await openDialog();
 

@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import type { TFunction } from 'i18next';
+import i18n from '../i18n';
+import { loadLanguages } from '../i18n/config';
 import {
+  getPinnedFieldLabels,
   hasLibraryPinFormValue,
   isLibraryFieldPinned,
   isLibraryPinGroupPinned,
@@ -39,6 +43,19 @@ describe('library field pins in the crop form', () => {
     expect(isLibraryFieldPinned(crop, 'growth_duration_days')).toBe(true);
     expect(isLibraryFieldPinned(crop, 'notes')).toBe(false);
     expect(isLibraryFieldPinned(crop, 'harvest_duration_days')).toBe(false);
+  });
+
+  it.each([
+    ['de', ['Geeignete Lichtverhältnisse', 'Wasserbedarf', 'Winterhärte']],
+    ['en', ['Suitable light conditions', 'Water requirement', 'Winter hardiness']],
+    ['nl', ['Geschikte lichtomstandigheden', 'Waterbehoefte', 'Winterhardheid']],
+  ] as const)('formats pinned site-requirement fields as localized names in %s', async (language, expected) => {
+    await loadLanguages([language]);
+    const translate = i18n.getFixedT(language, 'crops') as TFunction;
+
+    expect(getPinnedFieldLabels({
+      library_pinned_fields: ['light_requirement', 'water_requirement', 'winter_hardiness'],
+    }, translate)).toEqual(expected);
   });
 });
 
