@@ -3068,6 +3068,7 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
                 self.assertEqual(preview.data['candidates'], [{
                     'id': general.pk, 'name': name, 'crop_display_name': name, 'variety': '',
                     'source_public_crop': None, 'species_match': False,
+                    'match_type': 'official_name',
                 }])
                 response = self.client.post(url + 'import/', {
                     'base_version': entry.version, 'expected_project_id': self.project.pk,
