@@ -1572,7 +1572,7 @@ export default function PublicCropLibraryPage() {
             // Contributors (including moderators on their own entries) withdraw
             // via the entry's "More actions" menu so the action is reachable
             // without moderator rights and never appears twice.
-            ...(selectedCrop?.status === 'published' && !isOwnPublicCrop && canEditPublicCrop ? [{
+            ...(selectedCrop && !isOwnPublicCrop && canEditPublicCrop ? [{
               id: 'public-crop-library-remove',
               label: t('library.removeAction'),
               onClick: openRemoveDialog,
