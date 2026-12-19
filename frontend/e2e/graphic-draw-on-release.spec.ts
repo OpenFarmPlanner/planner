@@ -90,13 +90,39 @@ test('draws several rows into one plan that is saved on every release, with per-
   await expect.poll(async () => await rows()).toEqual([[planId, 1]]);
   await undo();
   await expect.poll(async () => await rows()).toEqual([]);
-  // Undo removed the last layout of the session: the action is Cancel again (#2715).
+  // Undo removed the last layout of the session: the header shows Add plants and Cancel again (#2715).
+  await expect(header(page).getByRole('heading', { name: 'Pflanzen hinzufügen' })).toBeVisible();
   await expect(cancel(page)).toBeVisible();
+  await expect(cancel(page)).toHaveClass(/MuiButton-text/);
   await expect(done(page)).toHaveCount(0);
   await redo();
   await expect.poll(async () => await rows()).toEqual([[planId, 1]]);
+  // Redo restored the session's plan: the header shows the crop name and outlined Done again (#2771).
+  await expect(header(page).getByRole('heading', { name: 'Kopfsalat' })).toBeVisible();
+  await expect(done(page)).toBeInViewport();
+  await expect(done(page)).toHaveClass(/MuiButton-outlined/);
+  await expect(cancel(page)).toHaveCount(0);
+  await expect(toolbar.getByTestId('crop-layout-rows')).toContainText('1 Reihe');
   await redo();
   await expect.poll(async () => await rows()).toEqual([[planId, 2]]);
+  await expect(header(page).getByRole('heading', { name: 'Kopfsalat' })).toBeVisible();
+  await expect(done(page)).toBeVisible();
+  await redo();
+  await expect.poll(async () => await rows()).toEqual([[planId, 3]]);
+  await expect(toolbar.getByTestId('crop-layout-rows')).toContainText('3 Reihen');
+
+  // Undoing back to nothing switches back to Cancel again (#2771).
+  await undo();
+  await undo();
+  await undo();
+  await expect.poll(async () => await rows()).toEqual([]);
+  await expect(header(page).getByRole('heading', { name: 'Pflanzen hinzufügen' })).toBeVisible();
+  await expect(cancel(page)).toBeVisible();
+  await expect(done(page)).toHaveCount(0);
+  await redo();
+  await expect(header(page).getByRole('heading', { name: 'Kopfsalat' })).toBeVisible();
+  await expect(done(page)).toHaveClass(/MuiButton-outlined/);
+  await redo();
   await redo();
   await expect.poll(async () => await rows()).toEqual([[planId, 3]]);
 
@@ -297,6 +323,26 @@ test('draws areas on release and keeps Single without Save and Cancel (#2670, #2
   };
   await drawArea([0.1, 0.1], [0.4, 0.5]);
   await expect.poll(async () => (await plansOf(page, lettuce.id)).map(planParts)).toEqual([1]);
+  await expect(header(page).getByRole('heading', { name: 'Kopfsalat' })).toBeVisible();
+  await expect(done(page)).toHaveClass(/MuiButton-outlined/);
+  // Undo removes the drawn area back to Cancel; Redo restores the crop name and outlined Done (#2771).
+  const history = page.getByTestId('graphical-history-tools');
+  const revert = async (name: 'Rückgängig' | 'Wiederholen') => {
+    const reverted = page.waitForResponse(item => item.request().method() === 'POST' && item.url().endsWith('/revert/'));
+    await history.getByRole('button', { name }).click();
+    expect((await reverted).status()).toBe(200);
+  };
+  await revert('Rückgängig');
+  await expect.poll(async () => await plansOf(page, lettuce.id)).toEqual([]);
+  await expect(header(page).getByRole('heading', { name: 'Pflanzen hinzufügen' })).toBeVisible();
+  await expect(cancel(page)).toBeVisible();
+  await expect(done(page)).toHaveCount(0);
+  await revert('Wiederholen');
+  await expect.poll(async () => (await plansOf(page, lettuce.id)).map(planParts)).toEqual([1]);
+  await expect(header(page).getByRole('heading', { name: 'Kopfsalat' })).toBeVisible();
+  await expect(done(page)).toHaveClass(/MuiButton-outlined/);
+  await expect(cancel(page)).toHaveCount(0);
+
   await drawArea([0.55, 0.1], [0.9, 0.5]);
   await expect.poll(async () => (await plansOf(page, lettuce.id)).map(planParts)).toEqual([2]);
   await expect(status(page)).toHaveAttribute('data-status', 'saved');
@@ -346,13 +392,16 @@ test('saves single plants into one plan with per-plant Undo and Redo and ends wi
   await openAddIndividualPlants(page, 'Kopfsalat');
   const panel = individualPlantsPanel(page);
   await expect(placementTool(panel, 'Einzeln')).toHaveAttribute('aria-pressed', 'true');
+  await expect(header(page).getByRole('heading', { name: 'Pflanzen hinzufügen' })).toBeVisible();
   await expect(cancel(page)).toBeVisible();
   const counts = async () => (await plansOf(page, lettuce.id)).map(plantCount);
   const creation = page.waitForResponse(response => response.url().endsWith('/graphic-placement/')
     && response.request().method() === 'POST');
   await placePlant(page, meadow.id, 0.2, 0.3);
   expect((await creation).status()).toBe(200);
+  await expect(header(page).getByRole('heading', { name: 'Kopfsalat' })).toBeVisible();
   await expect(done(page)).toBeVisible();
+  await expect(done(page)).toHaveClass(/MuiButton-outlined/);
   await expect(cancel(page)).toHaveCount(0);
   await expect(panel.getByRole('button', { name: 'Speichern', exact: true })).toHaveCount(0);
   await expect(status(page)).toHaveAttribute('data-status', 'saved');
@@ -375,15 +424,40 @@ test('saves single plants into one plan with per-plant Undo and Redo and ends wi
   await expect.poll(counts).toEqual([1]);
   await revert('Rückgängig');
   await expect.poll(counts).toEqual([]);
-  // The first plant of the plan took the plan with it: the session is back at Cancel.
+  // The first plant of the plan took the plan with it: the session is back at Add plants and Cancel.
+  await expect(header(page).getByRole('heading', { name: 'Pflanzen hinzufügen' })).toBeVisible();
   await expect(cancel(page)).toBeVisible();
+  await expect(cancel(page)).toHaveClass(/MuiButton-text/);
+  await expect(done(page)).toHaveCount(0);
   await revert('Wiederholen');
   await expect.poll(counts).toEqual([1]);
+  // Redo restored the session's plan: the header shows the crop name and outlined Done again (#2771).
+  await expect(header(page).getByRole('heading', { name: 'Kopfsalat' })).toBeVisible();
+  await expect(done(page)).toBeVisible();
+  await expect(done(page)).toHaveClass(/MuiButton-outlined/);
+  await expect(cancel(page)).toHaveCount(0);
   await revert('Wiederholen');
   await expect.poll(counts).toEqual([2]);
+  await expect(header(page).getByRole('heading', { name: 'Kopfsalat' })).toBeVisible();
+  await expect(done(page)).toBeVisible();
   await revert('Wiederholen');
   await expect.poll(counts).toEqual([3]);
   expect((await plansOf(page, lettuce.id)).map(item => item.id)).toEqual([plan.id]);
+
+  // Undoing back to nothing switches back to Cancel again (#2771).
+  await revert('Rückgängig');
+  await revert('Rückgängig');
+  await revert('Rückgängig');
+  await expect.poll(counts).toEqual([]);
+  await expect(header(page).getByRole('heading', { name: 'Pflanzen hinzufügen' })).toBeVisible();
+  await expect(cancel(page)).toBeVisible();
+  await expect(done(page)).toHaveCount(0);
+  await revert('Wiederholen');
+  await expect(header(page).getByRole('heading', { name: 'Kopfsalat' })).toBeVisible();
+  await expect(done(page)).toHaveClass(/MuiButton-outlined/);
+  await revert('Wiederholen');
+  await revert('Wiederholen');
+  await expect.poll(counts).toEqual([3]);
 
   // Drawing continues after Undo, and Escape ends the session like Done; the saved plants stay.
   await revert('Rückgängig');
