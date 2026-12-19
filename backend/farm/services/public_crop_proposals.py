@@ -77,6 +77,7 @@ from farm.services.public_crop_trade_names import find_variety_identity_conflict
 from farm.services.public_crop_values import json_safe, same_snapshot_value
 from farm.services.public_crops import (
     PUBLIC_CROP_EDITABLE_FIELDS,
+    VarietyParentReviewContext,
     _publication_identity_is_taken,
     approve_new_publish_proposal,
     approve_public_crop_version_restore,
@@ -91,7 +92,7 @@ from farm.services.public_crops import (
     reject_new_publish_proposal,
     restore_rejected_new_publish_draft,
     update_public_crop_directly,
-    variety_parent_awaits_confirmation,
+    variety_parent_review_conflict,
     withdraw_new_publish_proposal,
 )
 
@@ -692,6 +693,7 @@ def _review_new_publish(
     draft: PublicCrop,
     *,
     language_code: str | None = None,
+    parent_context: VarietyParentReviewContext | None = None,
 ) -> ProposalReview:
     species_entry = _species_entry(draft)
     species_snapshot = build_public_crop_snapshot(species_entry) if species_entry else {}
@@ -711,8 +713,9 @@ def _review_new_publish(
         return _review(proposal, draft, status=REVIEW_DEPENDENCY_PENDING, **details)
     if identity_conflict is not None:
         return _review(proposal, draft, status=REVIEW_IDENTITY_CONFLICT, **details)
-    parent_decision = proposal.proposed_data.get('_variety_parent')
-    if parent_decision and variety_parent_awaits_confirmation(parent_decision):
+    if variety_parent_review_conflict(
+        proposal, draft, species_entry=species_entry, parent_context=parent_context,
+    ) is not None:
         return _review(proposal, draft, status=REVIEW_PARENT_CHANGED, **details)
     return _review(proposal, draft, status=REVIEW_APPROVABLE, **details)
 
@@ -812,6 +815,7 @@ def review_change_proposal(
     *,
     include_merge_candidates: bool = False,
     language_code: str | None = None,
+    parent_context: VarietyParentReviewContext | None = None,
 ) -> ProposalReview:
     """Read-only group-level review of ``proposal`` against the current library."""
     from dataclasses import replace
@@ -820,7 +824,9 @@ def review_change_proposal(
     if proposal.status != PublicCropChangeProposal.STATUS_PENDING:
         return _review(proposal, public_crop, status=REVIEW_NOT_PENDING)
     if proposal.kind == PublicCropChangeProposal.KIND_NEW_PUBLISH:
-        review = _review_new_publish(proposal, public_crop, language_code=language_code)
+        review = _review_new_publish(
+            proposal, public_crop, language_code=language_code, parent_context=parent_context,
+        )
     elif public_crop_proposed_restore_version(proposal) is not None:
         review = _review_restore(proposal, public_crop)
     else:
