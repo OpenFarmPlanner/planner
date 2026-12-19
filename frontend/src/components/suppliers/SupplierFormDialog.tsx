@@ -17,6 +17,7 @@ import { useTranslation } from '../../i18n';
 import { wideFieldSx } from '../forms/formLayout';
 import { DisabledActionTooltip } from '../DisabledActionTooltip';
 import { useOverlayHistory } from '../../hooks/useOverlayHistory';
+import { focusFirstInvalidField } from '../../utils/formValidation';
 
 interface SupplierDraft {
   name: string;
@@ -75,10 +76,26 @@ export function SupplierFormDialog({
   const [fieldErrors, setFieldErrors] = useState<SupplierFieldErrors>({});
   const [error, setError] = useState('');
   const [isSaving, setIsSaving] = useState(false);
+  const [invalidFocusRequest, setInvalidFocusRequest] = useState<{
+    seq: number;
+    target: 'name' | 'homepage_url';
+  } | null>(null);
   const isSavingRef = useRef(false);
+  const nameFieldRef = useRef<HTMLDivElement | null>(null);
   const nameInputRef = useRef<HTMLInputElement | null>(null);
+  const homepageFieldRef = useRef<HTMLDivElement | null>(null);
+  const homepageInputRef = useRef<HTMLInputElement | null>(null);
   const titleId = useId();
-  const canSave = draft.name.trim().length > 0 && !isSaving;
+
+  useEffect(() => {
+    if (!invalidFocusRequest) return;
+    focusFirstInvalidField([
+      invalidFocusRequest.target === 'name' && { focusTarget: nameInputRef.current, scrollTarget: nameFieldRef.current },
+      invalidFocusRequest.target === 'homepage_url' && {
+        focusTarget: homepageInputRef.current, scrollTarget: homepageFieldRef.current,
+      },
+    ]);
+  }, [invalidFocusRequest]);
 
   useEffect(() => {
     if (!open) {
@@ -92,6 +109,7 @@ export function SupplierFormDialog({
     setFieldErrors({});
     setError('');
     setIsSaving(false);
+    setInvalidFocusRequest(null);
     isSavingRef.current = false;
 
     const focusId = window.setTimeout(() => {
@@ -101,7 +119,30 @@ export function SupplierFormDialog({
   }, [open, supplier]);
 
   const saveSupplier = async (): Promise<void> => {
-    if (!canSave || isSavingRef.current) {
+    if (isSavingRef.current) {
+      return;
+    }
+
+    const name = draft.name.trim();
+    const normalizedUrl = normalizeUrl(draft.homepage_url);
+    const validationErrors: SupplierFieldErrors = {};
+    if (!name) {
+      validationErrors.name = t('nameRequired');
+    } else if (Array.from(name).length > SUPPLIER_NAME_MAX_LENGTH) {
+      validationErrors.name = t('auth:error.messages.maxLength', { count: SUPPLIER_NAME_MAX_LENGTH });
+    }
+    if (Array.from(normalizedUrl).length > SUPPLIER_HOMEPAGE_MAX_LENGTH) {
+      validationErrors.homepage_url = t('auth:error.messages.maxLength', { count: SUPPLIER_HOMEPAGE_MAX_LENGTH });
+    } else if (normalizedUrl && !isValidUrl(normalizedUrl)) {
+      validationErrors.homepage_url = t('invalidUrl');
+    }
+    if (validationErrors.name || validationErrors.homepage_url) {
+      setError('');
+      setFieldErrors(validationErrors);
+      setInvalidFocusRequest((prev) => ({
+        seq: (prev?.seq ?? 0) + 1,
+        target: validationErrors.name ? 'name' : 'homepage_url',
+      }));
       return;
     }
 
@@ -110,22 +151,6 @@ export function SupplierFormDialog({
       setIsSaving(true);
       setError('');
       setFieldErrors({});
-
-      const name = draft.name.trim();
-      const normalizedUrl = normalizeUrl(draft.homepage_url);
-      const validationErrors: SupplierFieldErrors = {};
-      if (Array.from(name).length > SUPPLIER_NAME_MAX_LENGTH) {
-        validationErrors.name = t('auth:error.messages.maxLength', { count: SUPPLIER_NAME_MAX_LENGTH });
-      }
-      if (Array.from(normalizedUrl).length > SUPPLIER_HOMEPAGE_MAX_LENGTH) {
-        validationErrors.homepage_url = t('auth:error.messages.maxLength', { count: SUPPLIER_HOMEPAGE_MAX_LENGTH });
-      } else if (normalizedUrl && !isValidUrl(normalizedUrl)) {
-        validationErrors.homepage_url = t('invalidUrl');
-      }
-      if (validationErrors.name || validationErrors.homepage_url) {
-        setFieldErrors(validationErrors);
-        return;
-      }
 
       const payload = {
         name,
@@ -144,6 +169,10 @@ export function SupplierFormDialog({
         if (Object.keys(fields).length && Object.keys(fields).every(key => key === 'name' || key === 'homepage_url')) {
           fieldsShown = true;
           setFieldErrors(fields);
+          setInvalidFocusRequest((prev) => ({
+            seq: (prev?.seq ?? 0) + 1,
+            target: fields.name ? 'name' : 'homepage_url',
+          }));
         }
       });
       if (!fieldsShown) setError(message);
@@ -184,10 +213,11 @@ export function SupplierFormDialog({
 
   return (
     <Dialog open={open} onClose={handleClose} fullWidth maxWidth="sm" aria-labelledby={titleId}>
-      <Box component="form" onSubmit={handleSubmit}>
+      <Box component="form" noValidate onSubmit={handleSubmit}>
         <DialogTitle id={titleId}>{title ?? (supplier?.id ? t('edit') : t('create'))}</DialogTitle>
         <DialogContent>
           <TextField
+            ref={nameFieldRef}
             inputRef={nameInputRef}
             margin="dense"
             sx={wideFieldSx}
@@ -203,6 +233,8 @@ export function SupplierFormDialog({
             }}
           />
           <TextField
+            ref={homepageFieldRef}
+            inputRef={homepageInputRef}
             margin="dense"
             sx={wideFieldSx}
             label={t('homepage')}
@@ -222,8 +254,8 @@ export function SupplierFormDialog({
           <DisabledActionTooltip title={isSaving ? t('common:disabledReasons.busy') : ''}>
             <Button type="button" onClick={handleClose} disabled={isSaving}>{t('cancel')}</Button>
           </DisabledActionTooltip>
-          <DisabledActionTooltip title={isSaving ? t('common:disabledReasons.busy') : !canSave ? t('common:disabledReasons.requiredFields') : ''}>
-            <Button type="submit" disabled={!canSave} variant="contained" startIcon={isSaving ? <CircularProgress size={16} color="inherit" /> : undefined}>
+          <DisabledActionTooltip title={isSaving ? t('common:disabledReasons.busy') : ''}>
+            <Button type="submit" disabled={isSaving} variant="contained" startIcon={isSaving ? <CircularProgress size={16} color="inherit" /> : undefined}>
               {submitLabel ?? t('save')}
             </Button>
           </DisabledActionTooltip>

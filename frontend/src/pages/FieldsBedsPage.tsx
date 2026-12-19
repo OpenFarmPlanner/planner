@@ -60,6 +60,7 @@ import { plantingPlanDetailPath } from '../planting-plans/plantingPlanDetailRout
 import { useGrowingAreaPlans } from '../components/hierarchy/hooks/useGrowingAreaPlans';
 import { indexPlantingPlanHierarchy } from '../components/hierarchy/utils/plantingPlanHierarchyRows';
 import { consumeIndividualCreation, getIndividualCreation, requestIndividualCreation } from '../planting-plans/individualPlantRoutes';
+import { focusFirstInvalidField } from '../utils/formValidation';
 import { getGraphicalPortalContainer } from './useGraphicalStageSize';
 
 const CROP_TIME_SWITCH_KEY = 'growingAreasCropTime';
@@ -180,6 +181,12 @@ function FieldsBedsWorkspace({ projectId, effectiveViewMode }: { projectId: numb
   const [addLocationDialogOpen, setAddLocationDialogOpen] = useState(false);
   const [importDialogOpen, setImportDialogOpen] = useState(false);
   const [newLocationName, setNewLocationName] = useState('');
+  const [newLocationNameError, setNewLocationNameError] = useState(false);
+  const [creatingLocation, setCreatingLocation] = useState(false);
+  const [invalidLocationFocusSeq, setInvalidLocationFocusSeq] = useState(0);
+  const creatingLocationRef = useRef(false);
+  const newLocationNameFieldRef = useRef<HTMLDivElement | null>(null);
+  const newLocationNameInputRef = useRef<HTMLInputElement | null>(null);
   const isTouchDevice = useMediaQuery('(pointer: coarse)');
   // Below `sm`, or in short-viewport phone landscape, the hierarchy grid is
   // replaced by a touch-friendly indented list + bottom sheet (see
@@ -433,16 +440,31 @@ function FieldsBedsWorkspace({ projectId, effectiveViewMode }: { projectId: numb
     });
   }, [createFieldRequest, leaveMeasurementDraft, hasActiveFieldDraft, hasAddFieldTarget, t]);
 
+  useEffect(() => {
+    if (invalidLocationFocusSeq === 0) return;
+    focusFirstInvalidField([{ focusTarget: newLocationNameInputRef.current, scrollTarget: newLocationNameFieldRef.current }]);
+  }, [invalidLocationFocusSeq]);
+
   const openAddLocationDialog = useCallback((): void => {
     setNewLocationName('');
+    setNewLocationNameError(false);
+    setInvalidLocationFocusSeq(0);
     setAddLocationDialogOpen(true);
+  }, []);
+
+  const closeAddLocationDialog = useCallback((): void => {
+    if (creatingLocationRef.current) return;
+    setAddLocationDialogOpen(false);
+    setNewLocationNameError(false);
   }, []);
 
   const handleCreateAdditionalLocation = useCallback(async (): Promise<void> => {
     const trimmedName = newLocationName.trim();
-    if (!trimmedName) {
+    if (!trimmedName || creatingLocationRef.current) {
       return;
     }
+    creatingLocationRef.current = true;
+    setCreatingLocation(true);
     try {
       const wasSingleLocationMode = locations.length === 1;
       const response = await locationAPI.create({ name: trimmedName });
@@ -456,6 +478,7 @@ function FieldsBedsWorkspace({ projectId, effectiveViewMode }: { projectId: numb
       setLocations((previousLocations) => [response.data, ...previousLocations]);
       setAddLocationDialogOpen(false);
       setNewLocationName('');
+      setNewLocationNameError(false);
       setGlobalActionError('');
       setGlobalActionSuccess(wasSingleLocationMode
         ? t('hierarchy:messages.locationsNowVisible')
@@ -463,12 +486,20 @@ function FieldsBedsWorkspace({ projectId, effectiveViewMode }: { projectId: numb
     } catch (error) {
       console.error('Error creating additional location:', error);
       setGlobalActionError(t('hierarchy:messages.createLocationError'));
+    } finally {
+      creatingLocationRef.current = false;
+      setCreatingLocation(false);
     }
   }, [locations.length, newLocationName, setLocations, t]);
 
   const handleAdditionalLocationSubmit = (event: FormEvent<HTMLFormElement>): void => {
     event.preventDefault();
+    if (creatingLocationRef.current) {
+      return;
+    }
     if (!newLocationName.trim()) {
+      setNewLocationNameError(true);
+      setInvalidLocationFocusSeq((seq) => seq + 1);
       return;
     }
     void handleCreateAdditionalLocation();
@@ -939,25 +970,46 @@ function FieldsBedsWorkspace({ projectId, effectiveViewMode }: { projectId: numb
           pendingMeasurementNavigation?.();
         }}
       />
-      <Dialog open={addLocationDialogOpen} onClose={() => setAddLocationDialogOpen(false)} fullWidth maxWidth="xs">
-        <Box component="form" onSubmit={handleAdditionalLocationSubmit}>
+      <Dialog open={addLocationDialogOpen} onClose={closeAddLocationDialog} fullWidth maxWidth="xs">
+        <Box component="form" noValidate onSubmit={handleAdditionalLocationSubmit}>
           <DialogTitle>{t('hierarchy:dialogs.addAdditionalLocation.title')}</DialogTitle>
           <DialogContent>
             <Box sx={{ color: 'text.secondary', mb: 2, mt: 1 }}>
               {t('hierarchy:dialogs.addAdditionalLocation.description')}
             </Box>
             <TextField
+              ref={newLocationNameFieldRef}
+              inputRef={newLocationNameInputRef}
               margin="dense"
               fullWidth
               label={t('hierarchy:dialogs.addAdditionalLocation.nameLabel')}
               value={newLocationName}
-              onChange={(event) => setNewLocationName(event.target.value)}
+              disabled={creatingLocation}
+              error={newLocationNameError}
+              helperText={newLocationNameError ? t('hierarchy:dialogs.addAdditionalLocation.nameRequired') : undefined}
+              onChange={(event) => {
+                const value = event.target.value;
+                setNewLocationName(value);
+                if (newLocationNameError && value.trim() !== '') {
+                  setNewLocationNameError(false);
+                }
+              }}
             />
           </DialogContent>
           <DialogActions>
-            <Button type="button" onClick={() => setAddLocationDialogOpen(false)}>{t('common:actions.cancel')}</Button>
-            <DisabledActionTooltip title={!newLocationName.trim() ? t('common:disabledReasons.requiredFields') : ''}>
-              <Button type="submit" variant="contained" color="success" disabled={!newLocationName.trim()}>
+            <DisabledActionTooltip title={creatingLocation ? t('common:disabledReasons.busy') : ''}>
+              <Button type="button" onClick={closeAddLocationDialog} disabled={creatingLocation}>
+                {t('common:actions.cancel')}
+              </Button>
+            </DisabledActionTooltip>
+            <DisabledActionTooltip title={creatingLocation ? t('common:disabledReasons.busy') : ''}>
+              <Button
+                type="submit"
+                variant="contained"
+                color="success"
+                disabled={creatingLocation}
+                startIcon={creatingLocation ? <CircularProgress size={16} color="inherit" /> : undefined}
+              >
                 {t('hierarchy:dialogs.addAdditionalLocation.submit')}
               </Button>
             </DisabledActionTooltip>

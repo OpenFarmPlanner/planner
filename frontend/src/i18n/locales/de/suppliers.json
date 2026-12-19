@@ -43,5 +43,6 @@
   "emptyState": {
     "title": "Noch keine Lieferanten vorhanden",
     "description": "Lieferanten helfen dir bei der Saatgutplanung und beim Paketvergleich. Du kannst auch ohne Lieferanten starten."
-  }
+  },
+  "nameRequired": "Gib einen Namen ein."
 }

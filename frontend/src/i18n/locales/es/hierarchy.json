@@ -50,7 +50,10 @@
     "quantityOverride": "Cantidad manual {{quantity}}",
     "previewChanged": "La vista previa de la rotación ha cambiado. Revísala antes de copiar.",
     "bedCount_many": "{{count}} bancales",
-    "unavailableBed": "El bancal {{bed}} no está disponible en la temporada de destino."
+    "unavailableBed": "El bancal {{bed}} no está disponible en la temporada de destino.",
+    "nameRequired": "Introduce un nombre para el grupo.",
+    "parcelRequired": "Añade al menos una parcela.",
+    "noAvailableParcels": "No hay parcelas disponibles para este grupo de rotación."
   },
   "title": "Superficies de cultivo",
   "addField": "Parcela",
@@ -156,7 +159,8 @@
       "title": "Añadir otra ubicación",
       "description": "Las ubicaciones te permiten gestionar por separado superficies situadas en distintos lugares. Para un proyecto con un solo lugar no necesitas configurar nada más.",
       "nameLabel": "Nombre de la ubicación",
-      "submit": "Crear ubicación"
+      "submit": "Crear ubicación",
+      "nameRequired": "Introduce un nombre para la ubicación."
     },
     "unsavedRow": {
       "title": "Fila no guardada",
@@ -235,7 +239,11 @@
       "submitCount_other": "Añadir {{count}} bancales",
       "created_one": "{{count}} bancal añadido.",
       "created_many": "{{count}} bancales añadidos.",
-      "created_other": "{{count}} bancales añadidos."
+      "created_other": "{{count}} bancales añadidos.",
+      "lengthRequired": "Introduce una longitud.",
+      "widthRequired": "Introduce una anchura.",
+      "countRequired": "Introduce el número de bancales.",
+      "firstNameRequired": "Introduce un nombre para el primer bancal."
     },
     "duplicateField": {
       "title": "Duplicar parcela",
@@ -257,13 +265,13 @@
       "invalidBedNames_one": "Tras el reemplazo, este nombre de bancal quedaría vacío o sería demasiado largo: {{names}}",
       "invalidBedNames_other": "Tras el reemplazo, estos nombres de bancales quedarían vacíos o serían demasiado largos: {{names}}",
       "invalidBedNames_many": "Tras el reemplazo, estos nombres de bancales quedarían vacíos o serían demasiado largos: {{names}}",
-      "bedNamesBlocked": "El reemplazo da nombres de bancales vacíos o duplicados.",
       "submit": "Duplicar",
       "saveError": "No se pudo duplicar la parcela. No se ha guardado nada.",
       "created": "Parcela «{{name}}» añadida",
       "createdWithBeds_one": "Parcela «{{name}}» añadida con {{count}} bancal",
       "createdWithBeds_other": "Parcela «{{name}}» añadida con {{count}} bancales",
-      "createdWithBeds_many": "Parcela «{{name}}» añadida con {{count}} bancales"
+      "createdWithBeds_many": "Parcela «{{name}}» añadida con {{count}} bancales",
+      "nameRequired": "Introduce un nombre para la nueva parcela."
     },
     "duplicateBed": {
       "created": "Bancal «{{name}}» añadido"

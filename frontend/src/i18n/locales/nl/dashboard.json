@@ -93,7 +93,8 @@
     "none": "Geen koppeling",
     "saveError": "De taak kon niet worden opgeslagen. Controleer je invoer en probeer het opnieuw.",
     "deleteConfirm": "‘{{title}}’ definitief verwijderen?",
-    "deleteError": "De taak kon niet worden verwijderd. Probeer het opnieuw."
+    "deleteError": "De taak kon niet worden verwijderd. Probeer het opnieuw.",
+    "titleRequired": "Voer een titel in."
   },
   "events": {
     "generic_sowing": "Zaaien",

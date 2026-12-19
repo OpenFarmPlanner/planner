@@ -309,28 +309,55 @@ describe('SupplierFormDialog', () => {
   });
 
   describe('required name', () => {
-    it('cannot be saved without a name', async () => {
+    it('keeps submit enabled on open, shows a field error and focuses name when empty', async () => {
+      const user = userEvent.setup();
       renderDialog();
 
-      expect(submitButton()).toBeDisabled();
+      expect(submitButton()).toBeEnabled();
+      expect(nameField()).not.toHaveAttribute('aria-invalid', 'true');
+
+      await user.click(submitButton());
+
+      expect(mocks.create).not.toHaveBeenCalled();
+      expect(nameField()).toHaveAttribute('aria-invalid', 'true');
+      expect(nameField()).toHaveAccessibleDescription('Gib einen Namen ein.');
+      expect(nameField()).toHaveFocus();
+
+      await user.type(nameField(), 'Reinsaat');
+      expect(nameField()).not.toHaveAttribute('aria-invalid', 'true');
+      await user.click(submitButton());
+      await waitFor(() => expect(mocks.create).toHaveBeenCalledWith('Reinsaat', '', []));
     });
 
-    it('does not accept spaces as a name', async () => {
+    it('rejects spaces as a name at the field without calling the API', async () => {
       const user = userEvent.setup();
       renderDialog();
 
       await user.type(nameField(), '   ');
+      await user.click(submitButton());
 
-      expect(submitButton()).toBeDisabled();
+      expect(mocks.create).not.toHaveBeenCalled();
+      expect(nameField()).toHaveAttribute('aria-invalid', 'true');
+      expect(nameField()).toHaveAccessibleDescription('Gib einen Namen ein.');
+      expect(nameField()).toHaveFocus();
     });
 
-    it('explains why the submit button is disabled', async () => {
+    it('shows both name and website errors at once and focuses the first invalid field', async () => {
       const user = userEvent.setup();
       renderDialog();
 
-      expect(await tooltipOf(user, submitButton())).toHaveTextContent(
-        'Bitte alle Pflichtfelder ausfüllen.',
-      );
+      await user.type(websiteField(), 'https://');
+      await user.click(submitButton());
+
+      expect(mocks.create).not.toHaveBeenCalled();
+      expect(nameField()).toHaveAccessibleDescription('Gib einen Namen ein.');
+      expect(websiteField()).toHaveAccessibleDescription('Gib eine gültige URL ein, z. B. https://example.com.');
+      expect(nameField()).toHaveFocus();
+
+      await user.type(nameField(), 'Reinsaat');
+      await user.click(submitButton());
+      expect(mocks.create).not.toHaveBeenCalled();
+      expect(websiteField()).toHaveFocus();
     });
   });
 

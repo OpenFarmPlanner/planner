@@ -17,7 +17,7 @@
     },
     "messageLabel": "Mensagem",
     "messagePlaceholder": "O que gostaria de nos dizer?",
-    "messageRequiredTooltip": "Introduza uma mensagem",
+    "messageRequired": "Introduza uma mensagem.",
     "context": "Enviado automaticamente: projeto «{{project}}», vista «{{route}}», informações do navegador.",
     "contextNoProject": "sem projeto",
     "contactConsent": "Permitir que entremos em contacto para esclarecer questões",

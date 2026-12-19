@@ -17,7 +17,7 @@
     },
     "messageLabel": "Bericht",
     "messagePlaceholder": "Wat wil je ons vertellen?",
-    "messageRequiredTooltip": "Voer een bericht in",
+    "messageRequired": "Voer een bericht in.",
     "context": "Automatisch meegestuurd: project ‘{{project}}’, weergave ‘{{route}}’, browserinformatie.",
     "contextNoProject": "geen project",
     "contactConsent": "Sta toe dat we contact met je opnemen voor vervolgvragen",

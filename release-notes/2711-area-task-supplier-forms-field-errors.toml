@@ -1,0 +1,24 @@
+id = "2711-area-task-supplier-forms-field-errors"
+category = "improved"
+highlight = false
+
+[text.de]
+summary = "In Dialogen für Standorte, Beete, Parzellen, Rotationsgruppen, Aufgaben, Lieferanten und Feedback bleiben die Buttons aktiv und zeigen Fehler am Feld."
+
+[text.en]
+summary = "In location, bed, field, rotation group, task, supplier, and feedback dialogs, submit buttons stay enabled and show missing or invalid input at the field."
+
+[text.fr]
+summary = "Dans les fenêtres de sites, planches, parcelles, rotation, tâches, fournisseurs et retour, les boutons restent actifs et affichent les erreurs au champ."
+
+[text.es]
+summary = "En diálogos de ubicaciones, bancales, parcelas, rotación, tareas, proveedores y comentarios, los botones siguen activos y muestran errores en el campo."
+
+[text.it]
+summary = "Nei dialoghi per siti, aiuole, appezzamenti, rotazione, attività, fornitori e feedback i pulsanti restano attivi e mostrano gli errori sul campo."
+
+[text.pt]
+summary = "Nos diálogos de explorações, canteiros, parcelas, rotação, tarefas, fornecedores e comentários, os botões ficam ativos e mostram erros no campo."
+
+[text.nl]
+summary = "In dialogen voor locaties, bedden, percelen, rotatie, taken, leveranciers en feedback blijven knoppen actief en verschijnen fouten direct bij het veld."

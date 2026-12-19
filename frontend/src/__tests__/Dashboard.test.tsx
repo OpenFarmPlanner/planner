@@ -221,14 +221,25 @@ describe('Dashboard', () => {
   });
 
 
-  it('creates a task without crop or plan and retains it on the board', async () => {
+  it('creates a task without crop or plan and shows a field error before saving when title is empty', async () => {
     mocks.taskCreate.mockResolvedValue({ data: task({ id: 8, title: 'Zaun reparieren', due_date: null }) });
     render(<MemoryRouter><Dashboard /></MemoryRouter>);
     fireEvent.click(await screen.findByRole('button', { name: 'Aufgabe hinzufügen' }));
     const dialog = screen.getByRole('dialog', { name: 'Aufgabe hinzufügen' });
-    expect(within(dialog).getByRole('button', { name: 'Speichern' })).toBeDisabled();
-    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Titel' }), { target: { value: 'Zaun reparieren' } });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+    const title = within(dialog).getByRole('textbox', { name: 'Titel' });
+    const save = within(dialog).getByRole('button', { name: 'Speichern' });
+
+    expect(save).toBeEnabled();
+    expect(title).not.toHaveAttribute('aria-invalid', 'true');
+    fireEvent.click(save);
+    expect(mocks.taskCreate).not.toHaveBeenCalled();
+    expect(title).toHaveAttribute('aria-invalid', 'true');
+    expect(title).toHaveAccessibleDescription('Gib einen Titel ein.');
+    expect(title).toHaveFocus();
+
+    fireEvent.change(title, { target: { value: 'Zaun reparieren' } });
+    expect(title).not.toHaveAttribute('aria-invalid', 'true');
+    fireEvent.click(save);
     expect(await screen.findByRole('article', { name: 'Zaun reparieren' })).toBeInTheDocument();
     expect(mocks.taskCreate).toHaveBeenCalledWith(expect.objectContaining({
       title: 'Zaun reparieren', crop: null, field: null, planting_plan: null,

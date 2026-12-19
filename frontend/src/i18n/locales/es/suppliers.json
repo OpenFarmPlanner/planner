@@ -47,5 +47,6 @@
   "emptyState": {
     "title": "Todavía no hay proveedores",
     "description": "Los proveedores te ayudan a planificar la necesidad de semillas y a comparar envases. También puedes empezar sin proveedores."
-  }
+  },
+  "nameRequired": "Introduce un nombre."
 }
