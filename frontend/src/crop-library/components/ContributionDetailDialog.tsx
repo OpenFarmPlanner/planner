@@ -108,7 +108,7 @@ export function ContributionDetailDialog({
             severity="error"
             action={(
               <Button color="inherit" size="small" onClick={onRetry}>
-                {t('common:actions.retry')}
+                {t('common:runtime.retryAction')}
               </Button>
             )}
           >

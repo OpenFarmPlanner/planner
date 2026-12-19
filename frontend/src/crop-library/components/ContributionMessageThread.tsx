@@ -123,7 +123,7 @@ export default function ContributionMessageThread(props: ContributionMessageThre
               setReloadToken((value) => value + 1);
             }}
           >
-            {t('common:actions.retry')}
+            {t('common:runtime.retryAction')}
           </Button>
         )}
       >

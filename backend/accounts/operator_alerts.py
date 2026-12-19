@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import logging
 import re
 from dataclasses import dataclass
@@ -30,6 +31,29 @@ RUNTIME_CATEGORIES = {
     'application_rejection',
     'chunk_recovery',
 }
+I18N_NAMESPACES = frozenset({
+    'common',
+    'navigation',
+    'home',
+    'dashboard',
+    'locations',
+    'crops',
+    'plantingPlans',
+    'fields',
+    'beds',
+    'hierarchy',
+    'ganttChart',
+    'yieldOverview',
+    'harvests',
+    'suppliers',
+    'help',
+    'auth',
+    'account',
+    'projectInvitations',
+    'notifications',
+    'feedback',
+})
+TRANSLATION_KEY = re.compile(r'^[A-Za-z0-9_.-]{1,160}$')
 ROUTE_AREAS = {
     'unknown',
     'public',
@@ -82,6 +106,9 @@ SAVE_OPERATIONS = {
     'bed': 'area_save',
 }
 MAIL_OPERATIONS = {'password_reset', 'email_change', 'project_invitation'}
+RUNTIME_MISSING_TRANSLATION_TRIAGE = (
+    'Check the referenced namespace bundle, dynamic key mapping and i18n key tests.'
+)
 TRIAGE = {
     **dict.fromkeys(
         API_CATEGORIES, 'Check the form payload, serializer contract and active-language resources.'
@@ -111,6 +138,13 @@ def _compare_release(value: str) -> str | None:
 def _valid_sample(data: dict[str, str | int], extra: set[str]) -> bool:
     if data['category'] == 'route_render':
         return extra <= {'area', 'client_release'}
+    if data['category'] == 'missing_translation' and data['operation'] == 'app_runtime':
+        return (
+            extra == {'namespace', 'translation_key'}
+            and data['namespace'] in I18N_NAMESPACES
+            and isinstance(data['translation_key'], str)
+            and bool(TRANSLATION_KEY.fullmatch(data['translation_key']))
+        )
     if not extra:
         return True
     return (
@@ -141,6 +175,8 @@ class Incident:
     action: str = ''
     source_field: str = 'unmapped'
     rule: str = 'unavailable'
+    namespace: str = ''
+    translation_key: str = ''
     detected_by: str = 'browser'
 
     @classmethod
@@ -166,7 +202,9 @@ class Incident:
         event = cls(
             **{k: data[k] for k in data if k != 'client_release'}, build_relation=relation
         )
-        if event.category in RUNTIME_CATEGORIES:
+        if event.category in RUNTIME_CATEGORIES or (
+            event.category == 'missing_translation' and event.operation == 'app_runtime'
+        ):
             if (event.operation, event.status, event.field, event.code) == (
                 'app_runtime',
                 0,
@@ -207,7 +245,12 @@ def _notify(event: Incident) -> bool:
     recipients = settings.OPERATOR_ALERT_EMAILS
     if not recipients:
         return False
-    prefix = f'incident:{event.category}:{event.operation}:{event.field}:{event.code}'
+    key_suffix = (
+        f':{hashlib.sha256(f"{event.namespace}:{event.translation_key}".encode()).hexdigest()[:16]}'
+        if event.translation_key
+        else ''
+    )
+    prefix = f'incident:{event.category}:{event.operation}:{event.field}:{event.code}{key_suffix}'
     count_key = f'{prefix}:count'
     _increment(count_key, RETENTION)
     cache.touch(count_key, RETENTION)
@@ -228,6 +271,11 @@ def _notify(event: Incident) -> bool:
             f'Sampled route area: {event.area}',
             f'Sampled frontend release vs API: {event.build_relation}',
         )
+    elif event.translation_key:
+        sample = (
+            f'Translation namespace: {event.namespace}',
+            f'Translation key: {event.translation_key}',
+        )
     elif event.action:
         sample = (
             f'Sampled action: {event.action}',
@@ -235,6 +283,11 @@ def _notify(event: Incident) -> bool:
             f'Sampled backend field: {event.source_field}',
             f'Sampled backend rule: {event.rule}',
         )
+    triage = (
+        RUNTIME_MISSING_TRANSLATION_TRIAGE
+        if event.category == 'missing_translation' and event.operation == 'app_runtime'
+        else TRIAGE[event.category]
+    )
     body = '\n'.join(
         (
             f'Timestamp (UTC): {timezone.now().isoformat()}',
@@ -249,7 +302,7 @@ def _notify(event: Incident) -> bool:
             f'Detected by: {event.detected_by}',
             *sample,
             f'Occurrences: {count}',
-            f'Triage: {TRIAGE[event.category]}',
+            f'Triage: {triage}',
         )
     )
 
