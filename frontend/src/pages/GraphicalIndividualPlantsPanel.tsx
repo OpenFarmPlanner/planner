@@ -40,7 +40,7 @@ import {
   individualPositionLimit, plantingPeriodsMayOverlap,
 } from './individualPlantGeneration';
 import { individualSpacingDiagnostics, individualSpacingRecommendation, positiveMetres } from './plantingSpacingDiagnostics';
-import { isUnsavedStem, newGraphicPlacementInput, readyForPlacement, validIndividualCanopy, type IndividualPlantsController, type PlantingToolSettings } from './useIndividualPlants';
+import { explainIndividualPlantError, isUnsavedStem, newGraphicPlacementInput, readyForPlacement, validIndividualCanopy, type IndividualPlantsController, type PlantingToolSettings } from './useIndividualPlants';
 import { graphicConflictMessage } from '../utils/graphicConflicts';
 import { placementParentKey, useGraphicAppendPreview } from './useGraphicAppendPreview';
 import type { usePlacementCrops } from './usePlacementCrops';
@@ -447,32 +447,40 @@ export function GraphicalIndividualPlantsPanel({
         }} />}>
           {tr('appendPreviewFailed')}
         </Alert>}
-        {(editor.error || conflict) && (
-          <Alert severity="error" sx={conflict || direct ? {
-            display: 'grid', gridTemplateColumns: 'auto minmax(0, 1fr)',
-            '& .MuiAlert-message': { overflowWrap: 'anywhere' },
-            '& .MuiAlert-action': { gridColumn: 2, justifySelf: 'start', paddingTop: 0 },
-          } : undefined} action={direct
-            // A plant that could not be saved stays visible as not saved, with Retry and Discard (#2716).
-            ? <Stack direction="row" sx={{ gap: 0.5, flexWrap: 'wrap' }}>
-              {!conflict && <LoadRetryButton disabled={editor.saving} onClick={() => {
-                if (editor.error === 'geometryChanged') onRefreshGeometry();
-                update({ error: null });
-              }} />}
-              <Button color="inherit" size="small" disabled={editor.saving} sx={{ minHeight: 44 }}
-                onClick={controller.discardUnsaved}>{t('fields:graphical.drawing.discard')}</Button>
-            </Stack>
-            : conflict
-            ? <Button color="inherit" size="small" disabled={saving} sx={{ minHeight: 44 }} onClick={() => {
-                update({ open: false, draft: null, placing: null, error: null });
-                controller.refresh();
-              }}>{t('fields:graphicConflict.discardDraft')}</Button> : editor.error === 'geometryChanged'
-            ? <LoadRetryButton onClick={() => { onRefreshGeometry(); update({ error: null }); }} /> : editor.error === 'appendChanged'
-            ? <LoadRetryButton onClick={() => { append.retry(); update({ error: null }); }} /> : undefined}>
-            {conflict ? graphicConflictMessage(t, conflict, 'plantDraft')
-              : editor.error && tr(editor.error)}
-          </Alert>
-        )}
+        {(editor.error || conflict) && (() => {
+          const explainedError = editor.error ? explainIndividualPlantError(editor.error, editor.errorCause, t) : null;
+          return (
+            <Alert severity="error" sx={conflict || direct ? {
+              display: 'grid', gridTemplateColumns: 'auto minmax(0, 1fr)',
+              '& .MuiAlert-message': { overflowWrap: 'anywhere', whiteSpace: 'pre-line', minWidth: 0 },
+              '& .MuiAlert-action': {
+                gridColumn: 2, justifySelf: 'start', paddingTop: 0, ml: -1, pl: 0, mr: 0,
+                '& .MuiButton-root': { px: 1, py: 0.5, minWidth: 0 },
+              },
+            } : {
+              '& .MuiAlert-message': { overflowWrap: 'anywhere', whiteSpace: 'pre-line', minWidth: 0 },
+            }} action={direct
+              // A plant that could not be saved stays visible as not saved, with Retry (when retryable) and Discard (#2716, #2777).
+              ? <Stack direction="row" sx={{ columnGap: 0.5, rowGap: 0, flexWrap: 'wrap' }}>
+                {!conflict && explainedError?.retryable && <LoadRetryButton disabled={editor.saving} onClick={() => {
+                  if (editor.error === 'geometryChanged') onRefreshGeometry();
+                  update({ error: null });
+                }} />}
+                <Button color="inherit" size="small" disabled={editor.saving}
+                  onClick={controller.discardUnsaved}>{t('fields:graphical.drawing.discard')}</Button>
+              </Stack>
+              : conflict
+              ? <Button color="inherit" size="small" disabled={saving} sx={{ minHeight: 44 }} onClick={() => {
+                  update({ open: false, draft: null, placing: null, error: null });
+                  controller.refresh();
+                }}>{t('fields:graphicConflict.discardDraft')}</Button> : editor.error === 'geometryChanged'
+              ? <LoadRetryButton onClick={() => { onRefreshGeometry(); update({ error: null }); }} /> : editor.error === 'appendChanged'
+              ? <LoadRetryButton onClick={() => { append.retry(); update({ error: null }); }} /> : undefined}>
+              {conflict ? graphicConflictMessage(t, conflict, 'plantDraft')
+                : explainedError?.message}
+            </Alert>
+          );
+        })()}
         {invalidMetric && <Alert severity="error" sx={{ py: 0.25 }}>{tr('invalidMetric')}</Alert>}
         {editor.toolNotice && <Alert severity="warning" sx={{ py: 0.25 }}>{toolNoticeMessage(t, editor.toolNotice)}</Alert>}
         {placing && preview && 'error' in preview && <Alert severity="warning" sx={{ py: 0.25 }}>{tr(preview.error)}</Alert>}

@@ -60,3 +60,7 @@ In de modus **Oppervlakten bewerken** voeg je percelen en bedden toe, verplaats 
 ## Uitval registreren in de grafische weergave
 
 Bij een geselecteerde losse plant of een geselecteerd plantpatroon staat **Uitval registreren** direct in de zijbalk en in het context- en driepuntenmenu. De uitval wordt op de bijbehorende teelt voor het actieve seizoen opgeslagen zonder plantmarkeringen te verwijderen of geplande aantallen te verlagen; bij geselecteerde losse planten kun je dat aantal desgewenst uitdrukkelijk als omvang overnemen.
+
+## Als het opslaan mislukt
+
+Mislukt het opslaan van een wijziging in de grafische weergave (tekenen, verplaatsen, formaat wijzigen, verwijderen, afmetingen, padafstand of taakstatus), dan noemt de eerste zin wat er is geraakt en geeft de tweede regel de oorzaak met de vervolgstap: geen verbinding, time-out, serverfout, lopende update, verlopen sessie, ontbrekende rechten of een item dat niet meer bestaat. **Opnieuw proberen** verschijnt alleen wanneer een nieuwe poging kan slagen; bij ontbrekende rechten of een verwijderd item toont het foutvak bij het tekenen alleen **Verwerpen**. Na een time-out beweert de melding niet dat er niets is opgeslagen, en opnieuw proberen voor het eerst getekende plantpatroon maakt nooit een tweede teelt aan.

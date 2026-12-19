@@ -60,3 +60,7 @@ En el modo **Editar superficies** añades parcelas y bancales, los mueves o camb
 ## Registrar una pérdida en el gráfico
 
 Para una planta individual o una disposición seleccionada, **Registrar pérdida** está disponible directamente en el panel lateral y en los menús contextual y de tres puntos. La pérdida se guarda en la serie correspondiente para la temporada activa sin borrar marcadores ni reducir cantidades planificadas; con plantas individuales seleccionadas puedes confirmar explícitamente su número como magnitud.
+
+## Cuando falla el guardado
+
+Si falla el guardado de un cambio en la vista gráfica (dibujar, mover, cambiar el tamaño, eliminar, dimensiones, espaciado de pasos o estado de una tarea), la primera frase indica qué se vio afectado y la segunda línea explica la causa y el siguiente paso: sin conexión, tiempo de espera agotado, error del servidor, actualización en curso, sesión caducada, falta de permisos o un registro que ya no existe. **Reintentar** solo aparece cuando un nuevo intento puede funcionar; si faltan permisos o el registro fue eliminado, el cuadro de error al dibujar ofrece solo **Descartar**. Tras agotar el tiempo de espera, el mensaje no afirma que no se guardara nada, y reintentar el primer trazo nunca crea una segunda serie.

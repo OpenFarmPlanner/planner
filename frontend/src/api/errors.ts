@@ -165,6 +165,7 @@ const backendMessageMap: Record<string, string> = {
   'layout_placement_protected': 'fields:graphical.cropLayout.protectedAllocation',
   'layout_confirmation_required': 'fields:graphical.cropLayout.corrections.useGraphic',
   'layout_work_changed': 'fields:graphical.cropLayout.corrections.changed',
+  'layout_request_changed': 'fields:individualPlants.requestChanged',
   'planned_harvest_before_planting': 'plantingPlans:plannedHarvest.invalidStart',
   'planned_harvest_wrong_order': 'plantingPlans:plannedHarvest.invalidEnd',
   'parcel_contains_individual_positions': 'fields:individualPlants.dimensionsConflict',
@@ -468,7 +469,10 @@ export function extractApiErrorMessage(
   }
   const status = error.response?.status;
   const data: unknown = error.response?.data;
-  if (isAuthenticationExpiredError(error)) return translatedOrFallback(t, 'errors.sessionExpired', fallbackMessage);
+  if (isAuthenticationExpiredError(error)) {
+    return translateLabel(t, 'common:errors.sessionExpired')
+      ?? translatedOrFallback(t, 'errors.sessionExpired', fallbackMessage);
+  }
   if (isGuestDemoRestrictedError(error)) return translatedOrFallback(t, 'common:guestDemo.restricted', fallbackMessage);
   if (isMissingProjectHeaderError(error)) return fallbackMessage;
   if (classifyUnavailableResponse(error)) return unavailableMessage(error, t) ?? fallbackMessage;
@@ -707,3 +711,160 @@ export function isGeometryUndoConflict(error: unknown): boolean {
   const code: unknown = (error.response.data as { code?: unknown } | undefined)?.code;
   return typeof code === 'string' && code.startsWith('geometry_undo_');
 }
+
+export type GraphicSaveErrorCause =
+  | 'offline'
+  | 'timeout'
+  | 'server'
+  | 'forbidden'
+  | 'notFound'
+  | 'sessionExpired'
+  | 'maintenance'
+  | 'unavailable'
+  | 'guestDemo'
+  | 'specific'
+  | 'unknown';
+
+export interface GraphicSaveError {
+  /** First sentence: names what was not saved (or for timeout/unavailable, that saving was not confirmed). */
+  headline: string;
+  /** Second line: cause and next step when a transport or HTTP cause explains the failure. */
+  detail?: string;
+  /** Combined display text (`headline` plus optional `\n${detail}`). */
+  message: string;
+  /** Whether offering "Try again" can succeed. */
+  retryable: boolean;
+  /** Classified cause for callers and tests. */
+  cause: GraphicSaveErrorCause;
+}
+
+const RETRYABLE_SPECIFIC_CODES: ReadonlySet<string> = new Set([
+  'layout_allocation_busy',
+  'graphic_area_move_busy',
+  'geometry_undo_busy',
+  'layout_preview_stale',
+  'layout_conversion_changed',
+  'individual_geometry_changed',
+  'individual_append_changed',
+  'individual_placement_changed',
+]);
+
+const GRAPHIC_FALLBACK_SENTINEL = '__ofp_graphic_save_fallback__';
+
+function isRequestTimeoutError(error: unknown): boolean {
+  if (axios.isAxiosError(error)) {
+    const status = error.response?.status;
+    if (status === 408 || status === 504) return true;
+    if (!error.response) {
+      return error.code === 'ECONNABORTED'
+        || error.code === 'ETIMEDOUT'
+        || /\btimeout\b/i.test(error.message);
+    }
+    return false;
+  }
+  return error instanceof Error && error.name === 'TimeoutError';
+}
+
+function isNoConnectionError(error: unknown): boolean {
+  if (axios.isAxiosError(error)) {
+    return !error.response && error.code !== 'ERR_CANCELED';
+  }
+  return error instanceof Error && (
+    error.name === 'NetworkError'
+    || ['failed to fetch', 'networkerror when attempting to fetch resource.', 'load failed']
+      .includes(error.message.trim().toLowerCase())
+  );
+}
+
+function graphicSaveResult(
+  headline: string,
+  detail: string | undefined,
+  retryable: boolean,
+  cause: GraphicSaveErrorCause,
+): GraphicSaveError {
+  const cleanDetail = detail && detail !== headline ? detail : undefined;
+  return {
+    headline,
+    detail: cleanDetail,
+    message: cleanDetail ? `${headline}\n${cleanDetail}` : headline,
+    retryable,
+    cause,
+  };
+}
+
+/**
+ * Maps a failed Graphic write to a localized first sentence naming what was
+ * affected, an optional second line with the cause and next step, and whether
+ * retrying can succeed (#2777). Never exposes HTTP status codes or raw server text.
+ */
+export function explainGraphicSaveError(
+  error: unknown,
+  t: TFunction,
+  options: {
+    fallback: string;
+    unconfirmedFallback?: string;
+    operation?: SaveOperation;
+  },
+): GraphicSaveError {
+  const { fallback, unconfirmedFallback = fallback, operation = 'api_action' } = options;
+  if (isGuestDemoRestrictedError(error)) {
+    return graphicSaveResult(
+      translatedOrFallback(t, 'common:guestDemo.restricted', fallback),
+      undefined,
+      false,
+      'guestDemo',
+    );
+  }
+  const status = axios.isAxiosError(error) ? error.response?.status : undefined;
+  if (isAuthenticationExpiredError(error) || status === 401) {
+    const detail = translateLabel(t, 'common:errors.sessionExpired')
+      ?? translateLabel(t, 'errors.sessionExpired');
+    return graphicSaveResult(fallback, detail, false, 'sessionExpired');
+  }
+  const unavailable = classifyUnavailableResponse(error);
+  if (unavailable?.kind === 'maintenance') {
+    return graphicSaveResult(fallback, translateLabel(t, 'common:errors.maintenanceSave'), true, 'maintenance');
+  }
+  if (status === undefined && typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return graphicSaveResult(fallback, translateLabel(t, 'common:errors.saveCauses.offline'), true, 'offline');
+  }
+  if (isRequestTimeoutError(error)) {
+    return graphicSaveResult(
+      unconfirmedFallback,
+      translateLabel(t, 'common:errors.saveCauses.timeout'),
+      true,
+      'timeout',
+    );
+  }
+  if (unavailable?.kind === 'unavailable') {
+    return graphicSaveResult(
+      unconfirmedFallback,
+      translateLabel(t, 'common:errors.unavailableSave'),
+      true,
+      'unavailable',
+    );
+  }
+  if (isNoConnectionError(error)) {
+    return graphicSaveResult(fallback, translateLabel(t, 'common:errors.saveCauses.offline'), true, 'offline');
+  }
+  if (status === 403) {
+    return graphicSaveResult(fallback, translateLabel(t, 'common:errors.saveCauses.forbidden'), false, 'forbidden');
+  }
+  if (status === 404) {
+    return graphicSaveResult(fallback, translateLabel(t, 'common:errors.saveCauses.notFound'), false, 'notFound');
+  }
+  if (status !== undefined && status >= 500 && status <= 599) {
+    return graphicSaveResult(fallback, translateLabel(t, 'common:errors.saveCauses.server'), true, 'server');
+  }
+  if (status === 400 || status === 409) {
+    const extracted = extractApiErrorMessage(error, t, GRAPHIC_FALLBACK_SENTINEL, operation);
+    if (extracted !== GRAPHIC_FALLBACK_SENTINEL) {
+      const code = extractApiErrorCode(error);
+      const retryable = Boolean(code && RETRYABLE_SPECIFIC_CODES.has(code));
+      return graphicSaveResult(extracted, undefined, retryable, 'specific');
+    }
+  }
+  const retryable = !(status !== undefined && status >= 400 && status < 500 && status !== 408 && status !== 429);
+  return graphicSaveResult(fallback, undefined, retryable, 'unknown');
+}
+

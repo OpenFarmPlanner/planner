@@ -60,3 +60,7 @@ No modo **Editar áreas**, adiciona parcelas e canteiros, move-os ou altera as s
 ## Registar uma perda na vista gráfica
 
 Para uma planta individual ou uma disposição selecionada, **Registar perda** está disponível diretamente no painel lateral e nos menus de contexto e de três pontos. A perda é guardada na série correspondente para a época ativa sem eliminar marcadores nem reduzir quantidades planeadas; com plantas individuais selecionadas, pode confirmar explicitamente o número selecionado como quantificação.
+
+## Quando a gravação falha
+
+Se a gravação de uma alteração na vista gráfica falhar (desenhar, mover, redimensionar, remover, dimensões, espaçamento dos caminhos ou estado de uma tarefa), a primeira frase indica o que foi afetado e a segunda linha explica a causa e o passo seguinte: sem ligação, tempo esgotado, erro no servidor, atualização em curso, sessão expirada, falta de permissão ou um registo que já não existe. **Tentar novamente** só aparece quando uma nova tentativa pode resultar; em caso de falta de permissão ou de registo eliminado, a caixa de erro ao desenhar oferece apenas **Descartar**. Após um tempo esgotado, a mensagem não afirma que nada foi guardado e tentar novamente o primeiro traçado nunca cria uma segunda série.

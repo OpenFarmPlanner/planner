@@ -135,6 +135,7 @@
       "none": "Dit bed heeft dit seizoen geen taken.",
       "loadError": "De bedtaken konden niet worden geladen.",
       "saveError": "De taakstatus kon niet worden opgeslagen.",
+      "saveUnconfirmed": "Het opslaan van de taakstatus is niet bevestigd.",
       "outstanding_one": "{{count}} open taak",
       "outstanding_other": "{{count}} open taken",
       "undatedCount_one": "{{count}} zonder datum",
@@ -173,7 +174,8 @@
       "reset": "Standaardwaarden herstellen",
       "apply": "Toepassen",
       "invalid": "Voer een getal groter dan of gelijk aan 0 in.",
-      "saveError": "De afstanden konden niet worden opgeslagen."
+      "saveError": "De afstanden konden niet worden opgeslagen.",
+      "saveUnconfirmed": "Het opslaan van de afstanden is niet bevestigd."
     },
     "layoutLoadError": "De grafische weergave kon niet worden geladen. Probeer het opnieuw.",
     "emptyLocation": {
@@ -277,6 +279,7 @@
       "title_one": "{{count}} bed geselecteerd",
       "title_other": "{{count}} bedden geselecteerd",
       "saveError": "De posities konden niet worden opgeslagen.",
+      "saveUnconfirmed": "Het opslaan van de posities is niet bevestigd.",
       "clear": "Selectie wissen",
       "layoutOverlap": "Verplaats het teeltgebied zodat het de opgeslagen plantindeling vrijlaat.",
       "overlap": "Deze positie overlapt met een aangrenzend teeltgebied.",
@@ -309,6 +312,7 @@
       "unmeasuredParcel": "Voer eerst de lengte en breedte van het perceel in om bedden op schaal te plaatsen.",
       "created": "‘{{name}}’ aangemaakt.",
       "saveError": "Het oppervlak kon niet worden opgeslagen.",
+      "saveUnconfirmed": "Het opslaan van het oppervlak is niet bevestigd.",
       "nameRequired": "Voer een naam in."
     },
     "draw": {
@@ -323,6 +327,7 @@
       "notMeasured": "Nog geen maten vastgelegd. Voer lengte en breedte in.",
       "locationNotMeasured": "Nog geen maten vastgelegd. Met lengte en breedte krijgt de locatie een grens in de grafiek.",
       "saveError": "De maten konden niet worden opgeslagen.",
+      "saveUnconfirmed": "Het opslaan van de afmetingen is niet bevestigd.",
       "stale": "De opgeslagen afmetingen zijn gewijzigd. Je concept is er nog.",
       "reviewCurrent": "Opgeslagen afmetingen bekijken",
       "reviewed": "De opgeslagen afmetingen zijn {{length}} × {{width}} m. Controleer je concept voordat je het opslaat.",
@@ -413,6 +418,8 @@
       "removedMany_one": "Plaatsing van {{count}} plantpatroon verwijderd. Plannen, oppervlakten en rijen blijven.",
       "removedMany_other": "Plaatsing van {{count}} plantpatronen verwijderd. Plannen, oppervlakten en rijen blijven.",
       "saveError": "De indeling kon niet worden opgeslagen.",
+      "saveUnconfirmed": "Het opslaan van de indeling is niet bevestigd.",
+      "deleteUnconfirmed": "Het verwijderen van de teelt is niet bevestigd.",
       "outside": "De indeling moet binnen het bed liggen.",
       "parts": {
         "list": "Plantpatronen ({{count}})",
@@ -467,7 +474,8 @@
       "undone": "Opgeslagen wijziging ongedaan gemaakt.",
       "alreadyUndone": "Deze wijziging is al ongedaan gemaakt.",
       "conflict": "De wijziging kan niet meer ongedaan worden gemaakt, omdat latere wijzigingen ervan afhangen.",
-      "failed": "De wijziging kon niet ongedaan worden gemaakt."
+      "failed": "De wijziging kon niet ongedaan worden gemaakt.",
+      "unconfirmed": "Het ongedaan maken of opnieuw uitvoeren is niet bevestigd."
     },
     "mode": {
       "planning": "Teeltplanning",
@@ -515,6 +523,9 @@
       "done": "Gereed",
       "saved": "Opgeslagen",
       "discard": "Verwerpen"
+    },
+    "removal": {
+      "unconfirmed": "Het verwijderen van het oppervlak is niet bevestigd."
     }
   },
   "commands": {
@@ -692,6 +703,7 @@
     "manualCoordinates": "Coördinaten handmatig invoeren",
     "placeHint": "Klik of tik binnen het gemarkeerde gebied om een stengel te plaatsen.",
     "saveFailed": "Individuele planten konden niet worden opgeslagen.",
+    "saveUnconfirmed": "Het opslaan van de individuele planten is niet bevestigd.",
     "requestChanged": "Het verzoek komt niet overeen met een bevestigde bewerking. Controleer de opgeslagen planten.",
     "placementUnavailable": "De geselecteerde plaatsing is niet meer beschikbaar. Controleer het actuele teeltplan.",
     "count_one": "{{formatted}} individuele plant",

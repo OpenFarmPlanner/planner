@@ -21,6 +21,7 @@ export function CropLayoutRemovalDialog({ plan, onCancel, onRemoved, container, 
   const [error, setError] = useState(failure?.error);
   const [current, setCurrent] = useState(plan);
   const [needsRefresh, setNeedsRefresh] = useState(Boolean(failure?.needsRefresh));
+  const [retryable, setRetryable] = useState(failure?.retryable ?? true);
   const titleId = useId();
   const descriptionId = useId();
   const name = formatCropDisplayName(current);
@@ -30,11 +31,13 @@ export function CropLayoutRemovalDialog({ plan, onCancel, onRemoved, container, 
       const { data } = await plantingPlanAPI.get(current.id);
       if (!canModifyCropLayout(data, plan.season ?? undefined) || !data.layout || data.updated_at < current.updated_at) {
         setError(t('graphical.cropLayout.unavailable'));
+        setRetryable(false);
         return;
       }
       setCurrent(data);
       setError(undefined);
       setNeedsRefresh(false);
+      setRetryable(true);
     } catch {
       setError(t('graphicConflict.reloadFailed'));
     } finally {
@@ -50,6 +53,7 @@ export function CropLayoutRemovalDialog({ plan, onCancel, onRemoved, container, 
       return;
     }
     setNeedsRefresh(result.failure.needsRefresh);
+    setRetryable(result.failure.retryable);
     setError(result.failure.error);
     setSaving(false);
   };
@@ -59,7 +63,10 @@ export function CropLayoutRemovalDialog({ plan, onCancel, onRemoved, container, 
       <DialogTitle id={titleId}>{t('graphical.cropLayout.remove')}</DialogTitle>
       <DialogContent>
         <Typography id={descriptionId}>{t('graphical.cropLayout.confirmRemove', { name })}</Typography>
-        {error && <Alert severity="error" sx={{ mt: 1 }} action={needsRefresh && (
+        {error && <Alert severity="error" sx={{
+          mt: 1,
+          '& .MuiAlert-message': { overflowWrap: 'anywhere', whiteSpace: 'pre-line', minWidth: 0 },
+        }} action={needsRefresh && (
           <Button color="inherit" size="small" onClick={() => { void refresh(); }} disabled={saving}>
             {t('graphicConflict.refresh')}
           </Button>
@@ -67,7 +74,7 @@ export function CropLayoutRemovalDialog({ plan, onCancel, onRemoved, container, 
       </DialogContent>
       <DialogActions>
         <Button onClick={onCancel} disabled={saving} autoFocus>{t('common:actions.cancel')}</Button>
-        <Button disabled={saving || needsRefresh} variant="contained" color="warning" onClick={() => { void remove(); }}>
+        <Button disabled={saving || needsRefresh || !retryable} variant="contained" color="warning" onClick={() => { void remove(); }}>
           {t('graphical.cropLayout.remove')}
         </Button>
       </DialogActions>

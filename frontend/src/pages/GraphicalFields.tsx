@@ -39,7 +39,7 @@ import { BulkBedCreateDialog } from "../components/hierarchy/BulkBedCreateDialog
 import type { HierarchyRowAction } from "../components/hierarchy/growingAreaActions";
 import { bedAPI, fieldAPI, growingAreaGeometryAPI, locationAPI, plantingPlanAPI } from "../api/api";
 import { normalizeAreaValue, parseAreaValue } from "../components/hierarchy/utils/hierarchyAreaParsing";
-import { extractApiErrorCode, extractApiErrorMessage, unavailableMessage } from "../api/errors";
+import { explainGraphicSaveError, extractApiErrorCode } from "../api/errors";
 import { graphicConflictMessage, readGraphicConflict } from '../utils/graphicConflicts';
 import type { AreaRemovalGraphicLayout, AreaRemovalReceipt, Bed, Field, PlantingPlan } from "../api/types";
 import { dismissActionSnackbar, removeGlobalSnackbarAction, showGlobalSnackbar, type GlobalSnackbarAction } from "../utils/globalSnackbar";
@@ -155,7 +155,7 @@ import { useBedTaskDateBounds } from "../components/tasks/useBedTaskDateBounds";
 import { orderBedTasks, summarizeBedTasks } from "../components/tasks/bedTaskUrgency";
 import { useAreaPlantingPlans, useBedTasks } from "../components/tasks/useBedTasks";
 import { isOpenTask } from "../components/tasks/taskBoard";
-import { readyForPlacement, useIndividualPlants, type IndividualPlacementAction, type ToolNotice } from "./useIndividualPlants";
+import { explainIndividualPlantError, readyForPlacement, useIndividualPlants, type IndividualPlacementAction, type ToolNotice } from "./useIndividualPlants";
 import { displayedStemPoint, matchesPlacementParent, parcelMeters, planPlacementParent, stemToCanvas, type IndividualRemovalMode, type PlacementDimensions, type PlacementParent } from "./individualPlantGeometry";
 import { individualCropSpacings, individualPlacementPeriod, individualPositionLimit, intersectsPlantingPeriod, type PlantingPeriod } from './individualPlantGeneration';
 import { snapIndividualStem, type PlantDistanceGuide, type PlantSnapResult } from './individualPlantSnapping';
@@ -1809,7 +1809,11 @@ export default function GraphicalFields({
       // A removal now commits without a dialog, so its failure names the removal (#2304).
       setMoveError(conflict ? { locationId, refresh: 'layouts', message: graphicConflictMessage(t, conflict, move ? 'move' : 'remove') }
         : { locationId, message: move && reason ? t(`fields:graphical.moveSelection.layouts.${reason}`)
-          : extractApiErrorMessage(failure, t, t('fields:graphical.moveSelection.saveError')) });
+          : explainGraphicSaveError(failure, t, {
+            fallback: t('fields:graphical.moveSelection.saveError'),
+            unconfirmedFallback: t('fields:graphical.moveSelection.saveUnconfirmed'),
+            operation: 'plan_save',
+          }).message });
       individualPlants.refresh();
       locationPlans.refresh();
       return null;
@@ -2121,12 +2125,18 @@ export default function GraphicalFields({
           graphic_area_move_busy: 'busy',
           graphic_area_move_outside: 'outside',
         } as const;
-        const message = code && code in messages ? messages[code as keyof typeof messages] : 'saveError';
+        const specificKey = code && code in messages ? messages[code as keyof typeof messages] : null;
         const conflict = readGraphicConflict(failure);
         setMoveError(conflict ? { locationId, refresh: 'areas', message: graphicConflictMessage(t, conflict, 'move') }
           : { locationId, message: code === 'graphic_area_move_layout_unmeasured'
             ? t('fields:individualPlants.geometryUnknown')
-            : unavailableMessage(failure, t) ?? t(`fields:graphical.moveSelection.${message}`),
+            : specificKey
+              ? t(`fields:graphical.moveSelection.${specificKey}`)
+              : explainGraphicSaveError(failure, t, {
+                fallback: t('fields:graphical.moveSelection.saveError'),
+                unconfirmedFallback: t('fields:graphical.moveSelection.saveUnconfirmed'),
+                operation: 'area_save',
+              }).message,
           refresh: code === 'graphic_area_move_changed' ? 'areas' : undefined });
         if (moveModeRef.current) moveSelection.show(session.previousSelection);
         await refreshLocationAfterMove(locationId);
@@ -2456,13 +2466,19 @@ export default function GraphicalFields({
         : code === 'crop_layout_move_multi_part' ? 'multiPart'
         : code === 'crop_layout_move_outside' ? (single && selection.parentType === 'bed' ? 'destination' : 'outside') : undefined;
       const conflict = readGraphicConflict(failure);
+      const specificMessage = reason ? t(`fields:graphical.moveSelection.layouts.${reason}`)
+        : code === 'crop_layout_move_capacity' ? t('fields:graphical.cropLayout.capacity')
+        : code === 'crop_layout_move_unavailable' ? t('fields:individualPlants.parentUnavailable')
+        : code === 'crop_layout_move_geometry' ? t('fields:graphical.cropLayout.conversion.geometry')
+        : code === 'individual_geometry_changed' ? t('fields:graphical.moveSelection.layouts.changed')
+        : code === 'layout_allocation_busy' ? t('fields:graphical.moveSelection.busy')
+        : null;
       setMoveError(conflict ? { locationId, refresh: 'layouts', message: graphicConflictMessage(t, conflict, 'move') }
-        : { locationId, message: reason ? t(`fields:graphical.moveSelection.layouts.${reason}`)
-          : t(code === 'crop_layout_move_capacity' ? 'fields:graphical.cropLayout.capacity'
-            : code === 'crop_layout_move_unavailable' ? 'fields:individualPlants.parentUnavailable'
-            : code === 'crop_layout_move_geometry' ? 'fields:graphical.cropLayout.conversion.geometry'
-              : code === 'individual_geometry_changed' ? 'fields:graphical.moveSelection.layouts.changed'
-            : code === 'layout_allocation_busy' ? 'fields:graphical.moveSelection.busy' : 'fields:graphical.moveSelection.saveError') });
+        : { locationId, message: specificMessage ?? explainGraphicSaveError(failure, t, {
+          fallback: t('fields:graphical.moveSelection.saveError'),
+          unconfirmedFallback: t('fields:graphical.moveSelection.saveUnconfirmed'),
+          operation: 'plan_save',
+        }).message });
       locationPlans.refresh();
     } finally {
       movePending.current = false;
@@ -2610,8 +2626,12 @@ export default function GraphicalFields({
       revealedDuplicate.current = `bed:${created.id}`;
       setLayoutAttempt(attempt => attempt + 1);
       showGlobalSnackbar({ severity: 'success', message: t('fields:graphical.duplicated', { name: created.name }) });
-    } catch {
-      // duplicateBed already reported the error.
+    } catch (failure) {
+      hierarchy.setError(explainGraphicSaveError(failure, tHierarchy, {
+        fallback: tHierarchy('errors.saveBed'),
+        unconfirmedFallback: t('fields:graphical.draft.saveUnconfirmed'),
+        operation: 'area_save',
+      }).message);
     }
   };
   /**
@@ -2663,7 +2683,14 @@ export default function GraphicalFields({
       setAreaSelection({ scope: selectionScope, keys: created.map(bed => graphicalObjectKey('bed', bed.id!)), mode: false });
       setLayoutAttempt(attempt => attempt + 1);
     } catch (failure) {
-      showGlobalSnackbar({ severity: 'error', message: extractApiErrorMessage(failure, tHierarchy, tHierarchy('errors.saveBed')) });
+      showGlobalSnackbar({
+        severity: 'error',
+        message: explainGraphicSaveError(failure, tHierarchy, {
+          fallback: tHierarchy('errors.saveBed'),
+          unconfirmedFallback: t('fields:graphical.draft.saveUnconfirmed'),
+          operation: 'area_save',
+        }).message,
+      });
     }
   };
   // The keys Ctrl/⌘+D acts on: the move selection, else the multi-selection, else the selected area.
@@ -2865,13 +2892,18 @@ export default function GraphicalFields({
       refreshAreas();
       showGlobalSnackbar({ severity: 'success', message: t('fields:graphical.draft.created', { name: created.name }) });
     } catch (failure) {
-      setDraftError(extractApiErrorMessage(failure, tHierarchy, t('fields:graphical.draft.saveError')));
+      setDraftError(explainGraphicSaveError(failure, tHierarchy, {
+        fallback: t('fields:graphical.draft.saveError'),
+        unconfirmedFallback: t('fields:graphical.draft.saveUnconfirmed'),
+        operation: 'area_save',
+      }).message);
     } finally {
       draftSavingRef.current = false;
       setDraftSaving(false);
     }
   };
   const [dimensionError, setDimensionError] = useState<string | null>(null);
+  const [dimensionErrorRetryable, setDimensionErrorRetryable] = useState(true);
   const [dimensionStale, setDimensionStale] = useState(false);
   const [reviewedMeasurements, setReviewedMeasurements] = useState<string | null>(null);
   const dimensionArea = (kind: DimensionEdit['kind'], id: number) => kind === 'location'
@@ -3037,6 +3069,7 @@ export default function GraphicalFields({
     setDimensionCommit(edit);
     setDimensionSaving(true);
     setDimensionError(null);
+    setDimensionErrorRetryable(true);
     try {
       // A resize with the handles saves the moved position in the same request (#1636).
       const { data } = await growingAreaGeometryAPI.updateFromGraphic(edit.kind, edit.id, {
@@ -3076,6 +3109,7 @@ export default function GraphicalFields({
         typingStep.current = false;
         setDimensionEdit(revertedDimensionEdit(edit));
         setDimensionError(null);
+        setDimensionErrorRetryable(true);
       } else {
         setDimensionEdit(edit);
         if (code === 'geometry_edit_stale') {
@@ -3083,10 +3117,18 @@ export default function GraphicalFields({
           setReviewedMeasurements(null);
           const conflict = readGraphicConflict(failure) ?? { subject: edit.kind, actor: 'unknown' } as const;
           setDimensionError(graphicConflictMessage(t, conflict, edit.position ? 'resizeHandle' : 'measurements'));
+          setDimensionErrorRetryable(false);
         } else if (code === 'geometry_preview_required') {
           setDimensionError(t('fields:graphical.dimensions.notSaved'));
+          setDimensionErrorRetryable(false);
         } else {
-          setDimensionError(extractApiErrorMessage(failure, tHierarchy, t('fields:graphical.dimensions.saveError')));
+          const explained = explainGraphicSaveError(failure, tHierarchy, {
+            fallback: t('fields:graphical.dimensions.saveError'),
+            unconfirmedFallback: t('fields:graphical.dimensions.saveUnconfirmed'),
+            operation: 'area_save',
+          });
+          setDimensionError(explained.message);
+          setDimensionErrorRetryable(explained.retryable);
         }
       }
     } finally {
@@ -3520,12 +3562,19 @@ export default function GraphicalFields({
   const showCommittedUndoOutcome = (outcome: Awaited<ReturnType<typeof committedUndo.revert>>, direction: 'undo' | 'redo' = 'undo') => {
     if (outcome !== 'busy') setHistoryFailed(outcome !== 'undone' && outcome !== 'redone' && outcome !== 'alreadyUndone');
     if (outcome === 'busy' || outcome === 'undone' || outcome === 'redone') return;
-    const message = direction === 'redo' ? {
+    const messageKey = direction === 'redo' ? {
       alreadyUndone: 'alreadyRedone', conflict: 'redoConflict', failed: 'redoFailed', recordsChanged: 'recordsChanged',
     }[outcome] : outcome;
+    const baseMessage = t(`fields:graphical.committedUndo.${messageKey}`);
+    const message = outcome === 'failed'
+      ? explainGraphicSaveError(committedUndo.getLastFailure(), t, {
+        fallback: baseMessage,
+        unconfirmedFallback: t('fields:graphical.committedUndo.unconfirmed'),
+      }).message
+      : baseMessage;
     showGlobalSnackbar({
       severity: outcome === 'alreadyUndone' ? 'info' : 'error',
-      message: t(`fields:graphical.committedUndo.${message}`),
+      message,
     });
   };
   const finishPlantBatch = useEventCallback((batchId: number, message: string, scope: string, canReapply: boolean = false) => {
@@ -3707,7 +3756,14 @@ export default function GraphicalFields({
       bedTasks.refresh();
       showGlobalSnackbar({ severity: 'success', message: t('fields:graphical.cropLayout.deletedPlan') });
     } catch (failure) {
-      showGlobalSnackbar({ severity: 'error', message: extractApiErrorMessage(failure, t, t('plantingPlans:errors.delete')) });
+      showGlobalSnackbar({
+        severity: 'error',
+        message: explainGraphicSaveError(failure, t, {
+          fallback: t('plantingPlans:errors.delete'),
+          unconfirmedFallback: t('fields:graphical.cropLayout.deleteUnconfirmed'),
+          operation: 'plan_save',
+        }).message,
+      });
     }
   };
   /** Resolves once the refreshed areas are shown, so a recheck reads their new layout (#2128). */
@@ -5752,7 +5808,11 @@ export default function GraphicalFields({
         ) : null}
       </Stack> : null}
 
-      {error ? <Alert severity="error">{error}</Alert> : null}
+      {error ? (
+        <Alert severity="error" sx={{ '& .MuiAlert-message': { overflowWrap: 'anywhere', whiteSpace: 'pre-line', minWidth: 0 } }}>
+          {error}
+        </Alert>
+      ) : null}
 
       {locationLayouts.filter(layout => layout.location.id === activeLocationId).map(
         ({
@@ -6755,7 +6815,9 @@ export default function GraphicalFields({
           const localMoveError = moveError?.locationId === locationId ? moveError : null;
           const refreshConflict = plantConflict ? 'plants' : localMoveError?.refresh;
           const moveMessage = plantConflict ? graphicConflictMessage(t, plantConflict, individualPlants.moveErrorAction ?? 'move')
-            : typeof plantMoveError === 'string' ? t(`fields:individualPlants.${plantMoveError}`) : localMoveError?.message;
+            : typeof plantMoveError === 'string'
+              ? explainIndividualPlantError(plantMoveError, individualPlants.moveErrorCause, t).message
+              : localMoveError?.message;
           const selectionCounts = new Map<MoveKind | 'plant', number>();
           for (const group of selectionGroups(activeMoveSelection)) {
             selectionCounts.set(group.kind, (selectionCounts.get(group.kind) ?? 0) + group.items.length);
@@ -6875,6 +6937,7 @@ export default function GraphicalFields({
                         status: <GraphicalSaveStatus status={saveStatus} labelled />,
                         headerTarget: wideSidebar ? sidebarHeaderTarget : undefined,
                         unsaved: cropLayout.drawnUnsaved,
+                        canRetry: cropLayout.errorRetryable,
                         onDone: finishDrawing, onRetry: () => { void cropLayout.retryDrawn(); }, onDiscard: cropLayout.discardDrawn,
                       } : undefined} />
                   );
@@ -6930,7 +6993,7 @@ export default function GraphicalFields({
                           canEditAreas={canEditPhysicalAreas}
                         />
                       ) : undefined}
-                      saving={dimensionSaving} blocked={moveSaving} error={dimensionError} unchanged={!dimensionEditChanged(dimensionEdit)}
+                      saving={dimensionSaving} blocked={moveSaving} error={dimensionError} errorRetryable={dimensionErrorRetryable} unchanged={!dimensionEditChanged(dimensionEdit)}
                       reviewCurrent={dimensionStale ? () => { void loadCurrentDimensions(); } : undefined}
                       focusInputs={Boolean(dimensionEdit.focusInputs)}
                       onChange={changeDimensionValues}
@@ -7099,10 +7162,10 @@ export default function GraphicalFields({
                       </Button> : undefined}
                       sx={{ position: 'absolute', zIndex: 2, top: 8, maxWidth: 'calc(100% - 112px)',
                         left: '50%', transform: 'translateX(-50%)', pointerEvents: 'none',
+                        '& .MuiAlert-message': { overflowWrap: 'anywhere', whiteSpace: 'pre-line', minWidth: 0 },
                         ...(!moveOverlapping && refreshConflict && {
                           width: 'min(calc(100% - 16px), 560px)', maxWidth: 'none', zIndex: 4,
                           display: { xs: 'grid', sm: 'flex' }, gridTemplateColumns: 'auto minmax(0, 1fr)',
-                          '& .MuiAlert-message': { overflowWrap: 'anywhere' },
                           '& .MuiAlert-action': { gridColumn: 2, justifySelf: 'end', paddingTop: 0 },
                         }) }}>
                       {moveOverlapping ? t('fields:graphical.moveSelection.overlap') : moveMessage}

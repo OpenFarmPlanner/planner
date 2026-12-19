@@ -92,4 +92,75 @@ describe('GraphicalSettingsControl (#2711)', () => {
     resolveSave();
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Grafikeinstellungen' })).not.toBeInTheDocument());
   });
+
+  it.each([
+    [
+      'offline',
+      Object.assign(new Error('Network Error'), { isAxiosError: true, code: 'ERR_NETWORK' }),
+      'Die Abstände konnten nicht gespeichert werden.',
+      'Keine Verbindung zum Server.',
+    ],
+    [
+      'timeout',
+      Object.assign(new Error('timeout of 60000ms exceeded'), { isAxiosError: true, code: 'ECONNABORTED' }),
+      'Das Speichern der Abstände wurde nicht bestätigt.',
+      'Die Antwort hat zu lange gedauert.',
+    ],
+    [
+      'server error',
+      Object.assign(new Error('Server Error'), {
+        isAxiosError: true,
+        response: { status: 500, data: { detail: 'Internal traceback 500' } },
+      }),
+      'Die Abstände konnten nicht gespeichert werden.',
+      'Auf dem Server ist ein Fehler aufgetreten.',
+    ],
+    [
+      'missing permission',
+      Object.assign(new Error('Forbidden'), {
+        isAxiosError: true,
+        response: { status: 403, data: { detail: 'Permission denied' } },
+      }),
+      'Die Abstände konnten nicht gespeichert werden.',
+      'Dir fehlt die Berechtigung dafür.',
+    ],
+    [
+      'deleted location',
+      Object.assign(new Error('Not Found'), {
+        isAxiosError: true,
+        response: { status: 404, data: { detail: 'No Location matches.' } },
+      }),
+      'Die Abstände konnten nicht gespeichert werden.',
+      'Der Eintrag existiert nicht mehr.',
+    ],
+    [
+      'expired session',
+      Object.assign(new Error('Unauthorized'), {
+        isAxiosError: true,
+        response: { status: 401, data: { detail: 'Not authenticated' } },
+      }),
+      'Die Abstände konnten nicht gespeichert werden.',
+      'Deine Sitzung ist abgelaufen.',
+    ],
+    [
+      'maintenance',
+      Object.assign(new Error('Maintenance'), {
+        isAxiosError: true,
+        config: { method: 'patch' },
+        response: { status: 503, data: { code: 'write_locked', detail: 'Updating' } },
+      }),
+      'Die Abstände konnten nicht gespeichert werden.',
+      'OpenFarmPlanner wird gerade aktualisiert.',
+    ],
+  ])('explains %s when saving spacing fails without exposing raw server details (#2777)', async (_label, failure, headline, detail) => {
+    const onSave = vi.fn().mockRejectedValueOnce(failure);
+    const { dialog, apply } = openSettingsDialog(onSave);
+
+    fireEvent.click(apply);
+
+    const alert = await within(dialog).findByRole('alert');
+    expect(alert).toHaveTextContent(headline);
+    expect(alert).toHaveTextContent(detail);
+    expect(alert.textContent).not.toMatch(/500|403|404|401|503|traceback|Permission denied|No Location/);
+  });
 });

@@ -284,7 +284,8 @@
             "Con il focus nella grafica, i tasti freccia spostano una selezione spostabile, come una pianta o una disposizione della coltura in modifica, altrimenti la vista. Se lo spostamento è bloccato in quel momento, anche la vista resta ferma. Ctrl + freccia (⌘ + freccia su Mac) sposta sempre la vista.",
             "Usa lo zoom con la rotellina del mouse o un gesto di pizzicamento.",
             "Usa Maiusc-clic o Ctrl/⌘-clic per aggiungere o togliere oggetti. Sul touchscreen tieni premuto un oggetto, scegli «Seleziona più elementi» e tocca gli altri oggetti.",
-            "Traccia un rettangolo di selezione da uno spazio vuoto e, in «Modifica superfici», anche dall’interno di un appezzamento non selezionato; con Maiusc si aggiunge alla selezione. Sposta un appezzamento dal bordo o, se selezionato, dall’interno. Sul touchscreen usa «Seleziona con un riquadro» negli strumenti della mappa. Trascina un oggetto selezionato per spostare il gruppo."
+            "Traccia un rettangolo di selezione da uno spazio vuoto e, in «Modifica superfici», anche dall’interno di un appezzamento non selezionato; con Maiusc si aggiunge alla selezione. Sposta un appezzamento dal bordo o, se selezionato, dall’interno. Sul touchscreen usa «Seleziona con un riquadro» negli strumenti della mappa. Trascina un oggetto selezionato per spostare il gruppo.",
+            "Se il salvataggio di una modifica nella vista grafica non riesce, il messaggio indica che cosa è interessato insieme alla causa e al passo successivo (assenza di connessione, tempo scaduto, errore del server, manutenzione, sessione scaduta, autorizzazioni mancanti o voce eliminata). «Riprova» compare solo quando può riuscire; dopo una risposta scaduta, riprovare il primo tracciato non crea mai una serie duplicata."
           ]
         },
         {
