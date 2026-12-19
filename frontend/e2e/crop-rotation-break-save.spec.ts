@@ -182,7 +182,7 @@ test('seed requirements save and reopen without overriding explicit, inherited o
           const received = await incident;
           expect(received.status()).toBe(204);
           expect(received.request().postDataJSON()).toEqual({
-            category: 'unknown_field', operation: 'crop_save', field: 'unknown',
+            category: 'unknown_message', operation: 'crop_save', field: 'unknown',
             code: 'unknown', status: 400, locale: 'de',
             action: 'crop_update', source_field: 'growth_duration_days', rule: 'unavailable',
           });

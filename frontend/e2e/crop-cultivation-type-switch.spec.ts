@@ -35,7 +35,11 @@ async function switchToDirectSowingOnly(page: Page, crop: CropRow): Promise<void
   await expect(propagation).toBeDisabled();
   await expect(propagation).toHaveValue('28');
   await cultivation.focus();
-  for (const control of [propagationHelp, growth, growthHelp, harvest]) {
+  const singleCycleTab = dialog.getByRole('tab', { name: /Satzkultur/ });
+  const tabOrder = (await singleCycleTab.count()) > 0
+    ? [propagationHelp, singleCycleTab, growth, growthHelp, harvest]
+    : [propagationHelp, growth, growthHelp, harvest];
+  for (const control of tabOrder) {
     await page.keyboard.press('Tab');
     await expect(control).toBeFocused();
   }
