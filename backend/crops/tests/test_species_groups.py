@@ -230,6 +230,12 @@ class SpeciesGroupModerationAndTokenApiTests(TestCase):
         )
         self.assertEqual(session_unset.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertEqual(session_unset.data['code'], 'species_group_unflag_requires_action')
+        for falsy in (0, 'off', 'no', 'False'):
+            variant = self.client.patch(
+                f'{SPECIES_URL}{self.tomate.id}/', {'is_species_group': falsy}, format='json',
+            )
+            self.assertEqual(variant.status_code, status.HTTP_400_BAD_REQUEST, falsy)
+            self.assertEqual(variant.data['code'], 'species_group_unflag_requires_action')
 
     def test_unflag_preview_hides_private_pii_and_split_expands_relations(self) -> None:
         self.tomate.is_species_group = True

@@ -16,7 +16,7 @@ from typing import Any
 from django.db import transaction
 from django.utils import timezone
 from drf_spectacular.utils import extend_schema
-from rest_framework import permissions, status, viewsets
+from rest_framework import permissions, serializers, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -205,8 +205,13 @@ class CropSpeciesViewSet(viewsets.ModelViewSet):
         """Block unsetting ``is_species_group`` on plain PATCH/PUT."""
         if not instance.is_species_group or 'is_species_group' not in request.data:
             return None
-        raw = request.data.get('is_species_group')
-        unsetting = raw is False or (isinstance(raw, str) and raw.strip().lower() in {'0', 'false'})
+        # Parse like the serializer's BooleanField so 0/"off"/"no" cannot bypass the guard.
+        try:
+            unsetting = serializers.BooleanField().to_internal_value(
+                request.data.get('is_species_group'),
+            ) is False
+        except serializers.ValidationError:
+            unsetting = False
         if not unsetting:
             return None
         if get_request_crop_library_token(request) is not None:
