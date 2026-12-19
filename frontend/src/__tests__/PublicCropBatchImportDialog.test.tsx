@@ -480,4 +480,202 @@ describe('PublicCropBatchImportDialog row actions', () => {
     await waitFor(() => expect(rowOf('Lettuce')).toHaveTextContent('Importieren und verknüpfen'));
     expect(rowOf('Lettuce')).not.toHaveTextContent(text.batchImport.valueResult.none);
   });
+
+  it('offers inline row actions and no Werte auswählen button for identical matched entries (#2782)', async () => {
+    const bean = { id: 30, name: 'Ackerbohne', crop_species: 30, version: 2 } as PublicCrop;
+    const beanVariety = {
+      id: 31, name: 'Ackerbohne', variety: 'New direct 1440 with a very long variety name that must wrap cleanly',
+      crop_species: 30, version: 2,
+    } as PublicCrop;
+    const nameOnlyIdentical = { id: 32, name: 'Erbse', crop_species: 32, version: 1 } as PublicCrop;
+    const beanCandidate = { id: 300, name: 'Ackerbohne', variety: '', source_public_crop: null, species_match: true };
+    const beanVarietyCandidate = { id: 301, name: 'Ackerbohne', variety: beanVariety.variety, source_public_crop: null, species_match: true };
+    const nameOnlyCandidate = { id: 302, name: 'Erbse', variety: '', source_public_crop: null, species_match: false };
+
+    apiMocks.importPreview.mockImplementation(async (id: number) => ({
+      data: {
+        candidates: id === 30 ? [beanCandidate]
+          : id === 31 ? [beanVarietyCandidate]
+            : id === 32 ? [nameOnlyCandidate]
+              : id === 20 ? [candidate] : [],
+      },
+    }));
+    apiMocks.publicSyncPreview.mockImplementation(async (_target: number, publicId: number) => publicId === 20
+      ? syncPreview(20, [
+        { field: 'growth_duration_days', local_value: 95, public_value: 78, pushable: true, pinnable: true },
+        { field: 'notes', local_value: 'Private', public_value: 'Shared', pushable: false, pinnable: true },
+        { field: 'harvest_duration_days', local_value: null, public_value: 20, pushable: false },
+      ])
+      : {
+        data: {
+          public_crop_id: publicId,
+          public_version: publicId === 32 ? 1 : 2,
+          crop_updated_at: '2026-12-01T10:00:00+00:00',
+          requires_moderation: false,
+          changes: [],
+        },
+      });
+
+    setupNew([bean, beanVariety, matchedParent, nameOnlyIdentical], [bean, matchedParent, nameOnlyIdentical]);
+    await screen.findByText(/Bereit \(3\)/);
+
+    const varietyFullName = `Ackerbohne (${beanVariety.variety})`;
+    const beanRow = rowOf('Ackerbohne');
+    const varietyRow = rowOf(varietyFullName);
+
+    // Identical matched rows show "Keine abweichenden Werte", inline select with accessible name, and no "Werte auswählen".
+    for (const [row, fullName] of [[beanRow, 'Ackerbohne'], [varietyRow, varietyFullName]] as const) {
+      expect(within(row).getByText(text.batchImport.valueResult.none)).toBeInTheDocument();
+      expect(within(row).queryByRole('button', { name: text.batchImport.selectValuesNamed.replace('{{name}}', fullName) })).toBeNull();
+      expect(within(row).queryByRole('button', { name: /Werte/ })).toBeNull();
+      expect(within(row).queryByRole('button', { name: /prüfen/i })).toBeNull();
+      expect(within(row).getByRole('combobox', { name: actionName(fullName) })).toHaveTextContent(text.batchImport.link);
+    }
+
+    // Only the three row actions are offered — never "Als neue Kultur importieren".
+    await userEvent.click(actionBox(varietyFullName));
+    expect(screen.getAllByRole('option').map(option => option.textContent)).toEqual([
+      text.batchImport.link, text.batchImport.copy, text.batchImport.skip,
+    ]);
+    expect(screen.queryByRole('option', { name: text.importConflictDialog.importAsNew })).toBeNull();
+    await userEvent.keyboard('{Escape}');
+
+    // Matched row with differences still has "Werte auswählen"; needs-review row still has "Prüfen" even with 0 diffs.
+    expect(within(rowOf('Chard')).getByRole('button', { name: text.batchImport.selectValuesNamed.replace('{{name}}', 'Chard') })).toBeInTheDocument();
+    expect(within(rowOf('Erbse')).getByRole('button', { name: text.batchImport.reviewNamed.replace('{{name}}', 'Erbse') })).toBeInTheDocument();
+    expect(within(rowOf('Erbse')).queryByRole('combobox')).toBeNull();
+
+    // Without individual choices, identical matches follow "Standardaktion", including "Überspringen".
+    const batchDefault = screen.getByRole('combobox', { name: text.batchImport.batchDefault });
+    await userEvent.click(batchDefault);
+    await userEvent.click(screen.getByRole('option', { name: text.batchImport.copy }));
+    expect(actionBox('Ackerbohne')).toHaveTextContent(text.batchImport.copy);
+    expect(actionBox(varietyFullName)).toHaveTextContent(text.batchImport.copy);
+
+    await userEvent.click(batchDefault);
+    await userEvent.click(screen.getByRole('option', { name: text.batchImport.skip }));
+    expect(actionBox('Ackerbohne')).toHaveTextContent(text.batchImport.skip);
+    expect(actionBox(varietyFullName)).toHaveTextContent(text.batchImport.skip);
+    expect(within(beanRow).getByText(text.batchImport.valueResult.none)).toBeInTheDocument();
+
+    // Keyboard selection works on the identical matched row.
+    await userEvent.click(batchDefault);
+    await userEvent.click(screen.getByRole('option', { name: text.batchImport.link }));
+    actionBox(varietyFullName).focus();
+    await userEvent.keyboard('{Enter}');
+    await userEvent.keyboard('{ArrowDown}{Enter}');
+    await waitFor(() => expect(actionBox(varietyFullName)).toHaveTextContent(text.batchImport.copy));
+  });
+
+  it('keeps an identical match individual choice across batch default, Sorten einbeziehen and Aktualisieren (#2782)', async () => {
+    const bean = { id: 30, name: 'Ackerbohne', crop_species: 30, version: 2 } as PublicCrop;
+    const beanVariety = { id: 31, name: 'Ackerbohne', variety: 'Hangdown', crop_species: 30, version: 2 } as PublicCrop;
+    const beanCandidate = { id: 300, name: 'Ackerbohne', variety: '', source_public_crop: null, species_match: true };
+
+    apiMocks.importPreview.mockImplementation(async (id: number) => ({
+      data: { candidates: id === 30 ? [beanCandidate] : [] },
+    }));
+    apiMocks.publicSyncPreview.mockResolvedValue({
+      data: {
+        public_crop_id: 30, public_version: 2, crop_updated_at: '2026-12-01T10:00:00+00:00',
+        requires_moderation: false, changes: [],
+      },
+    });
+    apiMocks.publicUpdate.mockResolvedValue({ data: diff });
+    apiMocks.importToProject.mockResolvedValue({ data: { operation: 'updated' } });
+
+    const allEntries = [parent, behind, bean, beanVariety];
+    apiMocks.listAll.mockResolvedValue({ results: allEntries });
+    render(<MemoryRouter><PublicCropBatchImportDialog open projectId={42} initialParents={[parent, bean]}
+      onClose={vi.fn()} onComplete={vi.fn()} onRequestStarted={vi.fn()} /></MemoryRouter>);
+
+    await screen.findByText(/Bereit \(2\)/);
+    await choose('Ackerbohne', text.batchImport.copy);
+
+    // Changing Standardaktion leaves the individual choice untouched while unchosen rows follow it.
+    await userEvent.click(screen.getByRole('combobox', { name: text.batchImport.batchDefault }));
+    await userEvent.click(screen.getByRole('option', { name: text.batchImport.skip }));
+    expect(actionBox('Ackerbohne')).toHaveTextContent(text.batchImport.copy);
+    expect(actionBox('Ackerbohne (Hangdown)')).toHaveTextContent(text.batchImport.skip);
+
+    // Toggling "Sorten einbeziehen" off and on keeps the individual choice on Ackerbohne.
+    const includeVarieties = screen.getByRole('checkbox', { name: text.batchImport.includeVarieties });
+    await userEvent.click(includeVarieties);
+    await waitFor(() => expect(screen.queryByText('Ackerbohne (Hangdown)')).toBeNull());
+    expect(actionBox('Ackerbohne')).toHaveTextContent(text.batchImport.copy);
+    await userEvent.click(includeVarieties);
+    await screen.findByText('Ackerbohne (Hangdown)');
+    expect(actionBox('Ackerbohne')).toHaveTextContent(text.batchImport.copy);
+
+    // Clicking "Aktualisieren" on a sibling row refreshes in place and keeps Ackerbohne's individual choice.
+    apiMocks.listAll.mockResolvedValue({
+      results: [parent, { ...behind, project_import_status: status(12, true) }, bean, beanVariety],
+    });
+    await userEvent.click(updateButton('Tomato (Roma)')!);
+    await userEvent.click(await screen.findByRole('button', { name: text.publicUpdate.apply }));
+    await waitFor(() => expect(screen.queryByText(text.batchImport.rowStatus.linkedUpdate)).toBeNull());
+    expect(actionBox('Ackerbohne')).toHaveTextContent(text.batchImport.copy);
+  });
+
+  it('links an identical matched culture without changing values and blocks varieties when skipped (#2782)', async () => {
+    const bean = { id: 30, name: 'Ackerbohne', crop_species: 30, version: 2 } as PublicCrop;
+    const beanVariety = { id: 31, name: 'Ackerbohne', variety: 'Hangdown', crop_species: 30, version: 2 } as PublicCrop;
+    const beanCandidate = { id: 300, name: 'Ackerbohne', variety: '', source_public_crop: null, species_match: true };
+
+    apiMocks.importPreview.mockImplementation(async (id: number) => ({
+      data: { candidates: id === 30 ? [beanCandidate] : [] },
+    }));
+    apiMocks.publicSyncPreview.mockResolvedValue({
+      data: {
+        public_crop_id: 30, public_version: 2, crop_updated_at: '2026-12-01T10:00:00+00:00',
+        requires_moderation: false, changes: [],
+      },
+    });
+    apiMocks.importBatch.mockResolvedValue({
+      data: {
+        groups: [{
+          parent_id: 30,
+          entries: [
+            { public_crop_id: 30, operation: 'linked' },
+            { public_crop_id: 31, operation: 'created' },
+          ],
+        }],
+      },
+    });
+
+    setupNew([bean, beanVariety], [bean]);
+    await screen.findByText(/Bereit \(2\)/);
+
+    // Skipping the identical matched general crop blocks its variety with the existing explanation.
+    await choose('Ackerbohne', text.batchImport.skip);
+    expect(counts()).toContain('Bereit (0)');
+    expect(counts()).toContain('Übersprungen (2)');
+    const varietyRow = rowOf('Ackerbohne (Hangdown)');
+    expect(within(varietyRow).getByText(text.batchImport.parentSkipped)).toBeInTheDocument();
+    expect(within(varietyRow).queryByRole('combobox')).toBeNull();
+
+    // Selecting "Importieren und verknüpfen" frees the variety and links the existing target with no changed fields.
+    await choose('Ackerbohne', text.batchImport.link);
+    expect(counts()).toContain('Bereit (2)');
+    expect(within(rowOf('Ackerbohne (Hangdown)')).getByRole('combobox')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: text.batchImport.import }));
+    await screen.findByText('Bestehende Einträge verknüpft (1)');
+    expect(screen.getByText('Importiert (1)')).toBeInTheDocument();
+    expect(apiMocks.importBatch.mock.calls[0][0].groups).toEqual([{
+      parent_id: 30,
+      decisions: [
+        {
+          public_crop_id: 30,
+          base_version: 2,
+          link_to_library: true,
+          target_id: 300,
+          expected_updated_at: '2026-12-01T10:00:00+00:00',
+          pull_fields: [],
+          pin_fields: [],
+        },
+        { public_crop_id: 31, base_version: 2, link_to_library: true },
+      ],
+    }]);
+  });
 });
