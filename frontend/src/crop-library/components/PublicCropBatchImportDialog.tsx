@@ -194,10 +194,13 @@ export function PublicCropBatchImportDialog({ open, projectId, initialParents, o
     }}
     onClose={() => setComparison(null)} onLinked={() => undefined}
     onDecision={(decision, _acceptedTerms, changes) => {
+      const selectedCandidate = decision.target_id
+        ? comparison.candidates.find(candidate => candidate.id === decision.target_id)
+        : undefined;
       rememberChoice(comparison.crop.id, {
         decision,
         previewId: preview.id,
-        ...(changes ? { changedFields: toBatchImportChangedFields(changes) } : {}),
+        ...(changes ? { changedFields: toBatchImportChangedFields(changes, selectedCandidate) } : {}),
       });
       setComparison(null);
     }} />;

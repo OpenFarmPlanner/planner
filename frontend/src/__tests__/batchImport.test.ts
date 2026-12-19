@@ -378,13 +378,17 @@ describe('public library batch defaults', () => {
     const synonymVariety = { ...synonymCrop, id: 45, variety: 'Harzfeuer' };
     const ambiguousNameCrop = { id: 46, name: 'Endivie', crop_species: 46, version: 1 } as PublicCrop;
     const multiMatchCrop = { id: 47, name: 'Erbse', crop_species: 47, version: 1 } as PublicCrop;
-    const conflictOfficial = { id: 48, name: 'Brokkoli', crop_species: 48, version: 1 } as PublicCrop;
+    const conflictSpecies = { id: 48, name: 'Mangold', crop_species: 48, version: 1 } as PublicCrop;
     const linkedElsewhere = { id: 49, name: 'Spinat', crop_species: 49, version: 1 } as PublicCrop;
+    const crossLangBroccoli = { id: 50, name: 'Brokkoli', crop_species: 50, version: 2 } as PublicCrop;
+    const crossLangVariety = { ...crossLangBroccoli, id: 51, variety: 'Calabrese' };
+    const crossLangIdentical = { id: 52, name: 'Brokkoli', crop_species: 52, version: 1 } as PublicCrop;
 
     vi.mocked(publicCropAPI.listAll).mockResolvedValue({
       results: [
         broccoli, calabrese, marathon, identicalOfficial, synonymCrop, synonymVariety,
-        ambiguousNameCrop, multiMatchCrop, conflictOfficial, linkedElsewhere,
+        ambiguousNameCrop, multiMatchCrop, conflictSpecies, linkedElsewhere,
+        crossLangBroccoli, crossLangVariety, crossLangIdentical,
       ],
     } as Awaited<ReturnType<typeof publicCropAPI.listAll>>);
     vi.mocked(publicCropAPI.importPreview).mockImplementation(async id => ({
@@ -402,11 +406,15 @@ describe('public library batch defaults', () => {
                     { id: 407, name: 'Erbse', variety: '', source_public_crop: null, species_match: false, match_type: 'official_name' as const },
                     { id: 408, name: 'Zuckererbse', variety: '', source_public_crop: null, species_match: false, match_type: 'alias' as const },
                   ]
-                  : id === conflictOfficial.id
-                    ? [{ id: 409, name: 'Broccoli', variety: '', source_public_crop: null, species_match: false, match_type: 'official_name' as const }]
+                  : id === conflictSpecies.id
+                    ? [{ id: 409, name: 'Mangold lokal', variety: '', source_public_crop: null, species_match: true, match_type: 'species' as const }]
                     : id === linkedElsewhere.id
                       ? [{ id: 410, name: 'Spinat', variety: '', source_public_crop: 999, species_match: false, match_type: 'official_name' as const }]
-                      : [],
+                      : id === crossLangBroccoli.id
+                        ? [{ id: 411, name: 'Broccoli', variety: '', source_public_crop: null, species_match: false, match_type: 'official_name' as const }]
+                        : id === crossLangIdentical.id
+                          ? [{ id: 412, name: 'Broccoli', variety: '', source_public_crop: null, species_match: false, match_type: 'official_name' as const }]
+                          : [],
       },
     }) as Awaited<ReturnType<typeof publicCropAPI.importPreview>>);
     vi.mocked(cropAPI.publicSyncPreview).mockImplementation(async (_id, publicId) => {
@@ -418,20 +426,38 @@ describe('public library batch defaults', () => {
         ]);
       }
       if (publicId === identicalOfficial.id) return syncResponse(identicalOfficial, []);
-      return syncResponse(conflictOfficial, [
-        { field: 'name', local_value: 'Broccoli', public_value: 'Brokkoli', pushable: false, pinnable: false, pin_blocked_reason: 'identity' },
+      if (publicId === crossLangBroccoli.id) {
+        return syncResponse(crossLangBroccoli, [
+          { field: 'name', local_value: 'Broccoli', public_value: 'Brokkoli', pushable: false, pinnable: false, pin_blocked_reason: 'identity' },
+          { field: 'propagation_duration_days', local_value: null, public_value: 28, pushable: false },
+          { field: 'growth_duration_days', local_value: 65, public_value: 80, pushable: false, pinnable: true },
+        ]);
+      }
+      if (publicId === crossLangIdentical.id) {
+        return syncResponse(crossLangIdentical, [
+          { field: 'name', local_value: 'Broccoli', public_value: 'Brokkoli', pushable: false, pinnable: false, pin_blocked_reason: 'identity' },
+        ]);
+      }
+      return syncResponse(conflictSpecies, [
+        { field: 'name', local_value: 'Mangold lokal', public_value: 'Mangold', pushable: false, pinnable: false, pin_blocked_reason: 'identity' },
       ]);
     });
 
     const preview = await loadBatchImportPreview(
-      [broccoli, identicalOfficial, synonymCrop, ambiguousNameCrop, multiMatchCrop, conflictOfficial, linkedElsewhere],
+      [
+        broccoli, identicalOfficial, synonymCrop, ambiguousNameCrop, multiMatchCrop,
+        conflictSpecies, linkedElsewhere, crossLangBroccoli, crossLangIdentical,
+      ],
       true, vi.fn(), vi.fn(),
     );
-    // Only unambiguous official-name matches trigger publicSyncPreview (broccoli, identicalOfficial, conflictOfficial).
-    expect(cropAPI.publicSyncPreview).toHaveBeenCalledTimes(3);
+    // Only unambiguous species/official-name matches trigger publicSyncPreview.
+    expect(cropAPI.publicSyncPreview).toHaveBeenCalledTimes(5);
 
     const plan = buildBatchImportPlan(preview, new Map(), 'link');
-    const [broccoliGroup, identicalGroup, synonymGroup, ambiguousGroup, multiGroup, conflictGroup, linkedGroup] = plan.rows;
+    const [
+      broccoliGroup, identicalGroup, synonymGroup, ambiguousGroup, multiGroup,
+      conflictGroup, linkedGroup, crossLangGroup, crossLangIdenticalGroup,
+    ] = plan.rows;
 
     // Exact official-name match with safe diffs is ready and unblocks its varieties.
     expect(broccoliGroup[0]).toMatchObject({
@@ -449,6 +475,41 @@ describe('public library batch defaults', () => {
     });
     expect(broccoliGroup[1]).toMatchObject({ status: 'ready', parentBlocked: false, action: 'link' });
     expect(broccoliGroup[2]).toMatchObject({ status: 'ready', parentBlocked: false, action: 'link' });
+
+    // Cross-language official-name match ("Broccoli" -> "Brokkoli") is ready without review,
+    // aligns the canonical name in link mode without counting it as an overwritten own value,
+    // keeps the local name in copy mode, and unblocks its variety.
+    expect(crossLangGroup[0]).toMatchObject({
+      status: 'ready',
+      action: 'link',
+      reviewReason: null,
+      differences: 2,
+      valueResult: { filled: 1, kept: 1, replaced: 0 },
+      decision: {
+        public_crop_id: crossLangBroccoli.id,
+        target_id: 411,
+        link_to_library: true,
+        pull_fields: ['name', 'propagation_duration_days'],
+        pin_fields: ['growth_duration_days'],
+      },
+    });
+    expect(crossLangGroup[1]).toMatchObject({ status: 'ready', parentBlocked: false, action: 'link' });
+    expect(buildBatchImportPlan(preview, new Map(), 'copy').rows[7][0]).toMatchObject({
+      status: 'ready',
+      action: 'copy',
+      valueResult: { filled: 1, kept: 1, replaced: 0 },
+      decision: { link_to_library: false, target_id: 411, pull_fields: ['propagation_duration_days'], pin_fields: [] },
+    });
+
+    // Cross-language official-name match with no other differing fields qualifies as an identical match (#2782).
+    expect(isIdenticalBatchMatch(preview.groups[8][0])).toBe(true);
+    expect(crossLangIdenticalGroup[0]).toMatchObject({
+      status: 'ready',
+      action: 'link',
+      differences: 0,
+      valueResult: null,
+      decision: { target_id: 412, link_to_library: true, pull_fields: ['name'], pin_fields: [] },
+    });
 
     // Exact official-name match with zero diffs uses the inline action selection from #2782.
     expect(isIdenticalBatchMatch(preview.groups[1][0])).toBe(true);
@@ -474,7 +535,7 @@ describe('public library batch defaults', () => {
     expect(ambiguousGroup[0]).toMatchObject({ status: 'needsReview', reviewReason: 'ambiguousName', decision: null });
     expect(multiGroup[0]).toMatchObject({ status: 'needsReview', reviewReason: 'multipleMatches', decision: null });
 
-    // Other review causes keep reviewReason: null (generic "Prüfung nötig").
+    // Other review causes (custom local name on a species match, linked candidate) keep reviewReason: null.
     expect(conflictGroup[0]).toMatchObject({ status: 'needsReview', reviewReason: null, differences: 1 });
     expect(linkedGroup[0]).toMatchObject({ status: 'needsReview', reviewReason: null });
   });

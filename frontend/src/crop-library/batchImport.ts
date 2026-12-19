@@ -31,10 +31,25 @@ export interface BatchImportChangedField {
   localEmpty: boolean;
 }
 
+export function isOfficialNameCanonicalization(
+  candidate: CropLinkCandidate | undefined,
+  change: Pick<PublicCropSyncFieldChange, 'field' | 'pinnable' | 'pin_blocked_reason'>,
+): boolean {
+  return Boolean(
+    candidate?.match_type === 'official_name'
+    && change.field === 'name'
+    && !change.pinnable
+    && change.pin_blocked_reason === 'identity',
+  );
+}
+
 export function toBatchImportChangedFields(
-  changes: readonly Pick<PublicCropSyncFieldChange, 'field' | 'local_value'>[],
+  changes: readonly Pick<PublicCropSyncFieldChange, 'field' | 'local_value' | 'pinnable' | 'pin_blocked_reason'>[],
+  candidate?: CropLinkCandidate,
 ): BatchImportChangedField[] {
-  return changes.map(change => ({ field: change.field, localEmpty: isEmptyPublicValue(change.local_value) }));
+  return changes
+    .filter(change => !isOfficialNameCanonicalization(candidate, change))
+    .map(change => ({ field: change.field, localEmpty: isEmptyPublicValue(change.local_value) }));
 }
 
 export interface BatchImportEntry {
@@ -91,8 +106,14 @@ async function previewEntry(crop: PublicCrop, checkProject: () => void): Promise
   checkProject();
   const { data: preview } = await cropAPI.publicSyncPreview(candidate.id, crop.id);
   const choices = buildSafeImportSyncChoices(preview.changes, 'link');
-  entry.differences = preview.changes.length;
-  entry.changedFields = toBatchImportChangedFields(preview.changes);
+  for (const change of preview.changes) {
+    if (isOfficialNameCanonicalization(candidate, change)) {
+      choices[change.field] = 'library';
+    }
+  }
+  const changedFields = toBatchImportChangedFields(preview.changes, candidate);
+  entry.differences = changedFields.length;
+  entry.changedFields = changedFields;
   if (!preview.crop_updated_at || preview.public_crop_id !== crop.id || preview.public_version !== crop.version) return entry;
   entry.targetSnapshot = { id: candidate.id, updatedAt: preview.crop_updated_at };
   if (preview.changes.some(change => !choices[change.field])) return entry;

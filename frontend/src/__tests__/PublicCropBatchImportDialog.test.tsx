@@ -806,4 +806,61 @@ describe('PublicCropBatchImportDialog row actions', () => {
     expect(within(multiDialog).getByRole('combobox', { name: text.linkExisting.localTarget })).not.toHaveTextContent(/Erbse|Pal-Erbse/);
     await userEvent.click(within(multiDialog).getByRole('button', { name: 'Abbrechen' }));
   });
+
+  it('keeps cross-language official-name matches ready and excludes canonical name alignment from replaced counts (#2841)', async () => {
+    const broccoli = { id: 70, name: 'Brokkoli', crop_species: 70, version: 2 } as PublicCrop;
+    const localEnglish = {
+      id: 700, name: 'Broccoli', variety: '', source_public_crop: null,
+      species_match: false, match_type: 'official_name' as const,
+    };
+    apiMocks.importPreview.mockResolvedValue({ data: { candidates: [localEnglish] } });
+    apiMocks.publicSyncPreview.mockResolvedValue({
+      data: {
+        public_crop_id: 70, public_version: 2, crop_updated_at: '2026-12-19T10:00:00+00:00',
+        requires_moderation: false,
+        changes: [
+          { field: 'name', local_value: 'Broccoli', public_value: 'Brokkoli', pushable: false, pinnable: false, pin_blocked_reason: 'identity' },
+          { field: 'propagation_duration_days', local_value: null, public_value: 28, pushable: false },
+          { field: 'growth_duration_days', local_value: 65, public_value: 80, pushable: false, pinnable: true },
+        ],
+      },
+    });
+    apiMocks.importBatch.mockResolvedValue({
+      data: { groups: [{ parent_id: 70, entries: [{ public_crop_id: 70, operation: 'linked' }] }] },
+    });
+
+    setupNew([broccoli], [broccoli]);
+    await screen.findByText(/Bereit \(1\)/);
+    expect(rowOf('Brokkoli')).toHaveTextContent('Importieren und verknüpfen · 1 leeres Feld wird ergänzt, 1 eigener Wert bleibt');
+    expect(rowOf('Brokkoli')).not.toHaveTextContent(/ersetzt/);
+
+    // Round-tripping through "Werte auswählen" (copy -> link) still allows applying cleanly without counting canonical name alignment.
+    await userEvent.click(within(rowOf('Brokkoli')).getByRole('button', { name: text.batchImport.selectValuesNamed.replace('{{name}}', 'Brokkoli') }));
+    const dialog = await screen.findByRole('dialog', { name: text.importDecision.title });
+    await within(dialog).findByTestId('public-crop-sync-row-growth_duration_days');
+    await userEvent.click(within(dialog).getByRole('radio', { name: text.batchImport.copy }));
+    await userEvent.click(within(dialog).getByRole('radio', { name: text.batchImport.link }));
+    await userEvent.click(within(dialog).getByRole('button', { name: text.batchImport.applySelection }));
+
+    await waitFor(() => expect(rowOf('Brokkoli')).toHaveTextContent(
+      'Importieren und verknüpfen · 1 leeres Feld wird ergänzt, 1 eigener Wert bleibt',
+    ));
+    expect(rowOf('Brokkoli')).not.toHaveTextContent(/ersetzt/);
+
+    await userEvent.click(screen.getByRole('button', { name: text.batchImport.import }));
+    await screen.findByText('Bestehende Einträge verknüpft (1)');
+    expect(apiMocks.importBatch.mock.calls[0][0].groups).toEqual([{
+      parent_id: 70,
+      decisions: [{
+        public_crop_id: 70,
+        base_version: 2,
+        link_to_library: true,
+        target_id: 700,
+        expected_updated_at: '2026-12-19T10:00:00+00:00',
+        pull_fields: ['name', 'propagation_duration_days'],
+        pin_fields: ['growth_duration_days'],
+        push_fields: [],
+      }],
+    }]);
+  });
 });

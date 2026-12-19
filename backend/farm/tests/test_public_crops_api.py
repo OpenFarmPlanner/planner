@@ -3587,6 +3587,92 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
             1,
         )
 
+    def test_cross_language_official_name_preview_sync_and_batch_import_leaves_zero_changes(self):
+        import uuid
+
+        species = CropSpecies.objects.create(name='Synthetic CrossLang Brokkoli 2841')
+        CropSpeciesTranslation.objects.create(
+            species=species,
+            language_code='de',
+            common_name='Synthetic CrossLang Brokkoli 2841',
+        )
+        CropSpeciesTranslation.objects.create(
+            species=species,
+            language_code='en',
+            common_name='Synthetic CrossLang Broccoli 2841',
+        )
+        parent = PublicCrop.objects.create(
+            name='Synthetic CrossLang Brokkoli 2841',
+            crop_species=species,
+            variety='',
+            growth_duration_days=80,
+            propagation_duration_days=28,
+            status='published',
+            created_by=self.user,
+        )
+        local = Crop.objects.create(
+            project=self.project,
+            name='Synthetic CrossLang Broccoli 2841',
+            variety='',
+            growth_duration_days=65,
+        )
+
+        preview = self.client.get(
+            f'/openfarmplanner/api/public-crops/{parent.pk}/import-preview/',
+            HTTP_ACCEPT_LANGUAGE='de',
+        )
+        self.assertEqual(preview.status_code, 200)
+        self.assertEqual(len(preview.data['candidates']), 1)
+        self.assertEqual(preview.data['candidates'][0]['id'], local.pk)
+        self.assertEqual(preview.data['candidates'][0]['match_type'], 'official_name')
+        self.assertFalse(preview.data['candidates'][0]['species_match'])
+
+        sync_before = self.client.get(
+            f'/openfarmplanner/api/crops/{local.pk}/public-sync/?public_crop_id={parent.pk}',
+        )
+        self.assertEqual(sync_before.status_code, 200)
+        changes = {row['field']: row for row in sync_before.data['changes']}
+        self.assertIn('name', changes)
+        self.assertFalse(changes['name']['pinnable'])
+        self.assertEqual(changes['name']['pin_blocked_reason'], 'identity')
+
+        batch = self.client.post(
+            '/openfarmplanner/api/public-crops/import-batch/',
+            {
+                'expected_project_id': self.project.pk,
+                'request_id': str(uuid.uuid4()),
+                'groups': [{
+                    'parent_id': parent.pk,
+                    'decisions': [{
+                        'public_crop_id': parent.pk,
+                        'base_version': parent.version,
+                        'link_to_library': True,
+                        'target_id': local.pk,
+                        'expected_updated_at': sync_before.data['crop_updated_at'],
+                        'pull_fields': ['name', 'propagation_duration_days'],
+                        'pin_fields': ['growth_duration_days'],
+                    }],
+                }],
+            },
+            format='json',
+        )
+        self.assertEqual(batch.status_code, 200, batch.data)
+        self.assertEqual(batch.data['groups'][0]['entries'][0]['operation'], 'linked')
+
+        local.refresh_from_db()
+        self.assertEqual(local.name, 'Synthetic CrossLang Brokkoli 2841')
+        self.assertEqual(local.crop_species_id, species.pk)
+        self.assertEqual(local.source_public_crop_id, parent.pk)
+        self.assertEqual(local.growth_duration_days, 65)
+        self.assertEqual(local.propagation_duration_days, 28)
+
+        sync_after = self.client.get(
+            f'/openfarmplanner/api/crops/{local.pk}/public-sync/?public_crop_id={parent.pk}',
+        )
+        self.assertEqual(sync_after.status_code, 200)
+        unpinned_changes = [row for row in sync_after.data['changes'] if not row['pinned']]
+        self.assertEqual(unpinned_changes, [])
+
     def test_new_import_translates_only_general_name_constraint_after_rollback(self):
         from unittest.mock import patch
 

@@ -3079,7 +3079,10 @@ published species as a name, synonym or regional name
 (`match_type: "official_name"`). An existing match uses its field comparison
 and versioned target snapshot. Empty project fields can take library values,
 and differing project values are pinned where supported; own values are never
-replaced without an explicit choice. A conflicting value that cannot be pinned,
+replaced without an explicit choice (for an `official_name` match whose stored
+name is the species' official name in another supported language, link mode
+aligns the canonical name without counting it as a replaced own value while
+one-time copy keeps the local name). A conflicting value that cannot be pinned,
 an already-linked candidate, an alias/regional-name match (`match_type: "alias"`),
 an ambiguous official or legacy name (`match_type: "ambiguous_name"`), or
 multiple candidates needs review before that entry can be imported. If its

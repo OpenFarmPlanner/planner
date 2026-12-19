@@ -21,7 +21,7 @@ import {
   type ContributorSourcesState,
 } from '../crop-library/contributorSources';
 import { findFirstInvalidControl, focusFirstInvalidField } from '../utils/formValidation';
-import { BATCH_IMPORT_REVIEW_REASON_KEYS, type BatchImportReviewReason } from '../crop-library/batchImport';
+import { BATCH_IMPORT_REVIEW_REASON_KEYS, isOfficialNameCanonicalization, type BatchImportReviewReason } from '../crop-library/batchImport';
 
 export type { CropLinkCandidate };
 
@@ -79,7 +79,17 @@ export function ExistingCropLinkDialog({ publicCrop, candidates, onClose, onLink
     ...change, pushable: mode === 'copy' || (change.pushable && directSharingAllowed),
   })) ?? null;
   const reviewKey = `${snapshot}:${mode}`;
+  const selectedCandidate = targetId !== undefined
+    ? candidates.find(candidate => candidate.id === targetId)
+    : undefined;
   const choices = batchReview ? buildSafeImportSyncChoices(changes ?? [], mode) : { ...preview.choices };
+  if (batchReview && mode === 'link') {
+    for (const change of changes ?? []) {
+      if (isOfficialNameCanonicalization(selectedCandidate, change)) {
+        choices[change.field] = 'library';
+      }
+    }
+  }
   if (batchReview && savedDecision?.target_id === targetId && savedDecision?.expected_updated_at
     && savedDecision.expected_updated_at === preview.preview?.crop_updated_at
     && savedDecision.base_version === preview.preview?.public_version && savedDecision.link_to_library === (mode === 'link')) {
