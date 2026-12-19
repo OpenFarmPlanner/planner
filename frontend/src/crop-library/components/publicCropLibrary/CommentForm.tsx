@@ -62,7 +62,7 @@ export function CommentForm({
           }}
           error={bodyError}
           helperText={bodyError ? t('library.page.discussion.commentRequired') : undefined}
-          required
+          slotProps={{ htmlInput: { 'aria-required': true } }}
           fullWidth
           multiline
           minRows={2}
