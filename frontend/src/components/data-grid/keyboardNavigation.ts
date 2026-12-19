@@ -679,16 +679,21 @@ export function focusKeyboardNavigableCell<Row extends GridValidRowModel>({
   }
 
   latestCellFocusRequest += 1;
+  const request = latestCellFocusRequest;
   requestCellFocusState(api, cell);
 
   if (!focusEditInput) {
     // The editor path below runs its own focus retries into the cell's input,
     // so only the view-mode path needs the cell element itself chased down.
-    settleCellFocus(api, cell, latestCellFocusRequest, CELL_FOCUS_RETRY_FRAMES, CELL_FOCUS_HOLD_FRAMES);
+    settleCellFocus(api, cell, request, CELL_FOCUS_RETRY_FRAMES, CELL_FOCUS_HOLD_FRAMES);
     return;
   }
 
   const focusEditor = (): boolean => {
+    if (request !== latestCellFocusRequest) {
+      return false;
+    }
+
     const cellElement = api.getCellElement?.(cell.id, cell.field);
     const editor = cellElement?.querySelector<HTMLElement>(EDIT_CELL_FOCUS_TARGET_SELECTOR);
     if (!editor) {
@@ -775,6 +780,7 @@ export function focusFirstGridEditErrorAction(alertElement: HTMLElement | null):
   if (!firstAction) {
     return false;
   }
+  cancelPendingCellFocus();
   firstAction.focus();
   return true;
 }
