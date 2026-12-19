@@ -924,6 +924,21 @@ class PlantingPlanImportTokenTests(PlantingPlanTokenTestBase):
         self.assertFalse(self._plans().exists())
         self.assertFalse(Task.objects.filter(project=self.project).exists())
 
+        revert_batch = BatchOperation.objects.get(
+            project=self.project, operation_type=BatchOperation.TYPE_REVERTED,
+        )
+        self.assertTrue(revert_batch.context.get('reverted_from_connection'))
+        self.assertNotIn('origin', revert_batch.context)
+        after_revert = self.client.get('/api/history/project/', **session_headers)
+        revert_entry = next(
+            entry for entry in after_revert.data if entry.get('batch_id') == revert_batch.pk
+        )
+        self.assertEqual(revert_entry['actor_label'], 'Martin')
+        self.assertNotIn('actor_origin', revert_entry)
+        self.assertEqual(revert_entry['batch_context']['source'], 'planting_plan_import')
+        self.assertEqual(revert_entry['batch_context']['created_count'], 3)
+        self.assertIs(revert_entry['batch_context']['reverted_from_connection'], True)
+
     def test_manual_import_history_entries_carry_no_connection(self) -> None:
         self.client.force_authenticate(self.user)
         session_headers = {
@@ -941,6 +956,22 @@ class PlantingPlanImportTokenTests(PlantingPlanTokenTestBase):
         group = next(entry for entry in history.data if entry.get('batch_id') == batch.pk)
         self.assertNotIn('actor_origin', group)
         self.assertNotIn('actor_origin', group['children'][0])
+
+        reverted = self.client.post(
+            f'/api/history/batch/{batch.pk}/revert/', **session_headers,
+        )
+        self.assertEqual(reverted.status_code, status.HTTP_200_OK, reverted.data)
+        revert_batch = BatchOperation.objects.get(
+            project=self.project, operation_type=BatchOperation.TYPE_REVERTED,
+        )
+        self.assertNotIn('reverted_from_connection', revert_batch.context)
+        self.assertNotIn('origin', revert_batch.context)
+        after_revert = self.client.get('/api/history/project/', **session_headers)
+        revert_entry = next(
+            entry for entry in after_revert.data if entry.get('batch_id') == revert_batch.pk
+        )
+        self.assertNotIn('actor_origin', revert_entry)
+        self.assertNotIn('reverted_from_connection', revert_entry['batch_context'])
 
     def test_same_request_id_never_creates_duplicates(self) -> None:
         request_id = str(uuid4())

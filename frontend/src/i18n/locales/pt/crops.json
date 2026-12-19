@@ -722,7 +722,22 @@
       "selectiveChangeNotice": "Apenas esta alteração será anulada. As outras alterações posteriores serão mantidas. A operação ficará registada no histórico.",
       "restorePlantingPlan": "A série voltará ao estado anterior a esta alteração.",
       "changeUndone": "Alteração anulada",
-      "changeAlreadyUndone": "Esta alteração já foi anulada. Usa «Repor esta versão» para escolher um estado anterior do projeto."
+      "changeAlreadyUndone": "Esta alteração já foi anulada. Usa «Repor esta versão» para escolher um estado anterior do projeto.",
+      "plantingPlansCreatedSummary_one": "{{count}} série criada",
+      "plantingPlansCreatedSummary_many": "{{count}} séries criadas",
+      "plantingPlansCreatedSummary_other": "{{count}} séries criadas",
+      "plantingPlansCreateUndone_one": "Criação de {{count}} série anulada",
+      "plantingPlansCreateUndone_many": "Criação de {{count}} séries anulada",
+      "plantingPlansCreateUndone_other": "Criação de {{count}} séries anulada",
+      "removeCreatedPlantingPlans_one": "Será removida {{count}} série recém-criada.",
+      "removeCreatedPlantingPlans_many": "Serão removidas {{count}} séries recém-criadas.",
+      "removeCreatedPlantingPlans_other": "Serão removidas {{count}} séries recém-criadas.",
+      "removeCreatedGrowingAreas_one": "Será removida {{count}} área de cultivo criada pela importação.",
+      "removeCreatedGrowingAreas_many": "Serão removidas {{count}} áreas de cultivo criadas pela importação.",
+      "removeCreatedGrowingAreas_other": "Serão removidas {{count}} áreas de cultivo criadas pela importação.",
+      "restoreUpdatedGrowingAreas_one": "{{count}} área de cultivo existente voltará ao estado anterior à importação.",
+      "restoreUpdatedGrowingAreas_many": "{{count}} áreas de cultivo existentes voltarão ao estado anterior à importação.",
+      "restoreUpdatedGrowingAreas_other": "{{count}} áreas de cultivo existentes voltarão ao estado anterior à importação."
     }
   },
   "shortcuts": {

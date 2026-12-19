@@ -722,7 +722,22 @@
       "selectiveChangeNotice": "Solo se deshará este cambio. Los demás cambios posteriores se conservarán. La operación se guardará como una nueva entrada del historial.",
       "restorePlantingPlan": "La serie volverá a su estado anterior a este cambio.",
       "changeUndone": "Cambio deshecho",
-      "changeAlreadyUndone": "Este cambio ya se ha deshecho. Usa «Restaurar esta versión» para elegir un estado anterior del proyecto."
+      "changeAlreadyUndone": "Este cambio ya se ha deshecho. Usa «Restaurar esta versión» para elegir un estado anterior del proyecto.",
+      "plantingPlansCreatedSummary_one": "{{count}} serie creada",
+      "plantingPlansCreatedSummary_many": "{{count}} series creadas",
+      "plantingPlansCreatedSummary_other": "{{count}} series creadas",
+      "plantingPlansCreateUndone_one": "Creación de {{count}} serie deshecha",
+      "plantingPlansCreateUndone_many": "Creación de {{count}} series deshecha",
+      "plantingPlansCreateUndone_other": "Creación de {{count}} series deshecha",
+      "removeCreatedPlantingPlans_one": "Se eliminará {{count}} serie recién creada.",
+      "removeCreatedPlantingPlans_many": "Se eliminarán {{count}} series recién creadas.",
+      "removeCreatedPlantingPlans_other": "Se eliminarán {{count}} series recién creadas.",
+      "removeCreatedGrowingAreas_one": "Se eliminará {{count}} superficie de cultivo recién creada.",
+      "removeCreatedGrowingAreas_many": "Se eliminarán {{count}} superficies de cultivo recién creadas.",
+      "removeCreatedGrowingAreas_other": "Se eliminarán {{count}} superficies de cultivo recién creadas.",
+      "restoreUpdatedGrowingAreas_one": "{{count}} superficie de cultivo existente volverá a su estado anterior a la importación.",
+      "restoreUpdatedGrowingAreas_many": "{{count}} superficies de cultivo existentes volverán a su estado anterior a la importación.",
+      "restoreUpdatedGrowingAreas_other": "{{count}} superficies de cultivo existentes volverán a su estado anterior a la importación."
     }
   },
   "shortcuts": {

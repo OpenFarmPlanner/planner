@@ -701,7 +701,17 @@
       "selectiveChangeNotice": "Alleen deze wijziging wordt teruggedraaid. Andere latere wijzigingen blijven behouden. De actie wordt opgeslagen als een nieuw geschiedenisitem.",
       "restorePlantingPlan": "De teelt keert terug naar de toestand vóór deze wijziging.",
       "changeUndone": "Wijziging ongedaan gemaakt",
-      "changeAlreadyUndone": "Deze wijziging is al ongedaan gemaakt. Gebruik ‘Deze versie herstellen’ om een eerdere projecttoestand te kiezen."
+      "changeAlreadyUndone": "Deze wijziging is al ongedaan gemaakt. Gebruik ‘Deze versie herstellen’ om een eerdere projecttoestand te kiezen.",
+      "plantingPlansCreatedSummary_one": "{{count}} teelt aangemaakt",
+      "plantingPlansCreatedSummary_other": "{{count}} teelten aangemaakt",
+      "plantingPlansCreateUndone_one": "Aanmaken van {{count}} teelt ongedaan gemaakt",
+      "plantingPlansCreateUndone_other": "Aanmaken van {{count}} teelten ongedaan gemaakt",
+      "removeCreatedPlantingPlans_one": "{{count}} nieuw aangemaakte teelt wordt verwijderd.",
+      "removeCreatedPlantingPlans_other": "{{count}} nieuw aangemaakte teelten worden verwijderd.",
+      "removeCreatedGrowingAreas_one": "{{count}} nieuw aangemaakt teeltoppervlak wordt verwijderd.",
+      "removeCreatedGrowingAreas_other": "{{count}} nieuw aangemaakte teeltoppervlakken worden verwijderd.",
+      "restoreUpdatedGrowingAreas_one": "{{count}} bestaand teeltoppervlak keert terug naar de toestand vóór de import.",
+      "restoreUpdatedGrowingAreas_other": "{{count}} bestaande teeltoppervlakken keren terug naar de toestand vóór de import."
     }
   },
   "shortcuts": {

@@ -33,7 +33,8 @@ import {
   getHistoryEntryTitle,
   getImportUndoTextKeys,
   isBatchGroupEntry,
-  isPlantingPlanUpdateEntry,
+  showsCropImportCaption,
+  usesChangeUndoWording,
 } from '../pages/cropsHistoryUtils';
 
 interface ProjectHistoryDialogProps {
@@ -127,7 +128,7 @@ export function ProjectHistoryDialog({
           || (entry.batch_context?.reverted_operation_type === 'individual_placement'
             && Boolean(entry.batch_context?.reverted_batch_id))));
     const menuButton = hideRevert ? null : (
-        <IconButton aria-label={isImport && !isPlantingPlanUpdateEntry(entry) ? tCrops('history.import.actions') : t('globalMenu.moreActions')}
+        <IconButton aria-label={isImport && !usesChangeUndoWording(entry) ? tCrops('history.import.actions') : t('globalMenu.moreActions')}
           sx={{ minWidth: { xs: 48, sm: 40 }, minHeight: { xs: 48, sm: 40 } }}
           onClick={event => setMenu({ element: event.currentTarget, entry })}>
           <MoreVertIcon />
@@ -143,12 +144,16 @@ export function ProjectHistoryDialog({
           <Stack spacing={1}>
             <Stack direction="row" spacing={1} sx={{ alignItems: 'flex-start' }}>
               <Box sx={{ flex: 1, minWidth: 0 }}>
-                <Typography variant="body2" sx={{ fontWeight: 600 }}>{summary}</Typography>
-                <Typography variant="caption" color="text.secondary" component="div">
-                  {tCrops('import.created', { count: Number(entry.batch_context?.created_count ?? 0) })}
-                  {' · '}
-                  {tCrops('import.updated', { count: Number(entry.batch_context?.updated_count ?? 0) })}
+                <Typography variant="body2" sx={{ fontWeight: 600, lineHeight: 1.35, overflowWrap: 'break-word' }}>
+                  {summary}
                 </Typography>
+                {showsCropImportCaption(entry) ? (
+                  <Typography variant="caption" color="text.secondary" component="div" sx={{ overflowWrap: 'break-word' }}>
+                    {tCrops('import.created', { count: Number(entry.batch_context?.created_count ?? 0) })}
+                    {' · '}
+                    {tCrops('import.updated', { count: Number(entry.batch_context?.updated_count ?? 0) })}
+                  </Typography>
+                ) : null}
                 {renderEntryMeta(entry)}
               </Box>
               {menuButton}
@@ -182,7 +187,7 @@ export function ProjectHistoryDialog({
         <Paper variant="outlined" sx={{ width: '100%', p: 1.25, borderRadius: 1.5 }}>
           <Stack spacing={1}>
             <Stack direction="row" spacing={1} sx={{ alignItems: 'flex-start' }}>
-              <Typography variant="body2" sx={{ flex: 1, fontWeight: 600, lineHeight: 1.35 }}>{summary}</Typography>
+              <Typography variant="body2" sx={{ flex: 1, minWidth: 0, fontWeight: 600, lineHeight: 1.35, overflowWrap: 'break-word' }}>{summary}</Typography>
               {menuButton}
             </Stack>
             {renderEntryMeta(entry)}

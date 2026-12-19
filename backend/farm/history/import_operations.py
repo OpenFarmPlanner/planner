@@ -15,7 +15,7 @@ from farm.services.crop_inheritance import GeneralCropIdentityConflict, lock_cro
 from farm.services.growing_area_geometry import removable_with_area
 from farm.services.usage_capture import observe_entity_revision
 
-from .actors import verified_revision_account
+from .actors import history_origin, verified_revision_account
 from .project_restore import (
     PROJECT_STATE_MODELS,
     ProjectRestoreConflict,
@@ -520,6 +520,8 @@ def undo_crop_import(project: Project, batch: BatchOperation, *, user_name: str)
         }
         if batch.context.get("source"):
             revert_context["source"] = batch.context["source"]
+        if history_origin(batch.context) is not None:
+            revert_context["reverted_from_connection"] = True
         revert = start_batch_operation(
             project=project,
             operation_type=BatchOperation.TYPE_REVERTED,

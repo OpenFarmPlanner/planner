@@ -107,6 +107,31 @@ describe('selective import undo', () => {
     expect(result.current.pendingImportUndo).toBeNull();
   });
 
+  it('uses changeUndone snackbar for connection-created planting plans and undone for file imports', async () => {
+    api.importUndoPreview.mockResolvedValue({ data: { created_count: 3, updated_count: 0, conflicts: [] } });
+    api.revertBatch.mockResolvedValue({ data: {} });
+    const connectionPlans: CropHistoryEntry = {
+      ...ENTRIES[0],
+      batch_operation_type: 'crop_import',
+      actor_origin: { kind: 'mcp_connection', name: 'Claude' },
+      batch_context: { source: 'planting_plan_import', created_count: 3, updated_count: 0 },
+    };
+    const filePlans: CropHistoryEntry = {
+      ...ENTRIES[1],
+      batch_operation_type: 'crop_import',
+      batch_context: { source: 'planting_plan_import', created_count: 3, updated_count: 0 },
+    };
+    const { result, showSnackbar } = setup();
+
+    await act(async () => { await result.current.requestImportUndo(connectionPlans); });
+    await act(async () => { await result.current.confirmImportUndo(); });
+    expect(showSnackbar).toHaveBeenLastCalledWith('crops:history.import.changeUndone', 'success');
+
+    await act(async () => { await result.current.requestImportUndo(filePlans); });
+    await act(async () => { await result.current.confirmImportUndo(); });
+    expect(showSnackbar).toHaveBeenLastCalledWith('crops:history.import.undone', 'success');
+  });
+
   it('keeps a conflicting import untouched', async () => {
     api.importUndoPreview.mockResolvedValue({ data: { created_count: 1, updated_count: 0, conflicts: [{ code: 'later_edit' }] } });
     const { result } = setup();

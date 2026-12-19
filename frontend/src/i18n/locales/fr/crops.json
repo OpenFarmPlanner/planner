@@ -722,7 +722,22 @@
       "selectiveChangeNotice": "Seule cette modification sera annulée. Les autres modifications ultérieures seront conservées. L’annulation sera enregistrée dans l’historique.",
       "restorePlantingPlan": "La série retrouvera son état avant cette modification.",
       "changeUndone": "Modification annulée",
-      "changeAlreadyUndone": "Cette modification a déjà été annulée. Utilisez « Restaurer cette version » pour choisir un état antérieur du projet."
+      "changeAlreadyUndone": "Cette modification a déjà été annulée. Utilisez « Restaurer cette version » pour choisir un état antérieur du projet.",
+      "plantingPlansCreatedSummary_one": "{{count}} série créée",
+      "plantingPlansCreatedSummary_many": "{{count}} séries créées",
+      "plantingPlansCreatedSummary_other": "{{count}} séries créées",
+      "plantingPlansCreateUndone_one": "Création de {{count}} série annulée",
+      "plantingPlansCreateUndone_many": "Création de {{count}} séries annulée",
+      "plantingPlansCreateUndone_other": "Création de {{count}} séries annulée",
+      "removeCreatedPlantingPlans_one": "{{count}} série nouvellement créée sera supprimée.",
+      "removeCreatedPlantingPlans_many": "{{count}} séries nouvellement créées seront supprimées.",
+      "removeCreatedPlantingPlans_other": "{{count}} séries nouvellement créées seront supprimées.",
+      "removeCreatedGrowingAreas_one": "{{count}} surface de culture nouvellement créée sera supprimée.",
+      "removeCreatedGrowingAreas_many": "{{count}} surfaces de culture nouvellement créées seront supprimées.",
+      "removeCreatedGrowingAreas_other": "{{count}} surfaces de culture nouvellement créées seront supprimées.",
+      "restoreUpdatedGrowingAreas_one": "{{count}} surface de culture existante retrouvera son état avant l’import.",
+      "restoreUpdatedGrowingAreas_many": "{{count}} surfaces de culture existantes retrouveront leur état avant l’import.",
+      "restoreUpdatedGrowingAreas_other": "{{count}} surfaces de culture existantes retrouveront leur état avant l’import."
     }
   },
   "shortcuts": {

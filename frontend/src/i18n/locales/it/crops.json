@@ -722,7 +722,22 @@
       "selectiveChangeNotice": "Sarà annullata solo questa modifica. Le altre modifiche successive saranno conservate. L’operazione sarà registrata nella cronologia.",
       "restorePlantingPlan": "La serie tornerà allo stato precedente a questa modifica.",
       "changeUndone": "Modifica annullata",
-      "changeAlreadyUndone": "Questa modifica è già stata annullata. Usa «Ripristina questa versione» per scegliere uno stato precedente del progetto."
+      "changeAlreadyUndone": "Questa modifica è già stata annullata. Usa «Ripristina questa versione» per scegliere uno stato precedente del progetto.",
+      "plantingPlansCreatedSummary_one": "{{count}} serie creata",
+      "plantingPlansCreatedSummary_many": "{{count}} serie create",
+      "plantingPlansCreatedSummary_other": "{{count}} serie create",
+      "plantingPlansCreateUndone_one": "Creazione di {{count}} serie annullata",
+      "plantingPlansCreateUndone_many": "Creazione di {{count}} serie annullata",
+      "plantingPlansCreateUndone_other": "Creazione di {{count}} serie annullata",
+      "removeCreatedPlantingPlans_one": "Verrà rimossa {{count}} serie appena creata.",
+      "removeCreatedPlantingPlans_many": "Verranno rimosse {{count}} serie appena create.",
+      "removeCreatedPlantingPlans_other": "Verranno rimosse {{count}} serie appena create.",
+      "removeCreatedGrowingAreas_one": "Verrà rimossa {{count}} superficie coltivata creata dall’importazione.",
+      "removeCreatedGrowingAreas_many": "Verranno rimosse {{count}} superfici coltivate create dall’importazione.",
+      "removeCreatedGrowingAreas_other": "Verranno rimosse {{count}} superfici coltivate create dall’importazione.",
+      "restoreUpdatedGrowingAreas_one": "{{count}} superficie coltivata esistente tornerà allo stato precedente all’importazione.",
+      "restoreUpdatedGrowingAreas_many": "{{count}} superfici coltivate esistenti torneranno allo stato precedente all’importazione.",
+      "restoreUpdatedGrowingAreas_other": "{{count}} superfici coltivate esistenti torneranno allo stato precedente all’importazione."
     }
   },
   "shortcuts": {
