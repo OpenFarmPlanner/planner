@@ -17,7 +17,13 @@ type PendingRequest =
   | { type: 'removal'; request: AreaRemovalRequest; resolve: (receipt: AreaRemovalReceipt | null) => void };
 
 /** Mounted once in the app shell so every area save or delete can reach its dialog. */
-export function GeometryChangeDialogHost({ canUndoRemoval = false }: { canUndoRemoval?: boolean }) {
+export function GeometryChangeDialogHost({
+  canUndoRemoval = false,
+  canCorrectMeasurements = true,
+}: {
+  canUndoRemoval?: boolean;
+  canCorrectMeasurements?: boolean;
+}) {
   const { t } = useTranslation(['hierarchy', 'common', 'fields']);
   const [pending, setPending] = useState<PendingRequest | null>(null);
   const pendingRef = useRef<PendingRequest | null>(null);
@@ -52,10 +58,11 @@ export function GeometryChangeDialogHost({ canUndoRemoval = false }: { canUndoRe
   };
   if (pending.type === 'change') {
     const key = `change-${pending.request.kind}-${pending.request.id}`;
-    return <GeometryChangeDialog key={key} request={pending.request} onDone={result => {
-      close();
-      pending.resolve(result);
-    }} />;
+    return <GeometryChangeDialog key={key} request={pending.request}
+      canCorrectMeasurements={canCorrectMeasurements} onDone={result => {
+        close();
+        pending.resolve(result);
+      }} />;
   }
   const finishRemoval = (receipt: AreaRemovalReceipt | null) => {
     close();

@@ -471,7 +471,7 @@
       "geometry_capacity_exceeded": "De teelten gebruiken hier tot {{used}} m², maar het oppervlak zou maar {{area}} m² hebben.",
       "geometry_positions_outside": "Individuele planten zouden buiten de nieuwe maten liggen.",
       "geometry_layouts_outside": "Gewasindelingen zouden buiten de nieuwe maten liggen.",
-      "geometry_physical_use": "De teelt is vastgelegd of is mogelijk al begonnen. De maten van dit seizoen blijven behouden.",
+      "geometry_physical_use": "De teelt is vastgelegd of is mogelijk al begonnen.",
       "geometry_children_exceed_area": "De oppervlakken erbinnen zijn samen {{children}} m², maar het zou maar {{area}} m² hebben.",
       "bed_larger_than_parcel": "Het bed is groter dan het perceel ({{limit}} m²).",
       "parcel_larger_than_location": "Het perceel is groter dan de locatie ({{limit}} m²).",
@@ -497,7 +497,30 @@
       "geometry_undo_changed": "De maten zijn daarna opnieuw gewijzigd en kunnen niet meer worden teruggezet.",
       "geometry_undo_blocked": "Bestaande teelten passen niet meer bij de eerdere maten.",
       "not_found": "Dit oppervlak bestaat niet meer."
-    }
+    },
+    "blockedTitle": "Maten van ‘{{name}}’ kunnen niet worden gewijzigd voor {{season}}",
+    "blockedTitleFallback": "Maten van ‘{{name}}’ kunnen niet worden gewijzigd",
+    "blockedByPlans": {
+      "bed": "Op dit bed is voor {{season}} al teelt vastgelegd of is de plantdatum bereikt:",
+      "field": "Op dit perceel is voor {{season}} al teelt vastgelegd of is de plantdatum bereikt:",
+      "location": "Op deze locatie is voor {{season}} al teelt vastgelegd of is de plantdatum bereikt:"
+    },
+    "blockedByTasks": {
+      "bed": "Dit bed heeft voor {{season}} al gestarte of afgeronde taken.",
+      "field": "Dit perceel heeft voor {{season}} al gestarte of afgeronde taken.",
+      "location": "Deze locatie heeft voor {{season}} al gestarte of afgeronde taken."
+    },
+    "correctionOfferHint": "Zijn de maten verkeerd ingevoerd? Dan kun je ze corrigeren voor de weergegeven versie.",
+    "createNextSeason": {
+      "bed": "Is het bed echt aangepast? Maak eerst het volgende seizoen aan en wijzig de maten daar.",
+      "field": "Is het perceel echt aangepast? Maak eerst het volgende seizoen aan en wijzig de maten daar.",
+      "location": "Is de locatie echt gewijzigd? Maak eerst het volgende seizoen aan en wijzig de maten daar."
+    },
+    "continuingCultivation": "{{plan}} loopt nog. Leg eerst het einde van de oogst of de einddatum teelt vast.",
+    "continuingCultivationPerennial": "{{plan}} loopt nog. Leg eerst de einddatum teelt vast.",
+    "laterSeasonConflict": "Niet mogelijk in seizoen {{season}}: {{reason}}",
+    "laterSeasonUsedByPlans": "Ook in seizoen {{season}} is al teelt vastgelegd of is de plantdatum bereikt. Maak eerst een later seizoen aan.",
+    "laterSeasonUsedByTasks": "Seizoen {{season}} heeft ook al gestarte of afgeronde taken. Maak eerst een later seizoen aan."
   },
   "plantCounts": {
     "crop": "Gewas",

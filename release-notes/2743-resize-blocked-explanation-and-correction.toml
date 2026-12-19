@@ -1,0 +1,32 @@
+id = "2743-resize-blocked-explanation-and-correction"
+category = "improved"
+highlight = false
+link = "/app/fields-beds"
+
+[text.de]
+title = "Klare Hinweise und direkte Maßberichtigung bei gesperrten Flächen"
+summary = "Wenn begonnener Anbau das Ändern von Maßen blockiert, zeigt der Dialog den Grund, den nächsten Schritt und bietet direkt „Falsche Maße berichtigen“ an."
+
+[text.en]
+title = "Clearer guidance and direct measurement correction for protected areas"
+summary = "When started cultivation blocks a resize, the dialog names the reason, suggests the matching next step, and offers Correct measurements directly."
+
+[text.fr]
+title = "Explications claires et correction directe des dimensions bloquées"
+summary = "Lorsqu’une culture commencée bloque le changement de dimensions, la fenêtre en précise la raison, l’étape suivante et propose directement Corriger les mesures."
+
+[text.es]
+title = "Explicación clara y corrección directa de medidas bloqueadas"
+summary = "Cuando un cultivo iniciado bloquea un cambio de medidas, el diálogo explica el motivo, el siguiente paso y ofrece directamente Corregir las medidas."
+
+[text.it]
+title = "Spiegazioni chiare e correzione diretta delle misure bloccate"
+summary = "Quando una coltivazione avviata blocca la modifica delle misure, la finestra spiega il motivo, il passo successivo e offre direttamente Correggi le misure."
+
+[text.pt]
+title = "Explicação clara e correção direta de medidas bloqueadas"
+summary = "Quando um cultivo iniciado bloqueia uma alteração de medidas, o diálogo explica o motivo, o passo seguinte e oferece diretamente Corrigir as medidas."
+
+[text.nl]
+title = "Duidelijke uitleg en directe correctie bij geblokkeerde maten"
+summary = "Als gestarte teelt het wijzigen van maten blokkeert, toont het venster de reden, de volgende stap en biedt het direct Afmetingen corrigeren aan."

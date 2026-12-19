@@ -55,6 +55,7 @@ No modo **Editar áreas**, adiciona parcelas e canteiros, move-os ou altera as s
 - O azul-claro indica a área livre fora das parcelas e o verde-claro a área livre dentro das parcelas, fora dos canteiros.
 - As parcelas sem dimensões completas surgem como marcador provisório tracejado com contorno descontínuo e uma etiqueta junto ao nome (sem gerar erro nos avisos de disposição). Quando selecionadas, **Introduzir dimensões** no painel lateral abre diretamente o editor de dimensões.
 - Um aviso de disposição assinala caminhos demasiado estreitos; um problema de disposição, sobreposições ou áreas fora do limite.
+- Quando o cultivo iniciado ou tarefas concluídas bloqueiam uma alteração de dimensões na época selecionada, o diálogo indica o motivo, o passo seguinte adequado (uma época posterior válida, criar a época seguinte ou registar o fim da colheita ou a data de fim da cultura) e oferece diretamente **Corrigir as medidas** com os valores introduzidos.
 
 ## Registar uma perda na vista gráfica
 

@@ -471,7 +471,7 @@
       "geometry_capacity_exceeded": "Die Anbaupläne belegen hier bis zu {{used}} m², die Fläche hätte nur {{area}} m².",
       "geometry_positions_outside": "Einzelpflanzen lägen außerhalb der neuen Maße.",
       "geometry_layouts_outside": "Kulturanordnungen lägen außerhalb der neuen Maße.",
-      "geometry_physical_use": "Der Anbau wurde bereits erfasst oder hat möglicherweise begonnen. Die Maße dieser Saison bleiben erhalten.",
+      "geometry_physical_use": "Der Anbau wurde bereits erfasst oder hat möglicherweise begonnen.",
       "geometry_children_exceed_area": "Die enthaltenen Flächen sind zusammen {{children}} m² groß, die Fläche hätte nur {{area}} m².",
       "bed_larger_than_parcel": "Das Beet ist größer als die Parzelle ({{limit}} m²).",
       "parcel_larger_than_location": "Die Parzelle ist größer als der Standort ({{limit}} m²).",
@@ -497,7 +497,30 @@
       "geometry_undo_changed": "Die Maße wurden danach erneut geändert und lassen sich nicht mehr zurücksetzen.",
       "geometry_undo_blocked": "Bestehende Anbaupläne passen nicht mehr zu den früheren Maßen.",
       "not_found": "Diese Fläche gibt es nicht mehr."
-    }
+    },
+    "blockedTitle": "Maße von „{{name}}“ können für {{season}} nicht geändert werden",
+    "blockedTitleFallback": "Maße von „{{name}}“ können nicht geändert werden",
+    "blockedByPlans": {
+      "bed": "Auf diesem Beet wurde {{season}} bereits angebaut oder der Pflanztermin ist erreicht:",
+      "field": "Auf dieser Parzelle wurde {{season}} bereits angebaut oder der Pflanztermin ist erreicht:",
+      "location": "An diesem Standort wurde {{season}} bereits angebaut oder der Pflanztermin ist erreicht:"
+    },
+    "blockedByTasks": {
+      "bed": "Auf diesem Beet gibt es für {{season}} bereits begonnene oder erledigte Aufgaben.",
+      "field": "Auf dieser Parzelle gibt es für {{season}} bereits begonnene oder erledigte Aufgaben.",
+      "location": "An diesem Standort gibt es für {{season}} bereits begonnene oder erledigte Aufgaben."
+    },
+    "correctionOfferHint": "Wurden die Maße falsch eingetragen? Dann kannst du sie für die angezeigte Version berichtigen.",
+    "createNextSeason": {
+      "bed": "Wurde das Beet wirklich umgebaut? Lege zuerst die nächste Saison an und ändere die Maße dort.",
+      "field": "Wurde die Parzelle wirklich umgebaut? Lege zuerst die nächste Saison an und ändere die Maße dort.",
+      "location": "Wurde der Standort wirklich verändert? Lege zuerst die nächste Saison an und ändere die Maße dort."
+    },
+    "continuingCultivation": "{{plan}} läuft noch. Erfasse zuerst das Ernteende oder den Räumungstermin.",
+    "continuingCultivationPerennial": "{{plan}} läuft noch. Erfasse zuerst den Räumungstermin.",
+    "laterSeasonConflict": "In Saison {{season}} nicht möglich: {{reason}}",
+    "laterSeasonUsedByPlans": "Auch in Saison {{season}} wurde bereits angebaut oder der Pflanztermin ist erreicht. Lege zuerst eine spätere Saison an.",
+    "laterSeasonUsedByTasks": "Auch in Saison {{season}} gibt es bereits begonnene oder erledigte Aufgaben. Lege zuerst eine spätere Saison an."
   },
   "plantCounts": {
     "crop": "Kultur",
