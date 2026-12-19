@@ -348,6 +348,9 @@ erDiagram
   licensing provenance. Rows without recorded creation evidence retain an
   unknown origin. The API can also recognize retained creation revisions
   that belong to a file-import group.
+  `expected_yield` is stored as `Decimal(11, 3)` in kg (up to 8 whole digits and
+  3 decimal places, 1 g resolution) per m² or per plant as indicated by
+  `harvest_method`.
 - **`PublicCrop`** is the shared, cross-project "crop library" — it has
   no owning `Project`, only optional *provenance* links back to the project
   and crop it was published from. Published rows are intended to be
@@ -360,7 +363,8 @@ erDiagram
   Published perennial entries carry the productive lifespan along with
   the life-cycle category and any configured harvest window and delay. Its
   optional `recommended_planning_type` is described under
-  [planning type](#planning-type-2395).
+  [planning type](#planning-type-2395). Like `Crop`, `PublicCrop.expected_yield`
+  uses `Decimal(11, 3)` in kg (up to 3 decimal places).
 - **`Supplier`** stores a project supplier's name (up to 200 characters)
   and an optional homepage (up to 2,048 characters after trimming and adding
   the HTTPS scheme when omitted). Its project-unique comparison name allows up

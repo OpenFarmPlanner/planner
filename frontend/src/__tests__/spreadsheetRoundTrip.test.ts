@@ -1700,4 +1700,22 @@ describe('portable crop export with supplier offers (#2000)', () => {
     expect(result.entries).toEqual([expect.objectContaining({ name: 'Karotte' })]);
     expect(result.entries[0]).not.toHaveProperty('supplier_offers');
   });
+
+  it.each(['csv', 'xlsx'] as const)(
+    'preserves three-decimal expected_yield (0.012) across %s export and import (#2837)',
+    async (format) => {
+      const t = i18n.getFixedT('de', 'crops');
+      const herb = {
+        id: 99,
+        name: 'Thymian',
+        harvest_method: 'per_plant',
+        expected_yield: 0.012,
+      } as unknown as Crop;
+      const file = writeFile(buildCropExchangeSheets([herb], t), format);
+      const parsed = await parseSpreadsheetFile(file);
+      expect(parsed.warnings).toEqual([]);
+      expect(parsed.entries).toHaveLength(1);
+      expect(parsed.entries[0].expected_yield).toBe(0.012);
+    },
+  );
 });

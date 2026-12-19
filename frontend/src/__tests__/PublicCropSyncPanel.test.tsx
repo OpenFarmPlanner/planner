@@ -592,6 +592,17 @@ describe('PublicCropSyncPanel', () => {
       expect(rowText('thousand_kernel_weight_g')).toContain('3,9');
       expect(rowText('thousand_kernel_weight_g')).not.toContain('14.00');
     });
+
+    it('keeps three decimal places for small expected_yield values without trailing zeros', () => {
+      const changes: PublicCropSyncFieldChange[] = [
+        { field: 'expected_yield', local_value: '0.012', public_value: '0.004', pushable: true },
+      ];
+      render(<Harness changes={changes} />);
+
+      const text = screen.getByTestId('public-crop-sync-row-expected_yield').textContent;
+      expect(text).toContain('0,012');
+      expect(text).toContain('0,004');
+    });
   });
 
   describe('column colours', () => {

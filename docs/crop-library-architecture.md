@@ -2872,7 +2872,7 @@ The columns use the following presentation owners:
 | Germination's five numeric endpoints, two requirement enums, four stratification endpoints and `germination_pretreatment` | Shared germination field labels, Celsius and whole days. |
 | `germination_temperature_optimal`, `germination_days`, `germination_types`, `germination_cold`, `germination_frost`, `germination_light`, `germination_dark` | Existing range/compatibility columns; examples agree with the canonical requirements. Explicit No demonstrates a valid negative flag without inventing a frost requirement. |
 | `light_requirement`, `water_requirement`, `life_cycle`, `winter_hardiness`, `pests_diseases` | Shared site/health labels; sample life cycles use Annual/Perennial. |
-| `harvest_method`, `expected_yield` | Shared yield-unit and generic expected-yield labels. Values are kg per plant or m² according to the row's unit; the header no longer assumes kg/m². |
+| `harvest_method`, `expected_yield` | Shared yield-unit and generic expected-yield labels. Values are kg per plant or m² (up to 3 decimal places, 1 g) according to the row's unit; the header no longer assumes kg/m². |
 | `distance_within_row_cm`, `row_spacing_cm`, `sowing_depth` | Shared spacing/depth labels in cm; the single depth column demonstrates a range. |
 | `thousand_kernel_weight_g`, `sowing_calculation_safety_percent`, and the direct/pre-cultivation amount, unit and safety fields | Shared form labels; per-method headers prepend the cultivation context so the two Amount/Unit fields remain unambiguous. |
 | `display_color`, `notes`, `good_companions`, `bad_companions` | Project color, notes and companion labels, with hex, inheritance, text and neighbour examples. |

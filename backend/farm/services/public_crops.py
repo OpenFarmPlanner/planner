@@ -142,6 +142,7 @@ from farm.services.public_crop_trade_names import (
 from farm.services.public_crop_values import LEGACY_SEED_RATE_FIELDS as _LEGACY_SEED_RATE_FIELDS
 from farm.services.public_crop_values import comparable_copy_fields as _comparable_copy_fields
 from farm.services.public_crop_values import json_safe as _json_safe
+from farm.services.public_crop_values import same_public_field_map as _same_public_field_map
 from farm.services.public_crop_values import same_public_field_value as _same_public_field_value
 from farm.services.public_crop_values import same_snapshot_value as _same_snapshot_value
 from farm.services.public_crop_values import (
@@ -833,9 +834,7 @@ def build_public_crop_changed_fields(
     for field in sorted(current_snapshot):
         old_value = previous_snapshot.get(field)
         new_value = current_snapshot.get(field)
-        if old_value == new_value or (
-            field == 'light_requirement' and _same_snapshot_value(new_value, old_value, field=field)
-        ):
+        if _same_public_field_value(field, old_value, new_value):
             continue
         changes.append({
             'field': field,
@@ -1060,7 +1059,7 @@ def update_public_crop_directly(
         prepared = prepare_public_crop_edit_values(locked, data)
         changed_field_names = []
         for field, value in prepared.items():
-            if previous_snapshot.get(field) == _json_safe(value):
+            if _same_public_field_value(field, previous_snapshot.get(field), _json_safe(value)):
                 continue
             set_crop_field_value(locked, field, value)
             changed_field_names.append(field)
@@ -1201,7 +1200,8 @@ def _public_crop_version_changes(
 
     values = public_crop_revision_values(public_crop, revision)
     changes = {
-        field: value for field, value in values.items() if previous_snapshot.get(field) != value
+        field: value for field, value in values.items()
+        if not _same_public_field_value(field, previous_snapshot.get(field), value)
     }
     if 'variety' in changes:
         conflict = find_public_crop_identity_conflict(public_crop, variety=changes['variety'])
@@ -1241,7 +1241,7 @@ def restore_public_crop_version(
             field: value for field, value in proposal.proposed_data.items()
             if field not in {_RESTORE_VERSION_KEY, _RESTORE_BASE_VERSION_KEY}
         }
-        if _json_safe(changes) != reviewed_changes:
+        if not _same_public_field_map(_json_safe(changes), reviewed_changes):
             raise PublicCropEditConflictError(
                 'The requested version no longer matches the proposal.',
                 current_version=locked.version,
@@ -2628,7 +2628,7 @@ def _apply_sync_push(
     prepared = prepare_public_crop_edit_values(locked, data)
     changes = {
         field: value for field, value in prepared.items()
-        if previous_snapshot.get(field) != _json_safe(value)
+        if not _same_public_field_value(field, previous_snapshot.get(field), _json_safe(value))
     }
     if policy.reviews_everything:
         routing = ContributionRouting.build(
@@ -4685,7 +4685,7 @@ def _existing_publish_requires_protection_review(
     changing = [
         field for field, value in payload.items()
         if field in PUBLIC_CROP_EDITABLE_FIELDS
-        and previous_snapshot.get(field) != _json_safe(value)
+        and not _same_public_field_value(field, previous_snapshot.get(field), _json_safe(value))
     ]
     species_entry = find_published_species_entry(update_target)
     return bool(protected_groups_touched(update_target, changing, species_entry=species_entry))
@@ -5510,7 +5510,7 @@ def _publish_owned_entry_split(
     prepared = prepare_public_crop_edit_values(locked, data)
     changes = {
         field: value for field, value in prepared.items()
-        if previous_snapshot.get(field) != _json_safe(value)
+        if not _same_public_field_value(field, previous_snapshot.get(field), _json_safe(value))
     }
     routing = route_entry_edit(
         policy, public_crop=locked, species_entry=species_entry, changes=changes,

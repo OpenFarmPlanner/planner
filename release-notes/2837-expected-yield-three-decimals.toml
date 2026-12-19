@@ -1,0 +1,25 @@
+id = "2837-expected-yield-three-decimals"
+category = "improved"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+summary = "Der erwartete Ertrag akzeptiert jetzt bis zu drei Nachkommastellen in kg, sodass sich auch kleine Kräuter- und Gewürzerträge genau planen lassen."
+
+[text.en]
+summary = "Expected yield now accepts up to three decimal places in kg, making it possible to plan small herb and spice yields accurately."
+
+[text.fr]
+summary = "Le rendement prévu accepte désormais jusqu'à trois décimales en kg, permettant de planifier précisément les petits rendements d'herbes et d'épices."
+
+[text.es]
+summary = "El rendimiento previsto ahora admite hasta tres decimales en kg, para planificar con precisión rendimientos pequeños de hierbas y especias."
+
+[text.it]
+summary = "La resa prevista accetta ora fino a tre decimali in kg, consentendo di pianificare con precisione anche piccole rese di erbe e spezie."
+
+[text.pt]
+summary = "O rendimento esperado aceita agora até três casas decimais em kg, permitindo planear com precisão pequenos rendimentos de ervas e especiarias."
+
+[text.nl]
+summary = "De verwachte opbrengst ondersteunt nu tot drie decimalen in kg, zodat ook kleine opbrengsten van kruiden en specerijen nauwkeurig te plannen zijn."

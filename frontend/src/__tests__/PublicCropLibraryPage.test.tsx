@@ -606,6 +606,34 @@ describe('PublicCropLibraryPage', () => {
       & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
+  it('shows small expected yields with up to three decimals without trailing zeros (#2837)', async () => {
+    publicCropApiMocks.list.mockResolvedValue(paginated([
+      {
+        ...publicCrops[0],
+        id: 22,
+        name: 'Oregano',
+        crop_species_name: 'Oregano',
+        variety: '',
+        harvest_method: 'per_plant',
+        expected_yield: 0.004,
+      },
+      {
+        ...publicCrops[0],
+        id: 23,
+        name: 'Safran',
+        crop_species_name: 'Safran',
+        variety: '',
+        harvest_method: 'per_sqm',
+        expected_yield: 0.001,
+      },
+    ]));
+
+    renderPage(['/app/crop-library?cropId=22']);
+
+    await screen.findByRole('heading', { level: 2, name: 'Oregano' });
+    expect(screen.getByText('0,004 kg pro Pflanze')).toBeVisible();
+  });
+
   it('leaves out empty fields and sections of a library entry', async () => {
     publicCropApiMocks.list.mockResolvedValue(paginated([
       {

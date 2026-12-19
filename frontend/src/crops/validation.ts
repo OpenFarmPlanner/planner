@@ -51,7 +51,7 @@ export interface DecimalFieldLimit {
  * `DecimalField` definitions (`backend/farm/models/crops.py`).
  */
 export const CROP_DECIMAL_FIELD_LIMITS = {
-  expected_yield: { maxDigits: 10, maxDecimalPlaces: 2 },
+  expected_yield: { maxDigits: 11, maxDecimalPlaces: 3 },
   thousand_kernel_weight_g: { maxDigits: 6, maxDecimalPlaces: 2 },
 } as const satisfies Record<string, DecimalFieldLimit>;
 

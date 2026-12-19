@@ -293,6 +293,12 @@ export function formatHistoryChangeValue(
   if (typeof value === 'boolean') {
     return value ? t('history.booleanYes') : t('history.booleanNo');
   }
+  if (field === 'expected_yield' && typeof value === 'string' && value.trim() !== '') {
+    const parsed = Number(value);
+    if (Number.isFinite(parsed)) {
+      return `${formatNumberValue(parsed)} kg`;
+    }
+  }
   if (typeof value === 'number') {
     if (['distance_within_row_m', 'row_spacing_m', 'sowing_depth_m', 'sowing_depth_max_m'].includes(field)) {
       return `${formatNumberValue(value * 100)} cm`;

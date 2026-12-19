@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   formatCompactYield,
+  formatForecastTableYield,
   formatIsoWeek,
   formatSegmentYield,
   formatYieldAxisTick,
@@ -18,6 +19,27 @@ describe('formatCompactYield', () => {
 
   it('drops fraction digits for values of ten or more', () => {
     expect(formatCompactYield(12.7, 'en-US')).toBe('13');
+  });
+
+  it('never formats a small positive forecast as zero', () => {
+    expect(formatCompactYield(0, 'de-DE')).toBe('0');
+    expect(formatCompactYield(0.04, 'de-DE')).toBe('0,04');
+    expect(formatCompactYield(0.012, 'de-DE')).toBe('0,012');
+    expect(formatCompactYield(0.004, 'de-DE')).toBe('0,004');
+    expect(formatCompactYield(0.001, 'en-US')).toBe('0.001');
+    expect(formatCompactYield(0.0002, 'de-DE')).toBe('< 0,001');
+    expect(formatCompactYield(0.0002, 'en-US')).toBe('< 0.001');
+
+    expect(formatSegmentYield(0.012, 'de-DE')).toBe('0,012');
+    expect(formatSegmentYield(0.004, 'de-DE')).toBe('0,004');
+    expect(formatSegmentYield(0.0002, 'de-DE')).toBe('< 0,001');
+
+    expect(formatYieldAxisTick(0.004, 'de-DE')).toBe('0,004');
+    expect(formatYieldAxisTick(0.0002, 'en-US')).toBe('< 0.001');
+
+    expect(formatForecastTableYield(0.004, 'de-DE')).toBe('0,004');
+    expect(formatForecastTableYield(0.0002, 'de-DE')).toBe('< 0,001');
+    expect(formatForecastTableYield(0, 'de-DE')).toBe('0');
   });
 });
 

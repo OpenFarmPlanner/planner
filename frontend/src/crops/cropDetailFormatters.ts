@@ -71,6 +71,28 @@ export function formatSeedRateNumber(
 }
 
 /**
+ * Formats a stored expected yield (kg per plant or per m²) with up to three
+ * decimal places and without trailing zeros (#2837).
+ */
+export function formatExpectedYield(
+  value: number | string | null | undefined,
+  fallback: string,
+  locale = getActiveFormattingLocale(),
+): string {
+  if (value === null || value === undefined || value === '') {
+    return fallback;
+  }
+  const numeric = typeof value === 'number' ? value : Number(value);
+  if (!Number.isFinite(numeric)) {
+    return fallback;
+  }
+  return formatLocalizedNumber(numeric, locale, {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 3,
+  });
+}
+
+/**
  * Formats a distance value (rounds to whole numbers since no one measures more precisely than 1cm)
  */
 export function formatDistance(

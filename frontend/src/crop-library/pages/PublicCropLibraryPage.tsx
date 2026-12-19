@@ -62,7 +62,7 @@ import SearchOutlinedIcon from '@mui/icons-material/SearchOutlined';
 import SpaOutlinedIcon from '@mui/icons-material/SpaOutlined';
 import SyncOutlinedIcon from '@mui/icons-material/SyncOutlined';
 import { cropSpeciesAPI, publicCropAPI, publicLibraryModeratorRequestAPI } from '../../api/api';
-import { formatYieldPerAreaValue } from '../../harvests/harvestDisplay';
+import { formatExpectedYield } from '../../crops/cropDetailFormatters';
 import type {
   CultivationType,
   Crop,
@@ -2551,8 +2551,7 @@ export default function PublicCropLibraryPage() {
                                 {expectedYield != null && hasDetailValue(expectedYield) ? (
                                   <DetailRow
                                     label={t('library.page.fields.expectedYield')}
-                                    value={`${harvestMethod === 'per_sqm' ? formatYieldPerAreaValue(expectedYield, locale)
-                                      : formatLocalizedNumber(expectedYield, locale, t('library.page.notSpecified'), { maximumFractionDigits: 2 })} ${expectedYieldUnit}`}
+                                    value={`${formatExpectedYield(expectedYield, t('library.page.notSpecified'), locale)} ${expectedYieldUnit}`}
                                     source={getPublicFieldSource('expected_yield')}
                                     caption={renderFieldProvenance('expected_yield')}
                                   />
