@@ -23,10 +23,14 @@ export function RecordPlannedStartAction({ onClick }: RecordPlannedStartActionPr
       data-testid="planting-plan-record-planned-start"
       onClick={onClick}
       sx={{
-        whiteSpace: "nowrap",
+        maxWidth: "100%",
+        whiteSpace: "normal",
+        textAlign: "center",
+        lineHeight: 1.25,
         minHeight: 32,
         px: 1.25,
-        "@media (pointer: coarse)": { minHeight: 40, px: 1.5 },
+        py: 0.5,
+        "@media (pointer: coarse)": { minHeight: 40, px: 1.5, py: 0.75 },
       }}
     >
       {t("plantingPlans:actualDates.recordPlannedStart")}

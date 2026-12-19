@@ -179,4 +179,47 @@ describe('DateEditCell', () => {
 
     expect(showPicker).toHaveBeenCalledTimes(1);
   });
+
+  it('keeps an external live-linked value update when the cell later receives focus', () => {
+    const api = { setEditCellValue: vi.fn().mockResolvedValue(true) };
+    const { rerender } = render(
+      <DateEditCell
+        {...({
+          id: 1,
+          field: 'sowing_date',
+          value: new Date('2026-05-01T00:00:00'),
+          hasFocus: false,
+          api,
+        } as unknown as GridRenderEditCellParams)}
+      />,
+    );
+
+    // Partner cell updates sowing_date while unfocused.
+    rerender(
+      <DateEditCell
+        {...({
+          id: 1,
+          field: 'sowing_date',
+          value: new Date('2022-12-19T00:00:00'),
+          hasFocus: false,
+          api,
+        } as unknown as GridRenderEditCellParams)}
+      />,
+    );
+    expect(screen.getByRole('textbox')).toHaveDisplayValue('19.12.2022');
+
+    // Focusing the cell (e.g. via Shift+Tab) must keep 19.12.2022 instead of reverting to 01.05.2026.
+    rerender(
+      <DateEditCell
+        {...({
+          id: 1,
+          field: 'sowing_date',
+          value: new Date('2022-12-19T00:00:00'),
+          hasFocus: true,
+          api,
+        } as unknown as GridRenderEditCellParams)}
+      />,
+    );
+    expect(screen.getByRole('textbox')).toHaveDisplayValue('19.12.2022');
+  });
 });

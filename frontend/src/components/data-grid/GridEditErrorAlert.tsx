@@ -1,10 +1,12 @@
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 import { Alert, Box, Button } from '@mui/material';
 import { useTranslation } from '../../i18n';
 
 export interface GridEditErrorAlertProps {
   /** Optional DOM id so rejected edit cells can reference the message with `aria-describedby`. */
   id?: string;
+  /** Optional ref to the rendered Alert element (used to focus its first action via keyboard Tab). */
+  alertRef?: Ref<HTMLDivElement>;
   message: string;
   /** Existing error-specific action (e.g. LoadRetryButton or CropSpacingEditAction). */
   action?: ReactNode;
@@ -22,6 +24,7 @@ export interface GridEditErrorAlertProps {
  */
 export function GridEditErrorAlert({
   id,
+  alertRef,
   message,
   action,
   onDiscard,
@@ -31,6 +34,7 @@ export function GridEditErrorAlert({
 
   return (
     <Alert
+      ref={alertRef}
       id={id}
       severity="error"
       data-grid-view-control=""
@@ -44,6 +48,8 @@ export function GridEditErrorAlert({
         },
         '& .MuiAlert-action': {
           alignItems: 'center',
+          maxWidth: '100%',
+          minWidth: 0,
           pt: 0,
           pl: { xs: 0, sm: 2 },
           mr: { xs: 0, sm: -0.5 },
@@ -61,6 +67,8 @@ export function GridEditErrorAlert({
             flexWrap: 'wrap',
             justifyContent: 'flex-end',
             gap: 0.5,
+            maxWidth: '100%',
+            minWidth: 0,
           }}
         >
           {action}
@@ -74,9 +82,13 @@ export function GridEditErrorAlert({
               data-testid="grid-edit-discard-changes"
               onClick={onDiscard}
               sx={{
-                whiteSpace: 'nowrap',
+                maxWidth: '100%',
+                whiteSpace: { xs: 'normal', sm: 'nowrap' },
+                textAlign: 'center',
+                lineHeight: 1.25,
                 minHeight: 32,
                 px: 1.25,
+                py: 0.5,
                 '@media (pointer: coarse)': {
                   minHeight: 40,
                   px: 1.5,

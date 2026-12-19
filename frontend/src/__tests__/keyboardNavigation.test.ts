@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  focusFirstGridEditErrorAction,
   focusKeyboardNavigableCell,
   getCellLocationFromDomTarget,
   getDatasetEdgeKeyboardNavigationTarget,
@@ -165,6 +166,92 @@ describe('keyboardNavigation', () => {
     expect(document.activeElement).toBe(input);
 
     cellElement.remove();
+  });
+
+  it('does not let stale edit-input retries pull focus back after moving to another cell', async () => {
+    const firstCell = document.createElement('div');
+    const firstInput = document.createElement('input');
+    firstCell.append(firstInput);
+    const secondCell = document.createElement('div');
+    secondCell.tabIndex = 0;
+    document.body.append(firstCell, secondCell);
+
+    const api = {
+      getCellElement: vi.fn((_id: unknown, field: string) => (field === 'plants_count' ? firstCell : secondCell)),
+      getVisibleColumns: vi.fn(() => [{ field: 'plants_count' }, { field: 'notes' }]),
+      getRowIndexRelativeToVisibleRows: vi.fn(() => 0),
+      scrollToIndexes: vi.fn(),
+      setCellFocus: vi.fn(),
+    };
+
+    focusKeyboardNavigableCell({
+      api,
+      cell: { id: 1, field: 'plants_count' },
+      focusEditInput: true,
+    });
+    expect(document.activeElement).toBe(firstInput);
+
+    focusKeyboardNavigableCell({
+      api,
+      cell: { id: 1, field: 'notes' },
+      focusEditInput: false,
+    });
+    expect(document.activeElement).toBe(secondCell);
+
+    await new Promise<void>((resolve) => {
+      window.setTimeout(() => {
+        window.requestAnimationFrame(() => {
+          window.requestAnimationFrame(() => resolve());
+        });
+      }, 0);
+    });
+
+    expect(document.activeElement).toBe(secondCell);
+
+    firstCell.remove();
+    secondCell.remove();
+  });
+
+  it('cancels pending edit-input focus retries when focusing a GridEditErrorAlert action', async () => {
+    const cellElement = document.createElement('div');
+    const input = document.createElement('input');
+    cellElement.append(input);
+    const alert = document.createElement('div');
+    const actionButton = document.createElement('button');
+    actionButton.textContent = 'Discard changes';
+    alert.append(actionButton);
+    document.body.append(cellElement, alert);
+
+    const api = {
+      getCellElement: vi.fn(() => cellElement),
+      getVisibleColumns: vi.fn(() => [{ field: 'plants_count' }]),
+      getRowIndexRelativeToVisibleRows: vi.fn(() => 0),
+      scrollToIndexes: vi.fn(),
+      setCellFocus: vi.fn(),
+    };
+
+    focusKeyboardNavigableCell({
+      api,
+      cell: { id: 1, field: 'plants_count' },
+      focusEditInput: true,
+    });
+    expect(document.activeElement).toBe(input);
+
+    expect(focusFirstGridEditErrorAction(alert)).toBe(true);
+    expect(document.activeElement).toBe(actionButton);
+
+    await new Promise<void>((resolve) => {
+      window.setTimeout(() => {
+        window.requestAnimationFrame(() => {
+          window.requestAnimationFrame(() => resolve());
+        });
+      }, 0);
+    });
+
+    expect(document.activeElement).toBe(actionButton);
+
+    cellElement.remove();
+    alert.remove();
   });
 
   it('uses local row and column fallbacks when live grid metadata is incomplete during edit mode', () => {
