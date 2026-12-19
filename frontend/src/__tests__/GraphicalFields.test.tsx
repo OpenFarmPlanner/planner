@@ -57,6 +57,7 @@ const mockStageApi = {
     onMouseDown?: (event: { evt: MouseEvent; target: { getStage: () => object } }) => void;
     onMouseMove?: (event: { evt: MouseEvent; target: { getStage: () => object } }) => void;
     onMouseUp?: (event: { evt: MouseEvent; target: { getStage: () => object } }) => void;
+    onClick?: (event: { evt: MouseEvent; target: { getStage: () => object } }) => void;
     onTouchStart?: (event: { evt: TouchEvent; target: { getStage: () => object } }) => void;
     onTouchMove?: (event: { evt: TouchEvent; target: { getStage: () => object } }) => void;
     onTouchEnd?: (event: { evt: TouchEvent }) => void;
@@ -278,6 +279,7 @@ vi.mock("react-konva", async () => {
         onMouseDown,
         onMouseMove,
         onMouseUp,
+        onClick,
         onTouchStart,
         onTouchMove,
         onTouchEnd,
@@ -296,13 +298,15 @@ vi.mock("react-konva", async () => {
           onMouseMove as typeof mockStageApi.handlers.onMouseMove;
         mockStageApi.handlers.onMouseUp =
           onMouseUp as typeof mockStageApi.handlers.onMouseUp;
+        mockStageApi.handlers.onClick =
+          onClick as typeof mockStageApi.handlers.onClick;
         mockStageApi.handlers.onTouchStart =
           onTouchStart as typeof mockStageApi.handlers.onTouchStart;
         mockStageApi.handlers.onTouchMove =
           onTouchMove as typeof mockStageApi.handlers.onTouchMove;
         mockStageApi.handlers.onTouchEnd =
           onTouchEnd as typeof mockStageApi.handlers.onTouchEnd;
-      }, [onMouseDown, onMouseMove, onMouseUp, onTouchEnd, onTouchMove, onTouchStart]);
+      }, [onClick, onMouseDown, onMouseMove, onMouseUp, onTouchEnd, onTouchMove, onTouchStart]);
 
       const containerRef = React.useRef<HTMLDivElement>(null);
       const contentRef = React.useRef<HTMLDivElement>(null);
@@ -614,6 +618,8 @@ describe("GraphicalFields", async () => {
     drag("field-group-10");
     const [dx, dy] = ({ 0: [30, 10], 90: [10, -30], 180: [-30, -10], 270: [-10, 30] })[rotation]!;
     await waitFor(() => expect(storedLayouts.get(1)?.field_layouts[0]).toMatchObject({ field: 10, x: 1200 + dx, y: 800 + dy }));
+    // Dragging the parcel leaves it selected; close its toolbar so dragging the bed moves the bed (#2742).
+    fireEvent.keyDown(await screen.findByTestId("graphical-area-dimensions"), { key: 'Escape' });
     await waitFor(() => expect(screen.getByTestId("bed-group-100")).toHaveAttribute('draggable', 'true'));
     drag("bed-group-100");
     await waitFor(() => expect(moveByLocationMock).toHaveBeenLastCalledWith(1,
@@ -1630,6 +1636,140 @@ describe("GraphicalFields", async () => {
     const readOnlyNotice = await screen.findByTestId('parcel-placeholder-notice');
     expect(readOnlyNotice).toHaveTextContent('Länge und Breite kann jemand mit Bearbeitungsrecht für Anbauflächen eintragen.');
     expect(within(readOnlyNotice).queryByRole('button', { name: 'Maße eintragen' })).not.toBeInTheDocument();
+  });
+
+  it('links a selected bed to its parcel in Edit areas and protects unsaved measurements (#2742)', async () => {
+    await renderGraphic(<GraphicalFields canEditAreas interactionMode="edit" />);
+    await screen.findByTestId('bed-group-100');
+
+    // Click bed 100 on the canvas to open its dimension editor in Edit areas mode.
+    const bedHit = {
+      getStage: () => ({}),
+      getAttrs: () => ({ 'data-graphical-object-key': 'bed:100' }),
+      getAttr: (name: string) => (name === 'data-graphical-object-key' ? 'bed:100' : undefined),
+      hasName: () => false,
+      draggable: () => true,
+      getParent: () => null,
+    };
+    act(() => {
+      mockStageApi.handlers.onMouseDown?.({
+        evt: new MouseEvent('mousedown', { button: 0, clientX: 60, clientY: 60 }),
+        target: bedHit,
+      });
+      mockStageApi.handlers.onMouseUp?.({
+        evt: new MouseEvent('mouseup', { button: 0, clientX: 60, clientY: 60 }),
+        target: bedHit,
+      });
+      mockStageApi.handlers.onClick?.({
+        evt: new MouseEvent('click', { button: 0, clientX: 60, clientY: 60 }),
+        target: bedHit,
+      });
+    });
+
+    const toolbar = await screen.findByTestId('graphical-area-dimensions');
+    expect(within(toolbar).getByRole('heading')).toHaveTextContent('Beet 1');
+    const parentLink = within(toolbar).getByRole('button', { name: 'Parzelle: Parzelle A' });
+    expect(parentLink).toBeVisible();
+
+    // Unsaved explicit measurement edit blocks switching selection via the parent link.
+    const lengthInput = within(toolbar).getByRole('textbox', { name: 'Länge (m)' });
+    fireEvent.change(lengthInput, { target: { value: '9' } });
+    fireEvent.click(parentLink);
+    expect(within(screen.getByTestId('graphical-area-dimensions')).getByRole('heading')).toHaveTextContent('Beet 1');
+
+    // Reverting via Escape clears the unsaved edit; clicking the link now selects the parcel.
+    fireEvent.keyDown(lengthInput, { key: 'Escape' });
+    await waitFor(() => expect(lengthInput).toHaveValue('10'));
+    fireEvent.click(within(screen.getByTestId('graphical-area-dimensions')).getByRole('button', { name: 'Parzelle: Parzelle A' }));
+    await waitFor(() => {
+      expect(within(screen.getByTestId('graphical-area-dimensions')).getByRole('heading')).toHaveTextContent('Parzelle A');
+    });
+  });
+
+  it('links a selected bed to its parcel in Planning mode (#2742)', async () => {
+    await renderGraphic(<GraphicalFields showModeToggle activeSeasonId={1} />);
+    await screen.findByTestId('bed-rect-100');
+
+    // Select bed 100 -> link goes up to its parcel.
+    fireEvent.click(document.querySelector('[data-graphical-object-target="bed:100"]') as HTMLElement);
+    const preview = await screen.findByTestId('graphical-object-preview');
+    expect(within(preview).getByRole('heading')).toHaveTextContent('Beet 1');
+    fireEvent.click(within(preview).getByRole('button', { name: 'Parzelle: Parzelle A' }));
+    await waitFor(() => {
+      expect(within(screen.getByTestId('graphical-object-preview')).getByRole('heading')).toHaveTextContent('Parzelle A');
+    });
+  });
+
+  it('disables bed dragging while its parcel is selected and avoids double-moving a jointly selected bed (#2742)', async () => {
+    await renderGraphic(<GraphicalFields canEditAreas interactionMode="edit" />);
+    await screen.findByTestId('field-group-10');
+    await screen.findByTestId('bed-group-100');
+
+    // Unselected parcel: bed is directly draggable.
+    expect(screen.getByTestId('bed-group-100')).toHaveAttribute('draggable', 'true');
+    expect(screen.getByTestId('field-group-10')).toHaveAttribute('draggable', 'true');
+
+    // Select parcel 10 and bed 100 together via Shift+click on object targets.
+    const fieldTarget = document.querySelector('[data-graphical-object-target="field:10"]') as HTMLElement;
+    const bedTarget = document.querySelector('[data-graphical-object-target="bed:100"]') as HTMLElement;
+    fireEvent.click(fieldTarget, { shiftKey: true });
+    fireEvent.click(bedTarget, { shiftKey: true });
+
+    // While parcel 10 is selected, bed 100 yields drag gestures to its parcel group.
+    await waitFor(() => {
+      expect(screen.getByTestId('bed-group-100')).toHaveAttribute('draggable', 'false');
+    });
+    expect(screen.getByTestId('field-group-10')).toHaveAttribute('draggable', 'true');
+
+    // Drag parcel 10 when initiated from a press on bed 100 (descendant hit).
+    const fieldNode = mockKonvaNodes['field-group-10'];
+    const startFieldPos = fieldNode.getPosition();
+    const startBedLocalPos = {
+      x: Number(screen.getByTestId('bed-group-100').getAttribute('data-x')),
+      y: Number(screen.getByTestId('bed-group-100').getAttribute('data-y')),
+    };
+    const target = createKonvaTarget({ current: { ...startFieldPos } });
+    const descendantHit = {
+      getStage: () => ({}),
+      getAttrs: () => ({ 'data-graphical-object-key': 'bed:100' }),
+      hasName: () => false,
+      draggable: () => false,
+      getParent: () => null,
+    };
+    target.hit = descendantHit;
+
+    act(() => {
+      mockStageApi.handlers.onMouseDown?.({
+        evt: new MouseEvent('mousedown', { button: 0, clientX: 50, clientY: 50 }),
+        target: descendantHit,
+      });
+      fieldNode.handlers.onDragStart?.({ evt: new Event('dragstart'), target });
+      target.position({ x: startFieldPos.x + 40, y: startFieldPos.y + 20 });
+      fieldNode.handlers.onDragMove?.({ evt: new Event('mousemove'), target });
+    });
+
+    // Parcel follows 1:1, bed keeps its exact local offset inside the parcel (zero double-move),
+    // and both parcel and bed selection outlines stay visible during the drag.
+    expect(Number(screen.getByTestId('field-group-10').getAttribute('data-x'))).toBeCloseTo(startFieldPos.x + 40, 3);
+    expect(Number(screen.getByTestId('field-group-10').getAttribute('data-y'))).toBeCloseTo(startFieldPos.y + 20, 3);
+    expect(Number(screen.getByTestId('bed-group-100').getAttribute('data-x'))).toBeCloseTo(startBedLocalPos.x, 3);
+    expect(Number(screen.getByTestId('bed-group-100').getAttribute('data-y'))).toBeCloseTo(startBedLocalPos.y, 3);
+    const outlinesDuringDrag = [...document.querySelectorAll('[data-selection-key]')]
+      .map(node => node.getAttribute('data-selection-key'));
+    expect(outlinesDuringDrag).toContain('field:10');
+    expect(outlinesDuringDrag).toContain('bed:100');
+
+    act(() => {
+      fieldNode.handlers.onDragEnd?.({ evt: new Event('mouseup'), target });
+    });
+    // Default view rotation is 90°, so visual (+40, +20) saves as stored (+20, -40) with no bed move.
+    await waitFor(() => expect(moveByLocationMock).toHaveBeenCalledTimes(1));
+    expect(moveByLocationMock).toHaveBeenCalledWith(1, expect.objectContaining({
+      kind: 'field',
+      ids: [10],
+      dx: 20,
+      dy: -40,
+    }));
   });
 
 });

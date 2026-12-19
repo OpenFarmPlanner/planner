@@ -59,16 +59,8 @@ const writePosition = (node: Konva.Node, offset: Point, point: Point): void => {
 
 export function useAreaDrag() {
   const sessions = useRef<AreaDragSession | null>(null);
-  return useMemo(() => ({
-    preview: (bypass: boolean) => sessions.current?.preview(bypass),
-    cancel: () => {
-      const session = sessions.current;
-      sessions.current = null;
-      session?.cancel();
-    },
-    move: (event: KonvaEventObject<Event>, options: AreaDragOptions): void => {
-      const node = event.target;
-      if (node !== event.currentTarget) return;
+  return useMemo(() => {
+    const step = (node: Konva.Node, raw: Point, bypass: boolean, options: AreaDragOptions): void => {
       if (options.blocked?.()) {
         node.stopDrag();
         return;
@@ -77,15 +69,15 @@ export function useAreaDrag() {
       const previous = sessions.current;
       const session: AreaDragSession = {
         node,
-        raw: readPosition(node, offset),
+        raw,
         targets: previous?.node === node ? previous.targets : [],
         cancel: () => {
           writePosition(node, offset, options.area);
           options.onGuides([]);
           options.onPreview(null);
         },
-        preview: bypass => {
-          const result = resolveAreaPosition(options, session.raw, bypass, session.targets);
+        preview: nextBypass => {
+          const result = resolveAreaPosition(options, session.raw, nextBypass, session.targets);
           writePosition(node, offset, result);
           session.targets = result.guides.map(guide => guide.target);
           options.onGuides(result.guides);
@@ -93,27 +85,53 @@ export function useAreaDrag() {
         },
       };
       sessions.current = session;
-      session.preview(hasShift(event.evt));
-    },
-    end: (event: KonvaEventObject<Event>, options: AreaDragOptions): void => {
-      const node = event.target;
-      if (node !== event.currentTarget) return;
+      session.preview(bypass);
+    };
+    const finish = (
+      node: Konva.Node,
+      rawOverride: Point | null,
+      bypass: boolean,
+      options: AreaDragOptions,
+      cancelled: boolean,
+    ): void => {
       const previous = sessions.current;
       const session = previous?.node === node ? previous : null;
       const offset = options.offset ?? noOffset;
       sessions.current = null;
       options.onGuides([]);
       options.onPreview(null);
-      if (!event.evt || ['touchcancel', 'pointercancel'].includes(event.evt.type) || options.blocked?.()) {
+      if (cancelled || options.blocked?.()) {
         writePosition(node, offset, options.area);
         return;
       }
       // Konva still holds the last snapped position. Resolve the final drop
       // from the pointer's unsnapped position, including a late Shift press.
-      const raw = session?.raw ?? readPosition(node, offset);
-      const { x, y } = resolveAreaPosition(options, raw, hasShift(event.evt), session?.targets ?? []);
+      const raw = rawOverride ?? session?.raw ?? readPosition(node, offset);
+      const { x, y } = resolveAreaPosition(options, raw, bypass, session?.targets ?? []);
       writePosition(node, offset, { x, y });
       options.onDrop({ x, y });
-    },
-  }), []);
+    };
+    return {
+      preview: (bypass: boolean) => sessions.current?.preview(bypass),
+      cancel: () => {
+        const session = sessions.current;
+        sessions.current = null;
+        session?.cancel();
+      },
+      step,
+      finish,
+      move: (event: KonvaEventObject<Event>, options: AreaDragOptions): void => {
+        const node = event.target;
+        if (node !== event.currentTarget) return;
+        const offset = options.offset ?? noOffset;
+        step(node, readPosition(node, offset), hasShift(event.evt), options);
+      },
+      end: (event: KonvaEventObject<Event>, options: AreaDragOptions): void => {
+        const node = event.target;
+        if (node !== event.currentTarget) return;
+        const cancelled = !event.evt || ['touchcancel', 'pointercancel'].includes(event.evt.type);
+        finish(node, null, hasShift(event.evt), options, cancelled);
+      },
+    };
+  }, []);
 }

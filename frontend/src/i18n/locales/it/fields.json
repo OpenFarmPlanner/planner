@@ -112,6 +112,11 @@
         "bed": "Apri i dettagli dell’aiuola",
         "plan": "Apri la serie"
       },
+      "parentArea": {
+        "location": "Sito: {{name}}",
+        "field": "Appezzamento: {{name}}",
+        "bed": "Aiuola: {{name}}"
+      },
       "moreTasks_one": "+{{count}} altra attività",
       "moreTasks_other": "+{{count}} altre attività",
       "fewerTasks": "Mostra meno attività",

@@ -112,6 +112,11 @@
         "bed": "Abrir os detalhes do canteiro",
         "plan": "Abrir a série"
       },
+      "parentArea": {
+        "location": "Exploração: {{name}}",
+        "field": "Parcela: {{name}}",
+        "bed": "Canteiro: {{name}}"
+      },
       "moreTasks_one": "+{{count}} tarefa adicional",
       "moreTasks_other": "+{{count}} tarefas adicionais",
       "fewerTasks": "Mostrar menos tarefas",

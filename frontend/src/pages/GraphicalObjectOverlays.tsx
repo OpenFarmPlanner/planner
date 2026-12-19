@@ -48,6 +48,7 @@ import type { GraphicalIndividualPlant } from './graphicalIndividualPlants';
 import type { IndividualPlacementAction } from './useIndividualPlants';
 import { individualPositionLimit } from './individualPlantGeneration';
 import type { CropLayoutEntry } from './GraphicalCropLayouts';
+import { GraphicalParentAreaLink, type GraphicalParentArea } from './GraphicalParentAreaLink';
 
 
 export interface GraphicalAreaObject {
@@ -56,6 +57,7 @@ export interface GraphicalAreaObject {
   id: number;
   name: string;
   parent?: string;
+  parentKey?: string;
   metrics: {
     width_m?: number | null;
     length_m?: number | null;
@@ -499,6 +501,44 @@ export function GraphicalObjectOverlays({
   }) : []), [includeTaskDescriptions, noPlantTasks, plantSummaries, plantsByPlan, t, taskLoadDescription]);
   const directLayout = Boolean(selection && cropLayout && cropLayoutEditor);
   const stickyDirect = directLayout && stickyCropLayoutInspector;
+  const selectParentArea = useEventCallback((key: string, fromKeyboard: boolean) => {
+    if (fromKeyboard) {
+      keyboardPreview.current = targets.current.get(key) ?? keyboardPreview.current;
+    }
+    interaction.select(key);
+  });
+  const parentArea: GraphicalParentArea | null = (() => {
+    if (!selection) return null;
+    if (cropLayout && selection.type !== 'plant') {
+      return {
+        type: selection.type,
+        name: selection.name,
+        onSelect: event => selectParentArea(selection.key, event.detail === 0),
+      };
+    }
+    if (selection.type === 'plant') {
+      const parent = objects.get(graphicalObjectKey(selection.parent.kind, selection.parent.id));
+      if (parent && parent.type !== 'plant') {
+        return {
+          type: parent.type,
+          name: parent.name,
+          onSelect: event => selectParentArea(parent.key, event.detail === 0),
+        };
+      }
+      return null;
+    }
+    if (selection.type === 'bed' && selection.parentKey) {
+      const parent = objects.get(selection.parentKey);
+      if (parent && parent.type !== 'plant') {
+        return {
+          type: parent.type,
+          name: parent.name,
+          onSelect: event => selectParentArea(parent.key, event.detail === 0),
+        };
+      }
+    }
+    return null;
+  })();
   const inspectorHeader = selection ? (
     <Box sx={stickyDirect ? { flexShrink: 0, px: 1.5, pt: 1.25, pb: 0.75 } : undefined}>
       <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between' }}>
@@ -532,6 +572,7 @@ export function GraphicalObjectOverlays({
       {cropLayout ? <CropLayoutFacts crop={cropLayout} bed={selection.name} phase={layoutPhase}
         editable={Boolean(cropLayoutEditor)} />
         : selection.type === 'plant' ? plantFacts(selection) : <ObjectFacts object={selection} />}
+      {parentArea && <GraphicalParentAreaLink parent={parentArea} />}
     </Box>
   ) : null;
   const cropLayoutTasks = cropLayout && seasonId !== undefined ? (

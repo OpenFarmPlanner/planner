@@ -112,6 +112,11 @@
         "bed": "Ouvrir les détails de la planche",
         "plan": "Ouvrir la série"
       },
+      "parentArea": {
+        "location": "Site\u202f: {{name}}",
+        "field": "Parcelle\u202f: {{name}}",
+        "bed": "Planche\u202f: {{name}}"
+      },
       "moreTasks_one": "+{{count}} autre tâche",
       "moreTasks_other": "+{{count}} autres tâches",
       "fewerTasks": "Afficher moins de tâches",

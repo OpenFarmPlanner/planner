@@ -12,6 +12,7 @@ A vista gráfica mostra as áreas de cultivo como planta à escala, tal como est
 ## Selecionar
 
 - Clique num canteiro, parcela ou plantação para ver os detalhes e as tarefas no painel lateral. No telemóvel, aparecem num painel na parte inferior.
+- Clique ou toque no nome de uma parcela ou de um canteiro para selecionar essa área mesmo quando está totalmente coberta por canteiros ou plantações, ou quando o nome da parcela surge fora com uma linha de chamada. Além disso, uma ligação no painel lateral (ou no painel inferior ou na barra de ferramentas em ecrãs estreitos) permite selecionar diretamente a área que contém uma plantação ou um canteiro selecionado.
 - Marque as tarefas diretamente no painel lateral. As tarefas concluídas passam para baixo num grupo recolhível (recolhido por predefinição numa nova seleção) e podem ser reabertas desmarcando a caixa; as tarefas concluídas também podem ser reabertas nas páginas de detalhe das áreas de cultivo.
 - `Shift`, `Ctrl` ou `⌘` + clique acrescenta objetos à seleção ou retira-os.
 - Trace um retângulo de seleção a partir de um espaço vazio e, em **Editar áreas**, também a partir do interior de uma parcela não selecionada; com `Shift` junta-se à seleção.
@@ -47,7 +48,7 @@ Arraste uma planta guardada para corrigir a sua posição; nos ecrãs táteis, t
 
 ## Editar áreas
 
-No modo **Editar áreas**, adiciona parcelas e canteiros, move-os ou altera as suas dimensões. Mova uma parcela pelo rebordo ou, depois de selecionada, a partir do interior. `Delete` verifica se a seleção pode ser removida.
+No modo **Editar áreas**, adiciona parcelas e canteiros, move-os ou altera as suas dimensões. Mova uma parcela pelo rebordo, pelo seu nome ou, depois de selecionada, a partir do interior — incluindo ao arrastar a partir de um dos seus canteiros (para mover um único canteiro numa parcela selecionada, clique primeiro no canteiro e depois arraste-o). `Delete` verifica se a seleção pode ser removida.
 
 - Ao criar uma parcela ou um canteiro, introduza o comprimento e a largura ou desenhe um retângulo diretamente no espaço livre da área superior (nos ecrãs táteis, toque em dois cantos). O rascunho mantém-se no espaço livre, atualiza as medidas em direto no mesmo formulário, pode ser movido ou redimensionado com as pegas e só é criado ao clicar em **Guardar**; `Esc` cancela.
 - Se uma exploração ainda não tiver parcelas, o cartão acima do gráfico oferece **Adicionar parcela** e **Ir para as áreas de cultivo**. Também pode planear diretamente na exploração sem parcelas.
