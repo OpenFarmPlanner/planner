@@ -20,8 +20,12 @@ const OBJECT_ATTR = 'data-graphical-object-key';
 /** Konva name of a selected object's handles (#2349): pressing one keeps the selection. */
 export const GRAPHICAL_HANDLE_NAME = 'graphical-handle';
 
-const isSelectionHandle = (node: Konva.Node) => node.hasName(GRAPHICAL_HANDLE_NAME)
-  || Boolean(node.getParent()?.hasName(GRAPHICAL_HANDLE_NAME));
+export const isSelectionHandle = (node: Konva.Node) => Boolean(
+  node.hasName?.(GRAPHICAL_HANDLE_NAME)
+  || node.getParent?.()?.hasName?.(GRAPHICAL_HANDLE_NAME)
+  || node.getClassName?.() === 'Transformer'
+  || node.getParent?.()?.getClassName?.() === 'Transformer',
+);
 
 /** Shift or the primary modifier (Ctrl, ⌘ on Apple) adds to or removes from a selection (#1779). */
 export function isAdditiveClick(event: { shiftKey?: boolean; ctrlKey?: boolean; metaKey?: boolean }): boolean {
@@ -64,12 +68,13 @@ export type GraphicalObjectToggle = (key: string, additive: boolean, previewed: 
 export function useGraphicalObjectInteraction(
   enabled: boolean, scope: number | null, menuOnly = false,
   toggle?: GraphicalObjectToggle,
+  resolveTarget?: (event: StagePressEvent) => string | null,
 ) {
   const [selection, setSelection] = useState<{ key: string; scope: number | null; cropLayoutIds?: readonly number[] } | null>(null);
   const [menu, setMenu] = useState<{ point: Point; key: string; trigger?: HTMLElement; gesture?: Device;
     cropLayoutIds?: readonly number[] } | null>(null);
   const [device, setDevice] = useState<Device | null>(null);
-  const press = useRef<{ key: string | null; point: Point; target?: Konva.Node;
+  const press = useRef<{ key: string | null; rawKey?: string | null; point: Point; target?: Konva.Node;
     moved?: boolean; cropLayoutIds?: readonly number[] } | null>(null);
   const pendingTap = useRef<{ timer: number; key: string | null } | null>(null);
   const recentLongPress = useRef(0);
@@ -114,9 +119,16 @@ export function useGraphicalObjectInteraction(
     cancelPress();
   };
 
-  const begin = (key: string | null, point: Point, input: Device, cropLayoutIds?: readonly number[], target?: Konva.Node) => {
+  const begin = (
+    key: string | null,
+    point: Point,
+    input: Device,
+    cropLayoutIds?: readonly number[],
+    target?: Konva.Node,
+    rawKey?: string | null,
+  ) => {
     setDevice(input);
-    press.current = { key, point, target, cropLayoutIds };
+    press.current = { key, rawKey: rawKey ?? key, point, target, cropLayoutIds };
     if (key && input === 'touch') {
       start(() => {
         recentLongPress.current = Date.now();
@@ -173,20 +185,26 @@ export function useGraphicalObjectInteraction(
       cancelPress();
       return;
     }
-    const key = graphicalObjectAt(event);
+    const rawKey = graphicalObjectAt(event);
+    const resolved = isSelectionHandle(event.target) ? null : (resolveTarget?.(event) ?? null);
+    const key = resolved ?? rawKey;
     if (!key && event.target !== event.target.getStage()) {
       if (isSelectionHandle(event.target)) cancelPress();
       else close();
       return;
     }
     const point = eventPoint(event.evt);
-    if (point) begin(key, point, input, key ? cropLayoutsAt(event) : undefined, event.target);
+    if (point) begin(key, point, input, resolved || !key ? undefined : cropLayoutsAt(event), event.target, rawKey);
     return key;
   };
 
-  const claimStageDrag = (event: KonvaEventObject<Event>, key: string) => {
+  const claimStageDrag = (event: KonvaEventObject<Event>, key: string, allowDescendantBed = false) => {
     const origin = press.current;
-    if (origin?.key !== key || !origin.target || !(event.currentTarget as Konva.Container).isAncestorOf(origin.target)) return false;
+    if (!origin?.target || !(event.currentTarget as Konva.Container).isAncestorOf(origin.target)) return false;
+    const matches = origin.key === key
+      || origin.rawKey === key
+      || (allowDescendantBed && Boolean(origin.key?.startsWith('bed:')));
+    if (!matches) return false;
     cancelPress();
     return true;
   };
@@ -202,7 +220,7 @@ export function useGraphicalObjectInteraction(
     closeMenu: () => setMenu(null),
     close,
     cancelPress,
-    isObjectTarget: (event: StagePressEvent) => enabled && !menuOnly && graphicalObjectAt(event) !== null,
+    isObjectTarget: (event: StagePressEvent) => enabled && !menuOnly && (resolveTarget?.(event) ?? graphicalObjectAt(event)) !== null,
     beginStage,
     claimStageDrag,
     moveStage: (event: StagePressEvent) => {
@@ -217,13 +235,14 @@ export function useGraphicalObjectInteraction(
         moved(point);
         return;
       }
-      if (!menuOnly && graphicalObjectAt(event)) setDevice('desktop');
+      if (!menuOnly && (resolveTarget?.(event) ?? graphicalObjectAt(event))) setDevice('desktop');
     },
     endTouch: (event: TouchEvent) => endTouch(event),
     releaseStage: (event: StagePressEvent, click?: StageClick) => {
       if (!enabled) return;
       const point = eventPoint(event.evt);
-      if (point) release(graphicalObjectAt(event), point, isAdditiveClick(event.evt), click, 'touches' in event.evt);
+      const resolved = isSelectionHandle(event.target) ? null : (resolveTarget?.(event) ?? null);
+      if (point) release(resolved ?? graphicalObjectAt(event), point, isAdditiveClick(event.evt), click, 'touches' in event.evt);
     },
     contextStage: (event: KonvaEventObject<MouseEvent>) => {
       if (!enabled) return;

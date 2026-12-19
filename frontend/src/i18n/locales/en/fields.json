@@ -109,6 +109,11 @@
         "bed": "Open bed details",
         "plan": "Open planting plan"
       },
+      "parentArea": {
+        "location": "Location: {{name}}",
+        "field": "Field: {{name}}",
+        "bed": "Bed: {{name}}"
+      },
       "moreTasks_one": "+{{count}} more task",
       "moreTasks_other": "+{{count}} more tasks",
       "fewerTasks": "Show fewer tasks"

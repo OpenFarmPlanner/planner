@@ -109,6 +109,11 @@
         "bed": "Beddetails openen",
         "plan": "Teelt openen"
       },
+      "parentArea": {
+        "location": "Locatie: {{name}}",
+        "field": "Perceel: {{name}}",
+        "bed": "Bed: {{name}}"
+      },
       "moreTasks_one": "+{{count}} andere taak",
       "moreTasks_other": "+{{count}} andere taken",
       "fewerTasks": "Minder taken tonen"

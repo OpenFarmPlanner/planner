@@ -109,6 +109,11 @@
         "bed": "Beetdetails öffnen",
         "plan": "Anbauplan öffnen"
       },
+      "parentArea": {
+        "location": "Standort: {{name}}",
+        "field": "Parzelle: {{name}}",
+        "bed": "Beet: {{name}}"
+      },
       "moreTasks_one": "+{{count}} weitere Aufgabe",
       "moreTasks_other": "+{{count}} weitere Aufgaben",
       "fewerTasks": "Weniger Aufgaben anzeigen"

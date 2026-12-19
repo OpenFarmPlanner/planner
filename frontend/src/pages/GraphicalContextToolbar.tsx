@@ -5,6 +5,7 @@ import UndoIcon from '@mui/icons-material/Undo';
 
 import { AppTooltip } from '../components/AppTooltip';
 import { useTranslation } from '../i18n';
+import { GraphicalParentAreaLink, type GraphicalParentArea } from './GraphicalParentAreaLink';
 
 /**
  * A selection-dependent toolbar above the Graphic drawing area (#1776): the
@@ -17,6 +18,8 @@ export const GraphicalContextToolbar = forwardRef<HTMLElement, {
   label: string;
   /** The visible name of the selected object. */
   title: string;
+  /** Containing area link (e.g. parcel of a selected bed, #2742), always visible across breakpoints. */
+  parentArea?: GraphicalParentArea;
   /** A short secondary text below the title; hidden on phones and in short landscape. */
   hint?: string | null;
   /** Full-width neutral notice rendered above the inputs (always visible across breakpoints, #2631). */
@@ -28,7 +31,7 @@ export const GraphicalContextToolbar = forwardRef<HTMLElement, {
   /** A full-width row below, such as an error. */
   footer?: ReactNode;
   onKeyDown?: (event: KeyboardEvent<HTMLElement>) => void;
-}>(function GraphicalContextToolbar({ label, title, hint, banner, testId, children, actions, footer, onKeyDown }, ref) {
+}>(function GraphicalContextToolbar({ label, title, parentArea, hint, banner, testId, children, actions, footer, onKeyDown }, ref) {
   return (
     <Box ref={ref} component="section" aria-label={label} data-testid={testId} onKeyDown={onKeyDown}
       sx={{
@@ -38,6 +41,7 @@ export const GraphicalContextToolbar = forwardRef<HTMLElement, {
       {/* The name gives way first; on phones the values move to a row below name and actions. */}
       <Box sx={{ order: 1, minWidth: 96, flex: '1 1 0', maxWidth: children ? { sm: 280 } : undefined }}>
         <Typography component="h2" variant="subtitle2" noWrap={Boolean(children)} title={title}>{title}</Typography>
+        {parentArea && <GraphicalParentAreaLink parent={parentArea} />}
         {hint && <Typography variant="caption" color="text.secondary" component="p" sx={{
           display: { xs: 'none', md: 'block' }, '@media (max-height: 500px)': { display: 'none' },
         }}>{hint}</Typography>}

@@ -12,6 +12,7 @@ Die Grafik zeigt deine Anbauflächen als maßstäblichen Plan, so wie sie im Gel
 ## Auswählen
 
 - Klicke auf ein Beet, eine Parzelle oder eine Pflanzung, um Details und Aufgaben in der Seitenleiste zu sehen. Auf dem Handy erscheinen sie in einem Bereich am unteren Rand.
+- Klicke oder tippe auf den Namen einer Parzelle oder eines Beets, um die Fläche auch dann auszuwählen, wenn sie vollständig von Beeten oder Pflanzungen bedeckt ist oder der Parzellenname außen an einer Führungslinie steht. Zusätzlich führt in der Seitenleiste (bzw. im unteren Bereich oder in der Werkzeugleiste) bei ausgewählten Pflanzungen und Beeten ein Link direkt zur übergeordneten Fläche.
 - Aufgaben hakst du direkt in der Seitenleiste ab. Erledigte Aufgaben wandern darunter in eine klappbare Gruppe (bei einer neuen Auswahl standardmäßig eingeklappt) und lassen sich durch Entfernen des Häkchens wieder öffnen; erledigte Aufgaben lassen sich auch auf den Detailseiten der Anbauflächen wieder öffnen.
 - Mit `Umschalt`, `Strg` oder `⌘` + Klick fügst du Objekte zur Auswahl hinzu oder wählst sie ab.
 - Ziehe auf freier Fläche ein Auswahlrechteck, in **Flächen bearbeiten** auch im Inneren einer nicht ausgewählten Parzelle; mit `Umschalt` ergänzt es die Auswahl.
@@ -47,7 +48,7 @@ Ziehe eine gespeicherte Pflanze, um ihre Position zu korrigieren; auf Touchscree
 
 ## Flächen bearbeiten
 
-Im Modus **Flächen bearbeiten** fügst du Parzellen und Beete hinzu, verschiebst sie oder änderst ihre Maße. Eine Parzelle verschiebst du an ihrem Rand oder, wenn sie ausgewählt ist, von innen. `Entf` prüft das Entfernen der Auswahl.
+Im Modus **Flächen bearbeiten** fügst du Parzellen und Beete hinzu, verschiebst sie oder änderst ihre Maße. Eine Parzelle verschiebst du an ihrem Rand, an ihrem Namen oder, wenn sie ausgewählt ist, von innen — auch indem du auf einem ihrer Beete ziehst (um ein einzelnes Beet darin zu verschieben, wählst du es zuerst mit einem Klick aus). `Entf` prüft das Entfernen der Auswahl.
 
 - Beim Anlegen einer Parzelle oder eines Beets gibst du Länge und Breite ein oder ziehst das Rechteck direkt im freien Bereich der übergeordneten Fläche auf (auf Touchscreens mit zwei Ecken). Der Entwurf bleibt innerhalb des freien Bereichs, zeigt Live-Maße im selben Formular, lässt sich verschieben oder an seinen Griffpunkten anpassen und wird erst mit **Speichern** angelegt; `Esc` bricht ab.
 - Hat ein Standort noch keine Parzellen, bietet die Karte über der Grafik **Parzelle hinzufügen** und **Zu den Anbauflächen** an. Du kannst auch ohne Parzellen direkt am Standort planen.

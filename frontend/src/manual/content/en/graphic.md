@@ -12,6 +12,7 @@ The Graphic shows your growing areas as a plan to scale, the way they lie on the
 ## Select
 
 - Click a bed, field or planting to see its details and tasks in the sidebar. On a phone, they appear in a panel at the bottom.
+- Click or tap the name of a field or bed to select that area even when it is completely covered by beds or plantings, or when the field name sits outside with a leader line. In addition, a link in the sidebar (or the bottom panel or toolbar on narrow screens) jumps from a selected planting or bed straight to its containing area.
 - Tick tasks directly in the sidebar. Completed tasks move below the open ones into a collapsible group (collapsed by default on a new selection) and can be reopened by unticking them; completed tasks can also be reopened on growing-area detail pages.
 - `Shift`, `Ctrl` or `⌘` + click adds objects to the selection or removes them.
 - Drag a selection rectangle from empty space, and in **Edit areas** also from inside an unselected field; with `Shift` it adds to the selection.
@@ -47,7 +48,7 @@ Drag a saved plant to correct its position; on touchscreens, tap it first. If it
 
 ## Edit areas
 
-In **Edit areas** mode you add fields and beds, move them or change their dimensions. Move a field by its edge or, once selected, from inside. `Delete` checks removal of the selection.
+In **Edit areas** mode you add fields and beds, move them or change their dimensions. Move a field by its edge, by its name or, once selected, from inside — including by dragging from one of its beds (to move a single bed inside a selected field, click the bed first, then drag it). `Delete` checks removal of the selection.
 
 - While creating a field or bed, enter length and width or drag a rectangle directly on free space inside its parent (on touchscreens, tap two corners). The draft stays within free space, updates live dimensions in the same form, can be moved or resized with its handles and is only created when you click **Save**; `Esc` cancels.
 - If a location has no fields yet, the card above the graphic offers **Add field** and **Go to growing areas**. You can also plan directly at the location without fields.
