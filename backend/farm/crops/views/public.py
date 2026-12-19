@@ -85,6 +85,8 @@ from farm.services.public_crops import (
     PublicCropEditConflictError,
     PublicCropIdentityConflictError,
     PublicCropImportConfirmationRequiredError,
+    PublicCropImportTargetError,
+    PublicCropMultipleLinkedCropsError,
     PublicCropPermissionError,
     PublicCropRevisionNotFoundError,
     PublicCropSpeciesRelinkError,
@@ -218,8 +220,10 @@ _PUBLIC_CROP_IMPORT_SCHEMA = extend_schema(
             description=(
                 'The entry cannot be imported as requested: `existing_crop_requires_link`, '
                 '`duplicate_general_crop`, `import_requires_confirmation` (the '
-                'linked crop has local changes), `public_crop_import_project_changed`, '
-                '`crop_species_pending` or a stale `base_version`.'
+                'linked crop has local changes), `multiple_linked_crops` (several project crops '
+                'are linked and `target_crop_id` was omitted), '
+                '`public_crop_import_project_changed`, `crop_species_pending` or a stale '
+                '`base_version`.'
             ),
         ),
         429: ApiErrorSerializer,
@@ -1047,12 +1051,25 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
                 detail='base_version must be an integer.',
                 status_code=status.HTTP_400_BAD_REQUEST,
             )
+        target_crop_id = request.data.get('target_crop_id')
+        is_valid_target = (
+            isinstance(target_crop_id, int)
+            and not isinstance(target_crop_id, bool)
+            and target_crop_id >= 1
+        )
+        if target_crop_id is not None and not is_valid_target:
+            return api_error_response(
+                code='invalid_target_crop_id',
+                detail='target_crop_id must be a positive integer.',
+                status_code=status.HTTP_400_BAD_REQUEST,
+            )
         try:
             ensure_project_checkpoint(request.active_project)
             imported, operation = import_public_crop_into_project(
                 public_crop=public_crop,
                 project=request.active_project,
                 mode=mode,
+                target_crop_id=target_crop_id,
                 unpin_fields=field_lists['unpin_fields'],
                 pin_fields=field_lists['pin_fields'],
                 base_version=base_version,
@@ -1061,12 +1078,25 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
             )
         except PublicCropEditConflictError as error:
             return self._edit_conflict_response(error)
+        except PublicCropImportTargetError as error:
+            return api_error_response(
+                code=error.code,
+                detail=error.message,
+                status_code=status.HTTP_400_BAD_REQUEST,
+            )
         except LibraryPinnedFieldsError as error:
             return api_error_response(
                 code=error.code,
                 detail=error.message,
                 status_code=status.HTTP_400_BAD_REQUEST,
                 fields=error.fields,
+            )
+        except PublicCropMultipleLinkedCropsError as error:
+            return api_error_response(
+                code=error.code,
+                detail=error.message,
+                status_code=status.HTTP_409_CONFLICT,
+                linked_crop_ids=error.linked_crop_ids,
             )
         except CropLinkConflictError as error:
             return api_error_response(code=error.code, detail=str(error), status_code=409)

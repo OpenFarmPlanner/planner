@@ -456,7 +456,11 @@ class PublicCropSerializer(serializers.ModelSerializer):
         crops = getattr(obj, 'prefetched_project_crops', None)
         if not crops:
             return None
-        crop = crops[0]
+        entry_is_general = not obj.variety_normalized
+        crop = next(
+            (item for item in crops if (item.variety_normalized is None) == entry_is_general),
+            crops[0],
+        )
         relation_indexes = self.context.setdefault('_companion_relation_index_by_project', {})
         if crop.project_id not in relation_indexes:
             relation_indexes[crop.project_id] = CompanionRelationIndex(crop.project_id)
@@ -1425,9 +1429,21 @@ class PublicCropImportRequestSerializer(serializers.Serializer):
         choices=['auto', 'update', 'new'], required=False, default='auto',
         help_text=(
             '`auto` creates the crop, or syncs an unmodified linked crop, and answers 409 '
-            'instead of guessing when the project already has a matching crop. `update` '
-            'overwrites the linked crop with the current library version after you reviewed '
-            'the local changes. `new` always creates another crop.'
+            'instead of guessing when the project already has a matching crop (or several '
+            'linked crops without `target_crop_id`). `update` overwrites the linked crop named '
+            'by `target_crop_id` with the current library version after you reviewed the local '
+            'changes. `new` always creates another crop.'
+        ),
+    )
+    target_crop_id = serializers.IntegerField(
+        required=False, min_value=1,
+        help_text=(
+            'Project crop ID to update (`mode=update`, or `mode=auto` for an already linked '
+            'crop). Must belong to the active project and be linked to this library entry '
+            '(otherwise 400 `target_crop_not_linked`); cannot be combined with `mode=new` '
+            '(400 `invalid_target_crop_id`). Required when several crops in the project are '
+            'linked to this entry — omitting it for an update is deprecated and only works '
+            'when exactly one crop is linked (otherwise 409 `multiple_linked_crops`).'
         ),
     )
     expected_project_id = serializers.IntegerField(

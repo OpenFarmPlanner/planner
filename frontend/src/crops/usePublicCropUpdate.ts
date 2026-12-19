@@ -86,13 +86,14 @@ export function usePublicCropUpdate(
 
   const applyUpdate = useCallback((decision: PublicCropUpdateDecision = {}): void => {
     const publicCropId = update?.public_crop_id;
-    if (!publicCropId) {
+    if (!publicCropId || !cropId) {
       return;
     }
     setIsApplying(true);
     void publicCropAPI.importToProject(publicCropId, 'update', {
       ...decision,
       baseVersion: update?.public_version,
+      targetCropId: cropId,
     })
       .then(() => {
         showGlobalSnackbar({
@@ -122,7 +123,7 @@ export function usePublicCropUpdate(
       .finally(() => {
         setIsApplying(false);
       });
-  }, [cropName, onUpdated, t, update]);
+  }, [cropId, cropName, onUpdated, t, update]);
 
   const rejectUpdate = useCallback((): void => {
     if (!cropId) {

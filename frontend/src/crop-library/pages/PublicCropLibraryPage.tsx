@@ -285,6 +285,7 @@ export default function PublicCropLibraryPage() {
   const [importConflict, setImportConflict] = useState<{
     publicCropId: number;
     name: string;
+    existingCropId?: number;
     varietyChange: { from: string; to: string } | null;
     allowNew: boolean;
   } | null>(null);
@@ -1251,6 +1252,7 @@ export default function PublicCropLibraryPage() {
     name: string,
     mode?: 'update' | 'new',
     newEntry?: PublicCrop,
+    targetCropId?: number,
   ): Promise<void> => {
     if (importInFlight.current) return;
     importInFlight.current = true;
@@ -1277,7 +1279,9 @@ export default function PublicCropLibraryPage() {
         ? await publicCropAPI.importToProject(publicCropId, undefined, {
           linkToLibrary: true, baseVersion: newEntry.version, expectedProjectId,
         })
-        : await publicCropAPI.importToProject(publicCropId, mode);
+        : targetCropId !== undefined
+          ? await publicCropAPI.importToProject(publicCropId, mode, { targetCropId })
+          : await publicCropAPI.importToProject(publicCropId, mode);
       if (newEntry && Number(window.localStorage.getItem('activeProjectId')) !== expectedProjectId) {
         showGlobalSnackbar({ message: t('library.importProjectChanged'), severity: 'error' });
         return;
@@ -1309,12 +1313,17 @@ export default function PublicCropLibraryPage() {
         showGlobalSnackbar({ message: t('library.importMatchChanged'), severity: 'error' });
         return;
       }
+      if (code === 'multiple_linked_crops') {
+        showGlobalSnackbar({ message: t('library.importMultipleLinked', { name }), severity: 'error' });
+        return;
+      }
       if (axios.isAxiosError(error) && error.response?.status === 409) {
         const conflict = error.response.data as ImportPublicCropConfirmationRequiredError | undefined;
         if (conflict?.code === 'import_requires_confirmation') {
           setImportConflict({
             publicCropId,
             name,
+            existingCropId: conflict.existing_crop_id,
             allowNew: conflict.can_import_as_new !== false,
             varietyChange: conflict.variety_changed
               ? { from: conflict.existing_variety ?? '', to: conflict.public_variety ?? '' }
@@ -1358,7 +1367,13 @@ export default function PublicCropLibraryPage() {
     if (!importConflict) {
       return;
     }
-    void performImport(importConflict.publicCropId, importConflict.name, 'update');
+    void performImport(
+      importConflict.publicCropId,
+      importConflict.name,
+      'update',
+      undefined,
+      importConflict.existingCropId,
+    );
   }, [importConflict, performImport]);
 
   const handleImportConflictNew = useCallback((): void => {

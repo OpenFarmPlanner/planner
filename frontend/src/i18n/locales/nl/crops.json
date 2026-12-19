@@ -1280,6 +1280,7 @@
     "importButton": "Importeren en koppelen",
     "importProjectChanged": "Het actieve project is gewijzigd. Start de import opnieuw in het bedoelde project.",
     "importMatchChanged": "Overeenkomende gewassen in dit project zijn gewijzigd. Importeer opnieuw om het doel en de waarden te beoordelen.",
+    "importMultipleLinked": "Meerdere gewassen in dit project zijn gekoppeld aan ‘{{name}}’. Open het gewenste gewas onder Gewassen om het daar vanuit de bibliotheek bij te werken.",
     "importUpdateButton": "In project bijwerken",
     "importing": "Importeren…",
     "importSuccess": "‘{{name}}’ is in dit project geïmporteerd.",

@@ -169,6 +169,10 @@ export function usePublicCropLibrary({
           ? 'library.importMatchChanged' : 'library.importError'));
         return;
       }
+      if (code === 'multiple_linked_crops') {
+        setPublicLibraryError(t('library.importMultipleLinked', { name }));
+        return;
+      }
       // This search-and-import flow doesn't offer the update/import-as-new
       // choice the Public Crop Library page's conflict dialog does — a 409
       // here just means "already imported with local changes", so point the

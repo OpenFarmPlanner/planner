@@ -1280,6 +1280,7 @@
     "importButton": "Importieren und verknüpfen",
     "importProjectChanged": "Das aktive Projekt hat sich geändert. Starte den Import im gewünschten Projekt neu.",
     "importMatchChanged": "Die passenden Kulturen im Projekt haben sich geändert. Starte den Import erneut, um Ziel und Werte zu prüfen.",
+    "importMultipleLinked": "Mehrere Kulturen in diesem Projekt sind mit „{{name}}“ verknüpft. Öffne die gewünschte Kultur unter „Kulturen“, um sie dort aus der Bibliothek zu aktualisieren.",
     "importUpdateButton": "Im Projekt aktualisieren",
     "importing": "Importiere…",
     "importSuccess": "„{{name}}“ wurde in dieses Projekt importiert.",

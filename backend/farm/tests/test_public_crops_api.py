@@ -11153,3 +11153,388 @@ class LinkedCropSeedRateSyncRegressionTest(DRFAPITestCase):
         self.assertIsNone(crop.seed_rate_unit)
         self.assertFalse(crop.is_modified_from_source)
 
+
+class PublicCropUpdateTargetCropTests(DRFAPITestCase):
+    """Regression tests for explicit target_crop_id on library updates (#2830)."""
+
+    def setUp(self) -> None:
+        self.user = User.objects.create_user(
+            username='target_grower', email='target@example.com', password='password123',
+        )
+        self.maintainer = User.objects.create_user(
+            username='target_maintainer',
+            email='target_maintainer@example.com',
+            password='password123',
+            is_staff=True,
+        )
+        self.project = Project.objects.create(name='Main Farm', slug='main-farm-2830')
+        ProjectMembership.objects.create(
+            project=self.project, user=self.user, role=ProjectMembership.ROLE_ADMIN,
+        )
+        self.other_project = Project.objects.create(name='Other Farm', slug='other-farm-2830')
+        ProjectMembership.objects.create(
+            project=self.other_project, user=self.user, role=ProjectMembership.ROLE_ADMIN,
+        )
+        self.species = CropSpecies.objects.create(name='Tomate Target2830')
+        self.entry = PublicCrop.objects.create(
+            name=self.species.name,
+            variety='',
+            crop_species=self.species,
+            status=PublicCrop.STATUS_PUBLISHED,
+            version=1,
+            botanical_name='',
+            growth_duration_days=65,
+            harvest_duration_days=30,
+            expected_yield=4.0,
+            notes='v1 notes',
+            created_by=self.maintainer,
+            original_language_code='de',
+        )
+        ensure_public_crop_revision(self.entry)
+        self.kultur = Crop.objects.create(
+            project=self.project,
+            crop_species=self.species,
+            name=self.species.name,
+            variety='',
+            source_public_crop=self.entry,
+            derived_from_public_crop=self.entry,
+            source_public_version=1,
+            botanical_name='',
+            growth_duration_days=65,
+            harvest_duration_days=30,
+            expected_yield=4.0,
+            notes='v1 notes',
+        )
+        self.sorte = Crop.objects.create(
+            project=self.project,
+            crop_species=self.species,
+            name=self.species.name,
+            variety='Roma',
+            source_public_crop=self.entry,
+            derived_from_public_crop=self.entry,
+            source_public_version=1,
+            botanical_name='',
+            growth_duration_days=65,
+            harvest_duration_days=30,
+            expected_yield=4.0,
+            notes='v1 notes',
+        )
+        self.assertGreater(self.sorte.id, self.kultur.id)
+        self.client.force_authenticate(user=self.user)
+        self.client.defaults['HTTP_X_PROJECT_ID'] = str(self.project.pk)
+
+    def _bump_entry(self, **data) -> None:
+        update_public_crop_directly(
+            public_crop=self.entry, user=self.maintainer, data=data,
+        )
+        self.entry.refresh_from_db()
+
+    def _import_url(self, entry: PublicCrop | None = None) -> str:
+        target = entry or self.entry
+        return f'/openfarmplanner/api/public-crops/{target.id}/import/'
+
+    def test_apply_update_to_kultur_leaves_higher_id_linked_sorte_untouched(self) -> None:
+        self._bump_entry(growth_duration_days=85, expected_yield=5.5, notes='v2 notes')
+        sorte_revisions_before = EntityRevision.objects.filter(
+            entity_type='crop', object_id=self.sorte.id,
+        ).count()
+        kultur_revisions_before = EntityRevision.objects.filter(
+            entity_type='crop', object_id=self.kultur.id,
+        ).count()
+
+        preview = self.client.get(
+            f'/openfarmplanner/api/crops/{self.kultur.id}/public-update/',
+        )
+        self.assertEqual(preview.status_code, status.HTTP_200_OK)
+        self.assertTrue(preview.data['available'])
+
+        response = self.client.post(
+            self._import_url(),
+            {
+                'mode': 'update',
+                'target_crop_id': self.kultur.id,
+                'base_version': self.entry.version,
+            },
+            format='json',
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.assertEqual(response.data['operation'], 'updated')
+        self.assertEqual(response.data['crop']['id'], self.kultur.id)
+
+        self.kultur.refresh_from_db()
+        self.sorte.refresh_from_db()
+        self.assertEqual(self.kultur.growth_duration_days, 85)
+        self.assertEqual(self.kultur.expected_yield, 5.5)
+        self.assertEqual(self.kultur.notes, 'v2 notes')
+        self.assertEqual(self.kultur.source_public_version, self.entry.version)
+        self.assertEqual(
+            EntityRevision.objects.filter(
+                entity_type='crop', object_id=self.kultur.id,
+            ).count(),
+            kultur_revisions_before + 1,
+        )
+
+        self.assertEqual(self.sorte.growth_duration_days, 65)
+        self.assertEqual(self.sorte.expected_yield, 4.0)
+        self.assertEqual(self.sorte.notes, 'v1 notes')
+        self.assertEqual(self.sorte.source_public_version, 1)
+        self.assertEqual(
+            EntityRevision.objects.filter(
+                entity_type='crop', object_id=self.sorte.id,
+            ).count(),
+            sorte_revisions_before,
+        )
+
+    def test_apply_update_to_sorte_leaves_linked_kultur_untouched(self) -> None:
+        self._bump_entry(growth_duration_days=90, notes='v2 notes')
+        kultur_revisions_before = EntityRevision.objects.filter(
+            entity_type='crop', object_id=self.kultur.id,
+        ).count()
+        sorte_revisions_before = EntityRevision.objects.filter(
+            entity_type='crop', object_id=self.sorte.id,
+        ).count()
+
+        response = self.client.post(
+            self._import_url(),
+            {
+                'mode': 'update',
+                'target_crop_id': self.sorte.id,
+                'base_version': self.entry.version,
+            },
+            format='json',
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.assertEqual(response.data['crop']['id'], self.sorte.id)
+
+        self.kultur.refresh_from_db()
+        self.sorte.refresh_from_db()
+        self.assertEqual(self.sorte.variety, 'Roma')
+        self.assertEqual(self.sorte.growth_duration_days, 90)
+        self.assertEqual(self.sorte.notes, 'v2 notes')
+        self.assertEqual(self.sorte.source_public_version, self.entry.version)
+        self.assertEqual(
+            EntityRevision.objects.filter(
+                entity_type='crop', object_id=self.sorte.id,
+            ).count(),
+            sorte_revisions_before + 1,
+        )
+
+        self.assertEqual(self.kultur.growth_duration_days, 65)
+        self.assertEqual(self.kultur.notes, 'v1 notes')
+        self.assertEqual(self.kultur.source_public_version, 1)
+        self.assertEqual(
+            EntityRevision.objects.filter(
+                entity_type='crop', object_id=self.kultur.id,
+            ).count(),
+            kultur_revisions_before,
+        )
+
+    def test_keep_local_pin_on_kultur_succeeds_when_sorte_has_higher_id(self) -> None:
+        self.kultur.botanical_name = 'Solanum lycopersicum'
+        self.kultur.save()
+        self._bump_entry(growth_duration_days=88, notes='v2 notes')
+        sorte_revisions_before = EntityRevision.objects.filter(
+            entity_type='crop', object_id=self.sorte.id,
+        ).count()
+
+        preview = self.client.get(
+            f'/openfarmplanner/api/crops/{self.kultur.id}/public-update/',
+        )
+        self.assertEqual(preview.status_code, status.HTTP_200_OK)
+        changes = {row['field']: row for row in preview.data['changes']}
+        self.assertIn('botanical_name', changes)
+        self.assertTrue(changes['botanical_name']['pinnable'])
+
+        response = self.client.post(
+            self._import_url(),
+            {
+                'mode': 'update',
+                'target_crop_id': self.kultur.id,
+                'pin_fields': ['botanical_name'],
+                'base_version': self.entry.version,
+            },
+            format='json',
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.kultur.refresh_from_db()
+        self.sorte.refresh_from_db()
+        self.assertEqual(self.kultur.botanical_name, 'Solanum lycopersicum')
+        self.assertEqual(self.kultur.growth_duration_days, 88)
+        self.assertEqual(self.kultur.library_pinned_fields, ['botanical_name'])
+        self.assertEqual(self.kultur.source_public_version, self.entry.version)
+        self.assertEqual(self.sorte.botanical_name, '')
+        self.assertEqual(self.sorte.growth_duration_days, 65)
+        self.assertEqual(self.sorte.library_pinned_fields, [])
+        self.assertEqual(self.sorte.source_public_version, 1)
+        self.assertEqual(
+            EntityRevision.objects.filter(
+                entity_type='crop', object_id=self.sorte.id,
+            ).count(),
+            sorte_revisions_before,
+        )
+
+    def test_reject_update_affects_only_reviewed_crop(self) -> None:
+        self._bump_entry(growth_duration_days=92)
+
+        response = self.client.post(
+            f'/openfarmplanner/api/crops/{self.kultur.id}/public-update/reject/',
+            {},
+            format='json',
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.kultur.refresh_from_db()
+        self.sorte.refresh_from_db()
+        self.assertEqual(self.kultur.rejected_public_version, self.entry.version)
+        self.assertIsNone(self.sorte.rejected_public_version)
+        sorte_detail = self.client.get(
+            f'/openfarmplanner/api/crops/{self.sorte.id}/',
+        ).data
+        self.assertTrue(sorte_detail['public_update_available'])
+        self.assertFalse(sorte_detail['public_update_rejected'])
+
+    def test_targetless_update_or_auto_reimport_refused_when_multiple_crops_linked(self) -> None:
+        self._bump_entry(growth_duration_days=95)
+        revisions_before = EntityRevision.objects.filter(
+            entity_type='crop', object_id__in=[self.kultur.id, self.sorte.id],
+        ).count()
+
+        for payload in ({'mode': 'update'}, {}):
+            with self.subTest(payload=payload):
+                response = self.client.post(self._import_url(), payload, format='json')
+                self.assertEqual(response.status_code, status.HTTP_409_CONFLICT, response.data)
+                self.assertEqual(response.data['code'], 'multiple_linked_crops')
+                self.assertEqual(
+                    response.data['linked_crop_ids'], [self.kultur.id, self.sorte.id],
+                )
+
+        self.kultur.refresh_from_db()
+        self.sorte.refresh_from_db()
+        self.assertEqual(self.kultur.growth_duration_days, 65)
+        self.assertEqual(self.sorte.growth_duration_days, 65)
+        self.assertEqual(self.kultur.source_public_version, 1)
+        self.assertEqual(self.sorte.source_public_version, 1)
+        self.assertEqual(
+            EntityRevision.objects.filter(
+                entity_type='crop', object_id__in=[self.kultur.id, self.sorte.id],
+            ).count(),
+            revisions_before,
+        )
+
+    def test_targetless_update_deprecated_fallback_works_with_single_linked_crop(self) -> None:
+        self.sorte.source_public_crop = None
+        self.sorte.save(update_fields=['source_public_crop'])
+        self._bump_entry(growth_duration_days=96)
+
+        response = self.client.post(self._import_url(), {'mode': 'update'}, format='json')
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.kultur.refresh_from_db()
+        self.assertEqual(self.kultur.growth_duration_days, 96)
+        self.assertEqual(self.kultur.source_public_version, self.entry.version)
+
+    def test_target_crop_id_security_and_validation(self) -> None:
+        self._bump_entry(growth_duration_days=99)
+        foreign_crop = Crop.objects.create(
+            project=self.other_project,
+            crop_species=self.species,
+            name=self.species.name,
+            variety='',
+            source_public_crop=self.entry,
+            source_public_version=1,
+            growth_duration_days=65,
+        )
+        unlinked_crop = Crop.objects.create(
+            project=self.project, name='Unlinked Radish', variety='', growth_duration_days=30,
+        )
+        other_entry = PublicCrop.objects.create(
+            name='Other Lettuce 2830',
+            variety='',
+            status=PublicCrop.STATUS_PUBLISHED,
+            created_by=self.maintainer,
+            original_language_code='de',
+        )
+        other_linked = Crop.objects.create(
+            project=self.project,
+            name='Other Lettuce 2830',
+            variety='',
+            source_public_crop=other_entry,
+            source_public_version=1,
+        )
+        deleted_crop = Crop.objects.create(
+            project=self.project,
+            crop_species=self.species,
+            name=self.species.name,
+            variety='Deleted',
+            source_public_crop=self.entry,
+            source_public_version=1,
+        )
+        deleted_crop_id = deleted_crop.id
+        Crop.all_objects.filter(pk=deleted_crop_id).update(deleted_at=timezone.now())
+
+        # Foreign, non-existent, deleted, unlinked, and differently-linked targets
+        # must all return the identical 400 target_crop_not_linked response.
+        for label, bad_id in (
+            ('foreign_project', foreign_crop.id),
+            ('nonexistent', 99999999),
+            ('soft_deleted', deleted_crop_id),
+            ('unlinked', unlinked_crop.id),
+            ('different_entry', other_linked.id),
+        ):
+            with self.subTest(case=label):
+                res = self.client.post(
+                    self._import_url(),
+                    {'mode': 'update', 'target_crop_id': bad_id},
+                    format='json',
+                )
+                self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST, res.data)
+                self.assertEqual(res.data['code'], 'target_crop_not_linked')
+
+        foreign_crop.refresh_from_db()
+        self.assertEqual(foreign_crop.growth_duration_days, 65)
+        self.assertEqual(foreign_crop.source_public_version, 1)
+
+        # Invalid types and incompatible mode/link combinations.
+        for label, payload, expected_status, expected_code in (
+            ('mode_new', {'mode': 'new', 'target_crop_id': self.kultur.id}, 400,
+             'invalid_target_crop_id'),
+            ('zero', {'mode': 'update', 'target_crop_id': 0}, 400, 'invalid_target_crop_id'),
+            ('bool', {'mode': 'update', 'target_crop_id': True}, 400, 'invalid_target_crop_id'),
+            ('string', {'mode': 'update', 'target_crop_id': str(self.kultur.id)}, 400,
+             'invalid_target_crop_id'),
+            ('no_link', {'mode': 'auto', 'target_crop_id': self.kultur.id,
+                         'link_to_library': False, 'base_version': self.entry.version}, 409,
+             'invalid_copy_confirmation'),
+        ):
+            with self.subTest(case=label):
+                res = self.client.post(self._import_url(), payload, format='json')
+                self.assertEqual(res.status_code, expected_status, res.data)
+                self.assertEqual(res.data['code'], expected_code)
+
+    def test_project_import_status_and_selection_import_prefer_matching_crop_level(self) -> None:
+        detail = self.client.get(f'/openfarmplanner/api/public-crops/{self.entry.id}/')
+        self.assertEqual(detail.status_code, status.HTTP_200_OK)
+        self.assertEqual(detail.data['project_import_status']['crop_id'], self.kultur.id)
+
+        selection_res = self.client.post(
+            f'/openfarmplanner/api/public-crops/{self.entry.id}/import-selection/',
+            {
+                'expected_project_id': self.project.id,
+                'decisions': [{
+                    'public_crop_id': self.entry.id,
+                    'base_version': self.entry.version,
+                }],
+            },
+            format='json',
+        )
+        self.assertEqual(selection_res.status_code, status.HTTP_200_OK, selection_res.data)
+        self.assertEqual(
+            selection_res.data['entries'],
+            [{'public_crop_id': self.entry.id, 'crop_id': self.kultur.id,
+              'operation': 'unchanged'}],
+        )
+
+

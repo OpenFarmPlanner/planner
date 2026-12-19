@@ -810,6 +810,78 @@ class McpSeasonAndLibraryTests(McpProtocolTestBase):
         self.assertIsNone(own.source_public_crop_id)
         self.assertEqual(Crop.objects.filter(project=self.project, name='Tomato').count(), 1)
 
+    def test_import_public_crop_target_crop_id_and_ambiguity_handling(self) -> None:
+        client = self._oauth_client(scope=ProjectApiToken.SCOPE_WRITE)
+        tools = {
+            tool['name']: tool
+            for tool in self._rpc(client, 'tools/list').data['result']['tools']
+        }
+        self.assertIn('target_crop_id', tools['import_public_crop']['inputSchema']['properties'])
+
+        kultur = Crop.objects.create(
+            project=self.project,
+            name='Tomato',
+            variety='',
+            source_public_crop=self.tomato_entry,
+            source_public_version=1,
+            growth_duration_days=60,
+        )
+        sorte = Crop.objects.create(
+            project=self.project,
+            name='Tomato',
+            variety='Roma',
+            source_public_crop=self.tomato_entry,
+            source_public_version=1,
+            growth_duration_days=60,
+        )
+        foreign = Crop.objects.create(
+            project=self.foreign_project,
+            name='Tomato',
+            variety='',
+            source_public_crop=self.tomato_entry,
+            source_public_version=1,
+            growth_duration_days=60,
+        )
+        PublicCrop.objects.filter(pk=self.tomato_entry.pk).update(
+            growth_duration_days=85, version=self.tomato_entry.version + 1,
+        )
+
+        ambiguous = self._call_tool(
+            client, 'import_public_crop',
+            {'id': self.tomato_entry.id, 'mode': 'update'},
+        )
+        self.assertTrue(ambiguous.data['result']['isError'])
+        self.assertEqual(ambiguous.data['result']['structuredContent']['status'], 409)
+        self.assertEqual(
+            ambiguous.data['result']['structuredContent']['error']['code'],
+            'multiple_linked_crops',
+        )
+
+        cross_project = self._call_tool(
+            client, 'import_public_crop',
+            {'id': self.tomato_entry.id, 'mode': 'update', 'target_crop_id': foreign.id},
+        )
+        self.assertTrue(cross_project.data['result']['isError'])
+        self.assertEqual(cross_project.data['result']['structuredContent']['status'], 400)
+        self.assertEqual(
+            cross_project.data['result']['structuredContent']['error']['code'],
+            'target_crop_not_linked',
+        )
+
+        targeted = self._call_tool(
+            client, 'import_public_crop',
+            {'id': self.tomato_entry.id, 'mode': 'update', 'target_crop_id': kultur.id},
+        )
+        self.assertFalse(targeted.data['result']['isError'], targeted.data)
+        self.assertEqual(targeted.data['result']['structuredContent']['crop']['id'], kultur.id)
+
+        kultur.refresh_from_db()
+        sorte.refresh_from_db()
+        foreign.refresh_from_db()
+        self.assertEqual(kultur.growth_duration_days, 85)
+        self.assertEqual(sorte.growth_duration_days, 60)
+        self.assertEqual(foreign.growth_duration_days, 60)
+
     def test_library_tools_use_the_shared_read_and_write_budgets(self) -> None:
         reader = self._oauth_client(scope=ProjectApiToken.SCOPE_READ)
         writer = self._oauth_client(scope=ProjectApiToken.SCOPE_WRITE)

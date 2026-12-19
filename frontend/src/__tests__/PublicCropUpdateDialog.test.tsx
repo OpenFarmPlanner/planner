@@ -149,9 +149,50 @@ describe('PublicCropUpdateDialog', () => {
     await userEvent.click(screen.getByRole('button', { name: t.publicUpdate.apply }));
 
     await waitFor(() => expect(apiMocks.importToProject).toHaveBeenCalledWith(
-      42, 'update', { unpinFields: [], pinFields: [], baseVersion: 2 },
+      42, 'update', { unpinFields: [], pinFields: [], baseVersion: 2, targetCropId: 7 },
     ));
     await waitFor(() => expect(onUpdated).toHaveBeenCalled());
+  });
+
+  it('targets the reviewed crop id on preview, apply with pin and decline', async () => {
+    const kultur: Crop = {
+      id: 101,
+      name: 'Tomate',
+      variety: '',
+      origin_type: 'imported',
+      source_public_crop: 42,
+      public_update_available: true,
+    };
+    const update: CropPublicUpdate = {
+      available: true,
+      public_crop_id: 42,
+      public_crop_name: 'Tomate',
+      public_version: 3,
+      local_version: 1,
+      has_local_changes: true,
+      changes: [
+        {
+          field: 'botanical_name', local_value: 'Solanum lycopersicum', public_value: '',
+          locally_changed: true, can_keep_local: true, pinnable: true,
+        },
+        { field: 'growth_duration_days', local_value: 70, public_value: 80, pinnable: true },
+      ],
+    };
+    apiMocks.importToProject.mockResolvedValue({ data: { operation: 'updated' } });
+    apiMocks.rejectPublicUpdate.mockResolvedValue({ data: {} });
+    await openDialog(update, kultur);
+
+    expect(apiMocks.publicUpdate).toHaveBeenCalledWith(101);
+    await userEvent.click(screen.getByRole('button', { name: t.publicUpdate.apply }));
+    await waitFor(() => expect(apiMocks.importToProject).toHaveBeenCalledWith(
+      42, 'update', { unpinFields: [], pinFields: ['botanical_name'], baseVersion: 3, targetCropId: 101 },
+    ));
+    await waitFor(() => expect(screen.queryByText(t.publicUpdate.dialogTitle)).toBeNull());
+
+    await userEvent.click(screen.getByRole('button', { name: 'open' }));
+    await screen.findByText(t.publicUpdate.dialogTitle);
+    await userEvent.click(screen.getByRole('button', { name: t.publicUpdate.reject }));
+    await waitFor(() => expect(apiMocks.rejectPublicUpdate).toHaveBeenCalledWith(101));
   });
 
   it('confirms in the primary colour and shows a summary instead of a warning box', async () => {
@@ -230,7 +271,7 @@ describe('PublicCropUpdateDialog', () => {
       await userEvent.click(screen.getByRole('button', { name: t.publicUpdate.apply }));
 
       await waitFor(() => expect(apiMocks.importToProject).toHaveBeenCalledWith(
-        42, 'update', { unpinFields: [], pinFields: ['growth_duration_days'], baseVersion: 2 },
+        42, 'update', { unpinFields: [], pinFields: ['growth_duration_days'], baseVersion: 2, targetCropId: 7 },
       ));
     });
 
@@ -246,7 +287,7 @@ describe('PublicCropUpdateDialog', () => {
       await userEvent.click(screen.getByRole('button', { name: t.publicUpdate.apply }));
 
       await waitFor(() => expect(apiMocks.importToProject).toHaveBeenCalledWith(
-        42, 'update', { unpinFields: [], pinFields: ['harvest_duration_days'], baseVersion: 2 },
+        42, 'update', { unpinFields: [], pinFields: ['harvest_duration_days'], baseVersion: 2, targetCropId: 7 },
       ));
     });
 
@@ -281,6 +322,7 @@ describe('PublicCropUpdateDialog', () => {
           unpinFields: [],
           pinFields: ['growth_duration_days', 'harvest_duration_days', 'expected_yield'],
           baseVersion: 2,
+          targetCropId: 7,
         },
       ));
     });
@@ -309,6 +351,7 @@ describe('PublicCropUpdateDialog', () => {
           unpinFields: [],
           pinFields: ['growth_duration_days', 'harvest_duration_days', 'expected_yield'],
           baseVersion: 2,
+          targetCropId: 7,
         },
       ));
       await waitFor(() => expect(onUpdated).toHaveBeenCalled());
@@ -363,7 +406,7 @@ describe('PublicCropUpdateDialog', () => {
       await userEvent.click(screen.getByRole('button', { name: t.publicUpdate.apply }));
 
       await waitFor(() => expect(apiMocks.importToProject).toHaveBeenCalledWith(
-        42, 'update', { unpinFields: [], pinFields: ['cultivation_types'], baseVersion: 2 },
+        42, 'update', { unpinFields: [], pinFields: ['cultivation_types'], baseVersion: 2, targetCropId: 7 },
       ));
     });
 
@@ -426,7 +469,7 @@ describe('PublicCropUpdateDialog', () => {
       await userEvent.click(screen.getByRole('button', { name: t.publicUpdate.apply }));
 
       await waitFor(() => expect(apiMocks.importToProject).toHaveBeenCalledWith(
-        42, 'update', { unpinFields: ['harvest_duration_days'], pinFields: [], baseVersion: 2 },
+        42, 'update', { unpinFields: ['harvest_duration_days'], pinFields: [], baseVersion: 2, targetCropId: 7 },
       ));
     });
 
@@ -437,7 +480,7 @@ describe('PublicCropUpdateDialog', () => {
       await userEvent.click(screen.getByRole('button', { name: t.publicUpdate.apply }));
 
       await waitFor(() => expect(apiMocks.importToProject).toHaveBeenCalledWith(
-        42, 'update', { unpinFields: [], pinFields: [], baseVersion: 2 },
+        42, 'update', { unpinFields: [], pinFields: [], baseVersion: 2, targetCropId: 7 },
       ));
     });
 

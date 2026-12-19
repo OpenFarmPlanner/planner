@@ -2741,10 +2741,34 @@ describe('PublicCropLibraryPage', () => {
       const dialog = await screen.findByRole('dialog', { name: 'Bereits importiert' });
       await user.click(within(dialog).getByRole('button', { name: 'Aktualisieren' }));
 
-      await waitFor(() => expect(publicCropApiMocks.importToProject).toHaveBeenNthCalledWith(2, 1, 'update'));
+      await waitFor(() => expect(publicCropApiMocks.importToProject).toHaveBeenNthCalledWith(
+        2, 1, 'update', { targetCropId: 42 },
+      ));
       await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Bereits importiert' })).not.toBeInTheDocument());
       const event = snackbarSpy.mock.calls.at(-1)?.[0] as CustomEvent<GlobalSnackbarDetail>;
       expect(event.detail.message).toBe('„Tomate (Roma)“ wurde aktualisiert (lokale Änderungen wurden überschrieben).');
+      window.removeEventListener(GLOBAL_SNACKBAR_EVENT, snackbarSpy);
+    });
+
+    it('explains when several project crops link to the same entry instead of guessing', async () => {
+      const user = userEvent.setup();
+      const snackbarSpy = vi.fn<(event: Event) => void>();
+      window.addEventListener(GLOBAL_SNACKBAR_EVENT, snackbarSpy);
+      publicCropApiMocks.importToProject.mockRejectedValue({
+        isAxiosError: true,
+        response: {
+          status: 409,
+          data: { code: 'multiple_linked_crops', linked_crop_ids: [10, 20] },
+        },
+      });
+      renderPage();
+
+      await importViaButton(user);
+
+      await waitFor(() => expect(snackbarSpy).toHaveBeenCalled());
+      const event = snackbarSpy.mock.calls.at(-1)?.[0] as CustomEvent<GlobalSnackbarDetail>;
+      expect(event.detail.message).toContain('Mehrere Kulturen in diesem Projekt sind mit „Tomate (Roma)“ verknüpft.');
+      expect(event.detail.severity).toBe('error');
       window.removeEventListener(GLOBAL_SNACKBAR_EVENT, snackbarSpy);
     });
 
