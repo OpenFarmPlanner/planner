@@ -1420,6 +1420,7 @@
       "unlawful_content": "Contenido ilícito",
       "species_rejected": "Propuesta de especie de cultivo rechazada",
       "proposal_rejected": "Propuesta de nueva publicación rechazada",
+      "proposal_withdrawn": "Propuesta de nueva publicación retirada",
       "other": "Otro",
       "contribution_reverted": "Publicación directa revertida"
     },

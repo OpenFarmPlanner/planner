@@ -1206,6 +1206,29 @@ describe('PublicLibraryModerationPage', () => {
     await waitFor(() => expect(apiMocks.publicCropRestore).toHaveBeenCalledWith(9));
   });
 
+  it('renders a localized removal reason for withdrawn new-publish proposals', async () => {
+    apiMocks.publicCropList.mockResolvedValue({
+      data: {
+        results: [
+          {
+            id: 10,
+            name: 'Mangold',
+            variety: 'Bright Lights',
+            status: 'removed',
+            removal_reason: 'proposal_withdrawn',
+            updated_at: '2026-07-28T08:00:00Z',
+          },
+        ],
+      },
+    });
+    renderPage();
+
+    expect(await screen.findByText('Entfernte Kulturen')).toBeInTheDocument();
+    expect(screen.getByText('Mangold · Bright Lights')).toBeInTheDocument();
+    expect(screen.getByText('Veröffentlichungsvorschlag zurückgezogen')).toBeInTheDocument();
+    expect(screen.queryByText('library.removeReasons.proposal_withdrawn')).not.toBeInTheDocument();
+  });
+
   it('shows an empty state when there are no removed public crops', async () => {
     renderPage();
 

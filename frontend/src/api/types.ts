@@ -1440,6 +1440,7 @@ export type PublicCropRemovalReason =
   // rejected — never offered as a choice in the manual removal dialog.
   | 'species_rejected'
   | 'proposal_rejected'
+  | 'proposal_withdrawn'
   // A moderator reverted a new entry that was published directly (#2419).
   | 'contribution_reverted'
   | 'other';

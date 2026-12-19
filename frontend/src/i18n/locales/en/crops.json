@@ -1383,6 +1383,7 @@
       "unlawful_content": "Unlawful content",
       "species_rejected": "Crop species proposal rejected",
       "proposal_rejected": "New-publish proposal rejected",
+      "proposal_withdrawn": "New-publish proposal withdrawn",
       "other": "Other",
       "contribution_reverted": "Direct publication reverted"
     },
