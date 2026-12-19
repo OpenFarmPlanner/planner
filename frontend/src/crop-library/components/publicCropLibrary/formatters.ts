@@ -283,43 +283,100 @@ export function buildPublicCropDescriptionDrafts(crop: PublicCrop): Record<strin
   return translations;
 }
 
+const PUBLIC_CROP_FIELD_LABEL_KEYS: Readonly<Record<string, string>> = {
+  name: 'library.page.fields.cropSpecies',
+  variety: 'library.page.fields.variety',
+  seed_type: 'form.seedType',
+  notes: 'library.page.fields.notes',
+  growth_duration_days: 'library.page.fields.growthDurationDays',
+  harvest_duration_days: 'library.page.fields.harvestDurationDays',
+  annual_harvest_window: 'annualHarvest.window',
+  first_harvest_delay_years: 'annualHarvest.delay',
+  propagation_duration_days: 'library.page.fields.propagationDurationDays',
+  germination_temperature_optimal_min_c: 'germination.fields.germination_temperature_optimal_min_c',
+  germination_temperature_optimal_max_c: 'germination.fields.germination_temperature_optimal_max_c',
+  germination_temperature_min_c: 'germination.fields.germination_temperature_min_c',
+  germination_days_min: 'germination.fields.germination_days_min',
+  germination_days_max: 'germination.fields.germination_days_max',
+  germination_temperature_requirement: 'germination.fields.germination_temperature_requirement',
+  germination_light_requirement: 'germination.fields.germination_light_requirement',
+  stratification_days_min: 'germination.fields.stratification_days_min',
+  stratification_days_max: 'germination.fields.stratification_days_max',
+  stratification_temperature_min_c: 'germination.fields.stratification_temperature_min_c',
+  stratification_temperature_max_c: 'germination.fields.stratification_temperature_max_c',
+  germination_types: 'germination.fields.germination_types',
+  germination_pretreatment: 'germination.fields.germination_pretreatment',
+  specific_properties: 'specificProperties.title',
+  pests_diseases: 'plantHealth.notes',
+  plant_health: 'plantHealth.label',
+  light_requirement: 'siteHealth.fields.light_requirement',
+  water_requirement: 'siteHealth.fields.water_requirement',
+  life_cycle: 'siteHealth.fields.life_cycle',
+  recommended_planning_type: 'siteHealth.fields.recommended_planning_type',
+  standing_time_years: 'siteHealth.fields.standing_time_years',
+  winter_hardiness: 'siteHealth.fields.winter_hardiness',
+  average_harvest_piece_weight_g: 'form.averageHarvestPieceWeight',
+  average_harvest_bunch_weight_g: 'form.averageHarvestBunchWeight',
+};
+
+/**
+ * Fields that carry a dedicated label under `library.publishWizard.comparison.fields.*`.
+ * All other known public-crop fields reuse their crop-editor label via
+ * `PUBLIC_CROP_FIELD_LABEL_KEYS` so every surface shows the same field name.
+ */
+const COMPARISON_NAMESPACE_FIELDS: ReadonlySet<string> = new Set([
+  'botanical_name',
+  'companions',
+  'crop_family',
+  'cultivation_type',
+  'cultivation_types',
+  'display_color',
+  'distance_within_row_cm',
+  'distance_within_row_m',
+  'expected_yield',
+  'growth_duration_days',
+  'harvest_duration_days',
+  'harvest_method',
+  'name',
+  'notes',
+  'nutrient_demand',
+  'propagation_duration_days',
+  'rotation_break_years',
+  'row_spacing_cm',
+  'row_spacing_m',
+  'seed_packages',
+  'seed_rate_by_cultivation',
+  'seed_rate_direct_unit',
+  'seed_rate_direct_value',
+  'seed_rate_pre_cultivation_unit',
+  'seed_rate_pre_cultivation_value',
+  'seed_rate_unit',
+  'seed_rate_value',
+  'seed_supplier',
+  'seeding_requirement',
+  'seeding_requirement_type',
+  'sowing_calculation_safety_percent',
+  'sowing_calculation_safety_percent_direct',
+  'sowing_calculation_safety_percent_pre_cultivation',
+  'sowing_depth_cm',
+  'sowing_depth_m',
+  'sowing_depth_max_cm',
+  'sowing_depth_max_m',
+  'thousand_kernel_weight_g',
+  'variety',
+]);
+
+function formatFallbackFieldLabel(field: string): string {
+  const words = field.replace(/_+/g, ' ').trim();
+  if (!words) {
+    return field;
+  }
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
 export function getPublicCropFieldLabel(field: string, t: (key: string, options?: Record<string, unknown>) => string): string {
-  const fieldLabelKeys: Partial<Record<string, string>> = {
-    name: 'library.page.fields.cropSpecies',
-    variety: 'library.page.fields.variety',
-    seed_type: 'form.seedType',
-    notes: 'library.page.fields.notes',
-    growth_duration_days: 'library.page.fields.growthDurationDays',
-    harvest_duration_days: 'library.page.fields.harvestDurationDays',
-    annual_harvest_window: 'annualHarvest.window',
-    first_harvest_delay_years: 'annualHarvest.delay',
-    propagation_duration_days: 'library.page.fields.propagationDurationDays',
-    germination_temperature_optimal_min_c: 'germination.fields.germination_temperature_optimal_min_c',
-    germination_temperature_optimal_max_c: 'germination.fields.germination_temperature_optimal_max_c',
-    germination_temperature_min_c: 'germination.fields.germination_temperature_min_c',
-    germination_days_min: 'germination.fields.germination_days_min',
-    germination_days_max: 'germination.fields.germination_days_max',
-    germination_temperature_requirement: 'germination.fields.germination_temperature_requirement',
-    germination_light_requirement: 'germination.fields.germination_light_requirement',
-    stratification_days_min: 'germination.fields.stratification_days_min',
-    stratification_days_max: 'germination.fields.stratification_days_max',
-    stratification_temperature_min_c: 'germination.fields.stratification_temperature_min_c',
-    stratification_temperature_max_c: 'germination.fields.stratification_temperature_max_c',
-    germination_types: 'germination.fields.germination_types',
-    germination_pretreatment: 'germination.fields.germination_pretreatment',
-    specific_properties: 'specificProperties.title',
-    pests_diseases: 'plantHealth.notes',
-    plant_health: 'plantHealth.label',
-    light_requirement: 'siteHealth.fields.light_requirement',
-    water_requirement: 'siteHealth.fields.water_requirement',
-    life_cycle: 'siteHealth.fields.life_cycle',
-    recommended_planning_type: 'siteHealth.fields.recommended_planning_type',
-    standing_time_years: 'siteHealth.fields.standing_time_years',
-    winter_hardiness: 'siteHealth.fields.winter_hardiness',
-  };
-  const key = fieldLabelKeys[field];
-  if (key) {
-    return t(key);
+  if (Object.prototype.hasOwnProperty.call(PUBLIC_CROP_FIELD_LABEL_KEYS, field)) {
+    return t(PUBLIC_CROP_FIELD_LABEL_KEYS[field]);
   }
   return field;
 }
@@ -332,10 +389,13 @@ const normalizeComparisonValue = (value: unknown): unknown => {
 
 /** Label for one changed public-crop field, shared by every diff surface. */
 export function getPublicCropComparisonFieldLabel(field: string, t: TFunction): string {
-  if (field === 'plant_health' || field === 'pests_diseases' || field === 'recommended_planning_type' || field.startsWith('germination_') || field.startsWith('stratification_')) {
-    return getPublicCropFieldLabel(field, t);
+  if (COMPARISON_NAMESPACE_FIELDS.has(field)) {
+    return t(`library.publishWizard.comparison.fields.${field}`);
   }
-  return t(`library.publishWizard.comparison.fields.${field}`);
+  if (Object.prototype.hasOwnProperty.call(PUBLIC_CROP_FIELD_LABEL_KEYS, field)) {
+    return t(PUBLIC_CROP_FIELD_LABEL_KEYS[field]);
+  }
+  return formatFallbackFieldLabel(field);
 }
 
 /**
