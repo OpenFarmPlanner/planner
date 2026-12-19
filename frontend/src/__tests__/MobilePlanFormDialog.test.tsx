@@ -407,5 +407,18 @@ describe("MobilePlanFormDialog", () => {
     fireEvent.submit(form);
     expect(onSubmit).not.toHaveBeenCalled();
   });
-});
 
+  it("keeps the hidden native planting-date input adjacent to the planting-date form control", () => {
+    renderDialog(initialForm);
+
+    const plantingInput = screen.getByRole("textbox", { name: "Pflanztermin" });
+    const formControl = plantingInput.closest(".MuiFormControl-root");
+    expect(formControl).not.toBeNull();
+    const nativePicker = formControl?.nextElementSibling;
+    expect(nativePicker).toBeInstanceOf(HTMLInputElement);
+    expect(nativePicker).toHaveAttribute("type", "date");
+
+    fireEvent.change(nativePicker!, { target: { value: "2026-06-20" } });
+    expect(plantingInput).toHaveValue("20.06.2026");
+  });
+});

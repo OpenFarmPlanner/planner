@@ -2765,29 +2765,28 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     );
   };
 
-  // Re-validates the already flagged fields after every form change; the
-  // form itself is updated through the plain state setter so that several
-  // functional updates in one event never act on a stale snapshot.
-  useEffect(() => {
-    if (Object.keys(mobileFieldErrors).length === 0) return;
-    const latest = validateMobileFormState(mobileCreateForm);
-    const remaining: PlanFormFieldErrors = {};
-    let changed = false;
-    for (const field of Object.keys(mobileFieldErrors) as PlanFormField[]) {
-      if (latest.fieldErrors[field]) {
-        remaining[field] = latest.fieldErrors[field];
-        if (remaining[field] !== mobileFieldErrors[field]) changed = true;
-      } else {
-        changed = true;
-      }
-    }
-    if (changed) setMobileFieldErrors(remaining);
-    if (!latest.recordableStartMessage && mobileCreateErrorAction?.isRecordableStart) {
-      setMobileCreateError("");
-      setMobileCreateErrorAction(null);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mobileCreateForm]);
+  // Derive live visibility of already flagged field errors and recordable-start
+  // alerts directly from the latest form state so multiple functional updates in
+  // one event never clobber each other and no effect-driven setState is needed.
+  const liveMobileValidation = Object.keys(mobileFieldErrors).length > 0
+    ? validateMobileFormState(mobileCreateForm)
+    : null;
+  const visibleMobileFieldErrors: PlanFormFieldErrors = liveMobileValidation
+    ? Object.fromEntries(
+      (Object.keys(mobileFieldErrors) as PlanFormField[])
+        .flatMap((field) => (
+          liveMobileValidation.fieldErrors[field] ? [[field, liveMobileValidation.fieldErrors[field]]] : []
+        )),
+    )
+    : mobileFieldErrors;
+  const hideResolvedRecordableError = Boolean(
+    mobileCreateErrorAction?.isRecordableStart && !liveMobileValidation?.recordableStartMessage,
+  );
+  const displayedMobileCreateError = hideResolvedRecordableError ? "" : mobileCreateError;
+  const displayedMobileErrorAction = !hideResolvedRecordableError
+    && mobileCreateErrorAction?.message === mobileCreateError
+    ? mobileCreateErrorAction.action
+    : undefined;
 
   const validateMobileForm = (): boolean => {
     const { fieldErrors, recordableStartMessage } = validateMobileFormState(mobileCreateForm);
@@ -3888,11 +3887,9 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
         focusField={mobileEditId !== null ? demandFocusField : undefined}
         form={mobileCreateForm}
         setForm={setMobileCreateForm}
-        error={mobileCreateError}
-        errorAction={
-          mobileCreateErrorAction?.message === mobileCreateError ? mobileCreateErrorAction.action : undefined
-        }
-        fieldErrors={mobileFieldErrors}
+        error={displayedMobileCreateError}
+        errorAction={displayedMobileErrorAction}
+        fieldErrors={visibleMobileFieldErrors}
         invalidFocusSeq={mobileInvalidFocusSeq}
         cropOptions={cropOptions}
         bedOptions={mobileEditId ? mobileEditBedOptions : mobileCreateForm.crop ? mobilePlacementOptions : bedOptions}
