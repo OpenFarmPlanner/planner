@@ -1,0 +1,24 @@
+id = "2711-project-season-settings-field-errors"
+category = "improved"
+highlight = false
+
+[text.de]
+summary = "In Formularen für Projekte, Saisonen und Projekteinstellungen bleiben die Buttons aktiv und zeigen fehlende oder ungültige Angaben direkt am Feld."
+
+[text.en]
+summary = "In project, season, and project-settings forms, submit buttons stay enabled and show missing or invalid input directly at the field."
+
+[text.fr]
+summary = "Dans les formulaires de projets, de saisons et de paramètres du projet, les boutons restent actifs et affichent les erreurs directement au champ."
+
+[text.es]
+summary = "En los formularios de proyectos, temporadas y ajustes del proyecto, los botones siguen activos y muestran los errores directamente en el campo."
+
+[text.it]
+summary = "Nei moduli per progetti, stagioni e impostazioni del progetto i pulsanti restano attivi e mostrano gli errori direttamente sul campo."
+
+[text.pt]
+summary = "Nos formulários de projetos, épocas e definições do projeto, os botões ficam ativos e mostram as entradas em falta ou inválidas no campo."
+
+[text.nl]
+summary = "In formulieren voor projecten, seizoenen en projectinstellingen blijven knoppen actief en verschijnen fouten direct bij het veld."

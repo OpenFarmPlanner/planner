@@ -869,7 +869,8 @@ decides once, at the point the concrete season is actually created.
   and `manual` when a `manual_start_date` query param is passed) and
   `manual_period` + `manual_residual` (option 3). When `transition` is null the
   dialog behaves exactly as before. Otherwise it shows a radio group (nothing
-  preselected, "Anlegen" disabled until a choice is made):
+  preselected; "Anlegen" stays enabled and highlights and focuses the choice
+  with an inline error if submitted without selecting an option):
   1. adopt the gap/overlap (create exactly `due_period`);
   2. **transition season** — creates *two* seasons in one call
      (`POST /seasons/create-transition/`): the gap-filling `seamless_period`

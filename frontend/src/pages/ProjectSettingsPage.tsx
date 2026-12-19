@@ -1,6 +1,6 @@
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlineOutlined';
 import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, FormControl, InputLabel, MenuItem, Stack, TextField, Typography } from '@mui/material';
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useNavigate, useOutletContext } from 'react-router';
 import { projectAPI, type ProjectInvitationPayload, type ProjectMemberPayload, type ProjectRegion } from '../api/api';
 import { useAuth } from '../auth/useAuth';
@@ -23,6 +23,7 @@ import type { RootLayoutOutletContext } from '../navigation/topbarTypes';
 import { showGlobalSnackbar } from '../utils/globalSnackbar';
 import { currencyForRegion } from '../utils/currency';
 import { bedDimensionInputFormat } from '../components/hierarchy/utils/bedDimensions';
+import { focusFirstInvalidField } from '../utils/formValidation';
 import { formatLocalizedNumberForInput, getActiveFormattingLocale, parseLocalizedNumber } from '../utils/numberLocalization';
 import { ProjectExportSection } from './ProjectExportSection';
 import { ProjectSettingsMembersSection } from './projectSettingsMembersSection';
@@ -67,6 +68,17 @@ export default function ProjectSettingsPage() {
   const [defaultCurrencyDraft, setDefaultCurrencyDraft] = useState('');
   const [defaultBedDraft, setDefaultBedDraft] = useState({ length: '', width: '' });
   const [isSavingGeneral, setIsSavingGeneral] = useState(false);
+  const [invalidGeneralFocusRequest, setInvalidGeneralFocusRequest] = useState<{
+    seq: number;
+    target: 'name' | 'length' | 'width';
+  } | null>(null);
+  const isSavingGeneralRef = useRef(false);
+  const projectNameFieldRef = useRef<HTMLDivElement | null>(null);
+  const projectNameInputRef = useRef<HTMLInputElement | null>(null);
+  const bedLengthFieldRef = useRef<HTMLDivElement | null>(null);
+  const bedLengthInputRef = useRef<HTMLInputElement | null>(null);
+  const bedWidthFieldRef = useRef<HTMLDivElement | null>(null);
+  const bedWidthInputRef = useRef<HTMLInputElement | null>(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [deleteConfirmationText, setDeleteConfirmationText] = useState('');
   const [isDeletingProject, setIsDeletingProject] = useState(false);
@@ -91,6 +103,26 @@ export default function ProjectSettingsPage() {
     || hasBedLengthChanges || hasBedWidthChanges;
   const canDeleteProject = deleteConfirmationText === (activeMembership?.project_name ?? '');
   const canQuickDeleteProjectInDev = import.meta.env.DEV && isProjectAdmin;
+
+  useEffect(() => {
+    if (!invalidGeneralFocusRequest) {
+      return;
+    }
+    focusFirstInvalidField([
+      invalidGeneralFocusRequest.target === 'name' && {
+        focusTarget: projectNameInputRef.current,
+        scrollTarget: projectNameFieldRef.current,
+      },
+      invalidGeneralFocusRequest.target === 'length' && {
+        focusTarget: bedLengthInputRef.current,
+        scrollTarget: bedLengthFieldRef.current,
+      },
+      invalidGeneralFocusRequest.target === 'width' && {
+        focusTarget: bedWidthInputRef.current,
+        scrollTarget: bedWidthFieldRef.current,
+      },
+    ]);
+  }, [invalidGeneralFocusRequest]);
 
 
 
@@ -194,15 +226,20 @@ export default function ProjectSettingsPage() {
 
   const handleGeneralSave = async (event?: FormEvent<HTMLFormElement>): Promise<void> => {
     event?.preventDefault();
-    if (!isProjectAdmin || isSavingGeneral || !hasGeneralChanges || lengthInvalid || widthInvalid) {
+    if (!isProjectAdmin || isSavingGeneralRef.current || !hasGeneralChanges) {
       return;
     }
     const nameError = hasProjectNameChanges ? validateProjectName() : null;
-    if (nameError) {
-      setProjectNameError(nameError);
+    setProjectNameError(nameError);
+    if (nameError || lengthInvalid || widthInvalid) {
+      setInvalidGeneralFocusRequest((prev) => ({
+        seq: (prev?.seq ?? 0) + 1,
+        target: nameError ? 'name' : lengthInvalid ? 'length' : 'width',
+      }));
       return;
     }
 
+    isSavingGeneralRef.current = true;
     setIsSavingGeneral(true);
     setGeneralError(null);
     try {
@@ -219,6 +256,7 @@ export default function ProjectSettingsPage() {
     } catch {
       setGeneralError(t('general.saveError'));
     } finally {
+      isSavingGeneralRef.current = false;
       setIsSavingGeneral(false);
     }
   };
@@ -325,6 +363,7 @@ export default function ProjectSettingsPage() {
             <>
               <DisabledActionTooltip title={generalDisabledReason}>
                 <Button
+                  type="button"
                   onClick={handleGeneralCancel}
                   disabled={isSavingGeneral || !hasGeneralChanges}
                   sx={settingsActionButtonSx}
@@ -337,7 +376,7 @@ export default function ProjectSettingsPage() {
                   type="submit"
                   form="project-general-form"
                   variant="contained"
-                  disabled={isSavingGeneral || !hasGeneralChanges || lengthInvalid || widthInvalid}
+                  disabled={isSavingGeneral || !hasGeneralChanges}
                   sx={settingsActionButtonSx}
                 >
                   {t('general.save')}
@@ -354,11 +393,19 @@ export default function ProjectSettingsPage() {
             onSubmit={(event) => void handleGeneralSave(event)}
           >
             <TextField
+              ref={projectNameFieldRef}
+              inputRef={projectNameInputRef}
               label={t('currentProjectLabel')}
               value={projectNameDraft}
               onChange={(event) => {
-                setProjectNameDraft(event.target.value);
-                setProjectNameError(null);
+                const nextValue = event.target.value;
+                setProjectNameDraft(nextValue);
+                if (projectNameError !== null) {
+                  const trimmed = nextValue.trim();
+                  if (trimmed.length >= 2 || (projectNameError === t('projectRename.empty') && trimmed.length > 0)) {
+                    setProjectNameError(null);
+                  }
+                }
               }}
               onKeyDown={(event) => {
                 if (event.key === 'Escape') {
@@ -409,11 +456,25 @@ export default function ProjectSettingsPage() {
               <Typography variant="body2" color="text.secondary">{t('bedDefaults.description')}</Typography>
               <Box sx={formRowSx}>
                 {([
-                  { key: 'length', label: t('hierarchy:columns.length'), invalid: lengthInvalid },
-                  { key: 'width', label: t('hierarchy:columns.width'), invalid: widthInvalid },
-                ] as const).map(({ key, label, invalid }) => (
+                  {
+                    key: 'length',
+                    label: t('hierarchy:columns.length'),
+                    invalid: lengthInvalid,
+                    fieldRef: bedLengthFieldRef,
+                    inputRef: bedLengthInputRef,
+                  },
+                  {
+                    key: 'width',
+                    label: t('hierarchy:columns.width'),
+                    invalid: widthInvalid,
+                    fieldRef: bedWidthFieldRef,
+                    inputRef: bedWidthInputRef,
+                  },
+                ] as const).map(({ key, label, invalid, fieldRef, inputRef }) => (
                   <TextField
                     key={key}
+                    ref={fieldRef}
+                    inputRef={inputRef}
                     label={label}
                     value={defaultBedDraft[key]}
                     onChange={event => setDefaultBedDraft(previous => ({ ...previous, [key]: event.target.value }))}
