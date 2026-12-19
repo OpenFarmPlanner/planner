@@ -36,6 +36,10 @@ from farm.services.public_crop_proposals import (
     approve_change_proposal,
     review_change_proposal,
 )
+from farm.services.public_crops import (
+    PUBLISH_BLOCKER_PARENT_ENTRY_UNAVAILABLE,
+    PUBLISH_BLOCKER_PARENT_SPECIES_MISMATCH,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -62,6 +66,8 @@ _SKIP_REASONS: dict[str, str] = {
     'copublished_parent_not_approved': BULK_BLOCKER_DEPENDENCY_PENDING,
     'duplicate_public_crop': BULK_BLOCKER_IDENTITY_CONFLICT,
     'variety_parent_changed': REASON_STALE,
+    PUBLISH_BLOCKER_PARENT_ENTRY_UNAVAILABLE: REASON_STALE,
+    PUBLISH_BLOCKER_PARENT_SPECIES_MISMATCH: REASON_STALE,
 }
 
 

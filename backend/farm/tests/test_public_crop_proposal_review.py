@@ -17,6 +17,7 @@ from crops.models import CropSpecies, CropSpeciesTranslation
 from crops.permissions import grant_public_library_moderator_access
 from farm.crops.serializers.public import PublicCropChangeProposalSerializer
 from farm.models import (
+    Crop,
     Project,
     ProjectApiToken,
     ProjectMembership,
@@ -1275,6 +1276,115 @@ class PublicCropBulkApprovalTest(ProposalReviewCase):
         )
         self.assertEqual(
             responses['preview_over_limit'].data['code'], 'bulk_approval_limit_exceeded',
+        )
+        proposal.refresh_from_db()
+        self.assertEqual(proposal.status, PublicCropChangeProposal.STATUS_PENDING)
+
+    def _linked_variety_proposal(
+        self, variety: str, *, slug: str,
+    ) -> tuple[PublicCropChangeProposal, PublicCrop]:
+        project = Project.objects.create(name=f'Farm {slug}', slug=slug)
+        ProjectMembership.objects.create(
+            user=self.contributor, project=project, role=ProjectMembership.ROLE_ADMIN,
+        )
+        parent_entry = self._entry()
+        parent = Crop.objects.create(
+            project=project, name='Spinat', crop_species=self.species,
+            source_public_crop=parent_entry, source_public_version=parent_entry.version,
+            growth_duration_days=50, harvest_duration_days=20,
+        )
+        source_variety = Crop.objects.create(
+            project=project, name='Spinat', variety=variety, crop_species=self.species,
+            growth_duration_days=45, harvest_duration_days=15,
+        )
+        proposal = self._draft(
+            variety,
+            _source_crop_id=source_variety.pk,
+            _source_updated_at=source_variety.updated_at.isoformat(),
+            _variety_parent={
+                'crop_id': parent.pk,
+                'public_crop_id': parent_entry.pk,
+                'already_linked': True,
+                'expected_updated_at': parent.updated_at.isoformat(),
+                'base_version': parent_entry.version,
+                'pull_fields': [],
+                'pin_fields': [],
+            },
+        )
+        return proposal, parent_entry
+
+    def test_variety_with_unavailable_linked_parent_entry_is_skipped_as_stale(self) -> None:
+        proposal, parent_entry = self._linked_variety_proposal(
+            'Saxa', slug='bulk-unavailable-parent',
+        )
+        PublicCrop.objects.filter(pk=parent_entry.pk).update(status=PublicCrop.STATUS_WITHDRAWN)
+
+        response = self._bulk_approve([self._item(proposal)])
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.assertEqual(self._outcomes(response), {proposal.pk: ('skipped', 'stale')})
+        self.assertEqual(
+            (response.data['approved'], response.data['skipped'], response.data['failed']),
+            (0, 1, 0),
+        )
+        proposal.refresh_from_db()
+        proposal.public_crop.refresh_from_db()
+        self.assertEqual(proposal.status, PublicCropChangeProposal.STATUS_PENDING)
+        self.assertEqual(proposal.public_crop.status, PublicCrop.STATUS_DRAFT)
+
+        # Single approval still reports the specific conflict code.
+        single = self._approve(proposal)
+        self.assertEqual(single.status_code, status.HTTP_409_CONFLICT, single.data)
+        self.assertEqual(single.data['code'], 'linked_parent_entry_unavailable')
+
+    def test_variety_with_mismatched_linked_parent_species_is_skipped_as_stale(self) -> None:
+        proposal, parent_entry = self._linked_variety_proposal(
+            'Matador', slug='bulk-mismatched-parent',
+        )
+        other_species = CropSpecies.objects.create(name='Swiss Chard')
+        PublicCrop.objects.filter(pk=parent_entry.pk).update(crop_species=other_species)
+
+        response = self._bulk_approve([self._item(proposal)])
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.assertEqual(self._outcomes(response), {proposal.pk: ('skipped', 'stale')})
+        self.assertEqual(
+            (response.data['approved'], response.data['skipped'], response.data['failed']),
+            (0, 1, 0),
+        )
+        proposal.refresh_from_db()
+        proposal.public_crop.refresh_from_db()
+        self.assertEqual(proposal.status, PublicCropChangeProposal.STATUS_PENDING)
+        self.assertEqual(proposal.public_crop.status, PublicCrop.STATUS_DRAFT)
+
+        # Single approval still reports the specific conflict code.
+        single = self._approve(proposal)
+        self.assertEqual(single.status_code, status.HTTP_409_CONFLICT, single.data)
+        self.assertEqual(single.data['code'], 'linked_parent_species_mismatch')
+
+    def test_unmapped_api_error_in_bulk_approval_is_reported_as_failed(self) -> None:
+        from unittest import mock
+
+        from rest_framework.exceptions import APIException
+
+        from farm.services import public_crop_proposal_bulk
+
+        entry = self._entry('Butterflay')
+        proposal = self._submit(entry, {'notes': 'Sow thinly.'})
+        error = APIException({'code': 'unexpected_conflict', 'detail': 'Unexpected failure.'})
+
+        with mock.patch.object(
+            public_crop_proposal_bulk, 'approve_change_proposal', side_effect=error,
+        ):
+            response = self._bulk_approve([self._item(proposal)])
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.assertEqual(
+            self._outcomes(response), {proposal.pk: ('failed', 'unexpected_conflict')},
+        )
+        self.assertEqual(
+            (response.data['approved'], response.data['skipped'], response.data['failed']),
+            (0, 0, 1),
         )
         proposal.refresh_from_db()
         self.assertEqual(proposal.status, PublicCropChangeProposal.STATUS_PENDING)
