@@ -3408,6 +3408,52 @@ describe('PublicCropLibraryPage', () => {
       expect(screen.queryByRole('menuitem', { name: 'Aus Bibliothek zurückziehen' })).not.toBeInTheDocument();
     });
 
+    it('keeps moderator removal for another user’s non-published entry while hiding withdrawal on own non-published entry (#2842)', async () => {
+      const user = userEvent.setup();
+      authMocks.user.is_public_library_moderator = true;
+      const otherWithdrawn: PublicCrop = {
+        ...publicCrops[0],
+        id: 22,
+        name: 'Kohl',
+        crop_species_name: 'Kohl',
+        status: 'withdrawn',
+        is_contributor: false,
+      };
+      const ownWithdrawn: PublicCrop = {
+        ...otherWithdrawn,
+        id: 23,
+        name: 'Grünkohl',
+        crop_species_name: 'Grünkohl',
+        is_contributor: true,
+      };
+      publicCropApiMocks.list.mockResolvedValue(paginated([otherWithdrawn, ownWithdrawn]));
+
+      const otherRender = renderPage(['/app/crop-library?cropId=22']);
+      await screen.findByRole('heading', { level: 2, name: 'Kohl' });
+      await user.click(within(screen.getByTestId('public-crop-detail-header')).getByRole('button', { name: 'Weitere Aktionen' }));
+      expect(screen.queryByRole('menuitem', { name: 'Aus Bibliothek entfernen' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('menuitem', { name: 'Aus Bibliothek zurückziehen' })).not.toBeInTheDocument();
+      await user.keyboard('{Escape}');
+
+      await user.click(screen.getByRole('button', { name: 'Moderation' }));
+      expect(screen.getAllByRole('menuitem', { name: 'Aus Bibliothek entfernen' })).toHaveLength(1);
+      await user.click(screen.getByRole('menuitem', { name: 'Aus Bibliothek entfernen' }));
+      const removeDialog = await screen.findByRole('dialog', { name: 'Aus Bibliothek entfernen?' });
+      expect(within(removeDialog).getByRole('combobox', { name: /^Grund/ })).toBeInTheDocument();
+      otherRender.unmount();
+
+      renderPage(['/app/crop-library?cropId=23']);
+      await screen.findByRole('heading', { level: 2, name: 'Grünkohl' });
+      await user.click(screen.getByRole('button', { name: 'Moderation' }));
+      expect(screen.queryByRole('menuitem', { name: 'Aus Bibliothek entfernen' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('menuitem', { name: 'Aus Bibliothek zurückziehen' })).not.toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Moderation' }));
+
+      await user.click(within(screen.getByTestId('public-crop-detail-header')).getByRole('button', { name: 'Weitere Aktionen' }));
+      expect(screen.queryByRole('menuitem', { name: 'Aus Bibliothek entfernen' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('menuitem', { name: 'Aus Bibliothek zurückziehen' })).not.toBeInTheDocument();
+    });
+
     it('lets a contributor open own-entry withdrawal from More actions on mobile viewports (#2842)', async () => {
       const user = userEvent.setup();
       mockMobileViewport();
