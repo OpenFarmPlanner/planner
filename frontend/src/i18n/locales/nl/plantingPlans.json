@@ -100,6 +100,7 @@
   },
   "validation": {
     "plantingDateRequired": "Plantdatum is verplicht",
+    "sowingDateRequired": "Vul een geldige zaaidatum in.",
     "cropRequired": "Gewas is verplicht",
     "bedRequired": "Bed is verplicht",
     "cultivationTypeRequired": "Teeltwijze is verplicht",
@@ -639,6 +640,8 @@
     "reset": "Berekende oogstperiode herstellen",
     "empty": "Voor deze teelt is nog geen oogstperiode berekend.",
     "conflict": "De opgeslagen datums passen niet meer in deze oogstperiode. De prognose gebruikt de berekende datums als die beschikbaar zijn.",
+    "startRequired": "Vul een begin van de oogst in.",
+    "endRequired": "Vul een einde van de oogst in.",
     "invalidOrder": "Het einde van de oogst moet op of na het begin van de oogst vallen.",
     "invalidWindow": "Kies datums binnen de mogelijke oogstperiode van dit jaar, zonder overlap met een andere oogstperiode.",
     "saveFailed": "De oogstperiode kon niet worden opgeslagen.",

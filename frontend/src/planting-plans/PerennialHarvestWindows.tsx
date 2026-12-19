@@ -1,11 +1,13 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { Alert, Box, Button, Stack, TextField, Typography } from '@mui/material';
+import { Alert, Box, Button, CircularProgress, Stack, TextField, Typography } from '@mui/material';
 import { isAxiosError } from 'axios';
 import { plantingPlanAPI } from '../api/api';
 import type { HarvestWindowPage, HarvestWindowUpdate, Season, SeasonalHarvestPeriod } from '../api/types';
+import { DisabledActionTooltip } from '../components/DisabledActionTooltip';
 import { DetailGrid, DetailRow, DetailSection } from '../components/layout/DetailPrimitives';
 import { useTranslation } from '../i18n';
 import { formatSeasonDate, formatSeasonPeriod, resolveSeasonDateLocale } from '../seasons/formatSeasonDate';
+import { focusFirstInvalidField } from '../utils/formValidation';
 import { ActualPlanDateField } from './PlantingPlanExecutionDates';
 
 interface Props {
@@ -25,8 +27,16 @@ export function PerennialHarvestWindows({ planId, page, season, editable, source
   const [draft, setDraft] = useState<SeasonalHarvestPeriod | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<'invalidWindow' | 'saveFailed'>();
+  const [startRequiredError, setStartRequiredError] = useState(false);
+  const [endRequiredError, setEndRequiredError] = useState(false);
+  const [invalidFocusRequest, setInvalidFocusRequest] = useState<{ seq: number; target: 'start' | 'end' } | null>(null);
   const selectId = useId();
   const selectRef = useRef<HTMLSelectElement>(null);
+  const startFieldRef = useRef<HTMLDivElement>(null);
+  const startInputRef = useRef<HTMLInputElement>(null);
+  const endFieldRef = useRef<HTMLDivElement>(null);
+  const endInputRef = useRef<HTMLInputElement>(null);
+  const savingRef = useRef(false);
   const restoreFocus = useRef(false);
   const { occurrences, previous_year: previousYear, next_year: nextYear } = page;
   const selected = occurrences.find(item => item.year === year) ??
@@ -43,26 +53,64 @@ export function PerennialHarvestWindows({ planId, page, season, editable, source
     }
   }, [draft, saving]);
 
+  useEffect(() => {
+    if (!invalidFocusRequest) return;
+    focusFirstInvalidField([
+      invalidFocusRequest.target === 'start' && { focusTarget: startInputRef.current, scrollTarget: startFieldRef.current },
+      invalidFocusRequest.target === 'end' && { focusTarget: endInputRef.current, scrollTarget: endFieldRef.current },
+    ]);
+  }, [invalidFocusRequest]);
+
   const locale = resolveSeasonDateLocale(i18n);
   const formatPeriod = (period: SeasonalHarvestPeriod) => formatSeasonPeriod(period.start_date, period.end_date, locale);
   const currentPeriod = selected?.override ?? selected?.default;
   const hasChanged = (period: SeasonalHarvestPeriod) =>
     period.start_date !== currentPeriod?.start_date || period.end_date !== currentPeriod?.end_date;
+  const unchanged = Boolean(draft && !hasChanged(draft));
   const invalidOrder = Boolean(draft && draft.start_date && draft.end_date && draft.start_date > draft.end_date);
-  const canSave = Boolean(draft?.start_date && draft.end_date && !invalidOrder && hasChanged(draft));
+  const showStartRequired = Boolean(draft && startRequiredError && !draft.start_date);
+  const showEndRequired = Boolean(draft && endRequiredError && !draft.end_date);
+  const startErrorText = showStartRequired ? t('harvestWindows.startRequired') : undefined;
+  const endErrorText = showEndRequired
+    ? t('harvestWindows.endRequired')
+    : invalidOrder
+      ? t('harvestWindows.invalidOrder')
+      : undefined;
+
   const close = () => {
     restoreFocus.current = true;
     setDraft(null);
     setError(undefined);
+    setStartRequiredError(false);
+    setEndRequiredError(false);
+    setInvalidFocusRequest(null);
     onDirtyChange(false);
   };
   const changeDates = (period: SeasonalHarvestPeriod) => {
     setDraft(period);
     setError(undefined);
+    if (startRequiredError && period.start_date) setStartRequiredError(false);
+    if (endRequiredError && period.end_date) setEndRequiredError(false);
     onDirtyChange(hasChanged(period));
   };
   const save = async (period: SeasonalHarvestPeriod | null) => {
-    if (!selected || !editable || saving || (period && !canSave)) return;
+    if (!selected || !editable || savingRef.current) return;
+    if (period) {
+      if (!hasChanged(period)) return;
+      const missingStart = !period.start_date;
+      const missingEnd = !period.end_date;
+      const orderInvalid = Boolean(period.start_date && period.end_date && period.start_date > period.end_date);
+      if (missingStart || missingEnd || orderInvalid) {
+        setStartRequiredError(missingStart);
+        setEndRequiredError(missingEnd);
+        setInvalidFocusRequest(previous => ({
+          seq: (previous?.seq ?? 0) + 1,
+          target: missingStart ? 'start' : 'end',
+        }));
+        return;
+      }
+    }
+    savingRef.current = true;
     setSaving(true);
     setError(undefined);
     try {
@@ -74,6 +122,7 @@ export function PerennialHarvestWindows({ planId, page, season, editable, source
       setError(isAxiosError(failure) && failure.response?.data?.code === 'invalid_harvest_window'
         ? 'invalidWindow' : 'saveFailed');
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   };
@@ -82,6 +131,13 @@ export function PerennialHarvestWindows({ planId, page, season, editable, source
     setError(undefined);
     onPageChange(next);
   };
+
+  const busyTooltip = saving ? t('common:disabledReasons.busy') : '';
+  const saveTooltip = saving
+    ? t('common:disabledReasons.busy')
+    : unchanged
+      ? t('common:disabledReasons.noChanges')
+      : '';
 
   return (
     <DetailSection title={t('harvestWindows.title')} outlined>
@@ -112,29 +168,40 @@ export function PerennialHarvestWindows({ planId, page, season, editable, source
         </DetailGrid>
         {selected.conflict && <Alert severity="warning">{t('harvestWindows.conflict')}</Alert>}
         {error && <Alert severity="error">{t(`harvestWindows.${error}`)}</Alert>}
-        {editable && (draft ? <Stack component="form" spacing={1.25}
+        {editable && (draft ? <Stack component="form" noValidate spacing={1.25}
           onSubmit={event => { event.preventDefault(); void save(draft); }}
           onKeyDown={event => { if (event.key === 'Escape' && !saving) { event.stopPropagation(); close(); } }}>
           <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))' }, gap: 1.5 }}>
-            <ActualPlanDateField label={t('columns.harvestStartDate')} value={draft.start_date} disabled={saving}
+            <ActualPlanDateField fieldRef={startFieldRef} inputRef={startInputRef}
+              label={t('columns.harvestStartDate')} value={draft.start_date} disabled={saving}
+              error={Boolean(startErrorText)} helperText={startErrorText}
               autoFocus onChange={start_date => changeDates({ ...draft, start_date })} />
-            <ActualPlanDateField label={t('columns.harvestEndDate')} value={draft.end_date} disabled={saving}
-              helperText={invalidOrder ? t('harvestWindows.invalidOrder') : undefined}
+            <ActualPlanDateField fieldRef={endFieldRef} inputRef={endInputRef}
+              label={t('columns.harvestEndDate')} value={draft.end_date} disabled={saving}
+              error={Boolean(endErrorText)} helperText={endErrorText}
               onChange={end_date => changeDates({ ...draft, end_date })} />
           </Box>
           <Stack direction="row" spacing={1}>
-            <Button onClick={close} disabled={saving}>{t('common:actions.cancel')}</Button>
-            <Button type="submit" variant="contained" disabled={saving || !canSave}>
-              {t('common:actions.save')}
-            </Button>
+            <DisabledActionTooltip title={busyTooltip}>
+              <Button type="button" onClick={close} disabled={saving}>{t('common:actions.cancel')}</Button>
+            </DisabledActionTooltip>
+            <DisabledActionTooltip title={saveTooltip}>
+              <Button type="submit" variant="contained" disabled={saving || unchanged}
+                startIcon={saving ? <CircularProgress size={16} color="inherit" /> : undefined}>
+                {t('common:actions.save')}
+              </Button>
+            </DisabledActionTooltip>
           </Stack>
         </Stack> : <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap' }}>
-          {selected.default && <Button disabled={saving} onClick={() => {
+          {selected.default && <Button type="button" disabled={saving} onClick={() => {
             setYear(selected.year);
             setDraft(selected.override ?? selected.default);
             setError(undefined);
+            setStartRequiredError(false);
+            setEndRequiredError(false);
+            setInvalidFocusRequest(null);
           }}>{t('harvestWindows.edit')}</Button>}
-          {selected.override && <Button disabled={saving} onClick={() => { setYear(selected.year); void save(null); }}>
+          {selected.override && <Button type="button" disabled={saving} onClick={() => { setYear(selected.year); void save(null); }}>
             {t('harvestWindows.reset')}
           </Button>}
         </Stack>)}

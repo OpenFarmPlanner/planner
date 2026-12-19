@@ -100,6 +100,7 @@
   },
   "validation": {
     "plantingDateRequired": "Pflanztermin ist ein Pflichtfeld",
+    "sowingDateRequired": "Gib einen gültigen Aussaattermin ein.",
     "cropRequired": "Kultur ist ein Pflichtfeld",
     "bedRequired": "Beet ist ein Pflichtfeld",
     "cultivationTypeRequired": "Anbauart ist ein Pflichtfeld",
@@ -639,6 +640,8 @@
     "reset": "Auf berechnetes Erntefenster zurücksetzen",
     "empty": "Für diesen Anbauplan gibt es noch kein berechnetes Erntefenster.",
     "conflict": "Die gespeicherten Termine passen nicht mehr in den Erntezeitraum. Für die Planung gelten die berechneten Termine, sofern vorhanden.",
+    "startRequired": "Gib einen Erntebeginn ein.",
+    "endRequired": "Gib ein Ernteende ein.",
     "invalidOrder": "Das Ernteende muss am oder nach dem Erntebeginn liegen.",
     "invalidWindow": "Wähle Termine im verfügbaren Zeitraum dieses Erntejahrs. Das Erntefenster darf sich nicht mit einem anderen überschneiden.",
     "saveFailed": "Das Erntefenster konnte nicht gespeichert werden.",

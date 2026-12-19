@@ -101,6 +101,7 @@
   },
   "validation": {
     "plantingDateRequired": "La data di trapianto è obbligatoria",
+    "sowingDateRequired": "Inserisci una data di semina valida.",
     "cropRequired": "La coltura è obbligatoria",
     "bedRequired": "L'aiuola è obbligatoria",
     "cultivationTypeRequired": "Il tipo di coltivazione è obbligatorio",
@@ -655,6 +656,8 @@
     "reset": "Ripristina il periodo calcolato",
     "empty": "Per questa serie non è ancora disponibile un periodo di raccolta calcolato.",
     "conflict": "Le date salvate non rientrano più in questo periodo. La previsione usa le date calcolate, se disponibili.",
+    "startRequired": "Inserisci una data di inizio raccolta.",
+    "endRequired": "Inserisci una data di fine raccolta.",
     "invalidOrder": "La fine della raccolta deve coincidere con l’inizio o essere successiva.",
     "invalidWindow": "Scegli date nel periodo ammesso per quest’anno, senza sovrapposizioni con altri periodi di raccolta.",
     "saveFailed": "Impossibile salvare il periodo di raccolta.",
