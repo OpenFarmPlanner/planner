@@ -9,7 +9,7 @@ import {
   getPlantingDateFromSowingDate,
 } from './planSowingDate';
 import { actualFieldStartFields, plantingDateActivity } from '../planting-plans/plantingPlanActualDates';
-import type { MobileCreateFormState } from './plantingPlansUtils';
+import { isAutoAreaRequest, toAreaNumericValue, type MobileCreateFormState } from './plantingPlansUtils';
 
 /**
  * Rules of the planting-plan form dialog, shared by the planting plans page and
@@ -17,6 +17,23 @@ import type { MobileCreateFormState } from './plantingPlansUtils';
  */
 
 export type LinkedPlanField = 'area_m2' | 'plants_count';
+
+export type PlanFormField =
+  | 'crop'
+  | 'bed'
+  | 'cultivation_type'
+  | 'sowing_date'
+  | 'planting_date'
+  | 'area_m2'
+  | 'plants_count';
+
+export type PlanFormFieldErrors = Partial<Record<PlanFormField, string>>;
+
+export interface PlanFormValidationResult {
+  fieldErrors: PlanFormFieldErrors;
+  /** Non-empty when the planned start precedes the season and can be taken over as an actual date (#2772). */
+  recordableStartMessage: string | null;
+}
 
 export interface PlanFormSeason {
   bounds: { startLabel: string; endLabel: string } | null;
@@ -75,6 +92,82 @@ const isMaxKeyword = (value: string, t: TFunction) =>
   value.trim().toLowerCase() === t('plantingPlans:placeholders.maxKeyword').toLowerCase();
 
 const issue = (message: string, recordableStart = false): PlanFormIssue => ({ message, recordableStart });
+
+/** Validates all visible fields of the planting-plan dialog at once (#2711). */
+export function validatePlanForm(
+  form: MobileCreateFormState,
+  crop: Crop | undefined,
+  season: PlanFormSeason,
+  numberLocale: string,
+  t: TFunction,
+  {
+    individual = false,
+    requiresBed = true,
+    hideAreaAndPlants = false,
+    plantsFromRows = false,
+  }: {
+    individual?: boolean;
+    requiresBed?: boolean;
+    hideAreaAndPlants?: boolean;
+    plantsFromRows?: boolean;
+  } = {},
+): PlanFormValidationResult {
+  const fieldErrors: PlanFormFieldErrors = {};
+  let recordableStartMessage: string | null = null;
+
+  if (!form.crop) {
+    fieldErrors.crop = t('plantingPlans:validation.cropRequired');
+  }
+  if (requiresBed && !form.bed) {
+    fieldErrors.bed = t('plantingPlans:validation.bedRequired');
+  }
+  if (individual && !form.cultivation_type) {
+    fieldErrors.cultivation_type = t('plantingPlans:validation.cultivationTypeRequired');
+  }
+  if (!form.records_actual_start && getExplicitPropagationStart(form, crop) && !parseGermanDateText(form.sowing_date)) {
+    fieldErrors.sowing_date = t('plantingPlans:validation.sowingDateRequired');
+  }
+
+  const plantingDate = toIsoDateString(parseGermanDateText(form.planting_date));
+  if (!form.planting_date.trim() || !plantingDate) {
+    fieldErrors.planting_date = t('plantingPlans:validation.plantingDateRequired');
+  } else if (!form.records_actual_start && season.bounds && !season.contains(plantingDate)) {
+    if (season.recordable?.isRecordable(plantingDate)) {
+      const message = t(`plantingPlans:validation.plannedStartBeforeSeason.${plantingDateActivity(form, crop)}`, {
+        season: season.recordable.label,
+      });
+      fieldErrors.planting_date = message;
+      recordableStartMessage = message;
+    } else {
+      fieldErrors.planting_date = t('plantingPlans:validation.plantingDateOutsideSeason', {
+        start: season.bounds.startLabel,
+        end: season.bounds.endLabel,
+      });
+    }
+  }
+
+  if (!hideAreaAndPlants) {
+    if (individual) {
+      const maxKeyword = t('plantingPlans:placeholders.maxKeyword');
+      const wantsGeneration = isAutoAreaRequest(form.plants_count, maxKeyword);
+      const numericCount = toAreaNumericValue(form.plants_count, numberLocale);
+      const validExactCount = typeof numericCount === 'number' && Number.isSafeInteger(numericCount) && numericCount > 0;
+      if (!wantsGeneration && !validExactCount) {
+        fieldErrors.plants_count = t('fields:individualPlants.exactCountRequired');
+      }
+    } else {
+      const area = form.area_m2.trim();
+      if (area !== '' && !isMaxKeyword(area, t) && parseLocalizedNumber(area, numberLocale) === null) {
+        fieldErrors.area_m2 = t('common:validation.invalidNumberExample');
+      }
+      if (!plantsFromRows && form.plants_count.trim() !== '' && parseLocalizedNumber(form.plants_count, numberLocale) === null) {
+        fieldErrors.plants_count = t('common:validation.invalidNumberExample');
+      }
+    }
+  }
+
+  return { fieldErrors, recordableStartMessage };
+}
 
 /** The first issue that blocks saving the form, or null. */
 export function planFormIssue(

@@ -15,6 +15,7 @@ export function RecordPlannedStartAction({ onClick }: RecordPlannedStartActionPr
   const { t } = useTranslation("plantingPlans");
   return (
     <Button
+      type="button"
       color="error"
       size="small"
       variant="contained"

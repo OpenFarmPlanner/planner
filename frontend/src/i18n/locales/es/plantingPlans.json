@@ -101,6 +101,7 @@
   },
   "validation": {
     "plantingDateRequired": "La fecha de plantación es obligatoria",
+    "sowingDateRequired": "Introduce una fecha de siembra válida.",
     "cropRequired": "El cultivo es obligatorio",
     "bedRequired": "El bancal es obligatorio",
     "cultivationTypeRequired": "El tipo de cultivo es obligatorio",
@@ -655,6 +656,8 @@
     "reset": "Restablecer el periodo calculado",
     "empty": "Esta serie aún no tiene un periodo de cosecha calculado.",
     "conflict": "Las fechas guardadas ya no encajan en este periodo. La previsión usa las fechas calculadas cuando están disponibles.",
+    "startRequired": "Introduce una fecha de inicio de cosecha.",
+    "endRequired": "Introduce una fecha de fin de cosecha.",
     "invalidOrder": "El fin de cosecha debe ser igual o posterior al inicio.",
     "invalidWindow": "Elige fechas dentro del periodo admisible de este año, sin solaparlo con otro periodo de cosecha.",
     "saveFailed": "No se ha podido guardar el periodo de cosecha.",
