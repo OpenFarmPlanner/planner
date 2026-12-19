@@ -57,8 +57,12 @@ export const HISTORY_FIELD_LABEL_KEYS: Record<string, string> = {
   default_harvest_unit: 'form.defaultHarvestUnit',
   average_harvest_piece_weight_g: 'form.averageHarvestPieceWeight',
   average_harvest_bunch_weight_g: 'form.averageHarvestBunchWeight',
+  allow_deviation_delivery_weeks: 'projectInvitations:tabular.field.allow_deviation_delivery_weeks',
   distance_within_row_m: 'form.distanceWithinRowCm',
   row_spacing_m: 'form.rowSpacingCm',
+  estimated_canopy_diameter_m: 'fields:individualPlants.canopy',
+  rotation_break_years: 'form.rotationBreakYears',
+  tags: 'form.tags',
   sowing_depth_m: 'form.sowingDepthCm',
   sowing_depth_max_m: 'form.sowingDepthMaxCm',
   // The import preview diffs the API's centimeter fields.

@@ -4,7 +4,8 @@ Use the incident category and operation in the email to choose the first investi
 
 | Category | Triage |
 | --- | --- |
-| `unknown_field`, `unknown_code`, `unknown_message`, `invalid_shape`, `missing_translation` | Reproduce the operation on the indicated API release with synthetic data. Compare its request mapper, serializer, field-label map and active-language resources. A crop save that rejects a normalized rotation break is a regression candidate. |
+| `unknown_field`, `unknown_code`, `unknown_message`, `invalid_shape`, `missing_translation` (API operations) | Reproduce the operation on the indicated API release with synthetic data. Compare its request mapper, serializer, field-label map and active-language resources. A crop save that rejects a normalized rotation break is a regression candidate. |
+| `missing_translation` (`app_runtime`) | Check the reported `Translation namespace` and `Translation key` against the German reference bundle, dynamic field-label maps (`tests/fixtures/i18n_field_labels.json`), and `i18nKeyUsage.test.ts`. The UI renders a readable last-segment stand-in instead of the raw key path. |
 | `save_failure` | Inspect the core save handler for a caught JavaScript failure, missing row ID or unsupported method/content type. The original form keeps its failed-save state. |
 | `route_render`, `application_error`, `application_rejection` | Exercise route rendering and recovery in a clean browser. Global events need an originating application bundle or development source. |
 | `chunk_recovery` | Check the deployment's HTML, service worker and asset availability. The browser has already used its automatic reload budget. |
@@ -168,7 +169,14 @@ only the matched sample, never the header itself.
 Only `route_render` accepts the optional `area` and `client_release`.
 The browser sends only registered areas or `unknown`. Django checks the area
 allowlist, accepts only `unknown` or three bounded decimal version components,
-then discards the raw version. The recipient and subject are fixed by the
+then discards the raw version. Only `missing_translation` with operation
+`app_runtime` (emitted by i18next in production builds once the namespace's
+lazy bundle has finished loading, never for `i18n.exists` or explicit
+`defaultValue` fallbacks) accepts `namespace` (allowlisted against
+`I18N_NAMESPACES`) and `translation_key` (strictly syntax-bounded to
+`[A-Za-z0-9_.-]{1,160}`). No rendered text, interpolation values, URLs, object
+IDs or account data are included. Like other `app_runtime` incidents, it also
+works before login. The recipient and subject are fixed by the
 server, which adds UTC time and its installed API release.
 There are no project IDs, full URLs, field values, accounts, exception messages,
 stacks, or script paths in the incident data. Request cookies and the CSRF token
@@ -183,7 +191,9 @@ delivery in Chromium, Firefox and WebKit. WebKit runs it without the service wor
 because Playwright cannot route requests that pass through a worker there.
 
 Django sends the first eligible event immediately on a background thread. Identical
-category/operation/field/code combinations share a 15-minute cooldown across clients,
+category/operation/field/code combinations (and for runtime `missing_translation`,
+each finite allowlisted `namespace`, sampling the triggering event's `translation_key`
+into the email body without adding unbounded keys to the cache) share a 15-minute cooldown across clients,
 languages and releases. The next eligible event reports its own occurrence plus the
 ones suppressed since the previous send. Pending counts expire after 24 hours of
 inactivity. Quiet periods send no recovery email. A recurrence can notify again,
@@ -192,7 +202,10 @@ and counters, including the five-minute pairing counters keyed by action and has
 and 120 across all peers. It uses 256 fixed buckets derived from the trusted proxy
 middleware's resolved peer. Peers sharing a bucket share the limit. Twelve new
 emails per hour are allowed for browser incidents and API-detected rejected saves
-together, with a separate twelve for transactional delivery failures. Cache failure drops reports. The mailbox follows
+together, with a separate twelve for transactional delivery failures and a separate
+three per hour (`incident:mail:quota:missing_translation`) for runtime
+`missing_translation` reports so unauthenticated bursts cannot starve other alerts.
+Cache failure drops reports. The mailbox follows
 the operator's mailbox retention policy.
 
 Registration mail uses its existing dedicated alerts. Invitation failures were

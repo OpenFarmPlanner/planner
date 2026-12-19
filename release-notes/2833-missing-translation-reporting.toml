@@ -1,0 +1,24 @@
+id = "2833-missing-translation-reporting"
+category = "fixed"
+highlight = false
+
+[text.de]
+summary = "Schaltflächen zum erneuten Laden zeigen jetzt überall den übersetzten Text, und fehlende Beschriftungen erscheinen lesbar statt als technischer Schlüssel."
+
+[text.en]
+summary = "Retry buttons now show localized labels everywhere, and any missing label falls back to readable text instead of a raw technical key."
+
+[text.fr]
+summary = "Les boutons pour réessayer affichent désormais un libellé traduit partout, et tout libellé manquant s'affiche de façon lisible au lieu d'une clé technique."
+
+[text.es]
+summary = "Los botones para reintentar muestran ahora etiquetas traducidas en todas partes y cualquier etiqueta que falte aparece legible en lugar de una clave técnica."
+
+[text.it]
+summary = "I pulsanti per riprovare mostrano ora etichette tradotte ovunque e ogni etichetta mancante appare in forma leggibile anziché come chiave tecnica."
+
+[text.pt]
+summary = "Os botões para tentar novamente mostram agora rótulos traduzidos em todo o lado e qualquer rótulo em falta surge legível em vez de uma chave técnica."
+
+[text.nl]
+summary = "Knoppen om opnieuw te proberen tonen nu overal vertaalde labels en een ontbrekend label verschijnt leesbaar in plaats van als technische sleutel."

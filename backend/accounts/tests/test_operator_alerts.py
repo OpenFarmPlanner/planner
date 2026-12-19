@@ -1,4 +1,5 @@
 import time
+from pathlib import Path
 from unittest.mock import patch
 
 from django.conf import settings
@@ -13,7 +14,13 @@ from rest_framework.request import ForcedAuthentication
 from rest_framework.test import APIClient, APITestCase
 
 from accounts.models import AccountEmailChangeRequest
-from accounts.operator_alerts import COOLDOWN, Incident, report_rejected_save, reported_by_api
+from accounts.operator_alerts import (
+    COOLDOWN,
+    I18N_NAMESPACES,
+    Incident,
+    report_rejected_save,
+    reported_by_api,
+)
 from farm.common.validation_codes import unexplained_rejection
 from farm.models import Crop, Field, Location, PlantingPlan, Project, ProjectMembership, Supplier
 
@@ -40,6 +47,13 @@ ROUTE_REPORT = {
     'field': 'unknown',
     'code': 'unknown',
     'status': 0,
+}
+MISSING_TRANSLATION_REPORT = {
+    **ROUTE_REPORT,
+    'category': 'missing_translation',
+    'locale': 'en',
+    'namespace': 'crops',
+    'translation_key': 'library.publishWizard.comparison.fields.light_requirement',
 }
 
 
@@ -666,3 +680,112 @@ class OperatorAlertsTest(APITestCase):
             ):
                 self.client.post(url, payload, format='json')
             self.assertFalse(mail.outbox)
+
+    def test_runtime_missing_translation_groups_cooldown_by_namespace_and_isolates_quota(
+        self,
+    ) -> None:
+        anonymous = APIClient(enforce_csrf_checks=True)
+        self.assertEqual(
+            anonymous.post(URL, MISSING_TRANSLATION_REPORT, format='json').status_code,
+            204,
+        )
+        # Repeating the same key OR a distinct key in the same namespace shares the 15m cooldown.
+        self.assertEqual(self.report(**MISSING_TRANSLATION_REPORT).status_code, 204)
+        self.assertEqual(
+            self.report(
+                **{**MISSING_TRANSLATION_REPORT, 'translation_key': 'form.other_missing_key'}
+            ).status_code,
+            204,
+        )
+        self.assertEqual(len(mail.outbox), 1)
+        body = mail.outbox[0].body
+        for line in (
+            'Category: missing_translation',
+            'Operation: app_runtime',
+            'UI locale: en',
+            'Translation namespace: crops',
+            'Translation key: library.publishWizard.comparison.fields.light_requirement',
+            'Occurrences: 1',
+            (
+                'Triage: Check the referenced namespace bundle, dynamic key mapping '
+                'and i18n key tests.'
+            ),
+        ):
+            self.assertIn(line, body)
+        self.assertNotIn(self.user.email, body)
+
+        # After cooldown expires, the namespace reports all accumulated occurrences.
+        with patch('time.time', return_value=time.time() + COOLDOWN + 1):
+            self.assertEqual(
+                self.report(
+                    **{**MISSING_TRANSLATION_REPORT, 'translation_key': 'form.later_missing_key'}
+                ).status_code,
+                204,
+            )
+        self.assertEqual(len(mail.outbox), 2)
+        self.assertIn('Occurrences: 3', mail.outbox[1].body)
+        self.assertIn('Translation key: form.later_missing_key', mail.outbox[1].body)
+
+        # Exhaust the dedicated missing_translation hourly sub-quota (3/hr) across namespaces.
+        cache.clear()
+        mail.outbox.clear()
+        for namespace in ('crops', 'common', 'navigation', 'fields'):
+            self.assertEqual(
+                anonymous.post(
+                    URL,
+                    {**MISSING_TRANSLATION_REPORT, 'namespace': namespace},
+                    format='json',
+                ).status_code,
+                204,
+            )
+        self.assertEqual(len(mail.outbox), 3)
+
+        # Exhausting missing_translation must not starve authenticated browser or API-save alerts.
+        self.assertEqual(self.report().status_code, 204)
+        self.assertEqual(len(mail.outbox), 4)
+        self.assertIn('Operation: crop_save', mail.outbox[3].body)
+
+        report_rejected_save('bed_create', 'unknown_message', 'length_m', user=self.user)
+        self.assertEqual(len(mail.outbox), 5)
+        self.assertIn('Detected by: api', mail.outbox[4].body)
+
+    def test_runtime_missing_translation_rejects_invalid_payloads_and_extra_fields(self) -> None:
+        invalid_cases = [
+            {**ROUTE_REPORT, 'category': 'missing_translation'},  # missing namespace & key
+            {**MISSING_TRANSLATION_REPORT, 'namespace': 'unregistered'},
+            {**MISSING_TRANSLATION_REPORT, 'translation_key': ''},
+            {**MISSING_TRANSLATION_REPORT, 'translation_key': 'key with spaces'},
+            {**MISSING_TRANSLATION_REPORT, 'translation_key': 'key\nHeader: injected'},
+            {**MISSING_TRANSLATION_REPORT, 'translation_key': 'form.name\n'},
+            {**MISSING_TRANSLATION_REPORT, 'translation_key': 'user@example.test'},
+            {**MISSING_TRANSLATION_REPORT, 'translation_key': 'https://openfarmplanner.org/app'},
+            {**MISSING_TRANSLATION_REPORT, 'translation_key': 'crops:actions.retry'},
+            {**MISSING_TRANSLATION_REPORT, 'translation_key': 'a' * 161},
+            {**MISSING_TRANSLATION_REPORT, 'status': 400},
+            {**MISSING_TRANSLATION_REPORT, 'field': 'name'},
+            {**MISSING_TRANSLATION_REPORT, 'code': 'required'},
+            {**MISSING_TRANSLATION_REPORT, 'extra': 'not-allowed'},
+            # API missing_translation must not carry runtime namespace/key fields.
+            {
+                **REPORT,
+                'category': 'missing_translation',
+                'namespace': 'crops',
+                'translation_key': 'form.name',
+            },
+            # Other runtime categories must not carry namespace/key fields.
+            {**ROUTE_REPORT, 'namespace': 'crops', 'translation_key': 'form.name'},
+        ]
+        for payload in invalid_cases:
+            with self.subTest(payload=payload):
+                cache.clear()
+                self.assertEqual(self.client.post(URL, payload, format='json').status_code, 400)
+        self.assertFalse(mail.outbox)
+
+    def test_i18n_namespaces_match_frontend_reference_bundle(self) -> None:
+        repo_root = Path(__file__).resolve().parents[3]
+        de_dir = repo_root / 'frontend' / 'src' / 'i18n' / 'locales' / 'de'
+        if not de_dir.is_dir():
+            self.skipTest('frontend locale directory not present')
+        expected = {path.stem for path in de_dir.glob('*.json')}
+        self.assertEqual(set(I18N_NAMESPACES), expected)
+

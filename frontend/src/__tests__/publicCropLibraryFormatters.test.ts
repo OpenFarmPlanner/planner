@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { TFunction } from 'i18next';
+import fieldLabelFixture from '../../../tests/fixtures/i18n_field_labels.json';
 import i18n from '../i18n';
 import { loadLanguages } from '../i18n/config';
 import { SUPPORTED_LANGUAGES } from '../i18n/languages';
@@ -706,63 +707,12 @@ function parsePythonStringList(source: string, constantName: string): string[] {
   return [...withoutComments.matchAll(/['"]([a-z0-9_]+)['"]/g)].map(item => item[1]);
 }
 
-const KNOWN_PUBLIC_CROP_COMPARABLE_FIELDS: readonly string[] = [
-  'name',
-  'variety',
-  'seed_type',
-  'notes',
-  'botanical_name',
-  'crop_family',
-  'nutrient_demand',
-  'cultivation_types',
-  'cultivation_type',
-  'growth_duration_days',
-  'harvest_duration_days',
-  'annual_harvest_window',
-  'first_harvest_delay_years',
-  'propagation_duration_days',
-  'germination_temperature_optimal_min_c',
-  'germination_temperature_optimal_max_c',
-  'germination_temperature_min_c',
-  'germination_days_min',
-  'germination_days_max',
-  'germination_temperature_requirement',
-  'germination_light_requirement',
-  'stratification_days_min',
-  'stratification_days_max',
-  'stratification_temperature_min_c',
-  'stratification_temperature_max_c',
-  'germination_types',
-  'germination_pretreatment',
-  'specific_properties',
-  'pests_diseases',
-  'plant_health',
-  'light_requirement',
-  'water_requirement',
-  'life_cycle',
-  'recommended_planning_type',
-  'standing_time_years',
-  'winter_hardiness',
-  'harvest_method',
-  'expected_yield',
-  'average_harvest_piece_weight_g',
-  'average_harvest_bunch_weight_g',
-  'distance_within_row_m',
-  'row_spacing_m',
-  'sowing_depth_m',
-  'sowing_depth_max_m',
-  'seed_rate_value',
-  'seed_rate_unit',
-  'seed_rate_by_cultivation',
-  'thousand_kernel_weight_g',
-  'seeding_requirement',
-  'seeding_requirement_type',
-  'seed_packages',
-  'companions',
-];
-
 function getBackendComparablePublicCropFields(): string[] {
-  const fields = new Set<string>(KNOWN_PUBLIC_CROP_COMPARABLE_FIELDS);
+  const fields = new Set<string>([
+    ...fieldLabelFixture.public_crop_editable_fields,
+    ...fieldLabelFixture.crop_copy_fields,
+    ...fieldLabelFixture.public_crop_extra_compared_fields,
+  ]);
   for (const modelFields of Object.values(LIBRARY_PIN_FORM_FIELDS)) {
     for (const modelField of modelFields) {
       fields.add(modelField);

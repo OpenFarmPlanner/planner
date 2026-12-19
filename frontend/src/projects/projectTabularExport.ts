@@ -100,7 +100,8 @@ export function projectSheets(dataset: ProjectDataset, format: TabularFormat, t:
     const domainKey = domain && domainFieldLabels[`${domain}.${key}`];
     if (domainKey) return t(domainKey);
     const cropKey = HISTORY_FIELD_LABEL_KEYS[key];
-    return t(fieldLabels[key] ?? (cropKey ? `crops:${cropKey}` : `projectInvitations:tabular.field.${key}`));
+    const resolvedCropKey = cropKey ? (cropKey.includes(':') ? cropKey : `crops:${cropKey}`) : null;
+    return t(fieldLabels[key] ?? resolvedCropKey ?? `projectInvitations:tabular.field.${key}`);
   };
   const local = (key: string) => t(`projectInvitations:tabular.${key}`);
   const qualified = (label: string, part: string) => `${label} · ${fieldLabel(part)}`;

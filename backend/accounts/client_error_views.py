@@ -9,7 +9,6 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .operator_alerts import (
-    RUNTIME_CATEGORIES,
     Incident,
     allow_browser_report,
     report_incident,
@@ -71,7 +70,7 @@ class ApplicationIncidentView(APIView):
         event = Incident.from_browser(data)
         if event is None:
             return Response(status=status.HTTP_400_BAD_REQUEST)
-        if event.category not in RUNTIME_CATEGORIES and not request.user.is_authenticated:
+        if event.operation != 'app_runtime' and not request.user.is_authenticated:
             return Response(status=status.HTTP_403_FORBIDDEN)
         if not reported_by_api(event, request.user):
             report_incident(event)
