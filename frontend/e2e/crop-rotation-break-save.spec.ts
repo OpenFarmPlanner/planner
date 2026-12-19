@@ -71,6 +71,7 @@ test('seed requirements save and reopen without overriding explicit, inherited o
           await rotation.fill('4');
           await expect(rotation).not.toHaveAttribute('aria-invalid', 'true');
 
+          const yieldUnit = dialog.getByRole('combobox', { name: 'Ertragseinheit' });
           const expectedYield = dialog.getByRole('textbox', { name: /Erwarteter Ertrag/ });
           await expectedYield.fill('1,234');
           await expect(expectedYield).toHaveValue('1,234');
@@ -78,8 +79,19 @@ test('seed requirements save and reopen without overriding explicit, inherited o
           await expect(expectedYield).toHaveAccessibleDescription(/Gib höchstens 2 Nachkommastellen ein\./);
           await expect(save).toBeEnabled();
           await save.click();
+          // Both fields are invalid on submit; visual order focuses yield unit first while expected yield keeps its error.
+          await expect(yieldUnit).toHaveAttribute('aria-invalid', 'true');
+          await expect(yieldUnit).toHaveAccessibleDescription(/Ertragseinheit ist bei angegebenem Ertrag erforderlich/);
+          await expect(yieldUnit).toBeFocused();
+          await expect(expectedYield).toHaveAttribute('aria-invalid', 'true');
+
+          await yieldUnit.click();
+          await page.getByRole('option', { name: 'Pro m²' }).click();
+          await expect(yieldUnit).not.toHaveAttribute('aria-invalid', 'true');
+          await save.click();
           await expect(expectedYield).toHaveAttribute('aria-invalid', 'true');
           await expect(expectedYield).toBeFocused();
+
           await expectedYield.fill('123456789');
           await expect(expectedYield).toHaveValue('123456789');
           await expect(expectedYield).toHaveAttribute('aria-invalid', 'true');
@@ -90,6 +102,8 @@ test('seed requirements save and reopen without overriding explicit, inherited o
           await expect(expectedYield).toBeFocused();
           await expectedYield.fill('');
           await expect(expectedYield).not.toHaveAttribute('aria-invalid', 'true');
+          await yieldUnit.click();
+          await page.getByRole('option', { name: 'Keine Angabe' }).click();
           expect(blockedWrites).toEqual([]);
         } finally {
           page.off('request', recordBlockedWrite);
