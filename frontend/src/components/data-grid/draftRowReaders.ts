@@ -95,7 +95,7 @@ const normalizeEditableFieldValue = (column: GridColDef, value: unknown): string
   return String(value).trim();
 };
 
-const getEditableFieldValue = <T extends EditableRow>(
+const getEditableFieldValue = <T extends object>(
   column: GridColDef,
   row: T,
   apiRef: { current: GridApi | null } | undefined,
@@ -138,6 +138,33 @@ export function areEditableRowFieldsUnchanged<T extends EditableRow>(
     return (
       normalizeEditableFieldValue(column, draftValue)
       === normalizeEditableFieldValue(column, originalValue)
+    );
+  });
+}
+
+/**
+ * Whether two row drafts still carry the same values across all editable
+ * columns and any extra dialog-edited fields (such as the planting-plan bed).
+ * Used to avoid re-sending an unchanged rejected row when Tab crosses a row
+ * edge and moves focus to the error banner's actions instead.
+ */
+export function areRowDraftValuesEqual<T extends object>(
+  columns: readonly GridColDef[],
+  firstDraft: T,
+  secondDraft: T,
+  apiRef?: { current: GridApi | null },
+  extraFields: readonly string[] = [],
+): boolean {
+  const extraFieldSet = extraFields.length > 0 ? new Set(extraFields) : null;
+  return columns.every((column) => {
+    if (column.editable === false && !extraFieldSet?.has(column.field)) {
+      return true;
+    }
+    const firstValue = getEditableFieldValue(column, firstDraft, apiRef, true);
+    const secondValue = getEditableFieldValue(column, secondDraft, apiRef, true);
+    return (
+      normalizeEditableFieldValue(column, firstValue)
+      === normalizeEditableFieldValue(column, secondValue)
     );
   });
 }

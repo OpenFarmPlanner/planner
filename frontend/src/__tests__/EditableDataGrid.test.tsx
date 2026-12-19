@@ -2815,4 +2815,129 @@ describe('EditableDataGrid', () => {
       await waitFor(() => expect(screen.getByTestId('mode-1')).toHaveTextContent('view'));
     });
   });
+
+  describe('rejected row edit Tab navigation (#2844)', () => {
+    const tabKey = { key: 'Tab', code: 'Tab' };
+
+    it('keeps the error alert visible across mid-row Tab, focuses the first error action at both row edges without re-sending, retries on Enter, and saves once fixed', async () => {
+      const actionClicked = vi.fn();
+      const props = basePropsWithRows([
+        createGridRow({ id: 1, name: 'Beet A', area_sqm: 12 }),
+        createGridRow({ id: 2, name: 'Beet B', area_sqm: 8 }),
+      ]);
+      const updateSpy = vi.spyOn(props.api, 'update')
+        .mockRejectedValueOnce({
+          isAxiosError: true,
+          response: {
+            status: 400,
+            data: { area_sqm: ['Die Fläche dieses Beets wird im überlappenden Zeitraum überschritten.'] },
+          },
+        })
+        .mockRejectedValueOnce({
+          isAxiosError: true,
+          response: {
+            status: 400,
+            data: { area_sqm: ['Die Fläche dieses Beets wird im überlappenden Zeitraum überschritten.'] },
+          },
+        })
+        .mockResolvedValueOnce({
+          data: createGridRow({ id: 1, name: 'Beet A', area_sqm: 5 }),
+        });
+
+      render(
+        <EditableDataGrid
+          {...props}
+          validateRow={() => null}
+          showDeleteAction={false}
+          getSaveErrorAction={() => (
+            <button type="button" data-testid="custom-error-action" onClick={actionClicked}>
+              Fehler beheben
+            </button>
+          )}
+        />,
+        { wrapper: hints?.Wrapper },
+      );
+
+      // Start editing row 1 (which has row 2 below it in edit order) and trigger a rejected Enter save.
+      const nameCell = await screen.findByRole('button', { name: 'Zelle 1-name' });
+      fireEvent.doubleClick(nameCell);
+      await waitFor(() => expect(screen.getByTestId('mode-1')).toHaveTextContent('edit'));
+      const gridApi = vi.mocked(useGridApiRef).mock.results.at(-1)?.value.current;
+      act(() => {
+        gridApi.setEditCellValue({ id: 1, field: 'area_sqm', value: 999 });
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Eingabe per Return 1' }));
+
+      const customAction = await screen.findByTestId('custom-error-action');
+      expect(screen.getByTestId('grid-edit-discard-changes')).toBeInTheDocument();
+      expect(updateSpy).toHaveBeenCalledTimes(1);
+
+      // Tab mid-row (name -> area_sqm) must keep the error alert visible without re-sending.
+      fireEvent.keyDown(nameCell, { ...tabKey, shiftKey: false });
+      await waitFor(() => expect(screen.getByTestId('focused-cell')).toHaveTextContent('1-area_sqm'));
+      expect(screen.getByTestId('custom-error-action')).toBeInTheDocument();
+      expect(updateSpy).toHaveBeenCalledTimes(1);
+
+      // Tab past the last cell of row 1 moves focus directly to the first error action button
+      // (NOT to row 2 and WITHOUT re-sending the rejected update).
+      const areaCell = screen.getByRole('button', { name: 'Zelle 1-area_sqm' });
+      fireEvent.keyDown(areaCell, { ...tabKey, shiftKey: false });
+      expect(customAction).toHaveFocus();
+      expect(screen.getByTestId('mode-1')).toHaveTextContent('edit');
+      expect(screen.getByTestId('mode-2')).toHaveTextContent('view');
+      expect(updateSpy).toHaveBeenCalledTimes(1);
+
+      // Shift+Tab on the first cell of row 1 also moves focus to the first error action without re-sending.
+      act(() => nameCell.focus());
+      fireEvent.keyDown(nameCell, { ...tabKey, shiftKey: true });
+      expect(customAction).toHaveFocus();
+      expect(screen.getByTestId('mode-1')).toHaveTextContent('edit');
+      expect(updateSpy).toHaveBeenCalledTimes(1);
+
+      // Explicit Enter still retries the save request even while unchanged.
+      fireEvent.click(screen.getByRole('button', { name: 'Eingabe per Return 1' }));
+      await waitFor(() => expect(updateSpy).toHaveBeenCalledTimes(2));
+      expect(screen.getByTestId('mode-1')).toHaveTextContent('edit');
+
+      // Correcting the rejected field and Tabbing past the last cell saves normally and moves on to row 2.
+      act(() => {
+        gridApi.setEditCellValue({ id: 1, field: 'area_sqm', value: 5 });
+      });
+      fireEvent.keyDown(areaCell, { ...tabKey, shiftKey: false });
+      await waitFor(() => expect(updateSpy).toHaveBeenCalledTimes(3));
+      await waitFor(() => expect(screen.getByTestId('mode-1')).toHaveTextContent('view'));
+      await waitFor(() => expect(screen.getByTestId('focused-cell')).toHaveTextContent('2-name'));
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+
+    it('focuses Discard changes when no error-specific action is shown and leaves first Tab rejection in the cell', async () => {
+      const props = basePropsWithRows([createGridRow({ id: 1, name: 'Beet A', area_sqm: 12 })]);
+      const updateSpy = vi.spyOn(props.api, 'update').mockRejectedValue({
+        isAxiosError: true,
+        response: { status: 400, data: { detail: 'Datum liegt nach der Saison.' } },
+      });
+
+      render(
+        <EditableDataGrid {...props} validateRow={() => null} showDeleteAction={false} />,
+        { wrapper: hints?.Wrapper },
+      );
+
+      const areaCell = await screen.findByRole('button', { name: 'Zelle 1-area_sqm' });
+      fireEvent.doubleClick(areaCell);
+      await waitFor(() => expect(screen.getByTestId('mode-1')).toHaveTextContent('edit'));
+      act(() => areaCell.focus());
+
+      // First Tab at the row edge triggers the save and leaves focus in the cell when rejected.
+      fireEvent.keyDown(areaCell, { ...tabKey, shiftKey: false });
+      const discardButton = await screen.findByTestId('grid-edit-discard-changes');
+      expect(updateSpy).toHaveBeenCalledTimes(1);
+      expect(areaCell).toHaveFocus();
+
+      // Next Tab at the row edge moves focus to Discard changes without sending another save request.
+      fireEvent.keyDown(areaCell, { ...tabKey, shiftKey: false });
+      expect(discardButton).toHaveFocus();
+      expect(updateSpy).toHaveBeenCalledTimes(1);
+      expect(screen.getByTestId('mode-1')).toHaveTextContent('edit');
+    });
+  });
 });

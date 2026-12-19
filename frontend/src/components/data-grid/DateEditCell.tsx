@@ -101,14 +101,19 @@ function DateEditCellComponent(params: GridRenderEditCellParams & DateEditCellBo
   const inputRef = useRef<HTMLInputElement | null>(null);
   const pickerInputRef = useRef<HTMLInputElement | null>(null);
   const isProgrammaticFocusRef = useRef(false);
-  const [text, setText] = useState(() => params.standalone?.initialText
-    ?? formatDateAsGerman(params.value as Date | string | null));
+  const formattedPropValue = formatDateAsGerman(params.value as Date | string | null);
+  const [text, setText] = useState(() => params.standalone?.initialText ?? formattedPropValue);
+  const [syncedPropValue, setSyncedPropValue] = useState(formattedPropValue);
+  if (!params.standalone && !params.hasFocus && formattedPropValue !== syncedPropValue) {
+    setSyncedPropValue(formattedPropValue);
+    setText(formattedPropValue);
+  }
   const [activeSegment, setActiveSegment] = useState<DateSegment | null>(
     () => params.standalone?.initialText === undefined ? 'day' : null,
   );
   const displayedText = params.hasFocus || params.standalone
     ? text
-    : formatDateAsGerman(params.value as Date | string | null);
+    : formattedPropValue;
 
   const navigateEditCell = params.standalone ? null : editCellNavigation;
   useEditCellTabNavigation(inputRef, navigateEditCell, params.id, params.field);

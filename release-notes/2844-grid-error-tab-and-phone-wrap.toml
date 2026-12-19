@@ -1,0 +1,25 @@
+id = "2844-grid-error-tab-and-phone-wrap"
+category = "fixed"
+highlight = false
+link = "/app/planting-plans"
+
+[text.de]
+summary = "Schaltflächen in Tabellen-Fehlermeldungen sind nun per Tab erreichbar, und „Als Ist-Termin übernehmen“ bricht auf dem Smartphone sauber um."
+
+[text.en]
+summary = "Buttons in table error messages are now reachable with Tab, and \"Use as actual date\" wraps cleanly inside the message on phones."
+
+[text.fr]
+summary = "Les boutons des messages d’erreur des tableaux sont désormais accessibles avec Tab et « Enregistrer comme date réelle » passe à la ligne sur smartphone."
+
+[text.es]
+summary = "Los botones de los mensajes de error en tablas ahora son accesibles con Tab y «Registrar como fecha real» se ajusta bien en el móvil."
+
+[text.it]
+summary = "I pulsanti nei messaggi di errore delle tabelle sono ora raggiungibili con Tab e «Usa come data effettiva» va a capo in modo pulito su smartphone."
+
+[text.pt]
+summary = "Os botões nas mensagens de erro das tabelas podem agora ser alcançados com Tab e «Registar como data efetiva» quebra corretamente no telemóvel."
+
+[text.nl]
+summary = "Knoppen in foutmeldingen van tabellen zijn nu bereikbaar met Tab en 'Vastleggen als werkelijke datum' loopt op telefoons netjes door."

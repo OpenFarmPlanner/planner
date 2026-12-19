@@ -91,6 +91,12 @@ interface UseHierarchyGridKeyboardParams {
   // marks it errored, and MUI silently refuses to exit edit mode for a row
   // with an errored cell), so this pre-checks for that instead of calling
   // stopRowEditMode directly.
+  /**
+   * Called when Tab on the last cell or Shift+Tab on the first cell crosses
+   * the edge of an editing row. Return true when focus was moved to an active
+   * error banner action so the edit stays open without re-sending the save.
+   */
+  onRejectedRowEdgeTab?: (rowId: GridRowId) => boolean;
   stopEditingRow: (rowId: GridRowId) => void;
   tableWrapperRef?: React.RefObject<HTMLElement | null>;
   toggleExpand: (rowId: GridRowId) => void;
@@ -146,6 +152,7 @@ export function useHierarchyGridKeyboard({
   setRowModesModel,
   setTreeActive,
   spreadsheetMode,
+  onRejectedRowEdgeTab,
   stopEditingRow,
   tableWrapperRef,
   toggleExpand,
@@ -220,6 +227,12 @@ export function useHierarchyGridKeyboard({
       : null;
 
     if (!target) {
+      if (editMode && event.key === "Tab" && onRejectedRowEdgeTab?.(params.id)) {
+        event.preventDefault();
+        event.stopPropagation();
+        event.defaultMuiPrevented = true;
+        return true;
+      }
       return false;
     }
 
@@ -245,6 +258,7 @@ export function useHierarchyGridKeyboard({
     columns,
     gridApiRef,
     isHierarchyCellAction,
+    onRejectedRowEdgeTab,
     rememberFocusedField,
     rowModesModel,
     rows,

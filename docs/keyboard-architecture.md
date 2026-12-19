@@ -239,7 +239,11 @@ Tables own Tab while focus is inside them and give it back at their edges:
   browser, so focus continues to the control before or after the table.
 - **Row edit mode.** The grid keeps its cell-to-cell and row-to-row editing;
   at the dataset's edge it commits the row first and only moves out once the
-  commit succeeded — details in
+  commit succeeded. After a rejected save whose error banner
+  (`GridEditErrorAlert`) is shown, Tab on the row's last cell or Shift+Tab on
+  its first cell moves focus directly to the banner's first button while the
+  row stays unchanged and in edit mode, without re-sending the save; from the
+  banner, Tab and Shift+Tab follow normal page order — details in
   [datagrid-architecture.md](./datagrid-architecture.md#tab-at-the-dataset-boundary).
 - **Column header controls.** MUI redirects focus that lands on a column
   header back to the header's first control, so Shift+Tab from a header

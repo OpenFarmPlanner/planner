@@ -363,7 +363,15 @@ export function MobilePlanFormDialog({
               sx={{
                 flexWrap: "wrap",
                 "& .MuiAlert-message": { flex: "1 1 0", minWidth: 0 },
-                "& .MuiAlert-action": { flexBasis: "100%", justifyContent: "flex-end", pt: 0, mr: 0 },
+                "& .MuiAlert-action": {
+                  flexBasis: "100%",
+                  maxWidth: "100%",
+                  minWidth: 0,
+                  justifyContent: "flex-end",
+                  pt: 0,
+                  pl: 0,
+                  mr: 0,
+                },
               }}
             >
               {error}
