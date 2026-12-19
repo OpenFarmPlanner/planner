@@ -833,6 +833,16 @@ Tab inside a table belongs to the table, but it must not trap the user
   to the browser. A new row is re-keyed by its save, so the exit is requested
   with the saved row's server id. A failed save (validation, the area-limit
   dialog, a server error) keeps the row in edit mode and focus where it was.
+  Once a save has been rejected with a `GridEditErrorAlert`, Tab between cells
+  of that row keeps the alert visible while nothing in the row has changed; Tab
+  on the row's last cell or Shift+Tab on its first cell (even when further rows
+  exist above or below in edit order) then moves focus directly to the alert's
+  first focusable button (`focusFirstGridEditErrorAction`) without re-sending
+  the rejected row (#2844). The row stays in edit mode with its entered values,
+  Enter still retries explicitly, and once any editable or dialog-edited field
+  changes (`areRowDraftValuesEqual`), Tab past the row edge saves normally
+  again. From the alert's buttons, Tab and Shift+Tab continue in normal page
+  order.
 - **The save never compares a draft with itself.** Tab into a cell with its
   own editor (notes, `dialogEditFields`) and a dialog edit copy the draft into
   `rows`; `onBeforeSaveRow`'s unchanged check then saw no difference, and the
@@ -842,10 +852,15 @@ Tab inside a table belongs to the table, but it must not trap the user
   removing the row or a reload drops it. `rowSnapshotRef` is not used for
   this: it is taken on selection too and can be older than a reload. Fixed
   alongside #2155.
-- **`FieldsBedsHierarchy`.** Row edit mode is unchanged: Tab does not wrap
-  rows, and on a row's last cell MUI commits the row while the cell keeps
-  focus. The following view-mode Tab leaves the table at the dataset's last
-  cell.
+- **`FieldsBedsHierarchy`.** Row edit mode is unchanged for valid rows: Tab
+  does not wrap rows, and on a row's last cell MUI commits the row while the
+  cell keeps focus; the following view-mode Tab leaves the table at the
+  dataset's last cell. After a rejected save with `GridEditErrorAlert`, Tab on
+  the row's last cell or Shift+Tab on its first cell while the draft is
+  unchanged moves focus to the alert's first button (`onRejectedRowEdgeTab`),
+  and `handleHierarchyRowEditStop` ignores `rowFocusOut` onto
+  `[data-grid-view-control]` so the row stays in edit mode without re-sending
+  the rejected save (#2844).
 
 ## Hover actions / row actions / context menu
 

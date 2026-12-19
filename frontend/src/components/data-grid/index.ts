@@ -78,6 +78,7 @@ export type { StableScrollbarTrackProps } from './StableScrollbarTrack';
 
 export { GridEditErrorAlert } from './GridEditErrorAlert';
 export type { GridEditErrorAlertProps } from './GridEditErrorAlert';
+export { focusFirstGridEditErrorAction } from './keyboardNavigation';
 export { GridEditErrorContext, useGridEditCellError } from './GridEditErrorContext';
 export type { GridEditErrorContextValue, GridEditCellError } from './GridEditErrorContext';
 export { GridCellWithEditError } from './GridCellWithEditError';

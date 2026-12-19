@@ -5,6 +5,7 @@ import type {
   GridValidRowModel,
 } from '@mui/x-data-grid';
 import type { MouseEvent } from 'react';
+import { getFirstFocusable } from '../../focus/focusableElements';
 
 type Direction = 1 | -1;
 
@@ -760,4 +761,20 @@ export function resolveFocusedCellFromEvent(
   }
 
   return getCellLocationFromDomTarget(event.target);
+}
+
+/**
+ * Moves keyboard focus to the first focusable action inside a rendered
+ * `GridEditErrorAlert` (error-specific action first, otherwise "Discard changes").
+ */
+export function focusFirstGridEditErrorAction(alertElement: HTMLElement | null): boolean {
+  if (!alertElement) {
+    return false;
+  }
+  const firstAction = getFirstFocusable(alertElement);
+  if (!firstAction) {
+    return false;
+  }
+  firstAction.focus();
+  return true;
 }

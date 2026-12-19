@@ -466,4 +466,65 @@ test.describe('fields-beds fast bed creation', () => {
     await expect(nameCell).toContainText('Keyboard Focus Beet B korrigiert');
     expect(errors.filter((message) => !message.includes('Row update error:'))).toEqual([]);
   });
+
+  test('reaches the error alert Discard changes button with Tab and Shift+Tab on a rejected hierarchy edit (#2844)', async ({ page, request }) => {
+    const errors = trackConsoleErrors(page);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await loginWithFreshProject(page, request, 'fields-rejected-tab-alert-2844');
+    const fixture = await createFieldsBedsFixture(page);
+
+    let bedPutCount = 0;
+    page.on('request', (sent) => {
+      if (new URL(sent.url()).pathname === `/api/beds/${fixture.bedB.id}/` && sent.method() === 'PUT') {
+        bedPutCount += 1;
+      }
+    });
+
+    await page.goto('/app/fields-beds');
+    const bedRow = page.locator(`[role="row"][data-id="${fixture.bedB.id}"]`);
+    const nameCell = bedRow.locator('[data-field="name"]');
+    const duplicateAlert = page.getByRole('alert').filter({
+      hasText: 'Ein Beet mit diesem Namen existiert in dieser Parzelle bereits.',
+    });
+    const discardButton = page.getByTestId('grid-edit-discard-changes');
+
+    await nameCell.dblclick();
+    const nameInput = nameCell.locator('input');
+    await expect(nameInput).toBeFocused();
+    await nameInput.fill('Keyboard Focus Beet A');
+    await nameInput.press('Enter');
+
+    await expect(duplicateAlert).toBeVisible();
+    await expect(discardButton).toBeVisible();
+    expect(bedPutCount).toBe(0);
+
+    // Tab through the remaining cells of the row to notes, then once more -> focus on Discard changes.
+    await page.keyboard.press('Tab');
+    await expect(bedRow.locator('[data-field="length_m"] input')).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(bedRow.locator('[data-field="width_m"] input')).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect.poll(() => readFocusedGridCell(page)).toMatchObject({ field: 'notes', rowId: String(fixture.bedB.id) });
+    await page.keyboard.press('Tab');
+
+    await expect(discardButton).toBeFocused();
+    await expect(bedRow).toHaveClass(/MuiDataGrid-row--editing/);
+    await expect(nameCell.locator('input')).toHaveValue('Keyboard Focus Beet A');
+    expect(bedPutCount).toBe(0);
+
+    // Shift+Tab from the first cell (name) also moves focus to Discard changes without saving.
+    await nameCell.locator('input').focus();
+    await page.keyboard.press('Shift+Tab');
+    await expect(discardButton).toBeFocused();
+    await expect(bedRow).toHaveClass(/MuiDataGrid-row--editing/);
+    expect(bedPutCount).toBe(0);
+
+    // Enter on Discard changes cancels cleanly and restores the original name.
+    await page.keyboard.press('Enter');
+    await expect(bedRow).not.toHaveClass(/MuiDataGrid-row--editing/);
+    await expect(duplicateAlert).toHaveCount(0);
+    await expect(nameCell).toContainText('Keyboard Focus Beet B');
+    expect(bedPutCount).toBe(0);
+    expect(errors.filter((message) => !message.includes('Row update error:'))).toEqual([]);
+  });
 });

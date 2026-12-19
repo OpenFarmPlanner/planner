@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { GridApi, GridColDef } from '@mui/x-data-grid';
 import {
+  areRowDraftValuesEqual,
   mergeVisibleDateEditInputValues,
   readDraftRow,
 } from '../components/data-grid/draftRowReaders';
@@ -96,5 +97,32 @@ describe('mergeVisibleDateEditInputValues', () => {
     const draft = mergeVisibleDateEditInputValues(root, columns, 1, draftRow);
 
     expect(draft.sownAt).toBe('unchanged');
+  });
+});
+
+describe('areRowDraftValuesEqual', () => {
+  const extendedColumns: GridColDef[] = [
+    { field: 'name', editable: true },
+    { field: 'sownAt', type: 'date', editable: true },
+    { field: 'bed', editable: false },
+    { field: 'derived', editable: false },
+  ];
+
+  it('treats matching editable values (including Date vs ISO string) as equal', () => {
+    const first = { id: 1, name: 'Beet A', sownAt: new Date(2022, 11, 19), bed: 3, derived: 'a' };
+    const second = { id: 1, name: 'Beet A', sownAt: '2022-12-19', bed: 3, derived: 'b' };
+
+    expect(areRowDraftValuesEqual(extendedColumns, first, second, undefined, ['bed'])).toBe(true);
+  });
+
+  it('detects changes in editable columns or extra dialog-edited fields', () => {
+    const base = { id: 1, name: 'Beet A', sownAt: '2022-12-19', bed: 3 };
+
+    expect(
+      areRowDraftValuesEqual(extendedColumns, { ...base, sownAt: '2026-05-10' }, base, undefined, ['bed']),
+    ).toBe(false);
+    expect(
+      areRowDraftValuesEqual(extendedColumns, { ...base, bed: 4 }, base, undefined, ['bed']),
+    ).toBe(false);
   });
 });

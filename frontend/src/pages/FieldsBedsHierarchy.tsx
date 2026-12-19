@@ -89,6 +89,7 @@ import {
   GridCellWithEditError,
   GridEditErrorAlert,
   GridEditErrorContext,
+  focusFirstGridEditErrorAction,
   SAVE_ERROR_CELL_CLASS,
   TableCopyMenuItems,
   useNotesEditor,
@@ -98,6 +99,7 @@ import {
   useContextMenuHint,
   StableScrollbarTrack,
 } from "../components/data-grid";
+import { areRowDraftValuesEqual } from "../components/data-grid/draftRowReaders";
 import {
   cancelPendingCellFocus,
   getViewportRowPageSize,
@@ -638,6 +640,8 @@ function FieldsBedsHierarchy({
   }, [gridApiRef, rowsById]);
 
   const errorAlertId = useId();
+  const errorAlertRef = useRef<HTMLDivElement | null>(null);
+  const rejectedSaveRowRef = useRef<{ rowKey: string; row: HierarchyRow } | null>(null);
   const [saveErrorFields, setSaveErrorFields] = useState<Record<string, Record<string, string>>>({});
   const setRowSaveErrorFields = useCallback((rowId: GridRowId, fieldErrors: Record<string, string>): void => {
     const key = String(rowId);
@@ -653,6 +657,9 @@ function FieldsBedsHierarchy({
   }, []);
   const clearRowSaveErrorFields = useCallback((rowId: GridRowId): void => {
     const key = String(rowId);
+    if (rejectedSaveRowRef.current?.rowKey === key) {
+      rejectedSaveRowRef.current = null;
+    }
     setSaveErrorFields((previous) => {
       if (!(key in previous)) return previous;
       const next = { ...previous };
@@ -1193,6 +1200,14 @@ function FieldsBedsHierarchy({
   }, [getHierarchyFocusableField, rows]);
 
   const handleHierarchyRowEditStop = useCallback<GridEventListener<"rowEditStop">>((params, event): void => {
+    if (
+      params.reason === GridRowEditStopReasons.rowFocusOut
+      && document.activeElement?.closest('[data-grid-view-control]')
+    ) {
+      event.defaultMuiPrevented = true;
+      return;
+    }
+
     if (params.reason === GridRowEditStopReasons.escapeKeyDown) {
       event.defaultMuiPrevented = true;
       discardRowEdit(params.id);
@@ -1346,10 +1361,14 @@ function FieldsBedsHierarchy({
 
       let savedRow: HierarchyRow;
       const rowKey = String(newRow.id);
+      if (rejectedSaveRowRef.current?.rowKey === rowKey) {
+        rejectedSaveRowRef.current = null;
+      }
       saveStatus.setSaving(rowKey, true);
       try {
         savedRow = await processRowUpdate(newRow, originalRow);
       } catch (err) {
+        rejectedSaveRowRef.current = { rowKey, row: newRow };
         throw tagHierarchyRowUpdateError(err, newRow.id);
       } finally {
         saveStatus.setSaving(rowKey, false);
@@ -1846,6 +1865,18 @@ function FieldsBedsHierarchy({
   const columnSizing = useGridColumnSizing(columns, "fieldsBedsHierarchy", userId, projectId, sizingContents);
   useGridColumnAutoFit(gridApiRef, columnSizing.autoFit);
 
+  const handleRejectedRowEdgeTab = useCallback((rowId: GridRowId): boolean => {
+    const rejected = rejectedSaveRowRef.current;
+    if (!rejected || !error || rejected.rowKey !== String(rowId)) {
+      return false;
+    }
+    const currentDraft = getDraftRow(rowId);
+    if (!currentDraft || !areRowDraftValuesEqual(columns, currentDraft, rejected.row, gridApiRef)) {
+      return false;
+    }
+    return focusFirstGridEditErrorAction(errorAlertRef.current);
+  }, [columns, error, getDraftRow, gridApiRef]);
+
   const {
     handleCellClick: handleHierarchyCellClick,
     handleCellKeyDown: handleHierarchyCellKeyDown,
@@ -1871,6 +1902,7 @@ function FieldsBedsHierarchy({
     setRowModesModel,
     setTreeActive,
     spreadsheetMode: !isMobileViewport && !isTouchLikePointer,
+    onRejectedRowEdgeTab: handleRejectedRowEdgeTab,
     stopEditingRow: stopRowEditModeSafely,
     tableWrapperRef,
     toggleExpand,
@@ -2113,6 +2145,7 @@ function FieldsBedsHierarchy({
         {error && (
           <GridEditErrorAlert
             id={errorAlertId}
+            alertRef={errorAlertRef}
             message={error}
             onDiscard={isAnyRowInEditMode ? discardActiveRowEdit : undefined}
           />
