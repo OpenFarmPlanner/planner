@@ -56,10 +56,10 @@ from farm.models import (
     PublicCrop,
     PublicCropChangeProposal,
     PublicCropRevision,
-    format_crop_display_name,
 )
 from farm.models.crops import set_crop_field_value
 from farm.services import contribution_messages
+from farm.services.crop_display import format_public_crop_label
 from farm.services.crop_inheritance import (
     CROP_INHERITABLE_FIELDS,
     is_unset_crop_value,
@@ -530,10 +530,13 @@ def _validated_edit_data(
     )
 
 
-def _entry_reference(entry: PublicCrop | None) -> dict[str, Any] | None:
+def _entry_reference(
+    entry: PublicCrop | None,
+    language_code: str | None = None,
+) -> dict[str, Any] | None:
     if entry is None:
         return None
-    return {'id': entry.pk, 'label': format_crop_display_name(entry.name, entry.variety)}
+    return {'id': entry.pk, 'label': format_public_crop_label(entry, language_code)}
 
 
 def _fallback_value(
@@ -684,7 +687,12 @@ def _new_entry_groups(
     return tuple(groups), inherited
 
 
-def _review_new_publish(proposal: PublicCropChangeProposal, draft: PublicCrop) -> ProposalReview:
+def _review_new_publish(
+    proposal: PublicCropChangeProposal,
+    draft: PublicCrop,
+    *,
+    language_code: str | None = None,
+) -> ProposalReview:
     species_entry = _species_entry(draft)
     species_snapshot = build_public_crop_snapshot(species_entry) if species_entry else {}
     groups, inherited = _new_entry_groups(draft, species_entry, species_snapshot, proposal)
@@ -692,8 +700,8 @@ def _review_new_publish(proposal: PublicCropChangeProposal, draft: PublicCrop) -
     details = {
         'groups': groups,
         'inherited': inherited,
-        'inherits_from': _entry_reference(species_entry),
-        'identity_conflict': _entry_reference(identity_conflict),
+        'inherits_from': _entry_reference(species_entry, language_code),
+        'identity_conflict': _entry_reference(identity_conflict, language_code),
     }
     parent_id = proposal.proposed_data.get('_batch_public_parent_id')
     if parent_id and not PublicCrop.objects.filter(
@@ -743,6 +751,7 @@ def _review_edit(
     public_crop: PublicCrop,
     *,
     lock: bool = False,
+    language_code: str | None = None,
 ) -> tuple[ProposalReview, dict[str, Any]]:
     """The edit review and the validated values of the groups to apply."""
     data, errors = _validated_edit_data(public_crop, proposal)
@@ -793,7 +802,7 @@ def _review_edit(
         status = REVIEW_APPROVABLE
     review = _review(
         proposal, public_crop, status=status, groups=tuple(groups),
-        inherits_from=_entry_reference(species_entry),
+        inherits_from=_entry_reference(species_entry, language_code),
     )
     return review, to_apply
 
@@ -802,6 +811,7 @@ def review_change_proposal(
     proposal: PublicCropChangeProposal,
     *,
     include_merge_candidates: bool = False,
+    language_code: str | None = None,
 ) -> ProposalReview:
     """Read-only group-level review of ``proposal`` against the current library."""
     from dataclasses import replace
@@ -810,24 +820,36 @@ def review_change_proposal(
     if proposal.status != PublicCropChangeProposal.STATUS_PENDING:
         return _review(proposal, public_crop, status=REVIEW_NOT_PENDING)
     if proposal.kind == PublicCropChangeProposal.KIND_NEW_PUBLISH:
-        review = _review_new_publish(proposal, public_crop)
+        review = _review_new_publish(proposal, public_crop, language_code=language_code)
     elif public_crop_proposed_restore_version(proposal) is not None:
         review = _review_restore(proposal, public_crop)
     else:
-        review = _review_edit(proposal, public_crop)[0]
+        review = _review_edit(proposal, public_crop, language_code=language_code)[0]
     if include_merge_candidates:
         from farm.services import moderation_queue
 
-        candidates = tuple(moderation_queue.merge_candidates_for_proposal(proposal))
+        candidates = tuple(
+            moderation_queue.merge_candidates_for_proposal(
+                proposal, language_code=language_code,
+            ),
+        )
         if candidates:
             review = replace(review, merge_candidates=candidates)
         if proposal.kind == PublicCropChangeProposal.KIND_NEW_PUBLISH:
-            review = replace(review, **_new_publish_name_review(proposal, public_crop))
+            review = replace(
+                review,
+                **_new_publish_name_review(
+                    proposal, public_crop, language_code=language_code,
+                ),
+            )
     return review
 
 
 def _new_publish_name_review(
-    proposal: PublicCropChangeProposal, draft: PublicCrop,
+    proposal: PublicCropChangeProposal,
+    draft: PublicCrop,
+    *,
+    language_code: str | None = None,
 ) -> dict[str, Any]:
     """Name hints and the contributor's note for the moderator review of a new variety."""
     from farm.services.public_crop_name_suggestions import (
@@ -841,11 +863,12 @@ def _new_publish_name_review(
     species = draft.crop_species
     if species is None or not draft.variety_normalized:
         return {'contributor_note': note}
+    species_display_name = species.localized_name(language_code)[0] if language_code else None
     match = find_type_name_match(crop_species=species, variety=draft.variety)
     return {
         'contributor_note': note,
         'name_suggestions': tuple(
-            serialize_name_suggestion(item)
+            serialize_name_suggestion(item, display_name=species_display_name)
             for item in find_name_suggestions(
                 crop_species=species, variety=draft.variety, exclude_ids=[draft.pk],
             )

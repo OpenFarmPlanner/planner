@@ -232,6 +232,7 @@ def live_feed_queryset() -> QuerySet[PublicCropChangeProposal]:
             'reverted_by__public_profile',
             'paired_contribution',
         )
+        .prefetch_related('public_crop__crop_species__translations')
         .annotate(open_report_count=Count(
             'public_crop__reports',
             filter=Q(public_crop__reports__status='open'),

@@ -58,7 +58,11 @@ export function PublicCropNameHintList({
           {suggestions.map((item) => (
             <Stack component="li" key={item.id} spacing={0.25} sx={{ display: 'list-item' }}>
               <Typography variant="body2">
-                {formatCropDisplayName({ name: item.name, variety: item.variety })}
+                {formatCropDisplayName({
+                  crop_display_name: item.display_name,
+                  name: item.name,
+                  variety: item.variety,
+                })}
               </Typography>
               <Typography variant="caption" color="text.secondary" component="p">
                 {t(`library.nameHints.kind.${item.kind}`, { name: item.matched_name })}

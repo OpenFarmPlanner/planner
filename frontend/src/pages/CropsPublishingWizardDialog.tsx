@@ -53,6 +53,7 @@ import {
   type PublishInlineFieldKey,
 } from '../crops/publishInlineFields';
 import { describePublishBlockingReasons } from '../crops/publishChecks';
+import { formatCropDisplayName } from '../crops/cropDisplay';
 import { useCropSpeciesSearch } from '../crops/useCropSpeciesSearch';
 import { normalizeCropIdentityValue } from '../crops/cropIdentity';
 import {
@@ -603,7 +604,7 @@ export function CropsPublishingWizardDialog({
   const typeNameMatch = validationResult?.type_name_match ?? null;
   const typeNameSpeciesName = selectedSpecies
     ? getCropSpeciesDisplayName(selectedSpecies, originalLanguageCode)
-    : validationResult?.crop_species?.name ?? '';
+    : validationResult?.crop_species?.display_name || validationResult?.crop_species?.name || '';
   // Advisory hints never block; an exact duplicate is the louder warning.
   const showNameHints = !selectedPublicCrop && duplicates.length === 0
     && (nameSuggestions.length > 0 || typeNameMatch !== null);
@@ -1195,7 +1196,7 @@ export function CropsPublishingWizardDialog({
                 </Typography>
                 <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
                   {t('library.publishWizard.linkConfirm.description', {
-                    local: crop?.name ?? '',
+                    local: crop ? formatCropDisplayName(crop) : '',
                     public: getPublicCropOptionLabel(selectedPublicCrop),
                   })}
                 </Typography>
@@ -1344,7 +1345,7 @@ export function CropsPublishingWizardDialog({
             <Typography variant="body2" color="text.secondary">
               {publicationParent
                 ? t('library.publishWizard.parent.chooseSpecies')
-                : t('library.publishWizard.intro', { name: crop?.name ?? '' })}
+                : t('library.publishWizard.intro', { name: crop ? formatCropDisplayName(crop) : '' })}
             </Typography>
           )}
 
@@ -1378,7 +1379,7 @@ export function CropsPublishingWizardDialog({
               <Box>
                 <Typography variant="body2">{t('library.publishWizard.parent.linkedIntro')}</Typography>
                 <Typography variant="subtitle2" sx={{ mt: 1 }}>
-                  {t('library.publishWizard.parent.linkedSpecies', { name: parentEntry.name })}
+                  {t('library.publishWizard.parent.linkedSpecies', { name: parentEntry.display_name || parentEntry.name })}
                 </Typography>
                 <Typography variant="body2" color="text.secondary">{t('library.publishWizard.parent.linkedHint')}</Typography>
               </Box>
@@ -1412,7 +1413,11 @@ export function CropsPublishingWizardDialog({
                   {duplicates.map((item) => (
                     <Stack component="li" key={item.id} spacing={0.25} sx={{ display: 'list-item' }}>
                       <Typography variant="body2">
-                        {item.variety ? `${item.name} (${item.variety})` : item.name}
+                        {formatCropDisplayName({
+                          crop_display_name: item.display_name,
+                          name: item.name,
+                          variety: item.variety,
+                        })}
                       </Typography>
                       <Stack direction="row" useFlexGap spacing={1.5} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
                         <Link component={RouterLink} to={`/app/crop-library?cropId=${item.id}`} target="_blank" rel="noopener">
@@ -1481,7 +1486,7 @@ export function CropsPublishingWizardDialog({
             {publicationParent && !parentAlreadyLinked && (selectedSpecies || isProposingNewSpecies) && (
               <Typography variant="body2" color="text.secondary">
                 {t(parentEntry ? 'library.publishWizard.parent.linkExisting' : 'library.publishWizard.parent.create',
-                  { name: publicationParent.name })}
+                  { name: publicationParent.display_name || publicationParent.name })}
               </Typography>
             )}
             {loadParentPreview && parentComparison.loadError ? (
@@ -1513,7 +1518,7 @@ export function CropsPublishingWizardDialog({
                 validationResult.general_crop_notice.is_stale
                   ? 'library.publishWizard.generalCropNoticeStale'
                   : 'library.publishWizard.generalCropNoticeIncomplete',
-                { name: selectedSpecies?.name ?? '' },
+                { name: selectedSpecies ? getCropSpeciesDisplayName(selectedSpecies, originalLanguageCode) : '' },
               )}
               {' '}
               <Link

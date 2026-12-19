@@ -892,7 +892,7 @@ class PublicCropFieldGroupReviewTest(ProposalReviewCase):
             'row_spacing_m': 'inherits',
             'distance_within_row_m': 'added',
         })
-        self.assertEqual(review['inherits_from']['label'], 'Spinat')
+        self.assertEqual(review['inherits_from']['label'], 'Spinach')
 
     def test_a_new_variety_shows_every_value_with_its_origin(self):
         species_entry = self._entry(
@@ -929,7 +929,7 @@ class PublicCropFieldGroupReviewTest(ProposalReviewCase):
         )
         self.assertEqual(review['inherited']['water_requirement']['effective'], 'high')
         self.assertNotIn('row_spacing_m', review['inherited'])
-        self.assertEqual(review['inherits_from'], {'id': species_entry.pk, 'label': 'Spinat'})
+        self.assertEqual(review['inherits_from'], {'id': species_entry.pk, 'label': 'Spinach'})
         self.assertIsNone(review['identity_conflict'])
 
     def test_a_new_variety_is_published_without_its_rejected_overrides(self):
@@ -965,7 +965,7 @@ class PublicCropFieldGroupReviewTest(ProposalReviewCase):
         self.assertEqual(rejected_identity.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertEqual(rejected_identity.data['code'], 'group_not_rejectable')
         self.assertEqual(review['status'], REVIEW_IDENTITY_CONFLICT)
-        self.assertEqual(review['identity_conflict']['label'], 'Spinat (Matador)')
+        self.assertEqual(review['identity_conflict']['label'], 'Spinach (Matador)')
         self.assertEqual(taken.status_code, status.HTTP_409_CONFLICT, taken.data)
         draft.refresh_from_db()
         proposal.refresh_from_db()

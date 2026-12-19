@@ -10,6 +10,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { notificationAPI } from '../api/api';
 import type { AppNotification } from '../api/types';
+import { useTranslation } from '../i18n';
 
 /** Rows per page — a readable list length that keeps the page under one fetch. */
 export const NOTIFICATION_HISTORY_PAGE_SIZE = 20;
@@ -35,6 +36,8 @@ export interface NotificationHistory {
  *   the action taken from the bell dropdown shows on this page too.
  */
 export function useNotificationHistory(allReadVersion = 0): NotificationHistory {
+  const { i18n } = useTranslation('notifications');
+  const language = i18n.resolvedLanguage ?? i18n.language;
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [totalCount, setTotalCount] = useState(0);
@@ -67,7 +70,7 @@ export function useNotificationHistory(allReadVersion = 0): NotificationHistory 
     return () => {
       cancelled = true;
     };
-  }, [page]);
+  }, [language, page]);
 
   const applyRead = useCallback((notification: AppNotification): void => {
     if (notification.is_read) {

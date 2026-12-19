@@ -868,7 +868,10 @@ class CropViewSetTest(DRFAPITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
         self.assertEqual(response.data['code'], 'shared_scientific_name')
-        self.assertEqual(response.data['species'], [{'id': kale.id, 'name': 'Test leaf cole'}])
+        self.assertEqual(
+            response.data['species'],
+            [{'id': kale.id, 'name': 'Test leaf cole', 'display_name': 'Test leaf cole'}],
+        )
         proposal.refresh_from_db()
         self.assertEqual(proposal.status, CropSpecies.STATUS_PROPOSED)
         self.assertEqual(proposal.scientific_name, '')

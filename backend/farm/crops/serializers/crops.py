@@ -47,7 +47,6 @@ from farm.models import (
     PublicCropChangeProposal,
     SeedPackage,
     Supplier,
-    format_crop_display_name,
     is_supplier_domain,
 )
 from farm.models.crops import (
@@ -68,7 +67,7 @@ from farm.services.crop_companions import (
     is_kultur,
     link_free_text_companions,
 )
-from farm.services.crop_display import resolve_crop_display_name
+from farm.services.crop_display import format_public_crop_label, resolve_crop_display_name
 from farm.services.crop_inheritance import (
     CROP_INHERITABLE_FIELDS,
     CROP_SPECIES_INVARIANT_FIELDS,
@@ -1073,11 +1072,17 @@ class CropSerializer(serializers.ModelSerializer):
         return obj.source_public_crop.status if obj.source_public_crop_id else None
 
     def get_source_public_crop_title(self, obj: Crop) -> str | None:
-        """Display name (Kultur, or "Kultur (Sorte)") of the linked entry."""
+        """Localized display name (Kultur, or "Kultur (Sorte)") of the linked entry."""
         if not obj.source_public_crop_id:
             return None
-        public_crop = obj.source_public_crop
-        return format_crop_display_name(public_crop.name, public_crop.variety)
+        return (
+            format_public_crop_label(
+                obj.source_public_crop,
+                self._request_language(),
+                self._request_region(),
+            )
+            or None
+        )
 
     def get_source_public_crop_original_language(self, obj: Crop) -> str | None:
         """The linked entry's own original language, so a republish (see

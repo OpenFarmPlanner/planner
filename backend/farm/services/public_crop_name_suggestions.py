@@ -247,10 +247,15 @@ def find_type_name_match(
     return None
 
 
-def serialize_name_suggestion(item: NameSuggestion) -> dict[str, Any]:
+def serialize_name_suggestion(
+    item: NameSuggestion,
+    *,
+    display_name: str | None = None,
+) -> dict[str, Any]:
     return {
         'id': item.id,
         'name': item.name,
+        'display_name': (display_name or '').strip() or item.name,
         'variety': item.variety,
         'version': item.version,
         'kind': item.kind,

@@ -59,7 +59,10 @@ function describeReason(
       });
     case 'duplicates': {
       const names = (checks.duplicates ?? [])
-        .map((entry) => (entry.variety ? `${entry.name} (${entry.variety})` : entry.name))
+        .map((entry) => {
+          const base = entry.display_name || entry.name;
+          return entry.variety ? `${base} (${entry.variety})` : base;
+        })
         .join(', ');
       return names
         ? t('library.publishDuplicateErrorWithCandidates', { duplicates: names })

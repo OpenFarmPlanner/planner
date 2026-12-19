@@ -339,8 +339,9 @@ class CropSpeciesViewSet(viewsets.ModelViewSet):
         species.eppo_source_url = url
         return None
 
-    @staticmethod
-    def _shared_scientific_name_conflict(species: CropSpecies, data: Any) -> Response | None:
+    def _shared_scientific_name_conflict(
+        self, species: CropSpecies, data: Any,
+    ) -> Response | None:
         """Asks for confirmation when an edited scientific name is already in use.
 
         A scientific name is not a species identity here (cabbage, kale and
@@ -350,20 +351,30 @@ class CropSpeciesViewSet(viewsets.ModelViewSet):
         ``confirm_shared_scientific_name`` after the moderator confirmed.
         Bulk approval sends no scientific name and is never asked.
         """
+        from config.languages import resolve_request_language
+
         if 'scientific_name' not in data or not species.scientific_name:
             return None
         if data.get('confirm_shared_scientific_name') is True:
             return None
-        sharing = list(
-            CropSpecies.objects
-            .filter(
-                status=CropSpecies.STATUS_PUBLISHED,
-                scientific_name__iexact=species.scientific_name,
+        language = resolve_request_language(self.request)
+        sharing = [
+            {
+                'id': other.pk,
+                'name': other.name,
+                'display_name': other.localized_name(language)[0],
+            }
+            for other in (
+                CropSpecies.objects
+                .filter(
+                    status=CropSpecies.STATUS_PUBLISHED,
+                    scientific_name__iexact=species.scientific_name,
+                )
+                .exclude(pk=species.pk)
+                .prefetch_related('translations')
+                .order_by('name')[:5]
             )
-            .exclude(pk=species.pk)
-            .order_by('name')
-            .values('id', 'name')[:5]
-        )
+        ]
         if not sharing:
             return None
         return api_error_response(

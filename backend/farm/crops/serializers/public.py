@@ -40,6 +40,7 @@ from farm.models import (
 )
 from farm.project_context import get_active_project_optional
 from farm.services.crop_companions import CompanionRelationIndex, attach_relation_index
+from farm.services.crop_display import format_crop_label
 from farm.services.crop_inheritance import (
     GeneralCropIndex,
     build_general_crop_index,
@@ -474,7 +475,7 @@ class PublicCropSerializer(serializers.ModelSerializer):
         )
         return {
             'crop_id': crop.id,
-            'crop_name': format_crop_display_name(crop.name, crop.variety),
+            'crop_name': format_crop_label(crop, self._language(), self._region()),
             'is_modified_from_source': crop.is_modified_from_source,
             'is_up_to_date': is_project_crop_up_to_date(
                 crop,

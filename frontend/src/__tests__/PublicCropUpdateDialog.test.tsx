@@ -564,4 +564,57 @@ describe('PublicCropUpdateDialog', () => {
     }));
     expect(screen.getByText(t.publicUpdate.dialogTitle)).toBeInTheDocument();
   });
+
+  it('uses the localized library entry name in the dialog description and applied snackbar', async () => {
+    const localizedCrop: Crop = {
+      ...importedCrop,
+      name: 'Blattsenf',
+      crop_display_name: 'Bladmosterd',
+      variety: 'Red Giant',
+    };
+    const localizedUpdate: CropPublicUpdate = {
+      ...varietyRenameUpdate,
+      public_crop_name: 'Bladmosterd (Red Giant)',
+      changes: [
+        { field: 'growth_duration_days', local_value: 45, public_value: 50, pinnable: true },
+      ],
+    };
+
+    apiMocks.importToProject.mockResolvedValue({ data: { operation: 'updated' } });
+    await openDialog(localizedUpdate, localizedCrop);
+
+    expect(screen.getByText(/Bladmosterd \(Red Giant\)/)).toBeInTheDocument();
+    expect(screen.queryByText(/Blattsenf/)).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: t.publicUpdate.apply }));
+    await waitFor(() => expect(apiMocks.snackbar).toHaveBeenCalledWith({
+      message: expect.stringContaining('Bladmosterd (Red Giant)'),
+      severity: 'success',
+    }));
+  });
+
+  it('uses the localized library entry name in the declined snackbar', async () => {
+    const localizedCrop: Crop = {
+      ...importedCrop,
+      name: 'Blattsenf',
+      crop_display_name: 'Bladmosterd',
+      variety: 'Red Giant',
+    };
+    const localizedUpdate: CropPublicUpdate = {
+      ...varietyRenameUpdate,
+      public_crop_name: 'Bladmosterd (Red Giant)',
+      changes: [
+        { field: 'growth_duration_days', local_value: 45, public_value: 50, pinnable: true },
+      ],
+    };
+
+    apiMocks.rejectPublicUpdate.mockResolvedValue({ data: {} });
+    await openDialog(localizedUpdate, localizedCrop);
+    await userEvent.click(screen.getByRole('button', { name: t.publicUpdate.reject }));
+
+    await waitFor(() => expect(apiMocks.snackbar).toHaveBeenCalledWith({
+      message: expect.stringContaining('Bladmosterd (Red Giant)'),
+      severity: 'info',
+    }));
+  });
 });

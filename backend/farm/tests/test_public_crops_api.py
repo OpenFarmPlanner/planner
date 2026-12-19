@@ -3066,7 +3066,7 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
                 preview = self.client.get(url + 'import-preview/')
                 self.assertEqual(preview.status_code, 200, preview.data)
                 self.assertEqual(preview.data['candidates'], [{
-                    'id': general.pk, 'name': name, 'variety': '',
+                    'id': general.pk, 'name': name, 'crop_display_name': name, 'variety': '',
                     'source_public_crop': None, 'species_match': False,
                 }])
                 response = self.client.post(url + 'import/', {
@@ -9419,7 +9419,7 @@ class PublicCropUnpublishedLinkReproTest(DRFAPITestCase):
         data = self._crop_data()
 
         self.assertEqual(data['source_public_crop_status'], 'removed')
-        self.assertEqual(data['source_public_crop_title'], 'Lauch')
+        self.assertEqual(data['source_public_crop_title'], 'Repro Leek')
 
     def test_own_withdrawn_entry_can_be_unlinked(self):
         PublicCrop.objects.filter(pk=self.entry.pk).update(status=PublicCrop.STATUS_WITHDRAWN)

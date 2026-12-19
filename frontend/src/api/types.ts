@@ -1448,6 +1448,7 @@ export type PublicCropRemovalReason =
 export interface PublicCropDuplicateCandidate {
   id: number;
   name: string;
+  display_name?: string;
   variety?: string;
   version: number;
   published_at?: string | null;
@@ -1464,6 +1465,7 @@ export type PublicCropNameSuggestionKind =
 export interface PublicCropNameSuggestion {
   id: number;
   name: string;
+  display_name?: string;
   variety: string;
   version: number;
   kind: PublicCropNameSuggestionKind;
@@ -1830,11 +1832,13 @@ export interface PublicCropCompanion {
 export interface VarietyPublicationParent {
   id: number;
   name: string;
+  display_name?: string;
   updated_at: string;
   already_linked: boolean;
   library_entry: {
     id: number;
     name: string;
+    display_name?: string;
     crop_species: number | null;
     version: number;
     available: boolean;
@@ -1882,7 +1886,7 @@ export interface PublishInlineFieldUpdates {
 }
 
 export interface PublishPublicCropPreview {
-  crop_species: Pick<CropSpecies, 'id' | 'name'> | null;
+  crop_species: (Pick<CropSpecies, 'id' | 'name'> & { display_name?: string }) | null;
   original_language_code: string;
   available_language_codes: string[];
   missing_required_fields: Array<{ field: string; label_key: string }>;
