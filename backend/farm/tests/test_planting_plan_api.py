@@ -2581,3 +2581,75 @@ def test_previous_row_settings_are_scoped_to_the_project_crop_and_omit_positions
     }
     assert client.get(url, {'crop': other_crop.id}).json()['results'] == []
     assert client.get(url, {'crop': 'invalid'}).status_code == 400
+
+
+@pytest.mark.django_db
+def test_drawn_layout_creation_replays_identical_request_id_without_duplicating() -> None:
+    from uuid import uuid4
+
+    client, project, crop, bed = _inheritance_fixture('drawn-idempotent')
+    today = timezone.localdate()
+    season = Season.objects.create(
+        project=project, start_date=today, end_date=today + timedelta(days=180),
+    )
+    client.defaults['HTTP_X_SEASON_ID'] = str(season.pk)
+    _measured_bed(bed, '3', '5')
+    root = '/openfarmplanner/api/planting-plans/'
+    request_id = str(uuid4())
+    payload = {
+        'request_id': request_id,
+        'crop': crop.pk,
+        'bed': bed.pk,
+        'planting_date': today.isoformat(),
+        'cultivation_type': 'direct_sowing',
+        'layout': {
+            'kind': 'rows', 'angle_deg': '0.00', 'x_m': 0.2, 'y_m': 0.2,
+            'width_m': 0.4, 'length_m': 2.0, 'procedural': True,
+        },
+    }
+    first = client.post(root, payload, format='json')
+    assert first.status_code == 201, first.content
+    created = first.json()
+    assert created['undo_batch_id'] is not None
+
+    replay = client.post(root, payload, format='json')
+    assert replay.status_code == 200, replay.content
+    assert replay.json()['id'] == created['id']
+    assert replay.json()['undo_batch_id'] == created['undo_batch_id']
+    assert PlantingPlan.objects.filter(project=project).count() == 1
+    assert BatchOperation.objects.filter(request_id=request_id).count() == 1
+
+    # Reusing the same request_id with different values fails with 409 and never creates a second.
+    altered = {**payload, 'layout': {**payload['layout'], 'length_m': 3.0}}
+    conflict = client.post(root, altered, format='json')
+    assert conflict.status_code == 409, conflict.content
+    assert conflict.json()['code'] == 'layout_request_changed'
+    assert PlantingPlan.objects.filter(project=project).count() == 1
+
+    # Invalid request_id is rejected cleanly with 400.
+    bad = client.post(root, {**payload, 'request_id': 'not-a-uuid'}, format='json')
+    assert bad.status_code == 400, bad.content
+    assert 'request_id' in bad.json() or 'request_id' in bad.json().get('field_errors', {})
+
+    # Another project/user cannot replay or observe an existing request_id.
+    other_client, other_project, other_crop, other_bed = _inheritance_fixture('drawn-foreign')
+    other_season = Season.objects.create(
+        project=other_project, start_date=today, end_date=today + timedelta(days=180),
+    )
+    other_client.defaults['HTTP_X_SEASON_ID'] = str(other_season.pk)
+    _measured_bed(other_bed, '3', '5')
+    foreign = other_client.post(root, {
+        **payload, 'crop': other_crop.pk, 'bed': other_bed.pk,
+    }, format='json')
+    assert foreign.status_code == 409, foreign.content
+    assert foreign.json()['code'] == 'layout_request_changed'
+    assert PlantingPlan.objects.filter(project=other_project).count() == 0
+
+    # Once undone, replaying the reverted request_id is rejected instead of returning a ghost plan.
+    reverted = client.post(f"/openfarmplanner/api/history/batch/{created['undo_batch_id']}/revert/")
+    assert reverted.status_code == 200, reverted.content
+    after_undo = client.post(root, payload, format='json')
+    assert after_undo.status_code == 409, after_undo.content
+    assert after_undo.json()['code'] == 'layout_request_changed'
+    assert PlantingPlan.objects.filter(project=project).count() == 0
+

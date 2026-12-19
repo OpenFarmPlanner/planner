@@ -314,7 +314,11 @@ export function GraphicalAreaDraftPanel({
             </Box>
           </>
         )}
-        {error && <Alert severity="error">{error}</Alert>}
+        {error && (
+          <Alert severity="error" sx={{ '& .MuiAlert-message': { overflowWrap: 'anywhere', whiteSpace: 'pre-line', minWidth: 0 } }}>
+            {error}
+          </Alert>
+        )}
         <Stack direction="row" spacing={1} sx={{ justifyContent: 'flex-end' }}>
           <Button type="button" disabled={saving} onClick={onCancel} sx={{ minHeight: 44 }}>
             {t('common:actions.cancel')}
@@ -356,6 +360,8 @@ export const GraphicalDimensionToolbar = forwardRef<HTMLElement, {
   saving: boolean;
   blocked?: boolean;
   error: string | null;
+  /** Whether "Try again" can succeed for the current automatic save error (#2777). */
+  errorRetryable?: boolean;
   reviewCurrent?: () => void;
   /** Nothing to save yet. */
   unchanged: boolean;
@@ -374,7 +380,7 @@ export const GraphicalDimensionToolbar = forwardRef<HTMLElement, {
   /** The measurement group lost focus. */
   onInputsBlur?: () => void;
 }>(function GraphicalDimensionToolbar({
-  name, parentArea, correction, automatic, allowPartial, values, notice, banner, saving, blocked, error, unchanged, focusInputs, onChange, onSave, onCancel, onEscape,
+  name, parentArea, correction, automatic, allowPartial, values, notice, banner, saving, blocked, error, errorRetryable = true, unchanged, focusInputs, onChange, onSave, onCancel, onEscape,
   history, onInputsBlur, reviewCurrent, onDeclaredAreaChange, onRemove, extraActions,
 }, ref) {
   const { t } = useTranslation(['fields', 'common', 'hierarchy']);
@@ -425,7 +431,7 @@ export const GraphicalDimensionToolbar = forwardRef<HTMLElement, {
     ? (allowPartial ? values.lengthM !== null || values.widthM !== null
       : values.lengthM !== null && values.widthM !== null) && measurementsValid
     : declaredAreaValid;
-  const canRetry = measured && !saving && !blocked && !unchanged && !reviewCurrent;
+  const canRetry = measured && !saving && !blocked && !unchanged && !reviewCurrent && errorRetryable;
   const saveDisabled = saving || Boolean(blocked) || effectivelyUnchanged || Boolean(reviewCurrent);
   const saveDisabledReason = saving || blocked
     ? t('common:disabledReasons.busy')
@@ -457,7 +463,10 @@ export const GraphicalDimensionToolbar = forwardRef<HTMLElement, {
   return (
     <GraphicalContextToolbar ref={ref} label={correction ? toolbarTitle : t('graphical.dimensions.title', { name })} title={toolbarTitle}
       parentArea={parentArea} hint={notice} banner={banner} testId="graphical-area-dimensions"
-      footer={error && <Alert severity="error" sx={{ py: 0 }}>
+      footer={error && <Alert severity="error" sx={{
+        py: 0.25,
+        '& .MuiAlert-message': { overflowWrap: 'anywhere', whiteSpace: 'pre-line', minWidth: 0 },
+      }}>
         {error}
         {reviewCurrent && <Box>
           <Button type="button" color="inherit" onClick={reviewCurrent} disabled={saving} sx={{ minHeight: 44 }}>

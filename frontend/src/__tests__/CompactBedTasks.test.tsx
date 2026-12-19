@@ -324,4 +324,79 @@ describe('Graphic selection tasks', () => {
     expect(screen.getByRole('button', { name: '1 erledigte Aufgabe' })).toHaveAttribute('aria-expanded', 'false');
     expect(screen.queryByRole('listitem')).not.toBeInTheDocument();
   });
+
+  it.each([
+    [
+      'offline',
+      new AxiosError('Network Error', 'ERR_NETWORK'),
+      'Der Aufgabenstatus konnte nicht gespeichert werden.',
+      'Keine Verbindung zum Server.',
+      true,
+    ],
+    [
+      'timeout',
+      new AxiosError('timeout of 60000ms exceeded', 'ECONNABORTED'),
+      'Das Speichern des Aufgabenstatus wurde nicht bestätigt.',
+      'Die Antwort hat zu lange gedauert.',
+      true,
+    ],
+    [
+      'server error',
+      new AxiosError('Server Error', 'ERR_BAD_RESPONSE', { method: 'patch' } as never, undefined, {
+        status: 500, statusText: 'Server Error', headers: {}, config: {} as never, data: { detail: 'raw 500' },
+      }),
+      'Der Aufgabenstatus konnte nicht gespeichert werden.',
+      'Auf dem Server ist ein Fehler aufgetreten.',
+      true,
+    ],
+    [
+      'maintenance',
+      new AxiosError('Service Unavailable', 'ERR_BAD_RESPONSE', { method: 'patch' } as never, undefined, {
+        status: 503, statusText: 'Service Unavailable', headers: {}, config: {} as never,
+        data: { code: 'write_locked', detail: 'Locked' },
+      }),
+      'Der Aufgabenstatus konnte nicht gespeichert werden.',
+      'OpenFarmPlanner wird gerade aktualisiert.',
+      true,
+    ],
+    [
+      'missing permission',
+      new AxiosError('Forbidden', 'ERR_BAD_REQUEST', { method: 'patch' } as never, undefined, {
+        status: 403, statusText: 'Forbidden', headers: {}, config: {} as never, data: { detail: 'Permission denied' },
+      }),
+      'Der Aufgabenstatus konnte nicht gespeichert werden.',
+      'Dir fehlt die Berechtigung dafür.',
+      false,
+    ],
+    [
+      'deleted task',
+      new AxiosError('Not Found', 'ERR_BAD_REQUEST', { method: 'patch' } as never, undefined, {
+        status: 404, statusText: 'Not Found', headers: {}, config: {} as never, data: { detail: 'Not found.' },
+      }),
+      'Der Aufgabenstatus konnte nicht gespeichert werden.',
+      'Der Eintrag existiert nicht mehr.',
+      false,
+    ],
+    [
+      'expired session',
+      new AxiosError('Unauthorized', 'ERR_BAD_REQUEST', { method: 'patch' } as never, undefined, {
+        status: 401, statusText: 'Unauthorized', headers: {}, config: {} as never, data: { detail: 'Not authenticated' },
+      }),
+      'Der Aufgabenstatus konnte nicht gespeichert werden.',
+      'Deine Sitzung ist abgelaufen.',
+      false,
+    ],
+  ])('explains %s on task status save and shows retry only when retryable (#2777)', async (_label, failure, headline, detail, retryable) => {
+    updateStatus.mockRejectedValueOnce(failure);
+    render(list([task(1, '2026-11-01', 'pending')], { canComplete: true }));
+    fireEvent.click(screen.getByRole('checkbox', { name: '„Task 1“ als erledigt markieren' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(headline);
+    expect(alert).toHaveTextContent(detail);
+    if (retryable) {
+      expect(within(alert).getByRole('button', { name: 'Erneut versuchen' })).toBeInTheDocument();
+    } else {
+      expect(within(alert).queryByRole('button', { name: 'Erneut versuchen' })).not.toBeInTheDocument();
+    }
+  });
 });

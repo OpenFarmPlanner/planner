@@ -252,9 +252,9 @@ describe('planting values of a crop layout draft (#2348, #2485)', () => {
   });
 
   describe('drawing header, quiet status and failed write (#2715)', () => {
-    function DrawingEditor({ error = null, unsaved = false, headerTarget, status = <span data-testid="graphical-drawing-status">Gespeichert</span>,
+    function DrawingEditor({ error = null, unsaved = false, canRetry, headerTarget, status = <span data-testid="graphical-drawing-status">Gespeichert</span>,
       onDone = vi.fn(), onRetry = vi.fn(), onDiscard = vi.fn() }: {
-      error?: string | null; unsaved?: boolean; headerTarget?: HTMLElement | null; status?: ReactNode;
+      error?: string | null; unsaved?: boolean; canRetry?: boolean; headerTarget?: HTMLElement | null; status?: ReactNode;
       onDone?: () => void; onRetry?: () => void; onDiscard?: () => void;
     }) {
       const hook = useCropLayoutEdit();
@@ -267,7 +267,7 @@ describe('planting values of a crop layout draft (#2348, #2485)', () => {
           <GraphicalCropLayoutToolbar edit={hook.edit} saving={false} error={error} problem={null}
             onChange={hook.change} onChangeDirection={hook.changeDirection} onSave={vi.fn()} onCancel={vi.fn()}
             onEscape={hook.escape} confirmation={null} onConfirm={vi.fn()} onDismissConfirmation={vi.fn()}
-            drawing={{ status, headerTarget, unsaved, onDone, onRetry, onDiscard }} />
+            drawing={{ status, headerTarget, unsaved, canRetry, onDone, onRetry, onDiscard }} />
         </ThemeProvider>
       );
     }
@@ -298,16 +298,31 @@ describe('planting values of a crop layout draft (#2348, #2485)', () => {
     it('replaces the status with an error box that retries or discards, and keeps Done disabled', () => {
       const onRetry = vi.fn();
       const onDiscard = vi.fn();
-      render(<DrawingEditor error="Die Anordnung konnte nicht gespeichert werden." unsaved
+      render(<DrawingEditor error={'Die Anordnung konnte nicht gespeichert werden.\nKeine Verbindung zum Server. Prüfe deine Internetverbindung und versuche es erneut.'} unsaved
         onRetry={onRetry} onDiscard={onDiscard} />);
       expect(screen.queryByTestId('graphical-drawing-status')).not.toBeInTheDocument();
       const alert = screen.getByRole('alert');
       expect(alert).toHaveTextContent('Die Anordnung konnte nicht gespeichert werden.');
+      expect(alert).toHaveTextContent('Keine Verbindung zum Server.');
       fireEvent.click(within(alert).getByRole('button', { name: 'Erneut versuchen' }));
       fireEvent.click(within(alert).getByRole('button', { name: 'Verwerfen' }));
       expect(onRetry).toHaveBeenCalledTimes(1);
       expect(onDiscard).toHaveBeenCalledTimes(1);
       expect(screen.getByRole('button', { name: 'Fertig' })).toBeDisabled();
+    });
+
+    it('offers only Discard when a retry cannot succeed (e.g. missing permission or deleted plan) (#2777)', () => {
+      const onRetry = vi.fn();
+      const onDiscard = vi.fn();
+      render(<DrawingEditor
+        error={'Die Anordnung konnte nicht gespeichert werden.\nDir fehlt die Berechtigung dafür. Wende dich an einen Projekt-Admin.'}
+        unsaved canRetry={false} onRetry={onRetry} onDiscard={onDiscard} />);
+      const alert = screen.getByRole('alert');
+      expect(alert).toHaveTextContent('Die Anordnung konnte nicht gespeichert werden.');
+      expect(alert).toHaveTextContent('Dir fehlt die Berechtigung dafür.');
+      expect(within(alert).queryByRole('button', { name: 'Erneut versuchen' })).not.toBeInTheDocument();
+      fireEvent.click(within(alert).getByRole('button', { name: 'Verwerfen' }));
+      expect(onDiscard).toHaveBeenCalledTimes(1);
     });
   });
 });

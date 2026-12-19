@@ -5,6 +5,7 @@ import axios from 'axios';
 import { Link as RouterLink } from 'react-router';
 import { listenForAreaRemovalChanges } from '../../../api/areaRemovalChanges';
 import { growingAreaRemovalAPI } from '../../../api/api';
+import { explainGraphicSaveError } from '../../../api/errors';
 import type {
   AreaRemovalConfirmation, AreaRemovalDependencyPage, AreaRemovalGraphicLayout, AreaRemovalPreview, AreaRemovalReceipt, AreaRemovalTarget,
   GeometryFinding, SuggestedSeason,
@@ -29,6 +30,12 @@ const LATER_SEASON_CONFLICTS = new Set([
 /** A check and the Graphic layout it covered, which the confirmation sends again (#2128). */
 type CheckedRemoval = AreaRemovalPreview & { graphicLayout?: AreaRemovalGraphicLayout };
 
+type RemovalProblem = {
+  code?: string;
+  message?: string;
+  retryable: boolean;
+};
+
 function errorCode(error: unknown): string | null {
   if (!axios.isAxiosError(error)) return null;
   const code: unknown = (error.response?.data as { code?: unknown } | undefined)?.code;
@@ -50,12 +57,12 @@ export function AreaRemovalDialog({ request, onDone, onChecked, groupNames, cont
   container?: () => HTMLElement;
   canUndoRemoval?: boolean;
 }) {
-  const { t, i18n } = useTranslation(['hierarchy', 'common', 'dashboard']);
+  const { t, i18n } = useTranslation(['hierarchy', 'common', 'dashboard', 'fields']);
   const locale = resolveLocaleFromLanguage(i18n.resolvedLanguage ?? i18n.language);
   const [resolution, setResolution] = useState<'keep' | 'delete'>('keep');
   const selectedResolution = useRef(resolution);
   const [preview, setPreview] = useState<CheckedRemoval | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
+  const [problem, setProblem] = useState<RemovalProblem | null>(null);
   const [rechecked, setRechecked] = useState(false);
   const [busy, setBusy] = useState(true);
   const [dialogOpen, setDialogOpen] = useState(!canUndoRemoval);
@@ -81,9 +88,21 @@ export function AreaRemovalDialog({ request, onDone, onChecked, groupNames, cont
   const followDependency = () => { openedDependency.current = true; };
   const number = useCallback((value: number) => formatLocalizedNumber(value, locale), [locale]);
   const date = useCallback((value: string) => formatSeasonDate(value, locale), [locale]);
+  const describeProblem = useCallback((error: unknown, fallbackKey: 'commitFailed' | 'checkFailed'): RemovalProblem => {
+    const code = errorCode(error);
+    if (code && code !== 'maintenance' && code !== 'write_locked' && code !== 'guest_demo_restricted') {
+      return { code, retryable: code !== 'area_removal_limit' && code !== 'not_found' };
+    }
+    const explained = explainGraphicSaveError(error, t, {
+      fallback: t(`removal.errors.${fallbackKey}`),
+      unconfirmedFallback: t('fields:graphical.removal.unconfirmed'),
+      operation: 'area_save',
+    });
+    return { message: explained.message, retryable: explained.retryable };
+  }, [t]);
   const save = useCallback(async (
     token: string, season: number | null, graphicLayout?: AreaRemovalGraphicLayout,
-  ): Promise<string | null> => {
+  ): Promise<RemovalProblem | null> => {
     confirming.current = true;
     let receipt: AreaRemovalReceipt;
     try {
@@ -97,20 +116,20 @@ export function AreaRemovalDialog({ request, onDone, onChecked, groupNames, cont
       receipt = data;
     } catch (error) {
       await reconcile();
-      return errorCode(error) ?? 'commitFailed';
+      return describeProblem(error, 'commitFailed');
     } finally {
       confirming.current = false;
     }
     finish(receipt);
     return null;
-  }, [finish, onChecked, reconcile, request.graphicHistory]);
+  }, [describeProblem, finish, onChecked, reconcile, request.graphicHistory]);
   const load = useCallback(async (
     season?: number | null, updateNotice = false, page?: AreaRemovalDependencyPage, automatic = false,
   ) => {
     if (confirming.current) return;
     if (request.targets.length > MAX_AREA_REMOVAL_TARGETS) {
       setPreview(null);
-      setProblem('area_removal_limit');
+      setProblem({ code: 'area_removal_limit', retryable: false });
       setBusy(false);
       decisionRequired.current = true;
       setDialogOpen(true);
@@ -145,7 +164,7 @@ export function AreaRemovalDialog({ request, onDone, onChecked, groupNames, cont
         && (season === undefined || data.season === season)) {
         const failure = await save(data.token, data.season, data.graphicLayout);
         if (!failure || controller.signal.aborted) return;
-        if (failure !== 'geometry_preview_stale') {
+        if (failure.code !== 'geometry_preview_stale') {
           setPreview(null);
           setProblem(failure);
           decisionRequired.current = true;
@@ -173,7 +192,7 @@ export function AreaRemovalDialog({ request, onDone, onChecked, groupNames, cont
           if (controller.signal.aborted || !mounted.current) return;
         }
         setPreview(null);
-        setProblem(code ?? 'checkFailed');
+        setProblem(describeProblem(error, 'checkFailed'));
         decisionRequired.current = true;
         setDialogOpen(true);
       }
@@ -183,7 +202,7 @@ export function AreaRemovalDialog({ request, onDone, onChecked, groupNames, cont
         setBusy(false);
       }
     }
-  }, [request, reconcile, save]);
+  }, [describeProblem, request, reconcile, save]);
 
   useEffect(() => {
     mounted.current = true;
@@ -302,7 +321,7 @@ export function AreaRemovalDialog({ request, onDone, onChecked, groupNames, cont
     setRechecked(false);
     const failure = await save(preview.token, preview.season, preview.graphicLayout);
     if (!failure || !mounted.current) return;
-    if (failure === 'geometry_preview_stale') {
+    if (failure.code === 'geometry_preview_stale') {
       void load(seasonId, true);
       return;
     }
@@ -410,16 +429,20 @@ export function AreaRemovalDialog({ request, onDone, onChecked, groupNames, cont
           </Typography>
         </>}
         {shownTargets.map(planDependencies)}
-        {problem && problem !== 'area_removal_limit' && <Button size="small" sx={{ alignSelf: 'flex-start' }}
+        {problem && problem.retryable && <Button size="small" sx={{ alignSelf: 'flex-start' }}
           disabled={busy} onClick={() => { void load(seasonId); }}>{t('removal.recheck')}</Button>}
         {preview?.suggested_season && !canConfirm && <SuggestedSeasonAlert
           season={preview.suggested_season} formatDate={date} disabled={busy} onChoose={chooseSeason} removing />}
         {needsLaterSeason && <Typography variant="body2">{t('removal.noLaterSeason')}</Typography>}
         {rechecked && !busy && !problem && <Alert severity="info">{t('removal.rechecked')}</Alert>}
-        {problem && <Alert severity="error">{t(`removal.errors.${problem}`, {
-          max: number(MAX_AREA_REMOVAL_TARGETS),
-          defaultValue: t(`geometryChange.errors.${problem}`, { defaultValue: t('removal.errors.checkFailed') }),
-        })}</Alert>}
+        {problem && (
+          <Alert severity="error" sx={{ '& .MuiAlert-message': { overflowWrap: 'anywhere', whiteSpace: 'pre-line', minWidth: 0 } }}>
+            {problem.message ?? t(`removal.errors.${problem.code}`, {
+              max: number(MAX_AREA_REMOVAL_TARGETS),
+              defaultValue: t(`geometryChange.errors.${problem.code}`, { defaultValue: t('removal.errors.checkFailed') }),
+            })}
+          </Alert>
+        )}
       </Stack>}
       cancelLabel={t('common:actions.cancel')}
       confirmLabel={t(resolution === 'delete' && hasEntries ? 'removal.confirmDeleteEntries' : 'removal.confirm')}

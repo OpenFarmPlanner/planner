@@ -139,6 +139,7 @@
       "none": "Questa aiuola non ha attività in questa stagione.",
       "loadError": "Impossibile caricare le attività delle aiuole.",
       "saveError": "Impossibile salvare lo stato dell’attività.",
+      "saveUnconfirmed": "Il salvataggio dello stato dell’attività non è stato confermato.",
       "outstanding_one": "{{count}} attività aperta",
       "outstanding_other": "{{count}} attività aperte",
       "undatedCount_one": "{{count}} senza data",
@@ -181,7 +182,8 @@
       "reset": "Ripristina valori predefiniti",
       "apply": "Applica",
       "invalid": "Inserisci un numero maggiore o uguale a 0.",
-      "saveError": "Non è stato possibile salvare le distanze."
+      "saveError": "Non è stato possibile salvare le distanze.",
+      "saveUnconfirmed": "Il salvataggio delle distanze non è stato confermato."
     },
     "layoutLoadError": "Impossibile caricare la grafica. Riprova.",
     "emptyLocation": {
@@ -292,6 +294,7 @@
       "title_many": "{{count}} aiuole selezionate",
       "title_other": "{{count}} aiuole selezionate",
       "saveError": "Impossibile salvare le posizioni.",
+      "saveUnconfirmed": "Il salvataggio delle posizioni non è stato confermato.",
       "clear": "Deseleziona",
       "layoutOverlap": "Sposta l’area di coltivazione fuori dalla disposizione salvata.",
       "overlap": "Questa posizione si sovrappone a un’area di coltivazione adiacente.",
@@ -325,6 +328,7 @@
       "unmeasuredParcel": "Inserisci prima lunghezza e larghezza dell’appezzamento per posizionare le aiuole in scala.",
       "created": "«{{name}}» creata.",
       "saveError": "Non è stato possibile salvare la superficie.",
+      "saveUnconfirmed": "Il salvataggio della superficie non è stato confermato.",
       "nameRequired": "Inserisci un nome."
     },
     "draw": {
@@ -339,6 +343,7 @@
       "notMeasured": "Nessuna misura registrata. Inserisci lunghezza e larghezza.",
       "locationNotMeasured": "Nessuna misura registrata. Con lunghezza e larghezza il sito riceve un confine nel grafico.",
       "saveError": "Non è stato possibile salvare le misure.",
+      "saveUnconfirmed": "Il salvataggio delle dimensioni non è stato confermato.",
       "stale": "Le misure salvate sono cambiate. La tua bozza è ancora disponibile.",
       "reviewCurrent": "Verifica le misure salvate",
       "reviewed": "Le misure salvate sono {{length}} × {{width}} m. Controlla la bozza prima di salvarla.",
@@ -431,6 +436,8 @@
       "removedMany_many": "Posizionamento di {{count}} schemi di impianto rimosso. Piani, superfici e file restano.",
       "removedMany_other": "Posizionamento di {{count}} schemi di impianto rimosso. Piani, superfici e file restano.",
       "saveError": "Impossibile salvare la disposizione.",
+      "saveUnconfirmed": "Il salvataggio della disposizione non è stato confermato.",
+      "deleteUnconfirmed": "L’eliminazione della serie non è stata confermata.",
       "outside": "La disposizione deve trovarsi nell’aiuola.",
       "parts": {
         "list": "Disposizioni ({{count}})",
@@ -486,7 +493,8 @@
       "undone": "Modifica salvata annullata.",
       "alreadyUndone": "Questa modifica è già stata annullata.",
       "conflict": "La modifica non si può più annullare perché modifiche successive dipendono da essa.",
-      "failed": "Non è stato possibile annullare la modifica."
+      "failed": "Non è stato possibile annullare la modifica.",
+      "unconfirmed": "L’annullamento o il ripristino non è stato confermato."
     },
     "mode": {
       "planning": "Pianificazione",
@@ -534,6 +542,9 @@
       "done": "Fine",
       "saved": "Salvato",
       "discard": "Scarta"
+    },
+    "removal": {
+      "unconfirmed": "La rimozione della superficie non è stata confermata."
     }
   },
   "commands": {
@@ -712,6 +723,7 @@
     "manualCoordinates": "Inserisci le coordinate manualmente",
     "placeHint": "Fai clic o tocca all’interno dell’area evidenziata per posizionare un fusto.",
     "saveFailed": "Impossibile salvare le piante singole.",
+    "saveUnconfirmed": "Il salvataggio delle piante singole non è stato confermato.",
     "requestChanged": "La richiesta non corrisponde a un’operazione confermata. Controlla le piante registrate.",
     "placementUnavailable": "Il posizionamento selezionato non è più disponibile. Controlla il piano di coltivazione attuale.",
     "count_one": "{{formatted}} pianta singola",

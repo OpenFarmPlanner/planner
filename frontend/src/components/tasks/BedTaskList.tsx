@@ -6,7 +6,7 @@ import ExpandLessIcon from '@mui/icons-material/ExpandLess';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import ReplayIcon from '@mui/icons-material/Replay';
 import { taskAPI } from '../../api/api';
-import { isGuestDemoRestrictedError, unavailableMessage } from '../../api/errors';
+import { explainGraphicSaveError } from '../../api/errors';
 import type { Task, TaskStatus } from '../../api/types';
 import { useTranslation } from '../../i18n';
 import { formatSeasonDate, resolveSeasonDateLocale } from '../../seasons/formatSeasonDate';
@@ -183,18 +183,25 @@ export function BedTaskList({
       refresh();
     } catch (failure) {
       const areaUnavailable = !completing && isUnavailableTaskAreaError(failure);
-      const demoRestricted = isGuestDemoRestrictedError(failure);
-      const message = areaUnavailable
-        ? t('fields:graphical.taskLayer.reopenAreaUnavailable')
-        : demoRestricted
-          ? t('common:guestDemo.restricted')
-          : unavailableMessage(failure, t) ?? t('fields:graphical.taskLayer.saveError');
-      setFailedAction({
-        id,
-        targetStatus,
-        message,
-        retryable: !areaUnavailable && !demoRestricted,
-      });
+      if (areaUnavailable) {
+        setFailedAction({
+          id,
+          targetStatus,
+          message: t('fields:graphical.taskLayer.reopenAreaUnavailable'),
+          retryable: false,
+        });
+      } else {
+        const explained = explainGraphicSaveError(failure, t, {
+          fallback: t('fields:graphical.taskLayer.saveError'),
+          unconfirmedFallback: t('fields:graphical.taskLayer.saveUnconfirmed'),
+        });
+        setFailedAction({
+          id,
+          targetStatus,
+          message: explained.message,
+          retryable: explained.retryable,
+        });
+      }
       if (restoreFocus) {
         pendingFocusRef.current = { taskId: id, expectedOpen: isOpenTask(current), fallbackIds: [id] };
       }
@@ -270,7 +277,16 @@ export function BedTaskList({
         {loadErrorMessage ?? t('fields:graphical.taskLayer.loadError')}
       </Alert> : null}
       {showFailedAlert ? (
-        <Alert severity="error" action={failedAction.retryable
+        <Alert severity="error" sx={compact ? {
+          display: 'grid', gridTemplateColumns: 'auto minmax(0, 1fr)',
+          '& .MuiAlert-message': { overflowWrap: 'anywhere', whiteSpace: 'pre-line', minWidth: 0 },
+          '& .MuiAlert-action': {
+            gridColumn: 2, justifySelf: 'start', paddingTop: 0, ml: -1, pl: 0, mr: 0,
+            '& .MuiButton-root': { px: 1, py: 0.5, minWidth: 0 },
+          },
+        } : {
+          '& .MuiAlert-message': { overflowWrap: 'anywhere', whiteSpace: 'pre-line', minWidth: 0 },
+        }} action={failedAction.retryable
           ? <LoadRetryButton onClick={() => void changeStatus(failedAction.id, failedAction.targetStatus)} />
           : undefined}>
           {failedAction.message}

@@ -2,7 +2,12 @@
 
 from copy import copy
 from decimal import Decimal
+from hashlib import sha256
+from json import dumps
+from typing import Any
+from uuid import UUID
 
+from django.core.serializers.json import DjangoJSONEncoder
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 from rest_framework.exceptions import APIException
@@ -240,14 +245,77 @@ def _restore_conversion(project, plan, before, basis, graphic_scene):
     return restored, list(CONVERSION_FIELDS)
 
 
-def record_crop_layout_creation(view, plan, scene):
+class CropLayoutRequestConflict(APIException):
+    status_code = 409
+
+    def __init__(self) -> None:
+        super().__init__({
+            'code': 'layout_request_changed',
+            'detail': 'This save request already completed with different values.',
+        })
+
+
+def layout_creation_request_hash(raw_data: dict[str, Any]) -> str:
+    """Stable digest of a drawn layout creation payload for idempotent retry matching."""
+    payload = {key: value for key, value in raw_data.items() if key != 'request_id'}
+    return sha256(dumps(payload, cls=DjangoJSONEncoder, sort_keys=True).encode()).hexdigest()
+
+
+def replay_crop_layout_creation(
+    project: Project,
+    user_id: int | None,
+    request_id: UUID,
+    expected_hash: str,
+) -> tuple[PlantingPlan, int] | None:
+    """Return the previously created plan and batch for an identical retry, or None if new."""
+    existing = BatchOperation.objects.filter(request_id=request_id).first()
+    if existing is None:
+        return None
+    if (
+        existing.project_id != project.pk
+        or existing.initiated_by_id != user_id
+        or existing.operation_type != BatchOperation.TYPE_CROP_LAYOUT_CHANGE
+        or existing.completed_at is None
+        or existing.reverted_at is not None
+        or existing.context.get('_layout_creation') != 'remove'
+        or existing.context.get('_request_hash') != expected_hash
+    ):
+        raise CropLayoutRequestConflict()
+    plan = PlantingPlan.objects.filter(project=project, pk=existing.context.get('plan')).first()
+    if plan is None:
+        raise CropLayoutRequestConflict()
+    return plan, existing.pk
+
+
+def record_crop_layout_creation(
+    view: Any,
+    plan: PlantingPlan,
+    scene: dict[str, Any] | None,
+    *,
+    request_id: UUID | None = None,
+    request_hash: str | None = None,
+) -> int:
     project = view.request.active_project
-    batch = start_batch_operation(
-        project=project, operation_type=BatchOperation.TYPE_CROP_LAYOUT_CHANGE,
-        initiated_by_id=view.request.user.pk, user_name=_current_actor_label(view.request),
-        context={'plan': plan.pk, '_layout_creation': 'remove', '_graphic_scene': scene,
-                 '_basis': _allocation_basis(plan)},
-    )
+    context: dict[str, Any] = {
+        'plan': plan.pk,
+        '_layout_creation': 'remove',
+        '_graphic_scene': scene,
+        '_basis': _allocation_basis(plan),
+    }
+    if request_hash is not None:
+        context['_request_hash'] = request_hash
+    try:
+        with transaction.atomic():
+            batch = start_batch_operation(
+                project=project,
+                operation_type=BatchOperation.TYPE_CROP_LAYOUT_CHANGE,
+                request_id=request_id,
+                initiated_by_id=view.request.user.pk,
+                user_name=_current_actor_label(view.request),
+                context=context,
+            )
+    except IntegrityError as exc:
+        raise CropLayoutRequestConflict() from exc
     with revision_batch(batch):
         generate_plan_tasks(plan)
         view.record_revision(plan, EntityRevision.ACTION_CREATED)
