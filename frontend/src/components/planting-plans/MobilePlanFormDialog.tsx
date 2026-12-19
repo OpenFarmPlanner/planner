@@ -606,6 +606,24 @@ export function MobilePlanFormDialog({
                   },
                 }}
               />
+              <input
+                ref={plantingDatePickerRef}
+                type="date"
+                aria-hidden="true"
+                tabIndex={-1}
+                value={pickerValue}
+                onChange={(event) => {
+                  const nextValue = event.target.value ? new Date(`${event.target.value}T00:00:00`) : null;
+                  setForm((previous) => withLinkedSowingDate({ ...previous, planting_date: formatDateAsGerman(nextValue) }));
+                }}
+                style={{
+                  position: "absolute",
+                  width: 1,
+                  height: 1,
+                  opacity: 0,
+                  pointerEvents: "none",
+                }}
+              />
               {fieldErrors.planting_date && (
                 <FormHelperText id={plantingDateErrorId} error sx={{ mx: 1.75 }}>
                   {fieldErrors.planting_date}
@@ -617,24 +635,6 @@ export function MobilePlanFormDialog({
                 </FormHelperText>
               )}
             </Box>
-            <input
-              ref={plantingDatePickerRef}
-              type="date"
-              aria-hidden="true"
-              tabIndex={-1}
-              value={pickerValue}
-              onChange={(event) => {
-                const nextValue = event.target.value ? new Date(`${event.target.value}T00:00:00`) : null;
-                setForm((previous) => withLinkedSowingDate({ ...previous, planting_date: formatDateAsGerman(nextValue) }));
-              }}
-              style={{
-                position: "absolute",
-                width: 1,
-                height: 1,
-                opacity: 0,
-                pointerEvents: "none",
-              }}
-            />
             {placementAreaSqm == null && <>
             <Box sx={compactFieldSx} data-invalid-scroll-target="">
               <TextField
