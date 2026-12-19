@@ -444,8 +444,13 @@ describe('PublicCropLibraryPage', () => {
     // destructive action, kept visually and positionally separate.
     expect(within(cropDetailHeader).queryByRole('button', { name: 'Aus Bibliothek entfernen' })).not.toBeInTheDocument();
     expect(screen.queryByRole('menuitem', { name: 'Aus Bibliothek entfernen' })).not.toBeInTheDocument();
+    await user.click(within(cropDetailHeader).getByRole('button', { name: 'Weitere Aktionen' }));
+    expect(screen.queryByRole('menuitem', { name: 'Aus Bibliothek entfernen' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Aus Bibliothek zurückziehen' })).not.toBeInTheDocument();
+    await user.keyboard('{Escape}');
     await user.click(screen.getByRole('button', { name: 'Moderation' }));
-    await user.click(await screen.findByRole('menuitem', { name: 'Aus Bibliothek entfernen' }));
+    expect(screen.getAllByRole('menuitem', { name: 'Aus Bibliothek entfernen' })).toHaveLength(1);
+    await user.click(screen.getByRole('menuitem', { name: 'Aus Bibliothek entfernen' }));
 
     const removeDialog = await screen.findByRole('dialog', { name: 'Aus Bibliothek entfernen?' });
     const confirmButton = within(removeDialog).getByRole('button', { name: 'Aus Bibliothek entfernen' });
@@ -3240,8 +3245,16 @@ describe('PublicCropLibraryPage', () => {
       renderPage(['/app/crop-library?cropId=21&tab=discussion']);
 
       await screen.findByRole('heading', { level: 2, name: 'Buchweizen' });
+      const cropDetailHeader = screen.getByTestId('public-crop-detail-header');
+      // Own-entry withdrawal lives in "Weitere Aktionen" so it is not duplicated in Moderation.
       await user.click(screen.getByRole('button', { name: 'Moderation' }));
-      await user.click(await screen.findByRole('menuitem', { name: 'Aus Bibliothek zurückziehen' }));
+      expect(screen.queryByRole('menuitem', { name: 'Aus Bibliothek zurückziehen' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('menuitem', { name: 'Aus Bibliothek entfernen' })).not.toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Moderation' }));
+
+      await user.click(within(cropDetailHeader).getByRole('button', { name: 'Weitere Aktionen' }));
+      expect(screen.getAllByRole('menuitem', { name: 'Aus Bibliothek zurückziehen' })).toHaveLength(1);
+      await user.click(screen.getByRole('menuitem', { name: 'Aus Bibliothek zurückziehen' }));
 
       const withdrawDialog = await screen.findByRole('dialog', { name: 'Aus Bibliothek zurückziehen?' });
       expect(within(withdrawDialog).getByText(/rückgängig machen, indem du deine Kultur wieder veröffentlichst/i)).toBeInTheDocument();
@@ -3269,6 +3282,203 @@ describe('PublicCropLibraryPage', () => {
       const event = snackbarSpy.mock.calls.at(-1)?.[0] as CustomEvent<GlobalSnackbarDetail>;
       expect(event.detail.message).toBe('„Buchweizen (Buchweizen BIO)“ wurde aus der Kulturbibliothek zurückgezogen.');
       window.removeEventListener(GLOBAL_SNACKBAR_EVENT, snackbarSpy);
+    });
+
+    it('lets a contributor without moderator rights withdraw their own published entry via More actions and keyboard (#2842)', async () => {
+      const user = userEvent.setup();
+      const snackbarSpy = vi.fn<(event: Event) => void>();
+      window.addEventListener(GLOBAL_SNACKBAR_EVENT, snackbarSpy);
+      authMocks.user.is_public_library_moderator = false;
+      const ownCrop: PublicCrop = {
+        ...publicCrops[0],
+        id: 21,
+        name: 'Grünkohl',
+        variety: 'Lerchenzungen',
+        crop_species_name: 'Grünkohl',
+        status: 'published',
+        is_contributor: true,
+      };
+      publicCropApiMocks.list
+        .mockResolvedValueOnce(paginated([ownCrop, publicCrops[1]]))
+        .mockResolvedValue(paginated([publicCrops[1]]));
+      publicCropApiMocks.remove.mockResolvedValueOnce({ data: { ...ownCrop, status: 'withdrawn' } });
+
+      renderPage(['/app/crop-library?cropId=21']);
+
+      await screen.findByRole('heading', { level: 2, name: 'Grünkohl' });
+      const cropDetailHeader = screen.getByTestId('public-crop-detail-header');
+      expect(screen.queryByRole('button', { name: 'Moderation' })).not.toBeInTheDocument();
+      expect(within(cropDetailHeader).queryByRole('button', { name: 'Aus Bibliothek zurückziehen' })).not.toBeInTheDocument();
+
+      const moreActionsButton = within(cropDetailHeader).getByRole('button', { name: 'Weitere Aktionen' });
+      moreActionsButton.focus();
+      await user.keyboard('{Enter}');
+
+      expect(await screen.findByRole('menuitemcheckbox', { name: 'Alle Bereichsfelder anzeigen' })).toBeInTheDocument();
+      const withdrawItem = screen.getByRole('menuitem', { name: 'Aus Bibliothek zurückziehen' });
+      expect(screen.queryByRole('menuitem', { name: 'Aus Bibliothek entfernen' })).not.toBeInTheDocument();
+      withdrawItem.focus();
+      await user.keyboard('{Enter}');
+
+      const withdrawDialog = await screen.findByRole('dialog', { name: 'Aus Bibliothek zurückziehen?' });
+      expect(within(withdrawDialog).queryByLabelText('Grund')).not.toBeInTheDocument();
+      await user.click(within(withdrawDialog).getByRole('button', { name: 'Zurückziehen' }));
+
+      await waitFor(() => {
+        expect(publicCropApiMocks.remove).toHaveBeenCalledWith(21, undefined);
+      });
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog', { name: 'Aus Bibliothek zurückziehen?' })).not.toBeInTheDocument();
+      });
+      const event = snackbarSpy.mock.calls.at(-1)?.[0] as CustomEvent<GlobalSnackbarDetail>;
+      expect(event.detail.message).toBe('„Grünkohl (Lerchenzungen)“ wurde aus der Kulturbibliothek zurückgezogen.');
+      window.removeEventListener(GLOBAL_SNACKBAR_EVENT, snackbarSpy);
+    });
+
+    it('shows neither withdrawal nor removal to a contributor on another user’s published entry (#2842)', async () => {
+      const user = userEvent.setup();
+      authMocks.user.is_public_library_moderator = false;
+      renderPage(['/app/crop-library?cropId=1']);
+
+      await screen.findByRole('heading', { level: 2, name: 'Tomate' });
+      const cropDetailHeader = screen.getByTestId('public-crop-detail-header');
+      expect(screen.queryByRole('button', { name: 'Moderation' })).not.toBeInTheDocument();
+
+      await user.click(within(cropDetailHeader).getByRole('button', { name: 'Weitere Aktionen' }));
+      expect(await screen.findByRole('menuitemcheckbox', { name: 'Alle Bereichsfelder anzeigen' })).toBeInTheDocument();
+      expect(screen.queryByRole('menuitem', { name: 'Aus Bibliothek zurückziehen' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('menuitem', { name: 'Aus Bibliothek entfernen' })).not.toBeInTheDocument();
+    });
+
+    it('shows own-entry withdrawal exactly once for a moderator who is also the contributor on the Details tab (#2842)', async () => {
+      const user = userEvent.setup();
+      authMocks.user.is_public_library_moderator = true;
+      const ownCrop: PublicCrop = {
+        ...publicCrops[0],
+        id: 21,
+        name: 'Buchweizen',
+        variety: 'Buchweizen BIO',
+        crop_species_name: 'Buchweizen',
+        status: 'published',
+        is_contributor: true,
+      };
+      publicCropApiMocks.list.mockResolvedValue(paginated([ownCrop, publicCrops[1]]));
+
+      renderPage(['/app/crop-library?cropId=21']);
+
+      await screen.findByRole('heading', { level: 2, name: 'Buchweizen' });
+      const cropDetailHeader = screen.getByTestId('public-crop-detail-header');
+
+      await user.click(screen.getByRole('button', { name: 'Moderation' }));
+      expect(screen.queryByRole('menuitem', { name: 'Aus Bibliothek zurückziehen' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('menuitem', { name: 'Aus Bibliothek entfernen' })).not.toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Moderation' }));
+
+      await user.click(within(cropDetailHeader).getByRole('button', { name: 'Weitere Aktionen' }));
+      expect(screen.getAllByRole('menuitem', { name: 'Aus Bibliothek zurückziehen' })).toHaveLength(1);
+      expect(screen.queryByRole('menuitem', { name: 'Aus Bibliothek entfernen' })).not.toBeInTheDocument();
+    });
+
+    it('hides own-entry withdrawal in the guest demo and on non-published entries (#2842)', async () => {
+      const user = userEvent.setup();
+      const ownPublished: PublicCrop = {
+        ...publicCrops[0],
+        id: 21,
+        name: 'Grünkohl',
+        crop_species_name: 'Grünkohl',
+        status: 'published',
+        is_contributor: true,
+      };
+      authMocks.user.is_guest_demo = true;
+      publicCropApiMocks.list.mockResolvedValue(paginated([ownPublished]));
+
+      const guestRender = renderPage(['/app/crop-library?cropId=21']);
+      await screen.findByRole('heading', { level: 2, name: 'Grünkohl' });
+      await user.click(within(screen.getByTestId('public-crop-detail-header')).getByRole('button', { name: 'Weitere Aktionen' }));
+      expect(screen.queryByRole('menuitem', { name: 'Aus Bibliothek zurückziehen' })).not.toBeInTheDocument();
+      await user.keyboard('{Escape}');
+      guestRender.unmount();
+
+      authMocks.user.is_guest_demo = false;
+      const ownWithdrawn: PublicCrop = { ...ownPublished, status: 'withdrawn' };
+      publicCropApiMocks.list.mockResolvedValue(paginated([ownWithdrawn]));
+      renderPage(['/app/crop-library?cropId=21']);
+      await screen.findByRole('heading', { level: 2, name: 'Grünkohl' });
+      await user.click(within(screen.getByTestId('public-crop-detail-header')).getByRole('button', { name: 'Weitere Aktionen' }));
+      expect(screen.queryByRole('menuitem', { name: 'Aus Bibliothek zurückziehen' })).not.toBeInTheDocument();
+    });
+
+    it('keeps moderator removal for another user’s non-published entry while hiding withdrawal on own non-published entry (#2842)', async () => {
+      const user = userEvent.setup();
+      authMocks.user.is_public_library_moderator = true;
+      const otherWithdrawn: PublicCrop = {
+        ...publicCrops[0],
+        id: 22,
+        name: 'Kohl',
+        crop_species_name: 'Kohl',
+        status: 'withdrawn',
+        is_contributor: false,
+      };
+      const ownWithdrawn: PublicCrop = {
+        ...otherWithdrawn,
+        id: 23,
+        name: 'Grünkohl',
+        crop_species_name: 'Grünkohl',
+        is_contributor: true,
+      };
+      publicCropApiMocks.list.mockResolvedValue(paginated([otherWithdrawn, ownWithdrawn]));
+
+      const otherRender = renderPage(['/app/crop-library?cropId=22']);
+      await screen.findByRole('heading', { level: 2, name: 'Kohl' });
+      await user.click(within(screen.getByTestId('public-crop-detail-header')).getByRole('button', { name: 'Weitere Aktionen' }));
+      expect(screen.queryByRole('menuitem', { name: 'Aus Bibliothek entfernen' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('menuitem', { name: 'Aus Bibliothek zurückziehen' })).not.toBeInTheDocument();
+      await user.keyboard('{Escape}');
+
+      await user.click(screen.getByRole('button', { name: 'Moderation' }));
+      expect(screen.getAllByRole('menuitem', { name: 'Aus Bibliothek entfernen' })).toHaveLength(1);
+      await user.click(screen.getByRole('menuitem', { name: 'Aus Bibliothek entfernen' }));
+      const removeDialog = await screen.findByRole('dialog', { name: 'Aus Bibliothek entfernen?' });
+      expect(within(removeDialog).getByRole('combobox', { name: /^Grund/ })).toBeInTheDocument();
+      otherRender.unmount();
+
+      renderPage(['/app/crop-library?cropId=23']);
+      await screen.findByRole('heading', { level: 2, name: 'Grünkohl' });
+      await user.click(screen.getByRole('button', { name: 'Moderation' }));
+      expect(screen.queryByRole('menuitem', { name: 'Aus Bibliothek entfernen' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('menuitem', { name: 'Aus Bibliothek zurückziehen' })).not.toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Moderation' }));
+
+      await user.click(within(screen.getByTestId('public-crop-detail-header')).getByRole('button', { name: 'Weitere Aktionen' }));
+      expect(screen.queryByRole('menuitem', { name: 'Aus Bibliothek entfernen' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('menuitem', { name: 'Aus Bibliothek zurückziehen' })).not.toBeInTheDocument();
+    });
+
+    it('lets a contributor open own-entry withdrawal from More actions on mobile viewports (#2842)', async () => {
+      const user = userEvent.setup();
+      mockMobileViewport();
+      authMocks.user.is_public_library_moderator = false;
+      const ownCrop: PublicCrop = {
+        ...publicCrops[0],
+        id: 21,
+        name: 'Grünkohl',
+        crop_species_name: 'Grünkohl',
+        status: 'published',
+        is_contributor: true,
+      };
+      publicCropApiMocks.list.mockResolvedValue(paginated([ownCrop]));
+
+      renderPage(['/app/crop-library?cropId=21']);
+
+      await screen.findByRole('button', { name: 'Kultur auswählen' });
+      const cropDetailHeader = screen.getByTestId('public-crop-detail-header');
+      expect(within(cropDetailHeader).queryByRole('button', { name: 'Aus Bibliothek zurückziehen' })).not.toBeInTheDocument();
+
+      await user.click(within(cropDetailHeader).getByRole('button', { name: 'Weitere Aktionen' }));
+      await user.click(await screen.findByRole('menuitem', { name: 'Aus Bibliothek zurückziehen' }));
+
+      const withdrawDialog = await screen.findByRole('dialog', { name: 'Aus Bibliothek zurückziehen?' });
+      expect(within(withdrawDialog).queryByLabelText('Grund')).not.toBeInTheDocument();
     });
 
     it('deselects once when Browser Back lands on a crop that became unavailable while mounted', async () => {
