@@ -1,0 +1,25 @@
+id = "2842-contributor-withdraw-own-entry"
+category = "fixed"
+highlight = false
+link = "/app/crop-library"
+
+[text.de]
+summary = "Einen selbst veröffentlichten Eintrag in der Kulturbibliothek kannst du jetzt direkt auf der Eintragsseite über „Weitere Aktionen“ zurückziehen."
+
+[text.en]
+summary = "You can now withdraw an entry you published to the crop library directly from its entry page via More actions."
+
+[text.fr]
+summary = "Vous pouvez désormais retirer une fiche que vous avez publiée dans la bibliothèque de cultures directement depuis sa page via Plus d'actions."
+
+[text.es]
+summary = "Ahora puedes retirar una ficha que hayas publicado en la biblioteca de cultivos directamente desde su página en Más acciones."
+
+[text.it]
+summary = "Ora puoi ritirare una voce che hai pubblicato nella biblioteca delle colture direttamente dalla sua pagina tramite Altre azioni."
+
+[text.pt]
+summary = "Pode agora retirar uma entrada que publicou na biblioteca de culturas diretamente a partir da respetiva página em Mais ações."
+
+[text.nl]
+summary = "Een item dat je zelf in de gewassenbibliotheek hebt gepubliceerd, kun je nu direct op de itempagina intrekken via Meer acties."

@@ -52,6 +52,7 @@ import {
 import AddOutlinedIcon from '@mui/icons-material/AddOutlined';
 import ArrowBackOutlinedIcon from '@mui/icons-material/ArrowBackOutlined';
 import CloseIcon from '@mui/icons-material/Close';
+import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlineOutlined';
 import DownloadOutlinedIcon from '@mui/icons-material/DownloadOutlined';
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
 import ForumOutlinedIcon from '@mui/icons-material/ForumOutlined';
@@ -560,6 +561,14 @@ export default function PublicCropLibraryPage() {
     [crops, selectedCropId],
   );
   const isOwnPublicCrop = Boolean(selectedCrop?.is_contributor);
+  const canWithdrawOwnEntry = Boolean(
+    selectedCrop
+    && selectedCrop.status === 'published'
+    && isOwnPublicCrop
+    && canEditPublicCrop,
+  );
+  const isDetailsTab = activeTab === PUBLIC_CROP_TAB_INDEX_BY_PARAM.details;
+  const hasOverflowMenuActions = isDetailsTab || canWithdrawOwnEntry;
 
   const handleSelectedTopicMissing = useCallback((): void => {
     if (selectedCrop === null) return;
@@ -1182,6 +1191,7 @@ export default function PublicCropLibraryPage() {
     setNewTopicOpen(false);
     setEditDialogOpen(false);
     setTranslationDialogOpen(false);
+    setRangeMenuAnchor(null);
     setReplyTo(null);
     setEditingCommentId(null);
     setCommentBody('');
@@ -1421,7 +1431,7 @@ export default function PublicCropLibraryPage() {
   }, [removeFocusRequest]);
 
   const openRemoveDialog = useCallback((): void => {
-    if (!selectedCrop) {
+    if (!selectedCrop || blockInGuestDemo('cropLibraryEdit')) {
       return;
     }
     setRemoveDialogIsOwn(isOwnPublicCrop);
@@ -1429,7 +1439,7 @@ export default function PublicCropLibraryPage() {
     setRemoveReason('');
     setRemoveReasonError(false);
     setRemoveDialogOpen(true);
-  }, [isOwnPublicCrop, language, selectedCrop, t]);
+  }, [blockInGuestDemo, isOwnPublicCrop, language, selectedCrop, t]);
 
   const closeRemoveDialog = (): void => {
     if (removing) {
@@ -1559,9 +1569,12 @@ export default function PublicCropLibraryPage() {
               label: t('library.relinkSpecies.action'),
               onClick: openRelinkSpeciesDialog,
             }] : []),
-            ...(selectedCrop ? [{
+            // Contributors (including moderators on their own entries) withdraw
+            // via the entry's "More actions" menu so the action is reachable
+            // without moderator rights and never appears twice.
+            ...(selectedCrop?.status === 'published' && !isOwnPublicCrop && canEditPublicCrop ? [{
               id: 'public-crop-library-remove',
-              label: isOwnPublicCrop ? t('library.withdrawAction') : t('library.removeAction'),
+              label: t('library.removeAction'),
               onClick: openRemoveDialog,
               destructive: true,
             }] : []),
@@ -1569,7 +1582,7 @@ export default function PublicCropLibraryPage() {
         },
       ]
       : []),
-  ], [canModeratePublicLibrary, isOwnPublicCrop, openModeration, openMyContributions, showMyContributionsAction, openProvenanceDialog, openRelinkSpeciesDialog, openRemoveDialog, pendingModerationCount, selectedCrop, t]);
+  ], [canEditPublicCrop, canModeratePublicLibrary, isOwnPublicCrop, openModeration, openMyContributions, showMyContributionsAction, openProvenanceDialog, openRelinkSpeciesDialog, openRemoveDialog, pendingModerationCount, selectedCrop, t]);
 
   useTopbarContextActions(setTopbarContextActions, topbarContextActions);
 
@@ -1831,6 +1844,7 @@ export default function PublicCropLibraryPage() {
     setEditingCommentId(null);
     setCommentBody('');
     setCommentActionMenu(null);
+    setRangeMenuAnchor(null);
     if (value !== PUBLIC_CROP_TAB_INDEX_BY_PARAM.discussion) {
       setNewTopicOpen(false);
       setTopicTitle('');
@@ -1935,7 +1949,7 @@ export default function PublicCropLibraryPage() {
     <DetailPageActions
       compact={useCompactLibraryLayout}
       suppressTooltips={Boolean(varietyImport)}
-      overflowLabel={activeTab === PUBLIC_CROP_TAB_INDEX_BY_PARAM.details ? t('buttons.moreActions') : undefined}
+      overflowLabel={hasOverflowMenuActions ? t('buttons.moreActions') : undefined}
       onOpenOverflow={event => setRangeMenuAnchor(event.currentTarget)}
       primaryActions={[
         {
@@ -1963,9 +1977,9 @@ export default function PublicCropLibraryPage() {
       ]}
     />
   ) : null), [
-    activeTab,
     directEditDisabledReason,
     handleImport,
+    hasOverflowMenuActions,
     hasSeparateUpdate,
     importingId,
     importSelectedEntry,
@@ -2350,28 +2364,6 @@ export default function PublicCropLibraryPage() {
 
                     {activeTab === 0 ? (
                       <Stack spacing={2.5} sx={{ p: { xs: 2, sm: 2.5 } }}>
-                        <Menu anchorEl={rangeMenuAnchor} open={Boolean(rangeMenuAnchor)}
-                          onClose={() => setRangeMenuAnchor(null)}>
-                          <MenuItem role="menuitemcheckbox" aria-checked={showEmptyRanges} selected={showEmptyRanges}
-                            onClick={() => {
-                              setShowEmptyRanges(value => !value);
-                              setRangeMenuAnchor(null);
-                            }}>
-                            <FactCheckOutlinedIcon sx={{ fontSize: 18, mr: 1, color: 'text.secondary' }} />
-                            {t('detail.ranges.showAll')}
-                          </MenuItem>
-                          {canModeratePublicLibrary && selectedCrop.status === 'published' ? (
-                            <MenuItem
-                              onClick={() => {
-                                setRangeMenuAnchor(null);
-                                openProvenanceDialog();
-                              }}
-                            >
-                              <LockOutlinedIcon sx={{ fontSize: 18, mr: 1, color: 'text.secondary' }} />
-                              {t('library.provenance.manageAction')}
-                            </MenuItem>
-                          ) : null}
-                        </Menu>
                         {showVarietyValueLegend ? (
                           <VarietyValueLegend
                             sampleLabel={t('hierarchy.ownValueLegendSample')}
@@ -2962,6 +2954,52 @@ export default function PublicCropLibraryPage() {
           )}
         </Stack>
       </Box>
+      {!isContributionsView && selectedCrop && hasOverflowMenuActions ? (
+        <Menu
+          anchorEl={rangeMenuAnchor}
+          open={Boolean(rangeMenuAnchor)}
+          onClose={() => setRangeMenuAnchor(null)}
+        >
+          {isDetailsTab ? (
+            <MenuItem
+              role="menuitemcheckbox"
+              aria-checked={showEmptyRanges}
+              selected={showEmptyRanges}
+              onClick={() => {
+                setShowEmptyRanges(value => !value);
+                setRangeMenuAnchor(null);
+              }}
+            >
+              <FactCheckOutlinedIcon sx={{ fontSize: 18, mr: 1, color: 'text.secondary' }} />
+              {t('detail.ranges.showAll')}
+            </MenuItem>
+          ) : null}
+          {isDetailsTab && canModeratePublicLibrary && selectedCrop.status === 'published' ? (
+            <MenuItem
+              onClick={() => {
+                setRangeMenuAnchor(null);
+                openProvenanceDialog();
+              }}
+            >
+              <LockOutlinedIcon sx={{ fontSize: 18, mr: 1, color: 'text.secondary' }} />
+              {t('library.provenance.manageAction')}
+            </MenuItem>
+          ) : null}
+          {isDetailsTab && canWithdrawOwnEntry ? <Divider sx={{ my: 0.5 }} /> : null}
+          {canWithdrawOwnEntry ? (
+            <MenuItem
+              onClick={() => {
+                setRangeMenuAnchor(null);
+                openRemoveDialog();
+              }}
+              sx={{ color: 'error.main' }}
+            >
+              <DeleteOutlineIcon sx={{ fontSize: 18, mr: 1, color: 'error.main' }} />
+              {t('library.withdrawAction')}
+            </MenuItem>
+          ) : null}
+        </Menu>
+      ) : null}
       <PublicCropFiltersPopover
         anchorEl={libraryFilterAnchorEl}
         onClose={() => setLibraryFilterAnchorEl(null)}
