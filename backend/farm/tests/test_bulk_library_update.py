@@ -818,3 +818,38 @@ class BulkLibraryUpdateTests(APITestCase):
         self.assertEqual(preview['items'][0]['status'], 'up_to_date')
         self.assertEqual(preview['summary']['up_to_date_count'], 1)
         self.assertEqual(preview['summary']['protected_pin_count'], 0)
+
+    def test_bulk_update_with_kultur_and_sorte_sharing_entry_updates_only_selected(self) -> None:
+        pub, kultur = self._make_linked_pair(name='Tomate Shared2830')
+        sorte = Crop.objects.create(
+            project=self.project,
+            crop_species=pub.crop_species,
+            name=pub.name,
+            variety='Roma',
+            source_public_crop=pub,
+            derived_from_public_crop=pub,
+            source_public_version=1,
+            growth_duration_days=60,
+            harvest_duration_days=30,
+            expected_yield=4.0,
+        )
+        self._bump_public_crop(pub, growth_duration_days=82)
+        sorte_revisions_before = EntityRevision.objects.filter(
+            entity_type='crop', object_id=sorte.pk,
+        ).count()
+
+        preview = self._preview([kultur.pk]).json()
+        apply_res = self._apply([kultur.pk], preview['preview_token'])
+        self.assertEqual(apply_res.status_code, 200, apply_res.json())
+
+        kultur.refresh_from_db()
+        sorte.refresh_from_db()
+        self.assertEqual(kultur.growth_duration_days, 82)
+        self.assertEqual(kultur.source_public_version, pub.version)
+        self.assertEqual(sorte.growth_duration_days, 60)
+        self.assertEqual(sorte.source_public_version, 1)
+        self.assertEqual(
+            EntityRevision.objects.filter(entity_type='crop', object_id=sorte.pk).count(),
+            sorte_revisions_before,
+        )
+

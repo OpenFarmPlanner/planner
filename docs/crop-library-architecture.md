@@ -167,8 +167,14 @@ The public Crop Library follows an open-data model:
   [crop-companions.md](./crop-companions.md#crop-library)).
   `GET /api/crops/<id>/public-update/` returns that diff and is read-only:
   confirming in the dialog calls `public-crops/<id>/import/` with
-  `mode=update`, so the private crop page and the library page share one
-  import/update path.
+  `mode=update` and `target_crop_id=<crop.id>`, so the private crop page,
+  batch-import row update and the library page share one import/update path
+  while always validating and writing against the exact reviewed crop (other
+  crops linked to the same entry stay untouched). `target_crop_id` must belong
+  to the active project and be linked to that entry (400
+  `target_crop_not_linked`); omitting `target_crop_id` for an update is a
+  deprecated compatibility shim that only succeeds when exactly one project
+  crop is linked and answers 409 `multiple_linked_crops` otherwise.
 - **Bulk-updating selected project crops from the library (#2466, #2604).** In
   multi-selection mode on My crops, "Aus Bibliothek übernehmen (N)" /
   "Take from library (N)" (the single-crop pull label) counts unique selected linked crops/varieties

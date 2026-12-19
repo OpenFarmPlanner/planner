@@ -29,9 +29,21 @@ def _apply_decision(
     user,
     language: str,
 ) -> dict[str, Any]:
-    linked = Crop.objects.filter(project=project, source_public_crop=entry).first()
-    if linked is not None:
+    linked_crops = list(
+        Crop.objects.filter(project=project, source_public_crop=entry).order_by("pk")
+    )
+    if linked_crops:
         # Completion never updates a parent or variety already linked locally.
+        # Prefer a crop matching the entry's level (general vs. variety) so the
+        # returned read-only id is deterministic when several crops are linked.
+        entry_is_general = not entry.variety_normalized
+        linked = next(
+            (
+                crop for crop in linked_crops
+                if (crop.variety_normalized is None) == entry_is_general
+            ),
+            linked_crops[0],
+        )
         return {"public_crop_id": entry.pk, "crop_id": linked.pk, "operation": "unchanged"}
     if entry.version != decision["base_version"]:
         raise PublicCropEditConflictError(
@@ -57,6 +69,8 @@ def _apply_decision(
         )
         operation = "linked" if decision["link_to_library"] else "copied"
     else:
+        # Unambiguous: the project lock is held and `linked_crops` above was empty,
+        # so this call always creates a fresh crop and never updates a linked one.
         crop, operation = import_public_crop_into_project(
             public_crop=entry,
             project=project,

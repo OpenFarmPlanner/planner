@@ -802,6 +802,73 @@ describe('ChangeProposalQueue field-group review', () => {
     }));
   });
 
+  it('labels primary cultivation type and cultivation types distinctly and shows empty inherited lists as not set (#2790)', async () => {
+    const user = userEvent.setup();
+    const item = proposal({
+      id: 21,
+      public_crop_label: 'Feldsalat (Vit)',
+      kind: 'new_publish',
+      proposed_data: { cultivation_types: ['direct_sowing'], cultivation_type: 'direct_sowing' } as Partial<PublicCrop>,
+    });
+    const cultivationReview = groupReview(item, {
+      kind: 'new_publish',
+      base_status: 'not_applicable',
+      inherits_from: { id: 9, label: 'Feldsalat' },
+      groups: [
+        group({
+          key: 'cultivation',
+          fields: ['cultivation_types', 'cultivation_type'],
+          status: 'new',
+          current: {
+            cultivation_types: state([], 9, []),
+            cultivation_type: state('', 9, ''),
+          },
+          proposed: {
+            cultivation_types: ['direct_sowing'],
+            cultivation_type: 'direct_sowing',
+          },
+          changes: {
+            cultivation_types: 'added',
+            cultivation_type: 'added',
+          },
+        }),
+      ],
+    });
+    renderQueue({
+      proposals: [item],
+      loadReview: () => Promise.resolve(cultivationReview),
+      loadBulkPreview: () => Promise.resolve({
+        results: [{
+          proposal: item.id,
+          eligible: true,
+          blocker: null,
+          depends_on: null,
+          review: cultivationReview,
+        }],
+      }),
+      onBulkApprove: vi.fn(),
+    });
+
+    await openReview(user);
+    const cultivation = groupSection('Anbauarten / Primäre Anbauart');
+    expect(within(cultivation).getByText('Anbauarten')).toBeVisible();
+    expect(within(cultivation).getByText('Primäre Anbauart')).toBeVisible();
+    expect(within(cultivation).queryByText('Anbauart')).not.toBeInTheDocument();
+    expect(within(cultivation).getAllByText('Nicht gesetzt (geerbt)')).toHaveLength(2);
+    expect(cultivation).not.toHaveTextContent(/Ohne diesen Wert\s*\(geerbt\)/);
+
+    await user.click(within(dialog()).getByRole('button', { name: 'Abbrechen' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+    await user.click(screen.getByRole('checkbox', { name: /Feldsalat \(Vit\)/ }));
+    await user.click(screen.getByRole('button', { name: '1 ausgewählten Beitrag annehmen' }));
+    const bulkDialog = await screen.findByTestId('bulk-approval-dialog');
+    const bulkCultivation = await within(bulkDialog).findByRole('region', { name: 'Anbauarten / Primäre Anbauart' });
+    expect(within(bulkCultivation).getByText('Anbauarten')).toBeVisible();
+    expect(within(bulkCultivation).getByText('Primäre Anbauart')).toBeVisible();
+    expect(within(bulkCultivation).getAllByText('Nicht gesetzt (geerbt)')).toHaveLength(2);
+  });
+
   it('only lets a taken identity be rejected', async () => {
     const user = userEvent.setup();
     const item = proposal({ kind: 'new_publish' });

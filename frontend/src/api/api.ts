@@ -346,7 +346,7 @@ export const cropAPI = {
   publicSync: (id: number, data: CropPublicSyncRequest) =>
     http.post<CropPublicSyncResponse>(`/crops/${id}/public-sync/`, data),
   // Read-only preview of the pending library update; applying it goes through
-  // publicCropAPI.importToProject(publicCropId, 'update').
+  // publicCropAPI.importToProject(publicCropId, 'update', { targetCropId }).
   publicUpdate: (id: number) => http.get<CropPublicUpdate>(`/crops/${id}/public-update/`),
   // Records the explicit "do not take this version" decision. Nothing is copied;
   // only the notice for exactly this public version disappears.
@@ -479,10 +479,18 @@ export const publicCropAPI = {
   importToProject: (
     id: number,
     mode?: 'update' | 'new',
-    options: { unpinFields?: string[]; pinFields?: string[]; baseVersion?: number; linkToLibrary?: boolean; expectedProjectId?: number } = {},
+    options: {
+      targetCropId?: number;
+      unpinFields?: string[];
+      pinFields?: string[];
+      baseVersion?: number;
+      linkToLibrary?: boolean;
+      expectedProjectId?: number;
+    } = {},
   ) =>
     http.post<ImportPublicCropResponse>(`/public-crops/${id}/import/`, {
       ...(mode ? { mode } : {}),
+      ...(options.targetCropId !== undefined ? { target_crop_id: options.targetCropId } : {}),
       ...(options.linkToLibrary !== undefined ? { link_to_library: options.linkToLibrary } : {}),
       ...(options.expectedProjectId !== undefined ? { expected_project_id: options.expectedProjectId } : {}),
       ...(options.unpinFields?.length ? { unpin_fields: options.unpinFields } : {}),

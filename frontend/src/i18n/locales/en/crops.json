@@ -1280,6 +1280,7 @@
     "importButton": "Import and link",
     "importProjectChanged": "The active project has changed. Restart the import in the intended project.",
     "importMatchChanged": "Matching crops in this project have changed. Import again to review the target and values.",
+    "importMultipleLinked": "Several crops in this project are linked to \"{{name}}\". Open the crop you want under Crops to update it from the library there.",
     "importUpdateButton": "Update in project",
     "importing": "Importing…",
     "importSuccess": "\"{{name}}\" was imported into this project.",
