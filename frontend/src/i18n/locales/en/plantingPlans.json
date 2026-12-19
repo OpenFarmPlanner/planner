@@ -100,6 +100,7 @@
   },
   "validation": {
     "plantingDateRequired": "Planting date is required",
+    "sowingDateRequired": "Enter a valid sowing date.",
     "cropRequired": "Crop is required",
     "bedRequired": "Bed is required",
     "cultivationTypeRequired": "Cultivation type is required",
@@ -639,6 +640,8 @@
     "reset": "Reset to calculated default",
     "empty": "This planting plan has no calculated harvest window yet.",
     "conflict": "The saved dates no longer fit this occurrence. The forecast uses the calculated dates when available.",
+    "startRequired": "Enter a harvest start date.",
+    "endRequired": "Enter a harvest end date.",
     "invalidOrder": "The harvest end must be on or after the harvest start.",
     "invalidWindow": "Choose dates within this year’s eligible harvest period, with no overlap with another harvest window.",
     "saveFailed": "The harvest window could not be saved.",

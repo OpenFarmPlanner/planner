@@ -101,6 +101,7 @@
   },
   "validation": {
     "plantingDateRequired": "A data de transplantação é obrigatória",
+    "sowingDateRequired": "Indique uma data de sementeira válida.",
     "cropRequired": "A cultura é obrigatória",
     "bedRequired": "O canteiro é obrigatório",
     "cultivationTypeRequired": "O tipo de cultivo é obrigatório",
@@ -655,6 +656,8 @@
     "reset": "Repor o período calculado",
     "empty": "Esta série ainda não tem um período de colheita calculado.",
     "conflict": "As datas guardadas já não se enquadram neste período. A previsão usa as datas calculadas, se estiverem disponíveis.",
+    "startRequired": "Indique uma data de início da colheita.",
+    "endRequired": "Indique uma data de fim da colheita.",
     "invalidOrder": "O fim da colheita deve coincidir com o início ou ser posterior.",
     "invalidWindow": "Escolha datas no período admissível deste ano, sem sobreposição com outro período de colheita.",
     "saveFailed": "Não foi possível guardar o período de colheita.",

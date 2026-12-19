@@ -11,7 +11,7 @@ import { PlantingPlanImportDialog } from '../planting-plans/PlantingPlanImportDi
  */
 
 import { GerminationInfo } from "../components/planting-plans/GerminationInfo";
-import { useCallback, useState, useEffect, useId, useMemo, useRef, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
+import { useCallback, useState, useEffect, useId, useMemo, useRef, type Dispatch, type MouseEvent as ReactMouseEvent, type ReactNode, type SetStateAction } from "react";
 import { isTypingInEditableElement } from "../hooks/useKeyboardShortcuts";
 import { useLocation, useNavigate, useOutletContext, useSearchParams } from "react-router";
 import type {
@@ -174,13 +174,15 @@ import {
 import {
   areaPlanInput,
   findPlanCrop,
-  planFormIssue,
   planFormStartDates,
   plantingDateFromSowingDate,
   plantsPerSqmOf,
   propagationChange,
   sowingDateDisabledReason,
   sowingDateFromPlantingDate,
+  validatePlanForm,
+  type PlanFormField,
+  type PlanFormFieldErrors,
 } from "./planFormRules";
 
 import {
@@ -498,9 +500,15 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     () => createEmptyMobileCreateForm(),
   );
   const [mobileCreateError, setMobileCreateError] = useState("");
-  const [savingMobileIndividual, setSavingMobileIndividual] = useState(false);
-  const mobileIndividualSave = useRef(false);
-  const [mobileCreateErrorAction, setMobileCreateErrorAction] = useState<{ message: string; action: ReactNode } | null>(null);
+  const [mobileFieldErrors, setMobileFieldErrors] = useState<PlanFormFieldErrors>({});
+  const [mobileInvalidFocusSeq, setMobileInvalidFocusSeq] = useState(0);
+  const [savingMobile, setSavingMobile] = useState(false);
+  const mobileSaveRef = useRef(false);
+  const [mobileCreateErrorAction, setMobileCreateErrorAction] = useState<{
+    message: string;
+    action: ReactNode;
+    isRecordableStart?: boolean;
+  } | null>(null);
   const [demandFocusField, setDemandFocusField] = useState<'area_m2' | 'cultivation_type'>();
   const [mobileEditId, setMobileEditId] = useState<number | null>(null);
   const [mobileLastEditedField, setMobileLastEditedField] = useState<
@@ -2403,6 +2411,9 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     prefill?: { cropId?: number | null; bedId?: number | null },
   ): void => {
     setMobileCreateError("");
+    setMobileCreateErrorAction(null);
+    setMobileFieldErrors({});
+    setMobileInvalidFocusSeq(0);
     setMobileEditId(null);
     setMobileCreateForm(buildMobileCreateForm(prefill));
     setMobileLastEditedField(null);
@@ -2413,6 +2424,9 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
   const closeMobileCreateDialog = (): void => {
     setIsMobileCreateOpen(false);
     setMobileCreateError("");
+    setMobileCreateErrorAction(null);
+    setMobileFieldErrors({});
+    setMobileInvalidFocusSeq(0);
     setMobileEditId(null);
     setMobileFormRows(null);
     setMobileLastEditedField(null);
@@ -2714,15 +2728,24 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
   // Takes the typed planned start over as the actual one: the form then saves it without a planned date (#2772).
   const recordMobilePlannedStart = (): void => {
     setMobileCreateError("");
+    setMobileCreateErrorAction(null);
+    setMobileFieldErrors((previous) => {
+      if (!previous.planting_date && !previous.sowing_date) return previous;
+      const next = { ...previous };
+      delete next.planting_date;
+      delete next.sowing_date;
+      return next;
+    });
     setMobileCreateForm((previous) => ({
       ...previous, records_actual_start: true, sowing_date: "", ...clearSupplementalPlannedDates,
     }));
   };
 
-  const validateMobileForm = (): boolean => {
-    const individual = Boolean(readIndividualPlacementChoice(mobileCreateForm.bed));
-    const issue = planFormIssue(
-      mobileCreateForm, findPlanCrop(crops, mobileCreateForm.crop),
+  const validateMobileFormState = (form: MobileCreateFormState) => {
+    const individual = Boolean(readIndividualPlacementChoice(form.bed));
+    return validatePlanForm(
+      form,
+      findPlanCrop(crops, form.crop),
       {
         bounds: seasonBounds,
         contains: isPlantingDateWithinSeason,
@@ -2731,17 +2754,64 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
           isRecordable: (isoDate) => isRecordablePlannedStart(isoDate, activeSeason.start_date, formatDateToAPI(new Date())),
         } : undefined,
       },
-      numberLocale, t,
-      { individual, requiresBed: !mobileDirectArea },
+      numberLocale,
+      t,
+      {
+        individual,
+        requiresBed: !mobileDirectArea,
+        hideAreaAndPlants: Boolean(mobileDirectArea?.layout),
+        plantsFromRows: mobileFormRows !== null,
+      },
     );
-    if (issue) {
-      setMobileCreateError(issue.message);
-      setMobileCreateErrorAction({
-        message: issue.message,
-        action: issue.recordableStart ? <RecordPlannedStartAction onClick={recordMobilePlannedStart} /> : null,
-      });
+  };
+
+  const handleMobileFormChange: Dispatch<SetStateAction<MobileCreateFormState>> = (updater) => {
+    const next = typeof updater === "function" ? updater(mobileCreateForm) : updater;
+    setMobileCreateForm(next);
+    if (Object.keys(mobileFieldErrors).length > 0) {
+      const latest = validateMobileFormState(next);
+      const remaining: PlanFormFieldErrors = {};
+      let changed = false;
+      for (const field of Object.keys(mobileFieldErrors) as PlanFormField[]) {
+        if (latest.fieldErrors[field]) {
+          remaining[field] = latest.fieldErrors[field];
+          if (remaining[field] !== mobileFieldErrors[field]) changed = true;
+        } else {
+          changed = true;
+        }
+      }
+      if (changed) {
+        setMobileFieldErrors(remaining);
+      }
+      if (!latest.recordableStartMessage && mobileCreateErrorAction?.isRecordableStart) {
+        setMobileCreateError("");
+        setMobileCreateErrorAction(null);
+      }
     }
-    return issue === null;
+  };
+
+  const validateMobileForm = (): boolean => {
+    const { fieldErrors, recordableStartMessage } = validateMobileFormState(mobileCreateForm);
+    const hasFieldErrors = Object.keys(fieldErrors).length > 0;
+    setMobileFieldErrors(fieldErrors);
+    if (hasFieldErrors) {
+      if (recordableStartMessage) {
+        setMobileCreateError(recordableStartMessage);
+        setMobileCreateErrorAction({
+          message: recordableStartMessage,
+          action: <RecordPlannedStartAction onClick={recordMobilePlannedStart} />,
+          isRecordableStart: true,
+        });
+      } else {
+        setMobileCreateError("");
+        setMobileCreateErrorAction(null);
+      }
+      setMobileInvalidFocusSeq((seq) => seq + 1);
+      return false;
+    }
+    setMobileCreateError("");
+    setMobileCreateErrorAction(null);
+    return true;
   };
 
   // Once the plan just created is in the list (first, see useCreatedPlanPin),
@@ -2763,7 +2833,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
   }, [mobileListRows]);
 
   const handleMobileCreate = async (): Promise<void> => {
-    if (mobileIndividualSave.current || !validateMobileForm()) {
+    if (mobileSaveRef.current || !validateMobileForm()) {
       return;
     }
     const parent = readIndividualPlacementChoice(mobileCreateForm.bed);
@@ -2775,15 +2845,17 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
         setMobileCreateError(t('fields:individualPlants.completePlanBeforeGeneration'));
         return;
       }
-      mobileIndividualSave.current = true;
-      setSavingMobileIndividual(true);
+      mobileSaveRef.current = true;
+      setSavingMobile(true);
+      let createdIndividualId: number | undefined;
       try {
         const wantsGeneration = isAutoAreaRequest(mobileCreateForm.plants_count, t('plantingPlans:placeholders.maxKeyword'));
         const count = exactIndividualCount(mobileCreateForm.plants_count);
         const positions = wantsGeneration ? await generateIndividualPositions(parent, crop, date, mobileCreateForm.plants_count) : [];
         if (positions === null) return;
         if (!wantsGeneration && count === null) {
-          setMobileCreateError(t('fields:individualPlants.exactCountRequired'));
+          setMobileFieldErrors({ plants_count: t('fields:individualPlants.exactCountRequired') });
+          setMobileInvalidFocusSeq((seq) => seq + 1);
           return;
         }
         const { data } = await plantingPlanAPI.createIndividual({
@@ -2793,17 +2865,19 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
           ...getSupplementalPlannedDates(mobileCreateForm), ...getMobilePropagationChange(mobileCreateForm),
           individual_positions: positions, ...(count === null ? {} : { individual_count: count }),
         });
+        createdIndividualId = data.id;
         closeMobileCreateDialog();
-        await reloadPlans();
-        if (data.id) {
-          pinCreatedPlan(data.id);
-          revealCreatedMobileCard(data.id);
-        }
       } catch (error) {
         showMobileSaveError(error);
+        return;
       } finally {
-        mobileIndividualSave.current = false;
-        setSavingMobileIndividual(false);
+        mobileSaveRef.current = false;
+        setSavingMobile(false);
+      }
+      await reloadPlans();
+      if (createdIndividualId) {
+        pinCreatedPlan(createdIndividualId);
+        revealCreatedMobileCard(createdIndividualId);
       }
       return;
     }
@@ -2811,6 +2885,9 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       ? { ...areaPlanInput({ ...mobileCreateForm, plants_count: "" }, "area_m2", numberLocale, t), ...mobileFormRows }
       : areaPlanInput(mobileCreateForm, mobileLastEditedField, numberLocale, t);
 
+    mobileSaveRef.current = true;
+    setSavingMobile(true);
+    let createdPlanId: number | undefined;
     try {
       // The grid's write handlers also offer the season of a recorded start (#2371).
       const response = await plantingPlanGridAPI.create({
@@ -2824,14 +2901,21 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
         ...areaPayload,
         ...getRotationAcceptancePayload(mobileRotationKey),
       } as PlantingPlanRow);
-      closeMobileCreateDialog();
-      await reloadPlans();
       if (typeof response.data.id === "number") {
-        pinCreatedPlan(response.data.id);
-        revealCreatedMobileCard(response.data.id);
+        createdPlanId = response.data.id;
       }
+      closeMobileCreateDialog();
     } catch (error) {
       if (!isRecordedStartSeasonCanceled(error)) showMobileSaveError(error);
+      return;
+    } finally {
+      mobileSaveRef.current = false;
+      setSavingMobile(false);
+    }
+    await reloadPlans();
+    if (createdPlanId !== undefined) {
+      pinCreatedPlan(createdPlanId);
+      revealCreatedMobileCard(createdPlanId);
     }
   };
 
@@ -2839,6 +2923,9 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     if (row.carried_over || isIndividualPlacement(row)) return;
     const derivedArea = getDerivedAreaFromRow(row);
     setMobileCreateError("");
+    setMobileCreateErrorAction(null);
+    setMobileFieldErrors({});
+    setMobileInvalidFocusSeq(0);
     setDemandFocusField(undefined);
     setMobileEditId(row.id);
     setMobileFormRows(explicitRowFields(row));
@@ -2940,6 +3027,9 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     if (row.carried_over || isIndividualPlacement(row)) return;
     const derivedArea = getDerivedAreaFromRow(row);
     setMobileCreateError("");
+    setMobileCreateErrorAction(null);
+    setMobileFieldErrors({});
+    setMobileInvalidFocusSeq(0);
     setMobileEditId(null);
     setMobileFormRows(explicitRowFields(row));
     resetRotationAcceptance(null, "");
@@ -2968,7 +3058,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
   };
 
   const handleMobileUpdate = async (): Promise<void> => {
-    if (!mobileEditId || !validateMobileForm()) {
+    if (!mobileEditId || mobileSaveRef.current || !validateMobileForm()) {
       return;
     }
     const hasAreaInput = mobileCreateForm.area_m2.trim() !== "";
@@ -2988,6 +3078,8 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       };
     }
 
+    mobileSaveRef.current = true;
+    setSavingMobile(true);
     try {
       const { data: savedPlan } = await plantingPlanGridAPI.update(mobileEditId, {
         crop: Number(mobileCreateForm.crop),
@@ -3003,10 +3095,14 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       // Reopening the plan before the refresh arrives must show the saved values.
       gridCommandApiRef.current?.applySavedRowValues?.(mobileEditId, mapPlanToRow({ ...savedPlan, id: mobileEditId }));
       closeMobileCreateDialog();
-      await reloadPlans();
     } catch (error) {
       showMobileSaveError(error);
+      return;
+    } finally {
+      mobileSaveRef.current = false;
+      setSavingMobile(false);
     }
+    await reloadPlans();
   };
   const hasFields = fields.length > 0;
   const hasCrops = crops.length > 0;
@@ -3792,11 +3888,13 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
         isEdit={mobileEditId !== null}
         focusField={mobileEditId !== null ? demandFocusField : undefined}
         form={mobileCreateForm}
-        setForm={setMobileCreateForm}
+        setForm={handleMobileFormChange}
         error={mobileCreateError}
         errorAction={
           mobileCreateErrorAction?.message === mobileCreateError ? mobileCreateErrorAction.action : undefined
         }
+        fieldErrors={mobileFieldErrors}
+        invalidFocusSeq={mobileInvalidFocusSeq}
         cropOptions={cropOptions}
         bedOptions={mobileEditId ? mobileEditBedOptions : mobileCreateForm.crop ? mobilePlacementOptions : bedOptions}
         hideBed={Boolean(mobileDirectArea)}
@@ -3804,7 +3902,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
           {markHistoricalArea(getGridBedLabel(mobileDirectArea), mobileDirectArea)}
         </Typography>}
         placementAreaSqm={mobileDirectArea?.layout ? getDerivedAreaFromRow(mobileDirectArea) : null}
-        submitting={savingMobileIndividual}
+        submitting={savingMobile}
         cultivationTypeOptions={cultivationTypeOptions}
         planningTypeOptions={planningTypeOptions}
         getCropPlanningType={getCropPlanningType}

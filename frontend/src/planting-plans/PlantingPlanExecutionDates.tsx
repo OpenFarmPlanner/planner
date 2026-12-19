@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode, type Ref } from 'react';
 import { Alert, Box, Button, IconButton, InputAdornment, Stack, TextField, Typography } from '@mui/material';
 import ClearIcon from '@mui/icons-material/Clear';
 import { plantingPlanAPI } from '../api/api';
@@ -11,7 +11,9 @@ import {
   ACTUAL_DATE_FIELDS, getDetailHarvestDates, getPlanActivityDates, planDateDeviationLabel, type PlantingPlanDateComparison,
 } from './plantingPlanActualDates';
 
-export function ActualPlanDateField({ label, value, onChange, disabled, autoFocus, allowClear, helperText }: {
+export function ActualPlanDateField({
+  label, value, onChange, disabled, autoFocus, allowClear, helperText, error, inputRef, fieldRef,
+}: {
   label: string;
   value: string;
   onChange: (value: string) => void;
@@ -19,14 +21,17 @@ export function ActualPlanDateField({ label, value, onChange, disabled, autoFocu
   autoFocus?: boolean;
   allowClear?: boolean;
   helperText?: string;
+  error?: boolean;
+  inputRef?: Ref<HTMLInputElement>;
+  fieldRef?: Ref<HTMLDivElement>;
 }) {
   const { t } = useTranslation('plantingPlans');
   const id = useId();
   return (
-    <Stack spacing={0.5} sx={{ minWidth: 0 }}>
+    <Stack ref={fieldRef} spacing={0.5} sx={{ minWidth: 0 }}>
       <Typography component="label" htmlFor={id} variant="body2">{label}</Typography>
-      <TextField id={id} type="date" size="small" value={value} disabled={disabled} autoFocus={autoFocus}
-        onChange={event => onChange(event.target.value)} helperText={helperText}
+      <TextField id={id} inputRef={inputRef} type="date" size="small" value={value} disabled={disabled} autoFocus={autoFocus}
+        error={error} onChange={event => onChange(event.target.value)} helperText={helperText}
         slotProps={{
           formHelperText: helperText ? { 'aria-live': 'polite' } : undefined,
           input: allowClear && value ? { endAdornment: <InputAdornment position="end">
