@@ -610,6 +610,7 @@
     "preparing": "Bestand controleren en voorbeeld opbouwen…",
     "applying": "Teeltoppervlakken importeren…",
     "chooseAnotherFile": "Ander bestand kiezen",
+    "chooseAnotherFileShort": "Ander bestand",
     "submit": "Importeren",
     "templatesHint": "Sjablonen met voorbeelden downloaden:",
     "templates": {

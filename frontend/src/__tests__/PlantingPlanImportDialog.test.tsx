@@ -541,5 +541,134 @@ describe('PlantingPlanImportDialog', () => {
     const trigger = within(row2025).getByRole('button', { name: term });
     expect(trigger).toHaveAccessibleDescription(t('plantingPlans:import.seasonRowHistoryTooltip'));
   });
+
+  it('shows the chosen file row with accessible "Andere Datei wählen", replaces file on re-select, and keeps only two footer buttons (#2840)', async () => {
+    await i18n.changeLanguage('de');
+    const user = userEvent.setup();
+    const previewMock = vi.mocked(plantingPlanImportAPI.preview);
+
+    const makePreview = (createCount: number): PlantingPlanImportPreviewResponse => ({
+      project: { id: 5, name: 'Pilotbetrieb' },
+      active_season: { id: 9, label: '2026', start_date: '2026-01-01', end_date: '2026-12-31' },
+      can_apply: true,
+      summary: {
+        total: createCount,
+        create: createCount,
+        duplicate: 0,
+        skipped: 0,
+        error: 0,
+        warning_rows: 0,
+        history_rows: 0,
+        missing_seasons: 0,
+      },
+      seasons: [],
+      missing_seasons: [],
+      unresolved_references: { crops: [], beds: [] },
+      items: [],
+    });
+
+    previewMock
+      .mockResolvedValueOnce({ data: makePreview(5) } as never)
+      .mockResolvedValueOnce({ data: makePreview(12) } as never);
+
+    const { container } = render(
+      <PlantingPlanImportDialog
+        open
+        projectId={5}
+        projectName="Pilotbetrieb"
+        season={{ id: 9, label: '2026', start_date: '2026-01-01', end_date: '2026-12-31' }}
+        onClose={vi.fn()}
+        onImported={vi.fn()}
+      />,
+    );
+
+    const t = i18n.getFixedT('de', ['plantingPlans', 'crops', 'common']);
+    const firstFile = createPlantingPlanTemplateFile(t, 'json');
+    const firstInput = container.ownerDocument.querySelector('input[type="file"]') as HTMLInputElement;
+    await user.upload(firstInput, firstFile);
+    await waitFor(() => expect(previewMock).toHaveBeenCalledTimes(1));
+
+    // File row shows chosen file name and "Andere Datei" button with full accessible name.
+    expect(screen.getByTestId('import-preview-file-name')).toHaveTextContent(firstFile.name);
+    const chooseAnotherBtn = screen.getByRole('button', { name: 'Andere Datei wählen' });
+    expect(chooseAnotherBtn).toHaveTextContent('Andere Datei');
+
+    // Footer contains only Abbrechen (text) and 5 importieren (contained).
+    const footer = screen.getByTestId('import-dialog-actions');
+    const footerButtons = within(footer).getAllByRole('button');
+    expect(footerButtons).toHaveLength(2);
+    expect(footerButtons[0]).toHaveTextContent('Abbrechen');
+    expect(footerButtons[0]).toHaveClass('MuiButton-text');
+    expect(footerButtons[1]).toHaveTextContent('5 importieren');
+    expect(footerButtons[1]).toHaveClass('MuiButton-contained');
+
+    // Clicking "Andere Datei" returns to file selection; choosing a second file replaces preview and name.
+    await user.click(chooseAnotherBtn);
+    expect(screen.queryByTestId('import-preview-file-row')).not.toBeInTheDocument();
+
+    const secondContent = await firstFile.text();
+    const secondFile = new File([secondContent], 'herbst-anbauplaene-2026.json', { type: 'application/json' });
+    if (!secondFile.arrayBuffer) {
+      Object.defineProperty(secondFile, 'arrayBuffer', {
+        value: async () => new TextEncoder().encode(secondContent).buffer,
+      });
+    }
+    const secondInput = container.ownerDocument.querySelector('input[type="file"]') as HTMLInputElement;
+    await user.upload(secondInput, secondFile);
+    await waitFor(() => expect(previewMock).toHaveBeenCalledTimes(2));
+
+    expect(screen.getByTestId('import-preview-file-name')).toHaveTextContent('herbst-anbauplaene-2026.json');
+    expect(within(screen.getByTestId('import-dialog-actions')).getByRole('button', { name: '12 importieren' })).toBeEnabled();
+  });
+
+  it.each([
+    ['de', 'Andere Datei', 'Andere Datei wählen', '5 importieren'],
+    ['en', 'Another file', 'Choose another file', 'Import 5'],
+    ['fr', 'Autre fichier', 'Choisir un autre fichier', 'Importer 5'],
+    ['es', 'Otro archivo', 'Elegir otro archivo', 'Importar 5'],
+    ['it', 'Altro file', 'Scegli un altro file', 'Importa 5'],
+    ['pt', 'Outro ficheiro', 'Escolher outro ficheiro', 'Importar 5'],
+    ['nl', 'Ander bestand', 'Ander bestand kiezen', '5 importeren'],
+  ] as const)('renders localized file-row and short footer labels in %s', async (lang, shortLabel, ariaLabel, importLabel) => {
+    await loadLanguages([lang]);
+    await i18n.changeLanguage(lang);
+    const user = userEvent.setup();
+    vi.mocked(plantingPlanImportAPI.preview).mockResolvedValueOnce({
+      data: {
+        project: { id: 5, name: 'Farm' },
+        active_season: null,
+        can_apply: true,
+        summary: {
+          total: 5, create: 5, duplicate: 0, skipped: 0, error: 0,
+          warning_rows: 0, history_rows: 0, missing_seasons: 0,
+        },
+        seasons: [],
+        missing_seasons: [],
+        unresolved_references: { crops: [], beds: [] },
+        items: [],
+      },
+    } as never);
+
+    const { container } = render(
+      <PlantingPlanImportDialog
+        open
+        projectId={5}
+        projectName="Farm"
+        season={null}
+        onClose={vi.fn()}
+        onImported={vi.fn()}
+      />,
+    );
+
+    const t = i18n.getFixedT(lang, ['plantingPlans', 'crops', 'common']);
+    const file = createPlantingPlanTemplateFile(t, 'json');
+    const input = container.ownerDocument.querySelector('input[type="file"]') as HTMLInputElement;
+    await user.upload(input, file);
+
+    const chooseBtn = await screen.findByRole('button', { name: ariaLabel });
+    expect(chooseBtn).toHaveTextContent(shortLabel);
+    expect(within(screen.getByTestId('import-dialog-actions')).getByRole('button', { name: importLabel })).toBeEnabled();
+  });
 });
+
 

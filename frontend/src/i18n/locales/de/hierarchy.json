@@ -610,6 +610,7 @@
     "preparing": "Datei wird geprüft und Vorschau erstellt …",
     "applying": "Anbauflächen werden importiert …",
     "chooseAnotherFile": "Andere Datei wählen",
+    "chooseAnotherFileShort": "Andere Datei",
     "submit": "Importieren",
     "templatesHint": "Vorlagen mit Beispielen herunterladen:",
     "templates": {

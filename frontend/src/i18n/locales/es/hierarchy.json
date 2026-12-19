@@ -643,6 +643,7 @@
     "preparing": "Comprobando archivo y generando vista previa…",
     "applying": "Importando superficies de cultivo…",
     "chooseAnotherFile": "Elegir otro archivo",
+    "chooseAnotherFileShort": "Otro archivo",
     "submit": "Importar",
     "templatesHint": "Descargar plantillas con ejemplos:",
     "templates": {
