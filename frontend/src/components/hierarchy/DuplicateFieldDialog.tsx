@@ -16,6 +16,7 @@ import {
   useMediaQuery,
   useTheme,
 } from '@mui/material';
+import { explainGraphicSaveError } from '../../api/errors';
 import type { Bed, Field, FieldDuplicatePayload } from '../../api/types';
 import { useTranslation } from '../../i18n';
 import { formRowSx, mediumFieldSx, smallFieldSx } from '../forms/formLayout';
@@ -66,7 +67,7 @@ export function DuplicateFieldDialog({
   onClose,
   onDuplicate,
 }: DuplicateFieldDialogProps): ReactElement {
-  const { t } = useTranslation(['hierarchy', 'common']);
+  const { t } = useTranslation(['hierarchy', 'common', 'fields']);
   const theme = useTheme();
   const fullScreen = useMediaQuery(theme.breakpoints.down('sm'));
   const locale = getActiveFormattingLocale();
@@ -176,7 +177,11 @@ export function DuplicateFieldDialog({
           target: conflict.kind === 'nameTaken' ? 'name' : 'replaceWith',
         }));
       } else {
-        setSubmitError(t('dialogs.duplicateField.saveError'));
+        setSubmitError(explainGraphicSaveError(error, t, {
+          fallback: t('dialogs.duplicateField.saveError'),
+          unconfirmedFallback: t('fields:graphical.draft.saveUnconfirmed'),
+          operation: 'area_save',
+        }).message);
       }
     } finally {
       isSavingRef.current = false;
@@ -311,7 +316,11 @@ export function DuplicateFieldDialog({
                 </Alert>
               ) : null}
             </Box>
-            {submitError ? <Alert severity="error">{submitError}</Alert> : null}
+            {submitError ? (
+              <Alert severity="error" sx={{ '& .MuiAlert-message': { overflowWrap: 'anywhere', whiteSpace: 'pre-line', minWidth: 0 } }}>
+                {submitError}
+              </Alert>
+            ) : null}
           </Box>
         </DialogContent>
         <DialogActions>

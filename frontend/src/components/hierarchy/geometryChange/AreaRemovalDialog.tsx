@@ -89,17 +89,27 @@ export function AreaRemovalDialog({ request, onDone, onChecked, groupNames, cont
   const number = useCallback((value: number) => formatLocalizedNumber(value, locale), [locale]);
   const date = useCallback((value: string) => formatSeasonDate(value, locale), [locale]);
   const describeProblem = useCallback((error: unknown, fallbackKey: 'commitFailed' | 'checkFailed'): RemovalProblem => {
+    const status = axios.isAxiosError(error) ? error.response?.status : undefined;
     const code = errorCode(error);
-    if (code && code !== 'maintenance' && code !== 'write_locked' && code !== 'guest_demo_restricted') {
-      return { code, retryable: code !== 'area_removal_limit' && code !== 'not_found' };
+    const hasMappedKey = code !== null && (
+      i18n.exists(`hierarchy:removal.errors.${code}`)
+      || i18n.exists(`hierarchy:geometryChange.errors.${code}`)
+    );
+    if (hasMappedKey && (status === 400 || status === 409 || code === 'not_found')) {
+      return {
+        code,
+        retryable: code !== 'area_removal_limit' && code !== 'not_found' && code !== 'geometry_area_retired',
+      };
     }
     const explained = explainGraphicSaveError(error, t, {
       fallback: t(`removal.errors.${fallbackKey}`),
-      unconfirmedFallback: t('fields:graphical.removal.unconfirmed'),
+      unconfirmedFallback: fallbackKey === 'commitFailed'
+        ? t('fields:graphical.removal.unconfirmed')
+        : t('removal.errors.checkFailed'),
       operation: 'area_save',
     });
     return { message: explained.message, retryable: explained.retryable };
-  }, [t]);
+  }, [i18n, t]);
   const save = useCallback(async (
     token: string, season: number | null, graphicLayout?: AreaRemovalGraphicLayout,
   ): Promise<RemovalProblem | null> => {

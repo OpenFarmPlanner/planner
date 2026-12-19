@@ -3,6 +3,7 @@ import { Alert, Box, Button, CircularProgress, Stack, Typography } from '@mui/ma
 import axios from 'axios';
 import useEventCallback from '@mui/utils/useEventCallback';
 import { growingAreaGeometryAPI } from '../../../api/api';
+import { explainGraphicSaveError } from '../../../api/errors';
 import type {
   GeometryChangeAction,
   GeometryChangePreview,
@@ -32,6 +33,25 @@ const POSITION_CONFLICTS: Record<string, string> = {
   graphic_area_move_layout_overlap: 'fields:graphical.moveSelection.layoutOverlap',
   graphic_area_move_layout_unmeasured: 'fields:individualPlants.geometryUnknown',
 };
+const GEOMETRY_DOMAIN_ERROR_CODES = new Set([
+  'geometry_version_exists_on_date',
+  'geometry_not_recorded_at_date',
+  'geometry_area_retired',
+  'geometry_version_changed',
+  'geometry_preview_stale',
+  'geometry_change_blocked',
+  'geometry_request_changed',
+  'geometry_season_required',
+  'geometry_undo_done',
+  'geometry_undo_changed',
+  'geometry_undo_blocked',
+  'not_found',
+]);
+const NON_RETRYABLE_DOMAIN_CODES = new Set([
+  'not_found',
+  'geometry_area_retired',
+  'geometry_request_changed',
+]);
 const LATER_SEASON_ERROR_KEYS: Record<string, string> = {
   geometry_not_recorded_at_date: 'hierarchy:geometryChange.errors.geometry_not_recorded_at_date',
   geometry_area_retired: 'hierarchy:geometryChange.errors.geometry_area_retired',
@@ -53,6 +73,7 @@ const CREATE_NEXT_SEASON_KEYS: Record<GrowingAreaKind, string> = {
   location: 'hierarchy:geometryChange.createNextSeason.location',
 };
 type MeasurementAction = Exclude<GeometryChangeAction, 'retirement'>;
+type GeometryProblem = { message: string; retryable: boolean };
 
 function changeRequest(
   request: GeometryPreviewRequired, action: MeasurementAction, season: number | null,
@@ -99,7 +120,7 @@ export function GeometryChangeDialog({ request, onDone, canCorrectMeasurements =
   const laterSeason = load.season;
   const [reviewRequired, setReviewRequired] = useState(initialAction === 'correction');
   const [preview, setPreview] = useState<GeometryChangePreview | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
+  const [problem, setProblem] = useState<GeometryProblem | null>(null);
   const [suggested, setSuggested] = useState<SuggestedSeason | null>(null);
   const [busy, setBusy] = useState(true);
   const loadId = useRef(0);
@@ -130,16 +151,34 @@ export function GeometryChangeDialog({ request, onDone, canCorrectMeasurements =
       defaultValue: t('hierarchy:geometryChange.findings.fallback'),
     },
   ), [date, number, t]);
-  const errorMessage = useCallback((code: string | null) => {
-    return t(POSITION_CONFLICTS[code ?? ''] ?? `hierarchy:geometryChange.errors.${code ?? 'generic'}`, {
-      defaultValue: t('hierarchy:geometryChange.errors.generic'),
+  const describeProblem = useCallback((error: unknown, phase: 'preview' | 'commit'): GeometryProblem => {
+    const status = axios.isAxiosError(error) ? error.response?.status : undefined;
+    const code = errorCode(error);
+    if (code && Object.hasOwn(POSITION_CONFLICTS, code)) {
+      return { message: t(POSITION_CONFLICTS[code]), retryable: false };
+    }
+    if (code && GEOMETRY_DOMAIN_ERROR_CODES.has(code) && (status === 400 || status === 409 || code === 'not_found')) {
+      return {
+        message: t(`hierarchy:geometryChange.errors.${code}`),
+        retryable: !NON_RETRYABLE_DOMAIN_CODES.has(code),
+      };
+    }
+    const explained = explainGraphicSaveError(error, t, {
+      fallback: phase === 'commit'
+        ? t('fields:graphical.dimensions.saveError')
+        : t('hierarchy:geometryChange.errors.generic'),
+      unconfirmedFallback: phase === 'commit'
+        ? t('fields:graphical.dimensions.saveUnconfirmed')
+        : t('hierarchy:geometryChange.errors.generic'),
+      operation: 'area_save',
     });
+    return { message: explained.message, retryable: explained.retryable };
   }, [t]);
 
   const reload = (
     nextAction: MeasurementAction,
     season: SuggestedSeason | null = null,
-    notice: string | null = null,
+    notice: GeometryProblem | null = null,
     moveFocusToTitle = false,
   ) => {
     if (moveFocusToTitle) focusTitleOnTransition.current = true;
@@ -179,12 +218,12 @@ export function GeometryChangeDialog({ request, onDone, canCorrectMeasurements =
         return;
       }
       if (code && STALE_CODES.has(code)) {
-        reload(committedAction, season, t('hierarchy:geometryChange.errors.refreshed'));
+        reload(committedAction, season, { message: t('hierarchy:geometryChange.errors.refreshed'), retryable: true });
         return;
       }
       setBusy(false);
       setReviewRequired(true);
-      setProblem(errorMessage(code));
+      setProblem(describeProblem(error, 'commit'));
     }
   };
 
@@ -209,7 +248,7 @@ export function GeometryChangeDialog({ request, onDone, canCorrectMeasurements =
       const code = errorCode(error);
       if (code === 'geometry_edit_stale') reportStaleDraft(error);
       else {
-        setProblem(errorMessage(code));
+        setProblem(describeProblem(error, 'preview'));
         if (axios.isAxiosError<{ suggested_season?: SuggestedSeason }>(error)) {
           setSuggested(error.response?.data?.suggested_season ?? null);
         }
@@ -388,7 +427,17 @@ export function GeometryChangeDialog({ request, onDone, canCorrectMeasurements =
             {preview.suggested_season && <SuggestedSeasonAlert season={preview.suggested_season}
               formatDate={date} disabled={busy} onChoose={season => reload('physical_change', season, null, true)} />}
           </Stack>}
-          {problem && <Alert severity="error" sx={{ mt: 1 }}>{problem}</Alert>}
+          {!preview && problem?.retryable && (
+            <Button size="small" sx={{ alignSelf: 'flex-start', mt: 1 }}
+              disabled={busy} onClick={() => reload(action, laterSeason)}>
+              {t('hierarchy:removal.recheck')}
+            </Button>
+          )}
+          {problem && (
+            <Alert severity="error" sx={{ mt: 1, '& .MuiAlert-message': { overflowWrap: 'anywhere', whiteSpace: 'pre-line', minWidth: 0 } }}>
+              {problem.message}
+            </Alert>
+          )}
           {suggested && <SuggestedSeasonAlert season={suggested}
             formatDate={date} disabled={busy} onChoose={season => reload('physical_change', season, null, true)} />}
         </Box>
@@ -397,7 +446,11 @@ export function GeometryChangeDialog({ request, onDone, canCorrectMeasurements =
       confirmLabel={t('hierarchy:geometryChange.confirm')}
       hideConfirm={isPhysicalUseBlocked}
       cancelButtonProps={{ disabled: busy && Boolean(preview) }}
-      confirmButtonProps={{ color: 'primary', disabled: busy || !preview?.can_confirm, sx: { whiteSpace: 'nowrap' } }}
+      confirmButtonProps={{
+        color: 'primary',
+        disabled: busy || !preview?.can_confirm || problem?.retryable === false,
+        sx: { whiteSpace: 'nowrap' },
+      }}
       onCancel={() => { if (!busy || !preview) onDone(false); }}
       onConfirm={() => { if (preview) void commit(preview, action, laterSeason); }} />
   );

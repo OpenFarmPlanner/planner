@@ -124,4 +124,26 @@ describe('DuplicateFieldDialog', () => {
 
     expect(await within(dialog).findByText('dialogs.duplicateField.nameTaken')).toBeInTheDocument();
   });
+
+  it('uses unconfirmed headline on timeout and fallback headline on 403/500 (#2777)', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const onDuplicate = vi.fn()
+      .mockRejectedValueOnce(new AxiosError('timeout', 'ECONNABORTED'))
+      .mockRejectedValueOnce(new AxiosError('forbidden', 'ERR_BAD_REQUEST', undefined, undefined, {
+        status: 403, data: { detail: 'No permission' }, statusText: '', headers: {}, config: { headers: new AxiosHeaders() },
+      }));
+    const { dialog } = renderDialog(BEDS, onDuplicate);
+    const submit = within(dialog).getByRole('button', { name: 'dialogs.duplicateField.submit' });
+
+    fireEvent.click(submit);
+    const timeoutAlert = await within(dialog).findByRole('alert');
+    expect(timeoutAlert).toHaveTextContent('fields:graphical.draft.saveUnconfirmed');
+    expect(timeoutAlert).not.toHaveTextContent('dialogs.duplicateField.saveError');
+
+    fireEvent.click(submit);
+    await within(dialog).findByText('dialogs.duplicateField.saveError');
+    expect(within(dialog).getByRole('alert')).not.toHaveTextContent('403');
+    expect(within(dialog).getByRole('alert')).not.toHaveTextContent('No permission');
+  });
 });
+

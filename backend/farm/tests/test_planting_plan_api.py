@@ -2653,3 +2653,72 @@ def test_drawn_layout_creation_replays_identical_request_id_without_duplicating(
     assert after_undo.json()['code'] == 'layout_request_changed'
     assert PlantingPlan.objects.filter(project=project).count() == 0
 
+
+@pytest.mark.django_db
+def test_drawn_layout_idempotency_security_guards():
+    """Guard request_id against cross-season replay, non-procedural creates, and probing."""
+    from uuid import uuid4
+
+    from django.core.files.uploadedfile import SimpleUploadedFile
+
+    client, project, crop, bed = _inheritance_fixture('drawn-idem-sec')
+    today = timezone.localdate()
+    season_a = Season.objects.create(
+        project=project, start_date=today, end_date=today + timedelta(days=180),
+    )
+    season_b = Season.objects.create(
+        project=project,
+        start_date=today - timedelta(days=5),
+        end_date=today + timedelta(days=185),
+    )
+    client.defaults['HTTP_X_SEASON_ID'] = str(season_a.pk)
+    _measured_bed(bed, '3', '5')
+    root = '/openfarmplanner/api/planting-plans/'
+    request_id = str(uuid4())
+    payload = {
+        'request_id': request_id,
+        'crop': crop.pk,
+        'bed': bed.pk,
+        'planting_date': today.isoformat(),
+        'cultivation_type': 'direct_sowing',
+        'layout': {
+            'kind': 'rows', 'angle_deg': '0.00', 'x_m': 0.2, 'y_m': 0.2,
+            'width_m': 0.4, 'length_m': 2.0, 'procedural': True,
+        },
+    }
+    first = client.post(root, payload, format='json')
+    assert first.status_code == 201, first.content
+
+    # Occupied bed blocks a fresh request_id with overlap, while the original request_id replays.
+    fresh = client.post(root, {**payload, 'request_id': str(uuid4())}, format='json')
+    assert fresh.status_code == 400 and fresh.json()['code'] == 'layout_overlapping_footprint'
+    replayed = client.post(root, payload, format='json')
+    assert replayed.status_code == 200 and replayed.json()['id'] == first.json()['id']
+
+    # Replaying identical JSON body with a different X-Season-Id header returns 409.
+    cross_season = client.post(
+        root, payload, format='json', HTTP_X_SEASON_ID=str(season_b.pk),
+    )
+    assert cross_season.status_code == 409, cross_season.content
+    assert cross_season.json()['code'] == 'layout_request_changed'
+
+    # Non-procedural create with request_id is rejected with 400 (never silently non-idempotent).
+    non_proc = client.post(root, {
+        'request_id': str(uuid4()), 'crop': crop.pk, 'bed': bed.pk,
+        'planting_date': today.isoformat(), 'area_usage_sqm': '1.00',
+    }, format='json')
+    assert non_proc.status_code == 400, non_proc.content
+
+    # Empty/invalid body from another project with Project A's UUID returns 400 (no UUID oracle).
+    other_client, _, _, _ = _inheritance_fixture('drawn-idem-probe')
+    probe = other_client.post(root, {'request_id': request_id}, format='json')
+    assert probe.status_code == 400, probe.content
+
+    # Multipart upload with a file + request_id returns 400 cleanly (never 500 TypeError).
+    multipart = client.post(root, {
+        'request_id': str(uuid4()),
+        'file': SimpleUploadedFile('a.txt', b'hello', content_type='text/plain'),
+    }, format='multipart')
+    assert multipart.status_code == 400, multipart.content
+
+

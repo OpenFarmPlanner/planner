@@ -951,14 +951,42 @@ class PlantingPlanViewSet(
             response.data['undo_batch_id'] = batch
         return response
 
+    def _commit_idempotent_layout(
+        self, serializer: PlantingPlanSerializer, request_id: Any, request_hash: str,
+    ) -> Response:
+        self._created_layout_batch = None
+        self._create_request_id = request_id
+        self._create_request_hash = request_hash
+        try:
+            self.perform_create(serializer)
+        finally:
+            self._create_request_id = None
+            self._create_request_hash = None
+        headers = self.get_success_headers(serializer.data)
+        payload = dict(serializer.data)
+        if self._created_layout_batch is not None:
+            payload['undo_batch_id'] = self._created_layout_batch
+        return Response(payload, status=status.HTTP_201_CREATED, headers=headers)
+
     def _create_idempotent_layout(
         self, request: Request, *args: Any, **kwargs: Any,
     ) -> Response:
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        layout = serializer.validated_data.get('layout') or {}
+        if not layout.get('procedural'):
+            raise serializers.ValidationError({
+                'request_id': ['Idempotent request_id is only supported for drawn layouts.'],
+            })
+        request_id = serializers.UUIDField().run_validation(request.data['request_id'])
+        season = serializer.validated_data.get('season')
+        season_id = season.pk if season is not None else resolve_season_id_from_request(request)
         try:
-            request_id = serializers.UUIDField().run_validation(request.data['request_id'])
-        except serializers.ValidationError as exc:
-            raise serializers.ValidationError({'request_id': exc.detail}) from exc
-        request_hash = layout_creation_request_hash(dict(request.data))
+            request_hash = layout_creation_request_hash(dict(request.data), season_id=season_id)
+        except (TypeError, ValueError) as exc:
+            raise serializers.ValidationError({
+                'request_id': ['Request payload must be JSON-serializable.'],
+            }) from exc
         with transaction.atomic():
             lock_crop_layout_project(request.active_project.pk)
             replayed = replay_crop_layout_creation(
@@ -969,13 +997,7 @@ class PlantingPlanViewSet(
                 payload = dict(self.get_serializer(plan).data)
                 payload['undo_batch_id'] = batch_id
                 return Response(payload, status=status.HTTP_200_OK)
-            self._create_request_id = request_id
-            self._create_request_hash = request_hash
-            try:
-                return self._create_with_batch(request, *args, **kwargs)
-            finally:
-                self._create_request_id = None
-                self._create_request_hash = None
+            return self._commit_idempotent_layout(serializer, request_id, request_hash)
 
     def create(self, request: Request, *args: Any, **kwargs: Any) -> Response:
         if isinstance(request.data, dict) and request.data.get('request_id') is not None:

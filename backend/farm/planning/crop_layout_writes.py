@@ -255,10 +255,13 @@ class CropLayoutRequestConflict(APIException):
         })
 
 
-def layout_creation_request_hash(raw_data: dict[str, Any]) -> str:
+def layout_creation_request_hash(
+    raw_data: dict[str, Any], *, season_id: int | None = None,
+) -> str:
     """Stable digest of a drawn layout creation payload for idempotent retry matching."""
     payload = {key: value for key, value in raw_data.items() if key != 'request_id'}
-    return sha256(dumps(payload, cls=DjangoJSONEncoder, sort_keys=True).encode()).hexdigest()
+    canonical = {'payload': payload, 'season_id': season_id}
+    return sha256(dumps(canonical, cls=DjangoJSONEncoder, sort_keys=True).encode()).hexdigest()
 
 
 def replay_crop_layout_creation(

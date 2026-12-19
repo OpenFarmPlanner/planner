@@ -1131,7 +1131,7 @@ describe('explainGraphicSaveError (#2777)', () => {
     async language => {
       await loadLanguages([language]);
       const t = i18n.getFixedT(language, ['fields', 'common']);
-      const fallback = t('graphical.cropLayout.saveFailed');
+      const fallback = t('graphical.cropLayout.saveError');
       const unconfirmedFallback = t('graphical.cropLayout.saveUnconfirmed');
 
       const cases: Array<{

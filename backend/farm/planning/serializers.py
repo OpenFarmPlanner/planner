@@ -1056,7 +1056,7 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
 
     def validate(self, attrs):
         self.layout_scene = attrs.pop('graphic_scene', None)
-        self.request_id = attrs.pop('request_id', None)
+        attrs.pop('request_id', None)
         actual_dates_only = self.instance is not None and self.is_actual_date_update(attrs)
         if not actual_dates_only:
             self._validate_minimal_identity(attrs)
