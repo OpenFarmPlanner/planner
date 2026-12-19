@@ -1566,17 +1566,27 @@ describe("GraphicalFields", async () => {
     expect(within(panel).queryByTestId('graphical-area-draft-no-fit')).not.toBeInTheDocument();
     expect(within(panel).getByRole('button', { name: 'Speichern' })).toBeEnabled();
 
-    // Oversized dimensions keep the draft open, omit any out-of-bounds automatic fallback, and disable Save.
-    fireEvent.change(within(panel).getByRole('textbox', { name: 'Länge (m)' }), { target: { value: '25' } });
+    // Oversized dimensions keep the draft open, omit any out-of-bounds automatic fallback, and show field errors on Save (#2711).
+    const lengthInput = within(panel).getByRole('textbox', { name: 'Länge (m)' });
+    const widthInput = within(panel).getByRole('textbox', { name: 'Breite (m)' });
+    const saveButton = within(panel).getByRole('button', { name: 'Speichern' });
+    fireEvent.change(lengthInput, { target: { value: '25' } });
     expect(await within(panel).findByTestId('graphical-area-draft-no-fit')).toBeInTheDocument();
     expect(screen.queryByTestId('field-rect--1')).not.toBeInTheDocument();
-    expect(within(panel).getByRole('button', { name: 'Speichern' })).toBeDisabled();
+    expect(saveButton).toBeEnabled();
+    fireEvent.click(saveButton);
+    expect(lengthInput).toHaveAttribute('aria-invalid', 'true');
+    expect(widthInput).toHaveAttribute('aria-invalid', 'true');
+    await waitFor(() => expect(lengthInput).toHaveFocus());
+    expect(within(panel).getByTestId('graphical-area-draft-no-fit')).toBeInTheDocument();
 
-    // Revising back to a fitting length restores the in-bounds preview and Save.
-    fireEvent.change(within(panel).getByRole('textbox', { name: 'Länge (m)' }), { target: { value: '12' } });
+    // Revising back to a fitting length restores the in-bounds preview and clears field errors.
+    fireEvent.change(lengthInput, { target: { value: '12' } });
     expect(await screen.findByTestId('field-rect--1')).not.toHaveAttribute('data-outside-location', 'true');
     expect(within(panel).queryByTestId('graphical-area-draft-no-fit')).not.toBeInTheDocument();
-    expect(within(panel).getByRole('button', { name: 'Speichern' })).toBeEnabled();
+    expect(lengthInput).toHaveAttribute('aria-invalid', 'false');
+    expect(widthInput).toHaveAttribute('aria-invalid', 'false');
+    expect(saveButton).toBeEnabled();
 
     // Escape closes the creation form without writing and restores normal edit mode.
     fireEvent.keyDown(window, { key: 'Escape' });

@@ -197,10 +197,33 @@ test('creates a parcel and a bed with exact dimensions, placed before saving', a
   await page.getByRole('menu', { name: LOCATION }).getByRole('menuitem', { name: 'Parzelle hinzufügen' }).click();
   const panel = page.getByRole('region', { name: 'Neue Parzelle' });
   await expect(panel).toBeVisible();
-  await expect(panel.getByRole('button', { name: 'Speichern' })).toBeDisabled();
-  await panel.getByRole('textbox', { name: 'Name' }).fill('Gezeichnete Parzelle');
-  await panel.getByRole('textbox', { name: 'Länge (m)' }).fill('12');
-  await panel.getByRole('textbox', { name: 'Breite (m)' }).fill('4,5');
+  const saveButton = panel.getByRole('button', { name: 'Speichern' });
+  const nameInput = panel.getByRole('textbox', { name: 'Name' });
+  const lengthInput = panel.getByRole('textbox', { name: 'Länge (m)' });
+  const widthInput = panel.getByRole('textbox', { name: 'Breite (m)' });
+  await expect(saveButton).toBeEnabled();
+  await expect(nameInput).toHaveAttribute('aria-invalid', 'false');
+  let emptyDraftWrites = 0;
+  const trackEmptyDraft = (req: { method(): string; url(): string }) => {
+    if (req.method() === 'POST' && new URL(req.url()).pathname === '/api/fields/') emptyDraftWrites += 1;
+  };
+  page.on('request', trackEmptyDraft);
+  await saveButton.click();
+  await expect(nameInput).toHaveAttribute('aria-invalid', 'true');
+  await expect(lengthInput).toHaveAttribute('aria-invalid', 'true');
+  await expect(widthInput).toHaveAttribute('aria-invalid', 'true');
+  await expect(panel.getByText('Gib einen Namen ein.')).toBeVisible();
+  await expect(panel.getByText('Gib eine Länge ein.')).toBeVisible();
+  await expect(panel.getByText('Gib eine Breite ein.')).toBeVisible();
+  await expect(nameInput).toBeFocused();
+  expect(emptyDraftWrites).toBe(0);
+  page.off('request', trackEmptyDraft);
+  await nameInput.fill('Gezeichnete Parzelle');
+  await expect(nameInput).toHaveAttribute('aria-invalid', 'false');
+  await lengthInput.fill('12');
+  await expect(lengthInput).toHaveAttribute('aria-invalid', 'false');
+  await widthInput.fill('4,5');
+  await expect(widthInput).toHaveAttribute('aria-invalid', 'false');
   await expect(panel.getByRole('status')).toHaveText('Fläche: 54 m²');
   await expect.poll(() => canvasRect(page, 'field-rect--1')).not.toBeNull();
   const before = (await canvasRect(page, 'field-rect--1'))!;
@@ -349,7 +372,19 @@ test('keeps new areas within a measured 20 × 15 m parent, handles no-fit, and d
   await panel.getByRole('textbox', { name: 'Breite (m)' }).fill('5');
   await expect(panel.getByTestId('graphical-area-draft-no-fit')).toBeVisible();
   await expect.poll(() => canvasRect(page, 'field-rect--1')).toBeNull();
-  await expect(panel.getByRole('button', { name: 'Speichern' })).toBeDisabled();
+  const parcelSave = panel.getByRole('button', { name: 'Speichern' });
+  await expect(parcelSave).toBeEnabled();
+  let oversizedParcelWrites = 0;
+  const trackOversizedParcel = (req: { method(): string; url(): string }) => {
+    if (req.method() === 'POST' && new URL(req.url()).pathname === '/api/fields/') oversizedParcelWrites += 1;
+  };
+  page.on('request', trackOversizedParcel);
+  await parcelSave.click();
+  await expect(panel.getByRole('textbox', { name: 'Länge (m)' })).toHaveAttribute('aria-invalid', 'true');
+  await expect(panel.getByRole('textbox', { name: 'Breite (m)' })).toHaveAttribute('aria-invalid', 'true');
+  await expect(panel.getByRole('textbox', { name: 'Länge (m)' })).toBeFocused();
+  expect(oversizedParcelWrites).toBe(0);
+  page.off('request', trackOversizedParcel);
 
   // Reverse drag (bottom-right -> top-left) in free space inside the location boundary.
   const bound = (await canvasRect(page, `location-boundary-${location.id}`))!;
@@ -361,6 +396,8 @@ test('keeps new areas within a measured 20 × 15 m parent, handles no-fit, and d
   await expect(panel.getByRole('textbox', { name: 'Länge (m)' })).toHaveValue('6');
   await expect(panel.getByRole('textbox', { name: 'Breite (m)' })).toHaveValue('4');
   await expect(panel.getByTestId('graphical-area-draft-no-fit')).toHaveCount(0);
+  await expect(panel.getByRole('textbox', { name: 'Länge (m)' })).toHaveAttribute('aria-invalid', 'false');
+  await expect(panel.getByRole('textbox', { name: 'Breite (m)' })).toHaveAttribute('aria-invalid', 'false');
   await page.mouse.up();
   // Name entered before drawing is preserved, and Save creates the parcel inside bounds.
   await expect(panel.getByRole('textbox', { name: 'Name' })).toHaveValue('Gezeichnete Parzelle 2');
@@ -384,7 +421,20 @@ test('keeps new areas within a measured 20 × 15 m parent, handles no-fit, and d
   await bedPanel.getByRole('textbox', { name: 'Länge (m)' }).fill('12');
   await bedPanel.getByRole('textbox', { name: 'Breite (m)' }).fill('1,2');
   await expect(bedPanel.getByTestId('graphical-area-draft-no-fit')).toBeVisible();
-  await expect(bedPanel.getByRole('button', { name: 'Speichern' })).toBeDisabled();
+  const bedSave = bedPanel.getByRole('button', { name: 'Speichern' });
+  await expect(bedSave).toBeEnabled();
+  let oversizedBedWrites = 0;
+  const trackOversizedBed = (req: { method(): string; url(): string }) => {
+    if (req.method() === 'POST' && new URL(req.url()).pathname === '/api/beds/') oversizedBedWrites += 1;
+  };
+  page.on('request', trackOversizedBed);
+  await bedSave.click();
+  await expect(bedPanel.getByRole('textbox', { name: 'Name' })).toHaveAttribute('aria-invalid', 'true');
+  await expect(bedPanel.getByRole('textbox', { name: 'Länge (m)' })).toHaveAttribute('aria-invalid', 'true');
+  await expect(bedPanel.getByRole('textbox', { name: 'Breite (m)' })).toHaveAttribute('aria-invalid', 'true');
+  await expect(bedPanel.getByRole('textbox', { name: 'Name' })).toBeFocused();
+  expect(oversizedBedWrites).toBe(0);
+  page.off('request', trackOversizedBed);
 
   // Zoom in so panning has slack, then middle-button pan over the parcel without dismissing the draft.
   await activateCanvasTool(page, 'Hineinzoomen');

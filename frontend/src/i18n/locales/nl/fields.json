@@ -303,7 +303,8 @@
       "moveHint": "Sleep de rechthoek of druk hier op de pijltoetsen (met Shift in stappen van 10 cm).",
       "unmeasuredParcel": "Voer eerst de lengte en breedte van het perceel in om bedden op schaal te plaatsen.",
       "created": "‘{{name}}’ aangemaakt.",
-      "saveError": "Het oppervlak kon niet worden opgeslagen."
+      "saveError": "Het oppervlak kon niet worden opgeslagen.",
+      "nameRequired": "Voer een naam in."
     },
     "draw": {
       "parcel": "Perceel tekenen in ‘{{parent}}’",
@@ -324,6 +325,8 @@
       "reviewedMissing": "De opgeslagen afmetingen zijn onvolledig. Controleer je concept voordat je het opslaat.",
       "loadFailed": "De huidige afmetingen konden niet worden geladen.",
       "invalid": "Vul een volledige lengte en breedte groter dan nul in.",
+      "areaRequired": "Voer een oppervlakte in.",
+      "oneSideRequired": "Voer ten minste een lengte of een breedte in.",
       "notSaved": "De afmetingen zijn niet gewijzigd.",
       "saving": "Afmetingen opslaan…",
       "retry": "Opnieuw proberen"

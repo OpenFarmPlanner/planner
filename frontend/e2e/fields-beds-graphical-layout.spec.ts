@@ -883,8 +883,23 @@ test.describe('location spacing in a touch-capable browser', () => {
     await expect(bed).toHaveValue('30');
     await bed.fill('-1');
     await expect(bed).toHaveAttribute('aria-invalid', 'true');
-    await expect(apply).toBeDisabled();
+    await expect(apply).toBeEnabled();
+    let invalidSpacingWrites = 0;
+    const trackSpacingWrite = (req: { method(): string; url(): string }) => {
+      if (req.method() === 'PATCH' && new URL(req.url()).pathname === `/api/locations/${hofgarten.id}/`) {
+        invalidSpacingWrites += 1;
+      }
+    };
+    page.on('request', trackSpacingWrite);
+    await apply.click();
+    await expect(bed).toBeFocused();
+    await expect(bed).toHaveValue('-1');
+    await expect(dialog.getByText('Gib eine Zahl größer oder gleich 0 ein.')).toBeVisible();
+    await expect(dialog).toBeVisible();
+    expect(invalidSpacingWrites).toBe(0);
+    page.off('request', trackSpacingWrite);
     await bed.fill('0');
+    await expect(bed).toHaveAttribute('aria-invalid', 'false');
     await parcel.fill('82,5');
     await checkbox.uncheck();
     await page.route(`**/locations/${hofgarten.id}/`, route => route.fulfill({ status: 503 }), { times: 1 });
