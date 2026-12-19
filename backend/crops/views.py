@@ -196,7 +196,41 @@ class CropSpeciesViewSet(viewsets.ModelViewSet):
     def update(self, request, *args, **kwargs):
         if not is_public_library_moderator(request.user):
             return self._moderator_required_response()
-        return super().update(request, *args, **kwargs)
+        partial = kwargs.pop('partial', False)
+        instance = self.get_object()
+        serializer = self.get_serializer(instance, data=request.data, partial=partial)
+        serializer.is_valid(raise_exception=True)
+        translations = serializer.validated_data.get('translations')
+        if translations:
+            conflicts = services.find_duplicate_species_translations(instance, translations)
+            if conflicts:
+                context = self.get_serializer_context()
+                request_language = get_request_language(context)
+                request_region = get_request_region(context)
+                return api_error_response(
+                    code='duplicate_species_translation',
+                    detail=(
+                        'Another published crop species already uses this common name '
+                        'in this language.'
+                    ),
+                    status_code=status.HTTP_409_CONFLICT,
+                    conflicts=[
+                        {
+                            'language_code': conflict.language_code,
+                            'common_name': conflict.common_name,
+                            'species_id': conflict.species.id,
+                            'species_name': conflict.species.name,
+                            'species_display_name': conflict.species.localized_name(
+                                request_language, request_region,
+                            )[0],
+                        }
+                        for conflict in conflicts
+                    ],
+                )
+        self.perform_update(serializer)
+        if getattr(instance, '_prefetched_objects_cache', None):
+            instance._prefetched_objects_cache = {}
+        return Response(serializer.data)
 
     def partial_update(self, request, *args, **kwargs):
         if not is_public_library_moderator(request.user):

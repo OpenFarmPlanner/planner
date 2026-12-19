@@ -727,3 +727,276 @@ class CrossLanguageMatchingTest(DRFAPITestCase):
 
         self.assertEqual(self.crop.name, 'Tomate')
         self.assertEqual(self.crop.variety, 'Moneymaker')
+
+
+class CropSpeciesTranslationUpdateTest(DRFAPITestCase):
+    """Moderator updates to species translations: additions, duplicate checks and public sync."""
+
+    def setUp(self) -> None:
+        self.moderator = User.objects.create_user(
+            username='species-trans-mod',
+            email='species-trans-mod@example.com',
+            password='testpass',
+            is_active=True,
+        )
+        self.moderator.user_permissions.add(
+            Permission.objects.get(codename='moderate_crop_species'),
+        )
+        self.client.force_authenticate(user=self.moderator)
+
+        self.parsnip = CropSpecies.objects.create(
+            name='Parsnip 2709',
+            scientific_name='Pastinaca sativa',
+            eppo_code='PAVSA',
+            eppo_source_url='https://gd.eppo.int/taxon/PAVSA',
+            status=CropSpecies.STATUS_PUBLISHED,
+        )
+        CropSpeciesTranslation.objects.create(
+            species=self.parsnip,
+            language_code='de',
+            common_name='Pastinake 2709',
+            synonyms=['Hammelmöhre'],
+            regional_names={'austria': 'Pasternak'},
+        )
+        CropSpeciesTranslation.objects.create(
+            species=self.parsnip,
+            language_code='en',
+            common_name='Parsnip 2709',
+            synonyms=[],
+            regional_names={},
+        )
+
+        self.carrot = CropSpecies.objects.create(
+            name='Carrot 2709',
+            scientific_name='Daucus carota',
+            status=CropSpecies.STATUS_PUBLISHED,
+        )
+        CropSpeciesTranslation.objects.create(
+            species=self.carrot, language_code='de', common_name='Karotte 2709',
+        )
+        CropSpeciesTranslation.objects.create(
+            species=self.carrot, language_code='en', common_name='Carrot 2709',
+        )
+        CropSpeciesTranslation.objects.create(
+            species=self.carrot, language_code='fr', common_name='Carotte 2709',
+        )
+        CropSpeciesTranslation.objects.create(
+            species=self.carrot, language_code='es', common_name='Zanahoria 2709',
+        )
+
+    def test_adding_french_name_and_synonyms_updates_search_and_syncs_linked_public_crops(
+        self,
+    ) -> None:
+        fr_entry = PublicCrop.objects.create(
+            name='Parsnip 2709',
+            variety='Demi-long de Guernesey',
+            growth_duration_days=140,
+            notes='Keep French entry notes',
+            status=PublicCrop.STATUS_PUBLISHED,
+            crop_species=self.parsnip,
+            original_language_code='fr',
+            version=1,
+            created_by=self.moderator,
+        )
+        de_entry = PublicCrop.objects.create(
+            name='Pastinake 2709',
+            variety='Halblange Weiße',
+            growth_duration_days=150,
+            notes='Keep German entry notes',
+            status=PublicCrop.STATUS_PUBLISHED,
+            crop_species=self.parsnip,
+            original_language_code='de',
+            version=1,
+            created_by=self.moderator,
+        )
+
+        response = self.client.patch(
+            f'/openfarmplanner/api/crop-species/{self.parsnip.id}/',
+            {
+                'translations': [
+                    {
+                        'language_code': 'de',
+                        'common_name': 'Pastinake 2709',
+                        'synonyms': ['Hammelmöhre'],
+                        'regional_names': {'austria': 'Pasternak'},
+                    },
+                    {
+                        'language_code': 'en',
+                        'common_name': 'Parsnip 2709',
+                        'synonyms': [],
+                        'regional_names': {},
+                    },
+                    {
+                        'language_code': 'fr',
+                        'common_name': 'Panais 2709',
+                        'synonyms': ['Pastenade 2709'],
+                        'regional_names': {},
+                    },
+                ],
+            },
+            format='json',
+            HTTP_ACCEPT_LANGUAGE='fr-FR,fr;q=0.9',
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data['display_name'], 'Panais 2709')
+        self.assertEqual(response.data['display_language_code'], 'fr')
+        self.assertEqual(response.data['eppo_code'], 'PAVSA')
+        self.assertEqual(response.data['eppo_source_url'], 'https://gd.eppo.int/taxon/PAVSA')
+        self.assertEqual(response.data['scientific_name'], 'Pastinaca sativa')
+
+        de_translation = self.parsnip.translations.get(language_code='de')
+        self.assertEqual(de_translation.regional_names, {'austria': 'Pasternak'})
+
+        # Search finds the species by both its new French name and its synonym.
+        for query in ('Panais 2709', 'Pastenade 2709'):
+            search_response = self.client.get(
+                '/openfarmplanner/api/crop-species/',
+                {'q': query, 'language': 'fr'},
+            )
+            self.assertEqual(search_response.status_code, status.HTTP_200_OK)
+            ids = [row['id'] for row in search_response.data['results']]
+            self.assertIn(self.parsnip.id, ids, query)
+
+        # Linked library entry originally in French gets the synced French name and keeps values.
+        fr_entry.refresh_from_db()
+        self.assertEqual(fr_entry.name, 'Panais 2709')
+        self.assertEqual(fr_entry.name_normalized, 'panais 2709')
+        self.assertEqual(fr_entry.version, 2)
+        self.assertEqual(fr_entry.variety, 'Demi-long de Guernesey')
+        self.assertEqual(fr_entry.growth_duration_days, 140)
+        self.assertEqual(fr_entry.notes, 'Keep French entry notes')
+        self.assertEqual(fr_entry.revisions.count(), 2)
+
+        # Linked library entry in German keeps its stored German name and displays Panais in FR.
+        de_entry.refresh_from_db()
+        self.assertEqual(de_entry.name, 'Pastinake 2709')
+        self.assertEqual(de_entry.version, 1)
+        self.assertEqual(de_entry.growth_duration_days, 150)
+        self.assertEqual(de_entry.notes, 'Keep German entry notes')
+
+        library_response = self.client.get(
+            f'/openfarmplanner/api/crop-library/{de_entry.id}/',
+            {'language': 'fr'},
+        )
+        self.assertEqual(library_response.status_code, status.HTTP_200_OK)
+        self.assertEqual(library_response.data['display_name'], 'Panais 2709')
+        self.assertEqual(library_response.data['display_language_code'], 'fr')
+
+    def test_rejects_added_name_already_used_by_another_published_species_in_same_language(
+        self,
+    ) -> None:
+        response = self.client.patch(
+            f'/openfarmplanner/api/crop-species/{self.parsnip.id}/',
+            {
+                'translations': [
+                    {'language_code': 'fr', 'common_name': '  carotte   2709 '},
+                    {'language_code': 'es', 'common_name': 'ZANAHORIA 2709'},
+                ],
+            },
+            format='json',
+            HTTP_ACCEPT_LANGUAGE='de-DE,de;q=0.9',
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
+        self.assertEqual(response.data['code'], 'duplicate_species_translation')
+        self.assertEqual(
+            response.data['conflicts'],
+            [
+                {
+                    'language_code': 'fr',
+                    'common_name': 'carotte 2709',
+                    'species_id': self.carrot.id,
+                    'species_name': 'Carrot 2709',
+                    'species_display_name': 'Karotte 2709',
+                },
+                {
+                    'language_code': 'es',
+                    'common_name': 'ZANAHORIA 2709',
+                    'species_id': self.carrot.id,
+                    'species_name': 'Carrot 2709',
+                    'species_display_name': 'Karotte 2709',
+                },
+            ],
+        )
+        self.assertFalse(self.parsnip.translations.filter(language_code='fr').exists())
+        self.assertFalse(self.parsnip.translations.filter(language_code='es').exists())
+
+    def test_allows_same_spelling_in_different_language_and_non_published_species(self) -> None:
+        proposed = CropSpecies.objects.create(
+            name='Proposed 2709', status=CropSpecies.STATUS_PROPOSED,
+        )
+        CropSpeciesTranslation.objects.create(
+            species=proposed, language_code='it', common_name='Pastinaca proposta',
+        )
+        rejected = CropSpecies.objects.create(
+            name='Rejected 2709', status=CropSpecies.STATUS_REJECTED,
+        )
+        CropSpeciesTranslation.objects.create(
+            species=rejected, language_code='nl', common_name='Pastinaak afgewezen',
+        )
+
+        # "Karotte 2709" exists on Carrot in DE, so adding it in FR is allowed;
+        # names on proposed/rejected species do not block either.
+        response = self.client.patch(
+            f'/openfarmplanner/api/crop-species/{self.parsnip.id}/',
+            {
+                'translations': [
+                    {'language_code': 'fr', 'common_name': 'Karotte 2709'},
+                    {'language_code': 'it', 'common_name': 'Pastinaca proposta'},
+                    {'language_code': 'nl', 'common_name': 'Pastinaak afgewezen'},
+                ],
+            },
+            format='json',
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            self.parsnip.translations_by_language()['fr'],
+            'Karotte 2709',
+        )
+        self.assertEqual(
+            self.parsnip.translations_by_language()['it'],
+            'Pastinaca proposta',
+        )
+        self.assertEqual(
+            self.parsnip.translations_by_language()['nl'],
+            'Pastinaak afgewezen',
+        )
+
+    def test_unchanged_stored_name_collision_does_not_block_unrelated_save(self) -> None:
+        # Simulate pre-existing duplicate common name in DE between two published species.
+        CropSpeciesTranslation.objects.filter(
+            species=self.carrot, language_code='de',
+        ).update(common_name='Pastinake 2709', common_name_normalized='pastinake 2709')
+
+        response = self.client.patch(
+            f'/openfarmplanner/api/crop-species/{self.parsnip.id}/',
+            {
+                'translations': [
+                    {
+                        'language_code': 'de',
+                        'common_name': 'Pastinake 2709',
+                        'synonyms': ['Hammelmöhre', 'Moorwurzel'],
+                        'regional_names': {'austria': 'Pasternak'},
+                    },
+                    {
+                        'language_code': 'fr',
+                        'common_name': 'Panais 2709',
+                        'synonyms': [],
+                        'regional_names': {},
+                    },
+                ],
+            },
+            format='json',
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            self.parsnip.translations.get(language_code='de').synonyms,
+            ['Hammelmöhre', 'Moorwurzel'],
+        )
+        self.assertEqual(
+            self.parsnip.translations.get(language_code='fr').common_name,
+            'Panais 2709',
+        )

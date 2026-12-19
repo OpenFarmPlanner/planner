@@ -227,6 +227,16 @@ export function getLanguageLabel(code: SupportedLanguage): string {
   return SUPPORTED_LANGUAGES.find((entry) => entry.code === code)?.label ?? code;
 }
 
+/** All supported languages with the current UI language first, followed by the rest in shared order. */
+export function getOrderedSupportedLanguages(uiLanguage: string | null | undefined): SupportedLanguage[] {
+  const current = normalizeLanguageTag(uiLanguage);
+  const all = SUPPORTED_LANGUAGES.map((entry) => entry.code);
+  if (!current) {
+    return all;
+  }
+  return [current, ...all.filter((code) => code !== current)];
+}
+
 /**
  * Human-readable name for an arbitrary ISO 639-1 language code (not just
  * `SUPPORTED_LANGUAGES` — e.g. a crop's `original_language_code`), localized
