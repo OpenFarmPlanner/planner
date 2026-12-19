@@ -87,6 +87,7 @@ from farm.services.crop_companions import (
 from farm.services.crop_inheritance import (
     CROP_INHERITABLE_FIELDS,
     CROP_SPECIES_INVARIANT_FIELDS,
+    GENERAL_CROP_ROW_Q,
     GeneralCropIndex,
     build_effective_crop_values,
     build_general_crop_index,
@@ -3361,6 +3362,70 @@ def _variety_publication_parent(
     )
 
 
+def _variety_source_crop_changed(
+    *,
+    source_crop: Crop | None,
+    public_crop: PublicCrop,
+    expected_source_version: str | None,
+    contributor_is_member: bool | None = None,
+) -> bool:
+    """Whether the project variety behind a parent decision can no longer be published as saved."""
+    if (
+        source_crop is None
+        or source_crop.source_public_crop_id is not None
+        or not public_crop.crop_species_id
+        or not is_variety_crop(source_crop)
+        or source_crop.updated_at.isoformat() != expected_source_version
+    ):
+        return True
+    if contributor_is_member is None:
+        contributor_is_member = ProjectMembership.objects.filter(
+            project_id=source_crop.project_id,
+            user_id=public_crop.created_by_id,
+        ).exists()
+    return not contributor_is_member
+
+
+def _variety_parent_selection_conflict(
+    target: VarietyPublicationParent | None,
+    decision: Mapping[str, Any],
+    species_id: int,
+    *,
+    review_against_current: bool = False,
+) -> tuple[str, str] | None:
+    """Return ``(code, detail)`` when ``target`` no longer matches ``decision``."""
+    if target and target.entry:
+        entry = target.entry
+        if (
+            entry.status != PublicCrop.STATUS_PUBLISHED
+            or entry.crop_species_id != species_id
+            or entry.variety_normalized
+        ):
+            return ('variety_parent_changed', 'The parent library entry changed.')
+    already_linked = bool(decision.get('already_linked'))
+    if (
+        target is None
+        or target.crop.pk != decision.get('crop_id')
+        or target.crop.source_public_crop_id != (
+            decision.get('public_crop_id') if already_linked else None
+        )
+        or (target.entry.pk if target.entry else None) != decision.get('public_crop_id')
+    ):
+        return (
+            'variety_parent_changed',
+            'The project crop or its library entry changed. Review the parent selection again.',
+        )
+    if not already_linked and not review_against_current and (
+        target.crop.updated_at.isoformat() != decision.get('expected_updated_at')
+        or (target.entry.version if target.entry else None) != decision.get('base_version')
+    ):
+        return (
+            'variety_parent_changed',
+            'The project crop or its library entry changed. Review the parent selection again.',
+        )
+    return None
+
+
 def _check_variety_parent_selection(
     target: VarietyPublicationParent | None, decision: dict[str, Any], species: CropSpecies,
     *, review_against_current: bool = False,
@@ -3374,58 +3439,216 @@ def _check_variety_parent_selection(
     """
     if target and target.entry:
         entry = PublicCrop.objects.select_for_update().filter(pk=target.entry.pk).first()
-        if (
-            entry is None or entry.status != PublicCrop.STATUS_PUBLISHED
-            or entry.crop_species_id != species.pk or entry.variety_normalized
-        ):
+        if entry is None:
             raise VarietyPublicationParentConflict(
                 'variety_parent_changed', 'The parent library entry changed.',
             )
         target = VarietyPublicationParent(target.crop, entry)
-    already_linked = bool(decision['already_linked'])
-    if (
-        target is None
-        or target.crop.pk != decision['crop_id']
-        or target.crop.source_public_crop_id != (
-            decision['public_crop_id'] if already_linked else None
-        )
-        or (target.entry.pk if target.entry else None) != decision['public_crop_id']
-    ):
-        raise VarietyPublicationParentConflict(
-            'variety_parent_changed',
-            'The project crop or its library entry changed. Review the parent selection again.',
-        )
-    if not already_linked and not review_against_current and (
-        target.crop.updated_at.isoformat() != decision['expected_updated_at']
-        or (target.entry.version if target.entry else None) != decision.get('base_version')
-    ):
-        raise VarietyPublicationParentConflict(
-            'variety_parent_changed',
-            'The project crop or its library entry changed. Review the parent selection again.',
-        )
+    conflict = _variety_parent_selection_conflict(
+        target, decision, species.pk, review_against_current=review_against_current,
+    )
+    if conflict is not None:
+        raise VarietyPublicationParentConflict(*conflict)
     return target
 
 
-def variety_parent_awaits_confirmation(decision: Mapping[str, Any]) -> bool:
-    """Whether a parent that still has to be linked changed since the contribution.
+@dataclass(frozen=True)
+class VarietyParentReviewContext:
+    """Preloaded rows for read-only parent checks across a batch of new-variety proposals."""
 
-    Read-only counterpart of ``_check_variety_parent_selection`` for the review:
-    the moderator then confirms the current parent. Anything the moderator cannot
-    confirm (linked, removed or unpublished parent) is left to the approval.
-    """
-    if decision.get('already_linked'):
-        return False
-    parent = Crop.objects.filter(pk=decision.get('crop_id')).first()
-    if parent is None or parent.source_public_crop_id is not None:
-        return False
-    entry_id = decision.get('public_crop_id')
-    entry = PublicCrop.objects.filter(pk=entry_id).first() if entry_id else None
-    if entry_id and (entry is None or entry.status != PublicCrop.STATUS_PUBLISHED):
-        return False
-    return (
-        parent.updated_at.isoformat() != decision.get('expected_updated_at')
-        or (entry.version if entry else None) != decision.get('base_version')
+    source_crops: Mapping[int, Crop]
+    general_crops_by_species: Mapping[tuple[int, int], Crop]
+    general_crops_by_name: Mapping[tuple[int, str], Crop]
+    memberships: frozenset[tuple[int, int]]
+
+    def parent_for(self, source_crop: Crop) -> Crop | None:
+        if not is_variety_crop(source_crop):
+            return None
+        if source_crop.crop_species_id:
+            return self.general_crops_by_species.get(
+                (source_crop.project_id, source_crop.crop_species_id),
+            )
+        return self.general_crops_by_name.get(
+            (source_crop.project_id, source_crop.name_normalized),
+        )
+
+
+def _proposal_source_crop_id(proposal: PublicCropChangeProposal) -> int | None:
+    source_crop_id = (proposal.proposed_data or {}).get('_source_crop_id')
+    if isinstance(source_crop_id, int) and not isinstance(source_crop_id, bool):
+        return source_crop_id
+    return None
+
+
+def _parent_crop_lookup_query(source_crops: Iterable[Crop]) -> Q | None:
+    species_pairs: set[tuple[int, int]] = set()
+    name_pairs: set[tuple[int, str]] = set()
+    for crop in source_crops:
+        if not is_variety_crop(crop):
+            continue
+        if crop.crop_species_id:
+            species_pairs.add((crop.project_id, crop.crop_species_id))
+        else:
+            name_pairs.add((crop.project_id, crop.name_normalized))
+    query = Q()
+    if species_pairs:
+        query |= Q(
+            GENERAL_CROP_ROW_Q,
+            project_id__in={pid for pid, _ in species_pairs},
+            crop_species_id__in={sid for _, sid in species_pairs},
+        )
+    if name_pairs:
+        query |= Q(
+            project_id__in={pid for pid, _ in name_pairs},
+            crop_species__isnull=True,
+            name_normalized__in={name for _, name in name_pairs},
+            variety_normalized__isnull=True,
+        )
+    return query if (species_pairs or name_pairs) else None
+
+
+def _load_parent_crops(
+    source_crops: Iterable[Crop],
+) -> tuple[dict[tuple[int, int], Crop], dict[tuple[int, str], Crop]]:
+    query = _parent_crop_lookup_query(source_crops)
+    if query is None:
+        return {}, {}
+    by_species: dict[tuple[int, int], Crop] = {}
+    by_name: dict[tuple[int, str], Crop] = {}
+    parents = (
+        Crop.objects
+        .filter(query)
+        .select_related('source_public_crop', 'source_public_crop__crop_species')
+        # Descending so the lowest primary key wins, matching find_general_crop.
+        .order_by('-pk')
     )
+    for parent in parents:
+        if parent.crop_species_id is not None:
+            by_species[(parent.project_id, parent.crop_species_id)] = parent
+        elif parent.variety_normalized is None:
+            by_name[(parent.project_id, parent.name_normalized)] = parent
+    return by_species, by_name
+
+
+def _load_parent_memberships(
+    proposals: Sequence[PublicCropChangeProposal],
+    source_crops: Mapping[int, Crop],
+) -> frozenset[tuple[int, int]]:
+    project_ids: set[int] = set()
+    user_ids: set[int] = set()
+    for proposal in proposals:
+        proposed_data = proposal.proposed_data or {}
+        if proposed_data.get('_variety_parent') is None:
+            continue
+        source_crop_id = _proposal_source_crop_id(proposal)
+        source_crop = source_crops.get(source_crop_id) if source_crop_id is not None else None
+        created_by_id = proposal.public_crop.created_by_id
+        if source_crop is not None and created_by_id is not None:
+            project_ids.add(source_crop.project_id)
+            user_ids.add(created_by_id)
+    if not project_ids or not user_ids:
+        return frozenset()
+    return frozenset(
+        ProjectMembership.objects.filter(
+            project_id__in=project_ids,
+            user_id__in=user_ids,
+        ).values_list('project_id', 'user_id')
+    )
+
+
+def preload_variety_parent_review_context(
+    proposals: Sequence[PublicCropChangeProposal],
+) -> VarietyParentReviewContext:
+    """Batch-load source crops, parents, linked entries and memberships in O(1) queries."""
+    relevant = [
+        proposal for proposal in proposals
+        if proposal.kind == PublicCropChangeProposal.KIND_NEW_PUBLISH
+        and proposal.status == PublicCropChangeProposal.STATUS_PENDING
+    ]
+    source_crop_ids = {
+        crop_id for proposal in relevant
+        if (crop_id := _proposal_source_crop_id(proposal)) is not None
+    }
+    if not source_crop_ids:
+        return VarietyParentReviewContext({}, {}, {}, frozenset())
+    source_crops = {crop.pk: crop for crop in Crop.objects.filter(pk__in=source_crop_ids)}
+    by_species, by_name = _load_parent_crops(source_crops.values())
+    memberships = _load_parent_memberships(relevant, source_crops)
+    return VarietyParentReviewContext(
+        source_crops=source_crops,
+        general_crops_by_species=by_species,
+        general_crops_by_name=by_name,
+        memberships=memberships,
+    )
+
+
+def variety_parent_review_conflict(
+    proposal: PublicCropChangeProposal,
+    draft: PublicCrop,
+    *,
+    species_entry: PublicCrop | None = None,
+    parent_context: VarietyParentReviewContext | None = None,
+) -> str | None:
+    """Return the parent conflict code when approving ``proposal`` would fail, or ``None``.
+
+    Read-only counterpart of the parent checks in ``approve_new_publish_proposal``,
+    ``_lock_variety_publication_parent`` and ``_check_variety_parent_selection``:
+    reuses the same rules without row locks so review and bulk preview flag
+    every stale or unconfirmed parent up front.
+    """
+    proposed_data = proposal.proposed_data or {}
+    parent_decision = proposed_data.get('_variety_parent')
+    source_crop_id = _proposal_source_crop_id(proposal)
+    if parent_decision is None and source_crop_id is None:
+        return None
+    context = (
+        parent_context
+        if parent_context is not None
+        else preload_variety_parent_review_context([proposal])
+    )
+    source_crop = context.source_crops.get(source_crop_id) if source_crop_id is not None else None
+    if parent_decision is not None:
+        contributor_is_member = (
+            source_crop is not None
+            and draft.created_by_id is not None
+            and (source_crop.project_id, draft.created_by_id) in context.memberships
+        )
+        if _variety_source_crop_changed(
+            source_crop=source_crop,
+            public_crop=draft,
+            expected_source_version=proposed_data.get('_source_updated_at'),
+            contributor_is_member=contributor_is_member,
+        ):
+            return 'variety_parent_changed'
+    if source_crop is None:
+        return None
+    parent = context.parent_for(source_crop)
+    _species, blocker = _linked_parent_publication_species(parent, draft.crop_species_id)
+    if blocker:
+        return blocker
+    if (
+        parent_decision is not None
+        and not bool(proposed_data.get('_publish_as_general'))
+        and draft.crop_species_id
+    ):
+        linked_entry = (
+            parent.source_public_crop if (parent and parent.source_public_crop_id) else None
+        )
+        general_entry = (
+            species_entry
+            if not is_species_level_entry(draft)
+            else (find_general_public_crop(draft.crop_species) if draft.crop_species else None)
+        )
+        target = (
+            VarietyPublicationParent(crop=parent, entry=linked_entry or general_entry)
+            if parent is not None else None
+        )
+        conflict = _variety_parent_selection_conflict(
+            target, parent_decision, draft.crop_species_id, review_against_current=False,
+        )
+        if conflict is not None:
+            return conflict[0]
+    return None
 
 
 def _decision_against_current(
@@ -5795,13 +6018,10 @@ def approve_new_publish_proposal(
     if source_crop is not None:
         lock_crop_project(source_crop.project_id)
         source_crop.refresh_from_db()
-    if parent_decision is not None and (
-        source_crop is None or source_crop.source_public_crop_id is not None
-        or not public_crop.crop_species_id or not is_variety_crop(source_crop)
-        or source_crop.updated_at.isoformat() != expected_source_version
-        or not ProjectMembership.objects.filter(
-            project_id=source_crop.project_id, user_id=public_crop.created_by_id,
-        ).exists()
+    if parent_decision is not None and _variety_source_crop_changed(
+        source_crop=source_crop,
+        public_crop=public_crop,
+        expected_source_version=expected_source_version,
     ):
         raise VarietyPublicationParentConflict(
             'variety_parent_changed', 'The project variety changed before it was reviewed.',
