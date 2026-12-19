@@ -831,8 +831,8 @@ export function PlantingPlanImportDialog({
                   <Typography variant="body2">
                     {preview.summary.create > 0
                       ? t('plantingPlans:import.partialImportNotice', {
-                        valid: preview.summary.create,
-                        errors: preview.summary.error,
+                        valid: t('plantingPlans:import.partialImportValid', { count: preview.summary.create }),
+                        skipped: t('plantingPlans:import.partialImportSkipped', { count: preview.summary.error }),
                       })
                       : t('plantingPlans:import.noValidRowsNotice')}
                   </Typography>
