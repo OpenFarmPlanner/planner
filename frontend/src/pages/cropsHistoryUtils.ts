@@ -173,7 +173,7 @@ function formatCultivationType(value: unknown, t: TFunction<'crops'>): string {
   if (value === 'pre_cultivation') {
     return t('form.cultivationTypePreCultivation');
   }
-  return typeof value === 'string' ? value : t('history.emptyValue');
+  return typeof value === 'string' && value !== '' ? value : t('history.emptyValue');
 }
 
 export function formatSeedRateByCultivation(value: unknown, t: TFunction<'crops'>): string {
@@ -226,7 +226,12 @@ export function formatHistoryChangeValue(
       : t('history.emptyValue');
   }
   if (field === 'specific_properties' && value && typeof value === 'object' && Object.keys(value).length > 0) return formatSpecificProperties(value as SpecificProperties, t);
-  if (value === null || value === undefined || value === '') {
+  if (
+    value === null
+    || value === undefined
+    || value === ''
+    || (Array.isArray(value) && value.length === 0)
+  ) {
     return t('history.emptyValue');
   }
   if ((field === 'germination_temperature_requirement' || field === 'germination_light_requirement') && value) return t(`germination.values.${field}.${value}`);

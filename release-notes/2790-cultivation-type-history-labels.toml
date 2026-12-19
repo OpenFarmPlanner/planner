@@ -1,0 +1,25 @@
+id = "2790-cultivation-type-history-labels"
+category = "fixed"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+summary = "Kulturverlauf und Moderationsprüfung unterscheiden jetzt „Primäre Anbauart“ und „Anbauarten“ und zeigen leere Listen als „Nicht gesetzt“."
+
+[text.en]
+summary = "Crop history and moderation review now distinguish Primary cultivation type from Cultivation types and display empty lists as Not set."
+
+[text.fr]
+summary = "L’historique des cultures et la modération distinguent « Mode de culture principal » et « Modes de culture » et affichent « Non défini » si vide."
+
+[text.es]
+summary = "El historial de cultivos y la moderación distinguen «Tipo de cultivo principal» y «Tipos de cultivo», y muestran «Sin definir» en listas vacías."
+
+[text.it]
+summary = "La cronologia delle colture e la moderazione distinguono «Tipo di coltivazione principale» da «Tipi di coltivazione» e mostrano «Non impostato» se vuoti."
+
+[text.pt]
+summary = "O histórico das culturas e a moderação distinguem «Tipo de cultivo principal» de «Tipos de cultivo» e mostram «Não definido» para listas vazias."
+
+[text.nl]
+summary = "Gewasgeschiedenis en moderatie onderscheiden nu ‘Primaire teeltwijze’ van ‘Teeltwijzen’ en tonen lege lijsten als ‘Niet ingesteld’."

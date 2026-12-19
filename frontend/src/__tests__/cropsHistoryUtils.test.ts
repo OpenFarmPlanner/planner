@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   formatHistoryChangeValue,
   getBatchSummary,
+  getCropFieldLabel,
   getCropHistoryRestoreError,
   getHistoryChangeFieldLabel,
   getHistoryActorLabel,
@@ -253,6 +254,12 @@ describe('formatHistoryChangeValue', () => {
       .toBe('Direktsaat, Pflanzung');
   });
 
+  it('renders an empty cultivation_types list and other empty arrays as the empty placeholder (#2790)', () => {
+    expect(value([], 'cultivation_types')).toBe('Nicht gesetzt');
+    expect(value([], 'germination_types')).toBe('Nicht gesetzt');
+    expect(value([], 'supplier_names')).toBe('Nicht gesetzt');
+  });
+
   it('renders seed rate units with their symbol, on every unit field', () => {
     expect(value('g_per_m2', 'seed_rate_unit')).toBe('g / m²');
     expect(value('seeds_per_lfm', 'seed_rate_direct_unit')).toBe('Korn / lfm');
@@ -297,6 +304,24 @@ describe('getHistoryChangeFieldLabel', () => {
   it('falls back rather than showing the raw column name', () => {
     expect(getHistoryChangeFieldLabel({ field: 'irgendwas' }, t)).toBe('Feld');
   });
+
+  it('distinguishes primary cultivation type from cultivation types (#2790)', () => {
+    expect(getHistoryChangeFieldLabel({ field: 'cultivation_type' }, t)).toBe('Primäre Anbauart');
+    expect(getHistoryChangeFieldLabel({ field: 'cultivation_types' }, t)).toBe('Anbauarten');
+  });
+
+  it.each(SUPPORTED_LANGUAGES.map(({ code }) => code))(
+    'gives cultivation_type and cultivation_types distinct labels and formats empty lists in %s (#2790)',
+    (language) => {
+      const translate = i18n.getFixedT(language, 'crops');
+      const primaryLabel = getCropFieldLabel('cultivation_type', translate);
+      const listLabel = getCropFieldLabel('cultivation_types', translate);
+      expect(primaryLabel).toBe(translate('library.publishWizard.comparison.fields.cultivation_type'));
+      expect(listLabel).toBe(translate('library.publishWizard.comparison.fields.cultivation_types'));
+      expect(primaryLabel).not.toBe(listLabel);
+      expect(formatHistoryChangeValue([], 'cultivation_types', translate)).toBe(translate('history.emptyValue'));
+    },
+  );
 });
 
 describe('getHistoryActorLabel', () => {
