@@ -1,7 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { cropAPI, publicCropAPI } from '../api/api';
 import type { PublicCrop, PublicCropSyncFieldChange } from '../api/types';
-import { buildBatchImportPlan, choiceForAction, isNewBatchEntry, loadBatchImportPreview, type BatchImportChoice } from '../crop-library/batchImport';
+import {
+  buildBatchImportPlan, choiceForAction, isNewBatchEntry, loadBatchImportPreview, toBatchImportChangedFields,
+  type BatchImportChoice,
+} from '../crop-library/batchImport';
 
 vi.mock('../api/api', () => ({
   cropAPI: { publicSyncPreview: vi.fn() },
@@ -175,5 +178,103 @@ describe('public library batch defaults', () => {
     const freed = buildBatchImportPlan(preview, skipParent, 'link');
     expect(freed.rows[0][1]).toMatchObject({ parentBlocked: false, status: 'ready', action: 'link' });
     expect(freed.groups[0].decisions).toHaveLength(2);
+  });
+
+  it('computes valueResult from choice changedFields for needs-review rows in copy, link and replace flows (#2725)', async () => {
+    const preview = await loadBatchImportPreview([ambiguous], false, vi.fn(), vi.fn());
+    const [entry] = preview.groups[0];
+    expect(entry.changedFields).toEqual([]);
+    const changedFields = toBatchImportChangedFields([
+      { field: 'propagation_duration_days', local_value: null },
+      { field: 'yield_per_sqm', local_value: '' },
+      { field: 'growth_duration_days', local_value: 65 },
+      { field: 'harvest_duration_days', local_value: 21 },
+      { field: 'row_spacing_m', local_value: 0.45 },
+    ]);
+    const base = {
+      public_crop_id: ambiguous.id,
+      base_version: ambiguous.version,
+      target_id: 20,
+      expected_updated_at: '2026-11-21T09:00:00+00:00',
+    };
+
+    const copyRow = buildBatchImportPlan(preview, new Map([[ambiguous.id, {
+      decision: { ...base, link_to_library: false, pull_fields: ['propagation_duration_days', 'yield_per_sqm'], pin_fields: [] },
+      previewId: preview.id,
+      changedFields,
+    }]]), 'link').rows[0][0];
+    expect(copyRow).toMatchObject({ status: 'ready', action: 'copy', valueResult: { filled: 2, kept: 3, replaced: 0 } });
+
+    const linkRow = buildBatchImportPlan(preview, new Map([[ambiguous.id, {
+      decision: {
+        ...base,
+        link_to_library: true,
+        pull_fields: ['propagation_duration_days', 'yield_per_sqm'],
+        pin_fields: ['growth_duration_days', 'harvest_duration_days', 'row_spacing_m'],
+      },
+      previewId: preview.id,
+      changedFields,
+    }]]), 'link').rows[0][0];
+    expect(linkRow).toMatchObject({ status: 'ready', action: 'link', valueResult: { filled: 2, kept: 3, replaced: 0 } });
+
+    const replacedRow = buildBatchImportPlan(preview, new Map([[ambiguous.id, {
+      decision: {
+        ...base,
+        link_to_library: true,
+        pull_fields: ['propagation_duration_days', 'yield_per_sqm', 'growth_duration_days'],
+        pin_fields: ['harvest_duration_days', 'row_spacing_m'],
+      },
+      previewId: preview.id,
+      changedFields,
+    }]]), 'link').rows[0][0];
+    expect(replacedRow).toMatchObject({ status: 'ready', action: 'link', valueResult: { filled: 2, kept: 2, replaced: 1 } });
+  });
+
+  it('follows target switches and returns null valueResult for genuinely identical targets or new-crop choices (#2725)', async () => {
+    const preview = await loadBatchImportPreview([ambiguous, matched], false, vi.fn(), vi.fn());
+    const otherTargetChanges = toBatchImportChangedFields([
+      { field: 'propagation_duration_days', local_value: null },
+    ]);
+
+    const switchedTarget = buildBatchImportPlan(preview, new Map([[ambiguous.id, {
+      decision: {
+        public_crop_id: ambiguous.id,
+        base_version: ambiguous.version,
+        link_to_library: true,
+        target_id: 22,
+        expected_updated_at: '2026-11-21T09:00:00+00:00',
+        pull_fields: ['propagation_duration_days'],
+        pin_fields: [],
+      },
+      previewId: preview.id,
+      changedFields: otherTargetChanges,
+    }]]), 'link').rows[0][0];
+    expect(switchedTarget).toMatchObject({ status: 'ready', valueResult: { filled: 1, kept: 0, replaced: 0 } });
+
+    const identicalTarget = buildBatchImportPlan(preview, new Map([[ambiguous.id, {
+      decision: {
+        public_crop_id: ambiguous.id,
+        base_version: ambiguous.version,
+        link_to_library: true,
+        target_id: 22,
+        expected_updated_at: '2026-11-21T09:00:00+00:00',
+        pull_fields: [],
+        pin_fields: [],
+      },
+      previewId: preview.id,
+      changedFields: [],
+    }]]), 'link').rows[0][0];
+    expect(identicalTarget).toMatchObject({ status: 'ready', valueResult: null });
+    expect(identicalTarget.decision?.target_id).toBe(22);
+
+    // Switching a preselected match to a different target without choice changedFields never reuses the old target's changedFields.
+    const mismatchedFallback = buildBatchImportPlan(preview, new Map([[matched.id, {
+      decision: {
+        ...preview.groups[1][0].defaultDecision!,
+        target_id: 99,
+      },
+      previewId: preview.id,
+    }]]), 'link').rows[1][0];
+    expect(mismatchedFallback.valueResult).toBeNull();
   });
 });

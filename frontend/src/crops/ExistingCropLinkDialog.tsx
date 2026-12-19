@@ -1,4 +1,4 @@
-import type { PublicCropImportDecision } from '../api/types';
+import type { PublicCropImportDecision, PublicCropSyncFieldChange } from '../api/types';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, MenuItem, Radio, RadioGroup, Stack, TextField, Typography } from '@mui/material';
 import { cropAPI, publicCropAPI, type Crop, type PublicCrop } from '../api/api';
@@ -29,7 +29,7 @@ export function ExistingCropLinkDialog({ publicCrop, candidates, onClose, onLink
     decision?: PublicCropImportDecision | null;
     onSkip: () => void;
   };
-  onDecision?: (decision: PublicCropImportDecision, acceptedTerms: boolean) => void;
+  onDecision?: (decision: PublicCropImportDecision, acceptedTerms: boolean, changes?: PublicCropSyncFieldChange[]) => void;
   publicCrop: PublicCrop;
   candidates: CropLinkCandidate[];
   onClose: () => void;
@@ -185,7 +185,7 @@ export function ExistingCropLinkDialog({ publicCrop, candidates, onClose, onLink
             pin_fields: mode === 'link' ? selection.pinFields : [],
             push_fields: mode === 'link' ? selection.pushFields : [],
           }),
-        }, needsConsent && acceptedLicense);
+        }, needsConsent && acceptedLicense, target === 'new' ? undefined : preview.preview?.changes);
       } else if (target === 'new') {
         const response = await publicCropAPI.importToProject(publicCrop.id, candidates.length ? 'new' : undefined, {
           linkToLibrary: mode === 'link', baseVersion: publicCrop.version, expectedProjectId: projectId,

@@ -15,7 +15,7 @@ import { useTranslation } from '../../i18n';
 import { formatLocalizedNumber, resolveLocaleFromLanguage } from '../../utils/numberLocalization';
 import {
   BatchImportLimitError, buildBatchImportPlan, choiceForAction, isNewBatchEntry, loadBatchImportPreview,
-  MAX_BATCH_ENTRIES, MAX_GROUP_VARIETIES,
+  MAX_BATCH_ENTRIES, MAX_GROUP_VARIETIES, toBatchImportChangedFields,
   type BatchImportAction, type BatchImportChoice, type BatchImportPreview, type BatchImportRow,
 } from '../batchImport';
 import { getPublicCropTitle } from '../publicCropDisplay';
@@ -192,7 +192,14 @@ export function PublicCropBatchImportDialog({ open, projectId, initialParents, o
       onSkip: () => { rememberChoice(comparison.crop.id, null); setComparison(null); },
     }}
     onClose={() => setComparison(null)} onLinked={() => undefined}
-    onDecision={decision => { rememberChoice(comparison.crop.id, { decision, previewId: preview.id }); setComparison(null); }} />;
+    onDecision={(decision, _acceptedTerms, changes) => {
+      rememberChoice(comparison.crop.id, {
+        decision,
+        previewId: preview.id,
+        ...(changes ? { changedFields: toBatchImportChangedFields(changes) } : {}),
+      });
+      setComparison(null);
+    }} />;
 
   const close = () => onClose(requestStarted && error === 'request' ? 'pending'
     : resultOpen || results.size > 0 || requestStarted ? 'finished' : 'cancelled');
