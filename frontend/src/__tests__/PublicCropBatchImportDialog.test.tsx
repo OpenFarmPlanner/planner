@@ -343,4 +343,141 @@ describe('PublicCropBatchImportDialog row actions', () => {
     expect(screen.queryByRole('dialog', { name: text.importDecision.title })).toBeNull();
     expect(apiMocks.importBatch).not.toHaveBeenCalled();
   });
+
+  it('shows the real value result after resolving a needs-review row in copy, link and replace flows (#2725)', async () => {
+    const broccoli = { id: 22, name: 'Broccoli', crop_species: 22, version: 2 } as PublicCrop;
+    const nameOnlyCandidate = { id: 220, name: 'Broccoli', variety: '', source_public_crop: null, species_match: false };
+    apiMocks.importPreview.mockResolvedValue({ data: { candidates: [nameOnlyCandidate] } });
+    apiMocks.publicSyncPreview.mockResolvedValue({
+      data: {
+        public_crop_id: 22, public_version: 2, crop_updated_at: '2026-12-01T10:00:00+00:00',
+        requires_moderation: false,
+        changes: [
+          { field: 'propagation_duration_days', local_value: null, public_value: 28, pushable: false },
+          { field: 'yield_per_sqm', local_value: null, public_value: 1.5, pushable: false },
+          { field: 'growth_duration_days', local_value: 65, public_value: 80, pushable: false, pinnable: true },
+          { field: 'harvest_duration_days', local_value: 21, public_value: 30, pushable: false, pinnable: true },
+          { field: 'row_spacing_m', local_value: 0.45, public_value: 0.6, pushable: false, pinnable: true },
+        ],
+      },
+    });
+    apiMocks.importBatch.mockResolvedValue({
+      data: { groups: [{ parent_id: 22, entries: [{ public_crop_id: 22, operation: 'linked' }] }] },
+    });
+
+    setupNew([broccoli], [broccoli]);
+    await screen.findByText(/Prüfung nötig \(1\)/);
+    expect(apiMocks.publicSyncPreview).not.toHaveBeenCalled();
+
+    // Resolve via "Prüfen" -> "Einmalig importieren".
+    await userEvent.click(within(rowOf('Broccoli')).getByRole('button', { name: text.batchImport.reviewNamed.replace('{{name}}', 'Broccoli') }));
+    const firstDialog = await screen.findByRole('dialog', { name: text.importDecision.title });
+    await within(firstDialog).findByTestId('public-crop-sync-row-growth_duration_days');
+    await userEvent.click(within(firstDialog).getByRole('radio', { name: text.batchImport.copy }));
+    await userEvent.click(within(firstDialog).getByRole('button', { name: text.batchImport.applySelection }));
+
+    await waitFor(() => expect(rowOf('Broccoli')).toHaveTextContent(
+      'Einmalig importieren · 2 leere Felder werden ergänzt, 3 eigene Werte bleiben',
+    ));
+    expect(rowOf('Broccoli')).not.toHaveTextContent(text.batchImport.valueResult.none);
+
+    // Reopen via "Werte auswählen" -> switch to "Importieren und verknüpfen".
+    await userEvent.click(within(rowOf('Broccoli')).getByRole('button', { name: text.batchImport.selectValuesNamed.replace('{{name}}', 'Broccoli') }));
+    const secondDialog = await screen.findByRole('dialog', { name: text.importDecision.title });
+    expect(within(secondDialog).getByRole('radio', { name: text.batchImport.copy })).toBeChecked();
+    await userEvent.click(within(secondDialog).getByRole('radio', { name: text.batchImport.link }));
+    await within(secondDialog).findByTestId('public-crop-sync-row-growth_duration_days');
+    await userEvent.click(within(secondDialog).getByRole('button', { name: text.batchImport.applySelection }));
+
+    await waitFor(() => expect(rowOf('Broccoli')).toHaveTextContent(
+      'Importieren und verknüpfen · 2 leere Felder werden ergänzt, 3 eigene Werte bleiben',
+    ));
+    expect(rowOf('Broccoli')).not.toHaveTextContent(text.batchImport.valueResult.none);
+
+    // Choose a library value for one filled field -> adds "1 eigener Wert wird ersetzt".
+    await userEvent.click(within(rowOf('Broccoli')).getByRole('button', { name: text.batchImport.selectValuesNamed.replace('{{name}}', 'Broccoli') }));
+    const thirdDialog = await screen.findByRole('dialog', { name: text.importDecision.title });
+    const growthRow = await within(thirdDialog).findByTestId('public-crop-sync-row-growth_duration_days');
+    await userEvent.click(growthRow.querySelector<HTMLInputElement>('input[value="library"]')!);
+    await userEvent.click(within(thirdDialog).getByRole('button', { name: text.batchImport.applySelection }));
+
+    await waitFor(() => expect(rowOf('Broccoli')).toHaveTextContent(
+      'Importieren und verknüpfen · 2 leere Felder werden ergänzt, 2 eigene Werte bleiben, 1 eigener Wert wird ersetzt',
+    ));
+
+    // Confirm the submitted batch payload matches the displayed counts (3 pulled = 2 filled + 1 replaced, 2 pinned = 2 kept).
+    await userEvent.click(screen.getByRole('button', { name: text.batchImport.import }));
+    await screen.findByText('Bestehende Einträge verknüpft (1)');
+    expect(apiMocks.importBatch.mock.calls[0][0].groups).toEqual([{
+      parent_id: 22,
+      decisions: [{
+        public_crop_id: 22,
+        base_version: 2,
+        link_to_library: true,
+        target_id: 220,
+        expected_updated_at: '2026-12-01T10:00:00+00:00',
+        pull_fields: ['propagation_duration_days', 'yield_per_sqm', 'growth_duration_days'],
+        pin_fields: ['harvest_duration_days', 'row_spacing_m'],
+        push_fields: [],
+      }],
+    }]);
+  });
+
+  it('updates the value result when switching targets and shows no differing values only for identical targets (#2725)', async () => {
+    const lettuce = { id: 23, name: 'Lettuce', crop_species: 23, version: 1 } as PublicCrop;
+    const targetA = { id: 230, name: 'Kopfsalat A', variety: '', source_public_crop: null, species_match: false };
+    const targetB = { id: 231, name: 'Kopfsalat B', variety: '', source_public_crop: null, species_match: false };
+    const targetIdentical = { id: 232, name: 'Kopfsalat Identisch', variety: '', source_public_crop: null, species_match: false };
+    apiMocks.importPreview.mockResolvedValue({ data: { candidates: [targetA, targetB, targetIdentical] } });
+    apiMocks.publicSyncPreview.mockImplementation(async (targetId: number) => ({
+      data: {
+        public_crop_id: 23, public_version: 1, crop_updated_at: '2026-12-01T10:00:00+00:00',
+        requires_moderation: false,
+        changes: targetId === 230 ? [
+          { field: 'propagation_duration_days', local_value: null, public_value: 20, pushable: false },
+          { field: 'harvest_duration_days', local_value: null, public_value: 14, pushable: false },
+          { field: 'growth_duration_days', local_value: 50, public_value: 60, pushable: false, pinnable: true },
+        ] : targetId === 231 ? [
+          { field: 'propagation_duration_days', local_value: null, public_value: 20, pushable: false },
+        ] : [],
+      },
+    }));
+
+    setupNew([lettuce], [lettuce]);
+    await screen.findByText(/Prüfung nötig \(1\)/);
+
+    const pickTargetAndApply = async (buttonName: string, targetLabel: string, expectField?: string) => {
+      await userEvent.click(within(rowOf('Lettuce')).getByRole('button', { name: buttonName }));
+      const dialog = await screen.findByRole('dialog', { name: text.importDecision.title });
+      await userEvent.click(within(dialog).getByRole('combobox', { name: text.linkExisting.localTarget }));
+      await userEvent.click(await screen.findByRole('option', { name: targetLabel }));
+      if (expectField) await within(dialog).findByTestId(`public-crop-sync-row-${expectField}`);
+      const apply = within(dialog).getByRole('button', { name: text.batchImport.applySelection });
+      await waitFor(() => expect(apply).toBeEnabled());
+      await userEvent.click(apply);
+    };
+
+    const reviewBtn = text.batchImport.reviewNamed.replace('{{name}}', 'Lettuce');
+    const selectBtn = text.batchImport.selectValuesNamed.replace('{{name}}', 'Lettuce');
+
+    await pickTargetAndApply(reviewBtn, 'Kopfsalat A', 'growth_duration_days');
+    await waitFor(() => expect(rowOf('Lettuce')).toHaveTextContent(
+      'Importieren und verknüpfen · 2 leere Felder werden ergänzt, 1 eigener Wert bleibt',
+    ));
+
+    await pickTargetAndApply(selectBtn, 'Kopfsalat B', 'propagation_duration_days');
+    await waitFor(() => expect(rowOf('Lettuce')).toHaveTextContent(
+      'Importieren und verknüpfen · 1 leeres Feld wird ergänzt',
+    ));
+    expect(rowOf('Lettuce')).not.toHaveTextContent(/eigener Wert/);
+
+    await pickTargetAndApply(selectBtn, 'Kopfsalat Identisch');
+    await waitFor(() => expect(rowOf('Lettuce')).toHaveTextContent(
+      `Importieren und verknüpfen · ${text.batchImport.valueResult.none}`,
+    ));
+
+    await pickTargetAndApply(selectBtn, text.importConflictDialog.importAsNew);
+    await waitFor(() => expect(rowOf('Lettuce')).toHaveTextContent('Importieren und verknüpfen'));
+    expect(rowOf('Lettuce')).not.toHaveTextContent(text.batchImport.valueResult.none);
+  });
 });

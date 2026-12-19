@@ -1169,6 +1169,37 @@ test.describe('bulk library import', () => {
       await expect(search).toHaveValue(scenario);
       await expect(page.getByTestId('public-crop-link-status')).toHaveText('Bereits verknüpft');
 
+      // Resolving a row that starts in "Prüfung nötig" shows its real value result instead of "Keine abweichenden Werte" (#2725).
+      await mode.click();
+      await page.getByRole('checkbox', { name: selectName(ambiguous.name), exact: true }).click();
+      await page.getByRole('button', { name: text.import, exact: true }).click();
+      const reviewConfirm = page.getByRole('dialog', { name: text.confirmTitle_one.replace('{{count}}', '1'), exact: true });
+      const ambiguousRow = reviewConfirm.getByRole('listitem').filter({ hasText: ambiguous.name });
+      await expect(ambiguousRow).toContainText(text.rowStatus.needsReview);
+      await ambiguousRow.getByRole('button', { name: text.reviewNamed.replace('{{name}}', ambiguous.name), exact: true }).click();
+      await comparison.getByRole('radio', { name: text.copy, exact: true }).check();
+      await comparison.getByRole('button', { name: text.applySelection, exact: true }).click();
+      await expect(ambiguousRow).toContainText(text.copy);
+      await expect(ambiguousRow).toContainText(/leere[s]? Feld(er)? (wird|werden) ergänzt/);
+      await expect(ambiguousRow).toContainText(/eigene[r]? Wert(e)? (bleibt|bleiben)/);
+      await expect(ambiguousRow).not.toContainText(text.valueResult.none);
+      await ambiguousRow.getByRole('button', { name: text.selectValuesNamed.replace('{{name}}', ambiguous.name), exact: true }).click();
+      await comparison.getByRole('radio', { name: text.link, exact: true }).check();
+      await comparison.getByRole('button', { name: text.applySelection, exact: true }).click();
+      await expect(ambiguousRow).toContainText(text.link);
+      await expect(ambiguousRow).toContainText(/leere[s]? Feld(er)? (wird|werden) ergänzt/);
+      await expect(ambiguousRow).toContainText(/eigene[r]? Wert(e)? (bleibt|bleiben)/);
+      await expect(ambiguousRow).not.toContainText(text.valueResult.none);
+      await reviewConfirm.getByRole('button', { name: text.import, exact: true }).click();
+      await expect(result.getByText(text.linkedCount.replace('{{count}}', '1'), { exact: true })).toBeVisible();
+      await result.getByRole('button', { name: 'Schließen', exact: true }).click();
+      expect((await localRows()).find(row => row.id === unclassified.id)).toMatchObject({
+        source_public_crop: ambiguous.id,
+        growth_duration_days: 78,
+        notes: unclassified.notes,
+        library_pinned_fields: expect.arrayContaining(['notes']),
+      });
+
       for (const viewport of [
         { width: 375, height: 800 },
         { width: 768, height: 900 },

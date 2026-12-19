@@ -1,5 +1,5 @@
 import { cropAPI, publicCropAPI } from '../api/api';
-import type { PublicCrop, PublicCropBatchImportRequest, PublicCropImportDecision } from '../api/types';
+import type { PublicCrop, PublicCropBatchImportRequest, PublicCropImportDecision, PublicCropSyncFieldChange } from '../api/types';
 import type { CropLinkCandidate } from '../crops/ExistingCropLinkDialog';
 import { isCropSpeciesPending } from '../crops/cropSpeciesPending';
 import { buildSafeImportSyncChoices, splitSyncChoices } from '../crops/publicCropSync';
@@ -21,6 +21,12 @@ export type BatchImportAction = 'link' | 'copy' | 'skip';
 export interface BatchImportChangedField {
   field: string;
   localEmpty: boolean;
+}
+
+export function toBatchImportChangedFields(
+  changes: readonly Pick<PublicCropSyncFieldChange, 'field' | 'local_value'>[],
+): BatchImportChangedField[] {
+  return changes.map(change => ({ field: change.field, localEmpty: isEmptyPublicValue(change.local_value) }));
 }
 
 export interface BatchImportEntry {
@@ -67,7 +73,7 @@ async function previewEntry(crop: PublicCrop, checkProject: () => void): Promise
   const { data: preview } = await cropAPI.publicSyncPreview(candidate.id, crop.id);
   const choices = buildSafeImportSyncChoices(preview.changes, 'link');
   entry.differences = preview.changes.length;
-  entry.changedFields = preview.changes.map(change => ({ field: change.field, localEmpty: isEmptyPublicValue(change.local_value) }));
+  entry.changedFields = toBatchImportChangedFields(preview.changes);
   if (!preview.crop_updated_at || preview.public_crop_id !== crop.id || preview.public_version !== crop.version) return entry;
   entry.targetSnapshot = { id: candidate.id, updatedAt: preview.crop_updated_at };
   if (preview.changes.some(change => !choices[change.field])) return entry;
@@ -123,6 +129,7 @@ export async function loadBatchImportPreview(
 export type BatchImportChoice = {
   decision: PublicCropImportDecision;
   previewId: symbol;
+  changedFields?: BatchImportChangedField[];
   reviewAgain?: boolean;
 } | null;
 
@@ -158,11 +165,14 @@ export function choiceForAction(
   return decision ? { decision, previewId } : undefined;
 }
 
-function describeValueResult(entry: BatchImportEntry, decision: PublicCropImportDecision | null): BatchImportValueResult | null {
-  if (!decision?.target_id || !entry.changedFields.length) return null;
+function describeValueResult(
+  changedFields: readonly BatchImportChangedField[],
+  decision: PublicCropImportDecision | null,
+): BatchImportValueResult | null {
+  if (!decision?.target_id || !changedFields.length) return null;
   const pulled = new Set(decision.pull_fields);
   const result = { filled: 0, kept: 0, replaced: 0 };
-  for (const { field, localEmpty } of entry.changedFields) {
+  for (const { field, localEmpty } of changedFields) {
     if (!pulled.has(field)) result.kept += 1;
     else if (localEmpty) result.filled += 1;
     else result.replaced += 1;
@@ -194,10 +204,15 @@ function planEntry(
   else if (choice === null || (defaultAction === 'skip' && choice === undefined && entry.defaultDecision)) status = 'skipped';
   else status = decision ? 'ready' : 'needsReview';
   const ready = status === 'ready' ? decision : null;
+  const changedFields = ready?.target_id
+    ? (choice && ready === choice.decision && choice.changedFields !== undefined
+      ? choice.changedFields
+      : entry.targetSnapshot?.id === ready.target_id ? entry.changedFields : [])
+    : [];
   return {
     ...entry, status, decision: ready, reviewDecision, parentBlocked: false,
     action: ready ? (ready.link_to_library ? 'link' : 'copy') : status === 'skipped' ? 'skip' : null,
-    valueResult: describeValueResult(entry, ready),
+    valueResult: describeValueResult(changedFields, ready),
   };
 }
 
