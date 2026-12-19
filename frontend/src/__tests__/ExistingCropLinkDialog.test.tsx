@@ -341,4 +341,64 @@ describe('ExistingCropLinkDialog', () => {
     await waitFor(() => expect(link).toHaveBeenCalledWith(1, 77, ['growth_duration_days'], 4, '2026-11-14T12:00:00Z', ['notes'], contribution));
   });
 
+  it('shows batch linkHelp only when the chosen target has differing values (#2782)', async () => {
+    const targetIdentical: CropLinkCandidate = { id: 10, name: 'Tomate Identisch', variety: '', source_public_crop: null, species_match: false };
+    const targetDiff: CropLinkCandidate = { id: 11, name: 'Tomate Abweichend', variety: '', source_public_crop: null, species_match: false };
+    preview.mockImplementation(async (targetId: number) => ({
+      data: {
+        public_version: 4,
+        crop_updated_at: '2026-11-14T12:00:00Z',
+        changes: targetId === 11
+          ? [{ field: 'growth_duration_days', local_value: 90, public_value: 80, pushable: false, pinnable: true }]
+          : [],
+      },
+    }));
+
+    render(
+      <MemoryRouter>
+        <ExistingCropLinkDialog
+          publicCrop={publicCrop}
+          candidates={[targetIdentical, targetDiff]}
+          allowSharing={false}
+          onClose={vi.fn()}
+          onLinked={vi.fn()}
+          onDecision={vi.fn()}
+          batchReview={{ onSkip: vi.fn() }}
+        />
+      </MemoryRouter>,
+    );
+
+    // No target selected yet -> no value-choice hint.
+    expect(screen.queryByText(t('library.batchImport.linkHelp'))).not.toBeInTheDocument();
+
+    // Target with 0 differing values -> hint stays hidden, no-differences notice is shown.
+    fireEvent.mouseDown(screen.getByRole('combobox'));
+    fireEvent.click(await screen.findByRole('option', { name: 'Tomate Identisch' }));
+    await screen.findByText(t('library.sync.noChanges'));
+    expect(screen.queryByText(t('library.batchImport.linkHelp'))).not.toBeInTheDocument();
+
+    // Switching to copy mode still shows copyHelp.
+    fireEvent.click(screen.getByRole('radio', { name: t('library.batchImport.copy') }));
+    expect(screen.getByText(t('library.importDecision.copyHelp'))).toBeVisible();
+    fireEvent.click(screen.getByRole('radio', { name: t('library.batchImport.link') }));
+    expect(screen.queryByText(t('library.batchImport.linkHelp'))).not.toBeInTheDocument();
+
+    // Switching to target with differing values -> hint appears.
+    fireEvent.mouseDown(screen.getByRole('combobox'));
+    fireEvent.click(await screen.findByRole('option', { name: 'Tomate Abweichend' }));
+    await screen.findByTestId('public-crop-sync-row-growth_duration_days');
+    expect(screen.getByText(t('library.batchImport.linkHelp'))).toBeVisible();
+
+    // Switching back to identical target -> hint disappears again.
+    fireEvent.mouseDown(screen.getByRole('combobox'));
+    fireEvent.click(await screen.findByRole('option', { name: 'Tomate Identisch' }));
+    await screen.findByText(t('library.sync.noChanges'));
+    expect(screen.queryByText(t('library.batchImport.linkHelp'))).not.toBeInTheDocument();
+
+    // Choosing "Import as new" still shows linkHelpNew.
+    fireEvent.mouseDown(screen.getByRole('combobox'));
+    fireEvent.click(await screen.findByRole('option', { name: t('library.importConflictDialog.importAsNew') }));
+    expect(screen.getByText(t('library.batchImport.linkHelpNew'))).toBeVisible();
+  });
+
 });

@@ -1200,6 +1200,40 @@ test.describe('bulk library import', () => {
         library_pinned_fields: expect.arrayContaining(['notes']),
       });
 
+      // An existing project culture without differing values chooses its action directly in the row (#2782).
+      const linkedLocal = (await localRows()).find(row => row.source_public_crop === linked.id)!;
+      expect(linkedLocal).toBeTruthy();
+      await apiRequest(page, 'POST', `/crops/${linkedLocal.id}/unlink-public-crop/`, {});
+      await page.goto('/app/crop-library');
+      await search.fill(scenario);
+      await mode.click();
+      await page.getByRole('checkbox', { name: selectName(linked.name), exact: true }).click();
+      await page.getByRole('button', { name: text.import, exact: true }).click();
+      const identicalConfirm = page.getByRole('dialog', { name: text.confirmTitle_one.replace('{{count}}', '1'), exact: true });
+      const identicalRow = identicalConfirm.getByRole('listitem').filter({ hasText: linked.name });
+      await expect(identicalRow).toContainText(text.valueResult.none);
+      await expect(identicalRow.getByRole('button', { name: text.selectValuesNamed.replace('{{name}}', linked.name), exact: true })).toHaveCount(0);
+      const identicalAction = identicalRow.getByRole('combobox', { name: text.actionNamed.replace('{{name}}', linked.name), exact: true });
+      await expect(identicalAction).toHaveText(text.link);
+      await page.setViewportSize({ width: 375, height: 800 });
+      await expectNoHorizontalPageOverflow(page);
+      await page.setViewportSize({ width: 1024, height: 900 });
+      await identicalAction.click();
+      await expect(page.getByRole('option')).toHaveText([text.link, text.copy, text.skip]);
+      await page.getByRole('option', { name: text.copy, exact: true }).click();
+      await expect(identicalAction).toHaveText(text.copy);
+      await identicalAction.click();
+      await page.getByRole('option', { name: text.link, exact: true }).click();
+      await expect(identicalAction).toHaveText(text.link);
+      await identicalConfirm.getByRole('button', { name: text.import, exact: true }).click();
+      await expect(result.getByText(text.linkedCount.replace('{{count}}', '1'), { exact: true })).toBeVisible();
+      await result.getByRole('button', { name: 'Schließen', exact: true }).click();
+      expect((await localRows()).find(row => row.id === linkedLocal.id)).toMatchObject({
+        source_public_crop: linked.id,
+        notes: linkedLocal.notes,
+        growth_duration_days: linkedLocal.growth_duration_days,
+      });
+
       for (const viewport of [
         { width: 375, height: 800 },
         { width: 768, height: 900 },

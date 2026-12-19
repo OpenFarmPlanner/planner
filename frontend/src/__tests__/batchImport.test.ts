@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { cropAPI, publicCropAPI } from '../api/api';
 import type { PublicCrop, PublicCropSyncFieldChange } from '../api/types';
 import {
-  buildBatchImportPlan, choiceForAction, isNewBatchEntry, loadBatchImportPreview, toBatchImportChangedFields,
+  buildBatchImportPlan, choiceForAction, isIdenticalBatchMatch, isNewBatchEntry, loadBatchImportPreview, toBatchImportChangedFields,
   type BatchImportChoice,
 } from '../crop-library/batchImport';
 
@@ -276,5 +276,96 @@ describe('public library batch defaults', () => {
       previewId: preview.id,
     }]]), 'link').rows[1][0];
     expect(mismatchedFallback.valueResult).toBeNull();
+  });
+
+  it('classifies only single preselected matches with zero differences as identical batch matches (#2782)', async () => {
+    const identical = { id: 9, name: 'Fava Bean', crop_species: 9, version: 2 } as PublicCrop;
+    const identicalVariety = { ...identical, id: 10, variety: 'Hangdown' };
+    const staleIdentical = { id: 11, name: 'Pea', crop_species: 11, version: 3 } as PublicCrop;
+    const nameOnly = { id: 12, name: 'Spinach', crop_species: 12, version: 1 } as PublicCrop;
+    const identicalCandidate = { id: 29, name: identical.name, variety: '', source_public_crop: null, species_match: true };
+
+    vi.mocked(publicCropAPI.listAll).mockResolvedValue({
+      results: [fresh, matched, linked, ambiguous, identical, identicalVariety, staleIdentical, nameOnly],
+    } as Awaited<ReturnType<typeof publicCropAPI.listAll>>);
+    vi.mocked(publicCropAPI.importPreview).mockImplementation(async id => ({
+      data: {
+        candidates: id === matched.id ? [candidate]
+          : id === ambiguous.id ? [candidate, { ...candidate, id: 22 }]
+            : id === identical.id || id === staleIdentical.id ? [identicalCandidate]
+              : id === nameOnly.id ? [{ ...identicalCandidate, id: 30, species_match: false }]
+                : [],
+      },
+    }) as Awaited<ReturnType<typeof publicCropAPI.importPreview>>);
+    vi.mocked(cropAPI.publicSyncPreview).mockImplementation(async (_id, publicId) => {
+      if (publicId === identical.id) return syncResponse(identical, []);
+      if (publicId === staleIdentical.id) {
+        return {
+          data: {
+            public_crop_id: staleIdentical.id,
+            public_version: staleIdentical.version - 1,
+            crop_updated_at: '2026-11-21T09:00:00+00:00',
+            requires_moderation: false,
+            changes: [],
+          },
+        } as Awaited<ReturnType<typeof cropAPI.publicSyncPreview>>;
+      }
+      return syncResponse(matched, [
+        { field: 'growth_duration_days', local_value: 95, public_value: 78, pushable: true, pinnable: true },
+      ]);
+    });
+
+    const preview = await loadBatchImportPreview(
+      [fresh, matched, linked, ambiguous, identical, staleIdentical, nameOnly],
+      true,
+      vi.fn(),
+      vi.fn(),
+    );
+    const [freshGroup, matchedGroup, linkedGroup, ambiguousGroup, identicalGroup, staleGroup, nameOnlyGroup] = preview.groups;
+    const [identicalEntry, identicalChildEntry] = identicalGroup;
+
+    expect(isIdenticalBatchMatch(identicalEntry)).toBe(true);
+    expect(isIdenticalBatchMatch(freshGroup[0])).toBe(false);
+    expect(isIdenticalBatchMatch(matchedGroup[0])).toBe(false);
+    expect(isIdenticalBatchMatch(linkedGroup[0])).toBe(false);
+    expect(isIdenticalBatchMatch(ambiguousGroup[0])).toBe(false);
+    expect(isIdenticalBatchMatch(staleGroup[0])).toBe(false);
+    expect(isIdenticalBatchMatch(nameOnlyGroup[0])).toBe(false);
+    expect(isIdenticalBatchMatch(identicalChildEntry)).toBe(false);
+
+    // Without individual choice, identical match follows defaultAction (link, copy, skip).
+    const linkRow = buildBatchImportPlan(preview, new Map(), 'link').rows[4][0];
+    expect(linkRow).toMatchObject({
+      status: 'ready',
+      action: 'link',
+      valueResult: null,
+      decision: {
+        public_crop_id: identical.id,
+        base_version: identical.version,
+        link_to_library: true,
+        target_id: identicalCandidate.id,
+        expected_updated_at: '2026-11-21T09:00:00+00:00',
+        pull_fields: [],
+        pin_fields: [],
+      },
+    });
+    const copyRow = buildBatchImportPlan(preview, new Map(), 'copy').rows[4][0];
+    expect(copyRow).toMatchObject({ status: 'ready', action: 'copy', decision: { link_to_library: false, target_id: identicalCandidate.id } });
+    const skipRow = buildBatchImportPlan(preview, new Map(), 'skip').rows[4][0];
+    expect(skipRow).toMatchObject({ status: 'skipped', action: 'skip', decision: null });
+
+    // Individual choice via choiceForAction overrides defaultAction and survives a refreshed preview with the same snapshot.
+    const choices = new Map<number, BatchImportChoice>([[identical.id, choiceForAction(identicalEntry, 'copy', preview.id)!]]);
+    expect(buildBatchImportPlan(preview, choices, 'skip').rows[4][0]).toMatchObject({ status: 'ready', action: 'copy' });
+    const refreshed = await loadBatchImportPreview([identical], false, vi.fn(), vi.fn());
+    expect(buildBatchImportPlan(refreshed, choices, 'link').rows[0][0]).toMatchObject({ status: 'ready', action: 'copy' });
+
+    // Skipping the identical matched general parent blocks its variety and selecting link/copy frees it again.
+    const skipParent = new Map<number, BatchImportChoice>([[identical.id, choiceForAction(identicalEntry, 'skip', preview.id)!]]);
+    const blocked = buildBatchImportPlan(preview, skipParent, 'link');
+    expect(blocked.rows[4][1]).toMatchObject({ parentBlocked: true, status: 'skipped', action: null });
+    skipParent.set(identical.id, choiceForAction(identicalEntry, 'link', preview.id)!);
+    const freed = buildBatchImportPlan(preview, skipParent, 'link');
+    expect(freed.rows[4][1]).toMatchObject({ parentBlocked: false, status: 'ready', action: 'link' });
   });
 });

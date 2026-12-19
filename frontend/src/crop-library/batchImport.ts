@@ -156,6 +156,15 @@ export interface BatchImportRow extends BatchImportEntry {
 export const isNewBatchEntry = (entry: Pick<BatchImportEntry, 'crop' | 'candidates'>): boolean =>
   !entry.crop.project_import_status && entry.candidates.length === 0;
 
+/** A single preselected existing match without differing values: its action is chosen directly in the row. */
+export const isIdenticalBatchMatch = (
+  entry: Pick<BatchImportEntry, 'crop' | 'candidates' | 'defaultDecision' | 'copyDecision' | 'differences'>,
+): boolean =>
+  !entry.crop.project_import_status
+  && entry.candidates.length === 1
+  && entry.differences === 0
+  && Boolean(entry.defaultDecision?.target_id && entry.copyDecision?.target_id);
+
 /** The choice a row selection stores; the decision is built from the entry, never from the dialog. */
 export function choiceForAction(
   entry: BatchImportEntry, action: BatchImportAction, previewId: symbol,

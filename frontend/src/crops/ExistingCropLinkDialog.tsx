@@ -146,6 +146,15 @@ export function ExistingCropLinkDialog({ publicCrop, candidates, onClose, onLink
   const consentError = showConsentError && needsConsent && !acceptedLicense
     ? t('library.publishConfirm.acceptLicenseRequired')
     : null;
+  const modeHelpKey = mode === 'copy'
+    ? 'library.importDecision.copyHelp'
+    : allowSharing
+      ? 'library.importDecision.linkHelp'
+      : target === 'new'
+        ? 'library.batchImport.linkHelpNew'
+        : changes?.length
+          ? 'library.batchImport.linkHelp'
+          : null;
 
   useEffect(() => {
     if (focusInvalidRequest === 0) return;
@@ -280,8 +289,7 @@ export function ExistingCropLinkDialog({ publicCrop, candidates, onClose, onLink
               <FormControlLabel disabled={submitting} value="link" control={<Radio />} label={t(batchReview ? 'library.batchImport.link' : 'library.importDecision.link')} />
               <FormControlLabel disabled={submitting} value="copy" control={<Radio />} label={t(batchReview ? 'library.batchImport.copy' : 'library.importDecision.copy')} />
             </RadioGroup>
-            <Alert severity="info">{t(mode === 'copy' ? 'library.importDecision.copyHelp' : allowSharing
-              ? 'library.importDecision.linkHelp' : target === 'new' ? 'library.batchImport.linkHelpNew' : 'library.batchImport.linkHelp')}</Alert>
+            {modeHelpKey ? <Alert severity="info">{t(modeHelpKey)}</Alert> : null}
             {targetId && mode === 'link' && allowSharing && !directSharingAllowed ? <Alert severity="info">{t('library.importDecision.shareUnavailable')}</Alert> : null}
             {Boolean(unresolvedFields?.size) && <Alert severity="info">{t('library.batchImport.chooseConflicts')}</Alert>}
             {targetId ? <PublicCropSyncPanel changes={changes}
