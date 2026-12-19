@@ -1,0 +1,31 @@
+id = "1234-error-snackbar-above-dialogs"
+category = "fixed"
+highlight = false
+
+[text.de]
+title = "Fehlermeldungen über offenen Dialogen"
+summary = "Fehlermeldungen erscheinen nun gut lesbar und schließbar über geöffneten Dialogen statt dahinter."
+
+[text.en]
+title = "Error messages above open dialogs"
+summary = "Error messages now appear clearly above open dialogs and can be read and dismissed without closing the dialog."
+
+[text.fr]
+title = "Messages d'erreur au-dessus des boîtes de dialogue"
+summary = "Les messages d'erreur s'affichent désormais clairement au-dessus des boîtes de dialogue ouvertes et peuvent être fermés sans les quitter."
+
+[text.es]
+title = "Mensajes de error sobre diálogos abiertos"
+summary = "Los mensajes de error se muestran ahora por encima de los diálogos abiertos para leerlos y cerrarlos sin cerrar el diálogo."
+
+[text.it]
+title = "Messaggi di errore sopra le finestre di dialogo"
+summary = "I messaggi di errore compaiono ora chiaramente sopra le finestre di dialogo aperte e si possono leggere e chiudere senza uscire."
+
+[text.pt]
+title = "Mensagens de erro sobre diálogos abertos"
+summary = "As mensagens de erro aparecem agora claramente acima dos diálogos abertos e podem ser lidas e fechadas sem sair do diálogo."
+
+[text.nl]
+title = "Foutmeldingen boven geopende dialoogvensters"
+summary = "Foutmeldingen verschijnen nu duidelijk boven geopende dialoogvensters en zijn leesbaar en te sluiten zonder het dialoogvenster te sluiten."
