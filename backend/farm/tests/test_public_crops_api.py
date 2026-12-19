@@ -11723,7 +11723,8 @@ class PublicCropExpectedYieldPrecisionTest(DRFAPITestCase):
         entry.refresh_from_db()
         self.assertEqual(entry.version, version_before)
 
-        # 4. Pre-migration proposal base_state ('1.23') matches current entry ('1.230') without conflict.
+        # 4. Pre-migration proposal base_state ('1.23') matches current entry
+        # ('1.230') without conflict.
         proposal = PublicCropChangeProposal.objects.create(
             public_crop=entry,
             kind=PublicCropChangeProposal.KIND_EDIT,

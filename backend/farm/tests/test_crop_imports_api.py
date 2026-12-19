@@ -378,7 +378,9 @@ class CropImportAPITest(DRFAPITestCase):
         crop = Crop.objects.get(project=self.project, name='Thyme')
         self.assertEqual(crop.expected_yield, Decimal('0.012'))
 
-        preview_res = self.client.post('/openfarmplanner/api/crops/import/preview/', data, format='json')
+        preview_res = self.client.post(
+            '/openfarmplanner/api/crops/import/preview/', data, format='json',
+        )
         self.assertEqual(preview_res.status_code, 200)
         self.assertEqual(preview_res.data['results'][0]['diff'], [])
 
