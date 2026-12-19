@@ -317,13 +317,17 @@ The public Crop Library follows an open-data model:
   usable general entry of the same crop species, so a newer entry version or a
   later save of the parent crop does not block the approval. A parent that
   still has to be linked is checked against the reviewed entry version and
-  save time; when either changed the review reports `parent_changed`, the
-  moderator confirms the current parent (`review_against_current`), and the
-  link then uses the current entry version. Bulk approval leaves such a
-  proposal to single review. Any other failed parent check answers `409`
-  (`variety_parent_changed`, `linked_parent_entry_unavailable`,
-  `linked_parent_species_mismatch`), which the moderation page explains and
-  reloads the queue for, and bulk approval skips as `stale`.
+  save time. Any failed parent check — whether an unlinked parent awaiting
+  confirmation, a missing or unlinked parent crop, an unavailable parent entry
+  or a species mismatch — is reported as `parent_changed` in the review and
+  left to single review by bulk approval (#2846). In single review, the
+  moderator can confirm an unlinked parent's current state
+  (`review_against_current`), and the link then uses the current entry version.
+  Any other failed parent check answers `409` (`variety_parent_changed`,
+  `linked_parent_entry_unavailable`, `linked_parent_species_mismatch`), which
+  the moderation page explains and reloads the queue for; if the parent changes
+  concurrently during bulk approval, the apply step still skips the proposal as
+  `stale` (#2789).
 
   Migration
   `0103_link_published_crops_to_owned_entries` backfills the link for

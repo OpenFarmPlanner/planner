@@ -1978,6 +1978,112 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
         self.assertEqual(two, four)
         self.assertEqual(four, 1)
 
+    def _create_variety_parent_proposals(self, count: int, *, prefix: str) -> list[int]:
+        ids: list[int] = []
+        for index in range(count):
+            species = CropSpecies.objects.create(
+                name=f'{prefix} species {index}', status=CropSpecies.STATUS_PUBLISHED,
+            )
+            parent_entry = PublicCrop.objects.create(
+                name=species.name,
+                variety='',
+                status=PublicCrop.STATUS_PUBLISHED,
+                crop_species=species,
+                created_by=self.user,
+                version=1,
+            )
+            parent = Crop.objects.create(
+                project=self.project,
+                name=species.name,
+                crop_species=species,
+                source_public_crop=parent_entry,
+                source_public_version=parent_entry.version,
+                growth_duration_days=50,
+                harvest_duration_days=20,
+            )
+            source_variety = Crop.objects.create(
+                project=self.project,
+                name=species.name,
+                variety=f'{prefix} Sorte {index}',
+                crop_species=species,
+                growth_duration_days=45,
+                harvest_duration_days=15,
+            )
+            draft = PublicCrop.objects.create(
+                name=species.name,
+                variety=source_variety.variety,
+                status=PublicCrop.STATUS_DRAFT,
+                crop_species=species,
+                created_by=self.user,
+                version=1,
+                growth_duration_days=45,
+                harvest_duration_days=15,
+            )
+            proposal = PublicCropChangeProposal.objects.create(
+                public_crop=draft,
+                proposed_by=self.user,
+                kind=PublicCropChangeProposal.KIND_NEW_PUBLISH,
+                summary=f'{prefix} variety {index}',
+                proposed_data={
+                    '_source_crop_id': source_variety.pk,
+                    '_source_updated_at': source_variety.updated_at.isoformat(),
+                    '_publish_as_general': False,
+                    '_variety_parent': {
+                        'crop_id': parent.pk,
+                        'public_crop_id': parent_entry.pk,
+                        'already_linked': True,
+                        'expected_updated_at': parent.updated_at.isoformat(),
+                        'base_version': parent_entry.version,
+                        'pull_fields': [],
+                        'pin_fields': [],
+                    },
+                },
+            )
+            if index % 2 == 1:
+                PublicCrop.objects.filter(pk=parent_entry.pk).update(
+                    status=PublicCrop.STATUS_WITHDRAWN,
+                )
+            ids.append(proposal.pk)
+        return ids
+
+    def test_pending_change_proposals_list_query_count_with_variety_parents(self):
+        """Pending new-variety proposals with linked/stale parents keep the queue list
+        at a constant query count."""
+        grant_public_library_moderator_access(self.user)
+        self._create_variety_parent_proposals(ROW_COUNT, prefix='QueueVar')
+        self.assert_list_query_count(
+            '/openfarmplanner/api/public-crops/pending-change-proposals/', 8,
+        )
+
+    def test_bulk_approval_preview_loads_variety_parents_in_constant_queries(self):
+        """Bulk preview (#2846) checks variety parents from one batch preload so the
+        crop and membership query counts stay constant as pending varieties grow."""
+        from farm.services.public_crop_proposal_bulk import preview_bulk_approval
+
+        def parent_check_queries(ids: list[int]) -> tuple[int, int]:
+            with CaptureQueriesContext(connection) as queries:
+                previews = preview_bulk_approval(ids)
+            for idx, item in enumerate(previews):
+                expected_status = 'parent_changed' if idx % 2 == 1 else 'approvable'
+                expected_blocker = 'parent_changed' if idx % 2 == 1 else None
+                self.assertIsNotNone(item.review)
+                self.assertEqual(item.review.status, expected_status)
+                self.assertEqual(item.blocker, expected_blocker)
+            crop_queries = sum(
+                '"farm_crop"' in query['sql'] or '`farm_crop`' in query['sql']
+                for query in queries.captured_queries
+            )
+            membership_queries = sum(
+                'farm_projectmembership' in query['sql']
+                for query in queries.captured_queries
+            )
+            return crop_queries, membership_queries
+
+        two = parent_check_queries(self._create_variety_parent_proposals(2, prefix='BulkTwo'))
+        four = parent_check_queries(self._create_variety_parent_proposals(4, prefix='BulkFour'))
+        self.assertEqual(two, four)
+        self.assertEqual(four, (2, 1))
+
     @override_settings(CROP_LIBRARY_CONTRIBUTOR_TRUST_ENABLED=True)
     def test_live_contribution_feed_list_query_count(self):
         """The recent-live feed (#2419) resolves entry, species, the contributor's
