@@ -3160,9 +3160,23 @@
     "invalidDelay": "Saisissez un nombre entier supérieur ou égal à 0.",
     "importFormat": "Saisissez la période annuelle de récolte dans « {{window}} » au format mois-jour/mois-jour, par exemple 09-01/10-15. Dans « {{delay}} », indiquez le nombre d’années entières après la plantation, par exemple 2."
   },
+  "timingTabs": {
+    "singleCycleHint": "Un seul cycle de culture, puis la planche est libérée.",
+    "perennialHint": "Reste plusieurs années sur la planche.",
+    "defaultBadge": "Par défaut",
+    "recommendedBadge": "Recommandé",
+    "defaultForNewPlans": "Par défaut pour les nouvelles séries",
+    "defaultInherited": "Par défaut (de la culture)",
+    "useAsDefault": "Utiliser par défaut",
+    "useInheritedDefault": "Utiliser la valeur par défaut de la culture",
+    "recommendedForNewPlans": "Recommandé pour les nouvelles séries",
+    "recommendedInherited": "Recommandé (de la culture)",
+    "useAsRecommendation": "Utiliser comme recommandation",
+    "useInheritedRecommendation": "Utiliser la recommandation de la culture",
+    "removeRecommendation": "Supprimer la recommandation"
+  },
   "siteHealth": {
     "inheritedLight": "Héritée de la culture ({{value}})",
-    "inheritedPlanningType": "Hérité de la culture ({{value}})",
     "title": "Exposition et santé des plantes",
     "pestsPlaceholder": "p. ex. mouche de la carotte : couvrir d'un filet anti-insectes",
     "fields": {

@@ -1,0 +1,32 @@
+id = "2797-crop-form-planning-type-tabs"
+category = "improved"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+summary = "Im Kulturformular stehen Satzkultur- und Dauerkultur-Werte jetzt in eigenen Tabs unter Zeitplanung; den Standard legst du gezielt per Schaltfläche fest."
+details = "Beide Wertesätze lassen sich in einem Durchgang pflegen und werden gemeinsam gespeichert, unabhängig davon, welcher Tab geöffnet oder als Standard gesetzt ist. Saisonale Erntefenster liegen direkt im Tab Satzkultur. Bei ein- und zweijährigen Kulturen ohne Dauerkultur-Werte bleiben die Tabs ausgeblendet."
+
+[text.en]
+summary = "Single-cycle and perennial timing values now appear as tabs in the crop form, and you set the default for new planting plans explicitly with a button."
+details = "Both value sets can be maintained in one go and are saved together regardless of which tab is open or chosen as the default. Seasonal harvest windows now live inside the single-cycle tab. Annual and biennial crops without perennial values hide the tabs."
+
+[text.fr]
+summary = "Les valeurs à cycle unique et permanentes s’affichent en onglets dans le formulaire de culture, avec un bouton dédié pour choisir la valeur par défaut."
+details = "Les deux jeux de valeurs peuvent être saisis ensemble et sont enregistrés tous les deux, quel que soit l’onglet ouvert ou choisi par défaut. Les périodes saisonnières de récolte se trouvent dans l’onglet de cycle unique. Les cultures annuelles et bisannuelles sans valeurs permanentes masquent les onglets."
+
+[text.es]
+summary = "Los valores de ciclo único y de cultivo permanente aparecen ahora en pestañas en el formulario del cultivo, y el valor predeterminado se fija con un botón."
+details = "Ambos conjuntos de valores se pueden editar a la vez y se guardan juntos sin importar qué pestaña esté abierta o predeterminada. Los periodos estacionales de cosecha pasan a la pestaña de ciclo único. Los cultivos anuales y bienales sin valores permanentes ocultan las pestañas."
+
+[text.it]
+summary = "I valori a ciclo unico e per coltura permanente appaiono ora in schede nel modulo della coltura, con un pulsante dedicato per scegliere il predefinito."
+details = "Entrambi i gruppi di valori si possono modificare insieme e vengono salvati entrambi, indipendentemente dalla scheda aperta o predefinita. I periodi stagionali di raccolta si trovano nella scheda a ciclo unico. Le colture annuali e biennali senza valori permanenti nascondono le schede."
+
+[text.pt]
+summary = "Os valores de ciclo único e de cultura permanente surgem agora em separadores no formulário da cultura, e o predefinido é escolhido com um botão próprio."
+details = "Ambos os conjuntos de valores podem ser editados de uma vez e são guardados em conjunto, seja qual for o separador aberto ou predefinido. Os períodos sazonais de colheita passam para o separador de ciclo único. Culturas anuais e bienais sem valores permanentes ocultam os separadores."
+
+[text.nl]
+summary = "Waarden voor eenmalige en blijvende teelt staan nu op aparte tabbladen in het gewasformulier, met een eigen knop om de standaard te kiezen."
+details = "Je kunt beide sets in één keer bijhouden en samen opslaan, ongeacht welk tabblad openstaat of als standaard is gekozen. Seizoensgebonden oogstperioden staan nu op het tabblad voor eenmalige teelt. Een- en tweejarige gewassen zonder blijvende waarden verbergen de tabbladen."

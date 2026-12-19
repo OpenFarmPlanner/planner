@@ -30,6 +30,7 @@ import {
 import { varietySpecificValueHighlightSx } from '../varietyValueAccent';
 import {
   MAX_ISO_WEEK,
+  SEASONAL_TIMING_WINDOW_KINDS,
   TIMING_WINDOW_DECADES,
   TIMING_WINDOW_ENVIRONMENTS,
   TIMING_WINDOW_KINDS,
@@ -49,7 +50,10 @@ interface TimingWindowsSectionProps {
   errors: Record<string, string>;
   onChange: (windows: CropTimingWindow[]) => void;
   t: TFunction;
-  isPerennial?: boolean;
+  /** Which window kinds to render. Defaults to the non-harvest seasonal kinds. */
+  kinds?: readonly TimingWindowKind[];
+  /** Show the section heading ("Saisonale Zeiträume"). Omit when embedded inside a tab. */
+  showTitle?: boolean;
   /** Variety highlight per kind (own windows vs. the Kultur's), like the other fields. */
   getKindHighlightSx?: (kind: TimingWindowKind) => SxProps<Theme> | undefined;
 }
@@ -179,7 +183,11 @@ function TimingWindowRow({ window, error, t, onChange, onRemove, position, added
   };
 
   return (
-    <Box data-testid="timing-window-row" sx={{ ...rowSx, display: 'flex', flexDirection: 'column', gap: 1, p: 1 }}>
+    <Box
+      data-testid="timing-window-row"
+      data-entry-invalid={Boolean(error) && complete ? 'true' : undefined}
+      sx={{ ...rowSx, display: 'flex', flexDirection: 'column', gap: 1, p: 1 }}
+    >
       <Box sx={{ ...actionBarSx, flexWrap: 'wrap' }}>
         <ToggleButtonGroup
           value={window.unit}
@@ -260,7 +268,15 @@ function TimingWindowRow({ window, error, t, onChange, onRemove, position, added
   );
 }
 
-export function TimingWindowsSection({ windows, errors, onChange, t, isPerennial, getKindHighlightSx }: TimingWindowsSectionProps) {
+export function TimingWindowsSection({
+  windows,
+  errors,
+  onChange,
+  t,
+  kinds = SEASONAL_TIMING_WINDOW_KINDS,
+  showTitle = true,
+  getKindHighlightSx,
+}: TimingWindowsSectionProps) {
   const [rowState, setRowState] = useState<TimingWindowRows>(() => ({
     rows: windows.map((window, id) => ({ id, window })),
     nextId: windows.length,
@@ -310,9 +326,11 @@ export function TimingWindowsSection({ windows, errors, onChange, t, isPerennial
 
   return (
     <>
-      <Typography variant="h6" sx={{ mt: 1 }}>{t('timingWindows.sectionTitle')}</Typography>
+      {showTitle ? (
+        <Typography variant="h6" sx={{ mt: 1 }}>{t('timingWindows.sectionTitle')}</Typography>
+      ) : null}
       <Box sx={{ width: '100%', maxWidth: (theme) => theme.spacing(80) }}>
-        {TIMING_WINDOW_KINDS.filter(kind => kind !== 'harvest' || !isPerennial).map((kind) => {
+        {kinds.map((kind) => {
           const highlightSx = getKindHighlightSx?.(kind);
           const kindRows = rows
             .map((row, index) => ({ ...row, index }))

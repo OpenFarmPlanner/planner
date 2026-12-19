@@ -22,6 +22,14 @@ export const TIMING_WINDOW_KINDS: readonly TimingWindowKind[] = [
   'harvest',
 ];
 
+export const SEASONAL_TIMING_WINDOW_KINDS: readonly TimingWindowKind[] = [
+  'pre_cultivation',
+  'direct_sowing',
+  'planting',
+];
+
+export const HARVEST_TIMING_WINDOW_KINDS: readonly TimingWindowKind[] = ['harvest'];
+
 export const TIMING_WINDOW_DECADES: readonly TimingWindowDecade[] = ['early', 'mid', 'late'];
 
 /** The growing environments a window can be limited to, in display order (a parcel's values). */

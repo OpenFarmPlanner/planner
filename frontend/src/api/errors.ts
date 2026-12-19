@@ -240,6 +240,11 @@ const canonicalFields: Record<string, string> = {
   seed_rate_direct_unit: 'crops:form.seedRateDirectUnit',
   seed_rate_pre_cultivation_value: 'crops:form.seedRatePreCultivationValue',
   seed_rate_pre_cultivation_unit: 'crops:form.seedRatePreCultivationUnit',
+  growth_duration_days: 'crops:form.growthDurationDays',
+  harvest_duration_days: 'crops:form.harvestDurationDays',
+  standing_time_years: 'crops:siteHealth.fields.standing_time_years',
+  first_harvest_delay_years: 'crops:annualHarvest.delay',
+  annual_harvest_window: 'crops:annualHarvest.window',
 };
 const structuredValidationKeys: Record<string, string> = {
   required: 'common:validation.required', null: 'common:validation.required', blank: 'common:validation.required',
