@@ -14,6 +14,7 @@ from typing import Any
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
+from config.languages import DEFAULT_LANGUAGE_CODE, resolve_request_language
 from farm.crops.serializers.moderation_queue import (
     ModerationQueueEntrySerializer,
     ModerationQueueReviewerSerializer,
@@ -128,12 +129,23 @@ class ContributionListSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = fields
 
+    def _language(self) -> str:
+        cached = getattr(self, '_cached_language', None)
+        if cached is None:
+            request = self.context.get('request')
+            cached = (
+                resolve_request_language(request)
+                if request is not None else DEFAULT_LANGUAGE_CODE
+            )
+            self._cached_language = cached
+        return cached
+
     def get_kind(self, obj: PublicCropChangeProposal) -> str:
         return contributions.classify_contribution_kind(obj)
 
     @extend_schema_field(ModerationQueueEntrySerializer)
     def get_public_crop(self, obj: PublicCropChangeProposal) -> dict[str, Any]:
-        return contributions.serialize_public_crop_summary(obj)
+        return contributions.serialize_public_crop_summary(obj, language_code=self._language())
 
     @extend_schema_field(ContributionSourceProjectSerializer(allow_null=True))
     def get_source_project(self, obj: PublicCropChangeProposal) -> dict[str, Any] | None:
@@ -163,7 +175,7 @@ class ContributionListSerializer(serializers.ModelSerializer):
 
     @extend_schema_field(ContributionMergedTargetSerializer(allow_null=True))
     def get_merged_into(self, obj: PublicCropChangeProposal) -> dict[str, Any] | None:
-        return contributions.serialize_merged_into(obj)
+        return contributions.serialize_merged_into(obj, language_code=self._language())
 
     @extend_schema_field(PairedContributionSerializer(allow_null=True))
     def get_paired_contribution(self, obj: PublicCropChangeProposal) -> dict[str, Any] | None:

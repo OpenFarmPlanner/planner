@@ -1229,6 +1229,29 @@ describe('PublicLibraryModerationPage', () => {
     expect(screen.queryByText('library.removeReasons.proposal_withdrawn')).not.toBeInTheDocument();
   });
 
+  it('shows localized display_name in removed crops table while keeping variety untranslated', async () => {
+    apiMocks.publicCropList.mockResolvedValue({
+      data: {
+        results: [
+          {
+            id: 11,
+            name: 'Kale',
+            display_name: 'Grünkohl',
+            variety: 'Red Russian',
+            status: 'removed',
+            removal_reason: 'duplicate',
+            updated_at: '2026-07-28T08:00:00Z',
+          },
+        ],
+      },
+    });
+    renderPage();
+
+    expect(await screen.findByText('Entfernte Kulturen')).toBeInTheDocument();
+    expect(screen.getByText('Grünkohl · Red Russian')).toBeInTheDocument();
+    expect(screen.queryByText('Kale · Red Russian')).not.toBeInTheDocument();
+  });
+
   it('shows an empty state when there are no removed public crops', async () => {
     renderPage();
 

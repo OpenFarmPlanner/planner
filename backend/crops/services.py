@@ -764,7 +764,11 @@ def remove_public_crops_for_rejected_species(
                     f'Your published crop "{public_crop.name}" was removed from the '
                     f'public library because its crop species "{species.name}" was rejected.'
                 ),
-                context={'name': public_crop.name, 'species_name': species.name},
+                context={
+                    'name': public_crop.name,
+                    'species_name': species.name,
+                    'species_id': species.pk,
+                },
                 target_type=Notification.TARGET_PUBLIC_CROP,
                 target_id=public_crop.id,
             )

@@ -6,6 +6,7 @@ context/target shape stay in one place.
 """
 from __future__ import annotations
 
+from collections.abc import Callable, Mapping, Sequence
 from datetime import datetime
 from typing import Any
 
@@ -15,6 +16,35 @@ from django.utils import timezone
 
 from .models import Notification
 from .realtime import schedule_delayed_notification_update, schedule_notification_update
+
+NotificationContextEnricher = Callable[
+    [Sequence[Notification], str],
+    Mapping[int, dict[str, Any]],
+]
+_CONTEXT_ENRICHERS: list[NotificationContextEnricher] = []
+
+
+def register_notification_context_enricher(enricher: NotificationContextEnricher) -> None:
+    """Register a domain callback that enriches notification ``context`` at read time."""
+    if enricher not in _CONTEXT_ENRICHERS:
+        _CONTEXT_ENRICHERS.append(enricher)
+
+
+def resolve_notification_contexts(
+    notifications: Sequence[Notification],
+    language_code: str,
+) -> dict[int, dict[str, Any]]:
+    """Return per-notification context overrides localized for ``language_code``."""
+    if not notifications or not _CONTEXT_ENRICHERS:
+        return {}
+    resolved: dict[int, dict[str, Any]] = {}
+    for enricher in _CONTEXT_ENRICHERS:
+        for notification_id, updates in enricher(notifications, language_code).items():
+            existing = resolved.get(notification_id)
+            resolved[notification_id] = (
+                {**existing, **updates} if existing is not None else dict(updates)
+            )
+    return resolved
 
 
 def visible_notifications_query(now: datetime | None = None) -> Q:

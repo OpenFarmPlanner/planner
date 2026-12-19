@@ -11,8 +11,10 @@ from typing import Any
 
 from rest_framework import serializers
 
-from farm.models import PublicCropChangeProposal, format_crop_display_name
+from config.languages import DEFAULT_LANGUAGE_CODE, resolve_request_language
+from farm.models import PublicCropChangeProposal
 from farm.services import moderation_queue, public_crop_proposals
+from farm.services.crop_display import format_public_crop_label
 from farm.services.public_crops import public_crop_proposed_restore_version
 
 
@@ -80,21 +82,33 @@ class ModerationQueueListSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = fields
 
+    def _language(self) -> str:
+        cached = getattr(self, '_cached_language', None)
+        if cached is None:
+            request = self.context.get('request')
+            cached = (
+                resolve_request_language(request)
+                if request is not None else DEFAULT_LANGUAGE_CODE
+            )
+            self._cached_language = cached
+        return cached
+
     def get_kind(self, obj: PublicCropChangeProposal) -> str:
         return moderation_queue.classify_contribution_kind(obj)
 
     def get_public_crop(self, obj: PublicCropChangeProposal) -> dict[str, Any]:
         entry = obj.public_crop
         species = entry.crop_species
+        language = self._language()
         return {
             'id': entry.pk,
-            'label': format_crop_display_name(entry.name, entry.variety),
+            'label': format_public_crop_label(entry, language),
             'name': entry.name,
             'variety': entry.variety,
             'status': entry.status,
             'version': entry.version,
             'crop_species_id': entry.crop_species_id,
-            'crop_species_name': species.name if species is not None else None,
+            'crop_species_name': entry.display_name(language)[0] if species is not None else None,
         }
 
     def get_base_status(self, obj: PublicCropChangeProposal) -> str:
@@ -152,7 +166,9 @@ class ModerationQueueDetailSerializer(ModerationQueueListSerializer):
     def _review_object(self, obj: PublicCropChangeProposal) -> public_crop_proposals.ProposalReview:
         review = self.context.get('review')
         if review is None:
-            review = public_crop_proposals.review_change_proposal(obj)
+            review = public_crop_proposals.review_change_proposal(
+                obj, language_code=self._language(),
+            )
         return review
 
     def get_proposed_data(self, obj: PublicCropChangeProposal) -> dict[str, Any]:
@@ -174,10 +190,12 @@ class ModerationQueueDetailSerializer(ModerationQueueListSerializer):
         return moderation_queue.field_provenance_for_entry(obj.public_crop)
 
     def get_possible_duplicates(self, obj: PublicCropChangeProposal) -> list[dict[str, Any]]:
-        return moderation_queue.possible_duplicates_for_proposal(obj, self._review_object(obj))
+        return moderation_queue.possible_duplicates_for_proposal(
+            obj, self._review_object(obj), language_code=self._language(),
+        )
 
     def get_merge_candidates(self, obj: PublicCropChangeProposal) -> list[dict[str, Any]]:
         review = self.context.get('review')
         if review is not None:
             return list(review.merge_candidates)
-        return moderation_queue.merge_candidates_for_proposal(obj)
+        return moderation_queue.merge_candidates_for_proposal(obj, language_code=self._language())

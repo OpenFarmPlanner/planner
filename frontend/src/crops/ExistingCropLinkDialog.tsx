@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, MenuItem, Radio, RadioGroup, Stack, TextField, Typography } from '@mui/material';
 import { cropAPI, publicCropAPI, type Crop, type PublicCrop } from '../api/api';
 import { useTranslation } from '../i18n';
+import { getCropDisplayName } from './cropDisplay';
 import { PublicCropSyncPanel } from './PublicCropSyncPanel';
 import { usePublicCropSyncPreview } from './usePublicCropSyncPreview';
 import { getPublicCropTitle } from '../crop-library/publicCropDisplay';
@@ -271,7 +272,7 @@ export function ExistingCropLinkDialog({ publicCrop, candidates, onClose, onLink
               }}
             >
               {candidates.map(crop => <MenuItem key={crop.id} value={crop.id} disabled={Boolean(crop.source_public_crop)}>
-                {crop.name}{crop.variety ? ` · ${crop.variety}` : ''}{crop.source_public_crop ? ` · ${t('library.linkExisting.alreadyLinked')}` : ''}
+                {getCropDisplayName(crop)}{crop.variety ? ` · ${crop.variety}` : ''}{crop.source_public_crop ? ` · ${t('library.linkExisting.alreadyLinked')}` : ''}
               </MenuItem>)}
               {canCreate ? <MenuItem value="new">{t('library.importConflictDialog.importAsNew')}</MenuItem> : null}
             </TextField> : null}

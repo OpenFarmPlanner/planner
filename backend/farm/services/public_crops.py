@@ -351,6 +351,7 @@ class DuplicateCandidate:
     # Set when the crop matched this entry through a trade name rather than
     # its original variety name: ``{'language_code': 'fr', 'name': 'Poire jaune'}``.
     matched_trade_name: dict[str, str] | None = None
+    public_crop: PublicCrop | None = dataclass_field(default=None, repr=False, compare=False)
 
 
 @dataclass(frozen=True)
@@ -1826,7 +1827,12 @@ def public_crop_import_candidates(*, public_crop: PublicCrop, project: Project) 
     if public_crop.crop_species_id:
         names.extend(public_crop.crop_species.search_names())
     normalized = {normalize_text(name) for name in names if name}
-    rows = Crop.objects.filter(project=project)
+    rows = (
+        Crop.objects
+        .filter(project=project)
+        .select_related('crop_species')
+        .prefetch_related('crop_species__translations')
+    )
     if not public_crop.variety_normalized:
         rows = rows.filter(variety_normalized__isnull=True)
     else:
@@ -3129,8 +3135,8 @@ def detect_public_crop_duplicates(
     queryset = (
         queryset
         .distinct()
-        .select_related('created_by')
-        .prefetch_related('trade_names')
+        .select_related('created_by', 'crop_species')
+        .prefetch_related('trade_names', 'crop_species__translations')
         .order_by('-published_at', '-id')
     )
 
@@ -3145,6 +3151,7 @@ def detect_public_crop_duplicates(
             created_by_label=item.created_by_label,
             is_mine=bool(user and user.is_authenticated and item.created_by_id == user.id),
             matched_trade_name=matched_trade_name(item, variety),
+            public_crop=item,
         ))
         if len(candidates) >= 5:
             break
@@ -4320,6 +4327,12 @@ def notify_project_of_crop_species_reassignment(
                     'crop_name': crop_label,
                     'old_name': previous_species_name,
                     'new_name': crop_species.name,
+                    **(
+                        {'old_species_id': previous_species_id}
+                        if previous_species_id is not None
+                        else {}
+                    ),
+                    'new_species_id': crop_species.pk,
                     'changed_fields': changes_by_crop[crop.pk],
                 },
                 target_type=Notification.TARGET_CROP,
@@ -4487,7 +4500,11 @@ def _notify_relink_request_cancelled(
             f'The crop species correction of "{public_crop.name}" to '
             f'"{species_name}" was not applied: {reason_context}'
         ),
-        context={'name': public_crop.name, 'species_name': species_name},
+        context={
+            'name': public_crop.name,
+            'species_name': species_name,
+            'species_id': request.to_crop_species_id,
+        },
         target_type=Notification.TARGET_PUBLIC_CROP,
         target_id=public_crop.id,
     )

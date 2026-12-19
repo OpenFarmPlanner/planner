@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from crops.models import CropSpecies
-from farm.models import Crop
+from farm.models import Crop, PublicCrop, format_crop_display_name
 
 
 def resolve_crop_display_name(
@@ -34,3 +34,20 @@ def format_crop_label(crop: Crop, language_code: str, region: str | None = None)
     name = display_name or crop.name
     variety = (crop.variety or '').strip()
     return f'{name} ({variety})' if name and variety else (name or variety)
+
+
+def format_public_crop_label(
+    public_crop: PublicCrop,
+    language_code: str | None,
+    region: str | None = None,
+) -> str:
+    """Localized display name (Kultur, or 'Kultur (Sorte)') for a library entry.
+
+    Reuses :meth:`PublicCrop.display_name` so every dialog, message, and
+    notification follows the exact same species-name fallback rules as the
+    crop library list; the variety stays untranslated.
+    """
+    if not language_code:
+        return format_crop_display_name(public_crop.name, public_crop.variety) or ''
+    shown = (public_crop.display_name(language_code, region)[0] or '').strip() or public_crop.name
+    return format_crop_display_name(shown, public_crop.variety) or ''
