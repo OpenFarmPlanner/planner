@@ -55,6 +55,7 @@ In modalità **Modifica superfici** aggiungi appezzamenti e aiuole, li sposti o 
 - L’azzurro mostra lo spazio libero fuori dagli appezzamenti, il verde chiaro lo spazio libero negli appezzamenti fuori dalle aiuole.
 - Gli appezzamenti senza dimensioni complete appaiono come segnaposto tratteggiati con bordo discontinuo e un’etichetta accanto al nome (non vengono segnalati come errori negli avvisi di disposizione). Una volta selezionati, **Inserisci dimensioni** nel pannello laterale apre direttamente l’editor delle dimensioni.
 - Un avviso di disposizione segnala passaggi troppo stretti, un problema di disposizione sovrapposizioni o superfici fuori dal confine.
+- Se una coltivazione già avviata o attività eseguite bloccano la modifica delle dimensioni nella stagione selezionata, la finestra spiega il motivo, indica il passo successivo (una stagione successiva valida, la creazione della prossima stagione o la registrazione della fine della raccolta o della data di fine coltivazione) e offre direttamente **Correggi le misure** con i valori inseriti.
 
 ## Registrare una perdita nella vista grafica
 

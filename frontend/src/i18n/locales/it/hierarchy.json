@@ -497,7 +497,7 @@
       "geometry_capacity_exceeded": "Qui le serie occupano fino a {{used}} m², ma la superficie avrebbe solo {{area}} m².",
       "geometry_positions_outside": "Alcune piante singole si troverebbero fuori dalle nuove misure.",
       "geometry_layouts_outside": "Alcune disposizioni delle colture si troverebbero fuori dalle nuove misure.",
-      "geometry_physical_use": "La coltivazione è stata registrata o potrebbe essere già iniziata. Le misure di questa stagione restano invariate.",
+      "geometry_physical_use": "La coltivazione è stata registrata o potrebbe essere già iniziata.",
       "geometry_children_exceed_area": "Le superfici che contiene sommano {{children}} m², ma avrebbe solo {{area}} m².",
       "bed_larger_than_parcel": "L'aiuola è più grande dell'appezzamento ({{limit}} m²).",
       "parcel_larger_than_location": "L'appezzamento è più grande del sito ({{limit}} m²).",
@@ -523,7 +523,30 @@
       "geometry_undo_changed": "Le misure sono state modificate di nuovo in seguito e non si possono più ripristinare.",
       "geometry_undo_blocked": "Le serie esistenti non sono più compatibili con le misure precedenti.",
       "not_found": "Questa superficie non esiste più."
-    }
+    },
+    "blockedTitle": "Impossibile modificare le misure di «{{name}}» per {{season}}",
+    "blockedTitleFallback": "Impossibile modificare le misure di «{{name}}»",
+    "blockedByPlans": {
+      "bed": "Su questa aiuola è già stata registrata una coltivazione per {{season}} o la data di impianto è stata raggiunta:",
+      "field": "Su questo appezzamento è già stata registrata una coltivazione per {{season}} o la data di impianto è stata raggiunta:",
+      "location": "In questo sito è già stata registrata una coltivazione per {{season}} o la data di impianto è stata raggiunta:"
+    },
+    "blockedByTasks": {
+      "bed": "Questa aiuola ha già attività iniziate o completate per {{season}}.",
+      "field": "Questo appezzamento ha già attività iniziate o completate per {{season}}.",
+      "location": "Questo sito ha già attività iniziate o completate per {{season}}."
+    },
+    "correctionOfferHint": "Le misure sono state inserite in modo errato? Puoi correggerle per la versione visualizzata.",
+    "createNextSeason": {
+      "bed": "L'aiuola è stata davvero modificata? Crea prima la prossima stagione e modifica le misure lì.",
+      "field": "L'appezzamento è stato davvero modificato? Crea prima la prossima stagione e modifica le misure lì.",
+      "location": "Il sito è davvero cambiato? Crea prima la prossima stagione e modifica le misure lì."
+    },
+    "continuingCultivation": "{{plan}} è ancora in corso. Registra prima la fine della raccolta o la data di fine coltivazione.",
+    "continuingCultivationPerennial": "{{plan}} è ancora in corso. Registra prima la data di fine coltivazione.",
+    "laterSeasonConflict": "Non possibile nella stagione {{season}}: {{reason}}",
+    "laterSeasonUsedByPlans": "Anche nella stagione {{season}} è già stata registrata una coltivazione o è stata raggiunta la data di impianto. Crea prima una stagione successiva.",
+    "laterSeasonUsedByTasks": "Anche la stagione {{season}} ha già attività iniziate o completate. Crea prima una stagione successiva."
   },
   "plantCounts": {
     "crop": "Coltura",

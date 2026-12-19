@@ -24,6 +24,7 @@ Bewirtschaftest du mehrere Orte, lege unter **Standorte** weitere an und ergänz
 
 - Einträge bearbeitest du direkt in der Tabelle.
 - Es gibt keine feste Höchstgröße. Ein Beet darf nicht größer sein als seine Parzelle und eine Parzelle nicht größer als ihr Standort; passt eine Größe nicht, nennt dir die Meldung die Fläche des übergeordneten Bereichs.
+- Ist eine Maßänderung in der gewählten Saison durch bereits begonnenen Anbau oder erledigte Aufgaben gesperrt, erklärt der Dialog den Grund und den nächsten Schritt (eine spätere Saison wählen, die nächste Saison anlegen oder ein fehlendes Ernteende bzw. Räumungsdatum erfassen). Waren die Maße schlicht falsch eingetragen, wechselst du im selben Dialog direkt zu **Falsche Maße berichtigen**, ohne die Werte neu einzugeben.
 - Mit dem Symbol **Anbauplan für dieses Beet erstellen** planst du direkt auf einem Beet.
 - Umbenennen, Entfernen und weitere Aktionen findest du per Rechtsklick im Kontextmenü.
 - Beim Entfernen entscheidest du, ob untergeordnete Einträge erhalten bleiben. Behältst du sie, bleiben erfasste Arbeiten ihrer Fläche zugeordnet; reine Planungen werden frei.

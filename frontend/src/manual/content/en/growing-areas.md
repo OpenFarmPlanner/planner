@@ -24,6 +24,7 @@ If you farm several sites, add more under **Locations** with address, coordinate
 
 - Edit entries directly in the table.
 - There is no fixed maximum size. A bed cannot be larger than its field and a field not larger than its location; if a size does not fit, the message names the area of the parent.
+- When started cultivation or executed tasks block a measurement change in the selected season, the dialog explains the reason and the next step (choose a later season, create the next season, or record a missing harvest end or crop removal date). If the measurements were simply entered wrongly, you can switch directly to **Correct measurements** in the same dialog without re-entering the values.
 - The icon **Create a planting plan for this bed** plans straight on a bed.
 - Rename, remove and other actions are in the right-click context menu.
 - When removing an area, choose whether to keep its entries. Keeping them preserves the area on recorded work and clears purely planned assignments.

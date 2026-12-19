@@ -55,6 +55,7 @@ In **Edit areas** mode you add fields and beds, move them or change their dimens
 - Light blue shows free space outside fields, light green free space inside fields outside the beds.
 - Fields without full dimensions appear as hatched placeholders with a dashed border and a chip next to their name (not listed as a layout warning). When selected, **Enter dimensions** in the sidebar jumps straight to the dimension editor.
 - A layout warning points to paths that are too narrow, a layout problem to overlaps or areas outside the boundary.
+- When started cultivation or executed tasks block a dimension change in the selected season, the dialog names the reason, suggests the matching next step (an eligible later season, creating the next season, or recording a missing harvest end or crop removal date), and offers **Correct measurements** directly with the entered values.
 
 ## Record a crop loss in the Graphic
 

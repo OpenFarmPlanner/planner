@@ -257,11 +257,15 @@ for (const graphic of [false, true]) test(`a protected season keeps its measures
   await width.fill('1,5');
   await width.press('Enter');
 
+  const blockedDialog = page.getByRole('dialog', {
+    name: `Maße von „${BED}“ können für ${year} nicht geändert werden`,
+  });
+  await expect(blockedDialog).toContainText('Frühlingssalat');
+  await expect(blockedDialog).toContainText(`Auf diesem Beet wurde ${year} bereits angebaut oder der Pflanztermin ist erreicht:`);
+  await expect(blockedDialog.getByRole('button', { name: 'Maße speichern' })).toHaveCount(0);
+  await expect(blockedDialog.getByRole('button', { name: 'Schließen' })).toBeVisible();
+  await blockedDialog.getByRole('button', { name: `Saison ${year + 1} wählen` }).click();
   const dialog = page.getByRole('dialog', { name: `Maße von „${BED}“ ändern` });
-  await expect(dialog).toContainText('Frühlingssalat');
-  await expect(dialog).toContainText('Die Maße dieser Saison bleiben erhalten.');
-  await expect(dialog.getByRole('button', { name: 'Maße speichern' })).toBeDisabled();
-  await dialog.getByRole('button', { name: `Saison ${year + 1} wählen` }).click();
   await expect(dialog).toContainText('gelten die neuen Maße');
   await dialog.getByRole('button', { name: 'Maße speichern' }).click();
   await expect(dialog).toBeHidden();
@@ -280,6 +284,89 @@ for (const graphic of [false, true]) test(`a protected season keeps its measures
   await selectSeason(page, later.id);
   await expect(bedCell(page, 'area_sqm')).toContainText('15');
   await expect(bedCell(page, 'width_m')).toContainText('1,5');
+});
+
+test('blocked Graphic resize explains why, restores size on cancel, and saves through measurement correction with Undo (#2743)', async ({
+  page, request,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginWithDeterministicProject(page, request, 'fields-beds-blocked-resize-correction', { loginAsAdmin: true });
+  await page.goto('/app/fields-beds');
+  await page.waitForLoadState('networkidle');
+  const year = new Date().getFullYear();
+  const current = await apiRequest<{ id: number }>(page, 'POST', '/seasons/', {
+    start_date: `${year}-01-01`, end_date: `${year}-12-31`,
+  });
+  const locations = await apiRequest<{ results: Array<{ id: number }> }>(page, 'GET', '/locations/');
+  const field = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
+    name: 'Karottenparzelle', location: locations.results[0].id, length_m: 60, width_m: 20,
+  });
+  const bed = await apiRequest<{ id: number }>(page, 'POST', '/beds/', {
+    name: 'Karotten 1', field: field.id, length_m: 25, width_m: 0.75,
+  });
+  const crop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
+    name: 'Karotten', growth_duration_days: 90, harvest_duration_days: 20,
+  });
+  const plan = await apiRequest<{ id: number }>(page, 'POST', '/planting-plans/', {
+    crop: crop.id, bed: bed.id, season: current.id, planting_date: `${year}-01-01`, area_usage_sqm: '5',
+  });
+
+  await selectSeason(page, current.id);
+  await openPlanningDestination(page, 'graphic-planning');
+  await toggleGraphicEdit(page);
+  const point = await canvasInteractionPoint(page, `bed-rect-${bed.id}`);
+  await page.mouse.click(point.x, point.y);
+
+  const panel = page.getByTestId('graphical-area-dimensions');
+  const lengthInput = panel.getByRole('textbox', { name: 'Länge (m)' });
+  const widthInput = panel.getByRole('textbox', { name: 'Breite (m)' });
+  await expect(lengthInput).toHaveValue('25');
+  await expect(widthInput).toHaveValue('0,75');
+
+  // Trigger blocked resize and cancel inside the switched correction dialog -> previous size is restored.
+  await lengthInput.fill('43,8');
+  await widthInput.fill('5,4');
+  await widthInput.press('Enter');
+
+  const blocked = page.getByRole('dialog', {
+    name: `Maße von „Karotten 1“ können für ${year} nicht geändert werden`,
+  });
+  await expect(blocked).toContainText('Karotten');
+  await expect(blocked).toContainText('Wurde das Beet wirklich umgebaut? Lege zuerst die nächste Saison an und ändere die Maße dort.');
+  await expect(blocked.getByRole('button', { name: 'Maße speichern' })).toHaveCount(0);
+  await expect(blocked.getByRole('button', { name: 'Schließen' })).toBeVisible();
+  await expect(blocked.getByRole('button', { name: 'Erneut prüfen' })).toBeVisible();
+
+  await blocked.getByRole('button', { name: 'Falsche Maße berichtigen' }).click();
+  const correction = page.getByRole('dialog', { name: 'Falsche Maße berichtigen' });
+  await expect(correction.getByRole('heading', { name: 'Falsche Maße berichtigen' })).toBeFocused();
+  await expect(correction).toContainText('43,8 × 5,4 m');
+  await correction.getByRole('button', { name: 'Abbrechen' }).click();
+  await expect(correction).toBeHidden();
+  await expect(lengthInput).toHaveValue('25');
+  await expect(widthInput).toHaveValue('0,75');
+  expect(await apiRequest(page, 'GET', `/beds/${bed.id}/`)).toMatchObject({ length_m: 25, width_m: 0.75 });
+
+  // Repeat and confirm the correction -> saves the carried-over dimensions and keeps Undo working.
+  await lengthInput.fill('43,8');
+  await widthInput.fill('5,4');
+  await widthInput.press('Enter');
+  await blocked.getByRole('button', { name: 'Falsche Maße berichtigen' }).click();
+  await expect(correction).toContainText('43,8 × 5,4 m');
+  await correction.getByRole('button', { name: 'Maße speichern' }).click();
+  await expect(correction).toBeHidden();
+  await expect(lengthInput).toHaveValue('43,8');
+  await expect(widthInput).toHaveValue('5,4');
+  expect(await apiRequest(page, 'GET', `/beds/${bed.id}/`)).toMatchObject({ length_m: 43.8, width_m: 5.4 });
+  expect(await apiRequest(page, 'GET', `/planting-plans/${plan.id}/`)).toMatchObject({
+    bed: bed.id, planting_date: `${year}-01-01`, area_usage_sqm: '5.00',
+  });
+
+  // Undo reverts the correction back to the previous measurements.
+  await page.getByRole('button', { name: 'Rückgängig', exact: true }).click();
+  await expect(lengthInput).toHaveValue('25');
+  await expect(widthInput).toHaveValue('0,75');
+  expect(await apiRequest(page, 'GET', `/beds/${bed.id}/`)).toMatchObject({ length_m: 25, width_m: 0.75 });
 });
 
 test('detail removal names the future plan and rechecks after it is moved', async ({ page, request }) => {

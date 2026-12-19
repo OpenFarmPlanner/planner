@@ -3071,17 +3071,23 @@ export default function GraphicalFields({
         } : current);
     } catch (failure) {
       if (selectionScopeRef.current !== selectionScope) return;
-      setDimensionEdit(edit);
       const code = extractApiErrorCode(failure);
-      if (code === 'geometry_edit_stale') {
-        setDimensionStale(true);
-        setReviewedMeasurements(null);
-        const conflict = readGraphicConflict(failure) ?? { subject: edit.kind, actor: 'unknown' } as const;
-        setDimensionError(graphicConflictMessage(t, conflict, edit.position ? 'resizeHandle' : 'measurements'));
-      } else if (code === 'geometry_preview_required') {
-        setDimensionError(t('fields:graphical.dimensions.notSaved'));
+      if (code === 'geometry_preview_required' && edit.automatic) {
+        typingStep.current = false;
+        setDimensionEdit(revertedDimensionEdit(edit));
+        setDimensionError(null);
       } else {
-        setDimensionError(extractApiErrorMessage(failure, tHierarchy, t('fields:graphical.dimensions.saveError')));
+        setDimensionEdit(edit);
+        if (code === 'geometry_edit_stale') {
+          setDimensionStale(true);
+          setReviewedMeasurements(null);
+          const conflict = readGraphicConflict(failure) ?? { subject: edit.kind, actor: 'unknown' } as const;
+          setDimensionError(graphicConflictMessage(t, conflict, edit.position ? 'resizeHandle' : 'measurements'));
+        } else if (code === 'geometry_preview_required') {
+          setDimensionError(t('fields:graphical.dimensions.notSaved'));
+        } else {
+          setDimensionError(extractApiErrorMessage(failure, tHierarchy, t('fields:graphical.dimensions.saveError')));
+        }
       }
     } finally {
       dimensionWrite.current = false;

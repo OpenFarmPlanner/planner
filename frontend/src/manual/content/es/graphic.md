@@ -55,6 +55,7 @@ En el modo **Editar superficies** añades parcelas y bancales, los mueves o camb
 - El azul claro muestra el espacio libre fuera de las parcelas; el verde claro, el espacio libre dentro de las parcelas fuera de los bancales.
 - Las parcelas sin medidas completas se muestran como un marcador provisional rayado con borde discontinuo y una etiqueta junto al nombre (no cuentan como error en los avisos de distribución). Al seleccionarlas, **Introducir dimensiones** en el panel lateral abre directamente el editor de medidas.
 - Un aviso de distribución señala pasillos demasiado estrechos; un problema de distribución, solapamientos o superficies fuera del límite.
+- Cuando un cultivo iniciado o tareas ejecutadas bloquean un cambio de medidas en la temporada seleccionada, el diálogo explica el motivo, indica el siguiente paso (una temporada posterior válida, crear la próxima temporada o registrar el fin de cosecha o la fecha de fin del cultivo) y ofrece directamente **Corregir las medidas** con los valores introducidos.
 
 ## Registrar una pérdida en el gráfico
 

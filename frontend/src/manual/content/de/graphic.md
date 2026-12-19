@@ -55,6 +55,7 @@ Im Modus **Flächen bearbeiten** fügst du Parzellen und Beete hinzu, verschiebs
 - Hellblau zeigt freie Fläche außerhalb von Parzellen, Hellgrün freie Fläche innerhalb von Parzellen außerhalb der Beete.
 - Parzellen ohne vollständige Maße erscheinen als schraffierter Platzhalter mit gestricheltem Rand und einem Hinweis neben dem Namen (kein Fehler in den Layoutwarnungen). Nach Auswahl führt **Maße eintragen** in der Seitenleiste direkt in den Maß-Editor.
 - Eine Layoutwarnung weist auf zu geringe Wegabstände hin, ein Layoutproblem auf Überlappungen oder Flächen außerhalb der Grenze.
+- Ist eine Maßänderung in der gewählten Saison durch bereits begonnenen Anbau oder erledigte Aufgaben gesperrt, nennt der Dialog den Grund, den passenden nächsten Schritt (eine mögliche spätere Saison, das Anlegen der nächsten Saison oder ein fehlendes Ernteende bzw. Räumungsdatum) und bietet direkt **Falsche Maße berichtigen** mit den eingegebenen Werten an.
 
 ## Ausfall in der Grafik erfassen
 

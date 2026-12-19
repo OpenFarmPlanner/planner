@@ -319,6 +319,9 @@ def guard_geometry_update(
         'physical_change_available': (
             proposed.parent_id == base.parent_id and can_change_from_season(versions, season)
         ),
+        'correction_available': (
+            recorded is not None and recorded.state == GrowingAreaGeometryVersion.STATE_ACTIVE
+        ),
         'previous': facts_as_dict(base),
         'proposed': facts_as_dict(proposed),
         **({'graphic_position_edit': True} if graphic_position_edit else {}),

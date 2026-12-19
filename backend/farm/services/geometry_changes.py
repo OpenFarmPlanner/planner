@@ -172,6 +172,11 @@ class GeometryPreview:
     replaced_setup: dict[tuple[AreaKind, int], Version] = field(default_factory=dict)
     # The first later season the same checks allow, if any.
     suggested_season: Season | None = None
+    # Details of a physical-use block in the previewed interval, if any.
+    physical_use: dict[str, Any] | None = None
+    physical_use_result: _PhysicalUseResult | None = None
+    # Why no later season passed the checks for a physical change, if any.
+    later_season_block: dict[str, Any] | None = None
     conflicts: list[dict[str, Any]] = field(default_factory=list)
     warnings: list[dict[str, Any]] = field(default_factory=list)
     fingerprint: str = ''
@@ -188,6 +193,7 @@ class GeometryPreview:
             'id': self.request.area_id,
             'name': self.area.name,
             'action': self.request.action,
+            'season': _season_summary(self.request.season),
             'effective_from': self.effective_from,
             'interval_end': self.interval_end,
             'target_version': {
@@ -200,6 +206,8 @@ class GeometryPreview:
             'affected_plans': affected_plan_summary(self.plans),
             'descendant_count': self.descendant_count,
             'suggested_season': _season_summary(self.suggested_season),
+            'physical_use': self.physical_use,
+            'later_season_block': self.later_season_block,
             'conflicts': self.conflicts,
             'warnings': self.warnings,
             'can_confirm': self.can_confirm,
@@ -848,38 +856,10 @@ def _tasks_on_area(project: Project, kind: AreaKind, area_id: int) -> QuerySet[T
 def _recorded_use(
     project: Project, kind: AreaKind, area_id: int, start: date, end: date | None = None,
 ) -> bool:
-    scope = _subtree_plan_filter(kind, area_id)
-    plans = PlantingPlan.objects.filter(scope, project=project)
-    harvest_spans_interval = (
-        Q(actual_harvest_start_date__lte=end, recorded_harvest_end_date__gte=start)
-        if end is not None else Q()
-    )
-    if plans.filter(
-        _during('actual_sowing_date', start, end) | _during('actual_transplanting_date', start, end)
-        | _during('actual_harvest_start_date', start, end)
-        | _during('recorded_harvest_end_date', start, end)
-        | harvest_spans_interval
-        | (_during('harvest_allocations__harvest__date', start, end)
-           & Q(harvest_allocations__project=project))
-        | (_during('crop_losses__date', start, end) & Q(crop_losses__project=project)),
-    ).exists():
+    if _recorded_interval_plan_ids(project, kind, area_id, start, end):
         return True
-    actuals = plans.exclude(harvest_occurrence_actuals={}).values_list(
-        'harvest_occurrence_actuals', flat=True,
-    )
-    for storage in actuals.iterator():
-        for actual in recorded_occurrence_dates(storage).values():
-            first = actual.start_date or actual.end_date
-            last = actual.end_date or actual.start_date
-            if first and last and start <= last and (end is None or first <= end):
-                return True
-    established = list(plans.filter(
-        Q(actual_sowing_date__lt=start) | Q(actual_transplanting_date__lt=start)
-        | Q(actual_harvest_start_date__lt=start, recorded_harvest_end_date__isnull=True),
-    ).select_related('crop'))
-    if len(established) > len(_finished_plans_before(established, project.pk, start)):
+    if _unfinished_established_plans(project, kind, area_id, start):
         return True
-
     return _recorded_tasks_on_area(project, kind, area_id, start, end).exists()
 
 
@@ -905,16 +885,159 @@ def _plans_that_may_have_started(plans: list[PlantingPlan]) -> list[PlantingPlan
     ]
 
 
-def _physical_use_conflict(project: Project, preview: GeometryPreview) -> bool:
-    may_have_started = _plans_that_may_have_started(preview.plans)
-    if len(may_have_started) > len(_finished_plans_before(
-        may_have_started, project.pk, preview.effective_from,
-    )):
-        return True
-    return _recorded_use(
-        project, preview.request.kind, preview.area.pk, preview.effective_from,
-        preview.interval_end,
+@dataclass(frozen=True)
+class _PhysicalUseResult:
+    """Why physical use blocks a change in an interval."""
+
+    in_interval_plans: list[PlantingPlan]
+    continuing_plans: list[PlantingPlan]
+    has_recorded_tasks: bool
+
+    @property
+    def blocking_plans(self) -> list[PlantingPlan]:
+        seen: set[int] = set()
+        combined: list[PlantingPlan] = []
+        for plan in (*self.in_interval_plans, *self.continuing_plans):
+            if plan.pk not in seen:
+                seen.add(plan.pk)
+                combined.append(plan)
+        return combined
+
+    @property
+    def blocked(self) -> bool:
+        return bool(
+            self.in_interval_plans or self.continuing_plans or self.has_recorded_tasks,
+        )
+
+    @property
+    def tasks_only(self) -> bool:
+        return (
+            not self.in_interval_plans
+            and not self.continuing_plans
+            and self.has_recorded_tasks
+        )
+
+
+def _plan_started_before(plan: PlantingPlan, boundary: date) -> bool:
+    last_planting = max(
+        (
+            day for day in (
+                plan.actual_sowing_date, plan.actual_transplanting_date,
+                plan.actual_harvest_start_date,
+            )
+            if day is not None and day < boundary
+        ),
+        default=plan.planting_date,
     )
+    return last_planting is not None and last_planting < boundary
+
+
+def _occurrence_plan_ids(
+    plans: QuerySet[PlantingPlan], start: date, end: date | None,
+) -> set[int]:
+    matched: set[int] = set()
+    rows = plans.exclude(harvest_occurrence_actuals={}).values_list(
+        'pk', 'harvest_occurrence_actuals',
+    )
+    for plan_id, storage in rows.iterator():
+        for actual in recorded_occurrence_dates(storage).values():
+            first = actual.start_date or actual.end_date
+            last = actual.end_date or actual.start_date
+            if first and last and start <= last and (end is None or first <= end):
+                matched.add(plan_id)
+                break
+    return matched
+
+
+def _recorded_interval_plan_ids(
+    project: Project, kind: AreaKind, area_id: int, start: date, end: date | None,
+) -> set[int]:
+    plans = PlantingPlan.objects.filter(_subtree_plan_filter(kind, area_id), project=project)
+    harvest_spans = (
+        Q(actual_harvest_start_date__lte=end, recorded_harvest_end_date__gte=start)
+        if end is not None else Q()
+    )
+    direct_ids = set(plans.filter(
+        _during('actual_sowing_date', start, end)
+        | _during('actual_transplanting_date', start, end)
+        | _during('actual_harvest_start_date', start, end)
+        | _during('recorded_harvest_end_date', start, end)
+        | harvest_spans
+        | (_during('harvest_allocations__harvest__date', start, end)
+           & Q(harvest_allocations__project=project))
+        | (_during('crop_losses__date', start, end) & Q(crop_losses__project=project)),
+    ).values_list('pk', flat=True))
+    return direct_ids | _occurrence_plan_ids(plans, start, end)
+
+
+def _recorded_interval_plans(
+    project: Project, kind: AreaKind, area_id: int, start: date, end: date | None,
+) -> list[PlantingPlan]:
+    matched_ids = _recorded_interval_plan_ids(project, kind, area_id, start, end)
+    if not matched_ids:
+        return []
+    plans = PlantingPlan.objects.filter(_subtree_plan_filter(kind, area_id), project=project)
+    return list(plans.filter(pk__in=matched_ids).select_related(
+        'crop', 'bed', 'parcel', 'site', 'season',
+    ).order_by('operational_start_date', 'pk'))
+
+
+def _unfinished_established_plans(
+    project: Project, kind: AreaKind, area_id: int, start: date,
+) -> list[PlantingPlan]:
+    plans = PlantingPlan.objects.filter(_subtree_plan_filter(kind, area_id), project=project)
+    established = list(plans.filter(
+        Q(actual_sowing_date__lt=start) | Q(actual_transplanting_date__lt=start)
+        | Q(actual_harvest_start_date__lt=start, recorded_harvest_end_date__isnull=True),
+    ).select_related('crop', 'bed', 'parcel', 'site', 'season').order_by(
+        'operational_start_date', 'pk',
+    ))
+    finished = _finished_plans_before(established, project.pk, start)
+    return [plan for plan in established if plan.pk not in finished]
+
+
+def _analyze_physical_use(project: Project, preview: GeometryPreview) -> _PhysicalUseResult:
+    start, end = preview.effective_from, preview.interval_end
+    kind, area_id = preview.request.kind, preview.area.pk
+    in_interval = _recorded_interval_plans(project, kind, area_id, start, end)
+    in_interval_ids = {plan.pk for plan in in_interval}
+    continuing: list[PlantingPlan] = []
+    continuing_ids: set[int] = set()
+
+    may_have_started = _plans_that_may_have_started(preview.plans)
+    finished = _finished_plans_before(may_have_started, project.pk, start)
+    for plan in may_have_started:
+        if plan.pk in finished or plan.pk in in_interval_ids:
+            continue
+        if _plan_started_before(plan, start):
+            continuing.append(plan)
+            continuing_ids.add(plan.pk)
+        else:
+            in_interval.append(plan)
+            in_interval_ids.add(plan.pk)
+
+    for plan in _unfinished_established_plans(project, kind, area_id, start):
+        if plan.pk not in in_interval_ids and plan.pk not in continuing_ids:
+            continuing.append(plan)
+            continuing_ids.add(plan.pk)
+
+    has_tasks = _recorded_tasks_on_area(project, kind, area_id, start, end).exists()
+    return _PhysicalUseResult(
+        in_interval_plans=in_interval,
+        continuing_plans=continuing,
+        has_recorded_tasks=has_tasks,
+    )
+
+
+def _physical_use_summary(use: _PhysicalUseResult) -> dict[str, Any]:
+    return {
+        'source': 'tasks' if use.tasks_only else 'plans',
+        'plans': affected_plan_summary(use.blocking_plans),
+    }
+
+
+def _physical_use_conflict(project: Project, preview: GeometryPreview) -> bool:
+    return _analyze_physical_use(project, preview).blocked
 
 
 def _pending_removal_tasks(
@@ -1022,6 +1145,8 @@ def _task_dependencies(
 def _run_checks(project: Project, preview: GeometryPreview, facts: GeometryFacts) -> None:
     preview.conflicts.clear()
     preview.warnings.clear()
+    preview.physical_use = None
+    preview.physical_use_result = None
     if preview.request.action == ACTION_RETIREMENT:
         _retirement_checks(project, preview)
         return
@@ -1029,9 +1154,13 @@ def _run_checks(project: Project, preview: GeometryPreview, facts: GeometryFacts
         preview.conflicts.append({'code': 'geometry_unchanged'})
         return
     physical = preview.request.action == ACTION_PHYSICAL_CHANGE
-    if physical and _physical_use_conflict(project, preview):
-        preview.conflicts.append({'code': 'geometry_physical_use'})
-        return
+    if physical:
+        use = _analyze_physical_use(project, preview)
+        if use.blocked:
+            preview.physical_use_result = use
+            preview.physical_use = _physical_use_summary(use)
+            preview.conflicts.append({'code': 'geometry_physical_use'})
+            return
     _parent_conflict(project, preview, facts)
     _containment_conflict(project, preview, facts)
     _area_capacity_conflict(project, preview, facts)
@@ -1227,21 +1356,92 @@ _SUGGESTIBLE_CODES = (
 )
 
 
-def _first_safe_later_season(
+def _continuing_plan_summary(plan: PlantingPlan) -> dict[str, Any]:
+    season = _dependency_season(plan)
+    return {
+        'id': plan.pk,
+        'label': _entity_display_name(plan),
+        'season': season,
+        'linkable': plan.season_id is None or season is not None,
+        'is_perennial': plan.is_perennial_planting,
+    }
+
+
+def _later_season_failure(
+    season: Season, candidate: GeometryPreview,
+) -> tuple[int, dict[str, Any]]:
+    """Classify why a later season failed (lower priority wins when none passes)."""
+    season_data = _season_summary(season)
+    use = candidate.physical_use_result
+    if use is not None and use.continuing_plans and not use.in_interval_plans:
+        listed = [
+            _continuing_plan_summary(plan)
+            for plan in use.continuing_plans[:MAX_LISTED_PLANS]
+        ]
+        return (1, {
+            'reason': 'continuing_cultivation',
+            'season': season_data,
+            'plans': listed,
+            'plan_count': len(use.continuing_plans),
+        })
+    non_use = [item for item in candidate.conflicts if item['code'] != 'geometry_physical_use']
+    if non_use:
+        return (2, {
+            'reason': 'conflict',
+            'season': season_data,
+            'conflicts': non_use,
+        })
+    return (3, {
+        'reason': 'later_season_used',
+        'season': season_data,
+        'source': 'tasks' if use is not None and use.tasks_only else 'plans',
+    })
+
+
+def _later_season_exception(
+    season: Season, error: GeometryChangeConflict,
+) -> tuple[int, dict[str, Any]]:
+    conflict: dict[str, Any] = {'code': error.code}
+    if 'effective_from' in error.context:
+        conflict['effective_from'] = error.context['effective_from']
+    return (2, {
+        'reason': 'conflict',
+        'season': _season_summary(season),
+        'conflicts': [conflict],
+    })
+
+
+def _find_later_season(
     project: Project, request: GeometryChangeRequest, effective_from: date,
-) -> Season | None:
-    later = Season.objects.filter(
+) -> tuple[Season | None, dict[str, Any] | None]:
+    later = list(Season.objects.filter(
         project=project, start_date__gt=effective_from,
-    ).order_by('start_date', 'pk')[:MAX_SUGGESTED_SEASONS]
+    ).order_by('start_date', 'pk')[:MAX_SUGGESTED_SEASONS])
+    if not later:
+        return None, {'reason': 'no_later_season'}
+    best: tuple[int, dict[str, Any]] | None = None
     for season in later:
         try:
             choice = replace(request, season=season, version_id=None, revision=None)
             candidate = _build_preview(project, choice, lock=False)
-        except GeometryChangeConflict:
+        except GeometryChangeConflict as error:
+            failure = _later_season_exception(season, error)
+            if best is None or failure[0] < best[0]:
+                best = failure
             continue
         if candidate.can_confirm:
-            return season
-    return None
+            return season, None
+        failure = _later_season_failure(season, candidate)
+        if best is None or failure[0] < best[0]:
+            best = failure
+    return None, best[1] if best is not None else {'reason': 'no_later_season'}
+
+
+def _first_safe_later_season(
+    project: Project, request: GeometryChangeRequest, effective_from: date,
+) -> Season | None:
+    season, _block = _find_later_season(project, request, effective_from)
+    return season
 
 
 def suggest_change_season(project: Project, preview: GeometryPreview) -> None:
@@ -1254,9 +1454,10 @@ def suggest_change_season(project: Project, preview: GeometryPreview) -> None:
         ) if request.action == ACTION_PHYSICAL_CHANGE else ()
     )
     if preview.conflicts and all(conflict['code'] in suggestible for conflict in preview.conflicts):
-        preview.suggested_season = _first_safe_later_season(
-            project, request, preview.effective_from,
-        )
+        suggested, block = _find_later_season(project, request, preview.effective_from)
+        preview.suggested_season = suggested
+        if request.action == ACTION_PHYSICAL_CHANGE and suggested is None:
+            preview.later_season_block = block
 
 
 def preview_geometry_change(
@@ -1516,10 +1717,10 @@ def _previewed_resize_placement(request: GeometryChangeRequest) -> dict | None:
     return None
 
 
-def _previewed_pins(request: GeometryChangeRequest):
+def _previewed_pins(request: GeometryChangeRequest) -> list[dict[str, Any]]:
     resize = request.graphic_resize
     season = request.season.pk if request.season else None
-    if resize and season == resize['view_season']:
+    if resize and (request.action == ACTION_CORRECTION or season == resize['view_season']):
         return resize['expected_geometry'].get('inferred_positions', [])
     return []
 

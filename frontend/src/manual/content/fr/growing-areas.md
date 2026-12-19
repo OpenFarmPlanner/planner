@@ -24,6 +24,7 @@ Si vous cultivez sur plusieurs lieux, ajoutez-les sous **Sites** avec adresse, c
 
 - Modifiez les entrées directement dans le tableau.
 - Il n'y a pas de taille maximale fixe. Une planche ne peut pas être plus grande que sa parcelle, ni une parcelle plus grande que son site ; si une taille ne convient pas, le message indique la surface de l'élément parent.
+- Si une culture commencée ou des tâches effectuées bloquent une modification des dimensions dans la saison sélectionnée, la fenêtre explique la raison et l’étape suivante (choisir une saison ultérieure, créer la saison suivante ou enregistrer une fin de récolte ou une date de fin de culture manquante). Si les dimensions ont simplement été mal saisies, passez directement à **Corriger les mesures** dans la même fenêtre sans ressaisir les valeurs.
 - L’icône **Créer une série pour cette planche** planifie directement sur une planche.
 - Renommer, retirer et d’autres actions se trouvent dans le menu contextuel du clic droit.
 - Lors du retrait, choisissez de conserver ou non les entrées. Les conserver garde la surface du travail enregistré et libère les affectations uniquement prévues.
