@@ -1,10 +1,17 @@
 import { cropAPI, publicCropAPI } from '../api/api';
 import type { PublicCrop, PublicCropBatchImportRequest, PublicCropImportDecision, PublicCropSyncFieldChange } from '../api/types';
-import type { CropLinkCandidate } from '../crops/importTargetPreselection';
+import {
+  BATCH_IMPORT_REVIEW_REASON_KEYS,
+  isOfficialNameCanonicalization,
+  type BatchImportReviewReason,
+  type CropLinkCandidate,
+} from '../crops/importTargetPreselection';
 import { isCropSpeciesPending } from '../crops/cropSpeciesPending';
 import { buildSafeImportSyncChoices, splitSyncChoices } from '../crops/publicCropSync';
 import { isEmptyPublicValue } from './components/publicCropLibrary/formatters';
 import { loadImportEntryPreviews } from './importVarietyPreviews';
+
+export { BATCH_IMPORT_REVIEW_REASON_KEYS, isOfficialNameCanonicalization, type BatchImportReviewReason };
 
 export const MAX_GROUP_VARIETIES = 500;
 export const MAX_GROUP_ENTRIES = MAX_GROUP_VARIETIES + 1;
@@ -18,29 +25,9 @@ export function isBatchImportParent(crop: PublicCrop | null | undefined): crop i
 
 export type BatchImportAction = 'link' | 'copy' | 'skip';
 
-export type BatchImportReviewReason = 'synonym' | 'ambiguousName' | 'multipleMatches';
-
-export const BATCH_IMPORT_REVIEW_REASON_KEYS: Record<BatchImportReviewReason, string> = {
-  synonym: 'library.batchImport.reviewReason.synonym',
-  ambiguousName: 'library.batchImport.reviewReason.ambiguousName',
-  multipleMatches: 'library.batchImport.reviewReason.multipleMatches',
-};
-
 export interface BatchImportChangedField {
   field: string;
   localEmpty: boolean;
-}
-
-export function isOfficialNameCanonicalization(
-  candidate: CropLinkCandidate | undefined,
-  change: Pick<PublicCropSyncFieldChange, 'field' | 'pinnable' | 'pin_blocked_reason'>,
-): boolean {
-  return Boolean(
-    candidate?.match_type === 'official_name'
-    && change.field === 'name'
-    && !change.pinnable
-    && change.pin_blocked_reason === 'identity',
-  );
 }
 
 export function toBatchImportChangedFields(

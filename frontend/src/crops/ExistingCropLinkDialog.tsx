@@ -11,7 +11,13 @@ import { extractApiErrorCode } from '../api/errors';
 import { buildSafeImportSyncChoices, canKeepSyncFieldLocally, splitSyncChoices, type PublicCropSyncChoices } from './publicCropSync';
 import { PublicLibraryTermsConsent } from './PublicLibraryTermsConsent';
 import { DisabledActionTooltip } from '../components/DisabledActionTooltip';
-import { preselectedImportTarget, type CropLinkCandidate } from './importTargetPreselection';
+import {
+  BATCH_IMPORT_REVIEW_REASON_KEYS,
+  isOfficialNameCanonicalization,
+  preselectedImportTarget,
+  type BatchImportReviewReason,
+  type CropLinkCandidate,
+} from './importTargetPreselection';
 import { ContributorSourceSection } from './ContributorSourceSection';
 import {
   buildContributorProposedProvenance,
@@ -21,7 +27,6 @@ import {
   type ContributorSourcesState,
 } from '../crop-library/contributorSources';
 import { findFirstInvalidControl, focusFirstInvalidField } from '../utils/formValidation';
-import { BATCH_IMPORT_REVIEW_REASON_KEYS, isOfficialNameCanonicalization, type BatchImportReviewReason } from '../crop-library/batchImport';
 
 export type { CropLinkCandidate };
 
