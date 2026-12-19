@@ -101,6 +101,12 @@ export const VARIETY_INHERITABLE_FIELDS: (keyof Crop)[] = [
   'tags',
 ];
 
+const SELF_INHERITING_FIELDS: ReadonlySet<keyof Crop> = new Set([
+  'plant_health',
+  'light_requirement',
+  'planning_type',
+]);
+
 /**
  * Builds the prefill values for a new variety's form: every inheritable
  * field the crop actually has a value for. Left out of the result entirely
@@ -110,8 +116,8 @@ export const VARIETY_INHERITABLE_FIELDS: (keyof Crop)[] = [
 export function buildVarietyInheritanceBaseline(cropCrop: Crop): Partial<Crop> {
   const baseline: Partial<Crop> = {};
   for (const field of VARIETY_INHERITABLE_FIELDS) {
-    // The selection control renders inheritance from raw null itself.
-    if (field === 'plant_health' || field === 'light_requirement') continue;
+    // The selection control renders inheritance from raw empty/null itself.
+    if (SELF_INHERITING_FIELDS.has(field)) continue;
     const value = cropCrop[field];
     if (!isEmptyCropValue(value)) {
       (baseline as Record<string, unknown>)[field] = value;
@@ -146,7 +152,7 @@ export function stripValuesMatchingBaseline<TDraft extends Partial<Crop>>(
   const stripped: Record<string, unknown> = { ...draft };
   for (const field of VARIETY_INHERITABLE_FIELDS) {
     // An explicit selection stays an override even when it equals the parent.
-    if (field === 'plant_health' || field === 'light_requirement') continue;
+    if (SELF_INHERITING_FIELDS.has(field)) continue;
     if (SEED_RATE_PAIR_FIELDS.has(field)) continue;
     if (!(field in baseline)) {
       continue;
@@ -192,7 +198,7 @@ export function buildInheritedValueBaseline(
   }
   const baseline: Partial<Crop> = {};
   for (const field of crop.inherited_fields ?? []) {
-    if (field === 'plant_health' || field === 'light_requirement') continue;
+    if (SELF_INHERITING_FIELDS.has(field)) continue;
     const value = effectiveValues[field];
     if (!isEmptyCropValue(value)) {
       (baseline as Record<string, unknown>)[field] = value;
@@ -231,7 +237,7 @@ export function getVarietyOwnValueSource(
   if (isEmptyCropValue(ownValue)) {
     return null;
   }
-  if (field === 'plant_health' || field === 'light_requirement') return 'ownValue';
+  if (SELF_INHERITING_FIELDS.has(field)) return 'ownValue';
   const cropValue = speciesCrop[field];
   return areCropValuesEqual(ownValue, cropValue) ? null : 'ownValue';
 }

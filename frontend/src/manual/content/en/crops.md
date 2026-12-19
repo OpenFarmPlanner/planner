@@ -23,7 +23,7 @@ Planning uses a crop's good and bad neighbours to check companion planting on th
 
 ## Perennial crops
 
-- The **Planning type** decides how new planting plans of a crop are planned: as a **Single-cycle crop** or as a **Perennial planting** that stays on the bed for several years. The **Life cycle** (annual, biennial, perennial) is botanical information only. If you change the planning type, existing planting plans keep their own. The crop library can give a **Recommended planning type**; it is the starting value when you import the crop.
+- Under **Timing**, the values for **Single-cycle crop** (including seasonal harvest windows) and **Perennial planting** appear in separate tabs; for annual and biennial crops without perennial values or a perennial default, the tabs stay hidden. Switching tabs never changes the default; only **Use as default** decides how new planting plans are planned by default, while existing planting plans keep their own planning type and saving keeps the values of both tabs. Varieties inherit their crop's default and can return to it after choosing their own. In the crop library, **Use as recommendation** sets or removes a **Recommended planning type** that serves as the starting value on import. The **Life cycle** (annual, biennial, perennial) is botanical information only.
 - If a harvest window ends before it starts, it continues into the following year.
 - The **first-harvest delay** counts from planting. Zero or a blank field allows harvest from the planting date.
 - Plan trees and shrubs as individual plants in the [Graphic](manual:graphic).

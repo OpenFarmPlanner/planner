@@ -23,7 +23,7 @@ La pianificazione usa i buoni e cattivi vicini di una coltura per verificare la 
 
 ## Colture pluriennali
 
-- Il **Tipo di pianificazione** stabilisce come vengono pianificate le nuove serie di una coltura: come **Coltura a ciclo unico** o come **Coltura permanente**, che resta per più anni nell’aiuola. Il **Ciclo di vita** (annuale, biennale, perenne) è solo un’informazione botanica. Se cambi il tipo di pianificazione, le serie esistenti mantengono il proprio. La biblioteca delle colture può indicare un **Tipo di pianificazione consigliato**, usato come valore iniziale all’importazione.
+- In **Pianificazione temporale**, i valori di **Coltura a ciclo unico** (inclusi i periodi stagionali di raccolta) e di **Coltura permanente** compaiono in schede separate; per le colture annuali e biennali senza valori permanenti né predefinito permanente, le schede restano nascoste. Cambiare scheda non modifica il valore predefinito: solo **Usa come predefinito** stabilisce come vengono pianificate le nuove serie, mentre le serie esistenti mantengono il proprio tipo e il salvataggio conserva i valori di entrambe le schede. Le varietà ereditano il predefinito della loro coltura e possono tornarvi dopo una scelta propria. Nella biblioteca delle colture, **Usa come consiglio** imposta o rimuove il **Tipo di pianificazione consigliato**, usato come valore iniziale all’importazione. Il **Ciclo di vita** (annuale, biennale, perenne) è solo un’informazione botanica.
 - Se un periodo di raccolta finisce prima di iniziare, prosegue nell’anno successivo.
 - Il **ritardo fino alla prima raccolta** si conta dal trapianto. Con 0 o un campo vuoto la raccolta è possibile dal trapianto.
 - Pianifica alberi e arbusti come piante singole nella vista [grafica](manual:graphic).

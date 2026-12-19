@@ -14,7 +14,9 @@ interface YearlessDateFieldProps {
   locale: string;
   /** A canonical MM-DD value, an empty string, or null for invalid input. */
   value: string | null;
-  onChange: (value: string | null) => void;
+  /** Raw text to show when `value` is `null` (for example after remounting a tab). */
+  invalidText?: string;
+  onChange: (value: string | null, rawText?: string) => void;
   error?: string;
   disabled?: boolean;
   required?: boolean;
@@ -24,7 +26,7 @@ interface YearlessDateFieldProps {
 }
 
 export function YearlessDateField({
-  label, pickerLabel, monthLabel, daysLabel, locale, value, onChange, error, disabled = false, required = false, size, actions, sx,
+  label, pickerLabel, monthLabel, daysLabel, locale, value, invalidText, onChange, error, disabled = false, required = false, size, actions, sx,
 }: YearlessDateFieldProps) {
   const pickerId = useId();
   const [draft, setDraft] = useState<{ value: string | null; text: string } | null>(null);
@@ -39,7 +41,13 @@ export function YearlessDateField({
   }), [locale]);
   const selectedDate = value === null ? null : parseMonthDay(value);
   if (draft && draft.value !== value) setDraft(null);
-  const text = draft?.value === value ? draft.text : selectedDate ? format.format(...selectedDate) : value ?? '';
+  const text = draft?.value === value
+    ? draft.text
+    : selectedDate
+      ? format.format(...selectedDate)
+      : value === null
+        ? (invalidText ?? '')
+        : value;
   const monthDays = daysInMonth(month);
 
   const handleDayNavigation = (event: KeyboardEvent<HTMLButtonElement>, day: number) => {
@@ -69,7 +77,7 @@ export function YearlessDateField({
         onChange={event => {
           const next = format.parse(event.target.value);
           setDraft({ value: next, text: event.target.value });
-          onChange(next);
+          onChange(next, event.target.value);
         }}
         onBlur={() => { if (value !== null) setDraft(null); }}
         error={Boolean(error)}

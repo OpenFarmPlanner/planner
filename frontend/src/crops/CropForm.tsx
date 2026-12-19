@@ -16,7 +16,7 @@ import { SpecificPropertiesSection } from './sections/SpecificPropertiesSection'
  */
 
 import { GerminationSection } from './sections/GerminationSection';
-import { LifeCycleFields, type PlanningTypeFieldMode } from './sections/LifeCycleFields';
+import { LifeCycleFields } from './sections/LifeCycleFields';
 import { effectiveCropPlanningType } from './planningType';
 import { isPlanningType, type PlanningType } from './siteHealth';
 import { SiteHealthSection } from './sections/SiteHealthSection';
@@ -27,6 +27,8 @@ import type { ReactNode } from 'react';
 import { useTranslation } from '../i18n';
 import type {
   Crop,
+  CropInheritableField,
+  CropTimingWindow,
   PublicCrop,
   PublicCropCompanion,
   SeedRateUnitConstraints,
@@ -63,7 +65,7 @@ import { hasEffectiveCropFormChanges } from './cropFormChangeDetection';
 import { isValidRotationBreakYears, validateCrop } from './validation';
 import { buildCropIdentityKey, normalizeCropIdentityValue } from './cropIdentity';
 import { BasicInfoSection } from './sections/BasicInfoSection';
-import { TimingSection } from './sections/TimingSection';
+import { TimingSection, type PlanningTypeFieldMode } from './sections/TimingSection';
 import { YieldSection } from './sections/YieldSection';
 import { SpacingSection } from './sections/SpacingSection';
 import { SeedingSection } from './sections/SeedingSection';
@@ -73,6 +75,7 @@ import { NotesSection } from './sections/NotesSection';
 import { CompanionsSection } from './sections/CompanionsSection';
 import { CropCompanionsSection } from './CropCompanionsSection';
 import { TimingWindowsSection } from './sections/TimingWindowsSection';
+import { HARVEST_TIMING_WINDOW_KINDS } from './timingWindows';
 import { collectProjectTags } from './cropTags';
 import { useCompanionFormRows } from './useCompanionFormRows';
 import type { CompanionFormRow } from './companions';
@@ -268,6 +271,7 @@ interface LibraryLinkConflict {
 const DUPLICATE_CHECK_DEBOUNCE_MS = 400;
 
 const RELATED_SERVER_ERROR_FIELDS: Partial<Record<keyof Crop, readonly string[]>> = {
+  annual_harvest_window: ['annual_harvest_window', 'annual_harvest_window.start', 'annual_harvest_window.end'],
   seed_rate_direct_value: ['seed_rate_direct_value', 'seed_rate_direct_unit'],
   seed_rate_direct_unit: ['seed_rate_direct_value', 'seed_rate_direct_unit'],
   seed_rate_pre_cultivation_value: ['seed_rate_pre_cultivation_value', 'seed_rate_pre_cultivation_unit'],
@@ -280,6 +284,117 @@ const RELATED_SERVER_ERROR_FIELDS: Partial<Record<keyof Crop, readonly string[]>
     'seed_rate_pre_cultivation_unit',
   ],
 };
+
+const FIELDS_ABOVE_PLANNING_TABS = new Set([
+  'name',
+  'variety',
+  'botanical_name',
+  'crop_family',
+  'rotation_break_years',
+  'seed_type',
+  'nutrient_demand',
+  'tags',
+  'life_cycle',
+  'cultivation_types',
+  'cultivation_type',
+  'propagation_duration_days',
+]);
+
+const SINGLE_CYCLE_TAB_FIELDS = new Set(['growth_duration_days', 'harvest_duration_days']);
+
+const PERENNIAL_TAB_FIELDS = new Set([
+  'standing_time_years',
+  'first_harvest_delay_years',
+  'annual_harvest_window',
+  'annual_harvest_window.start',
+  'annual_harvest_window.end',
+]);
+
+function hasPerennialFieldError(errors: Readonly<Record<string, string>>): boolean {
+  return Object.keys(errors).some((key) => PERENNIAL_TAB_FIELDS.has(key));
+}
+
+function isSingleCycleTabErrorKey(key: string, windows: readonly CropTimingWindow[] | undefined): boolean {
+  if (SINGLE_CYCLE_TAB_FIELDS.has(key)) return true;
+  if (!key.startsWith('timing_windows.')) return false;
+  const index = Number(key.slice('timing_windows.'.length));
+  return Number.isInteger(index) && windows?.[index]?.kind === 'harvest';
+}
+
+function findClosedTabWithError(
+  errors: Readonly<Record<string, string>>,
+  windows: readonly CropTimingWindow[] | undefined,
+  activeTab: PlanningType,
+  hasErrorAboveTabs: boolean,
+): PlanningType | null {
+  const keys = Object.keys(errors);
+  if (keys.length === 0) return null;
+  if (
+    hasErrorAboveTabs
+    || keys.some((key) => FIELDS_ABOVE_PLANNING_TABS.has(key) || key.startsWith('specific_properties.'))
+  ) {
+    return null;
+  }
+  const hasSingleCycleError = keys.some((key) => isSingleCycleTabErrorKey(key, windows));
+  const hasPerennialError = hasPerennialFieldError(errors);
+  if (activeTab === 'single_cycle' && !hasSingleCycleError && hasPerennialError) return 'perennial';
+  if (activeTab === 'perennial' && !hasPerennialError && hasSingleCycleError) return 'single_cycle';
+  return null;
+}
+
+function resolveInheritedCropField<K extends CropInheritableField>(
+  parent: Partial<Crop> | null,
+  crop: Crop | undefined,
+  field: K,
+): Crop[K] | undefined {
+  if (
+    parent
+    && parent[field] !== undefined
+    && parent[field] !== null
+    && parent[field] !== ''
+  ) {
+    return parent[field];
+  }
+  if (crop?.inherited_fields?.includes(field)) {
+    return crop.effective_values?.[field] as Crop[K] | undefined;
+  }
+  return undefined;
+}
+
+function resolveInheritedPlanningType(
+  isProjectForm: boolean,
+  formKind: 'crop' | 'variety',
+  crop: Crop | undefined,
+  draft: Partial<Crop>,
+  parent: Partial<Crop> | null,
+): PlanningType | null {
+  const isLinkedVariety = isProjectForm && formKind === 'variety' && Boolean(draft.crop_species);
+  if (isLinkedVariety) {
+    return effectiveCropPlanningType(parent);
+  }
+  if (
+    isProjectForm
+    && formKind === 'variety'
+    && Boolean(crop?.general_crop)
+    && Boolean(crop?.inherited_fields?.includes('planning_type'))
+    && isPlanningType(crop?.effective_values?.planning_type)
+  ) {
+    return crop!.effective_values!.planning_type as PlanningType;
+  }
+  return isPlanningType(parent?.planning_type) ? parent.planning_type : null;
+}
+
+function resolveInheritedLifecycleValues(
+  parent: Partial<Crop> | null,
+  crop: Crop | undefined,
+) {
+  return {
+    lifeCycle: resolveInheritedCropField(parent, crop, 'life_cycle'),
+    standingTime: resolveInheritedCropField(parent, crop, 'standing_time_years'),
+    firstHarvestDelay: resolveInheritedCropField(parent, crop, 'first_harvest_delay_years'),
+    annualHarvestWindow: resolveInheritedCropField(parent, crop, 'annual_harvest_window'),
+  };
+}
 
 // The species-level ("no variety") entry a Kultur links to.
 const findGeneralLibraryEntry = (entries: PublicCrop[]): PublicCrop | undefined => entries.find((item) => (
@@ -458,13 +573,24 @@ export function CropForm({
     )
     : undefined;
   const lifecycleParent = !isProjectForm || isSpeciesLinkedVariety ? selectedSpeciesCrop : null;
-  const inheritedStandingTime = lifecycleParent?.standing_time_years;
+  const inheritedLifecycle = resolveInheritedLifecycleValues(lifecycleParent, crop);
+  const inheritedStandingTime = inheritedLifecycle.standingTime;
+  const hasInheritedPlanningTypeFromCrop = isProjectForm
+    && formKind === 'variety'
+    && Boolean(crop?.general_crop)
+    && Boolean(crop?.inherited_fields?.includes('planning_type'))
+    && isPlanningType(crop?.effective_values?.planning_type);
   // The Kultur's effective default, or the general library entry's recommendation (#2395).
-  const inheritedPlanningType: PlanningType | null = isSpeciesLinkedVariety
-    ? effectiveCropPlanningType(lifecycleParent)
-    : isPlanningType(lifecycleParent?.planning_type) ? lifecycleParent.planning_type : null;
+  const inheritedPlanningType = resolveInheritedPlanningType(
+    isProjectForm,
+    formKind,
+    crop,
+    formData,
+    lifecycleParent,
+  );
   const planningTypeMode: PlanningTypeFieldMode = !isProjectForm
-    ? 'recommendation' : isSpeciesLinkedVariety ? 'inherit' : 'default';
+    ? 'recommendation'
+    : (isSpeciesLinkedVariety || hasInheritedPlanningTypeFromCrop) ? 'inherit' : 'default';
   const getFieldHighlightSx: GetVarietyFieldHighlightSx = useCallback((fields) => {
     if (!selectedSpeciesCrop) {
       return undefined;
@@ -519,6 +645,20 @@ export function CropForm({
   const resetSupplierEntries = supplierEntries.reset;
   const isSavingRef = useRef(false);
   const [userInteracted, setUserInteracted] = useState(false);
+  // Read inside the reset effect without re-running it (and wiping edits) when the crop list refetches.
+  const cropsRef = useRef(crops);
+  useEffect(() => {
+    cropsRef.current = crops;
+  }, [crops]);
+  const initialPlanningTab: PlanningType = (
+    (isPlanningType(formData.planning_type) ? formData.planning_type : inheritedPlanningType) === 'perennial'
+  ) ? 'perennial' : 'single_cycle';
+  const [activePlanningTab, setActivePlanningTab] = useState<PlanningType>(initialPlanningTab);
+  const tabTouchedByUserRef = useRef(false);
+  const handlePlanningTabChange = useCallback((nextTab: PlanningType) => {
+    tabTouchedByUserRef.current = true;
+    setActivePlanningTab(nextTab);
+  }, []);
   const createSupplierButtonRefs = useRef<Record<number, HTMLButtonElement | null>>({});
   const dialogContentRef = useDialogKeyboardScroll(true);
   const theme = useTheme();
@@ -600,7 +740,23 @@ export function CropForm({
 
   /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
-    setFormData(buildInitialFormData(crop, initialDraft));
+    const nextInitial = buildInitialFormData(crop, initialDraft);
+    setFormData(nextInitial);
+    const nextParent = !isProjectForm || (isProjectForm && formKind === 'variety' && Boolean(nextInitial.crop_species))
+      ? (cropsRef.current ? findSpeciesCrop(nextInitial as Crop, cropsRef.current as Crop[]) : null)
+      : null;
+    const nextInheritedPlanningType = resolveInheritedPlanningType(
+      isProjectForm,
+      formKind,
+      crop,
+      nextInitial,
+      nextParent,
+    );
+    const nextEffective = isPlanningType(nextInitial.planning_type)
+      ? nextInitial.planning_type
+      : nextInheritedPlanningType;
+    setActivePlanningTab(nextEffective === 'perennial' ? 'perennial' : 'single_cycle');
+    tabTouchedByUserRef.current = false;
     setFirstVarietyName('');
     setFirstVarietyPublicCrop(null);
     pendingSpeciesPrefillRef.current = null;
@@ -615,10 +771,10 @@ export function CropForm({
     setHasSubmitted(false);
     setSaveError('');
     setSupplierCreateTargetIndex(null);
-    resetSupplierEntries(buildInitialFormData(crop, initialDraft).supplier_data?.length ?? 0);
+    resetSupplierEntries(nextInitial.supplier_data?.length ?? 0);
     isSavingRef.current = false;
     setUserInteracted(false);
-  }, [crop, initialDraft, resetSupplierEntries]);
+  }, [crop, formKind, initialDraft, isProjectForm, resetSupplierEntries]);
   /* eslint-enable react-hooks/set-state-in-effect */
 
   useEffect(() => {
@@ -666,7 +822,7 @@ export function CropForm({
       ));
       setErrors({});
       setIsValid(valid);
-      return true;
+      return { isValid: valid, errors: {} as Record<string, string> };
     }
     const planningType = (isPlanningType(draft.planning_type) ? draft.planning_type : inheritedPlanningType) ?? '';
     const result = validateCrop({ ...draft, planning_type: planningType }, t, mode, requireVariety, seedRateUnitConstraints);
@@ -675,21 +831,24 @@ export function CropForm({
       result.errors.estimated_canopy_diameter_m = t('fields:individualPlants.canopyInvalid');
       result.isValid = false;
     }
-    const standingTime = draft.standing_time_years ?? inheritedStandingTime;
+    const ownStandingTime = draft.standing_time_years;
+    const invalidOwnStandingTime = ownStandingTime != null
+      && (!Number.isInteger(ownStandingTime) || ownStandingTime < 1);
+    const standingTime = ownStandingTime ?? inheritedStandingTime;
     const previousPlanningType = crop?.effective_planning_type
       ?? crop?.effective_values?.planning_type ?? crop?.planning_type;
     const previousStandingTime = crop?.effective_values?.standing_time_years ?? crop?.standing_time_years;
     const lifecycleChanged = !crop || planningType !== previousPlanningType || standingTime !== previousStandingTime;
-    if (planningType === 'perennial' && (
+    if (invalidOwnStandingTime || (planningType === 'perennial' && (
       standingTime != null ? !Number.isInteger(standingTime) || standingTime < 1
         : mode === 'submit' && lifecycleChanged
-    )) {
+    ))) {
       result.errors.standing_time_years = t('siteHealth.standingTimeRequired');
       result.isValid = false;
     }
     setErrors(result.errors);
     setIsValid(result.isValid);
-    return result.isValid;
+    return result;
   }, [crop, hasSubmitted, inheritedPlanningType, inheritedStandingTime, requireVariety, seedRateUnitConstraints, showSupplierDataSection, t]);
 
   useEffect(() => {
@@ -803,11 +962,6 @@ export function CropForm({
   const handleChange = <K extends keyof Crop>(name: K, value: Crop[K]) => {
     setFormData((prev) => {
       const updated = { ...prev, [name]: value };
-      if (name === 'planning_type' && (updated.planning_type || inheritedPlanningType) !== 'perennial') {
-        // Hidden perennial fields retain their saved values when the planning type changes.
-        updated.annual_harvest_window = crop?.annual_harvest_window ?? '';
-        updated.first_harvest_delay_years = crop?.first_harvest_delay_years ?? null;
-      }
       setIsDirty(true);
       setUserInteracted(true);
       setSaveError('');
@@ -883,8 +1037,11 @@ export function CropForm({
   ) => {
     setPublicCropSearchTerm(getPublicCropDraftName(publicCrop));
     setLibraryEntryPickedInDialog(true);
+    const draft = buildDraftFromPublicCrop(publicCrop);
+    if (!tabTouchedByUserRef.current && isPlanningType(draft.planning_type)) {
+      setActivePlanningTab(draft.planning_type);
+    }
     setFormData((prev) => {
-      const draft = buildDraftFromPublicCrop(publicCrop);
       const updated = {
         ...prev,
         ...draft,
@@ -931,6 +1088,9 @@ export function CropForm({
   const finishLibraryLink = useCallback((entry: PublicCrop, values: Partial<Crop>) => {
     setPendingLibraryLink(entry);
     setLibraryLinkFilledCount(Object.keys(values).length);
+    if (!tabTouchedByUserRef.current && isPlanningType(values.planning_type)) {
+      setActivePlanningTab(values.planning_type);
+    }
     setFormData((prev) => {
       const updated = { ...prev, ...values, crop_species: entry.crop_species ?? prev.crop_species ?? null, specific_property_profile: entry.specific_property_profile ?? '' };
       setIsDirty(true);
@@ -1229,7 +1389,7 @@ export function CropForm({
       return;
     }
     setHasSubmitted(true);
-    const formValid = validateAndSet(formData, 'submit');
+    const { isValid: formValid, errors: validationErrors } = validateAndSet(formData, 'submit');
     const companionsValid = showSupplierDataSection || companionRows.validate();
     if (showSupplierDataSection) {
       const entryIssues = (formData.supplier_data ?? []).map(getSupplierEntryIssues);
@@ -1246,6 +1406,16 @@ export function CropForm({
       }
     }
     if (!formValid || !companionsValid || hasInvalidRotationBreak || (!showSupplierDataSection && Boolean(duplicateErrorKey))) {
+      const combinedErrors = { ...serverFieldErrors, ...validationErrors };
+      const tabToOpen = findClosedTabWithError(
+        combinedErrors,
+        formData.timing_windows,
+        activePlanningTab,
+        hasInvalidRotationBreak || (!showSupplierDataSection && Boolean(duplicateErrorKey)),
+      );
+      if (tabToOpen) {
+        setActivePlanningTab(tabToOpen);
+      }
       setFocusInvalidRequest((count) => count + 1);
       return;
     }
@@ -1301,19 +1471,14 @@ export function CropForm({
         )
         : formData;
       // Per kind, the same for timing windows: a kind still equal to the
-      // inherited (or prefilled) windows stays inherited.
+      // inherited (or prefilled) windows stays inherited. Both tabs stay in
+      // sync, so harvest windows edited in the single-cycle tab are always kept.
       const timingWindowBaseline = isEdit ? buildInheritedTimingWindows(crop) : initialDraft?.timing_windows ?? [];
       const windows = formData.timing_windows ?? [];
-      // When the annual editor is hidden, keep the already stored references
-      // so a later life-cycle change can bring them back.
-      const windowsToSave = isPerennial
-        ? [...windows.filter(window => window.kind !== 'harvest'),
-          ...(crop?.timing_windows ?? []).filter(window => window.kind === 'harvest')]
-        : windows;
       const dataToSave = isProjectForm
         ? {
           ...strippedData,
-          timing_windows: stripTimingWindowsMatchingBaseline(windowsToSave, timingWindowBaseline),
+          timing_windows: stripTimingWindowsMatchingBaseline(windows, timingWindowBaseline),
         }
         : strippedData;
       if (showSupplierDataSection) {
@@ -1347,6 +1512,15 @@ export function CropForm({
         setServerFieldErrors(resolvedFields);
         setSaveError(message);
         if (Object.keys(resolvedFields).length > 0) {
+          const tabToOpen = findClosedTabWithError(
+            resolvedFields,
+            formData.timing_windows,
+            activePlanningTab,
+            false,
+          );
+          if (tabToOpen) {
+            setActivePlanningTab(tabToOpen);
+          }
           setFocusInvalidRequest((count) => count + 1);
         }
       }
@@ -1738,16 +1912,34 @@ export function CropForm({
                 seed demand, germination, site and health,
                 companion planting, display colour, notes. */}
             <Divider aria-hidden />
-            <LifeCycleFields {...sectionProps} isPerennial={isPerennial} inheritedStandingTime={inheritedStandingTime}
-              planningTypeMode={planningTypeMode} inheritedPlanningType={inheritedPlanningType} />
-            <TimingSection {...sectionProps} isPerennial={isPerennial} language={i18n?.resolvedLanguage ?? i18n?.language} />
+            <LifeCycleFields {...sectionProps} />
+            <TimingSection
+              {...sectionProps}
+              isPerennial={isPerennial}
+              language={i18n?.resolvedLanguage ?? i18n?.language}
+              planningTypeMode={planningTypeMode}
+              inheritedPlanningType={inheritedPlanningType}
+              inheritedLifecycle={inheritedLifecycle}
+              activePlanningTab={activePlanningTab}
+              onActivePlanningTabChange={handlePlanningTabChange}
+              harvestWindowsSection={isProjectForm ? (
+                <TimingWindowsSection
+                  windows={formData.timing_windows ?? []}
+                  errors={mergedErrors}
+                  onChange={(windows) => handleChange('timing_windows', windows)}
+                  t={t}
+                  kinds={HARVEST_TIMING_WINDOW_KINDS}
+                  showTitle={false}
+                  getKindHighlightSx={getTimingWindowKindHighlightSx}
+                />
+              ) : null}
+            />
             {isProjectForm ? (
               <TimingWindowsSection
                 windows={formData.timing_windows ?? []}
                 errors={mergedErrors}
                 onChange={(windows) => handleChange('timing_windows', windows)}
                 t={t}
-                isPerennial={isPerennial}
                 getKindHighlightSx={getTimingWindowKindHighlightSx}
               />
             ) : null}
