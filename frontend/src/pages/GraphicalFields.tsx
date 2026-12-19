@@ -731,7 +731,9 @@ export default function GraphicalFields({
     if (!point) return null;
     const touch = 'touches' in event.evt;
     const rawKey = graphicalObjectAt(event);
-    const allowExpandedInside = editingAreas && !rawKey?.startsWith('bed:') && !rawKey?.startsWith('plant:')
+    // Individual plant stems are small interactive controls drawn on top of bed text (#2742).
+    if (rawKey?.startsWith('plant:')) return null;
+    const allowExpandedInside = editingAreas && !rawKey?.startsWith('bed:')
       && !(event.target as Konva.Node).getAttr?.('data-crop-layout-plan');
     return hitAreaNameTarget(point, areaNameTargetsRef.current, { touch, allowExpandedInside });
   });
@@ -4814,6 +4816,10 @@ export default function GraphicalFields({
     const touches = event.evt.touches;
     consumedBox.current = false;
     areaNameDragRef.current.consumed = false;
+    if (touches.length === 1) {
+      pinchStateRef.current[locationId] = null;
+      activePinches.current.delete(locationId);
+    }
     if (touches.length === 1 && canDrawAreaDraft(locationId)) {
       const point = stageRefs.current[locationId]?.getRelativePointerPosition();
       if (point && isAvailableDraftDrawTarget(event, point)) {

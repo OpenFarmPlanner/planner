@@ -660,10 +660,14 @@ test.describe('grouped planting layouts on a phone', () => {
     test.skip(browserName !== 'chromium', 'The touch drag uses Chromium CDP.');
     const { plan, target, read } = await openWholeLayoutTransfer(page, request, 'graphic-whole-layout-touch');
     await activateCanvasTool(page, 'Vollbild öffnen', 'touch');
+    // At fit-to-view on a 375px phone the bed name "Frühbeet" spans the layout center and is now a bed target (#2742).
+    // Zoom in so the layout center lies clear of the bed's drawn name before tapping the planting.
+    await activateCanvasTool(page, 'Hineinzoomen', 'touch');
+    await activateCanvasTool(page, 'Hineinzoomen', 'touch');
     const id = `crop-layout-region-${plan.id}`;
     const from = await canvasInteractionPoint(page, id);
     await page.touchscreen.tap(from.x, from.y);
-    await expect(page.getByTestId('graphical-object-preview')).toContainText('Karotte');
+    await expect(page.getByTestId('graphical-object-preview').getByRole('heading', { level: 2 })).toHaveText('Karotte');
     const origin = await canvasInteractionPoint(page, id);
     const destination = await canvasInteractionPoint(page, `bed-rect-${target.id}`);
     const touch = await page.context().newCDPSession(page);

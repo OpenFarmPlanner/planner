@@ -13,9 +13,9 @@ describe('bedNameHitRect', () => {
     const hit = bedNameHitRect(footprint, label, 36, true, 2);
 
     expect(hit).not.toBeNull();
-    // Text starts at 100 + 2*2 = 104, drawn width 36 -> right <= 142 (far narrower than bed width 220).
-    expect(hit!.x).toBe(102);
-    expect(hit!.x + hit!.width).toBe(142);
+    // Text starts at 100 + 2*2 = 104, drawn width 36 -> right = 140 (far narrower than bed width 220).
+    expect(hit!.x).toBe(104);
+    expect(hit!.x + hit!.width).toBe(140);
     // Must stay strictly above BED_DETAIL_ROW_TOP (50 + 19 = 69).
     expect(hit!.y + hit!.height).toBeLessThan(footprint.y + BED_DETAIL_ROW_TOP);
     // Point on drawn text hits; point to the right on the same bed does not; point in crop row below does not.
@@ -30,8 +30,8 @@ describe('bedNameHitRect', () => {
     const hit = bedNameHitRect(footprint, label, 180, false, 1);
 
     expect(hit).not.toBeNull();
-    expect(hit!.x).toBe(12);
-    expect(hit!.x + hit!.width).toBe(68);
+    expect(hit!.x).toBe(14);
+    expect(hit!.x + hit!.width).toBe(66);
   });
 });
 

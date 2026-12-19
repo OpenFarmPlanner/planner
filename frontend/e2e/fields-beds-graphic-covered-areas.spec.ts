@@ -151,26 +151,16 @@ async function setupCoveredBedFixture(
     name: 'PflanzbeetHof', width_m: 20, length_m: 15, snap_to_path_spacing: false,
   });
   const parcel = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
-    name: 'Gemüseparzelle', location: location.id, width_m: options.withTargetBed ? 14 : 6, length_m: 8,
+    name: 'Gemüseparzelle', location: location.id, width_m: options.withTargetBed ? 16 : 6, length_m: options.withTargetBed ? 9 : 8,
   });
   const bed = await apiRequest<{ id: number }>(page, 'POST', '/beds/', {
     name: 'Salatbeet', field: parcel.id, width_m: 6, length_m: 8,
   });
   const targetBed = options.withTargetBed
     ? await apiRequest<{ id: number }>(page, 'POST', '/beds/', {
-        name: 'Zielbeet', field: parcel.id, width_m: 6, length_m: 8,
+        name: 'Zielbeet', field: parcel.id, width_m: 7, length_m: 9,
       })
     : null;
-  if (targetBed) {
-    await apiRequest(page, 'PUT', `/locations/${location.id}/layouts/`, {
-      location_boundary: { x: 0, y: 0 },
-      field_layouts: [{ field: parcel.id, x: 40, y: 40 }],
-      bed_layouts: [
-        { bed: bed.id, x: 0, y: 0 },
-        { bed: targetBed.id, x: 180, y: 0 },
-      ],
-    });
-  }
   const crop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
     name: 'Kopfsalat', cultivation_type: 'direct_sowing', growth_duration_days: 90,
     row_spacing_m: 0.3, distance_within_row_m: 0.25,
@@ -183,7 +173,7 @@ async function setupCoveredBedFixture(
     },
   );
   await apiRequest(page, 'POST', '/tasks/', {
-    title: 'Salatbeet gießen', bed: bed.id, due_date: `${year}-05-15`,
+    title: 'Salatbeet gießen', bed: bed.id, season: season.id, due_date: `${year}-05-15`,
   });
   await page.clock.setFixedTime(new Date(year, 4, 15, 12));
   await page.goto('/app/fields-beds');
@@ -215,13 +205,16 @@ test('covered parcel in Edit areas: select and drag by outside name, selected-pa
   const toolbar = page.getByTestId('graphical-area-dimensions');
   await expect(toolbar.getByRole('heading')).toHaveText('Volle Parzelle');
 
-  // Leader line is never a target: clear selection then click leader midpoint if a leader is present.
+  // Leader line is never a target: clear selection then click leader midpoint — it passes through to the location, not the parcel.
   const leader = await nodeBox(page, `field-label-${coveredParcel.id}-leader`);
   if (leader?.points && leader.points.length >= 4) {
     await page.keyboard.press('Escape');
     await expect(toolbar).toHaveCount(0);
     await page.mouse.click(leader.screenX, leader.screenY);
-    await expect(toolbar).toHaveCount(0);
+    expect(await graphicSelectionKeys(page)).not.toContain(`field:${coveredParcel.id}`);
+    if (await toolbar.count()) {
+      await expect(toolbar.getByRole('heading')).not.toHaveText('Volle Parzelle');
+    }
   }
 
   // Dragging the covered parcel by its name moves parcel + bed together and saves the dropped position.
@@ -365,38 +358,42 @@ test('covered bed in Planning: click bed name opens bed inspector, outside name 
   await page.mouse.click(textPt!.x, textPt!.y);
   const preview = page.getByTestId('graphical-object-preview');
   await expect(preview).toBeVisible();
-  await expect(preview.getByRole('heading')).toHaveText('Salatbeet');
-  await expect(preview).toContainText('Salatbeet gießen');
+  await expect(preview.getByRole('heading', { level: 2 })).toHaveText('Salatbeet');
+  await expect(preview).toContainText('Direktsaat');
   await expect(preview.getByRole('button', { name: 'Beetdetails öffnen' })).toBeVisible();
   expect(writes).toEqual([]);
 
   // Clicking on the planting to the right of the bed's drawn text selects the planting.
   await page.mouse.click(textPt!.rightOfTextX, textPt!.y);
-  await expect(preview.getByRole('heading')).toHaveText('Kopfsalat');
+  await expect(preview.getByRole('heading', { level: 2 })).toHaveText('Kopfsalat');
 
   // The parent area link on the selected planting leads to the same bed inspector.
   const bedLink = preview.getByRole('button', { name: 'Beet: Salatbeet' });
   await expect(bedLink).toBeVisible();
   await bedLink.click();
-  await expect(preview.getByRole('heading')).toHaveText('Salatbeet');
-  await expect(preview).toContainText('Salatbeet gießen');
+  await expect(preview.getByRole('heading', { level: 2 })).toHaveText('Salatbeet');
+  await expect(preview).toContainText('Direktsaat');
 
   // Clicking the parcel name selects the parcel.
   const parcelLabel = await nodeBox(page, `field-label-${parcel.id}`);
   if (parcelLabel) {
     await page.mouse.click(parcelLabel.screenX, parcelLabel.screenY);
-    await expect(preview.getByRole('heading')).toHaveText('Gemüseparzelle');
+    await expect(preview.getByRole('heading', { level: 2 })).toHaveText('Gemüseparzelle');
   }
   expect(writes).toEqual([]);
 
   // Dragging starting on the bed name over a movable planting keeps moving the planting to targetBed (never moves the bed).
   const bedBefore = (await nodeBox(page, `bed-rect-${bed.id}`))!;
-  const targetCenter = await canvasInteractionPoint(page, `bed-rect-${targetBed!.id}`);
+  const targetBox = (await nodeBox(page, `bed-rect-${targetBed!.id}`))!;
   const layoutBefore = (await nodeBox(page, `crop-layout-region-${plan.id}`))!;
   const layoutMove = page.waitForResponse(res => res.request().method() === 'POST' && /\/planting-plans\/layout-move\/$/.test(res.url()));
   await page.mouse.move(textPt!.x, textPt!.y);
   await page.mouse.down();
-  await page.mouse.move(targetCenter.x, targetCenter.y, { steps: 14 });
+  await page.mouse.move(
+    textPt!.x + (targetBox.x - bedBefore.x),
+    textPt!.y + (targetBox.y - bedBefore.y),
+    { steps: 14 },
+  );
   await page.mouse.up();
   expect((await layoutMove).ok()).toBe(true);
   const bedAfter = (await nodeBox(page, `bed-rect-${bed.id}`))!;
@@ -425,22 +422,19 @@ test.describe('touch phone covered areas (#2742)', () => {
     await expect(toolbar.getByRole('heading')).toHaveText('Volle Parzelle');
 
     // Pinch zoom starting on parcel name must NOT move the parcel.
-    await cdp.send('Input.dispatchTouchEvent', {
-      type: 'touchStart',
-      touchPoints: [{ x: label.screenX, y: label.screenY, id: 1 }],
-    });
+    const labelForPinch = (await nodeBox(page, `field-label-${coveredParcel.id}`))!;
     await cdp.send('Input.dispatchTouchEvent', {
       type: 'touchStart',
       touchPoints: [
-        { x: label.screenX, y: label.screenY, id: 1 },
-        { x: label.screenX + 40, y: label.screenY + 40, id: 2 },
+        { x: labelForPinch.screenX, y: labelForPinch.screenY, id: 0 },
+        { x: labelForPinch.screenX + 40, y: labelForPinch.screenY + 40, id: 1 },
       ],
     });
     await cdp.send('Input.dispatchTouchEvent', {
       type: 'touchMove',
       touchPoints: [
-        { x: label.screenX - 20, y: label.screenY - 20, id: 1 },
-        { x: label.screenX + 70, y: label.screenY + 70, id: 2 },
+        { x: labelForPinch.screenX - 15, y: labelForPinch.screenY - 15, id: 0 },
+        { x: labelForPinch.screenX + 55, y: labelForPinch.screenY + 55, id: 1 },
       ],
     });
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
@@ -468,12 +462,12 @@ test.describe('touch phone covered areas (#2742)', () => {
     const parcelBeforeBedDrag = (await nodeBox(page, `field-rect-${coveredParcel.id}`))!;
     const bedBeforeBedDrag = (await nodeBox(page, `bed-rect-${fullBed.id}`))!;
     const movedByBed = waitForLayoutPatch(page, location.id);
-    await touchDrag(cdp, bedPt, { x: bedPt.x, y: bedPt.y + 30 });
+    await touchDrag(cdp, bedPt, { x: bedPt.x - 45, y: bedPt.y });
     expect((await movedByBed).ok()).toBe(true);
     const parcelAfterBedDrag = (await nodeBox(page, `field-rect-${coveredParcel.id}`))!;
     const bedAfterBedDrag = (await nodeBox(page, `bed-rect-${fullBed.id}`))!;
-    expect(parcelAfterBedDrag.y - parcelBeforeBedDrag.y).toBeGreaterThan(12);
-    expect(Math.abs((bedAfterBedDrag.y - parcelAfterBedDrag.y) - (bedBeforeBedDrag.y - parcelBeforeBedDrag.y))).toBeLessThan(2);
+    expect(parcelBeforeBedDrag.x - parcelAfterBedDrag.x).toBeGreaterThan(15);
+    expect(Math.abs((bedAfterBedDrag.x - parcelAfterBedDrag.x) - (bedBeforeBedDrag.x - parcelBeforeBedDrag.x))).toBeLessThan(2);
   });
 
   test('covered bed tap on name and parent area link on touch phone', async ({ page, request }) => {
@@ -487,12 +481,12 @@ test.describe('touch phone covered areas (#2742)', () => {
     await touchTap(cdp, textPt!.x, textPt!.y);
     const preview = page.getByTestId('graphical-object-preview');
     await expect(preview).toBeVisible();
-    await expect(preview.getByRole('heading')).toHaveText('Salatbeet');
+    await expect(preview.getByRole('heading', { level: 2 })).toHaveText('Salatbeet');
 
     // Tap outside drawn text selects the planting, then tapping the parent link returns to the bed.
     await touchTap(cdp, textPt!.rightOfTextX, textPt!.y);
-    await expect(preview.getByRole('heading')).toHaveText('Kopfsalat');
+    await expect(preview.getByRole('heading', { level: 2 })).toHaveText('Kopfsalat');
     await preview.getByRole('button', { name: 'Beet: Salatbeet' }).tap();
-    await expect(preview.getByRole('heading')).toHaveText('Salatbeet');
+    await expect(preview.getByRole('heading', { level: 2 })).toHaveText('Salatbeet');
   });
 });

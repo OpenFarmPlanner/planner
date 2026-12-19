@@ -7,8 +7,8 @@ import { GRAPHICAL_DRAG_DISTANCE } from './useGraphicalObjectInteraction';
 
 /** Minimum touch target dimension in CSS pixels for parcel name labels (#2742). */
 export const PARCEL_NAME_TOUCH_MIN_PX = 44;
-/** Small edge tolerance around drawn bed name text without reaching into detail rows or bed width. */
-const BED_NAME_HIT_PAD_PX = 2;
+/** Only the drawn bed name text counts — never the full bed width or rows below (#2742). */
+const BED_NAME_HIT_PAD_PX = 0;
 
 export interface AreaNameTarget {
   key: string;
@@ -126,18 +126,20 @@ export function hitAreaNameTarget(
 export function stagePointerFromEvent(event: KonvaEventObject<MouseEvent | TouchEvent>): Point | null {
   const stage = event.target?.getStage?.();
   if (!stage) return null;
-  const direct = typeof stage.getPointerPosition === 'function' ? stage.getPointerPosition() : null;
-  if (direct) return direct;
-  if (typeof stage.getContent !== 'function') return null;
-  const native = event.evt;
-  const source = 'touches' in native ? (native.touches[0] ?? native.changedTouches[0]) : native;
-  if (!source) return null;
-  const rect = stage.getContent().getBoundingClientRect();
-  if (!(rect.width > 0 && rect.height > 0)) return null;
-  return {
-    x: ((source.clientX - rect.left) / rect.width) * stage.width(),
-    y: ((source.clientY - rect.top) / rect.height) * stage.height(),
-  };
+  if (typeof stage.getContent === 'function' && event.evt) {
+    const native = event.evt;
+    const source = 'touches' in native ? (native.touches[0] ?? native.changedTouches[0]) : native;
+    if (source && typeof source.clientX === 'number' && typeof source.clientY === 'number') {
+      const rect = stage.getContent()?.getBoundingClientRect?.();
+      if (rect && rect.width > 0 && rect.height > 0 && typeof stage.width === 'function' && typeof stage.height === 'function') {
+        return {
+          x: ((source.clientX - rect.left) / rect.width) * stage.width(),
+          y: ((source.clientY - rect.top) / rect.height) * stage.height(),
+        };
+      }
+    }
+  }
+  return typeof stage.getPointerPosition === 'function' ? stage.getPointerPosition() : null;
 }
 
 /**
@@ -227,12 +229,12 @@ export function trackGraphicalAreaNameDrag(
       }
       const touch = findTouch(event.touches);
       if (!touch) return;
+      // Prevent native page scroll on the very first touchmove so the browser does not cancel the drag (#2742).
+      if (event.cancelable) event.preventDefault();
       if (!dragging) {
-        if (!maybeStart(touch.clientX, touch.clientY, event)) return;
-        event.preventDefault();
+        maybeStart(touch.clientX, touch.clientY, event);
         return;
       }
-      event.preventDefault();
       const current = worldPointAt(touch.clientX, touch.clientY);
       if (current) handlers.move(current, event);
     }, { capture: true, passive: false, signal: events.signal });
@@ -241,7 +243,7 @@ export function trackGraphicalAreaNameDrag(
       if (!touch) return;
       abort();
       if (dragging) {
-        event.preventDefault();
+        if (event.cancelable) event.preventDefault();
         suppressNextClick();
       }
       handlers.end(dragging ? worldPointAt(touch.clientX, touch.clientY) : null, event);
@@ -281,7 +283,6 @@ export function trackGraphicalAreaNameDrag(
     }
   };
   window.addEventListener('pointercancel', cancelPointer, options);
-  window.addEventListener('lostpointercapture', cancelPointer, options);
   window.addEventListener('blur', cancel, { signal: events.signal });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) cancel();
