@@ -3686,4 +3686,158 @@ describe('PublicCropLibraryPage', () => {
       });
     });
   });
+
+  describe('field provenance status icon popover (#2839)', () => {
+    it('shows compact status icons instead of inline citations, preserves inherited provenance and variety own-value highlights, and omits icons without provenance', async () => {
+      const user = userEvent.setup();
+      const speciesWithProvenance: PublicCrop = {
+        ...publicCrops[0],
+        id: 100,
+        variety: '',
+        row_spacing_m: 0.75,
+        distance_within_row_m: 0.5,
+        description: 'Allgemeine Hinweise zu Tomaten.',
+        notes: 'Allgemeine Hinweise zu Tomaten.',
+        translations: { de: 'Allgemeine Hinweise zu Tomaten.' },
+        field_provenance: {
+          row_spacing_m: {
+            status: 'curated',
+            protected: true,
+            sources: [
+              {
+                title: 'LfL Kulturanleitung Tomate',
+                url: 'https://example.org/lfl-tomate',
+                kind: 'extension',
+                note: 'Freiland und Gewächshaus',
+              },
+            ],
+            scope: 'Mitteleuropa',
+          },
+          notes: {
+            status: 'reviewed',
+            protected: false,
+            sources: [{ title: 'Praxismerkblatt', url: '', kind: 'reference' }],
+            scope: '',
+          },
+        },
+        effective_field_provenance: {
+          row_spacing_m: {
+            status: 'curated',
+            protected: true,
+            sources: [
+              {
+                title: 'LfL Kulturanleitung Tomate',
+                url: 'https://example.org/lfl-tomate',
+                kind: 'extension',
+                note: 'Freiland und Gewächshaus',
+              },
+            ],
+            scope: 'Mitteleuropa',
+          },
+          notes: {
+            status: 'reviewed',
+            protected: false,
+            sources: [{ title: 'Praxismerkblatt', url: '', kind: 'reference' }],
+            scope: '',
+          },
+        },
+      };
+      const varietyWithOwnAndInherited: PublicCrop = {
+        ...publicCrops[0],
+        id: 1,
+        variety: 'Roma',
+        row_spacing_m: null,
+        distance_within_row_m: 0.4,
+        description: 'Aromatische Buschtomate.',
+        notes: 'Aromatische Buschtomate.',
+        translations: { de: 'Aromatische Buschtomate.' },
+        field_provenance: {
+          distance_within_row_m: {
+            status: 'community',
+            protected: false,
+            sources: [{ title: 'Saatgutanbieter Roma', url: '', kind: 'seed_supplier' }],
+            scope: '',
+          },
+        },
+        effective_field_provenance: {
+          distance_within_row_m: {
+            status: 'community',
+            protected: false,
+            sources: [{ title: 'Saatgutanbieter Roma', url: '', kind: 'seed_supplier' }],
+            scope: '',
+          },
+          row_spacing_m: {
+            status: 'curated',
+            protected: true,
+            inherited: true,
+            sources: [
+              {
+                title: 'LfL Kulturanleitung Tomate',
+                url: 'https://example.org/lfl-tomate',
+                kind: 'extension',
+                note: 'Freiland und Gewächshaus',
+              },
+            ],
+            scope: 'Mitteleuropa',
+          },
+        },
+      };
+      publicCropApiMocks.list.mockResolvedValue(
+        paginated([speciesWithProvenance, varietyWithOwnAndInherited, publicCrops[1]]),
+      );
+
+      renderPage(['/app/crop-library?cropId=1']);
+
+      // Inherited curated+protected provenance shows lock icon; own unreviewed source shows book icon.
+      const rowSpacingIcon = await screen.findByTestId('field-provenance-row_spacing_m');
+      const withinRowIcon = screen.getByTestId('field-provenance-distance_within_row_m');
+
+      expect(rowSpacingIcon.querySelector('[data-testid="LockOutlinedIcon"]')).not.toBeNull();
+      expect(rowSpacingIcon).toHaveAccessibleName(/Reihenabstand.*Kuratiert.*Übernommen · Geschützt/i);
+
+      expect(withinRowIcon.querySelector('[data-testid="MenuBookOutlinedIcon"]')).not.toBeNull();
+      expect(withinRowIcon).toHaveAccessibleName(/Abstand in der Reihe.*Quelle angegeben/i);
+
+      // Value without provenance (e.g. growth_duration_days) renders no icon.
+      expect(screen.queryByTestId('field-provenance-growth_duration_days')).not.toBeInTheDocument();
+
+      // Citation text is NOT shown inline in the detail view.
+      expect(screen.queryByText('LfL Kulturanleitung Tomate')).not.toBeInTheDocument();
+      expect(screen.queryByText('Saatgutanbieter Roma')).not.toBeInTheDocument();
+
+      // Variety's own value (40 cm) is still rendered with its own-value highlight next to its icon.
+      const ownWithinRowValue = screen.getByText('40 cm');
+      expect(ownWithinRowValue).toBeInTheDocument();
+      expect(getComputedStyle(ownWithinRowValue).backgroundColor).not.toBe('');
+      expect(getComputedStyle(ownWithinRowValue).backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
+
+      // Clicking the inherited row-spacing icon opens the popover with inherited + protected status, link, note, scope.
+      await user.click(rowSpacingIcon);
+      const popover = await screen.findByRole('dialog', { name: 'Quelle' });
+      expect(popover).toHaveTextContent('Kuratiert · Übernommen · Geschützt');
+      const link = within(popover).getByRole('link', { name: 'LfL Kulturanleitung Tomate' });
+      expect(link).toHaveAttribute('href', 'https://example.org/lfl-tomate');
+      expect(link).toHaveAttribute('rel', 'nofollow ugc noopener');
+      expect(popover).toHaveTextContent('Freiland und Gewächshaus');
+      expect(popover).toHaveTextContent('Gilt für: Mitteleuropa');
+
+      // Escape closes the popover and restores focus to the icon button.
+      await user.keyboard('{Escape}');
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Quelle' })).not.toBeInTheDocument());
+      await waitFor(() => expect(rowSpacingIcon).toHaveFocus());
+
+      // Switch to species entry and verify notes section heading carries its reviewed icon.
+      await user.click(screen.getByRole('option', { name: 'Tomate' }));
+      const notesIcon = await screen.findByTestId('field-provenance-notes');
+      expect(notesIcon.querySelector('[data-testid="VerifiedOutlinedIcon"]')).not.toBeNull();
+      expect(notesIcon).toHaveAccessibleName(/Notizen.*Geprüft/i);
+      expect(screen.queryByText('Praxismerkblatt')).not.toBeInTheDocument();
+
+      await user.click(notesIcon);
+      const notesPopover = await screen.findByRole('dialog', { name: 'Quelle' });
+      expect(notesPopover).toHaveTextContent('Geprüft');
+      expect(notesPopover).toHaveTextContent('Praxismerkblatt');
+      expect(within(notesPopover).queryByRole('link')).not.toBeInTheDocument();
+    });
+  });
 });

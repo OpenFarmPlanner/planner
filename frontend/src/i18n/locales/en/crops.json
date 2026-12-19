@@ -2689,6 +2689,12 @@
         "appliesTo": "Applies to",
         "appliesToHint": "Select which values this source applies to.",
         "specificNeedsGroups": "Select which values the additional source applies to."
+      },
+      "popover": {
+        "title": "Source",
+        "appliesTo": "Applies to:",
+        "buttonAriaLabel": "Source for {{field}}: {{status}}",
+        "buttonAriaLabelGeneric": "Source: {{status}}"
       }
     },
     "contributionOutcome": {

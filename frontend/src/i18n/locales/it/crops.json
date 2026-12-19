@@ -2771,6 +2771,12 @@
         "appliesTo": "Vale per",
         "appliesToHint": "Scegli a quali valori si applica questa fonte.",
         "specificNeedsGroups": "Scegli a quali valori si applica la fonte aggiuntiva."
+      },
+      "popover": {
+        "title": "Fonte",
+        "appliesTo": "Vale per:",
+        "buttonAriaLabel": "Fonte per {{field}}: {{status}}",
+        "buttonAriaLabelGeneric": "Fonte: {{status}}"
       }
     },
     "contributionOutcome": {

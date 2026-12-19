@@ -47,9 +47,9 @@ interface CropSeedDetailsProps {
   thousandKernelWeightG?: number | null;
   thousandKernelWeightSource?: ValueSource | null;
   thousandKernelWeightPin?: ReactNode;
-  seedRateCaption?: ReactNode;
-  seedingRequirementCaption?: ReactNode;
-  thousandKernelWeightCaption?: ReactNode;
+  seedRateEndAdornment?: ReactNode;
+  seedingRequirementEndAdornment?: ReactNode;
+  thousandKernelWeightEndAdornment?: ReactNode;
   locale: string;
   t: (key: string) => string;
 }
@@ -73,13 +73,15 @@ function ValueWithSource({
   children,
   source,
   pin,
+  endAdornment,
 }: {
   children: ReactNode;
   source?: ValueSource | null;
   pin?: ReactNode;
+  endAdornment?: ReactNode;
 }) {
   return (
-    <ValueWithLibraryPin pin={pin}>
+    <ValueWithLibraryPin pin={pin} secondPin={endAdornment}>
       <Typography variant="body1" sx={getOwnValueSx(source)}>
         {children}
       </Typography>
@@ -101,9 +103,9 @@ export function CropSeedDetails({
   thousandKernelWeightG,
   thousandKernelWeightSource = null,
   thousandKernelWeightPin,
-  seedRateCaption,
-  seedingRequirementCaption,
-  thousandKernelWeightCaption,
+  seedRateEndAdornment,
+  seedingRequirementEndAdornment,
+  thousandKernelWeightEndAdornment,
   locale,
   t,
 }: CropSeedDetailsProps) {
@@ -122,10 +124,9 @@ export function CropSeedDetails({
           <Typography variant="body2" color="text.secondary">
             {t('form.seedAmountLabel')}
           </Typography>
-          <ValueWithSource source={seedRateRows[0].valueSource}>
+          <ValueWithSource source={seedRateRows[0].valueSource} endAdornment={seedRateEndAdornment}>
             {formatSeedRateNumber(seedRateRows[0].value, t, locale)} {formatSeedUnitLabel(seedRateRows[0].unit, t)}
           </ValueWithSource>
-          {seedRateCaption ? <Box sx={{ mt: 0.25 }}>{seedRateCaption}</Box> : null}
         </Box>
       )}
       {hasSingleSeedRate && showSeedSafetyMargin && hasSingleSafety && (
@@ -144,7 +145,14 @@ export function CropSeedDetails({
       )}
       {hasMethodSeedRates && (
         <Box sx={{ gridColumn: '1 / -1' }}>
-          <Typography variant="body2" color="text.secondary">{t('detail.fields.seedRateByCultivation')}</Typography>
+          {seedRateEndAdornment ? (
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flexWrap: 'wrap' }}>
+              <Typography variant="body2" color="text.secondary">{t('detail.fields.seedRateByCultivation')}</Typography>
+              {seedRateEndAdornment}
+            </Box>
+          ) : (
+            <Typography variant="body2" color="text.secondary">{t('detail.fields.seedRateByCultivation')}</Typography>
+          )}
           <Table size="small">
             <TableHead>
               <TableRow>
@@ -181,7 +189,6 @@ export function CropSeedDetails({
               ))}
             </TableBody>
           </Table>
-          {seedRateCaption ? <Box sx={{ mt: 0.5 }}>{seedRateCaption}</Box> : null}
         </Box>
       )}
       {seedRateRows.length === 0 && showSeedSafetyMargin && hasGeneralSafety && (
@@ -202,7 +209,10 @@ export function CropSeedDetails({
           >
             {t('detail.fields.seedingRequirement')}
           </Typography>
-          <ValueWithSource source={seedingRequirementSource ?? seedingRequirementTypeSource}>
+          <ValueWithSource
+            source={seedingRequirementSource ?? seedingRequirementTypeSource}
+            endAdornment={seedingRequirementEndAdornment}
+          >
             {formatSeedRateNumber(seedingRequirement, t, locale)}
             {seedingRequirementType === 'per_sqm'
               ? ` ${t('detail.seedingRequirementTypes.perSqm')}`
@@ -210,7 +220,6 @@ export function CropSeedDetails({
                 ? ` ${t('detail.seedingRequirementTypes.perPlant')}`
                 : ''}
           </ValueWithSource>
-          {seedingRequirementCaption ? <Box sx={{ mt: 0.25 }}>{seedingRequirementCaption}</Box> : null}
         </Box>
       )}
       {hasThousandKernelWeight && (
@@ -218,10 +227,13 @@ export function CropSeedDetails({
           <Typography variant="body2" color="text.secondary">
             {t('form.thousandKernelWeightLabel')}
           </Typography>
-          <ValueWithSource source={thousandKernelWeightSource} pin={thousandKernelWeightPin}>
+          <ValueWithSource
+            source={thousandKernelWeightSource}
+            pin={thousandKernelWeightPin}
+            endAdornment={thousandKernelWeightEndAdornment}
+          >
             {`${formatNumber(thousandKernelWeightG, t, locale)} ${t('detail.units.grams')}`}
           </ValueWithSource>
-          {thousandKernelWeightCaption ? <Box sx={{ mt: 0.25 }}>{thousandKernelWeightCaption}</Box> : null}
         </Box>
       )}
     </Box>

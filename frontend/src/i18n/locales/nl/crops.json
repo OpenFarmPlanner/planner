@@ -2689,6 +2689,12 @@
         "appliesTo": "Geldt voor",
         "appliesToHint": "Kies voor welke waarden deze bron geldt.",
         "specificNeedsGroups": "Kies voor welke waarden de extra bron geldt."
+      },
+      "popover": {
+        "title": "Bron",
+        "appliesTo": "Geldt voor:",
+        "buttonAriaLabel": "Bron voor {{field}}: {{status}}",
+        "buttonAriaLabelGeneric": "Bron: {{status}}"
       }
     },
     "contributionOutcome": {

@@ -102,10 +102,216 @@ describe('FieldProvenanceIndicator (#2418)', () => {
   });
 });
 
-describe('FieldProvenanceDialog (#2418)', () => {
-  it('saves updated field-group provenance via versioned publicCropAPI.update', async () => {
+describe('FieldProvenanceIndicator popover mode (#2839)', () => {
+  it('renders nothing for a value without visible provenance', () => {
+    const { container } = render(
+      <FieldProvenanceIndicator
+        display="popover"
+        fieldLabel="Reihenabstand"
+        provenance={{ status: 'community', protected: false, sources: [], scope: '' }}
+      />,
+    );
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it('distinguishes source-provided, reviewed/curated, and protected states by icon shape and accessible name', () => {
+    render(
+      <>
+        <FieldProvenanceIndicator
+          display="popover"
+          fieldLabel="Reihenabstand"
+          provenance={{
+            status: 'community',
+            protected: false,
+            sources: [{ title: 'LfL Bayern', url: '' }],
+            scope: '',
+          }}
+          testId="prov-book"
+        />
+        <FieldProvenanceIndicator
+          display="popover"
+          fieldLabel="Pflanzabstand"
+          provenance={{
+            status: 'reviewed',
+            protected: false,
+            sources: [{ title: 'Bio Austria', url: 'https://example.org/bio' }],
+            scope: '',
+          }}
+          testId="prov-verified"
+        />
+        <FieldProvenanceIndicator
+          display="popover"
+          fieldLabel="Keimtemperatur"
+          provenance={SAMPLE_PROVENANCE}
+          testId="prov-lock"
+        />
+      </>,
+    );
+
+    const bookButton = screen.getByTestId('prov-book');
+    expect(bookButton).toHaveAccessibleName(/Reihenabstand.*(Quelle angegeben|Source provided)/i);
+    expect(bookButton.querySelector('[data-testid="MenuBookOutlinedIcon"]')).not.toBeNull();
+
+    const verifiedButton = screen.getByTestId('prov-verified');
+    expect(verifiedButton).toHaveAccessibleName(/Pflanzabstand.*(Geprüft|Reviewed)/i);
+    expect(verifiedButton.querySelector('[data-testid="VerifiedOutlinedIcon"]')).not.toBeNull();
+
+    // Protected takes precedence over curated for the icon shape.
+    const lockButton = screen.getByTestId('prov-lock');
+    expect(lockButton).toHaveAccessibleName(/Keimtemperatur.*(Kuratiert|Curated).*(Geschützt|Protected)/i);
+    expect(lockButton.querySelector('[data-testid="LockOutlinedIcon"]')).not.toBeNull();
+
+    // Citation text is not rendered inline before opening any popover.
+    expect(screen.queryByText('LfL Bayern')).not.toBeInTheDocument();
+    expect(screen.queryByText('Bio Austria')).not.toBeInTheDocument();
+    expect(screen.queryByText('ProSpecieRara — Angaben zur Pflanzenanzucht')).not.toBeInTheDocument();
+  });
+
+  it('opens a popover with heading, non-redundant status, safe links, plain unlinked titles, separate note and scope lines', async () => {
     const user = userEvent.setup();
-    const updatedCrop: PublicCrop = { ...SAMPLE_CROP, version: 3 };
+    render(
+      <FieldProvenanceIndicator
+        display="popover"
+        fieldLabel="Reihenabstand"
+        provenance={{
+          status: 'community',
+          protected: false,
+          sources: [
+            {
+              title: 'LfL Merkblatt',
+              url: 'https://example.org/lfl',
+              kind: 'extension',
+              note: 'S. 14, Freiland',
+            },
+            {
+              title: 'Eigene Aufzeichnung',
+              url: '',
+              kind: 'community',
+            },
+            {
+              title: 'Unsafe link title',
+              url: 'javascript:alert(1)',
+              kind: 'other',
+            },
+          ],
+          scope: 'Mitteleuropa, Freiland',
+        }}
+        testId="prov-unreviewed"
+      />,
+    );
+
+    const trigger = screen.getByTestId('prov-unreviewed');
+    await user.click(trigger);
+
+    const dialog = await screen.findByRole('dialog', { name: /^(Quelle|Source)$/i });
+    expect(dialog).toBeVisible();
+    // Unreviewed source does not repeat "Quelle angegeben" inside the popover.
+    expect(dialog).not.toHaveTextContent(/Quelle angegeben|Source provided/i);
+
+    // Linked source renders as safe external link.
+    const link = screen.getByRole('link', { name: 'LfL Merkblatt' });
+    expect(link).toHaveAttribute('href', 'https://example.org/lfl');
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', 'nofollow ugc noopener');
+
+    // Sources without valid http(s) URL render as plain text, not links.
+    expect(dialog).toHaveTextContent('Eigene Aufzeichnung');
+    expect(dialog).toHaveTextContent('Unsafe link title');
+    expect(screen.getAllByRole('link')).toHaveLength(1);
+
+    // Note and scope appear on their own lines without a dash separator, scope labeled "Gilt für:" / "Applies to:".
+    expect(screen.getByText('S. 14, Freiland')).toBeInTheDocument();
+    expect(dialog).not.toHaveTextContent('— S. 14, Freiland');
+    expect(dialog).toHaveTextContent(/(Gilt für:|Applies to:)\s*Mitteleuropa, Freiland/);
+  });
+
+  it('shows reviewed, curated, protected, and inherited status inside the popover when applicable', async () => {
+    const user = userEvent.setup();
+    render(
+      <FieldProvenanceIndicator
+        display="popover"
+        fieldLabel="Keimtemperatur"
+        provenance={{ ...SAMPLE_PROVENANCE, inherited: true }}
+        testId="prov-inherited"
+      />,
+    );
+
+    await user.click(screen.getByTestId('prov-inherited'));
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent(/Kuratiert|Curated/i);
+    expect(dialog).toHaveTextContent(/Übernommen · Geschützt|Inherited · Protected/i);
+    expect(dialog).toHaveTextContent('Direct sowing reference');
+    expect(dialog).toHaveTextContent(/(Gilt für:|Applies to:)\s*Central Europe, open field/);
+  });
+
+  it('opens with keyboard Enter/Space and returns focus to the icon on Escape', async () => {
+    const user = userEvent.setup();
+    render(
+      <FieldProvenanceIndicator
+        display="popover"
+        fieldLabel="Reihenabstand"
+        provenance={SAMPLE_PROVENANCE}
+        testId="prov-kbd"
+      />,
+    );
+
+    const trigger = screen.getByTestId('prov-kbd');
+    trigger.focus();
+    expect(trigger).toHaveFocus();
+
+    await user.keyboard('{Enter}');
+    expect(await screen.findByRole('dialog')).toBeVisible();
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+
+    await user.keyboard('{Escape}');
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    await waitFor(() => {
+      expect(trigger).toHaveFocus();
+    });
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+
+    await user.keyboard(' ');
+    expect(await screen.findByRole('dialog')).toBeVisible();
+
+    await user.keyboard('{Escape}');
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    await waitFor(() => {
+      expect(trigger).toHaveFocus();
+    });
+
+    // Clicking outside (MUI Popover backdrop) also closes the popover and restores focus.
+    await user.click(trigger);
+    expect(await screen.findByRole('dialog')).toBeVisible();
+    const backdrop = document.querySelector('.MuiBackdrop-root');
+    expect(backdrop).not.toBeNull();
+    await user.click(backdrop as HTMLElement);
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    await waitFor(() => {
+      expect(trigger).toHaveFocus();
+    });
+  });
+});
+
+describe('FieldProvenanceDialog (#2418)', () => {
+  it('saves updated field-group provenance via versioned publicCropAPI.update and keeps inherited context inline', async () => {
+    const user = userEvent.setup();
+    const varietyCrop: PublicCrop = {
+      ...SAMPLE_CROP,
+      id: 11,
+      variety: 'Matador',
+      row_spacing_m: null,
+      field_provenance: {},
+      effective_field_provenance: {
+        germination_temperature_optimal: { ...SAMPLE_PROVENANCE, inherited: true },
+      },
+    };
+    const updatedCrop: PublicCrop = { ...varietyCrop, version: 3 };
     vi.mocked(publicCropAPI.update).mockResolvedValueOnce({ data: updatedCrop } as never);
     const onSaved = vi.fn();
     const onClose = vi.fn();
@@ -113,7 +319,8 @@ describe('FieldProvenanceDialog (#2418)', () => {
     render(
       <FieldProvenanceDialog
         open
-        crop={SAMPLE_CROP}
+        crop={varietyCrop}
+        speciesCrop={SAMPLE_CROP}
         onClose={onClose}
         onSaved={onSaved}
       />,
@@ -121,13 +328,16 @@ describe('FieldProvenanceDialog (#2418)', () => {
 
     const dialog = screen.getByTestId('field-provenance-dialog');
     expect(dialog).toBeInTheDocument();
+    // Inherited species provenance stays inline in the source management dialog.
+    expect(dialog).toHaveTextContent('ProSpecieRara — Angaben zur Pflanzenanzucht');
+    expect(dialog).toHaveTextContent('Central Europe, open field');
 
     const saveButton = screen.getByRole('button', { name: /Speichern|Save/i });
     await user.click(saveButton);
 
     await waitFor(() => {
       expect(publicCropAPI.update).toHaveBeenCalledWith(
-        10,
+        11,
         expect.objectContaining({
           base_version: 2,
           field_provenance: expect.any(Object),
