@@ -88,7 +88,7 @@ for (const scenario of [
       await picker.press('Escape');
       await expect(wizard.getByRole('listbox')).toHaveCount(0);
       await publish.click();
-      await expect(wizard.getByText(text.library.publishWizard.speciesRequired, { exact: true })).toBeVisible();
+      await expect(wizard.getByText(text.library.publishWizard.blockingReasons.missingCropSpecies, { exact: true })).toBeVisible();
       await expect(picker).toHaveAttribute('aria-invalid', 'true');
       await expect(picker).toBeFocused();
       if (await wizard.getByRole('listbox').count() === 0) {
