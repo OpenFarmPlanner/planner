@@ -135,6 +135,10 @@
       "tests": 2,
       "duration_ms": 22958
     },
+    "e2e/error-snackbar-above-dialogs.spec.ts": {
+      "tests": 2,
+      "duration_ms": 25400
+    },
     "e2e/fields-beds-bed-dialogs.spec.ts": {
       "tests": 11,
       "duration_ms": 62144
