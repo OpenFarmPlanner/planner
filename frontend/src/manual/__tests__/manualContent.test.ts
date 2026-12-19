@@ -17,6 +17,19 @@ const HOME_LOCALES = import.meta.glob<{
   closing: { startDemo: string };
 }>('../../i18n/locales/*/home.json', { import: 'default', eager: true });
 
+const CROPS_LOCALES = import.meta.glob<{
+  library: {
+    contributions: { status: { live: string } };
+    moderation: {
+      trust: {
+        listTitle: string;
+        levels: { new: string; established: string };
+      };
+      policy: { switchLabel: string };
+    };
+  };
+}>('../../i18n/locales/*/crops.json', { import: 'default', eager: true });
+
 const CONTENT = import.meta.glob<string>('../content/*/*.md', { query: '?raw', import: 'default', eager: true });
 
 function chapterText(language: ManualLanguage, chapter: ManualChapterId): string {
@@ -168,6 +181,41 @@ describe('manual search', () => {
     const topFive = searchManual(index, 'API', 5);
     expect(topFive.some((hit) => hit.entry.chapter === 'import-and-export' && hit.entry.heading === 'Programmierschnittstelle')).toBe(true);
   });
+
+  it.each(MANUAL_LANGUAGES)(
+    'finds the risk-based contributions and contributor trust section in %s',
+    (language) => {
+      const cropsLocale = CROPS_LOCALES[`../../i18n/locales/${language}/crops.json`];
+      const langChapters = Object.fromEntries(
+        MANUAL_CHAPTER_IDS.map((chapter) => [chapter, chapterText(language, chapter)]),
+      ) as Record<ManualChapterId, string>;
+      const langIndex = buildManualSearchIndex(langChapters, (chapter) => chapter);
+      const expectedAnchor = manualHeadingId(headings(chapterText(language, 'crops'))[6]);
+      const singularLevelTerm: Record<ManualLanguage, string> = {
+        de: 'Beitragsstufe',
+        en: 'Contribution level',
+        fr: 'Niveau de contribution',
+        es: 'Nivel de contribución',
+        it: 'Livello di contributo',
+        pt: 'Nível de contribuição',
+        nl: 'Bijdrageniveau',
+      };
+      const queries = [
+        cropsLocale.library.contributions.status.live,
+        cropsLocale.library.moderation.trust.listTitle,
+        singularLevelTerm[language],
+        cropsLocale.library.moderation.trust.levels.established,
+        cropsLocale.library.moderation.policy.switchLabel,
+      ];
+      for (const query of queries) {
+        const hits = searchManual(langIndex, query);
+        expect(
+          hits.some((hit) => hit.entry.chapter === 'crops' && hit.entry.anchor === expectedAnchor),
+          `${language}: ${query}`,
+        ).toBe(true);
+      }
+    },
+  );
 });
 
 describe('practical getting-started guide', () => {
