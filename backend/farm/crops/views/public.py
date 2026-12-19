@@ -1023,6 +1023,102 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
             )
         return None
 
+    @staticmethod
+    def _parse_optional_import_int(
+        value: object, *, code: str, detail: str, max_value: int | None = None,
+    ) -> tuple[int | None, Response | None]:
+        if value is None:
+            return None, None
+        valid = isinstance(value, int) and not isinstance(value, bool)
+        if valid and max_value is not None:
+            valid = 1 <= value <= max_value
+        if not valid:
+            return None, api_error_response(
+                code=code, detail=detail, status_code=status.HTTP_400_BAD_REQUEST,
+            )
+        return value, None
+
+    @classmethod
+    def _parse_import_options(
+        cls, request: Request,
+    ) -> tuple[dict[str, Any] | None, Response | None]:
+        field_lists: dict[str, list[str]] = {}
+        for key in ('unpin_fields', 'pin_fields'):
+            value = request.data.get(key, [])
+            if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
+                return None, api_error_response(
+                    code=f'invalid_{key}',
+                    detail=f'{key} must be a list of field names.',
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                )
+            field_lists[key] = value
+        base_version, version_error = cls._parse_optional_import_int(
+            request.data.get('base_version'),
+            code='invalid_base_version',
+            detail='base_version must be an integer.',
+        )
+        if version_error is not None:
+            return None, version_error
+        target_crop_id, target_error = cls._parse_optional_import_int(
+            request.data.get('target_crop_id'),
+            code='invalid_target_crop_id',
+            detail='target_crop_id must be a positive integer.',
+            max_value=MAX_DB_BIGINT,
+        )
+        if target_error is not None:
+            return None, target_error
+        return {
+            'mode': request.data.get('mode') or 'auto',
+            'establish_link': request.data.get('link_to_library', True),
+            'unpin_fields': field_lists['unpin_fields'],
+            'pin_fields': field_lists['pin_fields'],
+            'base_version': base_version,
+            'target_crop_id': target_crop_id,
+        }, None
+
+    def _import_error_response(
+        self, public_crop: PublicCrop, error: Exception,
+    ) -> Response:
+        if isinstance(error, PublicCropEditConflictError):
+            return self._edit_conflict_response(error)
+        if isinstance(error, PublicCropImportTargetError):
+            return api_error_response(
+                code=error.code,
+                detail=error.message,
+                status_code=status.HTTP_400_BAD_REQUEST,
+            )
+        if isinstance(error, LibraryPinnedFieldsError):
+            return api_error_response(
+                code=error.code,
+                detail=error.message,
+                status_code=status.HTTP_400_BAD_REQUEST,
+                fields=error.fields,
+            )
+        if isinstance(error, PublicCropMultipleLinkedCropsError):
+            return api_error_response(
+                code=error.code,
+                detail=error.message,
+                status_code=status.HTTP_409_CONFLICT,
+                linked_crop_ids=error.linked_crop_ids,
+            )
+        if isinstance(error, CropLinkConflictError):
+            return api_error_response(code=error.code, detail=str(error), status_code=409)
+        assert isinstance(error, PublicCropImportConfirmationRequiredError)
+        existing = error.existing_crop
+        return api_error_response(
+            code=error.code,
+            detail=str(error),
+            status_code=status.HTTP_409_CONFLICT,
+            can_import_as_new=bool(
+                public_crop.variety_normalized or not public_crop.crop_species_id,
+            ),
+            existing_crop_id=existing.id,
+            existing_crop_name=format_crop_display_name(existing.name, existing.variety),
+            variety_changed=(existing.variety or '') != (public_crop.variety or ''),
+            existing_variety=existing.variety,
+            public_variety=public_crop.variety,
+        )
+
     @action(detail=True, methods=['post'], url_path='import')
     def import_to_project(self, request, pk=None):
         public_crop = self.get_object()
@@ -1032,88 +1128,27 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
         self.bind_project_history_actor(request.active_project)
         if (project_error := self._import_confirmation_error(request)) is not None:
             return project_error
-        mode = request.data.get('mode') or 'auto'
-        establish_link = request.data.get('link_to_library', True)
-        field_lists: dict[str, list[str]] = {}
-        for key in ('unpin_fields', 'pin_fields'):
-            value = request.data.get(key, [])
-            if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
-                return api_error_response(
-                    code=f'invalid_{key}',
-                    detail=f'{key} must be a list of field names.',
-                    status_code=status.HTTP_400_BAD_REQUEST,
-                )
-            field_lists[key] = value
-        base_version = request.data.get('base_version')
-        is_int = isinstance(base_version, int) and not isinstance(base_version, bool)
-        if base_version is not None and not is_int:
-            return api_error_response(
-                code='invalid_base_version',
-                detail='base_version must be an integer.',
-                status_code=status.HTTP_400_BAD_REQUEST,
-            )
-        target_crop_id = request.data.get('target_crop_id')
-        is_valid_target = (
-            isinstance(target_crop_id, int)
-            and not isinstance(target_crop_id, bool)
-            and 1 <= target_crop_id <= MAX_DB_BIGINT
-        )
-        if target_crop_id is not None and not is_valid_target:
-            return api_error_response(
-                code='invalid_target_crop_id',
-                detail='target_crop_id must be a positive integer.',
-                status_code=status.HTTP_400_BAD_REQUEST,
-            )
+        options, options_error = self._parse_import_options(request)
+        if options_error is not None:
+            return options_error
+        assert options is not None
         try:
             ensure_project_checkpoint(request.active_project)
             imported, operation = import_public_crop_into_project(
                 public_crop=public_crop,
                 project=request.active_project,
-                mode=mode,
-                target_crop_id=target_crop_id,
-                unpin_fields=field_lists['unpin_fields'],
-                pin_fields=field_lists['pin_fields'],
-                base_version=base_version,
-                establish_link=establish_link,
                 user=request.user,
+                **options,
             )
-        except PublicCropEditConflictError as error:
-            return self._edit_conflict_response(error)
-        except PublicCropImportTargetError as error:
-            return api_error_response(
-                code=error.code,
-                detail=error.message,
-                status_code=status.HTTP_400_BAD_REQUEST,
-            )
-        except LibraryPinnedFieldsError as error:
-            return api_error_response(
-                code=error.code,
-                detail=error.message,
-                status_code=status.HTTP_400_BAD_REQUEST,
-                fields=error.fields,
-            )
-        except PublicCropMultipleLinkedCropsError as error:
-            return api_error_response(
-                code=error.code,
-                detail=error.message,
-                status_code=status.HTTP_409_CONFLICT,
-                linked_crop_ids=error.linked_crop_ids,
-            )
-        except CropLinkConflictError as error:
-            return api_error_response(code=error.code, detail=str(error), status_code=409)
-        except PublicCropImportConfirmationRequiredError as error:
-            existing = error.existing_crop
-            return api_error_response(
-                code=error.code,
-                detail=str(error),
-                status_code=status.HTTP_409_CONFLICT,
-                can_import_as_new=bool(public_crop.variety_normalized or not public_crop.crop_species_id),
-                existing_crop_id=existing.id,
-                existing_crop_name=format_crop_display_name(existing.name, existing.variety),
-                variety_changed=(existing.variety or '') != (public_crop.variety or ''),
-                existing_variety=existing.variety,
-                public_variety=public_crop.variety,
-            )
+        except (
+            PublicCropEditConflictError,
+            PublicCropImportTargetError,
+            LibraryPinnedFieldsError,
+            PublicCropMultipleLinkedCropsError,
+            CropLinkConflictError,
+            PublicCropImportConfirmationRequiredError,
+        ) as error:
+            return self._import_error_response(public_crop, error)
         serializer = CropSerializer(imported, context={'request': request})
         response_status = status.HTTP_201_CREATED if operation == 'created' else status.HTTP_200_OK
         return Response({'crop': serializer.data, 'operation': operation}, status=response_status)
