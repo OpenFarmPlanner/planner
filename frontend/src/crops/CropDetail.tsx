@@ -133,9 +133,9 @@ interface CropDetailProps {
 import {
   formatDistance,
   formatCropDetailRange,
+  formatExpectedYield,
   formatNumber,
 } from './cropDetailFormatters';
-import { formatYieldPerAreaValue } from '../harvests/harvestDisplay';
 import { usePersistedCropFilters } from './usePersistedCropFilters';
 import { CropTimingWindowsDetail } from './CropTimingWindowsDetail';
 import { hasAnyDetailValue, hasDetailValue } from './cropDetailFieldVisibility';
@@ -1412,8 +1412,7 @@ const detailSectionGridSx = {
                     </Typography>
                     <ValueWithLibraryPin pin={getLibraryPin('expected_yield')}>
                       <Typography variant="body1" sx={getOwnValueSx('expected_yield')}>
-                        {harvestMethod === 'per_sqm' ? formatYieldPerAreaValue(expectedYield, locale)
-                          : formatNumber(expectedYield, t, locale)} {expectedYieldUnit}
+                        {formatExpectedYield(expectedYield, t('noData'), locale)} {expectedYieldUnit}
                       </Typography>
                     </ValueWithLibraryPin>
                   </Box>

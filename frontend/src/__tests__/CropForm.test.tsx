@@ -2722,11 +2722,11 @@ describe('CropForm', () => {
     const yieldInput = screen.getByLabelText('form.expectedYieldPerSqm');
     const weightInput = screen.getByLabelText('thousand-kernel-input');
 
-    // Expected yield: > 2 decimals and > 8 whole digits show inline error and keep save enabled, blocking submit with focus.
-    fireEvent.change(yieldInput, { target: { value: '1,234' } });
-    expect(yieldInput).toHaveValue('1,234');
+    // Expected yield: > 3 decimals and > 8 whole digits show inline error and keep save enabled, blocking submit with focus.
+    fireEvent.change(yieldInput, { target: { value: '1,2345' } });
+    expect(yieldInput).toHaveValue('1,2345');
     expect(yieldInput).toHaveAttribute('aria-invalid', 'true');
-    expect(yieldInput).toHaveAccessibleDescription('Gib höchstens 2 Nachkommastellen ein.');
+    expect(yieldInput).toHaveAccessibleDescription('Gib höchstens 3 Nachkommastellen ein.');
     expect(saveButton).toBeEnabled();
     fireEvent.click(saveButton);
     expect(onSave).not.toHaveBeenCalled();
@@ -2741,12 +2741,16 @@ describe('CropForm', () => {
     expect(onSave).not.toHaveBeenCalled();
     await waitFor(() => expect(yieldInput).toHaveFocus());
 
-    // Valid values (0, cleared, 1,23) clear the inline error.
+    // Valid values (0, cleared, 0,012, 0,004, 1,234) clear the inline error.
     fireEvent.change(yieldInput, { target: { value: '0' } });
     expect(yieldInput).not.toHaveAttribute('aria-invalid', 'true');
     fireEvent.change(yieldInput, { target: { value: '' } });
     expect(yieldInput).not.toHaveAttribute('aria-invalid', 'true');
-    fireEvent.change(yieldInput, { target: { value: '1,23' } });
+    fireEvent.change(yieldInput, { target: { value: '0,012' } });
+    expect(yieldInput).not.toHaveAttribute('aria-invalid', 'true');
+    fireEvent.change(yieldInput, { target: { value: '0,004' } });
+    expect(yieldInput).not.toHaveAttribute('aria-invalid', 'true');
+    fireEvent.change(yieldInput, { target: { value: '1,234' } });
     expect(yieldInput).not.toHaveAttribute('aria-invalid', 'true');
 
     // Thousand-kernel weight: > 2 decimals and > 4 whole digits show inline error and keep save enabled, blocking submit with focus.
@@ -2780,7 +2784,7 @@ describe('CropForm', () => {
 
     await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
     const saved = onSave.mock.calls[0][0] as Crop;
-    expect(saved.expected_yield).toBe(1.23);
+    expect(saved.expected_yield).toBe(1.234);
     expect(saved.thousand_kernel_weight_g).toBe(4.23);
     if (crop?.inherited_fields?.includes('rotation_break_years')) {
       expect(saved.rotation_break_years).toBeNull();

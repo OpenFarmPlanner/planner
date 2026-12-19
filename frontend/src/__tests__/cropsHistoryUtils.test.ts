@@ -211,6 +211,9 @@ describe('formatHistoryChangeValue', () => {
 
   it('keeps zero and false, which are values rather than emptiness', () => {
     expect(value(0, 'expected_yield')).toBe('0 kg');
+    expect(value(0.004, 'expected_yield')).toBe('0,004 kg');
+    expect(value('0.004', 'expected_yield')).toBe('0,004 kg');
+    expect(value('1.230', 'expected_yield')).toBe('1,23 kg');
     expect(value(false, 'seeding_requirement')).toBe('Nein');
     expect(value(true, 'seeding_requirement')).toBe('Ja');
   });

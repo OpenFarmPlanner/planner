@@ -73,10 +73,10 @@ test('seed requirements save and reopen without overriding explicit, inherited o
 
           const yieldUnit = dialog.getByRole('combobox', { name: 'Ertragseinheit' });
           const expectedYield = dialog.getByRole('textbox', { name: /Erwarteter Ertrag/ });
-          await expectedYield.fill('1,234');
-          await expect(expectedYield).toHaveValue('1,234');
+          await expectedYield.fill('1,2345');
+          await expect(expectedYield).toHaveValue('1,2345');
           await expect(expectedYield).toHaveAttribute('aria-invalid', 'true');
-          await expect(expectedYield).toHaveAccessibleDescription(/Gib höchstens 2 Nachkommastellen ein\./);
+          await expect(expectedYield).toHaveAccessibleDescription(/Gib höchstens 3 Nachkommastellen ein\./);
           await expect(save).toBeEnabled();
           await save.click();
           // Both fields are invalid on submit; visual order focuses yield unit first while expected yield keeps its error.
@@ -100,6 +100,12 @@ test('seed requirements save and reopen without overriding explicit, inherited o
           await save.click();
           await expect(expectedYield).toHaveAttribute('aria-invalid', 'true');
           await expect(expectedYield).toBeFocused();
+
+          for (const validYield of ['1,234', '0,012', '0,004']) {
+            await expectedYield.fill(validYield);
+            await expect(expectedYield).toHaveValue(validYield);
+            await expect(expectedYield).not.toHaveAttribute('aria-invalid', 'true');
+          }
           await expectedYield.fill('');
           await expect(expectedYield).not.toHaveAttribute('aria-invalid', 'true');
           await yieldUnit.click();

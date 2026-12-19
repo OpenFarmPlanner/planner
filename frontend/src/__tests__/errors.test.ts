@@ -311,22 +311,22 @@ describe('extractApiErrorMessage', () => {
       const send = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 204 }));
       const fields: Record<string, string>[] = [];
       const onFields = (messages: Record<string, string>) => { fields.push(messages); };
-      const expectedDecimal = t('common:validation.maxDecimalPlaces', { limit: 2 });
       const expectedTooLarge = t('common:validation.numberTooLarge');
 
-      for (const [field, labelKey, maxWholeDigits] of [
-        ['expected_yield', 'crops:form.expectedYield', 8],
-        ['thousand_kernel_weight_g', 'crops:form.thousandKernelWeightLabel', 4],
+      for (const [field, labelKey, maxWholeDigits, maxDecimalPlaces, maxDigits] of [
+        ['expected_yield', 'crops:form.expectedYield', 8, 3, 11],
+        ['thousand_kernel_weight_g', 'crops:form.thousandKernelWeightLabel', 4, 2, 6],
       ] as const) {
         const label = t(labelKey);
-        const flatDecimal = ['Ensure that there are no more than 2 decimal places.'];
+        const expectedDecimal = t('common:validation.maxDecimalPlaces', { limit: maxDecimalPlaces });
+        const flatDecimal = [`Ensure that there are no more than ${maxDecimalPlaces} decimal places.`];
         const flatWhole = [`Ensure that there are no more than ${maxWholeDigits} digits before the decimal point.`];
 
         for (const error of [
           createAxiosError(400, {
             [field]: flatDecimal,
             code: 'validation_error',
-            field_errors: { [field]: [{ code: 'max_decimal_places', limit: 2 }] },
+            field_errors: { [field]: [{ code: 'max_decimal_places', limit: maxDecimalPlaces }] },
           }, `crop_update ${field}:max_decimal_places`),
           createAxiosError(400, { [field]: flatDecimal }),
         ]) {
@@ -342,7 +342,7 @@ describe('extractApiErrorMessage', () => {
             field_errors: { [field]: [{ code: 'max_whole_digits' }] },
           }, `crop_update ${field}:max_whole_digits`),
           createAxiosError(400, {
-            [field]: ['Ensure that there are no more than 10 digits in total.'],
+            [field]: [`Ensure that there are no more than ${maxDigits} digits in total.`],
             code: 'validation_error',
             field_errors: { [field]: [{ code: 'max_digits' }] },
           }, `crop_update ${field}:max_digits`),

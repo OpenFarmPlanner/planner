@@ -1,6 +1,7 @@
 """API tests for the crop import preview/apply endpoints."""
 
 import json
+from decimal import Decimal
 from uuid import uuid4
 
 from django.db import models
@@ -363,6 +364,25 @@ class CropImportAPITest(DRFAPITestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data['results'][0]['diff'], [])
+
+    def test_import_apply_and_preview_preserve_three_decimal_expected_yield(self):
+        data = [{
+            'name': 'Thyme',
+            'harvest_method': 'per_plant',
+            'expected_yield': 0.012,
+        }]
+        apply_res = self.client.post(
+            '/openfarmplanner/api/crops/import/apply/', {'items': data}, format='json',
+        )
+        self.assertEqual(apply_res.status_code, 200, apply_res.data)
+        crop = Crop.objects.get(project=self.project, name='Thyme')
+        self.assertEqual(crop.expected_yield, Decimal('0.012'))
+
+        preview_res = self.client.post(
+            '/openfarmplanner/api/crops/import/preview/', data, format='json',
+        )
+        self.assertEqual(preview_res.status_code, 200)
+        self.assertEqual(preview_res.data['results'][0]['diff'], [])
 
     def test_explicit_references_are_compared_individually_and_identical_values_are_skipped(self):
         crop = Crop.objects.create(project=self.project, name='Reference test')

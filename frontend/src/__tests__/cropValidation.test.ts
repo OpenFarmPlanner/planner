@@ -409,15 +409,19 @@ describe('negative value messages against the real locale files', () => {
   });
 });
 
-describe('shared crop decimal limits (#2804, #2568)', () => {
+describe('shared crop decimal limits (#2804, #2568, #2837)', () => {
   it('detects max_whole_digits and max_decimal_places including scientific notation and edge values', () => {
     expect(getDecimalLimitViolation(null, CROP_DECIMAL_FIELD_LIMITS.expected_yield)).toBeNull();
     expect(getDecimalLimitViolation(undefined, CROP_DECIMAL_FIELD_LIMITS.expected_yield)).toBeNull();
     expect(getDecimalLimitViolation(0, CROP_DECIMAL_FIELD_LIMITS.expected_yield)).toBeNull();
     expect(getDecimalLimitViolation(1.23, CROP_DECIMAL_FIELD_LIMITS.expected_yield)).toBeNull();
-    expect(getDecimalLimitViolation(99999999.99, CROP_DECIMAL_FIELD_LIMITS.expected_yield)).toBeNull();
-    expect(getDecimalLimitViolation(1.234, CROP_DECIMAL_FIELD_LIMITS.expected_yield)).toBe('max_decimal_places');
-    expect(getDecimalLimitViolation('1,234', CROP_DECIMAL_FIELD_LIMITS.expected_yield)).toBe('max_decimal_places');
+    expect(getDecimalLimitViolation(1.234, CROP_DECIMAL_FIELD_LIMITS.expected_yield)).toBeNull();
+    expect(getDecimalLimitViolation('1,234', CROP_DECIMAL_FIELD_LIMITS.expected_yield)).toBeNull();
+    expect(getDecimalLimitViolation(0.012, CROP_DECIMAL_FIELD_LIMITS.expected_yield)).toBeNull();
+    expect(getDecimalLimitViolation('0,004', CROP_DECIMAL_FIELD_LIMITS.expected_yield)).toBeNull();
+    expect(getDecimalLimitViolation(99999999.999, CROP_DECIMAL_FIELD_LIMITS.expected_yield)).toBeNull();
+    expect(getDecimalLimitViolation(1.2345, CROP_DECIMAL_FIELD_LIMITS.expected_yield)).toBe('max_decimal_places');
+    expect(getDecimalLimitViolation('1,2345', CROP_DECIMAL_FIELD_LIMITS.expected_yield)).toBe('max_decimal_places');
     expect(getDecimalLimitViolation(1e-7, CROP_DECIMAL_FIELD_LIMITS.expected_yield)).toBe('max_decimal_places');
     expect(getDecimalLimitViolation(123456789, CROP_DECIMAL_FIELD_LIMITS.expected_yield)).toBe('max_whole_digits');
     expect(getDecimalLimitViolation(1e21, CROP_DECIMAL_FIELD_LIMITS.expected_yield)).toBe('max_whole_digits');
@@ -437,21 +441,24 @@ describe('shared crop decimal limits (#2804, #2568)', () => {
     async (language) => {
       await loadLanguages([language]);
       const fixedT = i18n.getFixedT(language, ['crops', 'common']);
-      const maxDecimals = fixedT('common:validation.maxDecimalPlaces', { limit: 2 });
+      const maxYieldDecimals = fixedT('common:validation.maxDecimalPlaces', { limit: 3 });
+      const maxWeightDecimals = fixedT('common:validation.maxDecimalPlaces', { limit: 2 });
       const tooLarge = fixedT('common:validation.numberTooLarge');
 
-      expect(maxDecimals).toContain('2');
-      expect(maxDecimals).not.toContain('{{');
+      expect(maxYieldDecimals).toContain('3');
+      expect(maxYieldDecimals).not.toContain('{{');
+      expect(maxWeightDecimals).toContain('2');
+      expect(maxWeightDecimals).not.toContain('{{');
       expect(tooLarge).not.toBe('validation.numberTooLarge');
 
       for (const mode of ['live', 'submit'] as const) {
         const yieldDecimals = validateCrop(
-          { name: 'Rote Bete', variety: 'Robuschka', harvest_method: 'per_sqm', expected_yield: 1.234 },
+          { name: 'Rote Bete', variety: 'Robuschka', harvest_method: 'per_sqm', expected_yield: 1.2345 },
           fixedT,
           mode,
         );
         expect(yieldDecimals.isValid).toBe(false);
-        expect(yieldDecimals.errors.expected_yield).toBe(maxDecimals);
+        expect(yieldDecimals.errors.expected_yield).toBe(maxYieldDecimals);
 
         const yieldTooLarge = validateCrop(
           { name: 'Rote Bete', variety: 'Robuschka', harvest_method: 'per_sqm', expected_yield: 123456789 },
@@ -467,7 +474,7 @@ describe('shared crop decimal limits (#2804, #2568)', () => {
           mode,
         );
         expect(weightDecimals.isValid).toBe(false);
-        expect(weightDecimals.errors.thousand_kernel_weight_g).toBe(maxDecimals);
+        expect(weightDecimals.errors.thousand_kernel_weight_g).toBe(maxWeightDecimals);
 
         const weightTooLarge = validateCrop(
           { name: 'Rote Bete', variety: 'Robuschka', thousand_kernel_weight_g: 10000 },
@@ -478,9 +485,11 @@ describe('shared crop decimal limits (#2804, #2568)', () => {
         expect(weightTooLarge.errors.thousand_kernel_weight_g).toBe(tooLarge);
       }
 
-      // Valid values (two decimals, zero yield, cleared) pass without decimal-limit errors.
+      // Valid values (three decimals on expected_yield, two on TKW, zero yield, cleared) pass without decimal-limit errors.
       for (const draft of [
-        { name: 'Rote Bete', harvest_method: 'per_sqm' as const, expected_yield: 1.23, thousand_kernel_weight_g: 4.23 },
+        { name: 'Rote Bete', harvest_method: 'per_sqm' as const, expected_yield: 1.234, thousand_kernel_weight_g: 4.23 },
+        { name: 'Thymian', harvest_method: 'per_plant' as const, expected_yield: 0.012, thousand_kernel_weight_g: 0.25 },
+        { name: 'Oregano', harvest_method: 'per_plant' as const, expected_yield: 0.004, thousand_kernel_weight_g: 4.2 },
         { name: 'Rote Bete', harvest_method: 'per_sqm' as const, expected_yield: 0, thousand_kernel_weight_g: 4.2 },
         { name: 'Rote Bete', expected_yield: undefined, thousand_kernel_weight_g: undefined },
       ]) {

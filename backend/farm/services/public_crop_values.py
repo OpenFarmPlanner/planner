@@ -69,19 +69,21 @@ def _as_decimal(value: Any) -> Decimal | None:
     if isinstance(value, bool):
         return None
     if isinstance(value, Decimal):
-        return value
+        return value if value.is_finite() else None
     if isinstance(value, int):
         return Decimal(value)
     if isinstance(value, float):
-        return Decimal(str(value))
+        parsed = Decimal(str(value))
+        return parsed if parsed.is_finite() else None
     if isinstance(value, str):
         text = value.strip()
         if not text:
             return None
         try:
-            return Decimal(text)
+            parsed = Decimal(text)
         except InvalidOperation:
             return None
+        return parsed if parsed.is_finite() else None
     return None
 
 
@@ -100,7 +102,19 @@ def same_public_field_value(field: str, value: Any, other: Any) -> bool:
         return normalize_crop_light(value) == normalize_crop_light(other)
     if field in _UNORDERED_STRING_LIST_FIELDS and _same_unordered_string_list(value, other):
         return True
+    if field not in _TEXT_FIELDS:
+        left_dec = _as_decimal(value)
+        right_dec = _as_decimal(other)
+        if left_dec is not None and right_dec is not None:
+            return left_dec == right_dec
     return value == other
+
+
+def same_public_field_map(left: Mapping[str, Any], right: Mapping[str, Any]) -> bool:
+    """Compare field-to-value maps using field-aware semantic equality."""
+    return set(left) == set(right) and all(
+        same_public_field_value(field, value, right[field]) for field, value in left.items()
+    )
 
 
 def same_snapshot_value(value: Any, snapshot_value: Any, *, field: str | None = None) -> bool:

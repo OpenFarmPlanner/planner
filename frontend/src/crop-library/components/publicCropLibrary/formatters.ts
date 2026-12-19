@@ -492,6 +492,12 @@ export function getPublicCropFormUnitFieldLabel(field: string, t: TFunction): st
   return getPublicCropComparisonFieldLabel(METER_FIELDS.has(field) ? field.replace(/_m$/, '_cm') : field, t);
 }
 
+const THREE_DECIMAL_FIELDS = new Set([
+  'expected_yield',
+  'average_harvest_piece_weight_g',
+  'average_harvest_bunch_weight_g',
+]);
+
 /**
  * {@link formatPublicCropValue} as the crop form shows the value: distances in
  * centimetres, numbers in the UI locale (decimal comma in German) without
@@ -501,7 +507,8 @@ export function formatPublicCropValueInFormUnits(field: string, value: unknown, 
   const isMeterField = METER_FIELDS.has(field);
   const numeric = isMeterField || NUMERIC_FIELDS.has(field) ? toFiniteNumber(value) : null;
   if (numeric === null) return formatPublicCropValue(field, value, t);
-  return formatLocalizedNumber(isMeterField ? numeric * 100 : numeric, locale, '', { maximumFractionDigits: 2 });
+  const maximumFractionDigits = THREE_DECIMAL_FIELDS.has(field) ? 3 : 2;
+  return formatLocalizedNumber(isMeterField ? numeric * 100 : numeric, locale, '', { maximumFractionDigits });
 }
 
 /**

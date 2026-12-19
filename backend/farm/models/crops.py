@@ -661,11 +661,11 @@ class Crop(TimestampedModel):
         help_text="Yield unit for expected harvest"
     )
     expected_yield = models.DecimalField(
-        max_digits=10,
-        decimal_places=2,
+        max_digits=11,
+        decimal_places=3,
         null=True,
         blank=True,
-        help_text="Expected yield amount"
+        help_text="Expected yield in kg (per m² or per plant, depending on harvest_method).",
     )
     default_harvest_unit = models.CharField(max_length=5, choices=HarvestUnit.choices, blank=True)
     average_harvest_piece_weight_g = models.DecimalField(
@@ -1710,7 +1710,13 @@ class PublicCrop(TimestampedModel):
         max_length=20, choices=Crop.WINTER_HARDINESS_CHOICES, blank=True,
     )
     harvest_method = models.CharField(max_length=20, choices=Crop.HARVEST_METHOD_CHOICES, blank=True)
-    expected_yield = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    expected_yield = models.DecimalField(
+        max_digits=11,
+        decimal_places=3,
+        null=True,
+        blank=True,
+        help_text="Expected yield in kg (per m² or per plant, depending on harvest_method).",
+    )
     average_harvest_piece_weight_g = models.DecimalField(
         max_digits=10, decimal_places=3, null=True, blank=True,
         validators=[MinValueValidator(MIN_HARVEST_QUANTITY)],
