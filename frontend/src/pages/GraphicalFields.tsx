@@ -3805,7 +3805,10 @@ export default function GraphicalFields({
     void action.then(async outcome => {
       if (outcome === 'busy' || activeLocationRef.current !== activeLocationId) return;
       showCommittedUndoOutcome(outcome, direction);
-      await Promise.all([cropLayout.refreshSaved(), individualPlants.refreshSavedStemDraft()]);
+      await Promise.all([
+        cropLayout.refreshSaved(undefined, undefined, direction),
+        individualPlants.refreshSavedStemDraft(direction),
+      ]);
       if (activeLocationRef.current !== activeLocationId) return;
       refreshPlantPlans();
       const layout = await refreshLocationAfterMove(activeLocationId);
@@ -4015,11 +4018,18 @@ export default function GraphicalFields({
       scene: parent.kind !== 'bed' ? layoutScene : undefined, bed: { widthM: size.width, lengthM: size.height },
     }, drawingHandlers);
   });
-  // A draft closed in any other way (another location or season) ends its session too.
+  // A draft closed or switched to another tool or crop ends its Row/Area drawing session too (#2771),
+  // so a later unrelated Redo cannot reopen an abandoned session's header.
   const drawnLayoutsOpen = Boolean(cropLayout.edit?.drawing);
+  const drawingSessionKey = activeDraft && !activeDraft.planId
+    ? `${activeDraft.requestId}:${individualPlants.editor.placing ?? ''}:${activeDraft.crop ?? ''}:${activeDraft.date}:${activeDraft.cultivation}`
+    : null;
+  const lastDrawingSessionKey = useRef<string | null>(drawingSessionKey);
   useEffect(() => {
-    if (!activeDraft && !drawnLayoutsOpen) cropLayout.endDrawing();
-  }, [activeDraft, cropLayout, drawnLayoutsOpen]);
+    const changed = lastDrawingSessionKey.current !== drawingSessionKey;
+    lastDrawingSessionKey.current = drawingSessionKey;
+    if (!drawnLayoutsOpen && (!activeDraft || changed)) cropLayout.endDrawing();
+  }, [activeDraft, cropLayout, drawnLayoutsOpen, drawingSessionKey]);
   const cropLayoutHasDraft = Boolean(cropLayout.edit && (cropLayout.edit.drawing
     ? cropLayout.edit.creation || cropLayoutChanged(cropLayout.edit)
     : cropLayout.edit.creation || cropLayout.edit.placingExisting || cropLayoutChanged(cropLayout.edit) || cropLayout.canRedo));

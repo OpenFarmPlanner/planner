@@ -467,8 +467,10 @@ export function useCropLayoutEdit() {
   const [commitTick, setCommitTick] = useState(0);
   // Drawing (#2670): the plan of each growing area drawn into, the layouts waiting for their turn, and
   // the handlers of the session. Writes are serialized, so a layout released while the plan is still
-  // being created joins it and never creates a second one.
-  const drawnPlans = useRef(new Map<string, number>());
+  // being created joins it and never creates a second one. Plans removed by Undo stay remembered in
+  // `undoneDrawings` until the session ends or writes again so Redo reopens their header (#2771).
+  const drawnPlans = useRef(new Map<string, { planId: number; area: DrawnArea }>());
+  const undoneDrawings = useRef<{ planId: number; area: DrawnArea }[]>([]);
   const drawQueue = useRef<{ item: DrawnLayout; handlers: DrawnLayoutHandlers }[]>([]);
   const drawHandlers = useRef<DrawnLayoutHandlers | null>(null);
   const opening = useRef(false);
@@ -746,9 +748,33 @@ export function useCropLayoutEdit() {
   };
 
   /** `typedSince`: a direct edit's state when the reload started; values typed after it stay a draft. */
-  const refreshSaved = async (id = edit?.plan.id, typedSince?: CropLayoutDraftState) => {
-    if (id === undefined) return false;
+  const refreshSaved = async (
+    id = edit?.plan.id,
+    typedSince?: CropLayoutDraftState,
+    direction?: 'undo' | 'redo',
+  ) => {
     const generation = editGeneration.current;
+    // Redo can restore a plan that Undo deleted from this drawing session (#2771): reopen it so
+    // the sidebar header shows the crop name and Done again.
+    if (direction === 'redo' && (!edit || edit.drawing) && undoneDrawings.current.length > 0
+      && !pendingWrite.current && !opening.current) {
+      for (const candidate of [...undoneDrawings.current].reverse()) {
+        try {
+          const { data } = await plantingPlanAPI.get(candidate.planId);
+          if (editGeneration.current !== generation) return false;
+          const next = drawingEditOf({ ...data, id: candidate.planId }, candidate.area);
+          if (next) {
+            undoneDrawings.current = undoneDrawings.current.filter(item => item.planId !== candidate.planId);
+            drawnPlans.current.set(candidate.area.areaKey, candidate);
+            openEdit(next);
+            return true;
+          }
+        } catch {
+          // Still deleted (e.g. an earlier step was redone first).
+        }
+      }
+    }
+    if (id === undefined) return false;
     const version = edit?.plan.id === id ? edit.plan.updated_at : undefined;
     try {
       const { data } = await plantingPlanAPI.get(id);
@@ -759,8 +785,36 @@ export function useCropLayoutEdit() {
         ? withTypedValues(reloadedEdit(current, { ...data, id }) ?? current, current, typedSince) : current);
       return loaded;
     } catch (failure) {
-      // Undoing the plan's creation removes it; the drawing session goes on without an edit (#2670).
-      if (isNotFound(failure) && editGeneration.current === generation && edit?.drawing && edit.plan.id === id) close();
+      // Undoing the plan's creation removes it; remember it for Redo and fall back to any other
+      // still-saved area of this drawing session before returning to Add plants (#2670, #2771).
+      if (isNotFound(failure) && editGeneration.current === generation && edit?.drawing && edit.plan.id === id) {
+        const removed = drawnPlans.current.get(edit.drawing.areaKey) ?? {
+          planId: id,
+          area: {
+            areaKey: edit.drawing.areaKey, locationId: edit.locationId,
+            scene: edit.scene, bed: edit.bed, excluded: edit.drawing.excluded,
+          },
+        };
+        drawnPlans.current.delete(edit.drawing.areaKey);
+        undoneDrawings.current = [
+          ...undoneDrawings.current.filter(item => item.planId !== removed.planId),
+          removed,
+        ];
+        for (const candidate of [...drawnPlans.current.values()].reverse()) {
+          try {
+            const { data } = await plantingPlanAPI.get(candidate.planId);
+            if (editGeneration.current !== generation) return false;
+            const next = drawingEditOf({ ...data, id: candidate.planId }, candidate.area);
+            if (next) {
+              openEdit(next);
+              return true;
+            }
+          } catch (inner) {
+            if (isNotFound(inner)) drawnPlans.current.delete(candidate.area.areaKey);
+          }
+        }
+        if (editGeneration.current === generation) close();
+      }
       /* Otherwise the edit can still show its last confirmed position and save error. */
     }
     return false;
@@ -819,6 +873,7 @@ export function useCropLayoutEdit() {
       );
       if (editGeneration.current === generation) {
         setConfirmation(null);
+        if (currentEdit.drawing) undoneDrawings.current = [];
         if (inPlace) {
           setEdit(current => {
             if (current?.plan.id !== id) return current;
@@ -935,7 +990,14 @@ export function useCropLayoutEdit() {
         ...(rowSpacingM && rowSpacingM !== creation.recommendedSpacing?.row_m && { row_spacing_m: rowSpacingM }),
       });
       if (data.id === undefined) throw new Error('The created plan has no id.');
-      drawnPlans.current.set(drawing.areaKey, data.id);
+      drawnPlans.current.set(drawing.areaKey, {
+        planId: data.id,
+        area: {
+          areaKey: drawing.areaKey, locationId: current.locationId,
+          scene: current.scene, bed: current.bed, excluded: drawing.excluded,
+        },
+      });
+      undoneDrawings.current = [];
       if (editGeneration.current === generation) {
         setEdit(latest => {
           const reloaded = latest?.creation && latest.drawing?.areaKey === drawing.areaKey
@@ -978,7 +1040,7 @@ export function useCropLayoutEdit() {
     const { item } = entry;
     const area: DrawnArea = { areaKey: item.areaKey, locationId: item.locationId, scene: item.scene,
       bed: item.creation.bed, excluded: item.creation.excluded };
-    const known = drawnPlans.current.get(item.areaKey);
+    const known = drawnPlans.current.get(item.areaKey)?.planId;
     opening.current = true;
     try {
       if (known !== undefined) {
@@ -987,6 +1049,7 @@ export function useCropLayoutEdit() {
           const { data } = await plantingPlanAPI.get(known);
           const next = drawingEditOf({ ...data, id: known }, area);
           if (next) {
+            drawnPlans.current.set(item.areaKey, { planId: known, area });
             openEdit(next);
             return;
           }
@@ -1041,7 +1104,8 @@ export function useCropLayoutEdit() {
     const next = drawingEditOf(plan, area);
     if (!next || pendingWrite.current || opening.current) return false;
     drawHandlers.current = handlers;
-    drawnPlans.current.set(area.areaKey, plan.id);
+    drawnPlans.current.set(area.areaKey, { planId: plan.id, area });
+    undoneDrawings.current = [];
     openEdit(next);
     return true;
   };
@@ -1072,6 +1136,7 @@ export function useCropLayoutEdit() {
   const endDrawing = () => {
     if (drawnUnsaved || pendingWrite.current || commitRequest.current) return false;
     drawnPlans.current.clear();
+    undoneDrawings.current = [];
     drawHandlers.current = null;
     if (edit?.drawing) close();
     return true;

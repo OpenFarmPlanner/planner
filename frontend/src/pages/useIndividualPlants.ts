@@ -60,6 +60,11 @@ interface Draft {
   /** The plan this session writes into per growing area (`placementParentKey`): later plants join it. */
   areaPlans?: Record<string, number>;
   /**
+   * Plans this direct session wrote to that Undo removed (#2771): if Redo brings one back while
+   * the session keeps the same tool, crop, date and cultivation, the session follows it again.
+   */
+  undoneAreaPlans?: Record<string, number>;
+  /**
    * Growing areas whose plan this session joined: its plants add to the plan's count instead of filling pending
    * ones, so the draft shows no exact count there.
    */
@@ -296,7 +301,11 @@ export function useIndividualPlants(
     setState(value => {
       if (value.scope !== scope) return value;
       const next = typeof changes === 'function' ? changes(value.editor) : changes;
-      return { scope, editor: { ...value.editor, ...next } };
+      const merged = { ...value.editor, ...next };
+      if ('placing' in next && next.placing !== value.editor.placing && merged.draft?.undoneAreaPlans) {
+        merged.draft = { ...merged.draft, undoneAreaPlans: undefined };
+      }
+      return { scope, editor: merged };
     });
   };
 
@@ -305,7 +314,10 @@ export function useIndividualPlants(
     const forgetChoices = Boolean(value.draft?.direct && changesPlan);
     return {
       draft: value.draft
-        ? { ...value.draft, ...changes, ...(forgetChoices ? { areaChoices: undefined } : {}) } : null,
+        ? {
+          ...value.draft, ...changes,
+          ...(forgetChoices ? { areaChoices: undefined, undoneAreaPlans: undefined } : {}),
+        } : null,
       error: null, ...(forgetChoices ? { question: null } : {}),
     };
   });
@@ -534,9 +546,13 @@ export function useIndividualPlants(
         const done = new Set(written.map(stem => stem.key));
         const remaining = current.stems.filter(stem => !done.has(stem.key));
         const areaPlans = { ...current.areaPlans, [key]: saved.id! };
-        const addedAreas = target === undefined ? [...(current.addedAreas ?? []), key] : current.addedAreas;
+        const addedAreas = target === undefined && !current.addedAreas?.includes(key)
+          ? [...(current.addedAreas ?? []), key] : current.addedAreas;
         if (current.planId !== undefined && current.planId !== saved.id) {
-          return { saving: false, draft: { ...current, stems: remaining, areaPlans, addedAreas } };
+          return {
+            saving: false,
+            draft: { ...current, stems: remaining, areaPlans, undoneAreaPlans: undefined, addedAreas },
+          };
         }
         // The first plant of the session makes its plan the one the editor follows.
         const parent = planPlacementParent(saved) ?? current.parent;
@@ -544,7 +560,8 @@ export function useIndividualPlants(
           saving: false, parent, planId: saved.id ?? null, selectedKey: saved.individual_positions?.at(-1)?.id ?? null,
           draft: {
             ...current, planId: saved.id, expectedUpdatedAt: saved.updated_at, parent,
-            count: addedAreas?.includes(key) ? undefined : saved.individual_count, areaPlans, addedAreas,
+            count: addedAreas?.includes(key) ? undefined : saved.individual_count,
+            areaPlans, undoneAreaPlans: undefined, addedAreas,
             stems: [...(saved.individual_positions ?? []).map(stem => ({ ...stem, key: stem.id })), ...remaining.filter(isUnsavedStem)],
           },
         };
@@ -592,30 +609,57 @@ export function useIndividualPlants(
       void writeDirect(draft);
       return;
     }
-    // The draft follows its plans: a plant taken back or changed elsewhere shows as saved (#2716).
+    // The draft follows its plans: a plant taken back or changed elsewhere shows as saved (#2716),
+    // and Redo restoring a removed session plan attaches the session to it again (#2771).
     if (!current) return;
     const plan = draft.planId === undefined ? undefined : plans.find(item => item.id === draft.planId);
-    const known = Object.entries(draft.areaPlans ?? {}).filter(([, id]) => plans.some(item => item.id === id));
+    const areaEntries = Object.entries(draft.areaPlans ?? {});
+    const known = areaEntries.filter(([, id]) => plans.some(item => item.id === id));
+    const missing = areaEntries.filter(([, id]) => !plans.some(item => item.id === id));
+    const undoneEntries = Object.entries(draft.undoneAreaPlans ?? {});
+    const restored = undoneEntries.filter(([, id]) => plans.some(item => item.id === id));
     const lost = draft.planId !== undefined && !plan;
     const changed = Boolean(plan && plan.updated_at !== draft.expectedUpdatedAt);
-    if (!lost && !changed && known.length === Object.keys(draft.areaPlans ?? {}).length) return;
-    const areaPlans = Object.fromEntries(known);
-    const stems = plan?.individual_positions?.map(stem => ({ ...stem, key: stem.id })) ?? [];
+    if (!lost && !changed && !missing.length && !restored.length) return;
+    const areaPlans = Object.fromEntries([...known, ...restored]);
+    const restoredKeys = new Set(restored.map(([key]) => key));
+    const remainingUndone = [
+      ...undoneEntries.filter(([key]) => !restoredKeys.has(key)),
+      ...missing,
+    ];
+    const undoneAreaPlans = remainingUndone.length ? Object.fromEntries(remainingUndone) : undefined;
+    const nextPlan = plan
+      ?? (restored.length ? plans.find(item => item.id === restored[0][1]) : undefined)
+      ?? (known.length ? plans.find(item => item.id === known[0][1]) : undefined);
+    const stems = nextPlan?.individual_positions?.map(stem => ({ ...stem, key: stem.id })) ?? [];
     update(value => {
       if (!value.draft || value.draft.requestId !== draft.requestId) return {};
-      if (lost) {
+      if (!nextPlan) {
         const parent = value.draft.sessionParent ?? value.draft.parent;
         return {
           parent, planId: null, selectedKey: null,
-          draft: { ...value.draft, planId: undefined, expectedUpdatedAt: undefined, parent, count: undefined, areaPlans, stems: [] },
+          draft: {
+            ...value.draft, planId: undefined, expectedUpdatedAt: undefined, parent, count: undefined,
+            areaPlans, undoneAreaPlans, stems: [],
+          },
         };
       }
+      const parent = planPlacementParent(nextPlan) ?? value.draft.parent;
+      const switchingPlan = value.draft.planId !== nextPlan.id;
       return {
-        selectedKey: stems.some(stem => stem.key === value.selectedKey) ? value.selectedKey : null,
-        draft: { ...value.draft, areaPlans, ...(plan && {
-          expectedUpdatedAt: plan.updated_at, stems,
-          count: draft.addedAreas?.includes(placementParentKey(value.draft.parent)) ? undefined : plan.individual_count,
-        }) },
+        ...(switchingPlan && { parent, planId: nextPlan.id ?? null }),
+        selectedKey: switchingPlan
+          ? nextPlan.individual_positions?.at(-1)?.id ?? null
+          : stems.some(stem => stem.key === value.selectedKey) ? value.selectedKey : null,
+        draft: {
+          ...value.draft,
+          ...(switchingPlan && { planId: nextPlan.id, parent }),
+          expectedUpdatedAt: nextPlan.updated_at,
+          areaPlans,
+          undoneAreaPlans,
+          stems,
+          count: value.draft.addedAreas?.includes(placementParentKey(parent)) ? undefined : nextPlan.individual_count,
+        },
       };
     });
   });
@@ -799,15 +843,25 @@ export function useIndividualPlants(
       }
     })();
   };
-  const refreshSavedStemDraft = async () => {
+  const refreshSavedStemDraft = async (direction?: 'undo' | 'redo') => {
     const draft = editor.draft;
     if (draft?.direct) {
-      // A direct session keeps its draft: it follows the reloaded plans, also when Undo removed its plan (#2716).
+      // A direct session keeps its draft: it follows the reloaded plans, also when Undo removed its plan (#2716)
+      // or Redo restored it (#2771).
       const initialScope = scopeGeneration.current;
-      try {
-        if (draft.planId === undefined) throw new Error('no plan yet');
-        mergeConfirmedPlans([(await plantingPlanAPI.get(draft.planId)).data], initialScope);
-      } catch { setAttempt(value => value + 1); }
+      const ids = [...new Set([
+        ...(draft.planId === undefined ? [] : [draft.planId]),
+        ...(direction === 'redo' ? Object.values(draft.undoneAreaPlans ?? {}) : []),
+      ])];
+      if (ids.length) {
+        const settled = await Promise.allSettled(ids.map(id => plantingPlanAPI.get(id)));
+        const loaded = settled.flatMap(item => item.status === 'fulfilled' ? [item.value.data] : []);
+        if (loaded.length) {
+          mergeConfirmedPlans(loaded, initialScope);
+          if (settled.every(item => item.status === 'fulfilled')) return;
+        }
+      }
+      setAttempt(value => value + 1);
       return;
     }
     if (!draft?.planId || !season || !purePositionEdit) return;
