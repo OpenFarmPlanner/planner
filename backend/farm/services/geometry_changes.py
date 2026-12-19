@@ -856,38 +856,10 @@ def _tasks_on_area(project: Project, kind: AreaKind, area_id: int) -> QuerySet[T
 def _recorded_use(
     project: Project, kind: AreaKind, area_id: int, start: date, end: date | None = None,
 ) -> bool:
-    scope = _subtree_plan_filter(kind, area_id)
-    plans = PlantingPlan.objects.filter(scope, project=project)
-    harvest_spans_interval = (
-        Q(actual_harvest_start_date__lte=end, recorded_harvest_end_date__gte=start)
-        if end is not None else Q()
-    )
-    if plans.filter(
-        _during('actual_sowing_date', start, end) | _during('actual_transplanting_date', start, end)
-        | _during('actual_harvest_start_date', start, end)
-        | _during('recorded_harvest_end_date', start, end)
-        | harvest_spans_interval
-        | (_during('harvest_allocations__harvest__date', start, end)
-           & Q(harvest_allocations__project=project))
-        | (_during('crop_losses__date', start, end) & Q(crop_losses__project=project)),
-    ).exists():
+    if _recorded_interval_plan_ids(project, kind, area_id, start, end):
         return True
-    actuals = plans.exclude(harvest_occurrence_actuals={}).values_list(
-        'harvest_occurrence_actuals', flat=True,
-    )
-    for storage in actuals.iterator():
-        for actual in recorded_occurrence_dates(storage).values():
-            first = actual.start_date or actual.end_date
-            last = actual.end_date or actual.start_date
-            if first and last and start <= last and (end is None or first <= end):
-                return True
-    established = list(plans.filter(
-        Q(actual_sowing_date__lt=start) | Q(actual_transplanting_date__lt=start)
-        | Q(actual_harvest_start_date__lt=start, recorded_harvest_end_date__isnull=True),
-    ).select_related('crop'))
-    if len(established) > len(_finished_plans_before(established, project.pk, start)):
+    if _unfinished_established_plans(project, kind, area_id, start):
         return True
-
     return _recorded_tasks_on_area(project, kind, area_id, start, end).exists()
 
 
@@ -977,9 +949,9 @@ def _occurrence_plan_ids(
     return matched
 
 
-def _recorded_interval_plans(
+def _recorded_interval_plan_ids(
     project: Project, kind: AreaKind, area_id: int, start: date, end: date | None,
-) -> list[PlantingPlan]:
+) -> set[int]:
     plans = PlantingPlan.objects.filter(_subtree_plan_filter(kind, area_id), project=project)
     harvest_spans = (
         Q(actual_harvest_start_date__lte=end, recorded_harvest_end_date__gte=start)
@@ -995,9 +967,16 @@ def _recorded_interval_plans(
            & Q(harvest_allocations__project=project))
         | (_during('crop_losses__date', start, end) & Q(crop_losses__project=project)),
     ).values_list('pk', flat=True))
-    matched_ids = direct_ids | _occurrence_plan_ids(plans, start, end)
+    return direct_ids | _occurrence_plan_ids(plans, start, end)
+
+
+def _recorded_interval_plans(
+    project: Project, kind: AreaKind, area_id: int, start: date, end: date | None,
+) -> list[PlantingPlan]:
+    matched_ids = _recorded_interval_plan_ids(project, kind, area_id, start, end)
     if not matched_ids:
         return []
+    plans = PlantingPlan.objects.filter(_subtree_plan_filter(kind, area_id), project=project)
     return list(plans.filter(pk__in=matched_ids).select_related(
         'crop', 'bed', 'parcel', 'site', 'season',
     ).order_by('operational_start_date', 'pk'))
