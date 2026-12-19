@@ -63,6 +63,7 @@
     "projects": "Progetti",
     "createDialogTitle": "Crea progetto",
     "createNameLabel": "Nome del progetto",
+    "createNameRequired": "Inserisci un nome per il progetto.",
     "createCancel": "Annulla",
     "createSubmit": "Crea progetto",
     "createError": "Impossibile creare il progetto.",
@@ -95,6 +96,8 @@
       "endLabel": "Data di fine",
       "currentPeriod": "Periodo attuale: {{period}}",
       "endBeforeStart": "La data di fine deve essere successiva alla data di inizio.",
+      "startRequired": "Inserisci una data di inizio.",
+      "endRequired": "Inserisci una data di fine.",
       "save": "Salva",
       "error": "Impossibile modificare il periodo.",
       "unknownCrop": "Coltura sconosciuta",
@@ -125,6 +128,7 @@
           "overlap": "La nuova stagione si sovrappone all'ultima stagione «{{label}}» ({{period}}). Scegli come procedere:"
         },
         "chooseLabel": "Come deve iniziare la nuova stagione?",
+        "choiceRequired": "Scegli come deve iniziare la nuova stagione.",
         "adopt": {
           "gap": "Mantieni l'intervallo vuoto (stagione esattamente come calcolata dal modello)",
           "overlap": "Mantieni la sovrapposizione (stagione esattamente come calcolata dal modello)"
@@ -134,6 +138,7 @@
         "manual": "Scegli manualmente l’inizio",
         "manualCaption": "La stagione chiude l'intervallo vuoto dalla data scelta e continua fino alla fine del periodo regolare successivo del modello.",
         "manualStartLabel": "Data di inizio",
+        "manualStartRequired": "Inserisci una data di inizio.",
         "manualMonthLabel": "Mese di inizio",
         "manualExact": "Data di inizio esatta (non il primo del mese)",
         "manualSeamlessExact": "L’ultima stagione termina il {{date}}. Con la data esatta la nuova stagione segue senza interruzioni.",
@@ -156,7 +161,6 @@
         "copyPreviewFollowup_other": "Stagione successiva {{label}}: verranno copiate {{copied}} di {{count}} serie.",
         "copyPreviewFollowup_many": "Stagione successiva {{label}}: verranno copiate {{copied}} di {{count}} serie."
       },
-      "createDisabledTooltip": "Seleziona prima un'opzione per la transizione tra stagioni.",
       "outOfRangeError_many": "Impossibile creare la stagione per {{period}}: {{count}} serie esistenti non rientrano nel periodo: {{examples}}. Modifica il modello di stagione nelle impostazioni progetto, poi crea di nuovo la stagione."
     },
     "renameDialog": {

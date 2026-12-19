@@ -282,7 +282,6 @@
   "disabledReasons": {
     "busy": "L'action est en cours de traitement.",
     "noChanges": "Il n'y a aucune modification non enregistrée.",
-    "invalidDateRange": "Saisissez d'abord une période valide.",
     "requiredFields": "Remplissez tous les champs obligatoires.",
     "selectFile": "Choisissez d'abord un fichier.",
     "cameraNotReady": "La caméra n'est pas encore prête.",

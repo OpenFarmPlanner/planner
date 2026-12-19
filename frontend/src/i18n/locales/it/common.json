@@ -282,7 +282,6 @@
   "disabledReasons": {
     "busy": "L'azione è attualmente in elaborazione.",
     "noChanges": "Non ci sono modifiche non salvate.",
-    "invalidDateRange": "Inserisci prima un intervallo di date valido.",
     "requiredFields": "Compila tutti i campi obbligatori.",
     "selectFile": "Seleziona prima un file.",
     "cameraNotReady": "La fotocamera non è ancora pronta.",

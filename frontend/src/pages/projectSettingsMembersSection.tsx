@@ -17,13 +17,14 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
-import { useId, useState, type FormEvent, type MouseEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent, type MouseEvent } from 'react';
 import type { ProjectInvitationPayload, ProjectMemberPayload } from '../api/api';
 import { GuestDemoNotice } from '../components/GuestDemoNotice';
 import { TypeaheadSelect as Select } from '../components/inputs/TypeaheadSelect';
 import { SettingsSection, SettingsSubsection } from '../components/settings/SettingsSection';
 import { settingsActionButtonSx, settingsFlatAlertSx } from '../components/settings/settingsStyles';
 import { useTranslation } from '../i18n';
+import { focusFirstInvalidField } from '../utils/formValidation';
 import { getActiveFormattingLocale } from '../utils/numberLocalization';
 import { ProjectRolePermissionsOverview } from './ProjectRolePermissionsOverview';
 import { EMAIL_PATTERN, memberInitials, type MembersFeedback, type ProjectRole } from './projectSettingsMembers';
@@ -64,6 +65,10 @@ export function ProjectSettingsMembersSection({
   const [role, setRole] = useState<ProjectRole>('member');
   const [emailError, setEmailError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
+  const [invalidFocusSeq, setInvalidFocusSeq] = useState(0);
+  const sendingRef = useRef(false);
+  const emailFieldRef = useRef<HTMLDivElement | null>(null);
+  const emailInputRef = useRef<HTMLInputElement | null>(null);
   const [menu, setMenu] = useState<{ anchor: HTMLElement; member: ProjectMemberPayload } | null>(null);
   const [overviewAnchor, setOverviewAnchor] = useState<HTMLElement | null>(null);
 
@@ -76,25 +81,35 @@ export function ProjectSettingsMembersSection({
   const menuRoleLabelId = useId();
   const menuRoleDescId = useId();
 
+  useEffect(() => {
+    if (invalidFocusSeq === 0) {
+      return;
+    }
+    focusFirstInvalidField([{ focusTarget: emailInputRef.current, scrollTarget: emailFieldRef.current }]);
+  }, [invalidFocusSeq]);
+
   const pendingInvitations = invitations
     .filter((invitation) => invitation.resolved_status === 'pending')
     .sort((left, right) => new Date(right.expires_at).getTime() - new Date(left.expires_at).getTime());
 
   const handleInviteSubmit = async (event: FormEvent<HTMLFormElement>): Promise<void> => {
     event.preventDefault();
-    if (sending || !canStartInvite()) {
+    if (sendingRef.current || !canStartInvite()) {
       return;
     }
     const trimmed = email.trim();
     if (!trimmed) {
       setEmailError(t('emailRequired'));
+      setInvalidFocusSeq((seq) => seq + 1);
       return;
     }
     if (!EMAIL_PATTERN.test(trimmed)) {
       setEmailError(t('error.invalid_email'));
+      setInvalidFocusSeq((seq) => seq + 1);
       return;
     }
     setEmailError(null);
+    sendingRef.current = true;
     setSending(true);
     try {
       if (await onInvite(trimmed, role)) {
@@ -102,6 +117,7 @@ export function ProjectSettingsMembersSection({
         setRole('member');
       }
     } finally {
+      sendingRef.current = false;
       setSending(false);
     }
   };
@@ -191,6 +207,8 @@ export function ProjectSettingsMembersSection({
               }}
             >
               <TextField
+                ref={emailFieldRef}
+                inputRef={emailInputRef}
                 label={t('emailLabel')}
                 type="email"
                 autoComplete="email"

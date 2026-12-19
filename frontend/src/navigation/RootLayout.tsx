@@ -245,6 +245,7 @@ function RootLayout() {
   const [isCreatingDemoProject, setIsCreatingDemoProject] = useState(false);
   const [newProjectName, setNewProjectName] = useState('');
   const [isCreatingProject, setIsCreatingProject] = useState(false);
+  const isCreatingProjectRef = useRef(false);
   const [topbarContextActions, setTopbarContextActions] = useState<TopbarContextAction[]>([]);
   const [topbarTitleActions, setTopbarTitleActions] = useState<TopbarContextAction[]>([]);
   const [topbarWorkspaceControls, setTopbarWorkspaceControls] = useState<React.ReactNode>(null);
@@ -618,9 +619,10 @@ function RootLayout() {
     [hasVisibleMobileContextActions, isCalendarPage, isCropsPage, isFieldsBedsPage, isPublicCropLibraryPage],
   );
   const handleCreateProject = async (): Promise<void> => {
-    if (!newProjectName.trim()) {
+    if (!newProjectName.trim() || isCreatingProjectRef.current) {
       return;
     }
+    isCreatingProjectRef.current = true;
     setIsCreatingProject(true);
     try {
       const response = await projectAPI.create({
@@ -634,13 +636,14 @@ function RootLayout() {
       console.error('Error creating project:', error);
       showSnackbar(dataCeilingMessage(error, t) ?? t('projectSwitcher.createError'), 'error');
     } finally {
+      isCreatingProjectRef.current = false;
       setIsCreatingProject(false);
     }
   };
 
   const handleCreateProjectSubmit = (event: React.FormEvent<HTMLFormElement>): void => {
     event.preventDefault();
-    if (!newProjectName.trim() || isCreatingProject) {
+    if (!newProjectName.trim() || isCreatingProjectRef.current) {
       return;
     }
     void handleCreateProject();

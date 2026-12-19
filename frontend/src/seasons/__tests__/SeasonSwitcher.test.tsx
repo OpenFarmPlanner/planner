@@ -389,9 +389,19 @@ describe('SeasonSwitcher', () => {
     );
 
     expect(screen.getByText(/liegt eine Lücke/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Anlegen' })).toBeDisabled();
+    const createButton = screen.getByRole('button', { name: 'Anlegen' });
+    expect(createButton).toBeEnabled();
+    expect(screen.queryByText('Wähle aus, wie die neue Saison beginnen soll.')).not.toBeInTheDocument();
+
+    await user.click(createButton);
+    expect(createSeason).not.toHaveBeenCalled();
+    expect(createTransitionSeasons).not.toHaveBeenCalled();
+    expect(screen.getByText('Wähle aus, wie die neue Saison beginnen soll.')).toBeInTheDocument();
+    expect(screen.getByRole('radiogroup')).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByRole('radio', { name: /Lücke übernehmen/ })).toHaveFocus();
 
     await user.click(screen.getByRole('radio', { name: /Übergangssaison anlegen/ }));
+    expect(screen.queryByText('Wähle aus, wie die neue Saison beginnen soll.')).not.toBeInTheDocument();
     expect(screen.getByText(/Es werden zwei Saisonen angelegt/)).toBeInTheDocument();
     expect(screen.getByText(/2 von 3 Anbauplänen aus 25\/26 werden übernommen/)).toBeInTheDocument();
 
@@ -662,5 +672,76 @@ describe('SeasonSwitcher', () => {
     expect(onEditSeasonPattern).toHaveBeenCalledTimes(1);
     expect(createSeason).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('keeps Create enabled for an invalid manual start year or empty exact date and focuses the field on submit', async () => {
+    const user = userEvent.setup();
+    creationOptionsMock.mockResolvedValue({
+      data: {
+        copy_source_season_id: 2,
+        copy_source_label: '25/26',
+        copy_sources: { adopt: [], transition: [], manual: copySources },
+        copy_preview: { manual: { total: 3, copied: 3, skipped: 0 } },
+      },
+    });
+    const createSeason = vi.fn().mockResolvedValue({ ...seasons[0], id: 9, label: '26/27' });
+    const controller = {
+      seasons,
+      activeSeason: seasons[0],
+      dueSuggestion: { due: true, start_date: '2027-01-01', end_date: '2027-12-31' },
+      seasonCreationOptions: {
+        start_day: 1,
+        start_month: 1,
+        last_season: { start_date: '2025-09-01', end_date: '2026-08-31', label: '25/26' },
+        due_period: { start_date: '2027-01-01', end_date: '2027-12-31' },
+        transition: { kind: 'gap', start_date: '2026-09-01', end_date: '2026-12-31' },
+        seamless_period: { start_date: '2026-09-01', end_date: '2026-12-31' },
+        manual_period: null,
+        manual_residual: null,
+        copy_source_season_id: 2,
+        copy_source_label: '25/26',
+        copy_preview: { adopt: null, transition: null, transition_followup: null, manual: null },
+      },
+      pendingDeletions: [],
+      createSeason,
+      switchSeason: vi.fn(),
+      renameSeason: vi.fn(),
+      copyDataInto: vi.fn(),
+      deleteSeason: vi.fn(),
+      undoPendingDeletion: vi.fn(),
+      closePendingDeletionSnackbar: vi.fn(),
+    } as unknown as UseActiveSeasonReturn;
+
+    render(
+      <SeasonCreateSuggestionDialog controller={controller} open onClose={vi.fn()} onEditSeasonPattern={vi.fn()} />,
+    );
+
+    await user.click(screen.getByRole('radio', { name: /Beginn manuell wählen/ }));
+    const yearInput = screen.getByRole('textbox', { name: 'Startjahr' });
+    const submit = screen.getByRole('button', { name: 'Anlegen' });
+
+    await user.clear(yearInput);
+    await user.type(yearInput, '0');
+    expect(submit).toBeEnabled();
+    await user.click(submit);
+
+    expect(createSeason).not.toHaveBeenCalled();
+    expect(screen.getByText('Gib ein Jahr zwischen 1 und 9998 ein.')).toBeInTheDocument();
+    expect(yearInput).toHaveAttribute('aria-invalid', 'true');
+    expect(yearInput).toHaveFocus();
+
+    await user.click(screen.getByRole('checkbox', { name: 'Exaktes Startdatum (nicht am Monatsersten)' }));
+    const exactDateInput = screen.getByLabelText('Startdatum');
+    await user.clear(exactDateInput);
+    expect(submit).toBeEnabled();
+
+    await user.click(submit);
+    expect(createSeason).not.toHaveBeenCalled();
+    expect(screen.getByText('Gib ein Startdatum ein.')).toBeInTheDocument();
+    expect(exactDateInput).toHaveAttribute('aria-invalid', 'true');
+    expect(exactDateInput).toHaveFocus();
+
+    await user.type(exactDateInput, '2026-09-15');
+    expect(screen.queryByText('Gib ein Startdatum ein.')).not.toBeInTheDocument();
   });
 });

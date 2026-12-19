@@ -63,6 +63,7 @@
     "projects": "Projetos",
     "createDialogTitle": "Criar projeto",
     "createNameLabel": "Nome do projeto",
+    "createNameRequired": "Introduza um nome para o projeto.",
     "createCancel": "Cancelar",
     "createSubmit": "Criar projeto",
     "createError": "Não foi possível criar o projeto.",
@@ -95,6 +96,8 @@
       "endLabel": "Data de fim",
       "currentPeriod": "Período atual: {{period}}",
       "endBeforeStart": "A data de fim tem de ser posterior à data de início.",
+      "startRequired": "Introduza uma data de início.",
+      "endRequired": "Introduza uma data de fim.",
       "save": "Guardar",
       "error": "Não foi possível alterar o período.",
       "unknownCrop": "Cultura desconhecida",
@@ -125,6 +128,7 @@
           "overlap": "A nova época sobrepõe-se à última época «{{label}}» ({{period}}). Escolha como proceder:"
         },
         "chooseLabel": "Como deve começar a nova época?",
+        "choiceRequired": "Escolha como deve começar a nova época.",
         "adopt": {
           "gap": "Manter o intervalo (época calculada exatamente pelo padrão)",
           "overlap": "Manter a sobreposição (época calculada exatamente pelo padrão)"
@@ -134,6 +138,7 @@
         "manual": "Escolher o início manualmente",
         "manualCaption": "A época preenche o intervalo a partir da data escolhida e prolonga-se até ao fim do período regular seguinte do padrão.",
         "manualStartLabel": "Data de início",
+        "manualStartRequired": "Introduza uma data de início.",
         "manualMonthLabel": "Mês de início",
         "manualExact": "Data de início exata (não no dia 1)",
         "manualSeamlessExact": "A última época termina a {{date}}. Com a data exata, a nova época segue sem interrupção.",
@@ -156,7 +161,6 @@
         "copyPreviewFollowup_other": "Época seguinte {{label}}: serão copiadas {{copied}} de {{count}} séries.",
         "copyPreviewFollowup_many": "Época seguinte {{label}}: serão copiadas {{copied}} de {{count}} séries."
       },
-      "createDisabledTooltip": "Selecione primeiro uma opção para a transição entre épocas.",
       "outOfRangeError_many": "Não é possível criar a época de {{period}} porque {{count}} séries existentes estão fora desse período: {{examples}}. Ajuste o padrão de épocas nas definições do projeto e volte a criar a época."
     },
     "renameDialog": {

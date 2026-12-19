@@ -238,14 +238,17 @@ describe('ProjectSettingsPage', () => {
     await waitFor(() => expect(listMock).toHaveBeenCalledWith(1));
 
     const inviteButton = screen.getByRole('button', { name: 'Einladen' });
+    const emailInput = screen.getByLabelText('E-Mail');
     expect(inviteButton).toBeEnabled();
     fireEvent.click(inviteButton);
     expect(await screen.findByText('Bitte gib eine E-Mail-Adresse ein.')).toBeInTheDocument();
-    expect(screen.getByLabelText('E-Mail')).toHaveAttribute('aria-invalid', 'true');
+    expect(emailInput).toHaveAttribute('aria-invalid', 'true');
+    expect(emailInput).toHaveFocus();
 
-    fireEvent.change(screen.getByLabelText('E-Mail'), { target: { value: 'not-an-email' } });
+    fireEvent.change(emailInput, { target: { value: 'not-an-email' } });
     fireEvent.click(inviteButton);
     expect(await screen.findByText('Bitte gib eine gültige E-Mail-Adresse ein.')).toBeInTheDocument();
+    expect(emailInput).toHaveFocus();
     expect(inviteMock).not.toHaveBeenCalled();
   });
 
@@ -510,16 +513,39 @@ describe('ProjectSettingsPage', () => {
 
     fireEvent.change(width, { target: { value: '-2' } });
     expect(width).toHaveAttribute('aria-invalid', 'true');
-    expect(save).toBeDisabled();
+    expect(save).toBeEnabled();
+    fireEvent.click(save);
     expect(updateProjectMock).not.toHaveBeenCalled();
+    expect(width).toHaveFocus();
 
     fireEvent.change(width, { target: { value: '1,7' } });
+    expect(width).toHaveAttribute('aria-invalid', 'false');
     fireEvent.change(length, { target: { value: '' } });
     fireEvent.click(save);
     await waitFor(() => expect(updateProjectMock).toHaveBeenCalledWith(1, {
       default_bed_length_m: null, default_bed_width_m: 1.7,
     }));
     await waitFor(() => expect(refreshUserMock).toHaveBeenCalled());
+  });
+
+  it('shows all general form errors at once and focuses the first invalid field in visual order', async () => {
+    render(<MemoryRouter><ProjectSettingsPage /></MemoryRouter>);
+    const general = within(await screen.findByRole('region', { name: 'Allgemein' }));
+    const projectNameInput = general.getByLabelText('Projektname');
+    const lengthInput = general.getByRole('textbox', { name: 'Länge (m)' });
+    const save = general.getByRole('button', { name: 'Speichern' });
+
+    fireEvent.change(projectNameInput, { target: { value: '   ' } });
+    fireEvent.change(lengthInput, { target: { value: '0' } });
+    expect(save).toBeEnabled();
+
+    fireEvent.click(save);
+    expect(updateProjectMock).not.toHaveBeenCalled();
+    expect(await general.findByText('Projektname darf nicht leer sein.')).toBeInTheDocument();
+    expect(general.getByText('Muss größer als 0 sein.')).toBeInTheDocument();
+    expect(projectNameInput).toHaveAttribute('aria-invalid', 'true');
+    expect(lengthInput).toHaveAttribute('aria-invalid', 'true');
+    expect(projectNameInput).toHaveFocus();
   });
 
   it.each([
@@ -741,16 +767,31 @@ describe('ProjectSettingsPage', () => {
     }));
   });
 
-  it('rejects a negative succession gap at the field', async () => {
+  it('rejects a negative succession gap at the field without disabling Save and focuses the field on submit', async () => {
     render(<MemoryRouter><ProjectSettingsPage /></MemoryRouter>);
     const section = await screen.findByRole('region', { name: 'Anbauplanung' });
     const minDays = within(section).getByRole('textbox', { name: 'Mindestabstand ab Erntebeginn' });
+    const save = within(section).getByRole('button', { name: 'Anbauplanung speichern' });
     await waitFor(() => expect(minDays).toHaveValue('14'));
 
     fireEvent.change(minDays, { target: { value: '-1' } });
 
     expect(within(section).getByText('Gib eine ganze Zahl von 0 bis 365 ein.')).toBeInTheDocument();
-    expect(within(section).getByRole('button', { name: 'Anbauplanung speichern' })).toBeDisabled();
+    expect(within(section).getByText(/Frühestens so viele Tage nach Erntebeginn der Vorkultur/)).toBeInTheDocument();
+    expect(save).toBeEnabled();
+
+    fireEvent.click(save);
+    expect(updateProjectMock).not.toHaveBeenCalled();
+    expect(minDays).toHaveAttribute('aria-invalid', 'true');
+    expect(minDays).toHaveFocus();
+
+    fireEvent.change(minDays, { target: { value: '20' } });
+    expect(within(section).queryByText('Gib eine ganze Zahl von 0 bis 365 ein.')).not.toBeInTheDocument();
+    fireEvent.click(save);
+    await waitFor(() => expect(updateProjectMock).toHaveBeenCalledWith(1, {
+      allow_succession_during_harvest: true,
+      succession_min_days_after_harvest_start: 20,
+    }));
   });
 
   it('defaults invitations to Member, describes dropdown options and updates the summary sentence immediately', async () => {

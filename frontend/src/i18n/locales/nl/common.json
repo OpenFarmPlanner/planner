@@ -280,7 +280,6 @@
   "disabledReasons": {
     "busy": "De actie wordt momenteel verwerkt.",
     "noChanges": "Er zijn geen niet-opgeslagen wijzigingen.",
-    "invalidDateRange": "Voer eerst een geldige periode in.",
     "requiredFields": "Vul alle verplichte velden in.",
     "selectFile": "Kies eerst een bestand.",
     "cameraNotReady": "De camera is nog niet gereed.",
