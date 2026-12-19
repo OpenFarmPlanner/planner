@@ -86,4 +86,29 @@ describe('UnlinkPublicCropDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Abbrechen' }));
     expect(handlers.onCancel).toHaveBeenCalled();
   });
+
+  it('shows the localized species name with untranslated variety for both local and library entries', () => {
+    render(
+      <UnlinkPublicCropDialog
+        open
+        crop={{
+          ...CROP,
+          name: 'Blattsenf',
+          crop_display_name: 'Bladmosterd',
+          variety: 'Red Giant',
+          source_public_crop_title: 'Bladmosterd (Red Giant)',
+        }}
+        hasLinkedVarieties={false}
+        onCancel={vi.fn()}
+        onConfirm={vi.fn()}
+      />,
+    );
+
+    expect(
+      screen.getByText(
+        /Deine Kultur „Bladmosterd \(Red Giant\)“ wird vom öffentlichen Eintrag „Bladmosterd \(Red Giant\)“ getrennt\./,
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Blattsenf/)).not.toBeInTheDocument();
+  });
 });

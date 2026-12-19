@@ -1018,6 +1018,7 @@ def pending_exact_identity_matches(
     exclude_proposal_id: int | None = None,
     exclude_public_crop_id: int | None = None,
     limit: int = 5,
+    prefetch_translations: bool = False,
 ) -> list[PublicCropChangeProposal]:
     """Return pending ``KIND_NEW_PUBLISH`` proposals matching an exact publication identity."""
     queryset = (
@@ -1034,6 +1035,8 @@ def pending_exact_identity_matches(
             'proposed_by__trust_profile',
         )
     )
+    if prefetch_translations:
+        queryset = queryset.prefetch_related('public_crop__crop_species__translations')
     if exclude_proposal_id is not None:
         queryset = queryset.exclude(pk=exclude_proposal_id)
     if exclude_public_crop_id is not None:

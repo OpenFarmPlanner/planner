@@ -13,6 +13,7 @@ from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from accounts.public_identity import get_public_user_label
+from config.languages import DEFAULT_LANGUAGE_CODE, resolve_request_language
 from farm.crops.serializers.contributions import PairedContributionSerializer
 from farm.crops.serializers.moderation_queue import (
     ModerationQueueEntrySerializer,
@@ -82,12 +83,23 @@ class LiveContributionSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = fields
 
+    def _language(self) -> str:
+        cached = getattr(self, '_cached_language', None)
+        if cached is None:
+            request = self.context.get('request')
+            cached = (
+                resolve_request_language(request)
+                if request is not None else DEFAULT_LANGUAGE_CODE
+            )
+            self._cached_language = cached
+        return cached
+
     def get_kind(self, obj: PublicCropChangeProposal) -> str:
         return contributions.classify_contribution_kind(obj)
 
     @extend_schema_field(ModerationQueueEntrySerializer)
     def get_public_crop(self, obj: PublicCropChangeProposal) -> dict[str, Any]:
-        return contributions.serialize_public_crop_summary(obj)
+        return contributions.serialize_public_crop_summary(obj, language_code=self._language())
 
     @extend_schema_field(LiveContributionContributorSerializer)
     def get_contributor(self, obj: PublicCropChangeProposal) -> dict[str, Any]:

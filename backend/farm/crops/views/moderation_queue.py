@@ -192,10 +192,14 @@ class PublicCropModerationQueueViewSet(viewsets.GenericViewSet):
 
     def retrieve(self, request: Request, pk: str | None = None) -> Response:
         """Retrieve full read-only detail of one contribution (diff, history, comments, actions)."""
+        from config.languages import resolve_request_language
+
         proposal = get_object_or_404(self.get_queryset(), pk=pk)
         _log_token_moderation_read(request, action='retrieve', proposal_id=proposal.pk)
         review = public_crop_proposals.review_change_proposal(
-            proposal, include_merge_candidates=True,
+            proposal,
+            include_merge_candidates=True,
+            language_code=resolve_request_language(request),
         )
         serializer = ModerationQueueDetailSerializer(
             proposal,

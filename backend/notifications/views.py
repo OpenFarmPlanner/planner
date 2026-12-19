@@ -6,6 +6,9 @@ create endpoint — notifications are produced server-side by
 """
 from __future__ import annotations
 
+from collections.abc import Sequence
+from typing import Any
+
 from django.db.models import QuerySet
 from django.shortcuts import get_object_or_404
 from rest_framework import mixins, permissions, viewsets
@@ -13,9 +16,15 @@ from rest_framework.decorators import action
 from rest_framework.request import Request
 from rest_framework.response import Response
 
+from config.languages import resolve_request_language
+
 from .models import Notification
 from .serializers import NotificationSerializer
-from .services import mark_all_notifications_read, visible_notifications_query
+from .services import (
+    mark_all_notifications_read,
+    resolve_notification_contexts,
+    visible_notifications_query,
+)
 
 _BOOLEAN_QUERY_VALUES = {'true': True, 'false': False, '1': True, '0': False}
 
@@ -28,6 +37,14 @@ class NotificationViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
         return Notification.objects.filter(recipient=self.request.user).filter(
             visible_notifications_query(),
         )
+
+    def _localized_serializer_context(
+        self, notifications: Sequence[Notification],
+    ) -> dict[str, Any]:
+        context = self.get_serializer_context()
+        language = resolve_request_language(self.request)
+        context['localized_contexts'] = resolve_notification_contexts(notifications, language)
+        return context
 
     def get_queryset(self) -> QuerySet[Notification]:
         """The user's own notifications, optionally narrowed by ``is_read``.
@@ -51,7 +68,19 @@ class NotificationViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
         the list response keeps that a single request instead of two. The count
         always covers the whole account, never just the filtered page.
         """
-        response = super().list(request, *args, **kwargs)
+        queryset = self.filter_queryset(self.get_queryset())
+        page = self.paginate_queryset(queryset)
+        items = list(page) if page is not None else list(queryset)
+        serializer = self.serializer_class(
+            items,
+            many=True,
+            context=self._localized_serializer_context(items),
+        )
+        response = (
+            self.get_paginated_response(serializer.data)
+            if page is not None
+            else Response(serializer.data)
+        )
         unread_count = self._recipient_queryset().filter(is_read=False).count()
         if isinstance(response.data, dict):
             response.data['unread_count'] = unread_count
@@ -68,7 +97,11 @@ class NotificationViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
         if not notification.is_read:
             notification.is_read = True
             notification.save(update_fields=['is_read'])
-        return Response(self.get_serializer(notification).data)
+        serializer = self.serializer_class(
+            notification,
+            context=self._localized_serializer_context([notification]),
+        )
+        return Response(serializer.data)
 
     @action(detail=False, methods=['post'], url_path='read-all')
     def mark_all_read(self, request: Request) -> Response:

@@ -286,4 +286,22 @@ describe('crop library contribution messages (#2753)', () => {
     expect(screen.getByText(/^Änderungsvorschlag #12 · /)).toBeInTheDocument();
     expect(getNotificationLink(closed)).toBe('/app/crop-library?view=contributions&contributionId=12');
   });
+
+  it('renders localized entry names with untranslated varieties across contribution notifications', () => {
+    const closed = message('public_crop_change_proposal_closed', { name: 'Grünkohl' });
+    const question = message('public_crop_contribution_question', { name: 'Salat (Saladin)', text: 'Quelle?' });
+    const reply = message('public_crop_contribution_reply', { name: 'Salat (Saladin)' });
+
+    render(
+      <>
+        <NotificationItemContent notification={closed} />
+        <NotificationItemContent notification={question} />
+        <NotificationItemContent notification={reply} />
+      </>,
+    );
+
+    expect(screen.getByText(/Dein Vorschlag zu „Grünkohl“ wurde geschlossen/)).toBeInTheDocument();
+    expect(screen.getByText('Rückfrage zu deinem Beitrag „Salat (Saladin)“')).toBeInTheDocument();
+    expect(screen.getByText('Neue Antwort zum Beitrag „Salat (Saladin)“')).toBeInTheDocument();
+  });
 });

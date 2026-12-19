@@ -25,6 +25,7 @@ from rest_framework.response import Response
 from accounts.consent import has_accepted_current, record_acceptance
 from accounts.demo_access import guest_demo_forbidden_response, is_active_guest_demo_user
 from accounts.models import DocumentConsent
+from config.languages import resolve_request_language
 from config.responses import api_error_response
 from crops import services as crop_services
 from crops.permissions import is_public_library_moderator
@@ -55,7 +56,6 @@ from farm.models import (
     PublicCropChangeProposal,
     PublicCropDiscussionComment,
     PublicCropReport,
-    format_crop_display_name,
 )
 from farm.project_context import get_active_project_optional, get_active_project_or_400
 from farm.services import (
@@ -63,6 +63,7 @@ from farm.services import (
     public_crop_proposal_bulk,
     public_crop_proposals,
 )
+from farm.services.crop_display import format_crop_label, resolve_crop_display_name
 from farm.services.crop_library_usage import record_crop_library_outcome
 from farm.services.public_crop_import_selection import (
     import_public_crop_batch,
@@ -396,7 +397,10 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
                     'imported_crops',
                     queryset=Crop.objects.filter(
                         project=active_project, deleted_at__isnull=True,
-                    ).order_by('-id'),
+                    )
+                    .select_related('crop_species')
+                    .prefetch_related('crop_species__translations')
+                    .order_by('-id'),
                     to_attr='prefetched_project_crops',
                 ),
             )
@@ -526,6 +530,8 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
                     project=active_project,
                     deleted_at__isnull=True,
                 )
+                .select_related('crop_species')
+                .prefetch_related('crop_species__translations')
                 .order_by('-id')
             )
         self._attach_species_provenance(public_crop)
@@ -994,14 +1000,22 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
     def import_preview(self, request, pk=None):
         public_crop = self.get_object()
         project = get_active_project_or_400(request)
+        language = resolve_request_language(request)
         candidates = public_crop_import_candidates(public_crop=public_crop, project=project)
         return Response({'candidates': [
-            {'id': crop.pk, 'name': crop.name, 'variety': crop.variety,
-             'source_public_crop': crop.source_public_crop_id,
-             'species_match': bool(
-                 public_crop.crop_species_id and crop.crop_species_id == public_crop.crop_species_id,
-             )}
-
+            {
+                'id': crop.pk,
+                'name': crop.name,
+                'crop_display_name': (
+                    resolve_crop_display_name(crop, language, project.region)[0] or crop.name
+                ),
+                'variety': crop.variety,
+                'source_public_crop': crop.source_public_crop_id,
+                'species_match': bool(
+                    public_crop.crop_species_id
+                    and crop.crop_species_id == public_crop.crop_species_id,
+                ),
+            }
             for crop in candidates
         ]})
 
@@ -1105,6 +1119,9 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
             return api_error_response(code=error.code, detail=str(error), status_code=409)
         assert isinstance(error, PublicCropImportConfirmationRequiredError)
         existing = error.existing_crop
+        language = resolve_request_language(self.request)
+        active_project = getattr(self.request, 'active_project', None)
+        region = getattr(active_project, 'region', '') if active_project is not None else ''
         return api_error_response(
             code=error.code,
             detail=str(error),
@@ -1113,7 +1130,7 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
                 public_crop.variety_normalized or not public_crop.crop_species_id,
             ),
             existing_crop_id=existing.id,
-            existing_crop_name=format_crop_display_name(existing.name, existing.variety),
+            existing_crop_name=format_crop_label(existing, language, region) or None,
             variety_changed=(existing.variety or '') != (public_crop.variety or ''),
             existing_variety=existing.variety,
             public_variety=public_crop.variety,
@@ -1745,11 +1762,15 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
             return forbidden
         public_crop = self.get_object()
         proposal = get_object_or_404(
-            public_crop.change_proposals.select_related('public_crop'), pk=proposal_id,
+            public_crop.change_proposals.select_related('public_crop', 'public_crop__crop_species')
+            .prefetch_related('public_crop__crop_species__translations'),
+            pk=proposal_id,
         )
         return Response(
             public_crop_proposals.review_change_proposal(
-                proposal, include_merge_candidates=True,
+                proposal,
+                include_merge_candidates=True,
+                language_code=resolve_request_language(request),
             ).as_dict(),
         )
 

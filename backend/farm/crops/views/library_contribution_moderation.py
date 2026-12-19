@@ -206,7 +206,9 @@ class LiveContributionViewSet(viewsets.GenericViewSet):
             return _live_contribution_error_response(error)
         contribution = self.get_queryset().get(pk=pk)
         return Response({
-            'contribution': LiveContributionSerializer(contribution).data,
+            'contribution': LiveContributionSerializer(
+                contribution, context=self.get_serializer_context(),
+            ).data,
             'preview': preview.as_payload(),
         })
 

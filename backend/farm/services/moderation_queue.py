@@ -22,9 +22,9 @@ from farm.models import (
     PublicCrop,
     PublicCropChangeProposal,
     PublicCropStatusEvent,
-    format_crop_display_name,
 )
 from farm.services import public_crop_proposals
+from farm.services.crop_display import format_public_crop_label
 from farm.services.crop_inheritance import is_unset_crop_value
 from farm.services.public_crop_trade_names import variety_identity_query
 from farm.services.public_crops import (
@@ -109,14 +109,18 @@ def moderation_queue_base_queryset() -> QuerySet[PublicCropChangeProposal]:
     Contributions published directly (#2419) are no decisions: they live in
     the recent-live feed, never in this queue.
     """
-    return PublicCropChangeProposal.objects.exclude(status__in=(
-        PublicCropChangeProposal.STATUS_LIVE, PublicCropChangeProposal.STATUS_REVERTED,
-    )).select_related(
-        'public_crop',
-        'public_crop__crop_species',
-        'proposed_by__public_profile',
-        'proposed_by__trust_profile',
-        'reviewed_by__public_profile',
+    return (
+        PublicCropChangeProposal.objects.exclude(status__in=(
+            PublicCropChangeProposal.STATUS_LIVE, PublicCropChangeProposal.STATUS_REVERTED,
+        ))
+        .select_related(
+            'public_crop',
+            'public_crop__crop_species',
+            'proposed_by__public_profile',
+            'proposed_by__trust_profile',
+            'reviewed_by__public_profile',
+        )
+        .prefetch_related('public_crop__crop_species__translations')
     )
 
 
@@ -425,6 +429,8 @@ def available_actions_for_list_page(
 def possible_duplicates_for_proposal(
     proposal: PublicCropChangeProposal,
     review: public_crop_proposals.ProposalReview,
+    *,
+    language_code: str | None = None,
 ) -> list[dict[str, Any]]:
     """Return published entries with the same identity as ``proposal.public_crop``."""
     candidates: list[dict[str, Any]] = []
@@ -433,11 +439,17 @@ def possible_duplicates_for_proposal(
     if review.identity_conflict is not None:
         conflict_id = review.identity_conflict['id']
         seen_ids.add(conflict_id)
-        conflict_entry = PublicCrop.objects.filter(pk=conflict_id).first()
+        conflict_entry = (
+            PublicCrop.objects
+            .select_related('crop_species')
+            .prefetch_related('crop_species__translations')
+            .filter(pk=conflict_id)
+            .first()
+        )
         if conflict_entry is not None:
             candidates.append({
                 'id': conflict_entry.pk,
-                'label': format_crop_display_name(conflict_entry.name, conflict_entry.variety),
+                'label': format_public_crop_label(conflict_entry, language_code),
                 'name': conflict_entry.name,
                 'variety': conflict_entry.variety,
                 'version': conflict_entry.version,
@@ -445,10 +457,16 @@ def possible_duplicates_for_proposal(
             })
 
     target = proposal.public_crop
-    queryset = PublicCrop.objects.filter(
-        variety_identity_query(target.variety),
-        status=PublicCrop.STATUS_PUBLISHED,
-    ).exclude(pk__in=seen_ids)
+    queryset = (
+        PublicCrop.objects
+        .filter(
+            variety_identity_query(target.variety),
+            status=PublicCrop.STATUS_PUBLISHED,
+        )
+        .exclude(pk__in=seen_ids)
+        .select_related('crop_species')
+        .prefetch_related('crop_species__translations')
+    )
     if target.crop_species_id:
         queryset = queryset.filter(
             Q(crop_species_id=target.crop_species_id)
@@ -461,7 +479,7 @@ def possible_duplicates_for_proposal(
     for entry in queryset.distinct().order_by('-published_at', '-id')[:remaining]:
         candidates.append({
             'id': entry.pk,
-            'label': format_crop_display_name(entry.name, entry.variety),
+            'label': format_public_crop_label(entry, language_code),
             'name': entry.name,
             'variety': entry.variety,
             'version': entry.version,
@@ -480,6 +498,7 @@ def possible_duplicates_for_proposal(
                 exclude_proposal_id=proposal.pk,
                 exclude_public_crop_id=target.pk,
                 limit=remaining,
+                prefetch_translations=bool(language_code),
             )
             for other in pending_matches:
                 other_entry = other.public_crop
@@ -489,7 +508,7 @@ def possible_duplicates_for_proposal(
                 candidates.append({
                     'id': other_entry.pk,
                     'proposal_id': other.pk,
-                    'label': format_crop_display_name(other_entry.name, other_entry.variety),
+                    'label': format_public_crop_label(other_entry, language_code),
                     'name': other_entry.name,
                     'variety': other_entry.variety,
                     'version': other_entry.version,
@@ -504,6 +523,7 @@ def _serialize_merge_candidate(
     *,
     match_reason: str,
     can_merge: bool,
+    language_code: str | None = None,
 ) -> dict[str, Any]:
     """Return strictly privacy-safe candidate metadata (no project, crop, email, or username)."""
     entry = other.public_crop
@@ -511,7 +531,7 @@ def _serialize_merge_candidate(
         'proposal_id': other.pk,
         'kind': classify_contribution_kind(other),
         'public_crop_id': other.public_crop_id,
-        'public_crop_label': format_crop_display_name(entry.name, entry.variety),
+        'public_crop_label': format_public_crop_label(entry, language_code),
         'contributor': serialize_contributor(other.proposed_by),
         'revision': other.revision or 1,
         'fields': public_crop_proposals.proposed_fields(other.proposed_data or {}),
@@ -522,7 +542,11 @@ def _serialize_merge_candidate(
     }
 
 
-def merge_candidates_for_proposal(proposal: PublicCropChangeProposal) -> list[dict[str, Any]]:
+def merge_candidates_for_proposal(
+    proposal: PublicCropChangeProposal,
+    *,
+    language_code: str | None = None,
+) -> list[dict[str, Any]]:
     """Return privacy-safe pending duplicate and merge candidates for moderators (#2416).
 
     - Same-contributor pending duplicates on the same target/identity have ``can_merge=True``.
@@ -548,9 +572,11 @@ def merge_candidates_for_proposal(proposal: PublicCropChangeProposal) -> list[di
             .exclude(proposed_data__has_key=_RESTORE_VERSION_KEY)
             .select_related(
                 'public_crop',
+                'public_crop__crop_species',
                 'proposed_by__public_profile',
                 'proposed_by__trust_profile',
             )
+            .prefetch_related('public_crop__crop_species__translations')
             .order_by('created_at', 'id')[:10]
         )
         for other in others:
@@ -565,6 +591,7 @@ def merge_candidates_for_proposal(proposal: PublicCropChangeProposal) -> list[di
                     if same_contributor else 'same_entry_other_contributor'
                 ),
                 can_merge=same_contributor,
+                language_code=language_code,
             ))
         return candidates
 
@@ -577,6 +604,7 @@ def merge_candidates_for_proposal(proposal: PublicCropChangeProposal) -> list[di
         name_normalized=target.name_normalized,
         exclude_proposal_id=proposal.pk,
         limit=10,
+        prefetch_translations=bool(language_code),
     )
     for other in pending_matches:
         same_contributor = (
@@ -590,6 +618,7 @@ def merge_candidates_for_proposal(proposal: PublicCropChangeProposal) -> list[di
                 if same_contributor else 'pending_exact_identity'
             ),
             can_merge=same_contributor,
+            language_code=language_code,
         ))
     return candidates
 

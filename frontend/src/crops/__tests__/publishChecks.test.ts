@@ -74,4 +74,23 @@ describe('publishChecks', () => {
     expect(needsCropSpeciesSelection(checks({ blocking_reasons: ['missing_crop_species', 'duplicates'] }))).toBe(true);
     expect(needsCropSpeciesSelection(checks({ blocking_reasons: ['duplicates'] }))).toBe(false);
   });
+
+  it('uses localized display_name for duplicate candidates while preserving the variety name', () => {
+    const message = describePublishChecksFailure(checks({
+      blocking_reasons: ['duplicates'],
+      duplicates: [
+        {
+          id: 1,
+          name: 'Blattsenf',
+          display_name: 'Bladmosterd',
+          variety: 'Red Giant',
+          version: 1,
+          is_mine: false,
+        },
+      ],
+    }), t);
+
+    expect(message).toContain('Bladmosterd (Red Giant)');
+    expect(message).not.toContain('Blattsenf');
+  });
 });

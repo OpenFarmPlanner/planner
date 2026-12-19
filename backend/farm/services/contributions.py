@@ -20,8 +20,9 @@ from typing import Any
 from django.db.models import Count, Q, QuerySet
 
 from accounts.public_identity import get_public_user_label
-from farm.models import Project, PublicCropChangeProposal, format_crop_display_name
+from farm.models import Project, PublicCropChangeProposal
 from farm.services import moderation_queue
+from farm.services.crop_display import format_public_crop_label
 
 CONTRIBUTION_STATUS_ALL = 'all'
 CONTRIBUTION_STATUS_ORDER: tuple[str, ...] = (
@@ -47,15 +48,22 @@ CONTRIBUTION_STATUS_FILTER_CHOICES: tuple[str, ...] = (
 
 def contributions_base_queryset() -> QuerySet[PublicCropChangeProposal]:
     """Return proposals with all FK relations prefetched for constant-query list views."""
-    return PublicCropChangeProposal.objects.select_related(
-        'public_crop',
-        'public_crop__crop_species',
-        'proposed_by__public_profile',
-        'reviewed_by__public_profile',
-        'source_project',
-        'merged_into',
-        'merged_into__public_crop',
-        'paired_contribution',
+    return (
+        PublicCropChangeProposal.objects.select_related(
+            'public_crop',
+            'public_crop__crop_species',
+            'proposed_by__public_profile',
+            'reviewed_by__public_profile',
+            'source_project',
+            'merged_into',
+            'merged_into__public_crop',
+            'merged_into__public_crop__crop_species',
+            'paired_contribution',
+        )
+        .prefetch_related(
+            'public_crop__crop_species__translations',
+            'merged_into__public_crop__crop_species__translations',
+        )
     )
 
 
@@ -161,7 +169,11 @@ def serialize_source_project(
     return {'id': project.pk, 'name': project.name}
 
 
-def serialize_merged_into(proposal: PublicCropChangeProposal) -> dict[str, Any] | None:
+def serialize_merged_into(
+    proposal: PublicCropChangeProposal,
+    *,
+    language_code: str | None = None,
+) -> dict[str, Any] | None:
     """Return merged target proposal summary when merged (#2416), otherwise None."""
     target = proposal.merged_into
     if target is None:
@@ -172,23 +184,29 @@ def serialize_merged_into(proposal: PublicCropChangeProposal) -> dict[str, Any] 
         'status': target.status,
         'summary': target.summary,
         'public_crop_id': target.public_crop_id,
-        'public_crop_label': format_crop_display_name(target_crop.name, target_crop.variety),
+        'public_crop_label': format_public_crop_label(target_crop, language_code),
     }
 
 
-def serialize_public_crop_summary(proposal: PublicCropChangeProposal) -> dict[str, Any]:
+def serialize_public_crop_summary(
+    proposal: PublicCropChangeProposal,
+    *,
+    language_code: str | None = None,
+) -> dict[str, Any]:
     """Return summary of the target public crop entry without extra queries."""
     entry = proposal.public_crop
     species = entry.crop_species
     return {
         'id': entry.pk,
-        'label': format_crop_display_name(entry.name, entry.variety),
+        'label': format_public_crop_label(entry, language_code),
         'name': entry.name,
         'variety': entry.variety,
         'status': entry.status,
         'version': entry.version,
         'crop_species_id': entry.crop_species_id,
-        'crop_species_name': species.name if species is not None else None,
+        'crop_species_name': (
+            entry.display_name(language_code)[0] if species is not None else None
+        ),
     }
 
 

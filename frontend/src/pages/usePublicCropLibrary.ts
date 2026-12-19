@@ -467,7 +467,10 @@ export function usePublicCropLibrary({
       let message: string;
       if (code === 'duplicate_public_crop') {
         const duplicates = (errorData?.duplicates ?? [])
-          .map((entry) => entry.variety ? `${entry.name} (${entry.variety})` : entry.name).join(', ');
+          .map((entry) => {
+            const base = entry.display_name || entry.name;
+            return entry.variety ? `${base} (${entry.variety})` : base;
+          }).join(', ');
         message = duplicates ? t('library.publishDuplicateErrorWithCandidates', { duplicates }) : t('library.publishDuplicateError');
       } else if (checks) {
         message = describePublishChecksFailure(checks, t);
