@@ -50,7 +50,10 @@
     "quantityOverride": "Quantità manuale {{quantity}}",
     "previewChanged": "L’anteprima della rotazione è cambiata. Controllala prima di copiare.",
     "bedCount_many": "{{count}} aiuole",
-    "unavailableBed": "L’aiuola {{bed}} non è disponibile nella stagione di destinazione."
+    "unavailableBed": "L’aiuola {{bed}} non è disponibile nella stagione di destinazione.",
+    "nameRequired": "Inserisci un nome per il gruppo.",
+    "parcelRequired": "Aggiungi almeno un appezzamento.",
+    "noAvailableParcels": "Nessun appezzamento disponibile per questo gruppo di rotazione."
   },
   "title": "Superfici coltivate",
   "addField": "Appezzamento",
@@ -156,7 +159,8 @@
       "title": "Aggiungi un altro sito",
       "description": "I siti ti aiutano a gestire separatamente le superfici in luoghi diversi. Se il progetto ha un solo luogo, non devi configurare altro.",
       "nameLabel": "Nome del sito",
-      "submit": "Crea sito"
+      "submit": "Crea sito",
+      "nameRequired": "Inserisci un nome per il sito."
     },
     "unsavedRow": {
       "title": "Riga non salvata",
@@ -235,7 +239,11 @@
       "summary_many": "{{count}} aiuole, {{area}} m² ciascuna, {{total}} m² in totale",
       "namesTaken_many": "Questi nomi sono già usati nell'appezzamento: {{names}}",
       "submitCount_many": "Aggiungi {{count}} aiuole",
-      "created_many": "{{count}} aiuole aggiunte."
+      "created_many": "{{count}} aiuole aggiunte.",
+      "lengthRequired": "Inserisci una lunghezza.",
+      "widthRequired": "Inserisci una larghezza.",
+      "countRequired": "Inserisci il numero di aiuole.",
+      "firstNameRequired": "Inserisci un nome per la prima aiuola."
     },
     "duplicateField": {
       "title": "Duplica appezzamento",
@@ -254,7 +262,6 @@
       "bedNamesConflict_other": "Dopo la sostituzione, più aiuole condividerebbero uno di questi nomi: {{names}}",
       "invalidBedNames_one": "Dopo la sostituzione, questo nome di aiuola sarebbe vuoto o troppo lungo: {{names}}",
       "invalidBedNames_other": "Dopo la sostituzione, questi nomi di aiuola sarebbero vuoti o troppo lunghi: {{names}}",
-      "bedNamesBlocked": "La sostituzione produce nomi di aiuole vuoti o duplicati.",
       "submit": "Duplica",
       "saveError": "Impossibile duplicare l'appezzamento. Non è stato salvato nulla.",
       "created": "Appezzamento «{{name}}» aggiunto",
@@ -263,7 +270,8 @@
       "previewBeds_many": "{{count}} aiuole: {{names}}",
       "bedNamesConflict_many": "Dopo la sostituzione, più aiuole condividerebbero uno di questi nomi: {{names}}",
       "invalidBedNames_many": "Dopo la sostituzione, questi nomi di aiuola sarebbero vuoti o troppo lunghi: {{names}}",
-      "createdWithBeds_many": "Appezzamento «{{name}}» aggiunto con {{count}} aiuole"
+      "createdWithBeds_many": "Appezzamento «{{name}}» aggiunto con {{count}} aiuole",
+      "nameRequired": "Inserisci un nome per il nuovo appezzamento."
     },
     "duplicateBed": {
       "created": "Aiuola «{{name}}» aggiunta"

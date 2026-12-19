@@ -93,7 +93,8 @@
     "none": "Sem ligação",
     "saveError": "Não foi possível guardar a tarefa. Verifique os dados e tente novamente.",
     "deleteConfirm": "Eliminar definitivamente «{{title}}»?",
-    "deleteError": "Não foi possível eliminar a tarefa. Tente novamente."
+    "deleteError": "Não foi possível eliminar a tarefa. Tente novamente.",
+    "titleRequired": "Introduza um título."
   },
   "events": {
     "generic_sowing": "Sementeira",

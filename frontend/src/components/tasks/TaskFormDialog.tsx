@@ -1,15 +1,17 @@
 import { recordedTaskField } from './taskBoard';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import {
-  Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem,
+  Alert, Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem,
   TextField, useMediaQuery, useTheme,
 } from '@mui/material';
 import type { Bed, Crop, Field, PlantingPlan, PlantingPlanDetail, Task, TaskWritePayload } from '../../api/types';
 import { projectAPI, type ProjectMemberPayload } from '../../api/api';
 import { useTranslation } from '../../i18n';
+import { focusFirstInvalidField } from '../../utils/formValidation';
 import { resolveLocaleFromLanguage } from '../../utils/numberLocalization';
 import { formatCropDisplayName } from '../../crops/cropDisplay';
 import { formGridSx, formGridFieldSx, formGridFullRowSx } from '../forms/formLayout';
+import { DisabledActionTooltip } from '../DisabledActionTooltip';
 import LoadRetryButton from '../LoadRetryButton';
 import { taskDisplayTitle } from './taskTitles';
 import { BOARD_STATUSES } from './taskBoard';
@@ -76,7 +78,17 @@ export default function TaskFormDialog(props: Props) {
   }));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(false);
+  const [titleError, setTitleError] = useState<'required' | 'maxLength' | null>(null);
+  const [invalidFocusSeq, setInvalidFocusSeq] = useState(0);
   const savingRef = useRef(false);
+  const titleFieldRef = useRef<HTMLDivElement | null>(null);
+  const titleInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (invalidFocusSeq === 0) return;
+    focusFirstInvalidField([{ focusTarget: titleInputRef.current, scrollTarget: titleFieldRef.current }]);
+  }, [invalidFocusSeq]);
+
   const selectedPlan = planContext ? planContext.plan : props.plans.find((plan) => plan.id === draft.planting_plan);
   const recordedField = draft.planting_plan === task?.planting_plan ? recordedTaskField(task) : undefined;
   const planField = recordedField ?? (planContext ? undefined : props.beds.find(bed => bed.id === selectedPlan?.bed)?.field);
@@ -85,11 +97,22 @@ export default function TaskFormDialog(props: Props) {
   const selectId = (value: string) => value === '' ? null : Number(value);
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (savingRef.current || !draft.title.trim() || draft.title.trim().length > 200) return;
+    if (savingRef.current) return;
+    const trimmedTitle = draft.title.trim();
+    if (!trimmedTitle) {
+      setTitleError('required');
+      setInvalidFocusSeq((seq) => seq + 1);
+      return;
+    }
+    if (Array.from(trimmedTitle).length > 200) {
+      setTitleError('maxLength');
+      setInvalidFocusSeq((seq) => seq + 1);
+      return;
+    }
     savingRef.current = true;
     setSaving(true);
     setError(false);
-    const payload = { ...draft, title: draft.title.trim() };
+    const payload = { ...draft, title: trimmedTitle };
     // Planned work follows the plan. Recorded work keeps its original direct attribution.
     if (payload.planting_plan !== null) payload.field = recordedField ?? null;
     if (task?.source_key || (task && planContext)) {
@@ -111,14 +134,27 @@ export default function TaskFormDialog(props: Props) {
       setSaving(false);
     }
   };
+  const titleErrorText = titleError === 'required'
+    ? t('dashboard:form.titleRequired')
+    : titleError === 'maxLength'
+      ? t('auth:error.messages.maxLength', { count: 200 })
+      : undefined;
+  const busyTooltip = saving ? t('common:disabledReasons.busy') : '';
+
   return <Dialog open fullScreen={compact} fullWidth maxWidth="md" onClose={close} aria-labelledby={titleId}>
-    <Box component="form" onSubmit={(event) => { void submit(event); }} sx={{ display: 'flex', flexDirection: 'column', minHeight: 0, flex: 1 }}>
+    <Box component="form" noValidate onSubmit={(event) => { void submit(event); }} sx={{ display: 'flex', flexDirection: 'column', minHeight: 0, flex: 1 }}>
       <DialogTitle id={titleId}>{t(task ? 'dashboard:form.edit' : 'dashboard:form.add')}</DialogTitle>
       <DialogContent sx={{ pt: 1 }}>
         <Box sx={formGridSx}>
-          <TextField autoFocus required label={t('dashboard:form.title')} value={draft.title} disabled={saving}
+          <TextField ref={titleFieldRef} inputRef={titleInputRef} autoFocus required label={t('dashboard:form.title')}
+            value={draft.title} disabled={saving} error={Boolean(titleErrorText)} helperText={titleErrorText}
             sx={formGridFullRowSx} margin="dense" slotProps={{ htmlInput: { maxLength: 200 } }}
-            onChange={(event) => update('title', event.target.value)} />
+            onChange={(event) => {
+              const value = event.target.value;
+              update('title', value);
+              if (titleError === 'required' && value.trim() !== '') setTitleError(null);
+              else if (titleError === 'maxLength' && Array.from(value.trim()).length <= 200) setTitleError(null);
+            }} />
           <TextField multiline minRows={3} label={t('dashboard:form.description')} value={draft.description}
             disabled={saving} sx={formGridFullRowSx} onChange={(event) => update('description', event.target.value)} />
           <TextField type="date" label={t('dashboard:form.date')} value={draft.due_date ?? ''} disabled={saving}
@@ -186,9 +222,16 @@ export default function TaskFormDialog(props: Props) {
         {error && <Alert severity="error" sx={{ mt: 2 }}>{t('dashboard:form.saveError')}</Alert>}
       </DialogContent>
       <DialogActions>
-        {onDelete && <Button color="error" disabled={saving} onClick={onDelete}>{t('common:actions.delete')}</Button>}
-        <Button disabled={saving} onClick={close}>{t('common:actions.cancel')}</Button>
-        <Button type="submit" variant="contained" disabled={saving || !draft.title.trim()}>{t('common:actions.save')}</Button>
+        {onDelete && <Button type="button" color="error" disabled={saving} onClick={onDelete}>{t('common:actions.delete')}</Button>}
+        <DisabledActionTooltip title={busyTooltip}>
+          <Button type="button" disabled={saving} onClick={close}>{t('common:actions.cancel')}</Button>
+        </DisabledActionTooltip>
+        <DisabledActionTooltip title={busyTooltip}>
+          <Button type="submit" variant="contained" disabled={saving}
+            startIcon={saving ? <CircularProgress size={16} color="inherit" /> : undefined}>
+            {t('common:actions.save')}
+          </Button>
+        </DisabledActionTooltip>
       </DialogActions>
     </Box>
   </Dialog>;

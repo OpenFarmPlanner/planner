@@ -17,7 +17,7 @@
     },
     "messageLabel": "Nachricht",
     "messagePlaceholder": "Was möchtest du uns mitteilen?",
-    "messageRequiredTooltip": "Bitte gib eine Nachricht ein",
+    "messageRequired": "Gib eine Nachricht ein.",
     "context": "Wird automatisch mitgeschickt: Projekt „{{project}}“, Ansicht „{{route}}“, Browser-Infos.",
     "contextNoProject": "kein Projekt",
     "contactConsent": "Kontaktaufnahme bei Rückfragen erlauben",

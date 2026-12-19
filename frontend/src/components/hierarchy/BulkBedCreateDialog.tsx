@@ -26,6 +26,7 @@ import { DEFAULT_GRAPHICAL_ROTATION, type GraphicalRotation } from '../../pages/
 import { compactFieldSx, formRowSx, mediumFieldSx } from '../forms/formLayout';
 import { LocalizedDecimalField } from '../inputs/LocalizedDecimalField';
 import { DisabledActionTooltip } from '../DisabledActionTooltip';
+import { focusFirstInvalidField } from '../../utils/formValidation';
 import { formatLocalizedNumber, getActiveFormattingLocale } from '../../utils/numberLocalization';
 import { abbreviateNameList } from './utils/bedNaming';
 import { bedDimensionInputFormat, type BedDimensions } from './utils/bedDimensions';
@@ -92,16 +93,50 @@ export function BulkBedCreateDialog({
   const fullScreen = useMediaQuery(theme.breakpoints.down('sm'));
   const locale = getActiveFormattingLocale();
   const titleId = useId();
+  const takenNamesAlertId = useId();
   const recommendedGapM = location ? getLocationPathSpacing(location).bed_path_spacing_cm / 100 : null;
   const [values, setValues] = useState<BulkBedFormValues>(
     () => getInitialBulkBedFormValues(
       field, fieldBeds, t('dialogs.bulkCreateBeds.defaultFirstName'), bedDefaults, recommendedGapM,
     ),
   );
+  const [missingFields, setMissingFields] = useState<{
+    lengthM?: boolean;
+    widthM?: boolean;
+    count?: boolean;
+    firstName?: boolean;
+  }>({});
+  const [overflowError, setOverflowError] = useState(false);
   const [submitError, setSubmitError] = useState('');
   const [serverTakenNames, setServerTakenNames] = useState<string[]>([]);
   const [isSaving, setIsSaving] = useState(false);
+  const [invalidFocusRequest, setInvalidFocusRequest] = useState<{
+    seq: number;
+    target: 'lengthM' | 'widthM' | 'pathM' | 'count' | 'firstName';
+  } | null>(null);
   const isSavingRef = useRef(false);
+  const lengthFieldRef = useRef<HTMLDivElement | null>(null);
+  const lengthInputRef = useRef<HTMLInputElement | null>(null);
+  const widthFieldRef = useRef<HTMLDivElement | null>(null);
+  const widthInputRef = useRef<HTMLInputElement | null>(null);
+  const pathFieldRef = useRef<HTMLDivElement | null>(null);
+  const pathInputRef = useRef<HTMLInputElement | null>(null);
+  const countFieldRef = useRef<HTMLDivElement | null>(null);
+  const countInputRef = useRef<HTMLInputElement | null>(null);
+  const firstNameFieldRef = useRef<HTMLDivElement | null>(null);
+  const firstNameInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (!invalidFocusRequest) return;
+    focusFirstInvalidField([
+      invalidFocusRequest.target === 'lengthM' && { focusTarget: lengthInputRef.current, scrollTarget: lengthFieldRef.current },
+      invalidFocusRequest.target === 'widthM' && { focusTarget: widthInputRef.current, scrollTarget: widthFieldRef.current },
+      invalidFocusRequest.target === 'pathM' && { focusTarget: pathInputRef.current, scrollTarget: pathFieldRef.current },
+      invalidFocusRequest.target === 'count' && { focusTarget: countInputRef.current, scrollTarget: countFieldRef.current },
+      invalidFocusRequest.target === 'firstName' && { focusTarget: firstNameInputRef.current, scrollTarget: firstNameFieldRef.current },
+    ]);
+  }, [invalidFocusRequest]);
+
   const locationId = hasBothFieldSides(field) ? location?.id : undefined;
   const [layoutAttempt, setLayoutAttempt] = useState(0);
   const [layoutResult, setLayoutResult] = useState<{
@@ -136,13 +171,24 @@ export function BulkBedCreateDialog({
   const takenNames = plan.takenNames.length > 0 ? plan.takenNames : serverTakenNames;
   const areaOverflow = field && locationId === undefined
     ? getBulkBedAreaOverflow(field, fieldBeds, plan.totalAreaSqm) : null;
-  const canSubmit = plan.isComplete && takenNames.length === 0 && !isSaving
-    && (locationId === undefined || Boolean(preview));
+  const layoutUnavailable = locationId !== undefined && !layoutContext;
+  const submitDisabled = isSaving || layoutUnavailable;
 
   const formatNumber = (value: number): string => formatLocalizedNumber(value, locale, { maximumFractionDigits: 2 });
 
   const updateValues = (patch: Partial<BulkBedFormValues>): void => {
     setValues((previous) => ({ ...previous, ...patch }));
+    setMissingFields((previous) => {
+      const next = { ...previous };
+      if ('lengthM' in patch && patch.lengthM !== null) next.lengthM = false;
+      if ('widthM' in patch && patch.widthM !== null) next.widthM = false;
+      if ('count' in patch && (patch.count ?? '').trim() !== '') next.count = false;
+      if ('firstName' in patch && (patch.firstName ?? '').trim() !== '') next.firstName = false;
+      return next;
+    });
+    if ('lengthM' in patch || 'widthM' in patch || 'pathM' in patch) {
+      setOverflowError(false);
+    }
     setSubmitError('');
     setServerTakenNames([]);
   };
@@ -154,6 +200,16 @@ export function BulkBedCreateDialog({
     if (error.key === 'nonNegativeNumber') return t('dialogs.bulkCreateBeds.nonNegativeNumber');
     return t('dialogs.bulkCreateBeds.positiveNumber');
   };
+
+  const lengthErrorText = describeError(plan.errors.lengthM)
+    ?? (missingFields.lengthM ? t('dialogs.bulkCreateBeds.lengthRequired') : overflowError ? t('common:validation.numberTooLarge') : undefined);
+  const widthErrorText = describeError(plan.errors.widthM)
+    ?? (missingFields.widthM ? t('dialogs.bulkCreateBeds.widthRequired') : undefined);
+  const pathErrorText = describeError(plan.errors.pathM);
+  const countErrorText = describeError(plan.errors.count)
+    ?? (missingFields.count ? t('dialogs.bulkCreateBeds.countRequired') : undefined);
+  const firstNameErrorText = missingFields.firstName ? t('dialogs.bulkCreateBeds.firstNameRequired') : undefined;
+  const firstNameHasTakenError = takenNames.length > 0;
 
   const describeSuggestion = (): string | null => {
     if (preview) return preview.insideCount > 0
@@ -186,9 +242,38 @@ export function BulkBedCreateDialog({
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>): Promise<void> => {
     event.preventDefault();
-    if (!field?.id || !canSubmit || isSavingRef.current) {
+    if (!field?.id || submitDisabled || isSavingRef.current) {
       return;
     }
+    const missingLength = values.lengthM === null;
+    const missingWidth = values.widthM === null;
+    const missingCount = values.count.trim() === '';
+    const missingFirstName = values.firstName.trim() === '';
+    const hasLengthError = missingLength || Boolean(plan.errors.lengthM);
+    const hasWidthError = missingWidth || Boolean(plan.errors.widthM);
+    const hasPathError = Boolean(plan.errors.pathM);
+    const hasCountError = missingCount || Boolean(plan.errors.count);
+    const hasFirstNameError = missingFirstName || takenNames.length > 0;
+    const hasPreviewOverflow = locationId !== undefined && !preview
+      && !hasLengthError && !hasWidthError && !hasPathError;
+
+    if (hasLengthError || hasWidthError || hasPathError || hasCountError || hasFirstNameError || hasPreviewOverflow) {
+      setMissingFields({
+        lengthM: missingLength,
+        widthM: missingWidth,
+        count: missingCount,
+        firstName: missingFirstName,
+      });
+      setOverflowError(hasPreviewOverflow);
+      const target = (hasLengthError || hasPreviewOverflow) ? 'lengthM'
+        : hasWidthError ? 'widthM'
+        : hasPathError ? 'pathM'
+        : hasCountError ? 'count'
+        : 'firstName';
+      setInvalidFocusRequest((prev) => ({ seq: (prev?.seq ?? 0) + 1, target }));
+      return;
+    }
+
     isSavingRef.current = true;
     setIsSaving(true);
     setSubmitError('');
@@ -205,6 +290,7 @@ export function BulkBedCreateDialog({
       const serverTaken = readTakenNames(error);
       if (serverTaken && serverTaken.length > 0) {
         setServerTakenNames(serverTaken);
+        setInvalidFocusRequest((prev) => ({ seq: (prev?.seq ?? 0) + 1, target: 'firstName' }));
       } else if (isAreaContainmentError(error)) {
         setSubmitError(extractApiErrorMessage(
           error, t, t('dialogs.bulkCreateBeds.saveError'), 'area_save',
@@ -221,7 +307,11 @@ export function BulkBedCreateDialog({
   const previewNames = abbreviateNameList(plan.names);
   const disabledReason = isSaving
     ? t('common:disabledReasons.busy')
-    : !plan.isComplete ? t('common:disabledReasons.requiredFields') : '';
+    : locationId !== undefined && currentLayout === undefined
+      ? t('dialogs.bulkCreateBeds.loadingLayout')
+      : locationId !== undefined && currentLayout === null
+        ? t('dialogs.bulkCreateBeds.loadLayoutError')
+        : '';
 
   return (
     <Dialog
@@ -273,6 +363,8 @@ export function BulkBedCreateDialog({
               ) : null}
               <Box sx={dimensionsRowSx}>
                 <LocalizedDecimalField
+                  ref={lengthFieldRef}
+                  inputRef={lengthInputRef}
                   autoFocus
                   label={t('dialogs.bulkCreateBeds.length')}
                   margin="dense"
@@ -280,31 +372,35 @@ export function BulkBedCreateDialog({
                   value={values.lengthM}
                   formatOptions={bedDimensionInputFormat}
                   disabled={isSaving}
-                  error={Boolean(plan.errors.lengthM)}
-                  helperText={describeError(plan.errors.lengthM)}
+                  error={Boolean(lengthErrorText)}
+                  helperText={lengthErrorText}
                   onValueChange={(lengthM) => updateValues({ lengthM })}
                   onInvalidValue={() => updateValues({ lengthM: Number.NaN })}
                 />
                 <LocalizedDecimalField
+                  ref={widthFieldRef}
+                  inputRef={widthInputRef}
                   label={t('dialogs.bulkCreateBeds.width')}
                   margin="dense"
                   required
                   value={values.widthM}
                   formatOptions={bedDimensionInputFormat}
                   disabled={isSaving}
-                  error={Boolean(plan.errors.widthM)}
-                  helperText={describeError(plan.errors.widthM)}
+                  error={Boolean(widthErrorText)}
+                  helperText={widthErrorText}
                   onValueChange={(widthM) => updateValues({ widthM })}
                   onInvalidValue={() => updateValues({ widthM: Number.NaN })}
                 />
                 <LocalizedDecimalField
+                  ref={pathFieldRef}
+                  inputRef={pathInputRef}
                   label={t('dialogs.bulkCreateBeds.pathWidth')}
                   margin="dense"
                   value={values.pathM}
                   formatOptions={bedDimensionInputFormat}
                   disabled={isSaving}
-                  error={Boolean(plan.errors.pathM)}
-                  helperText={describeError(plan.errors.pathM)}
+                  error={Boolean(pathErrorText)}
+                  helperText={pathErrorText}
                   onValueChange={(pathM) => updateValues({ pathM })}
                   onInvalidValue={() => updateValues({ pathM: Number.NaN })}
                 />
@@ -317,6 +413,8 @@ export function BulkBedCreateDialog({
               </Typography>
               <Box sx={formRowSx}>
                 <TextField
+                  ref={countFieldRef}
+                  inputRef={countInputRef}
                   label={t('dialogs.bulkCreateBeds.count')}
                   type="number"
                   margin="dense"
@@ -324,8 +422,8 @@ export function BulkBedCreateDialog({
                   value={values.count}
                   required
                   disabled={isSaving}
-                  error={Boolean(plan.errors.count)}
-                  helperText={describeError(plan.errors.count)}
+                  error={Boolean(countErrorText)}
+                  helperText={countErrorText}
                   onChange={(event) => updateValues({ count: event.target.value })}
                   slotProps={{ htmlInput: { min: 1, step: 1, inputMode: 'numeric' } }}
                 />
@@ -360,14 +458,23 @@ export function BulkBedCreateDialog({
               </Typography>
               <Box sx={formRowSx}>
                 <TextField
+                  ref={firstNameFieldRef}
+                  inputRef={firstNameInputRef}
                   label={t('dialogs.bulkCreateBeds.firstName')}
                   margin="dense"
                   sx={mediumFieldSx}
                   required
                   value={values.firstName}
                   disabled={isSaving}
+                  error={Boolean(firstNameErrorText) || firstNameHasTakenError}
+                  helperText={firstNameErrorText}
                   onChange={(event) => updateValues({ firstName: event.target.value })}
-                  slotProps={{ htmlInput: { maxLength: 200 } }}
+                  slotProps={{
+                    htmlInput: {
+                      maxLength: 200,
+                      ...(firstNameHasTakenError && !firstNameErrorText ? { 'aria-describedby': takenNamesAlertId } : {}),
+                    },
+                  }}
                 />
               </Box>
             </Box>
@@ -414,7 +521,7 @@ export function BulkBedCreateDialog({
                 </Typography>
               )}
               {takenNames.length > 0 ? (
-                <Alert severity="error" sx={{ mt: 1.5 }}>
+                <Alert id={takenNamesAlertId} severity="error" sx={{ mt: 1.5 }}>
                   {t('dialogs.bulkCreateBeds.namesTaken', {
                     count: takenNames.length,
                     names: abbreviateNameList(takenNames).join(', '),
@@ -440,7 +547,7 @@ export function BulkBedCreateDialog({
               ) : null}
               {currentLayout === null ? (
                 <Alert severity="error" sx={{ mt: 1 }} action={
-                  <Button color="inherit" onClick={() => setLayoutAttempt(attempt => attempt + 1)}>
+                  <Button type="button" color="inherit" onClick={() => setLayoutAttempt(attempt => attempt + 1)}>
                     {t('common:runtime.retryAction')}
                   </Button>
                 }>{t('dialogs.bulkCreateBeds.loadLayoutError')}</Alert>
@@ -464,7 +571,7 @@ export function BulkBedCreateDialog({
             <Button
               type="submit"
               variant="contained"
-              disabled={!canSubmit}
+              disabled={submitDisabled}
               startIcon={isSaving ? <CircularProgress size={16} color="inherit" /> : undefined}
             >
               {plan.names.length > 0

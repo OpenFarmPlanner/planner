@@ -93,7 +93,8 @@
     "none": "Aucune association",
     "saveError": "La tâche n’a pas pu être enregistrée. Vérifiez les données et réessayez.",
     "deleteConfirm": "Supprimer définitivement « {{title}} » ?",
-    "deleteError": "La tâche n’a pas pu être supprimée. Veuillez réessayer."
+    "deleteError": "La tâche n’a pas pu être supprimée. Veuillez réessayer.",
+    "titleRequired": "Saisissez un titre."
   },
   "events": {
     "generic_sowing": "Semis",

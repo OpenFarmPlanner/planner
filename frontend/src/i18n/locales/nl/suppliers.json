@@ -43,5 +43,6 @@
   "emptyState": {
     "title": "Nog geen leveranciers",
     "description": "Leveranciers helpen je bij de zaadbehoefteplanning en het vergelijken van verpakkingen. Je kunt ook zonder leveranciers beginnen."
-  }
+  },
+  "nameRequired": "Voer een naam in."
 }

@@ -50,7 +50,10 @@
     "quantityOverride": "Quantité saisie {{quantity}}",
     "previewChanged": "L’aperçu de la rotation a changé. Vérifiez-le avant de copier.",
     "bedCount_many": "{{count}} planches",
-    "unavailableBed": "La planche {{bed}} n’est pas disponible dans la saison cible."
+    "unavailableBed": "La planche {{bed}} n’est pas disponible dans la saison cible.",
+    "nameRequired": "Saisissez un nom de groupe.",
+    "parcelRequired": "Ajoutez au moins une parcelle.",
+    "noAvailableParcels": "Aucune parcelle disponible pour ce groupe de rotation."
   },
   "title": "Surfaces de culture",
   "addField": "Parcelle",
@@ -156,7 +159,8 @@
       "title": "Ajouter un autre site",
       "description": "Les sites vous permettent de gérer séparément des surfaces situées à différents endroits. Pour un projet n'ayant qu'un seul lieu, vous n'avez rien d'autre à configurer.",
       "nameLabel": "Nom du site",
-      "submit": "Créer le site"
+      "submit": "Créer le site",
+      "nameRequired": "Saisissez un nom de site."
     },
     "unsavedRow": {
       "title": "Ligne non enregistrée",
@@ -235,7 +239,11 @@
       "submitCount_other": "Ajouter {{count}} planches",
       "created_one": "{{count}} planche ajoutée.",
       "created_many": "{{count}} planches ajoutées.",
-      "created_other": "{{count}} planches ajoutées."
+      "created_other": "{{count}} planches ajoutées.",
+      "lengthRequired": "Saisissez une longueur.",
+      "widthRequired": "Saisissez une largeur.",
+      "countRequired": "Saisissez le nombre de planches.",
+      "firstNameRequired": "Saisissez un nom pour la première planche."
     },
     "duplicateField": {
       "title": "Dupliquer la parcelle",
@@ -257,13 +265,13 @@
       "invalidBedNames_one": "Après le remplacement, ce nom de planche serait vide ou trop long : {{names}}",
       "invalidBedNames_other": "Après le remplacement, ces noms de planches seraient vides ou trop longs : {{names}}",
       "invalidBedNames_many": "Après le remplacement, ces noms de planches seraient vides ou trop longs : {{names}}",
-      "bedNamesBlocked": "Le remplacement donne des noms de planches vides ou en double.",
       "submit": "Dupliquer",
       "saveError": "La parcelle n’a pas pu être dupliquée. Rien n’a été enregistré.",
       "created": "Parcelle « {{name}} » ajoutée",
       "createdWithBeds_one": "Parcelle « {{name}} » ajoutée avec {{count}} planche",
       "createdWithBeds_other": "Parcelle « {{name}} » ajoutée avec {{count}} planches",
-      "createdWithBeds_many": "Parcelle « {{name}} » ajoutée avec {{count}} planches"
+      "createdWithBeds_many": "Parcelle « {{name}} » ajoutée avec {{count}} planches",
+      "nameRequired": "Saisissez un nom pour la nouvelle parcelle."
     },
     "duplicateBed": {
       "created": "Planche « {{name}} » ajoutée"

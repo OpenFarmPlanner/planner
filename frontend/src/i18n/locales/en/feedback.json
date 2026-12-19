@@ -17,7 +17,7 @@
     },
     "messageLabel": "Message",
     "messagePlaceholder": "What would you like to tell us?",
-    "messageRequiredTooltip": "Please enter a message",
+    "messageRequired": "Enter a message.",
     "context": "Sent automatically: project \"{{project}}\", view \"{{route}}\", browser information.",
     "contextNoProject": "no project",
     "contactConsent": "Allow us to contact you with follow-up questions",
