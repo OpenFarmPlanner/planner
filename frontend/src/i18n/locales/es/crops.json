@@ -1420,6 +1420,7 @@
       "unlawful_content": "Contenido ilícito",
       "species_rejected": "Propuesta de especie de cultivo rechazada",
       "proposal_rejected": "Propuesta de nueva publicación rechazada",
+      "proposal_withdrawn": "Propuesta de nueva publicación retirada",
       "other": "Otro",
       "contribution_reverted": "Publicación directa revertida"
     },
@@ -1435,6 +1436,9 @@
       "scientificNameLabel": "Nombre latino de la especie de cultivo",
       "synonymsLabel": "Alias ({{language}})",
       "synonymsHelper": "Separa varios alias con comas. Solo nombres de exactamente el mismo cultivo. Una característica de cultivo o de cosecha distinta corresponde a una especie de cultivo propia.",
+      "synonymsNameRequiredHint": "Introduce primero un nombre en este idioma.",
+      "nameRequiredForSynonyms": "Introduce un nombre en este idioma o borra los alias.",
+      "duplicateNameError": "Este nombre ya lo utiliza la especie de cultivo «{{species}}».",
       "eppoNone": "Sin código EPPO registrado",
       "save": "Guardar",
       "saveSuccess": "La especie de cultivo se ha guardado.",

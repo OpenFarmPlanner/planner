@@ -1383,6 +1383,7 @@
       "unlawful_content": "Onrechtmatige inhoud",
       "species_rejected": "Gewassoortvoorstel afgewezen",
       "proposal_rejected": "Voorstel voor nieuwe publicatie afgewezen",
+      "proposal_withdrawn": "Voorstel voor nieuwe publicatie ingetrokken",
       "other": "Anders",
       "contribution_reverted": "Directe publicatie teruggedraaid"
     },
@@ -1398,6 +1399,9 @@
       "scientificNameLabel": "Latijnse naam van de gewassoort",
       "synonymsLabel": "Aliassen ({{language}})",
       "synonymsHelper": "Scheid meerdere aliassen met komma's. Alleen namen voor precies hetzelfde gewas. Een ander teelt- of oogstkenmerk hoort bij een eigen gewassoort.",
+      "synonymsNameRequiredHint": "Vul eerst een naam in deze taal in.",
+      "nameRequiredForSynonyms": "Vul een naam in deze taal in of wis de aliassen.",
+      "duplicateNameError": "Deze naam wordt al gebruikt door de gewassoort ‘{{species}}’.",
       "eppoNone": "Geen EPPO-code vastgelegd",
       "save": "Opslaan",
       "saveSuccess": "De gewassoort is opgeslagen.",

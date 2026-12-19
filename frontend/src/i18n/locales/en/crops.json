@@ -1383,6 +1383,7 @@
       "unlawful_content": "Unlawful content",
       "species_rejected": "Crop species proposal rejected",
       "proposal_rejected": "New-publish proposal rejected",
+      "proposal_withdrawn": "New-publish proposal withdrawn",
       "other": "Other",
       "contribution_reverted": "Direct publication reverted"
     },
@@ -1398,6 +1399,9 @@
       "scientificNameLabel": "Latin name of the crop species",
       "synonymsLabel": "Aliases ({{language}})",
       "synonymsHelper": "Separate several aliases with commas. Only names for the very same crop. A different cultivation or harvest characteristic belongs in its own crop species.",
+      "synonymsNameRequiredHint": "Enter a name in this language first.",
+      "nameRequiredForSynonyms": "Enter a name in this language or clear the aliases.",
+      "duplicateNameError": "This name is already used by the crop species \"{{species}}\".",
       "eppoNone": "No EPPO code recorded",
       "save": "Save",
       "saveSuccess": "The crop species was saved.",

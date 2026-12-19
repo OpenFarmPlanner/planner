@@ -1383,6 +1383,7 @@
       "unlawful_content": "Unzulässiger Inhalt",
       "species_rejected": "Kulturart-Vorschlag abgelehnt",
       "proposal_rejected": "Veröffentlichungsvorschlag abgelehnt",
+      "proposal_withdrawn": "Veröffentlichungsvorschlag zurückgezogen",
       "other": "Sonstiges",
       "contribution_reverted": "Direkte Veröffentlichung zurückgenommen"
     },
@@ -1398,6 +1399,9 @@
       "scientificNameLabel": "Lateinischer Name der Kulturart",
       "synonymsLabel": "Synonyme ({{language}})",
       "synonymsHelper": "Mehrere Synonyme mit Komma trennen. Nur Bezeichnungen für dieselbe Kulturart. Eine abweichende Anbau- oder Erntecharakteristik gehört als eigene Kulturart angelegt.",
+      "synonymsNameRequiredHint": "Trage zuerst einen Namen in dieser Sprache ein.",
+      "nameRequiredForSynonyms": "Trage einen Namen in dieser Sprache ein oder entferne die Synonyme.",
+      "duplicateNameError": "Diesen Namen trägt bereits die Kulturart „{{species}}“.",
       "eppoNone": "Kein EPPO-Code hinterlegt",
       "save": "Speichern",
       "saveSuccess": "Die Kulturart wurde gespeichert.",

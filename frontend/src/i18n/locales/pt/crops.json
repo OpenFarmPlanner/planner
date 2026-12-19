@@ -1418,6 +1418,7 @@
       "unlawful_content": "Conteúdo ilícito",
       "species_rejected": "Proposta de espécie cultivada rejeitada",
       "proposal_rejected": "Proposta de nova publicação rejeitada",
+      "proposal_withdrawn": "Proposta de nova publicação retirada",
       "other": "Outro",
       "contribution_reverted": "Publicação direta revertida"
     },
@@ -1433,6 +1434,9 @@
       "scientificNameLabel": "Nome latino da espécie cultivada",
       "synonymsLabel": "Nomes alternativos ({{language}})",
       "synonymsHelper": "Separe vários nomes alternativos com vírgulas. Apenas nomes da mesma cultura. Uma característica diferente de cultivo ou colheita pertence a uma espécie cultivada própria.",
+      "synonymsNameRequiredHint": "Introduza primeiro um nome neste idioma.",
+      "nameRequiredForSynonyms": "Introduza um nome neste idioma ou apague os nomes alternativos.",
+      "duplicateNameError": "Este nome já é utilizado pela espécie cultivada «{{species}}».",
       "eppoNone": "Nenhum código EPPO registado",
       "save": "Guardar",
       "saveSuccess": "A espécie cultivada foi guardada.",

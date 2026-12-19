@@ -1420,6 +1420,7 @@
       "unlawful_content": "Contenu illicite",
       "species_rejected": "Proposition d'espèce cultivée refusée",
       "proposal_rejected": "Proposition de nouvelle publication refusée",
+      "proposal_withdrawn": "Proposition de nouvelle publication retirée",
       "other": "Autre",
       "contribution_reverted": "Publication directe annulée"
     },
@@ -1435,6 +1436,9 @@
       "scientificNameLabel": "Nom latin de l'espèce cultivée",
       "synonymsLabel": "Alias ({{language}})",
       "synonymsHelper": "Séparez plusieurs alias par des virgules. Uniquement des noms désignant exactement la même culture. Une caractéristique de culture ou de récolte différente justifie sa propre espèce cultivée.",
+      "synonymsNameRequiredHint": "Saisissez d’abord un nom dans cette langue.",
+      "nameRequiredForSynonyms": "Saisissez un nom dans cette langue ou effacez les alias.",
+      "duplicateNameError": "Ce nom est déjà utilisé par l’espèce cultivée « {{species}} ».",
       "eppoNone": "Aucun code OEPP enregistré",
       "save": "Enregistrer",
       "saveSuccess": "L'espèce cultivée a été enregistrée.",

@@ -929,20 +929,37 @@ external URLs. Clearing `eppo_code` clears or allows a blank `eppo_source_url`.
 EPPO fields are editable only by moderators through the `CropSpecies` API
 (including `CropLibraryApiToken` bound to a moderator/admin), never by ordinary
 users. The UI has one editor for shared species data, `CropSpeciesEditDialog`
-("Kulturart bearbeiten", #2660): EPPO code, the species' Latin name
+("Kulturart bearbeiten", #2660, #2709): EPPO code, the species' Latin name
 (`scientific_name`, labelled "Lateinischer Name der Kulturart" so it is not
-confused with the entry's own Latin name) and the synonyms per language. It is
-opened from the identity box of "Öffentliche Kultur bearbeiten" (only when the
-entry has a linked species; the box shows the code read-only, or "Kein
-EPPO-Code hinterlegt") and from the "Kulturarten" section of the moderation
-page. It loads the species with `GET /api/crop-species/<id>/` when it opens,
-saves separately from the entry with a `PATCH` that carries only the changed
-fields, and warns that a change applies to all entries and varieties of the
-species. Moderators never type the source URL: the client derives
-`eppo_source_url` as `https://gd.eppo.int/taxon/<CODE>` (cleared with the code),
-the species approval dialog works the same way, and a "In der EPPO-Datenbank
-prüfen" link lets the moderator check the code, because the server validates
-the format only.
+confused with the entry's own Latin name), and every language from
+`SUPPORTED_LANGUAGES` in the shared row layout (`SpeciesLanguageFieldRow`,
+current UI language first, remaining languages in shared order). Existing
+stored names stay read-only text (renaming remains out of scope), while
+missing languages show an editable name field alongside a synonym field that
+stays disabled with visible helper text until a name is entered; clearing a
+newly entered name while synonyms remain blocks saving with an inline error at
+that name field instead of dropping the synonyms. No language is mandatory in
+this dialog, so changing only EPPO code or Latin name sends no translations
+and omitted languages create no empty translations. It is opened from the
+identity box of "Öffentliche Kultur bearbeiten" (only when the entry has a
+linked species; the box shows the code read-only, or "Kein EPPO-Code
+hinterlegt") and from the "Kulturarten" section of the moderation page. It
+loads the species with `GET /api/crop-species/<id>/` when it opens, saves
+separately from the entry with a `PATCH` that carries only the changed fields,
+and warns that a change applies to all entries and varieties of the species.
+On `PUT`/`PATCH`, `CropSpeciesViewSet` checks newly added or changed
+translation `common_name` values against other published species in the same
+language (same spelling in another language is allowed; unchanged stored names
+are skipped so existing data never blocks an unrelated save) and rejects
+conflicts with `409 duplicate_species_translation` naming the conflicting
+species per language so the dialog shows localized inline errors while keeping
+the moderator's other input. Adding a translation runs
+`sync_public_crop_names_for_species` on save so linked library entries pick up
+the new canonical name. Moderators never type the source URL: the client
+derives `eppo_source_url` as `https://gd.eppo.int/taxon/<CODE>` (cleared with
+the code), the species approval dialog works the same way, and a "In der
+EPPO-Datenbank prüfen" link lets the moderator check the code, because the
+server validates the format only.
 The code is exposed read-only on `PublicCropSerializer`,
 `crops.serializers.CropSerializer`, and project `CropSerializer` (for exports),
 rendered read-only in public crop library details next to the scientific name
