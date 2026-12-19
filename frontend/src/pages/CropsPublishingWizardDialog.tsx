@@ -1,5 +1,5 @@
 import { buildKeepOwnValuesSelection, type PublicCropSyncSubmitResult } from '../crops/publicCropSync';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   Alert,
   type AutocompleteInputChangeReason,
@@ -70,10 +70,10 @@ import {
   contributedGroupsForCrop,
   contributedGroupsForFields,
   createEmptyContributorSourcesState,
-  contributorSourcesBlockedReason,
   validateContributorSourcesState,
   type ContributorSourcesState,
 } from '../crop-library/contributorSources';
+import { findFirstInvalidControl, focusFirstInvalidField } from '../utils/formValidation';
 
 interface CropsPublishingWizardDialogProps {
   open: boolean;
@@ -232,10 +232,21 @@ export function CropsPublishingWizardDialog({
   // `publishing` (which the parent also uses for the ordinary publish flow).
   const [linkConfirmSubmitting, setLinkConfirmSubmitting] = useState(false);
   const speciesInputRef = useRef<HTMLInputElement | null>(null);
+  const formRef = useRef<HTMLFormElement | null>(null);
+  const licenseCheckboxRef = useRef<HTMLInputElement | null>(null);
+  const licenseContainerRef = useRef<HTMLDivElement | null>(null);
+  const publishSubmittingRef = useRef(false);
+  const syncSubmittingRef = useRef(false);
+  const linkConfirmSubmittingRef = useRef(false);
   const [syncSubmitting, setSyncSubmitting] = useState(false);
   const [syncError, setSyncError] = useState('');
   const [sourceState, setSourceState] = useState<ContributorSourcesState>(createEmptyContributorSourcesState);
+  const [showSpeciesError, setShowSpeciesError] = useState(false);
+  const [showInlineRequiredErrors, setShowInlineRequiredErrors] = useState(false);
   const [showSourceErrors, setShowSourceErrors] = useState(false);
+  const [showConsentError, setShowConsentError] = useState(false);
+  const [focusInvalidRequest, setFocusInvalidRequest] = useState(0);
+  const [focusConsentRequest, setFocusConsentRequest] = useState(0);
   const [parentContext, setParentContext] = useState<{ key: string; preview: PublishPublicCropPreview | null }>();
   const [parentContextRetry, setParentContextRetry] = useState(0);
   const ownedPublicCropId = crop?.owned_public_crop_id ?? null;
@@ -347,9 +358,27 @@ export function CropsPublishingWizardDialog({
       setSyncSubmitting(false);
       setSyncError('');
       setSourceState(createEmptyContributorSourcesState());
+      setShowSpeciesError(false);
+      setShowInlineRequiredErrors(false);
       setShowSourceErrors(false);
+      setShowConsentError(false);
+      publishSubmittingRef.current = false;
+      syncSubmittingRef.current = false;
+      linkConfirmSubmittingRef.current = false;
     });
   }, [crop?.id, crop?.name, crop?.variety, localParent?.name, open]);
+
+  useEffect(() => {
+    if (focusInvalidRequest === 0) return;
+    focusFirstInvalidField([findFirstInvalidControl(formRef.current)]);
+  }, [focusInvalidRequest]);
+
+  useEffect(() => {
+    if (focusConsentRequest === 0) return;
+    focusFirstInvalidField([
+      { focusTarget: licenseCheckboxRef.current, scrollTarget: licenseContainerRef.current },
+    ]);
+  }, [focusConsentRequest]);
 
   useEffect(() => {
     if (!open || !linkedPublicCropId) return;
@@ -659,6 +688,7 @@ export function CropsPublishingWizardDialog({
   const handleSpeciesChange = (value: CropSpecies | null) => {
     setManualSpeciesChoice(true);
     setSelectedSpecies(value);
+    if (value) setShowSpeciesError(false);
     setEntryLookupRetry((retry) => retry + 1);
     setSelectedPublicCrop(null);
     setProposedSpeciesName(null);
@@ -672,6 +702,7 @@ export function CropsPublishingWizardDialog({
     setManualSpeciesChoice(true);
     setPendingSpeciesProposalName(name);
     if (!name) return;
+    setShowSpeciesError(false);
     setSelectedSpecies(null);
     setSelectedPublicCrop(null);
     setProposedSpeciesName(null);
@@ -790,8 +821,41 @@ export function CropsPublishingWizardDialog({
     [activeSourceGroups, sourceState, t],
   );
 
+  const nonInlineMissingRequiredFields = missingRequiredFields.filter(
+    (item) => !INLINE_REQUIRED_FIELD_KEYS.has(item.field),
+  );
+  const inlineMissingRequiredFields = missingRequiredFields.filter(
+    (item) => INLINE_REQUIRED_FIELD_KEYS.has(item.field),
+  );
+  const hasNonInlineBlockingIssues = !selectedPublicCrop && validationResult !== null && (
+    duplicates.length > 0
+    || otherBlockingMessages.length > 0
+    || nonInlineMissingRequiredFields.length > 0
+  );
+  const showPublishSourceSection = !selectedPublicCrop && publishSourceGroups.length > 0;
+  const parentUnavailable = parentAlreadyLinked && !verifyingParent && (!parentEntry?.available || !parentSpeciesId);
+  const waitingToPublish = publishing || validationLoading || healthMappingBusy || proposingSpecies;
+  const publishDisabledReason = waitingToPublish
+    ? t('common:disabledReasons.busy')
+    : parentUnavailable
+      ? t('library.publishWizard.parent.unavailable')
+      : parentContextFailed
+        ? t('library.publishWizard.parent.loadError')
+        : verifyingParent || (loadParentPreview && !parentComparison.preview)
+          ? t('library.sync.loading')
+          : hasNonInlineBlockingIssues
+            ? (duplicates.length === 0 && otherBlockingMessages.length === 0
+              ? t('library.publishWizard.requiredFieldsBlocking', {
+                fields: nonInlineMissingRequiredFields.map((item) => t(item.label_key)).join(', '),
+              })
+              : t('library.publishWizard.resolveBlockingIssuesTooltip'))
+            : entryLookupBlocked || varietyConflictsPending
+              ? t(varietyLookupFailed ? 'library.publishWizard.entryLookupFailed' : 'library.publishWizard.varieties.checking')
+              : '';
+
   const handleConfirmLink = async () => {
-    if (!crop?.id || !selectedPublicCrop || !syncPreview.preview) return;
+    if (!crop?.id || !selectedPublicCrop || !syncPreview.preview || linkConfirmSubmittingRef.current) return;
+    linkConfirmSubmittingRef.current = true;
     setLinkConfirmError('');
     setLinkConfirmSubmitting(true);
     const cropSpeciesIdForRefresh = selectedPublicCrop.crop_species ?? selectedSpecies?.id;
@@ -815,29 +879,37 @@ export function CropsPublishingWizardDialog({
         setShowLinkConfirmation(false);
         setSelectedPublicCrop(null);
         setShowLicenseConfirmation(false);
+        setShowConsentError(false);
         if (cropSpeciesIdForRefresh) {
           void runPublishPreview(cropSpeciesIdForRefresh);
         }
       }
     } finally {
+      linkConfirmSubmittingRef.current = false;
       setLinkConfirmSubmitting(false);
     }
   };
 
   const handleConfirmSync = async () => {
-    if (!crop?.id || !linkedPublicCropId || !syncPreview.preview) return;
-    if (syncSelection.pushFields.length > 0 && !sourceValidation.valid) {
-      setShowSourceErrors(true);
+    if (!crop?.id || !linkedPublicCropId || !syncPreview.preview || syncSubmittingRef.current) return;
+    const sourcesInvalid = syncSelection.pushFields.length > 0 && !sourceValidation.valid;
+    const needsLicense = syncSelection.pushFields.length > 0 && !termsAlreadyAccepted;
+    const consentAlreadyShownAndMissing = needsLicense && showLicenseConfirmation && !acceptedLicense;
+    if (sourcesInvalid || consentAlreadyShownAndMissing) {
+      if (sourcesInvalid) setShowSourceErrors(true);
+      if (consentAlreadyShownAndMissing) setShowConsentError(true);
+      setFocusInvalidRequest((count) => count + 1);
       return;
     }
-    const needsLicense = syncSelection.pushFields.length > 0 && !termsAlreadyAccepted;
-    if (needsLicense && (!showLicenseConfirmation || !acceptedLicense)) {
+    if (needsLicense && !showLicenseConfirmation) {
       setShowLicenseConfirmation(true);
+      setFocusConsentRequest((count) => count + 1);
       return;
     }
     const proposedProvenance = syncSelection.pushFields.length > 0
       ? buildContributorProposedProvenance(sourceState, syncSourceGroups)
       : undefined;
+    syncSubmittingRef.current = true;
     setSyncSubmitting(true);
     setSyncError('');
     try {
@@ -856,105 +928,138 @@ export function CropsPublishingWizardDialog({
         if (result.code === 'stale_public_crop_version') syncPreview.reload();
       }
     } finally {
+      syncSubmittingRef.current = false;
       setSyncSubmitting(false);
     }
   };
 
+  const unresolvedInlineMissingRequiredFields = inlineMissingRequiredFields.filter((item) => {
+    if (item.field === 'growth_duration_days') {
+      return parsedInlineFields.updates.growth_duration_days === undefined;
+    }
+    if (item.field === 'annual_harvest_window') {
+      return parsedInlineFields.updates.annual_harvest_window === undefined;
+    }
+    return true;
+  });
+
   const handlePublish = async () => {
-    if (!crop?.id || parsedInlineFields.hasErrors) return;
+    if (!crop?.id || publishDisabledReason || publishSubmittingRef.current) return;
     setSyncError('');
     if (selectedPublicCrop) {
       setShowLinkConfirmation(true);
       return;
     }
-    if (!sourceValidation.valid) {
-      setShowSourceErrors(true);
+    const missingSpecies = !parentSpeciesId && !selectedSpecies && !isProposingNewSpecies;
+    const inlineInvalid = parsedInlineFields.hasErrors || unresolvedInlineMissingRequiredFields.length > 0;
+    const sourcesInvalid = showPublishSourceSection && !sourceValidation.valid;
+    const consentMissing = showLicenseConfirmation && !termsAlreadyAccepted && !acceptedLicense;
+    if (missingSpecies || inlineInvalid || sourcesInvalid || consentMissing) {
+      if (missingSpecies) setShowSpeciesError(true);
+      if (inlineInvalid) setShowInlineRequiredErrors(true);
+      if (sourcesInvalid) setShowSourceErrors(true);
+      if (consentMissing) setShowConsentError(true);
+      setFocusInvalidRequest((count) => count + 1);
       return;
     }
-    // The species proposal is submitted here rather than when the dropdown
-    // entry was picked, so "Kulturart vorschlagen" is one deliberate action
-    // that both files the proposal and publishes the variety under it.
-    let proposedSpecies: CropSpecies | null = null;
-    if (pendingSpeciesProposalName) {
-      proposedSpecies = await handleProposeSpecies(pendingSpeciesProposalName);
-      if (!proposedSpecies) {
-        speciesInputRef.current?.focus();
+    publishSubmittingRef.current = true;
+    try {
+      // The species proposal is submitted here rather than when the dropdown
+      // entry was picked, so "Kulturart vorschlagen" is one deliberate action
+      // that both files the proposal and publishes the variety under it.
+      let proposedSpecies: CropSpecies | null = null;
+      if (pendingSpeciesProposalName) {
+        proposedSpecies = await handleProposeSpecies(pendingSpeciesProposalName);
+        if (!proposedSpecies) {
+          setFocusInvalidRequest((count) => count + 1);
+          return;
+        }
+      }
+      const cropSpeciesId = parentSpeciesId ?? proposedSpecies?.id ?? selectedSpecies?.id;
+      if (!cropSpeciesId) {
+        setShowSpeciesError(true);
+        setFocusInvalidRequest((count) => count + 1);
         return;
       }
-    }
-    const cropSpeciesId = parentSpeciesId ?? proposedSpecies?.id ?? selectedSpecies?.id;
-    if (!cropSpeciesId) {
-      speciesInputRef.current?.focus();
-      return;
-    }
-    const previewResult = await runPublishPreview(cropSpeciesId);
-    if (!previewResult?.can_publish) return;
-    const checkedParent = previewResult.variety_parent;
-    const checkedEntry = checkedParent?.library_entry;
-    const sameParent = !publicationParent || (
-      publicationParent.id === checkedParent?.id
-      && publicationParent.already_linked === checkedParent.already_linked
-      && publicationParent.library_entry?.id === checkedEntry?.id
-      && publicationParent.updated_at === checkedParent.updated_at
-    );
-    const comparison = parentComparison.preview;
-    if (!sameParent || (checkedParent && checkedEntry && !checkedParent.already_linked && (
-      !comparison || comparison.public_version !== checkedEntry.version || comparison.crop_updated_at !== checkedParent.updated_at
-    ))) {
-      setSyncError(t('library.publishWizard.parent.changed'));
-      setParentContextRetry(previous => previous + 1);
-      return;
-    }
-
-    if (!termsAlreadyAccepted && !showLicenseConfirmation) {
-      setShowLicenseConfirmation(true);
-      return;
-    }
-    if (!licenseAccepted) {
-      setShowLicenseConfirmation(true);
-      return;
-    }
-
-    let varietyParent: VarietyParentPublicationDecision | undefined;
-    if (checkedParent) {
-      varietyParent = {
-        crop_id: checkedParent.id,
-        public_crop_id: checkedEntry?.id ?? null,
-        already_linked: checkedParent.already_linked,
-        expected_updated_at: checkedParent.updated_at,
-        ...(checkedEntry ? { base_version: checkedEntry.version } : {}),
-        ...(checkedEntry && !checkedParent.already_linked ? {
-          pull_fields: parentSelection.pullFields,
-          pin_fields: parentSelection.pinFields,
-        } : {}),
-      };
-    }
-    const finalPublishSourceGroups = contributedGroupsForCrop(crop, parsedInlineFields.updates, {
-      publishAsGeneral: isCropLevelPublish,
-      backendGroupKeys: previewResult.contributed_provenance_groups ?? previewContributedGroups,
-    });
-    const proposedProvenance = buildContributorProposedProvenance(sourceState, finalPublishSourceGroups);
-    await onPublish({
-      acceptedPublicLibraryTerms: !termsAlreadyAccepted && acceptedLicense,
-      cropSpeciesId,
-      originalLanguageCode,
-      varieties: selectedVarieties,
-      ...(varietyParent ? { varietyParent } : {}),
-      ...(currentHealthMappings.length ? { healthMappings: currentHealthMappings } : {}),
-      ...(hasInlineFieldUpdates ? { fieldUpdates: parsedInlineFields.updates } : {}),
-      ...(currentHealthMappings.length || hasInlineFieldUpdates ? { cropUpdatedAt: crop.updated_at } : {}),
-      ...(isCropLevelPublish ? { publishAsGeneral: true } : {}),
-      ...(proposedProvenance ? { proposedProvenance } : {}),
-      ...(showNameHints && distinctReason.trim() ? { proposalReason: distinctReason.trim() } : {}),
-      onError: (message, code) => {
-        setSyncError(message);
-        if (code === 'variety_parent_changed' || code === 'stale_public_crop_version') {
-          setParentContextRetry(previous => previous + 1);
-        } else if (code === 'duplicate_public_crop' || code === 'copublished_variety_changed') {
-          setEntryLookupRetry(previous => previous + 1);
+      const previewResult = await runPublishPreview(cropSpeciesId);
+      if (!previewResult?.can_publish) {
+        if (previewResult?.missing_required_fields.some((item) => INLINE_REQUIRED_FIELD_KEYS.has(item.field))) {
+          setShowInlineRequiredErrors(true);
+          setFocusInvalidRequest((count) => count + 1);
         }
-      },
-    });
+        return;
+      }
+      const checkedParent = previewResult.variety_parent;
+      const checkedEntry = checkedParent?.library_entry;
+      const sameParent = !publicationParent || (
+        publicationParent.id === checkedParent?.id
+        && publicationParent.already_linked === checkedParent.already_linked
+        && publicationParent.library_entry?.id === checkedEntry?.id
+        && publicationParent.updated_at === checkedParent.updated_at
+      );
+      const comparison = parentComparison.preview;
+      if (!sameParent || (checkedParent && checkedEntry && !checkedParent.already_linked && (
+        !comparison || comparison.public_version !== checkedEntry.version || comparison.crop_updated_at !== checkedParent.updated_at
+      ))) {
+        setSyncError(t('library.publishWizard.parent.changed'));
+        setParentContextRetry(previous => previous + 1);
+        return;
+      }
+
+      if (!termsAlreadyAccepted && !showLicenseConfirmation) {
+        setShowLicenseConfirmation(true);
+        setFocusConsentRequest((count) => count + 1);
+        return;
+      }
+      if (!licenseAccepted) {
+        setShowConsentError(true);
+        setFocusInvalidRequest((count) => count + 1);
+        return;
+      }
+
+      let varietyParent: VarietyParentPublicationDecision | undefined;
+      if (checkedParent) {
+        varietyParent = {
+          crop_id: checkedParent.id,
+          public_crop_id: checkedEntry?.id ?? null,
+          already_linked: checkedParent.already_linked,
+          expected_updated_at: checkedParent.updated_at,
+          ...(checkedEntry ? { base_version: checkedEntry.version } : {}),
+          ...(checkedEntry && !checkedParent.already_linked ? {
+            pull_fields: parentSelection.pullFields,
+            pin_fields: parentSelection.pinFields,
+          } : {}),
+        };
+      }
+      const finalPublishSourceGroups = contributedGroupsForCrop(crop, parsedInlineFields.updates, {
+        publishAsGeneral: isCropLevelPublish,
+        backendGroupKeys: previewResult.contributed_provenance_groups ?? previewContributedGroups,
+      });
+      const proposedProvenance = buildContributorProposedProvenance(sourceState, finalPublishSourceGroups);
+      await onPublish({
+        acceptedPublicLibraryTerms: !termsAlreadyAccepted && acceptedLicense,
+        cropSpeciesId,
+        originalLanguageCode,
+        varieties: selectedVarieties,
+        ...(varietyParent ? { varietyParent } : {}),
+        ...(currentHealthMappings.length ? { healthMappings: currentHealthMappings } : {}),
+        ...(hasInlineFieldUpdates ? { fieldUpdates: parsedInlineFields.updates } : {}),
+        ...(currentHealthMappings.length || hasInlineFieldUpdates ? { cropUpdatedAt: crop.updated_at } : {}),
+        ...(isCropLevelPublish ? { publishAsGeneral: true } : {}),
+        ...(proposedProvenance ? { proposedProvenance } : {}),
+        ...(showNameHints && distinctReason.trim() ? { proposalReason: distinctReason.trim() } : {}),
+        onError: (message, code) => {
+          setSyncError(message);
+          if (code === 'variety_parent_changed' || code === 'stale_public_crop_version') {
+            setParentContextRetry(previous => previous + 1);
+          } else if (code === 'duplicate_public_crop' || code === 'copublished_variety_changed') {
+            setEntryLookupRetry(previous => previous + 1);
+          }
+        },
+      });
+    } finally {
+      publishSubmittingRef.current = false;
+    }
   };
 
   const syncPanel = (
@@ -1016,8 +1121,21 @@ export function CropsPublishingWizardDialog({
     </Box>
   ) : null;
 
+  const consentError = showConsentError && showLicenseConfirmation && !termsAlreadyAccepted && !acceptedLicense
+    ? t('library.publishConfirm.acceptLicenseRequired')
+    : null;
   const licenseBox = showLicenseConfirmation && !termsAlreadyAccepted ? (
-    <PublicLibraryTermsConsent checked={acceptedLicense} onChange={setAcceptedLicense} />
+    <PublicLibraryTermsConsent
+      checked={acceptedLicense}
+      onChange={(checked) => {
+        setAcceptedLicense(checked);
+        if (checked) setShowConsentError(false);
+      }}
+      error={consentError}
+      inputRef={licenseCheckboxRef}
+      containerRef={licenseContainerRef}
+      disabled={publishing || syncSubmitting || healthMappingBusy}
+    />
   ) : null;
 
   const healthMappingCrops = crop ? [crop, ...varieties.filter(variety => selectedVarieties.some(item => item.cropId === variety.id)
@@ -1038,7 +1156,6 @@ export function CropsPublishingWizardDialog({
   const publicationTitle = isCropLevelPublish
     ? t('library.publishWizard.title')
     : t('library.publishWizard.varietyTitle', { variety: crop?.variety?.trim() });
-  const parentUnavailable = parentAlreadyLinked && !verifyingParent && (!parentEntry?.available || !parentSpeciesId);
   // `requires_moderation`: not every value would publish directly (#2419);
   // `reviews_everything`: none would, e.g. for a restricted account or an API token.
   const publishPreview = currentParentContext?.preview ?? validationResult;
@@ -1046,155 +1163,143 @@ export function CropsPublishingWizardDialog({
   const reviewsEverything = contributorTrustEnabled
     ? publishPreview?.contribution_policy?.reviews_everything ?? requiresReview
     : requiresReview;
-  const waitingToPublish = publishing || validationLoading || healthMappingBusy || proposingSpecies;
-  // Only a missing required field is in the way: the action keeps its usual
-  // name and its tooltip says which value to enter, instead of pointing at a warning.
-  const onlyMissingRequiredBlocks = missingRequiredFields.length > 0
-    && duplicates.length === 0
-    && otherBlockingMessages.length === 0;
-  const inlineMissingField = missingRequiredFields.find((item) => INLINE_REQUIRED_FIELD_KEYS.has(item.field));
-  const blockingTooltip = !onlyMissingRequiredBlocks
-    ? t('library.publishWizard.resolveBlockingIssuesTooltip')
-    : inlineMissingField
-      ? t(`library.publishWizard.requiredFieldTooltip.${inlineMissingField.field}`)
-      : t('library.publishWizard.requiredFieldsBlocking', {
-        fields: missingRequiredFields.map((item) => t(item.label_key)).join(', '),
-      });
-  const showPublishSourceSection = !selectedPublicCrop && publishSourceGroups.length > 0;
-  const sourcesBlockedReason = contributorSourcesBlockedReason(sourceValidation, t);
-  const publishDisabledReason = waitingToPublish
-    ? t('common:disabledReasons.busy')
-    : parentUnavailable
-      ? t('library.publishWizard.parent.unavailable')
-      : parentContextFailed
-        ? t('library.publishWizard.parent.loadError')
-        : verifyingParent || (loadParentPreview && !parentComparison.preview)
-          ? t('library.sync.loading')
-          : !parentSpeciesId && !selectedSpecies && !isProposingNewSpecies
-            ? t('library.publishWizard.blockingReasons.missingCropSpecies')
-            : isBlockedByValidation
-              ? blockingTooltip
-              : entryLookupBlocked || varietyConflictsPending
-                ? t(varietyLookupFailed ? 'library.publishWizard.entryLookupFailed' : 'library.publishWizard.varieties.checking')
-                : showPublishSourceSection && sourcesBlockedReason
-                  ? sourcesBlockedReason
-                  : showLicenseConfirmation && !termsAlreadyAccepted && !acceptedLicense
-                  ? t('library.sync.acceptLicenseFirst')
-                  : '';
+  const handleLinkFormSubmit = (event: FormEvent<HTMLFormElement>): void => {
+    event.preventDefault();
+    void handleConfirmLink();
+  };
+  const handleSyncFormSubmit = (event: FormEvent<HTMLFormElement>): void => {
+    event.preventDefault();
+    void handleConfirmSync();
+  };
+  const handlePublishFormSubmit = (event: FormEvent<HTMLFormElement>): void => {
+    event.preventDefault();
+    void handlePublish();
+  };
 
   if (showLinkConfirmation && selectedPublicCrop) {
     return (
       <Dialog {...dialogProps} onClose={linkConfirmSubmitting || publishing || healthMappingBusy ? undefined : onClose}>
-        <DialogTitle>{t('library.linkExisting.title')}</DialogTitle>
-        <DialogContent dividers>
-          <Stack spacing={2.25} sx={{ pt: 0.5 }}>
-            <Box>
-              <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
-                {t('library.publishWizard.linkConfirm.heading')}
-              </Typography>
-              <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-                {t('library.publishWizard.linkConfirm.description', {
-                  local: crop?.name ?? '',
-                  public: getPublicCropOptionLabel(selectedPublicCrop),
-                })}
-              </Typography>
-            </Box>
+        <Box
+          component="form"
+          ref={formRef}
+          noValidate
+          onSubmit={handleLinkFormSubmit}
+          sx={{ display: 'flex', flexDirection: 'column', minHeight: 0, flex: 1 }}
+        >
+          <DialogTitle>{t('library.linkExisting.title')}</DialogTitle>
+          <DialogContent dividers>
+            <Stack spacing={2.25} sx={{ pt: 0.5 }}>
+              <Box>
+                <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
+                  {t('library.publishWizard.linkConfirm.heading')}
+                </Typography>
+                <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+                  {t('library.publishWizard.linkConfirm.description', {
+                    local: crop?.name ?? '',
+                    public: getPublicCropOptionLabel(selectedPublicCrop),
+                  })}
+                </Typography>
+              </Box>
 
-            {healthMappingPanel}
-            {syncPanel}
+              {healthMappingPanel}
+              {syncPanel}
 
-            <Alert severity="info">{t('library.linkExisting.inheritance')}</Alert>
+              <Alert severity="info">{t('library.linkExisting.inheritance')}</Alert>
 
 
-            {linkConfirmError ? <Alert severity="error">{linkConfirmError}</Alert> : null}
+              {linkConfirmError ? <Alert severity="error">{linkConfirmError}</Alert> : null}
 
-          </Stack>
-        </DialogContent>
-        <DialogActions sx={{ px: 3, py: 2, flexWrap: 'wrap', gap: 1 }}>
-          <Button onClick={handleCancelLinkConfirmation} variant="outlined" disabled={linkConfirmSubmitting || publishing || healthMappingBusy}>
-            {t('library.publishWizard.linkConfirm.back')}
-          </Button>
-          <Button onClick={onClose} variant="outlined" disabled={linkConfirmSubmitting || publishing || healthMappingBusy}>
-            {t('common:actions.cancel')}
-          </Button>
-          <Button
-            onClick={() => void handleConfirmLink()}
-            variant="contained"
-            disabled={
-              linkConfirmSubmitting
-              || healthMappingBusy
-              || publishing
-              || !syncPreviewLoaded
-              || (showLicenseConfirmation && !termsAlreadyAccepted && !acceptedLicense)
-            }
-          >
-            {linkConfirmSubmitting || publishing
-              ? t('library.publishing')
-              : t('library.linkExisting.confirm')}
-          </Button>
-        </DialogActions>
+            </Stack>
+          </DialogContent>
+          <DialogActions sx={{ px: 3, py: 2, flexWrap: 'wrap', gap: 1 }}>
+            <Button type="button" onClick={handleCancelLinkConfirmation} variant="outlined" disabled={linkConfirmSubmitting || publishing || healthMappingBusy}>
+              {t('library.publishWizard.linkConfirm.back')}
+            </Button>
+            <Button type="button" onClick={onClose} variant="outlined" disabled={linkConfirmSubmitting || publishing || healthMappingBusy}>
+              {t('common:actions.cancel')}
+            </Button>
+            <Button
+              type="submit"
+              variant="contained"
+              disabled={
+                linkConfirmSubmitting
+                || healthMappingBusy
+                || publishing
+                || !syncPreviewLoaded
+              }
+            >
+              {linkConfirmSubmitting || publishing
+                ? t('library.publishing')
+                : t('library.linkExisting.confirm')}
+            </Button>
+          </DialogActions>
+        </Box>
       </Dialog>
     );
   }
 
   if (isSyncFlow) {
     const hasNoDifferences = syncPreview.preview !== null && syncPreview.preview.changes.length === 0;
-    const syncDisabledReason = syncSubmitting || healthMappingBusy
+    const syncDisabledReason = syncSubmitting || healthMappingBusy || publishing
       ? t('common:disabledReasons.busy')
       : hasNoDifferences && !currentHealthMappings.length
         ? t('library.sync.noChanges')
         : !syncPreviewLoaded
           ? t('library.sync.loading')
-          : syncSelection.pushFields.length > 0 && sourcesBlockedReason
-            ? sourcesBlockedReason
-            : showLicenseConfirmation && !termsAlreadyAccepted && !acceptedLicense
-              ? t('library.sync.acceptLicenseFirst')
-              : '';
+          : '';
     return (
       <Dialog {...dialogProps} onClose={publishing || syncSubmitting || healthMappingBusy ? undefined : onClose}>
-        <DialogTitle>{t('library.sync.dialogTitle')}</DialogTitle>
-        <DialogContent dividers>
-          <Stack spacing={2.25} sx={{ pt: 0.5 }}>
-            <Typography variant="body2" color="text.secondary">
-              {t('library.sync.intro', {
-                name: selectedPublicCrop ? getPublicCropOptionLabel(selectedPublicCrop) : publicCropInput,
-              })}
-            </Typography>
-            {crop?.public_change_proposal_pending ? (
-              <Alert severity="info">
-                {t('library.sync.updatingPendingProposal')}
-              </Alert>
-            ) : null}
+        <Box
+          component="form"
+          ref={formRef}
+          noValidate
+          onSubmit={handleSyncFormSubmit}
+          sx={{ display: 'flex', flexDirection: 'column', minHeight: 0, flex: 1 }}
+        >
+          <DialogTitle>{t('library.sync.dialogTitle')}</DialogTitle>
+          <DialogContent dividers>
+            <Stack spacing={2.25} sx={{ pt: 0.5 }}>
+              <Typography variant="body2" color="text.secondary">
+                {t('library.sync.intro', {
+                  name: selectedPublicCrop ? getPublicCropOptionLabel(selectedPublicCrop) : publicCropInput,
+                })}
+              </Typography>
+              {crop?.public_change_proposal_pending ? (
+                <Alert severity="info">
+                  {t('library.sync.updatingPendingProposal')}
+                </Alert>
+              ) : null}
 
-            {syncError ? <Alert severity="error">{syncError}</Alert> : null}
-            {healthMappingPanel}
-            {syncPanel}
-            {syncSelection.pushFields.length > 0 ? (
-              <ContributorSourceSection
-                value={sourceState}
-                onChange={setSourceState}
-                groups={syncSourceGroups}
-                validation={sourceValidation}
-                showErrors={showSourceErrors}
-                disabled={publishing || syncSubmitting || healthMappingBusy}
-              />
-            ) : null}
+              {syncError ? <Alert severity="error">{syncError}</Alert> : null}
+              {healthMappingPanel}
+              {syncPanel}
+              {syncSelection.pushFields.length > 0 ? (
+                <ContributorSourceSection
+                  value={sourceState}
+                  onChange={setSourceState}
+                  groups={syncSourceGroups}
+                  validation={sourceValidation}
+                  showErrors={showSourceErrors}
+                  disabled={publishing || syncSubmitting || healthMappingBusy}
+                />
+              ) : null}
 
-            {licenseBox}
-          </Stack>
-        </DialogContent>
-        <DialogActions sx={{ px: 3, py: 2, flexWrap: 'wrap', gap: 1 }}>
-          <Button onClick={onClose} variant="outlined" disabled={publishing || syncSubmitting || healthMappingBusy}>{t('common:actions.cancel')}</Button>
-          <DisabledActionTooltip title={syncDisabledReason}>
-            <Button
-              onClick={() => void handleConfirmSync()}
-              variant="contained"
-              disabled={Boolean(syncDisabledReason)}
-            >
-              {syncSubmitting ? t('library.sync.submitting') : t('library.sync.submit')}
-            </Button>
-          </DisabledActionTooltip>
-        </DialogActions>
+              {licenseBox}
+            </Stack>
+          </DialogContent>
+          <DialogActions sx={{ px: 3, py: 2, flexWrap: 'wrap', gap: 1 }}>
+            <Button type="button" onClick={onClose} variant="outlined" disabled={publishing || syncSubmitting || healthMappingBusy}>{t('common:actions.cancel')}</Button>
+            <DisabledActionTooltip title={syncDisabledReason}>
+              <Button
+                type="submit"
+                variant="contained"
+                disabled={Boolean(syncDisabledReason)}
+              >
+                {syncSubmitting ? t('library.sync.submitting') : t('library.sync.submit')}
+              </Button>
+            </DisabledActionTooltip>
+          </DialogActions>
+        </Box>
       </Dialog>
     );
   }
@@ -1210,7 +1315,7 @@ export function CropsPublishingWizardDialog({
           </Stack>
         </DialogContent>
         <DialogActions sx={{ px: 3, py: 2 }}>
-          <Button onClick={onClose} variant="outlined">{t('common:actions.cancel')}</Button>
+          <Button type="button" onClick={onClose} variant="outlined">{t('common:actions.cancel')}</Button>
         </DialogActions>
       </Dialog>
     );
@@ -1218,10 +1323,21 @@ export function CropsPublishingWizardDialog({
 
   const pendingDraftProposal = validationResult?.pending_draft_proposal ?? null;
   const pendingDuplicates = validationResult?.pending_duplicates ?? [];
+  const speciesErrorText = proposeSpeciesError
+    || (showSpeciesError && !parentSpeciesId && !selectedSpecies && !isProposingNewSpecies
+      ? t('library.publishWizard.blockingReasons.missingCropSpecies')
+      : '');
 
   return (
     <Dialog {...dialogProps} onClose={publishing || syncSubmitting || healthMappingBusy ? undefined : onClose}>
-      <DialogTitle>{publicationTitle}</DialogTitle>
+      <Box
+        component="form"
+        ref={formRef}
+        noValidate
+        onSubmit={handlePublishFormSubmit}
+        sx={{ display: 'flex', flexDirection: 'column', minHeight: 0, flex: 1 }}
+      >
+        <DialogTitle>{publicationTitle}</DialogTitle>
       <DialogContent dividers>
         <Stack spacing={2.25} sx={{ pt: 0.5 }}>
           {(!publicationParent || !parentAlreadyLinked) && (
@@ -1277,7 +1393,7 @@ export function CropsPublishingWizardDialog({
               onProposalNameChange={handleSpeciesProposalNameChange}
               proposing={proposingSpecies}
               localCropName={crop?.name}
-              errorText={proposeSpeciesError}
+              errorText={speciesErrorText}
               inputRef={speciesInputRef}
               required
               serverSearched
@@ -1431,6 +1547,7 @@ export function CropsPublishingWizardDialog({
                 stillMissingRequiredFields={missingRequiredFields}
                 drafts={inlineFieldDrafts}
                 errors={parsedInlineFields.errors}
+                showRequiredErrors={showInlineRequiredErrors}
                 disabled={publishing || proposingSpecies || syncSubmitting || linkConfirmSubmitting}
                 language={originalLanguageCode}
                 t={t}
@@ -1461,16 +1578,16 @@ export function CropsPublishingWizardDialog({
             {t('library.publishWizard.proposeSpeciesPublishHint', { name: pendingSpeciesProposalName })}
           </Typography>
         ) : null}
-        <Button onClick={onClose} variant="outlined" disabled={publishing || syncSubmitting || healthMappingBusy}>{t('common:actions.cancel')}</Button>
+        <Button type="button" onClick={onClose} variant="outlined" disabled={publishing || syncSubmitting || healthMappingBusy}>{t('common:actions.cancel')}</Button>
         <DisabledActionTooltip title={publishDisabledReason}>
           <Button
-            onClick={() => void handlePublish()}
+            type="submit"
             variant="contained"
             disabled={Boolean(publishDisabledReason)}
           >
             {publishing || validationLoading || proposingSpecies
               ? t('library.publishing')
-              : isBlockedByValidation && !onlyMissingRequiredBlocks
+              : hasNonInlineBlockingIssues && (duplicates.length > 0 || otherBlockingMessages.length > 0)
                 ? t('library.publishWizard.resolveBlockingIssues')
                 : isProposingNewSpecies
                     ? t('library.publishWizard.proposeSpeciesSubmit')
@@ -1482,6 +1599,8 @@ export function CropsPublishingWizardDialog({
           </Button>
         </DisabledActionTooltip>
       </DialogActions>
+      </Box>
     </Dialog>
   );
 }
+

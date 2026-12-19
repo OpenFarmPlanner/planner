@@ -1212,9 +1212,12 @@
           "publicNameHelper": "Mostrato pubblicamente come autore dei tuoi contributi alla biblioteca delle colture, compresi quelli precedenti.",
           "save": "Salva",
           "cancel": "Annulla",
-          "saveError": "Impossibile salvare il nome."
+          "saveError": "Impossibile salvare il nome.",
+          "publicNameRequired": "Inserisci un nome."
         },
-        "topicMeta_many": "{{author}} · {{count}} messaggi · ultima attività {{date}}"
+        "topicMeta_many": "{{author}} · {{count}} messaggi · ultima attività {{date}}",
+        "titleRequired": "Inserisci un titolo.",
+        "commentRequired": "Inserisci un commento."
       },
       "edit": {
         "open": "Modifica",
@@ -1395,7 +1398,8 @@
       "title": "Rimuovere dalla biblioteca?",
       "message": "«{{name}}» scompare dalla biblioteca. Le colture già importate nei progetti restano completamente intatte. Potrai pubblicare di nuovo la coltura in seguito.",
       "moderationMessage": "Vuoi davvero rimuovere «{{name}}» dalla biblioteca delle colture? Verrà rimossa per tutti gli utenti. Le colture già importate nei progetti rimangono invariate. Seleziona il motivo della moderazione.",
-      "reasonLabel": "Motivo"
+      "reasonLabel": "Motivo",
+      "reasonRequired": "Seleziona un motivo."
     },
     "withdrawDialog": {
       "title": "Ritirare dalla biblioteca?",
@@ -1905,7 +1909,8 @@
       "linkMiddle": " e nelle ",
       "termsLinkLabel": "condizioni d'uso",
       "linkSuffix": ".",
-      "confirmButton": "Pubblica"
+      "confirmButton": "Pubblica",
+      "acceptLicenseRequired": "Accetta le condizioni di contribuzione."
     },
     "publishWizard": {
       "title": "Pubblica la coltura",
@@ -2073,9 +2078,9 @@
       "reviewNoticeMixed": "Le nuove voci e i valori mancanti vengono pubblicati direttamente. Le modifiche a valori esistenti o protetti vengono prima esaminate dalla moderazione.",
       "contribute": "Contribuisci",
       "requiredFieldHelper": "Obbligatorio per la biblioteca delle colture",
-      "requiredFieldTooltip": {
-        "growth_duration_days": "Inserisci prima la durata della coltura.",
-        "annual_harvest_window": "Inserisci prima il periodo di raccolta."
+      "requiredFieldErrors": {
+        "growth_duration_days": "Inserisci la durata della coltura.",
+        "annual_harvest_window": "Inserisci il periodo di raccolta."
       }
     },
     "nameHints": {
@@ -2213,7 +2218,6 @@
       "noChanges": "Nessuna differenza dalla voce pubblica.",
       "loading": "Caricamento delle differenze…",
       "loadError": "Impossibile caricare le differenze. Riprova.",
-      "acceptLicenseFirst": "Accetta prima le condizioni di contribuzione.",
       "summaryPull_one": "{{count}} valore verrà applicato alla tua coltura",
       "summaryPull_other": "{{count}} valori verranno applicati alla tua coltura",
       "summaryPush_one": "{{count}} valore verrà aggiornato nella biblioteca",
@@ -2327,7 +2331,6 @@
       "keepLocalDescription": "Conserva ora, confronta di nuovo in seguito"
     },
     "importDecision": {
-      "selectTarget": "Seleziona una coltura esistente e attendi il caricamento del confronto.",
       "shareUnavailable": "Il tuo account non può condividere valori direttamente in questo passaggio. Puoi acquisire i valori della biblioteca o conservare i tuoi solo localmente.",
       "title": "Importa valori dalla biblioteca delle colture",
       "existing": "Questa coltura esiste già nel progetto. Scegli quali valori importare.",
@@ -2341,7 +2344,8 @@
       "linkHelp": "Collega la coltura alla biblioteca; le modifiche successive vengono proposte per l'esame. Diventano pubblici solo i valori che condividi esplicitamente.",
       "failed": "Impossibile importare i valori. Verifica di nuovo destinazione e confronto. Per una nuova coltura, chiudi questa finestra e ricarica la biblioteca.",
       "success": "Valori della biblioteca importati.",
-      "projectChanged": "Il progetto attivo è cambiato. Chiudi questa finestra e riavvia l'importazione nel progetto desiderato."
+      "projectChanged": "Il progetto attivo è cambiato. Chiudi questa finestra e riavvia l'importazione nel progetto desiderato.",
+      "targetRequired": "Seleziona una coltura."
     },
     "publishVarietiesSuccess_many": "Sono state pubblicate anche {{count}} varietà.",
     "publishVarietiesPendingModeration_many": "{{count}} varietà sono state inviate per l'esame.",
@@ -2415,7 +2419,8 @@
         "limit": "È possibile importare al massimo {{max}} voci alla volta (e al massimo {{maxVarieties}} varietà per coltura). Seleziona meno colture o disattiva «Includi varietà» per questa importazione.",
         "request": "Impossibile confermare l’esito. Riprova per verificare la stessa importazione.",
         "receipt": "L’esito non è disponibile. Controlla le colture del progetto prima di avviare un’altra importazione."
-      }
+      },
+      "chooseValueRequired": "Scegli un'opzione."
     },
     "varietyImport": {
       "availableCount_one": "{{count}} varietà disponibile",
@@ -2735,7 +2740,6 @@
         "urlPlaceholder": "https://…",
         "anonymousLine": "La tua fonte compare senza nome.",
         "publicNamePlaceholder": "es. nome proprio o nome dell’azienda",
-        "publicNameRequired": "Inserisci prima un nome.",
         "addSpecific": "Aggiungi una fonte per valori specifici",
         "specificTitle": "Fonte per valori specifici",
         "removeSpecific": "Rimuovi la fonte per valori specifici",
@@ -2941,9 +2945,7 @@
   },
   "disabledReasons": {
     "requiredSpeciesNames": "Inserisci prima un nome in ogni lingua obbligatoria.",
-    "requiredComment": "Inserisci prima un commento.",
     "selectEntry": "Seleziona prima una voce.",
-    "selectRemovalReason": "Seleziona prima un motivo.",
     "alreadyRejected": "Questo aggiornamento è già stato rifiutato."
   },
   "companions": {

@@ -75,9 +75,16 @@ describe('ExistingCropLinkDialog', () => {
     setup([candidate, { ...candidate, id: 2, name: 'Another Tomato' }]);
     expect(screen.getByText(t('library.importDecision.chooseExisting'))).toBeVisible();
     expect(preview).not.toHaveBeenCalled();
-    expect(button()).toBeDisabled();
-    fireEvent.mouseDown(screen.getByRole('combobox'));
+    expect(button()).toBeEnabled();
+    fireEvent.click(button());
+    expect(link).not.toHaveBeenCalled();
+    const targetCombobox = screen.getByRole('combobox');
+    expect(targetCombobox).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByText(t('library.importDecision.targetRequired'))).toBeVisible();
+    await waitFor(() => expect(targetCombobox).toHaveFocus());
+    fireEvent.mouseDown(targetCombobox);
     fireEvent.click(await screen.findByRole('option', { name: 'Another Tomato' }));
+    expect(screen.queryByText(t('library.importDecision.targetRequired'))).not.toBeInTheDocument();
     await waitFor(() => expect(button()).toBeEnabled());
     fireEvent.click(button());
     await waitFor(() => expect(link).toHaveBeenCalledWith(2, 77, ['growth_duration_days'], 4, '2026-11-14T12:00:00Z', ['notes'], contribution));
@@ -130,10 +137,15 @@ describe('ExistingCropLinkDialog', () => {
     ['two name-only suggestions', [nameOnly, { ...nameOnly, id: 6, name: 'Liebesapfel' }]],
   ] as const)('leaves %s for the user to choose (#2308)', (_, candidates) => {
     setup([...candidates]);
-    expect(screen.getByRole('combobox').textContent?.trim().replace('\u200b', '')).toBe('');
+    const targetCombobox = screen.getByRole('combobox');
+    expect(targetCombobox.textContent?.trim().replace('\u200b', '')).toBe('');
     expect(screen.getByText(t('library.importDecision.chooseExisting'))).toBeVisible();
-    expect(button()).toBeDisabled();
+    expect(button()).toBeEnabled();
+    fireEvent.click(button());
+    expect(targetCombobox).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByText(t('library.importDecision.targetRequired'))).toBeVisible();
     expect(preview).not.toHaveBeenCalled();
+    expect(link).not.toHaveBeenCalled();
   });
 
   it('preselects a matching variety with its variety name (#2308)', async () => {
@@ -264,12 +276,58 @@ describe('ExistingCropLinkDialog', () => {
     await waitFor(() => expect(button()).toBeEnabled());
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
     fireEvent.click(screen.getByTestId('public-crop-sync-row-growth_duration_days').querySelector('input[value="mine"]')!);
-    expect(button()).toBeDisabled();
+    expect(button()).toBeEnabled();
+    const consentCheckbox = screen.getByRole('checkbox', { name: t('library.publishConfirm.acceptLicense') });
+    expect(consentCheckbox).not.toHaveAttribute('aria-invalid', 'true');
+    fireEvent.click(button());
+    expect(link).not.toHaveBeenCalled();
+    expect(consentCheckbox).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByText(t('library.publishConfirm.acceptLicenseRequired'))).toBeVisible();
     expect(screen.getByRole('link', { name: t('library.publishConfirm.privacyLinkLabel') })).toHaveAttribute('target', '_blank');
-    fireEvent.click(screen.getByRole('checkbox', { name: t('library.publishConfirm.acceptLicense') }));
+    await waitFor(() => expect(consentCheckbox).toHaveFocus());
+    fireEvent.click(consentCheckbox);
+    expect(screen.queryByText(t('library.publishConfirm.acceptLicenseRequired'))).not.toBeInTheDocument();
     fireEvent.click(button());
     await waitFor(() => expect(link).toHaveBeenCalledWith(1, 77, [], 4, '2026-11-14T12:00:00Z', ['notes'],
       { pushFields: ['growth_duration_days'], acceptedPublicLibraryTerms: true }));
+  });
+
+  it('shows per-row errors and focuses the first unresolved row in batch review (#2711)', async () => {
+    const baseData = (await preview()).data;
+    preview.mockResolvedValue({
+      data: {
+        ...baseData,
+        changes: baseData.changes.map((change) => (
+          change.field === 'growth_duration_days' ? { ...change, pinnable: false } : change
+        )),
+      },
+    });
+    const onDecision = vi.fn();
+    render(
+      <MemoryRouter>
+        <ExistingCropLinkDialog
+          publicCrop={publicCrop}
+          candidates={[candidate]}
+          termsAlreadyAccepted
+          onClose={vi.fn()}
+          onLinked={vi.fn()}
+          onDecision={onDecision}
+          batchReview={{ onSkip: vi.fn() }}
+        />
+      </MemoryRouter>,
+    );
+    const applyButton = screen.getByRole('button', { name: t('library.batchImport.applySelection') });
+    await waitFor(() => expect(applyButton).toBeEnabled());
+    fireEvent.click(applyButton);
+    expect(onDecision).not.toHaveBeenCalled();
+    expect(screen.getByText(t('library.batchImport.chooseValueRequired'))).toBeVisible();
+    const growthRow = screen.getByTestId('public-crop-sync-row-growth_duration_days');
+    const firstRadio = growthRow.querySelector<HTMLInputElement>('input[type="radio"]')!;
+    await waitFor(() => expect(firstRadio).toHaveFocus());
+    fireEvent.click(firstRadio);
+    expect(screen.queryByText(t('library.batchImport.chooseValueRequired'))).not.toBeInTheDocument();
+    fireEvent.click(applyButton);
+    expect(onDecision).toHaveBeenCalledTimes(1);
   });
 
   it('allows private linking while direct contributions are restricted', async () => {

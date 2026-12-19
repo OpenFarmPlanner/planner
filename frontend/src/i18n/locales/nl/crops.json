@@ -1181,8 +1181,11 @@
           "publicNameHelper": "Wordt openbaar getoond als auteur van je bijdragen aan de gewassenbibliotheek, ook van eerdere bijdragen.",
           "save": "Opslaan",
           "cancel": "Annuleren",
-          "saveError": "De naam kon niet worden opgeslagen."
-        }
+          "saveError": "De naam kon niet worden opgeslagen.",
+          "publicNameRequired": "Voer een naam in."
+        },
+        "titleRequired": "Voer een titel in.",
+        "commentRequired": "Voer een reactie in."
       },
       "edit": {
         "open": "Bewerken",
@@ -1360,7 +1363,8 @@
       "title": "Uit bibliotheek verwijderen?",
       "message": "‘{{name}}’ verdwijnt uit de gewassenbibliotheek. Gewassen die al in projecten zijn geïmporteerd, blijven volledig behouden. Je kunt het gewas later opnieuw publiceren.",
       "moderationMessage": "Wil je ‘{{name}}’ echt uit de gewassenbibliotheek verwijderen? Het wordt voor alle gebruikers verwijderd. Al geïmporteerde projectgewassen blijven ongewijzigd. Kies de moderatiereden.",
-      "reasonLabel": "Reden"
+      "reasonLabel": "Reden",
+      "reasonRequired": "Kies een reden."
     },
     "withdrawDialog": {
       "title": "Uit bibliotheek intrekken?",
@@ -1859,7 +1863,8 @@
       "linkMiddle": " en de ",
       "termsLinkLabel": "gebruiksvoorwaarden",
       "linkSuffix": ".",
-      "confirmButton": "Publiceren"
+      "confirmButton": "Publiceren",
+      "acceptLicenseRequired": "Accepteer de bijdragevoorwaarden."
     },
     "publishWizard": {
       "title": "Gewas publiceren",
@@ -2026,9 +2031,9 @@
       "reviewNoticeMixed": "Nieuwe vermeldingen en ontbrekende waarden worden direct gepubliceerd. Wijzigingen aan bestaande of beschermde waarden beoordeelt eerst de moderatie.",
       "contribute": "Bijdragen",
       "requiredFieldHelper": "Verplicht voor de gewassenbibliotheek",
-      "requiredFieldTooltip": {
-        "growth_duration_days": "Voer eerst de groeiduur in.",
-        "annual_harvest_window": "Voer eerst de oogstperiode in."
+      "requiredFieldErrors": {
+        "growth_duration_days": "Voer de groeiduur in.",
+        "annual_harvest_window": "Voer de oogstperiode in."
       }
     },
     "nameHints": {
@@ -2166,7 +2171,6 @@
       "noChanges": "Geen verschillen met het openbare item.",
       "loading": "Verschillen laden…",
       "loadError": "De verschillen konden niet worden geladen. Probeer het opnieuw.",
-      "acceptLicenseFirst": "Accepteer eerst de bijdragevoorwaarden.",
       "summaryPull_one": "{{count}} waarde wordt op je gewas toegepast",
       "summaryPull_other": "{{count}} waarden worden op je gewas toegepast",
       "summaryPush_one": "{{count}} waarde wordt in de gewassenbibliotheek bijgewerkt",
@@ -2273,7 +2277,6 @@
       "keepLocalDescription": "Nu behouden, later opnieuw vergelijken"
     },
     "importDecision": {
-      "selectTarget": "Kies een bestaand gewas en wacht tot de vergelijking is geladen.",
       "shareUnavailable": "Je account kan in deze stap geen waarden rechtstreeks delen. Je kunt bibliotheekwaarden overnemen of je eigen waarden uitsluitend lokaal bewaren.",
       "title": "Waarden uit de gewassenbibliotheek importeren",
       "existing": "Dit gewas bestaat al in het project. Kies welke waarden je importeert.",
@@ -2287,7 +2290,8 @@
       "linkHelp": "Koppelt het gewas aan de bibliotheek; latere wijzigingen worden ter beoordeling aangeboden. Alleen waarden die je expliciet deelt, worden openbaar.",
       "failed": "De waarden konden niet worden geïmporteerd. Controleer het doel en de vergelijking opnieuw. Sluit dit venster bij een nieuw gewas en laad de bibliotheek opnieuw.",
       "success": "Bibliotheekwaarden geïmporteerd.",
-      "projectChanged": "Het actieve project is gewijzigd. Sluit dit venster en start de import opnieuw in het bedoelde project."
+      "projectChanged": "Het actieve project is gewijzigd. Sluit dit venster en start de import opnieuw in het bedoelde project.",
+      "targetRequired": "Kies een gewas."
     },
     "batchImport": {
       "selectCultures": "Gewassen selecteren",
@@ -2354,7 +2358,8 @@
         "limit": "Er kunnen maximaal {{max}} vermeldingen tegelijk worden geïmporteerd (en maximaal {{maxVarieties}} rassen per gewas). Selecteer minder gewassen of schakel 'Rassen meenemen' uit voor deze import.",
         "request": "Het resultaat kon niet worden bevestigd. Probeer opnieuw om dezelfde import te controleren.",
         "receipt": "Het resultaat is niet beschikbaar. Controleer je projectgewassen voordat je opnieuw importeert."
-      }
+      },
+      "chooseValueRequired": "Kies een optie."
     },
     "varietyImport": {
       "availableCount_one": "{{count}} ras beschikbaar",
@@ -2658,7 +2663,6 @@
         "urlPlaceholder": "https://…",
         "anonymousLine": "Je bron verschijnt zonder naam.",
         "publicNamePlaceholder": "bijv. voornaam of naam van het bedrijf",
-        "publicNameRequired": "Voer eerst een naam in.",
         "addSpecific": "Bron voor bepaalde waarden toevoegen",
         "specificTitle": "Bron voor bepaalde waarden",
         "removeSpecific": "Bron voor bepaalde waarden verwijderen",
@@ -2850,9 +2854,7 @@
   },
   "disabledReasons": {
     "requiredSpeciesNames": "Voer eerst een naam in elke verplichte taal in.",
-    "requiredComment": "Voer eerst een reactie in.",
     "selectEntry": "Kies eerst een item.",
-    "selectRemovalReason": "Kies eerst een reden.",
     "alreadyRejected": "Deze update is al geweigerd."
   },
   "companions": {

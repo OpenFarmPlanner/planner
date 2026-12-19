@@ -1181,8 +1181,11 @@
           "publicNameHelper": "Shown publicly as the author of your contributions to the crop library, including your earlier ones.",
           "save": "Save",
           "cancel": "Cancel",
-          "saveError": "The name could not be saved."
-        }
+          "saveError": "The name could not be saved.",
+          "publicNameRequired": "Enter a name."
+        },
+        "titleRequired": "Enter a title.",
+        "commentRequired": "Enter a comment."
       },
       "edit": {
         "open": "Edit",
@@ -1360,7 +1363,8 @@
       "title": "Remove from library?",
       "message": "\"{{name}}\" disappears from the crop library. Crops already imported into projects remain fully intact. You can publish the crop again later.",
       "moderationMessage": "Are you sure you want to remove \"{{name}}\" from the crop library? It will be removed for all users. Already imported project crops remain unchanged. Please select the moderation reason.",
-      "reasonLabel": "Reason"
+      "reasonLabel": "Reason",
+      "reasonRequired": "Select a reason."
     },
     "withdrawDialog": {
       "title": "Withdraw from library?",
@@ -1859,7 +1863,8 @@
       "linkMiddle": " and the ",
       "termsLinkLabel": "terms of service",
       "linkSuffix": ".",
-      "confirmButton": "Publish"
+      "confirmButton": "Publish",
+      "acceptLicenseRequired": "Accept the contribution terms."
     },
     "publishWizard": {
       "title": "Publish crop",
@@ -2026,9 +2031,9 @@
       "reviewNoticeMixed": "New entries and missing values are published directly. Changes to existing or protected values are reviewed by the moderation team first.",
       "contribute": "Contribute",
       "requiredFieldHelper": "Required for the crop library",
-      "requiredFieldTooltip": {
-        "growth_duration_days": "Enter the growth duration first.",
-        "annual_harvest_window": "Enter the harvest window first."
+      "requiredFieldErrors": {
+        "growth_duration_days": "Enter the growth duration.",
+        "annual_harvest_window": "Enter the harvest window."
       }
     },
     "nameHints": {
@@ -2166,7 +2171,6 @@
       "noChanges": "No differences from the public entry.",
       "loading": "Loading differences …",
       "loadError": "The differences could not be loaded. Please try again.",
-      "acceptLicenseFirst": "Please accept the contribution terms first.",
       "summaryPull_one": "{{count}} value will be applied to your crop",
       "summaryPull_other": "{{count}} values will be applied to your crop",
       "summaryPush_one": "{{count}} value will be updated in the crop library",
@@ -2273,7 +2277,6 @@
       "keepLocalDescription": "Keep now, compare again later"
     },
     "importDecision": {
-      "selectTarget": "Select an existing crop and wait for the comparison to load.",
       "shareUnavailable": "Your account cannot share values directly in this step. You can take library values or keep your own values local only.",
       "title": "Import values from the crop library",
       "existing": "This crop already exists in the project. Choose which values to import.",
@@ -2287,7 +2290,8 @@
       "linkHelp": "Links the crop to the library; later changes are offered for review. Only values you explicitly share become public.",
       "failed": "The values could not be imported. Check the target and comparison again. For a new crop, close this dialog and reload the library.",
       "success": "Library values imported.",
-      "projectChanged": "The active project has changed. Close this dialog and restart the import in the intended project."
+      "projectChanged": "The active project has changed. Close this dialog and restart the import in the intended project.",
+      "targetRequired": "Select a crop."
     },
     "batchImport": {
       "selectCultures": "Select crops",
@@ -2354,7 +2358,8 @@
         "limit": "At most {{max}} entries (and at most {{maxVarieties}} varieties per crop) can be imported at once. Select fewer crops or turn off \"Include varieties\" for this import.",
         "request": "The result could not be confirmed. Try again to check the same import.",
         "receipt": "The result is unavailable. Check your project crops before starting another import."
-      }
+      },
+      "chooseValueRequired": "Choose an option."
     },
     "varietyImport": {
       "availableCount_one": "{{count}} variety available",
@@ -2658,7 +2663,6 @@
         "urlPlaceholder": "https://…",
         "anonymousLine": "Your source appears without a name.",
         "publicNamePlaceholder": "e.g. first name or farm name",
-        "publicNameRequired": "Enter a name first.",
         "addSpecific": "Add a source for specific values",
         "specificTitle": "Source for specific values",
         "removeSpecific": "Remove source for specific values",
@@ -2850,9 +2854,7 @@
   },
   "disabledReasons": {
     "requiredSpeciesNames": "Enter a name in every required language first.",
-    "requiredComment": "Enter a comment first.",
     "selectEntry": "Select an entry first.",
-    "selectRemovalReason": "Select a reason first.",
     "alreadyRejected": "This update has already been declined."
   },
   "companions": {

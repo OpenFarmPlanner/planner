@@ -1,10 +1,11 @@
-import { useContext, useId, useState } from 'react';
+import { useContext, useId, useState, type RefObject } from 'react';
 import {
   Box,
   Button,
   ButtonBase,
   Chip,
   Collapse,
+  FormHelperText,
   IconButton,
   Stack,
   TextField,
@@ -41,6 +42,7 @@ export interface ContributorSourceSectionProps {
   validation?: ContributorSourcesValidation;
   showErrors?: boolean;
   disabled?: boolean;
+  containerRef?: RefObject<HTMLDivElement | null>;
 }
 
 /** Chips grow with their label so long translations and group names wrap instead of clipping. */
@@ -172,7 +174,7 @@ function PublicNamePrompt({ disabled }: PublicNamePromptProps) {
           {t('library.provenance.contributor.anonymousLine')}
         </Typography>
         {editing ? null : (
-          <Button size="small" disabled={disabled} onClick={() => setEditing(true)}>
+          <Button type="button" size="small" disabled={disabled} onClick={() => setEditing(true)}>
             {t('library.page.discussion.anonymousNotice.setPublicName')}
           </Button>
         )}
@@ -182,7 +184,7 @@ function PublicNamePrompt({ disabled }: PublicNamePromptProps) {
           t={t}
           onClose={() => setEditing(false)}
           placeholder={t('library.provenance.contributor.publicNamePlaceholder')}
-          emptyNameHint={t('library.provenance.contributor.publicNameRequired')}
+          nestedInForm
         />
       ) : null}
     </Box>
@@ -195,6 +197,7 @@ interface SpecificSourceBlockProps {
   groupKeys: readonly string[];
   groups: readonly ContributedProvenanceGroup[];
   error?: string | null;
+  groupsError?: string | null;
   disabled: boolean;
   onDraftChange: (next: ContributorSourceDraft) => void;
   onGroupKeysChange: (next: string[]) => void;
@@ -207,6 +210,7 @@ function SpecificSourceBlock({
   groupKeys,
   groups,
   error,
+  groupsError,
   disabled,
   onDraftChange,
   onGroupKeysChange,
@@ -214,19 +218,29 @@ function SpecificSourceBlock({
 }: SpecificSourceBlockProps) {
   const { t } = useTranslation('crops');
   const appliesToId = `${idPrefix}-applies-to`;
+  const appliesToErrorId = `${idPrefix}-applies-to-error`;
+  const appliesToHintId = `${idPrefix}-applies-to-hint`;
   const selected = new Set(groupKeys);
   const toggleGroup = (key: string): void => {
     onGroupKeysChange(selected.has(key) ? groupKeys.filter((item) => item !== key) : [...groupKeys, key]);
   };
+  const hasGroupsError = Boolean(groupsError);
+  const showHint = groupKeys.length === 0;
+  const groupDescribedBy = [
+    hasGroupsError ? appliesToErrorId : null,
+    showHint ? appliesToHintId : null,
+  ].filter(Boolean).join(' ') || undefined;
+
   return (
     <Box
       data-testid="contributor-source-specific"
-      sx={{ p: 1.5, border: '1px solid', borderColor: 'divider', borderRadius: 1 }}
+      sx={{ p: 1.5, border: '1px solid', borderColor: hasGroupsError ? 'error.main' : 'divider', borderRadius: 1 }}
     >
       <Stack spacing={1.5}>
         <Stack direction="row" spacing={1} sx={{ alignItems: 'center', justifyContent: 'space-between' }}>
           <Typography variant="subtitle2">{t('library.provenance.contributor.specificTitle')}</Typography>
           <IconButton
+            type="button"
             size="small"
             aria-label={t('library.provenance.contributor.removeSpecific')}
             onClick={onRemove}
@@ -244,11 +258,20 @@ function SpecificSourceBlock({
           error={error}
           disabled={disabled}
         />
-        <Stack spacing={1}>
-          <Typography id={appliesToId} variant="body2" sx={{ fontWeight: 500 }}>
+        <Stack spacing={1} data-invalid-scroll-target={hasGroupsError ? 'true' : undefined}>
+          <Typography id={appliesToId} variant="body2" color={hasGroupsError ? 'error' : undefined} sx={{ fontWeight: 500 }}>
             {t('library.provenance.contributor.appliesTo')}
           </Typography>
-          <Stack role="group" aria-labelledby={appliesToId} direction="row" useFlexGap spacing={1} sx={{ flexWrap: 'wrap' }}>
+          <Stack
+            role="group"
+            aria-labelledby={appliesToId}
+            aria-invalid={hasGroupsError ? 'true' : undefined}
+            aria-describedby={groupDescribedBy}
+            direction="row"
+            useFlexGap
+            spacing={1}
+            sx={{ flexWrap: 'wrap' }}
+          >
             {groups.map((group) => (
               <ChoiceChip
                 key={group.key}
@@ -259,8 +282,13 @@ function SpecificSourceBlock({
               />
             ))}
           </Stack>
-          {groupKeys.length === 0 ? (
-            <Typography variant="caption" color="text.secondary">
+          {hasGroupsError ? (
+            <FormHelperText id={appliesToErrorId} error sx={{ mx: 0 }}>
+              {groupsError}
+            </FormHelperText>
+          ) : null}
+          {showHint ? (
+            <Typography id={appliesToHintId} variant="caption" color="text.secondary">
               {t('library.provenance.contributor.appliesToHint')}
             </Typography>
           ) : null}
@@ -284,6 +312,7 @@ export function ContributorSourceSection({
   validation,
   showErrors = false,
   disabled = false,
+  containerRef,
 }: ContributorSourceSectionProps) {
   const { t } = useTranslation('crops');
   const auth = useContext(AuthContext);
@@ -305,6 +334,7 @@ export function ContributorSourceSection({
 
   return (
     <Box
+      ref={containerRef}
       data-testid="contributor-source-section"
       sx={{
         border: '1px solid',
@@ -374,6 +404,9 @@ export function ContributorSourceSection({
                 groupKeys={value.specificGroupKeys}
                 groups={groups}
                 error={showErrors ? validation?.specificError : null}
+                groupsError={showErrors && validation?.specificNeedsGroups
+                  ? t('library.provenance.contributor.specificNeedsGroups')
+                  : null}
                 disabled={disabled}
                 onDraftChange={(next) => onChange({ ...value, specificSource: next })}
                 onGroupKeysChange={(next) => onChange({ ...value, specificGroupKeys: next })}
@@ -382,6 +415,7 @@ export function ContributorSourceSection({
             ) : groups.length > 1 ? (
               <Box>
                 <Button
+                  type="button"
                   size="small"
                   startIcon={<AddIcon fontSize="small" />}
                   disabled={disabled}
@@ -399,3 +433,4 @@ export function ContributorSourceSection({
     </Box>
   );
 }
+

@@ -1212,9 +1212,12 @@
           "publicNameHelper": "Apresentado publicamente como autor das contribuições para a biblioteca de culturas, incluindo as anteriores.",
           "save": "Guardar",
           "cancel": "Cancelar",
-          "saveError": "Não foi possível guardar o nome."
+          "saveError": "Não foi possível guardar o nome.",
+          "publicNameRequired": "Introduza um nome."
         },
-        "topicMeta_many": "{{author}} · {{count}} mensagens · última atividade {{date}}"
+        "topicMeta_many": "{{author}} · {{count}} mensagens · última atividade {{date}}",
+        "titleRequired": "Introduza um título.",
+        "commentRequired": "Introduza um comentário."
       },
       "edit": {
         "open": "Editar",
@@ -1395,7 +1398,8 @@
       "title": "Remover da biblioteca?",
       "message": "«{{name}}» deixa de aparecer na biblioteca. As culturas já importadas para projetos são totalmente preservadas. É possível voltar a publicar a cultura mais tarde.",
       "moderationMessage": "Pretende remover «{{name}}» da biblioteca de culturas? Será removida para todos os utilizadores. As culturas já importadas para projetos permanecem inalteradas. Selecione o motivo de moderação.",
-      "reasonLabel": "Motivo"
+      "reasonLabel": "Motivo",
+      "reasonRequired": "Selecione um motivo."
     },
     "withdrawDialog": {
       "title": "Retirar da biblioteca?",
@@ -1905,7 +1909,8 @@
       "linkMiddle": " e nos ",
       "termsLinkLabel": "termos de utilização",
       "linkSuffix": ".",
-      "confirmButton": "Publicar"
+      "confirmButton": "Publicar",
+      "acceptLicenseRequired": "Aceite os termos de contribuição."
     },
     "publishWizard": {
       "title": "Publicar a cultura",
@@ -2073,9 +2078,9 @@
       "reviewNoticeMixed": "As novas entradas e os valores em falta são publicados diretamente. As alterações a valores existentes ou protegidos são primeiro analisadas pela moderação.",
       "contribute": "Contribuir",
       "requiredFieldHelper": "Obrigatório para a biblioteca de culturas",
-      "requiredFieldTooltip": {
-        "growth_duration_days": "Introduza primeiro a duração da cultura.",
-        "annual_harvest_window": "Introduza primeiro o período de colheita."
+      "requiredFieldErrors": {
+        "growth_duration_days": "Introduza a duração da cultura.",
+        "annual_harvest_window": "Introduza o período de colheita."
       }
     },
     "nameHints": {
@@ -2213,7 +2218,6 @@
       "noChanges": "Sem diferenças relativamente ao registo público.",
       "loading": "A carregar diferenças…",
       "loadError": "Não foi possível carregar as diferenças. Tente novamente.",
-      "acceptLicenseFirst": "Aceite primeiro os termos de contribuição.",
       "summaryPull_one": "Será aplicado {{count}} valor à cultura",
       "summaryPull_other": "Serão aplicados {{count}} valores à cultura",
       "summaryPush_one": "Será atualizado {{count}} valor na biblioteca de culturas",
@@ -2327,7 +2331,6 @@
       "keepLocalDescription": "Manter agora, comparar novamente mais tarde"
     },
     "importDecision": {
-      "selectTarget": "Selecione uma cultura existente e aguarde que a comparação seja carregada.",
       "shareUnavailable": "Esta conta não pode partilhar valores diretamente neste passo. É possível utilizar valores da biblioteca ou manter os valores próprios apenas localmente.",
       "title": "Importar valores da biblioteca de culturas",
       "existing": "Esta cultura já existe no projeto. Escolha os valores a importar.",
@@ -2341,7 +2344,8 @@
       "linkHelp": "Liga a cultura à biblioteca; as alterações posteriores são apresentadas para análise. Apenas os valores partilhados explicitamente se tornam públicos.",
       "failed": "Não foi possível importar os valores. Verifique novamente o destino e a comparação. Para uma nova cultura, feche este diálogo e recarregue a biblioteca.",
       "success": "Valores da biblioteca importados.",
-      "projectChanged": "O projeto ativo mudou. Feche este diálogo e reinicie a importação no projeto pretendido."
+      "projectChanged": "O projeto ativo mudou. Feche este diálogo e reinicie a importação no projeto pretendido.",
+      "targetRequired": "Selecione uma cultura."
     },
     "publishVarietiesSuccess_many": "Foram publicadas {{count}} variedades em conjunto.",
     "publishVarietiesPendingModeration_many": "Foram enviadas {{count}} variedades para análise.",
@@ -2415,7 +2419,8 @@
         "limit": "Podem ser importadas no máximo {{max}} entradas de cada vez (e no máximo {{maxVarieties}} variedades por cultura). Selecione menos culturas ou desative «Incluir variedades» para esta importação.",
         "request": "Não foi possível confirmar o resultado. Tente novamente para verificar a mesma importação.",
         "receipt": "O resultado não está disponível. Verifique as culturas do projeto antes de iniciar outra importação."
-      }
+      },
+      "chooseValueRequired": "Escolha uma opção."
     },
     "varietyImport": {
       "availableCount_one": "{{count}} variedade disponível",
@@ -2735,7 +2740,6 @@
         "urlPlaceholder": "https://…",
         "anonymousLine": "A fonte aparece sem nome.",
         "publicNamePlaceholder": "ex. nome próprio ou nome da quinta",
-        "publicNameRequired": "Introduza primeiro um nome.",
         "addSpecific": "Adicionar fonte para valores específicos",
         "specificTitle": "Fonte para valores específicos",
         "removeSpecific": "Remover fonte para valores específicos",
@@ -2941,9 +2945,7 @@
   },
   "disabledReasons": {
     "requiredSpeciesNames": "Introduza primeiro um nome em cada idioma obrigatório.",
-    "requiredComment": "Introduza primeiro um comentário.",
     "selectEntry": "Selecione primeiro um registo.",
-    "selectRemovalReason": "Selecione primeiro um motivo.",
     "alreadyRejected": "Esta atualização já foi recusada."
   },
   "companions": {

@@ -1,10 +1,11 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useState, type RefObject } from 'react';
 import type { MouseEvent, ReactNode } from 'react';
 import {
   Alert,
   Box,
   Button,
   CircularProgress,
+  FormHelperText,
   Stack,
   Typography,
 } from '@mui/material';
@@ -43,6 +44,8 @@ interface PublicCropSyncPanelProps {
   changes: PublicCropSyncFieldChange[] | null;
   choices: PublicCropSyncChoices;
   unresolvedFields?: ReadonlySet<string>;
+  showUnresolvedErrors?: boolean;
+  containerRef?: RefObject<HTMLDivElement | null>;
   onChoicesChange: (choices: PublicCropSyncChoices) => void;
   /** The user's library contributions are queued for moderation. */
   requiresModeration: boolean;
@@ -423,12 +426,13 @@ interface SyncFieldRowProps {
   showsOwnUnusedHint: boolean;
   t: TFunction;
   locale: string;
+  showError?: boolean;
   onChoiceChange: (choice: PublicCropSyncChoice) => void;
 }
 
 function SyncFieldRow({
   change, choice, disabled, allowLocal, allowShare, keepMineLocally, libraryOrOwn,
-  showsReviewHint, showsOwnUnusedHint, t, locale, onChoiceChange,
+  showsReviewHint, showsOwnUnusedHint, t, locale, showError = false, onChoiceChange,
 }: SyncFieldRowProps) {
   const label = getPublicCropFormUnitFieldLabel(change.field, t);
   const isRichText = isRichTextSyncField(change.field);
@@ -438,6 +442,7 @@ function SyncFieldRow({
   const showExpandToggle = (isRichText || change.field === 'plant_health') && (libraryTruncated || mineTruncated);
 
   const radioId = useId();
+  const errorId = `${radioId}-error`;
   const radioName = `public-crop-sync-${change.field}-${radioId}`;
   const libraryValue = (
     <SyncValueColumn
@@ -503,8 +508,12 @@ function SyncFieldRow({
   ) : null;
 
   return (
-    <Box sx={ROW_SX} data-testid={`public-crop-sync-row-${change.field}`}>
-      <Typography component="dt" variant="body2" sx={{ fontWeight: 600, color: 'text.primary' }}>
+    <Box
+      sx={ROW_SX}
+      data-testid={`public-crop-sync-row-${change.field}`}
+      data-invalid-scroll-target={showError ? 'true' : undefined}
+    >
+      <Typography component="dt" variant="body2" sx={{ fontWeight: 600, color: showError ? 'error.main' : 'text.primary' }}>
         {label}
         {allowLocal && change.pinned ? (
           <Typography
@@ -555,6 +564,8 @@ function SyncFieldRow({
         component="dd"
         role="radiogroup"
         aria-label={t('library.sync.choiceAriaLabel', { field: label })}
+        aria-invalid={showError ? 'true' : undefined}
+        aria-describedby={showError ? errorId : undefined}
         sx={{ ...(allowLocal && allowShare && !libraryOrOwn ? THREE_VALUE_COLUMNS_SX : VALUE_COLUMNS_SX), m: 0 }}
       >
         <SyncOption
@@ -578,6 +589,11 @@ function SyncFieldRow({
           </DisabledActionTooltip>
         ) : localOption}
       </Box>
+      {showError ? (
+        <FormHelperText id={errorId} error component="dd" sx={{ m: 0 }}>
+          {t('library.batchImport.chooseValueRequired')}
+        </FormHelperText>
+      ) : null}
       {change.field === 'companions' ? (
         // Neighbours are rows of their own: taking the library's list replaces
         // them, and a shared pair it drops leaves the other Kultur too.
@@ -621,6 +637,8 @@ export function PublicCropSyncPanel({
   changes,
   choices,
   unresolvedFields,
+  showUnresolvedErrors = false,
+  containerRef,
   onChoicesChange,
   requiresModeration,
   loadError,
@@ -693,7 +711,7 @@ export function PublicCropSyncPanel({
   })));
 
   return (
-    <Stack spacing={1}>
+    <Stack ref={containerRef} spacing={1}>
       <Box
         aria-label={t('library.sync.ariaLabel')}
         // `clip`, not `hidden`: it rounds the corners without becoming a scroll
@@ -772,6 +790,7 @@ export function PublicCropSyncPanel({
               showsOwnUnusedHint={showsReviewHints && !change.requires_review_for_push && change.push_live_reason === 'own_unused_entry'}
               t={t}
               locale={locale}
+              showError={showUnresolvedErrors && Boolean(unresolvedFields?.has(change.field))}
               onChoiceChange={(choice) => setChoice(change.field, choice)}
             />
           ))}

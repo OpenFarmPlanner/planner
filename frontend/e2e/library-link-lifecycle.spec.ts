@@ -470,8 +470,14 @@ for (const entryPoint of ['publish', 'import', 'copy', 'resolve', 'resolve-brows
       await share.focus();
       await share.press('Space');
       await expect(share).toBeChecked();
-      await expect(confirm).toBeDisabled();
-      await page.getByRole('checkbox', { name: labels.library.publishConfirm.acceptLicense, exact: true }).check();
+      const licenseCheckbox = page.getByRole('checkbox', { name: labels.library.publishConfirm.acceptLicense, exact: true });
+      await expect(confirm).toBeEnabled();
+      await confirm.click();
+      await expect(licenseCheckbox).toHaveAttribute('aria-invalid', 'true');
+      await expect(licenseCheckbox).toBeFocused();
+      await expect(page.getByText(labels.library.publishConfirm.acceptLicenseRequired, { exact: true })).toBeVisible();
+      await licenseCheckbox.check();
+      await expect(page.getByText(labels.library.publishConfirm.acceptLicenseRequired, { exact: true })).toHaveCount(0);
       await expect(confirm).toBeEnabled();
     }
     for (const viewport of [{ width: 375, height: 800 }, { width: 768, height: 900 },
@@ -631,7 +637,12 @@ test('an unambiguous existing culture is preselected in the library comparison a
   await openComparison();
   await expect(target).not.toHaveText(/\p{L}/u);
   await expect(dialog.getByText(labels.importDecision.chooseExisting, { exact: true })).toBeVisible();
-  await expect(dialog.getByRole('button', { name: labels.importDecision.link, exact: true })).toBeDisabled();
+  const linkButton = dialog.getByRole('button', { name: labels.importDecision.link, exact: true });
+  await expect(linkButton).toBeEnabled();
+  await linkButton.click();
+  await expect(target).toHaveAttribute('aria-invalid', 'true');
+  await expect(target).toBeFocused();
+  await expect(dialog.getByText(labels.importDecision.targetRequired, { exact: true })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('ambiguous-target.png'), animations: 'disabled' });
   await cancel();
 
