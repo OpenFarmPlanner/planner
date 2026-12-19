@@ -1,0 +1,25 @@
+id = "2843-planting-plan-import-notice-plurals"
+category = "fixed"
+highlight = false
+link = "/app/planting-plans"
+
+[text.de]
+summary = "Der Hinweis zu gültigen und fehlerhaften Zeilen in der Importvorschau für Anbaupläne verwendet nun für Einzahl und Mehrzahl die passende Form."
+
+[text.en]
+summary = "The planting-plan import preview notice for valid and skipped rows now uses correct singular and plural forms."
+
+[text.fr]
+summary = "Dans l’aperçu d’import du plan de culture, l’avis sur les lignes valides et ignorées accorde désormais correctement le singulier et le pluriel."
+
+[text.es]
+summary = "El aviso de filas válidas y omitidas en la vista previa de importación del plan de cultivos usa ahora el singular y el plural correctos."
+
+[text.it]
+summary = "Nell’anteprima di importazione del piano colturale l’avviso sulle righe valide e saltate usa ora correttamente singolare e plurale."
+
+[text.pt]
+summary = "Na pré-visualização de importação do plano de cultivo, o aviso sobre linhas válidas e ignoradas usa agora o singular e o plural corretos."
+
+[text.nl]
+summary = "De melding over geldige en overgeslagen rijen in het importvoorbeeld van het teeltplan gebruikt nu de juiste enkelvouds- en meervoudsvorm."

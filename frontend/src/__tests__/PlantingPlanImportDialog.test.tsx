@@ -669,6 +669,182 @@ describe('PlantingPlanImportDialog', () => {
     expect(chooseBtn).toHaveTextContent(shortLabel);
     expect(within(screen.getByTestId('import-dialog-actions')).getByRole('button', { name: importLabel })).toBeEnabled();
   });
+
+  it.each([
+    [5, 1, '5 gültige Zeilen können importiert werden; 1 fehlerhafte Zeile wird übersprungen.'],
+    [1, 2, '1 gültige Zeile kann importiert werden; 2 fehlerhafte Zeilen werden übersprungen.'],
+    [1, 1, '1 gültige Zeile kann importiert werden; 1 fehlerhafte Zeile wird übersprungen.'],
+    [5, 2, '5 gültige Zeilen können importiert werden; 2 fehlerhafte Zeilen werden übersprungen.'],
+  ] as const)(
+    'uses proper singular and plural forms in the German partial-import notice for %d valid and %d faulty rows (#2843)',
+    async (validCount, errorCount, expectedNotice) => {
+      await i18n.changeLanguage('de');
+      const user = userEvent.setup();
+      vi.mocked(plantingPlanImportAPI.preview).mockResolvedValueOnce({
+        data: {
+          project: { id: 5, name: 'Pilotbetrieb' },
+          active_season: null,
+          can_apply: true,
+          summary: {
+            total: validCount + errorCount,
+            create: validCount,
+            duplicate: 0,
+            skipped: 0,
+            error: errorCount,
+            warning_rows: 0,
+            history_rows: 0,
+            missing_seasons: 0,
+          },
+          seasons: [],
+          missing_seasons: [],
+          unresolved_references: { crops: [], beds: [] },
+          items: Array.from({ length: errorCount }, (_, idx) => ({
+            index: idx,
+            status: 'error' as const,
+            source_sheet: 'Anbaupläne',
+            source_row: idx + 2,
+            season: '2026',
+            season_key: '2026-01-01..2026-12-31',
+            crop_id: 1,
+            crop: 'Tomate',
+            variety: null,
+            bed_id: null,
+            bed: 'Beet 9',
+            cultivation_type: 'pre_cultivation' as const,
+            area_usage_sqm: 10,
+            planting_date: '2026-05-01',
+            is_history: false,
+            errors: [{ code: 'unknown_bed', field: 'bed' }],
+            warnings: [],
+          })),
+        },
+      } as never);
+
+      const { container } = render(
+        <PlantingPlanImportDialog
+          open
+          projectId={5}
+          projectName="Pilotbetrieb"
+          season={null}
+          onClose={vi.fn()}
+          onImported={vi.fn()}
+        />,
+      );
+
+      await uploadTemplateAndOpenPreview(user, container, 'de');
+
+      expect(screen.getByText(expectedNotice)).toBeInTheDocument();
+    },
+  );
+
+  it.each([
+    [
+      'de',
+      '5 gültige Zeilen können importiert werden; 1 fehlerhafte Zeile wird übersprungen.',
+      '1 gültige Zeile kann importiert werden; 2 fehlerhafte Zeilen werden übersprungen.',
+    ],
+    [
+      'en',
+      '5 valid rows can be imported; 1 row with errors will be skipped.',
+      '1 valid row can be imported; 2 rows with errors will be skipped.',
+    ],
+    [
+      'fr',
+      '5 lignes valides peuvent être importées\u202f; 1 ligne en erreur sera ignorée.',
+      '1 ligne valide peut être importée\u202f; 2 lignes en erreur seront ignorées.',
+    ],
+    [
+      'es',
+      'Se pueden importar 5 filas válidas; se omitirá 1 fila con errores.',
+      'Se puede importar 1 fila válida; se omitirán 2 filas con errores.',
+    ],
+    [
+      'it',
+      '5 righe valide possono essere importate; 1 riga con errori verrà saltata.',
+      '1 riga valida può essere importata; 2 righe con errori verranno saltate.',
+    ],
+    [
+      'pt',
+      '5 linhas válidas podem ser importadas; 1 linha com erros será ignorada.',
+      '1 linha válida pode ser importada; 2 linhas com erros serão ignoradas.',
+    ],
+    [
+      'nl',
+      '5 geldige rijen kunnen worden geïmporteerd; 1 rij met fouten wordt overgeslagen.',
+      '1 geldige rij kan worden geïmporteerd; 2 rijen met fouten worden overgeslagen.',
+    ],
+  ] as const)(
+    'uses proper singular and plural forms in the partial-import notice in %s (#2843)',
+    async (lang, expectedFiveOne, expectedOneTwo) => {
+      await loadLanguages([lang]);
+      await i18n.changeLanguage(lang);
+      const user = userEvent.setup();
+      const previewMock = vi.mocked(plantingPlanImportAPI.preview);
+
+      const makePartialPreview = (validCount: number, errorCount: number): PlantingPlanImportPreviewResponse => ({
+        project: { id: 5, name: 'Farm' },
+        active_season: null,
+        can_apply: true,
+        summary: {
+          total: validCount + errorCount,
+          create: validCount,
+          duplicate: 0,
+          skipped: 0,
+          error: errorCount,
+          warning_rows: 0,
+          history_rows: 0,
+          missing_seasons: 0,
+        },
+        seasons: [],
+        missing_seasons: [],
+        unresolved_references: { crops: [], beds: [] },
+        items: Array.from({ length: errorCount }, (_, idx) => ({
+          index: idx,
+          status: 'error',
+          source_sheet: 'Sheet1',
+          source_row: idx + 2,
+          season: '2026',
+          season_key: '2026-01-01..2026-12-31',
+          crop_id: 1,
+          crop: 'Tomato',
+          variety: null,
+          bed_id: null,
+          bed: 'Bed 9',
+          cultivation_type: 'pre_cultivation',
+          area_usage_sqm: 10,
+          planting_date: '2026-05-01',
+          is_history: false,
+          errors: [{ code: 'unknown_bed', field: 'bed' }],
+          warnings: [],
+        })),
+      });
+
+      previewMock.mockReset();
+      previewMock
+        .mockResolvedValueOnce({ data: makePartialPreview(5, 1) } as never)
+        .mockResolvedValueOnce({ data: makePartialPreview(1, 2) } as never);
+
+      const { container } = render(
+        <PlantingPlanImportDialog
+          open
+          projectId={5}
+          projectName="Farm"
+          season={null}
+          onClose={vi.fn()}
+          onImported={vi.fn()}
+        />,
+      );
+
+      const t = i18n.getFixedT(lang, ['plantingPlans', 'crops', 'common']);
+      const file = createPlantingPlanTemplateFile(t, 'json');
+      const input = container.ownerDocument.querySelector('input[type="file"]') as HTMLInputElement;
+      await user.upload(input, file);
+      expect(await screen.findByText(expectedFiveOne, { normalizer: (text) => text })).toBeInTheDocument();
+
+      await user.click(screen.getByRole('button', { name: t('plantingPlans:import.chooseAnotherFile') }));
+      const secondInput = container.ownerDocument.querySelector('input[type="file"]') as HTMLInputElement;
+      await user.upload(secondInput, file);
+      expect(await screen.findByText(expectedOneTwo, { normalizer: (text) => text })).toBeInTheDocument();
+    },
+  );
 });
-
-
