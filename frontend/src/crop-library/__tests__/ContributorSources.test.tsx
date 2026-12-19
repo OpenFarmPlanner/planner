@@ -430,13 +430,17 @@ describe('ContributorSourceSection (#2579, #2629)', () => {
   });
 });
 
-describe('groupLabel (#2629)', () => {
-  it('names a field group once per distinct field label', () => {
+describe('groupLabel (#2629, #2790)', () => {
+  it('names cultivation types and primary cultivation type distinctly while deduplicating shared field labels', () => {
     const t = i18n.getFixedT('de', 'crops') as unknown as Parameters<typeof groupLabel>[1];
     expect(groupLabel(
       ['cultivation_types', 'cultivation_type', 'seed_rate_by_cultivation', 'propagation_duration_days'],
       t,
-    )).toBe('Anbauart / Saatgutbedarf / Anzuchtdauer (Tage)');
+    )).toBe('Anbauarten / Primäre Anbauart / Saatgutbedarf / Anzuchtdauer (Tage)');
+    expect(groupLabel(
+      ['crop_family', 'crop_family_id', 'seed_rate_by_cultivation', 'seeding_requirement'],
+      t,
+    )).toBe('Pflanzenfamilie / Saatgutbedarf');
   });
 });
 

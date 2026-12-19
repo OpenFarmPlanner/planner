@@ -117,4 +117,6 @@ export const fieldLabels: Readonly<Record<string, string>> = {
 export const domainFieldLabels: Readonly<Record<string, string>> = {
   // The deprecated single type beside the crop's current cultivation types.
   'crop.cultivation_type': 'projectInvitations:tabular.field.legacy_cultivation_type',
+  // A planting plan has one cultivation type rather than a crop's primary type.
+  'planting_plan.cultivation_type': 'plantingPlans:columns.cultivationType',
 };
