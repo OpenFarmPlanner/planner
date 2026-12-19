@@ -84,6 +84,9 @@ for (const scenario of [
         await page.screenshot({ path: testInfo.outputPath('capped-exact-synonyms-landscape.png'), animations: 'disabled' });
         await page.setViewportSize({ width, height });
       }
+      // Close the autocomplete popup so it does not cover the dialog actions before submitting without a selection.
+      await picker.press('Escape');
+      await expect(wizard.getByRole('listbox')).toHaveCount(0);
       await publish.click();
       await expect(wizard.getByText(text.library.publishWizard.speciesRequired, { exact: true })).toBeVisible();
       await expect(picker).toHaveAttribute('aria-invalid', 'true');
@@ -91,9 +94,12 @@ for (const scenario of [
       if (await wizard.getByRole('listbox').count() === 0) {
         await picker.click();
       }
+      await expect(wizard.getByRole('listbox')).toBeVisible();
       if (touch) {
+        await expect(second).toBeVisible();
         await second.tap();
       } else {
+        await expect(first).toBeVisible();
         await picker.press('ArrowDown');
         await expect(picker).toHaveAttribute('aria-activedescendant', (await first.getAttribute('id'))!);
         await picker.press('Enter');
