@@ -12,7 +12,11 @@ import {
   isPlantingDateOutsideSeasonError,
 } from '../api/errors';
 import { SUPPORTED_LANGUAGES } from '../i18n/languages';
-import i18n, { loadLanguages } from '../i18n/config';
+import i18n, { I18N_NAMESPACES, loadLanguages } from '../i18n/config';
+import { createMissingKeyHandler, parseMissingKey } from '../i18n/missingTranslation';
+import deCommon from '../i18n/locales/de/common.json';
+import deHierarchy from '../i18n/locales/de/hierarchy.json';
+import dePlantingPlans from '../i18n/locales/de/plantingPlans.json';
 import { formatSeasonDate } from '../seasons/formatSeasonDate';
 import { resolveLocaleFromLanguage } from '../utils/numberLocalization';
 
@@ -980,5 +984,135 @@ describe('backend maintenance and unavailability', () => {
     expect(extractApiErrorMessage(mail, t, fallbackMessage)).not.toContain('aktualisiert');
     expect(isMaintenanceRefusalError(mail)).toBe(false);
     expect(isMaintenanceRefusalError(refusal('write_locked', 'post'))).toBe(true);
+  });
+});
+
+describe('production missing-key safeguards with extractApiErrorMessage (#2833)', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  async function createProductionGermanI18n(
+    onMissingKey: (namespace: string, key: string) => void,
+    extraPlantingPlans: Record<string, unknown> = {},
+  ) {
+    const instance = createInstance();
+    const resources = {
+      de: {
+        common: deCommon,
+        plantingPlans: { ...dePlantingPlans, ...extraPlantingPlans },
+        hierarchy: deHierarchy,
+      },
+    };
+    await instance.init({
+      lng: 'de',
+      fallbackLng: false,
+      ns: [...I18N_NAMESPACES],
+      defaultNS: 'common',
+      resources,
+      saveMissing: true,
+      saveMissingTo: 'current',
+      saveMissingPlurals: false,
+      missingKeyHandler: createMissingKeyHandler({
+        isProduction: true,
+        allowedNamespaces: new Set(I18N_NAMESPACES),
+        hasResourceBundle: (language, namespace) => instance.hasResourceBundle(language, namespace),
+        existsInAnyLoadedLanguage: (namespace, key, count) => (
+          instance.hasResourceBundle('de', namespace)
+          && instance.exists(key, {
+            ns: namespace,
+            lng: 'de',
+            fallbackLng: false,
+            ...(count !== undefined ? { count } : {}),
+          })
+        ),
+        report: onMissingKey,
+      }),
+      parseMissingKeyHandler: parseMissingKey,
+      interpolation: { escapeValue: false },
+    });
+    return instance;
+  }
+
+  it('resolves German field labels through speculative probes with zero missing_translation reports', async () => {
+    const missingReports: Array<{ namespace: string; key: string }> = [];
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 204 }));
+    const instance = await createProductionGermanI18n(
+      (namespace, key) => missingReports.push({ namespace, key }),
+      { columns: { ...dePlantingPlans.columns, length_m: 'Länge (m)' } },
+    );
+    const t = instance.getFixedT('de', 'plantingPlans') as (key: string, options?: Record<string, unknown>) => string;
+
+    const spacingError = createAxiosError(400, {
+      area_input_unit: ['Crop spacing data is missing or invalid. Cannot calculate area from plant count.'],
+    });
+    expect(extractApiErrorMessage(spacingError, t, fallbackMessage, 'planting_plan_save'))
+      .toContain('Flächeneingabe:');
+
+    const cultivationError = createAxiosError(400, {
+      cultivation_type: ['This field is required.'],
+    });
+    expect(extractApiErrorMessage(cultivationError, t, fallbackMessage, 'planting_plan_save'))
+      .toBe('Anbauart: Dieses Feld ist erforderlich.');
+
+    const plantingDateError = createAxiosError(400, {
+      planting_date: ['This field is required.'],
+    });
+    expect(extractApiErrorMessage(plantingDateError, t, fallbackMessage, 'planting_plan_save'))
+      .toBe('Pflanztermin: Dieses Feld ist erforderlich.');
+
+    const clearingDateError = createAxiosError(400, {
+      code: 'validation_error',
+      field_errors: {
+        clearing_date: [{ code: 'clearing_before_planting' }],
+      },
+    });
+    expect(extractApiErrorMessage(clearingDateError, t, fallbackMessage, 'planting_plan_save'))
+      .toBe('Räumungsdatum: Gib ein Datum ab dem Pflanztermin ein.');
+
+    const lengthError = createAxiosError(400, {
+      length_m: ['This field is required.'],
+    });
+    expect(extractApiErrorMessage(lengthError, t, fallbackMessage, 'planting_plan_save'))
+      .toBe('Länge (m): Dieses Feld ist erforderlich.');
+
+    expect(missingReports).toEqual([]);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('reports only the area_save rejection for an unmapped length_m field without any app_runtime missing_translation report', async () => {
+    const missingReports: Array<{ namespace: string; key: string }> = [];
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 204 }));
+    const instance = await createProductionGermanI18n((namespace, key) => {
+      missingReports.push({ namespace, key });
+    });
+    const t = instance.getFixedT('de', 'hierarchy') as (key: string, options?: Record<string, unknown>) => string;
+
+    const bedError = createAxiosError(400, { length_m: ['Ensure this value is greater than or equal to 0.'] }, 'bed_create');
+    expect(extractApiErrorMessage(bedError, t, fallbackMessage, 'area_save'))
+      .toBe(deCommon.errors.unresolvedSave);
+
+    expect(missingReports).toEqual([]);
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(String(fetchSpy.mock.calls[0][1]?.body))).toMatchObject({
+      category: 'unknown_field',
+      operation: 'area_save',
+      action: 'bed_create',
+      source_field: 'length_m',
+    });
+  });
+
+  it('still renders a readable stand-in and reports once for a genuine missing literal UI key', async () => {
+    const missingReports: Array<{ namespace: string; key: string }> = [];
+    const instance = await createProductionGermanI18n((namespace, key) => {
+      missingReports.push({ namespace, key });
+    });
+    const t = instance.getFixedT('de', 'plantingPlans');
+
+    expect(t('genuine.missing_ui_key')).toBe('Missing ui key');
+    expect(t('genuine.missing_ui_key')).toBe('Missing ui key');
+    expect(missingReports).toEqual([
+      { namespace: 'plantingPlans', key: 'genuine.missing_ui_key' },
+    ]);
   });
 });

@@ -2886,8 +2886,8 @@ export function EditableDataGrid<T extends EditableRow>({
     }
     
     // Fallback to field name from translations
-    const fieldLabel = t(`fields.${notesEditor.field}`);
-    if (fieldLabel !== `fields.${notesEditor.field}`) {
+    const fieldLabel = t(`fields.${notesEditor.field}`, { defaultValue: '' });
+    if (fieldLabel && fieldLabel !== `fields.${notesEditor.field}`) {
       return `${fieldLabel} – Notizen`;
     }
     
