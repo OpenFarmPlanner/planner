@@ -11,6 +11,7 @@ at `/api/crop-library/` that can later be made genuinely public (e.g. by
 swapping the permission class) without touching anything that already
 works. See docs/crop-library-architecture.md.
 """
+from collections.abc import Mapping
 from typing import Any
 
 from django.db import transaction
@@ -70,7 +71,14 @@ class CropSpeciesViewSet(viewsets.ModelViewSet):
     """Official crop species list plus lightweight user proposals."""
 
     serializer_class = CropSpeciesSerializer
-    permission_classes = [permissions.IsAuthenticated, CropLibraryTokenAccessPermission]
+    # `ApiTokenAccessPermission` keeps project API tokens (`ofp_pat_…`) out:
+    # this view declares no `api_token_actions`, so the settings-level
+    # deny-by-default check applies here too even though `permission_classes`
+    # is overridden (ApiTokenSurfaceMiddleware refuses them one layer up as
+    # well). Only the crop-library token below has an allowlist.
+    permission_classes = [
+        permissions.IsAuthenticated, ApiTokenAccessPermission, CropLibraryTokenAccessPermission,
+    ]
     # Deny-by-default allowlist for `CropLibraryApiToken` (see
     # crops.agent_api and docs/rfc-crop-taxonomy-admin-api.md). A token can
     # list/read, propose, and edit species — including synonyms and
@@ -201,18 +209,28 @@ class CropSpeciesViewSet(viewsets.ModelViewSet):
         ).first()
 
     @staticmethod
-    def _check_unflag_via_update(request: Request, instance: CropSpecies) -> Response | None:
-        """Block unsetting ``is_species_group`` on plain PATCH/PUT."""
-        if not instance.is_species_group or 'is_species_group' not in request.data:
+    def _invalid_body_response(request: Request) -> Response | None:
+        """400 for a request body that is not a JSON object (e.g. an array)."""
+        if isinstance(request.data, Mapping):
             return None
-        # Parse like the serializer's BooleanField so 0/"off"/"no" cannot bypass the guard.
-        try:
-            unsetting = serializers.BooleanField().to_internal_value(
-                request.data.get('is_species_group'),
-            ) is False
-        except serializers.ValidationError:
-            unsetting = False
-        if not unsetting:
+        return api_error_response(
+            code='invalid_request_body',
+            detail='The request body must be a JSON object.',
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+
+    @staticmethod
+    def _check_unflag_via_update(
+        request: Request, instance: CropSpecies, validated_data: Mapping[str, Any],
+    ) -> Response | None:
+        """Block unsetting ``is_species_group`` on plain PATCH/PUT.
+
+        Checked against the serializer's validated value, not the raw body, so
+        every spelling DRF's ``BooleanField`` accepts as false (``0``, ``'no'``,
+        ``'off'``, ``'f'`` ...) is caught. Removing the flag must go through
+        the unflag preview and confirm action, which splits dependent relations.
+        """
+        if not instance.is_species_group or validated_data.get('is_species_group') is not False:
             return None
         if get_request_crop_library_token(request) is not None:
             return api_error_response(
@@ -266,11 +284,16 @@ class CropSpeciesViewSet(viewsets.ModelViewSet):
             return self._moderator_required_response()
         partial = kwargs.pop('partial', False)
         instance = self.get_object()
-        unflag_error = self._check_unflag_via_update(request, instance)
-        if unflag_error is not None:
-            return unflag_error
+        body_error = self._invalid_body_response(request)
+        if body_error is not None:
+            return body_error
         serializer = self.get_serializer(instance, data=request.data, partial=partial)
         serializer.is_valid(raise_exception=True)
+        unflag_error = self._check_unflag_via_update(
+            request, instance, serializer.validated_data,
+        )
+        if unflag_error is not None:
+            return unflag_error
         translations = serializer.validated_data.get('translations')
         if translations:
             conflicts = services.find_duplicate_species_translations(instance, translations)
@@ -601,7 +624,19 @@ class CropSpeciesViewSet(viewsets.ModelViewSet):
         if not is_public_library_moderator(request.user):
             return self._moderator_required_response()
         species = self.get_object()
-        split = bool(request.data.get('split', False))
+        body_error = self._invalid_body_response(request)
+        if body_error is not None:
+            return body_error
+        try:
+            split = serializers.BooleanField().to_internal_value(
+                request.data.get('split', False),
+            )
+        except serializers.ValidationError:
+            return api_error_response(
+                code='invalid_split',
+                detail='"split" must be a boolean.',
+                status_code=status.HTTP_400_BAD_REQUEST,
+            )
         from farm.services.species_group_unflag import (
             SpeciesGroupUnflagError,
             unflag_species_group,

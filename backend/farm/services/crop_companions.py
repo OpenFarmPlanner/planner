@@ -474,13 +474,16 @@ def _legacy_names(value: str, separators: str = ',;') -> list[str]:
 class CompanionNameResolver:
     """Resolves a neighbour's name to a flagged species group, Kultur, family or free text.
 
-    Order: a flagged species group (Sammelart) matching the name in any
-    language (wins even when an older project also has a crop of that name),
-    then a crop of the project with that name, then the project's crops of
-    the crop species the name names (in any language), then a plant family
-    (botanical name, translation or synonym), else free text. ``create`` makes
-    a missing Kultur for a group that only has Sorten; the preview passes
-    ``False`` and never writes.
+    Order: a flagged species group (Sammelart) whose name in any language is
+    exactly the given name (wins even when an older project also has a crop
+    of that name), then a crop of the project with that name, then a group
+    named like the name without a trailing parenthetical (the editor's
+    ``Tomate (alle Kulturarten)`` label — after the crop so a crop named
+    ``Tomate (Rispe)`` is not swallowed by the group), then the project's
+    crops of the crop species the name names (in any language), then a plant
+    family (botanical name, translation or synonym), else free text.
+    ``create`` makes a missing Kultur for a group that only has Sorten; the
+    preview passes ``False`` and never writes.
     """
 
     def __init__(self, project_id: int, *, extra_names: Iterable[str] = ()) -> None:
@@ -505,11 +508,15 @@ class CompanionNameResolver:
         return self._cache[key]
 
     def _resolve(self, name: str, *, create: bool) -> CompanionTarget:
-        group = self._species_group_index().find_group_by_name(name)
+        groups = self._species_group_index()
+        normalized = normalize_text(name)
+        group = groups.find_group_by_name(name)
+        crop = None if group is not None else self._crop_by_name(normalized)
+        if group is None and crop is None:
+            group = groups.find_group_by_name(name, strip_suffix=True)
         if group is not None:
             return CompanionTarget(type=TARGET_SPECIES, species=group)
-        normalized = normalize_text(name)
-        crop = self._crop_by_name(normalized) or self._crop_by_species(name)
+        crop = crop or self._crop_by_species(name)
         if crop is not None:
             return CompanionTarget(type=TARGET_CROP, crop=ensure_kultur(crop) if create else crop)
         if not create and normalized in self._pending_names:
@@ -1000,7 +1007,11 @@ def library_companion_view(
         relation_ids.append(relation.id)
         if species_id is None:
             family_items.append(item)
-        elif species_id not in species_items or is_species_target:
+        elif species_id not in species_items or (
+            # A crop pair (or free text naming the species) is more specific
+            # than a species-group relation onto the same species and wins.
+            species_items[species_id][0] and not is_species_target
+        ):
             species_items[species_id] = (is_species_target, item)
     items = [*family_items, *(entry_item for _pref, entry_item in species_items.values())]
     return LibraryCompanionView(

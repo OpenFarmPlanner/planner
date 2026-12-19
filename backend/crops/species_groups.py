@@ -271,31 +271,44 @@ class SpeciesGroupIndex:
             'member_count': self.member_count(group.pk),
         }
 
-    def find_group_by_name(self, name: str | None) -> CropSpecies | None:
-        """Resolve a neighbour name to a flagged species group across all translations/aliases."""
+    def find_group_by_name(
+        self, name: str | None, *, strip_suffix: bool = False,
+    ) -> CropSpecies | None:
+        """Resolve a neighbour name to a flagged species group across all translations/aliases.
+
+        Matches the full name (any translation, synonym or plain binomial).
+        With ``strip_suffix`` it matches only the name without a trailing
+        parenthetical such as ``Tomate (alle Kulturarten)`` instead; callers
+        try that last so a crop named ``Tomate (Rispe)`` keeps its exact match.
+        """
         if not name:
             return None
         self._load_groups()
         if not self._groups_by_id:
             return None
+        groups_by_name = self._group_name_index()
+        if strip_suffix:
+            stripped = normalize_text(_strip_parenthetical_suffix(name))
+            return groups_by_name.get(stripped) if stripped else None
+        normalized = normalize_text(name)
+        if normalized and normalized in groups_by_name:
+            return groups_by_name[normalized]
+        key = binomial_key(name)
+        if key and is_plain_binomial(name):
+            return self._groups_by_binomial.get(key)
+        return None
+
+    def _group_name_index(self) -> dict[str, CropSpecies]:
+        """Normalized translation/synonym -> flagged group, built once per index."""
         if self._groups_by_name is None:
             by_name: dict[str, CropSpecies] = {}
-            for group in self._groups_by_id.values():
+            for group in (self._groups_by_id or {}).values():
                 for candidate in group.search_names():
                     normalized = normalize_text(candidate)
                     if normalized and normalized not in by_name:
                         by_name[normalized] = group
             self._groups_by_name = by_name
-        normalized = normalize_text(name)
-        if normalized and normalized in self._groups_by_name:
-            return self._groups_by_name[normalized]
-        stripped = normalize_text(_strip_parenthetical_suffix(name))
-        if stripped and stripped in self._groups_by_name:
-            return self._groups_by_name[stripped]
-        key = binomial_key(name)
-        if key and is_plain_binomial(name):
-            return self._groups_by_binomial.get(key)
-        return None
+        return self._groups_by_name
 
 
 def get_request_species_group_index(context: dict[str, Any]) -> SpeciesGroupIndex:

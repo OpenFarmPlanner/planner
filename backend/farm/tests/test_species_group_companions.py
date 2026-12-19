@@ -23,6 +23,7 @@ from farm.models import (
 )
 from farm.projects.tabular_export import build_project_dataset
 from farm.services.crop_companions import (
+    TARGET_CROP,
     TARGET_SPECIES,
     CompanionNameResolver,
     apply_import_companions,
@@ -351,3 +352,92 @@ class SpeciesGroupCompanionTestCase(TestCase):
         dataset = build_project_dataset(self.project)
         cols = [col['key'] for col in dataset['domains']['crop_companion']['columns']]
         self.assertIn('companion_species_id', cols)
+
+    def test_exact_crop_name_wins_over_group_matched_by_stripped_suffix(self) -> None:
+        rispe = Crop.objects.create(
+            project=self.project, name='SG2 Tomate (Rispe)', crop_species=self.fleisch_sp,
+        )
+        resolver = CompanionNameResolver(self.project.id)
+        crop_target = resolver.resolve('SG2 Tomate (Rispe)', create=False)
+        self.assertEqual(crop_target.type, TARGET_CROP)
+        self.assertEqual(crop_target.crop.id, rispe.id)
+        # Without a crop of that exact name the editor label still means the group.
+        group_target = resolver.resolve('SG2 Tomate (alle Kulturarten)', create=False)
+        self.assertEqual(group_target.type, TARGET_SPECIES)
+        self.assertEqual(group_target.species.id, self.tomate_group.id)
+
+    def test_library_view_prefers_crop_pair_over_group_on_the_same_species(self) -> None:
+        broad = Crop.objects.create(
+            project=self.project, name='SG2 Tomate', crop_species=self.tomate_group,
+        )
+        # Group relation first, crop pair second: insertion order must not decide.
+        CropCompanion.objects.create(
+            project=self.project, crop=self.pflueck, companion_species=self.tomate_group,
+            kind=CropCompanion.KIND_GOOD, reason='pest_control',
+        )
+        first_c, second_c = sorted((self.pflueck, broad), key=lambda c: c.id)
+        CropCompanion.objects.create(
+            project=self.project, crop=first_c, companion_crop=second_c,
+            kind=CropCompanion.KIND_BAD, reason='competition',
+        )
+        items, skipped = library_companions(self.pflueck)
+        self.assertEqual(skipped, 0)
+        tomato_items = [item for item in items if item['species'] == self.tomate_group.id]
+        self.assertEqual(len(tomato_items), 1)
+        self.assertEqual(tomato_items[0]['kind'], 'bad')
+        self.assertEqual(tomato_items[0]['reason'], 'competition')
+
+    def test_history_restore_turns_relation_to_unflagged_species_into_free_text(self) -> None:
+        from farm.history.project_restore import capture_project_state, record_project_checkpoint
+        from farm.models import EntityRevision
+
+        ProjectMembership.objects.filter(project=self.project, user=self.user).update(role='admin')
+        relation = CropCompanion.objects.create(
+            project=self.project, crop=self.pflueck, companion_species=self.tomate_group,
+            kind=CropCompanion.KIND_GOOD, reason='soil', notes={'de': 'Alte Notiz'},
+        )
+        record_project_checkpoint(self.project, capture_project_state(self.project))
+        version = EntityRevision.objects.filter(project=self.project).latest('pk')
+        # The relation is removed and a moderator then removes the flag (no dependents left).
+        relation.delete()
+        self.tomate_group.is_species_group = False
+        self.tomate_group.save(update_fields=['is_species_group'])
+        record_project_checkpoint(self.project, capture_project_state(self.project))
+
+        response = self.client.post(
+            '/api/history/project/restore/', {'history_id': version.pk}, format='json',
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.content)
+
+        restored = CropCompanion.objects.get(project=self.project, crop=self.pflueck)
+        self.assertIsNone(restored.companion_species_id)
+        self.assertEqual(restored.companion_text, 'SG2 Tomate')
+        self.assertEqual(restored.kind, CropCompanion.KIND_GOOD)
+        self.assertEqual(restored.notes, {'de': 'Alte Notiz'})
+
+        # The restored neighbour list can be saved again as it is.
+        listed = self.client.get(f'{COMPANIONS_URL}?crop={self.pflueck.id}')
+        self.assertEqual(listed.status_code, status.HTTP_200_OK)
+        replace = self.client.put(f'{COMPANIONS_URL}replace/', {
+            'crop': self.pflueck.id,
+            'relations': [{
+                'companion_text': restored.companion_text,
+                'kind': restored.kind,
+                'reason': restored.reason,
+                'notes': restored.notes,
+            }],
+        }, format='json')
+        self.assertEqual(replace.status_code, status.HTTP_200_OK, replace.content)
+
+    def test_history_restore_keeps_relation_to_a_still_flagged_group(self) -> None:
+        from farm.history.restore import _with_legacy_snapshot_fields
+
+        snapshot = {
+            'id': 1, 'project_id': self.project.id, 'crop_id': self.pflueck.id,
+            'companion_crop_id': None, 'companion_species_id': self.tomate_group.id,
+            'companion_family_id': None, 'companion_text': '', 'kind': 'good',
+            'reason': 'other', 'note': '', 'notes': {},
+        }
+        upgraded = _with_legacy_snapshot_fields(CropCompanion, snapshot)
+        self.assertEqual(upgraded['companion_species_id'], self.tomate_group.id)
+        self.assertEqual(upgraded['companion_text'], '')

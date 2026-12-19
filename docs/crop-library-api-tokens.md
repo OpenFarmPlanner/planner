@@ -95,8 +95,10 @@ the RFC's §6, not an oversight):
   — publishing or rejecting a proposal stays a human review step, even for
   automated syncs.
 - `GET /api/crop-species/{id}/unflag-preview/`, `POST /api/crop-species/{id}/unflag/`,
-  and `PATCH`/`PUT` clearing `is_species_group` — removing a species-group flag
+  and `PATCH`/`PUT` clearing `is_species_group` (any value DRF reads as false,
+  e.g. `false`, `0`, `"no"`, `"off"`) — removing a species-group flag
   requires the moderator web UI's dependent-relation preview and split confirmation.
+  Project API tokens (`ofp_pat_…`) cannot reach `/api/crop-species/` at all.
 - `DELETE /api/crop-species/{id}/` — species deletion stays
   session/moderator-only, consistent with how `ProjectApiToken` treats
   deletion as its narrowest, most deliberately restricted scope.

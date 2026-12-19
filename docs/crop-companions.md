@@ -315,11 +315,14 @@ good/bad conflicts. The import template has a neighbour example on its Kultur
 row.
 
 The backend resolves each name once every row of the file exists: first a
-**flagged species group** matching the name in any language (even in older
-projects that also contain a crop with the same name such as "Tomate"), then a
-crop of the project with that name, then the project's crops of the crop species
-the name names (in any language), then a plant family by name or synonym, else
-free text. The import
+**flagged species group** whose name in any language is exactly the given name
+(even in older projects that also contain a crop with the same name such as
+"Tomate"), then a crop of the project with that name, then a flagged species
+group named like the name without a trailing parenthetical (the editor label
+"Tomate (alle Kulturarten)"; checked after the crop names so a crop called
+"Tomate (Rispe)" keeps its own match), then the project's crops of the crop
+species the name names (in any language), then a plant family by name or
+synonym, else free text. The import
 is additive: existing relations are kept, and a pair already listed with the
 other kind is reported as a conflict and left as it is. The preview lists the
 names that will stay free text (names of rows in the same file count as
@@ -372,7 +375,8 @@ group) or a **plant family**:
   named like one of the entry's species counts as that species (it is what
   importing a species the project has no Kultur for leaves behind). Item order,
   the stored names and a neighbour of the Kultur's own species never read as a
-  difference.
+  difference. When a crop pair (or such free text) and a species-group relation
+  land on the same library species, the more specific crop relation wins.
   - *Take the library's value* replaces those neighbours with the entry's list
     (`replace_library_companions`); free text and Kulturen without a species
     stay. A pair that is dropped also leaves the other Kultur, which the sync
@@ -390,6 +394,10 @@ group) or a **plant family**:
   after-image. The completed action ends with a visible crop revision of the
   Kultur, so selecting it restores the neighbours too (#1192). The library
   service records that closing revision after the last relation write.
+  Restoring a relation whose species is no longer a published flagged group
+  (the flag was removed since) recreates it as free text with the species'
+  name, the same fallback the unflag split uses, so the neighbour list stays
+  savable (`restore._companion_species_as_text_if_unflagged`).
   See [versioning-and-history.md](./versioning-and-history.md).
 - **The library page** shows the neighbours of the species entry, also on its
   varieties (`buildLibraryCompanionRows`). A species neighbour links to that

@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from rest_framework import status
 from rest_framework.test import APIClient
 
@@ -15,7 +16,17 @@ from crops.models import (
 )
 from crops.permissions import grant_public_library_moderator_access
 from crops.species_groups import binomial_key, is_plain_binomial, parse_scientific_binomial
-from farm.models import Crop, CropCompanion, EntityRevision, Project, ProjectMembership, PublicCrop
+from crops.views import CropSpeciesViewSet
+from farm.agent_api.permissions import ApiTokenAccessPermission
+from farm.models import (
+    Crop,
+    CropCompanion,
+    EntityRevision,
+    Project,
+    ProjectApiToken,
+    ProjectMembership,
+    PublicCrop,
+)
 
 User = get_user_model()
 SPECIES_URL = '/api/crop-species/'
@@ -317,6 +328,10 @@ class SpeciesGroupModerationAndTokenApiTests(TestCase):
         self.assertEqual(data['project_relation_count'], 3)
         self.assertEqual(data['affected_project_count'], 2)
         self.assertEqual(data['total_dependent_count'], 4)
+        # Four items are written: the group species itself plus Fleisch-, Kirsch-
+        # and Salattomate. Soßentomate already has its own (bad) item and the
+        # entry's species is not a member, so neither is counted.
+        self.assertEqual(data['library_relations'][0]['split_species_count'], 4)
 
         # Strict PII check: no private farm name, custom crop name, user email, or private note!
         serialized = str(data)
@@ -384,3 +399,116 @@ class SpeciesGroupModerationAndTokenApiTests(TestCase):
                 project=private_project, entity_type='crop_companion',
             ).exists(),
         )
+        self.assertEqual(len(lib_entry.companions), 5)
+
+    def _flag_tomate(self) -> None:
+        self.tomate.is_species_group = True
+        self.tomate.save(update_fields=['is_species_group'])
+
+    def test_every_false_spelling_is_blocked_on_patch_and_put(self) -> None:
+        """DRF's BooleanField reads 0, 'no', 'off' ... as False; none may bypass the split."""
+        self._flag_tomate()
+        _token, raw_token = CropLibraryApiToken.create_token(
+            user=self.moderator, name='Taxonomy sync', scope=CropLibraryApiToken.SCOPE_WRITE,
+        )
+        token_client = APIClient()
+        token_client.credentials(HTTP_AUTHORIZATION=f'Bearer {raw_token}')
+        url = f'{SPECIES_URL}{self.tomate.id}/'
+        cases = (
+            (token_client, status.HTTP_403_FORBIDDEN, 'species_group_unflag_web_only'),
+            (self.client, status.HTTP_400_BAD_REQUEST, 'species_group_unflag_requires_action'),
+        )
+        for client, expected_status, expected_code in cases:
+            for value in (0, 0.0, 'no', 'off', 'OFF', 'f', 'n', '0', 'false'):
+                for method in ('patch', 'put'):
+                    with self.subTest(client=expected_code, value=value, method=method):
+                        payload = {'is_species_group': value}
+                        if method == 'put':
+                            payload = {
+                                'name': self.tomate.name,
+                                'scientific_name': self.tomate.scientific_name,
+                                **payload,
+                            }
+                        response = getattr(client, method)(url, payload, format='json')
+                        self.assertEqual(response.status_code, expected_status, response.data)
+                        self.assertEqual(response.data['code'], expected_code)
+        self.tomate.refresh_from_db()
+        self.assertTrue(self.tomate.is_species_group)
+        self.assertFalse(
+            CropSpeciesRevision.objects.filter(
+                species=self.tomate, action=CropSpeciesRevision.ACTION_UPDATED,
+            ).exists(),
+        )
+
+    def test_update_rejects_a_non_object_body(self) -> None:
+        self._flag_tomate()
+        response = self.client.patch(
+            f'{SPECIES_URL}{self.tomate.id}/', [{'is_species_group': False}], format='json',
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(response.data['code'], 'invalid_request_body')
+
+    def test_unflag_parses_split_strictly(self) -> None:
+        self._flag_tomate()
+        other_project = Project.objects.create(name='Split parsing', slug='split-parsing')
+        crop = Crop.objects.create(project=other_project, name='Basilikum')
+        CropCompanion.objects.create(
+            project=other_project, crop=crop, companion_species=self.tomate,
+            kind=CropCompanion.KIND_GOOD,
+        )
+        url = f'{SPECIES_URL}{self.tomate.id}/unflag/'
+        # The string 'false' is false, not a truthy non-empty string.
+        refused = self.client.post(url, {'split': 'false'}, format='json')
+        self.assertEqual(refused.status_code, status.HTTP_409_CONFLICT)
+        invalid = self.client.post(url, {'split': 'maybe'}, format='json')
+        self.assertEqual(invalid.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(invalid.data['code'], 'invalid_split')
+        array_body = self.client.post(url, [{'split': True}], format='json')
+        self.assertEqual(array_body.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(array_body.data['code'], 'invalid_request_body')
+        self.tomate.refresh_from_db()
+        self.assertTrue(self.tomate.is_species_group)
+        confirmed = self.client.post(url, {'split': 'true'}, format='json')
+        self.assertEqual(confirmed.status_code, status.HTTP_200_OK)
+        self.tomate.refresh_from_db()
+        self.assertFalse(self.tomate.is_species_group)
+
+    def _project_token_client(self) -> APIClient:
+        project = Project.objects.create(name='Token farm', slug='token-farm')
+        ProjectMembership.objects.create(project=project, user=self.moderator, role='owner')
+        _token, raw = ProjectApiToken.create_token(
+            user=self.moderator, project=project, name='Agent',
+            scope=ProjectApiToken.SCOPE_DELETE,
+        )
+        client = APIClient()
+        client.credentials(HTTP_AUTHORIZATION=f'Bearer {raw}')
+        return client
+
+    def _assert_project_token_refused(self) -> None:
+        self._flag_tomate()
+        client = self._project_token_client()
+        base = f'{SPECIES_URL}{self.tomate.id}/'
+        for method, url, data in (
+            ('post', f'{base}unflag/', {'split': True}),
+            ('get', f'{base}unflag-preview/', None),
+            ('get', f'{base}revisions/', None),
+            ('patch', base, {'is_species_group': False}),
+        ):
+            with self.subTest(method=method, url=url):
+                response = getattr(client, method)(url, data, format='json')
+                self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.tomate.refresh_from_db()
+        self.assertTrue(self.tomate.is_species_group)
+
+    def test_project_api_token_cannot_reach_moderation_actions(self) -> None:
+        self.assertIn(ApiTokenAccessPermission, CropSpeciesViewSet.permission_classes)
+        self._assert_project_token_refused()
+
+    def test_view_permission_refuses_project_token_without_surface_middleware(self) -> None:
+        """Defense in depth: the view itself refuses project tokens, not only the middleware."""
+        middleware = [
+            entry for entry in settings.MIDDLEWARE
+            if entry != 'farm.agent_api.middleware.ApiTokenSurfaceMiddleware'
+        ]
+        with override_settings(MIDDLEWARE=middleware):
+            self._assert_project_token_refused()

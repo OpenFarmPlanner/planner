@@ -81,9 +81,15 @@ def _dependent_library_entries(group_id: int) -> list[tuple[PublicCrop, list[dic
 
 
 def _library_split_targets(
-    entry: PublicCrop, members: list[CropSpecies],
+    entry: PublicCrop, group: CropSpecies, members: list[CropSpecies],
 ) -> list[CropSpecies]:
-    """Member species a library entry's group relation splits into."""
+    """Member species a library entry's group relation splits into.
+
+    Shared by the preview and the split so the count a moderator confirms is
+    the number of items the split writes: never the entry's own species, and
+    never a member the entry already names directly (that more specific item
+    wins). The group species itself stays as a plain species item.
+    """
     existing_ids = {
         item.get('species')
         for item in (entry.companions or [])
@@ -92,7 +98,7 @@ def _library_split_targets(
     return [
         species for species in members
         if species.pk != entry.crop_species_id
-        and (species.pk not in existing_ids or species.pk == entry.crop_species_id)
+        and (species.pk == group.pk or species.pk not in existing_ids)
     ]
 
 
@@ -113,10 +119,7 @@ def build_species_group_unflag_preview(
     library_matches = _dependent_library_entries(group.pk)
     library_relations: list[dict[str, Any]] = []
     for entry, matched_items in library_matches:
-        split_count = len([
-            species for species in members
-            if species.pk != entry.crop_species_id
-        ])
+        split_count = len(_library_split_targets(entry, group, members))
         for item in matched_items:
             library_relations.append({
                 'public_crop_id': entry.pk,
@@ -252,23 +255,18 @@ def _split_library_entry(
 
     previous_snapshot = build_public_crop_snapshot(entry)
     old_companions = list(entry.companions or [])
-    existing_species_ids = {
-        item.get('species')
-        for item in old_companions
-        if isinstance(item, dict) and item.get('species') is not None
-    }
+    targets = _library_split_targets(entry, group, members)
+    written_ids: set[int] = set()
     new_companions: list[dict[str, Any]] = []
     added = 0
     for item in old_companions:
         if not isinstance(item, dict) or item.get('species') != group.pk:
             new_companions.append(item)
             continue
-        for member in members:
-            if member.pk == entry.crop_species_id:
+        for member in targets:
+            if member.pk in written_ids:
                 continue
-            if member.pk != group.pk and member.pk in existing_species_ids:
-                continue
-            existing_species_ids.add(member.pk)
+            written_ids.add(member.pk)
             new_companions.append({
                 **item,
                 'species': member.pk,
