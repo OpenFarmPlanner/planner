@@ -247,12 +247,17 @@ instead of creating duplicates with `POST /api/crops/`:
   public_crop_import_project_changed` should the binding differ. The import
   never overwrites a project crop on its own: an unlinked crop with the same
   name answers `409 existing_crop_requires_link`, several matching general crops
-  `409 duplicate_general_crop`, and a linked crop with local changes `409
-  import_requires_confirmation`. `GET /api/public-crops/{id}/import-preview/`
-  (scope `read`) lists the colliding project crops. Only an explicit
-  `mode: "update"` (overwrite the linked crop with the library version) or
-  `mode: "new"` (create another crop) acts on a conflict; an unmodified linked
-  crop is synced to a newer library version, as in the browser.
+  `409 duplicate_general_crop`, a linked crop with local changes `409
+  import_requires_confirmation`, and several crops linked to the same entry
+  without `target_crop_id` `409 multiple_linked_crops` (`linked_crop_ids`).
+  `GET /api/public-crops/{id}/import-preview/` (scope `read`) lists the
+  colliding project crops. Only an explicit `mode: "update"` with
+  `target_crop_id` (overwrite that linked crop with the library version;
+  omitting `target_crop_id` is deprecated and only works when a single crop is
+  linked, and a target outside the bound project or not linked to the entry
+  answers `400 target_crop_not_linked`) or `mode: "new"` (create another crop)
+  acts on a conflict; an unmodified linked crop is synced to a newer library
+  version, as in the browser.
 - `versions`, `relink-species`, batch and selection imports and every other
   library action stay refused; see the direct-edit section below for the
   superuser opt-in.

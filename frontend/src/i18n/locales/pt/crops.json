@@ -1317,6 +1317,7 @@
     "importButton": "Importar e ligar",
     "importProjectChanged": "O projeto ativo mudou. Reinicie a importação no projeto pretendido.",
     "importMatchChanged": "As culturas correspondentes neste projeto foram alteradas. Importe novamente para rever o destino e os valores.",
+    "importMultipleLinked": "Várias culturas neste projeto estão ligadas a «{{name}}». Abra a cultura pretendida em Culturas para a atualizar a partir da biblioteca.",
     "importUpdateButton": "Atualizar no projeto",
     "importing": "A importar…",
     "importSuccess": "«{{name}}» foi importada para este projeto.",

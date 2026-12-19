@@ -486,11 +486,13 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
             'Import one published library entry into the bound project as a crop linked to it, '
             'recorded in the project history. It never overwrites a project crop on its own: '
             'when the project already has a matching crop the call fails with 409 '
-            '(existing_crop_requires_link, duplicate_general_crop or import_requires_confirmation) '
-            'and preview_public_crop_import names the crops involved. mode "update" then '
-            'overwrites the linked crop with the current library version, mode "new" creates '
-            'another crop. Pass expected_project_id (from get_agent_context) to be refused when '
-            'the connection is bound to another project.'
+            '(existing_crop_requires_link, duplicate_general_crop, import_requires_confirmation '
+            'or multiple_linked_crops) and preview_public_crop_import names the crops involved. '
+            'mode "update" with target_crop_id then overwrites that linked crop with the current '
+            'library version (omitting target_crop_id is deprecated and refused with 409 '
+            'multiple_linked_crops when several crops are linked), and mode "new" creates another '
+            'crop. Pass expected_project_id (from get_agent_context) to be refused when the '
+            'connection is bound to another project.'
         ),
         path='/api/public-crops/{id}/import/',
         method='post',

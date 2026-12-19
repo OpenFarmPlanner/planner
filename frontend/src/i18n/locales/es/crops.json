@@ -1317,6 +1317,7 @@
     "importButton": "Importar y vincular",
     "importProjectChanged": "El proyecto activo ha cambiado. Reinicia la importación en el proyecto deseado.",
     "importMatchChanged": "Los cultivos coincidentes de este proyecto han cambiado. Vuelve a importar para revisar el destino y los valores.",
+    "importMultipleLinked": "Varios cultivos de este proyecto están vinculados a «{{name}}». Abre el cultivo deseado en Cultivos para actualizarlo desde la biblioteca allí.",
     "importUpdateButton": "Actualizar en el proyecto",
     "importing": "Importando…",
     "importSuccess": "«{{name}}» se ha importado a este proyecto.",

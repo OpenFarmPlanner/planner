@@ -1,0 +1,32 @@
+id = "2830-library-update-target-crop"
+category = "fixed"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+title = "Bibliotheks-Update ändert die geprüfte Kultur"
+summary = "Wenn mehrere Kulturen oder Sorten mit demselben Bibliothekseintrag verknüpft sind, ändert das Übernehmen eines Updates genau die geprüfte Kultur."
+
+[text.en]
+title = "Library updates apply to the reviewed crop"
+summary = "When several crops or varieties link to the same library entry, applying an update now changes only the crop you reviewed."
+
+[text.fr]
+title = "La mise à jour depuis la bibliothèque cible la culture vérifiée"
+summary = "Lorsque plusieurs cultures ou variétés sont liées à la même entrée, appliquer une mise à jour modifie uniquement la culture vérifiée."
+
+[text.es]
+title = "La actualización de la biblioteca aplica al cultivo revisado"
+summary = "Cuando varios cultivos o variedades están vinculados a la misma entrada, aplicar una actualización modifica solo el cultivo revisado."
+
+[text.it]
+title = "L'aggiornamento dalla biblioteca modifica la coltura verificata"
+summary = "Quando più colture o varietà sono collegate alla stessa voce, applicare un aggiornamento modifica solo la coltura verificata."
+
+[text.pt]
+title = "Atualizações da biblioteca aplicam-se à cultura revista"
+summary = "Quando várias culturas ou variedades estão ligadas à mesma entrada, aplicar uma atualização altera apenas a cultura revista."
+
+[text.nl]
+title = "Bibliotheekupdates werken het beoordeelde gewas bij"
+summary = "Wanneer meerdere gewassen of rassen aan dezelfde bibliotheekvermelding zijn gekoppeld, werkt een update alleen het beoordeelde gewas bij."

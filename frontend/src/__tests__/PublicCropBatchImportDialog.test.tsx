@@ -104,7 +104,7 @@ describe('PublicCropBatchImportDialog update action', () => {
     await userEvent.click(await screen.findByRole('button', { name: text.publicUpdate.apply }));
 
     await waitFor(() => expect(apiMocks.importToProject).toHaveBeenCalledWith(
-      2, 'update', { unpinFields: [], pinFields: [], baseVersion: 5 },
+      2, 'update', { unpinFields: [], pinFields: [], baseVersion: 5, targetCropId: 12 },
     ));
     await waitFor(() => expect(screen.queryByText(text.batchImport.rowStatus.linkedUpdate)).toBeNull());
     expect(apiMocks.listAll).toHaveBeenCalledTimes(2);
@@ -130,7 +130,7 @@ describe('PublicCropBatchImportDialog update action', () => {
     await userEvent.click(screen.getByRole('button', { name: text.publicUpdate.apply }));
 
     await waitFor(() => expect(apiMocks.importToProject).toHaveBeenCalledWith(
-      2, 'update', { unpinFields: [], pinFields: ['growth_duration_days'], baseVersion: 5 },
+      2, 'update', { unpinFields: [], pinFields: ['growth_duration_days'], baseVersion: 5, targetCropId: 12 },
     ));
     await waitFor(() => expect(rowOf('Tomato (Roma)')).toHaveFocus());
     expect(actionBox('Tomato (Beef)')).toHaveTextContent(text.batchImport.skip);

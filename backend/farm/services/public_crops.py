@@ -2116,18 +2116,20 @@ def unlink_crop_from_public_entry(*, crop: Crop, user: User | None) -> Crop:
     Saved through `Crop.save()` so the change is a normal crop revision in the
     project history and can be restored from there.
     """
-    block = resolve_public_crop_unlink_block(crop, user)
-    if block is not None:
-        raise PublicCropUnlinkError(_UNLINK_BLOCK_MESSAGES[block], code=block)
-    public_crop = crop.source_public_crop
-    # Keep (or, for a link written by a queryset update, record) provenance.
-    crop.derived_from_public_crop_id = crop.derived_from_public_crop_id or public_crop.id
-    crop.source_public_crop = None
-    crop.source_public_version = None
-    crop.rejected_public_version = None
-    # Pins only mean something against a link.
-    crop.library_pinned_fields = []
-    crop.save()
+    with crop_identity_write(crop.project_id):
+        crop.refresh_from_db()
+        block = resolve_public_crop_unlink_block(crop, user)
+        if block is not None:
+            raise PublicCropUnlinkError(_UNLINK_BLOCK_MESSAGES[block], code=block)
+        public_crop = crop.source_public_crop
+        # Keep (or, for a link written by a queryset update, record) provenance.
+        crop.derived_from_public_crop_id = crop.derived_from_public_crop_id or public_crop.id
+        crop.source_public_crop = None
+        crop.source_public_version = None
+        crop.rejected_public_version = None
+        # Pins only mean something against a link.
+        crop.library_pinned_fields = []
+        crop.save()
     return crop
 
 
@@ -6186,6 +6188,28 @@ class PublicCropImportConfirmationRequiredError(Exception):
         self.code = 'import_requires_confirmation'
 
 
+class PublicCropImportTargetError(Exception):
+    """Raised when ``target_crop_id`` cannot be targeted by an import/update."""
+
+    def __init__(self, *, code: str, message: str) -> None:
+        super().__init__(message)
+        self.code = code
+        self.message = message
+
+
+class PublicCropMultipleLinkedCropsError(Exception):
+    """Raised when a targetless update/re-import matches more than one linked crop."""
+
+    def __init__(self, *, linked_crop_ids: Sequence[int]) -> None:
+        self.code = 'multiple_linked_crops'
+        self.linked_crop_ids = list(linked_crop_ids)
+        self.message = (
+            'Several crops in this project are linked to this library entry. '
+            'Specify target_crop_id.'
+        )
+        super().__init__(self.message)
+
+
 def _unique_project_crop_name(*, name: str, variety: str, project: Project) -> str:
     """Append " (2)", " (3)", ... to `name` until name+variety no longer collides
     with an existing crop in this project."""
@@ -6832,13 +6856,97 @@ def _pinned_public_crop_changes(
 def _validate_import_link_choice(
     *, establish_link: bool, has_link: bool, has_candidates: bool, mode: str,
     base_version: int | None, pin_fields: Sequence[str], unpin_fields: Sequence[str],
+    target_crop_id: int | None = None,
 ) -> None:
     if establish_link:
         return
-    if type(base_version) is not int or mode == 'update' or has_link or pin_fields or unpin_fields:
+    if (
+        type(base_version) is not int or mode == 'update' or has_link
+        or pin_fields or unpin_fields or target_crop_id is not None
+    ):
         raise CropLinkConflictError('invalid_copy_confirmation')
     if has_candidates and mode != 'new':
         raise CropLinkConflictError('existing_crop_requires_link')
+
+
+MAX_DB_BIGINT = 2**63 - 1
+
+
+def _validate_target_crop_id(target_crop_id: object) -> None:
+    if (
+        not isinstance(target_crop_id, int)
+        or isinstance(target_crop_id, bool)
+        or not (1 <= target_crop_id <= MAX_DB_BIGINT)
+    ):
+        raise PublicCropImportTargetError(
+            code='invalid_target_crop_id',
+            message='target_crop_id must be a positive integer.',
+        )
+
+
+def _resolve_import_target_crop(
+    *,
+    public_crop: PublicCrop,
+    project: Project,
+    mode: str,
+    target_crop_id: int | None,
+    base_version: int | None,
+    establish_link: bool,
+    pin_fields: Sequence[str],
+    unpin_fields: Sequence[str],
+) -> Crop | None:
+    """Return the linked project crop to update, or None when creating a new crop."""
+    linked = Crop.objects.filter(project=project, source_public_crop=public_crop)
+    if target_crop_id is not None:
+        _validate_target_crop_id(target_crop_id)
+        if not establish_link:
+            raise CropLinkConflictError('invalid_copy_confirmation')
+        if mode == 'new':
+            raise PublicCropImportTargetError(
+                code='invalid_target_crop_id',
+                message='target_crop_id cannot be used with mode "new".',
+            )
+        existing = linked.filter(pk=target_crop_id).first()
+        if existing is None:
+            raise PublicCropImportTargetError(
+                code='target_crop_not_linked',
+                message=(
+                    'The target crop is not linked to this public entry in the active project.'
+                ),
+            )
+        _validate_base_version(public_crop, base_version)
+        return existing
+
+    _validate_base_version(public_crop, base_version)
+    candidates = public_crop_import_candidates(public_crop=public_crop, project=project)
+    _validate_import_link_choice(
+        establish_link=establish_link, has_link=not establish_link and linked.exists(),
+        has_candidates=bool(candidates), mode=mode, base_version=base_version,
+        pin_fields=pin_fields, unpin_fields=unpin_fields, target_crop_id=target_crop_id,
+    )
+    species_matches = [
+        crop for crop in candidates
+        if public_crop.crop_species_id and crop.crop_species_id == public_crop.crop_species_id
+    ]
+    if not public_crop.variety_normalized and len(species_matches) > 1:
+        raise CropLinkConflictError('duplicate_general_crop')
+    if (
+        (not public_crop.variety_normalized and mode == 'new' and species_matches)
+        or (mode != 'new' and candidates and not linked.exists())
+    ):
+        raise CropLinkConflictError('existing_crop_requires_link')
+    if mode == 'new':
+        return None
+    linked_crops = list(linked.order_by('pk'))
+    if len(linked_crops) > 1:
+        raise PublicCropMultipleLinkedCropsError(
+            linked_crop_ids=[crop.pk for crop in linked_crops],
+        )
+    # Deprecated compatibility shim (CLAUDE.md): targetless update/re-import
+    # stays supported only when a single crop is linked to `public_crop`.
+    # Remove once open browser tabs of the previous frontend and external
+    # API/MCP callers pass `target_crop_id`.
+    return linked_crops[0] if linked_crops else None
 
 
 @transaction.atomic
@@ -6847,6 +6955,7 @@ def import_public_crop_into_project(
     public_crop: PublicCrop,
     project: Project,
     mode: str = 'auto',
+    target_crop_id: int | None = None,
     unpin_fields: Sequence[str] = (),
     pin_fields: Sequence[str] = (),
     base_version: int | None = None,
@@ -6862,16 +6971,24 @@ def import_public_crop_into_project(
       identical. Found and locally modified -> raise
       PublicCropImportConfirmationRequiredError instead of guessing. A matching
       unlinked crop requires an explicit link/copy decision instead of a duplicate.
-    - 'update': overwrite the existing linked crop with the current
+    - 'update': overwrite the targeted linked crop with the current
       library version regardless of local changes (the confirmed "yes,
-      overwrite" choice from the conflict dialog).
+      overwrite" choice from the conflict or update dialog).
     - 'new': always create a fresh crop, uniquifying the name if it
       collides with an existing one in the project.
 
+    ``target_crop_id`` names the exact project crop to update (required when
+    several crops in the project are linked to ``public_crop``). It must belong
+    to ``project`` and be linked to ``public_crop``; otherwise
+    :class:`PublicCropImportTargetError` is raised. Omitting ``target_crop_id``
+    for an update is a deprecated compatibility shim that only succeeds when
+    exactly one crop in the project is linked; with multiple linked crops
+    :class:`PublicCropMultipleLinkedCropsError` is raised instead of guessing.
+
     ``unpin_fields`` releases those pins of the existing copy before an
     update applies (see :func:`_apply_public_crop_update`); pinned fields keep
-    the copy's value otherwise. ``pin_fields`` ('update' only) pins locally
-    changed fields so they keep the copy's value instead of being overwritten
+    the copy's value otherwise. ``pin_fields`` ('update' only) pins differing
+    pinnable fields so they keep the copy's value instead of being overwritten
     ("Nur lokal behalten"). ``base_version`` is the entry version the pull
     dialog showed: the update applies under a row lock on the entry and is
     refused with :class:`PublicCropEditConflictError` when the entry moved on,
@@ -6889,28 +7006,16 @@ def import_public_crop_into_project(
     public_crop = PublicCrop.objects.select_for_update().get(pk=public_crop.pk)
     if public_crop.status != PublicCrop.STATUS_PUBLISHED:
         raise CropLinkConflictError()
-    _validate_base_version(public_crop, base_version)
-    candidates = public_crop_import_candidates(public_crop=public_crop, project=project)
-    linked = Crop.objects.filter(project=project, source_public_crop=public_crop)
-    _validate_import_link_choice(
-        establish_link=establish_link, has_link=not establish_link and linked.exists(),
-        has_candidates=bool(candidates), mode=mode, base_version=base_version,
-        pin_fields=pin_fields, unpin_fields=unpin_fields,
+    existing = _resolve_import_target_crop(
+        public_crop=public_crop,
+        project=project,
+        mode=mode,
+        target_crop_id=target_crop_id,
+        base_version=base_version,
+        establish_link=establish_link,
+        pin_fields=pin_fields,
+        unpin_fields=unpin_fields,
     )
-    species_matches = [
-        crop for crop in candidates
-        if public_crop.crop_species_id and crop.crop_species_id == public_crop.crop_species_id
-    ]
-    if not public_crop.variety_normalized and len(species_matches) > 1:
-        raise CropLinkConflictError('duplicate_general_crop')
-    if (
-        (not public_crop.variety_normalized and mode == 'new' and species_matches)
-        or (mode != 'new' and candidates and not linked.exists())
-    ):
-        raise CropLinkConflictError('existing_crop_requires_link')
-    # Duplicates can already exist from before this check existed; picking the
-    # most recent is a defensive choice, not a guarantee only one exists.
-    existing = None if mode == 'new' else linked.order_by('-id').first()
 
     if existing is None:
         # A project holds one general crop per name, whatever its species: a
