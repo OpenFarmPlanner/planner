@@ -1383,6 +1383,7 @@
       "unlawful_content": "Onrechtmatige inhoud",
       "species_rejected": "Gewassoortvoorstel afgewezen",
       "proposal_rejected": "Voorstel voor nieuwe publicatie afgewezen",
+      "proposal_withdrawn": "Voorstel voor nieuwe publicatie ingetrokken",
       "other": "Anders",
       "contribution_reverted": "Directe publicatie teruggedraaid"
     },
