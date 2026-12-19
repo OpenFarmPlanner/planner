@@ -1383,6 +1383,7 @@
       "unlawful_content": "Unzulässiger Inhalt",
       "species_rejected": "Kulturart-Vorschlag abgelehnt",
       "proposal_rejected": "Veröffentlichungsvorschlag abgelehnt",
+      "proposal_withdrawn": "Veröffentlichungsvorschlag zurückgezogen",
       "other": "Sonstiges",
       "contribution_reverted": "Direkte Veröffentlichung zurückgenommen"
     },
