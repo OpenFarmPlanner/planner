@@ -2038,7 +2038,8 @@
       "blockingReasons": {
         "missingCropSpecies": "Please select an official crop species.",
         "cropSpeciesUnavailable": "The assigned crop species is no longer available in the crop library. Please select an official crop species.",
-        "missingOriginalLanguage": "Please select the original language."
+        "missingOriginalLanguage": "Please select the original language.",
+        "speciesGroupNotPublishable": "This crop species is marked as a species group and cannot be used directly for new entries. Please choose a more specific crop species."
       },
       "pendingDraftNotice": "You already have a pending publication draft (revision {{revision}}) for this crop. Submitting updates that draft.",
       "pendingDuplicatesNotice_one": "There is already 1 pending proposal for the same entry. Moderators will review any overlap.",
@@ -2049,7 +2050,8 @@
       "requiredFieldErrors": {
         "growth_duration_days": "Enter the growth duration.",
         "annual_harvest_window": "Enter the harvest window."
-      }
+      },
+      "speciesGroupNotice": "“{{name}}” is a species group used for companion planting. Please choose a more specific crop species for a new library entry."
     },
     "nameHints": {
       "intro": "Similar variety names already exist for this crop species. Check whether it is the same variety. This is only a hint; moderators review the entry.",
@@ -2731,6 +2733,43 @@
         "tooLong": "At most {{max}} characters.",
         "invalid": "The message must be plain text."
       }
+    },
+    "speciesGroup": {
+      "badge": "Species group",
+      "detailLabel": "Species group",
+      "isGroupSummary_one": "Species group ({{count}} crop species)",
+      "isGroupSummary_other": "Species group ({{count}} crop species)",
+      "belongsToSummary_one": "Belongs to species group {{group}} ({{count}} crop species)",
+      "belongsToSummary_other": "Belongs to species group {{group}} ({{count}} crop species)",
+      "flagLabel": "Use as species group for companions",
+      "flagRequiresPlainBinomial": "Only available for published crop species with a plain scientific binomial (genus and species without subspecies or variety).",
+      "flagExistsForBinomial": "“{{group}}” is already flagged as the species group for this scientific binomial.",
+      "unflagButton": "Remove species group flag",
+      "scientificNameEntersGroup": "With this scientific name, this crop species will belong to the “{{group}}” species group.",
+      "scientificNameLeavesGroup": "With this scientific name, this crop species will no longer belong to the “{{group}}” species group.",
+      "scientificNameSwitchesGroup": "With this scientific name, this crop species will move from the “{{from}}” species group to “{{to}}”.",
+      "saveAnyway": "Save anyway",
+      "unflagDialogTitle": "Remove species group flag from “{{name}}”",
+      "unflagLoadError": "Could not load dependent companion relations.",
+      "unflagNoDependentsIntro": "No companion relations in the crop library or in projects currently point to this species group.",
+      "unflagHasDependentsIntro_one": "{{count}} companion relation currently points to this species group. Removing the flag splits it across the individual crop species.",
+      "unflagHasDependentsIntro_other": "{{count}} companion relations currently point to this species group. Removing the flag splits them across the individual crop species.",
+      "unflagMembersHeading_one": "Member crop species ({{count}})",
+      "unflagMembersHeading_other": "Member crop species ({{count}})",
+      "unflagLibraryHeading_one": "Affected library companion relation ({{count}})",
+      "unflagLibraryHeading_other": "Affected library companion relations ({{count}})",
+      "unflagSplitLibraryCount_one": "Will be split into {{count}} crop species",
+      "unflagSplitLibraryCount_other": "Will be split into {{count}} crop species",
+      "unflagProjectHeading_one": "Affected project companion relation ({{count}})",
+      "unflagProjectHeading_other": "Affected project companion relations ({{count}})",
+      "unflagCustomProjectCrop": "Custom project crop",
+      "unflagSplitProjectCount_one": "Will be split into {{count}} matching crop in the project",
+      "unflagSplitProjectCount_other": "Will be split into {{count}} matching crops in the project",
+      "unflagProjectFallbackText": "No matching crop in the project — will be kept as a free-text companion",
+      "unflagConfirm": "Remove flag",
+      "unflagConfirmSplit": "Split and remove flag",
+      "unflagSuccess": "The species group flag has been removed.",
+      "unflagError": "Could not remove the species group flag."
     }
   },
   "commands": {
@@ -2932,7 +2971,8 @@
       "period": "{{crop}} ({{start}} to {{end}})",
       "viaFamily": "belongs to: {{family}}",
       "tableTooltip": "Bad neighbor on the bed: {{names}}",
-      "tableAriaLabel": "Bad neighbors on the bed"
+      "tableAriaLabel": "Bad neighbors on the bed",
+      "viaSpeciesGroup": "belongs to: {{species}}"
     },
     "import": {
       "created_one": "{{count}} neighbor imported.",
@@ -2958,7 +2998,8 @@
     },
     "noteShowMore": "Show more",
     "noteShowLess": "Show less",
-    "sourceLinkPage": "{{host}}, p. {{page}}"
+    "sourceLinkPage": "{{host}}, p. {{page}}",
+    "speciesGroupLabel": "{{name}} (all crop species)"
   },
   "timingWindows": {
     "sectionTitle": "Seasonal time windows",

@@ -279,10 +279,15 @@ def _entity_display_name(instance) -> str:
     if isinstance(instance, (CropSupplierData, SeedPackage)):
         return format_crop_display_name(instance.crop.name, instance.crop.variety) if instance.crop_id else ''
     if isinstance(instance, CropCompanion):
-        partner = instance.companion_crop.name if instance.companion_crop_id else (
-            instance.companion_family_id or instance.companion_text
+        if instance.companion_crop_id:
+            partner = instance.companion_crop.name
+        elif instance.companion_species_id:
+            partner = instance.companion_species.name
+        else:
+            partner = instance.companion_family_id or instance.companion_text
+        return ' / '.join(
+            part for part in (instance.crop.name if instance.crop_id else '', partner) if part
         )
-        return ' / '.join(part for part in (instance.crop.name if instance.crop_id else '', partner) if part)
     if isinstance(instance, CropLoss):
         return _entity_display_name(instance.planting_plan)
     if isinstance(instance, Task | CropTaskTemplate):

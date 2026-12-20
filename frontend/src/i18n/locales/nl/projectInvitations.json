@@ -191,6 +191,7 @@
       "caption": "Bijschrift",
       "companion_crop_id": "Combinatiegewas",
       "companion_family_id": "Combinatiefamilie",
+      "companion_species_id": "Combinatiesoortengroep",
       "companion_text": "Combinatie (vrije tekst)",
       "confirmed_area_sqm": "Bevestigd oppervlak (m²)",
       "conversion_source": "Bron van omrekening",

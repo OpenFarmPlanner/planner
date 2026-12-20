@@ -17,6 +17,7 @@ export interface CropSpeciesEditDraft {
   eppoCode: string;
   addedNames?: Record<string, string>;
   synonyms: Record<string, string>;
+  isSpeciesGroup?: boolean;
 }
 
 export interface SpeciesTranslationDuplicateConflict {
@@ -134,6 +135,9 @@ export function buildCropSpeciesPatch(
   if (eppoCode !== normalizeEppoCode(species.eppo_code)) {
     patch.eppo_code = eppoCode;
     patch.eppo_source_url = deriveEppoSourceUrl(eppoCode);
+  }
+  if (draft.isSpeciesGroup === true && !species.is_species_group) {
+    patch.is_species_group = true;
   }
   return patch;
 }

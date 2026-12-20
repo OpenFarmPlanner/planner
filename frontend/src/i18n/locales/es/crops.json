@@ -2091,7 +2091,8 @@
       "blockingReasons": {
         "missingCropSpecies": "Selecciona una especie de cultivo oficial.",
         "cropSpeciesUnavailable": "La especie de cultivo asignada ya no está disponible en la biblioteca de cultivos. Selecciona una especie de cultivo oficial.",
-        "missingOriginalLanguage": "Selecciona el idioma original."
+        "missingOriginalLanguage": "Selecciona el idioma original.",
+        "speciesGroupNotPublishable": "Esta especie de cultivo está marcada como grupo de especies y no puede utilizarse directamente para nuevas entradas. Selecciona una especie de cultivo más concreta."
       },
       "pendingDraftNotice": "Ya tienes un borrador de publicación pendiente (revisión {{revision}}) para este cultivo. Al enviarlo se actualizará ese borrador.",
       "pendingDuplicatesNotice_one": "Ya hay 1 propuesta pendiente para esta misma ficha. La moderación revisará posibles coincidencias.",
@@ -2103,7 +2104,8 @@
       "requiredFieldErrors": {
         "growth_duration_days": "Introduce la duración del cultivo.",
         "annual_harvest_window": "Introduce el periodo de cosecha."
-      }
+      },
+      "speciesGroupNotice": "«{{name}}» es un grupo de especies para asociaciones. Selecciona una especie de cultivo más concreta para una nueva entrada de la biblioteca."
     },
     "nameHints": {
       "intro": "Ya existen nombres de variedad similares para esta especie de cultivo. Comprueba si se trata de la misma variedad. Es solo una indicación; la moderación revisa la ficha.",
@@ -2813,6 +2815,51 @@
         "tooLong": "Como máximo {{max}} caracteres.",
         "invalid": "El mensaje debe ser texto sin formato."
       }
+    },
+    "speciesGroup": {
+      "badge": "Grupo de especies",
+      "detailLabel": "Grupo de especies",
+      "isGroupSummary_one": "Grupo de especies ({{count}} especie de cultivo)",
+      "isGroupSummary_many": "Grupo de especies ({{count}} de especies de cultivo)",
+      "isGroupSummary_other": "Grupo de especies ({{count}} especies de cultivo)",
+      "belongsToSummary_one": "Pertenece al grupo de especies {{group}} ({{count}} especie de cultivo)",
+      "belongsToSummary_many": "Pertenece al grupo de especies {{group}} ({{count}} de especies de cultivo)",
+      "belongsToSummary_other": "Pertenece al grupo de especies {{group}} ({{count}} especies de cultivo)",
+      "flagLabel": "Usar como grupo de especies para asociaciones",
+      "flagRequiresPlainBinomial": "Solo disponible para especies de cultivo publicadas con un binomio científico simple (género y especie sin subespecie ni variedad).",
+      "flagExistsForBinomial": "«{{group}}» ya está marcada como grupo de especies para este binomio científico.",
+      "unflagButton": "Quitar marca de grupo de especies",
+      "scientificNameEntersGroup": "Con este nombre científico, esta especie de cultivo pertenecerá al grupo de especies «{{group}}».",
+      "scientificNameLeavesGroup": "Con este nombre científico, esta especie de cultivo dejará de pertenecer al grupo de especies «{{group}}».",
+      "scientificNameSwitchesGroup": "Con este nombre científico, esta especie de cultivo pasará del grupo de especies «{{from}}» a «{{to}}».",
+      "saveAnyway": "Guardar igualmente",
+      "unflagDialogTitle": "Quitar la marca de grupo de especies a «{{name}}»",
+      "unflagLoadError": "No se pudieron cargar las asociaciones dependientes.",
+      "unflagNoDependentsIntro": "Actualmente ninguna asociación en la biblioteca de cultivos ni en los proyectos apunta a este grupo de especies.",
+      "unflagHasDependentsIntro_one": "Actualmente {{count}} asociación apunta a este grupo de especies. Al quitar la marca se dividirá entre las especies de cultivo individuales.",
+      "unflagHasDependentsIntro_many": "Actualmente {{count}} de asociaciones apuntan a este grupo de especies. Al quitar la marca se dividirán entre las especies de cultivo individuales.",
+      "unflagHasDependentsIntro_other": "Actualmente {{count}} asociaciones apuntan a este grupo de especies. Al quitar la marca se dividirán entre las especies de cultivo individuales.",
+      "unflagMembersHeading_one": "Especie de cultivo incluida ({{count}})",
+      "unflagMembersHeading_many": "Especies de cultivo incluidas ({{count}})",
+      "unflagMembersHeading_other": "Especies de cultivo incluidas ({{count}})",
+      "unflagLibraryHeading_one": "Asociación afectada en la biblioteca ({{count}})",
+      "unflagLibraryHeading_many": "Asociaciones afectadas en la biblioteca ({{count}})",
+      "unflagLibraryHeading_other": "Asociaciones afectadas en la biblioteca ({{count}})",
+      "unflagSplitLibraryCount_one": "Se dividirá en {{count}} especie de cultivo",
+      "unflagSplitLibraryCount_many": "Se dividirá en {{count}} de especies de cultivo",
+      "unflagSplitLibraryCount_other": "Se dividirá en {{count}} especies de cultivo",
+      "unflagProjectHeading_one": "Asociación afectada en proyectos ({{count}})",
+      "unflagProjectHeading_many": "Asociaciones afectadas en proyectos ({{count}})",
+      "unflagProjectHeading_other": "Asociaciones afectadas en proyectos ({{count}})",
+      "unflagCustomProjectCrop": "Cultivo propio del proyecto",
+      "unflagSplitProjectCount_one": "Se dividirá en {{count}} cultivo coincidente en el proyecto",
+      "unflagSplitProjectCount_many": "Se dividirá en {{count}} de cultivos coincidentes en el proyecto",
+      "unflagSplitProjectCount_other": "Se dividirá en {{count}} cultivos coincidentes en el proyecto",
+      "unflagProjectFallbackText": "No hay ningún cultivo coincidente en el proyecto — se conservará como texto libre",
+      "unflagConfirm": "Quitar marca",
+      "unflagConfirmSplit": "Dividir y quitar marca",
+      "unflagSuccess": "Se ha quitado la marca de grupo de especies.",
+      "unflagError": "No se pudo quitar la marca de grupo de especies."
     }
   },
   "commands": {
@@ -3028,7 +3075,8 @@
       "period": "{{crop}} (del {{start}} al {{end}})",
       "viaFamily": "pertenece a: {{family}}",
       "tableTooltip": "Mal vecino en el bancal: {{names}}",
-      "tableAriaLabel": "Malos vecinos en el bancal"
+      "tableAriaLabel": "Malos vecinos en el bancal",
+      "viaSpeciesGroup": "pertenece a: {{species}}"
     },
     "import": {
       "created_one": "{{count}} vecino importado.",
@@ -3058,7 +3106,8 @@
     },
     "noteShowMore": "Mostrar más",
     "noteShowLess": "Mostrar menos",
-    "sourceLinkPage": "{{host}}, p. {{page}}"
+    "sourceLinkPage": "{{host}}, p. {{page}}",
+    "speciesGroupLabel": "{{name}} (todas las especies de cultivo)"
   },
   "timingWindows": {
     "sectionTitle": "Periodos estacionales",

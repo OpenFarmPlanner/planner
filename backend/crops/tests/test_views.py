@@ -1212,7 +1212,8 @@ class CropLibraryQueryCountTest(DRFAPITestCase):
     def test_crop_species_list_query_count(self):
         """`translations`, `display_name` and `display_language_code` all read
         the same prefetched translation rows."""
-        with self.assertNumQueries(8):
+        # +1: species groups index, loaded once per page.
+        with self.assertNumQueries(9):
             response = self.client.get('/openfarmplanner/api/crop-species/')
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
@@ -1243,7 +1244,8 @@ class CropLibraryQueryCountTest(DRFAPITestCase):
     def test_crops_list_query_count(self):
         """Published crops resolve a species name, a description, the variety
         trade names and a contributor label per row, each prefetched once."""
-        with self.assertNumQueries(8):
+        # +1: species groups index, loaded once per page.
+        with self.assertNumQueries(9):
             response = self.client.get('/openfarmplanner/api/crop-library/')
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)

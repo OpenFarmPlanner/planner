@@ -60,6 +60,7 @@ export const relationsOfKultur = (
 
 export type CompanionPartner =
   | { type: 'crop'; cropId: number }
+  | { type: 'species'; speciesId: number; displayName: string }
   | { type: 'family'; familyKey: string }
   | { type: 'text'; text: string };
 
@@ -67,6 +68,13 @@ export type CompanionPartner =
 export const relationPartner = (relation: CropCompanion, kulturId: number): CompanionPartner => {
   if (relation.companion_crop !== null) {
     return { type: 'crop', cropId: relation.crop === kulturId ? relation.companion_crop : relation.crop };
+  }
+  if (relation.companion_species !== null && relation.companion_species !== undefined) {
+    return {
+      type: 'species',
+      speciesId: relation.companion_species,
+      displayName: relation.companion_species_display_name ?? '',
+    };
   }
   if (relation.companion_family) return { type: 'family', familyKey: relation.companion_family };
   return { type: 'text', text: relation.companion_text };
@@ -84,7 +92,9 @@ export const buildCompanionExportItems = (
     const partner = relationPartner(relation, kulturId);
     const name = partner.type === 'crop'
       ? cropsById.get(partner.cropId)?.name
-      : partner.type === 'family' ? familyName(partner.familyKey) : partner.text;
+      : partner.type === 'species'
+        ? partner.displayName
+        : partner.type === 'family' ? familyName(partner.familyKey) : partner.text;
     if (!name) continue;
     items[relation.kind].push({ name, reason: relation.reason, note: relation.note, notes: relation.notes });
   }
@@ -113,10 +123,10 @@ export { formatCompanionCell, getCompanionNote, parseCompanionCell } from './com
 
 // --- Crop form ----------------------------------------------------------------
 
-/** A neighbour picked in the crop form: a project Kultur, a library crop species, a family or text. */
+/** A neighbour picked in the crop form: a project Kultur, a species / species group, a family or text. */
 export type CompanionFormTarget =
   | { type: 'crop'; cropId: number; label: string }
-  | { type: 'species'; speciesId: number; label: string }
+  | { type: 'species'; speciesId: number; label: string; isSpeciesGroup?: boolean }
   | { type: 'family'; familyKey: string; label: string }
   | { type: 'text'; text: string; label: string };
 
@@ -166,11 +176,16 @@ export interface CompanionNeighbor {
   familyKey: string | null | undefined;
 }
 
+const isSpeciesGroupTarget = (target: CompanionFormTarget): boolean => (
+  target.type === 'species' && Boolean(target.isSpeciesGroup)
+);
+
 /**
  * The neighbour field's options, one group per plant family in alphabetical
- * order: the family itself, then its crops or species. Crops without a family
- * come last. `familyKeys` are the catalogue's families, listed even without a
- * crop; a crop's family outside the catalogue gets a heading but is not pickable.
+ * order: the family itself, then its flagged species groups, then its crops or
+ * species. Crops without a family come last. `familyKeys` are the catalogue's
+ * families, listed even without a crop; a crop's family outside the catalogue
+ * gets a heading but is not pickable.
  */
 export const buildCompanionFormOptions = (
   neighbors: readonly CompanionNeighbor[],
@@ -186,7 +201,12 @@ export const buildCompanionFormOptions = (
   }
   const groupTargets = (key: string, group: string): CompanionFormOption[] => (
     [...(targetsByFamily.get(key) ?? [])]
-      .sort((first, second) => first.label.localeCompare(second.label, locale))
+      .sort((first, second) => {
+        const firstGroup = isSpeciesGroupTarget(first) ? 0 : 1;
+        const secondGroup = isSpeciesGroupTarget(second) ? 0 : 1;
+        if (firstGroup !== secondGroup) return firstGroup - secondGroup;
+        return first.label.localeCompare(second.label, locale);
+      })
       .map((target) => ({ ...target, group }))
   );
   const pickable = new Set(familyKeys);
@@ -212,9 +232,11 @@ export const relationToFormRow = (
   const partner = relationPartner(relation, kulturId);
   const target: CompanionFormTarget = partner.type === 'crop'
     ? { type: 'crop', cropId: partner.cropId, label: cropLabel(partner.cropId) }
-    : partner.type === 'family'
-      ? { type: 'family', familyKey: partner.familyKey, label: familyName(partner.familyKey) }
-      : { type: 'text', text: partner.text, label: partner.text };
+    : partner.type === 'species'
+      ? { type: 'species', speciesId: partner.speciesId, label: partner.displayName, isSpeciesGroup: true }
+      : partner.type === 'family'
+        ? { type: 'family', familyKey: partner.familyKey, label: familyName(partner.familyKey) }
+        : { type: 'text', text: partner.text, label: partner.text };
   return {
     key: newCompanionRowKey(), kind: relation.kind, target, originalTargetKey: companionTargetKey(target),
     reason: relation.reason, note: relation.note,
@@ -230,7 +252,12 @@ export const libraryItemToFormRow = (
   kind: item.kind,
   target: item.family
     ? { type: 'family', familyKey: item.family, label: familyName(item.family) }
-    : { type: 'species', speciesId: item.species as number, label: item.species_name },
+    : {
+      type: 'species',
+      speciesId: item.species as number,
+      label: item.species_name,
+      ...(item.is_species_group ? { isSpeciesGroup: true } : {}),
+    },
   reason: item.reason,
   note: item.note,
   notes: item.notes ?? (item.note ? { de: item.note } : {}),
@@ -259,13 +286,14 @@ export const findCompanionRowErrors = (
 export const formRowsToReplaceItems = (rows: readonly CompanionFormRow[]): CompanionReplaceItem[] => rows
   .flatMap((row) => {
     const { target } = row;
-    if (!target || target.type === 'species') return [];
+    if (!target) return [];
     const replacedTarget = row.originalTargetKey !== undefined
       && row.originalTargetKey !== companionTargetKey(target);
     const initialNotes = replacedTarget && row.note && row.noteLanguage
       ? { [row.noteLanguage]: row.note } : undefined;
     return [{
       companion_crop: target.type === 'crop' ? target.cropId : null,
+      ...(target.type === 'species' ? { companion_species: target.speciesId } : {}),
       companion_family: target.type === 'family' ? target.familyKey : null,
       companion_text: target.type === 'text' ? target.text.trim() : '',
       kind: row.kind,
@@ -328,13 +356,15 @@ const entryLabel = (entry: PublicCrop): string => entry.display_name || entry.na
 /**
  * The neighbours of a species-level entry, each linked to its neighbour's
  * entry, plus the other side of a pair: an entry listing this one's species
- * shows here too, as a pair does in a project (docs/crop-companions.md).
- * Family neighbours are not mirrored; every crop of the family would list them.
+ * (or its species group) shows here too, as a pair does in a project
+ * (docs/crop-companions.md). Family neighbours are not mirrored; every crop
+ * of the family would list them.
  */
 export const buildLibraryCompanionRows = (
   speciesEntry: PublicCrop,
   entries: readonly PublicCrop[],
   familyLabel: (familyKey: string) => string,
+  speciesGroupLabel?: (name: string) => string,
 ): LibraryCompanionRow[] => {
   const entriesBySpecies = new Map<number, PublicCrop>();
   for (const entry of entries) {
@@ -355,13 +385,20 @@ export const buildLibraryCompanionRows = (
     if (item.species === null) continue;
     listedSpecies.add(item.species);
     const entry = entriesBySpecies.get(item.species) ?? null;
-    rows.push(row(item, entry ? entryLabel(entry) : item.species_name, entry));
+    const baseName = entry ? entryLabel(entry) : item.species_name;
+    const label = item.is_species_group && speciesGroupLabel ? speciesGroupLabel(baseName) : baseName;
+    rows.push(row(item, label, entry));
   }
   const ownSpecies = speciesEntry.crop_species;
+  const ownGroupId = speciesEntry.crop_species_group?.id ?? null;
   if (ownSpecies) {
     for (const entry of entriesBySpecies.values()) {
       if (entry.id === speciesEntry.id || listedSpecies.has(entry.crop_species as number)) continue;
-      const item = (entry.companions ?? []).find((candidate) => candidate.species === ownSpecies);
+      const direct = (entry.companions ?? []).find((candidate) => candidate.species === ownSpecies);
+      const viaGroup = !direct && ownGroupId !== null
+        ? (entry.companions ?? []).find((candidate) => candidate.species === ownGroupId)
+        : undefined;
+      const item = direct ?? viaGroup;
       if (item) rows.push(row(item, entryLabel(entry), entry));
     }
   }

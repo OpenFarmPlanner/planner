@@ -4,7 +4,12 @@ from django import forms
 from django.contrib import admin
 from django.http import HttpRequest
 
-from .models import CropSpecies, PlantFamily, PlantFamilyTranslation
+from .models import (
+    CropSpecies,
+    CropSpeciesRevision,
+    PlantFamily,
+    PlantFamilyTranslation,
+)
 from .specific_properties import PROPERTY_PROFILES, specific_property_errors
 
 
@@ -45,12 +50,26 @@ class CropSpeciesProfileAdmin(admin.ModelAdmin):
     """Maintain structural profiles here; names and translations stay in the API."""
 
     form = CropSpeciesProfileForm
-    list_display = ('name', 'scientific_name', 'eppo_code', 'specific_property_profile')
+    list_display = (
+        'name',
+        'scientific_name',
+        'is_species_group',
+        'eppo_code',
+        'specific_property_profile',
+    )
+    list_filter = ('is_species_group', 'status')
     search_fields = ('name', 'scientific_name', 'eppo_code')
-    readonly_fields = ('name', 'scientific_name', 'eppo_code', 'eppo_source_url')
+    readonly_fields = (
+        'name',
+        'scientific_name',
+        'is_species_group',
+        'eppo_code',
+        'eppo_source_url',
+    )
     fields = (
         'name',
         'scientific_name',
+        'is_species_group',
         'eppo_code',
         'eppo_source_url',
         'specific_property_profile',
@@ -60,6 +79,27 @@ class CropSpeciesProfileAdmin(admin.ModelAdmin):
         return False
 
     def has_delete_permission(self, request: HttpRequest, obj: CropSpecies | None = None) -> bool:
+        return False
+
+
+@admin.register(CropSpeciesRevision)
+class CropSpeciesRevisionAdmin(admin.ModelAdmin):
+    """Read-only audit log of species edits and species-group flag changes."""
+
+    list_display = ('species', 'action', 'actor', 'origin_api', 'created_at')
+    list_filter = ('action', 'origin_api')
+    search_fields = ('species__name', 'species__scientific_name')
+    readonly_fields = (
+        'species', 'actor', 'action', 'snapshot', 'changes', 'origin_api', 'created_at',
+    )
+
+    def has_add_permission(self, request: HttpRequest) -> bool:
+        return False
+
+    def has_change_permission(self, request: HttpRequest, obj: Any = None) -> bool:
+        return False
+
+    def has_delete_permission(self, request: HttpRequest, obj: Any = None) -> bool:
         return False
 
 

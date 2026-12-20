@@ -19,7 +19,7 @@ Die Zeiträume für **Anzucht**, **Direktsaat** und **Pflanzung** geben die übl
 
 Unter **Fruchtfolge-Eigenschaften** legst du die **Pflanzenfamilie** und die **Anbaupause** fest. Die Auswahl umfasst alle anerkannten Gefäßpflanzenfamilien – häufige Familien erscheinen zuerst, und du kannst nach lokalem oder wissenschaftlichem Namen suchen. Die Anbaupause ist die Zahl der Jahre ohne diese Pflanzenfamilie auf demselben Beet. Ohne eigenen Wert gilt der Standardwert der Pflanzenfamilie; hat eine Familie keinen Standardwert, bleibt die Anbaupause offen, bis du bei Bedarf einen eigenen Wert einträgst.
 
-Gute und schlechte Nachbarn einer Kultur nutzt die Planung, um Mischkultur auf demselben Beet zu prüfen.
+Gute und schlechte Nachbarn einer Kultur nutzt die Planung, um Mischkultur auf demselben Beet zu prüfen. Ein Nachbar kann auf eine einzelne Kultur, eine markierte **Sammelart** (zum Beispiel „Tomate (alle Kulturarten)“ für alle Tomatenarten), eine ganze Pflanzenfamilie oder freien Text verweisen. Treffen mehrere Regeln auf dasselbe Beet zu, gewinnt die genauere Angabe: einzelne Kultur vor Sammelart vor Pflanzenfamilie. Beim Tabellenimport ordnet ein Name, der einer markierten Sammelart entspricht, den Nachbarn direkt dieser Sammelart zu. Markierte Sammelarten dienen nur für Nachbarschaften und stehen beim Veröffentlichen neuer Bibliothekseinträge nicht direkt zur Auswahl; Moderatoren verwalten die Markierung (einschließlich Vorschau und Aufteilung abhängiger Nachbarschaften beim Entfernen) in der Kulturarten-Verwaltung.
 
 ## Mehrjährige Kulturen
 

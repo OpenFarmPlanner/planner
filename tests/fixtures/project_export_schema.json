@@ -248,6 +248,7 @@
     {"key": "project_id", "type": "id", "target": "project"},
     {"key": "crop_id", "type": "id", "target": "crop"},
     {"key": "companion_crop_id", "type": "id", "target": "crop"},
+    {"key": "companion_species_id", "type": "id", "target": null},
     {"key": "companion_family_id", "type": "id", "target": null},
     {"key": "companion_text", "type": "string", "target": null},
     {"key": "kind", "type": "string", "target": null, "choices": ["good", "bad"]},

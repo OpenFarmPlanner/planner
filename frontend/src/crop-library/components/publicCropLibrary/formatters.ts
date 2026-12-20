@@ -442,7 +442,12 @@ function formatCompanionsValue(items: PublicCropCompanion[], t: TFunction): stri
     .map((kind) => {
       const names = items
         .filter((item) => item.kind === kind)
-        .map((item) => item.species_name || item.family || '')
+        .map((item) => {
+          if (item.species_name && item.is_species_group) {
+            return t('companions.speciesGroupLabel', { name: item.species_name });
+          }
+          return item.species_name || item.family || '';
+        })
         .filter(Boolean);
       return names.length > 0
         ? `${t(kind === 'good' ? 'companions.goodColumn' : 'companions.badColumn')}: ${names.join(', ')}`

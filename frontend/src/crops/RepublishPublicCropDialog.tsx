@@ -20,7 +20,9 @@ import { formatCropDisplayName, getCropDisplayName } from './cropDisplay';
 import { CropSpeciesPicker } from './CropSpeciesPicker';
 import { getCropSpeciesOptionLabel } from './cropSpeciesMatching';
 import { needsCropSpeciesSelection } from './publishChecks';
+import { findSpeciesGroupByName } from './speciesGroups';
 import { useCropSpeciesSearch } from './useCropSpeciesSearch';
+import { useSpeciesGroups } from './useSpeciesGroups';
 import { ContributorSourceSection } from './ContributorSourceSection';
 import {
   buildContributorProposedProvenance,
@@ -87,6 +89,12 @@ export function RepublishPublicCropDialog({
   const { results: speciesOptions, loading: speciesLoading } = useCropSpeciesSearch(
     speciesSearchQuery,
     open && speciesRequired,
+    { excludeSpeciesGroups: true },
+  );
+  const { speciesGroups } = useSpeciesGroups(open && speciesRequired);
+  const matchedSpeciesGroup = useMemo(
+    () => (selectedSpecies ? null : findSpeciesGroupByName(speciesInputValue, speciesGroups)),
+    [selectedSpecies, speciesGroups, speciesInputValue],
   );
   const sourceGroups = useMemo(
     () => contributedGroupsForCrop(crop, undefined, {
@@ -286,9 +294,17 @@ export function RepublishPublicCropDialog({
                   proposing={proposing}
                   localCropName={cropName}
                   errorText={speciesErrorText}
+                  allowProposal={!matchedSpeciesGroup}
                   required
                   serverSearched
                 />
+                {matchedSpeciesGroup ? (
+                  <Alert severity="info" data-testid="publish-species-group-notice">
+                    {t('library.publishWizard.speciesGroupNotice', {
+                      name: matchedSpeciesGroup.display_name || matchedSpeciesGroup.name,
+                    })}
+                  </Alert>
+                ) : null}
               </Stack>
             ) : null}
             {checkState !== 'checking' && sourceGroups.length > 0 ? (
