@@ -2038,7 +2038,8 @@
       "blockingReasons": {
         "missingCropSpecies": "Bitte wähle eine offizielle Kulturart aus.",
         "cropSpeciesUnavailable": "Die zugeordnete Kulturart ist in der Kulturbibliothek nicht mehr verfügbar. Bitte wähle eine offizielle Kulturart aus.",
-        "missingOriginalLanguage": "Bitte wähle die Originalsprache aus."
+        "missingOriginalLanguage": "Bitte wähle die Originalsprache aus.",
+        "speciesGroupNotPublishable": "Diese Kulturart ist als Sammelart markiert und kann nicht direkt für neue Einträge verwendet werden. Bitte wähle eine konkretere Kulturart."
       },
       "pendingDraftNotice": "Du hast bereits einen offenen Veröffentlichungsentwurf (Revision {{revision}}) für diese Kultur. Beim Absenden wird dieser Entwurf aktualisiert.",
       "pendingDuplicatesNotice_one": "Es liegt bereits 1 offener Vorschlag für denselben Eintrag vor. Die Moderation prüft mögliche Überschneidungen.",
@@ -2049,7 +2050,8 @@
       "requiredFieldErrors": {
         "growth_duration_days": "Trag die Wachstumsdauer ein.",
         "annual_harvest_window": "Trag das Erntefenster ein."
-      }
+      },
+      "speciesGroupNotice": "„{{name}}“ ist eine Sammelart für Nachbarschaften. Bitte wähle für einen neuen Bibliothekseintrag eine konkretere Kulturart."
     },
     "nameHints": {
       "intro": "Für diese Kulturart gibt es bereits ähnliche Sortennamen. Prüfe, ob es dieselbe Sorte ist. Das ist nur ein Hinweis; die Moderation prüft den Eintrag.",
@@ -2731,6 +2733,43 @@
         "tooLong": "Höchstens {{max}} Zeichen.",
         "invalid": "Die Nachricht muss reiner Text sein."
       }
+    },
+    "speciesGroup": {
+      "badge": "Sammelart",
+      "detailLabel": "Sammelart",
+      "isGroupSummary_one": "Sammelart ({{count}} Kulturart)",
+      "isGroupSummary_other": "Sammelart ({{count}} Kulturarten)",
+      "belongsToSummary_one": "Gehört zur Sammelart {{group}} ({{count}} Kulturart)",
+      "belongsToSummary_other": "Gehört zur Sammelart {{group}} ({{count}} Kulturarten)",
+      "flagLabel": "Als Sammelart für Nachbarschaften verwenden",
+      "flagRequiresPlainBinomial": "Nur für veröffentlichte Kulturarten mit einfachem wissenschaftlichen Binomen (Gattung und Art ohne Unterart oder Varietät) möglich.",
+      "flagExistsForBinomial": "Für diesen botanischen Artnamen ist bereits „{{group}}“ als Sammelart markiert.",
+      "unflagButton": "Sammelart-Markierung entfernen",
+      "scientificNameEntersGroup": "Mit diesem wissenschaftlichen Namen gehört diese Kulturart zur Sammelart „{{group}}“.",
+      "scientificNameLeavesGroup": "Mit diesem wissenschaftlichen Namen gehört diese Kulturart nicht mehr zur Sammelart „{{group}}“.",
+      "scientificNameSwitchesGroup": "Mit diesem wissenschaftlichen Namen wechselt diese Kulturart von der Sammelart „{{from}}“ zur Sammelart „{{to}}“.",
+      "saveAnyway": "Trotzdem speichern",
+      "unflagDialogTitle": "Sammelart-Markierung von „{{name}}“ entfernen",
+      "unflagLoadError": "Die betroffenen Nachbarschaften konnten nicht geladen werden.",
+      "unflagNoDependentsIntro": "Auf diese Sammelart verweisen derzeit keine Nachbarschaften in der Kulturbibliothek oder in Projekten.",
+      "unflagHasDependentsIntro_one": "Auf diese Sammelart verweist derzeit {{count}} Nachbarschaft. Beim Entfernen wird sie auf die einzelnen Kulturarten aufgeteilt.",
+      "unflagHasDependentsIntro_other": "Auf diese Sammelart verweisen derzeit {{count}} Nachbarschaften. Beim Entfernen werden sie auf die einzelnen Kulturarten aufgeteilt.",
+      "unflagMembersHeading_one": "Enthaltene Kulturart ({{count}})",
+      "unflagMembersHeading_other": "Enthaltene Kulturarten ({{count}})",
+      "unflagLibraryHeading_one": "Betroffene Nachbarschaft in der Kulturbibliothek ({{count}})",
+      "unflagLibraryHeading_other": "Betroffene Nachbarschaften in der Kulturbibliothek ({{count}})",
+      "unflagSplitLibraryCount_one": "Wird auf {{count}} Kulturart aufgeteilt",
+      "unflagSplitLibraryCount_other": "Wird auf {{count}} Kulturarten aufgeteilt",
+      "unflagProjectHeading_one": "Betroffene Nachbarschaft in Projekten ({{count}})",
+      "unflagProjectHeading_other": "Betroffene Nachbarschaften in Projekten ({{count}})",
+      "unflagCustomProjectCrop": "Eigene Projektkultur",
+      "unflagSplitProjectCount_one": "Wird auf {{count}} passende Kultur im Projekt aufgeteilt",
+      "unflagSplitProjectCount_other": "Wird auf {{count}} passende Kulturen im Projekt aufgeteilt",
+      "unflagProjectFallbackText": "Keine passende Kultur im Projekt — wird als Freitext-Nachbar behalten",
+      "unflagConfirm": "Markierung entfernen",
+      "unflagConfirmSplit": "Aufteilen und Markierung entfernen",
+      "unflagSuccess": "Die Sammelart-Markierung wurde entfernt.",
+      "unflagError": "Die Sammelart-Markierung konnte nicht entfernt werden."
     }
   },
   "commands": {
@@ -2932,7 +2971,8 @@
       "period": "{{crop}} ({{start}} bis {{end}})",
       "viaFamily": "gehört zu: {{family}}",
       "tableTooltip": "Schlechter Nachbar auf dem Beet: {{names}}",
-      "tableAriaLabel": "Schlechte Nachbarn auf dem Beet"
+      "tableAriaLabel": "Schlechte Nachbarn auf dem Beet",
+      "viaSpeciesGroup": "gehört zu: {{species}}"
     },
     "import": {
       "created_one": "{{count}} Nachbar übernommen.",
@@ -2958,7 +2998,8 @@
     },
     "noteShowMore": "Mehr anzeigen",
     "noteShowLess": "Weniger anzeigen",
-    "sourceLinkPage": "{{host}}, S. {{page}}"
+    "sourceLinkPage": "{{host}}, S. {{page}}",
+    "speciesGroupLabel": "{{name}} (alle Kulturarten)"
   },
   "timingWindows": {
     "sectionTitle": "Saisonale Zeiträume",

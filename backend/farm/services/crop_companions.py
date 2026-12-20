@@ -30,8 +30,10 @@ from django.db.models import Q, QuerySet
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
+from crops.models import CropSpecies
 from crops.plant_families import coerce_plant_family_key
 from crops.services import find_species_by_common_name
+from crops.species_groups import SpeciesGroupIndex
 from farm.companion_notes import legacy_note, merge_notes, notes_of, validate_notes
 from farm.models import Crop, CropCompanion, EntityRevision, PlantingPlan
 from farm.services.crop_inheritance import (
@@ -66,6 +68,7 @@ LEGACY_REASON_LABELS = {'competition': ('Konkurrenz', 'Competition', 'Concurrenc
 
 
 TARGET_CROP = 'crop'
+TARGET_SPECIES = 'species'
 TARGET_FAMILY = 'family'
 TARGET_TEXT = 'text'
 
@@ -83,7 +86,7 @@ def active_relations(project_id: int) -> QuerySet[CropCompanion]:
         CropCompanion.objects
         .filter(project_id=project_id, crop__deleted_at__isnull=True)
         .filter(Q(companion_crop__isnull=True) | Q(companion_crop__deleted_at__isnull=True))
-        .select_related('crop', 'companion_crop')
+        .select_related('crop', 'companion_crop', 'companion_species')
     )
 
 
@@ -98,6 +101,7 @@ class KulturIndex:
     by_species: dict[int, int]
     by_name: dict[str, int]
     family_by_id: dict[int, str | None]
+    species_by_id: dict[int, int | None] = field(default_factory=dict)
 
     @classmethod
     def for_project(cls, project_id: int) -> KulturIndex:
@@ -112,13 +116,20 @@ class KulturIndex:
         by_species: dict[int, int] = {}
         by_name: dict[str, int] = {}
         family_by_id: dict[int, str | None] = {}
+        species_by_id: dict[int, int | None] = {}
         for crop_id, name_normalized, species_id, family_id in general_crops:
             if species_id is not None:
                 by_species[species_id] = crop_id
             if name_normalized:
                 by_name[name_normalized] = crop_id
             family_by_id[crop_id] = family_id
-        return cls(by_species=by_species, by_name=by_name, family_by_id=family_by_id)
+            species_by_id[crop_id] = species_id
+        return cls(
+            by_species=by_species,
+            by_name=by_name,
+            family_by_id=family_by_id,
+            species_by_id=species_by_id,
+        )
 
     def kultur_id(self, crop: Crop) -> int | None:
         if is_kultur(crop):
@@ -140,6 +151,13 @@ class KulturIndex:
         kultur_id = self.kultur_id(crop)
         kultur_family = self.family_by_id.get(kultur_id) if kultur_id is not None else None
         return kultur_family or crop.crop_family_id
+
+    def species_id(self, crop: Crop) -> int | None:
+        """The crop species that counts for a crop: its own, else its Kultur's."""
+        if crop.crop_species_id is not None:
+            return crop.crop_species_id
+        kultur_id = self.kultur_id(crop)
+        return self.species_by_id.get(kultur_id) if kultur_id is not None else None
 
 
 def find_kultur(crop: Crop) -> Crop | None:
@@ -179,6 +197,7 @@ class CompanionTarget:
 
     type: str
     crop: Crop | None = None
+    species: CropSpecies | None = None
     family_key: str | None = None
     text: str = ''
 
@@ -188,6 +207,8 @@ def target_from(relation: CropCompanion, kultur_id: int) -> CompanionTarget:
     if relation.companion_crop_id is not None:
         other = relation.companion_crop if relation.crop_id == kultur_id else relation.crop
         return CompanionTarget(type=TARGET_CROP, crop=other)
+    if relation.companion_species_id is not None:
+        return CompanionTarget(type=TARGET_SPECIES, species=relation.companion_species)
     if relation.companion_family_id is not None:
         return CompanionTarget(type=TARGET_FAMILY, family_key=relation.companion_family_id)
     return CompanionTarget(type=TARGET_TEXT, text=relation.companion_text)
@@ -198,6 +219,8 @@ def relation_kwargs(kultur: Crop, target: CompanionTarget) -> dict[str, Any]:
     if target.type == TARGET_CROP and target.crop is not None:
         first, second = sorted((kultur, target.crop), key=lambda crop: crop.id)
         return {'crop': first, 'companion_crop': second}
+    if target.type == TARGET_SPECIES and target.species is not None:
+        return {'crop': kultur, 'companion_species': target.species}
     if target.type == TARGET_FAMILY:
         return {'crop': kultur, 'companion_family_id': target.family_key}
     return {'crop': kultur, 'companion_text': target.text.strip()}
@@ -229,7 +252,10 @@ def link_free_text_companions(project_id: int, names: Iterable[str] | None = Non
         return 0
     text_relations = [
         relation for relation in CropCompanion.objects.filter(
-            project_id=project_id, companion_crop__isnull=True, companion_family__isnull=True,
+            project_id=project_id,
+            companion_crop__isnull=True,
+            companion_species__isnull=True,
+            companion_family__isnull=True,
             crop__deleted_at__isnull=True,
         ).exclude(companion_text='').select_related('crop')
         if wanted is None or normalize_text(relation.companion_text) in wanted
@@ -446,23 +472,34 @@ def _legacy_names(value: str, separators: str = ',;') -> list[str]:
 
 
 class CompanionNameResolver:
-    """Resolves a neighbour's name to a Kultur, a plant family or free text.
+    """Resolves a neighbour's name to a flagged species group, Kultur, family or free text.
 
-    Order: a crop of the project with that name, then the project's crops of
-    the crop species the name names (in any language), then a plant family
-    (botanical name, translation or synonym), else free text. ``create`` makes
-    a missing Kultur for a group that only has Sorten; the preview passes
-    ``False`` and never writes.
+    Order: a flagged species group (Sammelart) whose name in any language is
+    exactly the given name (wins even when an older project also has a crop
+    of that name), then a crop of the project with that name, then a group
+    named like the name without a trailing parenthetical (the editor's
+    ``Tomate (alle Kulturarten)`` label — after the crop so a crop named
+    ``Tomate (Rispe)`` is not swallowed by the group), then the project's
+    crops of the crop species the name names (in any language), then a plant
+    family (botanical name, translation or synonym), else free text.
+    ``create`` makes a missing Kultur for a group that only has Sorten; the
+    preview passes ``False`` and never writes.
     """
 
     def __init__(self, project_id: int, *, extra_names: Iterable[str] = ()) -> None:
         self.project_id = project_id
         self._cache: dict[str, CompanionTarget] = {}
+        self._species_groups: SpeciesGroupIndex | None = None
         self.legacy_import_budget = LegacyCompanionImportBudget()
         # Names of rows the import is about to create count as resolvable in
         # the preview, so a neighbour named later in the same file is not
         # reported as unknown.
         self._pending_names = {normalize_text(name) for name in extra_names if normalize_text(name)}
+
+    def _species_group_index(self) -> SpeciesGroupIndex:
+        if self._species_groups is None:
+            self._species_groups = SpeciesGroupIndex()
+        return self._species_groups
 
     def resolve(self, name: str, *, create: bool) -> CompanionTarget:
         key = f'{int(create)}:{normalize_text(name)}'
@@ -471,8 +508,16 @@ class CompanionNameResolver:
         return self._cache[key]
 
     def _resolve(self, name: str, *, create: bool) -> CompanionTarget:
+        groups = self._species_group_index()
         normalized = normalize_text(name)
-        crop = self._crop_by_name(normalized) or self._crop_by_species(name)
+        group = groups.find_group_by_name(name)
+        crop = None if group is not None else self._crop_by_name(normalized)
+        pending = not create and normalized in self._pending_names
+        if group is None and crop is None and not pending:
+            group = groups.find_group_by_name(name, strip_suffix=True)
+        if group is not None:
+            return CompanionTarget(type=TARGET_SPECIES, species=group)
+        crop = crop or self._crop_by_species(name)
         if crop is not None:
             return CompanionTarget(type=TARGET_CROP, crop=ensure_kultur(crop) if create else crop)
         if not create and normalized in self._pending_names:
@@ -586,6 +631,8 @@ def _target_identity(target: CompanionTarget) -> tuple[str, Any]:
     """What tells one Kultur's relations apart, as :func:`relation_kwargs` stores them."""
     if target.type == TARGET_CROP:
         return TARGET_CROP, target.crop.pk if target.crop is not None else None
+    if target.type == TARGET_SPECIES:
+        return TARGET_SPECIES, target.species.pk if target.species is not None else None
     if target.type == TARGET_FAMILY:
         return TARGET_FAMILY, target.family_key
     return TARGET_TEXT, target.text.strip()
@@ -641,7 +688,8 @@ def _preview_target(
     """
     target = resolver.resolve(name, create=False)
     if target.type != TARGET_CROP:
-        key = (target.type, target.family_key, normalize_text(target.text))
+        species_id = target.species.pk if target.species is not None else None
+        key = (target.type, species_id, target.family_key, normalize_text(target.text))
         return _target_identity(target), key
     target_kultur_id = index.kultur_id(target.crop) if target.crop is not None else None
     if target_kultur_id is not None and target_kultur_id == kultur_id:
@@ -885,12 +933,55 @@ class LibraryCompanionView:
     skipped: int
 
 
+def _library_item_for_relation(
+    relation: CropCompanion,
+    kultur_id: int,
+    names_by_species: dict[int, str],
+    species_by_name: dict[str, int],
+) -> tuple[dict[str, Any] | None, int | None, bool]:
+    """Convert one relation to a library item plus ``(species_id, is_species_target)``."""
+    target = target_from(relation, kultur_id)
+    notes = notes_of(relation)
+    detail = {
+        'kind': relation.kind,
+        'reason': relation.reason,
+        'note': notes.get('de', ''),
+        **({'notes': notes} if notes else {}),
+    }
+    if target.type == TARGET_FAMILY:
+        item = {'species': None, 'species_name': '', 'family': target.family_key, **detail}
+        return item, None, False
+    species_id: int | None = None
+    fallback_name = ''
+    is_species_target = False
+    if target.type == TARGET_SPECIES and target.species is not None:
+        species_id = target.species.pk
+        fallback_name = target.species.name
+        is_species_target = True
+    elif target.type == TARGET_CROP and target.crop is not None:
+        species_id = target.crop.crop_species_id
+        fallback_name = target.crop.name
+    elif target.type == TARGET_TEXT:
+        species_id = species_by_name.get(normalize_text(target.text))
+        fallback_name = target.text
+    if species_id is None:
+        return None, None, False
+    item = {
+        'species': species_id,
+        'species_name': names_by_species.get(species_id) or fallback_name,
+        'family': None,
+        **detail,
+    }
+    return item, species_id, is_species_target
+
+
 def library_companion_view(
     kultur: Crop, entry_items: Iterable[Any] | None = (),
 ) -> LibraryCompanionView:
     """The Kultur's neighbours as library items, measured against ``entry_items``.
 
-    A neighbouring Kultur is shared through its crop species, a family as is.
+    A neighbouring Kultur is shared through its crop species, a flagged
+    species group through its group species, and a family as is.
     ``entry_items`` are the linked entry's current neighbours: a species
     neighbour takes the name stored there, and a free-text neighbour named like
     one of them counts as that species (it is what importing a species the
@@ -903,37 +994,27 @@ def library_companion_view(
         normalize_text(item['species_name']): item['species']
         for item in entry if item['species'] and normalize_text(item['species_name'])
     }
-    items: list[dict[str, Any]] = []
+    family_items: list[dict[str, Any]] = []
+    species_items: dict[int, tuple[bool, dict[str, Any]]] = {}
     relation_ids: list[int] = []
     skipped = 0
     for relation in kultur_relations(kultur):
-        target = target_from(relation, kultur.id)
-        detail = {'kind': relation.kind, 'reason': relation.reason, 'note': notes_of(relation).get('de', ''),
-                  **({'notes': notes_of(relation)} if notes_of(relation) else {})}
-        species_id: int | None = None
-        fallback_name = ''
-        if target.type == TARGET_FAMILY:
-            items.append({
-                'species': None, 'species_name': '', 'family': target.family_key, **detail,
-            })
-            relation_ids.append(relation.id)
-            continue
-        if target.type == TARGET_CROP and target.crop is not None:
-            species_id = target.crop.crop_species_id
-            fallback_name = target.crop.name
-        elif target.type == TARGET_TEXT:
-            species_id = species_by_name.get(normalize_text(target.text))
-            fallback_name = target.text
-        if species_id is None:
+        item, species_id, is_species_target = _library_item_for_relation(
+            relation, kultur.id, names_by_species, species_by_name,
+        )
+        if item is None:
             skipped += 1
             continue
-        items.append({
-            'species': species_id,
-            'species_name': names_by_species.get(species_id) or fallback_name,
-            'family': None,
-            **detail,
-        })
         relation_ids.append(relation.id)
+        if species_id is None:
+            family_items.append(item)
+        elif species_id not in species_items or (
+            # A crop pair (or free text naming the species) is more specific
+            # than a species-group relation onto the same species and wins.
+            species_items[species_id][0] and not is_species_target
+        ):
+            species_items[species_id] = (is_species_target, item)
+    items = [*family_items, *(entry_item for _pref, entry_item in species_items.values())]
     return LibraryCompanionView(
         items=canonical_library_items(items), relation_ids=relation_ids, skipped=skipped,
     )
@@ -969,6 +1050,7 @@ def replace_library_companions(kultur: Crop, entry_items: Iterable[Any] | None) 
     view = library_companion_view(kultur, entry)
     if view.items == entry:
         return False
+    species_groups = SpeciesGroupIndex()
     with transaction.atomic():
         touched = {kultur.pk}
         for first, second in CropCompanion.objects.filter(pk__in=view.relation_ids).values_list(
@@ -977,7 +1059,7 @@ def replace_library_companions(kultur: Crop, entry_items: Iterable[Any] | None) 
             touched.update((first, second))
         keep_ids = set()
         for item in entry:
-            target = _library_item_target(kultur, item)
+            target = _library_item_target(kultur, item, species_groups=species_groups)
             existing = find_relation(kultur, target) if target else None
             if existing is not None:
                 existing = CropCompanion.objects.select_for_update().get(pk=existing.pk)
@@ -987,7 +1069,7 @@ def replace_library_companions(kultur: Crop, entry_items: Iterable[Any] | None) 
         removed = CropCompanion.objects.filter(pk__in=view.relation_ids).exclude(pk__in=keep_ids)
         for relation in removed:
             _delete_relation(relation)
-        apply_library_companions(kultur, entry)
+        apply_library_companions(kultur, entry, species_groups=species_groups)
         _touch_companion_crops(touched)
     return True
 
@@ -1100,20 +1182,28 @@ def mark_library_copies_modified(kultur_ids: Iterable[int | None], *, user_name:
 
 
 @transaction.atomic
-def apply_library_companions(kultur: Crop, items: Iterable[dict[str, Any]]) -> int:
+def apply_library_companions(
+    kultur: Crop,
+    items: Iterable[dict[str, Any]],
+    *,
+    species_groups: SpeciesGroupIndex | None = None,
+) -> int:
     """Add a library entry's neighbours to a project Kultur; returns how many were added.
 
-    A species becomes the project's Kultur of that species, else free text with
-    the name the entry carries; existing relations are kept.
+    A flagged species group becomes a ``companion_species`` relation that
+    resolves for every member crop in the project; a regular species becomes
+    the project's Kultur of that species, else free text with the name the
+    entry carries; existing relations are kept.
     """
     lock_crop_project(kultur.project_id)
+    groups = species_groups or SpeciesGroupIndex()
     touched: set[int | None] = set()
     added = 0
     for item in items:
         kind = item.get('kind')
         if kind not in KINDS:
             continue
-        target = _library_item_target(kultur, item)
+        target = _library_item_target(kultur, item, species_groups=groups)
         if target is None or (target.crop is not None and target.crop.id == kultur.id):
             continue
         existing = find_relation(kultur, target)
@@ -1141,13 +1231,22 @@ def apply_library_companions(kultur: Crop, items: Iterable[dict[str, Any]]) -> i
     return added
 
 
-def _library_item_target(kultur: Crop, item: dict[str, Any]) -> CompanionTarget | None:
+def _library_item_target(
+    kultur: Crop,
+    item: dict[str, Any],
+    *,
+    species_groups: SpeciesGroupIndex | None = None,
+) -> CompanionTarget | None:
     family_key = item.get('family')
     if family_key:
         resolved = coerce_plant_family_key(family_key)
         return CompanionTarget(type=TARGET_FAMILY, family_key=resolved) if resolved else None
     species_id = item.get('species')
     if species_id:
+        groups = species_groups or SpeciesGroupIndex()
+        group = groups.group_by_id(species_id)
+        if group is not None:
+            return CompanionTarget(type=TARGET_SPECIES, species=group)
         neighbour = find_general_crop(kultur.project_id, species_id)
         if neighbour is not None:
             return CompanionTarget(type=TARGET_CROP, crop=neighbour)
@@ -1171,6 +1270,8 @@ class CompanionFinding:
     other_start: date
     other_end: date
     via_family_key: str | None = None
+    via_species_group_id: int | None = None
+    via_species_group_name: str | None = None
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -1183,6 +1284,8 @@ class CompanionFinding:
             'other_start': self.other_start.isoformat(),
             'other_end': self.other_end.isoformat(),
             'via_family_key': self.via_family_key,
+            'via_species_group_id': self.via_species_group_id,
+            'via_species_group_name': self.via_species_group_name,
         }
 
 
@@ -1209,12 +1312,23 @@ class CompanionService:
     length (pinned in farm/tests/test_api_query_counts.py).
     """
 
-    def __init__(self, project_id: int) -> None:
+    def __init__(
+        self,
+        project_id: int,
+        *,
+        language: str | None = None,
+        region: str | None = None,
+    ) -> None:
         self.project_id = project_id
+        self.language = language
+        self.region = region
         self._kultur_index: KulturIndex | None = None
         self._crop_pairs: dict[tuple[int, int], CropCompanion] | None = None
+        self._species_relations: dict[int, list[CropCompanion]] | None = None
         self._family_relations: dict[int, list[CropCompanion]] | None = None
         self._by_bed: dict[int, list[_Occupancy]] | None = None
+        self._species_groups: SpeciesGroupIndex | None = None
+        self._group_by_species_id: dict[int, CropSpecies | None] | None = None
 
     @property
     def kultur_index(self) -> KulturIndex:
@@ -1226,13 +1340,17 @@ class CompanionService:
         if self._crop_pairs is not None:
             return
         pairs: dict[tuple[int, int], CropCompanion] = {}
+        species_rels: dict[int, list[CropCompanion]] = defaultdict(list)
         families: dict[int, list[CropCompanion]] = defaultdict(list)
         for relation in active_relations(self.project_id):
             if relation.companion_crop_id is not None:
                 pairs[(relation.crop_id, relation.companion_crop_id)] = relation
+            elif relation.companion_species_id is not None:
+                species_rels[relation.crop_id].append(relation)
             elif relation.companion_family_id is not None:
                 families[relation.crop_id].append(relation)
         self._crop_pairs = pairs
+        self._species_relations = dict(species_rels)
         self._family_relations = dict(families)
 
     def _load_occupancies(self) -> dict[int, list[_Occupancy]]:
@@ -1260,9 +1378,34 @@ class CompanionService:
             self._by_bed = dict(by_bed)
         return self._by_bed
 
+    def _ensure_species_groups(self) -> dict[int, CropSpecies | None]:
+        """Build species_id -> flagged group map once, only when species relations exist."""
+        if self._group_by_species_id is not None:
+            return self._group_by_species_id
+        groups = SpeciesGroupIndex()
+        self._species_groups = groups
+        mapping: dict[int, CropSpecies | None] = {}
+        if groups.has_groups():
+            for group_id in groups.group_ids():
+                group = groups.group_by_id(group_id)
+                for member_id in groups.member_species_ids(group_id):
+                    mapping[member_id] = group
+        self._group_by_species_id = mapping
+        return mapping
+
+    def _group_for_crop(self, crop: Crop) -> CropSpecies | None:
+        species_id = self.kultur_index.species_id(crop)
+        if species_id is None:
+            return None
+        return self._ensure_species_groups().get(species_id)
+
     def has_relations(self) -> bool:
         self._load_relations()
-        return bool(self._crop_pairs) or bool(self._family_relations)
+        return (
+            bool(self._crop_pairs)
+            or bool(self._species_relations)
+            or bool(self._family_relations)
+        )
 
     def check(
         self,
@@ -1299,6 +1442,16 @@ class CompanionService:
             exclude_plan_id=plan.pk,
         )
 
+    def _species_relations_of(
+        self, kultur_id: int | None, group_id: int | None,
+    ) -> list[CropCompanion]:
+        if kultur_id is None or group_id is None or not self._species_relations:
+            return []
+        return [
+            relation for relation in self._species_relations.get(kultur_id, [])
+            if relation.companion_species_id == group_id
+        ]
+
     def _family_relations_of(
         self, kultur_id: int | None, family: str | None,
     ) -> list[CropCompanion]:
@@ -1309,37 +1462,81 @@ class CompanionService:
             if relation.companion_family_id == family
         ]
 
+    def _finding_from(
+        self,
+        relation: CropCompanion,
+        other: _Occupancy,
+        *,
+        family_key: str | None = None,
+        group: CropSpecies | None = None,
+    ) -> CompanionFinding:
+        group_name = (
+            group.localized_name(self.language, self.region)[0]
+            if group is not None
+            else None
+        )
+        return CompanionFinding(
+            kind=relation.kind,
+            reason=relation.reason,
+            note=relation.note,
+            other_plan_id=other.plan_id,
+            other_crop_id=other.crop.id,
+            other_crop_label=str(other.crop),
+            other_start=other.start,
+            other_end=other.end,
+            via_family_key=family_key,
+            via_species_group_id=group.pk if group is not None else None,
+            via_species_group_name=group_name,
+        )
+
+    def _species_group_findings(
+        self,
+        crop: Crop,
+        kultur_id: int | None,
+        other: _Occupancy,
+        other_kultur_id: int | None,
+    ) -> list[CompanionFinding]:
+        if not self._species_relations:
+            return []
+        findings: list[CompanionFinding] = []
+        other_group = self._group_for_crop(other.crop)
+        if other_group is not None:
+            for relation in self._species_relations_of(kultur_id, other_group.pk):
+                findings.append(self._finding_from(relation, other, group=other_group))
+        if other_kultur_id != kultur_id:
+            own_group = self._group_for_crop(crop)
+            if own_group is not None:
+                for relation in self._species_relations_of(other_kultur_id, own_group.pk):
+                    findings.append(self._finding_from(relation, other, group=own_group))
+        return findings
+
     def _pair_findings(
         self,
         crop: Crop,
         kultur_id: int | None,
         other: _Occupancy,
     ) -> list[CompanionFinding]:
+        """Resolve neighbour relations with precedence: crop pair > species group > plant family."""
         other_kultur_id = self.kultur_index.kultur_id(other.crop)
-        relations: list[tuple[CropCompanion, str | None]] = []
         if kultur_id is not None and other_kultur_id is not None and kultur_id != other_kultur_id:
             pair = self._crop_pairs.get(tuple(sorted((kultur_id, other_kultur_id))))
             if pair is not None:
-                relations.append((pair, None))
+                return [self._finding_from(pair, other)]
+
+        group_findings = self._species_group_findings(crop, kultur_id, other, other_kultur_id)
+        if group_findings:
+            return group_findings
+
         other_family = self.kultur_index.family(other.crop)
         own_family = self.kultur_index.family(crop)
-        for relation in self._family_relations_of(kultur_id, other_family):
-            relations.append((relation, other_family))
+        findings = [
+            self._finding_from(relation, other, family_key=other_family)
+            for relation in self._family_relations_of(kultur_id, other_family)
+        ]
         if other_kultur_id != kultur_id:
             # The same Kultur on both plans would report its family relation twice.
-            for relation in self._family_relations_of(other_kultur_id, own_family):
-                relations.append((relation, own_family))
-        return [
-            CompanionFinding(
-                kind=relation.kind,
-                reason=relation.reason,
-                note=relation.note,
-                other_plan_id=other.plan_id,
-                other_crop_id=other.crop.id,
-                other_crop_label=str(other.crop),
-                other_start=other.start,
-                other_end=other.end,
-                via_family_key=family_key,
+            findings.extend(
+                self._finding_from(relation, other, family_key=own_family)
+                for relation in self._family_relations_of(other_kultur_id, own_family)
             )
-            for relation, family_key in relations
-        ]
+        return findings

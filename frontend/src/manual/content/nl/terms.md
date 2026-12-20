@@ -3,6 +3,7 @@ OpenFarmPlanner gebruikt een aantal kernbegrippen consequent in alle weergaven. 
 ## Gewassoort, gewas en ras
 
 - **Gewassoort (plantensoort):** de botanische of algemene soort, bijvoorbeeld wortel (*Daucus carota*). In de gewassenbibliotheek worden rassen onder dezelfde soort gegroepeerd.
+- **Soortengroep:** een door moderatoren gemarkeerde gewassoort met een eenvoudige wetenschappelijke soortnaam (bijvoorbeeld *Solanum lycopersicum* voor tomaat) die alle bijbehorende gewassoorten bundelt zodat combinatieteeltrelaties voor de hele soort gelden.
 - **Gewas:** jouw vermelding onder [Mijn gewassen](manual:crops) met de standaardwaarden van je bedrijf (plantafstanden, teeltduur, opbrengst, plantenfamilie).
 - **Ras:** een specifiek ras onder een gewas, bijvoorbeeld ‘Nantes 2’ onder ‘Wortel’. Elk veld dat je bij een ras leeg laat, neemt automatisch de waarde van het gewas over. Zie [Gewassen en rassen](manual:crops#gewassen-en-rassen).
 

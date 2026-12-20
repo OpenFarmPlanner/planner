@@ -24,8 +24,14 @@ export interface CropSpeciesSearchResult {
 
 interface SettledSearch {
   query: string;
+  excludeSpeciesGroups: boolean;
   results: CropSpecies[];
   hasMore: boolean;
+}
+
+export interface UseCropSpeciesSearchOptions {
+  /** Omit flagged species groups (used by publishing dialogs). */
+  excludeSpeciesGroups?: boolean;
 }
 
 /**
@@ -46,9 +52,14 @@ interface SettledSearch {
  * nothing. Until the current query has settled the hook reports `loading`
  * with no results instead.
  */
-export function useCropSpeciesSearch(query: string, enabled: boolean): CropSpeciesSearchResult {
+export function useCropSpeciesSearch(
+  query: string,
+  enabled: boolean,
+  options?: UseCropSpeciesSearchOptions,
+): CropSpeciesSearchResult {
   const [settledSearch, setSettledSearch] = useState<SettledSearch | null>(null);
   const trimmedQuery = query.trim();
+  const excludeSpeciesGroups = Boolean(options?.excludeSpeciesGroups);
   const active = enabled && Boolean(trimmedQuery);
 
   useEffect(() => {
@@ -57,13 +68,26 @@ export function useCropSpeciesSearch(query: string, enabled: boolean): CropSpeci
     let cancelled = false;
     const abortController = new AbortController();
     const timeoutId = window.setTimeout(() => {
-      cropSpeciesAPI.list({ q: trimmedQuery, page_size: SEARCH_PAGE_SIZE }, abortController.signal)
+      cropSpeciesAPI.list({
+        q: trimmedQuery,
+        page_size: SEARCH_PAGE_SIZE,
+        ...(excludeSpeciesGroups ? { exclude_species_groups: true } : {}),
+      }, abortController.signal)
         .then((response) => {
-          if (!cancelled) setSettledSearch({ query: trimmedQuery, results: response.data.results,
-            hasMore: Boolean(response.data.next) || response.data.count > response.data.results.length });
+          if (!cancelled) setSettledSearch({
+            query: trimmedQuery,
+            excludeSpeciesGroups,
+            results: response.data.results,
+            hasMore: Boolean(response.data.next) || response.data.count > response.data.results.length,
+          });
         })
         .catch(() => {
-          if (!cancelled) setSettledSearch({ query: trimmedQuery, results: [], hasMore: false });
+          if (!cancelled) setSettledSearch({
+            query: trimmedQuery,
+            excludeSpeciesGroups,
+            results: [],
+            hasMore: false,
+          });
         });
     }, SEARCH_DEBOUNCE_MS);
 
@@ -72,12 +96,13 @@ export function useCropSpeciesSearch(query: string, enabled: boolean): CropSpeci
       window.clearTimeout(timeoutId);
       abortController.abort();
     };
-  }, [active, trimmedQuery]);
+  }, [active, excludeSpeciesGroups, trimmedQuery]);
 
   if (!active) {
     return { results: EMPTY_RESULTS, loading: false, settled: true, hasMore: false };
   }
-  const settled = settledSearch?.query === trimmedQuery;
+  const settled = settledSearch?.query === trimmedQuery
+    && settledSearch?.excludeSpeciesGroups === excludeSpeciesGroups;
   return {
     results: settled ? settledSearch.results : EMPTY_RESULTS,
     loading: !settled,

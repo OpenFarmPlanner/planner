@@ -700,6 +700,32 @@ describe('PublicCropLibraryPage', () => {
     expect(screen.getByText('Aus der Kulturart')).toBeInTheDocument();
   });
 
+  it('names the translated species group of the crop species in the details', async () => {
+    publicCropApiMocks.list.mockResolvedValue(paginated([
+      {
+        id: 23,
+        status: 'published',
+        name: 'Fleischtomate',
+        variety: '',
+        crop_species: 80,
+        crop_species_name: 'Fleischtomate',
+        crop_species_group: {
+          id: 79, name: 'Tomato', display_name: 'Tomate', scientific_name: 'Solanum lycopersicum', member_count: 5,
+        },
+        version: 1,
+        original_language_code: 'de',
+        published_at: '2026-07-24T10:00:00Z',
+        created_at: '2026-07-21T08:00:00Z',
+        updated_at: '2026-07-25T12:00:00Z',
+      },
+    ]));
+
+    renderPage(['/app/crop-library?cropId=23']);
+
+    await screen.findByRole('heading', { level: 2, name: 'Fleischtomate' });
+    expect(screen.getByText('Gehört zur Sammelart Tomate (5 Kulturarten)')).toBeInTheDocument();
+  });
+
   it('uses the project seed layout without package sizes in public crop details', async () => {
     publicCropApiMocks.list.mockResolvedValue(paginated([
       {

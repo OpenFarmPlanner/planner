@@ -19,7 +19,7 @@ Los periodos de **semillero**, **siembra directa** y **trasplante** indican las 
 
 En **Propiedades de rotación de cultivos** defines la **familia botánica** y la **pausa de rotación**. El selector incluye todas las familias aceptadas de plantas vasculares: las familias frecuentes aparecen primero y puedes buscar por nombre local o científico. La pausa de rotación es el número de años sin esa familia botánica en el mismo bancal. Sin valor propio, se aplica el valor predeterminado de la familia botánica; si una familia no tiene valor predeterminado, la pausa de rotación queda sin definir hasta que indiques tu propio valor.
 
-La planificación usa los buenos y malos vecinos de un cultivo para comprobar la asociación de cultivos en el mismo bancal.
+La planificación usa los buenos y malos vecinos de un cultivo para comprobar la asociación de cultivos en el mismo bancal. Un vecino puede apuntar a un cultivo concreto, a un **grupo de especies** marcado (por ejemplo, «Tomate (todas las especies de cultivo)» para todas las especies de tomate), a una familia botánica completa o a texto libre. Cuando coinciden varias reglas en el mismo bancal, prevalece la más específica: cultivo concreto sobre grupo de especies y este sobre familia botánica. En la importación de hojas de cálculo, un nombre que coincide con un grupo de especies marcado se asigna directamente a ese grupo. Los grupos de especies marcados no se ofrecen al publicar nuevas entradas de la biblioteca; la moderación gestiona la marca (con vista previa y división de asociaciones dependientes al quitarla) en la gestión de especies de cultivo.
 
 ## Cultivos plurianuales
 

@@ -191,6 +191,7 @@
       "caption": "Bildunterschrift",
       "companion_crop_id": "Nachbarkultur",
       "companion_family_id": "Nachbarfamilie",
+      "companion_species_id": "Nachbar-Sammelart",
       "companion_text": "Nachbar (Freitext)",
       "confirmed_area_sqm": "Bestätigte Fläche (m²)",
       "conversion_source": "Quelle des Umrechnungsfaktors",

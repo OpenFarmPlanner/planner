@@ -191,6 +191,7 @@
       "caption": "Pie de imagen",
       "companion_crop_id": "Cultivo asociado",
       "companion_family_id": "Familia asociada",
+      "companion_species_id": "Grupo de especies asociado",
       "companion_text": "Asociación (texto libre)",
       "confirmed_area_sqm": "Superficie confirmada (m²)",
       "conversion_source": "Origen de la conversión",

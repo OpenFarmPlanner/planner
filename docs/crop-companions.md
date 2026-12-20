@@ -19,14 +19,15 @@ go through it.
 | --- | --- |
 | `crop` | The general crop (Kultur, empty variety) the relation belongs to. |
 | `companion_crop` | Another Kultur of the same project, **or** |
+| `companion_species` | a flagged species group (`crops.CropSpecies` with `is_species_group=True`, e.g. "Tomate (alle Kulturarten)" covering all tomato crop species), **or** |
 | `companion_family` | a plant family (`crops.PlantFamily`, e.g. "Kreuzblütler" for all cabbages), **or** |
-| `companion_text` | free text: an imported name that matched no crop or family (e.g. "Kräuter (Dill, Basilikum)"). |
+| `companion_text` | free text: an imported name that matched no crop, flagged species group or family (e.g. "Kräuter (Dill, Basilikum)"). |
 | `kind` | `good` or `bad`. |
 | `reason` | `competition`, `allelopathy`, `pest_control`, `soil`, `shared_pests_diseases`, `other`. |
-| `notes` | Optional note/source text by language (`de`, `en`, `fr`, `es`), at most 500 characters per version. |
+| `notes` | Optional note/source text by language (`de`, `en`, `fr`, `es`, `it`, `pt`, `nl`), at most 500 characters per version. |
 | `note` | Compatibility storage copy; APIs return the selected language, without fallback. |
 
-Exactly one of the three targets is set (database check constraint).
+Exactly one of the four targets is set (database check constraint `crop_companion_exactly_one_target`).
 
 **Kultur level.** Neighbours describe the crop, not a variety. A Sorte uses its
 Kultur's list: the general crop of its crop species, else the general crop
@@ -36,9 +37,9 @@ neighbours.
 
 **One shared pair.** Between two Kulturen a relation is stored once, with the
 lower crop id in `crop` (check constraint), and reads the same from both sides:
-"Tomate – Kartoffel bad" is listed on both crops. A family or free-text
-relation belongs to its Kultur only. The same pair, family or text cannot be
-listed twice for a Kultur.
+"Tomate – Kartoffel bad" is listed on both crops. A species-group, family or
+free-text relation belongs to its Kultur only. The same pair, species group,
+family or text cannot be listed twice for a Kultur.
 
 **Why shared diseases are not derived.** Only some reasons are about
 diseases. In real user data most were competition, inhibition, pest control,
@@ -93,14 +94,23 @@ planting date to its harvest end, else its harvest start, else its planting
 date, as in [bed-occupancy.md](./bed-occupancy.md). Beds have no position, so
 "the bed next to it" is not checked.
 
-A finding is reported when the two plans' Kulturen form a listed pair, or when
-one Kultur lists the other's plant family (the Kultur's family, else the
-crop's own). `PlantingPlanSerializer.companion_findings` carries them, bad ones
-first, with the other plan, its crop, its period, the reason, the note and,
-for a family relation, `via_family_key`. `GET /planting-plans/rotation-check/`
+A finding is reported when the two plans' Kulturen form a listed pair, when one
+Kultur lists a flagged species group (`companion_species`) that the other crop's
+species belongs to (matching genus + species epithet, preserving hybrid `×`), or
+when one Kultur lists the other's plant family (the Kultur's family, else the
+crop's own). Precedence when multiple rules match the same pair of plans is
+**direct crop pair > flagged species group > plant family** (for example,
+"Tomate (all crop species) good" combined with "Soßentomate bad" reports the
+more specific "bad" relation for Soßentomate, while "Solanaceae bad" combined
+with "Tomate (all crop species) good" reports "good" for Fleischtomate and
+"bad" for Kartoffel). `PlantingPlanSerializer.companion_findings` carries them,
+bad ones first, with the other plan, its crop, its period, the reason, the note
+and, for a group relation, `via_species_group_id` and `via_species_group_name`,
+or for a family relation, `via_family_key`. `GET /planting-plans/rotation-check/`
 returns the same findings for an unsaved plan. One `CompanionService` per
-request loads the relations, the Kultur index and the bed occupancies once, so
-a list costs a constant number of queries (pinned in
+request loads the relations, the Kultur index and the bed occupancies once, and
+loads the `SpeciesGroupIndex` lazily only when the project has species-group
+relations, so a list costs a constant number of queries (pinned in
 `farm/tests/test_api_query_counts.py`); without any relation in the project it
 stops after one query.
 
@@ -304,9 +314,15 @@ item carries a reason or note. These placeholders do not count as neighbours, un
 good/bad conflicts. The import template has a neighbour example on its Kultur
 row.
 
-The backend resolves each name once every row of the file exists: a crop of
-the project with that name, then the project's crops of the crop species the name names (in any
-language), then a plant family by name or synonym, else free text. The import
+The backend resolves each name once every row of the file exists: first a
+**flagged species group** whose name in any language is exactly the given name
+(even in older projects that also contain a crop with the same name such as
+"Tomate"), then a crop of the project with that name, then a flagged species
+group named like the name without a trailing parenthetical (the editor label
+"Tomate (alle Kulturarten)"; checked after the crop names so a crop called
+"Tomate (Rispe)" keeps its own match), then the project's crops of the crop
+species the name names (in any language), then a plant family by name or
+synonym, else free text. The import
 is additive: existing relations are kept, and a pair already listed with the
 other kind is reported as a conflict and left as it is. The preview lists the
 names that will stay free text (names of rows in the same file count as
@@ -329,29 +345,38 @@ rest of the text.
 ## Crop library
 
 The library knows no projects ([crop-library-architecture.md](./crop-library-architecture.md) §3),
-so a published neighbour names a **crop species** or a **plant family**:
+so a published neighbour names a **crop species** (including a flagged species
+group) or a **plant family**:
 
 - `PublicCrop.companions` is a JSON list of `{species, species_name, family,
   kind, reason, note, notes}` (species id plus the neighbour's name at publishing,
-  or a family), with `notes` holding its language versions, only on the species-level entry. It is an editable public
-  field: version history, direct edits and change proposals cover it.
+  or a family), with `notes` holding its language versions, only on the species-level entry.
+  API responses dynamically annotate items targeting a currently flagged species
+  group with `is_species_group: true`. It is an editable public field: version
+  history, direct edits and change proposals cover it.
 - **Publishing** a Kultur, or a Sorte whose species entry is created or
   updated from its Kultur, writes the Kultur's neighbours: a neighbouring
-  Kultur through its crop species, a family as is. Free text and neighbours
-  without a crop species stay in the project; the publish preview's
-  `unpublishable_companion_count` drives a note in the wizard.
+  Kultur through its crop species, a flagged species group through its species
+  ID, and a family as is. Free text and neighbours without a crop species stay
+  in the project; the publish preview's `unpublishable_companion_count` drives
+  a note in the wizard. Flagged species groups themselves cannot be selected as
+  the species of a **new** library entry (`species_group_not_publishable`);
+  existing published entries on such species remain unaffected until withdrawn.
 - **Importing** a species-level entry into a project adds its neighbours to the
-  new Kultur: a species becomes the project's Kultur of that species, else free
-  text with the stored name; a family stays a family.
+  new Kultur: a flagged species group becomes a `companion_species` relation on
+  that group, another species becomes the project's Kultur of that species (else
+  free text with the stored name), and a family stays a family.
 - **Sync and library updates.** A Kultur linked to a species-level entry
   compares its neighbours like a copy field (`companions` in the sync dialog,
   the library update dialog and the pin list; `public_crops.COMPANIONS_FIELD`).
   The local side is what the library could hold, measured against the entry
-  (`library_companion_view`): species and family neighbours, the stored names
-  taken from the entry, and a free-text neighbour named like one of the entry's
-  species counts as that species (it is what importing a species the project
-  has no Kultur for leaves behind). Item order, the stored names and a
-  neighbour of the Kultur's own species never read as a difference.
+  (`library_companion_view`): species, flagged species-group and family
+  neighbours, the stored names taken from the entry, and a free-text neighbour
+  named like one of the entry's species counts as that species (it is what
+  importing a species the project has no Kultur for leaves behind). Item order,
+  the stored names and a neighbour of the Kultur's own species never read as a
+  difference. When a crop pair (or such free text) and a species-group relation
+  land on the same library species, the more specific crop relation wins.
   - *Take the library's value* replaces those neighbours with the entry's list
     (`replace_library_companions`); free text and Kulturen without a species
     stay. A pair that is dropped also leaves the other Kultur, which the sync
@@ -369,13 +394,29 @@ so a published neighbour names a **crop species** or a **plant family**:
   after-image. The completed action ends with a visible crop revision of the
   Kultur, so selecting it restores the neighbours too (#1192). The library
   service records that closing revision after the last relation write.
+  Restoring a relation whose species is no longer a published flagged group
+  (the flag was removed since) recreates it as free text with the species'
+  name, the same fallback the unflag split uses, so the neighbour list stays
+  savable (`restore._companion_species_as_text_if_unflagged`).
   See [versioning-and-history.md](./versioning-and-history.md).
 - **The library page** shows the neighbours of the species entry, also on its
   varieties (`buildLibraryCompanionRows`). A species neighbour links to that
-  species' published entry. The other side of a pair is shown too: an entry
-  listing this entry's species appears here, unless this entry already lists
-  that species. Family neighbours are not mirrored, or every crop of the
-  family would list them.
+  species' published entry; a flagged species group renders as e.g. "Tomate
+  (all crop species)". The other side of a pair is shown too: an entry listing
+  this entry's species (or its flagged species group, with a direct species
+  relation taking precedence) appears here, unless this entry already lists
+  that species. Family neighbours are not mirrored, or every crop of the family
+  would list them.
+- **Unflagging a species group.** Only a moderator in the web UI can remove
+  `is_species_group` (`GET /api/crop-species/{id}/unflag-preview/`,
+  `POST /api/crop-species/{id}/unflag/`; rejected with `403` for API tokens).
+  The preview lists every affected library entry and privacy-safe project
+  relation summary (never exposing project names, user data or private crop
+  names/notes). Confirming atomically splits each dependent library relation
+  across the group's member species and each project relation across the
+  project's matching member Kulturen (or falls back to free text when a project
+  has no member crop), preserving existing more-specific relations, and records
+  a `CropSpeciesRevision`.
 
 ## Demo cases
 

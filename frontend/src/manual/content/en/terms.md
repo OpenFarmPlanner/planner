@@ -3,6 +3,7 @@ OpenFarmPlanner uses a few core terms consistently across every view. This chapt
 ## Crop species, crop and variety
 
 - **Crop species:** the botanical or general species, such as carrot (*Daucus carota*). In the crop library, it groups varieties under the same species.
+- **Species group:** a plain-binomial crop species flagged by moderators (for example *Solanum lycopersicum* for tomato) that groups all matching crop species so companion-planting relations can apply to the whole species.
 - **Crop:** your entry under [My crops](manual:crops) with your farm's defaults (spacings, growing duration, yield, plant family).
 - **Variety:** a specific cultivar beneath a crop, such as "Nantes 2" under "Carrot". Any field you leave blank on a variety automatically inherits the value from its crop. See [Crops and varieties](manual:crops#crops-and-varieties).
 
