@@ -71,7 +71,7 @@ async function expectFocusAndTab(page: Page, target: Locator) {
   })).toBe(true);
 }
 
-test('overview, history, cooldown and account isolation follow the activated timeline', async ({ browser, request }) => {
+test('overview, history and account isolation follow the activated timeline', async ({ browser, request }) => {
   test.setTimeout(240_000);
   await resetE2EScenario(request, SCENARIO);
   const fixture = await invokeE2EAction(request, 'setup_demo', {
@@ -114,13 +114,8 @@ test('overview, history, cooldown and account isolation follow the activated tim
     await first.reload();
     await expect(menuButton(first)).toHaveAccessibleName('Mehr');
 
-    // An unchanged-version hotfix within seven days updates the indicator but opens nothing.
+    // An unchanged-version hotfix with a new highlight opens its own overview at once.
     await publish(request, 'r2', [...highlights, fix, epsilon], '1.8.0');
-    await first.reload();
-    await expectNoOverview(first);
-    await expect(menuButton(first)).toHaveAccessibleName('Mehr, neue Updates verfügbar');
-
-    await invokeE2EAction(request, 'whats_new_expire_cooldown', { scenario_id: SCENARIO });
     await first.reload();
     await expect(overview(first)).toBeVisible({ timeout: 15_000 });
     await expect(overview(first)).toHaveAccessibleDescription(releaseName('1.8.0'));
@@ -187,9 +182,8 @@ test('overview, history, cooldown and account isolation follow the activated tim
     await expect(redeployed.getByRole('region').nth(0).getByText('Neuerung epsilon (de)')).toBeVisible();
     await redeployed.getByRole('button', { name: 'Schließen' }).click();
 
-    // A new version after the cooldown is named in the overview and gets its own section.
+    // A new version is named in the overview and gets its own section.
     await publish(request, 'r5', [...highlights, fix, epsilon, { key: 'zeta' }], '1.9.0');
-    await invokeE2EAction(request, 'whats_new_expire_cooldown', { scenario_id: SCENARIO });
     await first.reload();
     await expect(overview(first)).toBeVisible({ timeout: 15_000 });
     await expect(overview(first)).toHaveAccessibleDescription(releaseName('1.9.0'));
@@ -217,7 +211,6 @@ test('restored sessions return focus to an existing control after the overview a
     async function openRestored(key: string, priorFocus?: Locator) {
       entries.push({ key });
       await publish(request, key, entries, '1.8.0');
-      await invokeE2EAction(request, 'whats_new_expire_cooldown', { scenario_id: SCENARIO });
       if (priorFocus) {
         let resume!: () => void;
         const gate = new Promise<void>(resolve => { resume = resolve; });
@@ -227,6 +220,7 @@ test('restored sessions return focus to an existing control after the overview a
         }, { times: 1 });
         try {
           await page.reload();
+          await expect(priorFocus).toBeVisible();
           await priorFocus.focus();
           await expect(priorFocus).toBeFocused();
         } finally {
@@ -392,7 +386,7 @@ test('shows 12 remaining unread updates in the overview and renders the compact 
     await expect(dialog.getByRole('listitem')).toHaveCount(3);
     // 5 highlights + 10 other unread = 15; 3 shown -> 12 remaining.
     await expect(dialog.getByRole('button', { name: '12 weitere Neuerungen ansehen' })).toBeVisible();
-    // Dismissing leaves the 12 omitted entries unread and respects the 7-day cooldown.
+    // Dismissing leaves the 12 omitted entries unread.
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
     await expect(menuButton(page)).toHaveAccessibleName('Mehr, neue Updates verfügbar');

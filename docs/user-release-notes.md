@@ -490,12 +490,13 @@ to retry.
   If a newer publication has highlights but no summary, the highlight overview
   below applies; it leaves out highlights a shown summary already covered.
   Showing a summary marks nothing as read: the covered entries stay unread
-  until the history is opened. Cooldown, safe points, the "Show updates
-  automatically" setting and the single claim are the same as below.
+  until the history is opened. Safe points, the "Show updates
+  automatically" setting and the single claim are the same as below. There is
+  no waiting period between overviews: each publication with new content opens
+  at most one, however recently the previous one was shown.
 - **Release summary in the history.** Each history section shows its
   summaries first, under a small "Auf einen Blick" heading, so a summary can
-  be read again (and checked on staging while the cooldown suppresses the
-  overview).
+  be read again (for example after the overview was dismissed).
 - **Automatic overview.** After sign-in or a restored session, once per app
   opening, the app may show one dialog titled "OpenFarmPlanner wurde
   aktualisiert" with a release summary (above) or at most three highlights (`highlight = true`, newest
@@ -512,8 +513,8 @@ to retry.
   improvements/fixes), the existing Read more button shows that localized
   count (e.g. "12 weitere Neuerungen ansehen" / "See 12 more updates"); when
   zero remain, it keeps the unnumbered Read more label. It appears only when an
-  unread highlight was activated after the last overview, the last overview is
-  at least seven days old, the account has "Show updates automatically" on, a
+  unread highlight (or release summary) was activated after the last overview
+  and after the account was created, the account has "Show updates automatically" on, a
   project is open outside onboarding/setup prompts, and the page is at a safe
   point: no unsaved edits (anything using `useNavigationBlocker` or
   `useBeforeUnloadProtection`), no pressed pointer or drag, no open dialog,
@@ -555,7 +556,7 @@ to retry.
 - **Backend tests** (`backend/accounts/tests/test_whats_new.py`) run a
   synthetic timeline with mocked clocks: exact identity, unchanged-version
   hotfix, stale and conflicting activations, retries, rollback and redeploy,
-  replacement, baseline, the seven-day cooldown, two accounts, opt-out,
+  replacement, baseline, an overview shown the day before not delaying the next one, two accounts, opt-out,
   another environment's rows, the release attribution of every case (single
   and several missed publications, same-day hotfix with the same version,
   rollback and redeploy) and the query counts of the history and the claim;
@@ -565,8 +566,7 @@ to retry.
 - **Browser** (`frontend/e2e/whats-new.spec.ts`) uses the debug-only E2E
   fixture (`whats_new_publish` with an optional synthetic `version`, which the
   manifest and the simulated running release share, optional `summaries`
-  (`key`, `covers`, `areas`) and an entry `audience`; `whats_new_expire_cooldown`;
-  only with `DEBUG=True` and `E2E_TEST_TOKEN`) with two accounts and two
+  (`key`, `covers`, `areas`) and an entry `audience`; only with `DEBUG=True` and `E2E_TEST_TOKEN`) with two accounts and two
   browser contexts. It covers the title and metadata line of a single update,
   an unchanged-version hotfix in its own section, one overview for two missed
   publications, a language switch, rollback, redeploy and a new version.
@@ -575,9 +575,9 @@ to retry.
   --output /tmp/notes.json`), make sure `config/version.py` of the running
   backend matches its `app_version`, and activate it with
   `--environment development --commit "$(git rev-parse HEAD)"` and an
-  increasing `--deployed-at`. To see the overview again before seven days have
-  passed, move `whats_new_summary_at` of your own local account back in the
-  Django shell. Never do this on production data. Check that the overview's
+  increasing `--deployed-at`. To see the overview again for the same
+  publication, clear `whats_new_summary_at` and the shown ids of your own local
+  account in the Django shell. Never do this on production data. Check that the overview's
   line and the history headings show the running version and the date of the
   activation (not of the commit), that a second activation of the same
   version gets its own section, and that switching the UI language reformats

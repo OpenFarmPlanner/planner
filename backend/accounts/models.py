@@ -95,7 +95,7 @@ class UserProjectSettings(models.Model):
     whats_new_summary_at = models.DateTimeField(
         null=True,
         blank=True,
-        help_text='Last automatic What\'s New overview (seven-day cooldown).',
+        help_text='Last automatic What\'s New overview.',
     )
     whats_new_summaries_shown = models.JSONField(
         default=list,

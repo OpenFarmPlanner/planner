@@ -26,7 +26,6 @@ from .models import (
     ReleaseNoteFeed,
     ReleaseNotePublication,
     ReleaseNoteSummary,
-    UserProjectSettings,
 )
 from .release_note_activation import DeploymentIdentity, RunningRelease, activate_manifest
 from .release_note_manifest import (
@@ -40,7 +39,6 @@ from .release_note_manifest import (
 )
 
 JOINED_DAYS_AGO = 30
-COOLDOWN_SHIFT = timedelta(days=8)
 
 
 def _is_release_version(value: str) -> bool:
@@ -194,16 +192,6 @@ def publish(
         'status': result.status,
         'entries': [e['id'] for e in entries],
     }
-
-
-def expire_cooldown(emails: list[str]) -> dict[str, Any]:
-    rows = UserProjectSettings.objects.filter(
-        user__email__in=emails, whats_new_summary_at__isnull=False
-    )
-    for row in rows:
-        row.whats_new_summary_at -= COOLDOWN_SHIFT
-        row.save(update_fields=['whats_new_summary_at', 'updated_at'])
-    return {'ok': True}
 
 
 @transaction.atomic
