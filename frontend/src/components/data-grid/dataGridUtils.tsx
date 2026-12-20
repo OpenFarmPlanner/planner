@@ -128,7 +128,7 @@ export const prepareDataGridColumn = (column: GridColDef): GridColDef =>
 
 const getSortableValue = (row: EditableRow, field: string): unknown => row[field];
 
-const compareSortableValues = (leftValue: unknown, rightValue: unknown): number => {
+const compareSortableValues = (leftValue: unknown, rightValue: unknown, locale?: string): number => {
   if (leftValue === rightValue) {
     return 0;
   }
@@ -151,7 +151,7 @@ const compareSortableValues = (leftValue: unknown, rightValue: unknown): number 
   if (typeof leftValue === 'boolean' && typeof rightValue === 'boolean') {
     return Number(leftValue) - Number(rightValue);
   }
-  return String(leftValue).localeCompare(String(rightValue), undefined, {
+  return String(leftValue).localeCompare(String(rightValue), locale, {
     numeric: true,
     sensitivity: 'base',
   });
@@ -161,6 +161,7 @@ export const getSortedRowIds = <T extends EditableRow>(
   sourceRows: readonly T[],
   model: GridSortModel,
   getValue: (row: T, field: string) => unknown = getSortableValue,
+  locale?: string,
 ): GridRowId[] => {
   const [sortItem] = model;
   if (!sortItem?.field || !sortItem.sort) {
@@ -171,7 +172,7 @@ export const getSortedRowIds = <T extends EditableRow>(
   return sourceRows
     .map((row, index) => ({ row, index, value: getValue(row, sortItem.field) }))
     .sort((left, right) => {
-      const comparison = compareSortableValues(left.value, right.value);
+      const comparison = compareSortableValues(left.value, right.value, locale);
       return comparison === 0 ? left.index - right.index : comparison * direction;
     })
     .map(({ row }) => row.id);

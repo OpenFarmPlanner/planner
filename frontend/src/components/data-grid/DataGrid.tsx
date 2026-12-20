@@ -421,6 +421,7 @@ export function EditableDataGrid<T extends EditableRow>({
   const isMobile = useMediaQuery('(max-width:900px)');
   
   const { t, i18n } = useTranslation('common');
+  const sortLocale = i18n?.resolvedLanguage ?? i18n?.language;
   const { sortModel, setSortModel, filterModel, setFilterModel } = usePersistentSortModel({
     tableKey: tableKey ?? 'editableDataGrid',
     defaultSortModel,
@@ -429,7 +430,7 @@ export function EditableDataGrid<T extends EditableRow>({
   });
   if (projectedSortMode !== sortProjection?.mode) {
     setProjectedSortMode(sortProjection?.mode);
-    setStableRowOrder(getSortedRowIds(rows, sortModel, sortProjection?.getValue));
+    setStableRowOrder(getSortedRowIds(rows, sortModel, sortProjection?.getValue, sortLocale));
   }
   const orderedRows = useMemo(
     () => orderRowsByStableIds(rows as T[], stableRowOrder),
@@ -625,8 +626,8 @@ export function EditableDataGrid<T extends EditableRow>({
   const getSortValue = sortProjection?.getValue;
   const refreshStableRowOrder = useCallback((sourceRows: readonly T[], model: GridSortModel = sortModel): void => {
     clearCreatedRowPins();
-    setStableRowOrder(getSortedRowIds(sourceRows, model, getSortValue));
-  }, [clearCreatedRowPins, getSortValue, sortModel]);
+    setStableRowOrder(getSortedRowIds(sourceRows, model, getSortValue, sortLocale));
+  }, [clearCreatedRowPins, getSortValue, sortLocale, sortModel]);
 
   const saveUpdatedRow = useCallback(async (updatedRow: T): Promise<T> => {
     const numericId = Number(updatedRow.id);
