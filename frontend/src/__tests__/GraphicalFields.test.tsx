@@ -758,9 +758,11 @@ describe("GraphicalFields", async () => {
       const from = node.getPosition();
       dragMockNode(node, { x: from.x + 40, y: from.y + 25 });
 
-      expect(await screen.findByText(
+      const alert = await screen.findByRole("alert");
+      expect(alert).toHaveTextContent("Die Positionen konnten nicht gespeichert werden.");
+      expect(alert).toHaveTextContent(
         "OpenFarmPlanner wird gerade aktualisiert. Du kannst gleich wieder speichern.",
-      )).toBeInTheDocument();
+      );
       expect(mockKonvaNodes["field-group-10"].getPosition()).toEqual(from);
       await act(async () => { await new Promise(resolve => setTimeout(resolve, 50)); });
       expect(moveByLocationMock).toHaveBeenCalledTimes(1);

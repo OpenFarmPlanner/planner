@@ -4,6 +4,7 @@ import {
 } from '@mui/material';
 import SettingsOutlinedIcon from '@mui/icons-material/SettingsOutlined';
 import type { Location, LocationPathSpacing } from '../api/types';
+import { explainGraphicSaveError } from '../api/errors';
 import { defaultLocationPathSpacing, getLocationPathSpacing } from '../components/hierarchy/utils/locationPathSpacing';
 import { useTranslation } from '../i18n';
 import { formatLocalizedNumberForInput, getActiveFormattingLocale, parseLocalizedNumber } from '../utils/numberLocalization';
@@ -46,7 +47,7 @@ export function GraphicalSettingsControl({
   const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
   const [draft, setDraft] = useState<SpacingDraft>(() => toDraft(getLocationPathSpacing(location), locale));
   const [saving, setSaving] = useState(false);
-  const [saveFailed, setSaveFailed] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const savingRef = useRef(false);
   const bedFieldRef = useRef<HTMLDivElement | null>(null);
   const bedInputRef = useRef<HTMLInputElement | null>(null);
@@ -57,7 +58,7 @@ export function GraphicalSettingsControl({
 
   const open: OpenGraphicalSettings = (trigger, keyboard) => {
     setDraft(toDraft(getLocationPathSpacing(location), locale));
-    setSaveFailed(false);
+    setSaveError(null);
     setOpenedByKeyboard(keyboard);
     setAnchor(trigger);
   };
@@ -76,7 +77,7 @@ export function GraphicalSettingsControl({
     }
     savingRef.current = true;
     setSaving(true);
-    setSaveFailed(false);
+    setSaveError(null);
     try {
       await onSave(location.id, {
         bed_path_spacing_cm: bed,
@@ -84,8 +85,12 @@ export function GraphicalSettingsControl({
         snap_to_path_spacing: draft.snap,
       });
       setAnchor(null);
-    } catch {
-      setSaveFailed(true);
+    } catch (failure) {
+      setSaveError(explainGraphicSaveError(failure, t, {
+        fallback: t('graphical.spacing.saveError'),
+        unconfirmedFallback: t('graphical.spacing.saveUnconfirmed'),
+        operation: 'area_save',
+      }).message);
     } finally {
       savingRef.current = false;
       setSaving(false);
@@ -151,7 +156,11 @@ export function GraphicalSettingsControl({
           {!touchOnly || openedByKeyboard ? (
             <Typography variant="body2" color="text.secondary">{t('graphical.spacing.bypass')}</Typography>
           ) : null}
-          {saveFailed ? <Alert severity="error">{t('graphical.spacing.saveError')}</Alert> : null}
+          {saveError ? (
+            <Alert severity="error" sx={{ '& .MuiAlert-message': { overflowWrap: 'anywhere', whiteSpace: 'pre-line', minWidth: 0 } }}>
+              {saveError}
+            </Alert>
+          ) : null}
           <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5, justifyContent: 'flex-end' }}>
             <Button type="button" disabled={saving} onClick={() => setDraft(toDraft(defaultLocationPathSpacing, locale))}>
               {t('graphical.spacing.reset')}

@@ -27,6 +27,7 @@ export function useCommittedGraphicUndo(enabled: boolean, allowPhysicalAreas = t
   const reverted = useRef(new Set<number>());
   const pending = useRef(false);
   const scope = useRef(0);
+  const lastFailure = useRef<unknown>(undefined);
 
   const record = (batchId: number, canReapply = false, physicalArea = false, afterUndo?: () => void) => {
     if ((!enabled && !canReapply) || reverted.current.has(batchId)) return;
@@ -41,6 +42,7 @@ export function useCommittedGraphicUndo(enabled: boolean, allowPhysicalAreas = t
     if (reverted.current.has(batchId)) return 'alreadyUndone';
     if (pending.current) return 'busy';
     pending.current = true;
+    lastFailure.current = undefined;
     const revision = scope.current;
     try {
       const { data } = await cropAPI.revertBatch(batchId);
@@ -70,12 +72,16 @@ export function useCommittedGraphicUndo(enabled: boolean, allowPhysicalAreas = t
         }));
         return 'alreadyUndone';
       }
-      if (code === 'graphic_area_move_busy' || code === 'geometry_undo_busy') return 'failed';
+      if (code === 'graphic_area_move_busy' || code === 'geometry_undo_busy') {
+        lastFailure.current = error;
+        return 'failed';
+      }
       if (response?.status === 409 || response?.status === 422) {
         // A later edit blocks it; stepping past it would be out of order.
         setHistory({ past: [], future: [] });
         return code === 'individual_move_records_changed' ? 'recordsChanged' : 'conflict';
       }
+      lastFailure.current = error;
       return 'failed';
     } finally {
       pending.current = false;
@@ -94,6 +100,7 @@ export function useCommittedGraphicUndo(enabled: boolean, allowPhysicalAreas = t
   return {
     canUndo: Boolean(undoCandidate), canRedo: Boolean(redoCandidate), record,
     isPending: () => pending.current,
+    getLastFailure: () => lastFailure.current,
     revert: (id: number, physicalArea = false) => step(history.past.find(item => item.id === id) ?? { id, physicalArea }, 'undo'),
     undoLast: () => undoCandidate ? step(undoCandidate, 'undo') : null,
     redoLast: () => redoCandidate ? step(redoCandidate, 'redo') : null, reset,

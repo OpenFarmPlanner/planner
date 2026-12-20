@@ -26,6 +26,7 @@ const BASE_ALERT_SX: SxProps<Theme> = {
   maxWidth: '100%',
   '& .MuiAlert-message': {
     overflowWrap: 'anywhere',
+    whiteSpace: 'pre-line',
   },
 };
 

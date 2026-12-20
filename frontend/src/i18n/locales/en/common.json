@@ -161,6 +161,13 @@
     "maintenanceLoad": "OpenFarmPlanner is being updated. Please try again in a moment.",
     "unavailableSave": "OpenFarmPlanner is currently unreachable. Your input is kept. Check in a moment whether the change was saved.",
     "unavailableLoad": "OpenFarmPlanner is currently unreachable. Please try again in a moment.",
+    "saveCauses": {
+      "offline": "No connection to the server. Check your internet connection and try again.",
+      "timeout": "The server took too long to respond. The change may have been saved — check the view or try again.",
+      "server": "A server error occurred. Try again in a moment.",
+      "forbidden": "You do not have permission for this change. Ask a project admin.",
+      "notFound": "This record no longer exists. Reload the view to see the current state."
+    },
     "noPublicCrops": "No public crops were found.",
     "bedNotFound": "The bed was not found.",
     "fileTooLarge": "The file is too large (maximum 10 MB).",

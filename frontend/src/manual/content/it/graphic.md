@@ -60,3 +60,7 @@ In modalità **Modifica superfici** aggiungi appezzamenti e aiuole, li sposti o 
 ## Registrare una perdita nella vista grafica
 
 Per una pianta singola o una disposizione selezionata, **Registra perdita** è disponibile direttamente nel pannello laterale e nei menu contestuale e a tre punti. La perdita viene salvata sulla relativa serie per la stagione attiva senza eliminare i segnaposto né ridurre le quantità pianificate; con piante singole selezionate puoi applicare esplicitamente il loro numero come entità.
+
+## Se il salvataggio non riesce
+
+Se il salvataggio di una modifica nella vista grafica non riesce (disegno, spostamento, ridimensionamento, rimozione, dimensioni, distanza dei passaggi o stato di un’attività), la prima frase indica che cosa è interessato e la seconda riga spiega la causa e il passo successivo: nessuna connessione, tempo scaduto, errore del server, aggiornamento in corso, sessione scaduta, autorizzazioni mancanti o una voce che non esiste più. **Riprova** compare solo quando un nuovo tentativo può riuscire; in caso di autorizzazioni mancanti o di voce eliminata, il riquadro di errore durante il disegno offre solo **Scarta**. Dopo una risposta scaduta, il messaggio non sostiene che nulla sia stato salvato e riprovare il primo tracciato non crea mai una seconda serie.

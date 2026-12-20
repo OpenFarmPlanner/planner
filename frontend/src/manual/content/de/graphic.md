@@ -60,3 +60,7 @@ Im Modus **Flächen bearbeiten** fügst du Parzellen und Beete hinzu, verschiebs
 ## Ausfall in der Grafik erfassen
 
 Bei einer ausgewählten Einzelpflanze oder einem ausgewählten Pflanzmuster findest du **Ausfall erfassen** direkt in der Seitenleiste sowie im Kontext- und Dreipunktmenü. Der Ausfall wird am zugehörigen Anbauplan für die aktive Saison gespeichert, ohne Pflanzmarker zu löschen oder geplante Mengen zu ändern; bei ausgewählten Einzelpflanzen kannst du ihre Anzahl bei Bedarf ausdrücklich als Ausmaß übernehmen.
+
+## Wenn das Speichern fehlschlägt
+
+Misslingt das Speichern einer Änderung in der Grafik (Zeichnen, Verschieben, Ändern der Größe, Entfernen, Maße, Wegabstände oder Aufgabenstatus), nennt der erste Satz, was betroffen war, und die zweite Zeile die Ursache samt nächstem Schritt: fehlende Verbindung, Zeitüberschreitung, Serverfehler, laufende Aktualisierung, abgelaufene Sitzung, fehlende Berechtigung oder ein nicht mehr vorhandener Eintrag. **Erneut versuchen** erscheint nur, wenn ein neuer Versuch helfen kann; bei fehlender Berechtigung oder einem gelöschten Eintrag bietet die Fehlerbox beim Zeichnen nur **Verwerfen**. Nach einer Zeitüberschreitung behauptet die Meldung nicht, dass nichts gespeichert wurde, und ein erneuter Versuch beim ersten gezeichneten Pflanzmuster legt keinen doppelten Anbauplan an.
