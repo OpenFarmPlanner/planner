@@ -1,24 +1,32 @@
 id = "2711-area-task-supplier-forms-field-errors"
 category = "improved"
 highlight = false
+replaces = ["2711-crop-forms-field-errors", "2711-graphic-forms-field-errors", "2711-planting-plan-forms-field-errors", "2711-project-season-settings-field-errors"]
 
 [text.de]
-summary = "In Dialogen für Standorte, Beete, Parzellen, Rotationsgruppen, Aufgaben, Lieferanten und Feedback bleiben die Buttons aktiv und zeigen Fehler am Feld."
+summary = "In Formularen und Dialogen bleiben Speichern- und Bestätigen-Buttons jetzt aktiv und zeigen fehlende oder ungültige Angaben direkt am Feld."
+details = "Das gilt für Kulturen und die Kulturbibliothek, Standorte, Parzellen, Beete, Rotationsgruppen, Aufgaben, Lieferanten, Feedback, Projekte, Saisonen und Projekteinstellungen, das mobile Anbauplan-Formular, jährliche Erntefenster sowie Wegeabstände, neue Flächen und Abmessungen in der Grafik."
 
 [text.en]
-summary = "In location, bed, field, rotation group, task, supplier, and feedback dialogs, submit buttons stay enabled and show missing or invalid input at the field."
+summary = "In forms and dialogs, save and confirm buttons now stay enabled and show missing or invalid input directly at the field."
+details = "This applies to crops and the crop library, locations, fields, beds, rotation groups, tasks, suppliers, feedback, projects, seasons and project settings, the mobile planting plan form, yearly harvest windows, and path spacing, new areas and dimensions in the Graphic."
 
 [text.fr]
-summary = "Dans les fenêtres de sites, planches, parcelles, rotation, tâches, fournisseurs et retour, les boutons restent actifs et affichent les erreurs au champ."
+summary = "Dans les formulaires et les fenêtres, les boutons d’enregistrement et de confirmation restent désormais actifs et affichent les erreurs directement au champ."
+details = "Cela concerne les cultures et la bibliothèque de cultures, les sites, parcelles, planches, groupes de rotation, tâches, fournisseurs, retours, projets, saisons et paramètres du projet, le formulaire mobile de série, les périodes de récolte par année ainsi que les allées, nouvelles surfaces et dimensions dans le graphique."
 
 [text.es]
-summary = "En diálogos de ubicaciones, bancales, parcelas, rotación, tareas, proveedores y comentarios, los botones siguen activos y muestran errores en el campo."
+summary = "En formularios y diálogos, los botones de guardar y confirmar siguen ahora activos y muestran los datos que faltan o son inválidos directamente en el campo."
+details = "Esto vale para cultivos y la biblioteca de cultivos, ubicaciones, parcelas, bancales, grupos de rotación, tareas, proveedores, comentarios, proyectos, temporadas y ajustes del proyecto, el formulario móvil de series, los periodos de cosecha anuales y los pasos, nuevas superficies y medidas en el gráfico."
 
 [text.it]
-summary = "Nei dialoghi per siti, aiuole, appezzamenti, rotazione, attività, fornitori e feedback i pulsanti restano attivi e mostrano gli errori sul campo."
+summary = "Nei moduli e nelle finestre di dialogo i pulsanti di salvataggio e conferma restano ora attivi e mostrano i dati mancanti o non validi direttamente sul campo."
+details = "Vale per colture e biblioteca delle colture, siti, appezzamenti, aiuole, gruppi di rotazione, attività, fornitori, feedback, progetti, stagioni e impostazioni del progetto, il modulo mobile delle serie, i periodi di raccolta annuali e passaggi, nuove superfici e misure nel grafico."
 
 [text.pt]
-summary = "Nos diálogos de explorações, canteiros, parcelas, rotação, tarefas, fornecedores e comentários, os botões ficam ativos e mostram erros no campo."
+summary = "Em formulários e diálogos, os botões de guardar e confirmar ficam agora ativos e mostram os dados em falta ou inválidos diretamente no campo."
+details = "Aplica-se a culturas e à biblioteca de culturas, explorações, parcelas, canteiros, grupos de rotação, tarefas, fornecedores, comentários, projetos, épocas e definições do projeto, ao formulário móvel de séries, aos períodos de colheita anuais e a caminhos, novas áreas e medidas no gráfico."
 
 [text.nl]
-summary = "In dialogen voor locaties, bedden, percelen, rotatie, taken, leveranciers en feedback blijven knoppen actief en verschijnen fouten direct bij het veld."
+summary = "In formulieren en dialogen blijven opslaan- en bevestigknoppen nu actief en worden ontbrekende of ongeldige gegevens direct bij het veld getoond."
+details = "Dit geldt voor gewassen en de gewassenbibliotheek, locaties, percelen, bedden, rotatiegroepen, taken, leveranciers, feedback, projecten, seizoenen en projectinstellingen, het mobiele teeltplanformulier, jaarlijkse oogstperiodes en paden, nieuwe oppervlakken en maten in de grafiek."

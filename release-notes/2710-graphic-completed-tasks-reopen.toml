@@ -1,7 +1,7 @@
 id = "2710-graphic-completed-tasks-reopen"
 category = "improved"
 highlight = false
-link = "/app/fields-beds"
+link = "/app/graphic-planning"
 
 [text.de]
 summary = "Abgehakte Aufgaben bleiben in der Grafik-Seitenleiste in einer klappbaren Gruppe sichtbar und lassen sich dort sowie in Flächendetails wieder öffnen."

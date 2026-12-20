@@ -1,7 +1,7 @@
 id = "2742-graphic-covered-areas"
 category = "improved"
 highlight = false
-link = "/app/fields-beds"
+link = "/app/graphic-planning"
 
 [text.de]
 summary = "Vollständig bedeckte Parzellen und Beete in der Grafik lassen sich jetzt über ihren Namen oder einen Link in der Seitenleiste auswählen."
