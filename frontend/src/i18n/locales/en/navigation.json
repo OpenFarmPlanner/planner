@@ -592,6 +592,11 @@
     "seeAllChanges": "See all changes",
     "summaryMore": "Plus many smaller improvements and fixes.",
     "summaryHeading": "At a glance",
-    "areaLabel": "{{label}}:"
+    "areaLabel": "{{label}}:",
+    "legal": {
+      "heading": "Legal changes",
+      "privacyLink": "Read the privacy policy",
+      "termsLink": "Read the terms of use"
+    }
   }
 }

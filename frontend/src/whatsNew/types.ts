@@ -2,6 +2,9 @@ import type { SupportedLanguage } from '../i18n/languages';
 
 export type WhatsNewCategory = 'new' | 'improved' | 'fixed';
 
+/** The document a legal notice announces a change to; its link target comes from the public-page registry. */
+export type WhatsNewLegalDocument = 'privacy' | 'terms';
+
 export interface WhatsNewStatus {
   account: number;
   published: boolean;
@@ -31,6 +34,8 @@ export interface WhatsNewEntry {
   release: number;
   category: WhatsNewCategory;
   highlight: boolean;
+  /** Set for a privacy-policy or terms notice, which links to that document. */
+  legal: WhatsNewLegalDocument | null;
   link: string | null;
   available: boolean;
   unread: boolean;
@@ -75,6 +80,8 @@ export interface WhatsNewSummary {
   entries: WhatsNewEntry[];
   /** The release summary the overview shows instead of single highlights. */
   summary?: WhatsNewOverviewSummary | null;
+  /** Privacy and terms notices shown in their own block above the rest, newest first; no upper limit. */
+  legal: WhatsNewEntry[];
   /** The publications the shown entries come from, newest first. */
   releases: WhatsNewPublication[];
   status: WhatsNewStatus;

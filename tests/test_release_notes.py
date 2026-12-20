@@ -218,6 +218,71 @@ class FragmentValidationTests(unittest.TestCase):
                                     'broken.toml: audience must be moderators')
 
 
+class LegalNoticeValidationTests(unittest.TestCase):
+    def collect(self, **files: str) -> tuple[list[notes.Entry], dict[str, str]]:
+        return notes.collect_entries({f'release-notes/{name}.toml': text.encode() for name, text in files.items()})
+
+    def assert_problem(self, expected: str, **files: str) -> None:
+        with self.assertRaises(notes.ReleaseNotesError) as raised:
+            self.collect(**files)
+        self.assertTrue(any(expected in problem for problem in raised.exception.problems), raised.exception.problems)
+
+    def test_a_legal_notice_is_always_a_highlight_and_visible_to_everyone(self) -> None:
+        (privacy,), _ = self.collect(**{'privacy-change': entry_toml('privacy-change', legal='privacy')})
+        manifest = privacy.as_manifest()
+        self.assertTrue(manifest['highlight'])
+        self.assertTrue(manifest['legal'])
+        self.assertEqual(manifest['legal_document'], 'privacy')
+        self.assertNotIn('audience', manifest)
+        ordinary, _ = self.collect(**{'plain': entry_toml('plain')})
+        self.assertNotIn('legal', ordinary[0].as_manifest())
+        self.assertNotIn('legal_document', ordinary[0].as_manifest())
+
+    def test_the_legal_fields_are_checked(self) -> None:
+        base = entry_toml('x')
+        self.assert_problem('legal_document needs legal = true',
+                            x=base.replace('highlight = false', 'highlight = false\nlegal_document = "terms"'))
+        self.assert_problem('a legal notice needs legal_document = "privacy" or "terms"',
+                            x=base.replace('highlight = false', 'highlight = false\nlegal = true'))
+        for document in ('"imprint"', '"Privacy"', 'true'):
+            with self.subTest(document=document):
+                self.assert_problem('a legal notice needs legal_document', x=base.replace(
+                    'highlight = false', f'highlight = false\nlegal = true\nlegal_document = {document}'))
+        for legal in ('false', '"yes"', '1'):
+            with self.subTest(legal=legal):
+                self.assert_problem('legal must be true', x=base.replace(
+                    'highlight = false', f'highlight = false\nlegal = {legal}'))
+
+    def test_a_legal_notice_cannot_be_moderator_only(self) -> None:
+        self.assert_problem('a legal notice must be visible to everyone; remove audience',
+                            x=entry_toml('x', legal='privacy', audience='moderators'))
+
+    def test_only_another_legal_notice_may_replace_a_legal_notice(self) -> None:
+        old = entry_toml('old-privacy', legal='privacy')
+        self.assert_problem('can only be replaced by another entry with legal = true', **{
+            'old-privacy': old, 'newer': entry_toml('newer', replaces=('old-privacy',))})
+        _, replaced = self.collect(**{
+            'old-privacy': old, 'newer': entry_toml('newer', legal='privacy', replaces=('old-privacy',))})
+        self.assertEqual(replaced, {'old-privacy': 'newer'})
+        _, replaced = self.collect(**{
+            'ordinary': entry_toml('ordinary'), 'newer': entry_toml('newer', legal='terms', replaces=('ordinary',))})
+        self.assertEqual(replaced, {'ordinary': 'newer'})
+
+    def test_the_manifest_carries_the_legal_fields_and_the_hash_covers_them(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            repo = SyntheticRepo(directory)
+            repo.write('release-notes/plain.toml', entry_toml('plain'))
+            repo.commit('feat: plain entry')
+            plain = repo.manifest()
+            repo.write('release-notes/privacy-change.toml', entry_toml('privacy-change', legal='privacy'))
+            repo.commit('feat: privacy notice')
+            manifest = repo.manifest()
+        self.assertNotIn('legal', plain['entries'][0])
+        legal = next(item for item in manifest['entries'] if item['id'] == 'privacy-change')
+        self.assertEqual((legal['legal'], legal['legal_document'], legal['highlight']), (True, 'privacy', True))
+        self.assertNotEqual(plain['content_sha256'], manifest['content_sha256'])
+
+
 class SummaryValidationTests(unittest.TestCase):
     ENTRIES = fragment_files('bed-rotation-hint', 'seed-export-columns', 'seed-export-date-fix')
 
@@ -323,6 +388,17 @@ class AssemblyTests(unittest.TestCase):
         (self.repo.path / 'release-notes/bed-rotation-hint.toml').write_text('broken', encoding='utf-8')
         self.assertEqual(notes.build(self.repo.path, 'HEAD'), first)
         self.assertEqual(first, (FIXTURES / 'expected-manifest.json').read_bytes())
+
+    def test_a_legal_notice_matches_the_golden_manifest_and_leaves_the_others_unchanged(self) -> None:
+        self.repo.add_fragment('bed-rotation-hint')
+        self.repo.add_fragment('privacy-policy-update')
+        self.repo.commit('feat: privacy notice')
+        built = notes.build(self.repo.path, 'HEAD')
+        self.assertEqual(built, (FIXTURES / 'expected-manifest-with-legal.json').read_bytes())
+        entries = {entry['id']: entry for entry in json.loads(built)['entries']}
+        self.assertEqual((entries['privacy-policy-update']['legal'], entries['privacy-policy-update']['legal_document']),
+                         (True, 'privacy'))
+        self.assertNotIn('legal', entries['bed-rotation-hint'])
 
     def test_summaries_are_optional_ordered_and_covered_by_the_content_hash(self) -> None:
         self.repo.add_fragment('bed-rotation-hint')
@@ -564,11 +640,121 @@ class PullRequestPolicyTests(unittest.TestCase):
             self.assertEqual(changes.added, ('release-notes/seed-export-date-fix.toml',))
 
 
+class LegalTextPolicyTests(unittest.TestCase):
+    """A PR that changes the privacy policy or terms text needs a legal release note."""
+
+    def setUp(self) -> None:
+        self._directory = tempfile.TemporaryDirectory()
+        self.addCleanup(self._directory.cleanup)
+        self.repo = SyntheticRepo(self._directory.name)
+        self.write_locales({'privacy': 'Stand: 1', 'terms': 'Stand: 1'})
+        self.base = self.repo.commit('chore: add legal texts')
+
+    def write_locales(self, versions: dict[str, str], body: str = 'Text', languages: tuple[str, ...] = ('de', 'en')
+                      ) -> None:
+        for language in languages:
+            legal = {document: {'title': document, 'version': version,
+                                'sections': {'intro': {'title': 'Intro', 'content': body}, 'list': ['a', 'b']}}
+                     for document, version in versions.items()}
+            data = {'legal': {'imprint': {'title': 'Imprint'}, **legal}, 'hero': {'title': 'Home'}}
+            self.repo.write(f'frontend/src/i18n/locales/{language}/home.json',
+                            json.dumps(data, ensure_ascii=False, indent=2))
+
+    def pr_check(self, body: str = '', title: str = 'docs: policy') -> tuple[int, str]:
+        args = ['--repo', str(self.repo.path), 'pr-check', '--base', self.base, '--head', 'HEAD', '--title', title,
+                '--body', body]
+        with patch('sys.stdout'), patch('sys.stderr') as stderr:
+            code = notes.main(args)
+        return code, ''.join(call.args[0] for call in stderr.write.call_args_list)
+
+    def test_unrelated_locale_changes_need_no_legal_note(self) -> None:
+        data = json.loads((self.repo.path / 'frontend/src/i18n/locales/de/home.json').read_text())
+        data['hero']['title'] = 'Changed'
+        data['legal']['imprint']['title'] = 'Changed imprint'
+        self.repo.write('frontend/src/i18n/locales/de/home.json', json.dumps(data))
+        self.repo.commit('docs: unrelated wording')
+        self.assertEqual(self.pr_check(), (0, ''))
+
+    def test_a_version_bump_without_a_legal_fragment_fails_and_names_the_keys_and_the_fix(self) -> None:
+        self.write_locales({'privacy': 'Stand: 2', 'terms': 'Stand: 1'})
+        self.repo.commit('feat: privacy policy')
+        code, errors = self.pr_check('Release note: none - nobody needs to be told about this', 'feat: privacy')
+        self.assertEqual(code, 1)
+        self.assertIn('privacy policy (legal.privacy.version (de, en))', errors)
+        self.assertIn('legal = true', errors)
+        self.assertIn('legal_document = "privacy"', errors)
+        self.assertIn('cannot replace it', errors)
+        self.assertNotIn('terms of use', errors)
+
+    def test_changed_text_without_a_legal_fragment_fails_for_every_changed_key(self) -> None:
+        self.write_locales({'privacy': 'Stand: 1', 'terms': 'Stand: 1'}, body='New text')
+        self.repo.commit('docs: wording')
+        code, errors = self.pr_check()
+        self.assertEqual(code, 1)
+        self.assertIn('legal.privacy.sections.intro.content (de, en)', errors)
+        self.assertIn('privacy policy', errors)
+        self.assertIn('terms of use', errors)
+
+    def test_many_changed_keys_are_summarized(self) -> None:
+        keys = {f'legal.privacy.k{index}': ('de',) for index in range(9)}
+        self.assertEqual(
+            notes.describe_legal_keys(keys),
+            ', '.join(f'legal.privacy.k{index} (de)' for index in range(6)) + ' and 3 more')
+
+    def test_a_legal_fragment_for_the_document_passes_and_other_documents_still_need_theirs(self) -> None:
+        self.write_locales({'privacy': 'Stand: 2', 'terms': 'Stand: 2'})
+        self.repo.write('release-notes/privacy-change.toml', entry_toml('privacy-change', legal='privacy'))
+        self.repo.commit('feat: policies')
+        code, errors = self.pr_check(title='feat: policies')
+        self.assertEqual(code, 1)
+        self.assertIn('terms of use', errors)
+        self.assertNotIn('privacy policy (', errors)
+        self.repo.write('release-notes/terms-change.toml', entry_toml('terms-change', legal='terms'))
+        self.repo.commit('feat: terms notice')
+        self.assertEqual(self.pr_check(title='feat: policies'), (0, ''))
+
+    def test_an_ordinary_fragment_does_not_announce_a_legal_change(self) -> None:
+        self.write_locales({'privacy': 'Stand: 2', 'terms': 'Stand: 1'})
+        self.repo.write('release-notes/ordinary.toml', entry_toml('ordinary', highlight=True))
+        self.repo.commit('feat: policy')
+        code, errors = self.pr_check(title='feat: policy')
+        self.assertEqual(code, 1)
+        self.assertIn('legal.privacy.version', errors)
+
+    def test_a_wording_fix_that_keeps_the_version_may_state_a_reason(self) -> None:
+        self.write_locales({'privacy': 'Stand: 1', 'terms': 'Stand: 1'}, body='Typo fixed', languages=('de',))
+        self.repo.commit('fix: typo in the privacy policy')
+        code, errors = self.pr_check('Release note: none - typo fix, no content change', 'fix: typo')
+        self.assertEqual((code, errors), (0, ''))
+        code, errors = self.pr_check('', 'fix: typo')
+        self.assertEqual(code, 1)
+        self.assertIn('legal.privacy.sections.intro.content (de)', errors)
+
+    def test_a_modified_legal_fragment_counts_and_a_new_locale_file_is_compared_with_nothing(self) -> None:
+        self.repo.write('release-notes/privacy-change.toml', entry_toml('privacy-change', legal='privacy'))
+        self.base = self.repo.commit('feat: earlier notice')
+        self.write_locales({'privacy': 'Stand: 2', 'terms': 'Stand: 1'}, languages=('de', 'en', 'fr'))
+        self.repo.write('release-notes/privacy-change.toml',
+                        entry_toml('privacy-change', legal='privacy').replace('Entry', 'Reworded entry'))
+        self.repo.commit('feat: policy in a third language')
+        code, errors = self.pr_check(title='feat: policy')
+        self.assertEqual(code, 1)
+        self.assertIn('terms of use (legal.terms.sections.intro.content (fr)', errors)
+        self.assertNotIn('privacy policy (', errors)
+        changes = notes.legal_text_changes(self.repo.path, self.base, 'HEAD')
+        self.assertEqual(changes.keys['privacy']['legal.privacy.version'], ('de', 'en', 'fr'))
+        self.assertEqual(changes.documents, ('privacy', 'terms'))
+        self.assertTrue(changes.version_changed('privacy'))
+        self.assertEqual(changes.keys['terms']['legal.terms.version'], ('fr',))
+
+
 def entry_toml(entry_id: str, *, highlight: bool = False, audience: str | None = None,
-               replaces: tuple[str, ...] = ()) -> str:
+               replaces: tuple[str, ...] = (), legal: str | None = None) -> str:
     header = f'id = "{entry_id}"\ncategory = "improved"\nhighlight = {str(highlight).lower()}\n'
     if audience:
         header += f'audience = "{audience}"\n'
+    if legal:
+        header += f'legal = true\nlegal_document = "{legal}"\n'
     if replaces:
         header += f'replaces = [{", ".join(json.dumps(item) for item in replaces)}]\n'
     texts = ''.join(f'\n[text.{language}]\nsummary = "Entry {entry_id} in {language}."\n'
@@ -755,6 +941,32 @@ class ReleaseGateTests(unittest.TestCase):
         base = notes.Base('v1.1.0', 'explicit base')
         result = notes.gate_unshipped(notes.find_unshipped(self.repo.path, 'HEAD', base))
         self.assertEqual(len(result.problems), 1)
+
+    def test_legal_notices_neither_count_towards_the_summary_limit_nor_need_covering(self) -> None:
+        self.add(3)
+        self.repo.write('release-notes/privacy-change.toml', entry_toml('privacy-change', legal='privacy'))
+        self.repo.write('release-notes/terms-change.toml', entry_toml('terms-change', legal='terms'))
+        self.repo.commit('feat: legal notices')
+        result = self.gate()
+        self.assertEqual(result.problems, ())
+        self.assertIn('privacy-change, terms-change', result.notices[0])
+        self.repo.write('release-notes/entry-9.toml', entry_toml('entry-9'))
+        self.repo.commit('feat: a fourth ordinary entry')
+        (problem,) = self.gate().problems
+        self.assertIn('4 user-visible release-note entries', problem)
+        self.assertNotIn('privacy-change', problem)
+        self.repo.write('release-summaries/release-1-1-0.toml',
+                        summary_toml('release-1-1-0', ('entry-0', 'entry-1', 'entry-2', 'entry-9')))
+        self.repo.commit('docs: editorial pass without a privacy area')
+        self.assertEqual(self.gate().problems, ())
+
+    def test_the_description_lists_legal_notices(self) -> None:
+        self.repo.write('release-notes/privacy-change.toml', entry_toml('privacy-change', legal='privacy'))
+        self.repo.commit('feat: legal notice')
+        base = notes.Base('v1.0.0', 'explicit base')
+        text = notes.describe_unshipped(notes.find_unshipped(self.repo.path, 'HEAD', base))
+        self.assertIn('1 legal', text)
+        self.assertIn('legal=privacy', text)
 
     def test_the_command_exit_codes(self) -> None:
         self.add(4)

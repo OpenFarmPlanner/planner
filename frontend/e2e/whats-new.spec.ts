@@ -485,3 +485,131 @@ test('shows the release summary by area and keeps moderator-only entries from ot
     await resetE2EScenario(request, SCENARIO);
   }
 });
+
+test('announces privacy policy and terms changes in their own overview block, also with automatic updates off (#2868)', async ({ browser, request }) => {
+  test.setTimeout(240_000);
+  await resetE2EScenario(request, SCENARIO);
+  const { invitee } = await invokeE2EAction(request, 'setup_demo', {
+    scenario_id: SCENARIO, invitation_state: 'accepted',
+  }) as { invitee: LoginCredentials };
+  const legal = (key: string, document: 'privacy' | 'terms') => ({
+    key, legal: document, category: 'improved', link: null, details: false,
+  });
+  const overviewIn = (page: Page, name: string) => page.getByRole('dialog', { name });
+  const expectNoDialog = async (page: Page) => {
+    await page.waitForTimeout(OVERVIEW_WAIT_MS);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  };
+  const switchLanguage = async (page: Page, option: string) => {
+    await page.goto('/app/account-settings#whats-new');
+    await page.getByRole('combobox', { name: /^(Sprache|Language|Taal)$/ }).click();
+    await page.getByRole('option', { name: option, exact: true }).click();
+  };
+  const summaries = [
+    { key: 'release', covers: ['a', 'b'], areas: 2 },
+    { key: 'release-2', covers: ['c'], areas: 2 },
+  ];
+  try {
+    // The release summary ignores the privacy change; the overview still announces it, above the summary.
+    await publish(request, 'legal-1', [{ key: 'a' }, { key: 'b' }, legal('privacy-one', 'privacy')], '1.8.0',
+      undefined, [summaries[0]]);
+    const page = await signIn(browser, invitee);
+    const dialog = overview(page);
+    await expect(dialog).toBeVisible({ timeout: 15_000 });
+    const block = dialog.getByRole('region', { name: 'Rechtliche Änderungen' });
+    await expect(block.getByText('Neuerung privacy-one (de)')).toBeVisible();
+    const blockBox = await block.boundingBox();
+    const areaBox = await dialog.getByText('Bereich 1 release:').boundingBox();
+    expect(blockBox && areaBox && blockBox.y + blockBox.height <= areaBox.y).toBe(true);
+    const privacyLink = block.getByRole('link', { name: 'Datenschutzerklärung lesen' });
+    await expect(privacyLink).toHaveAttribute('href', /\/datenschutz$/);
+    await expect(privacyLink).toHaveAttribute('target', '_blank');
+
+    // Keyboard: the link is reachable, opens the policy in a new tab and leaves the overview untouched.
+    await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('Shift+Tab');
+    await expect(privacyLink).toBeFocused();
+    const popupPromise = page.context().waitForEvent('page');
+    await page.keyboard.press('Enter');
+    const popup = await popupPromise;
+    await expect(popup).toHaveURL(/\/datenschutz$/);
+    await popup.close();
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Alle Änderungen ansehen' })).toBeVisible();
+    for (const viewport of [{ width: 375, height: 800 }, { width: 800, height: 375 }, { width: 1440, height: 900 }]) {
+      await page.setViewportSize(viewport);
+      const overflows = await dialog.evaluate(node => [...node.querySelectorAll('.MuiDialog-paper, .MuiDialogContent-root')]
+        .some(element => element.scrollWidth > element.clientWidth + 1));
+      expect(overflows, `overflow at ${viewport.width}x${viewport.height}`).toBe(false);
+      await expect(privacyLink).toBeInViewport();
+      await page.screenshot({ path: test.info().outputPath(`legal-overview-${viewport.width}x${viewport.height}.png`) });
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+
+    // Shown once: a reload does not repeat it, and the history keeps it (still unread) with its link.
+    await page.reload();
+    await expectNoOverview(page);
+    const timeline = await openHistory(page);
+    await expect(timeline.getByRole('link', { name: 'Datenschutzerklärung lesen' })).toHaveAttribute('href', /\/datenschutz$/);
+    await timeline.getByRole('button', { name: 'Schließen' }).click();
+
+    // English, updates switched off: only the legal block, never the summary or highlights.
+    await switchLanguage(page, 'English');
+    const toggle = page.getByRole('switch', { name: 'Show updates automatically' });
+    await toggle.click();
+    await expect(toggle).not.toBeChecked();
+    await publish(request, 'legal-2', [
+      { key: 'a' }, { key: 'b' }, legal('privacy-one', 'privacy'), legal('terms-two', 'terms'), { key: 'c' },
+    ], '1.9.0', undefined, summaries);
+    // The account settings are a project-independent route, which never opens an overview by itself.
+    await page.goto('/app/dashboard');
+    const english = overviewIn(page, 'OpenFarmPlanner has been updated');
+    await expect(english).toBeVisible({ timeout: 15_000 });
+    await expect(english.getByRole('region', { name: 'Legal changes' }).getByText('Neuerung terms-two (en)')).toBeVisible();
+    await expect(english.getByRole('link', { name: 'Read the terms of use' })).toHaveAttribute('href', /\/en\/terms$/);
+    await expect(english.getByText('Neuerung privacy-one (en)')).toHaveCount(0);
+    await expect(english.getByText('Neuerung c (en)')).toHaveCount(0);
+    await expect(english.getByText(/Zusammenfassung/)).toHaveCount(0);
+    await expect(english.getByRole('button', { name: /^See \d+ more updates?$/ })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(english).toBeHidden();
+    await page.reload();
+    await expectNoDialog(page);
+
+    // Opening the history first marks a notice read but does not remove it from the next overview.
+    await publish(request, 'legal-3', [
+      { key: 'a' }, { key: 'b' }, legal('privacy-one', 'privacy'), legal('terms-two', 'terms'), { key: 'c' },
+      legal('privacy-three', 'privacy'),
+    ], '1.10.0', undefined, summaries);
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await page.getByRole('button', { name: 'More, new updates available' }).click();
+    await page.getByRole('menuitem', { name: /What's new\?/ }).click();
+    const englishHistory = page.getByRole('dialog', { name: "What's new?" });
+    await expect(englishHistory.getByText('Neuerung privacy-three (en)')).toBeVisible();
+    await englishHistory.getByRole('button', { name: 'Close' }).click();
+    await expect(page.getByRole('button', { name: 'More', exact: true })).toBeVisible();
+    await page.reload();
+    const again = overviewIn(page, 'OpenFarmPlanner has been updated');
+    await expect(again).toBeVisible({ timeout: 15_000 });
+    await expect(again.getByRole('region', { name: 'Legal changes' }).getByText('Neuerung privacy-three (en)')).toBeVisible();
+    await expect(again.getByRole('link', { name: 'Read the privacy policy' })).toHaveAttribute('href', /\/en\/privacy$/);
+    await page.keyboard.press('Escape');
+    await page.reload();
+    await expectNoDialog(page);
+
+    // Dutch: the link follows the UI language.
+    await switchLanguage(page, 'Nederlands');
+    await publish(request, 'legal-4', [
+      { key: 'a' }, { key: 'b' }, legal('privacy-one', 'privacy'), legal('terms-two', 'terms'), { key: 'c' },
+      legal('privacy-three', 'privacy'), legal('terms-four', 'terms'),
+    ], '1.11.0', undefined, summaries);
+    await page.goto('/app/dashboard');
+    const dutch = overviewIn(page, 'OpenFarmPlanner is bijgewerkt');
+    await expect(dutch).toBeVisible({ timeout: 15_000 });
+    await expect(dutch.getByRole('link', { name: 'De gebruiksvoorwaarden lezen' })).toHaveAttribute('href', /\/nl\/voorwaarden$/);
+  } finally {
+    await resetE2EScenario(request, SCENARIO);
+  }
+});

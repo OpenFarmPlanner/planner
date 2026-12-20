@@ -40,6 +40,10 @@ AREA_LABEL_MAX_LENGTH = 40
 AREA_TEXT_MAX_LENGTH = 160
 MAX_AREAS = 5
 AUDIENCES = ('moderators',)
+LEGAL_DOCUMENTS = ('privacy', 'terms')
+LEGAL_DOCUMENT_LABELS = {'privacy': 'privacy policy', 'terms': 'terms of use'}
+LEGAL_LOCALE_FILE = re.compile(r'frontend/src/i18n/locales/(?P<language>[a-z]{2})/home\.json')
+LEGAL_KEY_LIMIT = 6
 SEGMENT = r'[A-Za-z0-9_~-][A-Za-z0-9._~-]*'
 LINK_PATTERN = re.compile(
     rf'/app(?:/{SEGMENT})*/?(?:\?[A-Za-z0-9._~=&-]*)?(?:#[A-Za-z0-9._~-]*)?'
@@ -53,7 +57,7 @@ UNSAFE_TEXT = (
     (re.compile(r'://'), 'URLs (use the link field)'),
     (re.compile(r'(?i)\b(?:javascript|data|vbscript):'), 'script URLs'),
 )
-FRAGMENT_KEYS = {'id', 'category', 'highlight', 'link', 'replaces', 'audience', 'text'}
+FRAGMENT_KEYS = {'id', 'category', 'highlight', 'link', 'replaces', 'audience', 'legal', 'legal_document', 'text'}
 REQUIRED_KEYS = {'id', 'category', 'highlight', 'text'}
 TEXT_KEYS = {'title', 'summary', 'details'}
 SUMMARY_KEYS = {'id', 'covers', 'replaces', 'areas'}
@@ -94,12 +98,14 @@ class Entry:
     text: Mapping[str, Mapping[str, str | None]]
     path: str
     audience: str | None = None
+    legal_document: str | None = None
 
     def as_manifest(self) -> dict[str, Any]:
         manifest: dict[str, Any] = {
             'id': self.id,
             'category': self.category,
-            'highlight': self.highlight,
+            # A legal notice is always a highlight, whatever the fragment says.
+            'highlight': self.highlight or self.legal_document is not None,
             'link': self.link,
             'replaces': list(self.replaces),
             'text': {language: dict(self.text[language]) for language in LANGUAGES},
@@ -107,6 +113,10 @@ class Entry:
         if self.audience is not None:
             # Only present when set, so manifests and digests without audiences stay unchanged.
             manifest['audience'] = self.audience
+        if self.legal_document is not None:
+            # Only present for legal notices, so manifests and digests without them stay unchanged.
+            manifest['legal'] = True
+            manifest['legal_document'] = self.legal_document
         return manifest
 
 
@@ -234,6 +244,22 @@ def check_language_text(data: object, path: str) -> tuple[dict[str, dict[str, st
     return text, problems
 
 
+def check_legal(data: Mapping[str, Any], path: str) -> tuple[str | None, list[str]]:
+    """Validate ``legal``/``legal_document``; return the document of a legal notice, otherwise None."""
+    legal, document = data.get('legal'), data.get('legal_document')
+    if 'legal' not in data:
+        return None, ([] if document is None else [f'{path}: legal_document needs legal = true'])
+    if legal is not True:
+        return None, [f'{path}: legal must be true (or omitted for an ordinary entry)']
+    problems: list[str] = []
+    if document not in LEGAL_DOCUMENTS:
+        problems.append(f'{path}: a legal notice needs legal_document = '
+                        f'{" or ".join(json.dumps(item) for item in LEGAL_DOCUMENTS)}')
+    if data.get('audience') is not None:
+        problems.append(f'{path}: a legal notice must be visible to everyone; remove audience')
+    return (document if document in LEGAL_DOCUMENTS else None), problems
+
+
 def parse_fragment(path: str, content: bytes) -> tuple[Entry | None, list[str]]:
     try:
         data = tomllib.loads(content.decode('utf-8'))
@@ -252,6 +278,8 @@ def parse_fragment(path: str, content: bytes) -> tuple[Entry | None, list[str]]:
     audience = data.get('audience')
     if audience is not None and audience not in AUDIENCES:
         problems.append(f'{path}: audience must be {" or ".join(AUDIENCES)} (or omitted for everyone)')
+    legal_document, legal_problems = check_legal(data, path)
+    problems += legal_problems
     replaces = data.get('replaces', [])
     if not isinstance(replaces, list) or not all(
             isinstance(item, str) and ID_PATTERN.fullmatch(item) for item in replaces):
@@ -264,7 +292,7 @@ def parse_fragment(path: str, content: bytes) -> tuple[Entry | None, list[str]]:
     if problems:
         return None, problems
     return Entry(entry_id, data['category'], data['highlight'], data.get('link'),
-                 tuple(sorted(replaces)), text, path, audience), []
+                 tuple(sorted(replaces)), text, path, audience, legal_document), []
 
 
 def check_id_list(value: object, where: str, own_id: object, *, required: bool) -> tuple[list[str], list[str]]:
@@ -338,6 +366,7 @@ def collect_release_notes(files: Mapping[str, bytes], summary_files: Mapping[str
     entries, problems = parse_files(files, parse_fragment, FRAGMENT_DIR, 'entry-id')
     replaced, replacement_problems = collect_replacements(entries, 'entry')
     problems += duplicate_problems(entries, 'entry') + replacement_problems
+    problems += legal_replacement_problems(entries, replaced)
     summaries, summary_problems = parse_files(summary_files, parse_summary, SUMMARY_DIR, 'summary-id')
     replaced_summaries, summary_replacement_problems = collect_replacements(summaries, 'summary')
     problems += summary_problems + duplicate_problems(summaries, 'summary') + summary_replacement_problems
@@ -392,6 +421,15 @@ def collect_replacements(items: list[Entry] | list[Summary], kind: str = 'entry'
                  f'list every replaced ID on the newest {kind} instead'
                  for old, new in replaced.items() if old in replacing]
     return dict(sorted(replaced.items())), problems
+
+
+def legal_replacement_problems(entries: list[Entry], replaced: Mapping[str, str]) -> list[str]:
+    """A legal notice may only be replaced by another legal notice, so it never silently disappears."""
+    by_id = {entry.id: entry for entry in entries}
+    return [f'{by_id[new].path}: replaces the legal notice "{old}" but is not a legal notice itself; '
+            'a legal notice can only be replaced by another entry with legal = true'
+            for old, new in replaced.items()
+            if old in by_id and new in by_id and by_id[old].legal_document and not by_id[new].legal_document]
 
 
 def coverage_problems(summaries: list[Summary], entries: list[Entry], replaced: Mapping[str, str]) -> list[str]:
@@ -573,6 +611,106 @@ def check_pull_request(title: str, body: str, changes: FragmentChanges,
 
 
 @dataclass(frozen=True)
+class LegalTextChanges:
+    """Changed keys of the privacy policy and terms texts, per document, with the languages touched."""
+
+    keys: Mapping[str, Mapping[str, tuple[str, ...]]]
+
+    @property
+    def documents(self) -> tuple[str, ...]:
+        return tuple(document for document in LEGAL_DOCUMENTS if self.keys.get(document))
+
+    def version_changed(self, document: str) -> bool:
+        return f'legal.{document}.version' in self.keys.get(document, {})
+
+
+def flatten_legal(value: object, prefix: str) -> dict[str, object]:
+    if isinstance(value, dict):
+        items = value.items()
+    elif isinstance(value, list):
+        items = enumerate(value)
+    else:
+        return {prefix: value}
+    flat: dict[str, object] = {}
+    for key, item in items:
+        flat.update(flatten_legal(item, f'{prefix}.{key}'))
+    return flat
+
+
+def legal_texts(content: bytes | None, path: str) -> dict[str, dict[str, object]]:
+    """The flattened ``legal.<document>`` keys of one locale file; an absent file has none."""
+    if content is None:
+        return {document: {} for document in LEGAL_DOCUMENTS}
+    try:
+        legal = json.loads(content.decode('utf-8')).get('legal', {})
+    except (UnicodeDecodeError, ValueError, AttributeError) as error:
+        raise ReleaseNotesError([f'{path}: not valid UTF-8 JSON ({error})']) from error
+    return {document: flatten_legal(legal.get(document), f'legal.{document}') for document in LEGAL_DOCUMENTS}
+
+
+def git_blob(repo: Path, revision: str, path: str) -> bytes | None:
+    try:
+        return git(repo, 'show', f'{revision}:{path}')
+    except ReleaseNotesError:
+        return None
+
+
+def legal_text_changes(repo: Path, base: str, head: str) -> LegalTextChanges:
+    """Compare ``legal.privacy.*`` and ``legal.terms.*`` of every ``home.json`` between two revisions."""
+    output = git_text(repo, 'diff', '--name-only', '--no-renames', base, head, '--', 'frontend/src/i18n/locales/')
+    languages: dict[str, dict[str, set[str]]] = {document: {} for document in LEGAL_DOCUMENTS}
+    for path in filter(None, output.splitlines()):
+        match = LEGAL_LOCALE_FILE.fullmatch(path)
+        if match is None:
+            continue
+        before, after = legal_texts(git_blob(repo, base, path), path), legal_texts(git_blob(repo, head, path), path)
+        for document in LEGAL_DOCUMENTS:
+            for key in before[document].keys() | after[document].keys():
+                if before[document].get(key) != after[document].get(key):
+                    languages[document].setdefault(key, set()).add(match['language'])
+    return LegalTextChanges({
+        document: {key: tuple(sorted(found)) for key, found in sorted(keys.items())}
+        for document, keys in languages.items()})
+
+
+def describe_legal_keys(keys: Mapping[str, tuple[str, ...]]) -> str:
+    shown = [f'{key} ({", ".join(found)})' for key, found in list(keys.items())[:LEGAL_KEY_LIMIT]]
+    more = len(keys) - len(shown)
+    return ', '.join(shown) + (f' and {more} more' if more > 0 else '')
+
+
+def check_legal_changes(changes: LegalTextChanges, announced: Iterable[str],
+                        reason: str | None) -> tuple[list[str], list[str]]:
+    """Return (problems, notices): a changed legal text needs a legal release note for its document.
+
+    ``announced`` holds the documents of the PR's added or updated ``legal = true`` fragments. Only a
+    wording fix that keeps the version stamp may use ``Release note: none - <reason>`` instead.
+    """
+    problems: list[str] = []
+    notices: list[str] = []
+    announced = set(announced)
+    for document in changes.documents:
+        label = LEGAL_DOCUMENT_LABELS[document]
+        keys = describe_legal_keys(changes.keys[document])
+        if document in announced:
+            notices.append(f'The {label} changed ({keys}) and a legal release note announces it.')
+            continue
+        fragment = (f'Add {FRAGMENT_DIR}/<entry-id>.toml in all seven languages with legal = true and '
+                    f'legal_document = "{document}" (docs/user-release-notes.md, "Legal notices"), so every '
+                    'existing user is told in the What\'s New overview.')
+        if reason is None or changes.version_changed(document):
+            exception = ('' if reason is None else ' A "Release note: none" line cannot replace it: the version '
+                         f'stamp legal.{document}.version changed, so this is a content change.')
+            problems.append(f'This PR changes the text of the {label} ({keys}) but adds or updates no release-note '
+                            f'fragment for it. {fragment} Only a pure wording fix that changes no content and '
+                            f'leaves legal.{document}.version unchanged may instead state '
+                            f'"Release note: none - <reason>".{exception}')
+        else:
+            notices.append(f'Wording fix to the {label} ({keys}) without a legal release note: {reason}')
+    return problems, notices
+
+
+@dataclass(frozen=True)
 class Base:
     """The revision whose notes count as shipped, and how it was determined."""
 
@@ -680,15 +818,27 @@ def user_visible(entries: Iterable[Entry]) -> list[Entry]:
     return [entry for entry in entries if entry.audience is None]
 
 
+def summary_relevant(entries: Iterable[Entry]) -> list[Entry]:
+    """Visible entries a release summary has to account for.
+
+    A legal notice is announced by the overview's own block, so the summary neither needs to
+    cover it nor does it count towards the number of entries that require a summary.
+    """
+    return [entry for entry in user_visible(entries) if entry.legal_document is None]
+
+
 def gate_unshipped(unshipped: Unshipped) -> GateResult:
     """Release gate: a summary above three visible entries; highlights covered; the rest is a notice."""
-    visible = user_visible(unshipped.entries)
+    visible = summary_relevant(unshipped.entries)
     covered = {entry_id for summary in unshipped.summaries for entry_id in summary.covers}
     problems: list[str] = []
     notices: list[str] = []
     fix = ('Run the editorial release-note pass (release-deploy skill, section "Editorial release-note pass"): '
            'merge the entries into a short list and add a release summary in release-summaries/, '
            'merge that PR, then start the release again.')
+    legal = [entry.id for entry in user_visible(unshipped.entries) if entry.legal_document]
+    if legal:
+        notices.append(f'Legal notices the overview announces on its own, no summary area needed: {", ".join(legal)}')
     if len(visible) > SUMMARY_FREE_ENTRY_LIMIT and not unshipped.summaries:
         problems.append(f'{len(visible)} user-visible release-note entries are not in production '
                         f'(base {unshipped.base.revision}), more than {SUMMARY_FREE_ENTRY_LIMIT}, and no unshipped '
@@ -708,12 +858,15 @@ def describe_unshipped(unshipped: Unshipped) -> str:
     lines = [f'Base: {unshipped.base.revision} at {unshipped.base_commit} ({unshipped.base.origin})',
              f'Candidate: {unshipped.candidate_commit}',
              f'Unshipped entries: {len(unshipped.entries)} '
-             f'({len(user_visible(unshipped.entries))} visible to everyone), '
+             f'({len(user_visible(unshipped.entries))} visible to everyone, '
+             f'{len([entry for entry in unshipped.entries if entry.legal_document])} legal), '
              f'unshipped summaries: {len(unshipped.summaries)}']
     for entry in unshipped.entries:
         flags = [entry.category, 'highlight' if entry.highlight else 'plain',
                  f'audience={entry.audience}' if entry.audience else 'everyone',
                  f'link={entry.link}' if entry.link else 'no link']
+        if entry.legal_document:
+            flags.append(f'legal={entry.legal_document}')
         if entry.replaces:
             flags.append(f'replaces={",".join(entry.replaces)}')
         lines += [f'- {entry.id} [{"; ".join(flags)}] {entry.path}', f'    de: {entry.text["de"]["summary"]}']
@@ -776,6 +929,12 @@ def command_pr_check(args: argparse.Namespace) -> None:
                  if item.path in changes.added + summary_changes.added]
     replaced = [*notes.replaced, *notes.replaced_summaries]
     problems, notices = check_pull_request(title, body, changes, replaced, added_ids)
+    announced = {entry.legal_document for entry in notes.entries
+                 if entry.legal_document and entry.path in changes.added + changes.modified}
+    legal_problems, legal_notices = check_legal_changes(
+        legal_text_changes(repo, args.base, args.head), announced, no_note_reason(body))
+    problems += legal_problems
+    notices += legal_notices
     for notice in notices:
         print(notice)
     if problems:

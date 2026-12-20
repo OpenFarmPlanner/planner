@@ -20,7 +20,16 @@ from .release_note_manifest import Manifest, ManifestEntry, ManifestSummary
 
 DEPLOYMENT_ID_PATTERN = re.compile(r'[A-Za-z0-9][A-Za-z0-9._:+-]{0,127}')
 ENVIRONMENT_PATTERN = re.compile(r'[a-z][a-z0-9-]{0,31}')
-ENTRY_FIELDS = ['category', 'highlight', 'link', 'text', 'audience', 'available', 'superseded_by']
+ENTRY_FIELDS = [
+    'category',
+    'highlight',
+    'link',
+    'text',
+    'audience',
+    'legal_document',
+    'available',
+    'superseded_by',
+]
 SUMMARY_FIELDS = ['covers', 'replaces', 'areas', 'available', 'superseded_by']
 
 
@@ -159,6 +168,7 @@ def _entry_values(item: ManifestEntry) -> dict[str, object]:
         'link': item.link,
         'text': item.text,
         'audience': item.audience,
+        'legal_document': item.legal_document,
         'available': True,
         'superseded_by': '',
     }

@@ -592,6 +592,11 @@
     "seeAllChanges": "Alle wijzigingen bekijken",
     "summaryMore": "Daarnaast zijn er veel kleinere verbeteringen en correcties.",
     "summaryHeading": "In het kort",
-    "areaLabel": "{{label}}:"
+    "areaLabel": "{{label}}:",
+    "legal": {
+      "heading": "Juridische wijzigingen",
+      "privacyLink": "De privacyverklaring lezen",
+      "termsLink": "De gebruiksvoorwaarden lezen"
+    }
   }
 }

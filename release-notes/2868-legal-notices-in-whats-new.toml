@@ -1,0 +1,39 @@
+id = "2868-legal-notices-in-whats-new"
+category = "improved"
+highlight = false
+link = "/app/account-settings"
+
+[text.de]
+summary = "Änderungen an Datenschutzerklärung und Nutzungsbedingungen zeigt dir die Update-Übersicht jetzt immer, auch bei ausgeschalteter automatischer Anzeige."
+details = """
+Jede Änderung erscheint in einem eigenen Abschnitt mit Link zum Text, bis sie dir einmal angezeigt wurde. Unter „Was ist neu?“ findest du sie weiterhin."""
+
+[text.en]
+summary = "The update overview now always shows changes to the privacy policy and the terms of use, even if you turned off showing updates automatically."
+details = """
+Each change appears in its own section with a link to the text until it has been shown to you once. You still find it under “What's new?”."""
+
+[text.fr]
+summary = "L’aperçu des mises à jour montre toujours les changements de la politique de confidentialité et des conditions d’utilisation, même sans affichage automatique."
+details = """
+Chaque modification apparaît dans sa propre section, avec un lien vers le texte, jusqu’à ce qu’elle vous ait été montrée une fois. Vous la retrouvez toujours sous « Quoi de neuf ? »."""
+
+[text.es]
+summary = "El resumen de actualizaciones muestra siempre los cambios en la política de privacidad y los términos de uso, aunque desactives la visualización automática."
+details = """
+Cada cambio aparece en su propia sección, con un enlace al texto, hasta que se te haya mostrado una vez. Lo sigues encontrando en «¿Qué hay de nuevo?»."""
+
+[text.it]
+summary = "La panoramica degli aggiornamenti mostra sempre le modifiche all’informativa sulla privacy e alle condizioni d’uso, anche senza visualizzazione automatica."
+details = """
+Ogni modifica compare in una sezione propria, con un link al testo, finché non ti è stata mostrata una volta. La trovi sempre anche in «Novità»."""
+
+[text.pt]
+summary = "O resumo das atualizações mostra sempre as alterações à política de privacidade e aos termos de utilização, mesmo sem apresentação automática."
+details = """
+Cada alteração aparece numa secção própria, com uma ligação para o texto, até ser apresentada uma vez. Continua disponível em «O que há de novo?»."""
+
+[text.nl]
+summary = "Het updateoverzicht toont wijzigingen in de privacyverklaring en de gebruiksvoorwaarden nu altijd, ook als je het automatisch tonen van updates hebt uitgezet."
+details = """
+Elke wijziging staat in een eigen onderdeel met een link naar de tekst, totdat ze je één keer is getoond. Je vindt haar ook nog onder “Wat is er nieuw?”."""

@@ -615,6 +615,11 @@
     "seeAllChanges": "Vedi tutte le modifiche",
     "summaryMore": "Si aggiungono molti miglioramenti e correzioni minori.",
     "summaryHeading": "In breve",
-    "areaLabel": "{{label}}:"
+    "areaLabel": "{{label}}:",
+    "legal": {
+      "heading": "Modifiche legali",
+      "privacyLink": "Leggi l’informativa sulla privacy",
+      "termsLink": "Leggi le condizioni d’uso"
+    }
   }
 }
