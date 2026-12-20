@@ -307,6 +307,33 @@ def _legacy_plan_planning_type(snapshot: dict) -> str:
     return resolve_crop_planning_type(crop)
 
 
+def _companion_species_as_text_if_unflagged(snapshot: dict) -> dict:
+    """A restored neighbour pointing to a species that is no longer a group becomes free text.
+
+    A species-group relation is only valid while its target is a published,
+    flagged species group (`CropCompanionReplaceSerializer`). When the flag
+    has been removed since the snapshot, recreating the relation as is would
+    leave a neighbour list that can no longer be saved, so it is kept under
+    the species' name as free text, the same fallback the unflag split uses
+    (`farm.services.species_group_unflag._split_project_relation`). A species
+    that no longer exists is left to the normal missing-reference handling.
+    """
+    from crops.models import CropSpecies
+
+    species_id = snapshot.get('companion_species_id')
+    if species_id is None:
+        return snapshot
+    try:
+        species = CropSpecies.objects.filter(pk=species_id).first()
+    except (TypeError, ValueError):
+        return snapshot
+    if species is None or (
+        species.status == CropSpecies.STATUS_PUBLISHED and species.is_species_group
+    ):
+        return snapshot
+    return {**snapshot, 'companion_species_id': None, 'companion_text': species.name[:200]}
+
+
 def _with_legacy_snapshot_fields(model: type, snapshot: dict) -> dict:
     """Apply historical field defaults without rewriting the stored snapshot."""
     if model is Crop:
@@ -330,8 +357,11 @@ def _with_legacy_snapshot_fields(model: type, snapshot: dict) -> dict:
         snapshot['light_requirement'] = normalize_crop_light(snapshot.get('light_requirement'))
         if 'crop_family_id' not in snapshot and 'crop_family' in snapshot:
             snapshot['crop_family_id'] = coerce_plant_family_key(snapshot['crop_family'])
-    if model is CropCompanion and 'notes' not in snapshot:
-        return {**snapshot, 'notes': {'de': snapshot['note']} if snapshot.get('note') else {}}
+    if model is CropCompanion:
+        upgraded = {'companion_species_id': None, **snapshot}
+        if 'notes' not in upgraded:
+            upgraded['notes'] = {'de': upgraded['note']} if upgraded.get('note') else {}
+        return _companion_species_as_text_if_unflagged(upgraded)
     if model is PlantingPlan:
         if 'planning_type' not in snapshot:
             snapshot = {**snapshot, 'planning_type': _legacy_plan_planning_type(snapshot)}

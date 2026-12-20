@@ -19,7 +19,7 @@ De perioden voor **opkweek**, **directe zaai** en **uitplanten** geven de gebrui
 
 Onder **Vruchtwisselingseigenschappen** stel je de **plantenfamilie** en de **rotatiepauze** in. De keuzelijst omvat alle erkende vaatplantenfamilies: veelvoorkomende families staan bovenaan en je kunt zoeken op lokale of wetenschappelijke naam. De rotatiepauze is het aantal jaren zonder deze plantenfamilie op hetzelfde bed. Zonder eigen waarde geldt de standaardwaarde van de plantenfamilie; heeft een familie geen standaardwaarde, dan blijft de rotatiepauze leeg tot je zelf een waarde invult.
 
-De planning gebruikt de goede en slechte buren van een gewas om de combinatieteelt op hetzelfde bed te controleren.
+De planning gebruikt de goede en slechte buren van een gewas om de combinatieteelt op hetzelfde bed te controleren. Een buur kan verwijzen naar een specifiek gewas, een gemarkeerde **soortengroep** (bijvoorbeeld ‘Tomaat (alle gewassoorten)’ voor alle tomatensoorten), een volledige plantenfamilie of vrije tekst. Als meerdere regels op hetzelfde bed van toepassing zijn, gaat de specifiekere regel voor: specifiek gewas boven soortengroep boven plantenfamilie. Bij het importeren van spreadsheets wordt een buurnaam die overeenkomt met een gemarkeerde soortengroep direct aan die groep gekoppeld. Gemarkeerde soortengroepen worden niet aangeboden bij het publiceren van nieuwe bibliotheekvermeldingen; moderatoren beheren de markering (inclusief voorvertoning en opsplitsing van afhankelijke relaties bij het verwijderen) in het gewassoortenbeheer.
 
 ## Meerjarige gewassen
 

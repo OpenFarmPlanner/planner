@@ -67,18 +67,28 @@ def legacy_note(notes: dict[str, str]) -> str:
 
 
 def localize_companions(
-    items: Any, language: str, legacy_language: str = "de"
+    items: Any,
+    language: str,
+    legacy_language: str = "de",
+    *,
+    species_group_ids: set[int] | frozenset[int] | None = None,
 ) -> list[dict[str, Any]]:
-    return [
-        {
+    group_ids = species_group_ids or frozenset()
+    result: list[dict[str, Any]] = []
+    for item in items or []:
+        if not isinstance(item, dict):
+            continue
+        notes = notes_of(item, legacy_language)
+        localized = {
             **item,
-            "notes": notes_of(item, legacy_language),
-            "note": notes_of(item, legacy_language).get(language, ""),
+            "notes": notes,
+            "note": notes.get(language, ""),
             "note_language_code": language,
         }
-        for item in items or []
-        if isinstance(item, dict)
-    ]
+        if item.get("species") in group_ids:
+            localized["is_species_group"] = True
+        result.append(localized)
+    return result
 
 
 def merge_library_notes(

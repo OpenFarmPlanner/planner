@@ -502,6 +502,8 @@ export interface PublicCrop {
   crop_species_search_names?: string[];
   /** Moderation state of the linked species; 'proposed' means still awaiting review. */
   crop_species_status?: CropSpecies['status'] | '';
+  /** Species group (Sammelart) membership summary for the linked species, if any. */
+  crop_species_group?: CropSpeciesGroupSummary | null;
   /** Read-only EPPO code of the linked crop species. */
   eppo_code?: string;
   /** Read-only scientific name of the linked crop species; derived fallback for an empty `botanical_name`. */
@@ -1757,6 +1759,57 @@ export interface PlantFamily {
   is_common?: boolean;
 }
 
+export interface CropSpeciesGroupSummary {
+  id: number;
+  name: string;
+  display_name: string;
+  scientific_name: string;
+  member_count: number;
+}
+
+export interface SpeciesGroupUnflagLibraryRelation {
+  public_crop_id: number;
+  display_name: string;
+  status: PublicCrop['status'];
+  kind: CompanionKind;
+  reason: CompanionReason;
+  split_species_count: number;
+}
+
+export interface SpeciesGroupUnflagProjectRelation {
+  kind: CompanionKind;
+  reason: CompanionReason;
+  source_species_display_name: string | null;
+  target_crop_count: number;
+}
+
+export interface SpeciesGroupUnflagPreview {
+  species_id: number;
+  species_name: string;
+  species_display_name: string;
+  scientific_name: string;
+  is_species_group: boolean;
+  member_species: Array<{
+    id: number;
+    name: string;
+    display_name: string;
+    scientific_name: string;
+  }>;
+  library_relations: SpeciesGroupUnflagLibraryRelation[];
+  project_relations: SpeciesGroupUnflagProjectRelation[];
+  library_relation_count: number;
+  project_relation_count: number;
+  affected_project_count: number;
+  total_dependent_count: number;
+}
+
+export interface SpeciesGroupUnflagResult {
+  species: CropSpecies;
+  split_project_relations: number;
+  created_project_relations: number;
+  split_library_entries: number;
+}
+
 export interface CropSpecies {
   id: number;
   name: string;
@@ -1766,6 +1819,9 @@ export interface CropSpecies {
   eppo_source_url?: string;
   family?: string;
   categories?: string[];
+  is_species_group?: boolean;
+  can_be_species_group?: boolean;
+  species_group?: CropSpeciesGroupSummary | null;
   display_name?: string;
   display_language_code?: string;
   translations?: CropSpeciesTranslation[];
@@ -1810,6 +1866,7 @@ export type PublishBlockingReason =
   | 'invalid_specific_properties'
   | 'missing_crop_species'
   | 'crop_species_unavailable'
+  | 'species_group_not_publishable'
   | 'missing_original_language'
   | 'missing_required_fields'
   | 'linked_parent_species_mismatch'
@@ -1827,6 +1884,7 @@ export interface PublicCropCompanion {
   note: string;
   notes?: Partial<Record<SupportedLanguage, string>>;
   note_language_code?: string;
+  is_species_group?: boolean;
 }
 
 export interface VarietyPublicationParent {
@@ -3447,6 +3505,9 @@ export interface CropCompanion {
   id?: number;
   crop: number;
   companion_crop: number | null;
+  /** Flagged species group (Sammelart) id when targeting a whole cultivated species. */
+  companion_species?: number | null;
+  companion_species_display_name?: string | null;
   /** Botanical key; render it through the plant-family catalog. */
   companion_family: string | null;
   companion_text: string;
@@ -3460,7 +3521,7 @@ export interface CropCompanion {
 /** One neighbour of `PUT /crop-companions/replace/`, named from the Kultur's side. */
 export type CompanionReplaceItem = Pick<
   CropCompanion,
-  'companion_crop' | 'companion_family' | 'companion_text' | 'kind' | 'reason' | 'note_language_code' | 'notes'
+  'companion_crop' | 'companion_species' | 'companion_family' | 'companion_text' | 'kind' | 'reason' | 'note_language_code' | 'notes'
 > & Partial<Pick<CropCompanion, 'note'>> & { initial_notes?: CropCompanion['notes'] };
 
 export interface CompanionImportPreview {
@@ -3523,6 +3584,9 @@ export interface CompanionFinding {
   other_end: string;
   /** Set when the relation names a plant family rather than the crop itself. */
   via_family_key: string | null;
+  /** Set when the relation names a flagged species group (Sammelart). */
+  via_species_group_id?: number | null;
+  via_species_group_name?: string | null;
 }
 
 export type BedSuggestionCategory = 'good' | 'fits' | 'hint' | 'no_data' | 'conflict';

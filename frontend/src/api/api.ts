@@ -378,11 +378,19 @@ export interface CropSpeciesPatch {
   scientific_name?: string;
   eppo_code?: string;
   eppo_source_url?: string;
+  is_species_group?: boolean;
 }
 
 export const cropSpeciesAPI = {
   list: (
-    params?: { q?: string; include_proposed?: boolean; status?: CropSpecies['status']; page_size?: number },
+    params?: {
+      q?: string;
+      include_proposed?: boolean;
+      status?: CropSpecies['status'];
+      page_size?: number;
+      is_species_group?: boolean;
+      exclude_species_groups?: boolean;
+    },
     signal?: AbortSignal,
   ) => http.get<PaginatedResponse<CropSpecies>>('/crop-species/', { params, signal }),
   propose: (name: string, languageCode?: string) => http.post<CropSpecies>('/crop-species/', {
@@ -422,6 +430,13 @@ export const cropSpeciesAPI = {
   // regional name never has to become a second crop species. Send only the
   // fields that changed; an omitted field stays as stored.
   update: (id: number, patch: CropSpeciesPatch) => http.patch<CropSpecies>(`/crop-species/${id}/`, patch),
+  unflagPreview: (id: number) => http.get<import('./types').SpeciesGroupUnflagPreview>(
+    `/crop-species/${id}/unflag-preview/`,
+  ),
+  unflag: (id: number, split: boolean) => http.post<import('./types').SpeciesGroupUnflagResult>(
+    `/crop-species/${id}/unflag/`,
+    { split },
+  ),
 };
 
 export const plantFamilyAPI = {

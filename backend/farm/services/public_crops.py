@@ -301,6 +301,7 @@ PUBLISH_BLOCKER_MISSING_CROP_SPECIES = 'missing_crop_species'
 # A species was requested or is linked, but it is not a usable publish target
 # (rejected by moderation, or the requested ID does not exist).
 PUBLISH_BLOCKER_CROP_SPECIES_UNAVAILABLE = 'crop_species_unavailable'
+PUBLISH_BLOCKER_SPECIES_GROUP_NOT_PUBLISHABLE = 'species_group_not_publishable'
 PUBLISH_BLOCKER_MISSING_ORIGINAL_LANGUAGE = 'missing_original_language'
 PUBLISH_BLOCKER_MISSING_REQUIRED_FIELDS = 'missing_required_fields'
 PUBLISH_BLOCKER_DUPLICATES = 'duplicates'
@@ -3771,6 +3772,7 @@ def build_publishing_check_result(
         language_code=language_code,
         missing_required_fields=missing_required_fields,
         duplicates=duplicates,
+        is_new_entry=update_target is None,
     )
     if parent_blocker:
         blocking_reasons.insert(0, parent_blocker)
@@ -3835,6 +3837,7 @@ def _publishing_blocking_reasons(
     language_code: str,
     missing_required_fields: list[MissingRequiredField],
     duplicates: list[DuplicateCandidate],
+    is_new_entry: bool = True,
 ) -> list[str]:
     """Every reason the publish is blocked, in the order the UI should name them.
 
@@ -3848,6 +3851,8 @@ def _publishing_blocking_reasons(
             PUBLISH_BLOCKER_CROP_SPECIES_UNAVAILABLE if requested_or_linked
             else PUBLISH_BLOCKER_MISSING_CROP_SPECIES,
         )
+    elif is_new_entry and crop_species.is_species_group:
+        reasons.append(PUBLISH_BLOCKER_SPECIES_GROUP_NOT_PUBLISHABLE)
     if not language_code:
         reasons.append(PUBLISH_BLOCKER_MISSING_ORIGINAL_LANGUAGE)
     if missing_required_fields:

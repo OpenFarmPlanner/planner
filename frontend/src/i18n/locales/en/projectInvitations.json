@@ -191,6 +191,7 @@
       "caption": "Caption",
       "companion_crop_id": "Companion crop",
       "companion_family_id": "Companion family",
+      "companion_species_id": "Companion species group",
       "companion_text": "Companion (free text)",
       "confirmed_area_sqm": "Confirmed area (m²)",
       "conversion_source": "Conversion source",

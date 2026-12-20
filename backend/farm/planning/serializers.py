@@ -751,9 +751,15 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
 
     def get_companion_findings(self, obj: PlantingPlan) -> list[dict[str, Any]]:
         """The plan's neighbour findings, from one project-wide service per request."""
+        from crops.serializers import get_request_language, get_request_region
+
         services = self.context.setdefault('_companion_service_by_project', {})
         if obj.project_id not in services:
-            services[obj.project_id] = CompanionService(obj.project_id)
+            services[obj.project_id] = CompanionService(
+                obj.project_id,
+                language=get_request_language(self.context),
+                region=get_request_region(self.context),
+            )
         return [finding.as_dict() for finding in services[obj.project_id].check_plan(obj)]
 
     def _germination_result(self, obj: PlantingPlan) -> dict[str, Any]:

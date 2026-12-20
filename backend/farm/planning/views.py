@@ -1927,7 +1927,13 @@ class PlantingPlanViewSet(
             plan_id=params['exclude_plan_id'],
             perennial=params['perennial'],
         )
-        companion_findings = CompanionService(request.active_project.id).check(
+        from config.languages import resolve_request_language
+
+        companion_findings = CompanionService(
+            request.active_project.id,
+            language=resolve_request_language(request),
+            region=getattr(request.active_project, 'region', '') or '',
+        ).check(
             crop=crop,
             bed_id=params['bed_id'],
             start=candidate.start,

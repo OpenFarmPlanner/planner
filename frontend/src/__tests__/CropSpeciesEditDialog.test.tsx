@@ -9,11 +9,27 @@ import { CropSpeciesEditDialog } from '../crop-library/components/CropSpeciesEdi
 import { buildCropSpeciesPatch } from '../crop-library/cropSpeciesPatch';
 import i18n from '../i18n/config';
 
-const apiMocks = vi.hoisted(() => ({ get: vi.fn(), update: vi.fn() }));
+const apiMocks = vi.hoisted(() => ({
+  get: vi.fn(),
+  update: vi.fn(),
+  list: vi.fn(),
+  unflagPreview: vi.fn(),
+  unflag: vi.fn(),
+}));
 
 vi.mock('../api/api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../api/api')>();
-  return { ...actual, cropSpeciesAPI: { ...actual.cropSpeciesAPI, get: apiMocks.get, update: apiMocks.update } };
+  return {
+    ...actual,
+    cropSpeciesAPI: {
+      ...actual.cropSpeciesAPI,
+      get: apiMocks.get,
+      update: apiMocks.update,
+      list: apiMocks.list,
+      unflagPreview: apiMocks.unflagPreview,
+      unflag: apiMocks.unflag,
+    },
+  };
 });
 
 const species: CropSpecies = {
@@ -64,6 +80,7 @@ describe('CropSpeciesEditDialog', () => {
     await i18n.changeLanguage('de');
     vi.clearAllMocks();
     apiMocks.get.mockResolvedValue({ data: species });
+    apiMocks.list.mockResolvedValue({ data: { count: 0, next: null, previous: null, results: [] } });
     apiMocks.update.mockImplementation((_id: number, patch: object) => Promise.resolve({ data: { ...species, ...patch } }));
   });
 
@@ -329,6 +346,238 @@ describe('CropSpeciesEditDialog', () => {
     expect(onSaved).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
     await waitFor(() => expect(screen.getByRole('button', { name: 'Speichern' })).toBeEnabled());
+  });
+
+  it('shows group membership and warns before saving when a scientific name edit moves a species into a flagged group', async () => {
+    const user = userEvent.setup();
+    const tomatoGroup: CropSpecies = {
+      id: 79,
+      name: 'Tomate',
+      display_name: 'Tomate',
+      scientific_name: 'Solanum lycopersicum',
+      status: 'published',
+      is_species_group: true,
+    };
+    apiMocks.list.mockResolvedValue({ data: { count: 1, next: null, previous: null, results: [tomatoGroup] } });
+    apiMocks.get.mockResolvedValue({
+      data: {
+        ...species,
+        id: 80,
+        name: 'Fleischtomate',
+        display_name: 'Fleischtomate',
+        scientific_name: 'Solanum pimpinellifolium',
+        is_species_group: false,
+        can_be_species_group: true,
+        species_group: null,
+      },
+    });
+    const { onSaved } = renderDialog();
+
+    const latin = await screen.findByLabelText('Lateinischer Name der Kulturart');
+    await user.clear(latin);
+    await user.type(latin, 'Solanum lycopersicum var. cerasiforme');
+
+    expect(await screen.findByTestId('species-group-change-warning')).toHaveTextContent('Tomate');
+    await user.click(screen.getByRole('button', { name: 'Speichern' }));
+    expect(apiMocks.update).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Trotzdem speichern' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Trotzdem speichern' }));
+    await waitFor(() => expect(apiMocks.update).toHaveBeenCalledWith(80, {
+      scientific_name: 'Solanum lycopersicum var. cerasiforme',
+    }));
+    expect(onSaved).toHaveBeenCalled();
+  });
+
+  it('names the translated species group in the membership summary of a member species', async () => {
+    apiMocks.get.mockResolvedValue({
+      data: {
+        ...species,
+        id: 80,
+        name: 'Beefsteak tomato',
+        display_name: 'Fleischtomate',
+        scientific_name: 'Solanum lycopersicum',
+        is_species_group: false,
+        can_be_species_group: false,
+        species_group: {
+          id: 79, name: 'Tomato', display_name: 'Tomate', scientific_name: 'Solanum lycopersicum', member_count: 5,
+        },
+      },
+    });
+    renderDialog();
+
+    expect(await screen.findByTestId('species-group-membership-summary'))
+      .toHaveTextContent('Gehört zur Sammelart Tomate (5 Kulturarten)');
+  });
+
+  it('names the translated existing species group when the binomial is already flagged', async () => {
+    const tomatoGroup: CropSpecies = {
+      id: 79,
+      name: 'Tomato',
+      display_name: 'Tomate',
+      scientific_name: 'Solanum lycopersicum',
+      status: 'published',
+      is_species_group: true,
+    };
+    apiMocks.list.mockResolvedValue({ data: { count: 1, next: null, previous: null, results: [tomatoGroup] } });
+    apiMocks.get.mockResolvedValue({
+      data: {
+        ...species,
+        id: 80,
+        name: 'Beefsteak tomato',
+        display_name: 'Fleischtomate',
+        scientific_name: 'Solanum lycopersicum',
+        is_species_group: false,
+        can_be_species_group: true,
+        species_group: null,
+      },
+    });
+    renderDialog();
+
+    expect(await screen.findByText(
+      'Für diesen botanischen Artnamen ist bereits „Tomate“ als Sammelart markiert.',
+    )).toBeInTheDocument();
+    expect(screen.getByLabelText('Als Sammelart für Nachbarschaften verwenden')).toBeDisabled();
+  });
+
+  const tomatoMember: CropSpecies = {
+    ...species,
+    id: 80,
+    name: 'Beefsteak tomato',
+    display_name: 'Fleischtomate',
+    scientific_name: 'Solanum lycopersicum',
+    is_species_group: false,
+    can_be_species_group: false,
+    species_group: {
+      id: 79, name: 'Tomato', display_name: 'Tomate', scientific_name: 'Solanum lycopersicum', member_count: 5,
+    },
+  };
+
+  it.each([
+    ['are still loading', () => new Promise(() => {})],
+    ['could not be loaded', () => Promise.reject(new Error('network'))],
+  ])('does not warn about leaving the group or hold back saving while the groups %s', async (_state, listGroups) => {
+    const user = userEvent.setup();
+    apiMocks.list.mockImplementation(listGroups);
+    apiMocks.get.mockResolvedValue({ data: tomatoMember });
+    renderDialog();
+
+    const synonyms = await screen.findByLabelText('Synonyme (Deutsch)');
+    await waitFor(() => expect(apiMocks.list).toHaveBeenCalled());
+    expect(screen.queryByTestId('species-group-change-warning')).not.toBeInTheDocument();
+
+    await user.type(synonyms, ', Ochsenherz');
+    await user.click(screen.getByRole('button', { name: 'Speichern' }));
+
+    await waitFor(() => expect(apiMocks.update).toHaveBeenCalledTimes(1));
+    expect(apiMocks.update).toHaveBeenCalledWith(80, expect.objectContaining({ translations: expect.any(Array) }));
+  });
+
+  it('warns before saving when a scientific name edit moves a member species out of its group', async () => {
+    const user = userEvent.setup();
+    const tomatoGroup: CropSpecies = {
+      id: 79,
+      name: 'Tomato',
+      display_name: 'Tomate',
+      scientific_name: 'Solanum lycopersicum',
+      status: 'published',
+      is_species_group: true,
+    };
+    apiMocks.list.mockResolvedValue({ data: { count: 1, next: null, previous: null, results: [tomatoGroup] } });
+    apiMocks.get.mockResolvedValue({ data: tomatoMember });
+    renderDialog();
+
+    const latin = await screen.findByLabelText('Lateinischer Name der Kulturart');
+    await waitFor(() => expect(apiMocks.list).toHaveBeenCalled());
+    expect(screen.queryByTestId('species-group-change-warning')).not.toBeInTheDocument();
+
+    await user.clear(latin);
+    await user.type(latin, 'Solanum pimpinellifolium');
+
+    expect(await screen.findByTestId('species-group-change-warning'))
+      .toHaveTextContent('nicht mehr zur Sammelart „Tomate“');
+    await user.click(screen.getByRole('button', { name: 'Speichern' }));
+    expect(apiMocks.update).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: 'Trotzdem speichern' }));
+    await waitFor(() => expect(apiMocks.update).toHaveBeenCalledWith(80, { scientific_name: 'Solanum pimpinellifolium' }));
+  });
+
+  it('allows flagging a plain binomial species and disables the checkbox on infraspecific names', async () => {
+    const user = userEvent.setup();
+    apiMocks.get.mockResolvedValue({
+      data: {
+        ...species,
+        is_species_group: false,
+        can_be_species_group: true,
+        species_group: null,
+      },
+    });
+    renderDialog();
+
+    const checkbox = await screen.findByLabelText('Als Sammelart für Nachbarschaften verwenden');
+    expect(checkbox).toBeEnabled();
+    await user.click(checkbox);
+    await user.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(apiMocks.update).toHaveBeenCalledWith(5, { is_species_group: true }));
+  });
+
+  it('opens the unflag preview dialog for a flagged species group and splits on confirm', async () => {
+    const user = userEvent.setup();
+    const flaggedSpecies: CropSpecies = {
+      ...species,
+      id: 79,
+      name: 'Tomate',
+      display_name: 'Tomate',
+      scientific_name: 'Solanum lycopersicum',
+      is_species_group: true,
+      can_be_species_group: true,
+      species_group: {
+        id: 79, name: 'Tomate', display_name: 'Tomate', scientific_name: 'Solanum lycopersicum', member_count: 3,
+      },
+    };
+    apiMocks.get.mockResolvedValue({ data: flaggedSpecies });
+    apiMocks.unflagPreview.mockResolvedValue({
+      data: {
+        species_id: 79,
+        species_name: 'Tomate',
+        species_display_name: 'Tomate',
+        member_species: [
+          { id: 79, name: 'Tomate', display_name: 'Tomate', scientific_name: 'Solanum lycopersicum' },
+          { id: 80, name: 'Cherrytomate', display_name: 'Cherrytomate', scientific_name: 'Solanum lycopersicum var. cerasiforme' },
+        ],
+        library_relation_count: 1,
+        project_relation_count: 1,
+        total_dependent_count: 2,
+        library_relations: [
+          { public_crop_id: 10, display_name: 'Basilikum', kind: 'good', split_species_count: 2 },
+        ],
+        project_relations: [
+          { source_species_id: 11, source_species_display_name: 'Basilikum', kind: 'good', target_crop_count: 2 },
+        ],
+      },
+    });
+    apiMocks.unflag.mockResolvedValue({
+      data: {
+        species: { ...flaggedSpecies, is_species_group: false, species_group: null },
+        split_project_relations: 1,
+        created_project_relations: 2,
+        fallback_project_relations: 0,
+        split_library_entries: 1,
+      },
+    });
+    const { onSaved } = renderDialog();
+
+    expect(await screen.findByText('Sammelart (3 Kulturarten)')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Sammelart-Markierung entfernen' }));
+
+    await waitFor(() => expect(apiMocks.unflagPreview).toHaveBeenCalledWith(79));
+    expect(await screen.findByTestId('unflag-library-relations')).toHaveTextContent('Basilikum');
+    expect(screen.getByTestId('unflag-project-relations')).toHaveTextContent('Basilikum');
+
+    await user.click(screen.getByRole('button', { name: 'Aufteilen und Markierung entfernen' }));
+    await waitFor(() => expect(apiMocks.unflag).toHaveBeenCalledWith(79, true));
+    expect(onSaved).toHaveBeenCalledWith(expect.objectContaining({ id: 79, is_species_group: false }));
   });
 });
 

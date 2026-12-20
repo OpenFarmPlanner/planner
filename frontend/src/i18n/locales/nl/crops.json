@@ -2038,7 +2038,8 @@
       "blockingReasons": {
         "missingCropSpecies": "Kies een officiële gewassoort.",
         "cropSpeciesUnavailable": "De toegewezen gewassoort is niet meer beschikbaar in de gewassenbibliotheek. Kies een officiële gewassoort.",
-        "missingOriginalLanguage": "Kies de oorspronkelijke taal."
+        "missingOriginalLanguage": "Kies de oorspronkelijke taal.",
+        "speciesGroupNotPublishable": "Deze gewassoort is gemarkeerd als soortengroep en kan niet rechtstreeks voor nieuwe vermeldingen worden gebruikt. Kies een specifiekere gewassoort."
       },
       "pendingDraftNotice": "Je hebt al een openstaand publicatieconcept (revisie {{revision}}) voor dit gewas. Bij indienen wordt dit concept bijgewerkt.",
       "pendingDuplicatesNotice_one": "Er staat al 1 openstaand voorstel voor hetzelfde item. De moderatie controleert mogelijke overlap.",
@@ -2049,7 +2050,8 @@
       "requiredFieldErrors": {
         "growth_duration_days": "Voer de groeiduur in.",
         "annual_harvest_window": "Voer de oogstperiode in."
-      }
+      },
+      "speciesGroupNotice": "‘{{name}}’ is een soortengroep voor combinatieteelt. Kies voor een nieuwe bibliotheekvermelding een specifiekere gewassoort."
     },
     "nameHints": {
       "intro": "Voor deze gewassoort bestaan al vergelijkbare rasnamen. Controleer of het hetzelfde ras is. Dit is slechts een hint; de moderatie controleert het item.",
@@ -2731,6 +2733,43 @@
         "tooLong": "Maximaal {{max}} tekens.",
         "invalid": "Het bericht moet platte tekst zijn."
       }
+    },
+    "speciesGroup": {
+      "badge": "Soortengroep",
+      "detailLabel": "Soortengroep",
+      "isGroupSummary_one": "Soortengroep ({{count}} gewassoort)",
+      "isGroupSummary_other": "Soortengroep ({{count}} gewassoorten)",
+      "belongsToSummary_one": "Hoort bij soortengroep {{group}} ({{count}} gewassoort)",
+      "belongsToSummary_other": "Hoort bij soortengroep {{group}} ({{count}} gewassoorten)",
+      "flagLabel": "Als soortengroep voor combinatieteelt gebruiken",
+      "flagRequiresPlainBinomial": "Alleen mogelijk voor gepubliceerde gewassoorten met een eenvoudige wetenschappelijke soortnaam (geslacht en soort zonder ondersoort of variëteit).",
+      "flagExistsForBinomial": "‘{{group}}’ is al als soortengroep gemarkeerd voor deze wetenschappelijke soortnaam.",
+      "unflagButton": "Markering als soortengroep verwijderen",
+      "scientificNameEntersGroup": "Met deze wetenschappelijke naam hoort deze gewassoort bij soortengroep ‘{{group}}’.",
+      "scientificNameLeavesGroup": "Met deze wetenschappelijke naam hoort deze gewassoort niet meer bij soortengroep ‘{{group}}’.",
+      "scientificNameSwitchesGroup": "Met deze wetenschappelijke naam verschuift deze gewassoort van soortengroep ‘{{from}}’ naar ‘{{to}}’.",
+      "saveAnyway": "Toch opslaan",
+      "unflagDialogTitle": "Markering als soortengroep verwijderen bij ‘{{name}}’",
+      "unflagLoadError": "De afhankelijke combinatierelaties konden niet worden geladen.",
+      "unflagNoDependentsIntro": "Er verwijzen momenteel geen combinatierelaties in de gewassenbibliotheek of in projecten naar deze soortengroep.",
+      "unflagHasDependentsIntro_one": "Er verwijst momenteel {{count}} combinatierelatie naar deze soortengroep. Bij verwijderen wordt deze opgesplitst over de afzonderlijke gewassoorten.",
+      "unflagHasDependentsIntro_other": "Er verwijzen momenteel {{count}} combinatierelaties naar deze soortengroep. Bij verwijderen worden ze opgesplitst over de afzonderlijke gewassoorten.",
+      "unflagMembersHeading_one": "Inbegrepen gewassoort ({{count}})",
+      "unflagMembersHeading_other": "Inbegrepen gewassoorten ({{count}})",
+      "unflagLibraryHeading_one": "Betrokken combinatierelatie in de bibliotheek ({{count}})",
+      "unflagLibraryHeading_other": "Betrokken combinatierelaties in de bibliotheek ({{count}})",
+      "unflagSplitLibraryCount_one": "Wordt opgesplitst in {{count}} gewassoort",
+      "unflagSplitLibraryCount_other": "Wordt opgesplitst in {{count}} gewassoorten",
+      "unflagProjectHeading_one": "Betrokken combinatierelatie in projecten ({{count}})",
+      "unflagProjectHeading_other": "Betrokken combinatierelaties in projecten ({{count}})",
+      "unflagCustomProjectCrop": "Eigen projectgewas",
+      "unflagSplitProjectCount_one": "Wordt opgesplitst in {{count}} passend gewas in het project",
+      "unflagSplitProjectCount_other": "Wordt opgesplitst in {{count}} passende gewassen in het project",
+      "unflagProjectFallbackText": "Geen passend gewas in het project — wordt als vrije tekst behouden",
+      "unflagConfirm": "Markering verwijderen",
+      "unflagConfirmSplit": "Opsplitsen en markering verwijderen",
+      "unflagSuccess": "De markering als soortengroep is verwijderd.",
+      "unflagError": "De markering als soortengroep kon niet worden verwijderd."
     }
   },
   "commands": {
@@ -2932,7 +2971,8 @@
       "period": "{{crop}} ({{start}} tot {{end}})",
       "viaFamily": "hoort bij: {{family}}",
       "tableTooltip": "Slechte buur op het bed: {{names}}",
-      "tableAriaLabel": "Slechte buren op het bed"
+      "tableAriaLabel": "Slechte buren op het bed",
+      "viaSpeciesGroup": "hoort bij: {{species}}"
     },
     "import": {
       "created_one": "{{count}} buur geïmporteerd.",
@@ -2958,7 +2998,8 @@
     },
     "noteShowMore": "Meer tonen",
     "noteShowLess": "Minder tonen",
-    "sourceLinkPage": "{{host}}, p. {{page}}"
+    "sourceLinkPage": "{{host}}, p. {{page}}",
+    "speciesGroupLabel": "{{name}} (alle gewassoorten)"
   },
   "timingWindows": {
     "sectionTitle": "Seizoensperioden",
