@@ -142,18 +142,18 @@ router.register(r'crop-task-templates', CropTaskTemplateViewSet)
 router.register(r'projects', ProjectViewSet, basename='projects')
 router.register(r'api-tokens', ProjectApiTokenViewSet, basename='api-tokens')
 
-# Deprecated pre-"Crop" spellings of the renamed endpoints, kept so clients that
-# predate the rename keep working: a browser still running the old JS bundle
-# across a deploy, and external agents whose integrations we do not control.
-# A `SimpleRouter` (no API-root view) keeps them out of the browsable API index
-# so only the current names are discoverable. Remove once those clients are
-# gone; nothing in this repo calls them.
 # Moderator crop species changes (#2762), routed ahead of `public-crops/<pk>/`.
 species_change_router = SimpleRouter()
 species_change_router.register(
     r'species-changes', CropSpeciesChangeViewSet, basename='crop-species-changes',
 )
 
+# Deprecated pre-"Crop" spellings of the renamed endpoints, kept so clients that
+# predate the rename keep working: a browser still running the old JS bundle
+# across a deploy, and external agents whose integrations we do not control.
+# A `SimpleRouter` (no API-root view) keeps them out of the browsable API index
+# so only the current names are discoverable. Remove once those clients are
+# gone; nothing in this repo calls them.
 legacy_router = SimpleRouter()
 legacy_router.register(r'cultures', CropViewSet, basename='legacy-cultures')
 legacy_router.register(
