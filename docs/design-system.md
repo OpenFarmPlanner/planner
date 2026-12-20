@@ -318,3 +318,21 @@ can answer with an HTML 5xx page, so every load path has to survive that:
 - Both API clients give up after `API_REQUEST_TIMEOUT_MS`
   (`api/requestTimeout.ts`), so a spinner cannot run forever. Uploads are exempt,
   because their duration depends on the file and the connection.
+
+## 9. Notifications over open dialogs
+
+`AlertSnackbar` (`components/feedback/AlertSnackbar.tsx`) portals into
+`document.body` (or the fullscreen element) and is layered above open dialogs,
+so a message raised while a dialog is open stays readable and announced. An
+error raised while a modal dialog is open stays until it is closed with ×
+instead of hiding after five seconds; clicks inside the dialog do not dismiss
+it.
+
+While a dialog is open, a bottom-anchored snackbar must not cover the
+dialog's actions: `useDialogActionsClearance`
+(`components/feedback/openDialogLayering.ts`) measures the topmost open
+dialog's `DialogActions` and, when its default position would overlap them,
+lifts the snackbar to one spacing unit above them (never above the viewport
+top). With no dialog, or with a footer that already sits above the snackbar,
+the position is unchanged. Dialogs therefore keep their footer buttons in
+`DialogActions` rather than a custom footer.

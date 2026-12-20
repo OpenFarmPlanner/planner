@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import {
   Alert,
   Portal,
@@ -10,6 +10,7 @@ import {
   type Theme,
 } from '@mui/material';
 import { useFullscreenElement } from '../../hooks/useFullscreenElement';
+import { useDialogActionsClearance, useHasOpenModalDialog } from './openDialogLayering';
 
 const DEFAULT_ANCHOR_ORIGIN: SnackbarOrigin = {
   vertical: 'bottom',
@@ -29,47 +30,6 @@ const BASE_ALERT_SX: SxProps<Theme> = {
     whiteSpace: 'pre-line',
   },
 };
-
-const noopSubscribe = () => () => {};
-const alwaysFalse = () => false;
-
-function isOpenModalDialogElement(element: Element): boolean {
-  const modalRoot = element.closest('.MuiModal-root');
-  if (!modalRoot) {
-    return true;
-  }
-  return !modalRoot.classList.contains('MuiModal-hidden') && modalRoot.getAttribute('aria-hidden') !== 'true';
-}
-
-function readHasOpenModalDialog(): boolean {
-  if (typeof document === 'undefined') {
-    return false;
-  }
-  return Array.from(document.querySelectorAll('[role="dialog"], [role="alertdialog"]'))
-    .some(isOpenModalDialogElement);
-}
-
-function subscribeToModalDialogs(onChange: () => void): () => void {
-  if (typeof document === 'undefined' || !document.body) {
-    return () => {};
-  }
-  const observer = new MutationObserver(onChange);
-  observer.observe(document.body, {
-    childList: true,
-    subtree: true,
-    attributes: true,
-    attributeFilter: ['class', 'aria-hidden', 'role'],
-  });
-  return () => observer.disconnect();
-}
-
-function useHasOpenModalDialog(enabled: boolean): boolean {
-  return useSyncExternalStore(
-    enabled ? subscribeToModalDialogs : noopSubscribe,
-    enabled ? readHasOpenModalDialog : alwaysFalse,
-    alwaysFalse,
-  );
-}
 
 interface AlertSnackbarProps {
   open: boolean;
@@ -102,7 +62,13 @@ export function AlertSnackbar({
 }: AlertSnackbarProps) {
   const [snackbarNode, setSnackbarNode] = useState<HTMLDivElement | null>(null);
   const fullscreen = useFullscreenElement();
-  const hasOpenModalDialog = useHasOpenModalDialog(open && severity === 'error');
+  const hasOpenModalDialog = useHasOpenModalDialog(open);
+  // The snackbar is layered above open dialogs, so lift it clear of the
+  // topmost dialog's actions instead of covering them.
+  const dialogActionsClearance = useDialogActionsClearance(
+    snackbarNode,
+    hasOpenModalDialog && anchorOrigin.vertical === 'bottom',
+  );
 
   // MUI's ModalManager sets aria-hidden="true" on document.body siblings whenever
   // a modal opens. Keep an open snackbar exposed to assistive technology since it
@@ -157,6 +123,7 @@ export function AlertSnackbar({
         onClose={handleSnackbarClose}
         anchorOrigin={anchorOrigin}
         sx={mergedSnackbarSx}
+        style={dialogActionsClearance === null ? undefined : { bottom: dialogActionsClearance }}
       >
         <Alert
           onClose={handleAlertClose}

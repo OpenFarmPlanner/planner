@@ -1,0 +1,31 @@
+id = "2864-dialog-buttons-usable-with-error"
+category = "fixed"
+highlight = false
+
+[text.de]
+title = "Dialogschaltflächen trotz Fehlermeldung bedienbar"
+summary = "Eine Fehlermeldung über einem offenen Dialog verdeckt dessen Schaltflächen nicht mehr, sodass du direkt erneut versuchen oder abbrechen kannst."
+
+[text.en]
+title = "Dialog buttons usable while an error is shown"
+summary = "An error message over an open dialog no longer covers its buttons, so you can retry or cancel straight away."
+
+[text.fr]
+title = "Boutons des boîtes de dialogue utilisables malgré une erreur"
+summary = "Un message d'erreur affiché sur une boîte de dialogue ne masque plus ses boutons : vous pouvez réessayer ou annuler aussitôt."
+
+[text.es]
+title = "Botones de los diálogos utilizables con un error visible"
+summary = "Un mensaje de error sobre un diálogo abierto ya no tapa sus botones, así que puedes reintentar o cancelar enseguida."
+
+[text.it]
+title = "Pulsanti delle finestre di dialogo utilizzabili con un errore"
+summary = "Un messaggio di errore sopra una finestra di dialogo aperta non ne copre più i pulsanti: puoi riprovare o annullare subito."
+
+[text.pt]
+title = "Botões dos diálogos utilizáveis com um erro visível"
+summary = "Uma mensagem de erro sobre um diálogo aberto já não tapa os seus botões, pelo que pode tentar de novo ou cancelar de imediato."
+
+[text.nl]
+title = "Knoppen van dialoogvensters bruikbaar bij een foutmelding"
+summary = "Een foutmelding boven een geopend dialoogvenster bedekt de knoppen niet meer, zodat je meteen opnieuw kunt proberen of annuleren."
