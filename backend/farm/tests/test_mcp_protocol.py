@@ -40,8 +40,6 @@ from farm.models import (
     Field,
     Location,
     McpOAuthAccessToken,
-    McpOAuthClient,
-    McpOAuthGrant,
     PlantingPlan,
     Project,
     ProjectApiToken,
@@ -54,6 +52,7 @@ from farm.models import (
     Task,
 )
 from farm.services.public_crops import ensure_public_crop_revision
+from farm.tests.mcp_helpers import create_mcp_grant
 
 User = get_user_model()
 
@@ -124,17 +123,9 @@ class McpProtocolTestBase(APITestCase):
         user=None,
         project=None,
     ) -> APIClient:
-        oauth_app = McpOAuthClient.objects.create(
-            client_id=McpOAuthClient.generate_client_id(),
-            client_name='Test MCP Client',
-            redirect_uris=['https://claude.ai/api/mcp/auth_callback'],
-        )
-        grant = McpOAuthGrant.objects.create(
-            client=oauth_app,
+        grant = create_mcp_grant(
             user=user or self.user,
-            project=project or self.project,
-            scope=scope,
-            resource='http://testserver/api/mcp',
+            projects={project or self.project: scope},
         )
         _token, raw_access = McpOAuthAccessToken.create_token(grant=grant)
         client = APIClient()
@@ -1133,7 +1124,7 @@ class McpPlantingPlanTests(McpProtocolTestBase):
         self.assertEqual(set(update['inputSchema']['properties']), {
             'id', 'season_id', 'expected_updated_at', 'bed', 'planting_date',
             'planned_harvest_start_date', 'planned_harvest_end_date', 'cultivation_type',
-            'area_usage_sqm', 'notes',
+            'area_usage_sqm', 'notes', 'project_id',
         })
         self.assertIn('expected_updated_at', update['description'])
         self.assertTrue(update['annotations']['destructiveHint'])
@@ -1446,7 +1437,7 @@ class McpPublicOriginTests(McpProtocolTestBase):
         client, _raw = self._pat_client(scope=ProjectApiToken.SCOPE_READ)
         seen: list[str] = []
 
-        def capture(spec, arguments, *, outer_request):  # noqa: ANN001, ARG001
+        def capture(spec, arguments, *, outer_request, credential=None):  # noqa: ANN001, ARG001
             inner = _build_inner_request(
                 outer_request=outer_request, method='get', target_path='/api/crops/',
                 query_items=[], body={}, season_header=None,

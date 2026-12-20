@@ -6,7 +6,7 @@ Con un assistente IA come Claude o ChatGPT lavori sul tuo progetto in linguaggio
 - **Verificare:** proporre aiuole adatte con superficie libera e verificare rotazione colturale e periodi.
 - **Modificare:** a seconda dei permessi, creare e modificare colture, riprendere voci della biblioteca delle colture e creare e modificare serie pianificate.
 
-Un collegamento vale sempre per un solo progetto. Membri, inviti, impostazioni dell’account e amministrazione del progetto restano chiusi agli assistenti.
+Un collegamento vale per i progetti che selezioni, ciascuno con il proprio permesso. Con più progetti collegati, l’assistente indica il progetto in ogni richiesta; può consultare quali sono collegati. Può leggere le impostazioni del progetto (regione, valuta, dimensioni predefinite delle aiuole, schema della stagione e regole delle successioni), ma non modificarle. Membri, inviti, impostazioni dell’account e amministrazione del progetto restano chiusi agli assistenti.
 
 ## Collegare
 
@@ -19,7 +19,7 @@ L’indirizzo del server si trova in **Impostazioni account → Accesso API** ac
    ```
 
 2. L’assistente apre l’accesso a OpenFarmPlanner. Accedi, se non l’hai ancora fatto.
-3. Scegli il **Progetto** e i **Permessi**. **Lettura** è preselezionato.
+3. In **Seleziona i progetti**, scegli i progetti e i **Permessi** di ciascuno. **Lettura** è preselezionato; se hai un solo progetto, è già selezionato. Con **Aggiungi automaticamente i nuovi progetti che creo**, i progetti che crei in seguito vengono aggiunti con **Lettura**; i progetti a cui vieni invitato no.
 4. Conferma con **Consenti accesso**. **Rifiuta** annulla; in questo caso non viene trasferito alcun dato.
 
 I programmi che non supportano questo accesso possono usare invece un token API, che crei nella stessa pagina.
@@ -32,7 +32,7 @@ I programmi che non supportano questo accesso possono usare invece un token API,
 | **Lettura e scrittura** | Inoltre creare e modificare colture, riprendere voci della biblioteca delle colture, importare colture e creare e modificare serie pianificate. |
 | **Lettura, scrittura ed eliminazione** | Inoltre eliminare e ripristinare colture. |
 
-Scegli il permesso più ridotto che basta per le tue domande. Per un permesso diverso, revoca il collegamento e collega di nuovo l’assistente.
+Scegli il permesso più ridotto che basta per le tue domande. Puoi modificare progetti e permessi in seguito senza collegare di nuovo l’assistente (vedi sotto).
 
 ### Serie
 
@@ -40,11 +40,11 @@ Con **Lettura e scrittura**, un assistente collegato può creare serie pianifica
 
 ## Scollegare
 
-In **Impostazioni account → Accesso API**, **Connessioni MCP (OAuth)** elenca ogni collegamento con il suo progetto e il suo permesso. **Revoca** termina subito un collegamento; dopo, l’assistente non può più accedere al progetto. Se vieni rimosso da un progetto, i tuoi collegamenti a quel progetto terminano automaticamente.
+In **Impostazioni account → Accesso API**, **Connessioni MCP (OAuth)** elenca ogni collegamento con i suoi progetti e permessi. **Modifica** apre **Modifica connessione**: lì cambi i progetti, i permessi e l’aggiunta automatica dei nuovi progetti; **Salva** vale dalla richiesta successiva dell’assistente. Se concedi più di prima, vedi lo stesso avviso sul trasferimento dei dati del collegamento iniziale. **Revoca** termina subito un collegamento; dopo, l’assistente non può più accedere a nessuno dei suoi progetti. Se vieni rimosso da un progetto o lo lasci, l’accesso a quel progetto termina automaticamente; gli altri progetti del collegamento restano collegati.
 
 ## Protezione dei dati
 
-I dati del progetto selezionato vengono trasferiti all’assistente collegato e al suo fornitore nei limiti del permesso concesso. Gli indirizzi e-mail degli altri membri del progetto non ne fanno parte: i membri compaiono solo con il loro nome. Il fornitore tratta i dati secondo la propria informativa sulla privacy; i dettagli sono nella nostra informativa sulla privacy.
+I dati dei progetti selezionati vengono trasferiti all’assistente collegato e al suo fornitore nei limiti del permesso concesso per ciascuno. Gli indirizzi e-mail degli altri membri del progetto non ne fanno parte: i membri compaiono solo con il loro nome. Il fornitore tratta i dati secondo la propria informativa sulla privacy; i dettagli sono nella nostra informativa sulla privacy.
 
 ## Domande di esempio
 

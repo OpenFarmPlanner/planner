@@ -232,32 +232,45 @@
   "mcpOAuth": {
     "authorize": {
       "title": "Autorizar ligação MCP",
-      "subtitle": "{{clientName}} ({{host}}) solicita acesso a um projeto OpenFarmPlanner através de MCP.",
+      "subtitle": "{{clientName}} ({{host}}) solicita acesso a projetos OpenFarmPlanner através de MCP.",
       "redirectNotice": "Depois, o início de sessão regressa a {{host}} neste dispositivo.",
       "loading": "A verificar o pedido de autorização…",
       "invalidRequest": "O pedido de autorização OAuth é inválido ou expirou.",
       "submitFailed": "Não foi possível enviar a decisão.",
-      "dataTransferNotice": "Ao aprovar, os dados do projeto selecionado são transferidos para este cliente de IA externo dentro das permissões escolhidas. O acesso pode ser revogado a qualquer momento nas definições da conta.",
+      "dataTransferNotice": "Ao aprovar, os dados dos projetos selecionados são transferidos para este cliente de IA externo dentro das permissões escolhidas. O acesso pode ser revogado a qualquer momento nas definições da conta.",
       "noProjects": "Atualmente não existe pertença a nenhum projeto ativo.",
-      "projectHelper": "Esta ligação fica associada exclusivamente ao projeto selecionado.",
       "deny": "Recusar",
       "approve": "Permitir acesso"
     },
+    "selection": {
+      "title": "Selecionar projetos",
+      "selectAll": "Selecionar todos",
+      "helper": "A ligação só vê os projetos selecionados. A seleção pode ser alterada mais tarde nas definições da conta.",
+      "permissionFor": "Permissões para {{projectName}}",
+      "autoAdd": "Adicionar automaticamente os novos projetos que eu criar",
+      "autoAddHelper": "Os novos projetos recebem apenas acesso de leitura. Os projetos para os quais receber um convite não são adicionados automaticamente.",
+      "emptyError": "Selecione pelo menos um projeto. Para terminar o acesso por completo, revogue a ligação."
+    },
     "connections": {
       "title": "Ligações MCP (OAuth)",
-      "description": "Ligar clientes de IA externos compatíveis (como ChatGPT ou Claude) a um único projeto com OAuth 2.1. Os clientes compatíveis também podem utilizar os tokens de API de projeto acima.",
+      "description": "Ligar clientes de IA externos compatíveis (como ChatGPT ou Claude) a projetos selecionados com OAuth 2.1. Os clientes compatíveis também podem utilizar os tokens de API de projeto acima.",
       "docsLink": "Guia no manual",
       "endpointLabel": "URL do servidor MCP:",
       "loading": "A carregar ligações MCP…",
       "loadFailed": "Não foi possível carregar as ligações MCP.",
       "empty": "Ainda não existem ligações MCP ativas.",
-      "revoked": "A ligação de «{{clientName}}» ({{projectName}}) foi revogada.",
+      "revoked": "A ligação de «{{clientName}}» foi revogada.",
       "revokeFailed": "Não foi possível revogar a ligação.",
+      "editTitle": "Editar ligação",
+      "saved": "A ligação de «{{clientName}}» foi guardada.",
+      "saveFailed": "Não foi possível guardar a ligação.",
       "inactiveToggle": "Mostrar ligações revogadas ({{count}})",
       "columns": {
         "client": "Cliente",
-        "connected": "Ligado"
-      }
+        "connected": "Ligado",
+        "projects": "Projetos"
+      },
+      "noProjects": "Nenhum projeto"
     }
   }
 }

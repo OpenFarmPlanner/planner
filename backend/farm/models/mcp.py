@@ -2,17 +2,19 @@
 
 Every bearer credential and authorization code is stored solely as a keyed
 HMAC-SHA256 digest (``django.utils.crypto.salted_hmac``). Grants bind one
-OAuth client to one user and one project with one of the existing
-``ProjectApiToken`` scopes (``read``, ``write``, or ``delete``), and never
-grant ``library_direct_edit``.
+OAuth client to one user and one or more projects, each with one of the
+existing ``ProjectApiToken`` scopes (``read``, ``write``, or ``delete``, #2752),
+and never grant ``library_direct_edit``.
 """
 
 from __future__ import annotations
 
+import copy
 import secrets
 from datetime import timedelta
 
 from django.conf import settings
+from django.core.exceptions import PermissionDenied
 from django.db import models, transaction
 from django.utils import timezone
 from django.utils.crypto import salted_hmac
@@ -80,7 +82,11 @@ class McpOAuthClient(TimestampedModel):
 
 
 class McpOAuthGrant(TimestampedModel):
-    """A user-approved, project-bound OAuth 2.1 delegation for an MCP client."""
+    """A user-approved OAuth 2.1 delegation for an MCP client.
+
+    The projects it reaches, each with its own scope, are its
+    :class:`McpOAuthGrantProject` rows (#2752).
+    """
 
     client = models.ForeignKey(
         McpOAuthClient,
@@ -92,15 +98,12 @@ class McpOAuthGrant(TimestampedModel):
         on_delete=models.CASCADE,
         related_name='mcp_oauth_grants',
     )
-    project = models.ForeignKey(
-        Project,
-        on_delete=models.CASCADE,
-        related_name='mcp_oauth_grants',
-    )
-    scope = models.CharField(
-        max_length=20,
-        choices=ProjectApiToken.SCOPE_CHOICES,
-        default=ProjectApiToken.SCOPE_READ,
+    auto_add_new_projects = models.BooleanField(
+        default=False,
+        help_text=(
+            'Add projects the user creates later to this connection with read access. '
+            'Projects joined by invitation are never added.'
+        ),
     )
     resource = models.CharField(
         max_length=512,
@@ -112,12 +115,11 @@ class McpOAuthGrant(TimestampedModel):
     class Meta:
         ordering = ['-created_at']
         indexes = [
-            models.Index(fields=['user', 'project']),
             models.Index(fields=['user', 'revoked_at']),
         ]
 
     def __str__(self) -> str:
-        return f'{self.client.client_name} → {self.project.name} ({self.scope})'
+        return f'{self.client.client_name} ({self.user_id})'
 
     @property
     def is_revoked(self) -> bool:
@@ -150,6 +152,53 @@ class McpOAuthGrant(TimestampedModel):
             return
         self.last_used_at = moment
         type(self).objects.filter(pk=self.pk).update(last_used_at=moment)
+
+
+class McpOAuthGrantProject(models.Model):
+    """One project an MCP connection reaches, with the scope granted for it (#2752).
+
+    Membership, an active project and the scope are re-checked on every request;
+    losing one project ends access to that project only.
+    """
+
+    grant = models.ForeignKey(
+        McpOAuthGrant,
+        on_delete=models.CASCADE,
+        related_name='grant_projects',
+    )
+    project = models.ForeignKey(
+        Project,
+        on_delete=models.CASCADE,
+        related_name='mcp_oauth_grant_projects',
+    )
+    scope = models.CharField(
+        max_length=20,
+        choices=ProjectApiToken.SCOPE_CHOICES,
+        default=ProjectApiToken.SCOPE_READ,
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['project__name', 'project_id']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['grant', 'project'],
+                name='unique_mcp_oauth_grant_project',
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f'{self.grant_id} → {self.project_id} ({self.scope})'
+
+
+class McpProjectNotSelected(PermissionDenied):
+    """Project-bound code ran for an MCP access token without a selected project.
+
+    A Django ``PermissionDenied`` so that any such path fails closed with 403.
+    """
+
+    def __init__(self) -> None:
+        super().__init__('No project is selected for this MCP request.')
 
 
 class McpOAuthAuthorizationCode(models.Model):
@@ -207,8 +256,14 @@ class McpOAuthAccessToken(models.Model):
     Implements the same credential interface as :class:`ProjectApiToken` so
     reused DRF permissions, project context checks, throttles, and moderation
     rules behave identically across REST and MCP, while never permitting
-    ``library_direct_edit``.
+    ``library_direct_edit``. Its project and scope are not stored: each tool
+    call binds a copy of the token to one connected project and the scope
+    granted for it at that moment (:meth:`bind_project`, #2752), so a change to
+    the connection applies to tokens already issued.
     """
+
+    _selected_project: Project | None = None
+    _selected_scope: str | None = None
 
     grant = models.ForeignKey(
         McpOAuthGrant,
@@ -219,16 +274,6 @@ class McpOAuthAccessToken(models.Model):
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
         related_name='mcp_oauth_access_tokens',
-    )
-    project = models.ForeignKey(
-        Project,
-        on_delete=models.CASCADE,
-        related_name='mcp_oauth_access_tokens',
-    )
-    scope = models.CharField(
-        max_length=20,
-        choices=ProjectApiToken.SCOPE_CHOICES,
-        default=ProjectApiToken.SCOPE_READ,
     )
     resource = models.CharField(max_length=512)
     token_hash = models.CharField(max_length=64, unique=True, db_index=True, editable=False)
@@ -262,8 +307,6 @@ class McpOAuthAccessToken(models.Model):
         token = cls.objects.create(
             grant=grant,
             user=grant.user,
-            project=grant.project,
-            scope=grant.scope,
             resource=grant.resource,
             token_hash=hash_mcp_token(raw_token),
             token_prefix=random_part[:MCP_DISPLAY_PREFIX_LENGTH],
@@ -285,6 +328,39 @@ class McpOAuthAccessToken(models.Model):
     def read_throttle_ident(self) -> str:
         """Stable per-grant identifier so token refresh cannot reset read limits."""
         return f'mcp_grant_{self.grant_id}'
+
+    def bind_project(self, project: Project, scope: str) -> McpOAuthAccessToken:
+        """Return a copy of this token that acts on ``project`` with ``scope``.
+
+        Callers pass a project the connection reaches right now, with its live
+        scope; the copy never outlives the tool call it was made for.
+        """
+        bound = copy.copy(self)
+        bound._selected_project = project
+        bound._selected_scope = scope
+        return bound
+
+    @property
+    def selected_project(self) -> Project | None:
+        """The project this tool call acts on, or None when none is selected."""
+        return self._selected_project
+
+    @property
+    def project(self) -> Project:
+        """The selected project; fails closed when the call selected none."""
+        if self._selected_project is None:
+            raise McpProjectNotSelected()
+        return self._selected_project
+
+    @property
+    def project_id(self) -> int:
+        """Primary key of the selected project; fails closed like :attr:`project`."""
+        return self.project.pk
+
+    @property
+    def scope(self) -> str:
+        """Scope for the selected project; ``read`` while no project is selected."""
+        return self._selected_scope or ProjectApiToken.SCOPE_READ
 
     def can_write(self) -> bool:
         """Return True when the granted scope permits mutating operations."""

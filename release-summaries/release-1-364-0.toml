@@ -1,5 +1,5 @@
-id = "release-1-363-0-unseen"
-replaces = ["release-1-363-0"]
+id = "release-1-364-0"
+replaces = ["release-1-363-0-unseen"]
 covers = [
   "2748-privacy-external-applications",
   "2528-privacy-notice-library-review",
@@ -52,6 +52,7 @@ covers = [
   "2836-localized-library-entry-names",
   "2711-area-task-supplier-forms-field-errors",
   "2747-compact-mcp-lists",
+  "2752-mcp-several-projects",
   "2837-expected-yield-three-decimals",
 ]
 
@@ -92,10 +93,10 @@ pt = { label = "Biblioteca de culturas", text = "As novas variedades aparecem qu
 nl = { label = "Gewassenbibliotheek", text = "Nieuwe rassen verschijnen meestal meteen; je volgt je bijdragen, beantwoordt vragen van de moderatie en werkt meerdere gewassen tegelijk bij." }
 
 [[areas]]
-de = { label = "Hilfe, Bedienung, KI-Clients", text = "Handbuch und globale Suche helfen beim Zurechtfinden, Formulare zeigen Fehler direkt am Feld, und externe KI-Clients verbindest du per Remote-MCP." }
-en = { label = "Help, usability, AI clients", text = "A manual and a global search help you find your way, forms show errors at the field, and you connect external AI clients via remote MCP." }
-fr = { label = "Aide, utilisation, clients d'IA", text = "Un manuel et une recherche globale vous guident, les formulaires signalent les erreurs au champ et vous connectez des clients d'IA via MCP distant." }
-es = { label = "Ayuda, manejo, clientes de IA", text = "Un manual y una búsqueda global te orientan, los formularios muestran errores en el campo y conectas clientes de IA externos mediante MCP remoto." }
-it = { label = "Aiuto, uso, client IA", text = "Un manuale e una ricerca globale ti orientano, i moduli mostrano gli errori sul campo e colleghi client IA esterni tramite MCP remoto." }
-pt = { label = "Ajuda, utilização, clientes de IA", text = "Um manual e uma pesquisa global ajudam a orientar-se, os formulários mostram erros no campo e ligam-se clientes de IA externos através de MCP remoto." }
-nl = { label = "Hulp, bediening, AI-clients", text = "Een handleiding en globaal zoeken helpen je op weg, formulieren tonen fouten bij het veld en externe AI-clients koppel je via remote MCP." }
+de = { label = "Hilfe, Bedienung, KI-Clients", text = "Handbuch und globale Suche helfen beim Zurechtfinden, Formulare zeigen Fehler am Feld, und KI-Clients verbindest du per Remote-MCP mit mehreren Projekten." }
+en = { label = "Help, usability, AI clients", text = "A manual and global search help you find your way, forms show errors at the field, and AI clients connect to several projects via remote MCP." }
+fr = { label = "Aide, utilisation, clients d'IA", text = "Un manuel et une recherche globale vous guident, les erreurs s'affichent au champ et les clients d'IA se connectent à plusieurs projets via MCP distant." }
+es = { label = "Ayuda, manejo, clientes de IA", text = "Un manual y una búsqueda global te orientan, los formularios muestran errores en el campo y conectas clientes de IA por MCP remoto, también a varios proyectos." }
+it = { label = "Aiuto, uso, client IA", text = "Un manuale e una ricerca globale ti orientano, i moduli mostrano gli errori sul campo e colleghi client IA esterni tramite MCP remoto, anche a più progetti." }
+pt = { label = "Ajuda, utilização, clientes de IA", text = "Um manual e uma pesquisa global ajudam a orientar-se, os formulários mostram erros no campo e ligam-se clientes de IA por MCP remoto, também a vários projetos." }
+nl = { label = "Hulp, bediening, AI-clients", text = "Handleiding en globaal zoeken helpen je op weg, formulieren tonen fouten bij het veld en AI-clients koppel je via remote MCP aan meerdere projecten." }

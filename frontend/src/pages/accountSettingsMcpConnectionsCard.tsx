@@ -1,5 +1,5 @@
-// Self-service listing and revocation of remote MCP OAuth 2.1 connections
-// inside Account settings → API access.
+// Self-service listing, editing and revocation of remote MCP OAuth 2.1
+// connections inside Account settings → API access.
 
 import {
   Alert,
@@ -25,6 +25,7 @@ import { useTranslation } from '../i18n';
 import { useManualChapterHref } from '../manual/useManualChapterHref';
 import { getActiveFormattingLocale } from '../utils/numberLocalization';
 import { SectionAlerts } from './accountSettingsCards';
+import McpConnectionEditDialog from './accountSettingsMcpConnectionEditDialog';
 
 const CONNECTION_SORT_MODEL: GridSortModel = [{ field: 'created_at', sort: 'desc' }];
 
@@ -48,45 +49,62 @@ function getTimestamp(value: string | null): number {
 
 interface McpConnectionsTableProps {
   connections: McpOAuthConnection[];
-  onRevoke: (connection: McpOAuthConnection) => void;
-  showActions?: boolean;
+  onEdit?: (connection: McpOAuthConnection) => void;
+  onRevoke?: (connection: McpOAuthConnection) => void;
 }
 
-function McpConnectionsTable({
-  connections,
-  onRevoke,
-  showActions = true,
-}: McpConnectionsTableProps) {
+function ConnectionProjects({ connection }: { connection: McpOAuthConnection }) {
   const { t } = useTranslation('account');
+  if (connection.projects.length === 0) {
+    return (
+      <Typography variant="body2" color="text.secondary">
+        {t('mcpOAuth.connections.noProjects')}
+      </Typography>
+    );
+  }
+  return (
+    <Stack spacing={0.5} sx={{ py: 0.75, minWidth: 0 }}>
+      {connection.projects.map((project) => (
+        <Stack
+          key={project.id}
+          direction="row"
+          useFlexGap
+          sx={{ alignItems: 'center', flexWrap: 'wrap', columnGap: 1, rowGap: 0.25, minWidth: 0 }}
+        >
+          <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>
+            {project.name}
+          </Typography>
+          <Chip size="small" variant="outlined" label={t(`apiTokens.scopes.${project.scope}`)} />
+        </Stack>
+      ))}
+    </Stack>
+  );
+}
+
+function McpConnectionsTable({ connections, onEdit, onRevoke }: McpConnectionsTableProps) {
+  const { t } = useTranslation(['account', 'common']);
 
   const columns = useMemo<GridColDef<McpOAuthConnection>[]>(() => {
     const base: GridColDef<McpOAuthConnection>[] = [
       {
         field: 'client_name',
         headerName: t('mcpOAuth.connections.columns.client'),
-        flex: 1.4,
-        minWidth: 180,
+        flex: 1,
+        minWidth: 130,
       },
       {
-        field: 'scope',
-        headerName: t('apiTokens.columns.scope'),
-        flex: 0.9,
-        minWidth: 120,
-        renderCell: (params) => (
-          <Chip size="small" variant="outlined" label={t(`apiTokens.scopes.${params.value}`)} />
-        ),
-      },
-      {
-        field: 'project_name',
-        headerName: t('apiTokens.columns.project'),
-        flex: 1.2,
-        minWidth: 160,
+        field: 'projects',
+        headerName: t('mcpOAuth.connections.columns.projects'),
+        flex: 2,
+        minWidth: 200,
+        sortable: false,
+        renderCell: (params) => <ConnectionProjects connection={params.row} />,
       },
       {
         field: 'created_at',
         headerName: t('mcpOAuth.connections.columns.connected'),
         flex: 1,
-        minWidth: 150,
+        minWidth: 110,
         sortComparator: (a, b) => getTimestamp(a) - getTimestamp(b),
         valueFormatter: (value) => formatMoment(value, '—'),
       },
@@ -94,35 +112,41 @@ function McpConnectionsTable({
         field: 'last_used_at',
         headerName: t('apiTokens.columns.lastUsed'),
         flex: 1,
-        minWidth: 150,
+        minWidth: 110,
         sortComparator: (a, b) => getTimestamp(a) - getTimestamp(b),
         valueFormatter: (value) => formatMoment(value, t('apiTokens.meta.neverUsed')),
       },
     ];
 
-    if (showActions) {
+    if (onEdit && onRevoke) {
       base.push({
         field: 'actions',
         headerName: t('apiTokens.columns.action'),
         sortable: false,
         filterable: false,
-        width: 130,
+        width: 150,
         align: 'right',
         headerAlign: 'right',
         renderCell: (params) => (
-          <Button
-            size="small"
-            color="error"
-            variant="outlined"
-            onClick={() => onRevoke(params.row)}
-          >
-            {t('apiTokens.actions.revoke')}
-          </Button>
+          <Stack spacing={0.75} sx={{ py: 0.75, width: '100%' }}>
+            <Button size="small" variant="outlined" fullWidth onClick={() => onEdit(params.row)}>
+              {t('common:actions.edit')}
+            </Button>
+            <Button
+              size="small"
+              color="error"
+              variant="outlined"
+              fullWidth
+              onClick={() => onRevoke(params.row)}
+            >
+              {t('apiTokens.actions.revoke')}
+            </Button>
+          </Stack>
         ),
       });
     }
     return base;
-  }, [onRevoke, showActions, t]);
+  }, [onEdit, onRevoke, t]);
 
   return (
     <Box sx={{ width: '100%' }}>
@@ -131,6 +155,7 @@ function McpConnectionsTable({
         columns={columns}
         autoHeight
         density="compact"
+        getRowHeight={() => 'auto'}
         disableRowSelectionOnClick
         hideFooter={connections.length <= 25}
         initialState={{ sorting: { sortModel: CONNECTION_SORT_MODEL } }}
@@ -151,6 +176,7 @@ export default function AccountSettingsMcpConnectionsCard() {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [showRevoked, setShowRevoked] = useState(false);
+  const [editing, setEditing] = useState<McpOAuthConnection | null>(null);
 
   const loadConnections = useCallback(async () => {
     try {
@@ -174,16 +200,26 @@ export default function AccountSettingsMcpConnectionsCard() {
       setSuccess(null);
       try {
         await mcpOAuthAPI.revokeConnection(connection.id);
-        setSuccess(
-          t('mcpOAuth.connections.revoked', {
-            clientName: connection.client_name,
-            projectName: connection.project_name,
-          }),
-        );
+        setSuccess(t('mcpOAuth.connections.revoked', { clientName: connection.client_name }));
         await loadConnections();
       } catch (err) {
         setError(extractApiErrorMessage(err, t, t('mcpOAuth.connections.revokeFailed')));
       }
+    },
+    [loadConnections, t],
+  );
+
+  const handleEdit = useCallback((connection: McpOAuthConnection) => {
+    setError(null);
+    setSuccess(null);
+    setEditing(connection);
+  }, []);
+
+  const handleSaved = useCallback(
+    async (connection: McpOAuthConnection) => {
+      setEditing(null);
+      setSuccess(t('mcpOAuth.connections.saved', { clientName: connection.client_name }));
+      await loadConnections();
     },
     [loadConnections, t],
   );
@@ -239,7 +275,11 @@ export default function AccountSettingsMcpConnectionsCard() {
             {t('mcpOAuth.connections.empty')}
           </Typography>
         ) : (
-          <McpConnectionsTable connections={activeConnections} onRevoke={handleRevoke} />
+          <McpConnectionsTable
+            connections={activeConnections}
+            onEdit={handleEdit}
+            onRevoke={handleRevoke}
+          />
         )}
 
         {revokedConnections.length > 0 ? (
@@ -253,16 +293,20 @@ export default function AccountSettingsMcpConnectionsCard() {
             </Button>
             <Collapse in={showRevoked} unmountOnExit>
               <Box sx={{ mt: 1 }}>
-                <McpConnectionsTable
-                  connections={revokedConnections}
-                  onRevoke={handleRevoke}
-                  showActions={false}
-                />
+                <McpConnectionsTable connections={revokedConnections} />
               </Box>
             </Collapse>
           </Box>
         ) : null}
       </Stack>
+
+      {editing ? (
+        <McpConnectionEditDialog
+          connection={editing}
+          onClose={() => setEditing(null)}
+          onSaved={(connection) => void handleSaved(connection)}
+        />
+      ) : null}
     </SettingsSubsection>
   );
 }

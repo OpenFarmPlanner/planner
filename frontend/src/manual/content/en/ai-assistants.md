@@ -6,7 +6,7 @@ With an AI assistant such as Claude or ChatGPT, you work with your project in pl
 - **Check:** suggest suitable beds with free area and check crop rotation and timing windows.
 - **Change:** depending on the permissions, create and edit crops, take over crop library entries, and create and change planned planting plans.
 
-A connection always applies to exactly one project. Members, invitations, account settings and project administration stay closed to assistants.
+A connection applies to the projects you select, each with its own permission. With several connected projects, the assistant names the project in every request; it can look up which ones are connected. It can read the project settings (region, currency, default bed size, season pattern and succession rules) but not change them. Members, invitations, account settings and project administration stay closed to assistants.
 
 ## Connect
 
@@ -19,7 +19,7 @@ The server address is under **Account settings → API access** next to **MCP se
    ```
 
 2. The assistant opens the OpenFarmPlanner sign-in. Sign in if you are not signed in yet.
-3. Choose the **Project** and the **Permissions**. **Read** is preselected.
+3. Under **Select projects**, choose the projects and the **Permissions** for each one. **Read** is preselected; if you have only one project, it is already selected. With **Automatically add new projects I create**, projects you create later are added with **Read**; projects you are invited to are not.
 4. Confirm with **Allow access**. **Deny** cancels; no data is transferred then.
 
 Programs without this sign-in can use an API token instead, which you create on the same page.
@@ -32,7 +32,7 @@ Programs without this sign-in can use an API token instead, which you create on 
 | **Read and write** | Additionally create and edit crops, take over crop library entries, import crops, and create and change planned planting plans. |
 | **Read, write and delete** | Additionally delete and restore crops. |
 
-Choose the smallest permission that covers your questions. For a different permission, revoke the connection and connect the assistant again.
+Choose the smallest permission that covers your questions. You can change projects and permissions later without connecting the assistant again (see below).
 
 ### Planting plans
 
@@ -40,11 +40,11 @@ With **Read and write**, a connected assistant can create planned planting plans
 
 ## Disconnect
 
-Under **Account settings → API access**, **MCP connections (OAuth)** lists every connection with its project and permission. **Revoke** ends a connection immediately; the assistant can no longer access the project afterwards. If you are removed from a project, your connections to that project end automatically.
+Under **Account settings → API access**, **MCP connections (OAuth)** lists every connection with its projects and permissions. **Edit** opens **Edit connection**: there you change the projects, the permissions and whether new projects are added automatically; **Save** applies from the assistant's next request. If you grant more than before, you see the same data transfer notice as when connecting. **Revoke** ends a connection immediately; the assistant can no longer access any of its projects afterwards. If you are removed from a project or leave it, access to that project ends automatically; the other projects of the connection stay connected.
 
 ## Privacy
 
-Data from the selected project is transferred to the connected assistant and its provider within the granted permission. The email addresses of other project members are not part of it: members appear by name only. The provider processes the data under its own privacy policy; details are in our privacy policy.
+Data from the selected projects is transferred to the connected assistant and its provider within the permission granted for each. The email addresses of other project members are not part of it: members appear by name only. The provider processes the data under its own privacy policy; details are in our privacy policy.
 
 ## Example questions
 

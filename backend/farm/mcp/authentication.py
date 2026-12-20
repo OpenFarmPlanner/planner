@@ -14,7 +14,6 @@ from farm.models import (
     API_TOKEN_PREFIX,
     MCP_OAUTH_ACCESS_TOKEN_PREFIX,
     McpOAuthAccessToken,
-    ProjectMembership,
     hash_mcp_token,
 )
 
@@ -93,7 +92,7 @@ class McpBearerAuthentication(authentication.BaseAuthentication):
     def _authenticate_oauth_token(self, request, raw_token: str):
         token = (
             McpOAuthAccessToken.objects
-            .select_related('grant__client', 'user', 'project')
+            .select_related('grant__client', 'user')
             .filter(token_hash=hash_mcp_token(raw_token))
             .first()
         )
@@ -101,17 +100,12 @@ class McpBearerAuthentication(authentication.BaseAuthentication):
             raise exceptions.AuthenticationFailed('Invalid or expired MCP access token.')
         if not token.grant.client.is_active or not token.user.is_active:
             raise exceptions.AuthenticationFailed('Invalid or expired MCP access token.')
-        if not token.project.is_active or token.project.deleted_at is not None:
-            raise exceptions.AuthenticationFailed('Invalid or expired MCP access token.')
         expected_resource = normalize_resource_uri(mcp_resource_uri(request))
         if token.resource != expected_resource:
             raise exceptions.AuthenticationFailed('MCP access token audience mismatch.')
-        if not ProjectMembership.objects.filter(
-            user_id=token.user_id, project_id=token.project_id,
-        ).exists():
-            raise exceptions.AuthenticationFailed(
-                'The token owner is no longer a member of the bound project.'
-            )
+        # Project membership, an active project and the scope are checked per
+        # project when a tool call selects one (#2752): losing one project must
+        # not end access to the connection's other projects.
         token.touch_last_used()
         return token.user, token
 

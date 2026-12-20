@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { MemoryRouter } from "react-router";
+import { MemoryRouter, Outlet, Route, Routes } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import PlantingPlans from "../pages/PlantingPlans";
 
@@ -226,5 +226,45 @@ describe("PlantingPlans page search", () => {
     expect(screen.getByRole("searchbox", { name: "Anbaupläne durchsuchen" })).toHaveValue("salat");
     expect(screen.getByText("Standort: Hofgarten")).toBeInTheDocument();
     await waitFor(() => expect(window.sessionStorage.getItem("seasonSwitchState:1")).toBeNull());
+  });
+
+  it("re-sorts by season status when the active season changes (#2862)", async () => {
+    const season = (id: number, start_date: string, end_date: string) => ({ id, start_date, end_date });
+    const outletFor = (activeSeason: ReturnType<typeof season>) => ({
+      setTopbarContextActions: vi.fn(),
+      setTopbarTitleActions: vi.fn(),
+      activeSeasonYear: null,
+      activeSeason,
+      activeSeasonLoading: false,
+      activeSeasonLoaded: true,
+      hasSeasons: true,
+      requestSeasonCreation: vi.fn(),
+      notifications: {},
+    });
+    const tree = (activeSeason: ReturnType<typeof season>) => (
+      <MemoryRouter initialEntries={["/app/anbauplaene"]}>
+        <Routes>
+          <Route element={<Outlet context={outletFor(activeSeason)} />}>
+            <Route path="/app/anbauplaene" element={<PlantingPlans />} />
+          </Route>
+        </Routes>
+      </MemoryRouter>
+    );
+    const rowOrder = (): (string | null)[] => screen.getAllByRole("row")
+      .map((row) => row.getAttribute("data-testid")).filter((id) => id?.startsWith("row-"));
+    window.history.replaceState(null, "", "/?sort_plantingPlans=season_status&dir_plantingPlans=asc");
+    try {
+      // Plan 10 is over in the first season and has no status, so plan 20 comes first.
+      const { rerender } = render(tree(season(1, "2026-05-05", "2026-12-31")));
+      await waitFor(() => expect(screen.getByTestId("row-10")).toBeInTheDocument());
+      await waitFor(() => expect(screen.getByTestId("row-20")).toBeInTheDocument());
+      const first = rowOrder();
+      expect(first).toEqual(["row-20", "row-10"]);
+      // In the second season plan 20 has not started yet, so plan 10 moves to the front.
+      rerender(tree(season(2, "2026-01-01", "2026-04-30")));
+      await waitFor(() => expect(rowOrder()).toEqual(["row-10", "row-20"]));
+    } finally {
+      window.history.replaceState(null, "", "/");
+    }
   });
 });

@@ -6,7 +6,7 @@ Avec un assistant d’IA comme Claude ou ChatGPT, vous travaillez sur votre proj
 - **Contrôler :** proposer des planches adaptées avec surface libre et contrôler la rotation des cultures et les périodes.
 - **Modifier :** selon les autorisations, créer et modifier des cultures, reprendre des fiches de la bibliothèque de cultures, ainsi que créer et modifier des séries planifiées.
 
-Une connexion vaut toujours pour un seul projet. Les membres, les invitations, les paramètres du compte et l’administration du projet restent fermés aux assistants.
+Une connexion vaut pour les projets que vous sélectionnez, chacun avec sa propre autorisation. Avec plusieurs projets connectés, l’assistant indique le projet à chaque demande ; il peut consulter la liste des projets connectés. Il peut lire les paramètres du projet (région, devise, dimensions par défaut des planches, modèle de saison et règles des successions) mais pas les modifier. Les membres, les invitations, les paramètres du compte et l’administration du projet restent fermés aux assistants.
 
 ## Connecter
 
@@ -19,7 +19,7 @@ L’adresse du serveur figure sous **Paramètres du compte → Accès à l’API
    ```
 
 2. L’assistant ouvre la connexion à OpenFarmPlanner. Connectez-vous si ce n’est pas déjà fait.
-3. Choisissez le **Projet** et les **Autorisations**. **Lecture** est présélectionné.
+3. Sous **Sélectionner les projets**, choisissez les projets et les **Autorisations** de chacun. **Lecture** est présélectionné ; si vous n’avez qu’un projet, il est déjà sélectionné. Avec **Ajouter automatiquement les nouveaux projets que je crée**, les projets que vous créez plus tard sont ajoutés avec **Lecture** ; les projets auxquels vous êtes invité ne le sont pas.
 4. Confirmez avec **Autoriser l’accès**. **Refuser** annule ; aucune donnée n’est alors transmise.
 
 Les programmes qui ne prennent pas en charge cette connexion peuvent utiliser à la place un jeton API, que vous créez sur la même page.
@@ -32,7 +32,7 @@ Les programmes qui ne prennent pas en charge cette connexion peuvent utiliser à
 | **Lecture et écriture** | En plus, créer et modifier des cultures, reprendre des fiches de la bibliothèque de cultures, importer des cultures ainsi que créer et modifier des séries planifiées. |
 | **Lecture, écriture et suppression** | En plus, supprimer et restaurer des cultures. |
 
-Choisissez la plus petite autorisation qui suffit pour vos questions. Pour changer d’autorisation, révoquez la connexion et connectez à nouveau l’assistant.
+Choisissez la plus petite autorisation qui suffit pour vos questions. Vous pouvez modifier les projets et les autorisations plus tard sans reconnecter l’assistant (voir ci-dessous).
 
 ### Séries
 
@@ -40,11 +40,11 @@ Avec **Lecture et écriture**, un assistant connecté peut créer des séries pl
 
 ## Déconnecter
 
-Sous **Paramètres du compte → Accès à l’API**, **Connexions MCP (OAuth)** liste chaque connexion avec son projet et son autorisation. **Révoquer** met fin immédiatement à une connexion ; l’assistant ne peut ensuite plus accéder au projet. Si vous êtes retiré d’un projet, vos connexions à ce projet prennent fin automatiquement.
+Sous **Paramètres du compte → Accès à l’API**, **Connexions MCP (OAuth)** liste chaque connexion avec ses projets et ses autorisations. **Modifier** ouvre **Modifier la connexion** : vous y changez les projets, les autorisations et l’ajout automatique des nouveaux projets ; **Enregistrer** s’applique dès la prochaine demande de l’assistant. Si vous accordez plus qu’avant, vous voyez la même indication sur le transfert de données que lors de la connexion. **Révoquer** met fin immédiatement à une connexion ; l’assistant ne peut ensuite plus accéder à aucun de ses projets. Si vous êtes retiré d’un projet ou le quittez, l’accès à ce projet prend fin automatiquement ; les autres projets de la connexion restent connectés.
 
 ## Protection des données
 
-Les données du projet sélectionné sont transmises à l’assistant connecté et à son fournisseur dans la limite de l’autorisation accordée. Les adresses e-mail des autres membres du projet n’en font pas partie : les membres apparaissent uniquement avec leur nom. Le fournisseur traite les données selon sa propre politique de confidentialité ; les détails figurent dans notre politique de confidentialité.
+Les données des projets sélectionnés sont transmises à l’assistant connecté et à son fournisseur dans la limite de l’autorisation accordée pour chacun. Les adresses e-mail des autres membres du projet n’en font pas partie : les membres apparaissent uniquement avec leur nom. Le fournisseur traite les données selon sa propre politique de confidentialité ; les détails figurent dans notre politique de confidentialité.
 
 ## Exemples de questions
 

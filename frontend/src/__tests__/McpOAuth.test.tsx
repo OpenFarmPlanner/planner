@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 
@@ -8,6 +8,7 @@ import McpOAuthAuthorizePage from '../pages/McpOAuthAuthorizePage';
 import type { McpOAuthAuthorizeContext, McpOAuthConnection } from '../api/types';
 
 const listConnectionsMock = vi.fn();
+const updateConnectionMock = vi.fn();
 const revokeConnectionMock = vi.fn();
 const getAuthorizeContextMock = vi.fn();
 const submitAuthorizeDecisionMock = vi.fn();
@@ -15,10 +16,22 @@ const submitAuthorizeDecisionMock = vi.fn();
 vi.mock('../api/api', () => ({
   mcpOAuthAPI: {
     listConnections: () => listConnectionsMock(),
+    updateConnection: (id: number, payload: unknown) => updateConnectionMock(id, payload),
     revokeConnection: (id: number) => revokeConnectionMock(id),
     getAuthorizeContext: (params: URLSearchParams) => getAuthorizeContextMock(params),
     submitAuthorizeDecision: (payload: unknown) => submitAuthorizeDecisionMock(payload),
   },
+}));
+
+vi.mock('../auth/useAuth', () => ({
+  useAuth: () => ({
+    user: {
+      memberships: [
+        { project_id: 7, project_name: 'Sonnenhof', role: 'admin' },
+        { project_id: 9, project_name: 'Bergfeld', role: 'member' },
+      ],
+    },
+  }),
 }));
 
 function makeConnection(overrides: Partial<McpOAuthConnection> = {}): McpOAuthConnection {
@@ -27,9 +40,8 @@ function makeConnection(overrides: Partial<McpOAuthConnection> = {}): McpOAuthCo
     client_id: 'ofp_mcp_cli_test',
     client_name: 'Claude',
     client_uri: 'https://claude.ai',
-    project: 7,
-    project_name: 'Sonnenhof',
-    scope: 'write',
+    projects: [{ id: 7, name: 'Sonnenhof', scope: 'write' }],
+    auto_add_new_projects: false,
     status: 'active',
     created_at: '2026-12-09T10:00:00Z',
     last_used_at: null,
@@ -63,11 +75,17 @@ function makeAuthContext(
 describe('AccountSettingsMcpConnectionsCard', () => {
   beforeEach(() => {
     listConnectionsMock.mockReset();
+    updateConnectionMock.mockReset();
     revokeConnectionMock.mockReset();
   });
 
-  it('lists active MCP connections and revokes on button click', async () => {
-    const active = makeConnection();
+  it('lists the projects and permissions of active connections and revokes on button click', async () => {
+    const active = makeConnection({
+      projects: [
+        { id: 9, name: 'Bergfeld', scope: 'read' },
+        { id: 7, name: 'Sonnenhof', scope: 'write' },
+      ],
+    });
     const revoked = makeConnection({
       id: 2,
       client_name: 'Old Client',
@@ -83,6 +101,9 @@ describe('AccountSettingsMcpConnectionsCard', () => {
 
     expect(await screen.findByText('Claude')).toBeInTheDocument();
     expect(screen.getByText('Sonnenhof')).toBeInTheDocument();
+    expect(screen.getByText('Bergfeld')).toBeInTheDocument();
+    expect(screen.getByText('Lesen und schreiben')).toBeInTheDocument();
+    expect(screen.getByText('Lesen')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Widerrufene Verbindungen anzeigen \(1\)/i })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Anleitung im Handbuch' })).toHaveAttribute(
       'href',
@@ -92,7 +113,110 @@ describe('AccountSettingsMcpConnectionsCard', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Widerrufen' }));
 
     await waitFor(() => expect(revokeConnectionMock).toHaveBeenCalledWith(1));
-    expect(await screen.findByText(/Claude.*Sonnenhof.*widerrufen/i)).toBeInTheDocument();
+    expect(
+      await screen.findByText('Die Verbindung für „Claude“ wurde widerrufen.'),
+    ).toBeInTheDocument();
+  });
+
+  it('offers no edit or revoke action for a revoked connection', async () => {
+    listConnectionsMock.mockResolvedValueOnce({
+      data: [makeConnection({ status: 'revoked', revoked_at: '2026-12-09T11:00:00Z' })],
+    });
+
+    render(<AccountSettingsMcpConnectionsCard />);
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: /Widerrufene Verbindungen anzeigen \(1\)/i }),
+    );
+    expect(await screen.findByText('Claude')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Bearbeiten' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Widerrufen' })).not.toBeInTheDocument();
+  });
+
+  it('edits a connection with its current values and rejects an empty selection', async () => {
+    const connection = makeConnection();
+    listConnectionsMock.mockResolvedValue({ data: [connection] });
+    updateConnectionMock.mockResolvedValueOnce({
+      data: {
+        ...connection,
+        projects: [
+          { id: 9, name: 'Bergfeld', scope: 'read' },
+          { id: 7, name: 'Sonnenhof', scope: 'write' },
+        ],
+      },
+    });
+
+    render(<AccountSettingsMcpConnectionsCard />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Bearbeiten' }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Verbindung bearbeiten' });
+    const sonnenhof = within(dialog).getByRole('checkbox', { name: 'Sonnenhof' });
+    expect(sonnenhof).toBeChecked();
+    expect(within(dialog).getByRole('checkbox', { name: 'Bergfeld' })).not.toBeChecked();
+    expect(
+      within(dialog).getByRole('combobox', { name: 'Berechtigungen für Sonnenhof' }),
+    ).toHaveTextContent('Lesen und schreiben');
+    expect(
+      within(dialog).getByRole('switch', {
+        name: 'Neue Projekte, die ich erstelle, automatisch hinzufügen',
+      }),
+    ).not.toBeChecked();
+    expect(within(dialog).queryByText(/externen KI-Client übertragen/)).not.toBeInTheDocument();
+
+    await userEvent.click(sonnenhof);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+    expect(
+      await within(dialog).findByText(
+        'Wähle mindestens ein Projekt aus. Um den Zugriff ganz zu beenden, widerrufe die Verbindung.',
+      ),
+    ).toBeInTheDocument();
+    expect(updateConnectionMock).not.toHaveBeenCalled();
+
+    await userEvent.click(sonnenhof);
+    expect(within(dialog).queryByText(/externen KI-Client übertragen/)).not.toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole('checkbox', { name: 'Bergfeld' }));
+    // A project that was not connected before grants more: the data transfer notice appears.
+    expect(within(dialog).getByText(/externen KI-Client übertragen/)).toBeInTheDocument();
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+
+    await waitFor(() =>
+      expect(updateConnectionMock).toHaveBeenCalledWith(1, {
+        projects: [
+          { project_id: 7, scope: 'read' },
+          { project_id: 9, scope: 'read' },
+        ],
+        auto_add_new_projects: false,
+      }),
+    );
+    expect(
+      await screen.findByText('Die Verbindung für „Claude“ wurde gespeichert.'),
+    ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Verbindung bearbeiten' })).not.toBeInTheDocument(),
+    );
+  });
+
+  it('shows the data transfer notice only when a permission is raised', async () => {
+    listConnectionsMock.mockResolvedValue({ data: [makeConnection()] });
+
+    render(<AccountSettingsMcpConnectionsCard />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Bearbeiten' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Verbindung bearbeiten' });
+
+    await userEvent.click(
+      within(dialog).getByRole('combobox', { name: 'Berechtigungen für Sonnenhof' }),
+    );
+    await userEvent.click(await screen.findByRole('option', { name: 'Lesen' }));
+    expect(within(dialog).queryByText(/externen KI-Client übertragen/)).not.toBeInTheDocument();
+
+    await userEvent.click(
+      within(dialog).getByRole('combobox', { name: 'Berechtigungen für Sonnenhof' }),
+    );
+    await userEvent.click(
+      await screen.findByRole('option', { name: 'Lesen, schreiben und löschen' }),
+    );
+    expect(within(dialog).getByText(/externen KI-Client übertragen/)).toBeInTheDocument();
   });
 });
 
@@ -116,11 +240,12 @@ describe('McpOAuthAuthorizePage', () => {
     );
   }
 
-  it('preselects read access even when the client requests every scope', async () => {
+  it('preselects a single project with read access even when the client requests every scope', async () => {
     getAuthorizeContextMock.mockResolvedValueOnce({
       data: makeAuthContext({
         requested_scope: 'delete',
         allowed_scopes: ['read', 'write', 'delete'],
+        projects: [{ id: 7, name: 'Sonnenhof' }],
       }),
     });
     submitAuthorizeDecisionMock.mockResolvedValue({
@@ -130,11 +255,19 @@ describe('McpOAuthAuthorizePage', () => {
 
     renderAuthorizePage();
 
-    expect(await screen.findByRole('combobox', { name: 'Berechtigungen' })).toHaveTextContent('Lesen');
+    expect(await screen.findByRole('checkbox', { name: 'Sonnenhof' })).toBeChecked();
+    expect(screen.getByRole('combobox', { name: 'Berechtigungen für Sonnenhof' })).toHaveTextContent(
+      'Lesen',
+    );
+    expect(screen.queryByRole('checkbox', { name: 'Alle auswählen' })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Zugriff erlauben' }));
     await waitFor(() =>
       expect(submitAuthorizeDecisionMock).toHaveBeenCalledWith(
-        expect.objectContaining({ decision: 'approve', granted_scope: 'read' }),
+        expect.objectContaining({
+          decision: 'approve',
+          projects: [{ project_id: 7, scope: 'read' }],
+          auto_add_new_projects: false,
+        }),
       ),
     );
     vi.unstubAllGlobals();
@@ -158,7 +291,7 @@ describe('McpOAuthAuthorizePage', () => {
     );
   });
 
-  it('renders client info, data transfer notice, and submits approval with selected project', async () => {
+  it('preselects nothing among several projects and submits a permission per selected project', async () => {
     getAuthorizeContextMock.mockResolvedValueOnce({ data: makeAuthContext() });
     submitAuthorizeDecisionMock.mockResolvedValueOnce({
       data: { redirect_url: 'https://claude.ai/api/mcp/auth_callback?code=abc&state=state-xyz' },
@@ -166,24 +299,31 @@ describe('McpOAuthAuthorizePage', () => {
     const assignMock = vi.fn();
     vi.stubGlobal('location', { ...window.location, assign: assignMock });
 
-    render(
-      <MemoryRouter
-        initialEntries={[
-          '/app/mcp/authorize?client_id=ofp_mcp_cli_test&response_type=code&code_challenge=abc&code_challenge_method=S256&scope=write&state=state-xyz',
-        ]}
-      >
-        <Routes>
-          <Route path="/app/mcp/authorize" element={<McpOAuthAuthorizePage />} />
-        </Routes>
-      </MemoryRouter>,
-    );
+    renderAuthorizePage();
 
     expect(await screen.findByText(/Claude \(claude\.ai\)/)).toBeInTheDocument();
     expect(screen.getByText(/externen KI-Client übertragen/i)).toBeInTheDocument();
+    expect(screen.getByText(/Die Verbindung sieht nur die ausgewählten Projekte/)).toBeInTheDocument();
     expect(screen.queryByText(/auf diesem Gerät/)).not.toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: 'Sonnenhof' })).not.toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Bergfeld' })).not.toBeChecked();
+    expect(screen.getByRole('button', { name: 'Zugriff erlauben' })).toBeDisabled();
 
-    await userEvent.click(screen.getByRole('combobox', { name: 'Berechtigungen' }));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Alle auswählen' }));
+    expect(screen.getByRole('checkbox', { name: 'Sonnenhof' })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Bergfeld' })).toBeChecked();
+
+    await userEvent.click(screen.getByRole('combobox', { name: 'Berechtigungen für Bergfeld' }));
+    // The client asked for write access only, so delete is not offered.
+    expect(
+      screen.queryByRole('option', { name: 'Lesen, schreiben und löschen' }),
+    ).not.toBeInTheDocument();
     await userEvent.click(await screen.findByRole('option', { name: 'Lesen und schreiben' }));
+    await userEvent.click(
+      screen.getByRole('switch', {
+        name: 'Neue Projekte, die ich erstelle, automatisch hinzufügen',
+      }),
+    );
     await userEvent.click(screen.getByRole('button', { name: 'Zugriff erlauben' }));
 
     await waitFor(() =>
@@ -191,8 +331,11 @@ describe('McpOAuthAuthorizePage', () => {
         expect.objectContaining({
           client_id: 'ofp_mcp_cli_test',
           decision: 'approve',
-          project_id: 7,
-          granted_scope: 'write',
+          projects: [
+            { project_id: 7, scope: 'read' },
+            { project_id: 9, scope: 'write' },
+          ],
+          auto_add_new_projects: true,
         }),
       ),
     );
@@ -200,5 +343,16 @@ describe('McpOAuthAuthorizePage', () => {
       'https://claude.ai/api/mcp/auth_callback?code=abc&state=state-xyz',
     );
     vi.unstubAllGlobals();
+  });
+
+  it('keeps the permission of an unselected project disabled', async () => {
+    getAuthorizeContextMock.mockResolvedValueOnce({ data: makeAuthContext() });
+
+    renderAuthorizePage();
+
+    const permission = await screen.findByRole('combobox', { name: 'Berechtigungen für Sonnenhof' });
+    expect(permission).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Sonnenhof' }));
+    expect(permission).not.toHaveAttribute('aria-disabled');
   });
 });

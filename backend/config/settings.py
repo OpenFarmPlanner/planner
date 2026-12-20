@@ -883,6 +883,7 @@ SPECTACULAR_SETTINGS = {
         'PublicCropChangeProposalStatusEnum': (
             'farm.models.crops.PublicCropChangeProposal.STATUS_CHOICES'
         ),
+        'TokenScopeEnum': 'farm.agent_api.schema_serializers.TOKEN_SCOPES',
     },
     # Versions must match the SRI hashes in farm/agent_api/schema_views.py.
     'SWAGGER_UI_DIST': 'https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.33.0',
