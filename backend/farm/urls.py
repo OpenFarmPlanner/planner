@@ -61,6 +61,7 @@ from .crops.views.library_contribution_moderation import (
     LiveContributionViewSet,
 )
 from .crops.views.moderation_queue import PublicCropModerationQueueViewSet
+from .crops.views.species_changes import CropSpeciesChangeViewSet
 from .crops.views.task_templates import CropTaskTemplateViewSet
 from .feedback.views import FeedbackView
 from .history.views import (
@@ -147,6 +148,12 @@ router.register(r'api-tokens', ProjectApiTokenViewSet, basename='api-tokens')
 # A `SimpleRouter` (no API-root view) keeps them out of the browsable API index
 # so only the current names are discoverable. Remove once those clients are
 # gone; nothing in this repo calls them.
+# Moderator crop species changes (#2762), routed ahead of `public-crops/<pk>/`.
+species_change_router = SimpleRouter()
+species_change_router.register(
+    r'species-changes', CropSpeciesChangeViewSet, basename='crop-species-changes',
+)
+
 legacy_router = SimpleRouter()
 legacy_router.register(r'cultures', CropViewSet, basename='legacy-cultures')
 legacy_router.register(
@@ -179,6 +186,7 @@ urlpatterns = [
         BulkCropLibraryUpdatePreviewView.as_view(),
         name='crop-bulk-library-update-preview',
     ),
+    path('public-crops/', include(species_change_router.urls)),
     path(
         'public-crops/moderation-queue/',
         PublicCropModerationQueueViewSet.as_view({'get': 'list'}),

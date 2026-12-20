@@ -26,6 +26,7 @@ class Notification(models.Model):
     TYPE_PUBLIC_CROP_REMOVED = 'public_crop_removed'
     TYPE_PUBLIC_CROP_SPECIES_RELINK_CANCELLED = 'public_crop_species_relink_cancelled'
     TYPE_CROP_SPECIES_REASSIGNED = 'crop_species_reassigned'
+    TYPE_CROP_LIBRARY_SPECIES_CHANGED = 'crop_library_species_changed'
     TYPE_PUBLIC_CROP_CHANGE_PROPOSAL_SUBMITTED = 'public_crop_change_proposal_submitted'
     TYPE_PUBLIC_CROP_CHANGE_PROPOSAL_REVIEWED = 'public_crop_change_proposal_reviewed'
     TYPE_PUBLIC_CROP_CHANGE_PROPOSAL_CLOSED = 'public_crop_change_proposal_closed'
@@ -46,6 +47,7 @@ class Notification(models.Model):
         (TYPE_PUBLIC_CROP_REMOVED, 'Public crop removed'),
         (TYPE_PUBLIC_CROP_SPECIES_RELINK_CANCELLED, 'Public crop species correction cancelled'),
         (TYPE_CROP_SPECIES_REASSIGNED, 'Crop species reassigned'),
+        (TYPE_CROP_LIBRARY_SPECIES_CHANGED, 'Crop library species changed'),
         (TYPE_PUBLIC_CROP_CHANGE_PROPOSAL_SUBMITTED, 'Public crop change proposal submitted'),
         (TYPE_PUBLIC_CROP_CHANGE_PROPOSAL_REVIEWED, 'Public crop change proposal reviewed'),
         (TYPE_PUBLIC_CROP_CHANGE_PROPOSAL_CLOSED, 'Public crop change proposal closed'),

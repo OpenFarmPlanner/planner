@@ -41,7 +41,13 @@
     "public_crop_change_proposal_closed": "Dein Vorschlag zu „{{name}}“ wurde geschlossen, weil der Eintrag aus der Kulturbibliothek zurückgezogen wurde.",
     "public_crop_contribution_question": "Rückfrage zu deinem Beitrag „{{name}}“",
     "public_crop_contribution_message": "Neue Nachricht der Moderation zu deinem Beitrag „{{name}}“",
-    "public_crop_contribution_reply": "Neue Antwort zum Beitrag „{{name}}“"
+    "public_crop_contribution_reply": "Neue Antwort zum Beitrag „{{name}}“",
+    "crop_library_species_changed_committed_one": "Die Kulturbibliothek hat Einträge der Kulturart „{{from_names}}“ neu zugeordnet. {{count}} Kultur in „{{project_name}}“ ist damit verknüpft und behält ihre Kulturart, bis du sie änderst.",
+    "crop_library_species_changed_one": "Die Kulturbibliothek hat Einträge der Kulturart „{{from_names}}“ neu zugeordnet. {{count}} Kultur in „{{project_name}}“ ist damit verknüpft und behält ihre Kulturart, bis du sie änderst.",
+    "crop_library_species_changed_committed_other": "Die Kulturbibliothek hat Einträge der Kulturart „{{from_names}}“ neu zugeordnet. {{count}} Kulturen in „{{project_name}}“ sind damit verknüpft und behalten ihre Kulturart, bis du sie änderst.",
+    "crop_library_species_changed_other": "Die Kulturbibliothek hat Einträge der Kulturart „{{from_names}}“ neu zugeordnet. {{count}} Kulturen in „{{project_name}}“ sind damit verknüpft und behalten ihre Kulturart, bis du sie änderst.",
+    "crop_library_species_changed_reverted_one": "Die Kulturbibliothek hat ihre Änderung der Kulturart „{{from_names}}“ rückgängig gemacht. {{count}} Kultur in „{{project_name}}“ ist damit verknüpft und bleibt unverändert.",
+    "crop_library_species_changed_reverted_other": "Die Kulturbibliothek hat ihre Änderung der Kulturart „{{from_names}}“ rückgängig gemacht. {{count}} Kulturen in „{{project_name}}“ sind damit verknüpft und bleiben unverändert."
   },
   "reviewFeedback": {
     "label": "Rückmeldung der Moderation",

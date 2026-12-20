@@ -1959,6 +1959,35 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
             '/openfarmplanner/api/public-crops/moderation-queue/', 9,
         )
 
+    def test_crop_species_change_list_query_count(self):
+        """Crop species changes (#2762): the page count and rows (acting users
+        and their public profiles joined), input and output species with their
+        translations (four prefetches), per-action entry counts from one
+        aggregate and the moderator's language setting, plus the request's two
+        savepoints. Nothing grows with the number of changes."""
+        from farm.services.crop_species_changes import create_species_change
+
+        grant_public_library_moderator_access(self.user)
+        for index in range(ROW_COUNT):
+            source = CropSpecies.objects.create(name=f'Change source {index}')
+            targets = [
+                CropSpecies.objects.create(name=f'Change target {index}-{part}')
+                for part in range(2)
+            ]
+            for species in (source, *targets):
+                CropSpeciesTranslation.objects.create(
+                    species=species, language_code='en', common_name=species.name,
+                )
+            PublicCrop.objects.create(
+                name=source.name, variety='', status='published', crop_species=source,
+            )
+            create_species_change(
+                user=self.user, change_type='split',
+                input_species_ids=[source.pk], output_species_ids=[t.pk for t in targets],
+            )
+
+        self.assert_list_query_count('/openfarmplanner/api/public-crops/species-changes/', 10)
+
     def test_bulk_approval_preview_loads_species_translations_once(self):
         """Type-name matches (#2714) read the species translations of all
         proposals from one prefetch, however many proposals match."""

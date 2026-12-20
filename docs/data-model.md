@@ -789,6 +789,9 @@ erDiagram
     PublicCropRevision ||--o{ PublicCropDiscussionTopic : "optionally discusses a version"
     PublicCrop ||--o{ PublicCropChangeProposal : "moderation queue for new/API-token writes"
     PublicCropChangeProposal ||--o{ PublicCropChangeProposalMessage : "messages with the contributor"
+    CropSpeciesChange ||--o{ CropSpeciesChangeEntry : "one mapped entry each"
+    CropSpeciesChangeEntry }o--|| PublicCrop : "moves, keeps or removes"
+    CropSpeciesChange ||--o{ PublicCropRevision : "revisions it wrote (nullable)"
     User ||--o{ PublicLibraryModeratorRequest : "requests moderator access"
 ```
 
@@ -825,6 +828,14 @@ erDiagram
 - **`PublicCropStatusEvent`** records every `draft`/`published`/
   `withdrawn`/`removed` transition, which is what makes contributor withdrawal
   and moderator removal auditable instead of destructive.
+- **`CropSpeciesChange`** (#2762) is a moderator's reviewed split, merge or
+  swap of crop species (`input_species`, `output_species`, `status`
+  `draft`/`committed`/`reverted`/`cancelled`). Each `CropSpeciesChangeEntry`
+  maps one library entry (`move` to an output, `keep`, `withdraw`) and, once
+  committed, stores its previous species and status and the version the commit
+  produced, which is what makes a revert safe to check. Project crops are never
+  written by it. See
+  [crop-library-architecture.md §10](./crop-library-architecture.md#10-crop-species-changes-split-merge-swap-2762).
 - **`PublicCropChangeProposal`** is the moderation queue for crop-library
   contributions that may not apply live, and since #2419 (once
   [activated](./account-trust-levels.md#activation)) also the record of

@@ -89,6 +89,11 @@ import type {
   LiveContribution,
   LiveContributionFilters,
   LiveContributionRevertPreview,
+  CropSpeciesChange,
+  CropSpeciesChangeMapping,
+  CropSpeciesChangePreview,
+  CropSpeciesChangeStatus,
+  CropSpeciesChangeType,
   LiveContributionRevertResponse,
   CropLibraryContributionStatusFilter,
   ContributorMessageThread,
@@ -661,6 +666,26 @@ export const publicCropAPI = {
     http.post<LiveContributionRevertResponse>(
       `/public-crops/live-contributions/${id}/revert/`, { expected_version: expectedVersion },
     ),
+  // Moderator-only (#2762): draft, map, preview, commit and revert a crop species change.
+  speciesChanges: (params?: { status?: CropSpeciesChangeStatus; page?: number; page_size?: number }) =>
+    http.get<PaginatedResponse<CropSpeciesChange>>('/public-crops/species-changes/', { params }),
+  speciesChange: (id: number) => http.get<CropSpeciesChange>(`/public-crops/species-changes/${id}/`),
+  createSpeciesChange: (data: {
+    change_type: CropSpeciesChangeType;
+    input_species: number[];
+    output_species: number[];
+    reason: string;
+  }) => http.post<CropSpeciesChange>('/public-crops/species-changes/', data),
+  speciesChangePreview: (id: number) =>
+    http.get<CropSpeciesChangePreview>(`/public-crops/species-changes/${id}/preview/`),
+  setSpeciesChangeEntries: (id: number, entries: CropSpeciesChangeMapping[]) =>
+    http.put<CropSpeciesChangePreview>(`/public-crops/species-changes/${id}/entries/`, { entries }),
+  commitSpeciesChange: (id: number) =>
+    http.post<CropSpeciesChange>(`/public-crops/species-changes/${id}/commit/`),
+  revertSpeciesChange: (id: number) =>
+    http.post<CropSpeciesChange>(`/public-crops/species-changes/${id}/revert/`),
+  cancelSpeciesChange: (id: number) =>
+    http.post<CropSpeciesChange>(`/public-crops/species-changes/${id}/cancel/`),
   contributionStats: () => http.get<CropLibraryContributionStats>('/public-crops/contribution-stats/'),
   contributionPolicy: () => http.get<DirectPublicationSwitch>('/public-crops/contribution-policy/'),
   setDirectPublication: (data: { direct_publication_enabled: boolean; reason: string; expected_enabled: boolean }) =>

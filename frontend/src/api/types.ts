@@ -4469,7 +4469,9 @@ export type NotificationType =
   | 'public_crop_contribution_question'
   | 'public_crop_contribution_message'
   /** The contributor replied; one unread row per contribution and moderator (#2753). */
-  | 'public_crop_contribution_reply';
+  | 'public_crop_contribution_reply'
+  /** The crop library moved entries a project's crops are linked to (#2762). */
+  | 'crop_library_species_changed';
 
 export type NotificationTargetType =
   | 'crop'
@@ -4590,4 +4592,101 @@ export type PublicCropBatchImportOutcome = { parent_id: number } & (
 
 export interface PublicCropBatchImportResult {
   groups: PublicCropBatchImportOutcome[];
+}
+
+/** Crop species changes: a moderator's reviewed split, merge or swap (#2762). */
+export type CropSpeciesChangeType = 'split' | 'merge' | 'swap';
+export type CropSpeciesChangeStatus = 'draft' | 'committed' | 'reverted' | 'cancelled';
+/** `''` is an entry the moderator has not mapped yet. */
+export type CropSpeciesChangeAction = 'move' | 'keep' | 'withdraw' | '';
+
+export interface CropSpeciesChangeSpecies {
+  id: number;
+  name: string;
+  display_name: string;
+  status: CropSpecies['status'];
+}
+
+export interface CropSpeciesChangeBlocker {
+  code: string;
+  public_crop_id?: number;
+  species_id?: number;
+  conflicting_public_crop_id?: number;
+}
+
+export interface CropSpeciesChange {
+  id: number;
+  change_type: CropSpeciesChangeType;
+  status: CropSpeciesChangeStatus;
+  reason: string;
+  input_species: CropSpeciesChangeSpecies[];
+  output_species: CropSpeciesChangeSpecies[];
+  created_by: string | null;
+  committed_by: string | null;
+  reverted_by: string | null;
+  created_at: string;
+  updated_at: string;
+  committed_at: string | null;
+  reverted_at: string | null;
+  /** Entries per mapping action; unmapped entries count under `unmapped`. */
+  entry_counts: Partial<Record<'move' | 'keep' | 'withdraw' | 'unmapped', number>>;
+  /** Only on a committed change's detail: why it can no longer be reverted (empty when it can). */
+  revert_blockers?: CropSpeciesChangeBlocker[] | null;
+}
+
+export interface CropSpeciesChangeSourceCrop {
+  crop_id: number;
+  project_id: number;
+  project_name: string;
+  display_name: string;
+  crop_species_id: number | null;
+  changed_fields: PublicCropFieldChange[];
+}
+
+export interface CropSpeciesChangePreviewEntry {
+  id: number;
+  public_crop_id: number;
+  status: 'published' | 'draft' | 'withdrawn' | 'removed';
+  is_general: boolean;
+  display_name: string;
+  new_display_name: string;
+  crop_species_id: number | null;
+  action: CropSpeciesChangeAction;
+  target_species_id: number | null;
+  suggested_species_id: number | null;
+  general_entry_after: { id: number; display_name: string } | null;
+  conflicting_public_crop_id: number | null;
+  imported_crop_count: number;
+  imported_project_count: number;
+  source_crop: CropSpeciesChangeSourceCrop | null;
+  pending_proposal_count: number;
+  has_parked_species_correction: boolean;
+}
+
+export interface CropSpeciesChangePreview {
+  change_id: number;
+  status: CropSpeciesChangeStatus;
+  input_species: CropSpeciesChangeSpecies[];
+  output_species: CropSpeciesChangeSpecies[];
+  entries: CropSpeciesChangePreviewEntry[];
+  totals: {
+    entries: number;
+    moved: number;
+    withdrawn: number;
+    kept: number;
+    unmapped: number;
+    drafts: number;
+    imported_crops: number;
+    source_crops: number;
+    projects: number;
+    pending_proposals: number;
+  };
+  blockers: CropSpeciesChangeBlocker[];
+  can_commit: boolean;
+}
+
+export interface CropSpeciesChangeMapping {
+  public_crop: number;
+  action: CropSpeciesChangeAction;
+  target_species?: number | null;
 }

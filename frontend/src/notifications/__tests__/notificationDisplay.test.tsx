@@ -305,3 +305,54 @@ describe('crop library contribution messages (#2753)', () => {
     expect(screen.getByText('Neue Antwort zum Beitrag „Salat (Saladin)“')).toBeInTheDocument();
   });
 });
+
+describe('crop library species change notification (#2762)', () => {
+  const CHANGED = {
+    id: 20,
+    notification_type: 'crop_library_species_changed',
+    message: 'The crop library changed "Salat" into "Kopfsalat", "Römersalat" (split).',
+    context: {
+      change_kind: 'split',
+      status: 'committed',
+      project_id: 7,
+      project_name: 'Hof am Bach',
+      crop_count: 2,
+      count: 2,
+      crop_ids: [41, 42],
+      from_names: 'Salat',
+      to_names: 'Kopfsalat, Römersalat',
+    },
+    target_type: '',
+    target_id: null,
+    is_read: false,
+    created_at: new Date().toISOString(),
+  } as unknown as AppNotification;
+
+  it('tells the project its crops keep their crop species', () => {
+    render(<NotificationItemContent notification={CHANGED} />);
+
+    expect(screen.getByText(
+      'Die Kulturbibliothek hat Einträge der Kulturart „Salat“ neu zugeordnet. 2 Kulturen in „Hof am Bach“ '
+      + 'sind damit verknüpft und behalten ihre Kulturart, bis du sie änderst.',
+    )).toBeInTheDocument();
+  });
+
+  it('words a revert of a single linked crop as such', () => {
+    const reverted = {
+      ...CHANGED,
+      id: 21,
+      context: { ...CHANGED.context, status: 'reverted', crop_count: 1, count: 1, crop_ids: [41] },
+      target_type: 'crop',
+      target_id: 41,
+    } as unknown as AppNotification;
+
+    render(<NotificationItemContent notification={reverted} />);
+
+    expect(screen.getByText(/hat ihre Änderung der Kulturart „Salat“ rückgängig gemacht\. 1 Kultur in/)).toBeInTheDocument();
+    expect(getNotificationLink(reverted)).toBe('/app/crops?cropId=41');
+  });
+
+  it('opens the project crop list when several crops are linked', () => {
+    expect(getNotificationLink(CHANGED)).toBe('/app/crops');
+  });
+});

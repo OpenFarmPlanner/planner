@@ -24,6 +24,7 @@ two disagree about what exists, this file wins.
 | Non-destructive lifecycle (`draft`/`published`/`withdrawn`/`removed`) + status events + staff hard delete | **implemented** |
 | Moderation surfaces: species proposals, moderator-access requests, restoring removed entries (`/app/public-library-moderation`) | **implemented** |
 | Moderator crop-species correction of a published entry ("Andere Kulturart zuordnen", §9) | **implemented** |
+| Crop species changes: reviewed split, merge and swap of crop species with a mapped, previewed, atomic and revertible move of the library entries (§10) | **implemented, part 1** (#2762): library side and project notifications; the per-project review dialog and automatic swaps follow |
 | Locally pinned fields of a linked crop ("Nur lokal", `Crop.library_pinned_fields`) | **implemented** — see "Locally pinned fields" in §0 |
 | Full library workspace at `/app/crop-library` (browse, import, discuss, edit, versions) | **implemented** |
 | Curated global plant-family list (`PlantFamily`) referenced by `crop_family` on project and public crops | **implemented** — see "Plant families" below |
@@ -2712,7 +2713,10 @@ The status-change API lives on `/api/public-crops/<id>/`:
   project crop again), while a moderator removing somebody else's entry
   must pass a structured reason (`accidental_publication`, `test_data`,
   `duplicate`, `wrong_mapping`, `unlawful_content`, `other`) and produces
-  `removed`. Contributor intent wins for moderators acting on their own
+  `removed`. The system-only reasons (`species_rejected`,
+  `proposal_rejected`, `proposal_withdrawn`, `contribution_reverted`,
+  `species_change`) are set by the flows that own them, never chosen in the
+  dialog. Contributor intent wins for moderators acting on their own
   entries — a moderator who wants the stronger `removed` state for their own
   publication uses the admin surface.
   `CropSerializer.owned_public_crop_role` (`contributor` / `moderator` /
@@ -2852,23 +2856,22 @@ and stale-name reconciliation use one dedicated action:
   species proposal, `PublicCropSpeciesRelinkRequest.to_variety` carries it
   through to `apply_public_crop_species_relinks_for_approved_species()`, so
   approval applies species, derived canonical name, and variety together.
-- **The private crop group follows — and the project is told when that
-  changes its values.** When `crop_species` actually changes and the entry
-  still has its `source_project_crop`, the relink runs the same
-  `sync_crop_species_across_crop_group()` publishing uses, extended with the
-  previous species id so the group's rows move off the old species with it
-  instead of splitting the owner's Kultur in two. Because inheritance is live
-  and resolved per `(project, crop_species)`, moving a variety alone can
-  change which existing general Kultur supplies its values. A move that would
-  introduce a second general Kultur for the target species is rejected
-  atomically with 409; no row is selected as canonical or merged. The
-  effective values are therefore snapshotted before the move and compared
-  after it; every member of the project is notified per affected crop when
-  they really differ (`crop_species_reassigned`, see
-  [notifications.md](./notifications.md)). Other projects are untouched: their
-  rows keep the old species and their own general Kultur, so nothing they plan
-  with moves. Repairing only a stale public name without changing
-  `crop_species` never mutates private project crops or project history.
+- **Projects keep their crops; they are told (#2762).** A relink moves only
+  the library entry. Neither the publishing project's crop group nor any
+  importing project's crop is changed: their rows keep their crop species and
+  their own general Kultur, so nothing a farm plans with moves under it. The
+  links (`source_public_crop`, `derived_from_public_crop`, the entry's
+  `source_project_crop`) stay, and when `crop_species` actually changed every
+  active member of every linked project gets one bundled
+  `crop_library_species_changed` notification per project (see
+  [notifications.md](./notifications.md)). Before #2762 the publishing
+  project's whole crop group silently followed the entry and only that project
+  heard about it (`crop_species_reassigned`, kept for old rows). While a linked
+  crop's species differs from its entry's, the update notice offers no
+  name-only update: `public_crop_field_changes()` drops `name` and an applied
+  update keeps the crop's species and name (`library_species_differs()`), so a
+  library correction never renames a project crop behind the species change it
+  has not adopted. Repairing only a stale public name never notifies.
 - **The old species is left alone.** It stays published and usable by whatever
   else maps to it correctly. Taking it out of circulation is the separate
   species reject/lifecycle decision, not something this action triggers.
@@ -2925,6 +2928,65 @@ Tests require a nonempty example for every current column (including registry
 columns), localized collision-free headers, identical ODS/XLSX logical data,
 and accepted imports in all seven languages, so schema growth exposes missing
 examples rather than silently leaving blank columns.
+
+## 10. Crop species changes: split, merge, swap (#2762)
+
+A taxonomy correction that concerns a crop species as a whole — "Salat" turns
+out to be "Kopfsalat", "Eissalat" and "Römersalat"; two species are the same;
+one name was simply wrong — goes through one reviewed change instead of many
+single relinks. Part 1 covers the library side; the per-project review dialog
+follows (see "Not yet" below).
+
+- **Model.** `farm.CropSpeciesChange` (`change_type` `split`/`merge`/`swap`,
+  `status` `draft`/`committed`/`reverted`/`cancelled`, M2M `input_species` and
+  `output_species`, `reason`, who and when for create/commit/revert) with one
+  `CropSpeciesChangeEntry` per library entry (`action` `move`/`keep`/
+  `withdraw`, blank while unmapped; `target_species`; `suggested_species`; and,
+  once committed, `before_species`, `before_state` and `applied_version`).
+  Every revision a commit or revert writes points back through
+  `PublicCropRevision.species_change`.
+- **Shapes.** A split has one input and at least two outputs, a merge at least
+  two inputs and one output (which may be one of the inputs), a swap one and
+  one. Inputs must be published species; outputs must not be rejected, and a
+  still proposed output blocks the commit until it is approved.
+- **Draft and mapping.** Creating a change lists every active (`published` or
+  `draft`) entry of the inputs. A swap or merge maps everything to its single
+  output; a split suggests an output only when exactly one output name is a
+  whole word of the entry's variety, botanical name or notes (words shared
+  with an input do not count) and otherwise leaves the entry unmapped. The
+  moderator decides per entry: move to an output, keep under the input, or
+  withdraw (published entries only; drafts are moved or kept).
+- **Preview.** `GET …/species-changes/<id>/preview/` is read-only and lists
+  per entry the new name, the general entry a variety inherits from afterwards,
+  how often it was imported, the publishing project's crop and which inherited
+  values would change for it, open contributions, and a parked relink that
+  would be cancelled. Blockers: an unmapped, unlisted or stale entry, a
+  proposed or rejected output, a variety left without a general entry, an
+  identity conflict (including two moves onto one identity and a general entry
+  onto a species that keeps its own), crop-specific properties the target
+  species' profile does not allow, and a change that moves nothing.
+- **Commit.** One transaction under a row lock re-checks the blockers, cancels
+  pending relink requests of the moved entries (their requester is told), moves
+  each entry with the relink service (`species_relinked` revision) or removes
+  it (`removed`, reason `species_change`, so a contributor cannot simply
+  republish it), records what it did per entry and notifies the linked
+  projects once. No project crop changes.
+- **Revert.** A committed change can be reverted while nothing was built on
+  it: an entry with a newer version, another species or status, or an old
+  identity meanwhile taken by another entry blocks the revert
+  (`revert_blockers` on the detail). Entries move back and get their earlier
+  status, reason and note; projects are told again. Variety-only fields a move
+  cleared on an entry that became general are not restored.
+- **Access.** `/api/public-crops/species-changes/` (list, create, update,
+  `entries`, `preview`, `commit`, `revert`, `cancel`) is for library moderators
+  in a browser session only; project API tokens are refused until the token
+  scopes of #2761 exist. The moderation page lists the changes and opens one
+  dialog for mapping, preview, commit and revert.
+- **Not yet (part 2 of #2762).** The project review dialog (per crop: apply,
+  choose another output or keep; restore point and undo; keeping a crop group
+  together), automatic application of swaps with a per-project "always confirm
+  first" setting, retiring the input species of a merge or swap, a pointer from
+  a removed entry to its successors, and API-token/MCP access.
 
 ## Explicit linking from publish and import
 

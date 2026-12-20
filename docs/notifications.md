@@ -103,22 +103,28 @@ the situation rather than in `crops.services`:
   request. A correction the same moderator deliberately superseded with a newer
   one is not a broken promise and is not notified.
 
-- `farm.services.public_crops.notify_project_of_crop_species_reassignment()`,
-  called from the same correction when it moves the owner's private Kultur
-  group onto the corrected species. Inheritance in this project is live and
-  project-local — a Sorte resolves its unset fields through the general Kultur
-  of its `(project, crop_species)` group — so the move can land the group on a
-  *different* general Kultur the project already keeps for that species, and
-  the Sorte's effective values change without anybody in the project touching
-  anything. Tells *every member* of that project (not only its admins: the
-  values are what everyone plans with), one notification per affected crop,
-  `target_type` `crop`. Only rows whose effective values actually moved are
-  reported, so a pure mapping correction stays silent, and a value the Sorte
-  sets itself never appears — an existing local override is not news.
-  `context.changed_fields` carries `{field, old_value, new_value}`, the same
-  diff shape the public-update preview renders, so the frontend reuses
-  `formatPublicCropFieldChanges()` and the crop library's field labels instead
-  of a second formatter.
+- `farm.services.crop_species_change_notifications.notify_projects_of_library_species_change()`
+  (`crop_library_species_changed`, #2762), called when the crop library moves
+  entries to another crop species: a single "Andere Kulturart zuordnen"
+  correction (`change_kind` `relink`) and the commit or revert of a crop
+  species change (`split`/`merge`/`swap`, `status` `committed`/`reverted`,
+  see [crop-library-architecture.md §10](./crop-library-architecture.md)).
+  Nothing in the project changes; the notification is the only effect. Every
+  active member of every project linked to a moved entry — by import
+  (`source_public_crop`) or as the publishing project (the entry's
+  `source_project_crop`) — gets **one** notification per project and event,
+  not one per crop. `context` carries `project_id`, `project_name`,
+  `crop_count`/`count`, `crop_ids`, the species names `from_names`/`to_names`
+  and, for a change, `change_id`; the frontend picks the committed or reverted
+  wording from `status` and the plural from `count`. With exactly one linked
+  crop the target is that crop (`target_type` `crop`), otherwise the link opens
+  the project's crop list. A name-only repair notifies nobody.
+
+- `crop_species_reassigned` (legacy): written before #2762 by
+  `notify_project_of_crop_species_reassignment()`, when a correction silently
+  moved the publishing project's crop group and changed inherited values.
+  Nothing produces it any more; existing rows still render (with
+  `context.changed_fields` formatted by `formatPublicCropFieldChanges()`).
 
 - `farm.services.public_crops.notify_change_proposal_reviewed(proposal)`,
   called by the review service `farm.services.public_crop_proposals` after
