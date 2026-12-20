@@ -35,7 +35,10 @@ class LibrarySpeciesMove:
 
 
 def linked_project_crops(public_crops: Iterable[PublicCrop]) -> list[Crop]:
-    """Live project crops linked to ``public_crops``: imports and the published source crops."""
+    """Live project crops linked to ``public_crops``: imports and the published source crops.
+
+    Crops of a deleted project (still restorable) are left out: nobody plans with them.
+    """
     entries = list(public_crops)
     entry_ids = [entry.pk for entry in entries]
     source_crop_ids = [
@@ -46,14 +49,22 @@ def linked_project_crops(public_crops: Iterable[PublicCrop]) -> list[Crop]:
     return list(
         Crop.objects
         .filter(Q(source_public_crop_id__in=entry_ids) | Q(pk__in=source_crop_ids))
+        .filter(project__deleted_at__isnull=True)
         .order_by('project_id', 'name', 'variety', 'pk')
     )
 
 
-def _species_names(species_ids: Iterable[int | None]) -> list[str]:
+def _species_names(species_ids: Iterable[int | None]) -> tuple[list[int], list[str]]:
+    """The existing species among ``species_ids`` in id order, with their stored names.
+
+    The ids go into the notification context so it can be shown with the
+    species names in the reader's language (``notification_localization``);
+    the names are the fallback.
+    """
     ids = sorted({species_id for species_id in species_ids if species_id is not None})
     names = dict(CropSpecies.objects.filter(pk__in=ids).values_list('pk', 'name'))
-    return [names[species_id] for species_id in ids if species_id in names]
+    found = [species_id for species_id in ids if species_id in names]
+    return found, [names[species_id] for species_id in found]
 
 
 def _english_message(
@@ -99,8 +110,8 @@ def notify_projects_of_library_species_change(
     crops_by_project: dict[int, list[Crop]] = defaultdict(list)
     for crop in crops:
         crops_by_project[crop.project_id].append(crop)
-    from_names = _species_names(move.from_species_id for move in moves)
-    to_names = _species_names(move.to_species_id for move in moves)
+    from_ids, from_names = _species_names(move.from_species_id for move in moves)
+    to_ids, to_names = _species_names(move.to_species_id for move in moves)
     projects = Project.objects.in_bulk(list(crops_by_project))
     members_by_project: dict[int, list[User]] = defaultdict(list)
     memberships = (
@@ -126,6 +137,8 @@ def notify_projects_of_library_species_change(
             'crop_count': len(crop_ids),
             'count': len(crop_ids),
             'crop_ids': crop_ids,
+            'from_species_ids': from_ids,
+            'to_species_ids': to_ids,
             'from_names': ', '.join(from_names),
             'to_names': ', '.join(to_names),
             **({'change_id': change_id} if change_id is not None else {}),

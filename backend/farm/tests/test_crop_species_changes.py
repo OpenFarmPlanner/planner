@@ -505,6 +505,27 @@ class SpeciesChangeCommitTests(SpeciesChangeFixture):
             'QaKopf, QaEisberg, QaRömer, QaPflück',
         )
         self.assertEqual(notifications.get(recipient=self.importer).context['count'], 2)
+        self.assertEqual(
+            owner_notification.context['to_species_ids'], sorted(s.pk for s in self.outputs),
+        )
+        self.assertEqual(owner_notification.context['from_species_ids'], [self.salat.pk])
+
+    def test_a_deleted_project_is_neither_counted_nor_notified(self) -> None:
+        from django.utils import timezone
+
+        Project.objects.filter(pk=self.other_farm.pk).update(deleted_at=timezone.now())
+        change = self.create_split()
+        self.map_entries(change['id'], self.full_split_mapping())
+
+        preview = self.client.get(f'{API}{change["id"]}/preview/').data
+        self.client.post(f'{API}{change["id"]}/commit/')
+
+        self.assertEqual(preview['totals']['projects'], 1)
+        self.assertEqual(preview['totals']['imported_crops'], 0)
+        self.assertCountEqual(
+            Notification.objects.values_list('recipient_id', flat=True),
+            [self.owner.pk, self.member.pk],
+        )
 
     def test_a_blocked_change_commits_nothing(self) -> None:
         change = self.create_split()

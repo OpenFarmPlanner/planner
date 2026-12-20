@@ -512,8 +512,9 @@ def _changed_effective_values(
 
 
 def _project_usage(entry_ids: list[int], source_crop_ids: list[int]) -> tuple[dict, set[int]]:
+    live = Crop.objects.filter(project__deleted_at__isnull=True)
     imported = (
-        Crop.objects
+        live
         .filter(source_public_crop_id__in=entry_ids)
         .exclude(pk__in=source_crop_ids)
         .values('source_public_crop_id')
@@ -521,7 +522,7 @@ def _project_usage(entry_ids: list[int], source_crop_ids: list[int]) -> tuple[di
     )
     usage = {row['source_public_crop_id']: row for row in imported}
     project_ids = set(
-        Crop.objects
+        live
         .filter(Q(source_public_crop_id__in=entry_ids) | Q(pk__in=source_crop_ids))
         .values_list('project_id', flat=True),
     )
@@ -590,6 +591,7 @@ def _load_preview_context(change: CropSpeciesChange) -> _PreviewContext:
         for entry in entries
         if entry.public_crop.source_project_crop is not None
         and entry.public_crop.source_project_crop.deleted_at is None
+        and entry.public_crop.source_project_crop.project.deleted_at is None
     }
     usage, project_ids = _project_usage(entry_ids, [crop.pk for crop in source_crops.values()])
     return _PreviewContext(

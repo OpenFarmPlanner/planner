@@ -113,10 +113,14 @@ the situation rather than in `crops.services`:
   active member of every project linked to a moved entry — by import
   (`source_public_crop`) or as the publishing project (the entry's
   `source_project_crop`) — gets **one** notification per project and event,
-  not one per crop. `context` carries `project_id`, `project_name`,
-  `crop_count`/`count`, `crop_ids`, the species names `from_names`/`to_names`
-  and, for a change, `change_id`; the frontend picks the committed or reverted
-  wording from `status` and the plural from `count`. With exactly one linked
+  not one per crop; crops of a deleted project are left out. `context`
+  carries `project_id`, `project_name`, `crop_count`/`count`, `crop_ids`, the
+  species `from_species_ids`/`to_species_ids` with their stored names
+  `from_names`/`to_names` and, for a change, `change_id`. When the list is
+  read, `notification_localization.py` replaces the names with the species
+  names in the reader's language (the stored names stay when a species no
+  longer exists); the frontend picks the committed or reverted wording from
+  `status` and the plural from `count`. With exactly one linked
   crop the target is that crop (`target_type` `crop`), otherwise the link opens
   the project's crop list. A name-only repair notifies nobody.
 
