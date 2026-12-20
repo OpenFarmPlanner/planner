@@ -515,6 +515,52 @@ class SpeciesChangeCommitTests(SpeciesChangeFixture):
             fields = {field for field, _local, _remote in public_crop_update_changes(crop)}
             self.assertNotIn('name', fields)
 
+    def relink_grazer(self) -> None:
+        from farm.services.public_crops import relink_public_crop_species
+
+        Crop.objects.filter(pk=self.grazer_crop.pk).update(growth_duration_days=60)
+        PublicCrop.objects.filter(pk=self.grazer.pk).update(growth_duration_days=60)
+        self.grazer_crop.refresh_from_db()
+        self.grazer.refresh_from_db()
+
+        relink_public_crop_species(
+            public_crop=self.grazer, user=self.moderator, crop_species=self.eisbergsalat,
+        )
+        self.grazer.refresh_from_db()
+        self.assertEqual(self.grazer.crop_species_id, self.eisbergsalat.pk)
+
+    def test_a_republish_from_the_publishing_project_keeps_the_new_species(self) -> None:
+        from farm.services.public_crops import publish_crop_to_public_library
+
+        self.relink_grazer()
+
+        for crop_species_id in (None, self.salat.pk):
+            publish_crop_to_public_library(
+                crop=self.grazer_crop, user=self.owner, crop_species_id=crop_species_id,
+                original_language_code='de',
+            )
+            self.grazer.refresh_from_db()
+            self.assertEqual(self.grazer.crop_species_id, self.eisbergsalat.pk)
+            self.assertEqual(self.grazer.name, 'QaEisberg')
+            self.grazer_crop.refresh_from_db()
+            self.assertEqual(self.grazer_crop.crop_species_id, self.salat.pk)
+
+    def test_a_republish_may_still_choose_another_species_explicitly(self) -> None:
+        from farm.services.public_crops import publish_crop_to_public_library
+
+        self.relink_grazer()
+        self.general_crop.source_public_crop = None
+        self.general_crop.save(update_fields=['source_public_crop'])
+
+        publish_crop_to_public_library(
+            crop=self.grazer_crop, user=self.owner, crop_species_id=self.kopfsalat.pk,
+            original_language_code='de',
+        )
+
+        self.grazer.refresh_from_db()
+        self.assertEqual(self.grazer.crop_species_id, self.kopfsalat.pk)
+        self.assertEqual(self.grazer.name, 'QaKopf')
+
 
 class SpeciesChangeRevertTests(SpeciesChangeFixture):
     def committed_change(self) -> int:

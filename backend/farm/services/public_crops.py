@@ -1784,6 +1784,26 @@ def resolve_publishing_crop_species(*, crop: Crop, crop_species_id: int | None) 
     )
 
 
+def library_species_for_update(
+    *, crop: Crop, crop_species_id: int | None, update_target: PublicCrop | None,
+) -> CropSpecies | None:
+    """The species an existing own entry keeps on a renewed publish.
+
+    A moderator may have moved the entry to another species since it was
+    published (a relink or a reviewed crop species change) while the project
+    crop keeps its own species. A republish without an explicit choice of
+    another species (none sent, or the crop's own species the dialogs preselect)
+    keeps the library's species and name instead of writing the old ones back.
+    """
+    if update_target is None or update_target.crop_species_id is None:
+        return None
+    if update_target.crop_species_id == crop.crop_species_id:
+        return None
+    if crop_species_id and crop_species_id not in (crop.crop_species_id, update_target.crop_species_id):
+        return None
+    return update_target.crop_species
+
+
 def build_project_crop_payload(public_crop: PublicCrop) -> dict[str, Any]:
     payload = _copy_fields(public_crop)
     if is_species_level_entry(public_crop):
@@ -3742,7 +3762,10 @@ def build_publishing_check_result(
     parent_species, parent_blocker = _linked_parent_publication_species(parent, crop_species_id)
     if parent_species and publish_as_general:
         parent_blocker = PUBLISH_BLOCKER_LINKED_PARENT_REQUIRES_VARIETY
-    crop_species = parent_species or resolve_publishing_crop_species(
+    update_target = find_owned_public_crop_for_update(crop=crop, user=user)
+    crop_species = library_species_for_update(
+        crop=crop, crop_species_id=crop_species_id, update_target=update_target,
+    ) or parent_species or resolve_publishing_crop_species(
         crop=crop, crop_species_id=crop_species_id,
     )
     language_code = normalize_language_code(original_language_code)
@@ -3756,7 +3779,6 @@ def build_publishing_check_result(
         public_variety=public_variety,
         user=user,
     ) if crop_species else []
-    update_target = find_owned_public_crop_for_update(crop=crop, user=user)
     if update_target:
         duplicates = [item for item in duplicates if item.id != update_target.id]
     name_suggestions, type_name_match = _advisory_name_hints(
@@ -5829,7 +5851,13 @@ def _publish_existing_crop(
     previous_status = update_target.status
     with revision_actor(user):
         before = _serialize_instance(crop)
-        _link_crop_to_crop_species(crop=crop, crop_species=checks.crop_species)
+        keeps_library_species = (
+            library_species_differs(crop, update_target)
+            and checks.crop_species is not None
+            and checks.crop_species.pk == update_target.crop_species_id
+        )
+        if not keeps_library_species:
+            _link_crop_to_crop_species(crop=crop, crop_species=checks.crop_species)
     updated_public_crop = _update_public_crop_from_project_crop(
         public_crop=update_target,
         crop=crop,
