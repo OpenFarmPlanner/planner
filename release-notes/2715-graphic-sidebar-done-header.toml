@@ -1,7 +1,8 @@
 id = "2715-graphic-sidebar-done-header"
 category = "improved"
 highlight = false
-link = "/app/fields-beds"
+link = "/app/graphic-planning"
+replaces = ["2771-graphic-header-after-redo"]
 
 [text.de]
 summary = "Beim Zeichnen von Reihen und Bereichen in der Grafik steht oben in der Seitenleiste jetzt der Titel mit „Abbrechen“ bzw. „Fertig“."

@@ -2,6 +2,7 @@ id = "2772-record-planned-start-as-actual"
 category = "improved"
 highlight = false
 link = "/app/planting-plans"
+replaces = ["2844-grid-error-tab-and-phone-wrap"]
 
 [text.de]
 summary = "Liegt ein Plantermin vor der Saison und steht die Kultur schon im Beet, übernimmst du ihn mit einem Klick als Ist-Termin."
