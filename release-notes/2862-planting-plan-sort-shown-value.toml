@@ -10,13 +10,13 @@ summary = "Anbaupläne sortieren jetzt nach dem angezeigten Wert: Standort alpha
 summary = "Planting plans now sort by the value shown: Location alphabetically (Bed 2 before Bed 10), and likewise Crop, Cultivation type, Planning type and Season status."
 
 [text.fr]
-summary = "Les séries se trient selon la valeur affichée : emplacement par ordre alphabétique (planche 2 avant 10), de même pour culture, mode de culture, planification et statut."
+summary = "Les séries se trient selon la valeur affichée : emplacement par ordre alphabétique (planche 2 avant 10), idem pour culture, mode, planification, statut."
 
 [text.es]
 summary = "Los planes se ordenan por el valor mostrado: ubicación alfabéticamente (bancal 2 antes que 10), y igual cultivo, tipo de cultivo, planificación y estado."
 
 [text.it]
-summary = "I piani si ordinano per il valore mostrato: ubicazione in ordine alfabetico (aiuola 2 prima di 10), così come coltura, tipo di coltivazione, pianificazione e stato."
+summary = "I piani si ordinano per il valore mostrato: ubicazione in ordine alfabetico (aiuola 2 prima di 10), come coltura, tipo di coltivazione, pianificazione, stato."
 
 [text.pt]
 summary = "Os planos ordenam-se pelo valor apresentado: localização por ordem alfabética (canteiro 2 antes de 10), tal como cultura, tipo de cultivo, planeamento e estado."
