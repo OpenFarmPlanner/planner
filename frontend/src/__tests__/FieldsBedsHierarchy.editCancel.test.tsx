@@ -887,6 +887,33 @@ describe('FieldsBedsHierarchy edit cancellation', () => {
     expect(screen.queryByText('Zeile wurde nicht gespeichert, da der Name fehlt.')).not.toBeInTheDocument();
   });
 
+  it('removes a completely empty new row on an outside click right after it entered edit mode (#2878)', async () => {
+    // The Profiler's onRender runs in the commit that shows the new row in
+    // edit mode, after its layout effects but before its passive effects: the
+    // earliest moment a real click can arrive, and the window in which a
+    // re-subscribing outside-click listener still held the previous handler.
+    let clicked = false;
+    const clickOutsideOnceEditing = (): void => {
+      if (clicked || screen.queryByTestId('mode--1700000000000')?.textContent !== 'edit') return;
+      clicked = true;
+      // A raw event: fireEvent wraps it in act(), which must not run mid-commit.
+      document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    };
+    render(
+      <MemoryRouter initialEntries={['/app/fields-beds']}>
+        <React.Profiler id="hierarchy" onRender={clickOutsideOnceEditing}>
+          <FieldsBedsHierarchy showTitle={false} />
+        </React.Profiler>
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Beet zu dieser Parzelle hinzufügen' }));
+
+    await waitFor(() => expect(clicked).toBe(true));
+    await waitFor(() => expect(screen.queryByTestId('row--1700000000000')).not.toBeInTheDocument());
+    expect(screen.queryByText('Zeile wurde nicht gespeichert, da der Name fehlt.')).not.toBeInTheDocument();
+  });
+
   it('persists a new row with a name when clicking outside, instead of just keeping it local', async () => {
     const user = userEvent.setup();
     renderHierarchy();

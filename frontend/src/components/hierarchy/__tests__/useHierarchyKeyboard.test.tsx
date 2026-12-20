@@ -1,6 +1,6 @@
-import { renderHook, act } from '@testing-library/react';
+import { render, renderHook, act } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createRef } from 'react';
+import { createRef, useCallback, useLayoutEffect } from 'react';
 import type { HierarchyRow } from '../utils/types';
 import { useHierarchyKeyboard } from '../hooks/useHierarchyKeyboard';
 
@@ -783,6 +783,116 @@ describe('listener lifecycle', () => {
     press('ArrowDown');
 
     expect(selectRow).toHaveBeenCalledTimes(1);
+  });
+
+  /**
+   * Mirrors the page: the discard handler reads the row in edit mode from the
+   * render that created it, so a row-mode change hands the hook a new handler.
+   * `dispatchOnCommit` fires an event from a layout effect declared after the
+   * hook, i.e. after the commit that shows the new state but before passive
+   * effects run - the window in which a fast click or a busy test runner
+   * delivered the event to the previous closure (#2878).
+   */
+  const harnessStableParams = {
+    treeActiveRef: { current: true },
+    tableWrapperRef: { current: null },
+    rowsRef: { current: ROWS as readonly HierarchyRow[] },
+    selectedRowIdRef: { current: 'field-1' as string | number | null },
+    expandedRowsRef: { current: new Set<string | number>() },
+    activateFirstRow: vi.fn(),
+    setTreeActive: vi.fn(),
+    toggleExpand: vi.fn(),
+    openContextMenuForRow: vi.fn(),
+    onInsertShortcut: vi.fn(),
+  };
+
+  const RowEditHarness = ({
+    editingRowId,
+    contextMenuState,
+    dispatchOnCommit,
+    onDiscard,
+    selectRow,
+  }: {
+    editingRowId: string | null;
+    contextMenuState: { row: HierarchyRow } | null;
+    dispatchOnCommit?: () => void;
+    onDiscard: (rowId: string) => void;
+    selectRow: (id: string | number) => void;
+  }) => {
+    const discardActiveRowEdit = useCallback(() => {
+      if (editingRowId !== null) onDiscard(editingRowId);
+    }, [editingRowId, onDiscard]);
+    useHierarchyKeyboard({
+      ...harnessStableParams,
+      contextMenuState,
+      selectRow,
+      discardActiveRowEdit,
+    });
+    useLayoutEffect(() => {
+      dispatchOnCommit?.();
+    }, [dispatchOnCommit, editingRowId, contextMenuState]);
+    return null;
+  };
+
+  it.each(['mousedown', 'touchstart'])(
+    'discards the row that just entered edit mode on %s before passive effects run (#2878)',
+    (type) => {
+      const onDiscard = vi.fn();
+      const selectRow = vi.fn();
+      const { rerender } = render(
+        <RowEditHarness editingRowId={null} contextMenuState={null} onDiscard={onDiscard} selectRow={selectRow} />,
+      );
+
+      rerender(
+        <RowEditHarness
+          editingRowId="-1700000000000"
+          contextMenuState={null}
+          dispatchOnCommit={() => document.body.dispatchEvent(new Event(type, { bubbles: true }))}
+          onDiscard={onDiscard}
+          selectRow={selectRow}
+        />,
+      );
+
+      expect(onDiscard).toHaveBeenCalledTimes(1);
+      expect(onDiscard).toHaveBeenCalledWith('-1700000000000');
+    },
+  );
+
+  it('sees a context menu that just opened on a keypress before passive effects run', () => {
+    mountRowElements();
+    const onDiscard = vi.fn();
+    const selectRow = vi.fn();
+    const { rerender } = render(
+      <RowEditHarness editingRowId={null} contextMenuState={null} onDiscard={onDiscard} selectRow={selectRow} />,
+    );
+
+    rerender(
+      <RowEditHarness
+        editingRowId={null}
+        contextMenuState={{ row: ROWS[1] }}
+        dispatchOnCommit={() => window.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }),
+        )}
+        onDiscard={onDiscard}
+        selectRow={selectRow}
+      />,
+    );
+
+    expect(selectRow).not.toHaveBeenCalled();
+  });
+
+  it('keeps the document and window listeners attached across re-renders with new props', () => {
+    const documentAdd = vi.spyOn(document, 'addEventListener');
+    const windowAdd = vi.spyOn(window, 'addEventListener');
+    const { rerender } = setup();
+    const documentCalls = documentAdd.mock.calls.length;
+    const windowCalls = windowAdd.mock.calls.length;
+
+    rerender({ contextMenuState: { row: ROWS[1] } });
+    rerender({ contextMenuState: null });
+
+    expect(documentAdd.mock.calls.length).toBe(documentCalls);
+    expect(windowAdd.mock.calls.length).toBe(windowCalls);
   });
 });
 
