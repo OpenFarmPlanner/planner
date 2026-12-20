@@ -18,12 +18,30 @@ class ApiErrorSerializer(serializers.Serializer):
     detail = serializers.CharField(help_text='Human-readable English explanation.')
 
 
+# One enum for every token scope field in the published schema (ENUM_NAME_OVERRIDES).
+TOKEN_SCOPES = ['read', 'write', 'delete']
+
+
 class AgentContextSerializer(serializers.Serializer):
     """``AgentContextView`` payload."""
 
     project_id = serializers.IntegerField()
     project_name = serializers.CharField()
-    token_scope = serializers.ChoiceField(choices=['read', 'write', 'delete'])
+    token_scope = serializers.ChoiceField(choices=TOKEN_SCOPES)
+
+
+class ConnectedProjectSerializer(serializers.Serializer):
+    """One project a token or MCP connection reaches (#2752)."""
+
+    id = serializers.IntegerField()
+    name = serializers.CharField()
+    scope = serializers.ChoiceField(choices=TOKEN_SCOPES)
+
+
+class AgentProjectsSerializer(serializers.Serializer):
+    """``AgentProjectsView`` payload."""
+
+    projects = ConnectedProjectSerializer(many=True)
 
 
 class CropImportDraftSerializer(serializers.Serializer):

@@ -232,32 +232,45 @@
   "mcpOAuth": {
     "authorize": {
       "title": "Authorize MCP connection",
-      "subtitle": "{{clientName}} ({{host}}) wants to access one OpenFarmPlanner project via MCP.",
+      "subtitle": "{{clientName}} ({{host}}) wants to access OpenFarmPlanner projects via MCP.",
       "redirectNotice": "Sign-in then returns to {{host}} on this device.",
       "loading": "Checking authorization request…",
       "invalidRequest": "The OAuth authorization request is invalid or expired.",
       "submitFailed": "Could not submit your decision.",
-      "dataTransferNotice": "If you approve, data from the selected project will be transferred to this external AI client within the chosen permissions. You can revoke access at any time in account settings.",
+      "dataTransferNotice": "If you approve, data from the selected projects will be transferred to this external AI client within the chosen permissions. You can revoke access at any time in account settings.",
       "noProjects": "You are currently not a member of any active project.",
-      "projectHelper": "This connection is permanently bound to the selected project.",
       "deny": "Deny",
       "approve": "Allow access"
     },
+    "selection": {
+      "title": "Select projects",
+      "selectAll": "Select all",
+      "helper": "The connection only sees the selected projects. You can change the selection later in the account settings.",
+      "permissionFor": "Permissions for {{projectName}}",
+      "autoAdd": "Automatically add new projects I create",
+      "autoAddHelper": "New projects only get read access. Projects you are invited to are not added automatically.",
+      "emptyError": "Select at least one project. To end access completely, revoke the connection."
+    },
     "connections": {
       "title": "MCP connections (OAuth)",
-      "description": "Connect compatible external AI clients (such as ChatGPT or Claude) to a single project using OAuth 2.1. Compatible clients can also use the project API tokens above.",
+      "description": "Connect compatible external AI clients (such as ChatGPT or Claude) to selected projects using OAuth 2.1. Compatible clients can also use the project API tokens above.",
       "docsLink": "Guide in the user manual",
       "endpointLabel": "MCP server URL:",
       "loading": "Loading MCP connections…",
       "loadFailed": "Could not load MCP connections.",
       "empty": "There are no active MCP connections yet.",
-      "revoked": "The connection for \"{{clientName}}\" ({{projectName}}) has been revoked.",
+      "revoked": "The connection for \"{{clientName}}\" has been revoked.",
       "revokeFailed": "Could not revoke this connection.",
+      "editTitle": "Edit connection",
+      "saved": "The connection for \"{{clientName}}\" has been saved.",
+      "saveFailed": "The connection could not be saved.",
       "inactiveToggle": "Show revoked connections ({{count}})",
       "columns": {
         "client": "Client",
-        "connected": "Connected"
-      }
+        "connected": "Connected",
+        "projects": "Projects"
+      },
+      "noProjects": "No projects"
     }
   }
 }

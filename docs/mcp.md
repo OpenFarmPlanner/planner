@@ -7,7 +7,7 @@ public/agent REST API.
 There is **no hosted AI model** and **no metered AI provider usage** in OpenFarmPlanner.
 The user's own external AI client (such as ChatGPT, Claude, Claude Code, or another
 compatible MCP client) supplies the model and calls OpenFarmPlanner strictly within the
-user's project-bound permissions.
+permissions the user granted per project.
 
 ## Contents
 
@@ -15,6 +15,7 @@ user's project-bound permissions.
 - [Authentication (OAuth 2.1 and API tokens)](#authentication-oauth-21-and-api-tokens)
 - [Client identification: metadata documents and registration (#2748)](#client-identification-metadata-documents-and-registration-2748)
 - [Client setup and verified compatibility](#client-setup-and-verified-compatibility)
+- [Several projects per connection (#2752)](#several-projects-per-connection-2752)
 - [Supported tools and API parity](#supported-tools-and-api-parity)
 - [List responses (#2747)](#list-responses-2747)
 - [Ongoing API-to-MCP maintenance workflow](#ongoing-api-to-mcp-maintenance-workflow)
@@ -33,7 +34,7 @@ user's project-bound permissions.
 | `GET /api/mcp/oauth/authorize/` | OAuth 2.1 authorization entry point (redirects validated requests to `/app/mcp/authorize`) |
 | `POST /api/mcp/oauth/token/` | OAuth 2.1 token exchange (`authorization_code` with PKCE `S256` and rotating `refresh_token`) |
 | `POST /api/mcp/oauth/revoke/` | RFC 7009 token revocation |
-| `GET` / `DELETE /api/mcp/oauth/connections/` | Session-only self-service listing and revocation in **Account settings → API access** |
+| `GET /api/mcp/oauth/connections/`, `PATCH` / `DELETE /api/mcp/oauth/connections/<id>/` | Session-only self-service listing, editing (projects, permissions, automatic option; #2752) and revocation in **Account settings → API access** |
 
 Root well-known aliases (`/.well-known/oauth-protected-resource`,
 `/.well-known/oauth-protected-resource/api/mcp`,
@@ -66,12 +67,19 @@ return `413`.
    `redirect_uri` (exact match; a loopback `http` redirect matches on any port), and
    optional RFC 8707 `resource`.
 3. After signing in to OpenFarmPlanner (and accepting any pending legal consents), the
-   user explicitly chooses **one active project** and a **permission scope** (`read`,
-   `write`, or `delete`, capped to the requested scope) on `/app/mcp/authorize`, reviews
-   the external data-transfer notice, and approves or denies. The page starts with
-   `read` even when the client requests every scope (Claude requests all advertised
-   scopes); the user chooses more if needed. A decision without `granted_scope` grants
-   `read` (#2748).
+   user explicitly chooses **one or more active projects** with a **permission per
+   project** (`read`, `write`, or `delete`, capped to the requested scope) on
+   `/app/mcp/authorize`, reviews the external data-transfer notice, and approves or
+   denies. A single project is preselected; among several, none is. Every permission
+   starts at `read` even when the client requests every scope (Claude requests all
+   advertised scopes); the user chooses more if needed. **Select all** only selects:
+   the projects it adds get `read`, so `delete` is never granted to every project in
+   one step. The optional **Automatically add new projects I create** is off by default
+   (#2752, [details](#several-projects-per-connection-2752)). The decision posts
+   `projects: [{"project_id", "scope"}]` and `auto_add_new_projects`. Deprecated shim: a
+   consent page loaded before #2752 still posts `project_id` with an optional
+   `granted_scope` (default `read`, #2748); it can be removed once no such page can be
+   open.
 4. The client exchanges the single-use authorization code (60-second TTL) with its PKCE
    `code_verifier` for a short-lived access token (`ofp_mcp_at_…`, 1-hour TTL) and a
    rotating refresh token (`ofp_mcp_rt_…`, 30-day TTL).
@@ -157,7 +165,7 @@ The retired browser `agent-login` flow is not used and never exposed via MCP.
 
 | Client | Auth mode | Setup & notes |
 | --- | --- | --- |
-| **Claude (web / desktop custom remote MCP connector)** | OAuth 2.1 (PKCE + RFC 9728/8414, client ID metadata document) | Add `https://<your-host>/api/mcp` as a remote MCP server. Claude discovers OAuth metadata, identifies itself with its client ID metadata document instead of registering, opens `/app/mcp/authorize` to select one project and scope, and connects over Streamable HTTP. Note: if a deployment does not forward root `/.well-known/oauth-*` to Django and a client version probes only root well-known paths, add proxy routing for `/.well-known/oauth-protected-resource` and `/.well-known/oauth-authorization-server`. |
+| **Claude (web / desktop custom remote MCP connector)** | OAuth 2.1 (PKCE + RFC 9728/8414, client ID metadata document) | Add `https://<your-host>/api/mcp` as a remote MCP server. Claude discovers OAuth metadata, identifies itself with its client ID metadata document instead of registering, opens `/app/mcp/authorize` to select projects and a permission per project, and connects over Streamable HTTP. Note: if a deployment does not forward root `/.well-known/oauth-*` to Django and a client version probes only root well-known paths, add proxy routing for `/.well-known/oauth-protected-resource` and `/.well-known/oauth-authorization-server`. |
 | **ChatGPT (MCP connector / Developer Mode)** | OAuth 2.1 (PKCE + RFC 9728/8414/7591) | Add `https://<your-host>/api/mcp` as an MCP connector with OAuth authentication. Same RFC 9728/8414 discovery and root-proxy note as above. |
 | **Claude Code / generic Streamable HTTP MCP clients & SDKs** | OAuth 2.1 or `ProjectApiToken` Bearer header | Point the client at `https://<your-host>/api/mcp` with either OAuth 2.1 or `Authorization: Bearer $OFP_TOKEN` (`claude mcp add --transport http openfarmplanner https://<your-host>/api/mcp`). Claude Code uses its client ID metadata document; loopback redirect URIs (`http://127.0.0.1:<port>/…`, `http://localhost:<port>/…`) match on any port per RFC 8252. |
 
@@ -165,6 +173,68 @@ Automated integration tests verify protocol interoperability against the Streama
 JSON-RPC 2.0 contract (`farm/tests/test_mcp_protocol.py` and `farm/tests/test_mcp_oauth.py`).
 Live third-party connector behavior depends on each external vendor's current remote MCP
 and OAuth discovery rollout; check the well-known proxy note above for your deployment host.
+
+## Several projects per connection (#2752)
+
+An OAuth connection (`McpOAuthGrant`) reaches the projects listed in its
+`McpOAuthGrantProject` rows, each with its own permission. A `ProjectApiToken` stays
+bound to its one project over REST and MCP.
+
+- **Choosing the project per call.** Every tool that works with project data takes an
+  optional `project_id` argument (added to every tool schema by `farm/mcp/registry.py`;
+  tools without project data, such as the published crop library and plant families,
+  are marked `project_scoped=False`). `farm/mcp/project_selection.py` resolves it before
+  dispatch: with several connected projects it is **mandatory** and a call without it
+  is refused with `project_id_required`; with exactly one it may be omitted, so
+  connections from before #2752 keep working. A project that is not connected (or no
+  longer reachable) is refused with `project_not_connected`, a connection without any
+  reachable project with `no_connected_project`. Every refusal lists the connected
+  projects (`id`, `name`, `scope`) and nothing else. There is no current project and
+  no fallback. For an API token, a `project_id` other than its own project is refused.
+- **Binding.** The access token stays project-free in the database. Per call the
+  dispatcher binds a copy of it to the chosen project and that project's permission
+  (`McpOAuthAccessToken.bind_project`) and passes the copy into the inner DRF request,
+  so `get_active_project_or_400`, `ApiTokenAccessPermission` and every view see exactly
+  one project and one scope. An unbound OAuth token has no project: reading it raises
+  `McpProjectNotSelected` and `get_active_project_or_400` refuses, so nothing falls
+  back to some project.
+- **IDs from another project.** The inner request runs inside the chosen project, and
+  every view resolves crop, bed, season, plan and import-draft IDs inside the active
+  project. An ID from a different project, connected or not, is not found or rejected.
+  `farm/tests/test_mcp_multi_project.py` checks this for every writing tool of the
+  registry, with a positive control per tool.
+- **Responses** of project tools carry `selected_project` (`id`, `name`, `scope`) in
+  `structuredContent` and in the text content.
+- **`list_connected_projects`** (`GET /api/agent/projects/`, scope `read`) lists the
+  projects of the connection (or the token's one project) with ID, name and permission.
+  **`get_agent_context`** describes the selected project.
+- **`get_project_settings`** (`GET /api/project-settings/`, scope `read`) reads the
+  planning settings of the selected project: region, currency, default bed length and
+  width, season pattern and the succession rules (overlap with the harvest phase,
+  minimum days after the start of harvest). It is read-only for every token and
+  connection: an agent must not loosen a rule that blocks its own change. Members,
+  invitations, exports, deletion and account settings stay session-only.
+- **Editing a connection.** `PATCH /api/mcp/oauth/connections/<id>/` with `projects`
+  and `auto_add_new_projects` replaces the selection; it applies from the next request
+  on, also for access tokens already issued, because the token carries no project.
+  Session authentication only, so neither an API token nor an MCP connection can reach
+  it (a connection can never change itself or another connection); agent sessions are
+  refused (`agent_session_forbidden`), another user's connection is a 404, a revoked
+  one a 409 (`connection_revoked`, checked again under a row lock), and an empty
+  selection a 400. The edit dialog offers every permission; unlike the consent page it
+  does not cap them at the scope the client once requested, because the owner decides
+  in their own browser session. The token response's `scope` is the highest
+  permission over the connected projects.
+- **Automatic option.** With `auto_add_new_projects` on, a project the user creates
+  (`POST /api/projects/` or a demo project) is added to the connection with `read`.
+  Projects joined by invitation are never added.
+- **Losing a project.** Every request checks per project that the project is active,
+  not deleted and that the user is still a member; the permission comes from the live
+  grant row. Leaving, removal from or deletion of one project ends access to that
+  project only. A membership deletion also removes the project from the user's
+  connections (`farm/mcp/signals.py`), so joining again later does not restore it.
+- **Shared limits.** The read limit stays keyed per connection, the write limits per
+  user; more projects do not raise them.
 
 ## Supported tools and API parity
 
@@ -174,7 +244,9 @@ idempotency, or moderation code.
 
 - **Versioned inventory:** `farm/mcp/registry.py` (`MCP_INVENTORY_VERSION`) maps **100%**
   of the externally accessible public/agent API surface:
-  - **57 ordinary business tools** covering agent context, project crops (list, get,
+  - **59 ordinary business tools** covering agent context, connected projects
+    (`list_connected_projects`), read-only project settings (`get_project_settings`,
+    #2752), project crops (list, get,
     create, replace, update, soft-delete, delete preview, undelete, history, duplicate
     check, seed-rate constraints, private plant-health mappings, moderated public library
     publish), read-only crop-library contributor views (`list_my_contributions`,
@@ -200,7 +272,7 @@ idempotency, or moderation code.
     `get_public_crop` (scope `read`; filters `q`, `name`, `variety`, `crop_species`,
     pagination) and `preview_public_crop_import` (scope `read`) show published entries
     only, never drafts, withdrawn or removed ones. `import_public_crop` (scope `write`)
-    imports one entry into the bound project as a crop linked to it and never overwrites a
+    imports one entry into the selected project as a crop linked to it and never overwrites a
     project crop on its own: a matching crop answers 409 and the preview names it. Updating a
     linked crop (`mode: "update"`) takes `target_crop_id` (omitting it is deprecated and
     refused with 409 `multiple_linked_crops` when several project crops are linked). Agents
@@ -316,9 +388,10 @@ a new field is needed to identify, filter or choose an entry.
   rotated refresh token immediately revokes the entire `McpOAuthGrant` and all of its
   tokens.
 - **Live authorization re-checks:** every MCP request and refresh re-checks user
-  `is_active`, project active/not-deleted status, live `ProjectMembership`, audience
-  (`resource`), scope, active `is_superuser` (for `library_direct_edit` PATs), and live
-  public-library moderator permission (for `library_moderation_read` PATs).
+  `is_active`, audience (`resource`), active `is_superuser` (for `library_direct_edit`
+  PATs), and live public-library moderator permission (for `library_moderation_read`
+  PATs). Every tool call re-checks, for the project it acts on, project active/not-deleted
+  status, live `ProjectMembership` and the permission granted for that project (#2752).
 - **Transport & origin protection:** incoming `Origin` headers are validated against the
   server origin and `MCP_ALLOWED_ORIGINS` / `CORS_ALLOWED_ORIGINS` (DNS-rebinding
   defense); disallowed origins are rejected with HTTP 403.
@@ -350,7 +423,7 @@ a new field is needed to identify, filter or choose an entry.
 
 ## Privacy, external data transfer, and revocation
 
-Connecting an external AI client sends data from the **selected project** (crops,
+Connecting an external AI client sends data from the **selected projects** (crops,
 growing areas, planting plans, tasks, suppliers, and non-secret metadata within the
 granted scope) to that external client and its AI provider under their terms and privacy
 policy. The privacy policy names such connections under "Data sharing" and
@@ -360,7 +433,10 @@ assistants** (`frontend/src/manual/content/<lang>/ai-assistants.md`), linked fro
 **Account settings → API access**; it is public and serves as the documentation URL of a
 connector directory listing.
 
-- Only one project is shared per OAuth connection or API token.
+- An API token shares one project. An OAuth connection shares only the projects the user
+  selected, each within its own permission, and never names any other project.
+  Granting more in the edit dialog (another project, a higher permission or the
+  automatic option) shows the same data-transfer notice as the consent page.
 - **Members appear by name only.** The email address of a project member is never part of
   an MCP or API-token response, because only the person who connected the client agreed to
   share data with its AI provider. Authors (`created_by_user`, `updated_by_user`,
@@ -374,8 +450,9 @@ connector directory listing.
 - **Immediate revocation:** open **Account settings → API access** and click **Revoke**
   next to the MCP connection (or API token). Revocation takes effect immediately and
   invalidates all associated access and refresh tokens. Clients can also call
-  `POST /api/mcp/oauth/revoke/`. Removing a user from a project also terminates all of
-  that user's MCP connections and tokens for that project immediately.
+  `POST /api/mcp/oauth/revoke/`. Removing a user from a project immediately ends access
+  to that project for all of that user's API tokens and MCP connections; the other
+  projects of a connection stay usable.
 
 ## Infrastructure and cost implications
 

@@ -148,6 +148,7 @@ def _build_inner_request(
     query_items: list[tuple[str, str]],
     body: dict[str, Any],
     season_header: str | None,
+    credential: Any = None,
 ) -> HttpRequest:
     inner = InternalRequest(scheme=outer_request.scheme, host=outer_request.get_host())
     inner.method = method.upper()
@@ -180,7 +181,10 @@ def _build_inner_request(
     inner._read_started = False
     # Never inherit a browser session; authenticate solely via the validated MCP credential.
     inner.user = AnonymousUser()
-    inner._mcp_internal_auth = (outer_request.user, outer_request.auth)
+    inner._mcp_internal_auth = (
+        outer_request.user,
+        outer_request.auth if credential is None else credential,
+    )
     return inner
 
 
@@ -273,8 +277,14 @@ def dispatch_tool_call(
     arguments: dict[str, Any],
     *,
     outer_request,
+    credential: Any = None,
 ) -> DispatchResult:
-    """Invoke the underlying DRF view for ``spec`` using the caller's MCP credential."""
+    """Invoke the underlying DRF view for ``spec`` using the caller's MCP credential.
+
+    ``credential`` is the caller's credential bound to the project the call
+    selected (``project_selection.select_tool_project``); it defaults to the
+    outer request's credential.
+    """
     target_path = _build_target_path(spec, arguments)
     query_items, body, season_header = _split_arguments(spec, arguments)
     if spec.compact_list:
@@ -305,6 +315,7 @@ def dispatch_tool_call(
         query_items=query_items,
         body=body,
         season_header=season_header,
+        credential=credential,
     )
     response = match.func(inner_request, *match.args, **match.kwargs)
     if hasattr(response, 'render') and callable(response.render):

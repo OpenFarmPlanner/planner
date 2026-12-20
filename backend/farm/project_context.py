@@ -7,8 +7,8 @@ from django.shortcuts import get_object_or_404
 from rest_framework import exceptions
 from rest_framework.request import Request
 
-from .agent_api.permissions import get_request_api_token
-from .models import Project, ProjectMembership
+from .agent_api.permissions import ProjectScopedCredential, get_request_api_token
+from .models import McpOAuthAccessToken, Project, ProjectMembership
 
 PROJECT_HEADER = 'HTTP_X_PROJECT_ID'
 SEASON_HEADER = 'HTTP_X_SEASON_ID'
@@ -67,24 +67,38 @@ def resolve_project_for_user(user) -> tuple[Project | None, bool]:
     return None, True
 
 
+def _token_project(request: Request, api_token: ProjectScopedCredential) -> Project:
+    """Return the project a token request acts on.
+
+    An API token is bound to exactly one project at creation time. That
+    binding is read from the token row, never from the request, so no
+    X-Project-Id header, query parameter, or body field can point a token at
+    another project — not even one its owner is legitimately a member of.
+    An MCP connection may reach several projects (#2752); each tool call
+    selects one of them before dispatch and binds the token to it, and a call
+    without a selection never falls back to a default project.
+    A mismatching header is rejected rather than ignored, so a
+    misconfigured agent fails loudly instead of silently writing elsewhere.
+    """
+    if isinstance(api_token, McpOAuthAccessToken) and api_token.selected_project is None:
+        raise exceptions.PermissionDenied(
+            'Select a project with project_id; list_connected_projects lists them.'
+        )
+    requested_header = request.META.get(PROJECT_HEADER)
+    if requested_header and str(requested_header) != str(api_token.project_id):
+        raise exceptions.PermissionDenied('This API token is bound to a different project.')
+    return api_token.project
+
+
 def get_active_project_or_400(request: Request) -> Project:
     """Resolve and validate active project from request header for authenticated users."""
     cached_project = getattr(request, 'active_project', None)
     if cached_project is not None:
         return cached_project
 
-    # API tokens are bound to exactly one project at creation time. That
-    # binding is read from the token row, never from the request, so no
-    # X-Project-Id header, query parameter, or body field can point a token at
-    # another project — not even one its owner is legitimately a member of.
-    # A mismatching header is rejected rather than ignored, so a
-    # misconfigured agent fails loudly instead of silently writing elsewhere.
     api_token = get_request_api_token(request)
     if api_token is not None:
-        requested_header = request.META.get(PROJECT_HEADER)
-        if requested_header and str(requested_header) != str(api_token.project_id):
-            raise exceptions.PermissionDenied('This API token is bound to a different project.')
-        request.active_project = api_token.project
+        request.active_project = _token_project(request, api_token)
         return request.active_project
 
     agent_mode = bool(request.session.get('agent_mode'))

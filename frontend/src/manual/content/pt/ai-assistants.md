@@ -6,7 +6,7 @@ Com um assistente de IA como o Claude ou o ChatGPT, é possível trabalhar com o
 - **Verificar:** sugerir canteiros adequados com área livre e verificar a rotação de culturas e os períodos.
 - **Alterar:** consoante as permissões, criar e editar culturas, adotar entradas da biblioteca de culturas e criar e alterar séries planeadas.
 
-Uma ligação aplica-se sempre a um único projeto. Os membros, os convites, as definições da conta e a administração do projeto ficam fechados aos assistentes.
+Uma ligação aplica-se aos projetos selecionados, cada um com a sua própria permissão. Com vários projetos ligados, o assistente indica o projeto em cada pedido; pode consultar quais estão ligados. Pode ler as definições do projeto (região, moeda, dimensões predefinidas dos canteiros, padrão de época e regras das sementeiras sucessivas), mas não alterá-las. Os membros, os convites, as definições da conta e a administração do projeto ficam fechados aos assistentes.
 
 ## Ligar
 
@@ -19,7 +19,7 @@ O endereço do servidor encontra-se em **Definições da conta → Acesso à API
    ```
 
 2. O assistente abre o início de sessão do OpenFarmPlanner. Inicie sessão, se ainda não o tiver feito.
-3. Escolha o **Projeto** e as **Permissões**. **Leitura** está pré-selecionada.
+3. Em **Selecionar projetos**, escolha os projetos e as **Permissões** de cada um. **Leitura** está pré-selecionada; havendo apenas um projeto, este já está selecionado. Com **Adicionar automaticamente os novos projetos que eu criar**, os projetos criados mais tarde são adicionados com **Leitura**; os projetos para os quais receber um convite não.
 4. Confirme com **Permitir acesso**. **Recusar** cancela; nesse caso, não são transferidos dados.
 
 Os programas que não suportam este início de sessão podem utilizar em alternativa um token de API, criado na mesma página.
@@ -32,7 +32,7 @@ Os programas que não suportam este início de sessão podem utilizar em alterna
 | **Leitura e escrita** | Além disso, criar e editar culturas, adotar entradas da biblioteca de culturas, importar culturas e criar e alterar séries planeadas. |
 | **Leitura, escrita e eliminação** | Além disso, eliminar e restaurar culturas. |
 
-Escolha a permissão mais reduzida que seja suficiente para as perguntas. Para outra permissão, revogue a ligação e volte a ligar o assistente.
+Escolha a permissão mais reduzida que seja suficiente para as perguntas. Os projetos e as permissões podem ser alterados mais tarde sem voltar a ligar o assistente (ver abaixo).
 
 ### Séries
 
@@ -40,11 +40,11 @@ Com **Leitura e escrita**, um assistente ligado pode criar séries planeadas em 
 
 ## Desligar
 
-Em **Definições da conta → Acesso à API**, **Ligações MCP (OAuth)** apresenta cada ligação com o respetivo projeto e permissão. **Revogar** termina uma ligação de imediato; depois disso, o assistente deixa de ter acesso ao projeto. Quem for removido de um projeto perde automaticamente as suas ligações a esse projeto.
+Em **Definições da conta → Acesso à API**, **Ligações MCP (OAuth)** apresenta cada ligação com os respetivos projetos e permissões. **Editar** abre **Editar ligação**: aí alteram-se os projetos, as permissões e a adição automática de novos projetos; **Guardar** aplica-se a partir do pedido seguinte do assistente. Ao conceder mais do que antes, aparece o mesmo aviso sobre a transferência de dados que ao ligar. **Revogar** termina uma ligação de imediato; depois disso, o assistente deixa de ter acesso a qualquer um dos seus projetos. Quem for removido de um projeto ou o abandonar perde automaticamente o acesso a esse projeto; os outros projetos da ligação continuam ligados.
 
 ## Proteção de dados
 
-Os dados do projeto selecionado são transferidos para o assistente ligado e para o seu fornecedor dentro da permissão concedida. Os endereços de e-mail dos outros membros do projeto não fazem parte: os membros aparecem apenas com o nome. O fornecedor trata os dados segundo a sua própria política de privacidade; os pormenores constam da nossa política de privacidade.
+Os dados dos projetos selecionados são transferidos para o assistente ligado e para o seu fornecedor dentro da permissão concedida para cada um. Os endereços de e-mail dos outros membros do projeto não fazem parte: os membros aparecem apenas com o nome. O fornecedor trata os dados segundo a sua própria política de privacidade; os pormenores constam da nossa política de privacidade.
 
 ## Perguntas de exemplo
 

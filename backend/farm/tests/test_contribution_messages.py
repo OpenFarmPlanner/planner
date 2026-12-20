@@ -25,6 +25,7 @@ from farm.models import (
     McpOAuthAccessToken,
     McpOAuthClient,
     McpOAuthGrant,
+    McpOAuthGrantProject,
     Project,
     ProjectApiToken,
     ProjectMembership,
@@ -404,8 +405,10 @@ class MessageAccessTests(ContributionMessagesTestBase):
             redirect_uris=['https://claude.ai/api/mcp/auth_callback'],
         )
         grant = McpOAuthGrant.objects.create(
-            client=oauth_app, user=user, project=self.project,
-            scope=ProjectApiToken.SCOPE_WRITE, resource='http://testserver/api/mcp',
+            client=oauth_app, user=user, resource='http://testserver/api/mcp',
+        )
+        McpOAuthGrantProject.objects.create(
+            grant=grant, project=self.project, scope=ProjectApiToken.SCOPE_WRITE,
         )
         _token, raw = McpOAuthAccessToken.create_token(grant=grant)
         client = APIClient()
