@@ -21,7 +21,10 @@ class Migration(migrations.Migration):
                     ("terms", "Terms of use"),
                 ],
                 default="",
-                help_text='Empty for an ordinary entry; "privacy" or "terms" marks a legal notice that every account sees in the automatic overview until it was shown there.',
+                help_text=(
+                    'Empty for an ordinary entry; "privacy" or "terms" marks a legal notice '
+                    "that every account sees in the automatic overview until it was shown there."
+                ),
                 max_length=16,
             ),
         ),
@@ -31,7 +34,11 @@ class Migration(migrations.Migration):
             field=models.JSONField(
                 blank=True,
                 default=list,
-                help_text="Legal-notice entry IDs (privacy policy, terms) already presented in an automatic overview; independent of whats_new_seen, so opening the history does not remove a notice from the overview.",
+                help_text=(
+                    "Legal-notice entry IDs (privacy policy, terms) already presented in an "
+                    "automatic overview; independent of whats_new_seen, so opening the history "
+                    "does not remove a notice from the overview."
+                ),
             ),
         ),
     ]
