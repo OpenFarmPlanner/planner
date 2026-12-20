@@ -21,6 +21,11 @@ export const toPositiveNumber = (value: string | number | null | undefined): num
   return Number.isFinite(numeric) && numeric > 0 ? numeric : null;
 };
 
+/**
+ * Suggested rows for an allocation (#2863). A partial allocation is a
+ * full-width section of the bed length, i.e. its bed metres (area / width);
+ * a full allocation gives the whole bed.
+ */
 export function suggestNumericRows(
   lengthM: number | null,
   widthM: number | null,
@@ -28,16 +33,15 @@ export function suggestNumericRows(
   allocationSqm: number | null,
   rowSpacingM: number | null,
 ): { length: number | null; count: number | null } {
-  const [along, across] = direction === 'along_length' ? [lengthM, widthM] : [widthM, lengthM];
+  const bedMetres = allocationSqm !== null && widthM !== null && widthM > 0 ? allocationSqm / widthM : null;
+  const section = lengthM !== null && bedMetres !== null ? Math.min(lengthM, bedMetres) : lengthM;
+  const [along, across] = direction === 'along_length' ? [section, widthM] : [widthM, section];
   // Round towards the inside of the bed at the API's row length precision.
   const length = along === null ? null : toPositiveNumber(Math.floor(along * 1000 + 1e-8) / 1000);
-  if (length === null || across === null || allocationSqm === null || rowSpacingM === null) {
+  if (length === null || across === null || bedMetres === null || rowSpacingM === null) {
     return { length, count: null };
   }
-  // An unlocated strip has only an area budget. Its width is a numerical bound,
-  // independent of the physical transverse fit, with no inferred footprint.
-  const count = Math.min(fitRowCount(across, rowSpacingM), fitRowCount(allocationSqm / length, rowSpacingM));
-  return { length, count };
+  return { length, count: fitRowCount(across, rowSpacingM) };
 }
 
 export type ExplicitRowFields = Required<Pick<PlantingPlan, 'row_count' | 'row_length_m' | 'row_spacing_m' | 'in_row_spacing_m'>>;

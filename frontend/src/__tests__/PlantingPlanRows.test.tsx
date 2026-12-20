@@ -119,11 +119,11 @@ it('fits suggestions to the allocated area and saves inherited distances as null
   fireEvent.click(add);
   const form = within(screen.getByRole('form', { name: 'Reihen festlegen' }));
   const field = (name: string) => form.getByRole('textbox', { name });
-  expect(field('Reihenanzahl')).toHaveValue('6');
-  expect(field('Reihenlänge (m)')).toHaveValue('10');
+  expect(field('Reihenanzahl')).toHaveValue('7');
+  expect(field('Reihenlänge (m)')).toHaveValue('8,51');
   expect(field('Abstand in der Reihe (cm)')).toHaveValue('4');
   expect(field('Reihenabstand (cm)')).toHaveValue('25');
-  expect(form.getByRole('status')).toHaveTextContent('60 m Reihen · 1.500 Pflanzen');
+  expect(form.getByRole('status')).toHaveTextContent('59,57 m Reihen · 1.484 Pflanzen');
   expect(api.patch).not.toHaveBeenCalled();
 
   fireEvent.click(form.getByRole('button', { name: 'Reihenrichtung wechseln' }));
@@ -135,7 +135,7 @@ it('fits suggestions to the allocated area and saves inherited distances as null
   fireEvent.blur(field('Abstand in der Reihe (cm)'));
   fireEvent.click(form.getByRole('button', { name: 'Standardwerte wiederherstellen' }));
   expect(field('Abstand in der Reihe (cm)')).toHaveValue('4');
-  expect(field('Reihenanzahl')).toHaveValue('6');
+  expect(field('Reihenanzahl')).toHaveValue('7');
   fireEvent.click(form.getByRole('button', { name: 'Abbrechen' }));
   expect(api.patch).not.toHaveBeenCalled();
 
@@ -143,7 +143,7 @@ it('fits suggestions to the allocated area and saves inherited distances as null
   fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
   await waitFor(() => expect(onSaved).toHaveBeenCalled());
   expect(api.patch).toHaveBeenCalledWith(7, {
-    row_count: 6, row_length_m: 10, in_row_spacing_m: null, row_spacing_m: null,
+    row_count: 7, row_length_m: 8.51, in_row_spacing_m: null, row_spacing_m: null,
   }, undefined);
 });
 
@@ -162,12 +162,34 @@ it('defaults to the wider named side and switches using the edited row spacing',
   expect(spacing).toHaveValue('30');
 });
 
-it('leaves a very small allocation open for a shorter manually entered row', () => {
-  renderRows({ ...areaPlan, area_usage_sqm: 0.2, bed_dimensions: { length_m: 10, width_m: 1.88 } });
+it('suggests the planting\'s bed metres as row length for a partial bed in both directions', () => {
+  renderRows({ ...areaPlan, area_usage_sqm: 1.8, crop_row_spacing_m: 0.15,
+    bed_dimensions: { length_m: 30, width_m: 0.9 } });
   fireEvent.click(screen.getByRole('checkbox', { name: 'Reihen festlegen' }));
   const form = within(screen.getByRole('form', { name: 'Reihen festlegen' }));
+  const field = (name: string) => form.getByRole('textbox', { name });
+  expect(field('Reihenlänge (m)')).toHaveValue('2');
+  expect(field('Reihenanzahl')).toHaveValue('6');
+  fireEvent.change(field('Reihenabstand (cm)'), { target: { value: '2' } });
+  fireEvent.blur(field('Reihenabstand (cm)'));
+  fireEvent.click(form.getByRole('button', { name: 'Standardwerte wiederherstellen' }));
+  expect(field('Reihenabstand (cm)')).toHaveValue('15');
+  fireEvent.change(field('Reihenlänge (m)'), { target: { value: '5' } });
+  fireEvent.blur(field('Reihenlänge (m)'));
+  fireEvent.click(form.getByRole('button', { name: 'Standardwerte wiederherstellen' }));
+  expect(field('Reihenlänge (m)')).toHaveValue('2');
+  fireEvent.click(form.getByRole('button', { name: 'Reihenrichtung wechseln' }));
+  expect(field('Reihenlänge (m)')).toHaveValue('0,9');
+  expect(field('Reihenanzahl')).toHaveValue('13');
+});
+
+it('leaves a bed narrower than the row spacing open for a manually entered row', () => {
+  renderRows({ ...areaPlan, area_usage_sqm: 0.5,
+    bed_dimensions: { length_m: 10, width_m: 0.1 } });
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Reihen festlegen' }));
+  const form = within(screen.getByRole('form', { name: 'Reihen festlegen' }));
+  expect(form.getByRole('textbox', { name: 'Reihenlänge (m)' })).toHaveValue('5');
   expect(form.getByRole('alert')).toHaveTextContent('Keine Reihe passt in voller Länge.');
-  expect(form.getByRole('textbox', { name: 'Reihenanzahl' })).toHaveValue('');
   fireEvent.change(form.getByRole('textbox', { name: 'Reihenlänge (m)' }), { target: { value: '0,5' } });
   fireEvent.change(form.getByRole('textbox', { name: 'Reihenanzahl' }), { target: { value: '1' } });
   expect(form.queryByRole('alert')).not.toBeInTheDocument();

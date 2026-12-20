@@ -507,10 +507,15 @@ erDiagram
   spacing continues to follow the crop. The detail API provides measured
   `bed_dimensions` as of planting, or the plan's season when undated. The row
   suggestion starts along the longer measured side (named length on a tie).
-  Each suggested row takes a full strip one row spacing wide. The count is
-  bounded by both the transverse bed dimension and the allocated area divided
-  by row length, with no additional margin. For 16 m² in a 10 m × 1.88 m bed
-  and spacings of 4 cm and 25 cm, this gives six 10 m rows and 1,500 plants.
+  A partial allocation is treated as a full-width section of the bed length,
+  i.e. its bed metres (allocated area ÷ bed width, #2863). Along the length the
+  suggested row length is min(bed length, bed metres) and the count is the
+  number of rows that fit across the bed width at the row spacing; across the
+  width the rows are as long as the bed width and fill the bed metres. A full
+  allocation suggests the whole bed. For 16 m² in a 10 m × 1.88 m bed and
+  spacings of 4 cm and 25 cm, this gives seven 8.51 m rows and 1,484 plants.
+  Without a measured width or area the length falls back to the measured
+  side and no count is suggested. Saved rows are never changed by this rule.
   Numeric suggestions supply quantities only. Allocation and free-space
   checks use the recorded allocation and any confirmed placement.
   The table shows a row plan's count exactly and read-only (`≈` marks only the

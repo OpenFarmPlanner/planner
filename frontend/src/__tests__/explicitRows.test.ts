@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import cases from '../../../tests/fixtures/explicit_rows.json';
-import { compatibleRowSettings, hasExplicitRows, plantsInRows, toPositiveNumber } from '../planting-plans/explicitRows';
+import { compatibleRowSettings, hasExplicitRows, plantsInRows, suggestNumericRows, toPositiveNumber } from '../planting-plans/explicitRows';
 
 describe('explicit rows (shared fixture)', () => {
   it.each(cases.plantsInRows)('counts $row_count × $row_length_m m at $in_row_spacing_m m like the backend', (item) => {
@@ -41,5 +41,32 @@ describe('reusing explicit row settings', () => {
     expect(compatibleRowSettings({ ...source, direction: 'across_width' }, target)).toBeNull();
     expect(compatibleRowSettings(source, { ...target, area: 7 })).toBeNull();
     expect(compatibleRowSettings(source, { ...target, cropPlantSpacing: null })).toBeNull();
+  });
+});
+
+describe('suggesting rows for an allocation', () => {
+  const bed = (direction: 'along_length' | 'across_width', area: number | null, spacing: number | null,
+    length: number | null = 30, width: number | null = 0.9) => suggestNumericRows(length, width, direction, area, spacing);
+
+  it('uses the bed metres of a partial allocation as row length along the bed', () => {
+    expect(bed('along_length', 1.8, 0.15)).toEqual({ length: 2, count: 6 });
+    expect(bed('along_length', 1.8, 0.02)).toEqual({ length: 2, count: 45 });
+  });
+
+  it('keeps the bed width as row length across the bed and fills the bed metres', () => {
+    expect(bed('across_width', 1.8, 0.15)).toEqual({ length: 0.9, count: 13 });
+  });
+
+  it('keeps the whole bed for a full allocation, even an oversized one', () => {
+    expect(bed('along_length', 27, 0.15)).toEqual({ length: 30, count: 6 });
+    expect(bed('along_length', 40, 0.15)).toEqual({ length: 30, count: 6 });
+    expect(bed('across_width', 27, 0.15)).toEqual({ length: 0.9, count: 200 });
+  });
+
+  it('falls back to the measured side without a count when width, area or spacing is unknown', () => {
+    expect(bed('along_length', 1.8, 0.15, 30, null)).toEqual({ length: 30, count: null });
+    expect(bed('along_length', null, 0.15)).toEqual({ length: 30, count: null });
+    expect(bed('along_length', 1.8, null)).toEqual({ length: 2, count: null });
+    expect(bed('across_width', 1.8, 0.15, 30, null)).toEqual({ length: null, count: null });
   });
 });
