@@ -1,7 +1,7 @@
 id = "2777-graphic-save-error-reasons"
 category = "improved"
 highlight = false
-link = "/app/fields-beds"
+link = "/app/graphic-planning"
 
 [text.de]
 summary = "Fehlgeschlagene Änderungen in der Grafik nennen jetzt Ursache und nächsten Schritt und bieten „Erneut versuchen“ nur an, wenn ein neuer Versuch helfen kann."
