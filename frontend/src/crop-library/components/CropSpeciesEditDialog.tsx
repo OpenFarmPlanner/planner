@@ -239,7 +239,7 @@ function SpeciesEditForm({ species, onClose, onSaved }: SpeciesEditFormProps): J
     ? t('library.speciesGroup.isGroupSummary', { count: species.species_group?.member_count ?? 1 })
     : species.species_group
       ? t('library.speciesGroup.belongsToSummary', {
-        name: species.species_group.display_name || species.species_group.name,
+        group: species.species_group.display_name || species.species_group.name,
         count: species.species_group.member_count,
       })
       : null;
@@ -322,7 +322,7 @@ function SpeciesEditForm({ species, onClose, onSaved }: SpeciesEditFormProps): J
                     <FormHelperText>
                       {collidingGroup
                         ? t('library.speciesGroup.flagExistsForBinomial', {
-                          name: collidingGroup.display_name || collidingGroup.name,
+                          group: collidingGroup.display_name || collidingGroup.name,
                         })
                         : t('library.speciesGroup.flagRequiresPlainBinomial')}
                     </FormHelperText>

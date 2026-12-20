@@ -389,6 +389,57 @@ describe('CropSpeciesEditDialog', () => {
     expect(onSaved).toHaveBeenCalled();
   });
 
+  it('names the translated species group in the membership summary of a member species', async () => {
+    apiMocks.get.mockResolvedValue({
+      data: {
+        ...species,
+        id: 80,
+        name: 'Beefsteak tomato',
+        display_name: 'Fleischtomate',
+        scientific_name: 'Solanum lycopersicum',
+        is_species_group: false,
+        can_be_species_group: false,
+        species_group: {
+          id: 79, name: 'Tomato', display_name: 'Tomate', scientific_name: 'Solanum lycopersicum', member_count: 5,
+        },
+      },
+    });
+    renderDialog();
+
+    expect(await screen.findByTestId('species-group-membership-summary'))
+      .toHaveTextContent('Gehört zur Sammelart Tomate (5 Kulturarten)');
+  });
+
+  it('names the translated existing species group when the binomial is already flagged', async () => {
+    const tomatoGroup: CropSpecies = {
+      id: 79,
+      name: 'Tomato',
+      display_name: 'Tomate',
+      scientific_name: 'Solanum lycopersicum',
+      status: 'published',
+      is_species_group: true,
+    };
+    apiMocks.list.mockResolvedValue({ data: { count: 1, next: null, previous: null, results: [tomatoGroup] } });
+    apiMocks.get.mockResolvedValue({
+      data: {
+        ...species,
+        id: 80,
+        name: 'Beefsteak tomato',
+        display_name: 'Fleischtomate',
+        scientific_name: 'Solanum lycopersicum',
+        is_species_group: false,
+        can_be_species_group: true,
+        species_group: null,
+      },
+    });
+    renderDialog();
+
+    expect(await screen.findByText(
+      'Für diesen botanischen Artnamen ist bereits „Tomate“ als Sammelart markiert.',
+    )).toBeInTheDocument();
+    expect(screen.getByLabelText('Als Sammelart für Nachbarschaften verwenden')).toBeDisabled();
+  });
+
   it('allows flagging a plain binomial species and disables the checkbox on infraspecific names', async () => {
     const user = userEvent.setup();
     apiMocks.get.mockResolvedValue({
