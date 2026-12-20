@@ -1,7 +1,7 @@
 id = "2743-resize-blocked-explanation-and-correction"
 category = "improved"
 highlight = false
-link = "/app/fields-beds"
+link = "/app/graphic-planning"
 
 [text.de]
 title = "Klare Hinweise und direkte Maßberichtigung bei gesperrten Flächen"

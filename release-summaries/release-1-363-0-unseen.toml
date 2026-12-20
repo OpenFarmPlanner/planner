@@ -1,0 +1,101 @@
+id = "release-1-363-0-unseen"
+replaces = ["release-1-363-0"]
+covers = [
+  "2748-privacy-external-applications",
+  "2528-privacy-notice-library-review",
+  "2746-no-member-emails-in-ai-clients",
+  "2395-planning-type",
+  "2395-perennial-rotation",
+  "2700-existing-plantings-before-first-season",
+  "2772-record-planned-start-as-actual",
+  "highlight-2026-12-1-import-areas-and-plans",
+  "highlight-2026-12-2-planning-and-graphic",
+  "highlight-2026-12-3-library-manual-and-search",
+  "1343-ctrl-enter-save-row",
+  "1461-harvest-notes-direct",
+  "1475-supplier-package-price-rows",
+  "1519-calendar-move-bed-capacity",
+  "2017-mobile-plan-reopen-saved-date",
+  "2216-yield-forecast-filters",
+  "2307-permanent-account-deletion",
+  "2349-graphic-direct-layout-edit",
+  "2350-context-menu-start",
+  "2359-vascular-plant-families",
+  "2361-environment-timing-windows",
+  "2362-bed-metres-column",
+  "2373-quieter-table-tooltips",
+  "2378-api-supplier-catalogue-import",
+  "2392-whats-new-activity-feed",
+  "2401-compact-notification-dropdown",
+  "2418-crop-library-provenance",
+  "2419-direct-library-contributions",
+  "2421-variety-name-hints",
+  "2455-project-role-permissions",
+  "2471-planting-plan-save-reasons",
+  "2572-companion-note-links-and-collapse",
+  "2629-simplified-library-source",
+  "2631-graphic-unmeasured-parcel-placeholders",
+  "2653-deploy-announcement",
+  "2675-batch-import-row-actions",
+  "2676-library-update-sync-style",
+  "2718-whats-new-area-summary",
+  "952-remote-mcp-integration",
+  "2710-graphic-completed-tasks-reopen",
+  "2715-graphic-sidebar-done-header",
+  "2716-graphic-single-plants-save-directly",
+  "2742-graphic-covered-areas",
+  "2743-resize-blocked-explanation-and-correction",
+  "2753-contribution-messages",
+  "2842-contributor-withdraw-own-entry",
+  "2839-provenance-status-icon-popover",
+  "2841-bulk-import-exact-name-match",
+  "2836-localized-library-entry-names",
+  "2711-area-task-supplier-forms-field-errors",
+  "2747-compact-mcp-lists",
+  "2837-expected-yield-three-decimals",
+]
+
+[[areas]]
+de = { label = "Datenschutzerklärung", text = "Sie beschreibt jetzt externe Anwendungen wie KI-Assistenten, Fehlerberichte und die Prüfung von Bibliotheksbeiträgen. Neu zustimmen musst du nicht." }
+en = { label = "Privacy policy", text = "It now covers external applications such as AI assistants, error reports and the review of library contributions. You do not need to accept it again." }
+fr = { label = "Politique de confidentialité", text = "Elle couvre désormais les applications externes comme les assistants d'IA, les rapports d'erreur et l'examen des contributions. Aucune nouvelle acceptation." }
+es = { label = "Política de privacidad", text = "Ahora describe aplicaciones externas como asistentes de IA, informes de errores y la revisión de contribuciones. No necesitas volver a aceptarla." }
+it = { label = "Informativa sulla privacy", text = "Ora descrive applicazioni esterne come gli assistenti IA, le segnalazioni di errore e la verifica dei contributi. Non devi accettarla di nuovo." }
+pt = { label = "Política de privacidade", text = "Descreve agora aplicações externas como assistentes de IA, relatórios de erros e a revisão de contribuições. Não é necessário aceitá-la novamente." }
+nl = { label = "Privacyverklaring", text = "Die beschrijft nu externe toepassingen zoals AI-assistenten, foutmeldingen en de controle van bibliotheekbijdragen. Je hoeft niet opnieuw te accepteren." }
+
+[[areas]]
+de = { label = "Anbauplanung und Import", text = "Mit der Planungsart planst du Kulturen als Satz- oder Dauerkultur; Anbauflächen und ganze Anbaupläne übernimmst du aus Tabellen, mit Vorschau." }
+en = { label = "Planning and import", text = "With the planning type you plan crops as single-cycle crops or perennial plantings; import growing areas and whole planting plans from spreadsheets." }
+fr = { label = "Planification et import", text = "Le type de planification distingue cultures à cycle unique et cultures permanentes ; importez parcellaire et plans de culture depuis un tableur." }
+es = { label = "Planificación e importación", text = "Con el tipo de planificación planificas cultivos de ciclo único o permanentes; importas superficies y planes de cultivos desde una hoja de cálculo." }
+it = { label = "Pianificazione e importazione", text = "Con il tipo di pianificazione scegli tra coltura a ciclo unico e permanente; importi superfici coltivate e piani colturali da un foglio di calcolo." }
+pt = { label = "Planeamento e importação", text = "O tipo de planeamento distingue culturas de ciclo único e permanentes; áreas de cultivo e planos de cultivo importam-se de uma folha de cálculo." }
+nl = { label = "Planning en importeren", text = "Met het planningstype plan je gewassen als eenmalige of blijvende teelt; teeltoppervlakken en complete teeltplannen haal je uit een spreadsheet." }
+
+[[areas]]
+de = { label = "Grafik", text = "Reihen zeichnest und bearbeitest du direkt, einzelne Pflanzen werden sofort gespeichert und auch vollständig bepflanzte Beete lassen sich auswählen." }
+en = { label = "Graphic", text = "You draw and edit rows directly, individual plants are saved at once, and fully planted beds can be selected too." }
+fr = { label = "Vue graphique", text = "Vous dessinez et modifiez les rangs directement, les plantes individuelles sont enregistrées aussitôt et les planches entièrement plantées se sélectionnent." }
+es = { label = "Vista gráfica", text = "Dibujas y editas filas directamente, las plantas individuales se guardan al instante y también puedes seleccionar bancales totalmente plantados." }
+it = { label = "Vista grafica", text = "Disegni e modifichi le file direttamente, le piante singole si salvano subito e puoi selezionare anche aiuole completamente piantate." }
+pt = { label = "Vista gráfica", text = "As linhas desenham-se e editam-se diretamente, as plantas individuais guardam-se de imediato e os canteiros totalmente plantados podem ser selecionados." }
+nl = { label = "Grafische weergave", text = "Rijen teken en bewerk je direct, individuele planten worden meteen opgeslagen en ook volledig beplante bedden kun je selecteren." }
+
+[[areas]]
+de = { label = "Kulturbibliothek", text = "Neue Sorten erscheinen meist sofort; du verfolgst deine Beiträge, beantwortest Rückfragen der Moderation und aktualisierst mehrere Kulturen auf einmal." }
+en = { label = "Crop library", text = "New varieties usually appear right away; you follow your contributions, answer questions from moderation and update several crops at once." }
+fr = { label = "Bibliothèque de cultures", text = "Les nouvelles variétés apparaissent le plus souvent aussitôt ; suivez vos contributions, répondez à la modération et mettez à jour plusieurs cultures." }
+es = { label = "Biblioteca de cultivos", text = "Las variedades nuevas suelen aparecer al instante; sigues tus contribuciones, respondes a la moderación y actualizas varios cultivos a la vez." }
+it = { label = "Biblioteca delle colture", text = "Le nuove varietà compaiono quasi sempre subito; segui i tuoi contributi, rispondi alla moderazione e aggiorni più colture in una volta." }
+pt = { label = "Biblioteca de culturas", text = "As novas variedades aparecem quase sempre de imediato; acompanham-se as contribuições, responde-se à moderação e atualizam-se várias culturas." }
+nl = { label = "Gewassenbibliotheek", text = "Nieuwe rassen verschijnen meestal meteen; je volgt je bijdragen, beantwoordt vragen van de moderatie en werkt meerdere gewassen tegelijk bij." }
+
+[[areas]]
+de = { label = "Hilfe, Bedienung, KI-Clients", text = "Handbuch und globale Suche helfen beim Zurechtfinden, Formulare zeigen Fehler direkt am Feld, und externe KI-Clients verbindest du per Remote-MCP." }
+en = { label = "Help, usability, AI clients", text = "A manual and a global search help you find your way, forms show errors at the field, and you connect external AI clients via remote MCP." }
+fr = { label = "Aide, utilisation, clients d'IA", text = "Un manuel et une recherche globale vous guident, les formulaires signalent les erreurs au champ et vous connectez des clients d'IA via MCP distant." }
+es = { label = "Ayuda, manejo, clientes de IA", text = "Un manual y una búsqueda global te orientan, los formularios muestran errores en el campo y conectas clientes de IA externos mediante MCP remoto." }
+it = { label = "Aiuto, uso, client IA", text = "Un manuale e una ricerca globale ti orientano, i moduli mostrano gli errori sul campo e colleghi client IA esterni tramite MCP remoto." }
+pt = { label = "Ajuda, utilização, clientes de IA", text = "Um manual e uma pesquisa global ajudam a orientar-se, os formulários mostram erros no campo e ligam-se clientes de IA externos através de MCP remoto." }
+nl = { label = "Hulp, bediening, AI-clients", text = "Een handleiding en globaal zoeken helpen je op weg, formulieren tonen fouten bij het veld en externe AI-clients koppel je via remote MCP." }

@@ -2,6 +2,7 @@ id = "2731-plant-health-filter-typing"
 category = "fixed"
 highlight = false
 link = "/app/crop-library"
+replaces = ["1370-public-plant-health-filter-keeps-query"]
 
 [text.de]
 summary = "Text im Filter „Schädlinge und Krankheiten“ bleibt jetzt erhalten, auch wenn die Auswahl noch lädt."
