@@ -1,31 +1,28 @@
 // Focused OAuth 2.1 consent page for connecting an external MCP client
-// (ChatGPT, Claude, or another compatible client) to one OpenFarmPlanner project.
+// (ChatGPT, Claude, or another compatible client) to selected OpenFarmPlanner projects.
 
-import {
-  Alert,
-  Box,
-  Button,
-  Container,
-  MenuItem,
-  Paper,
-  Stack,
-  TextField,
-  Typography,
-} from '@mui/material';
+import { Alert, Box, Button, Container, Paper, Stack, Typography } from '@mui/material';
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
 
 import { mcpOAuthAPI } from '../api/api';
 import { extractApiErrorMessage } from '../api/errors';
-import type { ApiTokenScope, McpOAuthAuthorizeContext } from '../api/types';
+import type { McpOAuthAuthorizeContext } from '../api/types';
+import McpProjectSelectionFields from '../components/mcp/McpProjectSelectionFields';
+import {
+  initialMcpProjectSelection,
+  isMcpSelectionEmpty,
+  mcpSelectionToPayload,
+  type McpProjectSelection,
+} from '../components/mcp/mcpProjectSelection';
 import { useTranslation } from '../i18n';
 
 export default function McpOAuthAuthorizePage() {
   const { t } = useTranslation('account');
   const [searchParams] = useSearchParams();
   const [context, setContext] = useState<McpOAuthAuthorizeContext | null>(null);
-  const [projectId, setProjectId] = useState<string>('');
-  const [scope, setScope] = useState<ApiTokenScope>('read');
+  const [selection, setSelection] = useState<McpProjectSelection>({});
+  const [autoAddNewProjects, setAutoAddNewProjects] = useState(false);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -45,11 +42,9 @@ export default function McpOAuthAuthorizePage() {
         }
         const data = res.data;
         setContext(data);
-        // Least privilege: start with read access; the user can choose more.
-        setScope('read');
-        if (data.projects.length > 0) {
-          setProjectId(String(data.projects[0].id));
-        }
+        // Least privilege: read access, and nothing preselected among several projects.
+        setSelection(initialMcpProjectSelection(data.projects));
+        setAutoAddNewProjects(false);
       })
       .catch((err) => {
         if (!cancelled) {
@@ -83,8 +78,8 @@ export default function McpOAuthAuthorizePage() {
         state: context.state,
         resource: context.resource,
         decision,
-        project_id: decision === 'approve' ? Number(projectId) : undefined,
-        granted_scope: decision === 'approve' ? scope : undefined,
+        projects: decision === 'approve' ? mcpSelectionToPayload(selection) : undefined,
+        auto_add_new_projects: decision === 'approve' ? autoAddNewProjects : undefined,
       });
       window.location.assign(res.data.redirect_url);
     } catch (err) {
@@ -129,39 +124,15 @@ export default function McpOAuthAuthorizePage() {
               {context.projects.length === 0 ? (
                 <Alert severity="warning">{t('mcpOAuth.authorize.noProjects')}</Alert>
               ) : (
-                <Stack spacing={2}>
-                  <TextField
-                    select
-                    fullWidth
-                    label={t('apiTokens.form.project')}
-                    value={projectId}
-                    onChange={(event) => setProjectId(event.target.value)}
-                    helperText={t('mcpOAuth.authorize.projectHelper')}
-                    disabled={submitting}
-                  >
-                    {context.projects.map((project) => (
-                      <MenuItem key={project.id} value={String(project.id)}>
-                        {project.name}
-                      </MenuItem>
-                    ))}
-                  </TextField>
-
-                  <TextField
-                    select
-                    fullWidth
-                    label={t('apiTokens.form.scope')}
-                    value={scope}
-                    onChange={(event) => setScope(event.target.value as ApiTokenScope)}
-                    helperText={t(`apiTokens.scopeHelp.${scope}`)}
-                    disabled={submitting}
-                  >
-                    {context.allowed_scopes.map((option) => (
-                      <MenuItem key={option} value={option}>
-                        {t(`apiTokens.scopes.${option}`)}
-                      </MenuItem>
-                    ))}
-                  </TextField>
-                </Stack>
+                <McpProjectSelectionFields
+                  projects={context.projects}
+                  allowedScopes={context.allowed_scopes}
+                  selection={selection}
+                  onSelectionChange={setSelection}
+                  autoAddNewProjects={autoAddNewProjects}
+                  onAutoAddNewProjectsChange={setAutoAddNewProjects}
+                  disabled={submitting}
+                />
               )}
 
               <Stack
@@ -179,7 +150,7 @@ export default function McpOAuthAuthorizePage() {
                 <Button
                   variant="contained"
                   onClick={() => void submitDecision('approve')}
-                  disabled={submitting || !projectId}
+                  disabled={submitting || isMcpSelectionEmpty(selection)}
                 >
                   {t('mcpOAuth.authorize.approve')}
                 </Button>

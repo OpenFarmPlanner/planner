@@ -27,8 +27,6 @@ from farm.agent_api.throttling import ApiTokenReadRateThrottle
 from farm.models import (
     Crop,
     McpOAuthAccessToken,
-    McpOAuthClient,
-    McpOAuthGrant,
     Project,
     ProjectApiToken,
     ProjectMembership,
@@ -48,6 +46,7 @@ from farm.services.public_crops import (
     update_public_crop_directly,
 )
 from farm.tests.api_base import User
+from farm.tests.mcp_helpers import create_mcp_client, create_mcp_grant
 
 QUEUE_URL = '/api/public-crops/moderation-queue/'
 PUBLIC_CROPS_URL = '/api/public-crops/'
@@ -791,17 +790,10 @@ class ModerationQueueMcpParityTests(ModerationQueueTestBase):
         return client.post(MCP_URL, payload, format='json')
 
     def _oauth_client(self, user: User) -> APIClient:
-        oauth_app = McpOAuthClient.objects.create(
-            client_id=McpOAuthClient.generate_client_id(),
-            client_name='MCP OAuth Client',
-            redirect_uris=['https://claude.ai/api/mcp/auth_callback'],
-        )
-        grant = McpOAuthGrant.objects.create(
-            client=oauth_app,
+        grant = create_mcp_grant(
             user=user,
-            project=self.project,
-            scope=ProjectApiToken.SCOPE_WRITE,
-            resource='http://testserver/api/mcp',
+            projects={self.project: ProjectApiToken.SCOPE_WRITE},
+            client=create_mcp_client('MCP OAuth Client'),
         )
         _token, raw = McpOAuthAccessToken.create_token(grant=grant)
         client = APIClient()

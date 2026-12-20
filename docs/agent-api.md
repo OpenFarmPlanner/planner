@@ -154,12 +154,34 @@ Reachable endpoints (everything else returns 403 for tokens):
 | `GET /api/crop-imports/{draft_id}/` | ✅ | ✅ | ✅ |
 | `POST /api/crop-imports/{draft_id}/apply/` | ❌ | ✅ | ✅ |
 | `GET /api/agent/context/` | ✅ | ✅ | ✅ |
+| `GET /api/agent/projects/` (the token's project; for an MCP connection its connected projects, #2752) | ✅ | ✅ | ✅ |
+| `GET /api/project-settings/` (planning settings, read-only, #2752) | ✅ | ✅ | ✅ |
 | `GET /api/suppliers/`, `/seed-packages/`, `/crop-supplier-data/`, `/crop-companions/` | ✅ | ✅ | ✅ |
 | `GET /api/locations/`, `/fields/`, `/beds/`, `/seasons/`, `/planting-plans/`, `/tasks/` | ✅ | ✅ | ✅ |
 | `GET /api/planting-plans/bed-suggestions/`, `/rotation-check/`, `/timing-window-check/` | ✅ | ✅ | ✅ |
 | `POST /api/planting-plan-imports/preview/`, `POST /api/planting-plan-imports/apply/` (planned plans, at most 50 per call) | ❌ | ✅ | ✅ |
 | `PATCH /api/planting-plans/{id}/` (planned plans, allowlisted fields, `expected_updated_at` required) | ❌ | ✅ | ✅ |
 | `GET /api/agent/openapi.json` | ✅ | ✅ | ✅ |
+
+### Project settings and connected projects (#2752)
+
+`GET /api/project-settings/` returns the planning settings of the token's
+project: `project_id`, `project_name`, `region`, `default_currency`,
+`default_bed_length_m`, `default_bed_width_m` (metres), `season_pattern`
+(`start_day`, `start_month`; the project's saved pattern or the default it plans
+with, never written by the read), `allow_succession_during_harvest` and
+`succession_min_days_after_harvest_start` (days). No members, invitations,
+email addresses or account data. Changing the settings stays session-only for
+every scope, so an agent cannot loosen a rule that blocks its own change; the
+MCP tool `get_project_settings` returns the same data.
+
+`GET /api/agent/projects/` lists the projects the credential reaches as
+`{"projects": [{"id", "name", "scope"}]}`: for an API token its one project and
+scope. An MCP connection can reach several projects, each with its own
+permission ([mcp.md](./mcp.md#several-projects-per-connection-2752)); the MCP
+tool `list_connected_projects` lists them. An API token stays bound to one
+project over REST and MCP; an MCP `project_id` naming another project is
+refused.
 
 ### Compact lists and crop search (#2747)
 
@@ -870,7 +892,8 @@ naming the same crop is blocked with `duplicate_in_payload`.
 | `backend/farm/agent_api/authentication.py` | bearer authentication |
 | `backend/farm/agent_api/permissions.py` | scope/action rules |
 | `backend/farm/agent_api/middleware.py` | surface allowlist above DRF |
-| `backend/farm/agent_api/views.py` | token self-service, import endpoints |
+| `backend/farm/agent_api/views.py` | token self-service, agent context and connected projects, import endpoints |
+| `backend/farm/projects/views.py` (`ProjectSettingsView`) | read-only project settings (#2752) |
 | `backend/farm/agent_api/openapi.py` | generated schema |
 | `backend/farm/common/compact.py` | the `compact` list switch (#2747) |
 | `backend/farm/services/crop_search.py` | crop list search `q` (#2747) |
