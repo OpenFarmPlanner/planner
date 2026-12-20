@@ -39,7 +39,8 @@ export function GraphicalSaveStatus({ status, labelled = false }: { status: Grap
   return (
     <Box data-testid="graphical-save-status" data-status={status ?? undefined}
       sx={{ display: status ? 'inline-flex' : 'contents', flexShrink: 0 }}>
-      <Box role="status" sx={visuallyHidden}>{text}</Box>
+      {/* Failed saves are announced once by their specific error Alert (#2777). */}
+      <Box role="status" sx={visuallyHidden}>{status === 'failed' ? '' : text}</Box>
       {status && (
         <AppTooltip title={text} describeChild>
           <Box component="span" tabIndex={0} role="img" aria-label={text}

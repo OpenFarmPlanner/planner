@@ -60,3 +60,7 @@ En mode **Modifier les surfaces**, vous ajoutez des parcelles et des planches, l
 ## Enregistrer une perte dans le graphique
 
 Pour un plant individuel ou une disposition sélectionnée, **Enregistrer une perte** est accessible directement dans le panneau latéral ainsi que dans le menu contextuel et le menu à trois points. La perte est enregistrée sur la série correspondante pour la saison active sans supprimer de repère ni modifier les quantités planifiées ; pour des plants individuels sélectionnés, vous pouvez reprendre explicitement leur nombre comme quantité perdue.
+
+## Si l’enregistrement échoue
+
+Si l’enregistrement d’une modification dans la vue graphique échoue (tracé, déplacement, redimensionnement, suppression, dimensions, espacements des allées ou statut d’une tâche), la première phrase nomme ce qui est concerné et la seconde ligne indique la cause et la marche à suivre : absence de connexion, délai dépassé, erreur du serveur, mise à jour en cours, session expirée, autorisation manquante ou élément supprimé. **Réessayer** n’est proposé que lorsqu’une nouvelle tentative peut réussir ; en cas d’autorisation manquante ou d’élément supprimé, la boîte d’erreur de tracé propose uniquement **Abandonner**. Après un délai dépassé, le message n’affirme pas que rien n’a été enregistré, et réessayer le premier tracé ne crée jamais de seconde série.

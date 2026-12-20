@@ -135,6 +135,7 @@
       "none": "This bed has no tasks in this season.",
       "loadError": "The bed tasks could not be loaded.",
       "saveError": "The task status could not be saved.",
+      "saveUnconfirmed": "Saving the task status was not confirmed.",
       "outstanding_one": "{{count}} open task",
       "outstanding_other": "{{count}} open tasks",
       "undatedCount_one": "{{count}} with no due date",
@@ -173,7 +174,8 @@
       "reset": "Restore defaults",
       "apply": "Apply",
       "invalid": "Enter a number greater than or equal to 0.",
-      "saveError": "Could not save the spacing settings."
+      "saveError": "Could not save the spacing settings.",
+      "saveUnconfirmed": "Saving the spacing settings was not confirmed."
     },
     "layoutLoadError": "The graphic could not be loaded. Try again.",
     "emptyLocation": {
@@ -277,6 +279,7 @@
       "title_one": "{{count}} bed selected",
       "title_other": "{{count}} beds selected",
       "saveError": "The positions could not be saved.",
+      "saveUnconfirmed": "Saving the positions was not confirmed.",
       "clear": "Clear selection",
       "layoutOverlap": "Move the growing area clear of the saved planting layout.",
       "overlap": "This position overlaps a neighboring growing area.",
@@ -309,6 +312,7 @@
       "unmeasuredParcel": "Enter the plot’s length and width first to place beds to scale.",
       "created": "“{{name}}” created.",
       "saveError": "The area could not be saved.",
+      "saveUnconfirmed": "Saving the area was not confirmed.",
       "nameRequired": "Enter a name."
     },
     "draw": {
@@ -323,6 +327,7 @@
       "notMeasured": "No measurements recorded yet. Enter the length and width.",
       "locationNotMeasured": "No measurements recorded yet. With a length and width the site gets a boundary in the graphic.",
       "saveError": "The dimensions could not be saved.",
+      "saveUnconfirmed": "Saving the dimensions was not confirmed.",
       "stale": "The saved measurements changed. Your draft is still here.",
       "reviewCurrent": "Review saved measurements",
       "reviewed": "The saved dimensions are {{length}} × {{width}} m. Review your draft before saving.",
@@ -413,6 +418,8 @@
       "removedMany_one": "Placement of {{count}} planting layout removed. Plans, areas and rows stay.",
       "removedMany_other": "Placement of {{count}} planting layouts removed. Plans, areas and rows stay.",
       "saveError": "The layout could not be saved.",
+      "saveUnconfirmed": "Saving the layout was not confirmed.",
+      "deleteUnconfirmed": "Deleting the planting plan was not confirmed.",
       "outside": "The layout must lie inside the bed.",
       "parts": {
         "list": "Layouts ({{count}})",
@@ -467,7 +474,8 @@
       "undone": "Saved change undone.",
       "alreadyUndone": "This change has already been undone.",
       "conflict": "The change can't be undone anymore because later changes depend on it.",
-      "failed": "The change could not be undone."
+      "failed": "The change could not be undone.",
+      "unconfirmed": "Undoing or redoing was not confirmed."
     },
     "mode": {
       "planning": "Planning",
@@ -515,6 +523,9 @@
       "done": "Done",
       "saved": "Saved",
       "discard": "Discard"
+    },
+    "removal": {
+      "unconfirmed": "Removing the area was not confirmed."
     }
   },
   "commands": {
@@ -692,6 +703,7 @@
     "manualCoordinates": "Enter coordinates manually",
     "placeHint": "Click or tap inside the highlighted area to place a stem.",
     "saveFailed": "Could not save the individual plants.",
+    "saveUnconfirmed": "Saving the individual plants was not confirmed.",
     "requestChanged": "The request does not match a confirmed operation. Check the plants on record.",
     "placementUnavailable": "The selected placement is no longer available. Check the current planting plan.",
     "count_one": "{{formatted}} individual plant",

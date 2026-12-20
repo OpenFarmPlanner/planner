@@ -1,0 +1,32 @@
+id = "2777-graphic-save-error-reasons"
+category = "improved"
+highlight = false
+link = "/app/fields-beds"
+
+[text.de]
+summary = "Fehlgeschlagene Änderungen in der Grafik nennen jetzt Ursache und nächsten Schritt und bieten „Erneut versuchen“ nur an, wenn ein neuer Versuch helfen kann."
+details = "Die Meldung unterscheidet fehlende Verbindung, Zeitüberschreitung, Serverfehler, Wartung, abgelaufene Sitzung, fehlende Rechte und gelöschte Einträge. Nach einer Zeitüberschreitung verhindert ein erneuter Versuch beim ersten gezeichneten Pflanzmuster doppelte Anbaupläne."
+
+[text.en]
+summary = "Failed saves in the Graphic now explain the cause and next step, and offer Try again only when a retry can succeed."
+details = "Messages distinguish no connection, timeout, server error, maintenance, expired session, missing permission and deleted records. After a timeout, retrying the first drawn layout never creates a duplicate planting plan."
+
+[text.fr]
+summary = "En cas d’échec d’enregistrement dans la vue graphique, le message explique désormais la cause et la suite, et ne propose Réessayer que si cela peut réussir."
+details = "Les messages distinguent l’absence de connexion, le délai dépassé, une erreur du serveur, une maintenance, une session expirée, un manque d’autorisation et un élément supprimé. Après un délai dépassé, réessayer le premier tracé ne crée jamais de série en double."
+
+[text.es]
+summary = "Los fallos al guardar en la vista gráfica explican ahora el motivo y el siguiente paso, y solo muestran Reintentar cuando puede funcionar."
+details = "Los mensajes distinguen falta de conexión, tiempo agotado, error del servidor, mantenimiento, sesión caducada, falta de permisos y registros eliminados. Tras agotar el tiempo de espera, reintentar el primer trazo nunca crea una serie duplicada."
+
+[text.it]
+summary = "Se un salvataggio nella vista grafica non riesce, il messaggio spiega ora causa e passo successivo e offre Riprova solo quando può funzionare."
+details = "I messaggi distinguono assenza di connessione, tempo scaduto, errore del server, manutenzione, sessione scaduta, autorizzazioni mancanti e voci eliminate. Dopo una risposta scaduta, riprovare il primo tracciato non crea mai una serie duplicata."
+
+[text.pt]
+summary = "Quando uma gravação falha na vista gráfica, a mensagem explica agora a causa e o passo seguinte, e só mostra Tentar novamente quando pode resultar."
+details = "As mensagens distinguem falta de ligação, tempo esgotado, erro no servidor, manutenção, sessão expirada, falta de permissão e registos eliminados. Após um tempo esgotado, tentar novamente o primeiro traçado nunca cria uma série duplicada."
+
+[text.nl]
+summary = "Mislukte wijzigingen in de grafische weergave noemen nu oorzaak en vervolgstap en tonen Opnieuw proberen alleen wanneer dat kan slagen."
+details = "Meldingen onderscheiden geen verbinding, time-out, serverfout, onderhoud, verlopen sessie, ontbrekende rechten en verwijderde items. Na een time-out maakt opnieuw proberen voor het eerst getekende plantpatroon nooit een dubbele teelt aan."

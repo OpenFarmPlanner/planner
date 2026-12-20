@@ -404,4 +404,42 @@ describe('useIndividualPlants direct placement (#2716)', () => {
     await waitFor(() => expect(result.current.plans).toHaveLength(1));
     expect(result.current.editor.draft?.planId).toBeUndefined();
   });
+
+  it('tracks the underlying error cause for failed direct placement and explains every cause cleanly (#2777)', async () => {
+    const { explainIndividualPlantError } = await import('../pages/useIndividualPlants');
+    const { default: i18n, loadLanguages } = await import('../i18n/config');
+    await loadLanguages(['de']);
+    const t = i18n.getFixedT('de', ['fields', 'common']);
+
+    fakeBackend();
+    const forbidden = new AxiosError('forbidden', 'ERR_BAD_REQUEST', undefined, undefined, {
+      status: 403, data: { detail: 'You do not have permission to perform this action.' },
+      statusText: 'Forbidden', headers: {}, config: {} as never,
+    });
+    writeMock.mockRejectedValueOnce(forbidden);
+    const { result } = await startDirect();
+    act(() => result.current.addStem(point(1)));
+    await waitFor(() => expect(result.current.editor.error).toBe('saveFailed'));
+    expect(result.current.editor.errorCause).toBe(forbidden);
+
+    const explained403 = explainIndividualPlantError(result.current.editor.error, result.current.editor.errorCause, t);
+    expect(explained403?.retryable).toBe(false);
+    expect(explained403?.message).toContain(t('individualPlants.saveFailed'));
+    expect(explained403?.message).toContain(t('common:errors.saveCauses.forbidden'));
+
+    const timeoutErr = new AxiosError('timeout', 'ECONNABORTED');
+    const explainedTimeout = explainIndividualPlantError('saveFailed', timeoutErr, t);
+    expect(explainedTimeout?.retryable).toBe(true);
+    expect(explainedTimeout?.message).toContain(t('individualPlants.saveUnconfirmed'));
+    expect(explainedTimeout?.message).toContain(t('common:errors.saveCauses.timeout'));
+
+    const explainedOffline = explainIndividualPlantError('saveFailed', rejected(), t);
+    expect(explainedOffline?.retryable).toBe(true);
+    expect(explainedOffline?.message).toContain(t('common:errors.saveCauses.offline'));
+
+    const explained404 = explainIndividualPlantError('saveFailed', notFound(), t);
+    expect(explained404?.retryable).toBe(false);
+    expect(explained404?.message).toContain(t('common:errors.saveCauses.notFound'));
+  });
 });
+

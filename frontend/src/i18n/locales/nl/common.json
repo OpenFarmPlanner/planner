@@ -161,6 +161,13 @@
     "maintenanceLoad": "OpenFarmPlanner wordt op dit moment bijgewerkt. Probeer het zo meteen opnieuw.",
     "unavailableSave": "OpenFarmPlanner is op dit moment niet bereikbaar. Je invoer blijft behouden. Controleer zo meteen of de wijziging is opgeslagen.",
     "unavailableLoad": "OpenFarmPlanner is op dit moment niet bereikbaar. Probeer het zo meteen opnieuw.",
+    "saveCauses": {
+      "offline": "Geen verbinding met de server. Controleer je internetverbinding en probeer het opnieuw.",
+      "timeout": "De server reageerde te traag. De wijziging is mogelijk opgeslagen — controleer de weergave of probeer het opnieuw.",
+      "server": "Er is een serverfout opgetreden. Probeer het zo meteen opnieuw.",
+      "forbidden": "Je hebt geen rechten voor deze wijziging. Neem contact op met een projectbeheerder.",
+      "notFound": "Dit item bestaat niet meer. Laad de weergave opnieuw om de huidige status te zien."
+    },
     "noPublicCrops": "Er zijn geen openbare gewassen gevonden.",
     "bedNotFound": "Het bed is niet gevonden.",
     "fileTooLarge": "Het bestand is te groot (maximaal 10 MB).",

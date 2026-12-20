@@ -91,6 +91,9 @@ export const GraphicalPlantingEditor = forwardRef<HTMLElement, {
         order: 2, flexShrink: 0,
         borderRadius: 0, borderWidth: '1px 0 0', paddingBottom: `max(${theme.spacing(1)}, env(safe-area-inset-bottom))`,
         maxHeight: `max(${theme.spacing(12)}, calc(var(--graphic-available-height, 100dvh) * 0.62))`,
+        '@media (max-height: 500px)': {
+          maxHeight: `max(${theme.spacing(12)}, calc(var(--graphic-available-height, 100dvh) * 0.74))`,
+        },
       },
     })}>
     {inSidebarHeader && headerTarget && createPortal(<>
@@ -147,8 +150,9 @@ export const GraphicalPlantingEditor = forwardRef<HTMLElement, {
       {summary}
     </Box>}
     {primaryControl && <Box sx={{ flexShrink: 0 }}>{primaryControl(() => setExpanded(true))}</Box>}
-    {footer && <Box sx={{ flexShrink: 0, pt: 0.75, pb: 0.25, overflowWrap: 'anywhere', maxHeight: { xs: '25dvh', md: '30%' },
-      overflowY: 'auto' }} data-testid="graphic-planting-status">{footer}</Box>}
+    {footer && <Box sx={{ flexShrink: 0, pt: 0.5, pb: 0.25, overflowWrap: 'anywhere',
+      maxHeight: { xs: 'calc(100% - 56px)', md: '45%' }, overflowY: 'auto' }}
+      data-testid="graphic-planting-status">{footer}</Box>}
     {!expanded && collapsedFeedback && <Typography role="status" variant="body2" color="error"
       sx={{ display: { md: 'none' } }}>{collapsedFeedback}</Typography>}
     <Box id={fieldsId} data-testid="graphic-planting-properties"
