@@ -13,6 +13,10 @@ class Migration(migrations.Migration):
         migrations.AlterField(
             model_name='userprojectsettings',
             name='whats_new_summary_at',
-            field=models.DateTimeField(blank=True, help_text="Last automatic What's New overview.", null=True),
+            field=models.DateTimeField(
+                blank=True,
+                help_text="Last automatic What's New overview.",
+                null=True,
+            ),
         ),
     ]
