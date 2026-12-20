@@ -191,6 +191,7 @@
       "caption": "Didascalia",
       "companion_crop_id": "Coltura consociata",
       "companion_family_id": "Famiglia consociata",
+      "companion_species_id": "Gruppo di specie consociato",
       "companion_text": "Consociazione (testo libero)",
       "confirmed_area_sqm": "Superficie confermata (m²)",
       "conversion_source": "Fonte di conversione",

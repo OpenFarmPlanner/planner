@@ -19,7 +19,7 @@ Os períodos de **viveiro**, **sementeira direta** e **transplantação** indica
 
 Em **Propriedades da rotação de culturas** define a **família botânica** e o **intervalo de rotação**. O seletor abrange todas as famílias aceites de plantas vasculares: as famílias comuns aparecem primeiro e é possível pesquisar pelo nome local ou científico. O intervalo de rotação é o número de anos sem essa família botânica no mesmo canteiro. Sem valor próprio, aplica-se o valor predefinido da família botânica; se uma família não tiver valor predefinido, o intervalo de rotação permanece sem valor até ser indicado um valor próprio.
 
-O planeamento usa os bons e maus vizinhos de uma cultura para verificar a consociação no mesmo canteiro.
+O planeamento usa os bons e maus vizinhos de uma cultura para verificar a consociação no mesmo canteiro. Um vizinho pode apontar para uma cultura específica, um **grupo de espécies** marcado (por exemplo, «Tomate (todas as espécies cultivadas)» para todas as espécies de tomate), uma família botânica inteira ou texto livre. Quando várias regras coincidem no mesmo canteiro, prevalece a mais específica: cultura específica sobre grupo de espécies e este sobre família botânica. Na importação de folhas de cálculo, um nome que corresponda a um grupo de espécies marcado é associado diretamente a esse grupo. Os grupos de espécies marcados não são disponibilizados ao publicar novas entradas na biblioteca; os moderadores gerem a marcação (incluindo pré-visualização e divisão das consociações dependentes ao removê-la) na gestão de espécies cultivadas.
 
 ## Culturas perenes
 

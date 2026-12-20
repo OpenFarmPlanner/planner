@@ -190,4 +190,63 @@ describe('buildLibraryCompanionRows', () => {
 
     expect(rows.map((row) => [row.label, row.kind])).toEqual([['Kartoffel', 'bad']]);
   });
+
+  it('formats flagged species-group companions with the speciesGroupLabel formatter and mirrors onto member entries with direct precedence', () => {
+    const fleischtomate = entry(11, 'Fleischtomate', 80, [], {
+      crop_species_group: {
+        id: 79, name: 'Tomate', display_name: 'Tomate', scientific_name: 'Solanum lycopersicum', member_count: 5,
+      },
+    });
+    const sossentomate = entry(12, 'Soßentomate', 81, [], {
+      crop_species_group: {
+        id: 79, name: 'Tomate', display_name: 'Tomate', scientific_name: 'Solanum lycopersicum', member_count: 5,
+      },
+    });
+    const basil = entry(3, 'Basilikum', 40, [
+      item({ species: 79, species_name: 'Tomate', is_species_group: true, kind: 'good' }),
+      item({ species: 81, species_name: 'Soßentomate', kind: 'bad' }),
+    ]);
+
+    const basilRows = buildLibraryCompanionRows(
+      basil,
+      [fleischtomate, sossentomate, basil],
+      familyLabel,
+      (name) => `${name} (alle Kulturarten)`,
+    );
+    expect(basilRows.map((row) => [row.label, row.kind, row.entry?.id ?? null])).toEqual([
+      ['Tomate (alle Kulturarten)', 'good', null],
+      ['Soßentomate', 'bad', 12],
+    ]);
+
+    const fleischRows = buildLibraryCompanionRows(
+      fleischtomate,
+      [fleischtomate, sossentomate, basil],
+      familyLabel,
+      (name) => `${name} (alle Kulturarten)`,
+    );
+    expect(fleischRows.map((row) => [row.label, row.kind])).toEqual([['Basilikum', 'good']]);
+
+    const sossenRows = buildLibraryCompanionRows(
+      sossentomate,
+      [fleischtomate, sossentomate, basil],
+      familyLabel,
+      (name) => `${name} (alle Kulturarten)`,
+    );
+    expect(sossenRows.map((row) => [row.label, row.kind])).toEqual([['Basilikum', 'bad']]);
+  });
+
+  it('resolves a companion_species relation partner with its display name', () => {
+    const groupRelation = relation({
+      crop: 1,
+      companion_species: 79,
+      companion_species_display_name: 'Tomate',
+      kind: 'good',
+    });
+
+    expect(relationPartner(groupRelation, 1)).toEqual({
+      type: 'species',
+      speciesId: 79,
+      displayName: 'Tomate',
+    });
+  });
 });

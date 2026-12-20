@@ -988,6 +988,29 @@ JSON exports, and project tabular exports include a read-only EPPO code column
 derived from `crop.crop_species.eppo_code` (blank when unlinked or unset), and
 crop import cleanly ignores that column without errors or warnings.
 
+**Flagged species groups (Sammelarten, #2781).** Moderators can mark a
+published `CropSpecies` whose `scientific_name` is a plain binomial (genus +
+epithet without `subsp.`/`var.`/`f.`/`cv.`/parenthetical group; hybrid `×`
+preserved, at most one group per binomial) with `is_species_group = True` via
+`CropSpeciesEditDialog` or a moderator-bound `CropLibraryApiToken`. Membership
+is derived dynamically by matching binomial keys across published species (e.g.
+*Solanum lycopersicum* covers *Solanum lycopersicum var. cerasiforme*);
+unflagged species never form groups. `CropSpeciesSerializer` exposes
+`is_species_group`, `can_be_species_group`, and `species_group` (group ID,
+localized name, member count including the group itself), and
+`PublicCropSerializer` exposes `crop_species_group` read-only. Editing a
+species' `scientific_name` in `CropSpeciesEditDialog` warns before saving when
+the change moves the species into, out of, or between flagged groups. New
+library publications exclude flagged species groups from the picker
+(`?exclude_species_groups=true`) and reject them server-side with
+`species_group_not_publishable` (existing entries on flagged species remain
+unaffected until withdrawn). Removing `is_species_group` is strictly
+session-only in the web UI (`GET /api/crop-species/{id}/unflag-preview/`,
+`POST /api/crop-species/{id}/unflag/`; API tokens receive `403`, and direct
+`PATCH` to `false` returns `400`), previews every affected library entry and
+privacy-safe project relation summary, splits dependent relations across member
+species/crops atomically, and records a `CropSpeciesRevision`.
+
 Crop species display names are language- and region-aware at the API boundary.
 The canonical German translation is standard Germany terminology; Austria and
 Switzerland are explicit regional overrides on `CropSpeciesTranslation`, while

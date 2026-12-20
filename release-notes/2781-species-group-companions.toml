@@ -1,0 +1,32 @@
+id = "2781-species-group-companions"
+category = "new"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+title = "Sammelarten als Mischkultur-Nachbarn"
+summary = "Nachbarschaften in Projekten und in der Kulturbibliothek können jetzt auf markierte Sammelarten verweisen (z. B. Tomate – alle Kulturarten)."
+
+[text.en]
+title = "Species groups as companion targets"
+summary = "Companion relations in projects and the crop library can now target flagged species groups (for example Tomato — all crop species)."
+
+[text.fr]
+title = "Groupes d'espèces comme voisins en association"
+summary = "Les associations dans les projets et la bibliothèque peuvent cibler des groupes d'espèces marqués (p. ex. Tomate — toutes les espèces cultivées)."
+
+[text.es]
+title = "Grupos de especies como cultivos asociados"
+summary = "Las asociaciones en proyectos y en la biblioteca pueden apuntar a grupos de especies marcados (p. ej., Tomate — todas las especies de cultivo)."
+
+[text.it]
+title = "Gruppi di specie come vicini in consociazione"
+summary = "Le consociazioni nei progetti e nella biblioteca possono puntare a gruppi di specie contrassegnati (es. Pomodoro — tutte le specie coltivate)."
+
+[text.pt]
+title = "Grupos de espécies como culturas associadas"
+summary = "As consociações em projetos e na biblioteca podem apontar para grupos de espécies marcados (p. ex., Tomate — todas as espécies cultivadas)."
+
+[text.nl]
+title = "Soortengroepen als combinatieteelt-buren"
+summary = "Combinatieteeltrelaties in projecten en de gewassenbibliotheek kunnen naar gemarkeerde soortengroepen verwijzen (bijv. Tomaat — alle gewassoorten)."

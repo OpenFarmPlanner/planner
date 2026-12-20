@@ -84,9 +84,9 @@ PAGE_SIZE = 100
 PLANTING_PLAN_LIST_QUERIES = 19
 
 # What comparing an import preview's neighbours costs on top of the same rows
-# without neighbours: the Kultur index, the project's relations, and resolving
-# the three distinct neighbour names.
-COMPANION_PREVIEW_QUERIES = 9
+# without neighbours: the Kultur index, the project's relations, the flagged
+# species-group index, and resolving the three distinct neighbour names.
+COMPANION_PREVIEW_QUERIES = 10
 
 
 class ListEndpointQueryCountTest(ProjectApiTestCase):
@@ -1678,7 +1678,8 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
         plant-family list once per page (families plus translations), and the
         variety trade names behind `variety_display`/`trade_names` are one
         prefetch per page."""
-        self.assert_list_query_count('/openfarmplanner/api/public-crops/', 12)
+        # +1: page-wide flagged species-group index.
+        self.assert_list_query_count('/openfarmplanner/api/public-crops/', 13)
 
     def test_public_crops_list_carries_the_species_scientific_name(self):
         """The derived fallback reads the already joined species: no extra query."""
@@ -1757,8 +1758,29 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
         `localized_name`; without the viewset's `prefetch_related` that is
         three queries per species, so a regression would show up as roughly
         `3 * PAGE_SIZE` here instead of a constant."""
+        # +1: page-wide flagged species-group index.
         self.assert_list_query_count(
-            '/openfarmplanner/api/crop-species/', 9, expected_rows=PAGE_SIZE,
+            '/openfarmplanner/api/crop-species/', 10, expected_rows=PAGE_SIZE,
+        )
+
+    def test_crop_species_list_query_count_with_flagged_groups(self):
+        """Flagged species groups load member counts and group translations
+        once per page rather than per serialized species."""
+        CropSpecies.objects.create(
+            name='A-Group Tomato',
+            scientific_name='Solanum testgroupus',
+            status=CropSpecies.STATUS_PUBLISHED,
+            is_species_group=True,
+        )
+        CropSpecies.objects.create(
+            name='A-Group Cherry Tomato',
+            scientific_name='Solanum testgroupus var. cerasiforme',
+            status=CropSpecies.STATUS_PUBLISHED,
+        )
+        # +2 over the zero-group path: one query for published binomial members
+        # and one prefetch of group translations, still O(1) across PAGE_SIZE.
+        self.assert_list_query_count(
+            '/openfarmplanner/api/crop-species/', 12, expected_rows=PAGE_SIZE,
         )
 
     def test_crop_species_list_query_count_includes_proposals(self):
@@ -1772,8 +1794,9 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
         self.user.is_staff = True
         self.user.save(update_fields=['is_staff'])
 
+        # +1: page-wide flagged species-group index.
         self.assert_list_query_count(
-            '/openfarmplanner/api/crop-species/?include_proposed=1', 7,
+            '/openfarmplanner/api/crop-species/?include_proposed=1', 8,
             expected_rows=PAGE_SIZE,
         )
 
@@ -1781,7 +1804,8 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
         """The public crop library list serves published entries with their
         species translations and variety trade names resolved for the whole page."""
         # +2: the plant-family list behind `crop_family_display_name`, once per page.
-        self.assert_list_query_count('/openfarmplanner/api/crop-library/', 11)
+        # +1: page-wide flagged species-group index.
+        self.assert_list_query_count('/openfarmplanner/api/crop-library/', 12)
 
     def test_crop_library_list_query_count_is_flat_for_behind_kultur_copies(self):
         """`is_up_to_date` compares a pristine copy that is behind its entry
@@ -1799,7 +1823,7 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
             )
         self.client.defaults['HTTP_X_PROJECT_ID'] = str(self.project.id)
 
-        with self.assertNumQueries(13):
+        with self.assertNumQueries(14):
             response = self.client.get('/openfarmplanner/api/public-crops/')
         self.assertEqual(response.status_code, 200)
         statuses = [row['project_import_status'] for row in response.data['results']]

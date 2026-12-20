@@ -54,7 +54,9 @@ import {
 } from '../crops/publishInlineFields';
 import { describePublishBlockingReasons } from '../crops/publishChecks';
 import { formatCropDisplayName } from '../crops/cropDisplay';
+import { findSpeciesGroupByName } from '../crops/speciesGroups';
 import { useCropSpeciesSearch } from '../crops/useCropSpeciesSearch';
+import { useSpeciesGroups } from '../crops/useSpeciesGroups';
 import { normalizeCropIdentityValue } from '../crops/cropIdentity';
 import {
   getCropSpeciesDisplayName,
@@ -295,7 +297,16 @@ export function CropsPublishingWizardDialog({
     results: speciesSearchResults,
     loading: speciesLoading,
     hasMore: speciesSearchHasMore,
-  } = useCropSpeciesSearch(speciesSearchQuery, open && !isSyncFlow && !parentAlreadyLinked);
+  } = useCropSpeciesSearch(
+    speciesSearchQuery,
+    open && !isSyncFlow && !parentAlreadyLinked,
+    { excludeSpeciesGroups: true },
+  );
+  const { speciesGroups } = useSpeciesGroups(open && !isSyncFlow && !parentAlreadyLinked);
+  const matchedSpeciesGroup = useMemo(
+    () => (selectedSpecies ? null : findSpeciesGroupByName(speciesInputValue, speciesGroups)),
+    [selectedSpecies, speciesGroups, speciesInputValue],
+  );
   // A species the user just proposed is `status=proposed`, so a non-moderator's
   // own search never finds it again (the search endpoint only surfaces
   // published species to non-moderators) — this keeps it selectable for the
@@ -1396,10 +1407,18 @@ export function CropsPublishingWizardDialog({
               localCropName={crop?.name}
               errorText={speciesErrorText}
               inputRef={speciesInputRef}
+              allowProposal={!matchedSpeciesGroup}
               required
               serverSearched
               autoFocus={!hasOpenHealthMappings && !selectedSpecies && !automaticSpecies}
             />}
+            {!parentAlreadyLinked && matchedSpeciesGroup ? (
+              <Alert severity="info" data-testid="publish-species-group-notice">
+                {t('library.publishWizard.speciesGroupNotice', {
+                  name: matchedSpeciesGroup.display_name || matchedSpeciesGroup.name,
+                })}
+              </Alert>
+            ) : null}
 
             {duplicates.length ? (
               <Alert severity="warning">

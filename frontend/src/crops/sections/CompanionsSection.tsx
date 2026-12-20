@@ -139,15 +139,21 @@ export function CompanionsSection({ state, disabled = false, compact = false, hi
           return (
             <Box key={kind ?? 'information'} data-testid={`companion-form-group-${kind ?? 'information'}`}>
               {kind ? <CompanionKindHeading kind={kind} /> : <Typography variant="body2" color="text.secondary">{t('companions.information')}</Typography>}
-              {kindRows.map((row, index) => (
+              {kindRows.map((row, index) => {
+                const targetDisplayLabel = row.target
+                  ? (row.target.type === 'species' && row.target.isSpeciesGroup
+                    ? t('companions.speciesGroupLabel', { name: row.target.label })
+                    : row.target.label)
+                  : t('companions.form.neighbor');
+                return (
                 compact && activeKey !== row.key ? <Box key={row.key} data-testid="companion-compact-row"
                   sx={{ display: 'flex', alignItems: 'flex-start', gap: 1, py: 1, borderBottom: 1, borderColor: 'divider' }}>
                   <Box sx={{ flex: 1, minWidth: 0 }}>
-                    <Typography sx={{ overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}>{row.target?.label || t('companions.form.neighbor')}</Typography>
+                    <Typography sx={{ overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}>{targetDisplayLabel}</Typography>
                     {row.reason !== 'other' ? <Typography variant="body2" color="text.secondary">{t(companionReasonLabelKey(row.reason))}</Typography> : null}
                     {row.note ? <Typography variant="body2" color="text.secondary" sx={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{row.note}</Typography> : null}
                   </Box>
-                  <IconButton size="small" disabled={disabled} aria-label={t('companions.editNamed', { name: row.target?.label || t('companions.form.neighbor') })}
+                  <IconButton size="small" disabled={disabled} aria-label={t('companions.editNamed', { name: targetDisplayLabel })}
                     onClick={() => setExpandedKey(row.key)}><EditOutlinedIcon fontSize="small" /></IconButton>
                   <IconButton size="small" color="error" disabled={disabled} aria-label={t('companions.delete')}
                     onClick={() => setRows(rows.filter(entry => entry.key !== row.key))}><DeleteIcon fontSize="small" /></IconButton>
@@ -165,7 +171,7 @@ export function CompanionsSection({ state, disabled = false, compact = false, hi
                 />
                 {compact ? <Button size="small" disabled={disabled} onClick={() => setExpandedKey(null)}>{t('common:actions.close')}</Button> : null}
                 </Box>
-              ))}
+              ); })}
               {compact && kind ? addButton(kind) : null}
             </Box>
           );
@@ -214,6 +220,13 @@ function CompanionFormRowFields({
     : error === 'duplicate' ? t('companions.duplicate') : '';
   const sharedPairText = row.target?.type === 'crop' ? t('companions.form.sharedPair', { name: row.target.label }) : '';
   const information = row.target?.type === 'text' && isCompanionInformationText(row.target.text);
+  const formatOptionLabel = (option: CompanionFormTarget | string): string => {
+    if (typeof option === 'string') return option;
+    if (option.type === 'species' && option.isSpeciesGroup) {
+      return t('companions.speciesGroupLabel', { name: option.label });
+    }
+    return option.label;
+  };
 
   return (
     <Box
@@ -237,7 +250,7 @@ function CompanionFormRowFields({
         value={row.target}
         disabled={disabled}
         groupBy={(option) => option.group ?? ''}
-        getOptionLabel={(option) => (typeof option === 'string' ? option : option.label)}
+        getOptionLabel={formatOptionLabel}
         getOptionKey={(option) => (typeof option === 'string' ? option : companionTargetKey(option))}
         isOptionEqualToValue={(option, value) => (
           typeof value !== 'string' && companionTargetKey(option) === companionTargetKey(value)
@@ -247,12 +260,15 @@ function CompanionFormRowFields({
           if (!query) return candidateOptions;
           return candidateOptions.filter((option) => (
             option.label.toLocaleLowerCase().includes(query)
+            || formatOptionLabel(option).toLocaleLowerCase().includes(query)
             || (option.type === 'family' && option.familyKey.toLocaleLowerCase().includes(query))
           ));
         }}
         renderOption={({ key, ...optionProps }, option) => (
           <li key={key} {...optionProps}>
-            {option.type === 'family' ? t('companions.form.wholeFamily', { family: option.label }) : option.label}
+            {option.type === 'family'
+              ? t('companions.form.wholeFamily', { family: option.label })
+              : formatOptionLabel(option)}
           </li>
         )}
         onChange={(_event, value) => {
@@ -267,9 +283,15 @@ function CompanionFormRowFields({
           // Typed text that matches no option is kept as a free-text neighbour.
           if (!allowFreeText || reason !== 'input') return;
           const text = value.trim();
-          const matches = options.filter((option) => option.label.toLocaleLowerCase() === text.toLocaleLowerCase());
-          // A crop wins over a family of the same name.
-          const match = matches.find((option) => option.type !== 'family') ?? matches[0];
+          const lower = text.toLocaleLowerCase();
+          const matches = options.filter((option) => (
+            option.label.toLocaleLowerCase() === lower
+            || formatOptionLabel(option).toLocaleLowerCase() === lower
+          ));
+          // Flagged species group wins over a crop or family of the same name; crop wins over family.
+          const match = matches.find((option) => option.type === 'species' && option.isSpeciesGroup)
+            ?? matches.find((option) => option.type !== 'family')
+            ?? matches[0];
           onChange({ target: match ?? (text ? { type: 'text', text, label: text } : null) });
         }}
         renderInput={(params) => (

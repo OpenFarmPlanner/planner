@@ -3,6 +3,7 @@ O OpenFarmPlanner utiliza alguns termos centrais de forma consistente em todas a
 ## Espécie, cultura e variedade
 
 - **Espécie (espécie cultivada):** a espécie botânica ou geral, por exemplo cenoura (*Daucus carota*). Na biblioteca de culturas agrupa as variedades da mesma espécie.
+- **Grupo de espécies:** uma espécie cultivada com binómio científico simples marcada pelos moderadores (por exemplo *Solanum lycopersicum* para o tomate) que agrupa todas as espécies cultivadas correspondentes para que as consociações se apliquem a toda a espécie.
 - **Cultura:** a sua entrada em [As minhas culturas](manual:crops) com os valores predefinidos da exploração (compassos, duração, rendimento, família botânica).
 - **Variedade:** uma cultivar específica sob uma cultura, por exemplo «Nantesa 2» sob «Cenoura». Qualquer campo deixado vazio numa variedade herda automaticamente o valor da respetiva cultura. Ver [Culturas e variedades](manual:crops#culturas-e-variedades).
 

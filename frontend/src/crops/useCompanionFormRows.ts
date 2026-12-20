@@ -17,6 +17,7 @@ import {
   type CompanionNeighbor,
 } from './companions';
 import { usePlantFamilies } from './plantFamilies';
+import { useSpeciesGroups } from './useSpeciesGroups';
 import { getEffectiveCropValue } from './varietyValueSource';
 import { getCropDisplayName } from './cropDisplay';
 
@@ -79,6 +80,7 @@ export function useCompanionFormRows({
     return findKulturId(crop, crops as Crop[]);
   }, [crop, crops, enabled, isLibrary]);
   const mode: CompanionFormMode = !enabled ? 'hidden' : isKulturForm ? 'edit' : kulturId !== null ? 'readOnly' : 'hidden';
+  const { speciesGroups } = useSpeciesGroups(mode === 'edit');
 
   const cropLabel = useCallback(
     (cropId: number): string => getCropDisplayName(crops.find((entry) => entry.id === cropId) ?? {}),
@@ -119,9 +121,27 @@ export function useCompanionFormRows({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isLibrary, kulturId, reloadKey]);
 
+  const speciesGroupById = useMemo(
+    () => new Map(speciesGroups.map((group) => [group.id, group] as const)),
+    [speciesGroups],
+  );
+
   const options = useMemo<CompanionFormOption[]>(() => {
     const seenSpecies = new Set<number>();
-    const neighbors = crops.filter(isKulturLike).flatMap((entry): CompanionNeighbor[] => {
+    const groupNeighbors: CompanionNeighbor[] = speciesGroups.flatMap((group): CompanionNeighbor[] => {
+      if (isLibrary && group.id === crop?.crop_species) return [];
+      seenSpecies.add(group.id);
+      return [{
+        target: {
+          type: 'species',
+          speciesId: group.id,
+          label: group.display_name || group.name,
+          isSpeciesGroup: true,
+        },
+        familyKey: group.family || null,
+      }];
+    });
+    const cropNeighbors = crops.filter(isKulturLike).flatMap((entry): CompanionNeighbor[] => {
       const familyKey = getEffectiveCropValue(entry, 'crop_family');
       const label = getCropDisplayName(entry);
       if (isLibrary) {
@@ -135,20 +155,38 @@ export function useCompanionFormRows({
         : [];
     });
     return buildCompanionFormOptions(
-      neighbors,
+      [...groupNeighbors, ...cropNeighbors],
       families.families.map((family) => family.botanical_name),
       families.getName,
       t('companions.form.noFamily'),
       i18n?.resolvedLanguage ?? i18n?.language,
     );
-  }, [crop?.crop_species, crop?.id, crops, families, i18n?.language, i18n?.resolvedLanguage, isLibrary, t]);
+  }, [crop?.crop_species, crop?.id, crops, families, i18n?.language, i18n?.resolvedLanguage, isLibrary, speciesGroups, t]);
 
   // Refresh labels without refetching relations or discarding note drafts.
-  const labelledRows = useMemo(() => rows.map((row) => ({
-    ...row, noteLanguage: row.noteLanguage ?? language,
-    ...(row.target?.type === 'family' ? { target: { ...row.target, label: families.getName(row.target.familyKey) } }
-      : row.target?.type === 'crop' ? { target: { ...row.target, label: cropLabel(row.target.cropId) } } : {}),
-  })), [cropLabel, families, rows, language]);
+  const labelledRows = useMemo(() => rows.map((row) => {
+    const base = { ...row, noteLanguage: row.noteLanguage ?? language };
+    if (row.target?.type === 'family') {
+      return { ...base, target: { ...row.target, label: families.getName(row.target.familyKey) } };
+    }
+    if (row.target?.type === 'crop') {
+      return { ...base, target: { ...row.target, label: cropLabel(row.target.cropId) } };
+    }
+    if (row.target?.type === 'species') {
+      const group = speciesGroupById.get(row.target.speciesId);
+      if (group) {
+        return {
+          ...base,
+          target: {
+            ...row.target,
+            label: group.display_name || group.name || row.target.label,
+            isSpeciesGroup: true,
+          },
+        };
+      }
+    }
+    return base;
+  }), [cropLabel, families, rows, language, speciesGroupById]);
   const errors = useMemo(() => findCompanionRowErrors(rows), [rows]);
   const validate = useCallback((): boolean => {
     setShowErrors(true);

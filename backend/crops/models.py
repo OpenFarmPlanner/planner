@@ -63,6 +63,15 @@ class CropSpecies(models.Model):
     )
     family = models.CharField(max_length=200, blank=True)
     categories = models.JSONField(default=list, blank=True)
+    is_species_group = models.BooleanField(
+        default=False,
+        db_default=False,
+        db_index=True,
+        help_text=(
+            'Marks a published plain-binomial species as a species group (Sammelart) '
+            'that companion-planting relations may target.'
+        ),
+    )
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default=STATUS_PUBLISHED)
     proposed_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -93,11 +102,20 @@ class CropSpecies(models.Model):
         from django.core.exceptions import ValidationError
 
         from .eppo import collect_eppo_validation_errors
+        from .species_groups import validate_species_group_flag
 
         super().clean()
         code, url, errors = collect_eppo_validation_errors(self.eppo_code, self.eppo_source_url)
         self.eppo_code = code
         self.eppo_source_url = url
+        errors.update(
+            validate_species_group_flag(
+                self,
+                is_species_group=self.is_species_group,
+                scientific_name=self.scientific_name,
+                status=self.status,
+            ),
+        )
         if errors:
             raise ValidationError(errors)
 
@@ -230,6 +248,45 @@ class CropSpecies(models.Model):
 
     def __str__(self) -> str:
         return self.name
+
+
+class CropSpeciesRevision(models.Model):
+    """Audit trail of moderator edits and species-group flag changes on a CropSpecies."""
+
+    ACTION_UPDATED = 'updated'
+    ACTION_GROUP_FLAGGED = 'species_group_flagged'
+    ACTION_GROUP_UNFLAGGED = 'species_group_unflagged'
+    ACTION_CHOICES = [
+        (ACTION_UPDATED, 'Updated'),
+        (ACTION_GROUP_FLAGGED, 'Marked as species group'),
+        (ACTION_GROUP_UNFLAGGED, 'Removed species group flag'),
+    ]
+
+    species = models.ForeignKey(
+        CropSpecies,
+        on_delete=models.CASCADE,
+        related_name='revisions',
+    )
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='crop_species_revisions',
+    )
+    action = models.CharField(max_length=32, choices=ACTION_CHOICES)
+    snapshot = models.JSONField(default=dict)
+    changes = models.JSONField(default=dict, blank=True)
+    origin_api = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at', '-pk']
+        verbose_name = 'Crop species revision'
+        verbose_name_plural = 'Crop species revisions'
+
+    def __str__(self) -> str:
+        return f'{self.species_id}: {self.action}'
 
 
 class CropSpeciesTranslation(models.Model):

@@ -1138,14 +1138,24 @@ season is assigned by the start date of its effective annual window.
 when a plan switches between one-time and recurring harvest starts. The task
 keeps its ID and status while it is hidden.
 
-## Companion note languages
+## Companion note languages and species groups
 
 `CropCompanion.notes` stores note/source prose by language; public companions
 carry the same `notes` map in their existing JSON list. Identity, kind and reason
 remain shared and language independent. The compatibility `note` field is
 resolved to the requested language in API responses, without fallback. See
 [Companion planting](./crop-companions.md) for locale patches, migration,
-reciprocal pairs and reversible ordinary spreadsheet cells.
+reciprocal pairs, species-group targets and reversible ordinary spreadsheet cells.
+
+`CropSpecies.is_species_group` (schema-only migration
+`crops.0024_crop_species_group_and_revisions`, default `False`) marks a
+published plain-binomial species as a **species group** (*Sammelart*) whose
+membership is derived from matching `genus + epithet` (preserving hybrid `×`)
+across published species. Changes to species group flags and scientific names
+are audited in `CropSpeciesRevision`. `CropCompanion.companion_species`
+(schema-only migration `farm.0212_crop_companion_species_group`, `PROTECT`)
+adds a fourth companion target alongside `companion_crop`, `companion_family`,
+and `companion_text` under `crop_companion_exactly_one_target`.
 
 ## Plant-health identities and evidence
 
