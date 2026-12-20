@@ -296,7 +296,7 @@ describe('WhatsNewHost', () => {
     }]);
 
     const dialog = await screen.findByRole('dialog', { name: 'Was ist neu?' });
-    expect(within(dialog).getByRole('region', { name: '1. Dezember 2026 v1.8.0' })).toBeInTheDocument();
+    expect(await within(dialog).findByRole('region', { name: '1. Dezember 2026 v1.8.0' })).toBeInTheDocument();
     expect(within(dialog).getByText('Pflanzungen direkt im Beet planen')).toBeInTheDocument();
     expect(within(dialog).getByText('In der Grafik planst du Pflanzungen direkt im Beet. Noch in Arbeit.')).toBeInTheDocument();
     expect(within(dialog).getByText('Beta')).toBeInTheDocument();
