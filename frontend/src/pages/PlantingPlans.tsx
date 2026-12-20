@@ -2094,7 +2094,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
   }, [cultivationTypeOptions]);
 
   const sortProjection = useMemo(() => ({
-    mode: `${displayDateMode}:${numberLocale}:${crops.length}:${locationById.size}`,
+    mode: `${displayDateMode}:${numberLocale}:${crops.length}:${locationById.size}:${seasonBounds?.minDate ?? ""}:${seasonBounds?.maxDate ?? ""}`,
     getValue: createPlantingPlanSortValueReader<PlantingPlanRow>({
       getPlantingPatternLabel: (row) => {
         const pattern = getPlantingPattern(row);
@@ -2111,7 +2111,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
         return status ? t(`plantingPlans:seasonStatus.labels.${status}`) : "";
       },
     }),
-  }), [displayDateMode, getCropLabel, getCultivationTypeLabel, getDisplayedDate, getGridBedLabel, getRowBedMetres, getRowPlanningType, getRowSeasonStatus, planningTypeOptions, t, numberLocale, crops.length, locationById.size]);
+  }), [displayDateMode, getCropLabel, getCultivationTypeLabel, getDisplayedDate, getGridBedLabel, getRowBedMetres, getRowPlanningType, getRowSeasonStatus, planningTypeOptions, t, numberLocale, crops.length, locationById.size, seasonBounds?.minDate, seasonBounds?.maxDate]);
 
   const toSearchRecordInput = useCallback((row: PlantingPlanRow): PlantingPlanSearchRecordInput => {
     const linkedCrop = typeof row.crop === "number" ? cropById.get(row.crop) : undefined;
