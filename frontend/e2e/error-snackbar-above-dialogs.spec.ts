@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 import { GLOBAL_SNACKBAR_EVENT, type GlobalSnackbarDetail } from '../src/utils/globalSnackbar';
 import deCommon from '../src/i18n/locales/de/common.json' with { type: 'json' };
 import deCrops from '../src/i18n/locales/de/crops.json' with { type: 'json' };
@@ -89,13 +89,41 @@ async function expectSnackbarVisibleAboveDialog(
   expect(metrics.horizontalPageOverflow, `${label}: must not introduce horizontal page overflow`).toBeLessThanOrEqual(1);
 }
 
-test('keeps error snackbar visible, accessible and dismissible above the Update from library dialog', async ({ page, request }, testInfo) => {
-  await loginWithDeterministicProject(
-    page,
-    request,
-    `snackbar-update-dialog-${testInfo.workerIndex}`,
-    { loginAsAdmin: true, libraryModerator: true },
-  );
+// Local and library values that differ, so the update dialog lists one
+// comparison row per field and its footer reaches the bottom of the viewport.
+const LONG_UPDATE_LOCAL_FIELDS: Record<string, unknown> = {
+  growth_duration_days: 50,
+  harvest_duration_days: 14,
+  propagation_duration_days: 21,
+  germination_days_min: 5,
+  germination_days_max: 10,
+  stratification_days_min: 10,
+  stratification_days_max: 20,
+  notes: 'Lokale Notiz',
+};
+const LONG_UPDATE_PUBLIC_FIELDS: Record<string, unknown> = {
+  growth_duration_days: 60,
+  harvest_duration_days: 21,
+  propagation_duration_days: 28,
+  germination_days_min: 7,
+  germination_days_max: 14,
+  stratification_days_min: 14,
+  stratification_days_max: 28,
+  notes: 'Notiz aus der Bibliothek',
+};
+
+/**
+ * Opens „Aktualisierung aus der Bibliothek“ for a published crop whose local
+ * and library values differ, and makes „Übernehmen“ fail once with a 500.
+ */
+async function openFailedPublicUpdateDialog(
+  page: Page,
+  request: APIRequestContext,
+  scenario: string,
+  localFields: Record<string, unknown>,
+  publicFields: Record<string, unknown>,
+): Promise<Locator> {
+  await loginWithDeterministicProject(page, request, scenario, { loginAsAdmin: true, libraryModerator: true });
   await page.goto('/app/crops');
   await waitForPageStable(page, /Kulturbibliothek/i);
 
@@ -115,12 +143,8 @@ test('keeps error snackbar visible, accessible and dismissible above the Update 
     `/crops/${crop.id}/publish-public/`,
     { accepted_public_library_terms: true, crop_species_id: speciesId, original_language_code: 'de' },
   );
-  await apiRequest(page, 'PATCH', `/public-crops/${published.public_crop.id}/`, {
-    growth_duration_days: 60,
-  });
-  await apiRequest(page, 'PATCH', `/crops/${crop.id}/`, {
-    growth_duration_days: 50,
-  });
+  await apiRequest(page, 'PATCH', `/public-crops/${published.public_crop.id}/`, publicFields);
+  await apiRequest(page, 'PATCH', `/crops/${crop.id}/`, localFields);
 
   await page.route(
     new RegExp(`/api/public-crops/${published.public_crop.id}/import/?$`),
@@ -138,12 +162,46 @@ test('keeps error snackbar visible, accessible and dismissible above the Update 
 
   const dialog = page.getByRole('dialog', { name: deCrops.library.publicUpdate.dialogTitle });
   await expect(dialog).toBeVisible();
+  await applyPublicUpdateAndExpectFailure(page, dialog, published.public_crop.id);
+  return dialog;
+}
 
+async function applyPublicUpdateAndExpectFailure(page: Page, dialog: Locator, publicCropId: number): Promise<void> {
   const [failed] = await Promise.all([
-    page.waitForResponse((response) => response.url().includes(`/public-crops/${published.public_crop.id}/import/`) && response.status() === 500),
+    page.waitForResponse((response) => response.url().includes(`/public-crops/${publicCropId}/import/`) && response.status() === 500),
     dialog.getByRole('button', { name: deCrops.library.publicUpdate.apply }).click(),
   ]);
   expect(failed.status()).toBe(500);
+}
+
+/** Asserts that a click at the centre of every footer button lands on that button, not on the snackbar. */
+async function expectDialogActionsUncovered(dialog: Locator, buttonNames: readonly string[], label: string): Promise<void> {
+  const paperReachesViewportBottom = await dialog.evaluate((dialogEl) => {
+    // MUI keeps a 32px margin around a dialog paper that has reached its maximum height.
+    return dialogEl.getBoundingClientRect().bottom >= window.innerHeight - 33;
+  });
+  expect(paperReachesViewportBottom, `${label}: dialog footer must reach the bottom of the viewport`).toBe(true);
+
+  for (const name of buttonNames) {
+    const button = dialog.getByRole('button', { name, exact: true });
+    await expect(button, `${label}: ${name} must be enabled`).toBeEnabled();
+    const hitsButton = await button.evaluate((buttonEl) => {
+      const rect = buttonEl.getBoundingClientRect();
+      const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+      return Boolean(hit && buttonEl.contains(hit));
+    });
+    expect(hitsButton, `${label}: a click on ${name} must reach the button`).toBe(true);
+  }
+}
+
+test('keeps error snackbar visible, accessible and dismissible above the Update from library dialog', async ({ page, request }, testInfo) => {
+  const dialog = await openFailedPublicUpdateDialog(
+    page,
+    request,
+    `snackbar-update-dialog-${testInfo.workerIndex}`,
+    { growth_duration_days: 50 },
+    { growth_duration_days: 60 },
+  );
 
   // Locate without includeHidden so accessibility exposure is asserted directly.
   const alert = page.getByRole('alert').filter({ hasText: deCrops.library.publicUpdate.applyError });
@@ -168,6 +226,43 @@ test('keeps error snackbar visible, accessible and dismissible above the Update 
   await expect(dialog).toBeVisible();
   await dialog.getByRole('button', { name: deCommon.actions.cancel }).click();
   await expect(dialog).toBeHidden();
+});
+
+test('keeps the footer buttons of a long dialog clickable while its error snackbar is shown', async ({ page, request }, testInfo) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const dialog = await openFailedPublicUpdateDialog(
+    page,
+    request,
+    `snackbar-long-update-dialog-${testInfo.workerIndex}`,
+    LONG_UPDATE_LOCAL_FIELDS,
+    LONG_UPDATE_PUBLIC_FIELDS,
+  );
+  const footerButtons = [
+    deCommon.actions.cancel,
+    deCrops.library.publicUpdate.reject,
+    deCrops.library.publicUpdate.apply,
+  ] as const;
+
+  const alert = page.getByRole('alert').filter({ hasText: deCrops.library.publicUpdate.applyError });
+  for (const [width, height] of RESPONSIVE_VIEWPORTS) {
+    await page.setViewportSize({ width, height });
+    const label = `Long PublicCropUpdateDialog ${width}x${height}`;
+    await expectSnackbarVisibleAboveDialog(page, dialog, alert, label);
+    await expectDialogActionsUncovered(dialog, footerButtons, label);
+  }
+
+  // The message still closes with its close button and leaves the dialog open.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await alert.getByRole('button', { name: deCommon.actions.close }).click();
+  await expect(alert).toBeHidden();
+  await expect(dialog).toBeVisible();
+
+  // With the error shown again, the footer buttons take real clicks.
+  await dialog.getByRole('button', { name: deCrops.library.publicUpdate.apply }).click();
+  await expectSnackbarVisibleAboveDialog(page, dialog, alert, 'Long PublicCropUpdateDialog retry');
+  await dialog.getByRole('button', { name: deCommon.actions.cancel, exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(alert).toBeVisible();
 });
 
 test('keeps page-level and global error snackbars visible above Versionsverlauf and export dialogs on Crops', async ({ page, request }, testInfo) => {
