@@ -512,7 +512,8 @@ class CompanionNameResolver:
         normalized = normalize_text(name)
         group = groups.find_group_by_name(name)
         crop = None if group is not None else self._crop_by_name(normalized)
-        if group is None and crop is None:
+        pending = not create and normalized in self._pending_names
+        if group is None and crop is None and not pending:
             group = groups.find_group_by_name(name, strip_suffix=True)
         if group is not None:
             return CompanionTarget(type=TARGET_SPECIES, species=group)

@@ -366,6 +366,18 @@ class SpeciesGroupCompanionTestCase(TestCase):
         self.assertEqual(group_target.type, TARGET_SPECIES)
         self.assertEqual(group_target.species.id, self.tomate_group.id)
 
+    def test_pending_crop_row_wins_over_group_matched_by_stripped_suffix(self) -> None:
+        # The crop only exists as a row of the import file (preview, create=False).
+        resolver = CompanionNameResolver(self.project.id, extra_names=['SG2 Tomate (Rispe)'])
+        target = resolver.resolve('SG2 Tomate (Rispe)', create=False)
+        self.assertEqual(target.type, TARGET_CROP)
+        self.assertIsNone(target.crop)
+        self.assertIsNone(target.species)
+        # Names that are not rows of the file still mean the group.
+        group_target = resolver.resolve('SG2 Tomate (alle Kulturarten)', create=False)
+        self.assertEqual(group_target.type, TARGET_SPECIES)
+        self.assertEqual(group_target.species.id, self.tomate_group.id)
+
     def test_library_view_prefers_crop_pair_over_group_on_the_same_species(self) -> None:
         broad = Crop.objects.create(
             project=self.project, name='SG2 Tomate', crop_species=self.tomate_group,
