@@ -144,6 +144,17 @@ describe('stable row order (EditableDataGrid)', () => {
     expect(ordered.map((row) => row.name)).toEqual(['Feld', 'Zoo']);
   });
 
+  it('sorts text naturally in the given locale, descending reverses it', () => {
+    const rows: TestRow[] = [
+      { id: 1, name: 'Beet 10' },
+      { id: 2, name: '' },
+      { id: 3, name: 'Beet 2' },
+      { id: 4, name: 'Äcker' },
+    ];
+    expect(getSortedRowIds(rows, sortByNameAsc, undefined, 'de')).toEqual([4, 3, 1, 2]);
+    expect(getSortedRowIds(rows, [{ field: 'name', sort: 'desc' }], undefined, 'de')).toEqual([2, 1, 3, 4]);
+  });
+
   it('falls back to array order when no sort is active', () => {
     const rows: TestRow[] = [
       { id: 2, name: 'Zoo' },

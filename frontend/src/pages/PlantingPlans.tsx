@@ -208,6 +208,7 @@ import {
 import { individualPlantGraphicPath } from "../planting-plans/individualPlantRoutes";
 import { explicitRowFields, hasExplicitRows, type ExplicitRowFields } from "../planting-plans/explicitRows";
 import { isDirectAreaPlacement } from "../planting-plans/cropLayoutPlacement";
+import { createPlantingPlanSortValueReader } from "../planting-plans/plantingPlanSortValue";
 import { getPlantingPattern, PLANTING_PATTERN_LABELS, type PlantingPattern } from "../planting-plans/plantingPattern";
 import { useIndividualPlanGeneration } from '../planting-plans/useIndividualPlanGeneration';
 import { IndividualPlanGenerationRequest } from '../planting-plans/IndividualPlanGenerationRequest';
@@ -1044,19 +1045,6 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
   const getDisplayedDate = useCallback((row: PlantingPlanRow, field: PlantingPlanDateColumn) => (
     displayedPlanDate(getColumnDates(row, field), displayDateMode)
   ), [displayDateMode, getColumnDates]);
-  const sortProjection = useMemo(() => ({
-    mode: `${displayDateMode}:${numberLocale}`,
-    getValue: (row: PlantingPlanRow, field: string) => {
-      if (field === 'planting_pattern') {
-        const pattern = getPlantingPattern(row);
-        return pattern ? t(PLANTING_PATTERN_LABELS[pattern]) : null;
-      }
-      if (field === 'bed_metres') return getRowBedMetres(row);
-      return PLANTING_PLAN_DATE_COLUMNS.includes(field as PlantingPlanDateColumn)
-        ? getDisplayedDate(row, field as PlantingPlanDateColumn) : row[field];
-    },
-  }), [displayDateMode, getDisplayedDate, getRowBedMetres, numberLocale, t]);
-
   const applySavedActualDates = useCallback((id: number, dates: Partial<PlantingPlan>) => {
     gridCommandApiRef.current?.applySavedRowValues?.(id, dates);
   }, []);
@@ -1232,6 +1220,13 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     const crop = typeof row.crop === "number" ? cropById.get(row.crop) : undefined;
     return crop ? effectiveCropPlanningType(crop) : "";
   }, [cropById]);
+
+  const getRowSeasonStatus = useCallback((row: PlantingPlanRow): SeasonOccupancyStatus | null => {
+    const start = row.seasonal_harvest?.occupancy_start_date ?? toPlanIsoDate(row.planting_date);
+    const end = row.occupancy_end_date ?? getPlanOccupancyEndIso(row) ?? start;
+    return seasonBounds && (row.bed || row.parcel || row.site) && start && end
+      ? getSeasonOccupancyStatus(start, end, seasonBounds) : null;
+  }, [seasonBounds]);
 
   const columns: GridColDef[] = useMemo(() => {
     const formatPlannedGridDate = (params: GridRenderCellParams<PlantingPlanRow>, row: PlantingPlanRow) => {
@@ -1413,14 +1408,6 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
         type: "singleSelect",
         valueOptions: bedOptions,
         valueFormatter: (_value, row) => getGridBedLabel(row as PlantingPlanRow),
-        sortComparator: (_value1, _value2, cellParams1, cellParams2) => {
-          const row1 = cellParams1.api.getRow(cellParams1.id) as PlantingPlanRow | null;
-          const row2 = cellParams2.api.getRow(cellParams2.id) as PlantingPlanRow | null;
-          return getGridBedLabel(row1).localeCompare(
-            getGridBedLabel(row2),
-            numberLocale,
-          );
-        },
         renderCell: (params) => {
           const row = params.row as PlantingPlanRow;
           const bedId = resolveBedCellValue(params.value, row);
@@ -1767,12 +1754,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
         headerName: t("plantingPlans:seasonStatus.column"),
         width: 156,
         editable: false,
-        valueGetter: (_value, row: PlantingPlanRow) => {
-          const start = row.seasonal_harvest?.occupancy_start_date ?? toPlanIsoDate(row.planting_date);
-          const end = row.occupancy_end_date ?? getPlanOccupancyEndIso(row) ?? start;
-          return seasonBounds && (row.bed || row.parcel || row.site) && start && end
-            ? getSeasonOccupancyStatus(start, end, seasonBounds) : null;
-        },
+        valueGetter: (_value, row: PlantingPlanRow) => getRowSeasonStatus(row),
         valueFormatter: (value: SeasonOccupancyStatus | null) => (
           value ? t(`plantingPlans:seasonStatus.labels.${value}`) : "—"
         ),
@@ -1862,6 +1844,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       numberLocale,
       saveRotationAcceptance,
       seasonBounds,
+      getRowSeasonStatus,
       isPlantingDateWithinSeason,
       isSowingDatePartnerVisible,
       isPlantingDatePartnerVisible,
@@ -1873,7 +1856,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     ],
   );
 
-  const getCropLabel = (row: PlantingPlanRow): string => {
+  const getCropLabel = useCallback((row: PlantingPlanRow): string => {
     const linkedCrop = crops.find((crop) => crop.id === row.crop);
     const cropLabel = formatCropDisplayName({
       name: linkedCrop?.name,
@@ -1887,7 +1870,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     }
     const fallback = cropOptions.find((option) => option.value === row.crop);
     return fallback?.label ?? "—";
-  };
+  }, [cropOptions, crops]);
 
   const getPlantsPerSqmForCrop = (cropId: string): number | null => plantsPerSqmOf(findPlanCrop(crops, cropId));
 
@@ -2105,10 +2088,30 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     return "—";
   };
 
-  const getCultivationTypeLabel = (row: PlantingPlanRow): string => {
+  const getCultivationTypeLabel = useCallback((row: PlantingPlanRow): string => {
     const option = cultivationTypeOptions.find((item) => item.value === row.cultivation_type);
     return option?.label ?? "";
-  };
+  }, [cultivationTypeOptions]);
+
+  const sortProjection = useMemo(() => ({
+    mode: `${displayDateMode}:${numberLocale}:${crops.length}:${locationById.size}:${seasonBounds?.minDate ?? ""}:${seasonBounds?.maxDate ?? ""}`,
+    getValue: createPlantingPlanSortValueReader<PlantingPlanRow>({
+      getPlantingPatternLabel: (row) => {
+        const pattern = getPlantingPattern(row);
+        return pattern ? t(PLANTING_PATTERN_LABELS[pattern]) : null;
+      },
+      getBedMetres: getRowBedMetres,
+      getDisplayedDate,
+      getBedLabel: getGridBedLabel,
+      getCropLabel,
+      getCultivationTypeLabel,
+      getPlanningTypeLabel: (row) => planningTypeOptions.find((option) => option.value === getRowPlanningType(row))?.label ?? "",
+      getSeasonStatusLabel: (row) => {
+        const status = getRowSeasonStatus(row);
+        return status ? t(`plantingPlans:seasonStatus.labels.${status}`) : "";
+      },
+    }),
+  }), [displayDateMode, getCropLabel, getCultivationTypeLabel, getDisplayedDate, getGridBedLabel, getRowBedMetres, getRowPlanningType, getRowSeasonStatus, planningTypeOptions, t, numberLocale, crops.length, locationById.size, seasonBounds?.minDate, seasonBounds?.maxDate]);
 
   const toSearchRecordInput = useCallback((row: PlantingPlanRow): PlantingPlanSearchRecordInput => {
     const linkedCrop = typeof row.crop === "number" ? cropById.get(row.crop) : undefined;
