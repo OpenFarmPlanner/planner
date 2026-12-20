@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { isAxiosError } from 'axios';
 import useEventCallback from '@mui/utils/useEventCallback';
 import { plantingPlanAPI } from '../api/api';
-import { explainGraphicSaveError } from '../api/errors';
+import { explainGraphicSaveError, extractApiErrorCode } from '../api/errors';
 import type {
   CropLayoutPlacementPreview, CropLayoutRecordedConflict, CropLayoutSpacingInput, GraphicPlacementScene, PlantLayout, PlantLayoutPart,
   PlantingPlan,
@@ -466,6 +466,13 @@ export function useCropLayoutEdit() {
     setErrorRetryable(true);
   };
 
+  // The retry id matches the first payload only; edited values need a fresh id, or every retry conflicts.
+  const renewChangedRequestId = (failure: unknown): boolean => {
+    if (extractApiErrorCode(failure) !== 'layout_request_changed') return false;
+    setEdit(current => current?.creation ? { ...current, creationRequestId: crypto.randomUUID() } : current);
+    return true;
+  };
+
   // A typed value is one step until its input loses the focus; a gesture is one step from start to end.
   const typing = useRef(false);
   const gesture = useRef<{ planId: number; kind: CropLayoutGestureKind; before: CropLayoutValues;
@@ -756,7 +763,7 @@ export function useCropLayoutEdit() {
         operation: 'plan_save',
       });
       setError(explained.message);
-      setErrorRetryable(explained.retryable);
+      setErrorRetryable(explained.retryable || renewChangedRequestId(failure));
     } finally {
       pendingWrite.current = false;
       setSaving(false);
@@ -1044,7 +1051,7 @@ export function useCropLayoutEdit() {
           operation: 'plan_save',
         });
         setError(explained.message);
-        setErrorRetryable(explained.retryable);
+        setErrorRetryable(explained.retryable || renewChangedRequestId(failure));
       }
     } finally {
       pendingWrite.current = false;
