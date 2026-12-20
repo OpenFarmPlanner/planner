@@ -9,7 +9,7 @@ The format is based on Conventional Commits and is managed by Python Semantic Re
 - Let one MCP OAuth connection reach several projects with a permission per
   project (#2752). New `McpOAuthGrantProject` (grant, project, scope) and
   `McpOAuthGrant.auto_add_new_projects`; grants and access tokens no longer
-  store a project or scope (migrations `farm.0211`-`0213`; `0212` copies every
+  store a project or scope (migrations `farm.0213`-`0215`; `0214` copies every
   existing grant's project and scope, automatic option off). Every project tool
   takes `project_id` (mandatory with several connected projects, optional with
   one, refused when not connected; API tokens stay bound to their project) and
