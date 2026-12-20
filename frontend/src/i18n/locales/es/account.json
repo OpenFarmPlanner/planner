@@ -223,7 +223,7 @@
   },
   "whatsNew": {
     "title": "¿Qué hay de nuevo?",
-    "description": "Tras las actualizaciones importantes, un breve resumen como máximo una vez por semana. El historial sigue disponible en el menú.",
+    "description": "Tras las actualizaciones importantes, un breve resumen. El historial sigue disponible en el menú.",
     "autoShow": "Mostrar las actualizaciones automáticamente",
     "openHistory": "Ver todas las novedades",
     "saved": "Guardado.",

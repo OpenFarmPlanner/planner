@@ -1400,7 +1400,7 @@ release section. When covering several missed releases, capture which release
 each group of highlights belongs to. Use the app's activated publication data
 on the verified QA revision. Record any missing trigger, metadata, or viewport
 coverage in the criterion's evidence. The existing interaction regression in
-`frontend/e2e/whats-new.spec.ts` covers behavior such as cooldown, reopening and
+`frontend/e2e/whats-new.spec.ts` covers behavior such as reopening and
 account isolation that still images cannot prove.
 
 Use the gallery caption for each image and show links to the referenced

@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import datetime
 from typing import Any
 
 from django.conf import settings
@@ -36,7 +36,6 @@ from .models import (
 )
 from .release_note_manifest import CATEGORIES, LANGUAGES, is_entry_id
 
-SUMMARY_COOLDOWN = timedelta(days=7)
 SUMMARY_LIMIT = 3
 MAX_ACKNOWLEDGED_IDS = 1000
 
@@ -166,11 +165,6 @@ def _sort_key(entry: ReleaseNoteEntry) -> tuple[float, int, str]:
     )
 
 
-def _overview_allowed(view: AccountView, now: datetime) -> bool:
-    last = view.last_overview
-    return view.auto_show and (last is None or now - last >= SUMMARY_COOLDOWN)
-
-
 def _activated_since_last_overview(view: AccountView, publication: ReleaseNotePublication) -> bool:
     last = view.last_overview
     return last is None or publication.activated_at > last
@@ -179,14 +173,13 @@ def _activated_since_last_overview(view: AccountView, publication: ReleaseNotePu
 def summary_candidates(
     view: AccountView,
     entries: list[ReleaseNoteEntry],
-    now: datetime,
     excluded: frozenset[str] = frozenset(),
 ) -> list[ReleaseNoteEntry]:
     """Return up to three highlights for an automatic overview, or none when it is not due.
 
     ``excluded`` holds entries a presented release summary already covered.
     """
-    if not _overview_allowed(view, now):
+    if not view.auto_show:
         return []
     acknowledged = view.acknowledged
     pending = sorted(
@@ -227,9 +220,9 @@ class Overview:
     highlights: list[ReleaseNoteEntry]
 
 
-def plan_overview(view: AccountView, content: Content, now: datetime) -> Overview | None:
+def plan_overview(view: AccountView, content: Content) -> Overview | None:
     """Decide the overview; the summary wins when its publication is the newest one due."""
-    if not _overview_allowed(view, now):
+    if not view.auto_show:
         return None
     covered = frozenset(
         entry_id
@@ -237,7 +230,7 @@ def plan_overview(view: AccountView, content: Content, now: datetime) -> Overvie
         if view.summary_presented(summary)
         for entry_id in summary.covers
     )
-    highlights = summary_candidates(view, content.entries, now, covered)
+    highlights = summary_candidates(view, content.entries, covered)
     summary = pending_summary(view, content)
     if summary is not None and (
         not highlights
@@ -252,7 +245,6 @@ def _status(
     view: AccountView,
     content: Content,
     published: bool,
-    now: datetime,
 ) -> dict[str, Any]:
     acknowledged = view.acknowledged
     return {
@@ -260,7 +252,7 @@ def _status(
         'published': published,
         'auto_show': view.auto_show,
         'unread': sum(1 for entry in content.entries if view.is_unread(entry, acknowledged)),
-        'summary_due': plan_overview(view, content, now) is not None,
+        'summary_due': plan_overview(view, content) is not None,
     }
 
 
@@ -269,7 +261,7 @@ def stored_settings(user: AbstractBaseUser) -> UserProjectSettings | None:
 
 
 def serialize_status(user: AbstractBaseUser, row: UserProjectSettings | None) -> dict[str, Any]:
-    return _status(user, _account_view(user, row), _content(user), _published(), timezone.now())
+    return _status(user, _account_view(user, row), _content(user), _published())
 
 
 def _release_payload(publication: ReleaseNotePublication) -> dict[str, Any]:
@@ -336,7 +328,7 @@ def serialize_feed(user: AbstractBaseUser, language: str) -> dict[str, Any]:
                 _summary_payload(summary, (language,))
             )
     return {
-        **_status(user, view, content, _published(), timezone.now()),
+        **_status(user, view, content, _published()),
         'language': language,
         'releases': list(releases.values()),
     }
@@ -424,15 +416,15 @@ def _claim_highlights(
 
 @transaction.atomic
 def claim_summary(user: AbstractBaseUser, account: int) -> dict[str, Any]:
-    """Present the automatic overview at most once per cooldown, across tabs and devices."""
+    """Present the automatic overview at most once per publication, across tabs and devices."""
     require_account(user, account)
     row = locked_hint_settings(user)
     view = _account_view(user, row)
     now = timezone.now()
     content = _content(user)
-    overview = plan_overview(view, content, now)
+    overview = plan_overview(view, content)
     if overview is not None and overview.summary is not None:
         claimed = _claim_release_summary(row, view, overview.summary, content, now)
     else:
         claimed = _claim_highlights(row, view, overview.highlights if overview else [], now)
-    return {**claimed, 'status': _status(user, view, content, _published(), now)}
+    return {**claimed, 'status': _status(user, view, content, _published())}

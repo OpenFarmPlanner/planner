@@ -148,8 +148,6 @@ class E2EInvitationFixtureView(APIView):
                 activated_at=str(request.data.get('activated_at', '')),
                 summaries=list(request.data.get('summaries', [])),
             ))
-        if action == 'whats_new_expire_cooldown':
-            return Response(e2e_whats_new.expire_cooldown(_scenario_user_emails(scenario)))
         raise PermissionDenied('Unsupported E2E action.')
 
     def _reset(self, scenario: str) -> None:
