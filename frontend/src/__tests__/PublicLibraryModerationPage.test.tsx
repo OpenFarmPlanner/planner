@@ -1259,6 +1259,30 @@ describe('PublicLibraryModerationPage', () => {
     expect(screen.getByText('Keine entfernten Kulturen.')).toBeInTheDocument();
   });
 
+  it('names the translated species group of a member species in the species list', async () => {
+    const beefsteakTomato = {
+      id: 80,
+      name: 'Beefsteak tomato',
+      display_name: 'Fleischtomate',
+      status: 'published',
+      is_species_group: false,
+      species_group: {
+        id: 79, name: 'Tomato', display_name: 'Tomate', scientific_name: 'Solanum lycopersicum', member_count: 5,
+      },
+      translations: [],
+    };
+    apiMocks.cropSpeciesList.mockImplementation((params?: { status?: string }) => (
+      params?.status === 'proposed'
+        ? Promise.resolve({ data: { results: [] } })
+        : Promise.resolve({ data: { results: [beefsteakTomato] } })
+    ));
+
+    renderPage();
+
+    const speciesSection = await screen.findByRole('table', { name: 'Kulturarten' });
+    expect(await within(speciesSection).findByText('Gehört zur Sammelart Tomate (5 Kulturarten)')).toBeInTheDocument();
+  });
+
   it('edits the synonyms of a published crop species in the shared species dialog', async () => {
     const potato = {
       id: 12,

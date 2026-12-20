@@ -1124,7 +1124,7 @@ export default function PublicLibraryModerationPage() {
                               {species.species_group && !species.is_species_group ? (
                                 <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
                                   {t('library.speciesGroup.belongsToSummary', {
-                                    group: species.species_group.name,
+                                    group: species.species_group.display_name || species.species_group.name,
                                     count: species.species_group.member_count,
                                   })}
                                 </Typography>

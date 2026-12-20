@@ -2430,7 +2430,7 @@ export default function PublicCropLibraryPage() {
                                       count: selectedCrop.crop_species_group.member_count,
                                     })
                                     : t('library.speciesGroup.belongsToSummary', {
-                                      group: selectedCrop.crop_species_group.name,
+                                      group: selectedCrop.crop_species_group.display_name || selectedCrop.crop_species_group.name,
                                       count: selectedCrop.crop_species_group.member_count,
                                     })}
                                 />
