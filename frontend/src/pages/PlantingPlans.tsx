@@ -2094,7 +2094,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
   }, [cultivationTypeOptions]);
 
   const sortProjection = useMemo(() => ({
-    mode: `${displayDateMode}:${numberLocale}`,
+    mode: `${displayDateMode}:${numberLocale}:${crops.length}:${locationById.size}`,
     getValue: createPlantingPlanSortValueReader<PlantingPlanRow>({
       getPlantingPatternLabel: (row) => {
         const pattern = getPlantingPattern(row);
@@ -2111,7 +2111,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
         return status ? t(`plantingPlans:seasonStatus.labels.${status}`) : "";
       },
     }),
-  }), [displayDateMode, getCropLabel, getCultivationTypeLabel, getDisplayedDate, getGridBedLabel, getRowBedMetres, getRowPlanningType, getRowSeasonStatus, planningTypeOptions, t, numberLocale]);
+  }), [displayDateMode, getCropLabel, getCultivationTypeLabel, getDisplayedDate, getGridBedLabel, getRowBedMetres, getRowPlanningType, getRowSeasonStatus, planningTypeOptions, t, numberLocale, crops.length, locationById.size]);
 
   const toSearchRecordInput = useCallback((row: PlantingPlanRow): PlantingPlanSearchRecordInput => {
     const linkedCrop = typeof row.crop === "number" ? cropById.get(row.crop) : undefined;
