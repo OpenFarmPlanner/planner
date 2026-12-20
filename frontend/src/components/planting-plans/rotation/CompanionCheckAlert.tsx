@@ -33,8 +33,13 @@ export function CompanionCheckAlert({ findings }: CompanionCheckAlertProps) {
     const family = finding.via_family_key
       ? t('companions.planning.viaFamily', { family: familyName(finding.via_family_key) })
       : '';
+    const speciesGroup = finding.via_species_group_name
+      ? t('companions.planning.viaSpeciesGroup', {
+        species: t('companions.speciesGroupLabel', { name: finding.via_species_group_name }),
+      })
+      : '';
     const detail = [reason, finding.note].filter(Boolean).join(': ');
-    return [period, family, detail].filter(Boolean).join(' – ');
+    return [period, speciesGroup || family, detail].filter(Boolean).join(' – ');
   };
 
   return (

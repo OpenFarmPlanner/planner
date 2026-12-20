@@ -7,11 +7,11 @@ import type { ValueSource } from './CropSeedDetails';
 import { ValueWithLibraryPin } from './LibraryPinIndicator';
 import { varietySpecificValueHighlightSx } from './varietyValueAccent';
 
-export function CropGerminationDetails({ rows, source, pin, caption, gridSx, t, locale }: {
+export function CropGerminationDetails({ rows, source, pin, valueEndAdornment, gridSx, t, locale }: {
   rows: ReturnType<typeof getGerminationDetailRows>;
   source: (field: GerminationDetailField) => ValueSource | null;
   pin?: (field: GerminationDetailField) => ReactNode;
-  caption?: (field: GerminationDetailField) => ReactNode;
+  valueEndAdornment?: (field: GerminationDetailField, label: string) => ReactNode;
   gridSx?: SxProps<Theme>;
   t: TFunction<'crops'>;
   locale: string;
@@ -24,17 +24,17 @@ export function CropGerminationDetails({ rows, source, pin, caption, gridSx, t, 
           const ownValue = source(row.field) === 'ownValue' || (row.upper && source(row.upper) === 'ownValue');
           const lowerPin = pin?.(row.field);
           const upperPin = row.upper ? pin?.(row.upper) : null;
-          const fieldCaption = caption?.(row.field);
+          const labelText = t(row.label);
+          const endAdornment = valueEndAdornment?.(row.field, labelText);
           return (
             <Box key={row.field} sx={{ minWidth: 0 }}>
-              <Typography variant="body2" color="text.secondary">{t(row.label)}</Typography>
-              <ValueWithLibraryPin pin={lowerPin} secondPin={upperPin}>
+              <Typography variant="body2" color="text.secondary">{labelText}</Typography>
+              <ValueWithLibraryPin pin={lowerPin ?? endAdornment} secondPin={lowerPin ? (upperPin ?? endAdornment) : upperPin}>
                 <Typography sx={[ownValue ? varietySpecificValueHighlightSx : {}, { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }]}>
                   {row.unit ? formatCropDetailRange(lower, upper, row.unit, t, locale)
                     : formatGerminationValue(row.field, lower, t, locale)}
                 </Typography>
               </ValueWithLibraryPin>
-              {fieldCaption ? <Box sx={{ mt: 0.25 }}>{fieldCaption}</Box> : null}
             </Box>
           );
         })}

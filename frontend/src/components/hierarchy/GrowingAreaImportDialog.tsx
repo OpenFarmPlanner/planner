@@ -8,7 +8,6 @@ import {
   Chip,
   CircularProgress,
   Dialog,
-  DialogActions,
   DialogContent,
   DialogTitle,
   FormControlLabel,
@@ -30,6 +29,7 @@ import type {
   GrowingAreaImportPreviewResponse,
 } from '../../api/types';
 import { Disclosure } from '../Disclosure';
+import { ImportDialogActions, ImportPreviewFileRow } from '../ImportDialogLayout';
 import { useTranslation } from '../../i18n';
 import { showGlobalSnackbar } from '../../utils/globalSnackbar';
 import { formatLocalizedNumber, resolveLocaleFromLanguage } from '../../utils/numberLocalization';
@@ -443,6 +443,14 @@ export function GrowingAreaImportDialog({
 
           {(stage === 'preview' || stage === 'applying') && preview ? (
             <>
+              <ImportPreviewFileRow
+                fileName={fileName}
+                actionLabel={t('hierarchy:import.chooseAnotherFileShort')}
+                actionAriaLabel={t('hierarchy:import.chooseAnotherFile')}
+                disabled={busy}
+                onChooseAnotherFile={reset}
+              />
+
               <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap', alignItems: 'center' }}>
                 <Chip
                   color="success"
@@ -599,25 +607,16 @@ export function GrowingAreaImportDialog({
           ) : null}
         </Stack>
       </DialogContent>
-      <DialogActions>
-        {stage === 'preview' ? (
-          <Button variant="text" onClick={reset} disabled={busy} sx={{ mr: 'auto' }}>
-            {t('hierarchy:import.chooseAnotherFile')}
-          </Button>
-        ) : null}
-        <Button variant="outlined" onClick={handleClose} disabled={busy}>
-          {t('common:actions.cancel')}
-        </Button>
-        {stage === 'preview' || stage === 'applying' ? (
-          <Button
-            variant="contained"
-            disabled={!preview?.can_apply || busy}
-            onClick={() => void handleApply()}
-          >
-            {t('hierarchy:import.submit')}
-          </Button>
-        ) : null}
-      </DialogActions>
+      <ImportDialogActions
+        cancelLabel={t('common:actions.cancel')}
+        cancelDisabled={busy}
+        onCancel={handleClose}
+        primaryAction={stage === 'preview' || stage === 'applying' ? {
+          label: t('hierarchy:import.submit'),
+          disabled: !preview?.can_apply || busy,
+          onClick: () => { void handleApply(); },
+        } : null}
+      />
     </Dialog>
   );
 }

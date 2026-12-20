@@ -58,7 +58,9 @@
     "area_input_positive", "area_input_crop_required", "area_input_spacing_missing",
     "rows_need_row_count", "rows_not_for_individual_plants", "planting_date_outside_season",
     "crop_or_bed_required", "individual_planting_date_required", "crop_variety_conflict",
-    "bed_larger_than_parcel", "parcel_larger_than_location", "area_too_large"
+    "bed_larger_than_parcel", "parcel_larger_than_location", "area_too_large",
+    "seed_rate_unit_required", "seed_rate_value_positive", "seed_rate_unit_unsupported",
+    "seed_rate_whole_number_required", "seed_rate_below_unit_minimum"
   ],
   "localized_messages": [
     "the harvest end must be on or after the harvest start.",

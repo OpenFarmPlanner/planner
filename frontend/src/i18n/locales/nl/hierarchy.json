@@ -45,7 +45,10 @@
     "seeds": "zaden",
     "quantityOverride": "Handmatige hoeveelheid {{quantity}}",
     "previewChanged": "Het rotatievoorbeeld is gewijzigd. Controleer het opnieuw voordat je kopieert.",
-    "unavailableBed": "Het bed {{bed}} is in het doelseizoen niet beschikbaar."
+    "unavailableBed": "Het bed {{bed}} is in het doelseizoen niet beschikbaar.",
+    "nameRequired": "Voer een groepsnaam in.",
+    "parcelRequired": "Voeg minstens één perceel toe.",
+    "noAvailableParcels": "Geen vrije percelen beschikbaar voor deze rotatiegroep."
   },
   "title": "Teeltoppervlakken",
   "addField": "Perceel",
@@ -151,7 +154,8 @@
       "title": "Nog een locatie toevoegen",
       "description": "Locaties helpen je om oppervlakken op verschillende plaatsen afzonderlijk te beheren. Voor een project op slechts één plaats hoef je verder niets in te stellen.",
       "nameLabel": "Locatienaam",
-      "submit": "Locatie maken"
+      "submit": "Locatie maken",
+      "nameRequired": "Voer een locatienaam in."
     },
     "unsavedRow": {
       "title": "Rij niet opgeslagen",
@@ -219,7 +223,11 @@
       "submitCount_one": "{{count}} bed toevoegen",
       "submitCount_other": "{{count}} bedden toevoegen",
       "created_one": "{{count}} bed toegevoegd.",
-      "created_other": "{{count}} bedden toegevoegd."
+      "created_other": "{{count}} bedden toegevoegd.",
+      "lengthRequired": "Voer een lengte in.",
+      "widthRequired": "Voer een breedte in.",
+      "countRequired": "Voer het aantal bedden in.",
+      "firstNameRequired": "Voer een naam voor het eerste bed in."
     },
     "duplicateField": {
       "title": "Perceel dupliceren",
@@ -238,12 +246,12 @@
       "bedNamesConflict_other": "Na het vervangen zouden meerdere bedden een van deze namen delen: {{names}}",
       "invalidBedNames_one": "Na het vervangen zou deze bednaam leeg of te lang zijn: {{names}}",
       "invalidBedNames_other": "Na het vervangen zouden deze bednamen leeg of te lang zijn: {{names}}",
-      "bedNamesBlocked": "De vervanging leidt tot lege of dubbele bednamen.",
       "submit": "Dupliceren",
       "saveError": "Het perceel kon niet worden gedupliceerd. Er is niets opgeslagen.",
       "created": "Perceel ‘{{name}}’ toegevoegd",
       "createdWithBeds_one": "Perceel ‘{{name}}’ toegevoegd met {{count}} bed",
-      "createdWithBeds_other": "Perceel ‘{{name}}’ toegevoegd met {{count}} bedden"
+      "createdWithBeds_other": "Perceel ‘{{name}}’ toegevoegd met {{count}} bedden",
+      "nameRequired": "Voer een naam voor het nieuwe perceel in."
     },
     "duplicateBed": {
       "created": "Bed ‘{{name}}’ toegevoegd"
@@ -463,7 +471,7 @@
       "geometry_capacity_exceeded": "De teelten gebruiken hier tot {{used}} m², maar het oppervlak zou maar {{area}} m² hebben.",
       "geometry_positions_outside": "Individuele planten zouden buiten de nieuwe maten liggen.",
       "geometry_layouts_outside": "Gewasindelingen zouden buiten de nieuwe maten liggen.",
-      "geometry_physical_use": "De teelt is vastgelegd of is mogelijk al begonnen. De maten van dit seizoen blijven behouden.",
+      "geometry_physical_use": "De teelt is vastgelegd of is mogelijk al begonnen.",
       "geometry_children_exceed_area": "De oppervlakken erbinnen zijn samen {{children}} m², maar het zou maar {{area}} m² hebben.",
       "bed_larger_than_parcel": "Het bed is groter dan het perceel ({{limit}} m²).",
       "parcel_larger_than_location": "Het perceel is groter dan de locatie ({{limit}} m²).",
@@ -489,7 +497,30 @@
       "geometry_undo_changed": "De maten zijn daarna opnieuw gewijzigd en kunnen niet meer worden teruggezet.",
       "geometry_undo_blocked": "Bestaande teelten passen niet meer bij de eerdere maten.",
       "not_found": "Dit oppervlak bestaat niet meer."
-    }
+    },
+    "blockedTitle": "Maten van ‘{{name}}’ kunnen niet worden gewijzigd voor {{season}}",
+    "blockedTitleFallback": "Maten van ‘{{name}}’ kunnen niet worden gewijzigd",
+    "blockedByPlans": {
+      "bed": "Op dit bed is voor {{season}} al teelt vastgelegd of is de plantdatum bereikt:",
+      "field": "Op dit perceel is voor {{season}} al teelt vastgelegd of is de plantdatum bereikt:",
+      "location": "Op deze locatie is voor {{season}} al teelt vastgelegd of is de plantdatum bereikt:"
+    },
+    "blockedByTasks": {
+      "bed": "Dit bed heeft voor {{season}} al gestarte of afgeronde taken.",
+      "field": "Dit perceel heeft voor {{season}} al gestarte of afgeronde taken.",
+      "location": "Deze locatie heeft voor {{season}} al gestarte of afgeronde taken."
+    },
+    "correctionOfferHint": "Zijn de maten verkeerd ingevoerd? Dan kun je ze corrigeren voor de weergegeven versie.",
+    "createNextSeason": {
+      "bed": "Is het bed echt aangepast? Maak eerst het volgende seizoen aan en wijzig de maten daar.",
+      "field": "Is het perceel echt aangepast? Maak eerst het volgende seizoen aan en wijzig de maten daar.",
+      "location": "Is de locatie echt gewijzigd? Maak eerst het volgende seizoen aan en wijzig de maten daar."
+    },
+    "continuingCultivation": "{{plan}} loopt nog. Leg eerst het einde van de oogst of de einddatum teelt vast.",
+    "continuingCultivationPerennial": "{{plan}} loopt nog. Leg eerst de einddatum teelt vast.",
+    "laterSeasonConflict": "Niet mogelijk in seizoen {{season}}: {{reason}}",
+    "laterSeasonUsedByPlans": "Ook in seizoen {{season}} is al teelt vastgelegd of is de plantdatum bereikt. Maak eerst een later seizoen aan.",
+    "laterSeasonUsedByTasks": "Seizoen {{season}} heeft ook al gestarte of afgeronde taken. Maak eerst een later seizoen aan."
   },
   "plantCounts": {
     "crop": "Gewas",
@@ -579,6 +610,7 @@
     "preparing": "Bestand controleren en voorbeeld opbouwen…",
     "applying": "Teeltoppervlakken importeren…",
     "chooseAnotherFile": "Ander bestand kiezen",
+    "chooseAnotherFileShort": "Ander bestand",
     "submit": "Importeren",
     "templatesHint": "Sjablonen met voorbeelden downloaden:",
     "templates": {

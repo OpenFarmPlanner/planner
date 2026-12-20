@@ -43,9 +43,12 @@ function saveSample(error: unknown, field: string) {
 
 export function reportApplicationIncident(
   error: unknown, category: ApiCategory | RuntimeCategory, operation: SaveOperation | 'app_runtime',
-  status = 0, field = '', code = '', sample?: { routeArea?: unknown; sourceField?: string },
+  status = 0, field = '', code = '',
+  sample?: { routeArea?: unknown; sourceField?: string; namespace?: string; translationKey?: string },
 ): void {
   if (navigator.onLine === false || (error && typeof error === 'object' && reported.has(error))) return;
+  const isRuntimeMissingTranslation = category === 'missing_translation' && operation === 'app_runtime';
+  if (isRuntimeMissingTranslation && (!sample?.namespace || !sample?.translationKey)) return;
   if (error && typeof error === 'object') reported.add(error);
   // A separate, same-origin fetch cannot invoke application interceptors or
   // attach project headers. Its failure must never enter global error handling.
@@ -60,6 +63,10 @@ export function reportApplicationIncident(
         ...(category === 'route_render' && {
           area: routeAreas.find(area => area === sample?.routeArea) ?? 'unknown',
           client_release: import.meta.env.CLIENT_RELEASE,
+        }),
+        ...(isRuntimeMissingTranslation && {
+          namespace: sample?.namespace,
+          translation_key: sample?.translationKey,
         }),
         ...(status === 400 && saveSample(error, sample?.sourceField ?? '')),
         category, operation, status, field: fields.has(field) ? field : 'unknown',

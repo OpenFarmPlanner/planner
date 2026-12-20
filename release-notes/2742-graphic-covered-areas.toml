@@ -1,0 +1,32 @@
+id = "2742-graphic-covered-areas"
+category = "improved"
+highlight = false
+link = "/app/graphic-planning"
+
+[text.de]
+summary = "Vollständig bedeckte Parzellen und Beete in der Grafik lassen sich jetzt über ihren Namen oder einen Link in der Seitenleiste auswählen."
+details = "Im Modus „Flächen bearbeiten“ verschiebst du eine Parzelle direkt an ihrem Namen oder über ihre Beete, sobald die Parzelle ausgewählt ist. Auch der Fehler, bei dem gemeinsam ausgewählte Parzellen und Beete beim Ziehen am Beet doppelt verschoben wurden, ist behoben."
+
+[text.en]
+summary = "Completely covered fields and beds in the Graphic can now be selected by their name or via a link in the sidebar."
+details = "In Edit areas mode, you can move a field by dragging its name or by dragging one of its beds while the field is selected. This also fixes the bug where dragging a bed when both the field and the bed were selected moved the bed twice as far."
+
+[text.fr]
+summary = "Dans la vue graphique, les parcelles et planches entièrement couvertes se sélectionnent désormais par leur nom ou via un lien latéral."
+details = "En mode « Modifier les surfaces », vous déplacez une parcelle par son nom ou depuis l’une de ses planches lorsqu’elle est sélectionnée. Le problème qui déplaçait deux fois trop loin une planche sélectionnée avec sa parcelle est aussi corrigé."
+
+[text.es]
+summary = "En la vista gráfica, las parcelas y bancales cubiertos por completo se seleccionan ahora por su nombre o mediante un enlace lateral."
+details = "En «Editar superficies», puedes mover una parcela arrastrando su nombre o uno de sus bancales cuando la parcela está seleccionada. También se corrige el error por el que un bancal seleccionado junto con su parcela se movía el doble."
+
+[text.it]
+summary = "Nella vista grafica, appezzamenti e aiuole completamente coperti si selezionano ora dal nome o da un collegamento nel pannello laterale."
+details = "In «Modifica superfici» puoi spostare un appezzamento trascinando il suo nome o una delle sue aiuole quando è selezionato. È inoltre corretto l’errore che spostava del doppio un’aiuola selezionata insieme al proprio appezzamento."
+
+[text.pt]
+summary = "Na vista gráfica, parcelas e canteiros totalmente cobertos podem agora ser selecionados pelo nome ou por uma ligação no painel lateral."
+details = "Em «Editar áreas», move uma parcela arrastando o seu nome ou um dos seus canteiros quando a parcela está selecionada. Também fica corrigido o erro em que um canteiro selecionado com a respetiva parcela se deslocava o dobro."
+
+[text.nl]
+summary = "Volledig bedekte percelen en bedden in de grafische weergave zijn nu te selecteren via hun naam of een link in de zijbalk."
+details = "In ‘Oppervlakten bewerken’ verplaats je een perceel aan zijn naam of via een van zijn bedden zodra het perceel geselecteerd is. Ook de fout waarbij een bed samen met zijn perceel twee keer zo ver verschoof, is opgelost."

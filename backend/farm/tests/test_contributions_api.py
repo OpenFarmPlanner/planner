@@ -337,7 +337,7 @@ class CropLibraryContributionsApiTests(APITestCase):
         self.assertEqual(by_id[p_withdrawn.pk]['kind'], 'new_publish')
         self.assertIsNotNone(by_id[p_withdrawn.pk]['withdrawn_at'])
         self.assertEqual(by_id[p_merged.pk]['merged_into']['id'], p_pending.pk)
-        self.assertEqual(by_id[p_merged.pk]['merged_into']['public_crop_label'], 'Tomate (Roma)')
+        self.assertEqual(by_id[p_merged.pk]['merged_into']['public_crop_label'], 'Tomato (Roma)')
         # No private PII leaked.
         self.assertNotIn('email', by_id[p_pending.pk]['contributor'])
         self.assertNotIn('username', by_id[p_pending.pk]['contributor'])

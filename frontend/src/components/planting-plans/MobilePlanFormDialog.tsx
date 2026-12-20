@@ -1,11 +1,12 @@
 import { GerminationInfo } from "./GerminationInfo";
-import type { Dispatch, ReactNode, SetStateAction } from "react";
+import type { Dispatch, FormEvent, ReactNode, SetStateAction } from "react";
 import { useEffect, useId, useRef, useState } from "react";
 import CalendarTodayIcon from "@mui/icons-material/CalendarToday";
 import {
   Alert,
   Box,
   Button,
+  CircularProgress,
   Dialog,
   DialogActions,
   DialogContent,
@@ -28,9 +29,12 @@ import {
   formatLocalizedNumberForInput,
   parseLocalizedNumber,
 } from "../../utils/numberLocalization";
+import { findFirstInvalidControl, focusFirstInvalidField } from "../../utils/formValidation";
 import type { SearchableSelectOption } from "../data-grid";
 import { formatDateAsGerman, parseGermanDateText } from "../data-grid/dateEditCellUtils";
 import { toIsoDateString } from "../data-grid/dateEditCellUtils";
+import { DisabledActionTooltip } from "../DisabledActionTooltip";
+import type { PlanFormFieldErrors } from "../../pages/planFormRules";
 import type { MobileCreateFormState } from "../../pages/plantingPlansUtils";
 import { clearSupplementalPlannedDates, toAreaNumericValue } from "../../pages/plantingPlansUtils";
 import type { CultivationTypeSelectOption } from "../../pages/usePlantingPlanHierarchy";
@@ -75,6 +79,10 @@ interface MobilePlanFormDialogProps {
   error: string;
   /** Optional fix-it action shown inside the error alert. */
   errorAction?: ReactNode;
+  /** Per-field validation messages shown directly at each affected field (#2711). */
+  fieldErrors?: PlanFormFieldErrors;
+  /** Incremented on invalid submit to scroll and focus the first invalid field (#2711). */
+  invalidFocusSeq?: number;
   cropOptions: SearchableSelectOption[];
   cropHelperText?: string;
   /** A suffix marks the edited plan's own removed bed: its current value, not selectable (#2130). */
@@ -120,7 +128,6 @@ interface MobilePlanFormDialogProps {
   onClose: () => void;
   onSubmit: () => void;
   submitting?: boolean;
-  submitDisabled?: boolean;
 }
 
 /** The bed or parcel whose growing environment selects the crop's timing windows. */
@@ -151,6 +158,8 @@ export function MobilePlanFormDialog({
   setForm,
   error,
   errorAction,
+  fieldErrors = {},
+  invalidFocusSeq = 0,
   cropOptions,
   cropHelperText,
   bedOptions,
@@ -176,18 +185,54 @@ export function MobilePlanFormDialog({
   onClose,
   onSubmit,
   submitting = false,
-  submitDisabled = false,
 }: MobilePlanFormDialogProps) {
+  const cropLabelId = useId();
+  const cropErrorId = useId();
   const cropHintId = useId();
+  const bedLabelId = useId();
+  const bedErrorId = useId();
+  const cultivationTypeLabelId = useId();
+  const cultivationTypeErrorId = useId();
   const planningTypeLabelId = useId();
+  const plantingDateErrorId = useId();
+  const plantingDateHintId = useId();
+  const areaErrorId = useId();
+  const areaHintId = useId();
   const { t } = useTranslation(["plantingPlans", "common", "fields"]);
   const plantingDatePickerRef = useRef<HTMLInputElement | null>(null);
   const sowingDatePickerRef = useRef<HTMLInputElement | null>(null);
   const errorAlertRef = useRef<HTMLDivElement | null>(null);
+  const formFieldsRef = useRef<HTMLDivElement | null>(null);
+  const lastHandledFocusSeqRef = useRef(invalidFocusSeq);
+
   // The alert sits above the fields, out of sight when the form was scrolled to submit it.
   useEffect(() => {
     if (error) errorAlertRef.current?.scrollIntoView?.({ block: "nearest" });
   }, [error]);
+
+  useEffect(() => {
+    if (invalidFocusSeq === 0) {
+      lastHandledFocusSeqRef.current = 0;
+      return;
+    }
+    if (invalidFocusSeq === lastHandledFocusSeqRef.current) {
+      return;
+    }
+    lastHandledFocusSeqRef.current = invalidFocusSeq;
+    const target = findFirstInvalidControl(formFieldsRef.current);
+    if (!target) {
+      return;
+    }
+    if (error && errorAction && errorAlertRef.current) {
+      // Keep the top action alert (e.g. RecordPlannedStartAction, #2772) in view
+      // while still moving keyboard focus to the invalid field.
+      errorAlertRef.current.scrollIntoView?.({ block: "nearest" });
+      target.focusTarget?.focus({ preventScroll: true });
+      return;
+    }
+    focusFirstInvalidField([target]);
+  }, [invalidFocusSeq, error, errorAction]);
+
   const [isSuggestionsOpen, setIsSuggestionsOpen] = useState(false);
   // Every opening starts with the suggestions closed (state adjusted during
   // render rather than in an effect, so there is no flash of the old state).
@@ -260,9 +305,39 @@ export function MobilePlanFormDialog({
     pickerInput.click();
   };
 
+  const cropDescribedBy = [
+    fieldErrors.crop ? cropErrorId : "",
+    cropHelperText ? cropHintId : "",
+  ].filter(Boolean).join(" ") || undefined;
+  const plantingDateDescribedBy = [
+    fieldErrors.planting_date ? plantingDateErrorId : "",
+    plantingDateHelperText ? plantingDateHintId : "",
+  ].filter(Boolean).join(" ") || undefined;
+  const areaDescribedBy = [
+    fieldErrors.area_m2 ? areaErrorId : "",
+    !individual ? areaHintId : "",
+  ].filter(Boolean).join(" ") || undefined;
+  const busyTooltip = submitting ? t("common:disabledReasons.busy") : "";
+
   return (
-    <Dialog open={open} onClose={submitting ? undefined : onClose} container={container}
-      fullWidth maxWidth={showSuggestions ? "md" : "sm"}>
+    <Dialog
+      open={open}
+      onClose={submitting ? undefined : onClose}
+      container={container}
+      fullWidth
+      maxWidth={showSuggestions ? "md" : "sm"}
+    >
+      <Box
+        component="form"
+        noValidate
+        onSubmit={(event: FormEvent<HTMLFormElement>) => {
+          event.preventDefault();
+          if (!submitting) {
+            onSubmit();
+          }
+        }}
+        sx={{ display: "flex", flexDirection: "column", minHeight: 0, flex: 1 }}
+      >
       <DialogTitle>
         {title ?? (isEdit ? t("plantingPlans:mobile.editTitle") : t("plantingPlans:mobile.createTitle"))}
       </DialogTitle>
@@ -277,7 +352,7 @@ export function MobilePlanFormDialog({
             alignItems: "start",
           }}
         >
-        <Stack spacing={2} sx={{ mt: 1, minWidth: 0 }}>
+        <Stack ref={formFieldsRef} spacing={2} sx={{ mt: 1, minWidth: 0 }}>
           {error ? (
             <Alert
               ref={errorAlertRef}
@@ -288,18 +363,30 @@ export function MobilePlanFormDialog({
               sx={{
                 flexWrap: "wrap",
                 "& .MuiAlert-message": { flex: "1 1 0", minWidth: 0 },
-                "& .MuiAlert-action": { flexBasis: "100%", justifyContent: "flex-end", pt: 0, mr: 0 },
+                "& .MuiAlert-action": {
+                  flexBasis: "100%",
+                  maxWidth: "100%",
+                  minWidth: 0,
+                  justifyContent: "flex-end",
+                  pt: 0,
+                  pl: 0,
+                  mr: 0,
+                },
               }}
             >
               {error}
             </Alert>
           ) : null}
-          <FormControl sx={wideSingleColumnFieldSx}>
-            <InputLabel>{t("plantingPlans:columns.crop")}</InputLabel>
+          <FormControl sx={wideSingleColumnFieldSx} error={Boolean(fieldErrors.crop)}>
+            <InputLabel id={cropLabelId}>{t("plantingPlans:columns.crop")}</InputLabel>
             <Select
               fullWidth
+              labelId={cropLabelId}
               MenuProps={{ container }}
-              inputProps={{ 'aria-describedby': cropHelperText ? cropHintId : undefined }}
+              SelectDisplayProps={{
+                "aria-invalid": Boolean(fieldErrors.crop) || undefined,
+                "aria-describedby": cropDescribedBy,
+              }}
               value={form.crop}
               label={t("plantingPlans:columns.crop")}
               onChange={(event) =>
@@ -321,14 +408,24 @@ export function MobilePlanFormDialog({
                 <MenuItem key={option.value} value={option.value}>{option.label}</MenuItem>
               ))}
             </Select>
-            {cropHelperText && <FormHelperText id={cropHintId}>{cropHelperText}</FormHelperText>}
+            {fieldErrors.crop && (
+              <FormHelperText id={cropErrorId} error>{fieldErrors.crop}</FormHelperText>
+            )}
+            {cropHelperText && (
+              <FormHelperText id={cropHintId} error={false}>{cropHelperText}</FormHelperText>
+            )}
           </FormControl>
           {placement}
-          {!hideBed && <FormControl sx={wideSingleColumnFieldSx}>
-            <InputLabel>{t("plantingPlans:columns.bed")}</InputLabel>
+          {!hideBed && <FormControl sx={wideSingleColumnFieldSx} error={Boolean(fieldErrors.bed)}>
+            <InputLabel id={bedLabelId}>{t("plantingPlans:columns.bed")}</InputLabel>
             <Select
               fullWidth
+              labelId={bedLabelId}
               MenuProps={{ container }}
+              SelectDisplayProps={{
+                "aria-invalid": Boolean(fieldErrors.bed) || undefined,
+                "aria-describedby": fieldErrors.bed ? bedErrorId : undefined,
+              }}
               value={form.bed}
               label={t("plantingPlans:columns.bed")}
               // A long removed name yields to its suffix, which stays visible.
@@ -355,6 +452,9 @@ export function MobilePlanFormDialog({
                 </MenuItem>
               ))}
             </Select>
+            {fieldErrors.bed && (
+              <FormHelperText id={bedErrorId} error>{fieldErrors.bed}</FormHelperText>
+            )}
             {rotation && !individual ? (
               <Link
                 component="button"
@@ -370,11 +470,16 @@ export function MobilePlanFormDialog({
               </Link>
             ) : null}
           </FormControl>}
-          <FormControl sx={smallStackedFieldSx}>
-            <InputLabel>{t("plantingPlans:columns.cultivationType")}</InputLabel>
+          <FormControl sx={smallStackedFieldSx} error={Boolean(fieldErrors.cultivation_type)}>
+            <InputLabel id={cultivationTypeLabelId}>{t("plantingPlans:columns.cultivationType")}</InputLabel>
             <Select
               fullWidth
+              labelId={cultivationTypeLabelId}
               MenuProps={{ container }}
+              SelectDisplayProps={{
+                "aria-invalid": Boolean(fieldErrors.cultivation_type) || undefined,
+                "aria-describedby": fieldErrors.cultivation_type ? cultivationTypeErrorId : undefined,
+              }}
               autoFocus={focusField === 'cultivation_type'}
               value={form.cultivation_type}
               label={t("plantingPlans:columns.cultivationType")}
@@ -395,6 +500,9 @@ export function MobilePlanFormDialog({
                 <MenuItem key={option.value} value={option.value}>{option.label}</MenuItem>
               ))}
             </Select>
+            {fieldErrors.cultivation_type && (
+              <FormHelperText id={cultivationTypeErrorId} error>{fieldErrors.cultivation_type}</FormHelperText>
+            )}
           </FormControl>
           <FormControl sx={smallStackedFieldSx}>
             <InputLabel id={planningTypeLabelId}>{t("plantingPlans:columns.planningType")}</InputLabel>
@@ -421,13 +529,14 @@ export function MobilePlanFormDialog({
               placeholder={t('common:dateFormatPlaceholder')}
               value={form.sowing_date}
               disabled={sowingDateDisabled}
+              error={Boolean(fieldErrors.sowing_date)}
               onChange={(event) =>
                 setForm((previous) => {
                   const next = { ...previous, sowing_date: event.target.value };
                   return { ...next, planting_date: getPlantingDateFromSowingDate(next) };
                 })
               }
-              helperText={sowingDateDisabledReason ?? undefined}
+              helperText={fieldErrors.sowing_date ?? sowingDateDisabledReason ?? undefined}
               sx={compactFieldSx}
               slotProps={{
                 htmlInput: { inputMode: "numeric" },
@@ -436,6 +545,7 @@ export function MobilePlanFormDialog({
                   endAdornment: (
                     <InputAdornment position="end">
                       <IconButton
+                        type="button"
                         aria-label={t("plantingPlans:dateEditor.openCalendar")}
                         size="medium"
                         sx={{ width: 44, height: 44 }}
@@ -470,93 +580,127 @@ export function MobilePlanFormDialog({
                 pointerEvents: "none",
               }}
             />
-            <TextField
-              type="text"
-              label={plantingDateLabel ?? t("plantingPlans:columns.plantingDate")}
-              placeholder={t('common:dateFormatPlaceholder')}
-              value={form.planting_date}
-              onChange={(event) =>
-                setForm((previous) => withLinkedSowingDate({ ...previous, planting_date: event.target.value }))
-              }
-              helperText={plantingDateHelperText}
-              sx={compactFieldSx}
-              slotProps={{
-                htmlInput: { inputMode: "numeric" },
-                inputLabel: { shrink: true },
-                input: {
-                  endAdornment: (
-                    <InputAdornment position="end">
-                      <IconButton
-                        aria-label={t("plantingPlans:dateEditor.openCalendar")}
-                        size="medium"
-                        sx={{ width: 44, height: 44 }}
-                        onClick={openPlantingDatePicker}
-                      >
-                        <CalendarTodayIcon fontSize="small" />
-                      </IconButton>
-                    </InputAdornment>
-                  ),
-                },
-              }}
-            />
-            <input
-              ref={plantingDatePickerRef}
-              type="date"
-              aria-hidden="true"
-              tabIndex={-1}
-              value={pickerValue}
-              onChange={(event) => {
-                const nextValue = event.target.value ? new Date(`${event.target.value}T00:00:00`) : null;
-                setForm((previous) => withLinkedSowingDate({ ...previous, planting_date: formatDateAsGerman(nextValue) }));
-              }}
-              style={{
-                position: "absolute",
-                width: 1,
-                height: 1,
-                opacity: 0,
-                pointerEvents: "none",
-              }}
-            />
+            <Box sx={compactFieldSx} data-invalid-scroll-target="">
+              <TextField
+                fullWidth
+                type="text"
+                label={plantingDateLabel ?? t("plantingPlans:columns.plantingDate")}
+                placeholder={t('common:dateFormatPlaceholder')}
+                value={form.planting_date}
+                error={Boolean(fieldErrors.planting_date)}
+                onChange={(event) =>
+                  setForm((previous) => withLinkedSowingDate({ ...previous, planting_date: event.target.value }))
+                }
+                slotProps={{
+                  htmlInput: {
+                    inputMode: "numeric",
+                    "aria-describedby": plantingDateDescribedBy,
+                  },
+                  inputLabel: { shrink: true },
+                  input: {
+                    endAdornment: (
+                      <InputAdornment position="end">
+                        <IconButton
+                          type="button"
+                          aria-label={t("plantingPlans:dateEditor.openCalendar")}
+                          size="medium"
+                          sx={{ width: 44, height: 44 }}
+                          onClick={openPlantingDatePicker}
+                        >
+                          <CalendarTodayIcon fontSize="small" />
+                        </IconButton>
+                      </InputAdornment>
+                    ),
+                  },
+                }}
+              />
+              <input
+                ref={plantingDatePickerRef}
+                type="date"
+                aria-hidden="true"
+                tabIndex={-1}
+                value={pickerValue}
+                onChange={(event) => {
+                  const nextValue = event.target.value ? new Date(`${event.target.value}T00:00:00`) : null;
+                  setForm((previous) => withLinkedSowingDate({ ...previous, planting_date: formatDateAsGerman(nextValue) }));
+                }}
+                style={{
+                  position: "absolute",
+                  width: 1,
+                  height: 1,
+                  opacity: 0,
+                  pointerEvents: "none",
+                }}
+              />
+              {fieldErrors.planting_date && (
+                <FormHelperText id={plantingDateErrorId} error sx={{ mx: 1.75 }}>
+                  {fieldErrors.planting_date}
+                </FormHelperText>
+              )}
+              {plantingDateHelperText && (
+                <FormHelperText id={plantingDateHintId} sx={{ mx: 1.75 }}>
+                  {plantingDateHelperText}
+                </FormHelperText>
+              )}
+            </Box>
             {placementAreaSqm == null && <>
-            <TextField
-              type="text"
-              inputMode="decimal"
-              autoFocus={focusField === 'area_m2'}
-              label={t("plantingPlans:columns.areaM2")}
-              disabled={individual}
-              value={form.area_m2}
-              onChange={(event) => {
-                const nextArea = event.target.value;
-                const plantsPerSqm = getPlantsPerSqm(form.crop);
-                const normalizedArea = nextArea.trim().toLowerCase();
-                const maxKeyword = t("plantingPlans:placeholders.maxKeyword").toLowerCase();
-                const parsedArea = normalizedArea === maxKeyword ? null : parseLocalizedNumber(nextArea, numberLocale);
-                setForm((previous) => ({
-                  ...previous,
-                  area_m2: nextArea,
-                  plants_count:
-                    !plantsFromRows && plantsPerSqm && parsedArea !== null
-                      ? formatLocalizedNumberForInput(
-                          Math.round(parsedArea * plantsPerSqm),
-                          numberLocale,
-                          { maximumFractionDigits: 0 },
-                        )
-                      : previous.plants_count,
-                }));
-                onLinkedFieldEdited("area_m2");
-              }}
-              placeholder={t("plantingPlans:placeholders.maxKeyword")}
-              helperText={individual ? undefined : t("plantingPlans:tooltips.areaAutoMax")}
-              slotProps={{ htmlInput: { inputMode: "decimal" } }}
-              sx={compactFieldSx}
-            />
+            <Box sx={compactFieldSx} data-invalid-scroll-target="">
+              <TextField
+                fullWidth
+                type="text"
+                inputMode="decimal"
+                autoFocus={focusField === 'area_m2'}
+                label={t("plantingPlans:columns.areaM2")}
+                disabled={individual}
+                value={form.area_m2}
+                error={Boolean(fieldErrors.area_m2)}
+                onChange={(event) => {
+                  const nextArea = event.target.value;
+                  const plantsPerSqm = getPlantsPerSqm(form.crop);
+                  const normalizedArea = nextArea.trim().toLowerCase();
+                  const maxKeyword = t("plantingPlans:placeholders.maxKeyword").toLowerCase();
+                  const parsedArea = normalizedArea === maxKeyword ? null : parseLocalizedNumber(nextArea, numberLocale);
+                  setForm((previous) => ({
+                    ...previous,
+                    area_m2: nextArea,
+                    plants_count:
+                      !plantsFromRows && plantsPerSqm && parsedArea !== null
+                        ? formatLocalizedNumberForInput(
+                            Math.round(parsedArea * plantsPerSqm),
+                            numberLocale,
+                            { maximumFractionDigits: 0 },
+                          )
+                        : previous.plants_count,
+                  }));
+                  onLinkedFieldEdited("area_m2");
+                }}
+                placeholder={t("plantingPlans:placeholders.maxKeyword")}
+                slotProps={{
+                  htmlInput: {
+                    inputMode: "decimal",
+                    "aria-describedby": areaDescribedBy,
+                  },
+                }}
+              />
+              {fieldErrors.area_m2 && (
+                <FormHelperText id={areaErrorId} error sx={{ mx: 1.75 }}>
+                  {fieldErrors.area_m2}
+                </FormHelperText>
+              )}
+              {!individual && (
+                <FormHelperText id={areaHintId} sx={{ mx: 1.75 }}>
+                  {t("plantingPlans:tooltips.areaAutoMax")}
+                </FormHelperText>
+              )}
+            </Box>
             <TextField
               type="text"
               inputMode="numeric"
               label={t(individual ? 'fields:individualPlants.countOrMax' : 'plantingPlans:columns.plantsCount')}
               value={form.plants_count}
               disabled={plantsFromRows && !individual}
-              helperText={plantsFromRows && !individual ? t('plantingPlans:rows.countFromRows') : undefined}
+              error={Boolean(fieldErrors.plants_count)}
+              helperText={fieldErrors.plants_count ?? (plantsFromRows && !individual ? t('plantingPlans:rows.countFromRows') : undefined)}
               onChange={(event) => {
                 const nextPlants = event.target.value;
                 const plantsPerSqm = getPlantsPerSqm(form.crop);
@@ -618,11 +762,23 @@ export function MobilePlanFormDialog({
       </DialogContent>
       <DialogActions>
         {draftActions}
-        <Button onClick={onClose}>{t("common:actions.cancel")}</Button>
-        <Button onClick={onSubmit} disabled={submitting || submitDisabled} variant="contained">
-          {submitLabel ?? (isEdit ? t("common:actions.save") : t("common:actions.add"))}
-        </Button>
+        <DisabledActionTooltip title={busyTooltip}>
+          <Button type="button" onClick={onClose} disabled={submitting}>
+            {t("common:actions.cancel")}
+          </Button>
+        </DisabledActionTooltip>
+        <DisabledActionTooltip title={busyTooltip}>
+          <Button
+            type="submit"
+            disabled={submitting}
+            variant="contained"
+            startIcon={submitting ? <CircularProgress size={16} color="inherit" /> : undefined}
+          >
+            {submitLabel ?? (isEdit ? t("common:actions.save") : t("common:actions.add"))}
+          </Button>
+        </DisabledActionTooltip>
       </DialogActions>
+      </Box>
     </Dialog>
   );
 }

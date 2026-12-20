@@ -1,11 +1,12 @@
 import { Alert, Box, Button, FormControlLabel, InputAdornment, Stack, Switch, TextField, Typography } from '@mui/material';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { projectAPI, type ProjectSchedulingSettings } from '../api/api';
 import { DisabledActionTooltip } from '../components/DisabledActionTooltip';
 import { compactFieldSx } from '../components/forms/formLayout';
 import { SettingsSection } from '../components/settings/SettingsSection';
 import { settingsActionButtonSx, settingsFlatAlertSx } from '../components/settings/settingsStyles';
 import { useTranslation } from '../i18n';
+import { focusFirstInvalidField } from '../utils/formValidation';
 import { showGlobalSnackbar } from '../utils/globalSnackbar';
 
 const MAX_MIN_DAYS = 365;
@@ -42,6 +43,17 @@ export function ProjectSettingsSchedulingSection({ id, projectId, canEdit }: Pro
   const [minDaysDraft, setMinDaysDraft] = useState(String(DEFAULT_SETTINGS.succession_min_days_after_harvest_start));
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [invalidFocusSeq, setInvalidFocusSeq] = useState(0);
+  const isSavingRef = useRef(false);
+  const minDaysFieldRef = useRef<HTMLDivElement | null>(null);
+  const minDaysInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (invalidFocusSeq === 0) {
+      return;
+    }
+    focusFirstInvalidField([{ focusTarget: minDaysInputRef.current, scrollTarget: minDaysFieldRef.current }]);
+  }, [invalidFocusSeq]);
 
   useEffect(() => {
     let cancelled = false;
@@ -88,7 +100,11 @@ export function ProjectSettingsSchedulingSection({ id, projectId, canEdit }: Pro
 
   const handleSave = async (event: FormEvent<HTMLFormElement>): Promise<void> => {
     event.preventDefault();
-    if (!canEdit || isSaving || !hasChanges || minDaysInvalid) {
+    if (!canEdit || isSavingRef.current || !hasChanges) {
+      return;
+    }
+    if (minDaysInvalid) {
+      setInvalidFocusSeq((seq) => seq + 1);
       return;
     }
     const next: ProjectSchedulingSettings = {
@@ -96,6 +112,7 @@ export function ProjectSettingsSchedulingSection({ id, projectId, canEdit }: Pro
       // A switched-off rule keeps its last valid gap for when it is switched on again.
       succession_min_days_after_harvest_start: minDays ?? saved.succession_min_days_after_harvest_start,
     };
+    isSavingRef.current = true;
     setIsSaving(true);
     setError(null);
     try {
@@ -106,12 +123,15 @@ export function ProjectSettingsSchedulingSection({ id, projectId, canEdit }: Pro
     } catch {
       setError(t('general.saveError'));
     } finally {
+      isSavingRef.current = false;
       setIsSaving(false);
     }
   };
 
   const minDaysField = (
     <TextField
+      ref={minDaysFieldRef}
+      inputRef={minDaysInputRef}
       label={t('scheduling.minDays')}
       value={minDaysDraft}
       onChange={(event) => setMinDaysDraft(event.target.value)}
@@ -134,6 +154,7 @@ export function ProjectSettingsSchedulingSection({ id, projectId, canEdit }: Pro
         <>
           <DisabledActionTooltip title={disabledReason}>
             <Button
+              type="button"
               onClick={handleCancel}
               disabled={isSaving || !hasChanges}
               aria-label={t('scheduling.cancelAriaLabel')}
@@ -147,7 +168,7 @@ export function ProjectSettingsSchedulingSection({ id, projectId, canEdit }: Pro
               type="submit"
               form="project-scheduling-form"
               variant="contained"
-              disabled={isSaving || !hasChanges || minDaysInvalid}
+              disabled={isSaving || !hasChanges}
               aria-label={t('scheduling.saveAriaLabel')}
               sx={settingsActionButtonSx}
             >

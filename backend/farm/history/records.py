@@ -4,6 +4,7 @@ import json
 from collections.abc import Iterator
 from contextlib import contextmanager, nullcontext
 from contextvars import ContextVar
+from decimal import Decimal, InvalidOperation
 from typing import Any
 from uuid import UUID
 
@@ -168,6 +169,48 @@ def _serialize_instances_bulk(model, pks: list[int]) -> dict[int, dict[str, Any]
     return {int(row['id']): row for row in serialized}
 
 
+_DECIMAL_REVISION_FIELDS = frozenset({'expected_yield'})
+
+
+def _parse_revision_decimal(value: Any) -> Decimal | None:
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, Decimal):
+        return value if value.is_finite() else None
+    if isinstance(value, int):
+        return Decimal(value)
+    if isinstance(value, float):
+        parsed = Decimal(str(value))
+        return parsed if parsed.is_finite() else None
+    if isinstance(value, str):
+        text = value.strip()
+        if not text:
+            return None
+        try:
+            parsed = Decimal(text)
+        except InvalidOperation:
+            return None
+        return parsed if parsed.is_finite() else None
+    return None
+
+
+def _same_revision_value(field: str, left: Any, right: Any) -> bool:
+    if left == right:
+        return True
+    if field in _DECIMAL_REVISION_FIELDS:
+        left_dec = _parse_revision_decimal(left)
+        right_dec = _parse_revision_decimal(right)
+        if left_dec is not None and right_dec is not None:
+            return left_dec == right_dec
+    return False
+
+
+def _same_revision_snapshot(left: dict[str, Any], right: dict[str, Any]) -> bool:
+    return set(left) == set(right) and all(
+        _same_revision_value(field, value, right[field]) for field, value in left.items()
+    )
+
+
 def unchanged_batch_revision(instance, batch: BatchOperation) -> EntityRevision | None:
     """Return a receipt's latest revision only when the current record matches it."""
     revision = EntityRevision.objects.filter(
@@ -178,7 +221,7 @@ def unchanged_batch_revision(instance, batch: BatchOperation) -> EntityRevision 
     snapshot = {
         name: value for name, value in revision.snapshot.items() if not name.startswith('_')
     }
-    return revision if snapshot == _serialize_instance(instance) else None
+    return revision if _same_revision_snapshot(snapshot, _serialize_instance(instance)) else None
 
 
 REVISION_BOOKKEEPING = frozenset({'updated_at', 'updated_by_id'})
@@ -215,13 +258,14 @@ def restored_batch_revision(instance, batch: BatchOperation) -> EntityRevision |
         }
 
     current = comparable(_serialize_instance(instance))
-    return revision if comparable(revision.snapshot) == current else None
+    return revision if _same_revision_snapshot(comparable(revision.snapshot), current) else None
 
 
 def _diff_changed_fields(previous: dict[str, Any], current: dict[str, Any]) -> list[str]:
     return [
         key for key, value in current.items()
-        if key not in {'created_at', 'updated_at'} and previous.get(key) != value
+        if key not in {'created_at', 'updated_at'}
+        and not _same_revision_value(key, previous.get(key), value)
     ]
 
 
@@ -235,10 +279,15 @@ def _entity_display_name(instance) -> str:
     if isinstance(instance, (CropSupplierData, SeedPackage)):
         return format_crop_display_name(instance.crop.name, instance.crop.variety) if instance.crop_id else ''
     if isinstance(instance, CropCompanion):
-        partner = instance.companion_crop.name if instance.companion_crop_id else (
-            instance.companion_family_id or instance.companion_text
+        if instance.companion_crop_id:
+            partner = instance.companion_crop.name
+        elif instance.companion_species_id:
+            partner = instance.companion_species.name
+        else:
+            partner = instance.companion_family_id or instance.companion_text
+        return ' / '.join(
+            part for part in (instance.crop.name if instance.crop_id else '', partner) if part
         )
-        return ' / '.join(part for part in (instance.crop.name if instance.crop_id else '', partner) if part)
     if isinstance(instance, CropLoss):
         return _entity_display_name(instance.planting_plan)
     if isinstance(instance, Task | CropTaskTemplate):

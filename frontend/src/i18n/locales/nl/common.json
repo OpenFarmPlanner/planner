@@ -154,11 +154,20 @@
   },
   "errors": {
     "generic": "Er is een onverwachte fout opgetreden. Probeer het opnieuw.",
+    "unresolvedSave": "Opslaan mislukt. Dit had niet mogen gebeuren – we zijn automatisch op de hoogte gebracht.",
+    "unresolvedAction": "Actie mislukt. Dit had niet mogen gebeuren – we zijn automatisch op de hoogte gebracht.",
     "sessionExpired": "Je sessie is verlopen. Meld je opnieuw aan.",
     "maintenanceSave": "OpenFarmPlanner wordt op dit moment bijgewerkt. Je kunt zo meteen weer opslaan.",
     "maintenanceLoad": "OpenFarmPlanner wordt op dit moment bijgewerkt. Probeer het zo meteen opnieuw.",
     "unavailableSave": "OpenFarmPlanner is op dit moment niet bereikbaar. Je invoer blijft behouden. Controleer zo meteen of de wijziging is opgeslagen.",
     "unavailableLoad": "OpenFarmPlanner is op dit moment niet bereikbaar. Probeer het zo meteen opnieuw.",
+    "saveCauses": {
+      "offline": "Geen verbinding met de server. Controleer je internetverbinding en probeer het opnieuw.",
+      "timeout": "De server reageerde te traag. De wijziging is mogelijk opgeslagen — controleer de weergave of probeer het opnieuw.",
+      "server": "Er is een serverfout opgetreden. Probeer het zo meteen opnieuw.",
+      "forbidden": "Je hebt geen rechten voor deze wijziging. Neem contact op met een projectbeheerder.",
+      "notFound": "Dit item bestaat niet meer. Laad de weergave opnieuw om de huidige status te zien."
+    },
     "noPublicCrops": "Er zijn geen openbare gewassen gevonden.",
     "bedNotFound": "Het bed is niet gevonden.",
     "fileTooLarge": "Het bestand is te groot (maximaal 10 MB).",
@@ -278,7 +287,6 @@
   "disabledReasons": {
     "busy": "De actie wordt momenteel verwerkt.",
     "noChanges": "Er zijn geen niet-opgeslagen wijzigingen.",
-    "invalidDateRange": "Voer eerst een geldige periode in.",
     "requiredFields": "Vul alle verplichte velden in.",
     "selectFile": "Kies eerst een bestand.",
     "cameraNotReady": "De camera is nog niet gereed.",

@@ -1,0 +1,25 @@
+id = "2725-batch-import-resolved-value-result"
+category = "fixed"
+highlight = false
+link = "/app/crop-library"
+
+[text.de]
+summary = "In der Importvorschau der Kulturbibliothek zeigen nach „Prüfen“ bestätigte Zeilen jetzt die ergänzten, behaltenen und ersetzten Werte."
+
+[text.en]
+summary = "In the crop library import preview, rows confirmed via Review now show the actual filled, kept and replaced values."
+
+[text.fr]
+summary = "Dans l’aperçu d’import de la bibliothèque, les lignes confirmées après vérification affichent désormais les valeurs complétées, conservées et remplacées."
+
+[text.es]
+summary = "En la vista previa de importación de la biblioteca, las filas confirmadas tras revisar muestran ahora los valores completados, conservados y sustituidos."
+
+[text.it]
+summary = "Nell’anteprima di importazione della libreria, le righe confermate dopo la verifica mostrano ora i valori completati, mantenuti e sostituiti."
+
+[text.pt]
+summary = "Na pré-visualização de importação da biblioteca, as linhas confirmadas após revisão mostram agora os valores preenchidos, mantidos e substituídos."
+
+[text.nl]
+summary = "In het importoverzicht van de gewassenbibliotheek tonen na controle bevestigde rijen nu de aangevulde, behouden en vervangen waarden."

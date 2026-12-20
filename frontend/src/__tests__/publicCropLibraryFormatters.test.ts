@@ -1,7 +1,12 @@
+import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { TFunction } from 'i18next';
+import fieldLabelFixture from '../../../tests/fixtures/i18n_field_labels.json';
 import i18n from '../i18n';
 import { loadLanguages } from '../i18n/config';
+import { SUPPORTED_LANGUAGES } from '../i18n/languages';
+import { LIBRARY_PIN_FORM_FIELDS } from '../crops/libraryFieldPin';
 import { getNutrientDemandLabel } from '../crops/nutrientDemand';
 import type { PublicCrop, PublicCropDiscussionComment } from '../api/types';
 import {
@@ -679,7 +684,8 @@ describe('arePublicValuesEqual', () => {
 });
 
 describe('plant-health comparison labels and portable identities', () => {
-  it.each(['de', 'en', 'fr', 'es', 'it', 'pt', 'nl'])('uses localized labels and readable snapshot identities in %s', language => {
+  it.each(['de', 'en', 'fr', 'es', 'it', 'pt', 'nl'])('uses localized labels and readable snapshot identities in %s', async language => {
+    await loadLanguages([language]);
     const translate = i18n.getFixedT(language, 'crops') as TFunction;
     const id = '00000000-0000-4000-8000-000000000001';
     expect(getPublicCropComparisonFieldLabel('plant_health', translate)).toBe(translate('plantHealth.label'));
@@ -689,5 +695,138 @@ describe('plant-health comparison labels and portable identities', () => {
     expect(value).toContain('Synthetic snapshot');
     expect(value).toContain(id);
     expect(value).not.toContain('[object Object]');
+  });
+});
+
+function parsePythonStringList(source: string, constantName: string): string[] {
+  const match = new RegExp(`${constantName}\\s*=\\s*\\[([\\s\\S]*?)\\]`).exec(source);
+  if (!match) {
+    throw new Error(`Could not find ${constantName} in backend/farm/services/public_crops.py`);
+  }
+  const withoutComments = match[1].replace(/#[^\n]*/g, '');
+  return [...withoutComments.matchAll(/['"]([a-z0-9_]+)['"]/g)].map(item => item[1]);
+}
+
+function getBackendComparablePublicCropFields(): string[] {
+  const fields = new Set<string>([
+    ...fieldLabelFixture.public_crop_editable_fields,
+    ...fieldLabelFixture.crop_copy_fields,
+    ...fieldLabelFixture.public_crop_extra_compared_fields,
+  ]);
+  for (const modelFields of Object.values(LIBRARY_PIN_FORM_FIELDS)) {
+    for (const modelField of modelFields) {
+      fields.add(modelField);
+    }
+  }
+  const backendFile = path.resolve(__dirname, '../../../backend/farm/services/public_crops.py');
+  if (existsSync(backendFile)) {
+    const source = readFileSync(backendFile, 'utf8');
+    const editable = parsePythonStringList(source, 'PUBLIC_CROP_EDITABLE_FIELDS');
+    const copy = parsePythonStringList(source, 'CROP_COPY_FIELDS');
+    expect(editable.length).toBeGreaterThanOrEqual(50);
+    expect(copy.length).toBeGreaterThanOrEqual(45);
+    editable.forEach(field => fields.add(field));
+    copy.forEach(field => fields.add(field));
+  }
+  return [...fields].sort();
+}
+
+describe('getPublicCropComparisonFieldLabel completeness and fallbacks', () => {
+  const comparableFields = getBackendComparablePublicCropFields();
+  const allLanguages = SUPPORTED_LANGUAGES.map(({ code }) => code);
+  const RAW_KEY_PREFIX = /^(library|form|siteHealth|germination|annualHarvest|plantHealth|specificProperties)\./;
+
+  it.each(allLanguages)(
+    'resolves every backend comparable and pinnable field to a real translation in %s',
+    async language => {
+      await loadLanguages([language]);
+      const fixedT = i18n.getFixedT(language, 'crops') as TFunction;
+
+      for (const field of comparableFields) {
+        for (const resolver of [getPublicCropComparisonFieldLabel, getPublicCropFormUnitFieldLabel]) {
+          const calledKeys: string[] = [];
+          const trackedT = ((key: string, options?: Record<string, unknown>) => {
+            calledKeys.push(key);
+            return fixedT(key, options);
+          }) as TFunction;
+
+          const label = resolver(field, trackedT);
+          expect(calledKeys, `field "${field}" in ${language} must resolve via an explicit i18n key`).toHaveLength(1);
+          expect(
+            i18n.exists(calledKeys[0], { ns: 'crops', lng: language, fallbackLng: false }),
+            `missing crops:${calledKeys[0]} for field "${field}" in ${language}`,
+          ).toBe(true);
+          expect(label.trim().length, `empty label for "${field}" in ${language}`).toBeGreaterThan(0);
+          expect(label, `raw key returned for "${field}" in ${language}`).not.toBe(calledKeys[0]);
+          expect(label, `key-like prefix returned for "${field}" in ${language}`).not.toMatch(RAW_KEY_PREFIX);
+          if (field.includes('_')) {
+            expect(label, `raw snake_case field name returned for "${field}" in ${language}`).not.toContain(field);
+          }
+        }
+      }
+    },
+  );
+
+  it.each([
+    ['de', {
+      light_requirement: 'Geeignete Lichtverhältnisse',
+      water_requirement: 'Wasserbedarf',
+      winter_hardiness: 'Winterhärte',
+    }],
+    ['en', {
+      light_requirement: 'Suitable light conditions',
+      water_requirement: 'Water requirement',
+      winter_hardiness: 'Winter hardiness',
+    }],
+    ['nl', {
+      light_requirement: 'Geschikte lichtomstandigheden',
+      water_requirement: 'Waterbehoefte',
+      winter_hardiness: 'Winterhardheid',
+    }],
+  ] as const)('shows localized crop-editor names for light, water and winter hardiness in %s', async (language, expected) => {
+    await loadLanguages([language]);
+    const translate = i18n.getFixedT(language, 'crops') as TFunction;
+
+    for (const [field, label] of Object.entries(expected)) {
+      expect(getPublicCropComparisonFieldLabel(field, translate)).toBe(label);
+      expect(getPublicCropFormUnitFieldLabel(field, translate)).toBe(label);
+    }
+  });
+
+  it.each(allLanguages)(
+    'reuses crop-editor labels for the site, lifecycle, harvest-weight and variety-trait fields in %s',
+    async language => {
+      await loadLanguages([language]);
+      const translate = i18n.getFixedT(language, 'crops') as TFunction;
+      const expectedKeys: Record<string, string> = {
+        annual_harvest_window: 'annualHarvest.window',
+        average_harvest_bunch_weight_g: 'form.averageHarvestBunchWeight',
+        average_harvest_piece_weight_g: 'form.averageHarvestPieceWeight',
+        first_harvest_delay_years: 'annualHarvest.delay',
+        life_cycle: 'siteHealth.fields.life_cycle',
+        light_requirement: 'siteHealth.fields.light_requirement',
+        seed_type: 'form.seedType',
+        specific_properties: 'specificProperties.title',
+        standing_time_years: 'siteHealth.fields.standing_time_years',
+        water_requirement: 'siteHealth.fields.water_requirement',
+        winter_hardiness: 'siteHealth.fields.winter_hardiness',
+      };
+
+      for (const [field, key] of Object.entries(expectedKeys)) {
+        const expected = translate(key);
+        expect(getPublicCropComparisonFieldLabel(field, translate)).toBe(expected);
+        expect(getPublicCropFormUnitFieldLabel(field, translate)).toBe(expected);
+        expect(getPublicCropFieldLabel(field, translate)).toBe(expected);
+      }
+    },
+  );
+
+  it('never renders a raw i18n key for an unknown field', () => {
+    const label = getPublicCropComparisonFieldLabel('future_unmapped_trait', t);
+    expect(label).not.toContain('library.publishWizard.comparison.fields.');
+    expect(label).not.toContain('_');
+    expect(label).toBe('Future unmapped trait');
+
+    expect(getPublicCropComparisonFieldLabel('toString', t)).toBe('ToString');
   });
 });

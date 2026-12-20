@@ -1,7 +1,31 @@
 import type { Crop } from '../api/api';
+import type { PublicCropImportCandidateMatchType, PublicCropSyncFieldChange } from '../api/types';
 
 /** An existing culture offered as the target of a library import. */
-export type CropLinkCandidate = Pick<Crop, 'id' | 'name' | 'variety' | 'source_public_crop'> & { species_match?: boolean };
+export type CropLinkCandidate = Pick<Crop, 'id' | 'name' | 'crop_display_name' | 'variety' | 'source_public_crop'> & {
+  species_match?: boolean;
+  match_type?: PublicCropImportCandidateMatchType;
+};
+
+export type BatchImportReviewReason = 'synonym' | 'ambiguousName' | 'multipleMatches';
+
+export const BATCH_IMPORT_REVIEW_REASON_KEYS: Record<BatchImportReviewReason, string> = {
+  synonym: 'library.batchImport.reviewReason.synonym',
+  ambiguousName: 'library.batchImport.reviewReason.ambiguousName',
+  multipleMatches: 'library.batchImport.reviewReason.multipleMatches',
+};
+
+export function isOfficialNameCanonicalization(
+  candidate: CropLinkCandidate | undefined,
+  change: Pick<PublicCropSyncFieldChange, 'field' | 'pinnable' | 'pin_blocked_reason'>,
+): boolean {
+  return Boolean(
+    candidate?.match_type === 'official_name'
+    && change.field === 'name'
+    && !change.pinnable
+    && change.pin_blocked_reason === 'identity',
+  );
+}
 
 /**
  * The existing culture to preselect for a library import (#2308): the only

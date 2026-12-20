@@ -1,7 +1,7 @@
 id = "2716-graphic-single-plants-save-directly"
 category = "improved"
 highlight = false
-link = "/app/fields-beds"
+link = "/app/graphic-planning"
 
 [text.de]
 summary = "Einzelne Pflanzen werden in der Grafik jetzt beim Setzen sofort gespeichert."

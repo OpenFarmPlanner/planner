@@ -50,7 +50,10 @@
     "quantityOverride": "Quantité saisie {{quantity}}",
     "previewChanged": "L’aperçu de la rotation a changé. Vérifiez-le avant de copier.",
     "bedCount_many": "{{count}} planches",
-    "unavailableBed": "La planche {{bed}} n’est pas disponible dans la saison cible."
+    "unavailableBed": "La planche {{bed}} n’est pas disponible dans la saison cible.",
+    "nameRequired": "Saisissez un nom de groupe.",
+    "parcelRequired": "Ajoutez au moins une parcelle.",
+    "noAvailableParcels": "Aucune parcelle disponible pour ce groupe de rotation."
   },
   "title": "Surfaces de culture",
   "addField": "Parcelle",
@@ -156,7 +159,8 @@
       "title": "Ajouter un autre site",
       "description": "Les sites vous permettent de gérer séparément des surfaces situées à différents endroits. Pour un projet n'ayant qu'un seul lieu, vous n'avez rien d'autre à configurer.",
       "nameLabel": "Nom du site",
-      "submit": "Créer le site"
+      "submit": "Créer le site",
+      "nameRequired": "Saisissez un nom de site."
     },
     "unsavedRow": {
       "title": "Ligne non enregistrée",
@@ -235,7 +239,11 @@
       "submitCount_other": "Ajouter {{count}} planches",
       "created_one": "{{count}} planche ajoutée.",
       "created_many": "{{count}} planches ajoutées.",
-      "created_other": "{{count}} planches ajoutées."
+      "created_other": "{{count}} planches ajoutées.",
+      "lengthRequired": "Saisissez une longueur.",
+      "widthRequired": "Saisissez une largeur.",
+      "countRequired": "Saisissez le nombre de planches.",
+      "firstNameRequired": "Saisissez un nom pour la première planche."
     },
     "duplicateField": {
       "title": "Dupliquer la parcelle",
@@ -257,13 +265,13 @@
       "invalidBedNames_one": "Après le remplacement, ce nom de planche serait vide ou trop long : {{names}}",
       "invalidBedNames_other": "Après le remplacement, ces noms de planches seraient vides ou trop longs : {{names}}",
       "invalidBedNames_many": "Après le remplacement, ces noms de planches seraient vides ou trop longs : {{names}}",
-      "bedNamesBlocked": "Le remplacement donne des noms de planches vides ou en double.",
       "submit": "Dupliquer",
       "saveError": "La parcelle n’a pas pu être dupliquée. Rien n’a été enregistré.",
       "created": "Parcelle « {{name}} » ajoutée",
       "createdWithBeds_one": "Parcelle « {{name}} » ajoutée avec {{count}} planche",
       "createdWithBeds_other": "Parcelle « {{name}} » ajoutée avec {{count}} planches",
-      "createdWithBeds_many": "Parcelle « {{name}} » ajoutée avec {{count}} planches"
+      "createdWithBeds_many": "Parcelle « {{name}} » ajoutée avec {{count}} planches",
+      "nameRequired": "Saisissez un nom pour la nouvelle parcelle."
     },
     "duplicateBed": {
       "created": "Planche « {{name}} » ajoutée"
@@ -489,7 +497,7 @@
       "geometry_capacity_exceeded": "Les séries occupent ici jusqu’à {{used}} m², mais la surface n’aurait que {{area}} m².",
       "geometry_positions_outside": "Des plantes individuelles se trouveraient en dehors des nouvelles dimensions.",
       "geometry_layouts_outside": "Des dispositions de cultures se trouveraient en dehors des nouvelles dimensions.",
-      "geometry_physical_use": "La culture a été enregistrée ou a peut-être déjà commencé. Les dimensions de cette saison sont conservées.",
+      "geometry_physical_use": "La culture a été enregistrée ou a peut-être déjà commencé.",
       "geometry_children_exceed_area": "Les surfaces qu’elle contient totalisent {{children}} m², mais elle n’aurait que {{area}} m².",
       "bed_larger_than_parcel": "La planche est plus grande que la parcelle ({{limit}} m²).",
       "parcel_larger_than_location": "La parcelle est plus grande que le site ({{limit}} m²).",
@@ -515,7 +523,30 @@
       "geometry_undo_changed": "Les dimensions ont été modifiées à nouveau depuis et ne peuvent plus être rétablies.",
       "geometry_undo_blocked": "Les séries existantes ne correspondent plus aux dimensions précédentes.",
       "not_found": "Cette surface n’existe plus."
-    }
+    },
+    "blockedTitle": "Impossible de modifier les dimensions de « {{name}} » pour {{season}}",
+    "blockedTitleFallback": "Impossible de modifier les dimensions de « {{name}} »",
+    "blockedByPlans": {
+      "bed": "Sur cette planche, une culture est déjà enregistrée pour {{season}} ou la date de plantation est atteinte :",
+      "field": "Sur cette parcelle, une culture est déjà enregistrée pour {{season}} ou la date de plantation est atteinte :",
+      "location": "Sur ce site, une culture est déjà enregistrée pour {{season}} ou la date de plantation est atteinte :"
+    },
+    "blockedByTasks": {
+      "bed": "Cette planche comporte déjà des tâches commencées ou terminées pour {{season}}.",
+      "field": "Cette parcelle comporte déjà des tâches commencées ou terminées pour {{season}}.",
+      "location": "Ce site comporte déjà des tâches commencées ou terminées pour {{season}}."
+    },
+    "correctionOfferHint": "Les dimensions ont-elles été saisies par erreur ? Vous pouvez les corriger pour la version affichée.",
+    "createNextSeason": {
+      "bed": "La planche a-t-elle vraiment été réaménagée ? Créez d’abord la saison suivante et modifiez-y les dimensions.",
+      "field": "La parcelle a-t-elle vraiment été réaménagée ? Créez d’abord la saison suivante et modifiez-y les dimensions.",
+      "location": "Le site a-t-il vraiment changé ? Créez d’abord la saison suivante et modifiez-y les dimensions."
+    },
+    "continuingCultivation": "{{plan}} est encore en cours. Enregistrez d’abord la fin de récolte ou la date de fin de culture.",
+    "continuingCultivationPerennial": "{{plan}} est encore en cours. Enregistrez d’abord la date de fin de culture.",
+    "laterSeasonConflict": "Impossible pour la saison {{season}} : {{reason}}",
+    "laterSeasonUsedByPlans": "Pour la saison {{season}} également, une culture est déjà enregistrée ou la date de plantation est atteinte. Créez d’abord une saison ultérieure.",
+    "laterSeasonUsedByTasks": "La saison {{season}} comporte déjà aussi des tâches commencées ou terminées. Créez d’abord une saison ultérieure."
   },
   "plantCounts": {
     "crop": "Culture",
@@ -612,6 +643,7 @@
     "preparing": "Vérification du fichier et préparation de l’aperçu…",
     "applying": "Importation des surfaces de culture…",
     "chooseAnotherFile": "Choisir un autre fichier",
+    "chooseAnotherFileShort": "Autre fichier",
     "submit": "Importer",
     "templatesHint": "Télécharger un modèle avec des exemples :",
     "templates": {

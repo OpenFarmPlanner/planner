@@ -355,9 +355,9 @@ class YieldCalendarAPITest(TestCase):
         self.assertEqual(response.status_code, 200)
 
         rows = {row['iso_week']: row for row in response.json()}
-        self.assertAlmostEqual(rows['2026-W10']['crops'][0]['yield'], 33.33, places=2)
-        self.assertAlmostEqual(rows['2026-W11']['crops'][0]['yield'], 58.34, places=2)
-        self.assertAlmostEqual(rows['2026-W12']['crops'][0]['yield'], 8.33, places=2)
+        self.assertAlmostEqual(rows['2026-W10']['crops'][0]['yield'], 33.333, places=3)
+        self.assertAlmostEqual(rows['2026-W11']['crops'][0]['yield'], 58.334, places=3)
+        self.assertAlmostEqual(rows['2026-W12']['crops'][0]['yield'], 8.333, places=3)
 
     def test_iso_year_boundary_uses_iso_week_keys(self):
         spinach = Crop.objects.create(
@@ -636,14 +636,14 @@ class YieldCalendarAPITest(TestCase):
         self.assertEqual(names, ['Aubergine', 'Mangold', 'Zucchini'])
 
     def test_a_contribution_that_rounds_to_zero_drops_its_whole_week(self):
-        """One day out of a very long window rounds to 0.00 kg. Charting an
+        """One day out of a very long window rounds to 0.000 kg. Charting an
         empty week would draw a gap in the axis, so the week is dropped."""
         crop = Crop.objects.create(
-            name='Winzig', harvest_method='per_sqm', expected_yield=1,
+            name='Winzig', harvest_method='per_sqm', expected_yield=Decimal('0.1'),
             project=self.project,
         )
         # Sun 2026-03-01 is the last day of ISO week 9; the rest falls in later
-        # weeks, so week 9 receives 1/365 kg and rounds away.
+        # weeks, so week 9 receives 0.1/365 kg (< 0.0005 kg) and rounds away.
         self._create_plan(crop=crop, harvest_start=date(2026, 3, 1), harvest_end=date(2027, 3, 1))
 
         iso_weeks = [row['iso_week'] for row in self.client.get(
@@ -898,7 +898,7 @@ class YieldForecastDateRangeTest(TestCase):
         response = self.client.get(self.url, {'include_incomplete': 'true', **params})
         self.assertEqual(response.status_code, 200, response.data)
         return {
-            week['week_start']: round(sum(crop['yield'] for crop in week['crops']), 2)
+            week['week_start']: round(sum(crop['yield'] for crop in week['crops']), 3)
             for week in response.json()['weeks']
         }
 
@@ -913,14 +913,14 @@ class YieldForecastDateRangeTest(TestCase):
         self.assertEqual(sum(first.values()) + sum(second.values()), 14.0)
 
     def test_cumulative_rounding_reconciles_adjacent_ranges(self):
-        # 10 kg over 3 harvest days: no day is an exact hundredth.
+        # 10 kg over 3 harvest days: no day is an exact thousandth.
         self._plan(season=self.season, start=date(2026, 3, 3), end=date(2026, 3, 6), area=10)
         parts = [
             self._weeks(start_date=day, end_date=day)
             for day in ('2026-03-03', '2026-03-04', '2026-03-05')
         ]
-        self.assertEqual([sum(part.values()) for part in parts], [3.33, 3.34, 3.33])
-        self.assertEqual(round(sum(sum(part.values()) for part in parts), 2), 10.0)
+        self.assertEqual([sum(part.values()) for part in parts], [3.333, 3.334, 3.333])
+        self.assertEqual(round(sum(sum(part.values()) for part in parts), 3), 10.0)
 
     def test_a_carried_over_harvest_keeps_its_share_of_the_range(self):
         # Planted in the previous season, harvested Sep 21 - Oct 10 (20 days, 1 kg each).
@@ -1012,7 +1012,9 @@ class YieldCalendarServiceTest(TestCase):
     def setUp(self):
         self.project = Project.objects.create(name='Service Project', slug='service-project')
 
-    def _create_plan(self, *, crop, harvest_start, harvest_end, season=None):
+    def _create_plan(
+        self, *, crop, harvest_start, harvest_end, season=None, area_usage_sqm=1, quantity=None,
+    ):
         """Create a plan whose harvest window is exactly the one given.
 
         The dates go in with a queryset update because ``PlantingPlan.save``
@@ -1020,8 +1022,8 @@ class YieldCalendarServiceTest(TestCase):
         approach as ``YieldCalendarAPITest``.
         """
         plan = PlantingPlan.objects.create(
-            crop=crop, planting_date=harvest_start, area_usage_sqm=1,
-            project=self.project, season=season,
+            crop=crop, planting_date=harvest_start, area_usage_sqm=area_usage_sqm,
+            quantity=quantity, project=self.project, season=season,
         )
         PlantingPlan.objects.filter(id=plan.id).update(
             harvest_date=harvest_start, harvest_end_date=harvest_end,
@@ -1185,21 +1187,56 @@ class YieldCalendarServiceTest(TestCase):
         )
 
     def test_a_weekly_value_rounds_half_up_rather_than_to_even(self):
-        # The two modes only diverge when the third decimal is exactly 5, so
-        # the window is chosen to produce one: a yield of 1 over eight days
-        # gives the first week 0.125. Half-up rounds that to 0.13; banker's
-        # rounding would pull it down to 0.12 because 2 is even. The scale the
-        # user reads is kilograms, where rounding down a value that sits
-        # exactly on the boundary reads as the chart losing weight.
+        # The two modes only diverge when the fourth decimal is exactly 5, so
+        # the window is chosen to produce one: a yield of 0.1 over eight days
+        # gives the first week 0.0125. Half-up rounds that to 0.013; banker's
+        # rounding would pull it down to 0.012 because 2 is even.
         crop = Crop.objects.create(
-            name='Grünkohl', harvest_method='per_sqm', expected_yield=1,
+            name='Grünkohl', harvest_method='per_sqm', expected_yield=Decimal('0.1'),
             project=self.project,
         )
         self._create_plan(crop=crop, harvest_start=date(2026, 3, 1), harvest_end=date(2026, 3, 9))
 
         rows = build_yield_calendar(self.project, 2026, 'de')
 
-        self.assertEqual(rows[0]['crops'][0]['yield'], 0.13)
+        self.assertEqual(rows[0]['crops'][0]['yield'], 0.013)
+
+    def test_three_decimal_herb_and_spice_yields_forecast_accurately(self):
+        herb = Crop.objects.create(
+            name='Thymian', harvest_method='per_plant', expected_yield=Decimal('0.012'),
+            row_spacing_m=0.5, distance_within_row_m=0.2, project=self.project,
+        )
+        saffron = Crop.objects.create(
+            name='Safran', harvest_method='per_sqm', expected_yield=Decimal('0.001'),
+            project=self.project,
+        )
+        small_herb = Crop.objects.create(
+            name='Oregano', harvest_method='per_plant', expected_yield=Decimal('0.004'),
+            row_spacing_m=1.0, distance_within_row_m=1.0, project=self.project,
+        )
+        self._create_plan(
+            crop=herb, area_usage_sqm=50,
+            harvest_start=date(2026, 6, 1), harvest_end=date(2026, 6, 8),
+        )
+        self._create_plan(
+            crop=saffron, area_usage_sqm=1,
+            harvest_start=date(2026, 10, 5), harvest_end=date(2026, 10, 12),
+        )
+        self._create_plan(
+            crop=small_herb, area_usage_sqm=1,
+            harvest_start=date(2026, 7, 6), harvest_end=date(2026, 7, 13),
+        )
+
+        rows = build_yield_calendar(self.project, 2026, 'de')
+        totals: dict[str, Decimal] = {}
+        for row in rows:
+            for item in row['crops']:
+                name = item['crop_name']
+                totals[name] = totals.get(name, Decimal('0')) + Decimal(str(item['yield']))
+
+        self.assertEqual(totals['Thymian'], Decimal('6'))
+        self.assertEqual(totals['Safran'], Decimal('0.001'))
+        self.assertEqual(totals['Oregano'], Decimal('0.004'))
 
     def test_the_last_supported_year_does_not_overflow(self):
         # The year window normally ends at the start of the next ISO year,

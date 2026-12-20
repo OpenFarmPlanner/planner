@@ -883,13 +883,30 @@ test.describe('location spacing in a touch-capable browser', () => {
     await expect(bed).toHaveValue('30');
     await bed.fill('-1');
     await expect(bed).toHaveAttribute('aria-invalid', 'true');
-    await expect(apply).toBeDisabled();
+    await expect(apply).toBeEnabled();
+    let invalidSpacingWrites = 0;
+    const trackSpacingWrite = (req: { method(): string; url(): string }) => {
+      if (req.method() === 'PATCH' && new URL(req.url()).pathname === `/api/locations/${hofgarten.id}/`) {
+        invalidSpacingWrites += 1;
+      }
+    };
+    page.on('request', trackSpacingWrite);
+    await apply.click();
+    await expect(bed).toBeFocused();
+    await expect(bed).toHaveValue('-1');
+    await expect(dialog.getByText('Gib eine Zahl größer oder gleich 0 ein.')).toBeVisible();
+    await expect(dialog).toBeVisible();
+    expect(invalidSpacingWrites).toBe(0);
+    page.off('request', trackSpacingWrite);
     await bed.fill('0');
+    await expect(bed).toHaveAttribute('aria-invalid', 'false');
     await parcel.fill('82,5');
     await checkbox.uncheck();
     await page.route(`**/locations/${hofgarten.id}/`, route => route.fulfill({ status: 503 }), { times: 1 });
     await apply.click();
-    await expect(dialog.getByRole('alert')).toHaveText('Die Abstände konnten nicht gespeichert werden.');
+    await expect(dialog.getByRole('alert')).toHaveText([
+      'Die Abstände konnten nicht gespeichert werden.\nAuf dem Server ist ein Fehler aufgetreten. Versuche es gleich noch einmal.',
+    ]);
     await expect(parcel).toHaveValue('82,5');
     await apply.click();
     await expect(dialog).toHaveCount(0);
@@ -1655,7 +1672,8 @@ test('keeps an individual plant task target and its open-task state across crop 
   await expect(marker).toHaveAccessibleDescription(/Überfällig.*4 offene Aufgaben/);
   await preview.getByRole('checkbox', { name: /Zeitraumstamm prüfen.*als erledigt markieren/ }).click();
   await expect(marker).toHaveAccessibleDescription(/3 offene Aufgaben/);
-  await expect(preview.getByText('Zeitraumstamm prüfen', { exact: true })).toHaveCount(0);
+  await expect(preview.getByRole('checkbox', { name: /Zeitraumstamm prüfen.*als erledigt markieren/ })).toHaveCount(0);
+  await expect(preview.getByRole('checkbox', { name: /Zeitraumstamm prüfen.*wieder öffnen/ })).toBeChecked();
   await expect(preview.getByText(/3 offene Aufgaben/)).toHaveCount(1);
   await preview.getByRole('button', { name: 'Anbauplan öffnen', exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/planting-plans/${plan.id}$`));

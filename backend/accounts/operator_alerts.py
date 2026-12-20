@@ -23,6 +23,7 @@ COOLDOWN = 15 * 60
 RETENTION = 24 * 60 * 60
 # How long the API's own report of a rejected save absorbs the browser's report of it.
 PAIRING = 5 * 60
+MISSING_TRANSLATION_MAIL_QUOTA = 3
 API_OPERATIONS = {'api_action', 'crop_save', 'plan_save', 'area_save', 'supplier_save', 'grid_save'}
 RUNTIME_CATEGORIES = {
     'route_render',
@@ -30,6 +31,29 @@ RUNTIME_CATEGORIES = {
     'application_rejection',
     'chunk_recovery',
 }
+I18N_NAMESPACES = frozenset({
+    'common',
+    'navigation',
+    'home',
+    'dashboard',
+    'locations',
+    'crops',
+    'plantingPlans',
+    'fields',
+    'beds',
+    'hierarchy',
+    'ganttChart',
+    'yieldOverview',
+    'harvests',
+    'suppliers',
+    'help',
+    'auth',
+    'account',
+    'projectInvitations',
+    'notifications',
+    'feedback',
+})
+TRANSLATION_KEY = re.compile(r'\A[A-Za-z0-9_.-]{1,160}\Z')
 ROUTE_AREAS = {
     'unknown',
     'public',
@@ -82,6 +106,9 @@ SAVE_OPERATIONS = {
     'bed': 'area_save',
 }
 MAIL_OPERATIONS = {'password_reset', 'email_change', 'project_invitation'}
+RUNTIME_MISSING_TRANSLATION_TRIAGE = (
+    'Check the referenced namespace bundle, dynamic key mapping and i18n key tests.'
+)
 TRIAGE = {
     **dict.fromkeys(
         API_CATEGORIES, 'Check the form payload, serializer contract and active-language resources.'
@@ -111,6 +138,13 @@ def _compare_release(value: str) -> str | None:
 def _valid_sample(data: dict[str, str | int], extra: set[str]) -> bool:
     if data['category'] == 'route_render':
         return extra <= {'area', 'client_release'}
+    if data['category'] == 'missing_translation' and data['operation'] == 'app_runtime':
+        return (
+            extra == {'namespace', 'translation_key'}
+            and data['namespace'] in I18N_NAMESPACES
+            and isinstance(data['translation_key'], str)
+            and bool(TRANSLATION_KEY.fullmatch(data['translation_key']))
+        )
     if not extra:
         return True
     return (
@@ -128,6 +162,10 @@ def _valid_sample(data: dict[str, str | int], extra: set[str]) -> bool:
     )
 
 
+def _is_runtime_missing_translation(event: Incident) -> bool:
+    return event.category == 'missing_translation' and event.operation == 'app_runtime'
+
+
 @dataclass(frozen=True)
 class Incident:
     category: str
@@ -141,6 +179,8 @@ class Incident:
     action: str = ''
     source_field: str = 'unmapped'
     rule: str = 'unavailable'
+    namespace: str = ''
+    translation_key: str = ''
     detected_by: str = 'browser'
 
     @classmethod
@@ -166,26 +206,31 @@ class Incident:
         event = cls(
             **{k: data[k] for k in data if k != 'client_release'}, build_relation=relation
         )
-        if event.category in RUNTIME_CATEGORIES:
-            if (event.operation, event.status, event.field, event.code) == (
-                'app_runtime',
-                0,
-                'unknown',
-                'unknown',
-            ):
-                return event
-        elif event.operation in API_OPERATIONS and event.category in API_CATEGORIES:
-            if event.category == 'save_failure':
-                return (
-                    event
-                    if event.operation != 'api_action' and event.status in (0, 405, 415, 422)
-                    else None
-                )
-            if event.status == 400 or (
-                event.status == 409 and event.category == 'missing_translation'
-            ):
-                return event
+        return _accept_browser_event(event)
+
+
+def _accept_browser_event(event: Incident) -> Incident | None:
+    if event.category in RUNTIME_CATEGORIES or _is_runtime_missing_translation(event):
+        if (event.operation, event.status, event.field, event.code) == (
+            'app_runtime',
+            0,
+            'unknown',
+            'unknown',
+        ):
+            return event
         return None
+    if event.operation in API_OPERATIONS and event.category in API_CATEGORIES:
+        if event.category == 'save_failure':
+            return (
+                event
+                if event.operation != 'api_action' and event.status in (0, 405, 415, 422)
+                else None
+            )
+        if event.status == 400 or (
+            event.status == 409 and event.category == 'missing_translation'
+        ):
+            return event
+    return None
 
 
 def _increment(key: str, lifetime: int) -> int:
@@ -203,38 +248,63 @@ def allow_browser_report(request: HttpRequest) -> bool:
     )
 
 
+def _mail_quota_channel(event: Incident) -> tuple[str, int]:
+    if event.category == 'mail_delivery':
+        return ('transactional', 12)
+    if _is_runtime_missing_translation(event):
+        # Isolate unauthenticated missing-key bursts from browser and API-save alerts.
+        return ('missing_translation', MISSING_TRANSLATION_MAIL_QUOTA)
+    return ('browser', 12)
+
+
+def _sample_lines(event: Incident) -> tuple[str, ...]:
+    if event.category == 'route_render':
+        return (
+            f'Sampled route area: {event.area}',
+            f'Sampled frontend release vs API: {event.build_relation}',
+        )
+    if event.translation_key:
+        return (
+            f'Translation namespace: {event.namespace}',
+            f'Translation key: {event.translation_key}',
+        )
+    if event.action:
+        return (
+            f'Sampled action: {event.action}',
+            f'Sampled endpoint: {SAVE_ROUTES[event.action]}',
+            f'Sampled backend field: {event.source_field}',
+            f'Sampled backend rule: {event.rule}',
+        )
+    return ()
+
+
 def _notify(event: Incident) -> bool:
     recipients = settings.OPERATOR_ALERT_EMAILS
     if not recipients:
         return False
-    prefix = f'incident:{event.category}:{event.operation}:{event.field}:{event.code}'
+    # Runtime missing_translation groups strictly on the finite allowlisted namespace
+    # so unbounded translation_key strings can never split cooldowns or grow cache keys.
+    ns_suffix = f':{event.namespace}' if event.namespace else ''
+    prefix = f'incident:{event.category}:{event.operation}:{event.field}:{event.code}{ns_suffix}'
     count_key = f'{prefix}:count'
     _increment(count_key, RETENTION)
     cache.touch(count_key, RETENTION)
     if not cache.add(f'{prefix}:cooldown', True, timeout=COOLDOWN):
         return True
     # Atomic shared ceiling even for distinct fingerprints arriving concurrently.
-    channel = 'transactional' if event.category == 'mail_delivery' else 'browser'
-    if _increment(f'incident:mail:quota:{channel}', 3600) > 12:
+    channel, limit = _mail_quota_channel(event)
+    if _increment(f'incident:mail:quota:{channel}', 3600) > limit:
         return True
     count = cache.get(count_key, 1)
     # Subtract only this snapshot. Concurrent occurrences remain for the next mail.
     cache.incr(count_key, -count)
     env = settings.DEPLOYMENT_ENVIRONMENT
     env = env if env in {'production', 'staging', 'development', 'test'} else 'other'
-    sample = ()
-    if event.category == 'route_render':
-        sample = (
-            f'Sampled route area: {event.area}',
-            f'Sampled frontend release vs API: {event.build_relation}',
-        )
-    elif event.action:
-        sample = (
-            f'Sampled action: {event.action}',
-            f'Sampled endpoint: {SAVE_ROUTES[event.action]}',
-            f'Sampled backend field: {event.source_field}',
-            f'Sampled backend rule: {event.rule}',
-        )
+    triage = (
+        RUNTIME_MISSING_TRANSLATION_TRIAGE
+        if _is_runtime_missing_translation(event)
+        else TRIAGE[event.category]
+    )
     body = '\n'.join(
         (
             f'Timestamp (UTC): {timezone.now().isoformat()}',
@@ -247,9 +317,9 @@ def _notify(event: Incident) -> bool:
             f'Code: {event.code}',
             f'UI locale: {event.locale}',
             f'Detected by: {event.detected_by}',
-            *sample,
+            *_sample_lines(event),
             f'Occurrences: {count}',
-            f'Triage: {TRIAGE[event.category]}',
+            f'Triage: {triage}',
         )
     )
 

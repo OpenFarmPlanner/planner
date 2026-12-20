@@ -12,6 +12,8 @@ La vista grafica mostra le tue superfici coltivate come pianta in scala, così c
 ## Selezionare
 
 - Fai clic su un’aiuola, un appezzamento o una piantagione per vederne dettagli e attività nel pannello laterale. Sullo smartphone compaiono in un pannello in basso.
+- Fai clic o tocca il nome di un appezzamento o di un’aiuola per selezionare quella superficie anche quando è completamente coperta da aiuole o piantagioni, oppure quando il nome dell’appezzamento compare all’esterno con una linea di richiamo. Inoltre, un collegamento nel pannello laterale (o nel pannello inferiore o nella barra degli strumenti su schermi stretti) porta da una piantagione o da un’aiuola selezionata direttamente alla superficie che la contiene.
+- Spunta le attività direttamente nel pannello laterale. Le attività completate si spostano sotto in un gruppo richiudibile (chiuso per impostazione predefinita a ogni nuova selezione) e si possono riaprire togliendo la spunta; le attività completate si possono riaprire anche nelle pagine di dettaglio delle superfici coltivate.
 - `Maiusc`, `Ctrl` o `⌘` + clic aggiunge oggetti alla selezione o li toglie.
 - Traccia un rettangolo di selezione da uno spazio vuoto e, in **Modifica superfici**, anche dall’interno di un appezzamento non selezionato; con `Maiusc` si aggiunge alla selezione.
 - Sul touchscreen tieni premuto un oggetto, scegli **Seleziona più elementi** e tocca altri oggetti. **Seleziona con un riquadro** si trova negli strumenti della mappa.
@@ -46,14 +48,19 @@ Trascina una pianta salvata per correggerne la posizione; sul touchscreen toccal
 
 ## Modificare le superfici
 
-In modalità **Modifica superfici** aggiungi appezzamenti e aiuole, li sposti o ne cambi le dimensioni. Sposta un appezzamento dal bordo o, se selezionato, dall’interno. `Canc` verifica se puoi rimuovere la selezione.
+In modalità **Modifica superfici** aggiungi appezzamenti e aiuole, li sposti o ne cambi le dimensioni. Sposta un appezzamento dal bordo, dal suo nome o, se selezionato, dall’interno — anche trascinando da una delle sue aiuole (per spostare una singola aiuola in un appezzamento selezionato, fai prima clic sull’aiuola e poi trascinala). `Canc` verifica se puoi rimuovere la selezione.
 
 - Quando crei un appezzamento o un’aiuola, inserisci lunghezza e larghezza oppure traccia un rettangolo direttamente nello spazio libero della superficie superiore (sul touchscreen tocca due angoli). La bozza resta nello spazio libero, aggiorna le misure in tempo reale nello stesso modulo, può essere spostata o ridimensionata con le maniglie e viene creata solo con **Salva**; `Esc` annulla.
 - Se un sito non ha ancora appezzamenti, la scheda sopra il grafico offre **Aggiungi appezzamento** e **Vai alle superfici coltivate**. Puoi anche pianificare direttamente nel sito senza appezzamenti.
 - L’azzurro mostra lo spazio libero fuori dagli appezzamenti, il verde chiaro lo spazio libero negli appezzamenti fuori dalle aiuole.
 - Gli appezzamenti senza dimensioni complete appaiono come segnaposto tratteggiati con bordo discontinuo e un’etichetta accanto al nome (non vengono segnalati come errori negli avvisi di disposizione). Una volta selezionati, **Inserisci dimensioni** nel pannello laterale apre direttamente l’editor delle dimensioni.
 - Un avviso di disposizione segnala passaggi troppo stretti, un problema di disposizione sovrapposizioni o superfici fuori dal confine.
+- Se una coltivazione già avviata o attività eseguite bloccano la modifica delle dimensioni nella stagione selezionata, la finestra spiega il motivo, indica il passo successivo (una stagione successiva valida, la creazione della prossima stagione o la registrazione della fine della raccolta o della data di fine coltivazione) e offre direttamente **Correggi le misure** con i valori inseriti.
 
 ## Registrare una perdita nella vista grafica
 
 Per una pianta singola o una disposizione selezionata, **Registra perdita** è disponibile direttamente nel pannello laterale e nei menu contestuale e a tre punti. La perdita viene salvata sulla relativa serie per la stagione attiva senza eliminare i segnaposto né ridurre le quantità pianificate; con piante singole selezionate puoi applicare esplicitamente il loro numero come entità.
+
+## Se il salvataggio non riesce
+
+Se il salvataggio di una modifica nella vista grafica non riesce (disegno, spostamento, ridimensionamento, rimozione, dimensioni, distanza dei passaggi o stato di un’attività), la prima frase indica che cosa è interessato e la seconda riga spiega la causa e il passo successivo: nessuna connessione, tempo scaduto, errore del server, aggiornamento in corso, sessione scaduta, autorizzazioni mancanti o una voce che non esiste più. **Riprova** compare solo quando un nuovo tentativo può riuscire; in caso di autorizzazioni mancanti o di voce eliminata, il riquadro di errore durante il disegno offre solo **Scarta**. Dopo una risposta scaduta, il messaggio non sostiene che nulla sia stato salvato e riprovare il primo tracciato non crea mai una seconda serie.

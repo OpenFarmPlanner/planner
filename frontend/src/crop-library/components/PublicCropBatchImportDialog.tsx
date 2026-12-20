@@ -14,8 +14,8 @@ import { ExistingCropLinkDialog } from '../../crops/ExistingCropLinkDialog';
 import { useTranslation } from '../../i18n';
 import { formatLocalizedNumber, resolveLocaleFromLanguage } from '../../utils/numberLocalization';
 import {
-  BatchImportLimitError, buildBatchImportPlan, choiceForAction, isNewBatchEntry, loadBatchImportPreview,
-  MAX_BATCH_ENTRIES, MAX_GROUP_VARIETIES,
+  BATCH_IMPORT_REVIEW_REASON_KEYS, BatchImportLimitError, buildBatchImportPlan, choiceForAction, isIdenticalBatchMatch, isNewBatchEntry,
+  loadBatchImportPreview, MAX_BATCH_ENTRIES, MAX_GROUP_VARIETIES, toBatchImportChangedFields,
   type BatchImportAction, type BatchImportChoice, type BatchImportPreview, type BatchImportRow,
 } from '../batchImport';
 import { getPublicCropTitle } from '../publicCropDisplay';
@@ -189,10 +189,21 @@ export function PublicCropBatchImportDialog({ open, projectId, initialParents, o
     candidates={comparison.candidates} allowSharing={false}
     batchReview={{
       decision: comparison.reviewDecision,
+      reviewReason: comparison.reviewReason,
       onSkip: () => { rememberChoice(comparison.crop.id, null); setComparison(null); },
     }}
     onClose={() => setComparison(null)} onLinked={() => undefined}
-    onDecision={decision => { rememberChoice(comparison.crop.id, { decision, previewId: preview.id }); setComparison(null); }} />;
+    onDecision={(decision, _acceptedTerms, changes) => {
+      const selectedCandidate = decision.target_id
+        ? comparison.candidates.find(candidate => candidate.id === decision.target_id)
+        : undefined;
+      rememberChoice(comparison.crop.id, {
+        decision,
+        previewId: preview.id,
+        ...(changes ? { changedFields: toBatchImportChangedFields(changes, selectedCandidate) } : {}),
+      });
+      setComparison(null);
+    }} />;
 
   const close = () => onClose(requestStarted && error === 'request' ? 'pending'
     : resultOpen || results.size > 0 || requestStarted ? 'finished' : 'cancelled');
@@ -253,13 +264,20 @@ export function PublicCropBatchImportDialog({ open, projectId, initialParents, o
                 const name = title(row.crop);
                 const linked = row.status === 'alreadyLinked' || row.status === 'linkedUpdate';
                 const isNew = !row.parentBlocked && isNewBatchEntry(row);
-                const matched = !linked && !row.parentBlocked && !isNew;
+                const isIdenticalMatch = !row.parentBlocked && isIdenticalBatchMatch(row);
+                const inlineAction = isNew || isIdenticalMatch;
+                const matched = !linked && !row.parentBlocked && !inlineAction;
                 const resultText = row.status === 'ready' && matched ? valueResultText(row) : '';
                 const status = row.parentBlocked
                   ? t(row.status === 'needsReview' ? 'library.batchImport.parentNeedsReview' : 'library.batchImport.parentSkipped')
                   : row.status === 'ready'
                     ? [t(actionLabelKey(row.action ?? 'link')), resultText].filter(Boolean).join(' · ')
-                    : t(`library.batchImport.rowStatus.${row.status}`);
+                    : row.reviewReason
+                      ? t(BATCH_IMPORT_REVIEW_REASON_KEYS[row.reviewReason])
+                      : t(`library.batchImport.rowStatus.${row.status}`);
+                const subtitle = isIdenticalMatch
+                  ? (row.action ? t('library.batchImport.valueResult.none') : status)
+                  : (!isNew || !row.action) ? status : '';
                 return <Stack key={row.crop.id} component="li" direction="row" useFlexGap tabIndex={-1}
                   ref={(element: HTMLElement | null) => {
                     if (element) rowRefs.current.set(row.crop.id, element); else rowRefs.current.delete(row.crop.id);
@@ -270,12 +288,12 @@ export function PublicCropBatchImportDialog({ open, projectId, initialParents, o
                 }}>
                   <Box sx={{ flex: '1 1 9rem', minWidth: 0, overflowWrap: 'anywhere' }}>
                     <Typography variant="body2">{name}</Typography>
-                    {(!isNew || !row.action) && <Typography variant="body2" color="text.secondary">
-                      {status}
+                    {subtitle && <Typography variant="body2" color="text.secondary">
+                      {subtitle}
                       {Boolean(row.differences) && row.status !== 'ready' && <> {' · '}{t('library.batchImport.differenceCount', { count: row.differences })}</>}
                     </Typography>}
                   </Box>
-                  {isNew && <Select size="small" value={row.action ?? ''} disabled={refreshing}
+                  {inlineAction && <Select size="small" value={row.action ?? ''} disabled={refreshing}
                     SelectDisplayProps={{ 'aria-label': t('library.batchImport.actionNamed', { name }) }}
                     onChange={event => {
                       const choice = choiceForAction(row, event.target.value as BatchImportAction, preview.id);

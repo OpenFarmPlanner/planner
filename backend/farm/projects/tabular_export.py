@@ -121,8 +121,8 @@ DOMAINS = (
         "repeat_until repeat_count deleted_at"
     ).split()),
     ("crop_companion", CropCompanion, (
-        "id project_id crop_id companion_crop_id companion_family_id companion_text kind reason "
-        "note notes"
+        "id project_id crop_id companion_crop_id companion_species_id companion_family_id "
+        "companion_text kind reason note notes"
     ).split()),
     ("season_pattern", SeasonPattern, (
         "id project_id start_day start_month"

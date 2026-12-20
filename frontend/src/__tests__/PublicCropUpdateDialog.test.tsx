@@ -111,6 +111,22 @@ describe('PublicCropUpdateDialog', () => {
     expect(radio('variety', keepLocal)).toBeDisabled();
   });
 
+  it('shows localized field names instead of translation keys for light, water and winter-hardiness rows', async () => {
+    await openDialog({
+      ...varietyRenameUpdate,
+      changes: [
+        { field: 'light_requirement', local_value: null, public_value: ['full_sun'], pinnable: false, pin_blocked_reason: 'empty' },
+        { field: 'water_requirement', local_value: 'low', public_value: 'medium', pinnable: true },
+        { field: 'winter_hardiness', local_value: null, public_value: 'hardy', pinnable: false, pin_blocked_reason: 'empty' },
+      ],
+    });
+
+    expect(within(row('light_requirement')).getByText(translations.crops.siteHealth.fields.light_requirement)).toBeInTheDocument();
+    expect(within(row('water_requirement')).getByText(translations.crops.siteHealth.fields.water_requirement)).toBeInTheDocument();
+    expect(within(row('winter_hardiness')).getByText(translations.crops.siteHealth.fields.winter_hardiness)).toBeInTheDocument();
+    expect(screen.queryByText(/library\.publishWizard\.comparison\.fields\./)).not.toBeInTheDocument();
+  });
+
   it('shows the two columns of the sync dialog without a sharing column', async () => {
     await openDialog();
 
@@ -149,9 +165,78 @@ describe('PublicCropUpdateDialog', () => {
     await userEvent.click(screen.getByRole('button', { name: t.publicUpdate.apply }));
 
     await waitFor(() => expect(apiMocks.importToProject).toHaveBeenCalledWith(
-      42, 'update', { unpinFields: [], pinFields: [], baseVersion: 2 },
+      42, 'update', { unpinFields: [], pinFields: [], baseVersion: 2, targetCropId: 7 },
     ));
     await waitFor(() => expect(onUpdated).toHaveBeenCalled());
+  });
+
+  it('targets the reviewed crop id on preview, apply with pin and decline', async () => {
+    const kultur: Crop = {
+      id: 101,
+      name: 'Tomate',
+      variety: '',
+      origin_type: 'imported',
+      source_public_crop: 42,
+      public_update_available: true,
+    };
+    const update: CropPublicUpdate = {
+      available: true,
+      public_crop_id: 42,
+      public_crop_name: 'Tomate',
+      public_version: 3,
+      local_version: 1,
+      has_local_changes: true,
+      changes: [
+        {
+          field: 'botanical_name', local_value: 'Solanum lycopersicum', public_value: '',
+          locally_changed: true, can_keep_local: true, pinnable: true,
+        },
+        { field: 'growth_duration_days', local_value: 70, public_value: 80, pinnable: true },
+      ],
+    };
+    apiMocks.importToProject.mockResolvedValue({ data: { operation: 'updated' } });
+    apiMocks.rejectPublicUpdate.mockResolvedValue({ data: {} });
+    await openDialog(update, kultur);
+
+    expect(apiMocks.publicUpdate).toHaveBeenCalledWith(101);
+    await userEvent.click(screen.getByRole('button', { name: t.publicUpdate.apply }));
+    await waitFor(() => expect(apiMocks.importToProject).toHaveBeenCalledWith(
+      42, 'update', { unpinFields: [], pinFields: ['botanical_name'], baseVersion: 3, targetCropId: 101 },
+    ));
+    await waitFor(() => expect(screen.queryByText(t.publicUpdate.dialogTitle)).toBeNull());
+
+    await userEvent.click(screen.getByRole('button', { name: 'open' }));
+    await screen.findByText(t.publicUpdate.dialogTitle);
+    await userEvent.click(screen.getByRole('button', { name: t.publicUpdate.reject }));
+    await waitFor(() => expect(apiMocks.rejectPublicUpdate).toHaveBeenCalledWith(101));
+  });
+
+  it('discards stale preview responses and resets the dialog when the active crop changes', async () => {
+    const cropA: Crop = { ...importedCrop, id: 101, name: 'Tomate', variety: '' };
+    const cropB: Crop = { ...importedCrop, id: 202, name: 'Tomate', variety: 'Roma' };
+    let resolveA: (value: { data: CropPublicUpdate }) => void = () => undefined;
+    apiMocks.publicUpdate.mockImplementationOnce(
+      () => new Promise<{ data: CropPublicUpdate }>((resolve) => { resolveA = resolve; }),
+    );
+
+    const { rerender } = render(<DialogHarness crop={cropA} />);
+    await userEvent.click(screen.getByRole('button', { name: 'open' }));
+    expect(apiMocks.publicUpdate).toHaveBeenCalledWith(101);
+
+    // Switch to Crop B before Crop A's preview resolves.
+    rerender(<DialogHarness crop={cropB} />);
+    resolveA({ data: varietyRenameUpdate });
+    await waitFor(() => expect(screen.queryByText(t.publicUpdate.dialogTitle)).toBeNull());
+    expect(apiMocks.importToProject).not.toHaveBeenCalled();
+
+    // Open Crop B's preview, then switch back to Crop A: dialog must close immediately.
+    apiMocks.publicUpdate.mockResolvedValueOnce({ data: varietyRenameUpdate });
+    await userEvent.click(screen.getByRole('button', { name: 'open' }));
+    await screen.findByText(t.publicUpdate.dialogTitle);
+    expect(apiMocks.publicUpdate).toHaveBeenLastCalledWith(202);
+
+    rerender(<DialogHarness crop={cropA} />);
+    await waitFor(() => expect(screen.queryByText(t.publicUpdate.dialogTitle)).toBeNull());
   });
 
   it('confirms in the primary colour and shows a summary instead of a warning box', async () => {
@@ -230,7 +315,7 @@ describe('PublicCropUpdateDialog', () => {
       await userEvent.click(screen.getByRole('button', { name: t.publicUpdate.apply }));
 
       await waitFor(() => expect(apiMocks.importToProject).toHaveBeenCalledWith(
-        42, 'update', { unpinFields: [], pinFields: ['growth_duration_days'], baseVersion: 2 },
+        42, 'update', { unpinFields: [], pinFields: ['growth_duration_days'], baseVersion: 2, targetCropId: 7 },
       ));
     });
 
@@ -246,7 +331,7 @@ describe('PublicCropUpdateDialog', () => {
       await userEvent.click(screen.getByRole('button', { name: t.publicUpdate.apply }));
 
       await waitFor(() => expect(apiMocks.importToProject).toHaveBeenCalledWith(
-        42, 'update', { unpinFields: [], pinFields: ['harvest_duration_days'], baseVersion: 2 },
+        42, 'update', { unpinFields: [], pinFields: ['harvest_duration_days'], baseVersion: 2, targetCropId: 7 },
       ));
     });
 
@@ -281,6 +366,7 @@ describe('PublicCropUpdateDialog', () => {
           unpinFields: [],
           pinFields: ['growth_duration_days', 'harvest_duration_days', 'expected_yield'],
           baseVersion: 2,
+          targetCropId: 7,
         },
       ));
     });
@@ -309,6 +395,7 @@ describe('PublicCropUpdateDialog', () => {
           unpinFields: [],
           pinFields: ['growth_duration_days', 'harvest_duration_days', 'expected_yield'],
           baseVersion: 2,
+          targetCropId: 7,
         },
       ));
       await waitFor(() => expect(onUpdated).toHaveBeenCalled());
@@ -363,7 +450,7 @@ describe('PublicCropUpdateDialog', () => {
       await userEvent.click(screen.getByRole('button', { name: t.publicUpdate.apply }));
 
       await waitFor(() => expect(apiMocks.importToProject).toHaveBeenCalledWith(
-        42, 'update', { unpinFields: [], pinFields: ['cultivation_types'], baseVersion: 2 },
+        42, 'update', { unpinFields: [], pinFields: ['cultivation_types'], baseVersion: 2, targetCropId: 7 },
       ));
     });
 
@@ -426,7 +513,7 @@ describe('PublicCropUpdateDialog', () => {
       await userEvent.click(screen.getByRole('button', { name: t.publicUpdate.apply }));
 
       await waitFor(() => expect(apiMocks.importToProject).toHaveBeenCalledWith(
-        42, 'update', { unpinFields: ['harvest_duration_days'], pinFields: [], baseVersion: 2 },
+        42, 'update', { unpinFields: ['harvest_duration_days'], pinFields: [], baseVersion: 2, targetCropId: 7 },
       ));
     });
 
@@ -437,7 +524,7 @@ describe('PublicCropUpdateDialog', () => {
       await userEvent.click(screen.getByRole('button', { name: t.publicUpdate.apply }));
 
       await waitFor(() => expect(apiMocks.importToProject).toHaveBeenCalledWith(
-        42, 'update', { unpinFields: [], pinFields: [], baseVersion: 2 },
+        42, 'update', { unpinFields: [], pinFields: [], baseVersion: 2, targetCropId: 7 },
       ));
     });
 
@@ -476,5 +563,58 @@ describe('PublicCropUpdateDialog', () => {
       message: translations.crops.library.pin.errors.library_pin_field_not_in_update, severity: 'error',
     }));
     expect(screen.getByText(t.publicUpdate.dialogTitle)).toBeInTheDocument();
+  });
+
+  it('uses the localized library entry name in the dialog description and applied snackbar', async () => {
+    const localizedCrop: Crop = {
+      ...importedCrop,
+      name: 'Blattsenf',
+      crop_display_name: 'Bladmosterd',
+      variety: 'Red Giant',
+    };
+    const localizedUpdate: CropPublicUpdate = {
+      ...varietyRenameUpdate,
+      public_crop_name: 'Bladmosterd (Red Giant)',
+      changes: [
+        { field: 'growth_duration_days', local_value: 45, public_value: 50, pinnable: true },
+      ],
+    };
+
+    apiMocks.importToProject.mockResolvedValue({ data: { operation: 'updated' } });
+    await openDialog(localizedUpdate, localizedCrop);
+
+    expect(screen.getByText(/Bladmosterd \(Red Giant\)/)).toBeInTheDocument();
+    expect(screen.queryByText(/Blattsenf/)).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: t.publicUpdate.apply }));
+    await waitFor(() => expect(apiMocks.snackbar).toHaveBeenCalledWith({
+      message: expect.stringContaining('Bladmosterd (Red Giant)'),
+      severity: 'success',
+    }));
+  });
+
+  it('uses the localized library entry name in the declined snackbar', async () => {
+    const localizedCrop: Crop = {
+      ...importedCrop,
+      name: 'Blattsenf',
+      crop_display_name: 'Bladmosterd',
+      variety: 'Red Giant',
+    };
+    const localizedUpdate: CropPublicUpdate = {
+      ...varietyRenameUpdate,
+      public_crop_name: 'Bladmosterd (Red Giant)',
+      changes: [
+        { field: 'growth_duration_days', local_value: 45, public_value: 50, pinnable: true },
+      ],
+    };
+
+    apiMocks.rejectPublicUpdate.mockResolvedValue({ data: {} });
+    await openDialog(localizedUpdate, localizedCrop);
+    await userEvent.click(screen.getByRole('button', { name: t.publicUpdate.reject }));
+
+    await waitFor(() => expect(apiMocks.snackbar).toHaveBeenCalledWith({
+      message: expect.stringContaining('Bladmosterd (Red Giant)'),
+      severity: 'info',
+    }));
   });
 });

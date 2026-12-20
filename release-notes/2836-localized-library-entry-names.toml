@@ -1,0 +1,25 @@
+id = "2836-localized-library-entry-names"
+category = "fixed"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+summary = "Dialoge, Meldungen und Benachrichtigungen der Kulturbibliothek zeigen Einträge nun mit dem Namen in deiner Sprache."
+
+[text.en]
+summary = "Crop library dialogs, messages, and notifications now show entries with the crop name in your language."
+
+[text.fr]
+summary = "Les boîtes de dialogue, messages et notifications de la bibliothèque de cultures affichent désormais les entrées dans votre langue."
+
+[text.es]
+summary = "Los diálogos, mensajes y notificaciones de la biblioteca de cultivos muestran ahora las entradas con el nombre del cultivo en tu idioma."
+
+[text.it]
+summary = "Finestre, messaggi e notifiche della biblioteca delle colture mostrano ora le voci con il nome della coltura nella tua lingua."
+
+[text.pt]
+summary = "Os diálogos, mensagens e notificações da biblioteca de culturas mostram agora as entradas com o nome da cultura no idioma escolhido."
+
+[text.nl]
+summary = "Dialogen, meldingen en notificaties van de gewassenbibliotheek tonen vermeldingen nu met de gewasnaam in jouw taal."

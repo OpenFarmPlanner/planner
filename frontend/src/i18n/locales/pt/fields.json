@@ -112,6 +112,11 @@
         "bed": "Abrir os detalhes do canteiro",
         "plan": "Abrir a série"
       },
+      "parentArea": {
+        "location": "Exploração: {{name}}",
+        "field": "Parcela: {{name}}",
+        "bed": "Canteiro: {{name}}"
+      },
       "moreTasks_one": "+{{count}} tarefa adicional",
       "moreTasks_other": "+{{count}} tarefas adicionais",
       "fewerTasks": "Mostrar menos tarefas",
@@ -134,12 +139,16 @@
       "none": "Este canteiro não tem tarefas nesta campanha.",
       "loadError": "Não foi possível carregar as tarefas dos canteiros.",
       "saveError": "Não foi possível guardar o estado da tarefa.",
+      "saveUnconfirmed": "Não foi possível confirmar a gravação do estado da tarefa.",
       "outstanding_one": "{{count}} tarefa em aberto",
       "outstanding_other": "{{count}} tarefas em aberto",
       "undatedCount_one": "{{count}} sem data",
       "undatedCount_other": "{{count}} sem data",
       "complete": "Concluir",
       "completeNamed": "Marcar «{{title}}» como concluída",
+      "reopen": "Reabrir",
+      "reopenNamed": "Reabrir «{{title}}»",
+      "reopenAreaUnavailable": "Não é possível reabrir esta tarefa porque a parcela associada não está disponível na data da tarefa.",
       "allTasks": "Todas as tarefas",
       "outstanding_many": "{{count}} tarefas em aberto",
       "undatedCount_many": "{{count}} sem data"
@@ -173,7 +182,8 @@
       "reset": "Repor valores predefinidos",
       "apply": "Aplicar",
       "invalid": "Introduz um número maior ou igual a 0.",
-      "saveError": "Não foi possível guardar o espaçamento."
+      "saveError": "Não foi possível guardar o espaçamento.",
+      "saveUnconfirmed": "Não foi possível confirmar a gravação dos espaçamentos."
     },
     "layoutLoadError": "Não foi possível carregar o gráfico. Tente novamente.",
     "emptyLocation": {
@@ -284,6 +294,7 @@
       "title_many": "{{count}} canteiros selecionados",
       "title_other": "{{count}} canteiros selecionados",
       "saveError": "Não foi possível guardar as posições.",
+      "saveUnconfirmed": "Não foi possível confirmar a gravação das posições.",
       "clear": "Limpar seleção",
       "layoutOverlap": "Move a área de cultivo para fora da disposição guardada.",
       "overlap": "Esta posição sobrepõe-se a uma área de cultivo vizinha.",
@@ -316,7 +327,9 @@
       "moveHint": "Arraste o retângulo ou prima aqui as setas (com Shift em passos de 10 cm).",
       "unmeasuredParcel": "Introduza primeiro o comprimento e a largura da parcela para posicionar os canteiros à escala.",
       "created": "«{{name}}» criada.",
-      "saveError": "Não foi possível guardar a área."
+      "saveError": "Não foi possível guardar a área.",
+      "saveUnconfirmed": "Não foi possível confirmar a gravação da área.",
+      "nameRequired": "Introduza um nome."
     },
     "draw": {
       "parcel": "Traçar uma parcela em «{{parent}}»",
@@ -330,6 +343,7 @@
       "notMeasured": "Ainda não há medidas. Introduza o comprimento e a largura.",
       "locationNotMeasured": "Ainda não há medidas. Com comprimento e largura, o local recebe um limite no gráfico.",
       "saveError": "Não foi possível guardar as medidas.",
+      "saveUnconfirmed": "Não foi possível confirmar a gravação das dimensões.",
       "stale": "As medidas guardadas mudaram. O teu rascunho continua aqui.",
       "reviewCurrent": "Rever as medidas guardadas",
       "reviewed": "As medidas guardadas são {{length}} × {{width}} m. Revê o rascunho antes de o guardar.",
@@ -337,6 +351,8 @@
       "reviewedMissing": "As medidas guardadas estão incompletas. Revê o rascunho antes de o guardar.",
       "loadFailed": "Não foi possível carregar as medidas atuais.",
       "invalid": "Introduza um comprimento e uma largura completos e superiores a zero.",
+      "areaRequired": "Introduza uma área.",
+      "oneSideRequired": "Introduza pelo menos o comprimento ou a largura.",
       "notSaved": "As medidas não foram alteradas.",
       "saving": "A guardar as medidas…",
       "retry": "Tentar novamente"
@@ -420,6 +436,8 @@
       "removedMany_many": "Posicionamento de {{count}} esquemas de plantação removido. Os planos, áreas e linhas mantêm-se.",
       "removedMany_other": "Posicionamento de {{count}} esquemas de plantação removido. Os planos, áreas e linhas mantêm-se.",
       "saveError": "Não foi possível guardar a disposição.",
+      "saveUnconfirmed": "Não foi possível confirmar a gravação da disposição.",
+      "deleteUnconfirmed": "Não foi possível confirmar a eliminação da série.",
       "outside": "A disposição tem de ficar dentro do canteiro.",
       "parts": {
         "list": "Disposições ({{count}})",
@@ -475,7 +493,8 @@
       "undone": "Alteração guardada anulada.",
       "alreadyUndone": "Esta alteração já foi anulada.",
       "conflict": "A alteração já não pode ser anulada, porque há alterações posteriores que dependem dela.",
-      "failed": "Não foi possível anular a alteração."
+      "failed": "Não foi possível anular a alteração.",
+      "unconfirmed": "Não foi possível confirmar a ação de anular ou refazer."
     },
     "mode": {
       "planning": "Planeamento",
@@ -523,6 +542,9 @@
       "done": "Concluído",
       "saved": "Guardado",
       "discard": "Descartar"
+    },
+    "removal": {
+      "unconfirmed": "Não foi possível confirmar a remoção da área."
     }
   },
   "commands": {
@@ -701,6 +723,7 @@
     "manualCoordinates": "Introduzir coordenadas manualmente",
     "placeHint": "Clique ou toque dentro da área destacada para colocar um caule.",
     "saveFailed": "Não foi possível guardar as plantas individuais.",
+    "saveUnconfirmed": "Não foi possível confirmar a gravação das plantas individuais.",
     "requestChanged": "O pedido não corresponde a uma operação confirmada. Verifica as plantas registadas.",
     "placementUnavailable": "A posição selecionada já não está disponível. Consulta o plano de cultivo atual.",
     "count_one": "{{formatted}} planta individual",

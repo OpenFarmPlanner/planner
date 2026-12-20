@@ -87,6 +87,7 @@ from farm.services.crop_companions import (
 from farm.services.crop_inheritance import (
     CROP_INHERITABLE_FIELDS,
     CROP_SPECIES_INVARIANT_FIELDS,
+    GENERAL_CROP_ROW_Q,
     GeneralCropIndex,
     build_effective_crop_values,
     build_general_crop_index,
@@ -142,6 +143,7 @@ from farm.services.public_crop_trade_names import (
 from farm.services.public_crop_values import LEGACY_SEED_RATE_FIELDS as _LEGACY_SEED_RATE_FIELDS
 from farm.services.public_crop_values import comparable_copy_fields as _comparable_copy_fields
 from farm.services.public_crop_values import json_safe as _json_safe
+from farm.services.public_crop_values import same_public_field_map as _same_public_field_map
 from farm.services.public_crop_values import same_public_field_value as _same_public_field_value
 from farm.services.public_crop_values import same_snapshot_value as _same_snapshot_value
 from farm.services.public_crop_values import (
@@ -299,6 +301,7 @@ PUBLISH_BLOCKER_MISSING_CROP_SPECIES = 'missing_crop_species'
 # A species was requested or is linked, but it is not a usable publish target
 # (rejected by moderation, or the requested ID does not exist).
 PUBLISH_BLOCKER_CROP_SPECIES_UNAVAILABLE = 'crop_species_unavailable'
+PUBLISH_BLOCKER_SPECIES_GROUP_NOT_PUBLISHABLE = 'species_group_not_publishable'
 PUBLISH_BLOCKER_MISSING_ORIGINAL_LANGUAGE = 'missing_original_language'
 PUBLISH_BLOCKER_MISSING_REQUIRED_FIELDS = 'missing_required_fields'
 PUBLISH_BLOCKER_DUPLICATES = 'duplicates'
@@ -325,6 +328,8 @@ class PublishingCheckResult:
     # Advisory only (#2421): never part of ``blocking_reasons``.
     name_suggestions: list[NameSuggestion] = dataclass_field(default_factory=list)
     type_name_match: TypeNameMatch | None = None
+    # Canonical provenance group keys whose values this publication actually contributes (#2706).
+    contributed_provenance_groups: list[str] = dataclass_field(default_factory=list)
 
     @property
     def can_publish(self) -> bool:
@@ -349,6 +354,7 @@ class DuplicateCandidate:
     # Set when the crop matched this entry through a trade name rather than
     # its original variety name: ``{'language_code': 'fr', 'name': 'Poire jaune'}``.
     matched_trade_name: dict[str, str] | None = None
+    public_crop: PublicCrop | None = dataclass_field(default=None, repr=False, compare=False)
 
 
 @dataclass(frozen=True)
@@ -830,9 +836,7 @@ def build_public_crop_changed_fields(
     for field in sorted(current_snapshot):
         old_value = previous_snapshot.get(field)
         new_value = current_snapshot.get(field)
-        if old_value == new_value or (
-            field == 'light_requirement' and _same_snapshot_value(new_value, old_value, field=field)
-        ):
+        if _same_public_field_value(field, old_value, new_value):
             continue
         changes.append({
             'field': field,
@@ -1057,7 +1061,7 @@ def update_public_crop_directly(
         prepared = prepare_public_crop_edit_values(locked, data)
         changed_field_names = []
         for field, value in prepared.items():
-            if previous_snapshot.get(field) == _json_safe(value):
+            if _same_public_field_value(field, previous_snapshot.get(field), _json_safe(value)):
                 continue
             set_crop_field_value(locked, field, value)
             changed_field_names.append(field)
@@ -1198,7 +1202,8 @@ def _public_crop_version_changes(
 
     values = public_crop_revision_values(public_crop, revision)
     changes = {
-        field: value for field, value in values.items() if previous_snapshot.get(field) != value
+        field: value for field, value in values.items()
+        if not _same_public_field_value(field, previous_snapshot.get(field), value)
     }
     if 'variety' in changes:
         conflict = find_public_crop_identity_conflict(public_crop, variety=changes['variety'])
@@ -1238,7 +1243,7 @@ def restore_public_crop_version(
             field: value for field, value in proposal.proposed_data.items()
             if field not in {_RESTORE_VERSION_KEY, _RESTORE_BASE_VERSION_KEY}
         }
-        if _json_safe(changes) != reviewed_changes:
+        if not _same_public_field_map(_json_safe(changes), reviewed_changes):
             raise PublicCropEditConflictError(
                 'The requested version no longer matches the proposal.',
                 current_version=locked.version,
@@ -1510,6 +1515,114 @@ def _new_entry_recommendation(
     return {'recommended_planning_type': published_recommendation(crop, general_entry)}
 
 
+# Identity and non-curatable fields never carry contributor source citations.
+_NON_CONTRIBUTOR_PROVENANCE_GROUPS = frozenset({'variety', 'seed_packages'})
+
+
+def _contributed_provenance_groups_from_payload(
+    payload: Mapping[str, Any],
+) -> list[str]:
+    """Canonical provenance group keys carrying a populated value in ``payload``."""
+    from farm.services.public_crop_provenance import field_group_key
+
+    groups: list[str] = []
+    seen: set[str] = set()
+    for field in PUBLIC_CROP_EDITABLE_FIELDS:
+        if field not in payload:
+            continue
+        if is_unset_crop_value(_json_safe(payload[field])):
+            continue
+        group_key = field_group_key(field)
+        if group_key in _NON_CONTRIBUTOR_PROVENANCE_GROUPS or group_key in seen:
+            continue
+        seen.add(group_key)
+        groups.append(group_key)
+    return groups
+
+
+def _preview_crop_for_species(
+    crop: Crop,
+    crop_species: CropSpecies | None,
+    parent: Crop | None,
+) -> Crop:
+    """In-memory copy of ``crop`` reflecting its target ``crop_species`` and ``parent``."""
+    if crop_species is None or crop.crop_species_id == crop_species.pk:
+        return crop
+    preview_crop = copy.copy(crop)
+    preview_crop.crop_species = crop_species
+    preview_crop._resolved_general_crop = parent
+    return preview_crop
+
+
+def _filter_provenance_to_groups(
+    provenance: Mapping[str, Any] | None,
+    allowed_groups: Collection[str],
+) -> dict[str, Any]:
+    if not provenance:
+        return {}
+    allowed = set(allowed_groups)
+    return {group: meta for group, meta in provenance.items() if group in allowed}
+
+
+def contributed_provenance_groups_for_publication(
+    *,
+    crop: Crop,
+    crop_species: CropSpecies | None,
+    original_language_code: str | None = None,
+    publish_as_general: bool = False,
+    parent: Crop | None = None,
+    update_target: PublicCrop | None = None,
+    companion_note_language: str | None = None,
+    primary_payload: Mapping[str, Any] | None = None,
+    pending_parent_id: int | None = None,
+) -> list[str]:
+    """Provenance groups whose values this publication actually contributes (#2706).
+
+    Derived directly from :func:`build_public_crop_payload` so the UI and
+    moderation queue follow the same inheritance, species-invariant, missing
+    required-field, and local-pin rules as the stored entry.
+    """
+    public_variety = _resolve_public_variety(publish_as_general)
+    effective_crop = _preview_crop_for_species(crop, crop_species, parent)
+    payload = primary_payload if primary_payload is not None else build_public_crop_payload(
+        effective_crop,
+        public_variety=public_variety,
+        crop_species=crop_species,
+        original_language_code=original_language_code,
+        companion_note_language=companion_note_language,
+        retained_public_crop=update_target,
+        include_recommendation=update_target is None,
+    )
+    groups = _contributed_provenance_groups_from_payload(payload)
+    resolved_variety = public_variety if public_variety is not None else crop.variety
+    is_general_entry = not (resolved_variety or '').strip()
+    creates_general_entry = (
+        not is_general_entry
+        and update_target is None
+        and pending_parent_id is None
+        and crop_species is not None
+        and find_general_public_crop(crop_species) is None
+    )
+    if creates_general_entry:
+        general_source = parent or effective_crop
+        general_payload = build_public_crop_payload(
+            general_source,
+            public_variety='',
+            source_crop=parent,
+            crop_species=crop_species,
+            original_language_code=original_language_code,
+            companion_note_language=companion_note_language,
+            include_recommendation=True,
+            include_specific_properties=False,
+        )
+        seen = set(groups)
+        for group_key in _contributed_provenance_groups_from_payload(general_payload):
+            if group_key not in seen:
+                seen.add(group_key)
+                groups.append(group_key)
+    return groups
+
+
 def normalize_language_code(value: str | None) -> str:
     """A supported content language code, or '' when unsupported/missing."""
     return normalize_language_tag(value)
@@ -1708,6 +1821,85 @@ class VarietyPublicationParentConflict(APIException):
         super().__init__({'code': code, 'detail': detail})
 
 
+IMPORT_CANDIDATE_MATCH_SPECIES = 'species'
+IMPORT_CANDIDATE_MATCH_OFFICIAL_NAME = 'official_name'
+IMPORT_CANDIDATE_MATCH_AMBIGUOUS_NAME = 'ambiguous_name'
+IMPORT_CANDIDATE_MATCH_ALIAS = 'alias'
+
+IMPORT_CANDIDATE_MATCH_TYPE_CHOICES: tuple[tuple[str, str], ...] = (
+    (IMPORT_CANDIDATE_MATCH_SPECIES, 'Species match'),
+    (IMPORT_CANDIDATE_MATCH_OFFICIAL_NAME, 'Unambiguous official species name match'),
+    (IMPORT_CANDIDATE_MATCH_AMBIGUOUS_NAME, 'Ambiguous name match'),
+    (IMPORT_CANDIDATE_MATCH_ALIAS, 'Synonym, regional name or alias match'),
+)
+
+
+def _official_species_names(species: CropSpecies) -> set[str]:
+    """Normalized canonical name and supported-language common names of ``species``."""
+    from config.languages import SUPPORTED_LANGUAGE_CODES
+    from farm.utils import normalize_text
+
+    names: set[str] = set()
+    canonical = species.name_normalized or normalize_text(species.name)
+    if canonical:
+        names.add(canonical)
+    for translation in species.translations.all():
+        if translation.language_code not in SUPPORTED_LANGUAGE_CODES:
+            continue
+        common = translation.common_name_normalized or normalize_text(translation.common_name)
+        if common:
+            names.add(common)
+    return names
+
+
+def _ambiguous_published_species_names(
+    *, names: set[str], exclude_species_id: int,
+) -> set[str]:
+    """Subset of ``names`` that also resolve to another published species."""
+    if not names:
+        return set()
+    alias_filter = Q(name_normalized__in=names) | Q(
+        translations__common_name_normalized__in=names,
+    )
+    for name in sorted(names):
+        alias_filter |= Q(translations__search_text_normalized__icontains=f'\n{name}\n')
+    rows = (
+        CropSpecies.objects.filter(status=CropSpecies.STATUS_PUBLISHED)
+        .exclude(pk=exclude_species_id)
+        .filter(alias_filter)
+        .values_list(
+            'name_normalized',
+            'translations__common_name_normalized',
+            'translations__search_text_normalized',
+        )
+    )
+    ambiguous: set[str] = set()
+    for species_name, common_name, search_text in rows:
+        if species_name in names:
+            ambiguous.add(species_name)
+        if common_name in names:
+            ambiguous.add(common_name)
+        if search_text:
+            ambiguous.update(names.intersection(search_text.splitlines()))
+    return ambiguous
+
+
+def _unclassified_candidate_match_type(
+    *,
+    has_published_species: bool,
+    normalized_name: str,
+    official_names: set[str],
+    ambiguous_names: set[str],
+) -> str:
+    if not has_published_species:
+        return IMPORT_CANDIDATE_MATCH_AMBIGUOUS_NAME
+    if normalized_name not in official_names:
+        return IMPORT_CANDIDATE_MATCH_ALIAS
+    if normalized_name in ambiguous_names:
+        return IMPORT_CANDIDATE_MATCH_AMBIGUOUS_NAME
+    return IMPORT_CANDIDATE_MATCH_OFFICIAL_NAME
+
+
 def public_crop_import_candidates(*, public_crop: PublicCrop, project: Project) -> list[Crop]:
     """Identity matches first; names/aliases only suggest unclassified rows."""
     from farm.utils import normalize_text
@@ -1716,7 +1908,12 @@ def public_crop_import_candidates(*, public_crop: PublicCrop, project: Project) 
     if public_crop.crop_species_id:
         names.extend(public_crop.crop_species.search_names())
     normalized = {normalize_text(name) for name in names if name}
-    rows = Crop.objects.filter(project=project)
+    rows = (
+        Crop.objects
+        .filter(project=project)
+        .select_related('crop_species')
+        .prefetch_related('crop_species__translations')
+    )
     if not public_crop.variety_normalized:
         rows = rows.filter(variety_normalized__isnull=True)
     else:
@@ -1728,6 +1925,47 @@ def public_crop_import_candidates(*, public_crop: PublicCrop, project: Project) 
     return sorted(
         rows, key=lambda row: (row.crop_species_id != public_crop.crop_species_id, row.pk),
     )
+
+
+def classify_public_crop_import_candidates(
+    *, public_crop: PublicCrop, candidates: Sequence[Crop],
+) -> dict[int, str]:
+    """Classify each ``import-preview`` candidate by how it matched ``public_crop``."""
+    from farm.utils import normalize_text
+
+    species = (
+        public_crop.crop_species
+        if public_crop.crop_species_id
+        and public_crop.crop_species.status == CropSpecies.STATUS_PUBLISHED
+        else None
+    )
+    official_names = _official_species_names(species) if species is not None else set()
+    unclassified_names: dict[int, str] = {}
+    official_candidates: set[str] = set()
+    result: dict[int, str] = {}
+    for crop in candidates:
+        if public_crop.crop_species_id and crop.crop_species_id == public_crop.crop_species_id:
+            result[crop.pk] = IMPORT_CANDIDATE_MATCH_SPECIES
+            continue
+        normalized = crop.name_normalized or normalize_text(crop.name) or ''
+        unclassified_names[crop.pk] = normalized
+        if normalized in official_names:
+            official_candidates.add(normalized)
+    ambiguous = (
+        _ambiguous_published_species_names(
+            names=official_candidates, exclude_species_id=species.pk,
+        )
+        if species is not None and official_candidates
+        else set()
+    )
+    for crop_id, normalized in unclassified_names.items():
+        result[crop_id] = _unclassified_candidate_match_type(
+            has_published_species=species is not None,
+            normalized_name=normalized,
+            official_names=official_names,
+            ambiguous_names=ambiguous,
+        )
+    return result
 
 
 def _record_library_crop_revision(
@@ -2006,18 +2244,20 @@ def unlink_crop_from_public_entry(*, crop: Crop, user: User | None) -> Crop:
     Saved through `Crop.save()` so the change is a normal crop revision in the
     project history and can be restored from there.
     """
-    block = resolve_public_crop_unlink_block(crop, user)
-    if block is not None:
-        raise PublicCropUnlinkError(_UNLINK_BLOCK_MESSAGES[block], code=block)
-    public_crop = crop.source_public_crop
-    # Keep (or, for a link written by a queryset update, record) provenance.
-    crop.derived_from_public_crop_id = crop.derived_from_public_crop_id or public_crop.id
-    crop.source_public_crop = None
-    crop.source_public_version = None
-    crop.rejected_public_version = None
-    # Pins only mean something against a link.
-    crop.library_pinned_fields = []
-    crop.save()
+    with crop_identity_write(crop.project_id):
+        crop.refresh_from_db()
+        block = resolve_public_crop_unlink_block(crop, user)
+        if block is not None:
+            raise PublicCropUnlinkError(_UNLINK_BLOCK_MESSAGES[block], code=block)
+        public_crop = crop.source_public_crop
+        # Keep (or, for a link written by a queryset update, record) provenance.
+        crop.derived_from_public_crop_id = crop.derived_from_public_crop_id or public_crop.id
+        crop.source_public_crop = None
+        crop.source_public_version = None
+        crop.rejected_public_version = None
+        # Pins only mean something against a link.
+        crop.library_pinned_fields = []
+        crop.save()
     return crop
 
 
@@ -2510,7 +2750,7 @@ def _apply_sync_push(
     prepared = prepare_public_crop_edit_values(locked, data)
     changes = {
         field: value for field, value in prepared.items()
-        if previous_snapshot.get(field) != _json_safe(value)
+        if not _same_public_field_value(field, previous_snapshot.get(field), _json_safe(value))
     }
     if policy.reviews_everything:
         routing = ContributionRouting.build(
@@ -2583,7 +2823,11 @@ def _provenance_for_fields(
 
     if not provenance:
         return {}
-    groups = {field_group_key(field) for field in data}
+    groups = {
+        field_group_key(field)
+        for field, value in data.items()
+        if not is_unset_crop_value(_json_safe(value))
+    }
     return {group: meta for group, meta in provenance.items() if group in groups}
 
 
@@ -3013,8 +3257,8 @@ def detect_public_crop_duplicates(
     queryset = (
         queryset
         .distinct()
-        .select_related('created_by')
-        .prefetch_related('trade_names')
+        .select_related('created_by', 'crop_species')
+        .prefetch_related('trade_names', 'crop_species__translations')
         .order_by('-published_at', '-id')
     )
 
@@ -3029,6 +3273,7 @@ def detect_public_crop_duplicates(
             created_by_label=item.created_by_label,
             is_mine=bool(user and user.is_authenticated and item.created_by_id == user.id),
             matched_trade_name=matched_trade_name(item, variety),
+            public_crop=item,
         ))
         if len(candidates) >= 5:
             break
@@ -3118,6 +3363,70 @@ def _variety_publication_parent(
     )
 
 
+def _variety_source_crop_changed(
+    *,
+    source_crop: Crop | None,
+    public_crop: PublicCrop,
+    expected_source_version: str | None,
+    contributor_is_member: bool | None = None,
+) -> bool:
+    """Whether the project variety behind a parent decision can no longer be published as saved."""
+    if (
+        source_crop is None
+        or source_crop.source_public_crop_id is not None
+        or not public_crop.crop_species_id
+        or not is_variety_crop(source_crop)
+        or source_crop.updated_at.isoformat() != expected_source_version
+    ):
+        return True
+    if contributor_is_member is None:
+        contributor_is_member = ProjectMembership.objects.filter(
+            project_id=source_crop.project_id,
+            user_id=public_crop.created_by_id,
+        ).exists()
+    return not contributor_is_member
+
+
+def _variety_parent_selection_conflict(
+    target: VarietyPublicationParent | None,
+    decision: Mapping[str, Any],
+    species_id: int,
+    *,
+    review_against_current: bool = False,
+) -> tuple[str, str] | None:
+    """Return ``(code, detail)`` when ``target`` no longer matches ``decision``."""
+    if target and target.entry:
+        entry = target.entry
+        if (
+            entry.status != PublicCrop.STATUS_PUBLISHED
+            or entry.crop_species_id != species_id
+            or entry.variety_normalized
+        ):
+            return ('variety_parent_changed', 'The parent library entry changed.')
+    already_linked = bool(decision.get('already_linked'))
+    if (
+        target is None
+        or target.crop.pk != decision.get('crop_id')
+        or target.crop.source_public_crop_id != (
+            decision.get('public_crop_id') if already_linked else None
+        )
+        or (target.entry.pk if target.entry else None) != decision.get('public_crop_id')
+    ):
+        return (
+            'variety_parent_changed',
+            'The project crop or its library entry changed. Review the parent selection again.',
+        )
+    if not already_linked and not review_against_current and (
+        target.crop.updated_at.isoformat() != decision.get('expected_updated_at')
+        or (target.entry.version if target.entry else None) != decision.get('base_version')
+    ):
+        return (
+            'variety_parent_changed',
+            'The project crop or its library entry changed. Review the parent selection again.',
+        )
+    return None
+
+
 def _check_variety_parent_selection(
     target: VarietyPublicationParent | None, decision: dict[str, Any], species: CropSpecies,
     *, review_against_current: bool = False,
@@ -3131,58 +3440,216 @@ def _check_variety_parent_selection(
     """
     if target and target.entry:
         entry = PublicCrop.objects.select_for_update().filter(pk=target.entry.pk).first()
-        if (
-            entry is None or entry.status != PublicCrop.STATUS_PUBLISHED
-            or entry.crop_species_id != species.pk or entry.variety_normalized
-        ):
+        if entry is None:
             raise VarietyPublicationParentConflict(
                 'variety_parent_changed', 'The parent library entry changed.',
             )
         target = VarietyPublicationParent(target.crop, entry)
-    already_linked = bool(decision['already_linked'])
-    if (
-        target is None
-        or target.crop.pk != decision['crop_id']
-        or target.crop.source_public_crop_id != (
-            decision['public_crop_id'] if already_linked else None
-        )
-        or (target.entry.pk if target.entry else None) != decision['public_crop_id']
-    ):
-        raise VarietyPublicationParentConflict(
-            'variety_parent_changed',
-            'The project crop or its library entry changed. Review the parent selection again.',
-        )
-    if not already_linked and not review_against_current and (
-        target.crop.updated_at.isoformat() != decision['expected_updated_at']
-        or (target.entry.version if target.entry else None) != decision.get('base_version')
-    ):
-        raise VarietyPublicationParentConflict(
-            'variety_parent_changed',
-            'The project crop or its library entry changed. Review the parent selection again.',
-        )
+    conflict = _variety_parent_selection_conflict(
+        target, decision, species.pk, review_against_current=review_against_current,
+    )
+    if conflict is not None:
+        raise VarietyPublicationParentConflict(*conflict)
     return target
 
 
-def variety_parent_awaits_confirmation(decision: Mapping[str, Any]) -> bool:
-    """Whether a parent that still has to be linked changed since the contribution.
+@dataclass(frozen=True)
+class VarietyParentReviewContext:
+    """Preloaded rows for read-only parent checks across a batch of new-variety proposals."""
 
-    Read-only counterpart of ``_check_variety_parent_selection`` for the review:
-    the moderator then confirms the current parent. Anything the moderator cannot
-    confirm (linked, removed or unpublished parent) is left to the approval.
-    """
-    if decision.get('already_linked'):
-        return False
-    parent = Crop.objects.filter(pk=decision.get('crop_id')).first()
-    if parent is None or parent.source_public_crop_id is not None:
-        return False
-    entry_id = decision.get('public_crop_id')
-    entry = PublicCrop.objects.filter(pk=entry_id).first() if entry_id else None
-    if entry_id and (entry is None or entry.status != PublicCrop.STATUS_PUBLISHED):
-        return False
-    return (
-        parent.updated_at.isoformat() != decision.get('expected_updated_at')
-        or (entry.version if entry else None) != decision.get('base_version')
+    source_crops: Mapping[int, Crop]
+    general_crops_by_species: Mapping[tuple[int, int], Crop]
+    general_crops_by_name: Mapping[tuple[int, str], Crop]
+    memberships: frozenset[tuple[int, int]]
+
+    def parent_for(self, source_crop: Crop) -> Crop | None:
+        if not is_variety_crop(source_crop):
+            return None
+        if source_crop.crop_species_id:
+            return self.general_crops_by_species.get(
+                (source_crop.project_id, source_crop.crop_species_id),
+            )
+        return self.general_crops_by_name.get(
+            (source_crop.project_id, source_crop.name_normalized),
+        )
+
+
+def _proposal_source_crop_id(proposal: PublicCropChangeProposal) -> int | None:
+    source_crop_id = (proposal.proposed_data or {}).get('_source_crop_id')
+    if isinstance(source_crop_id, int) and not isinstance(source_crop_id, bool):
+        return source_crop_id
+    return None
+
+
+def _parent_crop_lookup_query(source_crops: Iterable[Crop]) -> Q | None:
+    species_pairs: set[tuple[int, int]] = set()
+    name_pairs: set[tuple[int, str]] = set()
+    for crop in source_crops:
+        if not is_variety_crop(crop):
+            continue
+        if crop.crop_species_id:
+            species_pairs.add((crop.project_id, crop.crop_species_id))
+        else:
+            name_pairs.add((crop.project_id, crop.name_normalized))
+    query = Q()
+    if species_pairs:
+        query |= Q(
+            GENERAL_CROP_ROW_Q,
+            project_id__in={pid for pid, _ in species_pairs},
+            crop_species_id__in={sid for _, sid in species_pairs},
+        )
+    if name_pairs:
+        query |= Q(
+            project_id__in={pid for pid, _ in name_pairs},
+            crop_species__isnull=True,
+            name_normalized__in={name for _, name in name_pairs},
+            variety_normalized__isnull=True,
+        )
+    return query if (species_pairs or name_pairs) else None
+
+
+def _load_parent_crops(
+    source_crops: Iterable[Crop],
+) -> tuple[dict[tuple[int, int], Crop], dict[tuple[int, str], Crop]]:
+    query = _parent_crop_lookup_query(source_crops)
+    if query is None:
+        return {}, {}
+    by_species: dict[tuple[int, int], Crop] = {}
+    by_name: dict[tuple[int, str], Crop] = {}
+    parents = (
+        Crop.objects
+        .filter(query)
+        .select_related('source_public_crop', 'source_public_crop__crop_species')
+        # Descending so the lowest primary key wins, matching find_general_crop.
+        .order_by('-pk')
     )
+    for parent in parents:
+        if parent.crop_species_id is not None:
+            by_species[(parent.project_id, parent.crop_species_id)] = parent
+        elif parent.variety_normalized is None:
+            by_name[(parent.project_id, parent.name_normalized)] = parent
+    return by_species, by_name
+
+
+def _load_parent_memberships(
+    proposals: Sequence[PublicCropChangeProposal],
+    source_crops: Mapping[int, Crop],
+) -> frozenset[tuple[int, int]]:
+    project_ids: set[int] = set()
+    user_ids: set[int] = set()
+    for proposal in proposals:
+        proposed_data = proposal.proposed_data or {}
+        if proposed_data.get('_variety_parent') is None:
+            continue
+        source_crop_id = _proposal_source_crop_id(proposal)
+        source_crop = source_crops.get(source_crop_id) if source_crop_id is not None else None
+        created_by_id = proposal.public_crop.created_by_id
+        if source_crop is not None and created_by_id is not None:
+            project_ids.add(source_crop.project_id)
+            user_ids.add(created_by_id)
+    if not project_ids or not user_ids:
+        return frozenset()
+    return frozenset(
+        ProjectMembership.objects.filter(
+            project_id__in=project_ids,
+            user_id__in=user_ids,
+        ).values_list('project_id', 'user_id')
+    )
+
+
+def preload_variety_parent_review_context(
+    proposals: Sequence[PublicCropChangeProposal],
+) -> VarietyParentReviewContext:
+    """Batch-load source crops, parents, linked entries and memberships in O(1) queries."""
+    relevant = [
+        proposal for proposal in proposals
+        if proposal.kind == PublicCropChangeProposal.KIND_NEW_PUBLISH
+        and proposal.status == PublicCropChangeProposal.STATUS_PENDING
+    ]
+    source_crop_ids = {
+        crop_id for proposal in relevant
+        if (crop_id := _proposal_source_crop_id(proposal)) is not None
+    }
+    if not source_crop_ids:
+        return VarietyParentReviewContext({}, {}, {}, frozenset())
+    source_crops = {crop.pk: crop for crop in Crop.objects.filter(pk__in=source_crop_ids)}
+    by_species, by_name = _load_parent_crops(source_crops.values())
+    memberships = _load_parent_memberships(relevant, source_crops)
+    return VarietyParentReviewContext(
+        source_crops=source_crops,
+        general_crops_by_species=by_species,
+        general_crops_by_name=by_name,
+        memberships=memberships,
+    )
+
+
+def variety_parent_review_conflict(
+    proposal: PublicCropChangeProposal,
+    draft: PublicCrop,
+    *,
+    species_entry: PublicCrop | None = None,
+    parent_context: VarietyParentReviewContext | None = None,
+) -> str | None:
+    """Return the parent conflict code when approving ``proposal`` would fail, or ``None``.
+
+    Read-only counterpart of the parent checks in ``approve_new_publish_proposal``,
+    ``_lock_variety_publication_parent`` and ``_check_variety_parent_selection``:
+    reuses the same rules without row locks so review and bulk preview flag
+    every stale or unconfirmed parent up front.
+    """
+    proposed_data = proposal.proposed_data or {}
+    parent_decision = proposed_data.get('_variety_parent')
+    source_crop_id = _proposal_source_crop_id(proposal)
+    if parent_decision is None and source_crop_id is None:
+        return None
+    context = (
+        parent_context
+        if parent_context is not None
+        else preload_variety_parent_review_context([proposal])
+    )
+    source_crop = context.source_crops.get(source_crop_id) if source_crop_id is not None else None
+    if parent_decision is not None:
+        contributor_is_member = (
+            source_crop is not None
+            and draft.created_by_id is not None
+            and (source_crop.project_id, draft.created_by_id) in context.memberships
+        )
+        if _variety_source_crop_changed(
+            source_crop=source_crop,
+            public_crop=draft,
+            expected_source_version=proposed_data.get('_source_updated_at'),
+            contributor_is_member=contributor_is_member,
+        ):
+            return 'variety_parent_changed'
+    if source_crop is None:
+        return None
+    parent = context.parent_for(source_crop)
+    _species, blocker = _linked_parent_publication_species(parent, draft.crop_species_id)
+    if blocker:
+        return blocker
+    if (
+        parent_decision is not None
+        and not bool(proposed_data.get('_publish_as_general'))
+        and draft.crop_species_id
+    ):
+        linked_entry = (
+            parent.source_public_crop if (parent and parent.source_public_crop_id) else None
+        )
+        general_entry = (
+            species_entry
+            if not is_species_level_entry(draft)
+            else (find_general_public_crop(draft.crop_species) if draft.crop_species else None)
+        )
+        target = (
+            VarietyPublicationParent(crop=parent, entry=linked_entry or general_entry)
+            if parent is not None else None
+        )
+        conflict = _variety_parent_selection_conflict(
+            target, parent_decision, draft.crop_species_id, review_against_current=False,
+        )
+        if conflict is not None:
+            return conflict[0]
+    return None
 
 
 def _decision_against_current(
@@ -3305,6 +3772,7 @@ def build_publishing_check_result(
         language_code=language_code,
         missing_required_fields=missing_required_fields,
         duplicates=duplicates,
+        is_new_entry=update_target is None,
     )
     if parent_blocker:
         blocking_reasons.insert(0, parent_blocker)
@@ -3312,6 +3780,14 @@ def build_publishing_check_result(
         build_general_crop_notice(crop_species) if crop_species and not publish_as_general else None
     )
     kultur = parent if is_variety_crop(crop) else crop
+    contributed_provenance_groups = contributed_provenance_groups_for_publication(
+        crop=crop,
+        crop_species=crop_species,
+        original_language_code=language_code,
+        publish_as_general=publish_as_general,
+        parent=parent,
+        update_target=update_target,
+    )
     return PublishingCheckResult(
         crop_species=crop_species,
         original_language_code=language_code,
@@ -3330,6 +3806,7 @@ def build_publishing_check_result(
             resolve_crop_field(crop, 'plant_health'),
             existing_value=update_target.plant_health if update_target else None,
         )[1],
+        contributed_provenance_groups=contributed_provenance_groups,
     )
 
 
@@ -3360,6 +3837,7 @@ def _publishing_blocking_reasons(
     language_code: str,
     missing_required_fields: list[MissingRequiredField],
     duplicates: list[DuplicateCandidate],
+    is_new_entry: bool = True,
 ) -> list[str]:
     """Every reason the publish is blocked, in the order the UI should name them.
 
@@ -3373,6 +3851,8 @@ def _publishing_blocking_reasons(
             PUBLISH_BLOCKER_CROP_SPECIES_UNAVAILABLE if requested_or_linked
             else PUBLISH_BLOCKER_MISSING_CROP_SPECIES,
         )
+    elif is_new_entry and crop_species.is_species_group:
+        reasons.append(PUBLISH_BLOCKER_SPECIES_GROUP_NOT_PUBLISHABLE)
     if not language_code:
         reasons.append(PUBLISH_BLOCKER_MISSING_ORIGINAL_LANGUAGE)
     if missing_required_fields:
@@ -3745,6 +4225,9 @@ def _update_public_crop_from_project_crop(
         payload[COMPANIONS_FIELD] = merge_library_notes(
             payload[COMPANIONS_FIELD], public_crop.companions, companion_note_language or 'de',
         )
+    cleaned_provenance = _filter_provenance_to_groups(
+        cleaned_provenance, _contributed_provenance_groups_from_payload(payload),
+    )
     payload.pop('published_at', None)
     for field, value in payload.items():
         set_crop_field_value(public_crop, field, value)
@@ -4192,6 +4675,12 @@ def notify_project_of_crop_species_reassignment(
                     'crop_name': crop_label,
                     'old_name': previous_species_name,
                     'new_name': crop_species.name,
+                    **(
+                        {'old_species_id': previous_species_id}
+                        if previous_species_id is not None
+                        else {}
+                    ),
+                    'new_species_id': crop_species.pk,
                     'changed_fields': changes_by_crop[crop.pk],
                 },
                 target_type=Notification.TARGET_CROP,
@@ -4359,7 +4848,11 @@ def _notify_relink_request_cancelled(
             f'The crop species correction of "{public_crop.name}" to '
             f'"{species_name}" was not applied: {reason_context}'
         ),
-        context={'name': public_crop.name, 'species_name': species_name},
+        context={
+            'name': public_crop.name,
+            'species_name': species_name,
+            'species_id': request.to_crop_species_id,
+        },
         target_type=Notification.TARGET_PUBLIC_CROP,
         target_id=public_crop.id,
     )
@@ -4540,7 +5033,7 @@ def _existing_publish_requires_protection_review(
     changing = [
         field for field, value in payload.items()
         if field in PUBLIC_CROP_EDITABLE_FIELDS
-        and previous_snapshot.get(field) != _json_safe(value)
+        and not _same_public_field_value(field, previous_snapshot.get(field), _json_safe(value))
     ]
     species_entry = find_published_species_entry(update_target)
     return bool(protected_groups_touched(update_target, changing, species_entry=species_entry))
@@ -4840,6 +5333,16 @@ def _queue_new_crop_publication(
         submit_new_publish_proposal,
     )
 
+    allowed_groups = contributed_provenance_groups_for_publication(
+        crop=crop,
+        crop_species=checks.crop_species,
+        original_language_code=checks.original_language_code,
+        publish_as_general=publish_as_general,
+        parent=target.crop if target else find_variety_publication_parent(crop),
+        primary_payload=draft_payload or {},
+        pending_parent_id=pending_parent_id,
+    )
+    queued_provenance = _filter_provenance_to_groups(cleaned_provenance, allowed_groups)
     submission = submit_new_publish_proposal(
         crop=crop,
         user=user,
@@ -4851,7 +5354,7 @@ def _queue_new_crop_publication(
         origin_declared_agent=origin_declared_agent,
         parent_decision=parent_decision,
         pending_parent_id=pending_parent_id,
-        proposed_provenance=cleaned_provenance,
+        proposed_provenance=queued_provenance,
         proposal_reason=proposal_reason,
     )
     draft_public_crop = submission.proposal.public_crop
@@ -5355,7 +5858,7 @@ def _publish_owned_entry_split(
     prepared = prepare_public_crop_edit_values(locked, data)
     changes = {
         field: value for field, value in prepared.items()
-        if previous_snapshot.get(field) != _json_safe(value)
+        if not _same_public_field_value(field, previous_snapshot.get(field), _json_safe(value))
     }
     routing = route_entry_edit(
         policy, public_crop=locked, species_entry=species_entry, changes=changes,
@@ -5487,7 +5990,9 @@ def _publish_existing_crop(
             public_crop=updated_public_crop, created_general_entry=None, user=user, crop=crop,
             routing=ContributionRouting.build((), whole_live_reason=REASON_TRUSTED_CONTRIBUTOR),
             origin_api=origin_api, origin_declared_agent=origin_declared_agent,
-            cleaned_provenance=proposed_provenance or {},
+            cleaned_provenance=_filter_provenance_to_groups(
+                proposed_provenance, checks.contributed_provenance_groups,
+            ),
         )
     non_target_duplicates = [item for item in duplicates if item.id != update_target.id]
     return updated_public_crop, non_target_duplicates, 'updated'
@@ -5518,13 +6023,10 @@ def approve_new_publish_proposal(
     if source_crop is not None:
         lock_crop_project(source_crop.project_id)
         source_crop.refresh_from_db()
-    if parent_decision is not None and (
-        source_crop is None or source_crop.source_public_crop_id is not None
-        or not public_crop.crop_species_id or not is_variety_crop(source_crop)
-        or source_crop.updated_at.isoformat() != expected_source_version
-        or not ProjectMembership.objects.filter(
-            project_id=source_crop.project_id, user_id=public_crop.created_by_id,
-        ).exists()
+    if parent_decision is not None and _variety_source_crop_changed(
+        source_crop=source_crop,
+        public_crop=public_crop,
+        expected_source_version=expected_source_version,
     ):
         raise VarietyPublicationParentConflict(
             'variety_parent_changed', 'The project variety changed before it was reviewed.',
@@ -6046,6 +6548,28 @@ class PublicCropImportConfirmationRequiredError(Exception):
         super().__init__('This public crop was already imported and has local changes.')
         self.existing_crop = existing_crop
         self.code = 'import_requires_confirmation'
+
+
+class PublicCropImportTargetError(Exception):
+    """Raised when ``target_crop_id`` cannot be targeted by an import/update."""
+
+    def __init__(self, *, code: str, message: str) -> None:
+        super().__init__(message)
+        self.code = code
+        self.message = message
+
+
+class PublicCropMultipleLinkedCropsError(Exception):
+    """Raised when a targetless update/re-import matches more than one linked crop."""
+
+    def __init__(self, *, linked_crop_ids: Sequence[int]) -> None:
+        self.code = 'multiple_linked_crops'
+        self.linked_crop_ids = list(linked_crop_ids)
+        self.message = (
+            'Several crops in this project are linked to this library entry. '
+            'Specify target_crop_id.'
+        )
+        super().__init__(self.message)
 
 
 def _unique_project_crop_name(*, name: str, variety: str, project: Project) -> str:
@@ -6694,13 +7218,97 @@ def _pinned_public_crop_changes(
 def _validate_import_link_choice(
     *, establish_link: bool, has_link: bool, has_candidates: bool, mode: str,
     base_version: int | None, pin_fields: Sequence[str], unpin_fields: Sequence[str],
+    target_crop_id: int | None = None,
 ) -> None:
     if establish_link:
         return
-    if type(base_version) is not int or mode == 'update' or has_link or pin_fields or unpin_fields:
+    if (
+        type(base_version) is not int or mode == 'update' or has_link
+        or pin_fields or unpin_fields or target_crop_id is not None
+    ):
         raise CropLinkConflictError('invalid_copy_confirmation')
     if has_candidates and mode != 'new':
         raise CropLinkConflictError('existing_crop_requires_link')
+
+
+MAX_DB_BIGINT = 2**63 - 1
+
+
+def _validate_target_crop_id(target_crop_id: object) -> None:
+    if (
+        not isinstance(target_crop_id, int)
+        or isinstance(target_crop_id, bool)
+        or not (1 <= target_crop_id <= MAX_DB_BIGINT)
+    ):
+        raise PublicCropImportTargetError(
+            code='invalid_target_crop_id',
+            message='target_crop_id must be a positive integer.',
+        )
+
+
+def _resolve_import_target_crop(
+    *,
+    public_crop: PublicCrop,
+    project: Project,
+    mode: str,
+    target_crop_id: int | None,
+    base_version: int | None,
+    establish_link: bool,
+    pin_fields: Sequence[str],
+    unpin_fields: Sequence[str],
+) -> Crop | None:
+    """Return the linked project crop to update, or None when creating a new crop."""
+    linked = Crop.objects.filter(project=project, source_public_crop=public_crop)
+    if target_crop_id is not None:
+        _validate_target_crop_id(target_crop_id)
+        if not establish_link:
+            raise CropLinkConflictError('invalid_copy_confirmation')
+        if mode == 'new':
+            raise PublicCropImportTargetError(
+                code='invalid_target_crop_id',
+                message='target_crop_id cannot be used with mode "new".',
+            )
+        existing = linked.filter(pk=target_crop_id).first()
+        if existing is None:
+            raise PublicCropImportTargetError(
+                code='target_crop_not_linked',
+                message=(
+                    'The target crop is not linked to this public entry in the active project.'
+                ),
+            )
+        _validate_base_version(public_crop, base_version)
+        return existing
+
+    _validate_base_version(public_crop, base_version)
+    candidates = public_crop_import_candidates(public_crop=public_crop, project=project)
+    _validate_import_link_choice(
+        establish_link=establish_link, has_link=not establish_link and linked.exists(),
+        has_candidates=bool(candidates), mode=mode, base_version=base_version,
+        pin_fields=pin_fields, unpin_fields=unpin_fields, target_crop_id=target_crop_id,
+    )
+    species_matches = [
+        crop for crop in candidates
+        if public_crop.crop_species_id and crop.crop_species_id == public_crop.crop_species_id
+    ]
+    if not public_crop.variety_normalized and len(species_matches) > 1:
+        raise CropLinkConflictError('duplicate_general_crop')
+    if (
+        (not public_crop.variety_normalized and mode == 'new' and species_matches)
+        or (mode != 'new' and candidates and not linked.exists())
+    ):
+        raise CropLinkConflictError('existing_crop_requires_link')
+    if mode == 'new':
+        return None
+    linked_crops = list(linked.order_by('pk'))
+    if len(linked_crops) > 1:
+        raise PublicCropMultipleLinkedCropsError(
+            linked_crop_ids=[crop.pk for crop in linked_crops],
+        )
+    # Deprecated compatibility shim (CLAUDE.md): targetless update/re-import
+    # stays supported only when a single crop is linked to `public_crop`.
+    # Remove once open browser tabs of the previous frontend and external
+    # API/MCP callers pass `target_crop_id`.
+    return linked_crops[0] if linked_crops else None
 
 
 @transaction.atomic
@@ -6709,6 +7317,7 @@ def import_public_crop_into_project(
     public_crop: PublicCrop,
     project: Project,
     mode: str = 'auto',
+    target_crop_id: int | None = None,
     unpin_fields: Sequence[str] = (),
     pin_fields: Sequence[str] = (),
     base_version: int | None = None,
@@ -6724,16 +7333,24 @@ def import_public_crop_into_project(
       identical. Found and locally modified -> raise
       PublicCropImportConfirmationRequiredError instead of guessing. A matching
       unlinked crop requires an explicit link/copy decision instead of a duplicate.
-    - 'update': overwrite the existing linked crop with the current
+    - 'update': overwrite the targeted linked crop with the current
       library version regardless of local changes (the confirmed "yes,
-      overwrite" choice from the conflict dialog).
+      overwrite" choice from the conflict or update dialog).
     - 'new': always create a fresh crop, uniquifying the name if it
       collides with an existing one in the project.
 
+    ``target_crop_id`` names the exact project crop to update (required when
+    several crops in the project are linked to ``public_crop``). It must belong
+    to ``project`` and be linked to ``public_crop``; otherwise
+    :class:`PublicCropImportTargetError` is raised. Omitting ``target_crop_id``
+    for an update is a deprecated compatibility shim that only succeeds when
+    exactly one crop in the project is linked; with multiple linked crops
+    :class:`PublicCropMultipleLinkedCropsError` is raised instead of guessing.
+
     ``unpin_fields`` releases those pins of the existing copy before an
     update applies (see :func:`_apply_public_crop_update`); pinned fields keep
-    the copy's value otherwise. ``pin_fields`` ('update' only) pins locally
-    changed fields so they keep the copy's value instead of being overwritten
+    the copy's value otherwise. ``pin_fields`` ('update' only) pins differing
+    pinnable fields so they keep the copy's value instead of being overwritten
     ("Nur lokal behalten"). ``base_version`` is the entry version the pull
     dialog showed: the update applies under a row lock on the entry and is
     refused with :class:`PublicCropEditConflictError` when the entry moved on,
@@ -6751,28 +7368,16 @@ def import_public_crop_into_project(
     public_crop = PublicCrop.objects.select_for_update().get(pk=public_crop.pk)
     if public_crop.status != PublicCrop.STATUS_PUBLISHED:
         raise CropLinkConflictError()
-    _validate_base_version(public_crop, base_version)
-    candidates = public_crop_import_candidates(public_crop=public_crop, project=project)
-    linked = Crop.objects.filter(project=project, source_public_crop=public_crop)
-    _validate_import_link_choice(
-        establish_link=establish_link, has_link=not establish_link and linked.exists(),
-        has_candidates=bool(candidates), mode=mode, base_version=base_version,
-        pin_fields=pin_fields, unpin_fields=unpin_fields,
+    existing = _resolve_import_target_crop(
+        public_crop=public_crop,
+        project=project,
+        mode=mode,
+        target_crop_id=target_crop_id,
+        base_version=base_version,
+        establish_link=establish_link,
+        pin_fields=pin_fields,
+        unpin_fields=unpin_fields,
     )
-    species_matches = [
-        crop for crop in candidates
-        if public_crop.crop_species_id and crop.crop_species_id == public_crop.crop_species_id
-    ]
-    if not public_crop.variety_normalized and len(species_matches) > 1:
-        raise CropLinkConflictError('duplicate_general_crop')
-    if (
-        (not public_crop.variety_normalized and mode == 'new' and species_matches)
-        or (mode != 'new' and candidates and not linked.exists())
-    ):
-        raise CropLinkConflictError('existing_crop_requires_link')
-    # Duplicates can already exist from before this check existed; picking the
-    # most recent is a defensive choice, not a guarantee only one exists.
-    existing = None if mode == 'new' else linked.order_by('-id').first()
 
     if existing is None:
         # A project holds one general crop per name, whatever its species: a

@@ -2,14 +2,18 @@ import { describe, expect, it } from 'vitest';
 import {
   formatHistoryChangeValue,
   getBatchSummary,
+  getCropFieldLabel,
   getCropHistoryRestoreError,
   getHistoryChangeFieldLabel,
   getHistoryActorLabel,
   getHistoryEntryMeta,
   getHistoryEntryTarget,
   getHistoryEntryTitle,
+  getImportUndoPreviewLines,
+  getImportUndoTextKeys,
   isBatchGroupEntry,
   isCurrentHistoryEntry,
+  showsCropImportCaption,
 } from '../pages/cropsHistoryUtils';
 import i18n from '../i18n';
 import type { CropHistoryEntry } from '../api/types';
@@ -207,6 +211,9 @@ describe('formatHistoryChangeValue', () => {
 
   it('keeps zero and false, which are values rather than emptiness', () => {
     expect(value(0, 'expected_yield')).toBe('0 kg');
+    expect(value(0.004, 'expected_yield')).toBe('0,004 kg');
+    expect(value('0.004', 'expected_yield')).toBe('0,004 kg');
+    expect(value('1.230', 'expected_yield')).toBe('1,23 kg');
     expect(value(false, 'seeding_requirement')).toBe('Nein');
     expect(value(true, 'seeding_requirement')).toBe('Ja');
   });
@@ -248,6 +255,12 @@ describe('formatHistoryChangeValue', () => {
   it('renders a cultivation type list as a joined, translated list', () => {
     expect(value(['direct_sowing', 'pre_cultivation'], 'cultivation_types'))
       .toBe('Direktsaat, Pflanzung');
+  });
+
+  it('renders an empty cultivation_types list and other empty arrays as the empty placeholder (#2790)', () => {
+    expect(value([], 'cultivation_types')).toBe('Nicht gesetzt');
+    expect(value([], 'germination_types')).toBe('Nicht gesetzt');
+    expect(value([], 'supplier_names')).toBe('Nicht gesetzt');
   });
 
   it('renders seed rate units with their symbol, on every unit field', () => {
@@ -294,6 +307,24 @@ describe('getHistoryChangeFieldLabel', () => {
   it('falls back rather than showing the raw column name', () => {
     expect(getHistoryChangeFieldLabel({ field: 'irgendwas' }, t)).toBe('Feld');
   });
+
+  it('distinguishes primary cultivation type from cultivation types (#2790)', () => {
+    expect(getHistoryChangeFieldLabel({ field: 'cultivation_type' }, t)).toBe('Primäre Anbauart');
+    expect(getHistoryChangeFieldLabel({ field: 'cultivation_types' }, t)).toBe('Anbauarten');
+  });
+
+  it.each(SUPPORTED_LANGUAGES.map(({ code }) => code))(
+    'gives cultivation_type and cultivation_types distinct labels and formats empty lists in %s (#2790)',
+    (language) => {
+      const translate = i18n.getFixedT(language, 'crops');
+      const primaryLabel = getCropFieldLabel('cultivation_type', translate);
+      const listLabel = getCropFieldLabel('cultivation_types', translate);
+      expect(primaryLabel).toBe(translate('library.publishWizard.comparison.fields.cultivation_type'));
+      expect(listLabel).toBe(translate('library.publishWizard.comparison.fields.cultivation_types'));
+      expect(primaryLabel).not.toBe(listLabel);
+      expect(formatHistoryChangeValue([], 'cultivation_types', translate)).toBe(translate('history.emptyValue'));
+    },
+  );
 });
 
 describe('getHistoryActorLabel', () => {
@@ -427,6 +458,182 @@ describe('getBatchSummary', () => {
       batch_context: { reverted_operation_type: 'season_delete', season_label: '25/26' },
     }), t)).toBe('Wiederhergestellt: Saison 25/26 gelöscht');
   });
+
+  it('names created planting plans once without duplicating child counts', () => {
+    const origin = { kind: 'mcp_connection' as const, name: 'Claude' };
+    expect(getBatchSummary(buildEntry({
+      is_batch: true,
+      batch_operation_type: 'crop_import',
+      actor_origin: origin,
+      batch_context: { source: 'planting_plan_import', created_count: 1, updated_count: 0 },
+      children: [plan('created')],
+    }), t)).toBe('1 Anbauplan angelegt');
+
+    expect(getBatchSummary(buildEntry({
+      is_batch: true,
+      batch_operation_type: 'crop_import',
+      actor_origin: origin,
+      batch_context: { source: 'planting_plan_import', created_count: 3, updated_count: 0 },
+      children: [plan('created'), plan('created'), plan('created')],
+    }), t)).toBe('3 Anbaupläne angelegt');
+
+    expect(getBatchSummary(buildEntry({
+      is_batch: true,
+      batch_operation_type: 'crop_import',
+      batch_context: { source: 'planting_plan_import', created_count: 1, updated_count: 0 },
+      children: [plan('created')],
+    }), t)).toBe('1 Anbauplan importiert');
+
+    expect(getBatchSummary(buildEntry({
+      is_batch: true,
+      batch_operation_type: 'crop_import',
+      batch_context: { source: 'planting_plan_import', created_count: 3, updated_count: 0 },
+      children: [plan('created'), plan('created'), plan('created')],
+    }), t)).toBe('3 Anbaupläne importiert');
+  });
+
+  it('distinguishes undone connection-created plans from undone file imports', () => {
+    expect(getBatchSummary(buildEntry({
+      is_batch: true,
+      batch_operation_type: 'batch_reverted',
+      batch_context: {
+        reverted_operation_type: 'crop_import',
+        source: 'planting_plan_import',
+        created_count: 1,
+        reverted_from_connection: true,
+      },
+    }), t)).toBe('Anlegen von 1 Anbauplan rückgängig gemacht');
+
+    expect(getBatchSummary(buildEntry({
+      is_batch: true,
+      batch_operation_type: 'batch_reverted',
+      batch_context: {
+        reverted_operation_type: 'crop_import',
+        source: 'planting_plan_import',
+        created_count: 3,
+        reverted_from_connection: true,
+      },
+    }), t)).toBe('Anlegen von 3 Anbauplänen rückgängig gemacht');
+
+    expect(getBatchSummary(buildEntry({
+      is_batch: true,
+      batch_operation_type: 'batch_reverted',
+      batch_context: {
+        reverted_operation_type: 'crop_import',
+        source: 'planting_plan_import',
+        created_count: 3,
+      },
+    }), t)).toBe('Anbauplan-Import rückgängig gemacht');
+  });
+
+  it('controls crop-count captions, undo wording, and undo preview lines per source', () => {
+    const origin = { kind: 'api_token' as const, name: 'Planungsskript' };
+    const connectionPlans = buildEntry({
+      is_batch: true,
+      batch_operation_type: 'crop_import',
+      actor_origin: origin,
+      batch_context: { source: 'planting_plan_import', created_count: 3, updated_count: 0 },
+    });
+    const filePlans = buildEntry({
+      is_batch: true,
+      batch_operation_type: 'crop_import',
+      batch_context: { source: 'planting_plan_import', created_count: 1, updated_count: 0 },
+    });
+    const planUpdate = buildEntry({
+      is_batch: true,
+      batch_operation_type: 'crop_import',
+      actor_origin: origin,
+      batch_context: { source: 'planting_plan_update', created_count: 0, updated_count: 1 },
+    });
+    const growingAreas = buildEntry({
+      is_batch: true,
+      batch_operation_type: 'crop_import',
+      batch_context: { source: 'growing_area_import', created_count: 2, updated_count: 0 },
+    });
+    const cropImport = buildEntry({
+      is_batch: true,
+      batch_operation_type: 'crop_import',
+      batch_context: { created_count: 2, updated_count: 1 },
+    });
+    const libraryUpdate = buildEntry({
+      is_batch: true,
+      batch_operation_type: 'crop_import',
+      batch_context: { source: 'public_library_bulk_update', created_count: 0, updated_count: 3 },
+    });
+
+    expect(showsCropImportCaption(connectionPlans)).toBe(false);
+    expect(showsCropImportCaption(filePlans)).toBe(false);
+    expect(showsCropImportCaption(planUpdate)).toBe(false);
+    expect(showsCropImportCaption(growingAreas)).toBe(false);
+    expect(showsCropImportCaption(cropImport)).toBe(true);
+    expect(showsCropImportCaption(libraryUpdate)).toBe(true);
+
+    expect(getImportUndoTextKeys(connectionPlans).action).toBe('history.import.undoChange');
+    expect(getImportUndoTextKeys(planUpdate).action).toBe('history.import.undoChange');
+    expect(getImportUndoTextKeys(filePlans).action).toBe('history.import.undo');
+    expect(getImportUndoTextKeys(growingAreas).action).toBe('history.import.undo');
+    expect(getImportUndoTextKeys(cropImport).action).toBe('history.import.undo');
+
+    expect(getImportUndoPreviewLines(connectionPlans, { created_count: 3, updated_count: 0 }, t))
+      .toEqual(['3 neu angelegte Anbaupläne werden entfernt.']);
+    expect(getImportUndoPreviewLines(filePlans, { created_count: 1, updated_count: 0 }, t))
+      .toEqual(['1 neu angelegter Anbauplan wird entfernt.']);
+    expect(getImportUndoPreviewLines(planUpdate, { created_count: 0, updated_count: 1 }, t))
+      .toEqual(['Der Anbauplan wird auf seinen Stand vor dieser Änderung zurückgesetzt.']);
+    expect(getImportUndoPreviewLines(growingAreas, { created_count: 2, updated_count: 0 }, t))
+      .toEqual(['2 neu angelegte Anbauflächen werden entfernt.']);
+    expect(getImportUndoPreviewLines(growingAreas, { created_count: 1, updated_count: 1 }, t))
+      .toEqual([
+        '1 neu angelegte Anbaufläche wird entfernt.',
+        '1 bestehende Anbaufläche wird auf ihren Stand vor dem Import zurückgesetzt.',
+      ]);
+    expect(getImportUndoPreviewLines(cropImport, { created_count: 2, updated_count: 1 }, t))
+      .toEqual([
+        '2 neu angelegte Kulturen werden entfernt.',
+        '1 bestehende Kultur wird auf ihren Stand vor dem Import zurückgesetzt.',
+      ]);
+  });
+
+  it.each(SUPPORTED_LANGUAGES.map(({ code }) => code))(
+    'formats all new planting-plan and growing-area history strings in %s',
+    (language) => {
+      const translate = i18n.getFixedT(language, 'crops');
+      const origin = { kind: 'mcp_connection' as const, name: 'Claude' };
+      for (const count of [0, 1, 2, 1_000_000]) {
+        const created = getBatchSummary(buildEntry({
+          is_batch: true,
+          batch_operation_type: 'crop_import',
+          actor_origin: origin,
+          batch_context: { source: 'planting_plan_import', created_count: count },
+        }), translate);
+        const undone = getBatchSummary(buildEntry({
+          is_batch: true,
+          batch_operation_type: 'batch_reverted',
+          batch_context: {
+            reverted_operation_type: 'crop_import',
+            source: 'planting_plan_import',
+            created_count: count,
+            reverted_from_connection: true,
+          },
+        }), translate);
+        const planUndo = getImportUndoPreviewLines(buildEntry({
+          is_batch: true,
+          batch_operation_type: 'crop_import',
+          batch_context: { source: 'planting_plan_import' },
+        }), { created_count: count, updated_count: 0 }, translate);
+        const areaUndo = getImportUndoPreviewLines(buildEntry({
+          is_batch: true,
+          batch_operation_type: 'crop_import',
+          batch_context: { source: 'growing_area_import' },
+        }), { created_count: count, updated_count: 0 }, translate);
+
+        expect(created).toContain(String(count));
+        expect(undone).toContain(String(count));
+        expect(planUndo[0]).toContain(String(count));
+        expect(areaUndo[0]).toContain(String(count));
+      }
+    },
+  );
 });
 
 describe('getHistoryEntryTarget', () => {

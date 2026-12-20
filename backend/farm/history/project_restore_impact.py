@@ -8,6 +8,8 @@ from django.core.signing import BadSignature, Signer
 
 from farm.models import format_crop_display_name
 
+from .records import _same_revision_value
+
 if TYPE_CHECKING:
     from .project_restore import ProjectState
 
@@ -85,7 +87,8 @@ def _name(label: str, row: dict, state: "ProjectState") -> str:
 def _changed(label: str, old: dict, new: dict) -> bool:
     ignored = _AUDIT_FIELDS | {"orphaned_at"} if label == "media_file" else _AUDIT_FIELDS
     return any(
-        old.get(field) != new.get(field) for field in (old.keys() | new.keys()) - ignored
+        not _same_revision_value(field, old.get(field), new.get(field))
+        for field in (old.keys() | new.keys()) - ignored
     )
 
 

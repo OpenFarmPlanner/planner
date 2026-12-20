@@ -45,7 +45,10 @@
     "seeds": "Korn",
     "quantityOverride": "Manuelle Menge {{quantity}}",
     "previewChanged": "Die Rotationsvorschau hat sich geändert. Prüfe sie erneut vor dem Kopieren.",
-    "unavailableBed": "Das Beet {{bed}} steht in der Zielsaison nicht zur Verfügung."
+    "unavailableBed": "Das Beet {{bed}} steht in der Zielsaison nicht zur Verfügung.",
+    "nameRequired": "Gib einen Gruppennamen ein.",
+    "parcelRequired": "Füge mindestens eine Parzelle hinzu.",
+    "noAvailableParcels": "Keine freien Parzellen für diese Rotationsgruppe verfügbar."
   },
   "title": "Anbauflächen",
   "addField": "Parzelle",
@@ -151,7 +154,8 @@
       "title": "Weiteren Standort hinzufügen",
       "description": "Standorte helfen, Flächen an verschiedenen Orten getrennt zu verwalten. Für ein Projekt mit nur einem Ort musst du nichts weiter einrichten.",
       "nameLabel": "Name des Standorts",
-      "submit": "Standort anlegen"
+      "submit": "Standort anlegen",
+      "nameRequired": "Gib einen Namen für den Standort ein."
     },
     "unsavedRow": {
       "title": "Zeile nicht gespeichert",
@@ -219,7 +223,11 @@
       "submitCount_one": "{{count}} Beet anlegen",
       "submitCount_other": "{{count}} Beete anlegen",
       "created_one": "{{count}} Beet angelegt.",
-      "created_other": "{{count}} Beete angelegt."
+      "created_other": "{{count}} Beete angelegt.",
+      "lengthRequired": "Gib eine Länge ein.",
+      "widthRequired": "Gib eine Breite ein.",
+      "countRequired": "Gib die Anzahl der Beete ein.",
+      "firstNameRequired": "Gib einen Namen für das erste Beet ein."
     },
     "duplicateField": {
       "title": "Parzelle duplizieren",
@@ -238,12 +246,12 @@
       "bedNamesConflict_other": "Nach dem Ersetzen hätten mehrere Beete jeweils einen dieser Namen: {{names}}",
       "invalidBedNames_one": "Nach dem Ersetzen wäre dieser Beetname leer oder zu lang: {{names}}",
       "invalidBedNames_other": "Nach dem Ersetzen wären diese Beetnamen leer oder zu lang: {{names}}",
-      "bedNamesBlocked": "Die Ersetzung ergibt leere oder doppelte Beetnamen.",
       "submit": "Duplizieren",
       "saveError": "Die Parzelle konnte nicht dupliziert werden. Es wurde nichts gespeichert.",
       "created": "Parzelle „{{name}}“ angelegt",
       "createdWithBeds_one": "Parzelle „{{name}}“ mit {{count}} Beet angelegt",
-      "createdWithBeds_other": "Parzelle „{{name}}“ mit {{count}} Beeten angelegt"
+      "createdWithBeds_other": "Parzelle „{{name}}“ mit {{count}} Beeten angelegt",
+      "nameRequired": "Gib einen Namen für die neue Parzelle ein."
     },
     "duplicateBed": {
       "created": "Beet „{{name}}“ angelegt"
@@ -463,7 +471,7 @@
       "geometry_capacity_exceeded": "Die Anbaupläne belegen hier bis zu {{used}} m², die Fläche hätte nur {{area}} m².",
       "geometry_positions_outside": "Einzelpflanzen lägen außerhalb der neuen Maße.",
       "geometry_layouts_outside": "Kulturanordnungen lägen außerhalb der neuen Maße.",
-      "geometry_physical_use": "Der Anbau wurde bereits erfasst oder hat möglicherweise begonnen. Die Maße dieser Saison bleiben erhalten.",
+      "geometry_physical_use": "Der Anbau wurde bereits erfasst oder hat möglicherweise begonnen.",
       "geometry_children_exceed_area": "Die enthaltenen Flächen sind zusammen {{children}} m² groß, die Fläche hätte nur {{area}} m².",
       "bed_larger_than_parcel": "Das Beet ist größer als die Parzelle ({{limit}} m²).",
       "parcel_larger_than_location": "Die Parzelle ist größer als der Standort ({{limit}} m²).",
@@ -489,7 +497,30 @@
       "geometry_undo_changed": "Die Maße wurden danach erneut geändert und lassen sich nicht mehr zurücksetzen.",
       "geometry_undo_blocked": "Bestehende Anbaupläne passen nicht mehr zu den früheren Maßen.",
       "not_found": "Diese Fläche gibt es nicht mehr."
-    }
+    },
+    "blockedTitle": "Maße von „{{name}}“ können für {{season}} nicht geändert werden",
+    "blockedTitleFallback": "Maße von „{{name}}“ können nicht geändert werden",
+    "blockedByPlans": {
+      "bed": "Auf diesem Beet wurde {{season}} bereits angebaut oder der Pflanztermin ist erreicht:",
+      "field": "Auf dieser Parzelle wurde {{season}} bereits angebaut oder der Pflanztermin ist erreicht:",
+      "location": "An diesem Standort wurde {{season}} bereits angebaut oder der Pflanztermin ist erreicht:"
+    },
+    "blockedByTasks": {
+      "bed": "Auf diesem Beet gibt es für {{season}} bereits begonnene oder erledigte Aufgaben.",
+      "field": "Auf dieser Parzelle gibt es für {{season}} bereits begonnene oder erledigte Aufgaben.",
+      "location": "An diesem Standort gibt es für {{season}} bereits begonnene oder erledigte Aufgaben."
+    },
+    "correctionOfferHint": "Wurden die Maße falsch eingetragen? Dann kannst du sie für die angezeigte Version berichtigen.",
+    "createNextSeason": {
+      "bed": "Wurde das Beet wirklich umgebaut? Lege zuerst die nächste Saison an und ändere die Maße dort.",
+      "field": "Wurde die Parzelle wirklich umgebaut? Lege zuerst die nächste Saison an und ändere die Maße dort.",
+      "location": "Wurde der Standort wirklich verändert? Lege zuerst die nächste Saison an und ändere die Maße dort."
+    },
+    "continuingCultivation": "{{plan}} läuft noch. Erfasse zuerst das Ernteende oder den Räumungstermin.",
+    "continuingCultivationPerennial": "{{plan}} läuft noch. Erfasse zuerst den Räumungstermin.",
+    "laterSeasonConflict": "In Saison {{season}} nicht möglich: {{reason}}",
+    "laterSeasonUsedByPlans": "Auch in Saison {{season}} wurde bereits angebaut oder der Pflanztermin ist erreicht. Lege zuerst eine spätere Saison an.",
+    "laterSeasonUsedByTasks": "Auch in Saison {{season}} gibt es bereits begonnene oder erledigte Aufgaben. Lege zuerst eine spätere Saison an."
   },
   "plantCounts": {
     "crop": "Kultur",
@@ -579,6 +610,7 @@
     "preparing": "Datei wird geprüft und Vorschau erstellt …",
     "applying": "Anbauflächen werden importiert …",
     "chooseAnotherFile": "Andere Datei wählen",
+    "chooseAnotherFileShort": "Andere Datei",
     "submit": "Importieren",
     "templatesHint": "Vorlagen mit Beispielen herunterladen:",
     "templates": {

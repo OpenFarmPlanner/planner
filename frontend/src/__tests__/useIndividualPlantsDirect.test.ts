@@ -4,8 +4,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GraphicAppendGroup, GraphicPlacementInput, GraphicPlacementScene, PlantingPlan, Season } from '../api/types';
 import { useIndividualPlants } from '../pages/useIndividualPlants';
 
-const { listMock, previewMock, writeMock, saveMock } = vi.hoisted(() => ({
-  listMock: vi.fn(), previewMock: vi.fn(), writeMock: vi.fn(), saveMock: vi.fn(),
+const { listMock, getMock, previewMock, writeMock, saveMock } = vi.hoisted(() => ({
+  listMock: vi.fn(), getMock: vi.fn(), previewMock: vi.fn(), writeMock: vi.fn(), saveMock: vi.fn(),
 }));
 
 vi.mock('../api/api', async () => {
@@ -13,7 +13,7 @@ vi.mock('../api/api', async () => {
   return {
     ...actual,
     plantingPlanAPI: {
-      ...actual.plantingPlanAPI, listIndividualAtLocation: listMock, previewGraphicPlacement: previewMock,
+      ...actual.plantingPlanAPI, listIndividualAtLocation: listMock, get: getMock, previewGraphicPlacement: previewMock,
       saveGraphicPlacement: writeMock, saveIndividualPlacement: saveMock,
     },
   };
@@ -31,6 +31,9 @@ const plan = (id: number, positions: number, bedId = 11, version = 1): PlantingP
   individual_positions: Array.from({ length: positions }, (_, index) => ({ id: `${id}-${index}`, x_m: index, y_m: 1 })),
 }) as PlantingPlan;
 const rejected = () => new AxiosError('offline', 'ERR_NETWORK');
+const notFound = () => new AxiosError('not found', 'ERR_BAD_REQUEST', undefined, undefined, {
+  status: 404, data: {}, statusText: 'Not Found', headers: {}, config: {} as never,
+});
 const group = (candidates: number[], parent: typeof bed | typeof otherBed = bed): GraphicAppendGroup => ({
   parent, match_token: 'token', added: 1, candidates: candidates.map(id => ({ plan: id, total: 2, positioned: 2 })),
 });
@@ -41,6 +44,10 @@ function fakeBackend(existing: PlantingPlan[] = [], groups: GraphicAppendGroup[]
   let nextPlan = 100;
   let version = 2;
   listMock.mockImplementation(() => Promise.resolve({ results: [...stored.values()] }));
+  getMock.mockImplementation((id: number) => {
+    const found = stored.get(id);
+    return found ? Promise.resolve({ data: found }) : Promise.reject(notFound());
+  });
   previewMock.mockImplementation((input: GraphicPlacementInput) => Promise.resolve({ data: {
     groups: input.points.length ? [groups.find(item => item.parent.id === input.points[0].parent.id)
       ?? group([], input.points[0].parent)] : [],
@@ -68,6 +75,7 @@ const startDirect = async (onDirectWrite = vi.fn()) => {
 describe('useIndividualPlants direct placement (#2716)', () => {
   beforeEach(() => {
     listMock.mockReset();
+    getMock.mockReset();
     previewMock.mockReset();
     writeMock.mockReset();
     saveMock.mockReset();
@@ -273,4 +281,165 @@ describe('useIndividualPlants direct placement (#2716)', () => {
     expect(writeMock).not.toHaveBeenCalled();
     expect(previewMock).not.toHaveBeenCalled();
   });
+
+  it('reattaches the session plan when Redo restores plants after Undo removed the plan (#2771)', async () => {
+    const stored = fakeBackend();
+    const { result } = await startDirect();
+
+    act(() => result.current.addStem(point(1)));
+    await waitFor(() => expect(result.current.editor.draft?.planId).toBe(100));
+    act(() => result.current.addStem(point(2)));
+    await waitFor(() => expect(result.current.editor.draft?.stems).toHaveLength(2));
+    act(() => result.current.addStem(point(3)));
+    await waitFor(() => expect(result.current.editor.draft?.stems).toHaveLength(3));
+
+    // Undo all three plants: the plan is deleted and the session returns to Cancel.
+    stored.delete(100);
+    await act(async () => { await result.current.refreshSavedStemDraft('undo'); });
+    await waitFor(() => expect(result.current.editor.draft?.planId).toBeUndefined());
+    expect(result.current.editor.draft?.areaPlans).toEqual({});
+    expect(result.current.editor.draft?.stems).toEqual([]);
+
+    // Redo restores the plan with 1, 2, then 3 plants: the session follows it immediately.
+    stored.set(100, plan(100, 1, 11, 6));
+    await act(async () => { await result.current.refreshSavedStemDraft('redo'); });
+    await waitFor(() => expect(result.current.editor.draft?.planId).toBe(100));
+    expect(result.current.editor.planId).toBe(100);
+    expect(result.current.editor.draft?.areaPlans).toEqual({ 'bed:11': 100 });
+    expect(result.current.editor.draft?.stems).toHaveLength(1);
+
+    stored.set(100, plan(100, 2, 11, 7));
+    await act(async () => { await result.current.refreshSavedStemDraft('redo'); });
+    await waitFor(() => expect(result.current.editor.draft?.stems).toHaveLength(2));
+    stored.set(100, plan(100, 3, 11, 8));
+    await act(async () => { await result.current.refreshSavedStemDraft('redo'); });
+    await waitFor(() => expect(result.current.editor.draft?.stems).toHaveLength(3));
+
+    // Undoing all three again clears planId again; redoing restores it again.
+    stored.delete(100);
+    await act(async () => { await result.current.refreshSavedStemDraft('undo'); });
+    await waitFor(() => expect(result.current.editor.draft?.planId).toBeUndefined());
+    stored.set(100, plan(100, 1, 11, 9));
+    await act(async () => { await result.current.refreshSavedStemDraft('redo'); });
+    await waitFor(() => expect(result.current.editor.draft?.planId).toBe(100));
+  });
+
+  it('restores multiple growing areas across Undo and Redo in order (#2771)', async () => {
+    const stored = fakeBackend();
+    const { result } = await startDirect();
+
+    act(() => result.current.addStem(point(1, bed)));
+    await waitFor(() => expect(result.current.editor.draft?.planId).toBe(100));
+    act(() => result.current.addStem(point(2, otherBed)));
+    await waitFor(() => expect(result.current.editor.draft?.areaPlans).toEqual({ 'bed:11': 100, 'bed:12': 101 }));
+
+    // Undo second area, then first area.
+    stored.delete(101);
+    act(() => result.current.refresh());
+    await waitFor(() => expect(result.current.editor.draft?.areaPlans).toEqual({ 'bed:11': 100 }));
+    expect(result.current.editor.draft?.planId).toBe(100);
+
+    stored.delete(100);
+    await act(async () => { await result.current.refreshSavedStemDraft('undo'); });
+    await waitFor(() => expect(result.current.editor.draft?.planId).toBeUndefined());
+    expect(result.current.editor.draft?.areaPlans).toEqual({});
+
+    // Redo first area, then second area.
+    stored.set(100, plan(100, 1, 11, 6));
+    await act(async () => { await result.current.refreshSavedStemDraft('redo'); });
+    await waitFor(() => expect(result.current.editor.draft?.planId).toBe(100));
+    expect(result.current.editor.draft?.areaPlans).toEqual({ 'bed:11': 100 });
+
+    stored.set(101, plan(101, 1, 12, 7));
+    await act(async () => { await result.current.refreshSavedStemDraft('redo'); });
+    await waitFor(() => expect(result.current.editor.draft?.areaPlans).toEqual({ 'bed:11': 100, 'bed:12': 101 }));
+  });
+
+  it('clears undone-plan restore tracking when switching tool, changing crop, or cancelling (#2771)', async () => {
+    const stored = fakeBackend();
+    const { result } = await startDirect();
+
+    // 1. Switching tool clears restore tracking so a later Redo does not hijack the new tool.
+    act(() => result.current.addStem(point(1)));
+    await waitFor(() => expect(result.current.editor.draft?.planId).toBe(100));
+    stored.delete(100);
+    await act(async () => { await result.current.refreshSavedStemDraft('undo'); });
+    await waitFor(() => expect(result.current.editor.draft?.planId).toBeUndefined());
+    act(() => result.current.update({ placing: 'row' }));
+    stored.set(100, plan(100, 1, 11, 6));
+    await act(async () => { await result.current.refreshSavedStemDraft('redo'); });
+    act(() => result.current.refresh());
+    await waitFor(() => expect(result.current.plans).toHaveLength(1));
+    expect(result.current.editor.draft?.planId).toBeUndefined();
+    expect(result.current.editor.draft?.areaPlans).toEqual({});
+
+    // 2. Changing crop clears restore tracking.
+    stored.clear();
+    act(() => result.current.startDraft(bed));
+    act(() => result.current.addStem(point(2)));
+    await waitFor(() => expect(result.current.editor.draft?.planId).toBe(101));
+    stored.delete(101);
+    await act(async () => { await result.current.refreshSavedStemDraft('undo'); });
+    await waitFor(() => expect(result.current.editor.draft?.planId).toBeUndefined());
+    act(() => result.current.updateDraft({ crop: 99 }));
+    stored.set(101, plan(101, 1, 11, 7));
+    await act(async () => { await result.current.refreshSavedStemDraft('redo'); });
+    act(() => result.current.refresh());
+    await waitFor(() => expect(result.current.plans).toHaveLength(1));
+    expect(result.current.editor.draft?.planId).toBeUndefined();
+
+    // 3. Closing/cancelling and starting a new session clears restore tracking.
+    stored.clear();
+    act(() => result.current.startDraft(bed));
+    act(() => result.current.addStem(point(3)));
+    await waitFor(() => expect(result.current.editor.draft?.planId).toBe(102));
+    stored.delete(102);
+    await act(async () => { await result.current.refreshSavedStemDraft('undo'); });
+    await waitFor(() => expect(result.current.editor.draft?.planId).toBeUndefined());
+    act(() => result.current.update({ open: false, draft: null, placing: null }));
+    act(() => result.current.startDraft(bed));
+    stored.set(102, plan(102, 1, 11, 8));
+    await act(async () => { await result.current.refreshSavedStemDraft('redo'); });
+    act(() => result.current.refresh());
+    await waitFor(() => expect(result.current.plans).toHaveLength(1));
+    expect(result.current.editor.draft?.planId).toBeUndefined();
+  });
+
+  it('tracks the underlying error cause for failed direct placement and explains every cause cleanly (#2777)', async () => {
+    const { explainIndividualPlantError } = await import('../pages/useIndividualPlants');
+    const { default: i18n, loadLanguages } = await import('../i18n/config');
+    await loadLanguages(['de']);
+    const t = i18n.getFixedT('de', ['fields', 'common']);
+
+    fakeBackend();
+    const forbidden = new AxiosError('forbidden', 'ERR_BAD_REQUEST', undefined, undefined, {
+      status: 403, data: { detail: 'You do not have permission to perform this action.' },
+      statusText: 'Forbidden', headers: {}, config: {} as never,
+    });
+    writeMock.mockRejectedValueOnce(forbidden);
+    const { result } = await startDirect();
+    act(() => result.current.addStem(point(1)));
+    await waitFor(() => expect(result.current.editor.error).toBe('saveFailed'));
+    expect(result.current.editor.errorCause).toBe(forbidden);
+
+    const explained403 = explainIndividualPlantError(result.current.editor.error, result.current.editor.errorCause, t);
+    expect(explained403?.retryable).toBe(false);
+    expect(explained403?.message).toContain(t('individualPlants.saveFailed'));
+    expect(explained403?.message).toContain(t('common:errors.saveCauses.forbidden'));
+
+    const timeoutErr = new AxiosError('timeout', 'ECONNABORTED');
+    const explainedTimeout = explainIndividualPlantError('saveFailed', timeoutErr, t);
+    expect(explainedTimeout?.retryable).toBe(true);
+    expect(explainedTimeout?.message).toContain(t('individualPlants.saveUnconfirmed'));
+    expect(explainedTimeout?.message).toContain(t('common:errors.saveCauses.timeout'));
+
+    const explainedOffline = explainIndividualPlantError('saveFailed', rejected(), t);
+    expect(explainedOffline?.retryable).toBe(true);
+    expect(explainedOffline?.message).toContain(t('common:errors.saveCauses.offline'));
+
+    const explained404 = explainIndividualPlantError('saveFailed', notFound(), t);
+    expect(explained404?.retryable).toBe(false);
+    expect(explained404?.message).toContain(t('common:errors.saveCauses.notFound'));
+  });
 });
+

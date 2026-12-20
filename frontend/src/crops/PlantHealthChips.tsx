@@ -6,19 +6,28 @@ import { useTranslation } from '../i18n';
 import { plantHealthDisplayName, plantHealthKey } from './plantHealth';
 import { usePlantHealthNames } from './usePlantHealthNames';
 import LoadRetryButton from '../components/LoadRetryButton';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { PlantHealthRelationshipsDialog } from './PlantHealthRelationshipsDialog';
 
-export function PlantHealthChips({ value, showHelp = true }: { value: PlantHealthSelections; showHelp?: boolean }) {
+export function PlantHealthChips({
+  value,
+  showHelp = true,
+  labelEndAdornment = null,
+}: {
+  value: PlantHealthSelections;
+  showHelp?: boolean;
+  labelEndAdornment?: ReactNode;
+}) {
   const { t } = useTranslation('crops');
   const names = usePlantHealthNames(value.entries);
   const [selectedIdentity, setSelectedIdentity] = useState<string | null>(null);
   const selected = value.entries.find(entry => entry.catalogue_identity === selectedIdentity);
   return <Box>
-    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flexWrap: 'wrap' }}>
       <Typography variant="body2" color="text.secondary">{t('plantHealth.label')}</Typography>
       {showHelp ? <FieldInfoButton contextual title={`${t('plantHealth.associationHint')} ${t('plantHealth.relationshipsActionHint')}`}
         ariaLabel={t('form.fieldInfoAriaLabel', { field: t('plantHealth.label') })} /> : null}
+      {labelEndAdornment}
     </Box>
     <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap', mt: 0.5 }}>
       {value.entries.map(entry => {

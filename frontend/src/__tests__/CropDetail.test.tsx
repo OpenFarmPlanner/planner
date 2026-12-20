@@ -786,6 +786,26 @@ describe('CropDetail Component', () => {
     expect(screen.queryByTestId('crop-detail-botanical-name-derived')).not.toBeInTheDocument();
   });
 
+  it('displays small stored expected yields with up to three decimals and no trailing zeros (#2837)', () => {
+    const { rerender } = renderCropDetail(
+      <CropDetail
+        crops={[{ ...fullCrop, id: 51, name: 'Oregano', harvest_method: 'per_plant', expected_yield: 0.004 }]}
+        selectedCropId={51}
+        onCropSelect={vi.fn()}
+      />,
+    );
+    expect(screen.getByText('0,004 kg pro Pflanze')).toBeInTheDocument();
+
+    rerender(
+      <CropDetail
+        crops={[{ ...fullCrop, id: 52, name: 'Safran', harvest_method: 'per_sqm', expected_yield: 0.001 }]}
+        selectedCropId={52}
+        onCropSelect={vi.fn()}
+      />,
+    );
+    expect(screen.getByText('0,001 kg/m²')).toBeInTheDocument();
+  });
+
   it('does not display the species EPPO code in project crop details', () => {
     renderCropDetail(
       <CropDetail crops={[{ ...fullCrop, eppo_code: 'DAUCA' }]} selectedCropId={50} onCropSelect={vi.fn()} />,

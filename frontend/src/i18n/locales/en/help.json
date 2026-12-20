@@ -273,7 +273,7 @@
         {
           "title": "How to use it",
           "points": [
-            "Click a bed, field or planting to show its details and tasks in the sidebar.",
+            "Click a bed, field or planting to show its details and tasks in the sidebar. Completed tasks stay visible below in a collapsible group and can be reopened there by unticking them.",
             "Drag a saved plant to correct its position; on touchscreens, tap it first. If it then lies in another growing area, its planting plan is split or the plant joins a matching planting plan, and assigned harvest is divided by plant count.",
             "“Add plants” works in the selected area: “Single” places one plant per click, “Row” and “Area” take two points (drag, or click or tap twice), and “Fill the whole area” plants the whole area. Without a selection, “Row” and “Area” draw into the growing area where you start, which the graphic highlights. Vegetables drawn as an area in a bed become one planting layout. Each plant, row or area is saved as you place or release it; “Cancel” (before the first one), “Done” or Esc ends drawing. To continue a saved plan, select it and choose “Draw another row”.",
             "Select a saved planting layout to change it directly: drag it to move it or drag its handles to resize it, or enter exact values in the sidebar. Graphic saves when you release, press Enter or leave the fields; Esc discards typed values and Ctrl/⌘+Z undoes a saved change. “Planting allocation” stays at the top of the sidebar and shows how area, rows, total row length and plant count change (saved → new); Graphic only asks first when work has already been recorded. Under “More actions”, “Convert to individual plants” turns a row layout into individual positions when needed.",
@@ -284,7 +284,8 @@
             "With focus in the Graphic, the arrow keys move a movable selection, such as a plant or a planting layout being edited, otherwise the view. If moving is locked right now, the view stays put as well. Ctrl + arrow key (⌘ + arrow key on a Mac) always moves the view.",
             "Zoom with the mouse wheel or a pinch gesture.",
             "Shift-click or Ctrl/⌘-click to add or remove objects. On touchscreens, long-press an object, choose “Select multiple”, then tap other objects.",
-            "Drag a selection rectangle from empty space, and in “Edit areas” also from inside an unselected plot; with Shift it adds to the selection. Move a plot by its edge or, once selected, from inside. On touchscreens, use “Select with a box” in the canvas tools. Drag any selected object to move the group."
+            "Drag a selection rectangle from empty space, and in “Edit areas” also from inside an unselected plot; with Shift it adds to the selection. Move a plot by its edge or, once selected, from inside. On touchscreens, use “Select with a box” in the canvas tools. Drag any selected object to move the group.",
+            "If saving a change in the Graphic fails, the message names what was affected along with the cause and next step (such as no connection, timeout, server error, maintenance, expired session, missing permission or a deleted record). “Try again” appears only where a retry can succeed; after a timeout, retrying the first drawn layout never creates a duplicate planting plan."
           ]
         },
         {

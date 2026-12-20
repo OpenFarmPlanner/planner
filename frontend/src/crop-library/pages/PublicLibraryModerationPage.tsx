@@ -63,6 +63,7 @@ import ContributorTrustDialog from '../components/ContributorTrustDialog';
 import { useTrustDialogFocus } from '../trustDialogFocus';
 import LiveContributionsPanel from '../components/LiveContributionsPanel';
 import { isContributorTrustEnabled } from '../contributorTrust';
+import { getPublicCropTitle } from '../publicCropDisplay';
 import { PlantHealthCataloguePanel } from '../plant-health/PlantHealthCataloguePanel';
 import { EppoCodeLink } from '../components/EppoCodeLink';
 import { SpeciesApprovalFields } from '../components/SpeciesApprovalFields';
@@ -169,10 +170,12 @@ const isSpeciesProposalComplete = (species: CropSpecies): boolean => REQUIRED_SP
   ),
 );
 
+type SharedScientificNameSpecies = { id: number; name: string; display_name?: string };
+
 /** Published species that already carry the Latin name a moderator entered (409 `shared_scientific_name`). */
-const getSharedScientificNameSpecies = (error: unknown): { id: number; name: string }[] | null => {
+const getSharedScientificNameSpecies = (error: unknown): SharedScientificNameSpecies[] | null => {
   if (extractApiErrorCode(error) !== 'shared_scientific_name') return null;
-  const data = (error as { response?: { data?: { species?: { id: number; name: string }[] } } }).response?.data;
+  const data = (error as { response?: { data?: { species?: SharedScientificNameSpecies[] } } }).response?.data;
   return data?.species ?? [];
 };
 
@@ -211,7 +214,7 @@ export default function PublicLibraryModerationPage() {
   const [approvalEppoCode, setApprovalEppoCode] = useState('');
   const [approvalEppoInvalid, setApprovalEppoInvalid] = useState(false);
   // Published species sharing the entered Latin name; set, the next approval confirms it.
-  const [sharedScientificNameSpecies, setSharedScientificNameSpecies] = useState<{ id: number; name: string }[] | null>(null);
+  const [sharedScientificNameSpecies, setSharedScientificNameSpecies] = useState<SharedScientificNameSpecies[] | null>(null);
   const sharedScientificNameAlertRef = useRef<HTMLDivElement | null>(null);
   const [aliasSearch, setAliasSearch] = useState('');
   const [aliasSpecies, setAliasSpecies] = useState<CropSpecies[]>([]);
@@ -761,11 +764,24 @@ export default function PublicLibraryModerationPage() {
       });
       await loadQueues();
       return data;
-    } catch {
+    } catch (mergeError) {
+      const code = extractApiErrorCode(mergeError)
+        ?? (mergeError as { response?: { data?: { code?: string } } }).response?.data?.code;
+      const isConflict = code === 'proposal_merge_conflict'
+        || code === 'proposal_review_stale'
+        || code === 'proposal_not_pending';
+      const messageKey = code === 'proposal_review_stale'
+        ? 'library.moderation.contributions.reviewStale'
+        : isConflict
+          ? 'library.moderation.contributions.mergeCandidates.mergeConflict'
+          : 'library.moderation.contributions.mergeCandidates.mergeError';
       showGlobalSnackbar({
-        message: t('library.moderation.contributions.mergeCandidates.mergeError'),
+        message: t(messageKey),
         severity: 'error',
       });
+      if (isConflict) {
+        await loadQueues();
+      }
       return null;
     } finally {
       setBusyAction(null);
@@ -773,7 +789,7 @@ export default function PublicLibraryModerationPage() {
   };
 
   const restoreCrop = async (crop: PublicCrop): Promise<void> => {
-    const name = crop.variety ? `${crop.name} · ${crop.variety}` : crop.name;
+    const name = getPublicCropTitle(crop, i18n.resolvedLanguage ?? i18n.language, t('library.translation.missingName'));
     setBusyAction(`removed-${crop.id}-restore`);
     try {
       await publicCropAPI.restore(crop.id);
@@ -1089,10 +1105,28 @@ export default function PublicLibraryModerationPage() {
                         return (
                           <TableRow key={species.id}>
                             <TableCell>
-                              {species.display_name || species.name}
+                              <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', flexWrap: 'wrap', gap: 0.75 }}>
+                                <span>{species.display_name || species.name}</span>
+                                {species.is_species_group ? (
+                                  <Chip
+                                    size="small"
+                                    color="info"
+                                    variant="outlined"
+                                    label={t('library.speciesGroup.badge')}
+                                  />
+                                ) : null}
+                              </Box>
                               {species.scientific_name ? (
                                 <Typography variant="caption" color="text.secondary" sx={{ display: 'block', fontStyle: 'italic' }}>
                                   {species.scientific_name}
+                                </Typography>
+                              ) : null}
+                              {species.species_group && !species.is_species_group ? (
+                                <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
+                                  {t('library.speciesGroup.belongsToSummary', {
+                                    group: species.species_group.display_name || species.species_group.name,
+                                    count: species.species_group.member_count,
+                                  })}
                                 </Typography>
                               ) : null}
                               {species.eppo_code ? (
@@ -1208,7 +1242,10 @@ export default function PublicLibraryModerationPage() {
                     <TableBody>
                       {removedCrops.map((crop) => (
                         <TableRow key={crop.id}>
-                          <TableCell>{crop.variety ? `${crop.name} · ${crop.variety}` : crop.name}</TableCell>
+                          <TableCell>
+                            {crop.display_name || crop.name}
+                            {crop.variety ? ` · ${crop.variety}` : ''}
+                          </TableCell>
                           <TableCell>
                             {crop.removal_reason ? t(`library.removeReasons.${crop.removal_reason}`) : t('library.moderation.none')}
                           </TableCell>
@@ -1286,7 +1323,7 @@ export default function PublicLibraryModerationPage() {
                 ref={sharedScientificNameAlertRef}
               >
                 {t('library.moderation.species.sharedScientificName', {
-                  names: sharedScientificNameSpecies.map((species) => species.name).join(', '),
+                  names: sharedScientificNameSpecies.map((species) => species.display_name || species.name).join(', '),
                 })}
               </Alert>
             ) : null}

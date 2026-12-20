@@ -385,6 +385,98 @@ class SerializerBranchCoverageTest(TestCase):
         )
         self.assertTrue(serializer.is_valid(), serializer.errors)
 
+    def test_flat_seed_rate_errors_carry_stable_validation_codes(self) -> None:
+        cases = (
+            (
+                {
+                    'name': 'Tomate',
+                    'cultivation_types': ['pre_cultivation'],
+                    'seed_rate_pre_cultivation_value': 2,
+                    'seed_rate_pre_cultivation_unit': None,
+                },
+                'seed_rate_pre_cultivation_unit',
+                'seed_rate_unit_required',
+            ),
+            (
+                {
+                    'name': 'Möhre',
+                    'cultivation_types': ['direct_sowing'],
+                    'seed_rate_direct_value': 2,
+                    'seed_rate_direct_unit': None,
+                },
+                'seed_rate_direct_unit',
+                'seed_rate_unit_required',
+            ),
+            (
+                {
+                    'name': 'Möhre',
+                    'cultivation_types': ['direct_sowing'],
+                    'seed_rate_direct_value': 0,
+                    'seed_rate_direct_unit': 'g_per_m2',
+                },
+                'seed_rate_direct_value',
+                'seed_rate_value_positive',
+            ),
+            (
+                {
+                    'name': 'Möhre',
+                    'cultivation_types': ['direct_sowing'],
+                    'seed_rate_direct_value': 2,
+                    'seed_rate_direct_unit': 'unsupported_unit',
+                },
+                'seed_rate_direct_unit',
+                'seed_rate_unit_unsupported',
+            ),
+            (
+                {
+                    'name': 'Tomate',
+                    'cultivation_types': ['pre_cultivation'],
+                    'seed_rate_pre_cultivation_value': 1.5,
+                    'seed_rate_pre_cultivation_unit': 'seeds_per_plant',
+                },
+                'seed_rate_pre_cultivation_value',
+                'seed_rate_whole_number_required',
+            ),
+            (
+                {
+                    'name': 'Möhre',
+                    'cultivation_types': ['direct_sowing'],
+                    'seed_rate_direct_value': 0.0001,
+                    'seed_rate_direct_unit': 'g_per_m2',
+                },
+                'seed_rate_direct_value',
+                'seed_rate_below_unit_minimum',
+            ),
+            (
+                {
+                    'name': 'Möhre',
+                    'seed_rate_unit': 'unsupported_unit',
+                },
+                'seed_rate_unit',
+                'seed_rate_unit_unsupported',
+            ),
+        )
+        for data, field, expected_code in cases:
+            with self.subTest(field=field, expected_code=expected_code):
+                serializer = CropSerializer(data=data)
+                self.assertFalse(serializer.is_valid())
+                self.assertIn(field, serializer.errors)
+                self.assertEqual(serializer.errors[field][0].code, expected_code)
+
+        corrupt = Crop.objects.create(
+            name='Altbestand',
+            cultivation_types=['pre_cultivation'],
+            seed_rate_pre_cultivation_value=2,
+            seed_rate_pre_cultivation_unit='legacy_invalid',
+            project=self.project,
+        )
+        partial = CropSerializer(corrupt, data={'notes': 'ok'}, partial=True)
+        self.assertFalse(partial.is_valid())
+        self.assertEqual(
+            partial.errors['seed_rate_pre_cultivation_unit'][0].code,
+            'seed_rate_unit_unsupported',
+        )
+
 
 
     def test_planting_plan_serializer_rejects_invalid_area_input(self):

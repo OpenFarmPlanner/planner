@@ -27,22 +27,33 @@ Delivery of [#1634](https://github.com/OpenFarmPlanner/planner/issues/1634) foll
   - crop layouts placed on this bed, parcel or location outside its new width or length (`geometry_layouts_outside`);
   - used children whose dated areas no longer fit;
   - a missing parent;
-  - for a physical change, actual sowing, transplanting, harvests, losses, executed tasks and plans that may already have started within the affected interval. Recorded use on descendants counts, even when scheduled dates put the plan in an earlier season. An earlier recorded planting can still occupy the area until a recorded harvest end for a non-perennial, a clearing date, or a total crop loss. The preview offers the first later season that passes the same checks, including capacity and layout, when there is one.
+  - for a physical change, actual sowing, transplanting, harvests, losses, executed tasks and plans that may already have started within the affected interval. Recorded use on descendants counts, even when scheduled dates put the plan in an earlier season. An earlier recorded planting can still occupy the area until a recorded harvest end for a non-perennial, a clearing date, or a total crop loss. The preview reports whether the block comes from planting plans or only from started/completed tasks (`physical_use`), and offers the first later season that passes the same checks, including capacity and layout, when there is one. When no later season passes, `later_season_block` distinguishes between no later season existing (`no_later_season`), continuing cultivation missing an end date (`continuing_cultivation`, flagging perennials so only the clearing date is requested), another check failing in a later season (`conflict`), or cultivation/tasks already started inside every later season (`later_season_used`).
   Warnings report unknown capacity, unused children that no longer fit and a later version that stays in force. Plans' areas, counts, harvests and references are never changed.
-- **Confirmation.** `POST /api/growing-area-geometry/preview/` returns old and new facts, the effective date, affected plans (count and the first 20), descendants, conflicts, warnings and a ten-minute signed token. The token is bound to project, user, action, target version and revision, the proposed facts and a fingerprint of the timeline and the affected plans. `POST /api/growing-area-geometry/confirm/` with the token and a request ID rechecks everything under the project lock and row locks. A changed state returns `geometry_preview_stale`. The version, the present-row mirror (when the change is in effect today) and one `geometry_change` history batch are written in one transaction. The same request ID replays the receipt instead of writing twice. The receipt names its `batch_id`, so Graphic can offer exactly that change to Ctrl/⌘+Z through the checked revert (#1780).
+- **Confirmation.** `POST /api/growing-area-geometry/preview/` returns old and new facts, the selected season summary, the effective date, affected plans (count and the first 20), descendants, `physical_use`, `later_season_block`, conflicts, warnings and a ten-minute signed token. The token is bound to project, user, action, target version and revision, the proposed facts and a fingerprint of the timeline and the affected plans. `POST /api/growing-area-geometry/confirm/` with the token and a request ID rechecks everything under the project lock and row locks. A changed state returns `geometry_preview_stale`. The version, the present-row mirror (when the change is in effect today) and one `geometry_change` history batch are written in one transaction. The same request ID replays the receipt instead of writing twice. The receipt names its `batch_id`, so Graphic can offer exactly that change to Ctrl/⌘+Z through the checked revert (#1780).
 - **Structure endpoints at the view date.** The location, parcel and bed endpoints return the measurements recorded for the selected season's view date plus a `geometry` block (`status`, `version_id`, `revision`, `effective_from`, `next_effective_from`, `measurement_basis`, `origin`, `reference`). Without recorded geometry for that date they keep the present values and set `reference: true`. A PATCH or PUT compares submitted measurements and parent with that dated version:
   - unchanged values are dropped, so a save in another season never overwrites the present row;
   - a new unused setup can be adjusted directly in its own season. Without a selected season, an unused area can be corrected directly as before.
-  - other dated changes and all changes to used areas get `409 geometry_preview_required` with the previous and proposed facts.
+  - other dated changes and all changes to used areas get `409 geometry_preview_required` with the previous and proposed facts and `correction_available` (true when an active recorded version exists at the view date).
   The frontend submits the checked preview and confirms it when the selected
   season is safe. Actual or uncertain cultivation, capacity and placement
-  conflicts, and timeline conflicts explain what blocks the change. When the
-  same checks find a suitable later season, the grower can explicitly choose
-  and confirm it. The page keeps its selected season, and a handle position
-  from that season is discarded when measurements are saved for a later one.
-  **Correct measurements** is available in area menus and previews the
-  retroactive interval before confirmation. A recorded area without dimensions can be corrected as an area. List, detail pages and Graphic
-  share this workflow. The future Map uses the same semantics for measurements.
+  conflicts, and timeline conflicts explain what blocks the change. When
+  started cultivation or executed tasks block an ordinary resize
+  (`geometry_physical_use`, #2743), the dialog names the season and blocking
+  plans (or tasks, without pointing to a plan), hides the save button in favor
+  of **Close**, keeps **Check again**, explains the next step for a real change
+  (choosing a valid later season, creating the next season, recording a missing
+  harvest end or clearing date, or resolving a later-season conflict), and
+  offers **Correct measurements** directly whenever a recorded active version
+  and write permission are available—carrying the entered dimensions into the
+  checked correction preview without auto-confirming and restoring the previous
+  size in Graphic on cancel. When the same checks find a suitable later season,
+  the grower can explicitly choose and confirm it. The page keeps its selected
+  season, and a handle position from that season is discarded when measurements
+  are saved for a later one.
+  **Correct measurements** is also available in area menus and previews the
+  retroactive interval before confirmation. A recorded area without dimensions
+  can be corrected as an area. List, detail pages and Graphic share this
+  workflow. The future Map uses the same semantics for measurements.
 - **Undo.** The history entry's Undo calls `undo_geometry_change`. It removes a physical change, including restoring the applicability of its original setup, or restores corrected facts when current plans still fit the previous facts and no later edit relies on the change. Newly recorded or uncertain cultivation also protects a physical change from Undo. Otherwise the server reports `geometry_undo_changed` or `geometry_undo_blocked`.
 - **Mirror and project restore.**
   - **Mirror refresh:** the present-row mirror always reflects the version in effect today. A physical change that comes into effect is copied onto the row at the project's next write request, with an internal revision.

@@ -1,0 +1,26 @@
+id = "2789-bulk-approve-stale-parent"
+category = "fixed"
+highlight = false
+audience = "moderators"
+link = "/app/public-library-moderation"
+
+[text.de]
+summary = "Beim gesammelten Annehmen überspringt die Moderation neue Sorten mit fehlendem oder unpassendem übergeordnetem Eintrag, statt einen Fehler zu melden."
+
+[text.en]
+summary = "Bulk approval now skips new varieties whose linked parent library entry is unavailable or no longer matches, instead of reporting a failure."
+
+[text.fr]
+summary = "L’approbation groupée ignore désormais les nouvelles variétés dont la fiche parente est indisponible ou ne correspond plus, au lieu de signaler un échec."
+
+[text.es]
+summary = "La aprobación en lote omite ahora las variedades nuevas cuya ficha principal no está disponible o ya no coincide, en lugar de mostrar un error."
+
+[text.it]
+summary = "L’approvazione multipla ora salta le nuove varietà la cui voce principale non è disponibile o non corrisponde più, invece di segnalare un errore."
+
+[text.pt]
+summary = "A aprovação em lote ignora agora novas variedades cujo registo principal está indisponível ou já não corresponde, em vez de assinalar uma falha."
+
+[text.nl]
+summary = "Collectief goedkeuren slaat nieuwe rassen waarvan het bovenliggende item ontbreekt of niet meer klopt nu over, in plaats van een fout te melden."

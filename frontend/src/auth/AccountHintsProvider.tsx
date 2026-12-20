@@ -27,7 +27,7 @@ export function AccountHintsProvider({ user, children }: { user: AuthUser | null
   const reportError = useCallback((retry: () => void) => {
     showGlobalSnackbar({
       severity: 'error', message: t('account:hints.saveFailed'),
-      actionLabel: t('common:actions.retry'), onAction: retry,
+      actionLabel: t('common:runtime.retryAction'), onAction: retry,
     });
   }, [t]);
   const legacyReady = useLegacyHintImport(store, state?.generation, reportError);

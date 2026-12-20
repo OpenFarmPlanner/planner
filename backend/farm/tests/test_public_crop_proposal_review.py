@@ -17,6 +17,7 @@ from crops.models import CropSpecies, CropSpeciesTranslation
 from crops.permissions import grant_public_library_moderator_access
 from farm.crops.serializers.public import PublicCropChangeProposalSerializer
 from farm.models import (
+    Crop,
     Project,
     ProjectApiToken,
     ProjectMembership,
@@ -891,7 +892,7 @@ class PublicCropFieldGroupReviewTest(ProposalReviewCase):
             'row_spacing_m': 'inherits',
             'distance_within_row_m': 'added',
         })
-        self.assertEqual(review['inherits_from']['label'], 'Spinat')
+        self.assertEqual(review['inherits_from']['label'], 'Spinach')
 
     def test_a_new_variety_shows_every_value_with_its_origin(self):
         species_entry = self._entry(
@@ -928,7 +929,7 @@ class PublicCropFieldGroupReviewTest(ProposalReviewCase):
         )
         self.assertEqual(review['inherited']['water_requirement']['effective'], 'high')
         self.assertNotIn('row_spacing_m', review['inherited'])
-        self.assertEqual(review['inherits_from'], {'id': species_entry.pk, 'label': 'Spinat'})
+        self.assertEqual(review['inherits_from'], {'id': species_entry.pk, 'label': 'Spinach'})
         self.assertIsNone(review['identity_conflict'])
 
     def test_a_new_variety_is_published_without_its_rejected_overrides(self):
@@ -964,7 +965,7 @@ class PublicCropFieldGroupReviewTest(ProposalReviewCase):
         self.assertEqual(rejected_identity.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertEqual(rejected_identity.data['code'], 'group_not_rejectable')
         self.assertEqual(review['status'], REVIEW_IDENTITY_CONFLICT)
-        self.assertEqual(review['identity_conflict']['label'], 'Spinat (Matador)')
+        self.assertEqual(review['identity_conflict']['label'], 'Spinach (Matador)')
         self.assertEqual(taken.status_code, status.HTTP_409_CONFLICT, taken.data)
         draft.refresh_from_db()
         proposal.refresh_from_db()
@@ -1275,6 +1276,270 @@ class PublicCropBulkApprovalTest(ProposalReviewCase):
         )
         self.assertEqual(
             responses['preview_over_limit'].data['code'], 'bulk_approval_limit_exceeded',
+        )
+        proposal.refresh_from_db()
+        self.assertEqual(proposal.status, PublicCropChangeProposal.STATUS_PENDING)
+
+    def _linked_variety_proposal(
+        self, variety: str, *, slug: str,
+    ) -> tuple[PublicCropChangeProposal, Crop, PublicCrop]:
+        project = Project.objects.create(name=f'Farm {slug}', slug=slug)
+        ProjectMembership.objects.create(
+            user=self.contributor, project=project, role=ProjectMembership.ROLE_ADMIN,
+        )
+        parent_entry = self._entry()
+        parent = Crop.objects.create(
+            project=project, name='Spinat', crop_species=self.species,
+            source_public_crop=parent_entry, source_public_version=parent_entry.version,
+            growth_duration_days=50, harvest_duration_days=20,
+        )
+        source_variety = Crop.objects.create(
+            project=project, name='Spinat', variety=variety, crop_species=self.species,
+            growth_duration_days=45, harvest_duration_days=15,
+        )
+        proposal = self._draft(
+            variety,
+            _source_crop_id=source_variety.pk,
+            _source_updated_at=source_variety.updated_at.isoformat(),
+            _variety_parent={
+                'crop_id': parent.pk,
+                'public_crop_id': parent_entry.pk,
+                'already_linked': True,
+                'expected_updated_at': parent.updated_at.isoformat(),
+                'base_version': parent_entry.version,
+                'pull_fields': [],
+                'pin_fields': [],
+            },
+        )
+        return proposal, parent, parent_entry
+
+    def _single_review(self, proposal: PublicCropChangeProposal) -> dict[str, Any]:
+        response = self.client.get(
+            f'{API}{proposal.public_crop_id}/change-proposals/{proposal.pk}/review/',
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        return response.data
+
+    def test_variety_with_unchanged_linked_parent_is_eligible_and_approved_in_bulk(self) -> None:
+        proposal, parent, parent_entry = self._linked_variety_proposal(
+            'Verdil', slug='bulk-valid-linked-parent',
+        )
+        # Newer parent entry version and local parent notes stay approvable (#2755).
+        PublicCrop.objects.filter(pk=parent_entry.pk).update(version=2)
+        Crop.objects.filter(pk=parent.pk).update(notes='Saved locally')
+
+        single_review = self._single_review(proposal)
+        self.assertEqual(single_review['status'], 'approvable')
+        self.assertEqual(single_review['bulk_blocker'], None)
+
+        reviews = self._bulk_review(proposal)
+        self.assertEqual(
+            (reviews[proposal.pk]['eligible'], reviews[proposal.pk]['blocker']),
+            (True, None),
+        )
+
+        response = self._bulk_approve([self._item(proposal)])
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.assertEqual(self._outcomes(response), {proposal.pk: ('approved', None)})
+        proposal.refresh_from_db()
+        proposal.public_crop.refresh_from_db()
+        self.assertEqual(proposal.status, PublicCropChangeProposal.STATUS_APPROVED)
+        self.assertEqual(proposal.public_crop.status, PublicCrop.STATUS_PUBLISHED)
+
+    def test_variety_with_unlinked_or_deleted_parent_is_flagged_as_parent_changed(self) -> None:
+        unlinked, unlinked_parent, _ = self._linked_variety_proposal(
+            'Saxa', slug='bulk-unlinked-parent',
+        )
+        Crop.objects.filter(pk=unlinked_parent.pk).update(source_public_crop=None)
+
+        deleted, deleted_parent, _ = self._linked_variety_proposal(
+            'Riesen', slug='bulk-deleted-parent',
+        )
+        deleted_parent.delete()
+
+        reviews = self._bulk_review(unlinked, deleted)
+        for proposal in (unlinked, deleted):
+            single_review = self._single_review(proposal)
+            self.assertEqual(single_review['status'], 'parent_changed')
+            self.assertEqual(single_review['bulk_blocker'], 'parent_changed')
+            self.assertEqual(
+                (reviews[proposal.pk]['eligible'], reviews[proposal.pk]['blocker']),
+                (False, 'parent_changed'),
+            )
+            self.assertEqual(reviews[proposal.pk]['review']['status'], 'parent_changed')
+
+        response = self._bulk_approve([self._item(unlinked), self._item(deleted)])
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.assertEqual(
+            self._outcomes(response),
+            {
+                unlinked.pk: ('skipped', 'parent_changed'),
+                deleted.pk: ('skipped', 'parent_changed'),
+            },
+        )
+        self.assertEqual(
+            (response.data['approved'], response.data['skipped'], response.data['failed']),
+            (0, 2, 0),
+        )
+        for proposal in (unlinked, deleted):
+            proposal.refresh_from_db()
+            proposal.public_crop.refresh_from_db()
+            self.assertEqual(proposal.status, PublicCropChangeProposal.STATUS_PENDING)
+            self.assertEqual(proposal.public_crop.status, PublicCrop.STATUS_DRAFT)
+            single = self._approve(proposal)
+            self.assertEqual(single.status_code, status.HTTP_409_CONFLICT, single.data)
+            self.assertEqual(single.data['code'], 'variety_parent_changed')
+
+    def test_variety_with_unavailable_linked_parent_entry_is_flagged_and_skipped(self) -> None:
+        proposal, _parent, parent_entry = self._linked_variety_proposal(
+            'Ostergruß', slug='bulk-unavailable-parent',
+        )
+        PublicCrop.objects.filter(pk=parent_entry.pk).update(status=PublicCrop.STATUS_WITHDRAWN)
+
+        single_review = self._single_review(proposal)
+        self.assertEqual(single_review['status'], 'parent_changed')
+        self.assertEqual(single_review['bulk_blocker'], 'parent_changed')
+
+        reviews = self._bulk_review(proposal)
+        self.assertEqual(
+            (reviews[proposal.pk]['eligible'], reviews[proposal.pk]['blocker']),
+            (False, 'parent_changed'),
+        )
+        self.assertEqual(reviews[proposal.pk]['review']['status'], 'parent_changed')
+
+        response = self._bulk_approve([self._item(proposal)])
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.assertEqual(self._outcomes(response), {proposal.pk: ('skipped', 'parent_changed')})
+        self.assertEqual(
+            (response.data['approved'], response.data['skipped'], response.data['failed']),
+            (0, 1, 0),
+        )
+        proposal.refresh_from_db()
+        proposal.public_crop.refresh_from_db()
+        self.assertEqual(proposal.status, PublicCropChangeProposal.STATUS_PENDING)
+        self.assertEqual(proposal.public_crop.status, PublicCrop.STATUS_DRAFT)
+
+        # Single approval still reports the specific conflict code.
+        single = self._approve(proposal)
+        self.assertEqual(single.status_code, status.HTTP_409_CONFLICT, single.data)
+        self.assertEqual(single.data['code'], 'linked_parent_entry_unavailable')
+
+    def test_variety_with_mismatched_linked_parent_species_is_flagged_and_skipped(self) -> None:
+        proposal, _parent, parent_entry = self._linked_variety_proposal(
+            'Matador', slug='bulk-mismatched-parent',
+        )
+        other_species = CropSpecies.objects.create(name='Swiss Chard')
+        PublicCrop.objects.filter(pk=parent_entry.pk).update(crop_species=other_species)
+
+        single_review = self._single_review(proposal)
+        self.assertEqual(single_review['status'], 'parent_changed')
+        self.assertEqual(single_review['bulk_blocker'], 'parent_changed')
+
+        reviews = self._bulk_review(proposal)
+        self.assertEqual(
+            (reviews[proposal.pk]['eligible'], reviews[proposal.pk]['blocker']),
+            (False, 'parent_changed'),
+        )
+        self.assertEqual(reviews[proposal.pk]['review']['status'], 'parent_changed')
+
+        response = self._bulk_approve([self._item(proposal)])
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.assertEqual(self._outcomes(response), {proposal.pk: ('skipped', 'parent_changed')})
+        self.assertEqual(
+            (response.data['approved'], response.data['skipped'], response.data['failed']),
+            (0, 1, 0),
+        )
+        proposal.refresh_from_db()
+        proposal.public_crop.refresh_from_db()
+        self.assertEqual(proposal.status, PublicCropChangeProposal.STATUS_PENDING)
+        self.assertEqual(proposal.public_crop.status, PublicCrop.STATUS_DRAFT)
+
+        # Single approval still reports the specific conflict code.
+        single = self._approve(proposal)
+        self.assertEqual(single.status_code, status.HTTP_409_CONFLICT, single.data)
+        self.assertEqual(single.data['code'], 'linked_parent_species_mismatch')
+
+    def test_variety_parent_changing_concurrently_during_bulk_apply_skips_as_stale(self) -> None:
+        """Keep the #2789 apply-step safety net when the parent changes after eligibility check."""
+        from unittest import mock
+
+        from farm.services import public_crop_proposals
+
+        other_species = CropSpecies.objects.create(name='Swiss Chard')
+        cases = [
+            (
+                'Saxa', 'race-unlinked',
+                lambda parent, _entry: Crop.objects.filter(pk=parent.pk).update(
+                    source_public_crop=None,
+                ),
+            ),
+            (
+                'Ostergruß', 'race-withdrawn',
+                lambda _parent, entry: PublicCrop.objects.filter(pk=entry.pk).update(
+                    status=PublicCrop.STATUS_WITHDRAWN,
+                ),
+            ),
+            (
+                'Huchels Alpha', 'race-species',
+                lambda _parent, entry: PublicCrop.objects.filter(pk=entry.pk).update(
+                    crop_species=other_species,
+                ),
+            ),
+        ]
+        real_check = public_crop_proposals._check_bulk_eligible
+        for variety, slug, mutate_parent in cases:
+            proposal, parent, parent_entry = self._linked_variety_proposal(variety, slug=slug)
+            reviews = self._bulk_review(proposal)
+            self.assertEqual(reviews[proposal.pk]['eligible'], True)
+
+            def check_then_mutate(
+                prop: PublicCropChangeProposal,
+                locked: PublicCrop,
+                *,
+                _parent: Crop = parent,
+                _entry: PublicCrop = parent_entry,
+                _mutate: Any = mutate_parent,
+            ) -> None:
+                real_check(prop, locked)
+                _mutate(_parent, _entry)
+
+            with mock.patch.object(
+                public_crop_proposals, '_check_bulk_eligible', side_effect=check_then_mutate,
+            ):
+                response = self._bulk_approve([self._item(proposal)])
+
+            self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+            self.assertEqual(self._outcomes(response), {proposal.pk: ('skipped', 'stale')})
+            proposal.refresh_from_db()
+            proposal.public_crop.refresh_from_db()
+            self.assertEqual(proposal.status, PublicCropChangeProposal.STATUS_PENDING)
+            self.assertEqual(proposal.public_crop.status, PublicCrop.STATUS_DRAFT)
+
+    def test_unmapped_api_error_in_bulk_approval_is_reported_as_failed(self) -> None:
+        from unittest import mock
+
+        from rest_framework.exceptions import APIException
+
+        from farm.services import public_crop_proposal_bulk
+
+        entry = self._entry('Butterflay')
+        proposal = self._submit(entry, {'notes': 'Sow thinly.'})
+        error = APIException({'code': 'unexpected_conflict', 'detail': 'Unexpected failure.'})
+
+        with mock.patch.object(
+            public_crop_proposal_bulk, 'approve_change_proposal', side_effect=error,
+        ):
+            response = self._bulk_approve([self._item(proposal)])
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.assertEqual(
+            self._outcomes(response), {proposal.pk: ('failed', 'unexpected_conflict')},
+        )
+        self.assertEqual(
+            (response.data['approved'], response.data['skipped'], response.data['failed']),
+            (0, 0, 1),
         )
         proposal.refresh_from_db()
         self.assertEqual(proposal.status, PublicCropChangeProposal.STATUS_PENDING)

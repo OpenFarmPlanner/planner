@@ -28,7 +28,7 @@ from farm.common.serializer_fields import (
     LocalizedDecimalField,
     _resolve_active_project_from_serializer,
 )
-from farm.common.validation_codes import coded
+from farm.common.validation_codes import coded, validate_nested_serializer
 from farm.enum_normalization import normalize_seed_rate_unit
 from farm.germination import complete_germination_write
 from farm.history.records import (
@@ -47,7 +47,6 @@ from farm.models import (
     PublicCropChangeProposal,
     SeedPackage,
     Supplier,
-    format_crop_display_name,
     is_supplier_domain,
 )
 from farm.models.crops import (
@@ -68,7 +67,7 @@ from farm.services.crop_companions import (
     is_kultur,
     link_free_text_companions,
 )
-from farm.services.crop_display import resolve_crop_display_name
+from farm.services.crop_display import format_public_crop_label, resolve_crop_display_name
 from farm.services.crop_inheritance import (
     CROP_INHERITABLE_FIELDS,
     CROP_SPECIES_INVARIANT_FIELDS,
@@ -131,6 +130,9 @@ from .seed_packages import SeedPackageSerializer
 from .seed_rates import (
     EMPTY_SEED_RATE_UNIT_VALUES,
     PRE_CULTIVATION_SEED_RATE_UNITS,
+    SEED_RATE_UNIT_REQUIRED,
+    SEED_RATE_UNIT_UNSUPPORTED,
+    SEED_RATE_VALUE_POSITIVE,
     _normalize_seed_rate_unit_value,
     _seed_rate_entry_error,
 )
@@ -1070,11 +1072,17 @@ class CropSerializer(serializers.ModelSerializer):
         return obj.source_public_crop.status if obj.source_public_crop_id else None
 
     def get_source_public_crop_title(self, obj: Crop) -> str | None:
-        """Display name (Kultur, or "Kultur (Sorte)") of the linked entry."""
+        """Localized display name (Kultur, or "Kultur (Sorte)") of the linked entry."""
         if not obj.source_public_crop_id:
             return None
-        public_crop = obj.source_public_crop
-        return format_crop_display_name(public_crop.name, public_crop.variety)
+        return (
+            format_public_crop_label(
+                obj.source_public_crop,
+                self._request_language(),
+                self._request_region(),
+            )
+            or None
+        )
 
     def get_source_public_crop_original_language(self, obj: Crop) -> str | None:
         """The linked entry's own original language, so a republish (see
@@ -1289,7 +1297,7 @@ class CropSerializer(serializers.ModelSerializer):
                     data=row_data,
                     context={**self.context, 'parent_crop': crop},
                 )
-                serializer.is_valid(raise_exception=True)
+                validate_nested_serializer(serializer)
                 serializer.save(crop=crop, project=crop.project)
         if isinstance(seed_packages, list):
             for package_data in seed_packages:
@@ -1422,7 +1430,7 @@ class CropSerializer(serializers.ModelSerializer):
             context={**self.context, 'parent_crop': crop},
             partial=instance_row is not None,
         )
-        serializer.is_valid(raise_exception=True)
+        validate_nested_serializer(serializer)
         saved_row = serializer.save(crop=crop, project=crop.project)
         return saved_row.id
 
@@ -2101,58 +2109,78 @@ class CropSerializer(serializers.ModelSerializer):
             attrs['seed_rate_value'] = float(primary.get('value'))
             attrs['seed_rate_unit'] = primary.get('unit')
 
+    def _validate_flat_seed_rate_pair(
+        self,
+        attrs: dict[str, Any],
+        errors: dict[str, Any],
+        *,
+        method: str,
+        label: str,
+        value_field: str,
+        unit_field: str,
+        allowed_units: set[str] | frozenset[str],
+        active: bool,
+    ) -> None:
+        """Validate one flat seed-rate value/unit pair with stable error codes."""
+        value = attrs.get(
+            value_field,
+            getattr(self.instance, value_field, None) if self.instance else None,
+        )
+        raw_unit = attrs.get(
+            unit_field,
+            getattr(self.instance, unit_field, None) if self.instance else None,
+        )
+        try:
+            unit = _normalize_seed_rate_unit_value(raw_unit)
+        except serializers.ValidationError:
+            errors[unit_field] = coded(
+                f'{label} seed rate unit is unsupported.',
+                SEED_RATE_UNIT_UNSUPPORTED,
+            )
+            unit = None
+        else:
+            if unit_field in attrs:
+                attrs[unit_field] = unit
+
+        if active and value is not None and not unit and unit_field not in errors:
+            errors[unit_field] = coded(
+                f'{label} seed rate unit is required when {label.lower()} value is set.',
+                SEED_RATE_UNIT_REQUIRED,
+            )
+        if value is not None and value <= 0:
+            errors[value_field] = coded(
+                f'{label} seed rate value must be greater than zero.',
+                SEED_RATE_VALUE_POSITIVE,
+            )
+        if value is not None and unit and unit not in allowed_units:
+            errors[unit_field] = coded(
+                f'{label} seed rate unit is unsupported.',
+                SEED_RATE_UNIT_UNSUPPORTED,
+            )
+        _add_seed_rate_unit_constraint_error(errors, value_field, method, value, unit)
+
     def _validate_seed_rate_fields(self, attrs, errors, cultivation_types):
         """Validate the flat direct-sowing / pre-cultivation seed rate fields."""
-        direct_value = attrs.get(
-            'seed_rate_direct_value',
-            getattr(self.instance, 'seed_rate_direct_value', None) if self.instance else None,
-        )
-        direct_unit = attrs.get(
-            'seed_rate_direct_unit',
-            getattr(self.instance, 'seed_rate_direct_unit', None) if self.instance else None,
-        )
-        pre_value = attrs.get(
-            'seed_rate_pre_cultivation_value',
-            getattr(self.instance, 'seed_rate_pre_cultivation_value', None) if self.instance else None,
-        )
-        pre_unit = attrs.get(
-            'seed_rate_pre_cultivation_unit',
-            getattr(self.instance, 'seed_rate_pre_cultivation_unit', None) if self.instance else None,
-        )
         active_types = set(self._effective_cultivation_types(attrs, cultivation_types))
-        direct_unit = _normalize_seed_rate_unit_value(direct_unit)
-        pre_unit = _normalize_seed_rate_unit_value(pre_unit)
-        if 'seed_rate_direct_unit' in attrs:
-            attrs['seed_rate_direct_unit'] = direct_unit
-        if 'seed_rate_pre_cultivation_unit' in attrs:
-            attrs['seed_rate_pre_cultivation_unit'] = pre_unit
-
-        if 'direct_sowing' in active_types and direct_value is not None and not direct_unit:
-            errors['seed_rate_direct_unit'] = 'Direct sowing seed rate unit is required when direct sowing value is set.'
-        if direct_value is not None and direct_value <= 0:
-            errors['seed_rate_direct_value'] = 'Direct sowing seed rate value must be greater than zero.'
-        if direct_value is not None and direct_unit and direct_unit not in SEED_RATE_UNITS:
-            errors['seed_rate_direct_unit'] = 'Direct sowing seed rate unit is unsupported.'
-        _add_seed_rate_unit_constraint_error(
+        self._validate_flat_seed_rate_pair(
+            attrs,
             errors,
-            'seed_rate_direct_value',
-            'direct_sowing',
-            direct_value,
-            direct_unit,
+            method='direct_sowing',
+            label='Direct sowing',
+            value_field='seed_rate_direct_value',
+            unit_field='seed_rate_direct_unit',
+            allowed_units=SEED_RATE_UNITS,
+            active='direct_sowing' in active_types,
         )
-
-        if 'pre_cultivation' in active_types and pre_value is not None and not pre_unit:
-            errors['seed_rate_pre_cultivation_unit'] = 'Pre-cultivation seed rate unit is required when pre-cultivation value is set.'
-        if pre_value is not None and pre_value <= 0:
-            errors['seed_rate_pre_cultivation_value'] = 'Pre-cultivation seed rate value must be greater than zero.'
-        if pre_value is not None and pre_unit and pre_unit not in PRE_CULTIVATION_SEED_RATE_UNITS:
-            errors['seed_rate_pre_cultivation_unit'] = 'Pre-cultivation seed rate unit is unsupported.'
-        _add_seed_rate_unit_constraint_error(
+        self._validate_flat_seed_rate_pair(
+            attrs,
             errors,
-            'seed_rate_pre_cultivation_value',
-            'pre_cultivation',
-            pre_value,
-            pre_unit,
+            method='pre_cultivation',
+            label='Pre-cultivation',
+            value_field='seed_rate_pre_cultivation_value',
+            unit_field='seed_rate_pre_cultivation_unit',
+            allowed_units=PRE_CULTIVATION_SEED_RATE_UNITS,
+            active='pre_cultivation' in active_types,
         )
 
     def _validate_supplier_data_rows(self, attrs, errors):

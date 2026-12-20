@@ -36,6 +36,11 @@ from farm.services.public_crop_proposals import (
     approve_change_proposal,
     review_change_proposal,
 )
+from farm.services.public_crops import (
+    PUBLISH_BLOCKER_PARENT_ENTRY_UNAVAILABLE,
+    PUBLISH_BLOCKER_PARENT_SPECIES_MISMATCH,
+    preload_variety_parent_review_context,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -62,6 +67,8 @@ _SKIP_REASONS: dict[str, str] = {
     'copublished_parent_not_approved': BULK_BLOCKER_DEPENDENCY_PENDING,
     'duplicate_public_crop': BULK_BLOCKER_IDENTITY_CONFLICT,
     'variety_parent_changed': REASON_STALE,
+    PUBLISH_BLOCKER_PARENT_ENTRY_UNAVAILABLE: REASON_STALE,
+    PUBLISH_BLOCKER_PARENT_SPECIES_MISMATCH: REASON_STALE,
 }
 
 
@@ -137,13 +144,16 @@ def preview_bulk_approval(proposal_ids: Sequence[int]) -> list[BulkApprovalPrevi
     _check_limit(len(proposal_ids))
     proposals = _pending_proposals(proposal_ids)
     threads = contribution_messages.thread_summaries(proposals.keys())
+    parent_context = preload_variety_parent_review_context(list(proposals.values()))
     previews: list[BulkApprovalPreview] = []
     for proposal_id in proposal_ids:
         proposal = proposals.get(proposal_id)
         if proposal is None:
             previews.append(BulkApprovalPreview(proposal_id, None, BULK_BLOCKER_NOT_PENDING))
             continue
-        review = review_change_proposal(proposal, include_merge_candidates=True)
+        review = review_change_proposal(
+            proposal, include_merge_candidates=True, parent_context=parent_context,
+        )
         # An open question or an unread reply waits for a moderator (#2753).
         blocker = threads[proposal_id].bulk_blocker(proposal.status) or review.bulk_blocker
         previews.append(BulkApprovalPreview(proposal_id, review, blocker))

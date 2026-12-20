@@ -112,6 +112,11 @@
         "bed": "Abrir los detalles del bancal",
         "plan": "Abrir la serie"
       },
+      "parentArea": {
+        "location": "Ubicación: {{name}}",
+        "field": "Parcela: {{name}}",
+        "bed": "Bancal: {{name}}"
+      },
       "moreTasks_one": "+{{count}} tarea más",
       "moreTasks_other": "+{{count}} tareas más",
       "fewerTasks": "Mostrar menos tareas",
@@ -134,12 +139,16 @@
       "none": "Este bancal no tiene tareas en esta temporada.",
       "loadError": "No se pudieron cargar las tareas de los bancales.",
       "saveError": "No se pudo guardar el estado de la tarea.",
+      "saveUnconfirmed": "No se pudo confirmar el guardado del estado de la tarea.",
       "outstanding_one": "{{count}} tarea abierta",
       "outstanding_other": "{{count}} tareas abiertas",
       "undatedCount_one": "{{count}} sin fecha",
       "undatedCount_other": "{{count}} sin fecha",
       "complete": "Completar",
       "completeNamed": "Marcar «{{title}}» como terminada",
+      "reopen": "Reabrir",
+      "reopenNamed": "Reabrir «{{title}}»",
+      "reopenAreaUnavailable": "No se puede reabrir esta tarea porque la parcela asignada no está disponible en la fecha de la tarea.",
       "allTasks": "Todas las tareas",
       "outstanding_many": "{{count}} tareas abiertas",
       "undatedCount_many": "{{count}} sin fecha"
@@ -173,7 +182,8 @@
       "reset": "Restaurar valores predeterminados",
       "apply": "Aplicar",
       "invalid": "Introduce un número mayor o igual que 0.",
-      "saveError": "No se han podido guardar las distancias."
+      "saveError": "No se han podido guardar las distancias.",
+      "saveUnconfirmed": "No se pudo confirmar el guardado de los espaciados."
     },
     "layoutLoadError": "No se ha podido cargar el gráfico. Vuelve a intentarlo.",
     "emptyLocation": {
@@ -284,6 +294,7 @@
       "title_many": "{{count}} bancales seleccionados",
       "title_other": "{{count}} bancales seleccionados",
       "saveError": "No se pudieron guardar las posiciones.",
+      "saveUnconfirmed": "No se pudo confirmar el guardado de las posiciones.",
       "clear": "Borrar selección",
       "layoutOverlap": "Mueve la superficie de cultivo fuera de la distribución guardada.",
       "overlap": "Esta posición se superpone con una superficie de cultivo vecina.",
@@ -316,7 +327,9 @@
       "moveHint": "Arrastra el rectángulo o pulsa aquí las flechas (con Mayús en pasos de 10 cm).",
       "unmeasuredParcel": "Introduce primero el largo y el ancho de la parcela para colocar los bancales a escala.",
       "created": "«{{name}}» creada.",
-      "saveError": "No se pudo guardar la superficie."
+      "saveError": "No se pudo guardar la superficie.",
+      "saveUnconfirmed": "No se pudo confirmar el guardado de la superficie.",
+      "nameRequired": "Introduce un nombre."
     },
     "draw": {
       "parcel": "Trazar una parcela en «{{parent}}»",
@@ -330,6 +343,7 @@
       "notMeasured": "Aún no hay medidas. Introduce la longitud y la anchura.",
       "locationNotMeasured": "Aún no hay medidas. Con longitud y anchura, la ubicación obtiene un límite en el gráfico.",
       "saveError": "No se han podido guardar las medidas.",
+      "saveUnconfirmed": "No se pudo confirmar el guardado de las dimensiones.",
       "stale": "Las medidas guardadas cambiaron. Tu borrador sigue aquí.",
       "reviewCurrent": "Revisar las medidas guardadas",
       "reviewed": "Las medidas guardadas son {{length}} × {{width}} m. Revisa el borrador antes de guardarlo.",
@@ -337,6 +351,8 @@
       "reviewedMissing": "Las medidas guardadas están incompletas. Revisa el borrador antes de guardarlo.",
       "loadFailed": "No se pudieron cargar las medidas actuales.",
       "invalid": "Introduce un largo y un ancho completos, mayores que cero.",
+      "areaRequired": "Introduce una superficie.",
+      "oneSideRequired": "Introduce al menos la longitud o la anchura.",
       "notSaved": "No se cambiaron las medidas.",
       "saving": "Guardando medidas…",
       "retry": "Volver a intentar"
@@ -420,6 +436,8 @@
       "removedMany_many": "Ubicación de {{count}} diseños de plantación quitada. Los planes, superficies e hileras se mantienen.",
       "removedMany_other": "Ubicación de {{count}} diseños de plantación quitada. Los planes, superficies e hileras se mantienen.",
       "saveError": "No se pudo guardar la disposición.",
+      "saveUnconfirmed": "No se pudo confirmar el guardado de la disposición.",
+      "deleteUnconfirmed": "No se pudo confirmar la eliminación de la serie.",
       "outside": "La disposición debe quedar dentro del bancal.",
       "parts": {
         "list": "Disposiciones ({{count}})",
@@ -475,7 +493,8 @@
       "undone": "Cambio guardado deshecho.",
       "alreadyUndone": "Este cambio ya se ha deshecho.",
       "conflict": "El cambio ya no se puede deshacer porque hay cambios posteriores que dependen de él.",
-      "failed": "No se ha podido deshacer el cambio."
+      "failed": "No se ha podido deshacer el cambio.",
+      "unconfirmed": "No se pudo confirmar la acción de deshacer o rehacer."
     },
     "mode": {
       "planning": "Planificación",
@@ -523,6 +542,9 @@
       "done": "Listo",
       "saved": "Guardado",
       "discard": "Descartar"
+    },
+    "removal": {
+      "unconfirmed": "No se pudo confirmar la eliminación de la superficie."
     }
   },
   "commands": {
@@ -701,6 +723,7 @@
     "manualCoordinates": "Introducir coordenadas manualmente",
     "placeHint": "Haz clic o toca dentro de la zona resaltada para colocar un tallo.",
     "saveFailed": "No se pudieron guardar las plantas individuales.",
+    "saveUnconfirmed": "No se pudo confirmar el guardado de las plantas individuales.",
     "requestChanged": "La solicitud no coincide con una operación confirmada. Comprueba las plantas registradas.",
     "placementUnavailable": "La colocación seleccionada ya no está disponible. Consulta el plan de cultivo actual.",
     "count_one": "{{formatted}} planta individual",

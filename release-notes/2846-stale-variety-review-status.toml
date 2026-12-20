@@ -1,0 +1,26 @@
+id = "2846-stale-variety-review-status"
+category = "fixed"
+highlight = false
+audience = "moderators"
+link = "/app/public-library-moderation"
+
+[text.de]
+summary = "Beim gesammelten Annehmen erscheinen neue Sorten mit geänderter oder fehlender übergeordneter Kultur oder Eintrag nun direkt unter „Einzeln prüfen“."
+
+[text.en]
+summary = "Bulk approval now flags new varieties whose parent crop or library entry changed or became unavailable for individual review up front."
+
+[text.fr]
+summary = "L’approbation groupée signale désormais d’emblée à examiner individuellement les nouvelles variétés dont la culture parente ou la fiche a changé."
+
+[text.es]
+summary = "La aprobación en lote marca ahora desde el inicio para revisión individual las variedades nuevas cuyo cultivo principal o ficha ha cambiado."
+
+[text.it]
+summary = "L’approvazione multipla segnala ora fin da subito da esaminare singolarmente le nuove varietà la cui coltura madre o voce è cambiata."
+
+[text.pt]
+summary = "A aprovação em lote assinala agora logo de início para análise individual as novas variedades cuja cultura principal ou registo mudou."
+
+[text.nl]
+summary = "Collectief goedkeuren markeert nieuwe rassen waarvan het bovenliggende gewas of item is gewijzigd nu vooraf om afzonderlijk te beoordelen."

@@ -1,0 +1,26 @@
+id = "2529-proposal-withdrawn-removal-reason"
+category = "fixed"
+highlight = false
+audience = "moderators"
+link = "/app/public-library-moderation"
+
+[text.de]
+summary = "In der Moderation zeigt die Liste entfernter Kulturen bei zurückgezogenen Veröffentlichungsvorschlägen nun einen übersetzten Grund."
+
+[text.en]
+summary = "In moderation, the removed-crops list now shows a localized reason for withdrawn new-publish proposals."
+
+[text.fr]
+summary = "Dans la modération, la liste des cultures supprimées affiche désormais un motif traduit pour les propositions de nouvelle publication retirées."
+
+[text.es]
+summary = "En la moderación, la lista de cultivos eliminados muestra ahora un motivo traducido para las propuestas de nueva publicación retiradas."
+
+[text.it]
+summary = "Nella moderazione, l'elenco delle colture rimosse mostra ora un motivo tradotto per le proposte di nuova pubblicazione ritirate."
+
+[text.pt]
+summary = "Na moderação, a lista de culturas removidas mostra agora um motivo traduzido para as propostas de nova publicação retiradas."
+
+[text.nl]
+summary = "In de moderatie toont de lijst met verwijderde gewassen nu een vertaalde reden voor ingetrokken voorstellen voor nieuwe publicatie."

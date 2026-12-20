@@ -1,0 +1,25 @@
+id = "2724-history-planting-plan-wording"
+category = "fixed"
+highlight = false
+link = "/app/planting-plans"
+
+[text.de]
+summary = "Versionsverlauf und Rückgängig-Dialog nennen bei Anbauplan- und Anbauflächen-Änderungen jetzt Anbaupläne und Anbauflächen statt Kulturen."
+
+[text.en]
+summary = "Version history and undo dialogs for planting-plan and growing-area changes now name planting plans and growing areas instead of crops."
+
+[text.fr]
+summary = "L’historique des versions et les dialogues d’annulation des séries et surfaces de culture nomment désormais celles-ci au lieu des cultures."
+
+[text.es]
+summary = "El historial de versiones y los diálogos para deshacer cambios de series y superficies de cultivo ya no hablan de cultivos."
+
+[text.it]
+summary = "La cronologia delle versioni e le finestre di annullamento per serie e superfici coltivate ora nominano queste ultime invece delle colture."
+
+[text.pt]
+summary = "O histórico de versões e os diálogos de anulação para séries e áreas de cultivo passam a referir séries e áreas de cultivo em vez de culturas."
+
+[text.nl]
+summary = "De versiegeschiedenis en ongedaan-maken-dialogen voor teelten en teeltoppervlakken noemen nu teelten en teeltoppervlakken in plaats van gewassen."

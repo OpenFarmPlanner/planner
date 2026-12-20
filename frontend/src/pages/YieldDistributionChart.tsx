@@ -24,10 +24,11 @@ import { useTranslation } from "../i18n";
 import { YieldChartSegment } from "./YieldChartSegment";
 import { useYieldChartData, type YieldChartCrop } from "./useYieldChartData";
 import { getCropDisplayName } from "../crops/cropDisplay";
-import { formatLocalizedNumber, resolveLocaleFromLanguage } from "../utils/numberLocalization";
+import { resolveLocaleFromLanguage } from "../utils/numberLocalization";
 import {
   ALL_CROPS,
   formatCompactYield,
+  formatForecastTableYield,
   formatSegmentYield,
   formatYieldAxisTick,
   getYieldAxisLabelStep,
@@ -267,8 +268,9 @@ export function YieldDistributionChart({
     if (maxTotalYield <= 0) {
       return [0];
     }
+    const tickPrecision = maxTotalYield < 0.4 ? 3 : 1;
     return Array.from({ length: tickCount }, (_, index) =>
-      Number(((maxTotalYield / (tickCount - 1)) * index).toFixed(1)),
+      Number(((maxTotalYield / (tickCount - 1)) * index).toFixed(tickPrecision)),
     );
   }, [maxTotalYield]);
 
@@ -676,7 +678,7 @@ export function YieldDistributionChart({
                       <TableRow key={`${column.id}:${crop.crop_id}`}>
                         <TableCell>{column.primaryLabel} {column.secondaryLabel}</TableCell>
                         <TableCell component="th" scope="row">{getCropDisplayName(crop)}</TableCell>
-                        <TableCell align="right">{formatLocalizedNumber(crop.yield, formattingLocale, { maximumFractionDigits: 2 })}</TableCell>
+                        <TableCell align="right">{formatForecastTableYield(crop.yield, formattingLocale)}</TableCell>
                       </TableRow>
                     )))}
                   </TableBody>

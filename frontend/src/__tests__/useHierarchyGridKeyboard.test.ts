@@ -80,7 +80,12 @@ const makeMouseEvent = (): MouseEventStub => ({
 const renderKeyboardHook = (
   rowModesModel: GridRowModesModel = {},
   hookRows: HierarchyRow[] = rows,
-  options: { deferCrossRowEditOnClick?: boolean; viewportRowPageSize?: number; rootElement?: HTMLElement } = {},
+  options: {
+    deferCrossRowEditOnClick?: boolean;
+    viewportRowPageSize?: number;
+    rootElement?: HTMLElement;
+    onRejectedRowEdgeTab?: (rowId: GridRowId) => boolean;
+  } = {},
 ) => {
   const hookRowsById = new Map(hookRows.map((row) => [String(row.id), row]));
   const discardRowEdit = vi.fn();
@@ -145,6 +150,7 @@ const renderKeyboardHook = (
       selectRow,
       setRowModesModel,
       setTreeActive,
+      onRejectedRowEdgeTab: options.onRejectedRowEdgeTab,
       stopEditingRow,
       toggleExpand,
     }),
@@ -914,6 +920,59 @@ describe('useHierarchyGridKeyboard', () => {
 
       expect(onHeader.preventDefault).not.toHaveBeenCalled();
       expect(onCell.preventDefault).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('rejected row edge Tab navigation (#2844)', () => {
+    it('invokes onRejectedRowEdgeTab on Tab at the last cell and Shift+Tab at the first cell in edit mode', () => {
+      const onRejectedRowEdgeTab = vi.fn(() => true);
+      const { result } = renderKeyboardHook(
+        { 'field-1': { mode: GridRowModes.Edit } },
+        rows,
+        { onRejectedRowEdgeTab },
+      );
+
+      const forwardEdge = makeKeyboardEvent('Tab');
+      act(() => {
+        result.current.handleCellKeyDown(makeCellParams('field-1', 'notes'), forwardEdge);
+      });
+      expect(onRejectedRowEdgeTab).toHaveBeenCalledWith('field-1');
+      expect(forwardEdge.preventDefault).toHaveBeenCalled();
+      expect(forwardEdge.stopPropagation).toHaveBeenCalled();
+      expect(forwardEdge.defaultMuiPrevented).toBe(true);
+
+      const backwardEdge = makeKeyboardEvent('Tab', { shiftKey: true });
+      act(() => {
+        result.current.handleCellKeyDown(makeCellParams('field-1', 'name'), backwardEdge);
+      });
+      expect(onRejectedRowEdgeTab).toHaveBeenCalledTimes(2);
+      expect(backwardEdge.preventDefault).toHaveBeenCalled();
+      expect(backwardEdge.stopPropagation).toHaveBeenCalled();
+      expect(backwardEdge.defaultMuiPrevented).toBe(true);
+    });
+
+    it('does not invoke onRejectedRowEdgeTab mid-row or prevent default when callback returns false', () => {
+      const onRejectedRowEdgeTab = vi.fn(() => false);
+      const { result, focusCell } = renderKeyboardHook(
+        { 'field-1': { mode: GridRowModes.Edit } },
+        rows,
+        { onRejectedRowEdgeTab },
+      );
+
+      const midRow = makeKeyboardEvent('Tab');
+      act(() => {
+        result.current.handleCellKeyDown(makeCellParams('field-1', 'name'), midRow);
+      });
+      expect(onRejectedRowEdgeTab).not.toHaveBeenCalled();
+      expect(focusCell).toHaveBeenCalledWith('field-1', 'length_m');
+
+      const backwardEdge = makeKeyboardEvent('Tab', { shiftKey: true });
+      act(() => {
+        result.current.handleCellKeyDown(makeCellParams('field-1', 'name'), backwardEdge);
+      });
+      expect(onRejectedRowEdgeTab).toHaveBeenCalledWith('field-1');
+      expect(backwardEdge.preventDefault).not.toHaveBeenCalled();
+      expect(backwardEdge.defaultMuiPrevented).toBe(false);
     });
   });
 });

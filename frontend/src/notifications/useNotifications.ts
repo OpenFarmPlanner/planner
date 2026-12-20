@@ -91,6 +91,8 @@ export function useNotifications(
   enabled: boolean,
   shared?: SharedSocketHandlers,
 ): NotificationsController {
+  const { i18n } = useTranslation('notifications');
+  const language = i18n.resolvedLanguage ?? i18n.language;
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [isLoading, setIsLoading] = useState(false);
@@ -159,7 +161,7 @@ export function useNotifications(
     return () => {
       cancelled = true;
     };
-  }, [enabled, reloadToken]);
+  }, [enabled, language, reloadToken]);
 
   // Takes the notification rather than its id so the history page can mark a
   // row this controller never loaded (anything past the dropdown's page) and

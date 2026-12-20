@@ -223,7 +223,7 @@
   },
   "whatsNew": {
     "title": "Was ist neu?",
-    "description": "Nach größeren Updates höchstens einmal pro Woche eine kurze Übersicht. Der Verlauf bleibt im Menü abrufbar.",
+    "description": "Nach größeren Updates eine kurze Übersicht. Der Verlauf bleibt im Menü abrufbar.",
     "autoShow": "Updates automatisch anzeigen",
     "openHistory": "Alle Neuigkeiten anzeigen",
     "saved": "Gespeichert.",

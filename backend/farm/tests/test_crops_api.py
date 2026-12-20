@@ -1,6 +1,7 @@
 """API tests for crops, supplier data, and seed demand."""
 
 from datetime import date, timedelta
+from decimal import Decimal
 
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
@@ -628,7 +629,7 @@ class CropApiTest(ProjectApiTestCase):
         )
         self.assertEqual(general.growth_duration_days, 65)
         self.assertEqual(general.harvest_method, 'per_sqm')
-        self.assertEqual(str(general.expected_yield), '2.50')
+        self.assertEqual(general.expected_yield, Decimal('2.50'))
         self.assertEqual(general.row_spacing_m, 0.5)
         self.assertEqual(general.seed_rate_direct_value, 12)
         self.assertEqual(general.seed_rate_direct_unit, 'seeds_per_lfm')
@@ -2522,3 +2523,107 @@ class CropIdentityConstraintTest(ProjectApiTestCase):
             _validate_restored_general_identities(previous, rows)
         with self.assertRaises(CropVarietyConflict):
             _validate_restored_general_identities({1: rows[1]}, rows)
+
+
+class ExpectedYieldPrecisionTest(ProjectApiTestCase):
+    def test_kultur_and_sorte_accept_three_decimal_expected_yields(self):
+        species = CropSpecies.objects.create(name='Thymus vulgaris')
+
+        for idx, (variety, raw_value, expected) in enumerate((
+            ('', '1.234', Decimal('1.234')),
+            ('', '0.012', Decimal('0.012')),
+            ('German Winter', '0.004', Decimal('0.004')),
+            ('High Yield', '99999999.999', Decimal('99999999.999')),
+        )):
+            name = f'Thymian {idx}' if not variety else 'Thymian'
+            with self.subTest(variety=variety, raw_value=raw_value):
+                create_res = self.client.post(
+                    '/openfarmplanner/api/crops/',
+                    {
+                        'name': name,
+                        'variety': variety,
+                        'crop_species': species.id if variety else None,
+                        'harvest_method': 'per_plant',
+                        'expected_yield': raw_value,
+                    },
+                    format='json',
+                )
+                self.assertEqual(create_res.status_code, status.HTTP_201_CREATED, create_res.data)
+                crop_id = create_res.data['id']
+                self.assertEqual(Decimal(str(create_res.data['expected_yield'])), expected)
+
+                get_res = self.client.get(f'/openfarmplanner/api/crops/{crop_id}/')
+                self.assertEqual(get_res.status_code, status.HTTP_200_OK)
+                self.assertEqual(Decimal(str(get_res.data['expected_yield'])), expected)
+
+    def test_expected_yield_rejects_fourth_decimal_and_ninth_whole_digit(self):
+        crop = Crop.objects.create(
+            project=self.project, name='Safran', harvest_method='per_sqm',
+            expected_yield=Decimal('0.001'),
+        )
+
+        too_precise = self.client.patch(
+            f'/openfarmplanner/api/crops/{crop.id}/',
+            {'expected_yield': '1.2345'},
+            format='json',
+        )
+        self.assertEqual(too_precise.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(
+            too_precise.data['field_errors']['expected_yield'],
+            [{'code': 'max_decimal_places', 'limit': 3}],
+        )
+
+        too_large = self.client.patch(
+            f'/openfarmplanner/api/crops/{crop.id}/',
+            {'expected_yield': '123456789'},
+            format='json',
+        )
+        self.assertEqual(too_large.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(
+            too_large.data['field_errors']['expected_yield'],
+            [{'code': 'max_whole_digits'}],
+        )
+
+    def test_history_and_restore_treat_pre_migration_1_23_equal_to_1_230(self):
+        from farm.history.project_restore_impact import summarize_restore
+        from farm.history.records import (
+            _diff_changed_fields,
+            _serialize_instance,
+            restored_batch_revision,
+            unchanged_batch_revision,
+        )
+        from farm.models import BatchOperation, EntityRevision
+
+        crop = Crop.objects.create(
+            project=self.project, name='Salbei', harvest_method='per_plant',
+            expected_yield=Decimal('1.23'),
+        )
+        serialized = _serialize_instance(crop)
+        pre_migration_snapshot = {**serialized, 'expected_yield': '1.23'}
+        post_migration_snapshot = {**serialized, 'expected_yield': '1.230'}
+
+        self.assertEqual(_diff_changed_fields(pre_migration_snapshot, post_migration_snapshot), [])
+
+        batch = BatchOperation.objects.create(
+            project=self.project, operation_type='crop_import',
+        )
+        rev = EntityRevision.objects.create(
+            project=self.project, entity_type='crop', object_id=crop.pk,
+            action=EntityRevision.ACTION_UPDATED, snapshot=pre_migration_snapshot,
+            changed_fields=['expected_yield'], batch_operation=batch,
+        )
+        self.assertEqual(unchanged_batch_revision(crop, batch), rev)
+        self.assertEqual(restored_batch_revision(crop, batch), rev)
+
+        base_state = {
+            'crop': {str(crop.pk): post_migration_snapshot},
+            'bed_layout': {},
+            'field_layout': {},
+        }
+        target_state = {
+            'crop': {str(crop.pk): pre_migration_snapshot},
+            'bed_layout': {},
+            'field_layout': {},
+        }
+        self.assertEqual(summarize_restore(base_state, target_state), [])
+

@@ -47,5 +47,6 @@
   "emptyState": {
     "title": "Aucun fournisseur pour l'instant",
     "description": "Les fournisseurs vous aident à planifier le besoin en semences et à comparer les conditionnements. Vous pouvez aussi commencer sans fournisseur."
-  }
+  },
+  "nameRequired": "Saisissez un nom."
 }

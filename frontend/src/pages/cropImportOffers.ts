@@ -68,8 +68,9 @@ export const formatOfferDiffChange = (change: ImportDiffChange, t: TFunction<'cr
     });
   }
   const field = change.offer_field ?? '';
+  const fieldLabelKey = OFFER_FIELD_LABEL_KEYS[field];
   return t('import.offers.valueChanged', {
-    supplier, field: t(OFFER_FIELD_LABEL_KEYS[field] ?? field),
+    supplier, field: fieldLabelKey ? t(fieldLabelKey) : field,
     current: formatOfferValue(field, change.current, t), new: formatOfferValue(field, change.new, t),
   });
 };

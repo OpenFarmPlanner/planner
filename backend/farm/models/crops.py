@@ -661,11 +661,11 @@ class Crop(TimestampedModel):
         help_text="Yield unit for expected harvest"
     )
     expected_yield = models.DecimalField(
-        max_digits=10,
-        decimal_places=2,
+        max_digits=11,
+        decimal_places=3,
         null=True,
         blank=True,
-        help_text="Expected yield amount"
+        help_text="Expected yield in kg (per m² or per plant, depending on harvest_method).",
     )
     default_harvest_unit = models.CharField(max_length=5, choices=HarvestUnit.choices, blank=True)
     average_harvest_piece_weight_g = models.DecimalField(
@@ -1710,7 +1710,13 @@ class PublicCrop(TimestampedModel):
         max_length=20, choices=Crop.WINTER_HARDINESS_CHOICES, blank=True,
     )
     harvest_method = models.CharField(max_length=20, choices=Crop.HARVEST_METHOD_CHOICES, blank=True)
-    expected_yield = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    expected_yield = models.DecimalField(
+        max_digits=11,
+        decimal_places=3,
+        null=True,
+        blank=True,
+        help_text="Expected yield in kg (per m² or per plant, depending on harvest_method).",
+    )
     average_harvest_piece_weight_g = models.DecimalField(
         max_digits=10, decimal_places=3, null=True, blank=True,
         validators=[MinValueValidator(MIN_HARVEST_QUANTITY)],
@@ -2724,6 +2730,14 @@ class CropCompanion(TimestampedModel):
         on_delete=models.CASCADE,
         related_name='companion_relations_as_partner',
     )
+    companion_species = models.ForeignKey(
+        'crops.CropSpecies',
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name='crop_companions',
+        help_text='Flagged species group (Sammelart) targeted by this companion relation.',
+    )
     companion_family = models.ForeignKey(
         'crops.PlantFamily',
         null=True,
@@ -2742,9 +2756,30 @@ class CropCompanion(TimestampedModel):
         constraints = [
             models.CheckConstraint(
                 condition=(
-                    (Q(companion_crop__isnull=False) & Q(companion_family__isnull=True) & Q(companion_text=''))
-                    | (Q(companion_crop__isnull=True) & Q(companion_family__isnull=False) & Q(companion_text=''))
-                    | (Q(companion_crop__isnull=True) & Q(companion_family__isnull=True) & ~Q(companion_text=''))
+                    (
+                        Q(companion_crop__isnull=False)
+                        & Q(companion_species__isnull=True)
+                        & Q(companion_family__isnull=True)
+                        & Q(companion_text='')
+                    )
+                    | (
+                        Q(companion_crop__isnull=True)
+                        & Q(companion_species__isnull=False)
+                        & Q(companion_family__isnull=True)
+                        & Q(companion_text='')
+                    )
+                    | (
+                        Q(companion_crop__isnull=True)
+                        & Q(companion_species__isnull=True)
+                        & Q(companion_family__isnull=False)
+                        & Q(companion_text='')
+                    )
+                    | (
+                        Q(companion_crop__isnull=True)
+                        & Q(companion_species__isnull=True)
+                        & Q(companion_family__isnull=True)
+                        & ~Q(companion_text='')
+                    )
                 ),
                 name='crop_companion_exactly_one_target',
             ),
@@ -2756,6 +2791,11 @@ class CropCompanion(TimestampedModel):
                 fields=['crop', 'companion_crop'],
                 condition=Q(companion_crop__isnull=False),
                 name='unique_crop_companion_pair',
+            ),
+            models.UniqueConstraint(
+                fields=['crop', 'companion_species'],
+                condition=Q(companion_species__isnull=False),
+                name='unique_crop_companion_species',
             ),
             models.UniqueConstraint(
                 fields=['crop', 'companion_family'],
@@ -2770,7 +2810,13 @@ class CropCompanion(TimestampedModel):
         ]
 
     def __str__(self) -> str:
-        return f"{self.crop} {self.kind} {self.companion_crop or self.companion_family_id or self.companion_text}"
+        target = (
+            self.companion_crop
+            or self.companion_species
+            or self.companion_family_id
+            or self.companion_text
+        )
+        return f"{self.crop} {self.kind} {target}"
 
 
 class CropTimingWindow(models.Model):

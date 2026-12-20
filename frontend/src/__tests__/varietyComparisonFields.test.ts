@@ -119,14 +119,21 @@ describe('getComparisonCellValue', () => {
     { id: 2, name: 'Carrot', variety: 'Bolero', row_spacing_cm: 40 },
   ], cropCrop);
 
-  it('formats an expected yield using the inherited per-area unit', () => {
-    const parent: Crop = { ...cropCrop, harvest_method: 'per_sqm', expected_yield: 11.3691 };
+  it('formats a stored expected yield with up to three decimals without trailing zeros', () => {
+    const parent: Crop = { ...cropCrop, harvest_method: 'per_sqm', expected_yield: 11.369 };
     const inherited: Crop = { id: 1, name: 'Carrot', variety: 'Nantes' };
     const small: Crop = { id: 2, name: 'Carrot', variety: 'Bolero', expected_yield: 0.004 };
     const [yieldField] = getVaryingComparisonFields([inherited, small], parent);
     expect(yieldField.id).toBe('expectedYield');
-    expect(getComparisonCellValue(inherited, parent, yieldField, t, 'de-DE')).toBe('11,37 detail.units.kgPerSqm');
-    expect(getComparisonCellValue(small, parent, yieldField, t, 'en-US')).toBe('< 0.01 detail.units.kgPerSqm');
+    expect(getComparisonCellValue(inherited, parent, yieldField, t, 'de-DE')).toBe('11,369 detail.units.kgPerSqm');
+    expect(getComparisonCellValue(small, parent, yieldField, t, 'en-US')).toBe('0.004 detail.units.kgPerSqm');
+
+    const herbParent: Crop = { ...cropCrop, harvest_method: 'per_plant', expected_yield: 0.012 };
+    const herbInherited: Crop = { id: 3, name: 'Thyme', variety: 'Silver' };
+    const herbSmall: Crop = { id: 4, name: 'Thyme', variety: 'German Winter', expected_yield: 0.004 };
+    const [herbYieldField] = getVaryingComparisonFields([herbInherited, herbSmall], herbParent);
+    expect(getComparisonCellValue(herbInherited, herbParent, herbYieldField, t, 'de-DE')).toBe('0,012 detail.units.kilograms');
+    expect(getComparisonCellValue(herbSmall, herbParent, herbYieldField, t, 'de-DE')).toBe('0,004 detail.units.kilograms');
   });
 
   it('renders an em-dash when the field is empty for that variety and the crop has no value either', () => {

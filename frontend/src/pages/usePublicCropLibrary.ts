@@ -169,6 +169,10 @@ export function usePublicCropLibrary({
           ? 'library.importMatchChanged' : 'library.importError'));
         return;
       }
+      if (code === 'multiple_linked_crops') {
+        setPublicLibraryError(t('library.importMultipleLinked', { name }));
+        return;
+      }
       // This search-and-import flow doesn't offer the update/import-as-new
       // choice the Public Crop Library page's conflict dialog does — a 409
       // here just means "already imported with local changes", so point the
@@ -463,7 +467,10 @@ export function usePublicCropLibrary({
       let message: string;
       if (code === 'duplicate_public_crop') {
         const duplicates = (errorData?.duplicates ?? [])
-          .map((entry) => entry.variety ? `${entry.name} (${entry.variety})` : entry.name).join(', ');
+          .map((entry) => {
+            const base = entry.display_name || entry.name;
+            return entry.variety ? `${base} (${entry.variety})` : base;
+          }).join(', ');
         message = duplicates ? t('library.publishDuplicateErrorWithCandidates', { duplicates }) : t('library.publishDuplicateError');
       } else if (checks) {
         message = describePublishChecksFailure(checks, t);

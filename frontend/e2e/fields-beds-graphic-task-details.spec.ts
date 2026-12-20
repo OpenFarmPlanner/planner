@@ -114,9 +114,25 @@ for (const phone of [false, true]) {
       await expect(preview.getByRole('status')).toHaveText('3 offene Aufgaben');
       await expect(rows).toHaveCount(3);
       await expect(preview.getByRole('button', { name: /weitere Aufgabe|Weniger Aufgaben/ })).toHaveCount(0);
+      // Completed group opens with the just-completed task listed first, ticked, and unticking reopens it (#2710).
+      const completedToggle = preview.getByRole('button', { name: /erledigte Aufgabe/ });
+      await expect(completedToggle).toHaveAttribute('aria-expanded', 'true');
+      const completedList = preview.getByRole('list', { name: /erledigte Aufgabe/ });
+      await expect(completedList.getByRole('listitem').first()).toContainText(undatedTask);
+      const reopenBox = completedList.getByRole('checkbox', { name: `„${undatedTask}“ wieder öffnen` });
+      await expect(reopenBox).toBeChecked();
+      await reopenBox.hover();
+      await expect(page.getByRole('tooltip')).toHaveCount(0);
+      await reopenBox.click();
+      await expect(preview.getByRole('status')).toHaveText('4 offene Aufgaben');
+      await expect(rows).toHaveCount(4);
+      await rows.filter({ hasText: undatedTask }).getByRole('checkbox').click();
+      await expect(preview.getByRole('status')).toHaveText('3 offene Aufgaben');
       await plantings.getByRole('button', { name: new RegExp(`Anbauplan ${fixture.layout}\\b`) }).press('Enter');
       await expect(rows).toHaveCount(2);
       await expect(rows.filter({ hasText: stemTask })).toHaveCount(0);
+      // Switching selection collapses the completed group by default (#2710).
+      await expect(preview.getByRole('button', { name: /erledigte Aufgabe/ })).toHaveAttribute('aria-expanded', 'false');
       await page.keyboard.press('Escape');
       await expect(target).toBeFocused();
       // The date filters cultivation phases. A layout with tasks can still be selected outside that period.

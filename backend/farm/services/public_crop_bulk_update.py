@@ -36,7 +36,6 @@ from farm.models import (
     Project,
     PublicCrop,
     PublicCropRevision,
-    format_crop_display_name,
 )
 from farm.services.crop_companions import (
     _RELATION_INDEX_ATTR,
@@ -46,7 +45,7 @@ from farm.services.crop_companions import (
     is_kultur,
     kultur_relations,
 )
-from farm.services.crop_display import resolve_crop_display_name
+from farm.services.crop_display import format_public_crop_label, resolve_crop_display_name
 from farm.services.crop_inheritance import (
     GeneralCropIdentityConflict,
     GeneralCropIndex,
@@ -790,6 +789,7 @@ def _companion_fingerprint(crop: Crop) -> list[tuple[Any, ...]]:
             relation.pk,
             relation.crop_id,
             relation.companion_crop_id,
+            relation.companion_species_id,
             relation.companion_family_id,
             relation.companion_text,
             relation.kind,
@@ -916,16 +916,12 @@ def _plan_item(
     parent: Crop | None,
     status: str,
     public_crop: PublicCrop | None = None,
+    public_crop_name: str | None = None,
     unavailable_reason: str | None = None,
     has_trusted_baseline: bool = False,
     inherits_from_parent_update: bool = False,
     groups: Sequence[BulkFieldGroup] = (),
 ) -> BulkCropPlanItem:
-    public_crop_name = (
-        format_crop_display_name(public_crop.name, public_crop.variety)
-        if public_crop is not None
-        else None
-    )
     return BulkCropPlanItem(
         crop_id=crop.pk,
         crop=crop,
@@ -938,7 +934,7 @@ def _plan_item(
         unavailable_reason=unavailable_reason,
         error_code=None,
         public_crop_id=public_crop.pk if public_crop is not None else None,
-        public_crop_name=public_crop_name,
+        public_crop_name=public_crop_name if public_crop is not None else None,
         local_version=crop.source_public_version if public_crop is not None else None,
         public_version=public_crop.version if public_crop is not None else None,
         has_trusted_baseline=has_trusted_baseline,
@@ -951,6 +947,7 @@ def _evaluate_crop_plan_item(
     *,
     crop: Crop,
     display_name: str,
+    public_crop_name: str | None,
     general_index: GeneralCropIndex,
     simulated_index: GeneralCropIndex,
     eligible_parent_species: set[int],
@@ -970,6 +967,7 @@ def _evaluate_crop_plan_item(
             parent=parent,
             status='unavailable',
             public_crop=public_crop,
+            public_crop_name=public_crop_name,
             unavailable_reason=unavailable,
         )
 
@@ -980,6 +978,7 @@ def _evaluate_crop_plan_item(
             parent=parent,
             status='up_to_date',
             public_crop=public_crop,
+            public_crop_name=public_crop_name,
             has_trusted_baseline=True,
         )
 
@@ -996,6 +995,7 @@ def _evaluate_crop_plan_item(
             parent=parent,
             status='rejected',
             public_crop=public_crop,
+            public_crop_name=public_crop_name,
             has_trusted_baseline=baseline is not None,
         )
 
@@ -1020,6 +1020,7 @@ def _evaluate_crop_plan_item(
             parent=parent,
             status='up_to_date',
             public_crop=public_crop,
+            public_crop_name=public_crop_name,
             has_trusted_baseline=baseline is not None,
         )
 
@@ -1033,6 +1034,7 @@ def _evaluate_crop_plan_item(
         parent=parent,
         status='eligible',
         public_crop=public_crop,
+        public_crop_name=public_crop_name,
         has_trusted_baseline=baseline is not None,
         inherits_from_parent_update=inherits_from_parent,
         groups=groups,
@@ -1080,6 +1082,12 @@ def _build_plan(
         crop.pk: resolve_crop_display_name(crop, language_code, project.region)[0] or crop.name
         for crop in crops
     }
+    public_names = {
+        crop.pk: format_public_crop_label(crop.source_public_crop, language_code, project.region)
+        or None
+        for crop in crops
+        if crop.source_public_crop_id
+    }
     preview_token = _build_preview_token(
         project_id=project.pk,
         actor_id=actor_id,
@@ -1100,6 +1108,7 @@ def _build_plan(
         crop.pk: _evaluate_crop_plan_item(
             crop=crop,
             display_name=names.get(crop.pk, crop.name),
+            public_crop_name=public_names.get(crop.pk),
             general_index=general_index,
             simulated_index=simulated_index,
             eligible_parent_species=eligible_parent_species,
@@ -1128,7 +1137,10 @@ def _fetch_selected_crops(project: Project, crop_ids: tuple[int, ...]) -> dict[i
             'source_public_crop__crop_species',
             'source_public_crop__crop_family',
         )
-        .prefetch_related('crop_species__translations')
+        .prefetch_related(
+            'crop_species__translations',
+            'source_public_crop__crop_species__translations',
+        )
         .order_by('pk')
     )
     return {crop.pk: crop for crop in rows}

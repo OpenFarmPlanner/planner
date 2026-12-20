@@ -1,0 +1,25 @@
+id = "2839-provenance-status-icon-popover"
+category = "improved"
+highlight = false
+link = "/app/crop-library"
+
+[text.de]
+summary = "Quellenangaben in der Detailansicht der Kulturbibliothek erscheinen jetzt als kleines Status-Symbol direkt am Wert und öffnen ihre Details per Klick."
+
+[text.en]
+summary = "Value sources in the crop library detail view now appear as a compact status icon beside the value and open their full details on click or tap."
+
+[text.fr]
+summary = "Les sources des valeurs dans la bibliothèque de cultures s’affichent désormais comme petite icône d’état à côté de la valeur et s’ouvrent au clic."
+
+[text.es]
+summary = "Las fuentes de los valores en la biblioteca de cultivos aparecen ahora como un pequeño icono de estado junto al valor y se abren al pulsar."
+
+[text.it]
+summary = "Le fonti dei valori nella vista di dettaglio della biblioteca delle colture appaiono ora come piccola icona di stato accanto al valore e si aprono al clic."
+
+[text.pt]
+summary = "As fontes dos valores na vista de detalhe da biblioteca de culturas surgem agora como um pequeno ícone de estado junto ao valor e abrem ao clicar."
+
+[text.nl]
+summary = "Bronnen van waarden in de detailweergave van de gewassenbibliotheek staan nu als klein statusicoon naast de waarde en openen bij klikken of tikken."

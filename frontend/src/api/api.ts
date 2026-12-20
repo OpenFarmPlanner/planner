@@ -347,7 +347,7 @@ export const cropAPI = {
   publicSync: (id: number, data: CropPublicSyncRequest) =>
     http.post<CropPublicSyncResponse>(`/crops/${id}/public-sync/`, data),
   // Read-only preview of the pending library update; applying it goes through
-  // publicCropAPI.importToProject(publicCropId, 'update').
+  // publicCropAPI.importToProject(publicCropId, 'update', { targetCropId }).
   publicUpdate: (id: number) => http.get<CropPublicUpdate>(`/crops/${id}/public-update/`),
   // Records the explicit "do not take this version" decision. Nothing is copied;
   // only the notice for exactly this public version disappears.
@@ -379,11 +379,19 @@ export interface CropSpeciesPatch {
   scientific_name?: string;
   eppo_code?: string;
   eppo_source_url?: string;
+  is_species_group?: boolean;
 }
 
 export const cropSpeciesAPI = {
   list: (
-    params?: { q?: string; include_proposed?: boolean; status?: CropSpecies['status']; page_size?: number },
+    params?: {
+      q?: string;
+      include_proposed?: boolean;
+      status?: CropSpecies['status'];
+      page_size?: number;
+      is_species_group?: boolean;
+      exclude_species_groups?: boolean;
+    },
     signal?: AbortSignal,
   ) => http.get<PaginatedResponse<CropSpecies>>('/crop-species/', { params, signal }),
   propose: (name: string, languageCode?: string) => http.post<CropSpecies>('/crop-species/', {
@@ -423,6 +431,13 @@ export const cropSpeciesAPI = {
   // regional name never has to become a second crop species. Send only the
   // fields that changed; an omitted field stays as stored.
   update: (id: number, patch: CropSpeciesPatch) => http.patch<CropSpecies>(`/crop-species/${id}/`, patch),
+  unflagPreview: (id: number) => http.get<import('./types').SpeciesGroupUnflagPreview>(
+    `/crop-species/${id}/unflag-preview/`,
+  ),
+  unflag: (id: number, split: boolean) => http.post<import('./types').SpeciesGroupUnflagResult>(
+    `/crop-species/${id}/unflag/`,
+    { split },
+  ),
 };
 
 export const plantFamilyAPI = {
@@ -476,14 +491,27 @@ export const publicCropAPI = {
   }) => http.post<import('./types').PublicCropSelectionImportResult>(`/public-crops/${id}/import-selection/`, data),
   importBatch: (data: import('./types').PublicCropBatchImportRequest) =>
     http.post<import('./types').PublicCropBatchImportResult>('/public-crops/import-batch/', data),
-  importPreview: (id: number) => http.get<{ candidates: (Pick<Crop, 'id' | 'name' | 'variety' | 'source_public_crop'> & { species_match: boolean })[] }>(`/public-crops/${id}/import-preview/`),
+  importPreview: (id: number) => http.get<{
+    candidates: (Pick<Crop, 'id' | 'name' | 'crop_display_name' | 'variety' | 'source_public_crop'> & {
+      species_match: boolean;
+      match_type?: import('./types').PublicCropImportCandidateMatchType;
+    })[];
+  }>(`/public-crops/${id}/import-preview/`),
   importToProject: (
     id: number,
     mode?: 'update' | 'new',
-    options: { unpinFields?: string[]; pinFields?: string[]; baseVersion?: number; linkToLibrary?: boolean; expectedProjectId?: number } = {},
+    options: {
+      targetCropId?: number;
+      unpinFields?: string[];
+      pinFields?: string[];
+      baseVersion?: number;
+      linkToLibrary?: boolean;
+      expectedProjectId?: number;
+    } = {},
   ) =>
     http.post<ImportPublicCropResponse>(`/public-crops/${id}/import/`, {
       ...(mode ? { mode } : {}),
+      ...(options.targetCropId !== undefined ? { target_crop_id: options.targetCropId } : {}),
       ...(options.linkToLibrary !== undefined ? { link_to_library: options.linkToLibrary } : {}),
       ...(options.expectedProjectId !== undefined ? { expected_project_id: options.expectedProjectId } : {}),
       ...(options.unpinFields?.length ? { unpin_fields: options.unpinFields } : {}),
@@ -833,7 +861,7 @@ export const plantingPlanAPI = {
         ...(recordSeasonId === undefined ? {} : { record_season: recordSeasonId }),
       }, signal,
     }),
-  create: (data: PlantingPlan) => http.post<PlantingPlan>('/planting-plans/', withActiveProject(data)),
+  create: (data: PlantingPlan & { request_id?: string }) => http.post<PlantingPlan>('/planting-plans/', withActiveProject(data)),
   createIndividual: (data: Pick<PlantingPlan, 'crop' | 'parcel' | 'planting_date' | 'cultivation_type' | 'placement_mode'>
     & Partial<Pick<PlantingPlan, 'bed' | 'site' | 'quantity' | 'notes' | 'planned_propagation_start_date' | 'planned_sowing_date'>>
     & import('./types').IndividualPlacementInput) =>

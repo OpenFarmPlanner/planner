@@ -112,6 +112,11 @@
         "bed": "Ouvrir les détails de la planche",
         "plan": "Ouvrir la série"
       },
+      "parentArea": {
+        "location": "Site : {{name}}",
+        "field": "Parcelle : {{name}}",
+        "bed": "Planche : {{name}}"
+      },
       "moreTasks_one": "+{{count}} autre tâche",
       "moreTasks_other": "+{{count}} autres tâches",
       "fewerTasks": "Afficher moins de tâches",
@@ -134,12 +139,16 @@
       "none": "Cette planche n’a aucune tâche pour cette saison.",
       "loadError": "Impossible de charger les tâches des planches.",
       "saveError": "Impossible d’enregistrer le statut de la tâche.",
+      "saveUnconfirmed": "L’enregistrement du statut de la tâche n’a pas été confirmé.",
       "outstanding_one": "{{count}} tâche ouverte",
       "outstanding_other": "{{count}} tâches ouvertes",
       "undatedCount_one": "{{count}} sans date",
       "undatedCount_other": "{{count}} sans date",
       "complete": "Terminer",
       "completeNamed": "Marquer « {{title}} » comme terminée",
+      "reopen": "Rouvrir",
+      "reopenNamed": "Rouvrir « {{title}} »",
+      "reopenAreaUnavailable": "Impossible de rouvrir cette tâche, car la parcelle associée n’est pas disponible à la date de la tâche.",
       "allTasks": "Toutes les tâches",
       "outstanding_many": "{{count}} tâches ouvertes",
       "undatedCount_many": "{{count}} sans date"
@@ -173,7 +182,8 @@
       "reset": "Rétablir les valeurs par défaut",
       "apply": "Appliquer",
       "invalid": "Saisissez un nombre supérieur ou égal à 0.",
-      "saveError": "Impossible d’enregistrer les espacements."
+      "saveError": "Impossible d’enregistrer les espacements.",
+      "saveUnconfirmed": "L’enregistrement des espacements n’a pas été confirmé."
     },
     "layoutLoadError": "Le graphique n’a pas pu être chargé. Veuillez réessayer.",
     "emptyLocation": {
@@ -284,6 +294,7 @@
       "title_many": "{{count}} planches sélectionnées",
       "title_other": "{{count}} planches sélectionnées",
       "saveError": "Les positions n’ont pas pu être enregistrées.",
+      "saveUnconfirmed": "L’enregistrement des positions n’a pas été confirmé.",
       "clear": "Effacer la sélection",
       "layoutOverlap": "Déplacez la zone de culture en dehors de la disposition enregistrée.",
       "overlap": "Cette position chevauche une surface de culture voisine.",
@@ -316,7 +327,9 @@
       "moveHint": "Faites glisser le rectangle ou utilisez les flèches ici (avec Maj par pas de 10 cm).",
       "unmeasuredParcel": "Saisissez d’abord la longueur et la largeur de la parcelle pour placer les planches à l’échelle.",
       "created": "« {{name}} » créée.",
-      "saveError": "La surface n’a pas pu être enregistrée."
+      "saveError": "La surface n’a pas pu être enregistrée.",
+      "saveUnconfirmed": "L’enregistrement de la surface n’a pas été confirmé.",
+      "nameRequired": "Saisissez un nom."
     },
     "draw": {
       "parcel": "Tracer une parcelle dans « {{parent}} »",
@@ -330,6 +343,7 @@
       "notMeasured": "Aucune mesure enregistrée. Saisissez la longueur et la largeur.",
       "locationNotMeasured": "Aucune mesure enregistrée. Avec une longueur et une largeur, le site reçoit une limite dans le graphique.",
       "saveError": "Les dimensions n’ont pas pu être enregistrées.",
+      "saveUnconfirmed": "L’enregistrement des dimensions n’a pas été confirmé.",
       "stale": "Les dimensions enregistrées ont changé. Votre brouillon est toujours disponible.",
       "reviewCurrent": "Vérifier les dimensions enregistrées",
       "reviewed": "Les dimensions enregistrées sont de {{length}} × {{width}} m. Vérifiez votre brouillon avant de l’enregistrer.",
@@ -337,6 +351,8 @@
       "reviewedMissing": "Les dimensions enregistrées sont incomplètes. Vérifiez votre brouillon avant de l’enregistrer.",
       "loadFailed": "Impossible de charger les dimensions actuelles.",
       "invalid": "Saisissez une longueur et une largeur complètes et supérieures à zéro.",
+      "areaRequired": "Saisissez une surface.",
+      "oneSideRequired": "Saisissez au moins la longueur ou la largeur.",
       "notSaved": "Les dimensions sont restées identiques.",
       "saving": "Enregistrement des dimensions…",
       "retry": "Réessayer"
@@ -420,6 +436,8 @@
       "removedMany_many": "Placement de {{count}} schémas de plantation retiré. Les plans, surfaces et rangs restent.",
       "removedMany_other": "Placement de {{count}} schémas de plantation retiré. Les plans, surfaces et rangs restent.",
       "saveError": "La disposition n’a pas pu être enregistrée.",
+      "saveUnconfirmed": "L’enregistrement de la disposition n’a pas été confirmé.",
+      "deleteUnconfirmed": "La suppression de la série n’a pas été confirmée.",
       "outside": "La disposition doit se trouver dans la planche.",
       "parts": {
         "list": "Dispositions ({{count}})",
@@ -475,7 +493,8 @@
       "undone": "Modification enregistrée annulée.",
       "alreadyUndone": "Cette modification a déjà été annulée.",
       "conflict": "La modification ne peut plus être annulée, car des changements ultérieurs en dépendent.",
-      "failed": "La modification n’a pas pu être annulée."
+      "failed": "La modification n’a pas pu être annulée.",
+      "unconfirmed": "L’annulation ou le rétablissement n’a pas été confirmé."
     },
     "mode": {
       "planning": "Planification",
@@ -523,6 +542,9 @@
       "done": "Terminé",
       "saved": "Enregistré",
       "discard": "Abandonner"
+    },
+    "removal": {
+      "unconfirmed": "La suppression de la surface n’a pas été confirmée."
     }
   },
   "commands": {
@@ -701,6 +723,7 @@
     "manualCoordinates": "Saisir les coordonnées manuellement",
     "placeHint": "Cliquez ou touchez la zone en surbrillance pour placer une tige.",
     "saveFailed": "Impossible d’enregistrer les plantes individuelles.",
+    "saveUnconfirmed": "L’enregistrement des plantes individuelles n’a pas été confirmé.",
     "requestChanged": "La demande ne correspond à aucune opération confirmée. Vérifiez les plantes enregistrées.",
     "placementUnavailable": "Le placement sélectionné n’est plus disponible. Consultez le plan de culture actuel.",
     "count_one": "{{formatted}} plante individuelle",

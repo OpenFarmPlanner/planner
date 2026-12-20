@@ -527,6 +527,7 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
         help_text='Optional crop layout relative to its growing area; null removes the placement.',
     )
     graphic_scene = GraphicSceneSerializer(required=False, write_only=True)
+    request_id = serializers.UUIDField(required=False, write_only=True)
     layout_spacing = serializers.SerializerMethodField(
         help_text=(
             'Effective in-row and between-row spacing in metres of a numeric row plan '
@@ -750,9 +751,15 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
 
     def get_companion_findings(self, obj: PlantingPlan) -> list[dict[str, Any]]:
         """The plan's neighbour findings, from one project-wide service per request."""
+        from crops.serializers import get_request_language, get_request_region
+
         services = self.context.setdefault('_companion_service_by_project', {})
         if obj.project_id not in services:
-            services[obj.project_id] = CompanionService(obj.project_id)
+            services[obj.project_id] = CompanionService(
+                obj.project_id,
+                language=get_request_language(self.context),
+                region=get_request_region(self.context),
+            )
         return [finding.as_dict() for finding in services[obj.project_id].check_plan(obj)]
 
     def _germination_result(self, obj: PlantingPlan) -> dict[str, Any]:
@@ -1055,6 +1062,7 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
 
     def validate(self, attrs):
         self.layout_scene = attrs.pop('graphic_scene', None)
+        attrs.pop('request_id', None)
         actual_dates_only = self.instance is not None and self.is_actual_date_update(attrs)
         if not actual_dates_only:
             self._validate_minimal_identity(attrs)

@@ -113,7 +113,7 @@ class SeasonalHarvestTest(ProjectApiTestCase):
         })
 
         comparison = self.comparison(variety)
-        totals = {2025: None, 2026: None, 2027: '40', 2028: '8.89', 2029: None}
+        totals = {2025: None, 2026: None, 2027: '40', 2028: '8.889', 2029: None}
         for year, total in totals.items():
             with self.subTest(forecast_year=year):
                 season = seasons[year]

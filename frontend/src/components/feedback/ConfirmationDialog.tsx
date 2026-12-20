@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 import {
   Button,
   Dialog,
@@ -24,6 +24,8 @@ interface ConfirmationDialogProps {
   confirmLabel: ReactNode;
   onCancel: () => void;
   onConfirm: () => void;
+  hideConfirm?: boolean;
+  titleRef?: Ref<HTMLHeadingElement>;
   maxWidth?: DialogProps['maxWidth'];
   fullWidth?: DialogProps['fullWidth'];
   container?: DialogProps['container'];
@@ -53,6 +55,8 @@ export function ConfirmationDialog({
   confirmLabel,
   onCancel,
   onConfirm,
+  hideConfirm = false,
+  titleRef,
   maxWidth = 'xs',
   fullWidth,
   container,
@@ -71,7 +75,13 @@ export function ConfirmationDialog({
 
   return (
     <Dialog open={open} onClose={handleClose} maxWidth={maxWidth} fullWidth={fullWidth} container={container}>
-      <DialogTitle sx={titleSx}>{title}</DialogTitle>
+      <DialogTitle
+        ref={titleRef}
+        tabIndex={titleRef ? -1 : undefined}
+        sx={titleRef ? [{ '&:focus': { outline: 'none' } }, ...(Array.isArray(titleSx) ? titleSx : titleSx ? [titleSx] : [])] : titleSx}
+      >
+        {title}
+      </DialogTitle>
       <DialogContent sx={contentSx}>
         <Typography variant="body2" {...messageTypographyProps}>
           {message}
@@ -89,9 +99,11 @@ export function ConfirmationDialog({
         <Button autoFocus {...cancelButtonProps} onClick={onCancel}>
           {cancelLabel}
         </Button>
-        <Button {...confirmButtonProps} autoFocus={false} onClick={onConfirm}>
-          {confirmLabel}
-        </Button>
+        {!hideConfirm && (
+          <Button {...confirmButtonProps} autoFocus={false} onClick={onConfirm}>
+            {confirmLabel}
+          </Button>
+        )}
       </DialogActions>
     </Dialog>
   );

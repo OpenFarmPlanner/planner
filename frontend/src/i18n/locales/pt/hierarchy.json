@@ -50,7 +50,10 @@
     "quantityOverride": "Quantidade manual {{quantity}}",
     "previewChanged": "A pré-visualização da rotação mudou. Verifica-a antes de copiar.",
     "bedCount_many": "{{count}} canteiros",
-    "unavailableBed": "O canteiro {{bed}} não está disponível na época de destino."
+    "unavailableBed": "O canteiro {{bed}} não está disponível na época de destino.",
+    "nameRequired": "Introduza um nome para o grupo.",
+    "parcelRequired": "Adicione pelo menos uma parcela.",
+    "noAvailableParcels": "Não existem parcelas disponíveis para este grupo de rotação."
   },
   "title": "Parcelas e canteiros",
   "addField": "Parcela",
@@ -156,7 +159,8 @@
       "title": "Adicionar outra exploração",
       "description": "As explorações permitem gerir separadamente áreas em locais diferentes. Num projeto com um único local, não é necessário configurar mais nada.",
       "nameLabel": "Nome da exploração",
-      "submit": "Criar exploração"
+      "submit": "Criar exploração",
+      "nameRequired": "Introduza um nome para a exploração."
     },
     "unsavedRow": {
       "title": "Linha não guardada",
@@ -235,7 +239,11 @@
       "summary_many": "{{count}} canteiros, {{area}} m² cada, {{total}} m² no total",
       "namesTaken_many": "Estes nomes já são utilizados na parcela: {{names}}",
       "submitCount_many": "Adicionar {{count}} canteiros",
-      "created_many": "{{count}} canteiros adicionados."
+      "created_many": "{{count}} canteiros adicionados.",
+      "lengthRequired": "Introduza um comprimento.",
+      "widthRequired": "Introduza uma largura.",
+      "countRequired": "Introduza o número de canteiros.",
+      "firstNameRequired": "Introduza um nome para o primeiro canteiro."
     },
     "duplicateField": {
       "title": "Duplicar parcela",
@@ -254,7 +262,6 @@
       "bedNamesConflict_other": "Após a substituição, vários canteiros partilhariam um destes nomes: {{names}}",
       "invalidBedNames_one": "Após a substituição, este nome de canteiro ficaria vazio ou demasiado longo: {{names}}",
       "invalidBedNames_other": "Após a substituição, estes nomes de canteiro ficariam vazios ou demasiado longos: {{names}}",
-      "bedNamesBlocked": "A substituição origina nomes de canteiro vazios ou repetidos.",
       "submit": "Duplicar",
       "saveError": "Não foi possível duplicar a parcela. Nada foi guardado.",
       "created": "Parcela «{{name}}» adicionada",
@@ -263,7 +270,8 @@
       "previewBeds_many": "{{count}} canteiros: {{names}}",
       "bedNamesConflict_many": "Após a substituição, vários canteiros partilhariam um destes nomes: {{names}}",
       "invalidBedNames_many": "Após a substituição, estes nomes de canteiro ficariam vazios ou demasiado longos: {{names}}",
-      "createdWithBeds_many": "Parcela «{{name}}» adicionada com {{count}} canteiros"
+      "createdWithBeds_many": "Parcela «{{name}}» adicionada com {{count}} canteiros",
+      "nameRequired": "Introduza um nome para a nova parcela."
     },
     "duplicateBed": {
       "created": "Canteiro «{{name}}» adicionado"
@@ -489,7 +497,7 @@
       "geometry_capacity_exceeded": "As séries ocupam aqui até {{used}} m², mas a área teria apenas {{area}} m².",
       "geometry_positions_outside": "Algumas plantas individuais ficariam fora das novas medidas.",
       "geometry_layouts_outside": "Algumas disposições de culturas ficariam fora das novas medidas.",
-      "geometry_physical_use": "O cultivo foi registado ou pode já ter começado. Mantêm-se as medidas desta época.",
+      "geometry_physical_use": "O cultivo foi registado ou pode já ter começado.",
       "geometry_children_exceed_area": "As áreas que contém somam {{children}} m², mas teria apenas {{area}} m².",
       "bed_larger_than_parcel": "O canteiro é maior do que a parcela ({{limit}} m²).",
       "parcel_larger_than_location": "A parcela é maior do que a exploração ({{limit}} m²).",
@@ -515,7 +523,30 @@
       "geometry_undo_changed": "As medidas foram alteradas novamente depois e já não podem ser repostas.",
       "geometry_undo_blocked": "As séries existentes já não são compatíveis com as medidas anteriores.",
       "not_found": "Esta área já não existe."
-    }
+    },
+    "blockedTitle": "Não é possível alterar as medidas de «{{name}}» para {{season}}",
+    "blockedTitleFallback": "Não é possível alterar as medidas de «{{name}}»",
+    "blockedByPlans": {
+      "bed": "Neste canteiro já foi registado cultivo para {{season}} ou a data de plantação foi atingida:",
+      "field": "Nesta parcela já foi registado cultivo para {{season}} ou a data de plantação foi atingida:",
+      "location": "Nesta exploração já foi registado cultivo para {{season}} ou a data de plantação foi atingida:"
+    },
+    "blockedByTasks": {
+      "bed": "Este canteiro já tem tarefas iniciadas ou concluídas para {{season}}.",
+      "field": "Esta parcela já tem tarefas iniciadas ou concluídas para {{season}}.",
+      "location": "Esta exploração já tem tarefas iniciadas ou concluídas para {{season}}."
+    },
+    "correctionOfferHint": "As medidas foram introduzidas incorretamente? É possível corrigi-las para a versão apresentada.",
+    "createNextSeason": {
+      "bed": "O canteiro foi mesmo alterado? Crie primeiro a época seguinte e altere as medidas lá.",
+      "field": "A parcela foi mesmo alterada? Crie primeiro a época seguinte e altere as medidas lá.",
+      "location": "A exploração mudou mesmo? Crie primeiro a época seguinte e altere as medidas lá."
+    },
+    "continuingCultivation": "{{plan}} ainda está em curso. Registe primeiro o fim da colheita ou a data de fim da cultura.",
+    "continuingCultivationPerennial": "{{plan}} ainda está em curso. Registe primeiro a data de fim da cultura.",
+    "laterSeasonConflict": "Não é possível na época {{season}}: {{reason}}",
+    "laterSeasonUsedByPlans": "Na época {{season}} também já foi registado cultivo ou a data de plantação foi atingida. Crie primeiro uma época posterior.",
+    "laterSeasonUsedByTasks": "A época {{season}} também já tem tarefas iniciadas ou concluídas. Crie primeiro uma época posterior."
   },
   "plantCounts": {
     "crop": "Cultura",
@@ -612,6 +643,7 @@
     "preparing": "A verificar o ficheiro e a preparar a pré-visualização…",
     "applying": "A importar áreas de cultivo…",
     "chooseAnotherFile": "Escolher outro ficheiro",
+    "chooseAnotherFileShort": "Outro ficheiro",
     "submit": "Importar",
     "templatesHint": "Descarregar modelos com exemplos:",
     "templates": {

@@ -217,6 +217,9 @@
     "offerCurrency": "Valuta van de aanbieding",
     "offerPackagePrice": "Verpakkingsprijs",
     "offerCurrencyRequired": "Kies een valuta voor de verpakkingsprijzen.",
+    "offerPackageSizeDuplicate": "Deze verpakkingsgrootte bestaat al.",
+    "offerPackagePriceInvalid": "Voer een prijs vanaf 0 met hoogstens 4 decimalen in.",
+    "offerPricedPackageSizeInvalid": "Elke verpakking met prijs heeft een unieke hoeveelheid groter dan 0 en een eenheid nodig.",
     "seedExemptionStatusHelpButton": "Hulp bij de zaadontheffing",
     "supplierDataMissingSupplier": "Kies een leverancier of verwijder de leveranciersgegevens.",
     "removeSupplierData": "Leveranciersgegevens verwijderen",
@@ -324,6 +327,8 @@
     "seedRateUnitRequired": "Als er een hoeveelheid is opgegeven, moet ook een eenheid worden gekozen.",
     "seedRateValueRequired": "De hoeveelheid moet groter zijn dan 0.",
     "seedRateValueWholeNumberRequired": "Voor deze eenheid moet de hoeveelheid een geheel getal zijn.",
+    "seedRateUnitUnsupported": "Deze eenheid wordt niet ondersteund.",
+    "seedRateValueBelowMinimum": "De hoeveelheid ligt onder het minimum voor deze eenheid.",
     "thousandKernelWeightLabel": "Duizendkorrelgewicht (g)",
     "seedPackagesLabel": "Verpakkingsgroottes bij de leverancier",
     "thousandKernelWeightHelp": "Wordt gebruikt om aantallen zaden en gewicht om te rekenen.",
@@ -696,7 +701,17 @@
       "selectiveChangeNotice": "Alleen deze wijziging wordt teruggedraaid. Andere latere wijzigingen blijven behouden. De actie wordt opgeslagen als een nieuw geschiedenisitem.",
       "restorePlantingPlan": "De teelt keert terug naar de toestand vóór deze wijziging.",
       "changeUndone": "Wijziging ongedaan gemaakt",
-      "changeAlreadyUndone": "Deze wijziging is al ongedaan gemaakt. Gebruik ‘Deze versie herstellen’ om een eerdere projecttoestand te kiezen."
+      "changeAlreadyUndone": "Deze wijziging is al ongedaan gemaakt. Gebruik ‘Deze versie herstellen’ om een eerdere projecttoestand te kiezen.",
+      "plantingPlansCreatedSummary_one": "{{count}} teelt aangemaakt",
+      "plantingPlansCreatedSummary_other": "{{count}} teelten aangemaakt",
+      "plantingPlansCreateUndone_one": "Aanmaken van {{count}} teelt ongedaan gemaakt",
+      "plantingPlansCreateUndone_other": "Aanmaken van {{count}} teelten ongedaan gemaakt",
+      "removeCreatedPlantingPlans_one": "{{count}} nieuw aangemaakte teelt wordt verwijderd.",
+      "removeCreatedPlantingPlans_other": "{{count}} nieuw aangemaakte teelten worden verwijderd.",
+      "removeCreatedGrowingAreas_one": "{{count}} nieuw aangemaakt teeltoppervlak wordt verwijderd.",
+      "removeCreatedGrowingAreas_other": "{{count}} nieuw aangemaakte teeltoppervlakken worden verwijderd.",
+      "restoreUpdatedGrowingAreas_one": "{{count}} bestaand teeltoppervlak keert terug naar de toestand vóór de import.",
+      "restoreUpdatedGrowingAreas_other": "{{count}} bestaande teeltoppervlakken keren terug naar de toestand vóór de import."
     }
   },
   "shortcuts": {
@@ -1176,8 +1191,11 @@
           "publicNameHelper": "Wordt openbaar getoond als auteur van je bijdragen aan de gewassenbibliotheek, ook van eerdere bijdragen.",
           "save": "Opslaan",
           "cancel": "Annuleren",
-          "saveError": "De naam kon niet worden opgeslagen."
-        }
+          "saveError": "De naam kon niet worden opgeslagen.",
+          "publicNameRequired": "Voer een naam in."
+        },
+        "titleRequired": "Voer een titel in.",
+        "commentRequired": "Voer een reactie in."
       },
       "edit": {
         "open": "Bewerken",
@@ -1262,6 +1280,7 @@
     "importButton": "Importeren en koppelen",
     "importProjectChanged": "Het actieve project is gewijzigd. Start de import opnieuw in het bedoelde project.",
     "importMatchChanged": "Overeenkomende gewassen in dit project zijn gewijzigd. Importeer opnieuw om het doel en de waarden te beoordelen.",
+    "importMultipleLinked": "Meerdere gewassen in dit project zijn gekoppeld aan ‘{{name}}’. Open het gewenste gewas onder Gewassen om het daar vanuit de bibliotheek bij te werken.",
     "importUpdateButton": "In project bijwerken",
     "importing": "Importeren…",
     "importSuccess": "‘{{name}}’ is in dit project geïmporteerd.",
@@ -1355,7 +1374,8 @@
       "title": "Uit bibliotheek verwijderen?",
       "message": "‘{{name}}’ verdwijnt uit de gewassenbibliotheek. Gewassen die al in projecten zijn geïmporteerd, blijven volledig behouden. Je kunt het gewas later opnieuw publiceren.",
       "moderationMessage": "Wil je ‘{{name}}’ echt uit de gewassenbibliotheek verwijderen? Het wordt voor alle gebruikers verwijderd. Al geïmporteerde projectgewassen blijven ongewijzigd. Kies de moderatiereden.",
-      "reasonLabel": "Reden"
+      "reasonLabel": "Reden",
+      "reasonRequired": "Kies een reden."
     },
     "withdrawDialog": {
       "title": "Uit bibliotheek intrekken?",
@@ -1374,6 +1394,7 @@
       "unlawful_content": "Onrechtmatige inhoud",
       "species_rejected": "Gewassoortvoorstel afgewezen",
       "proposal_rejected": "Voorstel voor nieuwe publicatie afgewezen",
+      "proposal_withdrawn": "Voorstel voor nieuwe publicatie ingetrokken",
       "other": "Anders",
       "contribution_reverted": "Directe publicatie teruggedraaid"
     },
@@ -1389,6 +1410,9 @@
       "scientificNameLabel": "Latijnse naam van de gewassoort",
       "synonymsLabel": "Aliassen ({{language}})",
       "synonymsHelper": "Scheid meerdere aliassen met komma's. Alleen namen voor precies hetzelfde gewas. Een ander teelt- of oogstkenmerk hoort bij een eigen gewassoort.",
+      "synonymsNameRequiredHint": "Vul eerst een naam in deze taal in.",
+      "nameRequiredForSynonyms": "Vul een naam in deze taal in of wis de aliassen.",
+      "duplicateNameError": "Deze naam wordt al gebruikt door de gewassoort ‘{{species}}’.",
       "eppoNone": "Geen EPPO-code vastgelegd",
       "save": "Opslaan",
       "saveSuccess": "De gewassoort is opgeslagen.",
@@ -1561,6 +1585,7 @@
           "pendingIdentity": "Er wacht nog een openstaand voorstel (#{{id}}) voor ‘{{name}}’ van {{contributor}} op beoordeling.",
           "otherContributor": "Nog een openstaand voorstel (#{{id}}) van {{contributor}} voor hetzelfde item (afzonderlijk beoordelen).",
           "mergeSuccess": "De voorstellen zijn samengevoegd.",
+          "mergeConflict": "De voorstellen kunnen niet worden samengevoegd omdat een voorstel intussen is gewijzigd.",
           "mergeError": "De voorstellen konden niet worden samengevoegd."
         },
         "filters": {
@@ -1790,8 +1815,7 @@
         "levelLabel": "Niveau",
         "reason": "Reden",
         "reasonHint": "Alleen zichtbaar voor de moderatie. Zakelijk en over bijdragen, zonder privégegevens.",
-        "reasonRequired": "Geef eerst een reden op",
-        "chooseOtherLevel": "Kies een ander niveau",
+        "chooseOtherLevel": "Kies een ander niveau.",
         "cannotChange": "Je kunt dit niveau niet wijzigen.",
         "save": "Niveau opslaan",
         "replaceReason": "Reden vervangen",
@@ -1854,7 +1878,8 @@
       "linkMiddle": " en de ",
       "termsLinkLabel": "gebruiksvoorwaarden",
       "linkSuffix": ".",
-      "confirmButton": "Publiceren"
+      "confirmButton": "Publiceren",
+      "acceptLicenseRequired": "Accepteer de bijdragevoorwaarden."
     },
     "publishWizard": {
       "title": "Gewas publiceren",
@@ -2013,7 +2038,8 @@
       "blockingReasons": {
         "missingCropSpecies": "Kies een officiële gewassoort.",
         "cropSpeciesUnavailable": "De toegewezen gewassoort is niet meer beschikbaar in de gewassenbibliotheek. Kies een officiële gewassoort.",
-        "missingOriginalLanguage": "Kies de oorspronkelijke taal."
+        "missingOriginalLanguage": "Kies de oorspronkelijke taal.",
+        "speciesGroupNotPublishable": "Deze gewassoort is gemarkeerd als soortengroep en kan niet rechtstreeks voor nieuwe vermeldingen worden gebruikt. Kies een specifiekere gewassoort."
       },
       "pendingDraftNotice": "Je hebt al een openstaand publicatieconcept (revisie {{revision}}) voor dit gewas. Bij indienen wordt dit concept bijgewerkt.",
       "pendingDuplicatesNotice_one": "Er staat al 1 openstaand voorstel voor hetzelfde item. De moderatie controleert mogelijke overlap.",
@@ -2021,10 +2047,11 @@
       "reviewNoticeMixed": "Nieuwe vermeldingen en ontbrekende waarden worden direct gepubliceerd. Wijzigingen aan bestaande of beschermde waarden beoordeelt eerst de moderatie.",
       "contribute": "Bijdragen",
       "requiredFieldHelper": "Verplicht voor de gewassenbibliotheek",
-      "requiredFieldTooltip": {
-        "growth_duration_days": "Voer eerst de groeiduur in.",
-        "annual_harvest_window": "Voer eerst de oogstperiode in."
-      }
+      "requiredFieldErrors": {
+        "growth_duration_days": "Voer de groeiduur in.",
+        "annual_harvest_window": "Voer de oogstperiode in."
+      },
+      "speciesGroupNotice": "‘{{name}}’ is een soortengroep voor combinatieteelt. Kies voor een nieuwe bibliotheekvermelding een specifiekere gewassoort."
     },
     "nameHints": {
       "intro": "Voor deze gewassoort bestaan al vergelijkbare rasnamen. Controleer of het hetzelfde ras is. Dit is slechts een hint; de moderatie controleert het item.",
@@ -2161,7 +2188,6 @@
       "noChanges": "Geen verschillen met het openbare item.",
       "loading": "Verschillen laden…",
       "loadError": "De verschillen konden niet worden geladen. Probeer het opnieuw.",
-      "acceptLicenseFirst": "Accepteer eerst de bijdragevoorwaarden.",
       "summaryPull_one": "{{count}} waarde wordt op je gewas toegepast",
       "summaryPull_other": "{{count}} waarden worden op je gewas toegepast",
       "summaryPush_one": "{{count}} waarde wordt in de gewassenbibliotheek bijgewerkt",
@@ -2268,7 +2294,6 @@
       "keepLocalDescription": "Nu behouden, later opnieuw vergelijken"
     },
     "importDecision": {
-      "selectTarget": "Kies een bestaand gewas en wacht tot de vergelijking is geladen.",
       "shareUnavailable": "Je account kan in deze stap geen waarden rechtstreeks delen. Je kunt bibliotheekwaarden overnemen of je eigen waarden uitsluitend lokaal bewaren.",
       "title": "Waarden uit de gewassenbibliotheek importeren",
       "existing": "Dit gewas bestaat al in het project. Kies welke waarden je importeert.",
@@ -2282,7 +2307,8 @@
       "linkHelp": "Koppelt het gewas aan de bibliotheek; latere wijzigingen worden ter beoordeling aangeboden. Alleen waarden die je expliciet deelt, worden openbaar.",
       "failed": "De waarden konden niet worden geïmporteerd. Controleer het doel en de vergelijking opnieuw. Sluit dit venster bij een nieuw gewas en laad de bibliotheek opnieuw.",
       "success": "Bibliotheekwaarden geïmporteerd.",
-      "projectChanged": "Het actieve project is gewijzigd. Sluit dit venster en start de import opnieuw in het bedoelde project."
+      "projectChanged": "Het actieve project is gewijzigd. Sluit dit venster en start de import opnieuw in het bedoelde project.",
+      "targetRequired": "Kies een gewas."
     },
     "batchImport": {
       "selectCultures": "Gewassen selecteren",
@@ -2314,6 +2340,11 @@
         "skipped": "Overgeslagen",
         "alreadyLinked": "Al gekoppeld",
         "linkedUpdate": "Gekoppeld · Update beschikbaar"
+      },
+      "reviewReason": {
+        "synonym": "Alleen via een synoniem gevonden. Is dit hetzelfde gewas?",
+        "ambiguousName": "De naam is niet eenduidig. Is dit hetzelfde gewas?",
+        "multipleMatches": "Meerdere passende gewassen in het project. Welk gewas bedoel je?"
       },
       "review": "Beoordelen",
       "reviewNamed": "{{name}} beoordelen",
@@ -2349,7 +2380,8 @@
         "limit": "Er kunnen maximaal {{max}} vermeldingen tegelijk worden geïmporteerd (en maximaal {{maxVarieties}} rassen per gewas). Selecteer minder gewassen of schakel 'Rassen meenemen' uit voor deze import.",
         "request": "Het resultaat kon niet worden bevestigd. Probeer opnieuw om dezelfde import te controleren.",
         "receipt": "Het resultaat is niet beschikbaar. Controleer je projectgewassen voordat je opnieuw importeert."
-      }
+      },
+      "chooseValueRequired": "Kies een optie."
     },
     "varietyImport": {
       "availableCount_one": "{{count}} ras beschikbaar",
@@ -2653,13 +2685,18 @@
         "urlPlaceholder": "https://…",
         "anonymousLine": "Je bron verschijnt zonder naam.",
         "publicNamePlaceholder": "bijv. voornaam of naam van het bedrijf",
-        "publicNameRequired": "Voer eerst een naam in.",
         "addSpecific": "Bron voor bepaalde waarden toevoegen",
         "specificTitle": "Bron voor bepaalde waarden",
         "removeSpecific": "Bron voor bepaalde waarden verwijderen",
         "appliesTo": "Geldt voor",
         "appliesToHint": "Kies voor welke waarden deze bron geldt.",
         "specificNeedsGroups": "Kies voor welke waarden de extra bron geldt."
+      },
+      "popover": {
+        "title": "Bron",
+        "appliesTo": "Geldt voor:",
+        "buttonAriaLabel": "Bron voor {{field}}: {{status}}",
+        "buttonAriaLabelGeneric": "Bron: {{status}}"
       }
     },
     "contributionOutcome": {
@@ -2696,6 +2733,43 @@
         "tooLong": "Maximaal {{max}} tekens.",
         "invalid": "Het bericht moet platte tekst zijn."
       }
+    },
+    "speciesGroup": {
+      "badge": "Soortengroep",
+      "detailLabel": "Soortengroep",
+      "isGroupSummary_one": "Soortengroep ({{count}} gewassoort)",
+      "isGroupSummary_other": "Soortengroep ({{count}} gewassoorten)",
+      "belongsToSummary_one": "Hoort bij soortengroep {{group}} ({{count}} gewassoort)",
+      "belongsToSummary_other": "Hoort bij soortengroep {{group}} ({{count}} gewassoorten)",
+      "flagLabel": "Als soortengroep voor combinatieteelt gebruiken",
+      "flagRequiresPlainBinomial": "Alleen mogelijk voor gepubliceerde gewassoorten met een eenvoudige wetenschappelijke soortnaam (geslacht en soort zonder ondersoort of variëteit).",
+      "flagExistsForBinomial": "‘{{group}}’ is al als soortengroep gemarkeerd voor deze wetenschappelijke soortnaam.",
+      "unflagButton": "Markering als soortengroep verwijderen",
+      "scientificNameEntersGroup": "Met deze wetenschappelijke naam hoort deze gewassoort bij soortengroep ‘{{group}}’.",
+      "scientificNameLeavesGroup": "Met deze wetenschappelijke naam hoort deze gewassoort niet meer bij soortengroep ‘{{group}}’.",
+      "scientificNameSwitchesGroup": "Met deze wetenschappelijke naam verschuift deze gewassoort van soortengroep ‘{{from}}’ naar ‘{{to}}’.",
+      "saveAnyway": "Toch opslaan",
+      "unflagDialogTitle": "Markering als soortengroep verwijderen bij ‘{{name}}’",
+      "unflagLoadError": "De afhankelijke combinatierelaties konden niet worden geladen.",
+      "unflagNoDependentsIntro": "Er verwijzen momenteel geen combinatierelaties in de gewassenbibliotheek of in projecten naar deze soortengroep.",
+      "unflagHasDependentsIntro_one": "Er verwijst momenteel {{count}} combinatierelatie naar deze soortengroep. Bij verwijderen wordt deze opgesplitst over de afzonderlijke gewassoorten.",
+      "unflagHasDependentsIntro_other": "Er verwijzen momenteel {{count}} combinatierelaties naar deze soortengroep. Bij verwijderen worden ze opgesplitst over de afzonderlijke gewassoorten.",
+      "unflagMembersHeading_one": "Inbegrepen gewassoort ({{count}})",
+      "unflagMembersHeading_other": "Inbegrepen gewassoorten ({{count}})",
+      "unflagLibraryHeading_one": "Betrokken combinatierelatie in de bibliotheek ({{count}})",
+      "unflagLibraryHeading_other": "Betrokken combinatierelaties in de bibliotheek ({{count}})",
+      "unflagSplitLibraryCount_one": "Wordt opgesplitst in {{count}} gewassoort",
+      "unflagSplitLibraryCount_other": "Wordt opgesplitst in {{count}} gewassoorten",
+      "unflagProjectHeading_one": "Betrokken combinatierelatie in projecten ({{count}})",
+      "unflagProjectHeading_other": "Betrokken combinatierelaties in projecten ({{count}})",
+      "unflagCustomProjectCrop": "Eigen projectgewas",
+      "unflagSplitProjectCount_one": "Wordt opgesplitst in {{count}} passend gewas in het project",
+      "unflagSplitProjectCount_other": "Wordt opgesplitst in {{count}} passende gewassen in het project",
+      "unflagProjectFallbackText": "Geen passend gewas in het project — wordt als vrije tekst behouden",
+      "unflagConfirm": "Markering verwijderen",
+      "unflagConfirmSplit": "Opsplitsen en markering verwijderen",
+      "unflagSuccess": "De markering als soortengroep is verwijderd.",
+      "unflagError": "De markering als soortengroep kon niet worden verwijderd."
     }
   },
   "commands": {
@@ -2845,9 +2919,7 @@
   },
   "disabledReasons": {
     "requiredSpeciesNames": "Voer eerst een naam in elke verplichte taal in.",
-    "requiredComment": "Voer eerst een reactie in.",
     "selectEntry": "Kies eerst een item.",
-    "selectRemovalReason": "Kies eerst een reden.",
     "alreadyRejected": "Deze update is al geweigerd."
   },
   "companions": {
@@ -2899,7 +2971,8 @@
       "period": "{{crop}} ({{start}} tot {{end}})",
       "viaFamily": "hoort bij: {{family}}",
       "tableTooltip": "Slechte buur op het bed: {{names}}",
-      "tableAriaLabel": "Slechte buren op het bed"
+      "tableAriaLabel": "Slechte buren op het bed",
+      "viaSpeciesGroup": "hoort bij: {{species}}"
     },
     "import": {
       "created_one": "{{count}} buur geïmporteerd.",
@@ -2925,7 +2998,8 @@
     },
     "noteShowMore": "Meer tonen",
     "noteShowLess": "Minder tonen",
-    "sourceLinkPage": "{{host}}, p. {{page}}"
+    "sourceLinkPage": "{{host}}, p. {{page}}",
+    "speciesGroupLabel": "{{name}} (alle gewassoorten)"
   },
   "timingWindows": {
     "sectionTitle": "Seizoensperioden",
@@ -3054,9 +3128,23 @@
     "invalidDelay": "Voer een geheel getal van 0 of hoger in.",
     "importFormat": "Vul in “{{window}}” de jaarlijkse oogstperiode in als maand-dag/maand-dag, bijvoorbeeld 09-01/10-15. Vul in “{{delay}}” het aantal hele jaren na het planten in, bijvoorbeeld 2."
   },
+  "timingTabs": {
+    "singleCycleHint": "Eén teeltcyclus, daarna komt het bed weer vrij.",
+    "perennialHint": "Blijft meerdere jaren op het bed.",
+    "defaultBadge": "Standaard",
+    "recommendedBadge": "Aanbevolen",
+    "defaultForNewPlans": "Standaard voor nieuwe teelten",
+    "defaultInherited": "Standaard (van het gewas)",
+    "useAsDefault": "Als standaard gebruiken",
+    "useInheritedDefault": "Standaard van het gewas gebruiken",
+    "recommendedForNewPlans": "Aanbevolen voor nieuwe teelten",
+    "recommendedInherited": "Aanbevolen (van het gewas)",
+    "useAsRecommendation": "Als aanbeveling gebruiken",
+    "useInheritedRecommendation": "Aanbeveling van het gewas gebruiken",
+    "removeRecommendation": "Aanbeveling verwijderen"
+  },
   "siteHealth": {
     "inheritedLight": "Overgenomen van het gewas ({{value}})",
-    "inheritedPlanningType": "Overgenomen van het gewas ({{value}})",
     "title": "Standplaats en plantgezondheid",
     "pestsPlaceholder": "bijv. wortelvlieg: afdekken met insectengaas",
     "fields": {

@@ -1,0 +1,25 @@
+id = "2711-planting-plan-forms-field-errors"
+category = "improved"
+highlight = false
+link = "/app/planting-plans"
+
+[text.de]
+summary = "Im mobilen Anbauplan-Formular und bei jährlichen Erntefenstern bleiben die Buttons aktiv und zeigen fehlende oder ungültige Angaben direkt am Feld."
+
+[text.en]
+summary = "In the mobile planting plan form and yearly harvest windows, submit buttons stay enabled and show missing or invalid input directly at the field."
+
+[text.fr]
+summary = "Dans le formulaire mobile de série et les périodes de récolte par année, les boutons restent actifs et affichent les erreurs directement au champ."
+
+[text.es]
+summary = "En el formulario móvil de series y en los periodos de cosecha anuales, los botones siguen activos y muestran los errores directamente en el campo."
+
+[text.it]
+summary = "Nel modulo mobile delle serie e nei periodi di raccolta annuali i pulsanti restano attivi e mostrano gli errori direttamente sul campo."
+
+[text.pt]
+summary = "No formulário móvel de séries e nos períodos de colheita anuais, os botões ficam ativos e mostram as entradas inválidas diretamente no campo."
+
+[text.nl]
+summary = "In het mobiele teeltplanformulier en bij jaarlijkse oogstperiodes blijven knoppen actief en verschijnen fouten direct bij het veld."

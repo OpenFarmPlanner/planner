@@ -1,11 +1,16 @@
-import { forwardRef, useRef, useState, type KeyboardEvent, type ReactNode, type Ref } from 'react';
-import { Alert, Box, Button, IconButton, Paper, Stack, TextField, Typography } from '@mui/material';
+import { forwardRef, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode, type Ref } from 'react';
+import {
+  Alert, Box, Button, CircularProgress, IconButton, Paper, Stack, TextField, Typography,
+} from '@mui/material';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlineOutlined';
 import OpenWithIcon from '@mui/icons-material/OpenWith';
 import { AppTooltip } from '../components/AppTooltip';
+import { DisabledActionTooltip } from '../components/DisabledActionTooltip';
 import { useTranslation } from '../i18n';
 import { normalizeAreaValue, parseAreaValue } from '../components/hierarchy/utils/hierarchyAreaParsing';
+import { focusFirstInvalidField } from '../utils/formValidation';
 import { DraftHistoryButtons, GraphicalContextToolbar } from './GraphicalContextToolbar';
+import type { GraphicalParentArea } from './GraphicalParentAreaLink';
 import { useFocusAfterMenu } from './useFocusAfterMenu';
 import {
   formatLocalizedNumber, formatLocalizedNumberForInput, getActiveFormattingLocale, parseLocalizedNumber,
@@ -26,27 +31,46 @@ export interface AreaMeasurements {
   widthM: number | null;
 }
 
+export interface MeasurementInputState {
+  lengthInvalid: boolean;
+  widthInvalid: boolean;
+}
+
 /**
  * Length and width inputs with the derived area, shared by the new-area form
  * and the dimension toolbar. Values changed elsewhere, by the resize handles
  * (#1636), replace what the inputs show; a typed value that does not parse
  * stays visible and reports null.
  */
-export function MeasurementFields({ lengthM, widthM, autoFocus = false, compact = false, disabled = false,
-  readOnly = false, allowPartial = false, requireComplete = false, emptyHint, lengthInputRef, widthInputRef, onChange }: {
+export function MeasurementFields({
+  lengthM, widthM, autoFocus = false, compact = false, disabled = false,
+  readOnly = false, allowPartial = false, requireComplete = false, emptyHint,
+  lengthFieldId, lengthFieldRef, widthFieldRef, lengthInputRef, widthInputRef,
+  lengthError = false, widthError = false, lengthHelperText, widthHelperText,
+  lengthDescribedBy, widthDescribedBy, onChange,
+}: {
   lengthM: number | null;
   widthM: number | null;
   autoFocus?: boolean;
   disabled?: boolean;
   readOnly?: boolean;
+  lengthFieldId?: string;
+  lengthFieldRef?: Ref<HTMLDivElement>;
+  widthFieldRef?: Ref<HTMLDivElement>;
   lengthInputRef?: Ref<HTMLInputElement>;
   widthInputRef?: Ref<HTMLInputElement>;
+  lengthError?: boolean;
+  widthError?: boolean;
+  lengthHelperText?: string;
+  widthHelperText?: string;
+  lengthDescribedBy?: string;
+  widthDescribedBy?: string;
   allowPartial?: boolean;
   requireComplete?: boolean;
   emptyHint?: string;
   /** Narrow inputs for a toolbar row. */
   compact?: boolean;
-  onChange: (lengthM: number | null, widthM: number | null, valid: boolean) => void;
+  onChange: (lengthM: number | null, widthM: number | null, valid: boolean, state: MeasurementInputState) => void;
 }) {
   const { t } = useTranslation(['fields', 'hierarchy']);
   const locale = getActiveFormattingLocale();
@@ -65,21 +89,46 @@ export function MeasurementFields({ lengthM, widthM, autoFocus = false, compact 
   const updateMeasurements = (currentLength: string, currentWidth: string) => {
     const nextLength = parse(currentLength);
     const nextWidth = parse(currentWidth);
-    const valid = (!currentLength.trim() || nextLength !== null) && (!currentWidth.trim() || nextWidth !== null);
+    const lengthInvalid = currentLength.trim() !== '' && nextLength === null;
+    const widthInvalid = currentWidth.trim() !== '' && nextWidth === null;
+    const valid = !lengthInvalid && !widthInvalid;
     setInputs({ lengthM: nextLength, widthM: nextWidth, length: currentLength, width: currentWidth });
-    onChange(nextLength, nextWidth, valid);
+    onChange(nextLength, nextWidth, valid, { lengthInvalid, widthInvalid });
   };
   const parsedLength = parse(length);
   const parsedWidth = parse(width);
+  const fieldSx = {
+    minWidth: 0,
+    width: compact ? 112 : undefined,
+    '& .MuiFormHelperText-root': { mx: 0 },
+  };
   return (
     <>
       <Stack direction="row" spacing={1} sx={{ maxWidth: '100%' }}>
-        <TextField size="small" required={!allowPartial} disabled={disabled} autoFocus={autoFocus} inputRef={lengthInputRef}
+        <TextField id={lengthFieldId} ref={lengthFieldRef} size="small" required={!allowPartial} disabled={disabled}
+          autoFocus={autoFocus} inputRef={lengthInputRef}
           label={t('hierarchy:columns.length')} value={length}
-          slotProps={{ htmlInput: { inputMode: 'decimal', readOnly } }} sx={{ minWidth: 0, width: compact ? 112 : undefined }}
+          error={lengthError} helperText={lengthHelperText}
+          slotProps={{
+            htmlInput: {
+              inputMode: 'decimal',
+              readOnly,
+              ...(!lengthHelperText && lengthDescribedBy ? { 'aria-describedby': lengthDescribedBy } : {}),
+            },
+          }}
+          sx={fieldSx}
           onChange={event => updateMeasurements(event.target.value, width)} />
-        <TextField size="small" required={!allowPartial} disabled={disabled} inputRef={widthInputRef} label={t('hierarchy:columns.width')} value={width}
-          slotProps={{ htmlInput: { inputMode: 'decimal', readOnly } }} sx={{ minWidth: 0, width: compact ? 112 : undefined }}
+        <TextField ref={widthFieldRef} size="small" required={!allowPartial} disabled={disabled}
+          inputRef={widthInputRef} label={t('hierarchy:columns.width')} value={width}
+          error={widthError} helperText={widthHelperText}
+          slotProps={{
+            htmlInput: {
+              inputMode: 'decimal',
+              readOnly,
+              ...(!widthHelperText && widthDescribedBy ? { 'aria-describedby': widthDescribedBy } : {}),
+            },
+          }}
+          sx={fieldSx}
           onChange={event => updateMeasurements(length, event.target.value)} />
       </Stack>
       <Typography variant="body2" role="status">
@@ -122,10 +171,65 @@ export function GraphicalAreaDraftPanel({
   onCancel: () => void;
 }) {
   const { t } = useTranslation(['fields', 'hierarchy', 'common']);
+  const noFitAlertId = useId();
+  const nameFieldRef = useRef<HTMLDivElement | null>(null);
+  const nameInputRef = useRef<HTMLInputElement | null>(null);
+  const lengthFieldRef = useRef<HTMLDivElement | null>(null);
+  const lengthInputRef = useRef<HTMLInputElement | null>(null);
+  const widthFieldRef = useRef<HTMLDivElement | null>(null);
+  const widthInputRef = useRef<HTMLInputElement | null>(null);
+  const [submitted, setSubmitted] = useState(false);
+  const [placementSubmitted, setPlacementSubmitted] = useState(false);
+  const [rawInvalid, setRawInvalid] = useState<{
+    length: number | null;
+    width: number | null;
+    lengthInvalid: boolean;
+    widthInvalid: boolean;
+  } | null>(null);
+  const [invalidFocusRequest, setInvalidFocusRequest] = useState<{
+    seq: number;
+    target: 'name' | 'length' | 'width';
+  } | null>(null);
+
   const { lengthM, widthM } = values;
+  const controlledMeasurementsChanged = rawInvalid !== null
+    && (lengthM !== rawInvalid.length || widthM !== rawInvalid.width);
+  if (controlledMeasurementsChanged) setRawInvalid(null);
+  if (placementSubmitted && !placementIssue) setPlacementSubmitted(false);
+
+  const lengthInvalid = !controlledMeasurementsChanged && Boolean(rawInvalid?.lengthInvalid);
+  const widthInvalid = !controlledMeasurementsChanged && Boolean(rawInvalid?.widthInvalid);
+  const nameEmpty = values.name.trim() === '';
+  const lengthEmpty = lengthM === null && !lengthInvalid;
+  const widthEmpty = widthM === null && !widthInvalid;
   const measured = lengthM !== null && widthM !== null;
   const movable = measured && (hasPreview ?? !placementIssue);
-  const canSave = values.name.trim() !== '' && measured && !blockedReason && !placementIssue && !saving;
+  const saveDisabled = Boolean(blockedReason) || saving;
+  const saveDisabledReason = saving
+    ? t('common:disabledReasons.busy')
+    : blockedReason ?? '';
+
+  const showPlacementError = Boolean(placementIssue) && placementSubmitted;
+  const nameErrorText = submitted && nameEmpty ? t('graphical.draft.nameRequired') : undefined;
+  const lengthErrorText = !submitted ? undefined
+    : lengthInvalid ? t('hierarchy:dialogs.bulkCreateBeds.positiveNumber')
+      : lengthEmpty ? t('hierarchy:dialogs.bulkCreateBeds.lengthRequired')
+        : undefined;
+  const widthErrorText = !submitted ? undefined
+    : widthInvalid ? t('hierarchy:dialogs.bulkCreateBeds.positiveNumber')
+      : widthEmpty ? t('hierarchy:dialogs.bulkCreateBeds.widthRequired')
+        : undefined;
+  const lengthError = Boolean(lengthErrorText) || showPlacementError;
+  const widthError = Boolean(widthErrorText) || showPlacementError;
+
+  useEffect(() => {
+    if (!invalidFocusRequest) return;
+    focusFirstInvalidField([
+      invalidFocusRequest.target === 'name' && { focusTarget: nameInputRef.current, scrollTarget: nameFieldRef.current },
+      invalidFocusRequest.target === 'length' && { focusTarget: lengthInputRef.current, scrollTarget: lengthFieldRef.current },
+      invalidFocusRequest.target === 'width' && { focusTarget: widthInputRef.current, scrollTarget: widthFieldRef.current },
+    ]);
+  }, [invalidFocusRequest]);
 
   const update = (changed: Partial<AreaMeasurements>) => onChange({ name: values.name, lengthM, widthM, ...changed });
   const nudge = (event: KeyboardEvent<HTMLElement>) => {
@@ -152,19 +256,54 @@ export function GraphicalAreaDraftPanel({
       }}>
       <Stack spacing={1.25} component="form" noValidate onSubmit={event => {
         event.preventDefault();
-        if (canSave) onSave();
+        if (saveDisabled) return;
+        const hasNameError = nameEmpty;
+        const hasLengthError = lengthInvalid || lengthEmpty;
+        const hasWidthError = widthInvalid || widthEmpty;
+        const hasPlacementError = Boolean(placementIssue);
+        if (hasNameError || hasLengthError || hasWidthError || hasPlacementError) {
+          setSubmitted(true);
+          if (hasPlacementError) setPlacementSubmitted(true);
+          const target = hasNameError ? 'name'
+            : (hasLengthError || hasPlacementError) ? 'length'
+              : 'width';
+          setInvalidFocusRequest(prev => ({ seq: (prev?.seq ?? 0) + 1, target }));
+          return;
+        }
+        onSave();
       }}>
         <Typography component="h2" variant="subtitle2" sx={{ overflowWrap: 'anywhere' }}>{title}</Typography>
-        <TextField size="small" required autoFocus label={t('graphical.draft.name')} value={values.name}
+        <TextField ref={nameFieldRef} inputRef={nameInputRef} size="small" required autoFocus disabled={saving}
+          label={t('graphical.draft.name')} value={values.name}
+          error={Boolean(nameErrorText)} helperText={nameErrorText}
           onChange={event => update({ name: event.target.value })} />
-        <MeasurementFields lengthM={lengthM} widthM={widthM}
+        <MeasurementFields lengthM={lengthM} widthM={widthM} disabled={saving}
+          lengthFieldRef={lengthFieldRef} widthFieldRef={widthFieldRef}
+          lengthInputRef={lengthInputRef} widthInputRef={widthInputRef}
+          lengthError={lengthError} widthError={widthError}
+          lengthHelperText={lengthErrorText} widthHelperText={widthErrorText}
+          lengthDescribedBy={showPlacementError ? noFitAlertId : undefined}
+          widthDescribedBy={showPlacementError ? noFitAlertId : undefined}
           emptyHint={canDraw && !blockedReason ? t('graphical.draft.enterOrDraw') : undefined}
-          onChange={(nextLength, nextWidth) => update({ lengthM: nextLength, widthM: nextWidth })} />
+          onChange={(nextLength, nextWidth, valid, state) => {
+            setRawInvalid(valid ? null : { length: nextLength, width: nextWidth, ...state });
+            update({ lengthM: nextLength, widthM: nextWidth });
+          }} />
         {blockedReason ? <Alert severity="info">{blockedReason}</Alert> : (
           <>
-            {placementIssue && <Alert severity="warning" role="status" data-testid="graphical-area-draft-no-fit">{placementIssue}</Alert>}
+            {placementIssue && (
+              <Alert
+                id={noFitAlertId}
+                severity={showPlacementError ? 'error' : 'warning'}
+                role={showPlacementError ? 'alert' : 'status'}
+                data-testid="graphical-area-draft-no-fit"
+              >
+                {placementIssue}
+              </Alert>
+            )}
             <Box>
-              <Button size="small" variant="outlined" startIcon={<OpenWithIcon fontSize="small" />} disabled={!movable}
+              <Button type="button" size="small" variant="outlined" startIcon={<OpenWithIcon fontSize="small" />}
+                disabled={!movable}
                 onKeyDown={nudge} aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Shift+ArrowLeft"
                 aria-description={t('graphical.draft.moveHint')} sx={{ minHeight: 44 }}>
                 {t('graphical.draft.move')}
@@ -175,11 +314,26 @@ export function GraphicalAreaDraftPanel({
             </Box>
           </>
         )}
-        {error && <Alert severity="error">{error}</Alert>}
+        {error && (
+          <Alert severity="error" sx={{ '& .MuiAlert-message': { overflowWrap: 'anywhere', whiteSpace: 'pre-line', minWidth: 0 } }}>
+            {error}
+          </Alert>
+        )}
         <Stack direction="row" spacing={1} sx={{ justifyContent: 'flex-end' }}>
-          <Button onClick={onCancel} sx={{ minHeight: 44 }}>{t('common:actions.cancel')}</Button>
-          <Button type="submit" variant="contained" disabled={!canSave} sx={{ minHeight: 44 }}>
-            {t('common:actions.save')}</Button>
+          <Button type="button" disabled={saving} onClick={onCancel} sx={{ minHeight: 44 }}>
+            {t('common:actions.cancel')}
+          </Button>
+          <DisabledActionTooltip title={saveDisabledReason}>
+            <Button
+              type="submit"
+              variant="contained"
+              disabled={saveDisabled}
+              startIcon={saving ? <CircularProgress size={16} color="inherit" /> : undefined}
+              sx={{ minHeight: 44 }}
+            >
+              {t('common:actions.save')}
+            </Button>
+          </DisabledActionTooltip>
         </Stack>
       </Stack>
     </Paper>
@@ -193,6 +347,8 @@ export function GraphicalAreaDraftPanel({
  */
 export const GraphicalDimensionToolbar = forwardRef<HTMLElement, {
   name: string;
+  /** Containing area link (e.g. parcel of a selected bed, #2742). */
+  parentArea?: GraphicalParentArea;
   correction?: boolean;
   automatic?: boolean;
   allowPartial?: boolean;
@@ -204,6 +360,8 @@ export const GraphicalDimensionToolbar = forwardRef<HTMLElement, {
   saving: boolean;
   blocked?: boolean;
   error: string | null;
+  /** Whether "Try again" can succeed for the current automatic save error (#2777). */
+  errorRetryable?: boolean;
   reviewCurrent?: () => void;
   /** Nothing to save yet. */
   unchanged: boolean;
@@ -222,41 +380,104 @@ export const GraphicalDimensionToolbar = forwardRef<HTMLElement, {
   /** The measurement group lost focus. */
   onInputsBlur?: () => void;
 }>(function GraphicalDimensionToolbar({
-  name, correction, automatic, allowPartial, values, notice, banner, saving, blocked, error, unchanged, focusInputs, onChange, onSave, onCancel, onEscape,
+  name, parentArea, correction, automatic, allowPartial, values, notice, banner, saving, blocked, error, errorRetryable = true, unchanged, focusInputs, onChange, onSave, onCancel, onEscape,
   history, onInputsBlur, reviewCurrent, onDeclaredAreaChange, onRemove, extraActions,
 }, ref) {
   const { t } = useTranslation(['fields', 'common', 'hierarchy']);
+  const lengthFieldId = useId();
+  const lengthFieldRef = useRef<HTMLDivElement | null>(null);
   const lengthInput = useRef<HTMLInputElement>(null);
+  const widthFieldRef = useRef<HTMLDivElement | null>(null);
   const widthInput = useRef<HTMLInputElement>(null);
-  const [invalidPair, setInvalidPair] = useState<{ length: number | null; width: number | null } | null>(null);
-  const controlledMeasurementsChanged = invalidPair
-    && (values.lengthM !== invalidPair.length || values.widthM !== invalidPair.width);
-  if (controlledMeasurementsChanged) setInvalidPair(null);
-  const measurementsValid = !invalidPair || controlledMeasurementsChanged;
+  const [submitted, setSubmitted] = useState(false);
+  const [rawInvalid, setRawInvalid] = useState<{
+    length: number | null;
+    width: number | null;
+    lengthInvalid: boolean;
+    widthInvalid: boolean;
+  } | null>(null);
+  const [invalidFocusRequest, setInvalidFocusRequest] = useState<{
+    seq: number;
+    target: 'length' | 'width';
+  } | null>(null);
+
+  const controlledMeasurementsChanged = rawInvalid !== null
+    && (values.lengthM !== rawInvalid.length || values.widthM !== rawInvalid.width);
+  if (controlledMeasurementsChanged) {
+    setRawInvalid(null);
+    if (submitted) setSubmitted(false);
+  }
+  const lengthInvalid = !controlledMeasurementsChanged && Boolean(rawInvalid?.lengthInvalid);
+  const widthInvalid = !controlledMeasurementsChanged && Boolean(rawInvalid?.widthInvalid);
+  const measurementsValid = !lengthInvalid && !widthInvalid;
+  const effectivelyUnchanged = unchanged && (values.declaredArea !== undefined || measurementsValid);
+  if (submitted && effectivelyUnchanged) setSubmitted(false);
+
   const focusMissingWidth = !correction && values.declaredArea === undefined
     && values.lengthM !== null && values.widthM === null;
   useFocusAfterMenu(focusMissingWidth ? widthInput : lengthInput, focusInputs);
+
+  useEffect(() => {
+    if (!invalidFocusRequest) return;
+    focusFirstInvalidField([
+      invalidFocusRequest.target === 'length' && { focusTarget: lengthInput.current, scrollTarget: lengthFieldRef.current },
+      invalidFocusRequest.target === 'width' && { focusTarget: widthInput.current, scrollTarget: widthFieldRef.current },
+    ]);
+  }, [invalidFocusRequest]);
+
+  const declaredAreaEmpty = (values.declaredArea ?? '').trim() === '';
+  const declaredAreaValid = (normalizeAreaValue(parseAreaValue(values.declaredArea)) ?? 0) > 0;
   const measured = values.declaredArea === undefined
     ? (allowPartial ? values.lengthM !== null || values.widthM !== null
       : values.lengthM !== null && values.widthM !== null) && measurementsValid
-    : (normalizeAreaValue(parseAreaValue(values.declaredArea)) ?? 0) > 0;
-  const canSave = measured && !saving && !blocked && !unchanged && !reviewCurrent;
+    : declaredAreaValid;
+  const canRetry = measured && !saving && !blocked && !unchanged && !reviewCurrent && errorRetryable;
+  const saveDisabled = saving || Boolean(blocked) || effectivelyUnchanged || Boolean(reviewCurrent);
+  const saveDisabledReason = saving || blocked
+    ? t('common:disabledReasons.busy')
+    : reviewCurrent
+      ? t('graphical.dimensions.stale')
+      : effectivelyUnchanged
+        ? t('common:disabledReasons.noChanges')
+        : '';
+
+  const showValidation = submitted && !automatic && !effectivelyUnchanged;
+  const lengthEmpty = values.lengthM === null && !lengthInvalid;
+  const widthEmpty = values.widthM === null && !widthInvalid;
+  const bothEmpty = Boolean(allowPartial) && lengthEmpty && widthEmpty;
+  const lengthErrorText = !showValidation ? undefined
+    : lengthInvalid ? t('hierarchy:dialogs.bulkCreateBeds.positiveNumber')
+      : bothEmpty ? t('graphical.dimensions.oneSideRequired')
+        : !allowPartial && lengthEmpty ? t('hierarchy:dialogs.bulkCreateBeds.lengthRequired')
+          : undefined;
+  const widthErrorText = !showValidation ? undefined
+    : widthInvalid ? t('hierarchy:dialogs.bulkCreateBeds.positiveNumber')
+      : !allowPartial && widthEmpty ? t('hierarchy:dialogs.bulkCreateBeds.widthRequired')
+        : undefined;
+  const widthError = Boolean(widthErrorText) || (showValidation && bothEmpty);
+  const declaredAreaErrorText = !showValidation || declaredAreaValid ? undefined
+    : declaredAreaEmpty ? t('graphical.dimensions.areaRequired')
+      : t('hierarchy:dialogs.bulkCreateBeds.positiveNumber');
+
   const toolbarTitle = correction ? t('hierarchy:geometryChange.correction') : name;
   return (
     <GraphicalContextToolbar ref={ref} label={correction ? toolbarTitle : t('graphical.dimensions.title', { name })} title={toolbarTitle}
-      hint={notice} banner={banner} testId="graphical-area-dimensions"
-      footer={error && <Alert severity="error" sx={{ py: 0 }}>
+      parentArea={parentArea} hint={notice} banner={banner} testId="graphical-area-dimensions"
+      footer={error && <Alert severity="error" sx={{
+        py: 0.25,
+        '& .MuiAlert-message': { overflowWrap: 'anywhere', whiteSpace: 'pre-line', minWidth: 0 },
+      }}>
         {error}
         {reviewCurrent && <Box>
-          <Button color="inherit" onClick={reviewCurrent} disabled={saving} sx={{ minHeight: 44 }}>
+          <Button type="button" color="inherit" onClick={reviewCurrent} disabled={saving} sx={{ minHeight: 44 }}>
             {t('graphical.dimensions.reviewCurrent')}
           </Button>
         </Box>}
         {automatic && <Box sx={{ display: 'flex', flexWrap: 'wrap' }}>
-          {canSave && <Button color="inherit" onClick={onSave} sx={{ minHeight: 44 }}>
+          {canRetry && <Button type="button" color="inherit" onClick={onSave} sx={{ minHeight: 44 }}>
             {t('graphical.dimensions.retry')}
           </Button>}
-          <Button color="inherit" onClick={onEscape} disabled={saving} sx={{ minHeight: 44 }}>
+          <Button type="button" color="inherit" onClick={onEscape} disabled={saving} sx={{ minHeight: 44 }}>
             {t('common:actions.cancel')}
           </Button>
         </Box>}
@@ -278,9 +499,22 @@ export const GraphicalDimensionToolbar = forwardRef<HTMLElement, {
           <IconButton aria-label={t('common:actions.delete')} aria-keyshortcuts="Delete" color="error"
             onClick={onRemove} sx={{ width: 44, height: 44 }}><DeleteOutlineIcon fontSize="small" /></IconButton>
         </AppTooltip>}
-        {!automatic && <Button onClick={onCancel} sx={{ minHeight: 44, px: { xs: 1, sm: 2 } }}>{t('common:actions.cancel')}</Button>}
-        {!automatic && <Button type="submit" form="graphical-dimension-form" variant="contained" disabled={!canSave}
-          sx={{ minHeight: 44, px: { xs: 1, sm: 2 } }}>{t('common:actions.save')}</Button>}
+        {!automatic && <Button type="button" disabled={saving} onClick={onCancel}
+          sx={{ minHeight: 44, px: { xs: 1, sm: 2 } }}>{t('common:actions.cancel')}</Button>}
+        {!automatic && (
+          <DisabledActionTooltip title={saveDisabledReason}>
+            <Button
+              type="submit"
+              form="graphical-dimension-form"
+              variant="contained"
+              disabled={saveDisabled}
+              startIcon={saving ? <CircularProgress size={16} color="inherit" /> : undefined}
+              sx={{ minHeight: 44, px: { xs: 1, sm: 2 } }}
+            >
+              {t('common:actions.save')}
+            </Button>
+          </DisabledActionTooltip>
+        )}
       </>}>
       <Stack id="graphical-dimension-form" component="form" noValidate direction="row"
         sx={{ alignItems: 'center', flexWrap: 'wrap', columnGap: 1.5, rowGap: 0.5, minWidth: 0 }}
@@ -296,17 +530,42 @@ export const GraphicalDimensionToolbar = forwardRef<HTMLElement, {
         }}
         onSubmit={event => {
           event.preventDefault();
-          if (canSave) onSave();
+          if (automatic || saveDisabled) return;
+          if (onDeclaredAreaChange) {
+            if (!declaredAreaValid) {
+              setSubmitted(true);
+              setInvalidFocusRequest(prev => ({ seq: (prev?.seq ?? 0) + 1, target: 'length' }));
+              return;
+            }
+            onSave();
+            return;
+          }
+          const hasLengthError = allowPartial ? (lengthInvalid || bothEmpty) : (lengthInvalid || lengthEmpty);
+          const hasWidthError = allowPartial ? (widthInvalid || bothEmpty) : (widthInvalid || widthEmpty);
+          if (hasLengthError || hasWidthError) {
+            setSubmitted(true);
+            setInvalidFocusRequest(prev => ({ seq: (prev?.seq ?? 0) + 1, target: hasLengthError ? 'length' : 'width' }));
+            return;
+          }
+          onSave();
         }}>
-        {onDeclaredAreaChange ? <TextField size="small" inputRef={lengthInput} disabled={saving}
+        {onDeclaredAreaChange ? <TextField ref={lengthFieldRef} size="small" inputRef={lengthInput} disabled={saving}
           label={t('hierarchy:columns.area')} value={values.declaredArea}
-          slotProps={{ htmlInput: { inputMode: 'decimal' } }} sx={{ width: 112 }}
+          error={Boolean(declaredAreaErrorText)} helperText={declaredAreaErrorText}
+          slotProps={{ htmlInput: { inputMode: 'decimal' } }}
+          sx={{ width: 112, '& .MuiFormHelperText-root': { mx: 0 } }}
           onChange={event => onDeclaredAreaChange(event.target.value)} />
-          : <MeasurementFields lengthM={values.lengthM} widthM={values.widthM} lengthInputRef={lengthInput} widthInputRef={widthInput}
+          : <MeasurementFields lengthM={values.lengthM} widthM={values.widthM}
+            lengthFieldId={lengthFieldId}
+            lengthFieldRef={lengthFieldRef} widthFieldRef={widthFieldRef}
+            lengthInputRef={lengthInput} widthInputRef={widthInput}
+            lengthError={Boolean(lengthErrorText)} widthError={widthError}
+            lengthHelperText={lengthErrorText} widthHelperText={widthErrorText}
+            widthDescribedBy={showValidation && bothEmpty ? `${lengthFieldId}-helper-text` : undefined}
             compact allowPartial={allowPartial} requireComplete={automatic}
             disabled={blocked || Boolean(!automatic && saving)} readOnly={saving}
-            onChange={(length, width, valid) => {
-              setInvalidPair(valid ? null : { length, width });
+            onChange={(length, width, valid, state) => {
+              setRawInvalid(valid ? null : { length, width, ...state });
               onChange(length, width);
             }} />}
       </Stack>

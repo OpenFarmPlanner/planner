@@ -12,6 +12,8 @@ The Graphic shows your growing areas as a plan to scale, the way they lie on the
 ## Select
 
 - Click a bed, field or planting to see its details and tasks in the sidebar. On a phone, they appear in a panel at the bottom.
+- Click or tap the name of a field or bed to select that area even when it is completely covered by beds or plantings, or when the field name sits outside with a leader line. In addition, a link in the sidebar (or the bottom panel or toolbar on narrow screens) jumps from a selected planting or bed straight to its containing area.
+- Tick tasks directly in the sidebar. Completed tasks move below the open ones into a collapsible group (collapsed by default on a new selection) and can be reopened by unticking them; completed tasks can also be reopened on growing-area detail pages.
 - `Shift`, `Ctrl` or `⌘` + click adds objects to the selection or removes them.
 - Drag a selection rectangle from empty space, and in **Edit areas** also from inside an unselected field; with `Shift` it adds to the selection.
 - On touchscreens, long-press an object, choose **Select multiple** and tap other objects. **Select with a box** is in the canvas tools.
@@ -46,14 +48,19 @@ Drag a saved plant to correct its position; on touchscreens, tap it first. If it
 
 ## Edit areas
 
-In **Edit areas** mode you add fields and beds, move them or change their dimensions. Move a field by its edge or, once selected, from inside. `Delete` checks removal of the selection.
+In **Edit areas** mode you add fields and beds, move them or change their dimensions. Move a field by its edge, by its name or, once selected, from inside — including by dragging from one of its beds (to move a single bed inside a selected field, click the bed first, then drag it). `Delete` checks removal of the selection.
 
 - While creating a field or bed, enter length and width or drag a rectangle directly on free space inside its parent (on touchscreens, tap two corners). The draft stays within free space, updates live dimensions in the same form, can be moved or resized with its handles and is only created when you click **Save**; `Esc` cancels.
 - If a location has no fields yet, the card above the graphic offers **Add field** and **Go to growing areas**. You can also plan directly at the location without fields.
 - Light blue shows free space outside fields, light green free space inside fields outside the beds.
 - Fields without full dimensions appear as hatched placeholders with a dashed border and a chip next to their name (not listed as a layout warning). When selected, **Enter dimensions** in the sidebar jumps straight to the dimension editor.
 - A layout warning points to paths that are too narrow, a layout problem to overlaps or areas outside the boundary.
+- When started cultivation or executed tasks block a dimension change in the selected season, the dialog names the reason, suggests the matching next step (an eligible later season, creating the next season, or recording a missing harvest end or crop removal date), and offers **Correct measurements** directly with the entered values.
 
 ## Record a crop loss in the Graphic
 
 For a selected individual plant or planting layout, **Record loss** is available directly in the sidebar as well as the context and three-dot menus. The incident is saved on the underlying planting plan for the active season without deleting plant markers or reducing planned quantities; for selected individual plants, you can explicitly apply the selected plant count as the loss extent.
+
+## When saving fails
+
+If saving a change in the Graphic fails (drawing, moving, resizing, removing, dimensions, path spacing or task status), the first sentence names what was affected and the second line gives the cause and next step: no connection, timeout, server error, maintenance update, expired session, missing permission or a record that no longer exists. **Try again** is offered only where a retry can succeed; for missing permission or a deleted record, the drawing error box offers only **Discard**. After a timeout, the message does not claim that nothing was saved, and retrying the first drawn layout never creates a second planting plan.

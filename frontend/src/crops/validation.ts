@@ -41,6 +41,110 @@ const toNumber = (value: unknown): number | null => {
   return null;
 };
 
+export interface DecimalFieldLimit {
+  maxDigits: number;
+  maxDecimalPlaces: number;
+}
+
+/**
+ * Shared decimal storage limits matching the backend `Crop` / `PublicCrop`
+ * `DecimalField` definitions (`backend/farm/models/crops.py`).
+ */
+export const CROP_DECIMAL_FIELD_LIMITS = {
+  expected_yield: { maxDigits: 11, maxDecimalPlaces: 3 },
+  thousand_kernel_weight_g: { maxDigits: 6, maxDecimalPlaces: 2 },
+} as const satisfies Record<string, DecimalFieldLimit>;
+
+/**
+ * Keep typed fractional digits intact on blur so over-precision drafts are
+ * explained inline rather than silently rounded by `Intl.NumberFormat`'s default.
+ */
+export const CROP_DECIMAL_INPUT_FORMAT_OPTIONS: Intl.NumberFormatOptions = {
+  maximumFractionDigits: 20,
+};
+
+export type DecimalLimitViolation = 'max_whole_digits' | 'max_decimal_places';
+
+function parseDecimalDigitCounts(value: unknown): { wholeDigits: number; decimalPlaces: number } | null {
+  if (value === null || value === undefined || value === '') {
+    return null;
+  }
+  let raw: string;
+  if (typeof value === 'number') {
+    if (!Number.isFinite(value)) {
+      return null;
+    }
+    raw = String(Math.abs(value));
+  } else if (typeof value === 'string') {
+    const normalized = value.trim().replace(',', '.').replace(/^[+-]/, '');
+    if (!normalized || !/^(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(normalized)) {
+      return null;
+    }
+    raw = normalized;
+  } else {
+    return null;
+  }
+
+  let intPart: string;
+  let fracPart: string;
+  const expMatch = /^([^eE]+)[eE]([+-]?\d+)$/.exec(raw);
+  if (expMatch) {
+    const [coeffInt, coeffFrac = ''] = expMatch[1].split('.');
+    const digits = coeffInt + coeffFrac;
+    const decimalIndex = coeffInt.length + Number(expMatch[2]);
+    if (decimalIndex <= 0) {
+      intPart = '0';
+      fracPart = '0'.repeat(-decimalIndex) + digits;
+    } else if (decimalIndex >= digits.length) {
+      intPart = digits + '0'.repeat(decimalIndex - digits.length);
+      fracPart = '';
+    } else {
+      intPart = digits.slice(0, decimalIndex);
+      fracPart = digits.slice(decimalIndex);
+    }
+  } else {
+    [intPart, fracPart = ''] = raw.split('.');
+  }
+
+  return {
+    wholeDigits: intPart.replace(/^0+/, '').length,
+    decimalPlaces: fracPart.replace(/0+$/, '').length,
+  };
+}
+
+export function getDecimalLimitViolation(
+  value: unknown,
+  limit: DecimalFieldLimit,
+): DecimalLimitViolation | null {
+  const counts = parseDecimalDigitCounts(value);
+  if (!counts) {
+    return null;
+  }
+  const maxWholeDigits = limit.maxDigits - limit.maxDecimalPlaces;
+  if (counts.wholeDigits > maxWholeDigits) {
+    return 'max_whole_digits';
+  }
+  if (counts.decimalPlaces > limit.maxDecimalPlaces) {
+    return 'max_decimal_places';
+  }
+  return null;
+}
+
+export function validateDecimalFieldLimit(
+  value: unknown,
+  limit: DecimalFieldLimit,
+  t: TFunction,
+): string | undefined {
+  const violation = getDecimalLimitViolation(value, limit);
+  if (violation === 'max_whole_digits') {
+    return t('common:validation.numberTooLarge');
+  }
+  if (violation === 'max_decimal_places') {
+    return t('common:validation.maxDecimalPlaces', { limit: limit.maxDecimalPlaces });
+  }
+  return undefined;
+}
+
 export const NON_NEGATIVE_FIELD_ERROR_KEYS = {
   expected_yield: 'form.expectedYieldError',
   distance_within_row_cm: 'form.distanceWithinRowCmError',
@@ -230,10 +334,20 @@ export function validateCrop(
     errors.thousand_kernel_weight_g = t('form.thousandKernelWeightError');
   }
 
+  for (const [field, limit] of Object.entries(CROP_DECIMAL_FIELD_LIMITS) as Array<[
+    keyof typeof CROP_DECIMAL_FIELD_LIMITS,
+    DecimalFieldLimit,
+  ]>) {
+    if (errors[field]) continue;
+    const limitError = validateDecimalFieldLimit(draft[field], limit, t);
+    if (limitError) {
+      errors[field] = limitError;
+    }
+  }
+
   // A started window needs both ends; it never saves half-filled.
   if (mode === 'submit') {
     (draft.timing_windows ?? []).forEach((window, index) => {
-      if (window.kind === 'harvest' && draft.planning_type === 'perennial') return;
       if (!isTimingWindowComplete(window)) {
         errors[`timing_windows.${index}`] = t('timingWindows.incomplete');
       }

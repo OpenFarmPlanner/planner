@@ -155,11 +155,20 @@
   },
   "errors": {
     "generic": "Se ha producido un error inesperado. Inténtalo de nuevo.",
+    "unresolvedSave": "No se ha podido guardar. Esto no debería haber ocurrido – se nos ha notificado automáticamente.",
+    "unresolvedAction": "No se ha podido completar la acción. Esto no debería haber ocurrido – se nos ha notificado automáticamente.",
     "sessionExpired": "Tu sesión ha caducado. Vuelve a iniciar sesión.",
     "maintenanceSave": "OpenFarmPlanner se está actualizando. Podrás volver a guardar en un momento.",
     "maintenanceLoad": "OpenFarmPlanner se está actualizando. Inténtalo de nuevo en un momento.",
     "unavailableSave": "OpenFarmPlanner no está disponible en este momento. Tus datos se conservan. Comprueba en un momento si el cambio se ha guardado.",
     "unavailableLoad": "OpenFarmPlanner no está disponible en este momento. Inténtalo de nuevo en un momento.",
+    "saveCauses": {
+      "offline": "No hay conexión con el servidor. Comprueba tu conexión a Internet y vuelve a intentarlo.",
+      "timeout": "El servidor tardó demasiado en responder. Es posible que el cambio se haya guardado; comprueba la vista o vuelve a intentarlo.",
+      "server": "Se produjo un error en el servidor. Vuelve a intentarlo en un momento.",
+      "forbidden": "No tienes permiso para este cambio. Contacta con un administrador del proyecto.",
+      "notFound": "Este registro ya no existe. Recarga la vista para ver el estado actual."
+    },
     "noPublicCrops": "No se han encontrado cultivos públicos.",
     "bedNotFound": "No se ha encontrado el bancal.",
     "fileTooLarge": "El archivo es demasiado grande (máximo 10 MB).",
@@ -280,7 +289,6 @@
   "disabledReasons": {
     "busy": "La acción se está procesando.",
     "noChanges": "No hay cambios sin guardar.",
-    "invalidDateRange": "Introduce primero un periodo válido.",
     "requiredFields": "Completa todos los campos obligatorios.",
     "selectFile": "Selecciona primero un archivo.",
     "cameraNotReady": "La cámara todavía no está lista.",

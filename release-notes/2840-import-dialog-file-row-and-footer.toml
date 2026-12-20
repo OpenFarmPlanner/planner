@@ -1,0 +1,32 @@
+id = "2840-import-dialog-file-row-and-footer"
+category = "improved"
+highlight = false
+link = "/app/planting-plans"
+
+[text.de]
+title = "Übersichtlichere Schaltflächen in der Importvorschau"
+summary = "Die Importvorschau zeigt den Dateinamen mit „Andere Datei“ oben an, damit die Schaltflächen unten auch auf Smartphones passen."
+
+[text.en]
+title = "Cleaner buttons in the import preview"
+summary = "The import preview now shows the chosen file name with “Another file” at the top so the footer buttons fit cleanly on phones."
+
+[text.fr]
+title = "Boutons plus lisibles dans l’aperçu d’import"
+summary = "L’aperçu d’import affiche désormais le nom du fichier avec « Autre fichier » en haut afin que les boutons du bas tiennent sur smartphone."
+
+[text.es]
+title = "Botones más claros en la vista previa de importación"
+summary = "La vista previa de importación muestra ahora el nombre del archivo con «Otro archivo» arriba para que los botones inferiores quepan en el móvil."
+
+[text.it]
+title = "Pulsanti più chiari nell’anteprima di importazione"
+summary = "L’anteprima di importazione mostra ora il nome del file con «Altro file» in alto, così i pulsanti in basso stanno bene su smartphone."
+
+[text.pt]
+title = "Botões mais claros na pré-visualização de importação"
+summary = "A pré-visualização de importação mostra agora o nome do ficheiro com «Outro ficheiro» no topo para que os botões inferiores caibam no telemóvel."
+
+[text.nl]
+title = "Overzichtelijkere knoppen in het importvoorbeeld"
+summary = "Het importvoorbeeld toont nu bovenaan de bestandsnaam met ‘Ander bestand’, zodat de knoppen onderaan ook op telefoons goed passen."

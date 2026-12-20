@@ -134,13 +134,19 @@ import {
   SaveBlockedError,
 } from './dataGridUtils';
 import { toGridDateValue } from './dateEditCellUtils';
-import { areEditableRowFieldsUnchanged, mergeVisibleDateEditInputValues, readDraftRow } from './draftRowReaders';
+import {
+  areEditableRowFieldsUnchanged,
+  areRowDraftValuesEqual,
+  mergeVisibleDateEditInputValues,
+  readDraftRow,
+} from './draftRowReaders';
 import {
   collectRowValidationErrors,
   hasInvalidRowInEditMode as hasInvalidRowInEditModeState,
 } from './rowValidation';
 import {
   cancelPendingCellFocus,
+  focusFirstGridEditErrorAction,
   focusKeyboardNavigableCell as focusDataGridKeyboardNavigableCell,
   getDatasetEdgeKeyboardNavigationTarget,
   getKeyboardNavigationTarget,
@@ -223,7 +229,7 @@ function GridNavigationGuard({ dirty, message, save, requireSavedBeforeNavigatio
   return null;
 }
 
-type ReadOnlyCellReason = (row: GridValidRowModel, field: string) => string | null | undefined;
+type ReadOnlyCellReason = (row: GridValidRowModel, field: string) => string | boolean | null | undefined;
 
 declare module '@mui/x-data-grid' {
   interface CellPropsOverrides {
@@ -252,7 +258,7 @@ const GridCellWithReadOnlyReason = forwardRef<HTMLDivElement, GridCellProps & {
   const hasEditError = Boolean(editingRow && cellError.errorMessage);
   return <GridCell {...props} ref={ref}
     aria-readonly={reason === undefined ? undefined : Boolean(reason)}
-    aria-description={reason ?? undefined}
+    aria-description={typeof reason === 'string' ? reason : undefined}
     aria-invalid={hasEditError ? true : undefined}
     aria-describedby={hasEditError ? cellError.alertId : undefined} />;
 });
@@ -322,6 +328,8 @@ export function EditableDataGrid<T extends EditableRow>({
 }: EditableDataGridProps<T>) {
   const gridApiRef = useGridApiRef();
   const errorAlertId = useId();
+  const errorAlertRef = useRef<HTMLDivElement | null>(null);
+  const rejectedSaveRowRef = useRef<{ rowKey: string; row: T } | null>(null);
   useGridColumnAutoFit(gridApiRef, columnSizing?.autoFit);
   const createdRowPinning = useCreatedRowPinning();
   const { pinnedRowKeys: createdRowKeys } = createdRowPinning;
@@ -369,6 +377,7 @@ export function EditableDataGrid<T extends EditableRow>({
   const [loading, setLoading] = useState<boolean>(false);
   const [dataFetched, setDataFetched] = useState<boolean>(false);
   const [loadFailed, setLoadFailed] = useState<boolean>(false);
+  const showsLoadError = loadFailed && error === loadErrorMessage;
   const [paginationModel, setPaginationModel] = useState<GridPaginationModel>({
     page: 0,
     pageSize: initialPageSize,
@@ -942,12 +951,14 @@ export function EditableDataGrid<T extends EditableRow>({
         .filter((item): item is T & { id: number } => item.id !== undefined)
         .map(mapToRow);
       rowBeforeDraftSyncRef.current.clear();
+      rejectedSaveRowRef.current = null;
       setRows(dataRows);
       refreshStableRowOrder(dataRows);
       setError('');
       setLoadFailed(false);
       setDataFetched(true);
     } catch (err) {
+      rejectedSaveRowRef.current = null;
       setError(loadErrorMessage);
       setLoadFailed(true);
       console.error('Error fetching data:', err);
@@ -1038,12 +1049,19 @@ export function EditableDataGrid<T extends EditableRow>({
     return () => cancelAnimationFrame(frame);
   }, [focusKeyboardNavigableCell, rowModesModel]);
 
+  const clearRejectedSaveForRow = useCallback((rowKey?: string): void => {
+    if (!rowKey || rejectedSaveRowRef.current?.rowKey === rowKey) {
+      rejectedSaveRowRef.current = null;
+    }
+  }, []);
+
   const handleDiscardRowChanges = useCallback((rowId: GridRowId): void => {
     const rowKey = String(rowId);
     const snapshot = rowSnapshotRef.current.get(rowKey);
     const currentRow = rowsById.get(rowKey) ?? snapshot;
     const resolvedRowId = currentRow?.id ?? rowId;
     canceledRowIdsRef.current.add(rowKey);
+    clearRejectedSaveForRow(rowKey);
     setError('');
     setSaveErrorAction(null);
     // Escape's default MUI behavior (which normally restores keyboard focus
@@ -1084,7 +1102,7 @@ export function EditableDataGrid<T extends EditableRow>({
         gridApiRef.current?.getCellElement?.(resolvedRowId, fieldToRestoreFocus)?.focus({ preventScroll: true });
       });
     }
-  }, [clearSavedRowInteractionState, columns, forgetRows, gridApiRef, rowModesModel, rowsById]);
+  }, [clearRejectedSaveForRow, clearSavedRowInteractionState, columns, forgetRows, gridApiRef, rowModesModel, rowsById]);
 
   const handleDiscardActiveRowEdits = useCallback((): void => {
     const editIds = Object.entries(rowModesModel)
@@ -1168,6 +1186,7 @@ export function EditableDataGrid<T extends EditableRow>({
       await Promise.allSettled(editUpdates);
     }
 
+    clearRejectedSaveForRow(rowKey);
     rememberRowBeforeDraftSync(rowKey);
     setRows((previousRows) =>
       previousRows.map((row) =>
@@ -1180,7 +1199,7 @@ export function EditableDataGrid<T extends EditableRow>({
       setRowFieldErrors(rowKey, fieldErrors);
     }
     markRowDirty(rowKey);
-  }, [getRowValidationErrors, gridApiRef, isEditableCell, isReadOnlyRow, markRowDirty, rememberRowBeforeDraftSync, rowModesModel, rowsById, setRowFieldErrors, toEditCellValue]);
+  }, [clearRejectedSaveForRow, getRowValidationErrors, gridApiRef, isEditableCell, isReadOnlyRow, markRowDirty, rememberRowBeforeDraftSync, rowModesModel, rowsById, setRowFieldErrors, toEditCellValue]);
 
   const runBeforeSaveGate = useCallback(async (row: T, original?: T): Promise<T | 'unchanged' | null> => {
     if (!onBeforeSaveRow) {
@@ -1218,6 +1237,23 @@ export function EditableDataGrid<T extends EditableRow>({
     return rowsById.get(String(rowId)) as T | undefined ?? null;
   }, [getDraftRow, mergeVisibleEditInputValues, rowsById]);
 
+  const isRejectedRowUnchanged = useCallback((rowId: GridRowId): boolean => {
+    const rejected = rejectedSaveRowRef.current;
+    if (!rejected || !error || showsLoadError || rejected.rowKey !== String(rowId)) {
+      return false;
+    }
+    const currentRow = getCurrentEditableRow(rowId);
+    if (!currentRow) {
+      return false;
+    }
+    return areRowDraftValuesEqual(columns, currentRow, rejected.row, gridApiRef, dialogEditFields);
+  }, [columns, dialogEditFields, error, getCurrentEditableRow, gridApiRef, showsLoadError]);
+
+  const focusEditErrorAlertAction = useCallback((): boolean => {
+    notesPreview.close();
+    return focusFirstGridEditErrorAction(errorAlertRef.current);
+  }, [notesPreview]);
+
   const hasVisibleEditInputValue = useCallback((rowId: GridRowId): boolean => {
     const root = gridApiRef.current?.rootElementRef?.current;
     if (!root) {
@@ -1242,7 +1278,11 @@ export function EditableDataGrid<T extends EditableRow>({
     options: { syncRows: boolean },
   ): boolean => {
     const rowKey = String(rowId);
-    setError((currentError) => (currentError ? '' : currentError));
+    if (!isRejectedRowUnchanged(rowId)) {
+      clearRejectedSaveForRow(rowKey);
+      setError((currentError) => (currentError ? '' : currentError));
+      setSaveErrorAction(null);
+    }
     markRowDirty(rowKey);
 
     if (!options.syncRows) {
@@ -1259,7 +1299,7 @@ export function EditableDataGrid<T extends EditableRow>({
       prevRows.map((row) => (String(row.id) === rowKey ? draftRow : row)),
     );
     return true;
-  }, [getDraftRow, markRowDirty, rememberRowBeforeDraftSync]);
+  }, [clearRejectedSaveForRow, getDraftRow, isRejectedRowUnchanged, markRowDirty, rememberRowBeforeDraftSync]);
 
   const navigateFromEditedCell = useCallback((
     current: { id: GridRowId; field: string },
@@ -1422,14 +1462,19 @@ export function EditableDataGrid<T extends EditableRow>({
     [identifiableErrorColumnFields, resolveSaveErrorFields],
   );
 
-  const saveResolvedRow = useCallback(async (rowAfterSaveGate: T): Promise<T> => {
+  const saveResolvedRow = useCallback(async (
+    rowAfterSaveGate: T,
+    draftSnapshotForRejection?: T,
+  ): Promise<T> => {
     const rowKey = String(rowAfterSaveGate.id);
+    const rejectedSnapshot = draftSnapshotForRejection ?? rowAfterSaveGate;
     // Validate required fields
     const validationError = validateRow(rowAfterSaveGate);
     const fieldErrors = getRowValidationErrors?.(rowAfterSaveGate) ?? {};
     setRowFieldErrors(rowKey, fieldErrors);
     if (validationError) {
       setRowSaveErrorFields(rowKey, pickIdentifiableFieldErrors(fieldErrors, rowAfterSaveGate));
+      rejectedSaveRowRef.current = { rowKey, row: rejectedSnapshot };
       if (rowAfterSaveGate.isNew) {
         throw new Error(validationError);
       }
@@ -1442,6 +1487,7 @@ export function EditableDataGrid<T extends EditableRow>({
         // Create new item via API
         const apiData = await mapToApiData(rowAfterSaveGate);
         const response = await api.create(apiData);
+        clearRejectedSaveForRow(rowKey);
         setError('');
         if (!response.data.id) {
           throw new InvalidSaveResponse('API response missing ID');
@@ -1475,6 +1521,7 @@ export function EditableDataGrid<T extends EditableRow>({
         // Update existing item via API
         const apiData = await mapToApiData(rowAfterSaveGate);
         const response = await api.update(rowAfterSaveGate.id, apiData);
+        clearRejectedSaveForRow(rowKey);
         setError('');
         if (!response.data.id) {
           throw new InvalidSaveResponse('API response missing ID');
@@ -1488,6 +1535,7 @@ export function EditableDataGrid<T extends EditableRow>({
       }
     } catch (err) {
       if (isSaveErrorHandled?.(err)) {
+        clearRejectedSaveForRow(rowKey);
         throw err;
       }
       // Extract user-friendly error message and any identifiable field errors
@@ -1496,6 +1544,7 @@ export function EditableDataGrid<T extends EditableRow>({
         apiFieldErrors = fields;
       });
       const errorMessage = getSaveErrorMessage?.(err, rowAfterSaveGate) ?? extractedMessage;
+      rejectedSaveRowRef.current = { rowKey, row: rejectedSnapshot };
       setRowSaveErrorFields(rowKey, pickIdentifiableFieldErrors(apiFieldErrors, rowAfterSaveGate));
       setError(errorMessage);
       setSaveErrorAction({ message: errorMessage, action: getSaveErrorAction?.(err, rowAfterSaveGate) ?? null });
@@ -1504,6 +1553,7 @@ export function EditableDataGrid<T extends EditableRow>({
     }
   }, [
     api,
+    clearRejectedSaveForRow,
     clearSavedRowInteractionState,
     createdRowPinning,
     getRowValidationErrors,
@@ -1528,6 +1578,7 @@ export function EditableDataGrid<T extends EditableRow>({
     if (original && isReadOnlyRow?.(original)) return original;
     if (canceledRowIdsRef.current.has(rowKey)) {
       canceledRowIdsRef.current.delete(rowKey);
+      clearRejectedSaveForRow(rowKey);
       setError('');
       forgetRows(rowKey);
       return rowSnapshotRef.current.get(rowKey) ?? newRow;
@@ -1540,6 +1591,7 @@ export function EditableDataGrid<T extends EditableRow>({
 
     // Clear previous error before validating
     // This ensures dropdown selections and other changes trigger fresh validation
+    clearRejectedSaveForRow(rowKey);
     setError('');
     setRowSaveErrorFields(rowKey, {});
     if (showPendingRowSaves) saveStatus.setSaving(rowKey, true);
@@ -1560,7 +1612,7 @@ export function EditableDataGrid<T extends EditableRow>({
         savedRow = original ?? newRow;
         clearSavedRowInteractionState(newRow.id);
       } else {
-        savedRow = await saveResolvedRow(rowAfterSaveGate);
+        savedRow = await saveResolvedRow(rowAfterSaveGate, newRow);
       }
       setRowModesModel((oldModel) => ({
         ...oldModel,
@@ -1576,6 +1628,7 @@ export function EditableDataGrid<T extends EditableRow>({
       if (showPendingRowSaves) saveStatus.setSaving(rowKey, false);
     }
   }, [
+    clearRejectedSaveForRow,
     clearSavedRowInteractionState,
     forgetRows,
     isReadOnlyRow,
@@ -1857,6 +1910,16 @@ export function EditableDataGrid<T extends EditableRow>({
     activeEditCellRef.current = current;
     const direction = event.shiftKey ? -1 : 1;
     const sameRowTarget = getHorizontalNavigationTarget(current.id, current.field, direction);
+
+    event.preventDefault();
+    event.stopPropagation();
+    event.nativeEvent.stopImmediatePropagation?.();
+    event.defaultMuiPrevented = true;
+
+    if (!sameRowTarget && isRejectedRowUnchanged(current.id) && focusEditErrorAlertAction()) {
+      return true;
+    }
+
     const target = sameRowTarget ?? getKeyboardNavigationTarget<T>({
       api: gridApiRef.current,
       columns,
@@ -1867,11 +1930,6 @@ export function EditableDataGrid<T extends EditableRow>({
       rows: rowsForGrid,
       wrapRows: true,
     });
-
-    event.preventDefault();
-    event.stopPropagation();
-    event.nativeEvent.stopImmediatePropagation?.();
-    event.defaultMuiPrevented = true;
 
     if (!target) {
       // The dataset's first/last editable cell: commit the row and, only if
@@ -1895,11 +1953,13 @@ export function EditableDataGrid<T extends EditableRow>({
     return true;
   }, [
     columns,
+    focusEditErrorAlertAction,
     getHorizontalNavigationTarget,
     gridApiRef,
     hasDedicatedEditor,
     isActionCellKeyboardNavigable,
     isReadOnlyCell,
+    isRejectedRowUnchanged,
     navigateFromEditedCell,
     requestBoundaryTabExit,
     rowsById,
@@ -2097,6 +2157,7 @@ export function EditableDataGrid<T extends EditableRow>({
 
   const clearRowInteractionState = useCallback((rowId: GridRowId): void => {
     const rowKey = String(rowId);
+    clearRejectedSaveForRow(rowKey);
     setSelectedRowIds((currentSelectedIds) =>
       currentSelectedIds.filter((selectedId) => String(selectedId) !== rowKey),
     );
@@ -2110,7 +2171,7 @@ export function EditableDataGrid<T extends EditableRow>({
     rowSnapshotRef.current.delete(rowKey);
     rowBeforeDraftSyncRef.current.delete(rowKey);
     clearRowActionMenuForId(rowId);
-  }, [clearRowActionMenuForId, forgetRows]);
+  }, [clearRejectedSaveForRow, clearRowActionMenuForId, forgetRows]);
 
   const moveFocusAwayFromRemovedRow = useCallback((rowId: GridRowId, remainingRows: readonly T[]): void => {
     const rowKey = String(rowId);
@@ -2200,6 +2261,7 @@ export function EditableDataGrid<T extends EditableRow>({
   const resolveSaveError = useCallback(async (
     rowId: GridRowId, values: Partial<T>, focusField: string,
   ): Promise<void> => {
+    clearRejectedSaveForRow(String(rowId));
     setError('');
     setSaveErrorAction(null);
     setRowSaveErrorFields(String(rowId), {});
@@ -2212,7 +2274,7 @@ export function EditableDataGrid<T extends EditableRow>({
     window.setTimeout(() => focusDataGridKeyboardNavigableCell<T>({
       api: gridApiRef.current, cell: { id: rowId, field: focusField },
     }), 0);
-  }, [applyDraftValues, gridApiRef, setRowModesModel, setRowSaveErrorFields]);
+  }, [applyDraftValues, clearRejectedSaveForRow, gridApiRef, setRowModesModel, setRowSaveErrorFields]);
 
   useDataGridCommandApi<T>({
     commandApiRef,
@@ -2886,8 +2948,8 @@ export function EditableDataGrid<T extends EditableRow>({
     }
     
     // Fallback to field name from translations
-    const fieldLabel = t(`fields.${notesEditor.field}`);
-    if (fieldLabel !== `fields.${notesEditor.field}`) {
+    const fieldLabel = t(`fields.${notesEditor.field}`, { defaultValue: '' });
+    if (fieldLabel && fieldLabel !== `fields.${notesEditor.field}`) {
       return `${fieldLabel} – Notizen`;
     }
     
@@ -2936,7 +2998,6 @@ export function EditableDataGrid<T extends EditableRow>({
     onSelectedRowChange(selectedRow ?? null);
   }, [onSelectedRowChange, selectedRowIds, rows]);
 
-  const showsLoadError = loadFailed && error === loadErrorMessage;
   const gridEditErrorContextValue = useMemo(
     () => ({
       alertId: error ? errorAlertId : undefined,
@@ -2950,6 +3011,7 @@ export function EditableDataGrid<T extends EditableRow>({
       {error && (
         <GridEditErrorAlert
           id={errorAlertId}
+          alertRef={errorAlertRef}
           message={error}
           action={showsLoadError
             ? <LoadRetryButton disabled={loading} onClick={() => void fetchData()} />

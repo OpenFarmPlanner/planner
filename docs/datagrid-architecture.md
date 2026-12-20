@@ -253,12 +253,28 @@ their difference when available, but only when it tells more than the cell:
 a recorded date that differs from the plan, an expected harvest, or a locked
 cell's reason. A plan without a recorded date, or equal dates, get no tooltip;
 a comparison that is neither bold nor locked carries the dotted hint
-underline (#2373). Which field a mode edits is explained by the date-mode menu
+underline (#2373). In Planned mode, harvest cells without a recorded actual
+harvest date use `PlannedHarvestTooltipText` (#2770): the heading stays, empty
+Plan/Actual lines are omitted, and at most two short statements appear below
+it — the missing-date reason (missing planned planting date or missing crop
+duration) when no planned harvest date exists, the expected harvest date with
+its single recorded basis (actual planting date, actual sowing date for direct
+sowing, or actual harvest start for an expected harvest end matching backend
+`_with_recorded_harvest`; or only the expected date when no single recorded
+date explains it), and the calculated-date reason only when a planned harvest
+date exists. Perennial plans with several planned harvest periods keep their
+full planned-date list in the tooltip, and harvest cells with a recorded actual
+harvest date keep their comparison and #2659 hint while omitting the
+calculated-date reason when no planned harvest date exists. Harvest cells stay
+read-only in Planned mode (grey background, `aria-readonly="true"`, focus and
+touch tooltip) even when no calculated-date reason applies. Which field a mode
+edits is explained by the date-mode menu
 and page help, not per cell. Touch users
 can press and hold a comparison cell for the preview and use the rest of the row
 to open its actions. Each date cell reflects whether the active mode can edit
 that field. Locked cells have a grey background, the gridcell’s `aria-readonly`
-attribute and an explanation. Arrow keys can reach them. Tab and Shift+Tab
+attribute and an explanation (or `true` from `getCellReadOnlyReason` when
+locked without a separate `aria-description`). Arrow keys can reach them. Tab and Shift+Tab
 during editing skip them. An unsaved new row uses the planned date controls
 until the plan exists.
 Phone cards keep a labelled planned date. Open the plan from the card to record
@@ -817,6 +833,16 @@ Tab inside a table belongs to the table, but it must not trap the user
   to the browser. A new row is re-keyed by its save, so the exit is requested
   with the saved row's server id. A failed save (validation, the area-limit
   dialog, a server error) keeps the row in edit mode and focus where it was.
+  Once a save has been rejected with a `GridEditErrorAlert`, Tab between cells
+  of that row keeps the alert visible while nothing in the row has changed; Tab
+  on the row's last cell or Shift+Tab on its first cell (even when further rows
+  exist above or below in edit order) then moves focus directly to the alert's
+  first focusable button (`focusFirstGridEditErrorAction`) without re-sending
+  the rejected row (#2844). The row stays in edit mode with its entered values,
+  Enter still retries explicitly, and once any editable or dialog-edited field
+  changes (`areRowDraftValuesEqual`), Tab past the row edge saves normally
+  again. From the alert's buttons, Tab and Shift+Tab continue in normal page
+  order.
 - **The save never compares a draft with itself.** Tab into a cell with its
   own editor (notes, `dialogEditFields`) and a dialog edit copy the draft into
   `rows`; `onBeforeSaveRow`'s unchanged check then saw no difference, and the
@@ -826,10 +852,15 @@ Tab inside a table belongs to the table, but it must not trap the user
   removing the row or a reload drops it. `rowSnapshotRef` is not used for
   this: it is taken on selection too and can be older than a reload. Fixed
   alongside #2155.
-- **`FieldsBedsHierarchy`.** Row edit mode is unchanged: Tab does not wrap
-  rows, and on a row's last cell MUI commits the row while the cell keeps
-  focus. The following view-mode Tab leaves the table at the dataset's last
-  cell.
+- **`FieldsBedsHierarchy`.** Row edit mode is unchanged for valid rows: Tab
+  does not wrap rows, and on a row's last cell MUI commits the row while the
+  cell keeps focus; the following view-mode Tab leaves the table at the
+  dataset's last cell. After a rejected save with `GridEditErrorAlert`, Tab on
+  the row's last cell or Shift+Tab on its first cell while the draft is
+  unchanged moves focus to the alert's first button (`onRejectedRowEdgeTab`),
+  and `handleHierarchyRowEditStop` ignores `rowFocusOut` onto
+  `[data-grid-view-control]` so the row stays in edit mode without re-sending
+  the rejected save (#2844).
 
 ## Hover actions / row actions / context menu
 

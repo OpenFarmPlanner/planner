@@ -6,10 +6,10 @@
  */
 
 import type { Crop, CultivationType } from '../api/types';
-import { formatYieldPerAreaValue } from '../harvests/harvestDisplay';
 import {
   formatDistance,
   formatCropDetailRange,
+  formatExpectedYield,
   formatNumber,
 } from './cropDetailFormatters';
 import { getSeedTypeLabel } from './seedType';
@@ -197,10 +197,10 @@ export const CROP_COMPARISON_FIELDS: CropComparisonField[] = [
     labelKey: 'form.expectedYield',
     format: (crop, t, locale, _context, speciesCrop) => {
       const harvestMethod = crop.harvest_method || speciesCrop.harvest_method;
-      if (harvestMethod === 'per_sqm' && crop.expected_yield != null) {
-        return `${formatYieldPerAreaValue(crop.expected_yield, locale)} ${t('detail.units.kgPerSqm')}`;
-      }
-      return `${formatNumber(crop.expected_yield, t, locale)} ${t('detail.units.kilograms')}`;
+      const unit = harvestMethod === 'per_sqm'
+        ? t('detail.units.kgPerSqm')
+        : t('detail.units.kilograms');
+      return `${formatExpectedYield(crop.expected_yield, t('noData'), locale)} ${unit}`;
     },
   },
 ];

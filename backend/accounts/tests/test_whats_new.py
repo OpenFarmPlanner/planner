@@ -469,7 +469,7 @@ class WhatsNewApiTest(WhatsNewApiBase):
         self.assertFalse(self.claim()['shown'])
         self.assertFalse(UserProjectSettings.objects.exclude(user=self.user).exists())
 
-    def test_overview_shows_three_highlights_once_and_respects_the_cooldown(self):
+    def test_overview_shows_three_highlights_once_per_publication(self):
         self.publish(
             [
                 entry('a'),
@@ -503,15 +503,33 @@ class WhatsNewApiTest(WhatsNewApiBase):
             at=START + timedelta(days=2),
         )
         with self.at(START + timedelta(days=3)):
-            self.assertFalse(self.status()['summary_due'])
+            self.assertTrue(self.status()['summary_due'])
             self.assertEqual(self.status()['unread'], 3)
-            self.assertFalse(self.claim()['shown'])
-        with self.at(START + timedelta(days=8)):
             second = self.claim()
-        self.assertEqual([item['id'] for item in second['entries']], ['e', 'd'])
+            self.assertEqual([item['id'] for item in second['entries']], ['e', 'd'])
+            self.assertFalse(self.claim()['shown'])
         with self.at(START + timedelta(days=20)):
             self.assertFalse(self.claim()['shown'])
             self.assertEqual(self.status()['unread'], 1)
+
+    def test_account_with_an_overview_yesterday_gets_the_summary_of_todays_publication(self):
+        self.publish([entry('a')], 'r1', at=START, version='1.8.0')
+        with self.at(START + timedelta(hours=1)):
+            self.assertTrue(self.claim()['shown'])
+        self.publish(
+            [entry('a'), entry('b')],
+            'r2',
+            COMMIT_B,
+            at=START + timedelta(days=1),
+            version='1.9.0',
+            summaries=[summary('s-1-9', ['b'])],
+        )
+        with self.at(START + timedelta(days=1, hours=1)):
+            self.assertTrue(self.status()['summary_due'])
+            claimed = self.claim()
+            self.assertEqual(claimed['summary']['id'], 's-1-9')
+            self.assertFalse(self.status()['summary_due'])
+            self.assertFalse(self.claim()['shown'])
 
     def test_fixes_and_omitted_highlights_never_trigger_an_overview_alone(self):
         self.publish(
@@ -1152,10 +1170,6 @@ class E2ETimelineFixtureTest(TestCase):
                 e2e_whats_new.publish('s1', 'r4', [{'key': 'a'}], [user.email], summaries=summaries)
         user.refresh_from_db()
         self.assertLess(user.date_joined, timezone.now() - timedelta(days=29))
-        UserProjectSettings.objects.create(user=user, whats_new_summary_at=timezone.now())
-        e2e_whats_new.expire_cooldown([user.email])
-        row = UserProjectSettings.objects.get(user=user)
-        self.assertLess(row.whats_new_summary_at, timezone.now() - timedelta(days=7))
         e2e_whats_new.reset('s1')
         self.assertFalse(ReleaseNoteEntry.objects.exists())
         self.assertFalse(ReleaseNoteSummary.objects.exists())

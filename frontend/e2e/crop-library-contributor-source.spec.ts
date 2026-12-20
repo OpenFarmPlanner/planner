@@ -71,9 +71,14 @@ test('a source entered while publishing is stored live and the dialog fits every
     await dialog.getByRole('button', { name: contributor.addSpecific, exact: true }).click();
     const block = dialog.getByTestId('contributor-source-specific');
     await block.getByRole('button', { name: contributor.kinds.seed_supplier, exact: true }).click();
-    await expect(publish).toBeDisabled();
+    await expect(publish).toBeEnabled();
+    await publish.click();
+    await expect(dialog.getByText(contributor.specificNeedsGroups, { exact: true })).toBeVisible();
+    await expect(dialog.getByRole('group', { name: contributor.appliesTo, exact: true })).toHaveAttribute('aria-invalid', 'true');
+    await expect(dialog.getByRole('checkbox', { name: germanCrops.library.publishConfirm.acceptLicense, exact: true })).toHaveCount(0);
     await dialog.getByRole('group', { name: contributor.appliesTo, exact: true })
       .getByRole('button', { name: /Erntedauer/ }).click();
+    await expect(dialog.getByText(contributor.specificNeedsGroups, { exact: true })).toHaveCount(0);
     await expect(publish).toBeEnabled();
 
     for (const viewport of VIEWPORTS) {

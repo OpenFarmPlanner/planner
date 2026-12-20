@@ -50,7 +50,10 @@
     "quantityOverride": "Cantidad manual {{quantity}}",
     "previewChanged": "La vista previa de la rotación ha cambiado. Revísala antes de copiar.",
     "bedCount_many": "{{count}} bancales",
-    "unavailableBed": "El bancal {{bed}} no está disponible en la temporada de destino."
+    "unavailableBed": "El bancal {{bed}} no está disponible en la temporada de destino.",
+    "nameRequired": "Introduce un nombre para el grupo.",
+    "parcelRequired": "Añade al menos una parcela.",
+    "noAvailableParcels": "No hay parcelas disponibles para este grupo de rotación."
   },
   "title": "Superficies de cultivo",
   "addField": "Parcela",
@@ -156,7 +159,8 @@
       "title": "Añadir otra ubicación",
       "description": "Las ubicaciones te permiten gestionar por separado superficies situadas en distintos lugares. Para un proyecto con un solo lugar no necesitas configurar nada más.",
       "nameLabel": "Nombre de la ubicación",
-      "submit": "Crear ubicación"
+      "submit": "Crear ubicación",
+      "nameRequired": "Introduce un nombre para la ubicación."
     },
     "unsavedRow": {
       "title": "Fila no guardada",
@@ -235,7 +239,11 @@
       "submitCount_other": "Añadir {{count}} bancales",
       "created_one": "{{count}} bancal añadido.",
       "created_many": "{{count}} bancales añadidos.",
-      "created_other": "{{count}} bancales añadidos."
+      "created_other": "{{count}} bancales añadidos.",
+      "lengthRequired": "Introduce una longitud.",
+      "widthRequired": "Introduce una anchura.",
+      "countRequired": "Introduce el número de bancales.",
+      "firstNameRequired": "Introduce un nombre para el primer bancal."
     },
     "duplicateField": {
       "title": "Duplicar parcela",
@@ -257,13 +265,13 @@
       "invalidBedNames_one": "Tras el reemplazo, este nombre de bancal quedaría vacío o sería demasiado largo: {{names}}",
       "invalidBedNames_other": "Tras el reemplazo, estos nombres de bancales quedarían vacíos o serían demasiado largos: {{names}}",
       "invalidBedNames_many": "Tras el reemplazo, estos nombres de bancales quedarían vacíos o serían demasiado largos: {{names}}",
-      "bedNamesBlocked": "El reemplazo da nombres de bancales vacíos o duplicados.",
       "submit": "Duplicar",
       "saveError": "No se pudo duplicar la parcela. No se ha guardado nada.",
       "created": "Parcela «{{name}}» añadida",
       "createdWithBeds_one": "Parcela «{{name}}» añadida con {{count}} bancal",
       "createdWithBeds_other": "Parcela «{{name}}» añadida con {{count}} bancales",
-      "createdWithBeds_many": "Parcela «{{name}}» añadida con {{count}} bancales"
+      "createdWithBeds_many": "Parcela «{{name}}» añadida con {{count}} bancales",
+      "nameRequired": "Introduce un nombre para la nueva parcela."
     },
     "duplicateBed": {
       "created": "Bancal «{{name}}» añadido"
@@ -489,7 +497,7 @@
       "geometry_capacity_exceeded": "Las series ocupan aquí hasta {{used}} m², pero la superficie solo tendría {{area}} m².",
       "geometry_positions_outside": "Algunas plantas individuales quedarían fuera de las nuevas medidas.",
       "geometry_layouts_outside": "Algunas disposiciones de cultivos quedarían fuera de las nuevas medidas.",
-      "geometry_physical_use": "Se ha registrado cultivo o puede que ya haya comenzado. Se conservan las medidas de esta temporada.",
+      "geometry_physical_use": "Se ha registrado cultivo o puede que ya haya comenzado.",
       "geometry_children_exceed_area": "Las superficies que contiene suman {{children}} m², pero solo tendría {{area}} m².",
       "bed_larger_than_parcel": "El bancal es más grande que la parcela ({{limit}} m²).",
       "parcel_larger_than_location": "La parcela es más grande que la ubicación ({{limit}} m²).",
@@ -515,7 +523,30 @@
       "geometry_undo_changed": "Las medidas se cambiaron de nuevo después y ya no se pueden restablecer.",
       "geometry_undo_blocked": "Las series existentes ya no encajan con las medidas anteriores.",
       "not_found": "Esta superficie ya no existe."
-    }
+    },
+    "blockedTitle": "No se pueden cambiar las medidas de «{{name}}» para {{season}}",
+    "blockedTitleFallback": "No se pueden cambiar las medidas de «{{name}}»",
+    "blockedByPlans": {
+      "bed": "En este bancal ya se ha registrado cultivo para {{season}} o se ha alcanzado la fecha de plantación:",
+      "field": "En esta parcela ya se ha registrado cultivo para {{season}} o se ha alcanzado la fecha de plantación:",
+      "location": "En esta ubicación ya se ha registrado cultivo para {{season}} o se ha alcanzado la fecha de plantación:"
+    },
+    "blockedByTasks": {
+      "bed": "Este bancal ya tiene tareas iniciadas o completadas para {{season}}.",
+      "field": "Esta parcela ya tiene tareas iniciadas o completadas para {{season}}.",
+      "location": "Esta ubicación ya tiene tareas iniciadas o completadas para {{season}}."
+    },
+    "correctionOfferHint": "¿Se introdujeron mal las medidas? Puedes corregirlas para la versión mostrada.",
+    "createNextSeason": {
+      "bed": "¿Se modificó realmente el bancal? Crea primero la próxima temporada y cambia las medidas allí.",
+      "field": "¿Se modificó realmente la parcela? Crea primero la próxima temporada y cambia las medidas allí.",
+      "location": "¿Cambió realmente la ubicación? Crea primero la próxima temporada y cambia las medidas allí."
+    },
+    "continuingCultivation": "{{plan}} sigue en curso. Registra primero el fin de cosecha o la fecha de fin del cultivo.",
+    "continuingCultivationPerennial": "{{plan}} sigue en curso. Registra primero la fecha de fin del cultivo.",
+    "laterSeasonConflict": "No es posible en la temporada {{season}}: {{reason}}",
+    "laterSeasonUsedByPlans": "En la temporada {{season}} también se ha registrado cultivo o se ha alcanzado la fecha de plantación. Crea primero una temporada posterior.",
+    "laterSeasonUsedByTasks": "La temporada {{season}} también tiene ya tareas iniciadas o completadas. Crea primero una temporada posterior."
   },
   "plantCounts": {
     "crop": "Cultivo",
@@ -612,6 +643,7 @@
     "preparing": "Comprobando archivo y generando vista previa…",
     "applying": "Importando superficies de cultivo…",
     "chooseAnotherFile": "Elegir otro archivo",
+    "chooseAnotherFileShort": "Otro archivo",
     "submit": "Importar",
     "templatesHint": "Descargar plantillas con ejemplos:",
     "templates": {

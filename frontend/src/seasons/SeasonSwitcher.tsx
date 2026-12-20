@@ -11,6 +11,7 @@ import {
   DialogTitle,
   FormControl,
   FormControlLabel,
+  FormHelperText,
   FormLabel,
   IconButton,
   Menu,
@@ -49,6 +50,7 @@ import { NavEmojiIcon } from '../navigation/NavEmojiIcon';
 import { DeleteUndoSnackbar } from '../components/data-grid/DeleteUndoSnackbar';
 import { extractApiErrorCode, extractApiErrorMessage } from '../api/errors';
 import { TruncatedTextWithTooltip } from '../components/TruncatedTextWithTooltip';
+import { focusFirstInvalidField } from '../utils/formValidation';
 
 interface SeasonSwitcherProps {
   buttonRef?: Ref<HTMLButtonElement>;
@@ -150,10 +152,18 @@ function SuggestedSeasonDialog({
   const [useActualDates, setUseActualDates] = useState(false);
   const [copyPreviewRevision, setCopyPreviewRevision] = useState(0);
   const sourceInputId = useId();
+  const gapErrorId = useId();
   const [creatingSuggested, setCreatingSuggested] = useState(false);
   const creatingSuggestedRef = useRef(false);
   const [createError, setCreateError] = useState<string | null>(null);
   const [gapChoice, setGapChoice] = useState<'adopt' | 'transition' | 'manual' | ''>('');
+  const [gapChoiceError, setGapChoiceError] = useState(false);
+  const [manualStartRequiredError, setManualStartRequiredError] = useState(false);
+  const [invalidFocusRequest, setInvalidFocusRequest] = useState<{ seq: number; target: 'gap' | 'manualStart' | 'source' } | null>(null);
+  const gapFieldRef = useRef<HTMLDivElement | null>(null);
+  const manualStartFieldRef = useRef<HTMLDivElement | null>(null);
+  const manualStartInputRef = useRef<HTMLInputElement | null>(null);
+  const sourceFieldRef = useRef<HTMLDivElement | null>(null);
   // Month-first, with an exact date as the exception (#1728).
   const [manualStart, setManualStart] = useState<ManualSeasonStart | null>(null);
   const manualStartDate = manualSeasonStartDate(manualStart);
@@ -276,12 +286,48 @@ function SuggestedSeasonDialog({
     setRotateParcelsChoice(null);
     setUseActualDates(false);
     setGapChoice('');
+    setGapChoiceError(false);
     setManualStart(null);
+    setManualStartRequiredError(false);
+    setInvalidFocusRequest(null);
     setRemoteCopyOptions(null);
   };
 
+  const [prevOpen, setPrevOpen] = useState(open);
+  if (open !== prevOpen) {
+    setPrevOpen(open);
+    if (!open) {
+      setGapChoiceError(false);
+      setManualStartRequiredError(false);
+      setInvalidFocusRequest(null);
+    }
+  }
+
+  useEffect(() => {
+    if (!invalidFocusRequest) {
+      return;
+    }
+    focusFirstInvalidField([
+      invalidFocusRequest.target === 'gap' && {
+        focusTarget: gapFieldRef.current?.querySelector<HTMLInputElement>('input[type="radio"]') ?? null,
+        scrollTarget: gapFieldRef.current,
+      },
+      invalidFocusRequest.target === 'manualStart' && {
+        focusTarget: manualStartInputRef.current,
+        scrollTarget: manualStartFieldRef.current,
+      },
+      invalidFocusRequest.target === 'source' && {
+        focusTarget: sourceFieldRef.current?.querySelector<HTMLElement>('[role="combobox"]') ?? null,
+        scrollTarget: sourceFieldRef.current,
+      },
+    ]);
+  }, [invalidFocusRequest]);
+
   const updateManualStart = (start: ManualSeasonStart) => {
     if (manualSeasonStartDate(start) !== manualStartDate) setRemoteCopyOptions(null);
+    if (manualStartRequiredError && (!start.exact || start.exactDate !== '')) {
+      setManualStartRequiredError(false);
+    }
     setManualStart(start);
   };
 
@@ -321,16 +367,40 @@ function SuggestedSeasonDialog({
   // The transition option creates two seasons: the gap-filling transition
   // season plus the regular follow-up season the pattern computes next.
   const isTransitionTwoSeason = needsGapDecision && gapChoice === 'transition';
-  const copyPreviewPending = copyFromPrevious && (checkingCopyOptions || copyPreviewError || copySourceChanged
-    || Boolean(selectedSource && !activeCopyPreview) || (rotateParcels && !rotationFingerprint));
-  const canSubmit = !creatingSuggested && !copyPreviewPending && (
-    isTransitionTwoSeason
-      ? Boolean(seamlessPeriod && duePeriod)
-      : resolveCreatePeriod() !== null
+  const previewBlocking = copyFromPrevious && (
+    checkingCopyOptions
+    || copyPreviewError
+    || Boolean(selectedSource && !activeCopyPreview)
+    || (rotateParcels && !rotationFingerprint)
   );
+  const missingTransitionPrerequisite = isTransitionTwoSeason && (!seamlessPeriod || !duePeriod);
+  const submitDisabled = creatingSuggested || previewBlocking || missingTransitionPrerequisite;
+  const submitDisabledTooltip = creatingSuggested
+    ? t('common:disabledReasons.busy')
+    : copyFromPrevious && copyPreviewError
+      ? t('navigation:seasonSwitcher.copyDialog.previewError')
+      : previewBlocking
+        ? t('common:messages.loading')
+        : '';
 
   const handleCreateSuggested = async () => {
-    if (!canSubmit || creatingSuggestedRef.current) return;
+    if (submitDisabled || creatingSuggestedRef.current) return;
+    const missingGapChoice = needsGapDecision && gapChoice === '';
+    const invalidManualStart = needsGapDecision && gapChoice === 'manual' && !manualValid;
+    const invalidCopySource = copyFromPrevious && copySourceChanged;
+    if (missingGapChoice || invalidManualStart || invalidCopySource) {
+      setGapChoiceError(missingGapChoice);
+      setManualStartRequiredError(invalidManualStart && Boolean(manualStart?.exact && !manualStart.exactDate));
+      setInvalidFocusRequest((prev) => ({
+        seq: (prev?.seq ?? 0) + 1,
+        target: missingGapChoice ? 'gap' : invalidManualStart ? 'manualStart' : 'source',
+      }));
+      return;
+    }
+    const period = isTransitionTwoSeason ? null : resolveCreatePeriod();
+    if (!isTransitionTwoSeason && !period) {
+      return;
+    }
     creatingSuggestedRef.current = true;
     setCreatingSuggested(true);
     setCreateError(null);
@@ -351,9 +421,7 @@ function SuggestedSeasonDialog({
           : await createTransitionSeasons(copySourceId !== undefined, copySourceId, actualDateBasis, periods);
         seasonToActivate = result.followup_season;
       } else {
-        const period = resolveCreatePeriod();
         if (!period) {
-          setCreatingSuggested(false);
           return;
         }
         seasonToActivate = rotation && copySourceId !== undefined
@@ -375,6 +443,7 @@ function SuggestedSeasonDialog({
       }
       if (code === 'season_transition_period_changed') {
         setGapChoice('');
+        setGapChoiceError(false);
         setRemoteCopyOptions(null);
         void reload();
       }
@@ -396,301 +465,317 @@ function SuggestedSeasonDialog({
 
   return (
     <Dialog open={open && showSuggestion} onClose={handleClose} fullWidth maxWidth="sm" scroll="paper" slotProps={seasonCopyDialogSlotProps}>
-      <DialogTitle sx={seasonCopyDialogTitleSx}>{t('navigation:seasonSwitcher.suggestion.confirmTitle', { label: suggestedLabel })}</DialogTitle>
-      <DialogContent sx={seasonCopyDialogContentSx}>
-        <Stack spacing={2}>
-          <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center' }}>
-            <Typography variant="body2" color="text.secondary">
-              {suggestedPeriod}
-            </Typography>
-            <SeasonPatternHintButton onEditSeasonPattern={handleEditSeasonPattern} />
-          </Stack>
-          {createError ? <Alert severity="error">{createError}</Alert> : null}
+      <Box
+        component="form"
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault();
+          void handleCreateSuggested();
+        }}
+        sx={{ display: 'flex', flexDirection: 'column', minHeight: 0, flex: 1 }}
+      >
+        <DialogTitle sx={seasonCopyDialogTitleSx}>{t('navigation:seasonSwitcher.suggestion.confirmTitle', { label: suggestedLabel })}</DialogTitle>
+        <DialogContent sx={seasonCopyDialogContentSx}>
+          <Stack spacing={2}>
+            <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center' }}>
+              <Typography variant="body2" color="text.secondary">
+                {suggestedPeriod}
+              </Typography>
+              <SeasonPatternHintButton onEditSeasonPattern={handleEditSeasonPattern} />
+            </Stack>
+            {createError ? <Alert severity="error">{createError}</Alert> : null}
 
-          {needsGapDecision && transition && lastSeason ? (
-            <Stack spacing={1.5}>
-              <Alert severity="warning" icon={<WarningAmberIcon fontSize="small" />}>
-                {t(`navigation:seasonSwitcher.suggestion.gap.intro.${transition.kind}`, {
-                  label: lastSeason.label,
-                  period: formatSeasonPeriod(transition.start_date, transition.end_date, locale),
-                })}
-              </Alert>
-              <FormControl disabled={creatingSuggested}>
-                <FormLabel sx={{ typography: 'body2', mb: 0.5 }}>
-                  {t('navigation:seasonSwitcher.suggestion.gap.chooseLabel')}
-                </FormLabel>
-                <RadioGroup
-                  value={gapChoice}
-                  onChange={(event) => {
-                    const choice = event.target.value as typeof gapChoice;
-                    setGapChoice(choice);
-                    setCopyPreviewRevision(current => current + 1);
-                    if (choice === 'manual' && !manualStart && seamlessStartDate) {
-                      updateManualStart(defaultManualSeasonStart(seamlessStartDate));
-                    }
-                  }}
-                >
-                  <FormControlLabel
-                    value="adopt"
-                    control={<Radio />}
-                    sx={{ alignItems: 'flex-start', mt: 0.5 }}
-                    label={(
-                      <Stack sx={{ pt: 0.75 }}>
-                        <Typography variant="body2">
-                          {t(`navigation:seasonSwitcher.suggestion.gap.adopt.${transition.kind}`)}
-                        </Typography>
-                        <Typography variant="caption" color="text.secondary">
-                          {formatSeasonPeriod(dueSuggestion!.start_date!, dueSuggestion!.end_date!, locale)}
-                        </Typography>
-                      </Stack>
-                    )}
-                  />
-                  <FormControlLabel
-                    value="transition"
-                    control={<Radio />}
-                    sx={{ alignItems: 'flex-start', mt: 0.5 }}
-                    label={(
-                      <Stack sx={{ pt: 0.75 }}>
-                        <Typography variant="body2">
-                          {t('navigation:seasonSwitcher.suggestion.gap.transition')}
-                        </Typography>
-                        {seamlessPeriod && duePeriod ? (
+            {needsGapDecision && transition && lastSeason ? (
+              <Stack spacing={1.5}>
+                <Alert severity="warning" icon={<WarningAmberIcon fontSize="small" />}>
+                  {t(`navigation:seasonSwitcher.suggestion.gap.intro.${transition.kind}`, {
+                    label: lastSeason.label,
+                    period: formatSeasonPeriod(transition.start_date, transition.end_date, locale),
+                  })}
+                </Alert>
+                <FormControl ref={gapFieldRef} error={gapChoiceError} disabled={creatingSuggested}>
+                  <FormLabel sx={{ typography: 'body2', mb: 0.5 }}>
+                    {t('navigation:seasonSwitcher.suggestion.gap.chooseLabel')}
+                  </FormLabel>
+                  <RadioGroup
+                    aria-invalid={gapChoiceError || undefined}
+                    aria-describedby={gapChoiceError ? gapErrorId : undefined}
+                    value={gapChoice}
+                    onChange={(event) => {
+                      const choice = event.target.value as typeof gapChoice;
+                      setGapChoice(choice);
+                      setGapChoiceError(false);
+                      setManualStartRequiredError(false);
+                      setCopyPreviewRevision(current => current + 1);
+                      if (choice === 'manual' && !manualStart && seamlessStartDate) {
+                        updateManualStart(defaultManualSeasonStart(seamlessStartDate));
+                      }
+                    }}
+                  >
+                    <FormControlLabel
+                      value="adopt"
+                      control={<Radio />}
+                      sx={{ alignItems: 'flex-start', mt: 0.5 }}
+                      label={(
+                        <Stack sx={{ pt: 0.75 }}>
+                          <Typography variant="body2">
+                            {t(`navigation:seasonSwitcher.suggestion.gap.adopt.${transition.kind}`)}
+                          </Typography>
                           <Typography variant="caption" color="text.secondary">
-                            {t('navigation:seasonSwitcher.suggestion.gap.transitionTwoSeasons', {
-                              transitionPeriod: formatSeasonPeriod(
-                                seamlessPeriod.start_date, seamlessPeriod.end_date, locale,
-                              ),
-                              followupLabel,
-                              followupPeriod: formatSeasonPeriod(
-                                duePeriod.start_date, duePeriod.end_date, locale,
-                              ),
-                            })}
-                          </Typography>
-                        ) : null}
-                      </Stack>
-                    )}
-                  />
-                  <FormControlLabel
-                    value="manual"
-                    control={<Radio />}
-                    sx={{ alignItems: 'flex-start', mt: 0.5 }}
-                    label={(
-                      <Stack sx={{ pt: 0.75 }}>
-                        <Typography variant="body2">
-                          {t('navigation:seasonSwitcher.suggestion.gap.manual')}
-                        </Typography>
-                        <Typography variant="caption" color="text.secondary">
-                          {t('navigation:seasonSwitcher.suggestion.gap.manualCaption')}
-                        </Typography>
-                      </Stack>
-                    )}
-                  />
-                </RadioGroup>
-              </FormControl>
-              {gapChoice === 'manual' && manualStart ? (
-                <Stack spacing={1} sx={{ pl: 4 }}>
-                  <SeasonManualStartField value={manualStart} onChange={updateManualStart}
-                    disabled={creatingSuggested} lastSeasonEnd={lastSeason.end_date}
-                    seamlessDate={seamlessStartDate} locale={locale} />
-                  {manualValid ? (
-                    <>
-                      <Typography variant="body2" color="text.secondary">
-                        {t('navigation:seasonSwitcher.suggestion.gap.manualPeriod', {
-                          period: formatSeasonPeriod(manualStartDate, manualEndDate, locale),
-                        })}
-                      </Typography>
-                      {manualResidual === null ? (
-                        <Stack direction="row" spacing={0.75} sx={{ alignItems: 'flex-start', color: 'success.main' }}>
-                          <CheckCircleOutlineIcon fontSize="small" sx={{ mt: 0.25 }} />
-                          <Typography variant="body2">
-                            {t(`navigation:seasonSwitcher.suggestion.gap.residualClosed.${transition.kind}`)}
-                          </Typography>
-                        </Stack>
-                      ) : (
-                        <Stack direction="row" spacing={0.75} sx={{ alignItems: 'flex-start', color: 'warning.dark' }}>
-                          <WarningAmberIcon fontSize="small" sx={{ mt: 0.25 }} />
-                          <Typography variant="body2">
-                            {t(`navigation:seasonSwitcher.suggestion.gap.residualRemains.${manualResidual.kind}`, {
-                              period: formatSeasonPeriod(
-                                manualResidual.start_date,
-                                manualResidual.end_date,
-                                locale,
-                              ),
-                            })}
+                            {formatSeasonPeriod(dueSuggestion!.start_date!, dueSuggestion!.end_date!, locale)}
                           </Typography>
                         </Stack>
                       )}
-                    </>
+                    />
+                    <FormControlLabel
+                      value="transition"
+                      control={<Radio />}
+                      sx={{ alignItems: 'flex-start', mt: 0.5 }}
+                      label={(
+                        <Stack sx={{ pt: 0.75 }}>
+                          <Typography variant="body2">
+                            {t('navigation:seasonSwitcher.suggestion.gap.transition')}
+                          </Typography>
+                          {seamlessPeriod && duePeriod ? (
+                            <Typography variant="caption" color="text.secondary">
+                              {t('navigation:seasonSwitcher.suggestion.gap.transitionTwoSeasons', {
+                                transitionPeriod: formatSeasonPeriod(
+                                  seamlessPeriod.start_date, seamlessPeriod.end_date, locale,
+                                ),
+                                followupLabel,
+                                followupPeriod: formatSeasonPeriod(
+                                  duePeriod.start_date, duePeriod.end_date, locale,
+                                ),
+                              })}
+                            </Typography>
+                          ) : null}
+                        </Stack>
+                      )}
+                    />
+                    <FormControlLabel
+                      value="manual"
+                      control={<Radio />}
+                      sx={{ alignItems: 'flex-start', mt: 0.5 }}
+                      label={(
+                        <Stack sx={{ pt: 0.75 }}>
+                          <Typography variant="body2">
+                            {t('navigation:seasonSwitcher.suggestion.gap.manual')}
+                          </Typography>
+                          <Typography variant="caption" color="text.secondary">
+                            {t('navigation:seasonSwitcher.suggestion.gap.manualCaption')}
+                          </Typography>
+                        </Stack>
+                      )}
+                    />
+                  </RadioGroup>
+                  {gapChoiceError ? (
+                    <FormHelperText id={gapErrorId} error sx={{ mx: 0 }}>
+                      {t('navigation:seasonSwitcher.suggestion.gap.choiceRequired')}
+                    </FormHelperText>
                   ) : null}
-                </Stack>
-              ) : null}
-            </Stack>
-          ) : null}
+                </FormControl>
+                {gapChoice === 'manual' && manualStart ? (
+                  <Stack spacing={1} sx={{ pl: 4 }}>
+                    <SeasonManualStartField value={manualStart} onChange={updateManualStart}
+                      disabled={creatingSuggested} lastSeasonEnd={lastSeason.end_date}
+                      seamlessDate={seamlessStartDate} locale={locale}
+                      showExactDateError={manualStartRequiredError}
+                      fieldRef={manualStartFieldRef} inputRef={manualStartInputRef} />
+                    {manualValid ? (
+                      <>
+                        <Typography variant="body2" color="text.secondary">
+                          {t('navigation:seasonSwitcher.suggestion.gap.manualPeriod', {
+                            period: formatSeasonPeriod(manualStartDate, manualEndDate, locale),
+                          })}
+                        </Typography>
+                        {manualResidual === null ? (
+                          <Stack direction="row" spacing={0.75} sx={{ alignItems: 'flex-start', color: 'success.main' }}>
+                            <CheckCircleOutlineIcon fontSize="small" sx={{ mt: 0.25 }} />
+                            <Typography variant="body2">
+                              {t(`navigation:seasonSwitcher.suggestion.gap.residualClosed.${transition.kind}`)}
+                            </Typography>
+                          </Stack>
+                        ) : (
+                          <Stack direction="row" spacing={0.75} sx={{ alignItems: 'flex-start', color: 'warning.dark' }}>
+                            <WarningAmberIcon fontSize="small" sx={{ mt: 0.25 }} />
+                            <Typography variant="body2">
+                              {t(`navigation:seasonSwitcher.suggestion.gap.residualRemains.${manualResidual.kind}`, {
+                                period: formatSeasonPeriod(
+                                  manualResidual.start_date,
+                                  manualResidual.end_date,
+                                  locale,
+                                ),
+                              })}
+                            </Typography>
+                          </Stack>
+                        )}
+                      </>
+                    ) : null}
+                  </Stack>
+                ) : null}
+              </Stack>
+            ) : null}
 
-          {availableSources.length > 0 ? (
-            <Stack
-              spacing={1}
-              sx={{
-                borderRadius: 1,
-                bgcolor: 'success.50',
-                p: 1.5,
-                overflowWrap: 'anywhere',
-              }}
-            >
-              <FormControlLabel
-                sx={{ alignItems: 'flex-start', m: 0 }}
-                control={(
-                  <Checkbox
-                    checked={copyFromPrevious}
-                    disabled={creatingSuggested}
-                    onChange={(event) => {
-                      setCopyFromPrevious(event.target.checked);
-                      if (!event.target.checked) setUseActualDates(false);
-                      setCopyPreviewRevision(current => current + 1);
-                    }}
-                    sx={{ pt: 0 }}
-                  />
-                )}
-                label={(
-                  <Typography variant="body2">
-                    {t('navigation:seasonSwitcher.suggestion.copyCheckbox')}
-                  </Typography>
-                )}
-              />
-              {copyFromPrevious && (
-                <Stack spacing={1}>
-                  <TextField
-                    id={sourceInputId}
-                    select fullWidth size="small"
-                    label={t('navigation:seasonSwitcher.copyDialog.selectSource')}
-                    value={selectedSource?.id ?? ''}
-                    disabled={creatingSuggested}
-                    error={copySourceChanged}
-                    helperText={copySourceChanged
-                      ? t('navigation:seasonSwitcher.copyDialog.earlierSourceUnavailable') : undefined}
-                    onChange={event => {
-                      setSelectedSourceId(Number(event.target.value));
-                      setCreateError(null);
-                      setCopyPreviewRevision(current => current + 1);
-                    }}
-                    sx={{ '& .MuiSelect-select.MuiSelect-outlined': { whiteSpace: 'normal', overflowWrap: 'anywhere' } }}
-                  >
-                    {availableSources.map(source => (
-                      <MenuItem key={source.id} value={source.id} sx={{ whiteSpace: 'normal', overflowWrap: 'anywhere' }}>
-                        {source.label}
-                      </MenuItem>
-                    ))}
-                  </TextField>
-                  <SeasonCopyCheckbox label={t('navigation:seasonSwitcher.copyDialog.useActualDates')}
-                    help={t('navigation:seasonSwitcher.copyDialog.selectedSourceDatesHelp')}
-                    checked={useActualDates} disabled={creatingSuggested || copySourceChanged}
-                    onChange={checked => {
-                      setUseActualDates(checked);
-                      setCopyPreviewRevision(current => current + 1);
-                    }} />
-                  <ParcelRotationCopyToggle report={parcelRotation} checked={rotateParcels}
-                    disabled={creatingSuggested || checkingCopyOptions} onChange={checked => {
-                      setCreateError(null);
-                      setRotateParcelsChoice(checked);
-                      setCopyPreviewRevision(current => current + 1);
-                    }} />
-                </Stack>
-              )}
-            </Stack>
-          ) : !checkingCopyOptions && choosingCopy && copyOptions ? (
-            <Alert severity="info">{t('navigation:seasonSwitcher.copyDialog.noEarlierSource')}</Alert>
-          ) : null}
-          {copyFromPrevious && selectedSource && choosingCopy ? (
-            <SeasonCopyPreviewSection>
-              {checkingCopyOptions && (
-                <Typography role="status" variant="body2">{t('common:messages.loading')}</Typography>
-              )}
-              {copyPreviewError && (
-                <Alert severity="error" action={
-                  <Button color="inherit" onClick={() => setCopyPreviewRevision(current => current + 1)}>
-                    {t('common:runtime.retryAction')}
-                  </Button>
-                }>
-                  {t('navigation:seasonSwitcher.copyDialog.previewError')}
-                </Alert>
-              )}
-              {activeCopyPreview && activePreviewTotal > 0 ? (
-                <Typography
-                  variant="body2"
-                  color={activeCopyPreview.skipped > 0 ? 'warning.dark' : 'text.secondary'}
-                >
-                  {t(
-                    activeCopyPreview.skipped > 0
-                      ? 'navigation:seasonSwitcher.suggestion.gap.copyPreviewPartial'
-                      : 'navigation:seasonSwitcher.suggestion.gap.copyPreviewAll',
-                    {
-                      ...activeCopyPreview,
-                      count: activePreviewTotal,
-                      label: copyFromLabel,
-                    },
+            {availableSources.length > 0 ? (
+              <Stack
+                spacing={1}
+                sx={{
+                  borderRadius: 1,
+                  bgcolor: 'success.50',
+                  p: 1.5,
+                  overflowWrap: 'anywhere',
+                }}
+              >
+                <FormControlLabel
+                  sx={{ alignItems: 'flex-start', m: 0 }}
+                  control={(
+                    <Checkbox
+                      checked={copyFromPrevious}
+                      disabled={creatingSuggested}
+                      onChange={(event) => {
+                        setCopyFromPrevious(event.target.checked);
+                        if (!event.target.checked) setUseActualDates(false);
+                        setCopyPreviewRevision(current => current + 1);
+                      }}
+                      sx={{ pt: 0 }}
+                    />
                   )}
-                </Typography>
-              ) : null}
-              {continuingCopyCount > 0 ? (
-                <Typography variant="body2" color="text.secondary">
-                  {t('navigation:seasonSwitcher.copyDialog.continuingPlans', { count: continuingCopyCount })}
-                </Typography>
-              ) : null}
-              {unconfiguredCopyCount > 0 ? (
-                <Typography variant="body2" color="text.secondary">
-                  {t('navigation:seasonSwitcher.copyDialog.unconfiguredPerennials', { count: unconfiguredCopyCount })}
-                </Typography>
-              ) : null}
-              {isTransitionTwoSeason && followupCopyPreview && followupPreviewTotal > 0 ? (
-                <Typography
-                  variant="body2"
-                  color={followupCopyPreview.skipped > 0 ? 'warning.dark' : 'text.secondary'}
-                >
-                  {t('navigation:seasonSwitcher.suggestion.gap.copyPreviewFollowup', {
-                    ...followupCopyPreview,
-                    count: followupPreviewTotal,
-                    label: followupLabel,
-                  })}
-                </Typography>
-              ) : null}
-              <ParcelRotationCopyPreview report={parcelRotation} checked={rotateParcels} showCropRotation />
-            </SeasonCopyPreviewSection>
-          ) : (
-            <>
-              {checkingCopyOptions && (
-                <Typography role="status" variant="body2">{t('common:messages.loading')}</Typography>
-              )}
-              {copyPreviewError && (
-                <Alert severity="error" action={
-                  <Button color="inherit" onClick={() => setCopyPreviewRevision(current => current + 1)}>
-                    {t('common:runtime.retryAction')}
-                  </Button>
-                }>
-                  {t('navigation:seasonSwitcher.copyDialog.previewError')}
-                </Alert>
-              )}
-            </>
-          )}
-        </Stack>
-      </DialogContent>
-      <DialogActions sx={seasonCopyDialogActionsSx}>
-        <DisabledActionTooltip title={creatingSuggested ? t('common:disabledReasons.busy') : ''}>
-          <Button onClick={handleClose} disabled={creatingSuggested}>
-            {t('common:actions.cancel')}
-          </Button>
-        </DisabledActionTooltip>
-        <DisabledActionTooltip
-          title={creatingSuggested
-            ? t('common:disabledReasons.busy')
-            : !canSubmit
-              ? t('navigation:seasonSwitcher.suggestion.createDisabledTooltip')
-              : ''}
-        >
-          <Button variant="contained" onClick={() => void handleCreateSuggested()} disabled={!canSubmit}>
+                  label={(
+                    <Typography variant="body2">
+                      {t('navigation:seasonSwitcher.suggestion.copyCheckbox')}
+                    </Typography>
+                  )}
+                />
+                {copyFromPrevious && (
+                  <Stack spacing={1}>
+                    <TextField
+                      ref={sourceFieldRef}
+                      id={sourceInputId}
+                      select fullWidth size="small"
+                      label={t('navigation:seasonSwitcher.copyDialog.selectSource')}
+                      value={selectedSource?.id ?? ''}
+                      disabled={creatingSuggested}
+                      error={copySourceChanged}
+                      helperText={copySourceChanged
+                        ? t('navigation:seasonSwitcher.copyDialog.earlierSourceUnavailable') : undefined}
+                      onChange={event => {
+                        setSelectedSourceId(Number(event.target.value));
+                        setCreateError(null);
+                        setCopyPreviewRevision(current => current + 1);
+                      }}
+                      sx={{ '& .MuiSelect-select.MuiSelect-outlined': { whiteSpace: 'normal', overflowWrap: 'anywhere' } }}
+                    >
+                      {availableSources.map(source => (
+                        <MenuItem key={source.id} value={source.id} sx={{ whiteSpace: 'normal', overflowWrap: 'anywhere' }}>
+                          {source.label}
+                        </MenuItem>
+                      ))}
+                    </TextField>
+                    <SeasonCopyCheckbox label={t('navigation:seasonSwitcher.copyDialog.useActualDates')}
+                      help={t('navigation:seasonSwitcher.copyDialog.selectedSourceDatesHelp')}
+                      checked={useActualDates} disabled={creatingSuggested || copySourceChanged}
+                      onChange={checked => {
+                        setUseActualDates(checked);
+                        setCopyPreviewRevision(current => current + 1);
+                      }} />
+                    <ParcelRotationCopyToggle report={parcelRotation} checked={rotateParcels}
+                      disabled={creatingSuggested || checkingCopyOptions} onChange={checked => {
+                        setCreateError(null);
+                        setRotateParcelsChoice(checked);
+                        setCopyPreviewRevision(current => current + 1);
+                      }} />
+                  </Stack>
+                )}
+              </Stack>
+            ) : !checkingCopyOptions && choosingCopy && copyOptions ? (
+              <Alert severity="info">{t('navigation:seasonSwitcher.copyDialog.noEarlierSource')}</Alert>
+            ) : null}
+            {copyFromPrevious && selectedSource && choosingCopy ? (
+              <SeasonCopyPreviewSection>
+                {checkingCopyOptions && (
+                  <Typography role="status" variant="body2">{t('common:messages.loading')}</Typography>
+                )}
+                {copyPreviewError && (
+                  <Alert severity="error" action={
+                    <Button type="button" color="inherit" onClick={() => setCopyPreviewRevision(current => current + 1)}>
+                      {t('common:runtime.retryAction')}
+                    </Button>
+                  }>
+                    {t('navigation:seasonSwitcher.copyDialog.previewError')}
+                  </Alert>
+                )}
+                {activeCopyPreview && activePreviewTotal > 0 ? (
+                  <Typography
+                    variant="body2"
+                    color={activeCopyPreview.skipped > 0 ? 'warning.dark' : 'text.secondary'}
+                  >
+                    {t(
+                      activeCopyPreview.skipped > 0
+                        ? 'navigation:seasonSwitcher.suggestion.gap.copyPreviewPartial'
+                        : 'navigation:seasonSwitcher.suggestion.gap.copyPreviewAll',
+                      {
+                        ...activeCopyPreview,
+                        count: activePreviewTotal,
+                        label: copyFromLabel,
+                      },
+                    )}
+                  </Typography>
+                ) : null}
+                {continuingCopyCount > 0 ? (
+                  <Typography variant="body2" color="text.secondary">
+                    {t('navigation:seasonSwitcher.copyDialog.continuingPlans', { count: continuingCopyCount })}
+                  </Typography>
+                ) : null}
+                {unconfiguredCopyCount > 0 ? (
+                  <Typography variant="body2" color="text.secondary">
+                    {t('navigation:seasonSwitcher.copyDialog.unconfiguredPerennials', { count: unconfiguredCopyCount })}
+                  </Typography>
+                ) : null}
+                {isTransitionTwoSeason && followupCopyPreview && followupPreviewTotal > 0 ? (
+                  <Typography
+                    variant="body2"
+                    color={followupCopyPreview.skipped > 0 ? 'warning.dark' : 'text.secondary'}
+                  >
+                    {t('navigation:seasonSwitcher.suggestion.gap.copyPreviewFollowup', {
+                      ...followupCopyPreview,
+                      count: followupPreviewTotal,
+                      label: followupLabel,
+                    })}
+                  </Typography>
+                ) : null}
+                <ParcelRotationCopyPreview report={parcelRotation} checked={rotateParcels} showCropRotation />
+              </SeasonCopyPreviewSection>
+            ) : (
+              <>
+                {checkingCopyOptions && (
+                  <Typography role="status" variant="body2">{t('common:messages.loading')}</Typography>
+                )}
+                {copyPreviewError && (
+                  <Alert severity="error" action={
+                    <Button type="button" color="inherit" onClick={() => setCopyPreviewRevision(current => current + 1)}>
+                      {t('common:runtime.retryAction')}
+                    </Button>
+                  }>
+                    {t('navigation:seasonSwitcher.copyDialog.previewError')}
+                  </Alert>
+                )}
+              </>
+            )}
+          </Stack>
+        </DialogContent>
+        <DialogActions sx={seasonCopyDialogActionsSx}>
+          <DisabledActionTooltip title={creatingSuggested ? t('common:disabledReasons.busy') : ''}>
+            <Button type="button" onClick={handleClose} disabled={creatingSuggested}>
+              {t('common:actions.cancel')}
+            </Button>
+          </DisabledActionTooltip>
+          <DisabledActionTooltip title={submitDisabledTooltip}>
+            <Button type="submit" variant="contained" disabled={submitDisabled}>
               {t('navigation:seasonSwitcher.suggestion.create')}
-          </Button>
-        </DisabledActionTooltip>
-      </DialogActions>
+            </Button>
+          </DisabledActionTooltip>
+        </DialogActions>
+      </Box>
     </Dialog>
   );
 }

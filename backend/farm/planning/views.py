@@ -95,7 +95,9 @@ from farm.planning.crop_layout_writes import (
     LAYOUT_FIELDS,
     SPACING_FIELDS,
     commit_crop_layout,
+    layout_creation_request_hash,
     record_crop_layout_creation,
+    replay_crop_layout_creation,
 )
 from farm.planning.direct_crop_layout import direct_layout_geometry_issue, pin_direct_layout_frame
 from farm.planning.graphic_group import (
@@ -941,12 +943,66 @@ class PlantingPlanViewSet(
             When(carried_over, then=Value(True)), default=Value(False), output_field=BooleanField(),
         ))
 
-    def create(self, request, *args, **kwargs):
+    def _create_with_batch(self, request: Request, *args: Any, **kwargs: Any) -> Response:
+        self._created_layout_batch = None
         response = super().create(request, *args, **kwargs)
-        batch = getattr(self, '_created_layout_batch', None)
+        batch = self._created_layout_batch
         if batch is not None:
             response.data['undo_batch_id'] = batch
         return response
+
+    def _commit_idempotent_layout(
+        self, serializer: PlantingPlanSerializer, request_id: Any, request_hash: str,
+    ) -> Response:
+        self._created_layout_batch = None
+        self._create_request_id = request_id
+        self._create_request_hash = request_hash
+        try:
+            self.perform_create(serializer)
+        finally:
+            self._create_request_id = None
+            self._create_request_hash = None
+        headers = self.get_success_headers(serializer.data)
+        payload = dict(serializer.data)
+        if self._created_layout_batch is not None:
+            payload['undo_batch_id'] = self._created_layout_batch
+        return Response(payload, status=status.HTTP_201_CREATED, headers=headers)
+
+    def _create_idempotent_layout(
+        self, request: Request, *args: Any, **kwargs: Any,
+    ) -> Response:
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        layout = serializer.validated_data.get('layout') or {}
+        if not layout.get('procedural'):
+            raise serializers.ValidationError({
+                'request_id': ['Idempotent request_id is only supported for drawn layouts.'],
+            })
+        request_id = serializers.UUIDField().run_validation(request.data['request_id'])
+        season = serializer.validated_data.get('season')
+        season_id = season.pk if season is not None else resolve_season_id_from_request(request)
+        try:
+            request_hash = layout_creation_request_hash(dict(request.data), season_id=season_id)
+        except (TypeError, ValueError) as exc:
+            raise serializers.ValidationError({
+                'request_id': ['Request payload must be JSON-serializable.'],
+            }) from exc
+        with transaction.atomic():
+            lock_crop_layout_project(request.active_project.pk)
+            replayed = replay_crop_layout_creation(
+                request.active_project, request.user.pk, request_id, request_hash,
+            )
+            if replayed is not None:
+                plan, batch_id = replayed
+                payload = dict(self.get_serializer(plan).data)
+                payload['undo_batch_id'] = batch_id
+                return Response(payload, status=status.HTTP_200_OK)
+            return self._commit_idempotent_layout(serializer, request_id, request_hash)
+
+    def create(self, request: Request, *args: Any, **kwargs: Any) -> Response:
+        if isinstance(request.data, dict) and request.data.get('request_id') is not None:
+            return self._create_idempotent_layout(request, *args, **kwargs)
+        return self._create_with_batch(request, *args, **kwargs)
 
     @transaction.atomic
     def perform_create(self, serializer: PlantingPlanSerializer) -> None:
@@ -969,11 +1025,18 @@ class PlantingPlanViewSet(
             if season_id is not None:
                 extra_fields['season_id'] = season_id
         instance = serializer.save(
-            created_by=current_user, updated_by=current_user, project=self.request.active_project, **extra_fields,
+            created_by=current_user,
+            updated_by=current_user,
+            project=self.request.active_project,
+            **extra_fields,
         )
         if instance.layout.get('procedural'):
             self._created_layout_batch = record_crop_layout_creation(
-                self, instance, serializer.layout_scene
+                self,
+                instance,
+                serializer.layout_scene,
+                request_id=getattr(self, '_create_request_id', None),
+                request_hash=getattr(self, '_create_request_hash', None),
             )
         else:
             generate_plan_tasks(instance)
@@ -1864,7 +1927,13 @@ class PlantingPlanViewSet(
             plan_id=params['exclude_plan_id'],
             perennial=params['perennial'],
         )
-        companion_findings = CompanionService(request.active_project.id).check(
+        from config.languages import resolve_request_language
+
+        companion_findings = CompanionService(
+            request.active_project.id,
+            language=resolve_request_language(request),
+            region=getattr(request.active_project, 'region', '') or '',
+        ).check(
             crop=crop,
             bed_id=params['bed_id'],
             start=candidate.start,

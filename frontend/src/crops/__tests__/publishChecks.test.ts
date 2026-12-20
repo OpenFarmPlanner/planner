@@ -38,6 +38,12 @@ describe('publishChecks', () => {
       .toMatch(/nicht mehr verfügbar\. Bitte wähle eine offizielle Kulturart aus\./);
   });
 
+  it('explains a flagged species group and treats it as needing a narrower species', () => {
+    expect(describePublishChecksFailure(checks({ blocking_reasons: ['species_group_not_publishable'] }), t))
+      .toMatch(/Sammelart/);
+    expect(needsCropSpeciesSelection(checks({ blocking_reasons: ['species_group_not_publishable'] }))).toBe(true);
+  });
+
   it('names every reason, including the missing fields by label', () => {
     const message = describePublishChecksFailure(checks({
       blocking_reasons: ['missing_original_language', 'missing_required_fields'],
@@ -73,5 +79,24 @@ describe('publishChecks', () => {
     expect(needsCropSpeciesSelection(checks({ blocking_reasons: ['crop_species_unavailable'] }))).toBe(true);
     expect(needsCropSpeciesSelection(checks({ blocking_reasons: ['missing_crop_species', 'duplicates'] }))).toBe(true);
     expect(needsCropSpeciesSelection(checks({ blocking_reasons: ['duplicates'] }))).toBe(false);
+  });
+
+  it('uses localized display_name for duplicate candidates while preserving the variety name', () => {
+    const message = describePublishChecksFailure(checks({
+      blocking_reasons: ['duplicates'],
+      duplicates: [
+        {
+          id: 1,
+          name: 'Blattsenf',
+          display_name: 'Bladmosterd',
+          variety: 'Red Giant',
+          version: 1,
+          is_mine: false,
+        },
+      ],
+    }), t);
+
+    expect(message).toContain('Bladmosterd (Red Giant)');
+    expect(message).not.toContain('Blattsenf');
   });
 });

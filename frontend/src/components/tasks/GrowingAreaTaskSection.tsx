@@ -69,7 +69,7 @@ export function GrowingAreaTaskSection({
         ) : plansFailed && !request.failed ? (
           <Typography variant="body2" color="text.secondary" role="status">{t('hierarchy:details.tasksNeedPlans')}</Typography>
         ) : (
-          <BedTaskList key={scope} tasks={failed ? [] : tasks} loading={!failed && (plansLoading || request.loading)}
+          <BedTaskList key={`${scope}:${area.type}:${area.entity.id}`} tasks={failed ? [] : tasks} loading={!failed && (plansLoading || request.loading)}
             failed={failed} canComplete={canComplete} renderContext={renderContext}
             noOpenTasksLabel={t('hierarchy:details.noAreaTasks')} loadErrorMessage={t('hierarchy:details.areaTaskLoadError')}
             refresh={() => {

@@ -50,7 +50,10 @@
     "quantityOverride": "Quantità manuale {{quantity}}",
     "previewChanged": "L’anteprima della rotazione è cambiata. Controllala prima di copiare.",
     "bedCount_many": "{{count}} aiuole",
-    "unavailableBed": "L’aiuola {{bed}} non è disponibile nella stagione di destinazione."
+    "unavailableBed": "L’aiuola {{bed}} non è disponibile nella stagione di destinazione.",
+    "nameRequired": "Inserisci un nome per il gruppo.",
+    "parcelRequired": "Aggiungi almeno un appezzamento.",
+    "noAvailableParcels": "Nessun appezzamento disponibile per questo gruppo di rotazione."
   },
   "title": "Superfici coltivate",
   "addField": "Appezzamento",
@@ -156,7 +159,8 @@
       "title": "Aggiungi un altro sito",
       "description": "I siti ti aiutano a gestire separatamente le superfici in luoghi diversi. Se il progetto ha un solo luogo, non devi configurare altro.",
       "nameLabel": "Nome del sito",
-      "submit": "Crea sito"
+      "submit": "Crea sito",
+      "nameRequired": "Inserisci un nome per il sito."
     },
     "unsavedRow": {
       "title": "Riga non salvata",
@@ -235,7 +239,11 @@
       "summary_many": "{{count}} aiuole, {{area}} m² ciascuna, {{total}} m² in totale",
       "namesTaken_many": "Questi nomi sono già usati nell'appezzamento: {{names}}",
       "submitCount_many": "Aggiungi {{count}} aiuole",
-      "created_many": "{{count}} aiuole aggiunte."
+      "created_many": "{{count}} aiuole aggiunte.",
+      "lengthRequired": "Inserisci una lunghezza.",
+      "widthRequired": "Inserisci una larghezza.",
+      "countRequired": "Inserisci il numero di aiuole.",
+      "firstNameRequired": "Inserisci un nome per la prima aiuola."
     },
     "duplicateField": {
       "title": "Duplica appezzamento",
@@ -254,7 +262,6 @@
       "bedNamesConflict_other": "Dopo la sostituzione, più aiuole condividerebbero uno di questi nomi: {{names}}",
       "invalidBedNames_one": "Dopo la sostituzione, questo nome di aiuola sarebbe vuoto o troppo lungo: {{names}}",
       "invalidBedNames_other": "Dopo la sostituzione, questi nomi di aiuola sarebbero vuoti o troppo lunghi: {{names}}",
-      "bedNamesBlocked": "La sostituzione produce nomi di aiuole vuoti o duplicati.",
       "submit": "Duplica",
       "saveError": "Impossibile duplicare l'appezzamento. Non è stato salvato nulla.",
       "created": "Appezzamento «{{name}}» aggiunto",
@@ -263,7 +270,8 @@
       "previewBeds_many": "{{count}} aiuole: {{names}}",
       "bedNamesConflict_many": "Dopo la sostituzione, più aiuole condividerebbero uno di questi nomi: {{names}}",
       "invalidBedNames_many": "Dopo la sostituzione, questi nomi di aiuola sarebbero vuoti o troppo lunghi: {{names}}",
-      "createdWithBeds_many": "Appezzamento «{{name}}» aggiunto con {{count}} aiuole"
+      "createdWithBeds_many": "Appezzamento «{{name}}» aggiunto con {{count}} aiuole",
+      "nameRequired": "Inserisci un nome per il nuovo appezzamento."
     },
     "duplicateBed": {
       "created": "Aiuola «{{name}}» aggiunta"
@@ -489,7 +497,7 @@
       "geometry_capacity_exceeded": "Qui le serie occupano fino a {{used}} m², ma la superficie avrebbe solo {{area}} m².",
       "geometry_positions_outside": "Alcune piante singole si troverebbero fuori dalle nuove misure.",
       "geometry_layouts_outside": "Alcune disposizioni delle colture si troverebbero fuori dalle nuove misure.",
-      "geometry_physical_use": "La coltivazione è stata registrata o potrebbe essere già iniziata. Le misure di questa stagione restano invariate.",
+      "geometry_physical_use": "La coltivazione è stata registrata o potrebbe essere già iniziata.",
       "geometry_children_exceed_area": "Le superfici che contiene sommano {{children}} m², ma avrebbe solo {{area}} m².",
       "bed_larger_than_parcel": "L'aiuola è più grande dell'appezzamento ({{limit}} m²).",
       "parcel_larger_than_location": "L'appezzamento è più grande del sito ({{limit}} m²).",
@@ -515,7 +523,30 @@
       "geometry_undo_changed": "Le misure sono state modificate di nuovo in seguito e non si possono più ripristinare.",
       "geometry_undo_blocked": "Le serie esistenti non sono più compatibili con le misure precedenti.",
       "not_found": "Questa superficie non esiste più."
-    }
+    },
+    "blockedTitle": "Impossibile modificare le misure di «{{name}}» per {{season}}",
+    "blockedTitleFallback": "Impossibile modificare le misure di «{{name}}»",
+    "blockedByPlans": {
+      "bed": "Su questa aiuola è già stata registrata una coltivazione per {{season}} o la data di impianto è stata raggiunta:",
+      "field": "Su questo appezzamento è già stata registrata una coltivazione per {{season}} o la data di impianto è stata raggiunta:",
+      "location": "In questo sito è già stata registrata una coltivazione per {{season}} o la data di impianto è stata raggiunta:"
+    },
+    "blockedByTasks": {
+      "bed": "Questa aiuola ha già attività iniziate o completate per {{season}}.",
+      "field": "Questo appezzamento ha già attività iniziate o completate per {{season}}.",
+      "location": "Questo sito ha già attività iniziate o completate per {{season}}."
+    },
+    "correctionOfferHint": "Le misure sono state inserite in modo errato? Puoi correggerle per la versione visualizzata.",
+    "createNextSeason": {
+      "bed": "L'aiuola è stata davvero modificata? Crea prima la prossima stagione e modifica le misure lì.",
+      "field": "L'appezzamento è stato davvero modificato? Crea prima la prossima stagione e modifica le misure lì.",
+      "location": "Il sito è davvero cambiato? Crea prima la prossima stagione e modifica le misure lì."
+    },
+    "continuingCultivation": "{{plan}} è ancora in corso. Registra prima la fine della raccolta o la data di fine coltivazione.",
+    "continuingCultivationPerennial": "{{plan}} è ancora in corso. Registra prima la data di fine coltivazione.",
+    "laterSeasonConflict": "Non possibile nella stagione {{season}}: {{reason}}",
+    "laterSeasonUsedByPlans": "Anche nella stagione {{season}} è già stata registrata una coltivazione o è stata raggiunta la data di impianto. Crea prima una stagione successiva.",
+    "laterSeasonUsedByTasks": "Anche la stagione {{season}} ha già attività iniziate o completate. Crea prima una stagione successiva."
   },
   "plantCounts": {
     "crop": "Coltura",
@@ -612,6 +643,7 @@
     "preparing": "Verifica del file e preparazione dell’anteprima…",
     "applying": "Importazione delle superfici coltivate…",
     "chooseAnotherFile": "Scegli un altro file",
+    "chooseAnotherFileShort": "Altro file",
     "submit": "Importa",
     "templatesHint": "Scarica modelli con esempi:",
     "templates": {

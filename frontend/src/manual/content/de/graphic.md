@@ -12,6 +12,8 @@ Die Grafik zeigt deine Anbauflächen als maßstäblichen Plan, so wie sie im Gel
 ## Auswählen
 
 - Klicke auf ein Beet, eine Parzelle oder eine Pflanzung, um Details und Aufgaben in der Seitenleiste zu sehen. Auf dem Handy erscheinen sie in einem Bereich am unteren Rand.
+- Klicke oder tippe auf den Namen einer Parzelle oder eines Beets, um die Fläche auch dann auszuwählen, wenn sie vollständig von Beeten oder Pflanzungen bedeckt ist oder der Parzellenname außen an einer Führungslinie steht. Zusätzlich führt in der Seitenleiste (bzw. im unteren Bereich oder in der Werkzeugleiste) bei ausgewählten Pflanzungen und Beeten ein Link direkt zur übergeordneten Fläche.
+- Aufgaben hakst du direkt in der Seitenleiste ab. Erledigte Aufgaben wandern darunter in eine klappbare Gruppe (bei einer neuen Auswahl standardmäßig eingeklappt) und lassen sich durch Entfernen des Häkchens wieder öffnen; erledigte Aufgaben lassen sich auch auf den Detailseiten der Anbauflächen wieder öffnen.
 - Mit `Umschalt`, `Strg` oder `⌘` + Klick fügst du Objekte zur Auswahl hinzu oder wählst sie ab.
 - Ziehe auf freier Fläche ein Auswahlrechteck, in **Flächen bearbeiten** auch im Inneren einer nicht ausgewählten Parzelle; mit `Umschalt` ergänzt es die Auswahl.
 - Auf Touchscreens drückst du ein Objekt lange, wählst **Mehrere auswählen** und tippst weitere Objekte an. **Mit Rahmen auswählen** findest du in den Grafikwerkzeugen.
@@ -46,14 +48,19 @@ Ziehe eine gespeicherte Pflanze, um ihre Position zu korrigieren; auf Touchscree
 
 ## Flächen bearbeiten
 
-Im Modus **Flächen bearbeiten** fügst du Parzellen und Beete hinzu, verschiebst sie oder änderst ihre Maße. Eine Parzelle verschiebst du an ihrem Rand oder, wenn sie ausgewählt ist, von innen. `Entf` prüft das Entfernen der Auswahl.
+Im Modus **Flächen bearbeiten** fügst du Parzellen und Beete hinzu, verschiebst sie oder änderst ihre Maße. Eine Parzelle verschiebst du an ihrem Rand, an ihrem Namen oder, wenn sie ausgewählt ist, von innen — auch indem du auf einem ihrer Beete ziehst (um ein einzelnes Beet darin zu verschieben, wählst du es zuerst mit einem Klick aus). `Entf` prüft das Entfernen der Auswahl.
 
 - Beim Anlegen einer Parzelle oder eines Beets gibst du Länge und Breite ein oder ziehst das Rechteck direkt im freien Bereich der übergeordneten Fläche auf (auf Touchscreens mit zwei Ecken). Der Entwurf bleibt innerhalb des freien Bereichs, zeigt Live-Maße im selben Formular, lässt sich verschieben oder an seinen Griffpunkten anpassen und wird erst mit **Speichern** angelegt; `Esc` bricht ab.
 - Hat ein Standort noch keine Parzellen, bietet die Karte über der Grafik **Parzelle hinzufügen** und **Zu den Anbauflächen** an. Du kannst auch ohne Parzellen direkt am Standort planen.
 - Hellblau zeigt freie Fläche außerhalb von Parzellen, Hellgrün freie Fläche innerhalb von Parzellen außerhalb der Beete.
 - Parzellen ohne vollständige Maße erscheinen als schraffierter Platzhalter mit gestricheltem Rand und einem Hinweis neben dem Namen (kein Fehler in den Layoutwarnungen). Nach Auswahl führt **Maße eintragen** in der Seitenleiste direkt in den Maß-Editor.
 - Eine Layoutwarnung weist auf zu geringe Wegabstände hin, ein Layoutproblem auf Überlappungen oder Flächen außerhalb der Grenze.
+- Ist eine Maßänderung in der gewählten Saison durch bereits begonnenen Anbau oder erledigte Aufgaben gesperrt, nennt der Dialog den Grund, den passenden nächsten Schritt (eine mögliche spätere Saison, das Anlegen der nächsten Saison oder ein fehlendes Ernteende bzw. Räumungsdatum) und bietet direkt **Falsche Maße berichtigen** mit den eingegebenen Werten an.
 
 ## Ausfall in der Grafik erfassen
 
 Bei einer ausgewählten Einzelpflanze oder einem ausgewählten Pflanzmuster findest du **Ausfall erfassen** direkt in der Seitenleiste sowie im Kontext- und Dreipunktmenü. Der Ausfall wird am zugehörigen Anbauplan für die aktive Saison gespeichert, ohne Pflanzmarker zu löschen oder geplante Mengen zu ändern; bei ausgewählten Einzelpflanzen kannst du ihre Anzahl bei Bedarf ausdrücklich als Ausmaß übernehmen.
+
+## Wenn das Speichern fehlschlägt
+
+Misslingt das Speichern einer Änderung in der Grafik (Zeichnen, Verschieben, Ändern der Größe, Entfernen, Maße, Wegabstände oder Aufgabenstatus), nennt der erste Satz, was betroffen war, und die zweite Zeile die Ursache samt nächstem Schritt: fehlende Verbindung, Zeitüberschreitung, Serverfehler, laufende Aktualisierung, abgelaufene Sitzung, fehlende Berechtigung oder ein nicht mehr vorhandener Eintrag. **Erneut versuchen** erscheint nur, wenn ein neuer Versuch helfen kann; bei fehlender Berechtigung oder einem gelöschten Eintrag bietet die Fehlerbox beim Zeichnen nur **Verwerfen**. Nach einer Zeitüberschreitung behauptet die Meldung nicht, dass nichts gespeichert wurde, und ein erneuter Versuch beim ersten gezeichneten Pflanzmuster legt keinen doppelten Anbauplan an.

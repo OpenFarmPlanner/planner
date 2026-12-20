@@ -28,6 +28,7 @@ from accounts.consent import has_accepted_current, record_acceptance
 from accounts.demo_access import guest_demo_forbidden_response, is_active_guest_demo_user
 from accounts.models import DocumentConsent
 from accounts.trust import contributor_trust_enabled
+from config.languages import resolve_request_language
 from config.responses import api_error_response
 from farm.agent_api.permissions import get_request_api_token
 from farm.agent_api.schema_serializers import (
@@ -75,6 +76,7 @@ from farm.services.crop_colors import (
 )
 from farm.services.crop_companions import KINDS, link_free_text_companions
 from farm.services.crop_deletion import MAX_BULK_CROPS, crop_group_query, crops_affected_by_delete
+from farm.services.crop_display import format_public_crop_label, resolve_crop_display_name
 from farm.services.crop_import.field_specs import seed_rate_unit_constraints_payload
 from farm.services.crop_import.limits import (
     ImportInProgress,
@@ -294,6 +296,7 @@ class CropViewSet(
     )
     serializer_class = CropSerializer
     save_resource = 'crop'
+    include_field_errors = True
 
     # Actions reachable with a project-bound API token (see
     # farm/agent_api/permissions.py). `destroy` and `undelete` additionally
@@ -479,7 +482,13 @@ class CropViewSet(
                 'supplier', 'image_file', 'source_public_crop',
                 'source_public_crop__crop_species', 'crop_species', 'derived_from_public_crop',
             )
-            .prefetch_related('supplier_data__supplier', 'seed_packages', 'crop_species__translations', owned_public_crops_prefetch)
+            .prefetch_related(
+                'supplier_data__supplier',
+                'seed_packages',
+                'crop_species__translations',
+                'source_public_crop__crop_species__translations',
+                owned_public_crops_prefetch,
+            )
         )
         return self._filter_by_search(queryset, include_deleted)
 
@@ -1782,12 +1791,11 @@ class CropViewSet(
         if update_status is None:
             return Response({'available': False})
         public_crop = update_status.public_crop
+        language, region = self._request_language_and_region()
         return Response({
             'available': True,
             'public_crop_id': public_crop.id,
-            'public_crop_name': format_crop_display_name(
-                public_crop.name, public_crop.variety,
-            ),
+            'public_crop_name': format_public_crop_label(public_crop, language, region) or None,
             'public_version': update_status.public_version,
             'local_version': update_status.local_version,
             'has_local_changes': update_status.has_local_changes,
@@ -1873,11 +1881,23 @@ class CropViewSet(
         payload['pending_duplicates'] = pending_duplicates
         return Response(payload)
 
+    def _request_language_and_region(self) -> tuple[str, str]:
+        language = resolve_request_language(self.request)
+        active_project = getattr(self.request, 'active_project', None)
+        region = getattr(active_project, 'region', '') if active_project is not None else ''
+        return language, region
+
     def _serialize_duplicates(self, duplicates):
+        language, region = self._request_language_and_region()
         return [
             {
                 'id': item.id,
                 'name': item.name,
+                'display_name': (
+                    item.public_crop.display_name(language, region)[0]
+                    if item.public_crop is not None
+                    else item.name
+                ),
                 'variety': item.variety,
                 'version': item.version,
                 'published_at': item.published_at,
@@ -1889,12 +1909,21 @@ class CropViewSet(
         ]
 
     def _serialize_publishing_check_result(self, result):
+        language, region = self._request_language_and_region()
+        species = result.crop_species
+        species_display_name = (
+            species.localized_name(language, region)[0] if species is not None else None
+        )
         parent = result.variety_parent
         entry = parent.entry if parent else None
         return {
             'crop_species': (
-                {'id': result.crop_species.id, 'name': result.crop_species.name}
-                if result.crop_species
+                {
+                    'id': species.id,
+                    'name': species.name,
+                    'display_name': species_display_name,
+                }
+                if species
                 else None
             ),
             'original_language_code': result.original_language_code,
@@ -1905,23 +1934,30 @@ class CropViewSet(
             ],
             'duplicates': self._serialize_duplicates(result.duplicates),
             'name_suggestions': [
-                serialize_name_suggestion(item) for item in result.name_suggestions
+                serialize_name_suggestion(item, display_name=species_display_name)
+                for item in result.name_suggestions
             ],
             'type_name_match': (
                 result.type_name_match.as_dict() if result.type_name_match else None
             ),
             'unpublishable_companion_count': result.unpublishable_companion_count,
             'unpublishable_plant_health_count': result.unpublishable_plant_health_count,
+            'contributed_provenance_groups': result.contributed_provenance_groups,
             'can_publish': result.can_publish,
             'blocking_reasons': result.blocking_reasons,
             'variety_parent': ({
                 'id': parent.crop.pk,
                 'name': parent.crop.name,
+                'display_name': (
+                    resolve_crop_display_name(parent.crop, language, region)[0]
+                    or parent.crop.name
+                ),
                 'updated_at': parent.crop.updated_at.isoformat(),
                 'already_linked': bool(parent.crop.source_public_crop_id),
                 'library_entry': ({
                     'id': entry.pk,
                     'name': entry.name,
+                    'display_name': entry.display_name(language, region)[0],
                     'crop_species': entry.crop_species_id,
                     'version': entry.version,
                     'available': (

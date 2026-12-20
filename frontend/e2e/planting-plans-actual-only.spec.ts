@@ -405,3 +405,222 @@ test('mobile form takes a planned start before the season over as the actual one
     crop: crop.id, bed: bed.id, planting_date: null, actual_sowing_date: '2022-12-19',
   });
 });
+
+async function tabUntilFocusedField(page: Page, targetField: string, key: 'Tab' | 'Shift+Tab'): Promise<void> {
+  const readField = () => page.evaluate(
+    () => document.activeElement?.closest('[role="gridcell"]')?.getAttribute('data-field') ?? null,
+  );
+  for (let step = 0; step < 12; step += 1) {
+    const current = await readField();
+    if (current === targetField) {
+      return;
+    }
+    await page.keyboard.press(key);
+    await expect.poll(readField).not.toBe(current);
+  }
+  throw new Error(`Could not reach cell ${targetField} with ${key}`);
+}
+
+test('reaches table error alert buttons with Tab and Shift+Tab without re-sending rejected saves (#2844)', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { season, bed, crop, create } = await seed(page, request, 'actual-only-keyboard-alert');
+  // Seed two saved plans so the rejected row has another row below it in edit order.
+  const firstPlan = await create<PlantingPlan & { id: number }>('/planting-plans/', {
+    season: season.id, crop: crop.id, bed: bed.id, cultivation_type: 'direct_sowing',
+    planting_date: '2026-05-01', area_usage_sqm: 1,
+  });
+  await create<PlantingPlan & { id: number }>('/planting-plans/', {
+    season: season.id, crop: crop.id, bed: bed.id, cultivation_type: 'direct_sowing',
+    planting_date: '2026-06-01', area_usage_sqm: 1,
+  });
+
+  const planWrites: { method: string; path: string }[] = [];
+  page.on('request', (req) => {
+    const method = req.method();
+    const pathname = new URL(req.url()).pathname;
+    if ((method === 'POST' || method === 'PUT') && pathname.startsWith('/api/planting-plans/')) {
+      planWrites.push({ method, path: pathname });
+    }
+  });
+
+  await openPlans(page, season.id);
+  await selectMode(page, 'Geplant');
+
+  const savedRow = page.locator(`[role="row"][data-id="${firstPlan.id}"]`);
+  const savedCell = (field: string) => savedRow.locator(`[data-field="${field}"]`);
+  await expect(savedRow).toBeVisible();
+
+  // 1. Saved plan: planned date before season -> Enter -> Tab past last cell -> focus on "Als Ist-Termin übernehmen".
+  await typePlannedStart(page, savedCell, '19.12.2022');
+  const alert = gridAlert(page);
+  await expect(alert).toBeVisible();
+  const recordBtn = recordButton(page);
+  const discardBtn = page.getByTestId('grid-edit-discard-changes');
+  await expect(recordBtn).toBeVisible();
+  const writesAfterFirstReject = planWrites.length;
+  expect(writesAfterFirstReject).toBe(1);
+
+  await page.keyboard.press('Tab');
+  await expect(alert).toBeVisible();
+  await tabUntilFocusedField(page, 'notes', 'Tab');
+  await page.keyboard.press('Tab');
+  await expect(alert).toBeVisible();
+  await expect(recordBtn).toBeFocused();
+  await expect(savedRow).toHaveClass(/MuiDataGrid-row--editing/);
+  await expect(savedCell('planting_date').locator('input[type="text"]')).toHaveValue('19.12.2022');
+  expect(planWrites.length, 'Tab past rejected row edge must not re-send save').toBe(writesAfterFirstReject);
+
+  // Alert buttons follow normal page Tab order (not a focus trap).
+  await page.keyboard.press('Tab');
+  await expect(discardBtn).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(recordBtn).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect.poll(() => page.evaluate(() => Boolean(document.activeElement?.closest('[role="alert"]')))).toBe(false);
+
+  // 2. Same rejected saved plan: Shift+Tab up to first cell and once more -> focus on "Als Ist-Termin übernehmen".
+  await savedCell('planting_date').locator('input[type="text"]').focus();
+  await tabUntilFocusedField(page, 'crop', 'Shift+Tab');
+  await expect(alert).toBeVisible();
+  await page.keyboard.press('Shift+Tab');
+  await expect(recordBtn).toBeFocused();
+  expect(planWrites.length, 'Shift+Tab past rejected row edge must not re-send save').toBe(writesAfterFirstReject);
+
+  // 3. Pressing Enter on focused button converts to actual date, switches view to "Plan mit Ist",
+  // returns focus to the date cell, and sends no save request.
+  await page.keyboard.press('Enter');
+  await expect(alert).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Terminansicht / }).getByText('Plan mit Ist', { exact: true })).toBeVisible();
+  await expect(savedCell('planting_date')).toHaveText('19.12.2022');
+  await expect(savedCell('planting_date')).toBeFocused();
+  expect(planWrites.length, 'activating button with Enter must not save').toBe(writesAfterFirstReject);
+
+  // Discard so we can test date-after-season and fixing-the-date on the same saved plan.
+  await page.keyboard.press('Escape');
+  await expect(savedRow).not.toHaveClass(/MuiDataGrid-row--editing/);
+  await selectMode(page, 'Geplant');
+
+  // 4. Date after season -> Tab past last cell -> focus on "Änderungen verwerfen".
+  await typePlannedStart(page, savedCell, '05.05.2028');
+  await expect(alert).toBeVisible();
+  await expect(recordBtn).toHaveCount(0);
+  const writesAfterSeasonReject = planWrites.length;
+  await tabUntilFocusedField(page, 'notes', 'Tab');
+  await page.keyboard.press('Tab');
+  await expect(discardBtn).toBeFocused();
+  expect(planWrites.length).toBe(writesAfterSeasonReject);
+
+  // 5. Correcting the rejected date and Tabbing past the last cell saves normally and moves focus on.
+  const dateInput = savedCell('planting_date').locator('input[type="text"]');
+  await dateInput.focus();
+  await dateInput.fill('15.05.2026');
+  await tabUntilFocusedField(page, 'notes', 'Tab');
+  const saveOk = page.waitForResponse(
+    (resp) => resp.request().method() === 'PUT'
+      && new URL(resp.url()).pathname === `/api/planting-plans/${firstPlan.id}/`
+      && resp.status() === 200,
+  );
+  await page.keyboard.press('Tab');
+  await saveOk;
+  await expect(savedRow).not.toHaveClass(/MuiDataGrid-row--editing/);
+  await expect(alert).toHaveCount(0);
+
+  // 6. Repeat with a new row (both Tab and Shift+Tab directions + Space activation).
+  const { draft, cell: draftCell } = await openDraft(page);
+  await typePlannedStart(page, draftCell, '19.12.2022');
+  await expect(alert).toBeVisible();
+  await expect(recordBtn).toBeVisible();
+  const writesAfterNewRowReject = planWrites.length;
+
+  await tabUntilFocusedField(page, 'notes', 'Tab');
+  await page.keyboard.press('Tab');
+  await expect(recordBtn).toBeFocused();
+  await expect(draft).toHaveClass(/MuiDataGrid-row--editing/);
+  await expect(draftCell('planting_date').locator('input[type="text"]')).toHaveValue('19.12.2022');
+  expect(planWrites.length).toBe(writesAfterNewRowReject);
+
+  await draftCell('planting_date').locator('input[type="text"]').focus();
+  await tabUntilFocusedField(page, 'crop', 'Shift+Tab');
+  await page.keyboard.press('Shift+Tab');
+  await expect(recordBtn).toBeFocused();
+  expect(planWrites.length).toBe(writesAfterNewRowReject);
+
+  await page.keyboard.press('Space');
+  await expect(alert).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Terminansicht / }).getByText('Plan mit Ist', { exact: true })).toBeVisible();
+  await expect(draftCell('planting_date')).toHaveText('19.12.2022');
+  await expect(draftCell('planting_date')).toBeFocused();
+  expect(planWrites.length, 'activating button with Space must not save').toBe(writesAfterNewRowReject);
+});
+
+const phoneAlertLanguages = [
+  { code: 'nl', add: 'Teelt toevoegen', date: 'Plantdatum', button: 'Vastleggen als werkelijke datum' },
+  { code: 'fr', add: 'Ajouter une série', date: 'Date de plantation', button: 'Enregistrer comme date réelle' },
+  { code: 'de', add: 'Anbauplan hinzufügen', date: 'Pflanztermin', button: 'Als Ist-Termin übernehmen' },
+  { code: 'en', add: 'Add planting plan', date: 'Planting date', button: 'Use as actual date' },
+  { code: 'es', add: 'Añadir serie', date: 'Fecha de plantación', button: 'Registrar como fecha real' },
+  { code: 'it', add: 'Aggiungi serie', date: 'Data di trapianto', button: 'Usa come data effettiva' },
+  { code: 'pt', add: 'Adicionar série', date: 'Data de transplantação', button: 'Registar como data efetiva' },
+] as const;
+
+test('keeps "Use as actual date" wrapped inside the phone error alert at 375 px in all seven languages (#2844)', async ({ page, request }, info) => {
+  await page.setViewportSize({ width: 375, height: 800 });
+  const { season, bed, crop, create } = await seed(page, request, 'actual-only-phone-wrap');
+  await create('/planting-plans/', {
+    season: season.id, crop: crop.id, bed: bed.id, cultivation_type: 'direct_sowing', planting_date: '2026-05-01', area_usage_sqm: 1,
+  });
+
+  for (const lang of phoneAlertLanguages) {
+    await apiRequest(page, 'PUT', '/auth/account/language/', { ui_language: lang.code });
+    await page.evaluate((code) => localStorage.setItem('ui.language', code), lang.code);
+    await openPlans(page, season.id);
+
+    await page.getByRole('button', { name: new RegExp(`^${lang.add}`) }).first().click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    const selects = dialog.getByRole('combobox');
+    await selects.nth(0).click();
+    await page.getByRole('option', { name: CROP, exact: true }).click();
+    await selects.nth(1).click();
+    await page.getByRole('option', { name: /\| Ist-Beet \(/ }).click();
+    await selects.nth(2).click();
+    await page.getByRole('option').first().click();
+    await dialog.getByRole('textbox', { name: lang.date, exact: true }).fill('19.12.2022');
+    await dialog.locator('button[type="submit"]').click();
+
+    const alert = dialog.getByRole('alert');
+    const button = recordButton(page);
+    await expect(alert).toBeVisible();
+    await expect(button).toHaveText(lang.button);
+
+    const metrics = await button.evaluate((btn) => {
+      const alertEl = btn.closest('[role="alert"]')!;
+      const btnRect = btn.getBoundingClientRect();
+      const alertRect = alertEl.getBoundingClientRect();
+      return {
+        btnLeft: btnRect.left,
+        btnRight: btnRect.right,
+        btnTop: btnRect.top,
+        btnBottom: btnRect.bottom,
+        alertLeft: alertRect.left,
+        alertRight: alertRect.right,
+        alertTop: alertRect.top,
+        alertBottom: alertRect.bottom,
+        btnScrollWidth: btn.scrollWidth,
+        btnClientWidth: btn.clientWidth,
+        viewportWidth: window.innerWidth,
+      };
+    });
+
+    expect(metrics.btnLeft, `${lang.code}: button left inside alert`).toBeGreaterThanOrEqual(metrics.alertLeft - 0.5);
+    expect(metrics.btnRight, `${lang.code}: button right inside alert`).toBeLessThanOrEqual(metrics.alertRight + 0.5);
+    expect(metrics.btnRight, `${lang.code}: button right inside 375px viewport`).toBeLessThanOrEqual(metrics.viewportWidth + 0.5);
+    expect(metrics.btnTop, `${lang.code}: button top inside alert`).toBeGreaterThanOrEqual(metrics.alertTop - 0.5);
+    expect(metrics.btnBottom, `${lang.code}: button bottom inside alert`).toBeLessThanOrEqual(metrics.alertBottom + 0.5);
+    expect(metrics.btnScrollWidth, `${lang.code}: button text not clipped`).toBeLessThanOrEqual(metrics.btnClientWidth + 1);
+
+    if (lang.code === 'nl' || lang.code === 'fr' || lang.code === 'de') {
+      await page.screenshot({ path: info.outputPath(`phone-375-${lang.code}.png`), animations: 'disabled' });
+    }
+  }
+});

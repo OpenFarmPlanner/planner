@@ -155,11 +155,20 @@
   },
   "errors": {
     "generic": "Si è verificato un errore imprevisto. Riprova.",
+    "unresolvedSave": "Salvataggio non riuscito. Questo non sarebbe dovuto succedere – siamo stati avvisati automaticamente.",
+    "unresolvedAction": "Azione non riuscita. Questo non sarebbe dovuto succedere – siamo stati avvisati automaticamente.",
     "sessionExpired": "La sessione è scaduta. Accedi di nuovo.",
     "maintenanceSave": "OpenFarmPlanner è in aggiornamento. Tra poco potrai salvare di nuovo.",
     "maintenanceLoad": "OpenFarmPlanner è in aggiornamento. Riprova tra un momento.",
     "unavailableSave": "OpenFarmPlanner al momento non è raggiungibile. I dati inseriti restano. Tra un momento controlla se la modifica è stata salvata.",
     "unavailableLoad": "OpenFarmPlanner al momento non è raggiungibile. Riprova tra un momento.",
+    "saveCauses": {
+      "offline": "Nessuna connessione al server. Controlla la connessione a Internet e riprova.",
+      "timeout": "Il server ha impiegato troppo tempo a rispondere. La modifica potrebbe essere stata salvata: controlla la vista o riprova.",
+      "server": "Si è verificato un errore del server. Riprova tra un momento.",
+      "forbidden": "Non hai l’autorizzazione per questa modifica. Rivolgiti a un amministratore del progetto.",
+      "notFound": "Questa voce non esiste più. Ricarica la vista per vedere lo stato attuale."
+    },
     "noPublicCrops": "Nessuna coltura pubblica trovata.",
     "bedNotFound": "Aiuola non trovata.",
     "fileTooLarge": "Il file è troppo grande (massimo 10 MB).",
@@ -280,7 +289,6 @@
   "disabledReasons": {
     "busy": "L'azione è attualmente in elaborazione.",
     "noChanges": "Non ci sono modifiche non salvate.",
-    "invalidDateRange": "Inserisci prima un intervallo di date valido.",
     "requiredFields": "Compila tutti i campi obbligatori.",
     "selectFile": "Seleziona prima un file.",
     "cameraNotReady": "La fotocamera non è ancora pronta.",

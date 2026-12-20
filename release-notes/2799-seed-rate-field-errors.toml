@@ -1,0 +1,25 @@
+id = "2799-seed-rate-field-errors"
+category = "improved"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+summary = "Ungültige Saatgutmengen oder fehlende Einheiten werden im Kulturen-Editor jetzt direkt am jeweiligen Feld erklärt statt mit einem allgemeinen Fehler."
+
+[text.en]
+summary = "Invalid seed quantities or missing units are now explained directly at the affected field in the crop editor instead of showing a generic error."
+
+[text.fr]
+summary = "Les quantités de semences invalides ou unités manquantes s’affichent désormais directement sur le champ concerné au lieu d’une erreur générique."
+
+[text.es]
+summary = "Las cantidades de semillas no válidas o unidades faltantes ahora se explican directamente en el campo correspondiente en lugar de un error genérico."
+
+[text.it]
+summary = "Quantità di sementi non valide o unità mancanti vengono ora spiegate direttamente sul campo interessato invece di mostrare un errore generico."
+
+[text.pt]
+summary = "Quantidades de sementes inválidas ou unidades em falta são agora explicadas diretamente no campo afetado em vez de mostrarem um erro genérico."
+
+[text.nl]
+summary = "Ongeldige zaadhoeveelheden of ontbrekende eenheden worden nu direct bij het betreffende veld uitgelegd in plaats van met een algemene foutmelding."

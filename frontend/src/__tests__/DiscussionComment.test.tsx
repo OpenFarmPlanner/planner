@@ -417,11 +417,22 @@ describe('editing in place', () => {
     expect(screen.getByRole('button', { name: 'Absenden' })).toBeEnabled();
   });
 
-  it('blocks submitting an empty comment', () => {
+  it('blocks submitting an empty comment', async () => {
     // An edit that clears the text is a deletion, which has its own action.
-    setup({ comment: comment({ can_edit: true }), isEditing: true, commentBody: '   ' });
+    const user = userEvent.setup();
+    const { onCommentSubmit } = setup({ comment: comment({ can_edit: true }), isEditing: true, commentBody: '   ' });
 
-    expect(screen.getByRole('button', { name: 'Absenden' })).toBeDisabled();
+    const submitButton = screen.getByRole('button', { name: 'Absenden' });
+    const commentField = screen.getByLabelText('Kommentar');
+    expect(submitButton).toBeEnabled();
+    expect(commentField).not.toHaveAttribute('aria-invalid', 'true');
+
+    await user.click(submitButton);
+
+    expect(onCommentSubmit).not.toHaveBeenCalled();
+    expect(screen.getByText('Gib einen Kommentar ein.')).toBeVisible();
+    expect(commentField).toHaveAttribute('aria-invalid', 'true');
+    expect(commentField).toHaveFocus();
   });
 
   it('reports what the user types', async () => {

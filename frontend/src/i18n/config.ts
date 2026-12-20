@@ -18,6 +18,7 @@
 import i18n, { type BackendModule, type ResourceKey } from 'i18next';
 import { initReactI18next } from 'react-i18next';
 
+import { reportApplicationIncident } from '../api/operatorAlerts';
 import {
   FALLBACK_LANGUAGE,
   normalizeLanguageTag,
@@ -25,6 +26,7 @@ import {
   SUPPORTED_LANGUAGES,
   type SupportedLanguage,
 } from './languages';
+import { createMissingKeyHandler, parseMissingKey } from './missingTranslation';
 import { getRouteLanguage } from './routeLanguage';
 import { canonicalPluralRules } from './canonicalPluralRules';
 
@@ -40,6 +42,9 @@ export const I18N_NAMESPACES = [
   'hierarchy', 'ganttChart', 'yieldOverview', 'harvests', 'suppliers', 'help', 'auth', 'account', 'projectInvitations',
   'notifications', 'feedback',
 ] as const;
+
+const ALLOWED_NAMESPACES: ReadonlySet<string> = new Set(I18N_NAMESPACES);
+const isProductionRuntime = import.meta.env.PROD && import.meta.env.MODE !== 'test';
 
 /**
  * One chunk per language, downloaded only when that language is needed, so a
@@ -123,6 +128,22 @@ export async function switchLanguage(language: string): Promise<boolean> {
 
 const initialLanguage = getRouteLanguage() ?? resolveInitialLanguage();
 
+const productionMissingKeyHandler = createMissingKeyHandler({
+  isProduction: isProductionRuntime,
+  allowedNamespaces: ALLOWED_NAMESPACES,
+  hasResourceBundle: (language, namespace) => i18n.hasResourceBundle(language, namespace),
+  existsInAnyLoadedLanguage: (namespace, key, count) => SUPPORTED_LANGUAGES.some(({ code }) => (
+    i18n.hasResourceBundle(code, namespace)
+    && i18n.exists(key, { ns: namespace, lng: code, fallbackLng: false, ...(count !== undefined ? { count } : {}) })
+  )),
+  report: (namespace, translationKey) => {
+    reportApplicationIncident(null, 'missing_translation', 'app_runtime', 0, 'unknown', 'unknown', {
+      namespace,
+      translationKey,
+    });
+  },
+});
+
 /**
  * Resolves once the startup language is loaded; `main.tsx` renders after it.
  * Rejects only when neither that language nor English could be downloaded.
@@ -146,6 +167,16 @@ export const i18nReady: Promise<void> = i18n
 
     ns: [...I18N_NAMESPACES],
     defaultNS: 'common',
+
+    saveMissing: isProductionRuntime,
+    saveMissingTo: 'current',
+    saveMissingPlurals: false,
+    ...(isProductionRuntime
+      ? {
+          missingKeyHandler: productionMissingKeyHandler,
+          parseMissingKeyHandler: parseMissingKey,
+        }
+      : {}),
 
     interpolation: {
       escapeValue: false, // React already escapes values

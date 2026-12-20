@@ -444,15 +444,29 @@ describe('PublicCropLibraryPage', () => {
     // destructive action, kept visually and positionally separate.
     expect(within(cropDetailHeader).queryByRole('button', { name: 'Aus Bibliothek entfernen' })).not.toBeInTheDocument();
     expect(screen.queryByRole('menuitem', { name: 'Aus Bibliothek entfernen' })).not.toBeInTheDocument();
+    await user.click(within(cropDetailHeader).getByRole('button', { name: 'Weitere Aktionen' }));
+    expect(screen.queryByRole('menuitem', { name: 'Aus Bibliothek entfernen' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Aus Bibliothek zurückziehen' })).not.toBeInTheDocument();
+    await user.keyboard('{Escape}');
     await user.click(screen.getByRole('button', { name: 'Moderation' }));
-    await user.click(await screen.findByRole('menuitem', { name: 'Aus Bibliothek entfernen' }));
+    expect(screen.getAllByRole('menuitem', { name: 'Aus Bibliothek entfernen' })).toHaveLength(1);
+    await user.click(screen.getByRole('menuitem', { name: 'Aus Bibliothek entfernen' }));
 
     const removeDialog = await screen.findByRole('dialog', { name: 'Aus Bibliothek entfernen?' });
     const confirmButton = within(removeDialog).getByRole('button', { name: 'Aus Bibliothek entfernen' });
-    expect(confirmButton).toBeDisabled();
+    const reasonSelect = within(removeDialog).getByRole('combobox', { name: /^Grund/ });
+    expect(confirmButton).toBeEnabled();
+    expect(reasonSelect).not.toHaveAttribute('aria-invalid', 'true');
 
-    await user.click(within(removeDialog).getByLabelText('Grund'));
+    await user.click(confirmButton);
+    expect(publicCropApiMocks.remove).not.toHaveBeenCalled();
+    expect(within(removeDialog).getByText('Wähle einen Grund aus.')).toBeVisible();
+    expect(reasonSelect).toHaveAttribute('aria-invalid', 'true');
+    await waitFor(() => expect(reasonSelect).toHaveFocus());
+
+    await user.click(reasonSelect);
     await user.click(await screen.findByRole('option', { name: 'Duplikat' }));
+    expect(within(removeDialog).queryByText('Wähle einen Grund aus.')).not.toBeInTheDocument();
     expect(confirmButton).toBeEnabled();
 
     await user.click(confirmButton);
@@ -597,6 +611,34 @@ describe('PublicCropLibraryPage', () => {
       & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
+  it('shows small expected yields with up to three decimals without trailing zeros (#2837)', async () => {
+    publicCropApiMocks.list.mockResolvedValue(paginated([
+      {
+        ...publicCrops[0],
+        id: 22,
+        name: 'Oregano',
+        crop_species_name: 'Oregano',
+        variety: '',
+        harvest_method: 'per_plant',
+        expected_yield: 0.004,
+      },
+      {
+        ...publicCrops[0],
+        id: 23,
+        name: 'Safran',
+        crop_species_name: 'Safran',
+        variety: '',
+        harvest_method: 'per_sqm',
+        expected_yield: 0.001,
+      },
+    ]));
+
+    renderPage(['/app/crop-library?cropId=22']);
+
+    await screen.findByRole('heading', { level: 2, name: 'Oregano' });
+    expect(screen.getByText('0,004 kg pro Pflanze')).toBeVisible();
+  });
+
   it('leaves out empty fields and sections of a library entry', async () => {
     publicCropApiMocks.list.mockResolvedValue(paginated([
       {
@@ -656,6 +698,32 @@ describe('PublicCropLibraryPage', () => {
     expect(screen.getByText('Lateinischer Name')).toBeInTheDocument();
     expect(screen.getByText('Raphanus sativus')).toBeInTheDocument();
     expect(screen.getByText('Aus der Kulturart')).toBeInTheDocument();
+  });
+
+  it('names the translated species group of the crop species in the details', async () => {
+    publicCropApiMocks.list.mockResolvedValue(paginated([
+      {
+        id: 23,
+        status: 'published',
+        name: 'Fleischtomate',
+        variety: '',
+        crop_species: 80,
+        crop_species_name: 'Fleischtomate',
+        crop_species_group: {
+          id: 79, name: 'Tomato', display_name: 'Tomate', scientific_name: 'Solanum lycopersicum', member_count: 5,
+        },
+        version: 1,
+        original_language_code: 'de',
+        published_at: '2026-07-24T10:00:00Z',
+        created_at: '2026-07-21T08:00:00Z',
+        updated_at: '2026-07-25T12:00:00Z',
+      },
+    ]));
+
+    renderPage(['/app/crop-library?cropId=23']);
+
+    await screen.findByRole('heading', { level: 2, name: 'Fleischtomate' });
+    expect(screen.getByText('Gehört zur Sammelart Tomate (5 Kulturarten)')).toBeInTheDocument();
   });
 
   it('uses the project seed layout without package sizes in public crop details', async () => {
@@ -2732,11 +2800,64 @@ describe('PublicCropLibraryPage', () => {
       const dialog = await screen.findByRole('dialog', { name: 'Bereits importiert' });
       await user.click(within(dialog).getByRole('button', { name: 'Aktualisieren' }));
 
-      await waitFor(() => expect(publicCropApiMocks.importToProject).toHaveBeenNthCalledWith(2, 1, 'update'));
+      await waitFor(() => expect(publicCropApiMocks.importToProject).toHaveBeenNthCalledWith(
+        2, 1, 'update', { targetCropId: 42 },
+      ));
       await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Bereits importiert' })).not.toBeInTheDocument());
       const event = snackbarSpy.mock.calls.at(-1)?.[0] as CustomEvent<GlobalSnackbarDetail>;
       expect(event.detail.message).toBe('„Tomate (Roma)“ wurde aktualisiert (lokale Änderungen wurden überschrieben).');
       window.removeEventListener(GLOBAL_SNACKBAR_EVENT, snackbarSpy);
+    });
+
+    it('explains when several project crops link to the same entry instead of guessing', async () => {
+      const user = userEvent.setup();
+      const snackbarSpy = vi.fn<(event: Event) => void>();
+      window.addEventListener(GLOBAL_SNACKBAR_EVENT, snackbarSpy);
+      publicCropApiMocks.importToProject.mockRejectedValue({
+        isAxiosError: true,
+        response: {
+          status: 409,
+          data: { code: 'multiple_linked_crops', linked_crop_ids: [10, 20] },
+        },
+      });
+      renderPage();
+
+      await importViaButton(user);
+
+      await waitFor(() => expect(snackbarSpy).toHaveBeenCalled());
+      const event = snackbarSpy.mock.calls.at(-1)?.[0] as CustomEvent<GlobalSnackbarDetail>;
+      expect(event.detail.message).toContain('Mehrere Kulturen in diesem Projekt sind mit „Tomate (Roma)“ verknüpft.');
+      expect(event.detail.severity).toBe('error');
+      window.removeEventListener(GLOBAL_SNACKBAR_EVENT, snackbarSpy);
+    });
+
+    it('closes the stale conflict dialog when the targeted crop is no longer linked', async () => {
+      const user = userEvent.setup();
+      const conflictError = {
+        isAxiosError: true,
+        response: {
+          status: 409,
+          data: {
+            code: 'import_requires_confirmation',
+            detail: 'This public crop was already imported and has local changes.',
+            existing_crop_id: 42,
+            existing_crop_name: 'Tomate (Roma)',
+          },
+        },
+      };
+      publicCropApiMocks.importToProject
+        .mockRejectedValueOnce(conflictError)
+        .mockRejectedValueOnce({
+          isAxiosError: true,
+          response: { status: 400, data: { code: 'target_crop_not_linked' } },
+        });
+      renderPage();
+
+      await importViaButton(user);
+      const dialog = await screen.findByRole('dialog', { name: 'Bereits importiert' });
+      await user.click(within(dialog).getByRole('button', { name: 'Aktualisieren' }));
+
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Bereits importiert' })).not.toBeInTheDocument());
     });
 
     it('resolves the conflict dialog with "Als neue Kultur importieren" by re-importing with mode=new', async () => {
@@ -3150,8 +3271,16 @@ describe('PublicCropLibraryPage', () => {
       renderPage(['/app/crop-library?cropId=21&tab=discussion']);
 
       await screen.findByRole('heading', { level: 2, name: 'Buchweizen' });
+      const cropDetailHeader = screen.getByTestId('public-crop-detail-header');
+      // Own-entry withdrawal lives in "Weitere Aktionen" so it is not duplicated in Moderation.
       await user.click(screen.getByRole('button', { name: 'Moderation' }));
-      await user.click(await screen.findByRole('menuitem', { name: 'Aus Bibliothek zurückziehen' }));
+      expect(screen.queryByRole('menuitem', { name: 'Aus Bibliothek zurückziehen' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('menuitem', { name: 'Aus Bibliothek entfernen' })).not.toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Moderation' }));
+
+      await user.click(within(cropDetailHeader).getByRole('button', { name: 'Weitere Aktionen' }));
+      expect(screen.getAllByRole('menuitem', { name: 'Aus Bibliothek zurückziehen' })).toHaveLength(1);
+      await user.click(screen.getByRole('menuitem', { name: 'Aus Bibliothek zurückziehen' }));
 
       const withdrawDialog = await screen.findByRole('dialog', { name: 'Aus Bibliothek zurückziehen?' });
       expect(within(withdrawDialog).getByText(/rückgängig machen, indem du deine Kultur wieder veröffentlichst/i)).toBeInTheDocument();
@@ -3179,6 +3308,203 @@ describe('PublicCropLibraryPage', () => {
       const event = snackbarSpy.mock.calls.at(-1)?.[0] as CustomEvent<GlobalSnackbarDetail>;
       expect(event.detail.message).toBe('„Buchweizen (Buchweizen BIO)“ wurde aus der Kulturbibliothek zurückgezogen.');
       window.removeEventListener(GLOBAL_SNACKBAR_EVENT, snackbarSpy);
+    });
+
+    it('lets a contributor without moderator rights withdraw their own published entry via More actions and keyboard (#2842)', async () => {
+      const user = userEvent.setup();
+      const snackbarSpy = vi.fn<(event: Event) => void>();
+      window.addEventListener(GLOBAL_SNACKBAR_EVENT, snackbarSpy);
+      authMocks.user.is_public_library_moderator = false;
+      const ownCrop: PublicCrop = {
+        ...publicCrops[0],
+        id: 21,
+        name: 'Grünkohl',
+        variety: 'Lerchenzungen',
+        crop_species_name: 'Grünkohl',
+        status: 'published',
+        is_contributor: true,
+      };
+      publicCropApiMocks.list
+        .mockResolvedValueOnce(paginated([ownCrop, publicCrops[1]]))
+        .mockResolvedValue(paginated([publicCrops[1]]));
+      publicCropApiMocks.remove.mockResolvedValueOnce({ data: { ...ownCrop, status: 'withdrawn' } });
+
+      renderPage(['/app/crop-library?cropId=21']);
+
+      await screen.findByRole('heading', { level: 2, name: 'Grünkohl' });
+      const cropDetailHeader = screen.getByTestId('public-crop-detail-header');
+      expect(screen.queryByRole('button', { name: 'Moderation' })).not.toBeInTheDocument();
+      expect(within(cropDetailHeader).queryByRole('button', { name: 'Aus Bibliothek zurückziehen' })).not.toBeInTheDocument();
+
+      const moreActionsButton = within(cropDetailHeader).getByRole('button', { name: 'Weitere Aktionen' });
+      moreActionsButton.focus();
+      await user.keyboard('{Enter}');
+
+      expect(await screen.findByRole('menuitemcheckbox', { name: 'Alle Bereichsfelder anzeigen' })).toBeInTheDocument();
+      const withdrawItem = screen.getByRole('menuitem', { name: 'Aus Bibliothek zurückziehen' });
+      expect(screen.queryByRole('menuitem', { name: 'Aus Bibliothek entfernen' })).not.toBeInTheDocument();
+      withdrawItem.focus();
+      await user.keyboard('{Enter}');
+
+      const withdrawDialog = await screen.findByRole('dialog', { name: 'Aus Bibliothek zurückziehen?' });
+      expect(within(withdrawDialog).queryByLabelText('Grund')).not.toBeInTheDocument();
+      await user.click(within(withdrawDialog).getByRole('button', { name: 'Zurückziehen' }));
+
+      await waitFor(() => {
+        expect(publicCropApiMocks.remove).toHaveBeenCalledWith(21, undefined);
+      });
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog', { name: 'Aus Bibliothek zurückziehen?' })).not.toBeInTheDocument();
+      });
+      const event = snackbarSpy.mock.calls.at(-1)?.[0] as CustomEvent<GlobalSnackbarDetail>;
+      expect(event.detail.message).toBe('„Grünkohl (Lerchenzungen)“ wurde aus der Kulturbibliothek zurückgezogen.');
+      window.removeEventListener(GLOBAL_SNACKBAR_EVENT, snackbarSpy);
+    });
+
+    it('shows neither withdrawal nor removal to a contributor on another user’s published entry (#2842)', async () => {
+      const user = userEvent.setup();
+      authMocks.user.is_public_library_moderator = false;
+      renderPage(['/app/crop-library?cropId=1']);
+
+      await screen.findByRole('heading', { level: 2, name: 'Tomate' });
+      const cropDetailHeader = screen.getByTestId('public-crop-detail-header');
+      expect(screen.queryByRole('button', { name: 'Moderation' })).not.toBeInTheDocument();
+
+      await user.click(within(cropDetailHeader).getByRole('button', { name: 'Weitere Aktionen' }));
+      expect(await screen.findByRole('menuitemcheckbox', { name: 'Alle Bereichsfelder anzeigen' })).toBeInTheDocument();
+      expect(screen.queryByRole('menuitem', { name: 'Aus Bibliothek zurückziehen' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('menuitem', { name: 'Aus Bibliothek entfernen' })).not.toBeInTheDocument();
+    });
+
+    it('shows own-entry withdrawal exactly once for a moderator who is also the contributor on the Details tab (#2842)', async () => {
+      const user = userEvent.setup();
+      authMocks.user.is_public_library_moderator = true;
+      const ownCrop: PublicCrop = {
+        ...publicCrops[0],
+        id: 21,
+        name: 'Buchweizen',
+        variety: 'Buchweizen BIO',
+        crop_species_name: 'Buchweizen',
+        status: 'published',
+        is_contributor: true,
+      };
+      publicCropApiMocks.list.mockResolvedValue(paginated([ownCrop, publicCrops[1]]));
+
+      renderPage(['/app/crop-library?cropId=21']);
+
+      await screen.findByRole('heading', { level: 2, name: 'Buchweizen' });
+      const cropDetailHeader = screen.getByTestId('public-crop-detail-header');
+
+      await user.click(screen.getByRole('button', { name: 'Moderation' }));
+      expect(screen.queryByRole('menuitem', { name: 'Aus Bibliothek zurückziehen' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('menuitem', { name: 'Aus Bibliothek entfernen' })).not.toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Moderation' }));
+
+      await user.click(within(cropDetailHeader).getByRole('button', { name: 'Weitere Aktionen' }));
+      expect(screen.getAllByRole('menuitem', { name: 'Aus Bibliothek zurückziehen' })).toHaveLength(1);
+      expect(screen.queryByRole('menuitem', { name: 'Aus Bibliothek entfernen' })).not.toBeInTheDocument();
+    });
+
+    it('hides own-entry withdrawal in the guest demo and on non-published entries (#2842)', async () => {
+      const user = userEvent.setup();
+      const ownPublished: PublicCrop = {
+        ...publicCrops[0],
+        id: 21,
+        name: 'Grünkohl',
+        crop_species_name: 'Grünkohl',
+        status: 'published',
+        is_contributor: true,
+      };
+      authMocks.user.is_guest_demo = true;
+      publicCropApiMocks.list.mockResolvedValue(paginated([ownPublished]));
+
+      const guestRender = renderPage(['/app/crop-library?cropId=21']);
+      await screen.findByRole('heading', { level: 2, name: 'Grünkohl' });
+      await user.click(within(screen.getByTestId('public-crop-detail-header')).getByRole('button', { name: 'Weitere Aktionen' }));
+      expect(screen.queryByRole('menuitem', { name: 'Aus Bibliothek zurückziehen' })).not.toBeInTheDocument();
+      await user.keyboard('{Escape}');
+      guestRender.unmount();
+
+      authMocks.user.is_guest_demo = false;
+      const ownWithdrawn: PublicCrop = { ...ownPublished, status: 'withdrawn' };
+      publicCropApiMocks.list.mockResolvedValue(paginated([ownWithdrawn]));
+      renderPage(['/app/crop-library?cropId=21']);
+      await screen.findByRole('heading', { level: 2, name: 'Grünkohl' });
+      await user.click(within(screen.getByTestId('public-crop-detail-header')).getByRole('button', { name: 'Weitere Aktionen' }));
+      expect(screen.queryByRole('menuitem', { name: 'Aus Bibliothek zurückziehen' })).not.toBeInTheDocument();
+    });
+
+    it('keeps moderator removal for another user’s non-published entry while hiding withdrawal on own non-published entry (#2842)', async () => {
+      const user = userEvent.setup();
+      authMocks.user.is_public_library_moderator = true;
+      const otherWithdrawn: PublicCrop = {
+        ...publicCrops[0],
+        id: 22,
+        name: 'Kohl',
+        crop_species_name: 'Kohl',
+        status: 'withdrawn',
+        is_contributor: false,
+      };
+      const ownWithdrawn: PublicCrop = {
+        ...otherWithdrawn,
+        id: 23,
+        name: 'Grünkohl',
+        crop_species_name: 'Grünkohl',
+        is_contributor: true,
+      };
+      publicCropApiMocks.list.mockResolvedValue(paginated([otherWithdrawn, ownWithdrawn]));
+
+      const otherRender = renderPage(['/app/crop-library?cropId=22']);
+      await screen.findByRole('heading', { level: 2, name: 'Kohl' });
+      await user.click(within(screen.getByTestId('public-crop-detail-header')).getByRole('button', { name: 'Weitere Aktionen' }));
+      expect(screen.queryByRole('menuitem', { name: 'Aus Bibliothek entfernen' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('menuitem', { name: 'Aus Bibliothek zurückziehen' })).not.toBeInTheDocument();
+      await user.keyboard('{Escape}');
+
+      await user.click(screen.getByRole('button', { name: 'Moderation' }));
+      expect(screen.getAllByRole('menuitem', { name: 'Aus Bibliothek entfernen' })).toHaveLength(1);
+      await user.click(screen.getByRole('menuitem', { name: 'Aus Bibliothek entfernen' }));
+      const removeDialog = await screen.findByRole('dialog', { name: 'Aus Bibliothek entfernen?' });
+      expect(within(removeDialog).getByRole('combobox', { name: /^Grund/ })).toBeInTheDocument();
+      otherRender.unmount();
+
+      renderPage(['/app/crop-library?cropId=23']);
+      await screen.findByRole('heading', { level: 2, name: 'Grünkohl' });
+      await user.click(screen.getByRole('button', { name: 'Moderation' }));
+      expect(screen.queryByRole('menuitem', { name: 'Aus Bibliothek entfernen' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('menuitem', { name: 'Aus Bibliothek zurückziehen' })).not.toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Moderation' }));
+
+      await user.click(within(screen.getByTestId('public-crop-detail-header')).getByRole('button', { name: 'Weitere Aktionen' }));
+      expect(screen.queryByRole('menuitem', { name: 'Aus Bibliothek entfernen' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('menuitem', { name: 'Aus Bibliothek zurückziehen' })).not.toBeInTheDocument();
+    });
+
+    it('lets a contributor open own-entry withdrawal from More actions on mobile viewports (#2842)', async () => {
+      const user = userEvent.setup();
+      mockMobileViewport();
+      authMocks.user.is_public_library_moderator = false;
+      const ownCrop: PublicCrop = {
+        ...publicCrops[0],
+        id: 21,
+        name: 'Grünkohl',
+        crop_species_name: 'Grünkohl',
+        status: 'published',
+        is_contributor: true,
+      };
+      publicCropApiMocks.list.mockResolvedValue(paginated([ownCrop]));
+
+      renderPage(['/app/crop-library?cropId=21']);
+
+      await screen.findByRole('button', { name: 'Kultur auswählen' });
+      const cropDetailHeader = screen.getByTestId('public-crop-detail-header');
+      expect(within(cropDetailHeader).queryByRole('button', { name: 'Aus Bibliothek zurückziehen' })).not.toBeInTheDocument();
+
+      await user.click(within(cropDetailHeader).getByRole('button', { name: 'Weitere Aktionen' }));
+      await user.click(await screen.findByRole('menuitem', { name: 'Aus Bibliothek zurückziehen' }));
+
+      const withdrawDialog = await screen.findByRole('dialog', { name: 'Aus Bibliothek zurückziehen?' });
+      expect(within(withdrawDialog).queryByLabelText('Grund')).not.toBeInTheDocument();
     });
 
     it('deselects once when Browser Back lands on a crop that became unavailable while mounted', async () => {
@@ -3252,6 +3578,292 @@ describe('PublicCropLibraryPage', () => {
       expect(
         screen.queryByText('Bearbeite öffentliche Kulturen direkt. Jede Änderung wird als Version gespeichert.'),
       ).not.toBeInTheDocument();
+    });
+  });
+
+  describe('discussion form submit validation (#2711)', () => {
+    it('keeps new-topic submit enabled, shows both field errors at once, focuses first invalid field, and submits after correction', async () => {
+      const user = userEvent.setup();
+      publicCropApiMocks.createDiscussionTopic.mockResolvedValue({
+        data: {
+          id: 99,
+          title: 'Abstand',
+          created_by_label: 'Hof A',
+          comment_count: 1,
+          created_at: '2026-03-01T10:00:00Z',
+          last_activity_at: '2026-03-01T10:00:00Z',
+          last_comment_preview: 'Erster Beitrag',
+        },
+      });
+      renderPage(['/app/crop-library?cropId=1&tab=discussion']);
+
+      await user.click(await screen.findByRole('button', { name: 'Neue Diskussion' }));
+      const titleInput = screen.getByLabelText(/Titel/);
+      const commentInput = screen.getByLabelText(/Kommentar/);
+      const createButton = screen.getByRole('button', { name: 'Diskussion starten' });
+
+      expect(createButton).toBeEnabled();
+      expect(titleInput).toHaveAttribute('aria-invalid', 'false');
+      expect(commentInput).toHaveAttribute('aria-invalid', 'false');
+
+      await user.click(createButton);
+      expect(publicCropApiMocks.createDiscussionTopic).not.toHaveBeenCalled();
+      expect(titleInput).toHaveAttribute('aria-invalid', 'true');
+      expect(commentInput).toHaveAttribute('aria-invalid', 'true');
+      expect(screen.getByText('Gib einen Titel ein.')).toBeVisible();
+      expect(screen.getByText('Gib einen Kommentar ein.')).toBeVisible();
+      expect(titleInput).toHaveFocus();
+
+      await user.type(titleInput, 'Abstand');
+      expect(screen.queryByText('Gib einen Titel ein.')).not.toBeInTheDocument();
+      expect(screen.getByText('Gib einen Kommentar ein.')).toBeVisible();
+
+      await user.click(createButton);
+      expect(publicCropApiMocks.createDiscussionTopic).not.toHaveBeenCalled();
+      expect(commentInput).toHaveFocus();
+
+      await user.type(commentInput, 'Erster Beitrag');
+      expect(screen.queryByText('Gib einen Kommentar ein.')).not.toBeInTheDocument();
+
+      await user.click(createButton);
+      await waitFor(() => {
+        expect(publicCropApiMocks.createDiscussionTopic).toHaveBeenCalledWith(1, {
+          title: 'Abstand',
+          body: 'Erster Beitrag',
+          revision: undefined,
+        });
+      });
+    });
+
+    it('keeps CommentForm submit enabled, shows field error on whitespace-only input, focuses input, and submits once filled', async () => {
+      const user = userEvent.setup();
+      publicCropApiMocks.discussionTopics.mockResolvedValue({
+        data: [
+          {
+            id: 50,
+            title: 'Ertrag',
+            created_by_label: 'Hof A',
+            comment_count: 1,
+            created_at: '2026-03-01T10:00:00Z',
+            last_activity_at: '2026-03-01T10:00:00Z',
+          },
+        ],
+      });
+      publicCropApiMocks.discussionComments.mockResolvedValue({
+        data: [
+          {
+            id: 500,
+            topic: 50,
+            parent: null,
+            body: 'Ausgangsbeitrag',
+            created_by_label: 'Hof A',
+            created_at: '2026-03-01T10:00:00Z',
+            updated_at: '2026-03-01T10:00:00Z',
+            is_edited: false,
+            is_own: false,
+            is_topic_starter: true,
+            can_edit: false,
+            can_delete: false,
+            can_moderate: false,
+            deleted_at: null,
+          },
+        ],
+      });
+      publicCropApiMocks.createDiscussionComment.mockResolvedValue({
+        data: {
+          id: 501,
+          topic: 50,
+          parent: null,
+          body: 'Gute Beobachtung',
+          created_by_label: 'Hof B',
+          created_at: '2026-03-02T10:00:00Z',
+          updated_at: '2026-03-02T10:00:00Z',
+          is_edited: false,
+          is_own: true,
+          is_topic_starter: false,
+          can_edit: true,
+          can_delete: true,
+          can_moderate: false,
+          deleted_at: null,
+        },
+      });
+
+      renderPage(['/app/crop-library?cropId=1&tab=discussion&discussionId=50']);
+
+      const commentInput = await screen.findByLabelText(/Kommentar/);
+      const submitButton = screen.getByRole('button', { name: 'Absenden' });
+      expect(submitButton).toBeEnabled();
+      expect(commentInput).toHaveAttribute('aria-invalid', 'false');
+
+      await user.type(commentInput, '   ');
+      await user.click(submitButton);
+      expect(publicCropApiMocks.createDiscussionComment).not.toHaveBeenCalled();
+      expect(commentInput).toHaveAttribute('aria-invalid', 'true');
+      expect(screen.getByText('Gib einen Kommentar ein.')).toBeVisible();
+      expect(commentInput).toHaveFocus();
+
+      await user.clear(commentInput);
+      await user.type(commentInput, 'Gute Beobachtung');
+      expect(screen.queryByText('Gib einen Kommentar ein.')).not.toBeInTheDocument();
+
+      await user.click(submitButton);
+      await waitFor(() => {
+        expect(publicCropApiMocks.createDiscussionComment).toHaveBeenCalledWith(1, 50, 'Gute Beobachtung', undefined);
+      });
+    });
+  });
+
+  describe('field provenance status icon popover (#2839)', () => {
+    it('shows compact status icons instead of inline citations, preserves inherited provenance and variety own-value highlights, and omits icons without provenance', async () => {
+      const user = userEvent.setup();
+      const speciesWithProvenance: PublicCrop = {
+        ...publicCrops[0],
+        id: 100,
+        variety: '',
+        row_spacing_m: 0.75,
+        distance_within_row_m: 0.5,
+        description: 'Allgemeine Hinweise zu Tomaten.',
+        notes: 'Allgemeine Hinweise zu Tomaten.',
+        translations: { de: 'Allgemeine Hinweise zu Tomaten.' },
+        field_provenance: {
+          row_spacing_m: {
+            status: 'curated',
+            protected: true,
+            sources: [
+              {
+                title: 'LfL Kulturanleitung Tomate',
+                url: 'https://example.org/lfl-tomate',
+                kind: 'extension',
+                note: 'Freiland und Gewächshaus',
+              },
+            ],
+            scope: 'Mitteleuropa',
+          },
+          notes: {
+            status: 'reviewed',
+            protected: false,
+            sources: [{ title: 'Praxismerkblatt', url: '', kind: 'reference' }],
+            scope: '',
+          },
+        },
+        effective_field_provenance: {
+          row_spacing_m: {
+            status: 'curated',
+            protected: true,
+            sources: [
+              {
+                title: 'LfL Kulturanleitung Tomate',
+                url: 'https://example.org/lfl-tomate',
+                kind: 'extension',
+                note: 'Freiland und Gewächshaus',
+              },
+            ],
+            scope: 'Mitteleuropa',
+          },
+          notes: {
+            status: 'reviewed',
+            protected: false,
+            sources: [{ title: 'Praxismerkblatt', url: '', kind: 'reference' }],
+            scope: '',
+          },
+        },
+      };
+      const varietyWithOwnAndInherited: PublicCrop = {
+        ...publicCrops[0],
+        id: 1,
+        variety: 'Roma',
+        row_spacing_m: null,
+        distance_within_row_m: 0.4,
+        description: 'Aromatische Buschtomate.',
+        notes: 'Aromatische Buschtomate.',
+        translations: { de: 'Aromatische Buschtomate.' },
+        field_provenance: {
+          distance_within_row_m: {
+            status: 'community',
+            protected: false,
+            sources: [{ title: 'Saatgutanbieter Roma', url: '', kind: 'seed_supplier' }],
+            scope: '',
+          },
+        },
+        effective_field_provenance: {
+          distance_within_row_m: {
+            status: 'community',
+            protected: false,
+            sources: [{ title: 'Saatgutanbieter Roma', url: '', kind: 'seed_supplier' }],
+            scope: '',
+          },
+          row_spacing_m: {
+            status: 'curated',
+            protected: true,
+            inherited: true,
+            sources: [
+              {
+                title: 'LfL Kulturanleitung Tomate',
+                url: 'https://example.org/lfl-tomate',
+                kind: 'extension',
+                note: 'Freiland und Gewächshaus',
+              },
+            ],
+            scope: 'Mitteleuropa',
+          },
+        },
+      };
+      publicCropApiMocks.list.mockResolvedValue(
+        paginated([speciesWithProvenance, varietyWithOwnAndInherited, publicCrops[1]]),
+      );
+
+      renderPage(['/app/crop-library?cropId=1']);
+
+      // Inherited curated+protected provenance shows lock icon; own unreviewed source shows book icon.
+      const rowSpacingIcon = await screen.findByTestId('field-provenance-row_spacing_m');
+      const withinRowIcon = screen.getByTestId('field-provenance-distance_within_row_m');
+
+      expect(rowSpacingIcon.querySelector('[data-testid="LockOutlinedIcon"]')).not.toBeNull();
+      expect(rowSpacingIcon).toHaveAccessibleName(/Reihenabstand.*Kuratiert.*Übernommen · Geschützt/i);
+
+      expect(withinRowIcon.querySelector('[data-testid="MenuBookOutlinedIcon"]')).not.toBeNull();
+      expect(withinRowIcon).toHaveAccessibleName(/Abstand in der Reihe.*Quelle angegeben/i);
+
+      // Value without provenance (e.g. growth_duration_days) renders no icon.
+      expect(screen.queryByTestId('field-provenance-growth_duration_days')).not.toBeInTheDocument();
+
+      // Citation text is NOT shown inline in the detail view.
+      expect(screen.queryByText('LfL Kulturanleitung Tomate')).not.toBeInTheDocument();
+      expect(screen.queryByText('Saatgutanbieter Roma')).not.toBeInTheDocument();
+
+      // Variety's own value (40 cm) is still rendered with its own-value highlight next to its icon.
+      const ownWithinRowValue = screen.getByText('40 cm');
+      expect(ownWithinRowValue).toBeInTheDocument();
+      expect(getComputedStyle(ownWithinRowValue).backgroundColor).not.toBe('');
+      expect(getComputedStyle(ownWithinRowValue).backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
+
+      // Clicking the inherited row-spacing icon opens the popover with inherited + protected status, link, note, scope.
+      await user.click(rowSpacingIcon);
+      const popover = await screen.findByRole('dialog', { name: 'Quelle' });
+      expect(popover).toHaveTextContent('Kuratiert · Übernommen · Geschützt');
+      const link = within(popover).getByRole('link', { name: 'LfL Kulturanleitung Tomate' });
+      expect(link).toHaveAttribute('href', 'https://example.org/lfl-tomate');
+      expect(link).toHaveAttribute('rel', 'nofollow ugc noopener');
+      expect(popover).toHaveTextContent('Freiland und Gewächshaus');
+      expect(popover).toHaveTextContent('Gilt für: Mitteleuropa');
+
+      // Escape closes the popover and restores focus to the icon button.
+      await user.keyboard('{Escape}');
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Quelle' })).not.toBeInTheDocument());
+      await waitFor(() => expect(rowSpacingIcon).toHaveFocus());
+
+      // Switch to species entry and verify notes section heading carries its reviewed icon.
+      await user.click(screen.getByRole('option', { name: 'Tomate' }));
+      const notesIcon = await screen.findByTestId('field-provenance-notes');
+      expect(notesIcon.querySelector('[data-testid="VerifiedOutlinedIcon"]')).not.toBeNull();
+      expect(notesIcon).toHaveAccessibleName(/Notizen.*Geprüft/i);
+      expect(screen.queryByText('Praxismerkblatt')).not.toBeInTheDocument();
+
+      await user.click(notesIcon);
+      const notesPopover = await screen.findByRole('dialog', { name: 'Quelle' });
+      expect(notesPopover).toHaveTextContent('Geprüft');
+      expect(notesPopover).toHaveTextContent('Praxismerkblatt');
+      expect(within(notesPopover).queryByRole('link')).not.toBeInTheDocument();
     });
   });
 });

@@ -25,7 +25,14 @@ import { LocalizedDecimalField } from '../../components/inputs/LocalizedDecimalF
 import { TypeaheadSelect as Select } from '../../components/inputs/TypeaheadSelect';
 import { useTranslation } from '../../i18n';
 import { SeedExemptionStatusField } from '../SeedExemptionStatusField';
-import { getSupplierEntryIssues, type SupplierEntryIssues, type SupplierOfferEntries } from '../supplierOfferEntries';
+import {
+  formatPackageAmountIssue,
+  formatPackagePriceIssue,
+  getSupplierEntryIssues,
+  type SupplierEntryIssues,
+  type SupplierOfferEntries,
+} from '../supplierOfferEntries';
+import { CROP_DECIMAL_INPUT_FORMAT_OPTIONS } from '../validation';
 
 // Entries switch from stacked fields to paired columns by their own width, so
 // the full-screen phone dialog and the desktop dialog both get a fitting layout.
@@ -60,7 +67,7 @@ const subtleBoxSx = {
 const packageRowSx = {
   display: 'grid',
   gap: 1,
-  alignItems: 'center',
+  alignItems: 'start',
   gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr) 44px',
   gridTemplateAreas: '"amount unit remove" "price price price"',
   '& + &': { borderTop: '1px solid', borderColor: 'divider', pt: 1.5 },
@@ -107,7 +114,7 @@ export function SupplierOffersSection({
   onCreateSupplier,
   registerCreateSupplierButton,
 }: SupplierOffersSectionProps) {
-  const { t } = useTranslation('crops');
+  const { t } = useTranslation(['crops', 'common']);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const pendingFocusRef = useRef<FocusTarget | null>(null);
   const handledRevealRef = useRef(entries.revealRequest.count);
@@ -247,12 +254,22 @@ export function SupplierOffersSection({
           const updatePackage = (patch: Partial<SupplierSeedPackage>) => updatePackages(
             index, packages.map((item, itemIndex) => (itemIndex === packageIndex ? { ...item, ...patch } : item)),
           );
+          const packageIssues = issues.packages[packageIndex];
+          const amountIssue = packageIssues?.amount === 'required' && !showIssues
+            ? undefined
+            : packageIssues?.amount;
+          const amountError = formatPackageAmountIssue(amountIssue, t);
+          const priceError = formatPackagePriceIssue(packageIssues?.price, t);
           return <Box component="li" key={`${entryKey}-package-${packageIndex}`} sx={packageRowSx}>
             <LocalizedDecimalField
               data-package-amount
+              data-entry-invalid={Boolean(amountError) || undefined}
               label={t('form.seedAmountLabel')}
               value={pkg.size_value}
-              onValueChange={(value) => updatePackage({ size_value: value ?? 0 })}
+              onValueChange={(value) => updatePackage({ size_value: value })}
+              formatOptions={CROP_DECIMAL_INPUT_FORMAT_OPTIONS}
+              error={Boolean(amountError)}
+              helperText={amountError}
               sx={{ gridArea: 'amount', minWidth: 0 }}
               inputMode={pkg.size_unit === 'seeds' ? 'numeric' : 'decimal'}
             />
@@ -266,9 +283,13 @@ export function SupplierOffersSection({
               <MenuItem value="seeds">{t('form.packageUnitSeeds')}</MenuItem>
             </Select>
             <LocalizedDecimalField
+              data-entry-invalid={Boolean(priceError) || undefined}
               label={t('form.offerPackagePrice')}
               value={pkg.price}
               onValueChange={(value) => updatePackage({ price: value })}
+              formatOptions={CROP_DECIMAL_INPUT_FORMAT_OPTIONS}
+              error={Boolean(priceError)}
+              helperText={priceError}
               sx={{ gridArea: 'price', minWidth: 0 }}
               slotProps={{ input: currency ? { endAdornment: <InputAdornment position="end">{currency}</InputAdornment> } : undefined }}
             />
@@ -288,7 +309,7 @@ export function SupplierOffersSection({
       </Box>}
       <Box>
         <Button data-entry-action="add-package" size="small" startIcon={<AddIcon />} onClick={() => {
-          updatePackages(index, [...packages, { size_value: 0, size_unit: 'g' }]);
+          updatePackages(index, [...packages, { size_value: null, size_unit: 'g' }]);
           pendingFocusRef.current = { key: entryKey, target: 'package' };
         }}>
           {t('form.addSeedPackage')}
@@ -374,8 +395,16 @@ export function SupplierOffersSection({
                 </TextField>
                 <SeedExemptionStatusField value={row.seed_exemption_status ?? 'unknown'}
                   onChange={(value) => updateRow(index, { seed_exemption_status: value })} sx={span(2)} />
-                <LocalizedDecimalField label={t('form.germinationRate')} value={row.germination_rate}
-                  onValueChange={(value) => updateRow(index, { germination_rate: value })} sx={span(2)} />
+                <LocalizedDecimalField
+                  data-entry-invalid={issues.germinationRateInvalid || undefined}
+                  label={t('form.germinationRate')}
+                  value={row.germination_rate}
+                  onValueChange={(value) => updateRow(index, { germination_rate: value })}
+                  formatOptions={CROP_DECIMAL_INPUT_FORMAT_OPTIONS}
+                  error={issues.germinationRateInvalid}
+                  helperText={issues.germinationRateInvalid ? t('form.germinationRateError') : undefined}
+                  sx={span(2)}
+                />
               </Box>
             </Box>
             <Box component="section" sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, minWidth: 0 }}>

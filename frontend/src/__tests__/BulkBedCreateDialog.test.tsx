@@ -32,15 +32,32 @@ const setDecimal = (dialog: HTMLElement, name: RegExp | string, value: string): 
 };
 
 describe('BulkBedCreateDialog', () => {
-  it('starts with "Beet 1", the field length and no count for an empty field', () => {
-    const { dialog } = renderDialog();
+  it('starts with "Beet 1", the field length and no count for an empty field, and shows all missing errors on submit', () => {
+    const { dialog, onCreate } = renderDialog();
+    const width = within(dialog).getByRole('textbox', { name: /dialogs.bulkCreateBeds.width/ });
+    const count = countField(dialog);
+    const submit = within(dialog).getByRole('button', { name: 'dialogs.bulkCreateBeds.submit' });
 
     expect(within(dialog).getByRole('textbox', { name: /dialogs.bulkCreateBeds.firstName/ })).toHaveValue('Beet 1');
     expect(within(dialog).getByRole('textbox', { name: /dialogs.bulkCreateBeds.length/ })).toHaveValue('20');
-    expect(countField(dialog)).toHaveValue(null);
+    expect(count).toHaveValue(null);
     expect(within(dialog).queryByText(/dialogs.bulkCreateBeds.suggestion/)).not.toBeInTheDocument();
     expect(within(dialog).getByText('dialogs.bulkCreateBeds.previewEmpty')).toBeInTheDocument();
-    expect(within(dialog).getByRole('button', { name: 'dialogs.bulkCreateBeds.submit' })).toBeDisabled();
+    expect(submit).toBeEnabled();
+    expect(width).not.toHaveAttribute('aria-invalid', 'true');
+    expect(count).not.toHaveAttribute('aria-invalid', 'true');
+
+    fireEvent.click(submit);
+    expect(onCreate).not.toHaveBeenCalled();
+    expect(width).toHaveAttribute('aria-invalid', 'true');
+    expect(width).toHaveAccessibleDescription('dialogs.bulkCreateBeds.widthRequired');
+    expect(count).toHaveAttribute('aria-invalid', 'true');
+    expect(count).toHaveAccessibleDescription('dialogs.bulkCreateBeds.countRequired');
+    expect(width).toHaveFocus();
+
+    setDecimal(dialog, /dialogs.bulkCreateBeds.width/, '1,2');
+    expect(width).not.toHaveAttribute('aria-invalid', 'true');
+    expect(count).toHaveAttribute('aria-invalid', 'true');
   });
 
   it('shows the live suggestion and applies it only through the link', () => {
@@ -111,8 +128,16 @@ describe('BulkBedCreateDialog', () => {
     setDecimal(dialog, /dialogs.bulkCreateBeds.length/, '');
     fireEvent.click(within(dialog).getByRole('radio', { name: 'dialogs.bulkCreateBeds.orientationLength' }));
     expect(length).toHaveValue('');
-    expect(within(dialog).getByRole('button', { name: 'dialogs.bulkCreateBeds.submitCount:6' })).toBeDisabled();
+    const submitSix = within(dialog).getByRole('button', { name: 'dialogs.bulkCreateBeds.submitCount:6' });
+    expect(submitSix).toBeEnabled();
+    fireEvent.click(submitSix);
+    expect(onCreate).not.toHaveBeenCalled();
+    expect(length).toHaveAttribute('aria-invalid', 'true');
+    expect(length).toHaveAccessibleDescription('dialogs.bulkCreateBeds.lengthRequired');
+    expect(length).toHaveFocus();
+
     setDecimal(dialog, /dialogs.bulkCreateBeds.length/, '8');
+    expect(length).not.toHaveAttribute('aria-invalid', 'true');
     fireEvent.change(countField(dialog), { target: { value: '2' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'dialogs.bulkCreateBeds.submitCount:2' }));
     expect(onCreate).toHaveBeenCalledWith({
@@ -147,11 +172,35 @@ describe('BulkBedCreateDialog', () => {
     expect(within(dialog).getByRole('button', { name: 'dialogs.bulkCreateBeds.submitCount:2' })).toBeEnabled();
   });
 
-  it('blocks names that already exist in the field', () => {
-    const { dialog } = renderDialog([{ id: 2, name: '5', field: 10 }, { id: 1, name: '3', field: 10, length_m: 1, width_m: 1 }]);
+  it('blocks names that already exist in the field on submit and focuses the first-name field', () => {
+    const { dialog, onCreate } = renderDialog([{ id: 2, name: '5', field: 10 }, { id: 1, name: '3', field: 10, length_m: 1, width_m: 1 }]);
+    const firstName = within(dialog).getByRole('textbox', { name: /dialogs.bulkCreateBeds.firstName/ });
     fireEvent.change(countField(dialog), { target: { value: '4' } });
 
     expect(within(dialog).getByText('dialogs.bulkCreateBeds.namesTaken:1')).toBeInTheDocument();
-    expect(within(dialog).getByRole('button', { name: 'dialogs.bulkCreateBeds.submitCount:4' })).toBeDisabled();
+    const submit = within(dialog).getByRole('button', { name: 'dialogs.bulkCreateBeds.submitCount:4' });
+    expect(submit).toBeEnabled();
+
+    fireEvent.click(submit);
+    expect(onCreate).not.toHaveBeenCalled();
+    expect(firstName).toHaveAttribute('aria-invalid', 'true');
+    expect(firstName).toHaveAccessibleDescription('dialogs.bulkCreateBeds.namesTaken:1');
+    expect(firstName).toHaveFocus();
+  });
+
+  it('shows a field error and focuses the first-name field when it is cleared', () => {
+    const { dialog, onCreate } = renderDialog([{ id: 1, name: 'A 1', field: 10, length_m: 10, width_m: 1 }]);
+    const firstName = within(dialog).getByRole('textbox', { name: /dialogs.bulkCreateBeds.firstName/ });
+
+    fireEvent.change(firstName, { target: { value: '   ' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'dialogs.bulkCreateBeds.submit' }));
+
+    expect(onCreate).not.toHaveBeenCalled();
+    expect(firstName).toHaveAttribute('aria-invalid', 'true');
+    expect(firstName).toHaveAccessibleDescription('dialogs.bulkCreateBeds.firstNameRequired');
+    expect(firstName).toHaveFocus();
+
+    fireEvent.change(firstName, { target: { value: 'B 1' } });
+    expect(firstName).not.toHaveAttribute('aria-invalid', 'true');
   });
 });

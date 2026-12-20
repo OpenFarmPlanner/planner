@@ -1,0 +1,26 @@
+id = "2709-species-dialog-all-languages"
+category = "improved"
+highlight = false
+audience = "moderators"
+link = "/app/public-library-moderation"
+
+[text.de]
+summary = "Im Dialog „Kulturart bearbeiten“ siehst du jetzt alle sieben Sprachen und kannst fehlende Namen samt Synonymen direkt ergänzen."
+
+[text.en]
+summary = "The crop species dialog now lists all seven languages so moderators can add missing names and aliases directly."
+
+[text.fr]
+summary = "La fenêtre « Modifier l'espèce cultivée » affiche désormais les sept langues pour ajouter directement les noms et alias manquants."
+
+[text.es]
+summary = "El diálogo «Editar especie de cultivo» muestra ahora los siete idiomas para añadir directamente nombres y alias que faltan."
+
+[text.it]
+summary = "La finestra «Modifica specie coltivata» mostra ora tutte e sette le lingue per aggiungere direttamente nomi e nomi alternativi mancanti."
+
+[text.pt]
+summary = "A janela «Editar espécie cultivada» mostra agora os sete idiomas para adicionar diretamente nomes e nomes alternativos em falta."
+
+[text.nl]
+summary = "Het venster ‘Gewassoort bewerken’ toont nu alle zeven talen zodat moderators ontbrekende namen en aliassen direct kunnen aanvullen."

@@ -1235,7 +1235,7 @@ function Crops() {
       />
       <AlertSnackbar
         open={snackbar.open}
-        autoHideDuration={4200}
+        autoHideDuration={snackbar.severity === 'error' ? undefined : 4200}
         onClose={handleCloseSnackbar}
         message={snackbar.message}
         severity={snackbar.severity}

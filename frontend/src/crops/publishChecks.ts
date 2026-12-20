@@ -7,6 +7,7 @@ type TFunction = (key: string, options?: Record<string, unknown>) => string;
 const SPECIES_REASONS: ReadonlySet<PublishBlockingReason> = new Set([
   'missing_crop_species',
   'crop_species_unavailable',
+  'species_group_not_publishable',
 ]);
 
 /**
@@ -47,6 +48,8 @@ function describeReason(
       return t('library.publishWizard.blockingReasons.missingCropSpecies');
     case 'crop_species_unavailable':
       return t('library.publishWizard.blockingReasons.cropSpeciesUnavailable');
+    case 'species_group_not_publishable':
+      return t('library.publishWizard.blockingReasons.speciesGroupNotPublishable');
     case 'linked_parent_species_mismatch':
     case 'linked_parent_entry_unavailable':
     case 'linked_parent_variety_required':
@@ -59,7 +62,10 @@ function describeReason(
       });
     case 'duplicates': {
       const names = (checks.duplicates ?? [])
-        .map((entry) => (entry.variety ? `${entry.name} (${entry.variety})` : entry.name))
+        .map((entry) => {
+          const base = entry.display_name || entry.name;
+          return entry.variety ? `${base} (${entry.variety})` : base;
+        })
         .join(', ');
       return names
         ? t('library.publishDuplicateErrorWithCandidates', { duplicates: names })

@@ -14,26 +14,64 @@ export interface YieldCropMeta {
 
 export type YieldCalendarCrop = YieldCalendarWeek["crops"][number];
 
+const SMALLEST_DISPLAYED_YIELD = 0.001;
+
+function formatBelowGramYield(locale: string): string {
+  return `< ${formatLocalizedNumber(SMALLEST_DISPLAYED_YIELD, locale, { maximumFractionDigits: 3 })}`;
+}
+
 export function formatCompactYield(value: number, locale: string): string {
+  if (value > 0 && value < SMALLEST_DISPLAYED_YIELD / 2) {
+    return formatBelowGramYield(locale);
+  }
+  if (value > 0 && value < 0.1) {
+    return formatLocalizedNumber(value, locale, {
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 3,
+    });
+  }
   return formatLocalizedNumber(value, locale, {
     minimumFractionDigits: 0,
     maximumFractionDigits: value < 10 ? 1 : 0,
   });
 }
 
-/** Yield-axis tick label: always one fraction digit in the given formatting locale. */
+/** Yield-axis tick label: one fraction digit, or up to three for very small positive scales. */
 export function formatYieldAxisTick(value: number, locale: string): string {
+  if (value > 0 && value < SMALLEST_DISPLAYED_YIELD / 2) {
+    return formatBelowGramYield(locale);
+  }
+  if (value > 0 && value < 0.1) {
+    return formatLocalizedNumber(value, locale, {
+      minimumFractionDigits: 1,
+      maximumFractionDigits: 3,
+    });
+  }
   return formatLocalizedNumber(value, locale, {
     minimumFractionDigits: 1,
     maximumFractionDigits: 1,
   });
 }
 
-/** Exact segment yield (tooltip, accessible name, copied summary): two fraction digits. */
+/** Exact segment yield (tooltip, accessible name, copied summary): two to three fraction digits. */
 export function formatSegmentYield(value: number, locale: string): string {
+  if (value > 0 && value < SMALLEST_DISPLAYED_YIELD / 2) {
+    return formatBelowGramYield(locale);
+  }
   return formatLocalizedNumber(value, locale, {
     minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
+    maximumFractionDigits: 3,
+  });
+}
+
+/** Accessible breakdown table yield: up to three decimals, never showing a positive forecast as 0. */
+export function formatForecastTableYield(value: number, locale: string): string {
+  if (value > 0 && value < SMALLEST_DISPLAYED_YIELD / 2) {
+    return formatBelowGramYield(locale);
+  }
+  return formatLocalizedNumber(value, locale, {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 3,
   });
 }
 

@@ -890,3 +890,506 @@ class LanguageCodeNormalizationTest(ProjectApiTestCase):
         self.assertEqual(normalize_language_code('nl-BE'), 'nl')
         self.assertEqual(normalize_language_code('ja'), '')
         self.assertEqual(normalize_language_code(None), '')
+
+
+class LocalizedLibraryDialogNamesTest(ProjectApiTestCase):
+    """Library dialogs, previews and contribution APIs localize entry names (#2836)."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.species, _ = CropSpecies.objects.get_or_create(
+            name_normalized='blattsenf',
+            defaults={'name': 'Blattsenf', 'status': CropSpecies.STATUS_PUBLISHED},
+        )
+        self.species.status = CropSpecies.STATUS_PUBLISHED
+        self.species.save(update_fields=['status'])
+        for code, common_name in (
+            ('de', 'Blattsenf'),
+            ('en', 'Leaf mustard'),
+            ('nl', 'Bladmosterd'),
+        ):
+            CropSpeciesTranslation.objects.update_or_create(
+                species=self.species,
+                language_code=code,
+                defaults={'common_name': common_name},
+            )
+        self.public_general = PublicCrop.objects.create(
+            name='Blattsenf',
+            variety='',
+            crop_species=self.species,
+            original_language_code='de',
+            status=PublicCrop.STATUS_PUBLISHED,
+            version=2,
+            growth_duration_days=50,
+            created_by=self.user,
+        )
+        self.public_variety = PublicCrop.objects.create(
+            name='Blattsenf',
+            variety='Red Giant',
+            crop_species=self.species,
+            original_language_code='de',
+            status=PublicCrop.STATUS_PUBLISHED,
+            version=2,
+            growth_duration_days=55,
+            created_by=self.user,
+        )
+        self.project_general = Crop.objects.create(
+            project=self.project,
+            name='Blattsenf',
+            variety='',
+            crop_species=self.species,
+            origin_type='imported',
+            source_public_crop=self.public_general,
+            source_public_version=1,
+            growth_duration_days=40,
+        )
+        self.project_variety = Crop.objects.create(
+            project=self.project,
+            name='Blattsenf',
+            variety='Red Giant',
+            crop_species=self.species,
+            origin_type='imported',
+            source_public_crop=self.public_variety,
+            source_public_version=1,
+            growth_duration_days=45,
+        )
+
+    def test_public_update_endpoint_localizes_entry_name_and_keeps_variety(self) -> None:
+        general_res = self.client.get(
+            f'/openfarmplanner/api/crops/{self.project_general.id}/public-update/',
+            HTTP_ACCEPT_LANGUAGE='nl',
+        )
+        variety_res = self.client.get(
+            f'/openfarmplanner/api/crops/{self.project_variety.id}/public-update/',
+            HTTP_ACCEPT_LANGUAGE='nl',
+        )
+
+        self.assertEqual(general_res.status_code, 200)
+        self.assertTrue(general_res.data['available'])
+        self.assertEqual(general_res.data['public_crop_name'], 'Bladmosterd')
+        self.assertEqual(variety_res.status_code, 200)
+        self.assertTrue(variety_res.data['available'])
+        self.assertEqual(variety_res.data['public_crop_name'], 'Bladmosterd (Red Giant)')
+
+    def test_crop_list_and_detail_localize_source_public_crop_title(self) -> None:
+        list_res = self.client.get(
+            '/openfarmplanner/api/crops/',
+            HTTP_ACCEPT_LANGUAGE='nl',
+        )
+        detail_res = self.client.get(
+            f'/openfarmplanner/api/crops/{self.project_variety.id}/',
+            HTTP_ACCEPT_LANGUAGE='nl',
+        )
+
+        self.assertEqual(list_res.status_code, 200)
+        by_id = {row['id']: row for row in list_res.data['results']}
+        self.assertEqual(by_id[self.project_general.id]['source_public_crop_title'], 'Bladmosterd')
+        self.assertEqual(
+            by_id[self.project_variety.id]['source_public_crop_title'],
+            'Bladmosterd (Red Giant)',
+        )
+        self.assertEqual(detail_res.status_code, 200)
+        self.assertEqual(detail_res.data['source_public_crop_title'], 'Bladmosterd (Red Giant)')
+
+    def test_bulk_library_update_preview_localizes_public_crop_name(self) -> None:
+        res = self.client.post(
+            '/openfarmplanner/api/crops/bulk-library-update/preview/',
+            {
+                'crop_ids': [self.project_general.id, self.project_variety.id],
+                'expected_project_id': self.project.pk,
+            },
+            format='json',
+            HTTP_ACCEPT_LANGUAGE='nl',
+        )
+
+        self.assertEqual(res.status_code, 200)
+        by_id = {item['crop_id']: item for item in res.data['items']}
+        self.assertEqual(by_id[self.project_general.id]['public_crop_name'], 'Bladmosterd')
+        self.assertEqual(
+            by_id[self.project_variety.id]['public_crop_name'],
+            'Bladmosterd (Red Giant)',
+        )
+
+    def test_public_crop_import_surfaces_localize_project_crop_names(self) -> None:
+        list_res = self.client.get(
+            f'/openfarmplanner/api/public-crops/?crop_species={self.species.id}',
+            HTTP_ACCEPT_LANGUAGE='nl',
+        )
+        self.assertEqual(list_res.status_code, 200)
+        by_id = {row['id']: row for row in list_res.data['results']}
+        self.assertEqual(
+            by_id[self.public_variety.id]['project_import_status']['crop_name'],
+            'Bladmosterd (Red Giant)',
+        )
+
+        unlinked = Crop.objects.create(
+            project=self.project,
+            name='Blattsenf',
+            variety='Green Wave',
+            crop_species=self.species,
+        )
+        other_entry = PublicCrop.objects.create(
+            name='Blattsenf',
+            variety='Green Wave',
+            crop_species=self.species,
+            original_language_code='de',
+            status=PublicCrop.STATUS_PUBLISHED,
+            version=1,
+            created_by=self.user,
+        )
+        preview_res = self.client.get(
+            f'/openfarmplanner/api/public-crops/{other_entry.id}/import-preview/',
+            HTTP_ACCEPT_LANGUAGE='nl',
+        )
+        self.assertEqual(preview_res.status_code, 200)
+        candidate = next(
+            row for row in preview_res.data['candidates'] if row['id'] == unlinked.id
+        )
+        self.assertEqual(candidate['crop_display_name'], 'Bladmosterd')
+
+        self.project_variety.is_modified_from_source = True
+        self.project_variety.save(update_fields=['is_modified_from_source'])
+        conflict_res = self.client.post(
+            f'/openfarmplanner/api/public-crops/{self.public_variety.id}/import/',
+            {'mode': 'auto'},
+            format='json',
+            HTTP_ACCEPT_LANGUAGE='nl',
+        )
+        self.assertEqual(conflict_res.status_code, 409)
+        self.assertEqual(conflict_res.data['existing_crop_name'], 'Bladmosterd (Red Giant)')
+
+    def test_publish_preview_localizes_species_duplicates_and_parent_names(self) -> None:
+        duplicate_crop = Crop.objects.create(
+            project=self.project,
+            name='Blattsenf',
+            variety='Red Giant',
+            crop_species=self.species,
+            growth_duration_days=50,
+        )
+        res = self.client.post(
+            f'/openfarmplanner/api/crops/{duplicate_crop.id}/publish-public/preview/',
+            {'crop_species': self.species.id, 'original_language_code': 'nl'},
+            format='json',
+            HTTP_ACCEPT_LANGUAGE='nl',
+        )
+
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.data['crop_species']['display_name'], 'Bladmosterd')
+        self.assertEqual(res.data['duplicates'][0]['display_name'], 'Bladmosterd')
+        self.assertEqual(res.data['variety_parent']['display_name'], 'Bladmosterd')
+        self.assertEqual(
+            res.data['variety_parent']['library_entry']['display_name'],
+            'Bladmosterd',
+        )
+
+    @override_settings(CROP_LIBRARY_CONTRIBUTOR_TRUST_ENABLED=True)
+    def test_contributions_and_moderation_queue_localize_public_crop_labels(self) -> None:
+        from crops.permissions import grant_public_library_moderator_access
+
+        grant_public_library_moderator_access(self.user)
+        proposal = PublicCropChangeProposal.objects.create(
+            public_crop=self.public_variety,
+            source_project=self.project,
+            kind=PublicCropChangeProposal.KIND_EDIT,
+            status=PublicCropChangeProposal.STATUS_PENDING,
+            summary='Update awaiting moderation: Blattsenf (Red Giant)',
+            proposed_data={'growth_duration_days': 60},
+            proposed_by=self.user,
+        )
+        live_proposal = PublicCropChangeProposal.objects.create(
+            public_crop=self.public_general,
+            source_project=self.project,
+            kind=PublicCropChangeProposal.KIND_EDIT,
+            status=PublicCropChangeProposal.STATUS_LIVE,
+            summary='Published directly: Blattsenf',
+            proposed_data={'growth_duration_days': 52},
+            proposed_by=self.user,
+            live_version=2,
+        )
+
+        mine_res = self.client.get(
+            '/openfarmplanner/api/public-crops/my-contributions/',
+            HTTP_ACCEPT_LANGUAGE='nl',
+        )
+        queue_res = self.client.get(
+            '/openfarmplanner/api/public-crops/moderation-queue/',
+            HTTP_ACCEPT_LANGUAGE='nl',
+        )
+        live_res = self.client.get(
+            '/openfarmplanner/api/public-crops/live-contributions/',
+            HTTP_ACCEPT_LANGUAGE='nl',
+        )
+
+        self.assertEqual(mine_res.status_code, 200)
+        mine_by_id = {row['id']: row for row in mine_res.data['results']}
+        self.assertEqual(
+            mine_by_id[proposal.id]['public_crop']['label'],
+            'Bladmosterd (Red Giant)',
+        )
+        self.assertEqual(mine_by_id[proposal.id]['public_crop']['crop_species_name'], 'Bladmosterd')
+        self.assertEqual(queue_res.status_code, 200)
+        queue_by_id = {row['id']: row for row in queue_res.data['results']}
+        self.assertEqual(
+            queue_by_id[proposal.id]['public_crop']['label'],
+            'Bladmosterd (Red Giant)',
+        )
+        self.assertEqual(live_res.status_code, 200)
+        live_by_id = {row['id']: row for row in live_res.data['results']}
+        self.assertEqual(live_by_id[live_proposal.id]['public_crop']['label'], 'Bladmosterd')
+
+
+class LocalizedCropLibraryNotificationsTest(ProjectApiTestCase):
+    """Crop-library notifications resolve entry names in the active UI language (#2836)."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.kale, _ = CropSpecies.objects.get_or_create(
+            name_normalized='kale',
+            defaults={'name': 'Kale', 'status': CropSpecies.STATUS_PUBLISHED},
+        )
+        self.kale.status = CropSpecies.STATUS_PUBLISHED
+        self.kale.save(update_fields=['status'])
+        for code, common_name in (('en', 'Kale'), ('de', 'Grünkohl'), ('nl', 'Boerenkool')):
+            CropSpeciesTranslation.objects.update_or_create(
+                species=self.kale,
+                language_code=code,
+                defaults={'common_name': common_name},
+            )
+        self.lettuce, _ = CropSpecies.objects.get_or_create(
+            name_normalized='lettuce',
+            defaults={'name': 'Lettuce', 'status': CropSpecies.STATUS_PUBLISHED},
+        )
+        self.lettuce.status = CropSpecies.STATUS_PUBLISHED
+        self.lettuce.save(update_fields=['status'])
+        for code, common_name in (('en', 'Lettuce'), ('de', 'Salat'), ('nl', 'Sla')):
+            CropSpeciesTranslation.objects.update_or_create(
+                species=self.lettuce,
+                language_code=code,
+                defaults={'common_name': common_name},
+            )
+
+        self.kale_entry = PublicCrop.objects.create(
+            name='Kale',
+            variety='',
+            crop_species=self.kale,
+            original_language_code='en',
+            status=PublicCrop.STATUS_WITHDRAWN,
+            created_by=self.user,
+        )
+        self.lettuce_entry = PublicCrop.objects.create(
+            name='Lettuce',
+            variety='Saladin',
+            crop_species=self.lettuce,
+            original_language_code='en',
+            status=PublicCrop.STATUS_PUBLISHED,
+            created_by=self.user,
+        )
+        self.kale_proposal = PublicCropChangeProposal.objects.create(
+            public_crop=self.kale_entry,
+            kind=PublicCropChangeProposal.KIND_EDIT,
+            status=PublicCropChangeProposal.STATUS_CLOSED,
+            summary='Edit Kale',
+            proposed_data={'growth_duration_days': 90},
+            proposed_by=self.user,
+        )
+        self.lettuce_proposal = PublicCropChangeProposal.objects.create(
+            public_crop=self.lettuce_entry,
+            kind=PublicCropChangeProposal.KIND_EDIT,
+            status=PublicCropChangeProposal.STATUS_APPROVED,
+            summary='Edit Lettuce (Saladin)',
+            proposed_data={'growth_duration_days': 65},
+            proposed_by=self.user,
+        )
+
+    def test_contribution_notifications_localize_for_active_ui_language(self) -> None:
+        from notifications.services import create_notification
+
+        closed = create_notification(
+            recipient=self.user,
+            notification_type=Notification.TYPE_PUBLIC_CROP_CHANGE_PROPOSAL_CLOSED,
+            message='Your proposal for "Kale" was closed.',
+            context={'name': 'Kale', 'kind': 'edit', 'proposal': str(self.kale_proposal.pk)},
+            target_type=Notification.TARGET_CONTRIBUTION,
+            target_id=self.kale_proposal.pk,
+        )
+        reviewed = create_notification(
+            recipient=self.user,
+            notification_type=Notification.TYPE_PUBLIC_CROP_CHANGE_PROPOSAL_REVIEWED,
+            message='Your contribution to "Lettuce (Saladin)" was approved.',
+            context={
+                'name': 'Lettuce (Saladin)',
+                'status': 'approved',
+                'kind': 'edit',
+                'proposal': str(self.lettuce_proposal.pk),
+            },
+            target_type=Notification.TARGET_PUBLIC_CROP,
+            target_id=self.lettuce_entry.pk,
+        )
+        question = create_notification(
+            recipient=self.user,
+            notification_type=Notification.TYPE_CONTRIBUTION_QUESTION,
+            message='Question about your contribution "Lettuce (Saladin)": Source?',
+            context={
+                'name': 'Lettuce (Saladin)',
+                'kind': 'edit',
+                'proposal': str(self.lettuce_proposal.pk),
+                'text': 'Source?',
+            },
+            target_type=Notification.TARGET_CONTRIBUTION,
+            target_id=self.lettuce_proposal.pk,
+        )
+        reply = create_notification(
+            recipient=self.user,
+            notification_type=Notification.TYPE_CONTRIBUTION_REPLY,
+            message='New reply on the contribution "Lettuce (Saladin)".',
+            context={
+                'name': 'Lettuce (Saladin)',
+                'kind': 'edit',
+                'proposal': str(self.lettuce_proposal.pk),
+            },
+            target_type=Notification.TARGET_CONTRIBUTION,
+            target_id=self.lettuce_proposal.pk,
+        )
+        deleted_fallback = create_notification(
+            recipient=self.user,
+            notification_type=Notification.TYPE_PUBLIC_CROP_CHANGE_PROPOSAL_REVIEWED,
+            message='Your contribution to "Legacy Crop" was approved.',
+            context={
+                'name': 'Legacy Crop',
+                'status': 'approved',
+                'kind': 'edit',
+                'proposal': '999999',
+            },
+            target_type='',
+            target_id=None,
+        )
+
+        de_res = self.client.get(
+            '/openfarmplanner/api/notifications/',
+            HTTP_ACCEPT_LANGUAGE='de',
+        )
+        nl_res = self.client.get(
+            '/openfarmplanner/api/notifications/',
+            HTTP_ACCEPT_LANGUAGE='nl',
+        )
+
+        self.assertEqual(de_res.status_code, 200)
+        de_by_id = {row['id']: row['context'] for row in de_res.data['results']}
+        self.assertEqual(de_by_id[closed.id]['name'], 'Grünkohl')
+        self.assertEqual(de_by_id[reviewed.id]['name'], 'Salat (Saladin)')
+        self.assertEqual(de_by_id[question.id]['name'], 'Salat (Saladin)')
+        self.assertEqual(de_by_id[reply.id]['name'], 'Salat (Saladin)')
+        self.assertEqual(de_by_id[deleted_fallback.id]['name'], 'Legacy Crop')
+
+        self.assertEqual(nl_res.status_code, 200)
+        nl_by_id = {row['id']: row['context'] for row in nl_res.data['results']}
+        self.assertEqual(nl_by_id[closed.id]['name'], 'Boerenkool')
+        self.assertEqual(nl_by_id[reviewed.id]['name'], 'Sla (Saladin)')
+
+    def test_species_reassignment_and_removal_notifications_localize_names(self) -> None:
+        from notifications.services import create_notification
+
+        project_crop = Crop.objects.create(
+            project=self.project,
+            name='Lettuce',
+            variety='Saladin',
+            crop_species=self.lettuce,
+        )
+        reassigned = create_notification(
+            recipient=self.user,
+            notification_type=Notification.TYPE_CROP_SPECIES_REASSIGNED,
+            message='Reassigned',
+            context={
+                'crop_name': 'Lettuce (Saladin)',
+                'old_name': 'Kale',
+                'new_name': 'Lettuce',
+                'old_species_id': self.kale.pk,
+                'new_species_id': self.lettuce.pk,
+                'changed_fields': [],
+            },
+            target_type=Notification.TARGET_CROP,
+            target_id=project_crop.pk,
+        )
+        removed = create_notification(
+            recipient=self.user,
+            notification_type=Notification.TYPE_PUBLIC_CROP_REMOVED,
+            message='Removed',
+            context={'name': 'Kale', 'species_name': 'Kale', 'species_id': self.kale.pk},
+            target_type=Notification.TARGET_PUBLIC_CROP,
+            target_id=self.kale_entry.pk,
+        )
+
+        res = self.client.get(
+            '/openfarmplanner/api/notifications/',
+            HTTP_ACCEPT_LANGUAGE='nl',
+        )
+        self.assertEqual(res.status_code, 200)
+        by_id = {row['id']: row['context'] for row in res.data['results']}
+        self.assertEqual(by_id[reassigned.id]['crop_name'], 'Sla (Saladin)')
+        self.assertEqual(by_id[reassigned.id]['old_name'], 'Boerenkool')
+        self.assertEqual(by_id[reassigned.id]['new_name'], 'Sla')
+        self.assertEqual(by_id[removed.id]['name'], 'Boerenkool')
+        self.assertEqual(by_id[removed.id]['species_name'], 'Boerenkool')
+
+    def test_notifications_list_keeps_constant_query_count_when_localizing(self) -> None:
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        from notifications.services import create_notification
+
+        create_notification(
+            recipient=self.user,
+            notification_type=Notification.TYPE_PUBLIC_CROP_CHANGE_PROPOSAL_CLOSED,
+            message='Closed',
+            context={'name': 'Kale', 'kind': 'edit', 'proposal': str(self.kale_proposal.pk)},
+            target_type=Notification.TARGET_CONTRIBUTION,
+            target_id=self.kale_proposal.pk,
+        )
+        User = get_user_model()
+        self.client.force_authenticate(user=User.objects.get(pk=self.user.pk))
+        with CaptureQueriesContext(connection) as baseline:
+            first = self.client.get(
+                '/openfarmplanner/api/notifications/',
+                HTTP_ACCEPT_LANGUAGE='de',
+            )
+        self.assertEqual(first.status_code, 200)
+
+        for idx in range(3):
+            entry = PublicCrop.objects.create(
+                name='Lettuce',
+                variety=f'Cultivar {idx}',
+                crop_species=self.lettuce,
+                original_language_code='en',
+                status=PublicCrop.STATUS_PUBLISHED,
+                created_by=self.user,
+            )
+            prop = PublicCropChangeProposal.objects.create(
+                public_crop=entry,
+                kind=PublicCropChangeProposal.KIND_EDIT,
+                status=PublicCropChangeProposal.STATUS_PENDING,
+                summary=f'Edit {idx}',
+                proposed_data={'growth_duration_days': 60 + idx},
+                proposed_by=self.user,
+            )
+            create_notification(
+                recipient=self.user,
+                notification_type=Notification.TYPE_CONTRIBUTION_QUESTION,
+                message='Question',
+                context={
+                    'name': f'Lettuce (Cultivar {idx})',
+                    'kind': 'edit',
+                    'proposal': str(prop.pk),
+                    'text': 'Source?',
+                },
+                target_type=Notification.TARGET_CONTRIBUTION,
+                target_id=prop.pk,
+            )
+
+        self.client.force_authenticate(user=User.objects.get(pk=self.user.pk))
+        with self.assertNumQueries(len(baseline)):
+            second = self.client.get(
+                '/openfarmplanner/api/notifications/',
+                HTTP_ACCEPT_LANGUAGE='de',
+            )
+        self.assertEqual(second.status_code, 200)
+        self.assertEqual(len(second.data['results']), 4)

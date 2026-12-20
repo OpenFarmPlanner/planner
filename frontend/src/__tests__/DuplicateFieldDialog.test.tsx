@@ -67,15 +67,51 @@ describe('DuplicateFieldDialog', () => {
     expect(onDuplicate).toHaveBeenCalledWith({ name: 'Nord 3', copy_beds: false, replace_search: '', replace_with: '' });
   });
 
-  it('blocks an empty or taken name', () => {
-    const { dialog } = renderDialog();
+  it('blocks an empty or taken name on submit and focuses the name field', () => {
+    const { dialog, onDuplicate } = renderDialog();
+    const name = nameField(dialog);
+    const submit = within(dialog).getByRole('button', { name: 'dialogs.duplicateField.submit' });
 
-    fireEvent.change(nameField(dialog), { target: { value: 'Nord 2' } });
+    fireEvent.change(name, { target: { value: 'Nord 2' } });
     expect(within(dialog).getByText('dialogs.duplicateField.nameTaken')).toBeInTheDocument();
-    expect(within(dialog).getByRole('button', { name: 'dialogs.duplicateField.submit' })).toBeDisabled();
+    expect(submit).toBeEnabled();
+    fireEvent.click(submit);
+    expect(onDuplicate).not.toHaveBeenCalled();
+    expect(name).toHaveAttribute('aria-invalid', 'true');
+    expect(name).toHaveFocus();
 
-    fireEvent.change(nameField(dialog), { target: { value: ' ' } });
-    expect(within(dialog).getByRole('button', { name: 'dialogs.duplicateField.submit' })).toBeDisabled();
+    fireEvent.change(name, { target: { value: ' ' } });
+    expect(submit).toBeEnabled();
+    fireEvent.click(submit);
+    expect(onDuplicate).not.toHaveBeenCalled();
+    expect(name).toHaveAttribute('aria-invalid', 'true');
+    expect(name).toHaveAccessibleDescription('dialogs.duplicateField.nameRequired');
+    expect(name).toHaveFocus();
+
+    fireEvent.change(name, { target: { value: 'Nord 4' } });
+    expect(name).not.toHaveAttribute('aria-invalid', 'true');
+    fireEvent.click(submit);
+    expect(onDuplicate).toHaveBeenCalledWith({ name: 'Nord 4', copy_beds: true, replace_search: '', replace_with: '' });
+  });
+
+  it('keeps submit enabled on bed-name replacement conflict, prevents request and focuses replacement field', () => {
+    const { dialog, onDuplicate } = renderDialog([
+      { id: 1, name: 'N 1', field: 1 },
+      { id: 2, name: 'N 2', field: 1 },
+    ]);
+    const replaceSearch = within(dialog).getByRole('textbox', { name: 'dialogs.duplicateField.replaceSearch' });
+    const replaceWith = within(dialog).getByRole('textbox', { name: 'dialogs.duplicateField.replaceWith' });
+    const submit = within(dialog).getByRole('button', { name: 'dialogs.duplicateField.submit' });
+
+    fireEvent.change(replaceSearch, { target: { value: 'N 1' } });
+    fireEvent.change(replaceWith, { target: { value: 'N 2' } });
+    expect(submit).toBeEnabled();
+
+    fireEvent.click(submit);
+    expect(onDuplicate).not.toHaveBeenCalled();
+    expect(replaceWith).toHaveAttribute('aria-invalid', 'true');
+    expect(replaceWith).toHaveAccessibleDescription('dialogs.duplicateField.bedNamesConflict:1');
+    expect(replaceWith).toHaveFocus();
   });
 
   it('shows a server name conflict', async () => {
@@ -88,4 +124,26 @@ describe('DuplicateFieldDialog', () => {
 
     expect(await within(dialog).findByText('dialogs.duplicateField.nameTaken')).toBeInTheDocument();
   });
+
+  it('uses unconfirmed headline on timeout and fallback headline on 403/500 (#2777)', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const onDuplicate = vi.fn()
+      .mockRejectedValueOnce(new AxiosError('timeout', 'ECONNABORTED'))
+      .mockRejectedValueOnce(new AxiosError('forbidden', 'ERR_BAD_REQUEST', undefined, undefined, {
+        status: 403, data: { detail: 'No permission' }, statusText: '', headers: {}, config: { headers: new AxiosHeaders() },
+      }));
+    const { dialog } = renderDialog(BEDS, onDuplicate);
+    const submit = within(dialog).getByRole('button', { name: 'dialogs.duplicateField.submit' });
+
+    fireEvent.click(submit);
+    const timeoutAlert = await within(dialog).findByRole('alert');
+    expect(timeoutAlert).toHaveTextContent('fields:graphical.draft.saveUnconfirmed');
+    expect(timeoutAlert).not.toHaveTextContent('dialogs.duplicateField.saveError');
+
+    fireEvent.click(submit);
+    await within(dialog).findByText('dialogs.duplicateField.saveError');
+    expect(within(dialog).getByRole('alert')).not.toHaveTextContent('403');
+    expect(within(dialog).getByRole('alert')).not.toHaveTextContent('No permission');
+  });
 });
+

@@ -4,6 +4,7 @@ from typing import Any
 from urllib.parse import urlparse
 
 from django.core.exceptions import ValidationError as ModelValidationError
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from accounts.public_identity import get_public_user_label as get_public_user_label
@@ -16,6 +17,12 @@ from config.languages import (
 from crops.models import CropSpecies
 from crops.permissions import is_public_library_moderator
 from crops.plant_family_serializers import PlantFamilyField, plant_family_display_name
+from crops.serializers import (
+    CropSpeciesGroupSummarySerializer,
+    get_request_language,
+    get_request_region,
+)
+from crops.species_groups import get_request_species_group_index
 from crops.specific_properties import crop_specific_property_errors
 from farm.agent_api.permissions import is_ordinary_api_credential
 from farm.common.serializer_fields import CentimetersField, CropLightField, LocalizedDecimalField
@@ -40,6 +47,7 @@ from farm.models import (
 )
 from farm.project_context import get_active_project_optional
 from farm.services.crop_companions import CompanionRelationIndex, attach_relation_index
+from farm.services.crop_display import format_crop_label
 from farm.services.crop_inheritance import (
     GeneralCropIndex,
     build_general_crop_index,
@@ -49,6 +57,7 @@ from farm.services.crop_plant_health import canonical_public_plant_health
 from farm.services.planning_type import PERENNIAL, apply_legacy_planning_type
 from farm.services.public_crop_proposals import proposal_base_status
 from farm.services.public_crops import (
+    IMPORT_CANDIDATE_MATCH_TYPE_CHOICES,
     PUBLIC_CROP_EDITABLE_FIELDS,
     find_general_public_crop,
     is_project_crop_up_to_date,
@@ -148,6 +157,7 @@ class PublicCropCompanionSerializer(serializers.Serializer):
     note = serializers.CharField(required=False, allow_blank=True, max_length=500, trim_whitespace=False)
     notes = serializers.JSONField(required=False)
     note_language_code = serializers.CharField(required=False)
+    is_species_group = serializers.BooleanField(required=False, write_only=True)
 
     def validate_notes(self, value: Any) -> dict[str, str]:
         return validate_notes(value)
@@ -163,6 +173,7 @@ class PublicCropCompanionSerializer(serializers.Serializer):
                     f"Unsupported neighbour fields: {', '.join(unknown_fields)}",
                 )
         value = super().to_internal_value(data)
+        value.pop('is_species_group', None)
         if bool(value.get('species')) == bool(value.get('family')):
             raise serializers.ValidationError('A neighbour names either a species or a family.')
         value.setdefault('species', None)
@@ -196,7 +207,13 @@ class PublicCropSerializer(serializers.ModelSerializer):
     companions = serializers.SerializerMethodField()
 
     def get_companions(self, obj: PublicCrop) -> list[dict[str, Any]]:
-        return localize_companions(obj.companions, note_language(self.context), obj.original_language_code or 'de')
+        group_ids = get_request_species_group_index(self.context).group_ids()
+        return localize_companions(
+            obj.companions,
+            note_language(self.context),
+            obj.original_language_code or 'de',
+            species_group_ids=group_ids,
+        )
 
     crop_species_name = serializers.SerializerMethodField()
     crop_species_canonical_name = serializers.CharField(
@@ -218,6 +235,7 @@ class PublicCropSerializer(serializers.ModelSerializer):
         read_only=True,
         default='',
     )
+    crop_species_group = serializers.SerializerMethodField()
     eppo_code = serializers.SerializerMethodField()
     crop_species_scientific_name = serializers.SerializerMethodField(
         help_text=(
@@ -294,6 +312,7 @@ class PublicCropSerializer(serializers.ModelSerializer):
             'specific_property_profile',
             'crop_species_search_names',
             'crop_species_status',
+            'crop_species_group',
             'eppo_code',
             'crop_species_scientific_name',
             'display_name',
@@ -456,7 +475,11 @@ class PublicCropSerializer(serializers.ModelSerializer):
         crops = getattr(obj, 'prefetched_project_crops', None)
         if not crops:
             return None
-        crop = crops[0]
+        entry_is_general = not obj.variety_normalized
+        crop = next(
+            (item for item in crops if (item.variety_normalized is None) == entry_is_general),
+            crops[0],
+        )
         relation_indexes = self.context.setdefault('_companion_relation_index_by_project', {})
         if crop.project_id not in relation_indexes:
             relation_indexes[crop.project_id] = CompanionRelationIndex(crop.project_id)
@@ -470,7 +493,7 @@ class PublicCropSerializer(serializers.ModelSerializer):
         )
         return {
             'crop_id': crop.id,
-            'crop_name': format_crop_display_name(crop.name, crop.variety),
+            'crop_name': format_crop_label(crop, self._language(), self._region()),
             'is_modified_from_source': crop.is_modified_from_source,
             'is_up_to_date': is_project_crop_up_to_date(
                 crop,
@@ -530,6 +553,17 @@ class PublicCropSerializer(serializers.ModelSerializer):
         if obj.crop_species is None:
             return []
         return obj.crop_species.search_names()
+
+    @extend_schema_field(CropSpeciesGroupSummarySerializer(allow_null=True))
+    def get_crop_species_group(self, obj: PublicCrop) -> dict[str, Any] | None:
+        if obj.crop_species is None:
+            return None
+        index = get_request_species_group_index(self.context)
+        return index.serialize_group_for(
+            obj.crop_species,
+            get_request_language(self.context),
+            get_request_region(self.context),
+        )
 
     def get_crop_species_scientific_name(self, obj: PublicCrop) -> str:
         if not obj.crop_species_id:
@@ -1425,9 +1459,21 @@ class PublicCropImportRequestSerializer(serializers.Serializer):
         choices=['auto', 'update', 'new'], required=False, default='auto',
         help_text=(
             '`auto` creates the crop, or syncs an unmodified linked crop, and answers 409 '
-            'instead of guessing when the project already has a matching crop. `update` '
-            'overwrites the linked crop with the current library version after you reviewed '
-            'the local changes. `new` always creates another crop.'
+            'instead of guessing when the project already has a matching crop (or several '
+            'linked crops without `target_crop_id`). `update` overwrites the linked crop named '
+            'by `target_crop_id` with the current library version after you reviewed the local '
+            'changes. `new` always creates another crop.'
+        ),
+    )
+    target_crop_id = serializers.IntegerField(
+        required=False, min_value=1, max_value=2**63 - 1,
+        help_text=(
+            'Project crop ID to update (`mode=update`, or `mode=auto` for an already linked '
+            'crop). Must belong to the active project and be linked to this library entry '
+            '(otherwise 400 `target_crop_not_linked`); cannot be combined with `mode=new` '
+            '(400 `invalid_target_crop_id`). Required when several crops in the project are '
+            'linked to this entry — omitting it for an update is deprecated and only works '
+            'when exactly one crop is linked (otherwise 409 `multiple_linked_crops`).'
         ),
     )
     expected_project_id = serializers.IntegerField(
@@ -1480,11 +1526,24 @@ class PublicCropImportCandidateSerializer(serializers.Serializer):
 
     id = serializers.IntegerField()
     name = serializers.CharField()
+    crop_display_name = serializers.CharField(
+        help_text='Localized display name of the project crop.',
+    )
     variety = serializers.CharField(allow_blank=True)
     source_public_crop = serializers.IntegerField(
         allow_null=True, help_text='Library entry the crop is linked to, or null when unlinked.',
     )
     species_match = serializers.BooleanField()
+    match_type = serializers.ChoiceField(
+        choices=IMPORT_CANDIDATE_MATCH_TYPE_CHOICES,
+        help_text=(
+            'How the candidate matched the entry: `species` (same crop species), '
+            '`official_name` (unclassified crop matching an unambiguous official species name '
+            'in any supported language), `ambiguous_name` (official or legacy name that also '
+            'resolves to another published species or lacks a published species), or `alias` '
+            '(matched only through a synonym, regional name or scientific name).'
+        ),
+    )
 
 
 class PublicCropImportPreviewSerializer(serializers.Serializer):

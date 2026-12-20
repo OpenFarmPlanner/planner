@@ -326,6 +326,23 @@ describe('usePublicCropLibrary import', () => {
     expect(importToProjectMock).toHaveBeenCalledWith(42, undefined);
     expect(result.current.publicLibraryOpen).toBe(true);
   });
+
+  it('shows the multiple-linked message instead of the local-edit message on multiple_linked_crops', async () => {
+    importToProjectMock.mockReset();
+    importToProjectMock.mockRejectedValue({
+      isAxiosError: true,
+      response: { status: 409, data: { code: 'multiple_linked_crops', linked_crop_ids: [1, 2] } },
+    });
+    const { result } = renderLibraryHook(vi.fn());
+
+    await act(async () => {
+      await result.current.handleImportPublicCrop({
+        id: 42, name: 'Tomate', variety: '', project_import_status: { crop_id: 1 },
+      } as never);
+    });
+
+    expect(result.current.publicLibraryError).toContain('Mehrere Kulturen in diesem Projekt sind mit „Tomate“ verknüpft.');
+  });
 });
 
 it('offers existing import targets without mutating the project before confirmation', async () => {

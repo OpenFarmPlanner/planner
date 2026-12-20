@@ -58,9 +58,12 @@ const FALLBACK_LABEL_FIELDS = [
  * collide with a whole section of the caller's namespace. `returnObjects`
  * makes i18next hand back that section instead of its "returned an object
  * instead of string" warning text, so the collision is recognised and skipped.
+ * `defaultValue: ''` marks the lookup as speculative so production's
+ * `missingKeyHandler` and `parseMissingKeyHandler` neither send a spurious
+ * `missing_translation` incident nor replace missing keys with a stand-in.
  */
 function translateLabel(t: TFunction, key: string): string | undefined {
-  const result: unknown = t(key, { returnObjects: true, returnDetails: true });
+  const result: unknown = t(key, { returnObjects: true, returnDetails: true, defaultValue: '' });
   const details = result && typeof result === 'object' && 'res' in result ? result : null;
   const language = (t as { lng?: string }).lng ?? i18n.language;
   if (details && 'usedLng' in details && details.usedLng !== language) return undefined;
@@ -117,6 +120,11 @@ const backendMessageMap: Record<string, string> = {
   'supplier data for this crop already exists.': 'errors.supplierDataDuplicate',
   'supplier_data_missing_supplier': 'errors.supplierDataMissingSupplier',
   'select a supplier or remove the supplier information.': 'errors.supplierDataMissingSupplier',
+  'enter a percentage from 0 to 100.': 'crops:form.germinationRateError',
+  'germination rate must be between 0 and 100.': 'crops:form.germinationRateError',
+  'a priced package must have a unique positive size and unit.': 'crops:form.offerPricedPackageSizeInvalid',
+  'enter a non-negative package price with at most four decimal places.': 'crops:form.offerPackagePriceInvalid',
+  'select a valid currency.': 'crops:form.offerCurrencyRequired',
   'supplier_specific_tkg_unsupported': 'errors.supplierSpecificTkgUnsupported',
   'supplier-specific thousand-kernel weight is no longer supported.': 'errors.supplierSpecificTkgUnsupported',
   'supplier_project_mismatch': 'errors.supplierProjectMismatch',
@@ -157,6 +165,7 @@ const backendMessageMap: Record<string, string> = {
   'layout_placement_protected': 'fields:graphical.cropLayout.protectedAllocation',
   'layout_confirmation_required': 'fields:graphical.cropLayout.corrections.useGraphic',
   'layout_work_changed': 'fields:graphical.cropLayout.corrections.changed',
+  'layout_request_changed': 'fields:individualPlants.requestChanged',
   'planned_harvest_before_planting': 'plantingPlans:plannedHarvest.invalidStart',
   'planned_harvest_wrong_order': 'plantingPlans:plannedHarvest.invalidEnd',
   'parcel_contains_individual_positions': 'fields:individualPlants.dimensionsConflict',
@@ -220,10 +229,26 @@ function isAuthenticationExpiredDetail(detail: string | null): boolean {
 
 const canonicalFields: Record<string, string> = {
   rotation_break_years: 'crops:form.rotationBreakYears',
+  expected_yield: 'crops:form.expectedYield',
+  thousand_kernel_weight_g: 'crops:form.thousandKernelWeightLabel',
   homepage_url: 'suppliers:homepage',
   supplier_product_name: 'crops:form.supplierProductNameLabel',
   supplier_product_url: 'crops:form.supplierProductUrl',
   source_url: 'crops:form.supplierSourceUrl',
+  germination_rate: 'crops:form.germinationRate',
+  packaging_sizes: 'crops:form.packageSizesGroup',
+  package_currency: 'crops:form.offerCurrency',
+  seed_rate_value: 'crops:form.seedRateValue',
+  seed_rate_unit: 'crops:form.seedRateUnit',
+  seed_rate_direct_value: 'crops:form.seedRateDirectValue',
+  seed_rate_direct_unit: 'crops:form.seedRateDirectUnit',
+  seed_rate_pre_cultivation_value: 'crops:form.seedRatePreCultivationValue',
+  seed_rate_pre_cultivation_unit: 'crops:form.seedRatePreCultivationUnit',
+  growth_duration_days: 'crops:form.growthDurationDays',
+  harvest_duration_days: 'crops:form.harvestDurationDays',
+  standing_time_years: 'crops:siteHealth.fields.standing_time_years',
+  first_harvest_delay_years: 'crops:annualHarvest.delay',
+  annual_harvest_window: 'crops:annualHarvest.window',
 };
 const structuredValidationKeys: Record<string, string> = {
   required: 'common:validation.required', null: 'common:validation.required', blank: 'common:validation.required',
@@ -233,6 +258,15 @@ const structuredValidationKeys: Record<string, string> = {
   max_digits: 'common:validation.numberTooLarge', max_whole_digits: 'common:validation.numberTooLarge',
   max_decimal_places: 'common:validation.maxDecimalPlaces',
   does_not_exist: 'common:validation.relatedMissing', project_mismatch: 'common:validation.notInProject',
+  invalid_currency: 'crops:form.offerCurrencyRequired',
+  invalid_package_price: 'crops:form.offerPackagePriceInvalid',
+  invalid_priced_package_size: 'crops:form.offerPricedPackageSizeInvalid',
+  // Crop seed-rate writes (`farm/crops/serializers/crops.py`, `seed_rates.py`, #2799).
+  seed_rate_unit_required: 'crops:form.seedRateUnitRequired',
+  seed_rate_value_positive: 'crops:form.seedRateValueRequired',
+  seed_rate_unit_unsupported: 'crops:form.seedRateUnitUnsupported',
+  seed_rate_whole_number_required: 'crops:form.seedRateValueWholeNumberRequired',
+  seed_rate_below_unit_minimum: 'crops:form.seedRateValueBelowMinimum',
   // Planting-plan writes (`farm/planning/serializers.py`, #2471).
   perennial_planting_date_required: 'plantingPlans:validation.perennialPlantingDateRequired',
   planning_type_origin_season_required: 'plantingPlans:validation.planningTypeOriginSeasonRequired',
@@ -253,6 +287,7 @@ const structuredValidationKeys: Record<string, string> = {
 };
 /** Codes whose message already names what is wrong, so no field label is prefixed. */
 const standaloneCodes: Record<string, string> = {
+  crop_variety_conflict: 'crops:form.duplicateNameVariety',
   planting_date_outside_season: 'plantingPlans:validation.plantingDateOutsideSeason',
   crop_or_bed_required: 'plantingPlans:validation.cropOrBedRequired',
   individual_planting_date_required: 'plantingPlans:validation.plantingDateRequired',
@@ -300,18 +335,29 @@ function resolveFieldLabel(t: TFunction, field: string): string | undefined {
     ?? (bareFields.has(field) ? translateLabel(t, field) : undefined) ?? fieldLabelFallback(t, field);
 }
 
+const urlFields = new Set(['supplier_product_url', 'source_url', 'homepage_url']);
+
 type ValidationToken = {
   key?: string; code?: string; count?: number; params?: StructuredParams; standalone?: boolean; failure?: ApiCategory;
 };
 
+function structuredValidationToken(value: { code: string }, field: string): ValidationToken {
+  const { code } = value;
+  if (field === 'area_sqm' && (code === 'max_digits' || code === 'max_whole_digits')) return { key: 'hierarchy:validation.areaTooLarge', standalone: true };
+  if (code === 'invalid' && urlFields.has(field)) return { key: 'suppliers:invalidUrl', code };
+  const params = structuredParams(value);
+  if (params?.limit !== undefined && Number.isInteger(params.limit) && params.limit >= 0) {
+    if (code === 'max_length') return { key: 'auth:error.messages.maxLength', count: params.limit, code, params };
+    if (code === 'min_length') return { key: 'auth:error.messages.minLength', count: params.limit, code, params };
+  }
+  if (Object.hasOwn(standaloneCodes, code)) return { key: standaloneCodes[code], code, params, standalone: true };
+  return Object.hasOwn(structuredValidationKeys, code)
+    ? { key: structuredValidationKeys[code], code, params } : { failure: 'unknown_code', code };
+}
+
 function validationToken(value: unknown, field: string, operation: SaveOperation): ValidationToken {
   if (value && typeof value === 'object' && 'code' in value && typeof value.code === 'string') {
-    const code = value.code;
-    if (field === 'area_sqm' && (code === 'max_digits' || code === 'max_whole_digits')) return { key: 'hierarchy:validation.areaTooLarge', standalone: true };
-    const params = structuredParams(value);
-    if (Object.hasOwn(standaloneCodes, code)) return { key: standaloneCodes[code], code, params, standalone: true };
-    return Object.hasOwn(structuredValidationKeys, code)
-      ? { key: structuredValidationKeys[code], code, params } : { failure: 'unknown_code', code };
+    return structuredValidationToken(value as { code: string }, field);
   }
   if (typeof value !== 'string') return { failure: 'invalid_shape' };
   const normalized = value.trim().toLowerCase();
@@ -331,6 +377,19 @@ function validationToken(value: unknown, field: string, operation: SaveOperation
     || (operation === 'crop_save' && field === 'supplier_product_name')) {
     const limit = /^ensure this field has no more than (\d{1,8}) characters\.$/i.exec(value);
     if (limit) return { key: 'auth:error.messages.maxLength', count: Number(limit[1]), code: 'max_length' };
+  }
+  if (operation === 'crop_save' && (field === 'expected_yield' || field === 'thousand_kernel_weight_g')) {
+    const decimalPlaces = /^ensure that there are no more than (\d{1,2}) decimal places\.?$/.exec(normalized);
+    if (decimalPlaces) {
+      return {
+        key: 'common:validation.maxDecimalPlaces',
+        code: 'max_decimal_places',
+        params: { limit: Number(decimalPlaces[1]) },
+      };
+    }
+    if (/^ensure that there are no more than \d{1,2} digits(?: in total| before the decimal point)?\.?$/.test(normalized)) {
+      return { key: 'common:validation.numberTooLarge', code: 'max_whole_digits' };
+    }
   }
   return Object.hasOwn(backendMessageMap, normalized)
     ? { key: backendMessageMap[normalized] } : { failure: 'unknown_message' };
@@ -397,6 +456,10 @@ export function extractApiErrorMessage(
   onFields?: (messages: Record<string, string>) => void,
 ): string {
   const fallback = () => translateLabel(t, 'common:errors.generic') ?? fallbackMessage;
+  const unresolvedFallback = () => translateLabel(
+    t,
+    operation === 'api_action' ? 'common:errors.unresolvedAction' : 'common:errors.unresolvedSave',
+  ) ?? fallback();
   if (isExpectedTransportFailure(error)) return fallbackMessage;
   if (!axios.isAxiosError(error)) {
     if (operation !== 'api_action' && (error instanceof InvalidSaveResponse || error instanceof TypeError || error instanceof ReferenceError || error instanceof RangeError)) {
@@ -406,7 +469,10 @@ export function extractApiErrorMessage(
   }
   const status = error.response?.status;
   const data: unknown = error.response?.data;
-  if (isAuthenticationExpiredError(error)) return translatedOrFallback(t, 'errors.sessionExpired', fallbackMessage);
+  if (isAuthenticationExpiredError(error)) {
+    return translateLabel(t, 'common:errors.sessionExpired')
+      ?? translatedOrFallback(t, 'errors.sessionExpired', fallbackMessage);
+  }
   if (isGuestDemoRestrictedError(error)) return translatedOrFallback(t, 'common:guestDemo.restricted', fallbackMessage);
   if (isMissingProjectHeaderError(error)) return fallbackMessage;
   if (classifyUnavailableResponse(error)) return unavailableMessage(error, t) ?? fallbackMessage;
@@ -449,7 +515,7 @@ export function extractApiErrorMessage(
     } else if (status === 400) {
       failed(typeof code === 'string' ? 'unknown_code' : 'unknown_message');
     }
-    return unresolved ? fallback() : fallbackMessage;
+    return unresolved ? unresolvedFallback() : fallbackMessage;
   }
   if (status === 409) return fallbackMessage;
 
@@ -475,7 +541,7 @@ export function extractApiErrorMessage(
     messages.push(label && !token.standalone ? `${label}: ${message}` : message);
     if (field) fieldMessages[field] = [fieldMessages[field], message].filter(Boolean).join(' ');
   });
-  if (unresolved) messages.push(fallback());
+  if (unresolved) messages.push(unresolvedFallback());
   else if (messages.length) onFields?.(fieldMessages);
   return messages.join('\n') || fallback();
 }
@@ -645,3 +711,160 @@ export function isGeometryUndoConflict(error: unknown): boolean {
   const code: unknown = (error.response.data as { code?: unknown } | undefined)?.code;
   return typeof code === 'string' && code.startsWith('geometry_undo_');
 }
+
+export type GraphicSaveErrorCause =
+  | 'offline'
+  | 'timeout'
+  | 'server'
+  | 'forbidden'
+  | 'notFound'
+  | 'sessionExpired'
+  | 'maintenance'
+  | 'unavailable'
+  | 'guestDemo'
+  | 'specific'
+  | 'unknown';
+
+export interface GraphicSaveError {
+  /** First sentence: names what was not saved (or for timeout/unavailable, that saving was not confirmed). */
+  headline: string;
+  /** Second line: cause and next step when a transport or HTTP cause explains the failure. */
+  detail?: string;
+  /** Combined display text (`headline` plus optional `\n${detail}`). */
+  message: string;
+  /** Whether offering "Try again" can succeed. */
+  retryable: boolean;
+  /** Classified cause for callers and tests. */
+  cause: GraphicSaveErrorCause;
+}
+
+const RETRYABLE_SPECIFIC_CODES: ReadonlySet<string> = new Set([
+  'layout_allocation_busy',
+  'graphic_area_move_busy',
+  'geometry_undo_busy',
+  'layout_preview_stale',
+  'layout_conversion_changed',
+  'individual_geometry_changed',
+  'individual_append_changed',
+  'individual_placement_changed',
+]);
+
+const GRAPHIC_FALLBACK_SENTINEL = '__ofp_graphic_save_fallback__';
+
+function isRequestTimeoutError(error: unknown): boolean {
+  if (axios.isAxiosError(error)) {
+    const status = error.response?.status;
+    if (status === 408 || status === 504) return true;
+    if (!error.response) {
+      return error.code === 'ECONNABORTED'
+        || error.code === 'ETIMEDOUT'
+        || /\btimeout\b/i.test(error.message);
+    }
+    return false;
+  }
+  return error instanceof Error && error.name === 'TimeoutError';
+}
+
+function isNoConnectionError(error: unknown): boolean {
+  if (axios.isAxiosError(error)) {
+    return !error.response && error.code !== 'ERR_CANCELED';
+  }
+  return error instanceof Error && (
+    error.name === 'NetworkError'
+    || ['failed to fetch', 'networkerror when attempting to fetch resource.', 'load failed']
+      .includes(error.message.trim().toLowerCase())
+  );
+}
+
+function graphicSaveResult(
+  headline: string,
+  detail: string | undefined,
+  retryable: boolean,
+  cause: GraphicSaveErrorCause,
+): GraphicSaveError {
+  const cleanDetail = detail && detail !== headline ? detail : undefined;
+  return {
+    headline,
+    detail: cleanDetail,
+    message: cleanDetail ? `${headline}\n${cleanDetail}` : headline,
+    retryable,
+    cause,
+  };
+}
+
+/**
+ * Maps a failed Graphic write to a localized first sentence naming what was
+ * affected, an optional second line with the cause and next step, and whether
+ * retrying can succeed (#2777). Never exposes HTTP status codes or raw server text.
+ */
+export function explainGraphicSaveError(
+  error: unknown,
+  t: TFunction,
+  options: {
+    fallback: string;
+    unconfirmedFallback?: string;
+    operation?: SaveOperation;
+  },
+): GraphicSaveError {
+  const { fallback, unconfirmedFallback = fallback, operation = 'api_action' } = options;
+  if (isGuestDemoRestrictedError(error)) {
+    return graphicSaveResult(
+      translatedOrFallback(t, 'common:guestDemo.restricted', fallback),
+      undefined,
+      false,
+      'guestDemo',
+    );
+  }
+  const status = axios.isAxiosError(error) ? error.response?.status : undefined;
+  if (isAuthenticationExpiredError(error) || status === 401) {
+    const detail = translateLabel(t, 'common:errors.sessionExpired')
+      ?? translateLabel(t, 'errors.sessionExpired');
+    return graphicSaveResult(fallback, detail, false, 'sessionExpired');
+  }
+  const unavailable = classifyUnavailableResponse(error);
+  if (unavailable?.kind === 'maintenance') {
+    return graphicSaveResult(fallback, translateLabel(t, 'common:errors.maintenanceSave'), true, 'maintenance');
+  }
+  if (status === undefined && typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return graphicSaveResult(fallback, translateLabel(t, 'common:errors.saveCauses.offline'), true, 'offline');
+  }
+  if (isRequestTimeoutError(error)) {
+    return graphicSaveResult(
+      unconfirmedFallback,
+      translateLabel(t, 'common:errors.saveCauses.timeout'),
+      true,
+      'timeout',
+    );
+  }
+  if (unavailable?.kind === 'unavailable') {
+    return graphicSaveResult(
+      unconfirmedFallback,
+      translateLabel(t, 'common:errors.unavailableSave'),
+      true,
+      'unavailable',
+    );
+  }
+  if (isNoConnectionError(error)) {
+    return graphicSaveResult(fallback, translateLabel(t, 'common:errors.saveCauses.offline'), true, 'offline');
+  }
+  if (status === 403) {
+    return graphicSaveResult(fallback, translateLabel(t, 'common:errors.saveCauses.forbidden'), false, 'forbidden');
+  }
+  if (status === 404) {
+    return graphicSaveResult(fallback, translateLabel(t, 'common:errors.saveCauses.notFound'), false, 'notFound');
+  }
+  if (status !== undefined && status >= 500 && status <= 599) {
+    return graphicSaveResult(fallback, translateLabel(t, 'common:errors.saveCauses.server'), true, 'server');
+  }
+  if (status === 400 || status === 409) {
+    const extracted = extractApiErrorMessage(error, t, GRAPHIC_FALLBACK_SENTINEL, operation);
+    if (extracted !== GRAPHIC_FALLBACK_SENTINEL) {
+      const code = extractApiErrorCode(error);
+      const retryable = Boolean(code && RETRYABLE_SPECIFIC_CODES.has(code));
+      return graphicSaveResult(extracted, undefined, retryable, 'specific');
+    }
+  }
+  const retryable = !(status !== undefined && status >= 400 && status < 500 && status !== 408 && status !== 429);
+  return graphicSaveResult(fallback, undefined, retryable, 'unknown');
+}
+

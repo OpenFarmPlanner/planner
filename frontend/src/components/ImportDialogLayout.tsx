@@ -1,0 +1,272 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Box, Button, DialogActions } from '@mui/material';
+import InsertDriveFileOutlinedIcon from '@mui/icons-material/InsertDriveFileOutlined';
+import { TruncatedTextWithTooltip } from './TruncatedTextWithTooltip';
+
+export interface ImportPreviewFileRowProps {
+  fileName: string;
+  actionLabel: string;
+  actionAriaLabel: string;
+  disabled?: boolean;
+  onChooseAnotherFile: () => void;
+}
+
+export function ImportPreviewFileRow({
+  fileName,
+  actionLabel,
+  actionAriaLabel,
+  disabled = false,
+  onChooseAnotherFile,
+}: ImportPreviewFileRowProps) {
+  return (
+    <Box
+      data-testid="import-preview-file-row"
+      sx={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: 1,
+        pl: 1.5,
+        pr: 0.5,
+        py: 0.5,
+        minWidth: 0,
+        border: '1px solid',
+        borderColor: 'surface.surfaceBorder',
+        borderRadius: 1,
+        bgcolor: 'surface.surfaceSubtleBackground',
+      }}
+    >
+      <InsertDriveFileOutlinedIcon
+        fontSize="small"
+        aria-hidden="true"
+        sx={{ color: 'text.secondary', flexShrink: 0 }}
+      />
+      <TruncatedTextWithTooltip
+        text={fileName}
+        focusable
+        openOnTap
+        placement="bottom-start"
+        data-testid="import-preview-file-name"
+        slotProps={{
+          tooltip: {
+            sx: {
+              maxWidth: 'min(320px, calc(100vw - 32px))',
+              overflowWrap: 'anywhere',
+            },
+          },
+        }}
+        sx={{
+          flex: '1 1 auto',
+          minWidth: 0,
+          typography: 'body2',
+          fontWeight: 500,
+          color: 'text.primary',
+          borderRadius: 0.5,
+          touchAction: 'manipulation',
+        }}
+      />
+      <Button
+        variant="text"
+        size="small"
+        disabled={disabled}
+        aria-label={actionAriaLabel}
+        onClick={onChooseAnotherFile}
+        sx={{
+          flexShrink: 0,
+          whiteSpace: 'nowrap',
+          px: 1.5,
+          py: 0.75,
+          minHeight: 36,
+          minWidth: 'auto',
+        }}
+      >
+        {actionLabel}
+      </Button>
+    </Box>
+  );
+}
+
+export interface ImportDialogPrimaryAction {
+  label: string;
+  disabled?: boolean;
+  onClick: () => void;
+}
+
+export interface ImportDialogActionsProps {
+  cancelLabel: string;
+  cancelDisabled?: boolean;
+  onCancel: () => void;
+  primaryAction?: ImportDialogPrimaryAction | null;
+}
+
+const DEFAULT_GAP_PX = 8;
+
+function getElementWidth(element: HTMLElement): number {
+  const rectWidth = element.getBoundingClientRect().width;
+  return rectWidth > 0 ? rectWidth : element.offsetWidth || element.clientWidth;
+}
+
+function getContainerInnerWidth(element: HTMLElement): number {
+  const style = window.getComputedStyle(element);
+  const padLeft = Number.parseFloat(style.paddingLeft) || 0;
+  const padRight = Number.parseFloat(style.paddingRight) || 0;
+  const outerWidth = element.clientWidth || element.getBoundingClientRect().width;
+  return Math.max(0, outerWidth - padLeft - padRight);
+}
+
+function getGapPx(element: HTMLElement): number {
+  const style = window.getComputedStyle(element);
+  const gap = Number.parseFloat(style.columnGap) || Number.parseFloat(style.gap);
+  return Number.isFinite(gap) && gap > 0 ? gap : DEFAULT_GAP_PX;
+}
+
+export function ImportDialogActions({
+  cancelLabel,
+  cancelDisabled = false,
+  onCancel,
+  primaryAction = null,
+}: ImportDialogActionsProps) {
+  const [fontsEpoch, setFontsEpoch] = useState(0);
+  const hasPrimary = primaryAction !== null;
+  const measurementKey = hasPrimary
+    ? `${cancelLabel}\u0000${primaryAction.label}\u0000${fontsEpoch}`
+    : '';
+
+  const [layoutState, setLayoutState] = useState<{ key: string; stacked: boolean }>({
+    key: measurementKey,
+    stacked: false,
+  });
+
+  const isStacked = hasPrimary && layoutState.key === measurementKey ? layoutState.stacked : false;
+  const isStackedRef = useRef(isStacked);
+
+  const actionsRef = useRef<HTMLDivElement | null>(null);
+  const cancelRef = useRef<HTMLButtonElement | null>(null);
+  const primaryRef = useRef<HTMLButtonElement | null>(null);
+  const requiredRowWidthRef = useRef(0);
+
+  useLayoutEffect(() => {
+    isStackedRef.current = isStacked;
+  }, [isStacked]);
+
+  useEffect(() => {
+    if (!hasPrimary || typeof document === 'undefined' || !('fonts' in document)) {
+      return undefined;
+    }
+    const fontSet = document.fonts;
+    if (!fontSet || fontSet.status === 'loaded') {
+      return undefined;
+    }
+    let active = true;
+    void fontSet.ready.then(() => {
+      if (active) setFontsEpoch(prev => prev + 1);
+    });
+    return () => {
+      active = false;
+    };
+  }, [hasPrimary]);
+
+  useLayoutEffect(() => {
+    if (!hasPrimary) {
+      requiredRowWidthRef.current = 0;
+      return undefined;
+    }
+
+    const updateLayout = (canMeasureButtons: boolean) => {
+      const container = actionsRef.current;
+      if (!container) return;
+      const available = getContainerInnerWidth(container);
+      if (canMeasureButtons && cancelRef.current && primaryRef.current) {
+        const cancelWidth = getElementWidth(cancelRef.current);
+        const primaryWidth = getElementWidth(primaryRef.current);
+        if (cancelWidth > 0 && primaryWidth > 0) {
+          requiredRowWidthRef.current = cancelWidth + getGapPx(container) + primaryWidth;
+        }
+      }
+      const required = requiredRowWidthRef.current;
+      const nextStacked = available > 0 && required > available + 0.5;
+      setLayoutState(previous => (
+        previous.key === measurementKey && previous.stacked === nextStacked
+          ? previous
+          : { key: measurementKey, stacked: nextStacked }
+      ));
+    };
+
+    updateLayout(!isStackedRef.current);
+
+    if (typeof ResizeObserver === 'undefined' || !actionsRef.current) {
+      return undefined;
+    }
+    const observer = new ResizeObserver(() => {
+      updateLayout(!isStackedRef.current);
+    });
+    observer.observe(actionsRef.current);
+    return () => {
+      observer.disconnect();
+    };
+  }, [hasPrimary, measurementKey]);
+
+  const cancelButton = (
+    <Button
+      key="cancel"
+      ref={cancelRef}
+      variant="text"
+      disabled={cancelDisabled}
+      onClick={onCancel}
+      sx={{
+        whiteSpace: 'nowrap',
+        flexShrink: 0,
+        px: 2,
+        ...(isStacked ? { width: '100%' } : {}),
+      }}
+    >
+      {cancelLabel}
+    </Button>
+  );
+
+  const primaryButton = primaryAction ? (
+    <Button
+      key="primary"
+      ref={primaryRef}
+      variant="contained"
+      disabled={primaryAction.disabled}
+      onClick={primaryAction.onClick}
+      sx={{
+        whiteSpace: 'nowrap',
+        flexShrink: 0,
+        ...(isStacked ? { width: '100%' } : {}),
+      }}
+    >
+      {primaryAction.label}
+    </Button>
+  ) : null;
+
+  return (
+    <DialogActions
+      ref={actionsRef}
+      disableSpacing
+      data-testid="import-dialog-actions"
+      data-layout={isStacked ? 'stacked' : 'row'}
+      sx={{
+        display: 'flex',
+        flexDirection: isStacked ? 'column' : 'row',
+        justifyContent: isStacked ? 'stretch' : 'flex-end',
+        alignItems: isStacked ? 'stretch' : 'center',
+        gap: 1,
+        px: { xs: 1, sm: 3 },
+        py: { xs: 1, sm: 1.5 },
+      }}
+    >
+      {isStacked ? (
+        <>
+          {primaryButton}
+          {cancelButton}
+        </>
+      ) : (
+        <>
+          {cancelButton}
+          {primaryButton}
+        </>
+      )}
+    </DialogActions>
+  );
+}

@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { FeedbackDialog } from '../components/feedback/FeedbackDialog';
@@ -32,14 +32,53 @@ describe('FeedbackDialog', () => {
     expect(screen.getByText(/Ansicht „\/app\/planting-plans“/)).toBeInTheDocument();
   });
 
-  it('keeps the submit button disabled while the message is empty', async () => {
+  it('keeps the submit button enabled and shows a field error when submitted empty or with spaces', async () => {
+    const user = userEvent.setup();
     render(<FeedbackDialog {...baseProps} />);
 
+    const message = screen.getByRole('textbox');
     const submit = screen.getByRole('button', { name: 'Absenden' });
-    expect(submit).toBeDisabled();
-
-    await userEvent.type(screen.getByRole('textbox'), 'Hallo');
     expect(submit).toBeEnabled();
+    expect(message).not.toHaveAttribute('aria-invalid', 'true');
+
+    await user.click(submit);
+    expect(submitMock).not.toHaveBeenCalled();
+    expect(message).toHaveAttribute('aria-invalid', 'true');
+    expect(message).toHaveAccessibleDescription('Gib eine Nachricht ein.');
+    expect(message).toHaveFocus();
+
+    await user.type(message, '   ');
+    await user.click(submit);
+    expect(submitMock).not.toHaveBeenCalled();
+    expect(message).toHaveAttribute('aria-invalid', 'true');
+    expect(message).toHaveFocus();
+
+    await user.clear(message);
+    await user.type(message, 'Hallo');
+    expect(message).not.toHaveAttribute('aria-invalid', 'true');
+    expect(screen.queryByText('Gib eine Nachricht ein.')).not.toBeInTheDocument();
+  });
+
+  it('prevents double submission while a feedback request is in flight', async () => {
+    let resolveSubmit: (value: { data: { id: number; email_delivered: boolean } }) => void = () => {};
+    submitMock.mockReturnValue(new Promise((resolve) => { resolveSubmit = resolve; }));
+    const user = userEvent.setup();
+    render(<FeedbackDialog {...baseProps} />);
+
+    const message = screen.getByRole('textbox');
+    await user.type(message, 'Nur einmal senden');
+    const form = message.closest('form') as HTMLFormElement;
+    await act(async () => {
+      form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+      form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    });
+
+    expect(submitMock).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Absenden' })).toBeDisabled());
+    await act(async () => {
+      resolveSubmit({ data: { id: 1, email_delivered: true } });
+    });
+    await waitFor(() => expect(screen.getByText('Danke für dein Feedback!')).toBeInTheDocument());
   });
 
   it('opens the public community link without submitting or clearing a private draft', async () => {

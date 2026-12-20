@@ -437,7 +437,8 @@ export type CropInheritableField =
 export type SeedStatus = 'organic' | 'in_conversion' | 'conventional' | 'unknown';
 export type SeedExemptionStatus = 'approved' | 'not_approved' | 'not_required' | 'unknown';
 
-export interface SupplierSeedPackage extends SeedPackage {
+export interface SupplierSeedPackage extends Omit<SeedPackage, 'size_value'> {
+  size_value: number | null;
   price?: number | string | null;
 }
 
@@ -501,6 +502,8 @@ export interface PublicCrop {
   crop_species_search_names?: string[];
   /** Moderation state of the linked species; 'proposed' means still awaiting review. */
   crop_species_status?: CropSpecies['status'] | '';
+  /** Species group (Sammelart) membership summary for the linked species, if any. */
+  crop_species_group?: CropSpeciesGroupSummary | null;
   /** Read-only EPPO code of the linked crop species. */
   eppo_code?: string;
   /** Read-only scientific name of the linked crop species; derived fallback for an empty `botanical_name`. */
@@ -1439,6 +1442,7 @@ export type PublicCropRemovalReason =
   // rejected — never offered as a choice in the manual removal dialog.
   | 'species_rejected'
   | 'proposal_rejected'
+  | 'proposal_withdrawn'
   // A moderator reverted a new entry that was published directly (#2419).
   | 'contribution_reverted'
   | 'other';
@@ -1446,6 +1450,7 @@ export type PublicCropRemovalReason =
 export interface PublicCropDuplicateCandidate {
   id: number;
   name: string;
+  display_name?: string;
   variety?: string;
   version: number;
   published_at?: string | null;
@@ -1462,6 +1467,7 @@ export type PublicCropNameSuggestionKind =
 export interface PublicCropNameSuggestion {
   id: number;
   name: string;
+  display_name?: string;
   variety: string;
   version: number;
   kind: PublicCropNameSuggestionKind;
@@ -1753,6 +1759,57 @@ export interface PlantFamily {
   is_common?: boolean;
 }
 
+export interface CropSpeciesGroupSummary {
+  id: number;
+  name: string;
+  display_name: string;
+  scientific_name: string;
+  member_count: number;
+}
+
+export interface SpeciesGroupUnflagLibraryRelation {
+  public_crop_id: number;
+  display_name: string;
+  status: PublicCrop['status'];
+  kind: CompanionKind;
+  reason: CompanionReason;
+  split_species_count: number;
+}
+
+export interface SpeciesGroupUnflagProjectRelation {
+  kind: CompanionKind;
+  reason: CompanionReason;
+  source_species_display_name: string | null;
+  target_crop_count: number;
+}
+
+export interface SpeciesGroupUnflagPreview {
+  species_id: number;
+  species_name: string;
+  species_display_name: string;
+  scientific_name: string;
+  is_species_group: boolean;
+  member_species: Array<{
+    id: number;
+    name: string;
+    display_name: string;
+    scientific_name: string;
+  }>;
+  library_relations: SpeciesGroupUnflagLibraryRelation[];
+  project_relations: SpeciesGroupUnflagProjectRelation[];
+  library_relation_count: number;
+  project_relation_count: number;
+  affected_project_count: number;
+  total_dependent_count: number;
+}
+
+export interface SpeciesGroupUnflagResult {
+  species: CropSpecies;
+  split_project_relations: number;
+  created_project_relations: number;
+  split_library_entries: number;
+}
+
 export interface CropSpecies {
   id: number;
   name: string;
@@ -1762,6 +1819,9 @@ export interface CropSpecies {
   eppo_source_url?: string;
   family?: string;
   categories?: string[];
+  is_species_group?: boolean;
+  can_be_species_group?: boolean;
+  species_group?: CropSpeciesGroupSummary | null;
   display_name?: string;
   display_language_code?: string;
   translations?: CropSpeciesTranslation[];
@@ -1806,6 +1866,7 @@ export type PublishBlockingReason =
   | 'invalid_specific_properties'
   | 'missing_crop_species'
   | 'crop_species_unavailable'
+  | 'species_group_not_publishable'
   | 'missing_original_language'
   | 'missing_required_fields'
   | 'linked_parent_species_mismatch'
@@ -1823,16 +1884,19 @@ export interface PublicCropCompanion {
   note: string;
   notes?: Partial<Record<SupportedLanguage, string>>;
   note_language_code?: string;
+  is_species_group?: boolean;
 }
 
 export interface VarietyPublicationParent {
   id: number;
   name: string;
+  display_name?: string;
   updated_at: string;
   already_linked: boolean;
   library_entry: {
     id: number;
     name: string;
+    display_name?: string;
     crop_species: number | null;
     version: number;
     available: boolean;
@@ -1880,7 +1944,7 @@ export interface PublishInlineFieldUpdates {
 }
 
 export interface PublishPublicCropPreview {
-  crop_species: Pick<CropSpecies, 'id' | 'name'> | null;
+  crop_species: (Pick<CropSpecies, 'id' | 'name'> & { display_name?: string }) | null;
   original_language_code: string;
   available_language_codes: string[];
   missing_required_fields: Array<{ field: string; label_key: string }>;
@@ -1901,6 +1965,8 @@ export interface PublishPublicCropPreview {
   /** Advisory name hints within the species; never blocking (#2421). */
   name_suggestions?: PublicCropNameSuggestion[];
   type_name_match?: PublicCropTypeNameMatch | null;
+  /** Canonical provenance group keys actually published by this contribution (#2706). */
+  contributed_provenance_groups?: string[];
 }
 
 export interface PublishPublicCropResponse {
@@ -2297,6 +2363,7 @@ export interface GeometryPreviewRequired {
   graphic_position_edit?: boolean;
   graphic_resize?: PreviewedGraphicResize;
   physical_change_available?: boolean;
+  correction_available?: boolean;
   measurement_action?: Exclude<GeometryChangeAction, 'retirement'>;
 }
 
@@ -2435,11 +2502,41 @@ export interface AreaRemovalReceipt {
   };
 }
 
+export interface GeometryPhysicalUse {
+  source: 'plans' | 'tasks';
+  plans: GeometryChangePreview['affected_plans'];
+}
+
+export interface GeometryContinuingPlan extends GeometryDependency {
+  label: string;
+  is_perennial: boolean;
+}
+
+export type GeometryLaterSeasonBlock =
+  | { reason: 'no_later_season' }
+  | {
+    reason: 'continuing_cultivation';
+    season: SuggestedSeason;
+    plans: GeometryContinuingPlan[];
+    plan_count: number;
+  }
+  | {
+    reason: 'conflict';
+    season: SuggestedSeason;
+    conflicts: GeometryFinding[];
+  }
+  | {
+    reason: 'later_season_used';
+    season: SuggestedSeason;
+    source: 'plans' | 'tasks';
+  };
+
 export interface GeometryChangePreview {
   kind: GrowingAreaKind;
   id: number;
   name: string;
   action: GeometryChangeAction;
+  season?: SuggestedSeason | null;
   effective_from: string;
   interval_end: string | null;
   target_version: { id: number; revision: number; effective_from: string; origin: string };
@@ -2464,6 +2561,10 @@ export interface GeometryChangePreview {
   descendant_count: number;
   /** The first later season the same checks allow for the proposed change. */
   suggested_season?: SuggestedSeason | null;
+  /** Details when physical use blocks the previewed season (#2743). */
+  physical_use?: GeometryPhysicalUse | null;
+  /** Why no later season passed the checks for a physical change (#2743). */
+  later_season_block?: GeometryLaterSeasonBlock | null;
   conflicts: GeometryFinding[];
   warnings: GeometryFinding[];
   can_confirm: boolean;
@@ -3404,6 +3505,9 @@ export interface CropCompanion {
   id?: number;
   crop: number;
   companion_crop: number | null;
+  /** Flagged species group (Sammelart) id when targeting a whole cultivated species. */
+  companion_species?: number | null;
+  companion_species_display_name?: string | null;
   /** Botanical key; render it through the plant-family catalog. */
   companion_family: string | null;
   companion_text: string;
@@ -3417,7 +3521,7 @@ export interface CropCompanion {
 /** One neighbour of `PUT /crop-companions/replace/`, named from the Kultur's side. */
 export type CompanionReplaceItem = Pick<
   CropCompanion,
-  'companion_crop' | 'companion_family' | 'companion_text' | 'kind' | 'reason' | 'note_language_code' | 'notes'
+  'companion_crop' | 'companion_species' | 'companion_family' | 'companion_text' | 'kind' | 'reason' | 'note_language_code' | 'notes'
 > & Partial<Pick<CropCompanion, 'note'>> & { initial_notes?: CropCompanion['notes'] };
 
 export interface CompanionImportPreview {
@@ -3480,6 +3584,9 @@ export interface CompanionFinding {
   other_end: string;
   /** Set when the relation names a plant family rather than the crop itself. */
   via_family_key: string | null;
+  /** Set when the relation names a flagged species group (Sammelart). */
+  via_species_group_id?: number | null;
+  via_species_group_name?: string | null;
 }
 
 export type BedSuggestionCategory = 'good' | 'fits' | 'hint' | 'no_data' | 'conflict';
@@ -4452,6 +4559,8 @@ export interface CropTaskTemplate extends CropTaskTemplateWrite {
   id: number;
   project: number;
 }
+
+export type PublicCropImportCandidateMatchType = 'species' | 'official_name' | 'ambiguous_name' | 'alias';
 
 export interface PublicCropImportDecision {
   public_crop_id: number;

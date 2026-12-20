@@ -3,6 +3,7 @@ OpenFarmPlanner utilise quelques notions clés de manière cohérente dans toute
 ## Espèce, culture et variété
 
 - **Espèce (espèce cultivée) :** l’espèce botanique ou générale, par exemple la carotte (*Daucus carota*). Dans la bibliothèque de cultures, elle regroupe les variétés sous une même espèce.
+- **Groupe d’espèces :** une espèce cultivée au nom scientifique binomial simple marquée par la modération (par exemple *Solanum lycopersicum* pour la tomate) qui rassemble toutes les espèces cultivées correspondantes afin que les associations de cultures s’appliquent à toute l’espèce.
 - **Culture :** votre entrée sous [Mes cultures](manual:crops) avec les valeurs par défaut de votre ferme (espacements, durée de culture, rendement, famille botanique).
 - **Variété :** un cultivar précis rattaché à une culture, par exemple « Nantaise 2 » sous « Carotte ». Tout champ laissé vide sur une variété hérite automatiquement de la valeur de sa culture. Voir [Cultures et variétés](manual:crops#cultures-et-varietes).
 

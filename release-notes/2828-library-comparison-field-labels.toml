@@ -1,0 +1,32 @@
+id = "2828-library-comparison-field-labels"
+category = "fixed"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+title = "Feldnamen im Bibliotheksvergleich"
+summary = "Vergleiche und Updates aus der Kulturbibliothek zeigen nun die übersetzten Feldnamen für Lichtverhältnisse, Wasserbedarf, Winterhärte und weitere Felder."
+
+[text.en]
+title = "Field names in library comparisons"
+summary = "Crop library comparisons and updates now show localized field names for light conditions, water requirement, winter hardiness and other crop traits."
+
+[text.fr]
+title = "Noms des champs dans les comparaisons"
+summary = "Les comparaisons et mises à jour depuis la bibliothèque affichent les noms traduits pour l'exposition, le besoin en eau, la rusticité et d'autres champs."
+
+[text.es]
+title = "Nombres de campos en comparaciones de biblioteca"
+summary = "Las comparaciones y actualizaciones de la biblioteca muestran ahora los nombres traducidos de exposición, necesidad de agua, resistencia al frío y más."
+
+[text.it]
+title = "Nomi dei campi nei confronti della biblioteca"
+summary = "Confronti e aggiornamenti dalla biblioteca mostrano ora i nomi tradotti per esposizione alla luce, fabbisogno idrico, resistenza al freddo e altri campi."
+
+[text.pt]
+title = "Nomes dos campos nas comparações da biblioteca"
+summary = "As comparações e atualizações da biblioteca mostram agora os nomes traduzidos para exposição solar, necessidade de água, resistência ao frio e outros campos."
+
+[text.nl]
+title = "Veldnamen in bibliotheekvergelijkingen"
+summary = "Vergelijkingen en updates uit de gewassenbibliotheek tonen nu vertaalde veldnamen voor lichtomstandigheden, waterbehoefte, winterhardheid en andere velden."

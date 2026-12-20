@@ -1,4 +1,4 @@
-import { useId, useMemo, useRef, useState, type FormEvent, type ReactElement } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactElement } from 'react';
 import axios from 'axios';
 import {
   Alert,
@@ -16,10 +16,12 @@ import {
   useMediaQuery,
   useTheme,
 } from '@mui/material';
+import { explainGraphicSaveError } from '../../api/errors';
 import type { Bed, Field, FieldDuplicatePayload } from '../../api/types';
 import { useTranslation } from '../../i18n';
 import { formRowSx, mediumFieldSx, smallFieldSx } from '../forms/formLayout';
 import { DisabledActionTooltip } from '../DisabledActionTooltip';
+import { focusFirstInvalidField } from '../../utils/formValidation';
 import { formatLocalizedNumber, getActiveFormattingLocale } from '../../utils/numberLocalization';
 import { abbreviateNameList } from './utils/bedNaming';
 import {
@@ -65,20 +67,46 @@ export function DuplicateFieldDialog({
   onClose,
   onDuplicate,
 }: DuplicateFieldDialogProps): ReactElement {
-  const { t } = useTranslation(['hierarchy', 'common']);
+  const { t } = useTranslation(['hierarchy', 'common', 'fields']);
   const theme = useTheme();
   const fullScreen = useMediaQuery(theme.breakpoints.down('sm'));
   const locale = getActiveFormattingLocale();
   const titleId = useId();
+  const bedNamesConflictId = useId();
+  const invalidBedNamesId = useId();
   const persistedBeds = useMemo(
     () => sourceBeds.filter((bed) => typeof bed.id === 'number' && bed.id > 0),
     [sourceBeds],
   );
   const [values, setValues] = useState<FieldDuplicateFormValues>(() => getInitialFieldDuplicateValues(source, fields));
+  const [nameRequiredError, setNameRequiredError] = useState(false);
   const [serverConflict, setServerConflict] = useState<ServerConflict>(null);
   const [submitError, setSubmitError] = useState('');
   const [isSaving, setIsSaving] = useState(false);
+  const [invalidFocusRequest, setInvalidFocusRequest] = useState<{
+    seq: number;
+    target: 'name' | 'replaceSearch' | 'replaceWith';
+  } | null>(null);
   const isSavingRef = useRef(false);
+  const nameFieldRef = useRef<HTMLDivElement | null>(null);
+  const nameInputRef = useRef<HTMLInputElement | null>(null);
+  const replaceSearchFieldRef = useRef<HTMLDivElement | null>(null);
+  const replaceSearchInputRef = useRef<HTMLInputElement | null>(null);
+  const replaceWithFieldRef = useRef<HTMLDivElement | null>(null);
+  const replaceWithInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (!invalidFocusRequest) return;
+    focusFirstInvalidField([
+      invalidFocusRequest.target === 'name' && { focusTarget: nameInputRef.current, scrollTarget: nameFieldRef.current },
+      invalidFocusRequest.target === 'replaceSearch' && {
+        focusTarget: replaceSearchInputRef.current, scrollTarget: replaceSearchFieldRef.current,
+      },
+      invalidFocusRequest.target === 'replaceWith' && {
+        focusTarget: replaceWithInputRef.current, scrollTarget: replaceWithFieldRef.current,
+      },
+    ]);
+  }, [invalidFocusRequest]);
 
   const plan = useMemo(
     () => evaluateFieldDuplicate(values, source, persistedBeds, fields),
@@ -88,12 +116,22 @@ export function DuplicateFieldDialog({
   const conflictingBedNames = plan.duplicateBedNames.length > 0
     ? plan.duplicateBedNames
     : serverConflict?.kind === 'bedNames' ? serverConflict.names : [];
-  const canSubmit = plan.canSubmit && !nameTaken && conflictingBedNames.length === 0 && !isSaving;
+  const bedNameErrorIds = [
+    conflictingBedNames.length > 0 ? bedNamesConflictId : null,
+    plan.invalidBedNames.length > 0 ? invalidBedNamesId : null,
+  ].filter(Boolean).join(' ') || undefined;
+  const hasBedNameError = Boolean(bedNameErrorIds);
+  const nameErrorText = nameRequiredError
+    ? t('dialogs.duplicateField.nameRequired')
+    : nameTaken ? t('dialogs.duplicateField.nameTaken') : undefined;
 
   const formatNumber = (value: number): string => formatLocalizedNumber(value, locale, { maximumFractionDigits: 2 });
 
   const updateValues = (patch: Partial<FieldDuplicateFormValues>): void => {
     setValues((previous) => ({ ...previous, ...patch }));
+    if ('name' in patch && (patch.name ?? '').trim() !== '') {
+      setNameRequiredError(false);
+    }
     setServerConflict(null);
     setSubmitError('');
   };
@@ -106,7 +144,17 @@ export function DuplicateFieldDialog({
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>): Promise<void> => {
     event.preventDefault();
-    if (!canSubmit || isSavingRef.current) {
+    if (isSavingRef.current) {
+      return;
+    }
+    const missingName = plan.name === '';
+    const hasNameError = missingName || nameTaken;
+    if (hasNameError || hasBedNameError) {
+      setNameRequiredError(missingName);
+      const target = hasNameError
+        ? 'name'
+        : values.replaceSearch === '' ? 'replaceSearch' : 'replaceWith';
+      setInvalidFocusRequest((prev) => ({ seq: (prev?.seq ?? 0) + 1, target }));
       return;
     }
     isSavingRef.current = true;
@@ -124,8 +172,16 @@ export function DuplicateFieldDialog({
       const conflict = readServerConflict(error);
       if (conflict) {
         setServerConflict(conflict);
+        setInvalidFocusRequest((prev) => ({
+          seq: (prev?.seq ?? 0) + 1,
+          target: conflict.kind === 'nameTaken' ? 'name' : 'replaceWith',
+        }));
       } else {
-        setSubmitError(t('dialogs.duplicateField.saveError'));
+        setSubmitError(explainGraphicSaveError(error, t, {
+          fallback: t('dialogs.duplicateField.saveError'),
+          unconfirmedFallback: t('fields:graphical.draft.saveUnconfirmed'),
+          operation: 'area_save',
+        }).message);
       }
     } finally {
       isSavingRef.current = false;
@@ -151,16 +207,7 @@ export function DuplicateFieldDialog({
       : []),
   ];
 
-  let disabledReason = '';
-  if (isSaving) {
-    disabledReason = t('common:disabledReasons.busy');
-  } else if (plan.name === '') {
-    disabledReason = t('common:disabledReasons.requiredFields');
-  } else if (nameTaken) {
-    disabledReason = t('dialogs.duplicateField.nameTaken');
-  } else if (conflictingBedNames.length > 0 || plan.invalidBedNames.length > 0) {
-    disabledReason = t('dialogs.duplicateField.bedNamesBlocked');
-  }
+  const disabledReason = isSaving ? t('common:disabledReasons.busy') : '';
 
   return (
     <Dialog
@@ -183,6 +230,8 @@ export function DuplicateFieldDialog({
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, mt: 0.5 }}>
             <Box sx={formRowSx}>
               <TextField
+                ref={nameFieldRef}
+                inputRef={nameInputRef}
                 autoFocus
                 label={t('dialogs.duplicateField.name')}
                 margin="dense"
@@ -190,8 +239,8 @@ export function DuplicateFieldDialog({
                 required
                 value={values.name}
                 disabled={isSaving}
-                error={nameTaken}
-                helperText={nameTaken ? t('dialogs.duplicateField.nameTaken') : undefined}
+                error={Boolean(nameErrorText)}
+                helperText={nameErrorText}
                 onChange={(event) => updateValues({ name: event.target.value })}
                 slotProps={{ htmlInput: { maxLength: 200 } }}
               />
@@ -212,6 +261,8 @@ export function DuplicateFieldDialog({
                 {values.copyBeds ? (
                   <Box sx={formRowSx}>
                     <TextField
+                      ref={replaceSearchFieldRef}
+                      inputRef={replaceSearchInputRef}
                       label={t('dialogs.duplicateField.replaceSearch')}
                       margin="dense"
                       sx={smallFieldSx}
@@ -222,13 +273,21 @@ export function DuplicateFieldDialog({
                       slotProps={{ htmlInput: { maxLength: 200 } }}
                     />
                     <TextField
+                      ref={replaceWithFieldRef}
+                      inputRef={replaceWithInputRef}
                       label={t('dialogs.duplicateField.replaceWith')}
                       margin="dense"
                       sx={smallFieldSx}
                       value={values.replaceWith}
                       disabled={isSaving}
+                      error={hasBedNameError}
                       onChange={(event) => updateValues({ replaceWith: event.target.value })}
-                      slotProps={{ htmlInput: { maxLength: 200 } }}
+                      slotProps={{
+                        htmlInput: {
+                          maxLength: 200,
+                          ...(bedNameErrorIds ? { 'aria-describedby': bedNameErrorIds } : {}),
+                        },
+                      }}
                     />
                   </Box>
                 ) : null}
@@ -241,7 +300,7 @@ export function DuplicateFieldDialog({
               </Typography>
               <Typography variant="body2">{previewParts.join(', ')}</Typography>
               {conflictingBedNames.length > 0 ? (
-                <Alert severity="error" sx={{ mt: 1.5 }}>
+                <Alert id={bedNamesConflictId} severity="error" sx={{ mt: 1.5 }}>
                   {t('dialogs.duplicateField.bedNamesConflict', {
                     count: conflictingBedNames.length,
                     names: abbreviateNameList(conflictingBedNames).join(', '),
@@ -249,7 +308,7 @@ export function DuplicateFieldDialog({
                 </Alert>
               ) : null}
               {plan.invalidBedNames.length > 0 ? (
-                <Alert severity="error" sx={{ mt: 1.5 }}>
+                <Alert id={invalidBedNamesId} severity="error" sx={{ mt: 1.5 }}>
                   {t('dialogs.duplicateField.invalidBedNames', {
                     count: plan.invalidBedNames.length,
                     names: abbreviateNameList(plan.invalidBedNames).join(', '),
@@ -257,11 +316,15 @@ export function DuplicateFieldDialog({
                 </Alert>
               ) : null}
             </Box>
-            {submitError ? <Alert severity="error">{submitError}</Alert> : null}
+            {submitError ? (
+              <Alert severity="error" sx={{ '& .MuiAlert-message': { overflowWrap: 'anywhere', whiteSpace: 'pre-line', minWidth: 0 } }}>
+                {submitError}
+              </Alert>
+            ) : null}
           </Box>
         </DialogContent>
         <DialogActions>
-          <DisabledActionTooltip title={isSaving ? t('common:disabledReasons.busy') : ''}>
+          <DisabledActionTooltip title={disabledReason}>
             <Button type="button" onClick={handleClose} disabled={isSaving}>
               {t('common:actions.cancel')}
             </Button>
@@ -270,7 +333,7 @@ export function DuplicateFieldDialog({
             <Button
               type="submit"
               variant="contained"
-              disabled={!canSubmit}
+              disabled={isSaving}
               startIcon={isSaving ? <CircularProgress size={16} color="inherit" /> : undefined}
             >
               {t('dialogs.duplicateField.submit')}

@@ -457,8 +457,8 @@ CROP_FIELD_SPECS: tuple[FieldSpec, ...] = (
         name='expected_yield',
         kind=KIND_NUMBER,
         description=(
-            'Expected yield in kilograms, per plant or per square metre '
-            'depending on harvest_method.'
+            'Expected yield in kilograms (up to three decimal places, 1 g), per plant or '
+            'per square metre depending on harvest_method.'
         ),
         example=2.5,
         unit='kg',
@@ -466,7 +466,7 @@ CROP_FIELD_SPECS: tuple[FieldSpec, ...] = (
         hard_max=100000,
         warn_max=500,
         input_aliases={'expected_yield': None},
-        notes='Interpretation depends on harvest_method.',
+        notes='Interpretation depends on harvest_method; stored with up to 3 decimal places in kg.',
     ),
     FieldSpec(
         name='default_harvest_unit', kind=KIND_ENUM,

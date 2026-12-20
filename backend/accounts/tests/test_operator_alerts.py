@@ -1,4 +1,5 @@
 import time
+from pathlib import Path
 from unittest.mock import patch
 
 from django.conf import settings
@@ -13,9 +14,15 @@ from rest_framework.request import ForcedAuthentication
 from rest_framework.test import APIClient, APITestCase
 
 from accounts.models import AccountEmailChangeRequest
-from accounts.operator_alerts import COOLDOWN, Incident, report_rejected_save, reported_by_api
+from accounts.operator_alerts import (
+    COOLDOWN,
+    I18N_NAMESPACES,
+    Incident,
+    report_rejected_save,
+    reported_by_api,
+)
 from farm.common.validation_codes import unexplained_rejection
-from farm.models import Crop, Field, Location, PlantingPlan, Project, ProjectMembership
+from farm.models import Crop, Field, Location, PlantingPlan, Project, ProjectMembership, Supplier
 
 
 class CapturedTransport(EmailBackend):
@@ -40,6 +47,13 @@ ROUTE_REPORT = {
     'field': 'unknown',
     'code': 'unknown',
     'status': 0,
+}
+MISSING_TRANSLATION_REPORT = {
+    **ROUTE_REPORT,
+    'category': 'missing_translation',
+    'locale': 'en',
+    'namespace': 'crops',
+    'translation_key': 'library.publishWizard.comparison.fields.light_requirement',
 }
 
 
@@ -215,7 +229,12 @@ class OperatorAlertsTest(APITestCase):
             {'name': crop.name, 'thousand_kernel_weight_g': 4.234}, **args,
         )
         self.assertEqual(crop_error.status_code, 400)
-        self.assertEqual(list(crop_error.json()), ['thousand_kernel_weight_g'])
+        self.assertEqual(
+            list(crop_error.json()), ['thousand_kernel_weight_g', 'code', 'field_errors'],
+        )
+        self.assertEqual(crop_error.json()['field_errors'], {
+            'thousand_kernel_weight_g': [{'code': 'max_decimal_places', 'limit': 2}],
+        })
         self.assertIn('X-Save-Validation', crop_error['Access-Control-Expose-Headers'])
         self.assertEqual(
             crop_error['X-Save-Validation'],
@@ -398,6 +417,158 @@ class OperatorAlertsTest(APITestCase):
             self.assertEqual(self.reject_bed(args, parcel).status_code, 400)
         self.assertFalse(mail.outbox)
 
+    def test_localized_seed_rate_rejections_emit_codes_and_send_no_incident(self) -> None:
+        project = Project.objects.create(name='Synthetic')
+        ProjectMembership.objects.create(project=project, user=self.user, role='admin')
+        crop = Crop.objects.create(
+            project=project,
+            name='Synthetic crop',
+            cultivation_types=['direct_sowing', 'pre_cultivation'],
+        )
+        args = {'format': 'json', 'HTTP_X_PROJECT_ID': str(project.id)}
+        cases = (
+            (
+                {
+                    'name': crop.name,
+                    'cultivation_types': ['pre_cultivation'],
+                    'seed_rate_pre_cultivation_value': 2,
+                    'seed_rate_pre_cultivation_unit': None,
+                },
+                'seed_rate_pre_cultivation_unit',
+                'seed_rate_unit_required',
+            ),
+            (
+                {
+                    'name': crop.name,
+                    'cultivation_types': ['direct_sowing'],
+                    'seed_rate_direct_value': 2,
+                    'seed_rate_direct_unit': None,
+                },
+                'seed_rate_direct_unit',
+                'seed_rate_unit_required',
+            ),
+            (
+                {
+                    'name': crop.name,
+                    'cultivation_types': ['pre_cultivation'],
+                    'seed_rate_pre_cultivation_value': 0,
+                    'seed_rate_pre_cultivation_unit': 'seeds_per_plant',
+                },
+                'seed_rate_pre_cultivation_value',
+                'seed_rate_value_positive',
+            ),
+            (
+                {
+                    'name': crop.name,
+                    'cultivation_types': ['direct_sowing'],
+                    'seed_rate_direct_value': 0,
+                    'seed_rate_direct_unit': 'g_per_m2',
+                },
+                'seed_rate_direct_value',
+                'seed_rate_value_positive',
+            ),
+            (
+                {
+                    'name': crop.name,
+                    'cultivation_types': ['pre_cultivation'],
+                    'seed_rate_pre_cultivation_value': 2,
+                    'seed_rate_pre_cultivation_unit': 'bushels',
+                },
+                'seed_rate_pre_cultivation_unit',
+                'seed_rate_unit_unsupported',
+            ),
+            (
+                {
+                    'name': crop.name,
+                    'cultivation_types': ['direct_sowing'],
+                    'seed_rate_direct_value': 2,
+                    'seed_rate_direct_unit': 'bushels',
+                },
+                'seed_rate_direct_unit',
+                'seed_rate_unit_unsupported',
+            ),
+            (
+                {
+                    'name': crop.name,
+                    'cultivation_types': ['pre_cultivation'],
+                    'seed_rate_pre_cultivation_value': 1.5,
+                    'seed_rate_pre_cultivation_unit': 'seeds_per_plant',
+                },
+                'seed_rate_pre_cultivation_value',
+                'seed_rate_whole_number_required',
+            ),
+            (
+                {
+                    'name': crop.name,
+                    'cultivation_types': ['direct_sowing'],
+                    'seed_rate_direct_value': 0.0001,
+                    'seed_rate_direct_unit': 'g_per_m2',
+                },
+                'seed_rate_direct_value',
+                'seed_rate_below_unit_minimum',
+            ),
+        )
+        for payload, field, code in cases:
+            with self.subTest(field=field, code=code):
+                response = self.client.put(
+                    f'/openfarmplanner/api/crops/{crop.id}/', payload, **args,
+                )
+                self.assertEqual(response.status_code, 400)
+                body = response.json()
+                self.assertEqual(body['code'], 'validation_error')
+                self.assertEqual(body['field_errors'], {field: [{'code': code}]})
+                self.assertEqual(response['X-Save-Validation'], f'crop_update {field}:{code}')
+        self.assertFalse(mail.outbox)
+
+    def test_crop_supplier_data_rejections_preserve_child_codes_and_limits(self) -> None:
+        project = Project.objects.create(name='Synthetic')
+        ProjectMembership.objects.create(project=project, user=self.user, role='admin')
+        supplier = Supplier.objects.create(project=project, name='Link supplier')
+        crop = Crop.objects.create(project=project, name='Link crop')
+        args = {'format': 'json', 'HTTP_X_PROJECT_ID': str(project.id)}
+        cases = (
+            (
+                {'supplier_product_url': 'seeds.example/carrot'},
+                {'supplier_product_url': [{'code': 'invalid'}]},
+            ),
+            (
+                {'source_url': 'seeds.example/source'},
+                {'source_url': [{'code': 'invalid'}]},
+            ),
+            (
+                {'supplier_product_name': 'A' * 256},
+                {'supplier_product_name': [{'code': 'max_length', 'limit': 255}]},
+            ),
+        )
+        for row_fields, expected in cases:
+            with self.subTest(method='PATCH', fields=list(row_fields)):
+                response = self.client.patch(
+                    f'/openfarmplanner/api/crops/{crop.id}/',
+                    {'supplier_data_input': [{'supplier_id': supplier.id, **row_fields}]},
+                    **args,
+                )
+                self.assertEqual(response.status_code, 400)
+                body = response.json()
+                self.assertEqual(body['code'], 'validation_error')
+                self.assertEqual(body['field_errors'], expected)
+        created = self.client.post(
+            '/openfarmplanner/api/crops/',
+            {
+                'name': 'New link crop',
+                'supplier_data_input': [
+                    {'supplier_id': supplier.id, 'supplier_product_name': 'B' * 256},
+                ],
+            },
+            **args,
+        )
+        self.assertEqual(created.status_code, 400)
+        self.assertEqual(created.json()['code'], 'validation_error')
+        self.assertEqual(
+            created.json()['field_errors'],
+            {'supplier_product_name': [{'code': 'max_length', 'limit': 255}]},
+        )
+        self.assertFalse(mail.outbox)
+
     def test_api_report_failure_keeps_the_rejection_response(self) -> None:
         args, parcel = self._area_project()
         with patch('accounts.operator_alerts.cache.incr', side_effect=ConnectionError):
@@ -509,3 +680,112 @@ class OperatorAlertsTest(APITestCase):
             ):
                 self.client.post(url, payload, format='json')
             self.assertFalse(mail.outbox)
+
+    def test_runtime_missing_translation_groups_cooldown_by_namespace_and_isolates_quota(
+        self,
+    ) -> None:
+        anonymous = APIClient(enforce_csrf_checks=True)
+        self.assertEqual(
+            anonymous.post(URL, MISSING_TRANSLATION_REPORT, format='json').status_code,
+            204,
+        )
+        # Repeating the same key OR a distinct key in the same namespace shares the 15m cooldown.
+        self.assertEqual(self.report(**MISSING_TRANSLATION_REPORT).status_code, 204)
+        self.assertEqual(
+            self.report(
+                **{**MISSING_TRANSLATION_REPORT, 'translation_key': 'form.other_missing_key'}
+            ).status_code,
+            204,
+        )
+        self.assertEqual(len(mail.outbox), 1)
+        body = mail.outbox[0].body
+        for line in (
+            'Category: missing_translation',
+            'Operation: app_runtime',
+            'UI locale: en',
+            'Translation namespace: crops',
+            'Translation key: library.publishWizard.comparison.fields.light_requirement',
+            'Occurrences: 1',
+            (
+                'Triage: Check the referenced namespace bundle, dynamic key mapping '
+                'and i18n key tests.'
+            ),
+        ):
+            self.assertIn(line, body)
+        self.assertNotIn(self.user.email, body)
+
+        # After cooldown expires, the namespace reports all accumulated occurrences.
+        with patch('time.time', return_value=time.time() + COOLDOWN + 1):
+            self.assertEqual(
+                self.report(
+                    **{**MISSING_TRANSLATION_REPORT, 'translation_key': 'form.later_missing_key'}
+                ).status_code,
+                204,
+            )
+        self.assertEqual(len(mail.outbox), 2)
+        self.assertIn('Occurrences: 3', mail.outbox[1].body)
+        self.assertIn('Translation key: form.later_missing_key', mail.outbox[1].body)
+
+        # Exhaust the dedicated missing_translation hourly sub-quota (3/hr) across namespaces.
+        cache.clear()
+        mail.outbox.clear()
+        for namespace in ('crops', 'common', 'navigation', 'fields'):
+            self.assertEqual(
+                anonymous.post(
+                    URL,
+                    {**MISSING_TRANSLATION_REPORT, 'namespace': namespace},
+                    format='json',
+                ).status_code,
+                204,
+            )
+        self.assertEqual(len(mail.outbox), 3)
+
+        # Exhausting missing_translation must not starve authenticated browser or API-save alerts.
+        self.assertEqual(self.report().status_code, 204)
+        self.assertEqual(len(mail.outbox), 4)
+        self.assertIn('Operation: crop_save', mail.outbox[3].body)
+
+        report_rejected_save('bed_create', 'unknown_message', 'length_m', user=self.user)
+        self.assertEqual(len(mail.outbox), 5)
+        self.assertIn('Detected by: api', mail.outbox[4].body)
+
+    def test_runtime_missing_translation_rejects_invalid_payloads_and_extra_fields(self) -> None:
+        invalid_cases = [
+            {**ROUTE_REPORT, 'category': 'missing_translation'},  # missing namespace & key
+            {**MISSING_TRANSLATION_REPORT, 'namespace': 'unregistered'},
+            {**MISSING_TRANSLATION_REPORT, 'translation_key': ''},
+            {**MISSING_TRANSLATION_REPORT, 'translation_key': 'key with spaces'},
+            {**MISSING_TRANSLATION_REPORT, 'translation_key': 'key\nHeader: injected'},
+            {**MISSING_TRANSLATION_REPORT, 'translation_key': 'form.name\n'},
+            {**MISSING_TRANSLATION_REPORT, 'translation_key': 'user@example.test'},
+            {**MISSING_TRANSLATION_REPORT, 'translation_key': 'https://openfarmplanner.org/app'},
+            {**MISSING_TRANSLATION_REPORT, 'translation_key': 'crops:actions.retry'},
+            {**MISSING_TRANSLATION_REPORT, 'translation_key': 'a' * 161},
+            {**MISSING_TRANSLATION_REPORT, 'status': 400},
+            {**MISSING_TRANSLATION_REPORT, 'field': 'name'},
+            {**MISSING_TRANSLATION_REPORT, 'code': 'required'},
+            {**MISSING_TRANSLATION_REPORT, 'extra': 'not-allowed'},
+            # API missing_translation must not carry runtime namespace/key fields.
+            {
+                **REPORT,
+                'category': 'missing_translation',
+                'namespace': 'crops',
+                'translation_key': 'form.name',
+            },
+            # Other runtime categories must not carry namespace/key fields.
+            {**ROUTE_REPORT, 'namespace': 'crops', 'translation_key': 'form.name'},
+        ]
+        for payload in invalid_cases:
+            with self.subTest(payload=payload):
+                cache.clear()
+                self.assertEqual(self.client.post(URL, payload, format='json').status_code, 400)
+        self.assertFalse(mail.outbox)
+
+    def test_i18n_namespaces_match_frontend_reference_bundle(self) -> None:
+        repo_root = Path(__file__).resolve().parents[3]
+        de_dir = repo_root / 'frontend' / 'src' / 'i18n' / 'locales' / 'de'
+        if not de_dir.is_dir():
+            self.skipTest('frontend locale directory not present')
+        expected = {path.stem for path in de_dir.glob('*.json')}
+        self.assertEqual(set(I18N_NAMESPACES), expected)
+

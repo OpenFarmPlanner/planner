@@ -25,7 +25,7 @@ export function AffectedPlanList({ plans, linked, locale, removal = false, delet
     return (
       <Typography component="li" variant="body2" key={plan.id} sx={{ overflowWrap: 'anywhere' }}>
         {linked && plan.linkable !== false && Number.isSafeInteger(plan.id) && plan.id > 0 ? (
-          <Link component={RouterLink} to={plantingPlanDependencyPath(plan.id, removal ? plan.season?.id : undefined)}
+          <Link component={RouterLink} to={plantingPlanDependencyPath(plan.id, plan.season?.id)}
             target="_blank" rel="noopener noreferrer" onClick={onFollow} onAuxClick={onFollow}>{label}</Link>
         ) : label}
         {plan.requires_move && !deleting && ` · ${t('removal.moveFirst')}`}

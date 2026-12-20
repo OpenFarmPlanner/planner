@@ -1,0 +1,25 @@
+id = "2805-supplier-offer-validation"
+category = "fixed"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+summary = "Im Lieferantendaten-Editor zeigen ungültige Keimraten, Packungsmengen und Packungspreise jetzt direkt am Feld eine Meldung und speichern keine 0-Mengen."
+
+[text.en]
+summary = "The supplier-offer editor now shows inline errors for invalid germination rates, package amounts, and prices, and no longer saves zero-sized packages."
+
+[text.fr]
+summary = "L’éditeur d’offres fournisseurs signale désormais un taux de germination, une quantité ou un prix invalide sur le champ, sans enregistrer de lot à 0."
+
+[text.es]
+summary = "El editor de datos de proveedores muestra ahora errores en el campo para tasas de germinación, cantidades o precios no válidos, sin guardar envases de tamaño 0."
+
+[text.it]
+summary = "L’editor dei dati del fornitore mostra ora errori sul campo per tasso di germinazione, quantità o prezzo non validi e non salva più confezioni di misura 0."
+
+[text.pt]
+summary = "O editor de dados do fornecedor mostra agora erros no campo para taxa de germinação, quantidade ou preço inválidos e já não guarda embalagens com tamanho 0."
+
+[text.nl]
+summary = "De leveranciersgegevens-editor toont nu foutmeldingen bij het veld voor ongeldig kiempercentage, hoeveelheid of prijs en slaat geen 0-verpakking op."

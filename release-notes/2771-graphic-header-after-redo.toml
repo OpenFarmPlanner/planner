@@ -1,0 +1,32 @@
+id = "2771-graphic-header-after-redo"
+category = "fixed"
+highlight = false
+link = "/app/fields-beds"
+
+[text.de]
+summary = "Nach „Wiederholen“ zeigt die Kopfzeile der Grafik-Seitenleiste wieder den Kulturnamen und „Fertig“."
+details = "Wenn „Rückgängig“ alle in der laufenden Sitzung gesetzten Pflanzen, Reihen oder Bereiche entfernt hat und „Wiederholen“ sie zurückholt, wechselt die Kopfzeile wieder von „Pflanzen hinzufügen“ und „Abbrechen“ auf den Kulturnamen und „Fertig“."
+
+[text.en]
+summary = "After Redo restores work in the Graphic, the sidebar header shows the crop name and Done again."
+details = "When Undo has removed every plant, row or area placed in the current session and Redo brings it back, the sidebar header switches back from Add plants and Cancel to the crop name and Done."
+
+[text.fr]
+summary = "Après « Rétablir » dans la vue graphique, l’en-tête du panneau latéral affiche de nouveau le nom de la culture et « Terminé »."
+details = "Lorsque « Annuler » a retiré tous les plants, rangs ou zones placés durant la session en cours et que « Rétablir » les remet en place, l’en-tête repasse de « Ajouter des plants » et « Annuler » au nom de la culture et à « Terminé »."
+
+[text.es]
+summary = "Al pulsar «Rehacer» en la vista gráfica, la cabecera del panel lateral vuelve a mostrar el cultivo y «Listo»."
+details = "Cuando «Deshacer» ha eliminado todas las plantas, filas o zonas añadidas en la sesión actual y «Rehacer» las recupera, la cabecera vuelve a cambiar de «Añadir plantas» y «Cancelar» al nombre del cultivo y «Listo»."
+
+[text.it]
+summary = "Dopo «Ripeti» nella vista grafica, l’intestazione del pannello laterale mostra di nuovo la coltura e «Fine»."
+details = "Quando «Annulla» ha rimosso tutte le piante, file o aree inserite nella sessione corrente e «Ripeti» le ripristina, l’intestazione torna da «Aggiungi piante» e «Annulla» al nome della coltura e a «Fine»."
+
+[text.pt]
+summary = "Depois de «Refazer» na vista gráfica, o cabeçalho do painel lateral volta a mostrar a cultura e «Concluído»."
+details = "Quando «Anular» removeu todas as plantas, linhas ou zonas colocadas na sessão atual e «Refazer» as restaura, o cabeçalho volta a mudar de «Adicionar plantas» e «Cancelar» para o nome da cultura e «Concluído»."
+
+[text.nl]
+summary = "Na ‘Opnieuw’ toont de kop van de zijbalk in de grafische weergave weer de gewasnaam en ‘Gereed’."
+details = "Wanneer ‘Ongedaan maken’ alle geplaatste planten, rijen of vlakken van de huidige sessie heeft verwijderd en ‘Opnieuw’ ze terughaalt, schakelt de kop weer terug van ‘Planten toevoegen’ en ‘Annuleren’ naar de gewasnaam en ‘Gereed’."

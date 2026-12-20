@@ -30,6 +30,7 @@ from farm.services.public_crop_proposal_dedupe import (
     OUTCOME_UPDATED,
     OUTCOME_WITHDRAWN,
     edit_dedupe_key,
+    new_publish_dedupe_key,
     submit_edit_proposal,
 )
 from farm.services.public_crop_proposals import (
@@ -966,3 +967,330 @@ class ProposalDeduplicationTests(DRFAPITestCase):
         assert r4.proposal is not None
         self.assertEqual(r4.outcome, OUTCOME_CREATED)
         self.assertEqual(r4.proposal.base_version, entry.version)
+
+    def _merge_reviewed_payload(
+        self, entry: PublicCrop, target: PublicCropChangeProposal,
+    ) -> dict[str, Any]:
+        entry.refresh_from_db()
+        target.refresh_from_db()
+        return {
+            'expected_version': entry.version,
+            'expected_proposal_updated_at': target.updated_at.isoformat(),
+            'expected_proposal_revision': target.revision,
+        }
+
+    def test_merge_legacy_edit_proposals_when_third_sibling_holds_dedupe_key(self) -> None:
+        """Merging two keyless legacy edits succeeds when a third sibling holds the key (#2760)."""
+        entry = self._public_entry(variety='ThreeLegacyEdit')
+        expected_key = edit_dedupe_key(self.contributor.pk, entry.pk)
+
+        prop_a = PublicCropChangeProposal.objects.create(
+            public_crop=entry,
+            proposed_by=self.contributor,
+            kind=PublicCropChangeProposal.KIND_EDIT,
+            summary='Legacy A',
+            proposed_data={'growth_duration_days': 55},
+            base_version=None,
+            base_state={},
+            active_dedupe_key=None,
+        )
+        prop_b = PublicCropChangeProposal.objects.create(
+            public_crop=entry,
+            proposed_by=self.contributor,
+            kind=PublicCropChangeProposal.KIND_EDIT,
+            summary='Legacy B',
+            proposed_data={'notes': 'From B'},
+            base_version=None,
+            base_state={},
+            active_dedupe_key=None,
+        )
+        prop_c = PublicCropChangeProposal.objects.create(
+            public_crop=entry,
+            proposed_by=self.contributor,
+            kind=PublicCropChangeProposal.KIND_EDIT,
+            summary='Legacy C (newest, holds key)',
+            proposed_data={'harvest_duration_days': 25},
+            base_version=None,
+            base_state={},
+            active_dedupe_key=expected_key,
+        )
+
+        # Merge A <- B while C still holds active_dedupe_key.
+        resp1 = self.mod_client.post(
+            f'{PUBLIC_CROPS_URL}{entry.pk}/change-proposals/{prop_a.pk}/merge/',
+            {
+                'source_proposal_id': prop_b.pk,
+                **self._merge_reviewed_payload(entry, prop_a),
+            },
+            format='json',
+        )
+        self.assertEqual(resp1.status_code, status.HTTP_200_OK, resp1.data)
+        self.assertEqual(resp1.data['proposed_data']['growth_duration_days'], 55)
+        self.assertEqual(resp1.data['proposed_data']['notes'], 'From B')
+
+        prop_a.refresh_from_db()
+        prop_b.refresh_from_db()
+        prop_c.refresh_from_db()
+        self.assertEqual(prop_b.status, PublicCropChangeProposal.STATUS_MERGED)
+        self.assertEqual(prop_b.merged_into_id, prop_a.pk)
+        self.assertIsNone(prop_b.active_dedupe_key)
+        self.assertIsNone(prop_a.active_dedupe_key)
+        self.assertEqual(prop_c.active_dedupe_key, expected_key)
+        keyed_pending = list(
+            PublicCropChangeProposal.objects.filter(
+                public_crop=entry,
+                proposed_by=self.contributor,
+                status=PublicCropChangeProposal.STATUS_PENDING,
+                active_dedupe_key__isnull=False,
+            ).values_list('pk', 'active_dedupe_key')
+        )
+        self.assertEqual(keyed_pending, [(prop_c.pk, expected_key)])
+
+        # Merging C into A afterward releases C's key and assigns it to A.
+        resp2 = self.mod_client.post(
+            f'{PUBLIC_CROPS_URL}{entry.pk}/change-proposals/{prop_a.pk}/merge/',
+            {
+                'source_proposal_id': prop_c.pk,
+                **self._merge_reviewed_payload(entry, prop_a),
+            },
+            format='json',
+        )
+        self.assertEqual(resp2.status_code, status.HTTP_200_OK, resp2.data)
+        self.assertEqual(resp2.data['proposed_data']['harvest_duration_days'], 25)
+
+        prop_a.refresh_from_db()
+        prop_c.refresh_from_db()
+        self.assertEqual(prop_c.status, PublicCropChangeProposal.STATUS_MERGED)
+        self.assertIsNone(prop_c.active_dedupe_key)
+        self.assertEqual(prop_a.active_dedupe_key, expected_key)
+        keyed_after = list(
+            PublicCropChangeProposal.objects.filter(
+                public_crop=entry,
+                proposed_by=self.contributor,
+                status=PublicCropChangeProposal.STATUS_PENDING,
+                active_dedupe_key__isnull=False,
+            ).values_list('pk', 'active_dedupe_key')
+        )
+        self.assertEqual(keyed_after, [(prop_a.pk, expected_key)])
+
+    def test_merge_legacy_edit_proposals_transfers_or_claims_dedupe_key(self) -> None:
+        """Target gets the key when source holds it, target holds it, or neither holds it."""
+        # Case 1: source holds the key, target is keyless (no third sibling).
+        entry1 = self._public_entry(variety='SourceHoldsKey')
+        key1 = edit_dedupe_key(self.contributor.pk, entry1.pk)
+        target1 = PublicCropChangeProposal.objects.create(
+            public_crop=entry1,
+            proposed_by=self.contributor,
+            kind=PublicCropChangeProposal.KIND_EDIT,
+            summary='Target keyless',
+            proposed_data={'growth_duration_days': 55},
+            active_dedupe_key=None,
+        )
+        source1 = PublicCropChangeProposal.objects.create(
+            public_crop=entry1,
+            proposed_by=self.contributor,
+            kind=PublicCropChangeProposal.KIND_EDIT,
+            summary='Source keyed',
+            proposed_data={'notes': 'From source'},
+            active_dedupe_key=key1,
+        )
+        resp1 = self.mod_client.post(
+            f'{PUBLIC_CROPS_URL}{entry1.pk}/change-proposals/{target1.pk}/merge/',
+            {
+                'source_proposal_id': source1.pk,
+                **self._merge_reviewed_payload(entry1, target1),
+            },
+            format='json',
+        )
+        self.assertEqual(resp1.status_code, status.HTTP_200_OK, resp1.data)
+        target1.refresh_from_db()
+        source1.refresh_from_db()
+        self.assertEqual(target1.active_dedupe_key, key1)
+        self.assertIsNone(source1.active_dedupe_key)
+
+        # Case 2: target already holds the key while another keyless sibling exists.
+        entry2 = self._public_entry(variety='TargetHoldsKey')
+        key2 = edit_dedupe_key(self.contributor.pk, entry2.pk)
+        target2 = PublicCropChangeProposal.objects.create(
+            public_crop=entry2,
+            proposed_by=self.contributor,
+            kind=PublicCropChangeProposal.KIND_EDIT,
+            summary='Target keyed',
+            proposed_data={'growth_duration_days': 60},
+            active_dedupe_key=key2,
+        )
+        source2 = PublicCropChangeProposal.objects.create(
+            public_crop=entry2,
+            proposed_by=self.contributor,
+            kind=PublicCropChangeProposal.KIND_EDIT,
+            summary='Source keyless',
+            proposed_data={'notes': 'From source 2'},
+            active_dedupe_key=None,
+        )
+        sibling2 = PublicCropChangeProposal.objects.create(
+            public_crop=entry2,
+            proposed_by=self.contributor,
+            kind=PublicCropChangeProposal.KIND_EDIT,
+            summary='Sibling keyless',
+            proposed_data={'harvest_duration_days': 30},
+            active_dedupe_key=None,
+        )
+        resp2 = self.mod_client.post(
+            f'{PUBLIC_CROPS_URL}{entry2.pk}/change-proposals/{target2.pk}/merge/',
+            {
+                'source_proposal_id': source2.pk,
+                **self._merge_reviewed_payload(entry2, target2),
+            },
+            format='json',
+        )
+        self.assertEqual(resp2.status_code, status.HTTP_200_OK, resp2.data)
+        target2.refresh_from_db()
+        sibling2.refresh_from_db()
+        self.assertEqual(target2.active_dedupe_key, key2)
+        self.assertIsNone(sibling2.active_dedupe_key)
+
+        # Case 3: no pending sibling holds the key yet -> target claims it.
+        entry3 = self._public_entry(variety='NoKeyHeld')
+        key3 = edit_dedupe_key(self.contributor.pk, entry3.pk)
+        target3 = PublicCropChangeProposal.objects.create(
+            public_crop=entry3,
+            proposed_by=self.contributor,
+            kind=PublicCropChangeProposal.KIND_EDIT,
+            summary='Target none',
+            proposed_data={'growth_duration_days': 65},
+            active_dedupe_key=None,
+        )
+        source3 = PublicCropChangeProposal.objects.create(
+            public_crop=entry3,
+            proposed_by=self.contributor,
+            kind=PublicCropChangeProposal.KIND_EDIT,
+            summary='Source none',
+            proposed_data={'notes': 'From source 3'},
+            active_dedupe_key=None,
+        )
+        resp3 = self.mod_client.post(
+            f'{PUBLIC_CROPS_URL}{entry3.pk}/change-proposals/{target3.pk}/merge/',
+            {
+                'source_proposal_id': source3.pk,
+                **self._merge_reviewed_payload(entry3, target3),
+            },
+            format='json',
+        )
+        self.assertEqual(resp3.status_code, status.HTTP_200_OK, resp3.data)
+        target3.refresh_from_db()
+        self.assertEqual(target3.active_dedupe_key, key3)
+
+    def test_merge_legacy_new_publish_proposals_preserves_single_dedupe_key(self) -> None:
+        """Merging legacy new-publish drafts respects a third keyed sibling and transfers later."""
+        crop = self._project_crop(variety='LegacyDraft')
+        expected_key = new_publish_dedupe_key(
+            user_id=self.contributor.pk,
+            source_crop_id=crop.pk,
+            publish_as_general=False,
+        )
+
+        def _make_draft(key: str | None) -> PublicCropChangeProposal:
+            draft = self._public_entry(
+                variety='LegacyDraft',
+                status=PublicCrop.STATUS_DRAFT,
+                created_by=self.contributor,
+                version=1,
+            )
+            return PublicCropChangeProposal.objects.create(
+                public_crop=draft,
+                source_project=self.project,
+                source_crop=crop,
+                proposed_by=self.contributor,
+                kind=PublicCropChangeProposal.KIND_NEW_PUBLISH,
+                summary='Legacy draft',
+                proposed_data={'_source_crop_id': crop.pk, '_publish_as_general': False},
+                active_dedupe_key=key,
+            )
+
+        prop_a = _make_draft(None)
+        prop_b = _make_draft(None)
+        prop_c = _make_draft(expected_key)
+
+        resp1 = self.mod_client.post(
+            f'{PUBLIC_CROPS_URL}{prop_a.public_crop_id}/change-proposals/{prop_a.pk}/merge/',
+            {
+                'source_proposal_id': prop_b.pk,
+                **self._merge_reviewed_payload(prop_a.public_crop, prop_a),
+            },
+            format='json',
+        )
+        self.assertEqual(resp1.status_code, status.HTTP_200_OK, resp1.data)
+        prop_a.refresh_from_db()
+        prop_b.refresh_from_db()
+        prop_c.refresh_from_db()
+        self.assertEqual(prop_b.status, PublicCropChangeProposal.STATUS_MERGED)
+        self.assertIsNone(prop_a.active_dedupe_key)
+        self.assertEqual(prop_c.active_dedupe_key, expected_key)
+
+        resp2 = self.mod_client.post(
+            f'{PUBLIC_CROPS_URL}{prop_a.public_crop_id}/change-proposals/{prop_a.pk}/merge/',
+            {
+                'source_proposal_id': prop_c.pk,
+                **self._merge_reviewed_payload(prop_a.public_crop, prop_a),
+            },
+            format='json',
+        )
+        self.assertEqual(resp2.status_code, status.HTTP_200_OK, resp2.data)
+        prop_a.refresh_from_db()
+        prop_c.refresh_from_db()
+        self.assertEqual(prop_c.status, PublicCropChangeProposal.STATUS_MERGED)
+        self.assertIsNone(prop_c.active_dedupe_key)
+        self.assertEqual(prop_a.active_dedupe_key, expected_key)
+
+    def test_merge_unexpected_dedupe_integrity_error_returns_409(self) -> None:
+        """A remaining dedupe-key IntegrityError during merge maps to HTTP 409, not 500 (#2760)."""
+        entry = self._public_entry(variety='MergeConflict409')
+        target = PublicCropChangeProposal.objects.create(
+            public_crop=entry,
+            proposed_by=self.contributor,
+            kind=PublicCropChangeProposal.KIND_EDIT,
+            summary='Target',
+            proposed_data={'growth_duration_days': 55},
+            active_dedupe_key=None,
+        )
+        source = PublicCropChangeProposal.objects.create(
+            public_crop=entry,
+            proposed_by=self.contributor,
+            kind=PublicCropChangeProposal.KIND_EDIT,
+            summary='Source',
+            proposed_data={'notes': 'Conflict'},
+            active_dedupe_key=None,
+        )
+
+        original_save = PublicCropChangeProposal.save
+        for error_message in (
+            'duplicate key value violates unique constraint '
+            '"unique_pending_crop_proposal_dedupe_key"',
+            'UNIQUE constraint failed: farm_publiccropchangeproposal.active_dedupe_key',
+        ):
+            def _save_raising(
+                instance: PublicCropChangeProposal,
+                *args: Any,
+                _message: str = error_message,
+                **kwargs: Any,
+            ) -> Any:
+                if instance.pk == target.pk:
+                    raise IntegrityError(_message)
+                return original_save(instance, *args, **kwargs)
+
+            with patch.object(PublicCropChangeProposal, 'save', autospec=True) as mock_save:
+                mock_save.side_effect = _save_raising
+                resp = self.mod_client.post(
+                    f'{PUBLIC_CROPS_URL}{entry.pk}/change-proposals/{target.pk}/merge/',
+                    {
+                        'source_proposal_id': source.pk,
+                        **self._merge_reviewed_payload(entry, target),
+                    },
+                    format='json',
+                )
+            self.assertEqual(resp.status_code, status.HTTP_409_CONFLICT, resp.data)
+            self.assertEqual(resp.data['code'], 'proposal_merge_conflict')
+            target.refresh_from_db()
+            source.refresh_from_db()
+            self.assertEqual(source.status, PublicCropChangeProposal.STATUS_PENDING)
+            self.assertEqual(target.revision, 1)

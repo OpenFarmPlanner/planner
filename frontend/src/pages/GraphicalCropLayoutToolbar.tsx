@@ -116,6 +116,8 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
     /** The docked sidebar's header slot for the title and Done; undefined where the sheet keeps them (#2715). */
     headerTarget?: HTMLElement | null;
     unsaved: boolean;
+    /** Whether "Try again" can succeed for the current save error (#2777). */
+    canRetry?: boolean;
     onDone: () => void;
     onRetry: () => void;
     onDiscard: () => void;
@@ -249,16 +251,22 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
       title={rowSettingsOnly ? t('plantingPlans:rows.title') : edit.name} testId={embedded ? 'graphical-crop-layout-inspector' : 'graphical-crop-layout'} embedded={embedded}
       footer={(error || problem || hasInvalidMetric || drawing?.notice || spacingDiagnostics.length > 0) && (
         <Stack spacing={0.5}>
-          {(error || problem) && <Alert severity="error" sx={{ py: 0.25 }} action={!drawing && recovery && (
+          {(error || problem) && <Alert severity="error" sx={{
+            py: 0.25,
+            '& .MuiAlert-message': { overflowWrap: 'anywhere', whiteSpace: 'pre-line', minWidth: 0 },
+          }} action={!drawing && recovery && (
             <Button color="inherit" size="small" onClick={recovery.onReload} disabled={saving}>
               {t(recovery.draft ? 'fields:graphicConflict.discardDraft' : 'fields:graphicConflict.refresh')}
             </Button>
           )}>
             {drawing && error && drawing.unsaved ? (
-              <Stack spacing={0.5} sx={{ alignItems: 'flex-start' }}>
+              <Stack spacing={0.5} sx={{ alignItems: 'flex-start', minWidth: 0 }}>
                 <span>{error}</span>
-                <Stack direction="row" sx={{ gap: 0.5, flexWrap: 'wrap' }}>
-                  <LoadRetryButton disabled={saving} onClick={drawing.onRetry} />
+                <Stack direction="row" sx={{
+                  columnGap: 0.5, rowGap: 0, flexWrap: 'wrap', ml: -1,
+                  '& .MuiButton-root': { px: 1, py: 0.5, minWidth: 0 },
+                }}>
+                  {drawing.canRetry !== false && <LoadRetryButton disabled={saving} onClick={drawing.onRetry} />}
                   <Button color="inherit" size="small" onClick={drawing.onDiscard} disabled={saving}>
                     {t('fields:graphical.drawing.discard')}
                   </Button>

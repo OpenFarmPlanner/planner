@@ -132,8 +132,13 @@ The public Crop Library follows an open-data model:
   overwritten.
 - Initial imports first check project identities and unclassified name/alias
   suggestions. A name-only match is preselected only as the sole candidate
-  and still requires explicit confirmation; it never silently links or merges
-  rows. An explicit new-copy
+  and still requires explicit confirmation in single import, variety selection,
+  publish/link, API and MCP; it never silently links or merges rows. As a
+  deliberate exception in the bulk-import preview only (#2841), a single
+  unlinked unclassified candidate whose normalized name equals an unambiguous
+  official name of the entry's published species (and whose differing own values
+  can all be kept locally) is ready without an extra review step; the grower
+  still confirms the import with **Import**. An explicit new-copy
   choice can use a free name ("Paprika (2)"). Importing a variety leaves out
   its general crop when that name belongs to another general culture.
 - Library sync, initial link/copy and library updates use the same project
@@ -167,8 +172,14 @@ The public Crop Library follows an open-data model:
   [crop-companions.md](./crop-companions.md#crop-library)).
   `GET /api/crops/<id>/public-update/` returns that diff and is read-only:
   confirming in the dialog calls `public-crops/<id>/import/` with
-  `mode=update`, so the private crop page and the library page share one
-  import/update path.
+  `mode=update` and `target_crop_id=<crop.id>`, so the private crop page,
+  batch-import row update and the library page share one import/update path
+  while always validating and writing against the exact reviewed crop (other
+  crops linked to the same entry stay untouched). `target_crop_id` must belong
+  to the active project and be linked to that entry (400
+  `target_crop_not_linked`); omitting `target_crop_id` for an update is a
+  deprecated compatibility shim that only succeeds when exactly one project
+  crop is linked and answers 409 `multiple_linked_crops` otherwise.
 - **Bulk-updating selected project crops from the library (#2466, #2604).** In
   multi-selection mode on My crops, "Aus Bibliothek übernehmen (N)" /
   "Take from library (N)" (the single-crop pull label) counts unique selected linked crops/varieties
@@ -306,12 +317,17 @@ The public Crop Library follows an open-data model:
   usable general entry of the same crop species, so a newer entry version or a
   later save of the parent crop does not block the approval. A parent that
   still has to be linked is checked against the reviewed entry version and
-  save time; when either changed the review reports `parent_changed`, the
-  moderator confirms the current parent (`review_against_current`), and the
-  link then uses the current entry version. Bulk approval leaves such a
-  proposal to single review. Any other failed parent check answers `409`
-  (`variety_parent_changed`, `linked_parent_entry_unavailable`), which the
-  moderation page explains and reloads the queue for.
+  save time. Any failed parent check — whether an unlinked parent awaiting
+  confirmation, a missing or unlinked parent crop, an unavailable parent entry
+  or a species mismatch — is reported as `parent_changed` in the review and
+  left to single review by bulk approval (#2846). In single review, the
+  moderator can confirm an unlinked parent's current state
+  (`review_against_current`), and the link then uses the current entry version.
+  Any other failed parent check answers `409` (`variety_parent_changed`,
+  `linked_parent_entry_unavailable`, `linked_parent_species_mismatch`), which
+  the moderation page explains and reloads the queue for; if the parent changes
+  concurrently during bulk approval, the apply step still skips the proposal as
+  `stale` (#2789).
 
   Migration
   `0103_link_published_crops_to_owned_entries` backfills the link for
@@ -772,6 +788,22 @@ The public Crop Library follows an open-data model:
   inherited value that differs from a value the variety entry sets itself,
   marked `local_inherited` ("von der Kultur übernommen"); the panel never
   preselects sharing it.
+- **Contributor sources follow the published payload** (#2706).
+  `contributed_provenance_groups_for_publication()` derives the contributed
+  field-group list from the same `build_public_crop_payload()` rules (omitting
+  species-invariant fields, inherited fields unless a new general entry is
+  created alongside the variety or an existing general entry lacks a required
+  value, and locally pinned fields), and `build_publishing_check_result()`
+  returns it as `contributed_provenance_groups` on `publish-public/preview/`.
+  Both `CropsPublishingWizardDialog` and `RepublishPublicCropDialog` use that
+  list (merged with any inline required-field values entered in the dialog) for
+  the "Gilt für" / "Applies to" chips and main-source expansion so absent
+  groups are not offered and no assigned citation is silently dropped. Queued
+  new-entry publications (`_queue_new_crop_publication`) and direct republishes
+  filter `proposed_provenance` to the same contributed groups so moderators
+  never see sources for values outside the contribution. Sync push and link
+  push stay unchanged because they already scope sources to their explicit
+  `push_fields`.
 - The publishing wizard's comparison covers `variety` too. Before the Sorte
   became editable it was left out as immutable, which meant publishing an
   update could rename the public entry without the change ever appearing in
@@ -913,20 +945,37 @@ external URLs. Clearing `eppo_code` clears or allows a blank `eppo_source_url`.
 EPPO fields are editable only by moderators through the `CropSpecies` API
 (including `CropLibraryApiToken` bound to a moderator/admin), never by ordinary
 users. The UI has one editor for shared species data, `CropSpeciesEditDialog`
-("Kulturart bearbeiten", #2660): EPPO code, the species' Latin name
+("Kulturart bearbeiten", #2660, #2709): EPPO code, the species' Latin name
 (`scientific_name`, labelled "Lateinischer Name der Kulturart" so it is not
-confused with the entry's own Latin name) and the synonyms per language. It is
-opened from the identity box of "Öffentliche Kultur bearbeiten" (only when the
-entry has a linked species; the box shows the code read-only, or "Kein
-EPPO-Code hinterlegt") and from the "Kulturarten" section of the moderation
-page. It loads the species with `GET /api/crop-species/<id>/` when it opens,
-saves separately from the entry with a `PATCH` that carries only the changed
-fields, and warns that a change applies to all entries and varieties of the
-species. Moderators never type the source URL: the client derives
-`eppo_source_url` as `https://gd.eppo.int/taxon/<CODE>` (cleared with the code),
-the species approval dialog works the same way, and a "In der EPPO-Datenbank
-prüfen" link lets the moderator check the code, because the server validates
-the format only.
+confused with the entry's own Latin name), and every language from
+`SUPPORTED_LANGUAGES` in the shared row layout (`SpeciesLanguageFieldRow`,
+current UI language first, remaining languages in shared order). Existing
+stored names stay read-only text (renaming remains out of scope), while
+missing languages show an editable name field alongside a synonym field that
+stays disabled with visible helper text until a name is entered; clearing a
+newly entered name while synonyms remain blocks saving with an inline error at
+that name field instead of dropping the synonyms. No language is mandatory in
+this dialog, so changing only EPPO code or Latin name sends no translations
+and omitted languages create no empty translations. It is opened from the
+identity box of "Öffentliche Kultur bearbeiten" (only when the entry has a
+linked species; the box shows the code read-only, or "Kein EPPO-Code
+hinterlegt") and from the "Kulturarten" section of the moderation page. It
+loads the species with `GET /api/crop-species/<id>/` when it opens, saves
+separately from the entry with a `PATCH` that carries only the changed fields,
+and warns that a change applies to all entries and varieties of the species.
+On `PUT`/`PATCH`, `CropSpeciesViewSet` checks newly added or changed
+translation `common_name` values against other published species in the same
+language (same spelling in another language is allowed; unchanged stored names
+are skipped so existing data never blocks an unrelated save) and rejects
+conflicts with `409 duplicate_species_translation` naming the conflicting
+species per language so the dialog shows localized inline errors while keeping
+the moderator's other input. Adding a translation runs
+`sync_public_crop_names_for_species` on save so linked library entries pick up
+the new canonical name. Moderators never type the source URL: the client
+derives `eppo_source_url` as `https://gd.eppo.int/taxon/<CODE>` (cleared with
+the code), the species approval dialog works the same way, and a "In der
+EPPO-Datenbank prüfen" link lets the moderator check the code, because the
+server validates the format only.
 The code is exposed read-only on `PublicCropSerializer`,
 `crops.serializers.CropSerializer`, and project `CropSerializer` (for exports),
 rendered read-only in public crop library details next to the scientific name
@@ -938,6 +987,29 @@ catalogue (`normalize_search_text`). Crop spreadsheet exports (CSV/XLSX/ODS),
 JSON exports, and project tabular exports include a read-only EPPO code column
 derived from `crop.crop_species.eppo_code` (blank when unlinked or unset), and
 crop import cleanly ignores that column without errors or warnings.
+
+**Flagged species groups (Sammelarten, #2781).** Moderators can mark a
+published `CropSpecies` whose `scientific_name` is a plain binomial (genus +
+epithet without `subsp.`/`var.`/`f.`/`cv.`/parenthetical group; hybrid `×`
+preserved, at most one group per binomial) with `is_species_group = True` via
+`CropSpeciesEditDialog` or a moderator-bound `CropLibraryApiToken`. Membership
+is derived dynamically by matching binomial keys across published species (e.g.
+*Solanum lycopersicum* covers *Solanum lycopersicum var. cerasiforme*);
+unflagged species never form groups. `CropSpeciesSerializer` exposes
+`is_species_group`, `can_be_species_group`, and `species_group` (group ID,
+localized name, member count including the group itself), and
+`PublicCropSerializer` exposes `crop_species_group` read-only. Editing a
+species' `scientific_name` in `CropSpeciesEditDialog` warns before saving when
+the change moves the species into, out of, or between flagged groups. New
+library publications exclude flagged species groups from the picker
+(`?exclude_species_groups=true`) and reject them server-side with
+`species_group_not_publishable` (existing entries on flagged species remain
+unaffected until withdrawn). Removing `is_species_group` is strictly
+session-only in the web UI (`GET /api/crop-species/{id}/unflag-preview/`,
+`POST /api/crop-species/{id}/unflag/`; API tokens receive `403`, and direct
+`PATCH` to `false` returns `400`), previews every affected library entry and
+privacy-safe project relation summary, splits dependent relations across member
+species/crops atomically, and records a `CropSpeciesRevision`.
 
 Crop species display names are language- and region-aware at the API boundary.
 The canonical German translation is standard Germany terminology; Austria and
@@ -2832,7 +2904,7 @@ The columns use the following presentation owners:
 | Germination's five numeric endpoints, two requirement enums, four stratification endpoints and `germination_pretreatment` | Shared germination field labels, Celsius and whole days. |
 | `germination_temperature_optimal`, `germination_days`, `germination_types`, `germination_cold`, `germination_frost`, `germination_light`, `germination_dark` | Existing range/compatibility columns; examples agree with the canonical requirements. Explicit No demonstrates a valid negative flag without inventing a frost requirement. |
 | `light_requirement`, `water_requirement`, `life_cycle`, `winter_hardiness`, `pests_diseases` | Shared site/health labels; sample life cycles use Annual/Perennial. |
-| `harvest_method`, `expected_yield` | Shared yield-unit and generic expected-yield labels. Values are kg per plant or m² according to the row's unit; the header no longer assumes kg/m². |
+| `harvest_method`, `expected_yield` | Shared yield-unit and generic expected-yield labels. Values are kg per plant or m² (up to 3 decimal places, 1 g) according to the row's unit; the header no longer assumes kg/m². |
 | `distance_within_row_cm`, `row_spacing_cm`, `sowing_depth` | Shared spacing/depth labels in cm; the single depth column demonstrates a range. |
 | `thousand_kernel_weight_g`, `sowing_calculation_safety_percent`, and the direct/pre-cultivation amount, unit and safety fields | Shared form labels; per-method headers prepend the cultivation context so the two Amount/Unit fields remain unambiguous. |
 | `display_color`, `notes`, `good_companions`, `bad_companions` | Project color, notes and companion labels, with hex, inheritance, text and neighbour examples. |
@@ -2867,7 +2939,9 @@ species match already linked elsewhere stay unselected; ties are never broken
 by order, ID or a linked row. A preselected target only fills the dropdown:
 the field comparison, the explicit confirmation and every server guard stay as
 before, and the user can still choose another culture or, where allowed, a new
-copy. Names never link automatically. Already-linked targets cannot
+copy. Names never link automatically in single import, variety selection,
+publish/link, API or MCP (for the bulk-import preview exception on unambiguous
+official names, see "Bulk import across cultures" below). Already-linked targets cannot
 be claimed by a different entry.
 
 Both entry points reuse `PublicCropSyncPanel` without publishing private fields
@@ -3023,32 +3097,58 @@ The library page, mobile selector and compact picker share selection scoped to
 the active project. The toolbar reports the number of eligible parents in the
 current search and filters. The preview expands selected parents to their
 published varieties when **Include varieties** is selected. **Import and link**
-is the default for new entries and unambiguous existing species matches. An
-existing match uses its field comparison and versioned target snapshot. Empty
-project fields can take library values, and differing project values are pinned
-where supported. A conflicting value that cannot be pinned, or an uncertain
-identity match, needs review before that entry can be imported. If its parent
-needs review, its varieties also wait. Ready entries can be imported immediately.
+is the default for new entries, unambiguous existing species matches
+(`match_type: "species"`), and — as a deliberate exception to the single-import
+rule (#2841) — a single unlinked unclassified candidate whose normalized name
+equals an official name of the entry's published species (canonical name or
+common name in any supported language) and does not also resolve to another
+published species as a name, synonym or regional name
+(`match_type: "official_name"`). An existing match uses its field comparison
+and versioned target snapshot. Empty project fields can take library values,
+and differing project values are pinned where supported; own values are never
+replaced without an explicit choice (for an `official_name` match whose stored
+name is the species' official name in another supported language, link mode
+aligns the canonical name without counting it as a replaced own value while
+one-time copy keeps the local name). A conflicting value that cannot be pinned,
+an already-linked candidate, an alias/regional-name match (`match_type: "alias"`),
+an ambiguous official or legacy name (`match_type: "ambiguous_name"`), or
+multiple candidates needs review before that entry can be imported. If its
+parent needs review, its varieties also wait; once a parent is ready (including
+via an unambiguous official-name match), its varieties are selectable. Ready
+entries can be imported immediately.
 
 Each row names its action in the same terms as **Batch default**: **Import and
 link**, **Import once** or **Skip**. An entry without a possible match in the
 project has no comparison: its row holds a compact selection (accessible name
 "Action for <name>") that starts with the batch default, and an individual
-choice takes effect in the counts at once. An entry with a possible match
+choice takes effect in the counts at once. A ready single preselected existing
+match without differing values (`isIdenticalBatchMatch`) uses the same compact
+per-row selection (without "Import as new crop", which stays in single-crop
+import), keeps the short note "No differing values" below the name, and omits
+**Choose values**. An entry with a possible match that has differing values
 describes what happens to its values ("2 empty fields are filled, 3 own values
 stay", plus "1 own value is replaced" when the user chose library values for a
-filled field) and offers **Choose values**, or **Review** while a decision is
-missing. The comparison opens only on click, starts with the action that
-applies to the row (a batch default of one-time import preselects that mode,
-skip starts with linking) and returns to the list with **Apply selection**;
-cancelling keeps the previous choice. The batch default applies to ready rows
-that have no individual decision. One-time import through the batch default is
-the safe copy: differing project values are kept and only empty project fields
-are filled. Skipping a general crop blocks its varieties until an import action
-is selected again. A refreshed preview retains a reviewed target only while it can
-verify the same public version and local snapshot. The preview shows ready, needs-review and skipped counts and explains
-which entries will be excluded. Already linked entries stay unchanged and show
-whether a library update is available. A row marked "Linked · update available"
+filled field) and offers **Choose values**; entries that still need a target or
+conflict decision stay in **Needs review** with **Review**, even when a
+candidate has zero differing values. When review is needed because of a
+synonym/regional-name match, an ambiguous name, or multiple selectable
+candidates, both the row and the opened comparison dialog show that specific
+question instead of the generic "Needs review" / "This crop already exists in
+the project" text; other review causes (such as a non-pinnable value conflict
+or an already-linked candidate) keep the generic label. The comparison opens
+only on click, starts with the action that applies to the row (a batch default
+of one-time import preselects that mode, skip starts with linking), hides the
+value-choice hint (`library.batchImport.linkHelp`) when the chosen target has
+no differing values, and returns to the list with **Apply selection**;
+cancelling keeps the previous choice. The batch default applies to ready rows that have no individual
+decision. One-time import through the batch default is the safe copy: differing
+project values are kept and only empty project fields are filled. Skipping a
+general crop blocks its varieties until an import action is selected again. A
+refreshed preview retains a reviewed target only while it can verify the same
+public version and local snapshot. The preview shows ready, needs-review and
+skipped counts and explains which entries will be excluded. Already linked
+entries stay unchanged and show whether a library update is available. A row
+marked "Linked · update available"
 (`project_import_status.is_up_to_date` is false) also offers **Update**
 (`BatchImportUpdateAction`). It opens the single-entry update flow
 (`usePublicCropUpdate` / `PublicCropUpdateDialog`, with version check, local and

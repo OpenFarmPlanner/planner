@@ -52,9 +52,11 @@ export function CropCompanionsSection({ crop, crops, onCropSelect, onEdit }: Cro
     const partnerCrop = partner.type === 'crop' ? cropsById.get(partner.cropId) : undefined;
     const label = partner.type === 'crop'
       ? getCropDisplayName(partnerCrop ?? {})
-      : partner.type === 'family'
-        ? t('companions.familyLabel', { name: families.getName(partner.familyKey) })
-        : partner.text;
+      : partner.type === 'species'
+        ? t('companions.speciesGroupLabel', { name: partner.displayName })
+        : partner.type === 'family'
+          ? t('companions.familyLabel', { name: families.getName(partner.familyKey) })
+          : partner.text;
     const reason = relation.reason === 'other' ? '' : t(companionReasonLabelKey(relation.reason));
     return {
       key: relation.id ?? `${relation.kind}-${label}`,

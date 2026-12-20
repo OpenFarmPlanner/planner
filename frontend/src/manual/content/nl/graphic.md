@@ -12,6 +12,8 @@ De grafische weergave toont je teeltoppervlakken als plattegrond op schaal, zoal
 ## Selecteren
 
 - Klik op een bed, perceel of beplanting om details en taken in de zijbalk te zien. Op een telefoon verschijnen ze in een paneel onderaan.
+- Klik of tik op de naam van een perceel of bed om dat oppervlak ook te selecteren wanneer het volledig door bedden of beplantingen is bedekt, of wanneer de perceelnaam buiten het perceel met een verwijslijn staat. Daarnaast leidt een link in de zijbalk (of in het onderste paneel of de werkbalk op smalle schermen) vanaf een geselecteerde beplanting of een geselecteerd bed direct naar het bovenliggende oppervlak.
+- Vink taken direct in de zijbalk af. Voltooide taken verplaatsen zich daaronder naar een inklapbare groep (standaard ingeklapt bij een nieuwe selectie) en kunnen opnieuw worden geopend door het vinkje weg te halen; voltooide taken kunnen ook op de detailpagina’s van teeltoppervlakken worden heropend.
 - `Shift`, `Ctrl` of `⌘` + klik voegt objecten aan de selectie toe of haalt ze eruit.
 - Sleep vanuit een lege ruimte een selectierechthoek, in **Oppervlakten bewerken** ook vanuit een niet-geselecteerd perceel; met `Shift` vult die de selectie aan.
 - Houd op een aanraakscherm een object ingedrukt, kies **Meerdere selecteren** en tik op andere objecten. **Selecteren met een kader** staat in het tekengereedschap.
@@ -46,14 +48,19 @@ Versleep een opgeslagen plant om de positie te corrigeren; tik op een aanraaksch
 
 ## Oppervlakten bewerken
 
-In de modus **Oppervlakten bewerken** voeg je percelen en bedden toe, verplaats je ze of wijzig je hun afmetingen. Verplaats een perceel aan de rand of, als het geselecteerd is, vanuit het midden. `Delete` controleert of de selectie kan worden verwijderd.
+In de modus **Oppervlakten bewerken** voeg je percelen en bedden toe, verplaats je ze of wijzig je hun afmetingen. Verplaats een perceel aan de rand, aan de naam of, als het geselecteerd is, vanuit het midden — ook door op een van de bedden te slepen (om één bed in een geselecteerd perceel te verplaatsen, klik je eerst op het bed en sleep je het daarna). `Delete` controleert of de selectie kan worden verwijderd.
 
 - Tijdens het aanmaken van een perceel of bed voer je lengte en breedte in of sleep je direct een rechthoek in de vrije ruimte van het bovenliggende oppervlak (tik op een aanraakscherm twee hoeken aan). Het ontwerp blijft binnen de vrije ruimte, werkt de maten live bij in hetzelfde formulier, kan worden verplaatst of met de grepen worden aangepast en wordt pas aangemaakt na **Opslaan**; `Esc` annuleert.
 - Heeft een locatie nog geen percelen, dan biedt de kaart boven de grafiek **Perceel toevoegen** en **Naar de teeltoppervlakken**. Je kunt ook zonder percelen direct op de locatie plannen.
 - Lichtblauw toont vrije oppervlakte buiten percelen, lichtgroen vrije oppervlakte binnen percelen buiten de bedden.
 - Percelen zonder volledige afmetingen verschijnen als gearceerde tijdelijke vorm met een gestippelde rand en een label naast de naam (geen fout in de indelingswaarschuwingen). Na selectie opent **Afmetingen invullen** in de zijbalk direct de afmetingeneditor.
 - Een indelingswaarschuwing wijst op te smalle paden, een indelingsprobleem op overlappingen of oppervlakken buiten de grens.
+- Als een gestarte teelt of uitgevoerde taken het wijzigen van afmetingen in het gekozen seizoen blokkeren, noemt het venster de reden, de passende volgende stap (een geschikt later seizoen, het aanmaken van het volgende seizoen of het vastleggen van een ontbrekend einde oogst of een einddatum teelt) en biedt het direct **Afmetingen corrigeren** met de ingevoerde waarden aan.
 
 ## Uitval registreren in de grafische weergave
 
 Bij een geselecteerde losse plant of een geselecteerd plantpatroon staat **Uitval registreren** direct in de zijbalk en in het context- en driepuntenmenu. De uitval wordt op de bijbehorende teelt voor het actieve seizoen opgeslagen zonder plantmarkeringen te verwijderen of geplande aantallen te verlagen; bij geselecteerde losse planten kun je dat aantal desgewenst uitdrukkelijk als omvang overnemen.
+
+## Als het opslaan mislukt
+
+Mislukt het opslaan van een wijziging in de grafische weergave (tekenen, verplaatsen, formaat wijzigen, verwijderen, afmetingen, padafstand of taakstatus), dan noemt de eerste zin wat er is geraakt en geeft de tweede regel de oorzaak met de vervolgstap: geen verbinding, time-out, serverfout, lopende update, verlopen sessie, ontbrekende rechten of een item dat niet meer bestaat. **Opnieuw proberen** verschijnt alleen wanneer een nieuwe poging kan slagen; bij ontbrekende rechten of een verwijderd item toont het foutvak bij het tekenen alleen **Verwerpen**. Na een time-out beweert de melding niet dat er niets is opgeslagen, en opnieuw proberen voor het eerst getekende plantpatroon maakt nooit een tweede teelt aan.

@@ -1,9 +1,11 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
+import type { TFunction } from "i18next";
 
 import { MobilePlanFormDialog } from "../components/planting-plans/MobilePlanFormDialog";
+import { validatePlanForm, type PlanFormField, type PlanFormFieldErrors } from "../pages/planFormRules";
 import type { MobileCreateFormState } from "../pages/plantingPlansUtils";
 import type { Crop } from "../api/types";
 import {
@@ -13,6 +15,7 @@ import {
 } from "../pages/planSowingDate";
 import { parseGermanDateText, toIsoDateString, formatDateAsGerman } from "../components/data-grid/dateEditCellUtils";
 import { useHarvestOverlapCheck, useTimingWindowCheck } from "../components/planting-plans/rotation/useRotationQueries";
+import { useTranslation } from "../i18n";
 
 vi.mock("../components/planting-plans/rotation/useRotationQueries", async (importOriginal) => {
   const original = await importOriginal<typeof import("../components/planting-plans/rotation/useRotationQueries")>();
@@ -76,22 +79,76 @@ function renderDialog(
     getPlantsPerSqm?: (cropId: string) => number | null;
     placementAreaSqm?: number | null;
     bedOptions?: { value: string | number; label: string; historicalSuffix?: string }[];
+    cropHelperText?: string;
+    plantingDateHelperText?: string;
+    error?: string;
+    errorAction?: ReactNode;
+    fieldErrors?: PlanFormFieldErrors;
+    invalidFocusSeq?: number;
+    submitting?: boolean;
+    onSubmit?: () => void;
+    validateWithRules?: boolean;
   } = {},
 ) {
+  const onSubmitSpy = options.onSubmit ?? vi.fn();
+
   function Wrapper() {
-    const [currentForm, setForm] = useState(form);
+    const { t } = useTranslation(["plantingPlans", "common", "fields"]);
+    const [currentForm, setCurrentForm] = useState(form);
+    const [fieldErrors, setFieldErrors] = useState<PlanFormFieldErrors>(options.fieldErrors ?? {});
+    const [invalidFocusSeq, setInvalidFocusSeq] = useState(options.invalidFocusSeq ?? 0);
+
+    const runValidation = (candidate: MobileCreateFormState) =>
+      validatePlanForm(
+        candidate,
+        findCrop(candidate),
+        { bounds: { startLabel: "1.1.2026", endLabel: "31.12.2026" }, contains: (iso) => Boolean(iso && iso >= "2026-01-01" && iso <= "2026-12-31") },
+        "de-DE",
+        t as unknown as TFunction,
+        { plantsFromRows: options.plantsFromRows },
+      );
+
+    const setForm: typeof setCurrentForm = (updater) => {
+      const next = typeof updater === "function" ? updater(currentForm) : updater;
+      setCurrentForm(next);
+      if (options.validateWithRules && Object.keys(fieldErrors).length > 0) {
+        const latest = runValidation(next);
+        const remaining: PlanFormFieldErrors = {};
+        for (const field of Object.keys(fieldErrors) as PlanFormField[]) {
+          if (latest.fieldErrors[field]) remaining[field] = latest.fieldErrors[field];
+        }
+        setFieldErrors(remaining);
+      }
+    };
+
+    const handleSubmit = () => {
+      if (options.validateWithRules) {
+        const { fieldErrors: nextErrors } = runValidation(currentForm);
+        setFieldErrors(nextErrors);
+        if (Object.keys(nextErrors).length > 0) {
+          setInvalidFocusSeq((seq) => seq + 1);
+          return;
+        }
+      }
+      onSubmitSpy();
+    };
+
     return (
       <MobilePlanFormDialog
         open
         isEdit={false}
         form={currentForm}
         setForm={setForm}
-        error=""
+        error={options.error ?? ""}
+        errorAction={options.errorAction}
+        fieldErrors={options.validateWithRules ? fieldErrors : options.fieldErrors}
+        invalidFocusSeq={options.validateWithRules ? invalidFocusSeq : options.invalidFocusSeq}
         cropOptions={[
           { value: "1", label: "Tomate (Moneymaker)" },
           { value: "2", label: "Mystery" },
           { value: "3", label: "Karotte" },
         ]}
+        cropHelperText={options.cropHelperText}
         bedOptions={options.bedOptions ?? [{ value: "101", label: "Parzelle | Beet" }]}
         cultivationTypeOptions={[
           { value: "pre_cultivation", label: "Vorkultur", shortLabel: "Vorkultur" },
@@ -104,6 +161,7 @@ function renderDialog(
         ]}
         getCropPlanningType={(cropId) => (cropId === "2" ? "perennial" : cropId ? "single_cycle" : "")}
         numberLocale="de-DE"
+        plantingDateHelperText={options.plantingDateHelperText}
         getPlantsPerSqm={options.getPlantsPerSqm ?? (() => null)}
         plantsFromRows={options.plantsFromRows}
         placementAreaSqm={options.placementAreaSqm}
@@ -112,12 +170,13 @@ function renderDialog(
         getPlantingDateFromSowingDate={getPlantingDateFromSowingDate}
         onLinkedFieldEdited={vi.fn()}
         onClose={vi.fn()}
-        onSubmit={vi.fn()}
+        onSubmit={handleSubmit}
+        submitting={options.submitting}
       />
     );
   }
 
-  return render(<Wrapper />);
+  return { ...render(<Wrapper />), onSubmitSpy };
 }
 
 describe("MobilePlanFormDialog", () => {
@@ -246,5 +305,120 @@ describe("MobilePlanFormDialog", () => {
     const sowingField = screen.getByRole("textbox", { name: "Aussaattermin" });
     expect(sowingField).toBeDisabled();
     expect(screen.getByText("Keine eigene Anzucht, die Pflanzen werden zugekauft.")).toBeInTheDocument();
+  });
+
+  it("uses a noValidate form, opens without errors, shows all field errors on submit, preserves helper text, focuses first invalid, and clears on fix (#2711)", async () => {
+    const user = userEvent.setup();
+    const { onSubmitSpy } = renderDialog(
+      {
+        crop: "",
+        bed: "",
+        cultivation_type: "direct_sowing",
+        sowing_date: "",
+        planting_date: "",
+        area_m2: "viel",
+        plants_count: "",
+        notes: "",
+      },
+      {
+        validateWithRules: true,
+        cropHelperText: "Kulturhinweis bleibt sichtbar",
+        plantingDateHelperText: "Innerhalb der Saison: 1.1.2026 – 31.12.2026",
+      },
+    );
+
+    const dialog = screen.getByRole("dialog");
+    const form = dialog.querySelector("form");
+    expect(form).not.toBeNull();
+    expect(form).toHaveAttribute("novalidate");
+
+    const cropSelect = screen.getByRole("combobox", { name: "Kultur (Sorte)" });
+    const bedSelect = screen.getByRole("combobox", { name: "Beet" });
+    const plantingInput = screen.getByRole("textbox", { name: "Pflanztermin" });
+    const areaInput = screen.getByRole("textbox", { name: "Fläche (m²)" });
+    const submitButton = screen.getByRole("button", { name: "Hinzufügen" });
+
+    // Nothing is red on open and submit stays enabled.
+    expect(cropSelect).not.toHaveAttribute("aria-invalid", "true");
+    expect(bedSelect).not.toHaveAttribute("aria-invalid", "true");
+    expect(plantingInput).not.toHaveAttribute("aria-invalid", "true");
+    expect(areaInput).not.toHaveAttribute("aria-invalid", "true");
+    expect(submitButton).toBeEnabled();
+
+    // Pressing Enter in an input behaves like clicking the primary button.
+    fireEvent.submit(form!);
+    expect(onSubmitSpy).not.toHaveBeenCalled();
+
+    // All affected fields show their localized error at once.
+    expect(cropSelect).toHaveAttribute("aria-invalid", "true");
+    expect(bedSelect).toHaveAttribute("aria-invalid", "true");
+    expect(plantingInput).toHaveAttribute("aria-invalid", "true");
+    expect(areaInput).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByText("Kultur ist ein Pflichtfeld")).toBeInTheDocument();
+    expect(screen.getByText("Beet ist ein Pflichtfeld")).toBeInTheDocument();
+    expect(screen.getByText("Pflanztermin ist ein Pflichtfeld")).toBeInTheDocument();
+    expect(screen.getByText("Bitte gib einen gültigen Zahlenwert ein, z. B. 3,9")).toBeInTheDocument();
+
+    // Informative helper texts stay visible alongside errors in normal (non-error) colour.
+    const cropHint = screen.getByText("Kulturhinweis bleibt sichtbar");
+    const seasonHint = screen.getByText("Innerhalb der Saison: 1.1.2026 – 31.12.2026");
+    const areaHint = screen.getByText("Leer oder „max“ nutzt die gesamte verfügbare Restfläche.");
+    expect(cropHint).not.toHaveClass("Mui-error");
+    expect(seasonHint).not.toHaveClass("Mui-error");
+    expect(areaHint).not.toHaveClass("Mui-error");
+
+    // Focus moves to the first invalid field in visual order (crop).
+    await waitFor(() => expect(cropSelect).toHaveFocus());
+
+    // Fixing crop clears crop error immediately while remaining errors stay.
+    await user.click(cropSelect);
+    await user.click(screen.getByRole("option", { name: "Karotte" }));
+    expect(cropSelect).not.toHaveAttribute("aria-invalid", "true");
+    expect(bedSelect).toHaveAttribute("aria-invalid", "true");
+
+    // Re-submitting moves focus to the next invalid field in visual order (bed).
+    await user.click(submitButton);
+    expect(onSubmitSpy).not.toHaveBeenCalled();
+    await waitFor(() => expect(bedSelect).toHaveFocus());
+
+    // Fixing bed, planting date, and area clears each error immediately and allows submit.
+    await user.click(bedSelect);
+    await user.click(screen.getByRole("option", { name: "Parzelle | Beet" }));
+    expect(bedSelect).not.toHaveAttribute("aria-invalid", "true");
+
+    fireEvent.change(plantingInput, { target: { value: "15.05.2026" } });
+    expect(plantingInput).not.toHaveAttribute("aria-invalid", "true");
+
+    fireEvent.change(areaInput, { target: { value: "2,5" } });
+    expect(areaInput).not.toHaveAttribute("aria-invalid", "true");
+
+    await user.click(submitButton);
+    expect(onSubmitSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it("disables submit and ignores form submit events while submitting (#2711)", () => {
+    const onSubmit = vi.fn();
+    renderDialog(initialForm, { submitting: true, onSubmit });
+
+    const dialog = screen.getByRole("dialog");
+    const form = dialog.querySelector("form")!;
+    const submitButton = screen.getByRole("button", { name: "Hinzufügen" });
+    expect(submitButton).toBeDisabled();
+    fireEvent.submit(form);
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it("keeps the hidden native planting-date input adjacent to the planting-date form control", () => {
+    renderDialog(initialForm);
+
+    const plantingInput = screen.getByRole("textbox", { name: "Pflanztermin" });
+    const formControl = plantingInput.closest(".MuiFormControl-root");
+    expect(formControl).not.toBeNull();
+    const nativePicker = formControl?.nextElementSibling;
+    expect(nativePicker).toBeInstanceOf(HTMLInputElement);
+    expect(nativePicker).toHaveAttribute("type", "date");
+
+    fireEvent.change(nativePicker!, { target: { value: "2026-06-20" } });
+    expect(plantingInput).toHaveValue("20.06.2026");
   });
 });

@@ -45,7 +45,10 @@
     "seeds": "seeds",
     "quantityOverride": "Manual quantity {{quantity}}",
     "previewChanged": "The parcel rotation preview changed. Check it again before copying.",
-    "unavailableBed": "The bed {{bed}} is not available in the target season."
+    "unavailableBed": "The bed {{bed}} is not available in the target season.",
+    "nameRequired": "Enter a group name.",
+    "parcelRequired": "Add at least one parcel.",
+    "noAvailableParcels": "No available parcels for this rotation group."
   },
   "title": "Fields & Beds",
   "addField": "Field",
@@ -151,7 +154,8 @@
       "title": "Add another location",
       "description": "Locations help you manage areas at different places separately. For a project with only one place, you don't need to set up anything else.",
       "nameLabel": "Location name",
-      "submit": "Create location"
+      "submit": "Create location",
+      "nameRequired": "Enter a location name."
     },
     "unsavedRow": {
       "title": "Row not saved",
@@ -219,7 +223,11 @@
       "submitCount_one": "Add {{count}} bed",
       "submitCount_other": "Add {{count}} beds",
       "created_one": "{{count}} bed added.",
-      "created_other": "{{count}} beds added."
+      "created_other": "{{count}} beds added.",
+      "lengthRequired": "Enter a length.",
+      "widthRequired": "Enter a width.",
+      "countRequired": "Enter the number of beds.",
+      "firstNameRequired": "Enter a name for the first bed."
     },
     "duplicateField": {
       "title": "Duplicate field",
@@ -238,12 +246,12 @@
       "bedNamesConflict_other": "After replacing, several beds would share one of these names: {{names}}",
       "invalidBedNames_one": "After replacing, this bed name would be empty or too long: {{names}}",
       "invalidBedNames_other": "After replacing, these bed names would be empty or too long: {{names}}",
-      "bedNamesBlocked": "The replacement results in empty or duplicate bed names.",
       "submit": "Duplicate",
       "saveError": "The field could not be duplicated. Nothing was saved.",
       "created": "Field “{{name}}” added",
       "createdWithBeds_one": "Field “{{name}}” added with {{count}} bed",
-      "createdWithBeds_other": "Field “{{name}}” added with {{count}} beds"
+      "createdWithBeds_other": "Field “{{name}}” added with {{count}} beds",
+      "nameRequired": "Enter a name for the new field."
     },
     "duplicateBed": {
       "created": "Bed “{{name}}” added"
@@ -463,7 +471,7 @@
       "geometry_capacity_exceeded": "The planting plans here use up to {{used}} m², but the area would only have {{area}} m².",
       "geometry_positions_outside": "Individual plants would lie outside the new measurements.",
       "geometry_layouts_outside": "Crop layouts would lie outside the new measurements.",
-      "geometry_physical_use": "Cultivation was recorded or may already have started. Keep the measurements for this season.",
+      "geometry_physical_use": "Cultivation was recorded or may already have started.",
       "geometry_children_exceed_area": "The areas inside it add up to {{children}} m², but it would only have {{area}} m².",
       "bed_larger_than_parcel": "The bed is larger than the field ({{limit}} m²).",
       "parcel_larger_than_location": "The field is larger than the location ({{limit}} m²).",
@@ -489,7 +497,30 @@
       "geometry_undo_changed": "The measurements were changed again afterwards and can no longer be reset.",
       "geometry_undo_blocked": "Existing planting plans no longer fit the earlier measurements.",
       "not_found": "This area no longer exists."
-    }
+    },
+    "blockedTitle": "Measurements of “{{name}}” cannot be changed for {{season}}",
+    "blockedTitleFallback": "Measurements of “{{name}}” cannot be changed",
+    "blockedByPlans": {
+      "bed": "Cultivation on this bed has already been recorded for {{season}} or the planting date has been reached:",
+      "field": "Cultivation on this field has already been recorded for {{season}} or the planting date has been reached:",
+      "location": "Cultivation at this location has already been recorded for {{season}} or the planting date has been reached:"
+    },
+    "blockedByTasks": {
+      "bed": "This bed already has started or completed tasks for {{season}}.",
+      "field": "This field already has started or completed tasks for {{season}}.",
+      "location": "This location already has started or completed tasks for {{season}}."
+    },
+    "correctionOfferHint": "Were the measurements entered wrongly? You can correct them for the displayed version.",
+    "createNextSeason": {
+      "bed": "Was the bed actually rebuilt? Create the next season first and change the measurements there.",
+      "field": "Was the field actually rebuilt? Create the next season first and change the measurements there.",
+      "location": "Was the location actually changed? Create the next season first and change the measurements there."
+    },
+    "continuingCultivation": "{{plan}} is still ongoing. Record the harvest end or crop removal date first.",
+    "continuingCultivationPerennial": "{{plan}} is still ongoing. Record the crop removal date first.",
+    "laterSeasonConflict": "Not possible in season {{season}}: {{reason}}",
+    "laterSeasonUsedByPlans": "Cultivation has already been recorded or the planting date has been reached in season {{season}} as well. Create a later season first.",
+    "laterSeasonUsedByTasks": "Season {{season}} also already has started or completed tasks. Create a later season first."
   },
   "plantCounts": {
     "crop": "Crop",
@@ -579,6 +610,7 @@
     "preparing": "Checking file and building preview…",
     "applying": "Importing growing areas…",
     "chooseAnotherFile": "Choose another file",
+    "chooseAnotherFileShort": "Another file",
     "submit": "Import",
     "templatesHint": "Download templates with examples:",
     "templates": {

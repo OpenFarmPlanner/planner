@@ -12,6 +12,8 @@ A vista gráfica mostra as áreas de cultivo como planta à escala, tal como est
 ## Selecionar
 
 - Clique num canteiro, parcela ou plantação para ver os detalhes e as tarefas no painel lateral. No telemóvel, aparecem num painel na parte inferior.
+- Clique ou toque no nome de uma parcela ou de um canteiro para selecionar essa área mesmo quando está totalmente coberta por canteiros ou plantações, ou quando o nome da parcela surge fora com uma linha de chamada. Além disso, uma ligação no painel lateral (ou no painel inferior ou na barra de ferramentas em ecrãs estreitos) permite selecionar diretamente a área que contém uma plantação ou um canteiro selecionado.
+- Marque as tarefas diretamente no painel lateral. As tarefas concluídas passam para baixo num grupo recolhível (recolhido por predefinição numa nova seleção) e podem ser reabertas desmarcando a caixa; as tarefas concluídas também podem ser reabertas nas páginas de detalhe das áreas de cultivo.
 - `Shift`, `Ctrl` ou `⌘` + clique acrescenta objetos à seleção ou retira-os.
 - Trace um retângulo de seleção a partir de um espaço vazio e, em **Editar áreas**, também a partir do interior de uma parcela não selecionada; com `Shift` junta-se à seleção.
 - Nos ecrãs táteis, prima um objeto sem soltar, escolha **Selecionar vários** e toque nos outros objetos. **Selecionar com uma caixa** está nas ferramentas do esquema.
@@ -46,14 +48,19 @@ Arraste uma planta guardada para corrigir a sua posição; nos ecrãs táteis, t
 
 ## Editar áreas
 
-No modo **Editar áreas**, adiciona parcelas e canteiros, move-os ou altera as suas dimensões. Mova uma parcela pelo rebordo ou, depois de selecionada, a partir do interior. `Delete` verifica se a seleção pode ser removida.
+No modo **Editar áreas**, adiciona parcelas e canteiros, move-os ou altera as suas dimensões. Mova uma parcela pelo rebordo, pelo seu nome ou, depois de selecionada, a partir do interior — incluindo ao arrastar a partir de um dos seus canteiros (para mover um único canteiro numa parcela selecionada, clique primeiro no canteiro e depois arraste-o). `Delete` verifica se a seleção pode ser removida.
 
 - Ao criar uma parcela ou um canteiro, introduza o comprimento e a largura ou desenhe um retângulo diretamente no espaço livre da área superior (nos ecrãs táteis, toque em dois cantos). O rascunho mantém-se no espaço livre, atualiza as medidas em direto no mesmo formulário, pode ser movido ou redimensionado com as pegas e só é criado ao clicar em **Guardar**; `Esc` cancela.
 - Se uma exploração ainda não tiver parcelas, o cartão acima do gráfico oferece **Adicionar parcela** e **Ir para as áreas de cultivo**. Também pode planear diretamente na exploração sem parcelas.
 - O azul-claro indica a área livre fora das parcelas e o verde-claro a área livre dentro das parcelas, fora dos canteiros.
 - As parcelas sem dimensões completas surgem como marcador provisório tracejado com contorno descontínuo e uma etiqueta junto ao nome (sem gerar erro nos avisos de disposição). Quando selecionadas, **Introduzir dimensões** no painel lateral abre diretamente o editor de dimensões.
 - Um aviso de disposição assinala caminhos demasiado estreitos; um problema de disposição, sobreposições ou áreas fora do limite.
+- Quando o cultivo iniciado ou tarefas concluídas bloqueiam uma alteração de dimensões na época selecionada, o diálogo indica o motivo, o passo seguinte adequado (uma época posterior válida, criar a época seguinte ou registar o fim da colheita ou a data de fim da cultura) e oferece diretamente **Corrigir as medidas** com os valores introduzidos.
 
 ## Registar uma perda na vista gráfica
 
 Para uma planta individual ou uma disposição selecionada, **Registar perda** está disponível diretamente no painel lateral e nos menus de contexto e de três pontos. A perda é guardada na série correspondente para a época ativa sem eliminar marcadores nem reduzir quantidades planeadas; com plantas individuais selecionadas, pode confirmar explicitamente o número selecionado como quantificação.
+
+## Quando a gravação falha
+
+Se a gravação de uma alteração na vista gráfica falhar (desenhar, mover, redimensionar, remover, dimensões, espaçamento dos caminhos ou estado de uma tarefa), a primeira frase indica o que foi afetado e a segunda linha explica a causa e o passo seguinte: sem ligação, tempo esgotado, erro no servidor, atualização em curso, sessão expirada, falta de permissão ou um registo que já não existe. **Tentar novamente** só aparece quando uma nova tentativa pode resultar; em caso de falta de permissão ou de registo eliminado, a caixa de erro ao desenhar oferece apenas **Descartar**. Após um tempo esgotado, a mensagem não afirma que nada foi guardado e tentar novamente o primeiro traçado nunca cria uma segunda série.

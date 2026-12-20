@@ -3,6 +3,7 @@ OpenFarmPlanner verwendet einige zentrale Begriffe durchgängig in allen Ansicht
 ## Kulturart, Kultur und Sorte
 
 - **Kulturart (Pflanzenart):** die botanische oder allgemeine Art, zum Beispiel Karotte (*Daucus carota*). In der Kulturbibliothek ordnet sie Sorten einheitlich derselben Art zu.
+- **Sammelart:** eine von Moderatoren markierte Kulturart mit einfachem wissenschaftlichen Namen (zum Beispiel *Solanum lycopersicum* für Tomate), die alle zugehörigen Kulturarten bündelt, damit Nachbarschaften in der Mischkultur für die gesamte Art gelten.
 - **Kultur:** dein Eintrag unter [Meine Kulturen](manual:crops) mit den Standardwerten deines Betriebs (Abstände, Kulturdauer, Ertrag, Pflanzenfamilie).
 - **Sorte:** eine konkrete Ausprägung unterhalb einer Kultur, zum Beispiel „Nantaise 2“ unter „Karotte“. Jedes Feld, das du bei einer Sorte leer lässt, übernimmt automatisch den Wert ihrer Kultur. Details siehe [Kulturen und Sorten](manual:crops#kulturen-und-sorten).
 

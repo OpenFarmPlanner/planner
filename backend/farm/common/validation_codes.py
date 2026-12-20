@@ -152,6 +152,15 @@ def with_field_errors(
     return response
 
 
+def validate_nested_serializer(serializer: serializers.BaseSerializer) -> None:
+    """Validate a child serializer while keeping its field metadata for ``field_errors``."""
+    try:
+        serializer.is_valid(raise_exception=True)
+    except serializers.ValidationError as exc:
+        exc.validation_serializer = serializer  # type: ignore[attr-defined]
+        raise
+
+
 class FieldErrorCodesMixin:
     """Send the stable codes of a rejected write next to the readable messages.
 
@@ -169,9 +178,10 @@ class FieldErrorCodesMixin:
     def handle_exception(self, exc: Exception) -> Response:
         response = super().handle_exception(exc)  # type: ignore[misc]
         if isinstance(exc, serializers.ValidationError):
-            self.annotate_validation_response(
-                response, exc, getattr(self, '_validated_serializer', None),
+            serializer = getattr(exc, 'validation_serializer', None) or getattr(
+                self, '_validated_serializer', None,
             )
+            self.annotate_validation_response(response, exc, serializer)
         return response
 
     def annotate_validation_response(

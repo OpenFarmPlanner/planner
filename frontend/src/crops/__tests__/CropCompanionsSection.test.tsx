@@ -152,4 +152,19 @@ describe('CropCompanionsSection', () => {
     expect(screen.getByRole('button', { name: 'Nachbarn hinzufügen' })).toBeEnabled();
     expect(screen.queryByRole('button', { name: 'Bearbeiten' })).not.toBeInTheDocument();
   });
+
+  it('renders a flagged species-group neighbour with the all-crop-species label', async () => {
+    api.list.mockResolvedValue({
+      data: [relation({
+        companion_crop: null,
+        companion_species: 79,
+        companion_species_display_name: 'Tomate',
+        kind: 'good',
+        reason: 'pest_control',
+        note: '',
+      })],
+    });
+    renderSection();
+    expect(await screen.findByText('Tomate (alle Kulturarten)')).toBeInTheDocument();
+  });
 });

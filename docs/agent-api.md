@@ -269,12 +269,24 @@ instead of creating duplicates with `POST /api/crops/`:
   public_crop_import_project_changed` should the binding differ. The import
   never overwrites a project crop on its own: an unlinked crop with the same
   name answers `409 existing_crop_requires_link`, several matching general crops
-  `409 duplicate_general_crop`, and a linked crop with local changes `409
-  import_requires_confirmation`. `GET /api/public-crops/{id}/import-preview/`
-  (scope `read`) lists the colliding project crops. Only an explicit
-  `mode: "update"` (overwrite the linked crop with the library version) or
-  `mode: "new"` (create another crop) acts on a conflict; an unmodified linked
-  crop is synced to a newer library version, as in the browser.
+  `409 duplicate_general_crop`, a linked crop with local changes `409
+  import_requires_confirmation`, and several crops linked to the same entry
+  without `target_crop_id` `409 multiple_linked_crops` (`linked_crop_ids`).
+  `GET /api/public-crops/{id}/import-preview/` (scope `read`) lists the
+  colliding project crops and classifies each candidate's `match_type`:
+  `species` (same crop species), `official_name` (unclassified crop matching an
+  unambiguous official species name in any supported language), `ambiguous_name`
+  (official or legacy name that also resolves to another published species or
+  lacks a published species) or `alias` (synonym, regional name or scientific
+  name). `species_match` keeps its meaning, and API/MCP single-entry imports
+  still require explicit confirmation for every match. Only an explicit
+  `mode: "update"` with
+  `target_crop_id` (overwrite that linked crop with the library version;
+  omitting `target_crop_id` is deprecated and only works when a single crop is
+  linked, and a target outside the bound project or not linked to the entry
+  answers `400 target_crop_not_linked`) or `mode: "new"` (create another crop)
+  acts on a conflict; an unmodified linked crop is synced to a newer library
+  version, as in the browser.
 - `versions`, `relink-species`, batch and selection imports and every other
   library action stay refused; see the direct-edit section below for the
   superuser opt-in.
@@ -574,7 +586,7 @@ itself states one (`"50 cm"` or `{"value": 50, "unit": "cm"}`).
 | `growth_duration_days` | days | 0 … 1095 | 5 … 400 |
 | `harvest_duration_days` | days | 0 … 730 | … 240 |
 | `propagation_duration_days` | days | 0 … 365 | … 120 |
-| `expected_yield` | kg per m² or kg per plant, as `harvest_method` says | 0 … 100000 | … 500 |
+| `expected_yield` | kg per m² or kg per plant, as `harvest_method` says (up to 3 decimal places, 1 g) | 0 … 100000 | … 500 |
 | `thousand_kernel_weight_g` | g | > 0 … 2000 | 0.05 … 500 |
 | `sowing_calculation_safety_percent_direct` | percent | 0 … (no upper limit) | … 50 |
 | `sowing_calculation_safety_percent_pre_cultivation` | percent | 0 … (no upper limit) | … 50 |

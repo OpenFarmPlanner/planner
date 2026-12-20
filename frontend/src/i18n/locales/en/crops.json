@@ -217,6 +217,9 @@
     "offerCurrency": "Offer currency",
     "offerPackagePrice": "Package price",
     "offerCurrencyRequired": "Choose a currency for the package prices.",
+    "offerPackageSizeDuplicate": "This package size already exists.",
+    "offerPackagePriceInvalid": "Enter a non-negative price with at most 4 decimal places.",
+    "offerPricedPackageSizeInvalid": "Every priced package needs a unique quantity greater than 0 and a unit.",
     "seedExemptionStatusHelpButton": "Seed exemption help",
     "supplierDataMissingSupplier": "Please select a supplier or remove the supplier data.",
     "removeSupplierData": "Remove supplier data",
@@ -324,6 +327,8 @@
     "seedRateUnitRequired": "If a quantity is given, a unit must be selected as well.",
     "seedRateValueRequired": "The quantity must be greater than 0.",
     "seedRateValueWholeNumberRequired": "The quantity must be a whole number for this unit.",
+    "seedRateUnitUnsupported": "This unit is not supported.",
+    "seedRateValueBelowMinimum": "The quantity is below the minimum for this unit.",
     "thousandKernelWeightLabel": "Thousand-kernel weight (g)",
     "seedPackagesLabel": "Package sizes at the supplier",
     "thousandKernelWeightHelp": "Used to convert between seed count and weight.",
@@ -696,7 +701,17 @@
       "selectiveChangeNotice": "Only this change will be undone. Other later changes will remain. The undo will be saved as a new history entry.",
       "restorePlantingPlan": "The planting plan will return to its state before this change.",
       "changeUndone": "Change undone",
-      "changeAlreadyUndone": "This change has already been undone. Use “Restore this version” to choose an earlier project state."
+      "changeAlreadyUndone": "This change has already been undone. Use “Restore this version” to choose an earlier project state.",
+      "plantingPlansCreatedSummary_one": "{{count}} planting plan created",
+      "plantingPlansCreatedSummary_other": "{{count}} planting plans created",
+      "plantingPlansCreateUndone_one": "Creation of {{count}} planting plan undone",
+      "plantingPlansCreateUndone_other": "Creation of {{count}} planting plans undone",
+      "removeCreatedPlantingPlans_one": "{{count}} newly created planting plan will be removed.",
+      "removeCreatedPlantingPlans_other": "{{count}} newly created planting plans will be removed.",
+      "removeCreatedGrowingAreas_one": "{{count}} newly created growing area will be removed.",
+      "removeCreatedGrowingAreas_other": "{{count}} newly created growing areas will be removed.",
+      "restoreUpdatedGrowingAreas_one": "{{count}} existing growing area will return to its state before the import.",
+      "restoreUpdatedGrowingAreas_other": "{{count}} existing growing areas will return to their state before the import."
     }
   },
   "shortcuts": {
@@ -1176,8 +1191,11 @@
           "publicNameHelper": "Shown publicly as the author of your contributions to the crop library, including your earlier ones.",
           "save": "Save",
           "cancel": "Cancel",
-          "saveError": "The name could not be saved."
-        }
+          "saveError": "The name could not be saved.",
+          "publicNameRequired": "Enter a name."
+        },
+        "titleRequired": "Enter a title.",
+        "commentRequired": "Enter a comment."
       },
       "edit": {
         "open": "Edit",
@@ -1262,6 +1280,7 @@
     "importButton": "Import and link",
     "importProjectChanged": "The active project has changed. Restart the import in the intended project.",
     "importMatchChanged": "Matching crops in this project have changed. Import again to review the target and values.",
+    "importMultipleLinked": "Several crops in this project are linked to \"{{name}}\". Open the crop you want under Crops to update it from the library there.",
     "importUpdateButton": "Update in project",
     "importing": "Importing…",
     "importSuccess": "\"{{name}}\" was imported into this project.",
@@ -1355,7 +1374,8 @@
       "title": "Remove from library?",
       "message": "\"{{name}}\" disappears from the crop library. Crops already imported into projects remain fully intact. You can publish the crop again later.",
       "moderationMessage": "Are you sure you want to remove \"{{name}}\" from the crop library? It will be removed for all users. Already imported project crops remain unchanged. Please select the moderation reason.",
-      "reasonLabel": "Reason"
+      "reasonLabel": "Reason",
+      "reasonRequired": "Select a reason."
     },
     "withdrawDialog": {
       "title": "Withdraw from library?",
@@ -1374,6 +1394,7 @@
       "unlawful_content": "Unlawful content",
       "species_rejected": "Crop species proposal rejected",
       "proposal_rejected": "New-publish proposal rejected",
+      "proposal_withdrawn": "New-publish proposal withdrawn",
       "other": "Other",
       "contribution_reverted": "Direct publication reverted"
     },
@@ -1389,6 +1410,9 @@
       "scientificNameLabel": "Latin name of the crop species",
       "synonymsLabel": "Aliases ({{language}})",
       "synonymsHelper": "Separate several aliases with commas. Only names for the very same crop. A different cultivation or harvest characteristic belongs in its own crop species.",
+      "synonymsNameRequiredHint": "Enter a name in this language first.",
+      "nameRequiredForSynonyms": "Enter a name in this language or clear the aliases.",
+      "duplicateNameError": "This name is already used by the crop species \"{{species}}\".",
       "eppoNone": "No EPPO code recorded",
       "save": "Save",
       "saveSuccess": "The crop species was saved.",
@@ -1561,6 +1585,7 @@
           "pendingIdentity": "Another pending proposal (#{{id}}) for “{{name}}” by {{contributor}} is awaiting review.",
           "otherContributor": "Another pending proposal (#{{id}}) by {{contributor}} for the same entry (review separately).",
           "mergeSuccess": "Proposals merged.",
+          "mergeConflict": "The proposals could not be merged because a proposal changed in the meantime.",
           "mergeError": "Could not merge the proposals."
         },
         "filters": {
@@ -1790,8 +1815,7 @@
         "levelLabel": "Level",
         "reason": "Reason",
         "reasonHint": "Visible to the moderation team only. Keep it factual and about contributions, without private details.",
-        "reasonRequired": "Enter a reason first",
-        "chooseOtherLevel": "Choose a different level",
+        "chooseOtherLevel": "Choose a different level.",
         "cannotChange": "You cannot change this level.",
         "save": "Save level",
         "replaceReason": "Replace reason",
@@ -1854,7 +1878,8 @@
       "linkMiddle": " and the ",
       "termsLinkLabel": "terms of service",
       "linkSuffix": ".",
-      "confirmButton": "Publish"
+      "confirmButton": "Publish",
+      "acceptLicenseRequired": "Accept the contribution terms."
     },
     "publishWizard": {
       "title": "Publish crop",
@@ -2013,7 +2038,8 @@
       "blockingReasons": {
         "missingCropSpecies": "Please select an official crop species.",
         "cropSpeciesUnavailable": "The assigned crop species is no longer available in the crop library. Please select an official crop species.",
-        "missingOriginalLanguage": "Please select the original language."
+        "missingOriginalLanguage": "Please select the original language.",
+        "speciesGroupNotPublishable": "This crop species is marked as a species group and cannot be used directly for new entries. Please choose a more specific crop species."
       },
       "pendingDraftNotice": "You already have a pending publication draft (revision {{revision}}) for this crop. Submitting updates that draft.",
       "pendingDuplicatesNotice_one": "There is already 1 pending proposal for the same entry. Moderators will review any overlap.",
@@ -2021,10 +2047,11 @@
       "reviewNoticeMixed": "New entries and missing values are published directly. Changes to existing or protected values are reviewed by the moderation team first.",
       "contribute": "Contribute",
       "requiredFieldHelper": "Required for the crop library",
-      "requiredFieldTooltip": {
-        "growth_duration_days": "Enter the growth duration first.",
-        "annual_harvest_window": "Enter the harvest window first."
-      }
+      "requiredFieldErrors": {
+        "growth_duration_days": "Enter the growth duration.",
+        "annual_harvest_window": "Enter the harvest window."
+      },
+      "speciesGroupNotice": "“{{name}}” is a species group used for companion planting. Please choose a more specific crop species for a new library entry."
     },
     "nameHints": {
       "intro": "Similar variety names already exist for this crop species. Check whether it is the same variety. This is only a hint; moderators review the entry.",
@@ -2161,7 +2188,6 @@
       "noChanges": "No differences from the public entry.",
       "loading": "Loading differences …",
       "loadError": "The differences could not be loaded. Please try again.",
-      "acceptLicenseFirst": "Please accept the contribution terms first.",
       "summaryPull_one": "{{count}} value will be applied to your crop",
       "summaryPull_other": "{{count}} values will be applied to your crop",
       "summaryPush_one": "{{count}} value will be updated in the crop library",
@@ -2268,7 +2294,6 @@
       "keepLocalDescription": "Keep now, compare again later"
     },
     "importDecision": {
-      "selectTarget": "Select an existing crop and wait for the comparison to load.",
       "shareUnavailable": "Your account cannot share values directly in this step. You can take library values or keep your own values local only.",
       "title": "Import values from the crop library",
       "existing": "This crop already exists in the project. Choose which values to import.",
@@ -2282,7 +2307,8 @@
       "linkHelp": "Links the crop to the library; later changes are offered for review. Only values you explicitly share become public.",
       "failed": "The values could not be imported. Check the target and comparison again. For a new crop, close this dialog and reload the library.",
       "success": "Library values imported.",
-      "projectChanged": "The active project has changed. Close this dialog and restart the import in the intended project."
+      "projectChanged": "The active project has changed. Close this dialog and restart the import in the intended project.",
+      "targetRequired": "Select a crop."
     },
     "batchImport": {
       "selectCultures": "Select crops",
@@ -2314,6 +2340,11 @@
         "skipped": "Skipped",
         "alreadyLinked": "Already linked",
         "linkedUpdate": "Linked · Update available"
+      },
+      "reviewReason": {
+        "synonym": "Matched only by a synonym. Is this the same crop?",
+        "ambiguousName": "The name is not unique. Is this the same crop?",
+        "multipleMatches": "Multiple matching crops in the project. Which one do you mean?"
       },
       "review": "Review",
       "reviewNamed": "Review {{name}}",
@@ -2349,7 +2380,8 @@
         "limit": "At most {{max}} entries (and at most {{maxVarieties}} varieties per crop) can be imported at once. Select fewer crops or turn off \"Include varieties\" for this import.",
         "request": "The result could not be confirmed. Try again to check the same import.",
         "receipt": "The result is unavailable. Check your project crops before starting another import."
-      }
+      },
+      "chooseValueRequired": "Choose an option."
     },
     "varietyImport": {
       "availableCount_one": "{{count}} variety available",
@@ -2653,13 +2685,18 @@
         "urlPlaceholder": "https://…",
         "anonymousLine": "Your source appears without a name.",
         "publicNamePlaceholder": "e.g. first name or farm name",
-        "publicNameRequired": "Enter a name first.",
         "addSpecific": "Add a source for specific values",
         "specificTitle": "Source for specific values",
         "removeSpecific": "Remove source for specific values",
         "appliesTo": "Applies to",
         "appliesToHint": "Select which values this source applies to.",
         "specificNeedsGroups": "Select which values the additional source applies to."
+      },
+      "popover": {
+        "title": "Source",
+        "appliesTo": "Applies to:",
+        "buttonAriaLabel": "Source for {{field}}: {{status}}",
+        "buttonAriaLabelGeneric": "Source: {{status}}"
       }
     },
     "contributionOutcome": {
@@ -2696,6 +2733,43 @@
         "tooLong": "At most {{max}} characters.",
         "invalid": "The message must be plain text."
       }
+    },
+    "speciesGroup": {
+      "badge": "Species group",
+      "detailLabel": "Species group",
+      "isGroupSummary_one": "Species group ({{count}} crop species)",
+      "isGroupSummary_other": "Species group ({{count}} crop species)",
+      "belongsToSummary_one": "Belongs to species group {{group}} ({{count}} crop species)",
+      "belongsToSummary_other": "Belongs to species group {{group}} ({{count}} crop species)",
+      "flagLabel": "Use as species group for companions",
+      "flagRequiresPlainBinomial": "Only available for published crop species with a plain scientific binomial (genus and species without subspecies or variety).",
+      "flagExistsForBinomial": "“{{group}}” is already flagged as the species group for this scientific binomial.",
+      "unflagButton": "Remove species group flag",
+      "scientificNameEntersGroup": "With this scientific name, this crop species will belong to the “{{group}}” species group.",
+      "scientificNameLeavesGroup": "With this scientific name, this crop species will no longer belong to the “{{group}}” species group.",
+      "scientificNameSwitchesGroup": "With this scientific name, this crop species will move from the “{{from}}” species group to “{{to}}”.",
+      "saveAnyway": "Save anyway",
+      "unflagDialogTitle": "Remove species group flag from “{{name}}”",
+      "unflagLoadError": "Could not load dependent companion relations.",
+      "unflagNoDependentsIntro": "No companion relations in the crop library or in projects currently point to this species group.",
+      "unflagHasDependentsIntro_one": "{{count}} companion relation currently points to this species group. Removing the flag splits it across the individual crop species.",
+      "unflagHasDependentsIntro_other": "{{count}} companion relations currently point to this species group. Removing the flag splits them across the individual crop species.",
+      "unflagMembersHeading_one": "Member crop species ({{count}})",
+      "unflagMembersHeading_other": "Member crop species ({{count}})",
+      "unflagLibraryHeading_one": "Affected library companion relation ({{count}})",
+      "unflagLibraryHeading_other": "Affected library companion relations ({{count}})",
+      "unflagSplitLibraryCount_one": "Will be split into {{count}} crop species",
+      "unflagSplitLibraryCount_other": "Will be split into {{count}} crop species",
+      "unflagProjectHeading_one": "Affected project companion relation ({{count}})",
+      "unflagProjectHeading_other": "Affected project companion relations ({{count}})",
+      "unflagCustomProjectCrop": "Custom project crop",
+      "unflagSplitProjectCount_one": "Will be split into {{count}} matching crop in the project",
+      "unflagSplitProjectCount_other": "Will be split into {{count}} matching crops in the project",
+      "unflagProjectFallbackText": "No matching crop in the project — will be kept as a free-text companion",
+      "unflagConfirm": "Remove flag",
+      "unflagConfirmSplit": "Split and remove flag",
+      "unflagSuccess": "The species group flag has been removed.",
+      "unflagError": "Could not remove the species group flag."
     }
   },
   "commands": {
@@ -2845,9 +2919,7 @@
   },
   "disabledReasons": {
     "requiredSpeciesNames": "Enter a name in every required language first.",
-    "requiredComment": "Enter a comment first.",
     "selectEntry": "Select an entry first.",
-    "selectRemovalReason": "Select a reason first.",
     "alreadyRejected": "This update has already been declined."
   },
   "companions": {
@@ -2899,7 +2971,8 @@
       "period": "{{crop}} ({{start}} to {{end}})",
       "viaFamily": "belongs to: {{family}}",
       "tableTooltip": "Bad neighbor on the bed: {{names}}",
-      "tableAriaLabel": "Bad neighbors on the bed"
+      "tableAriaLabel": "Bad neighbors on the bed",
+      "viaSpeciesGroup": "belongs to: {{species}}"
     },
     "import": {
       "created_one": "{{count}} neighbor imported.",
@@ -2925,7 +2998,8 @@
     },
     "noteShowMore": "Show more",
     "noteShowLess": "Show less",
-    "sourceLinkPage": "{{host}}, p. {{page}}"
+    "sourceLinkPage": "{{host}}, p. {{page}}",
+    "speciesGroupLabel": "{{name}} (all crop species)"
   },
   "timingWindows": {
     "sectionTitle": "Seasonal time windows",
@@ -3054,9 +3128,23 @@
     "invalidDelay": "Enter a whole number of 0 or more.",
     "importFormat": "Enter the annual harvest window in “{{window}}” as month-day/month-day, for example 09-01/10-15. In “{{delay}}”, enter the number of whole years after planting, for example 2."
   },
+  "timingTabs": {
+    "singleCycleHint": "One growing cycle, then the bed is free again.",
+    "perennialHint": "Stays on the bed for several years.",
+    "defaultBadge": "Default",
+    "recommendedBadge": "Recommended",
+    "defaultForNewPlans": "Default for new planting plans",
+    "defaultInherited": "Default (from the crop)",
+    "useAsDefault": "Use as default",
+    "useInheritedDefault": "Use crop default",
+    "recommendedForNewPlans": "Recommended for new planting plans",
+    "recommendedInherited": "Recommended (from the crop)",
+    "useAsRecommendation": "Use as recommendation",
+    "useInheritedRecommendation": "Use crop recommendation",
+    "removeRecommendation": "Remove recommendation"
+  },
   "siteHealth": {
     "inheritedLight": "Inherited from the crop ({{value}})",
-    "inheritedPlanningType": "Inherited from the crop ({{value}})",
     "title": "Site and plant health",
     "pestsPlaceholder": "e.g. carrot fly: cover with insect netting",
     "fields": {

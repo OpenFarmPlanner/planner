@@ -12,6 +12,8 @@ La vue graphique montre vos surfaces de culture sous forme de plan à l’échel
 ## Sélectionner
 
 - Cliquez sur une planche, une parcelle ou une plantation pour voir ses détails et ses tâches dans le panneau latéral. Sur téléphone, ils s’affichent dans un panneau en bas de l’écran.
+- Cliquez ou touchez le nom d’une parcelle ou d’une planche pour sélectionner cette surface même lorsqu’elle est entièrement couverte par des planches ou des plantations, ou lorsque le nom de la parcelle se trouve à l’extérieur avec un trait de rappel. Un lien dans le panneau latéral (ou le panneau inférieur ou la barre d’outils sur petit écran) permet aussi de sélectionner la surface parente depuis une plantation ou une planche sélectionnée.
+- Cochez les tâches directement dans le panneau latéral. Les tâches terminées passent dessous dans un groupe repliable (replié par défaut lors d’une nouvelle sélection) et peuvent être rouvertes en décochant la case ; les tâches terminées peuvent aussi être rouvertes sur les pages de détail des surfaces de culture.
 - `Maj`, `Ctrl` ou `⌘` + clic ajoute un objet à la sélection ou l’en retire.
 - Tracez un rectangle de sélection depuis un espace vide et, dans **Modifier les surfaces**, aussi depuis l’intérieur d’une parcelle non sélectionnée ; avec `Maj`, il complète la sélection.
 - Sur écran tactile, appuyez longuement sur un objet, choisissez **Sélection multiple** et touchez d’autres objets. **Sélectionner avec un cadre** se trouve dans les outils du plan.
@@ -46,14 +48,19 @@ Faites glisser une plante enregistrée pour corriger sa position ; sur écran 
 
 ## Modifier les surfaces
 
-En mode **Modifier les surfaces**, vous ajoutez des parcelles et des planches, les déplacez ou modifiez leurs dimensions. Déplacez une parcelle par son bord ou, une fois sélectionnée, depuis l’intérieur. `Suppr` vérifie si la sélection peut être supprimée.
+En mode **Modifier les surfaces**, vous ajoutez des parcelles et des planches, les déplacez ou modifiez leurs dimensions. Déplacez une parcelle par son bord, par son nom ou, une fois sélectionnée, depuis l’intérieur — y compris en faisant glisser depuis l’une de ses planches (pour déplacer une seule planche dans une parcelle sélectionnée, cliquez d’abord sur la planche puis faites-la glisser). `Suppr` vérifie si la sélection peut être supprimée.
 
 - Lors de la création d’une parcelle ou d’une planche, saisissez la longueur et la largeur ou tracez directement un rectangle dans l’espace libre de la surface parente (sur écran tactile, touchez deux coins). Le brouillon reste dans l’espace libre, met à jour les dimensions en direct dans le même formulaire, peut être déplacé ou redimensionné par ses poignées et n’est créé qu’avec **Enregistrer** ; `Échap` annule.
 - Si un site n’a pas encore de parcelles, la carte au-dessus du graphique propose **Ajouter une parcelle** et **Aller aux surfaces de culture**. Vous pouvez aussi planifier directement sur le site sans parcelles.
 - Le bleu clair montre l’espace libre hors des parcelles, le vert clair l’espace libre dans les parcelles hors des planches.
 - Les parcelles sans dimensions complètes apparaissent comme un espace réservé hachuré au bord pointillé avec une étiquette à côté du nom (sans erreur dans les avertissements de disposition). Une fois sélectionnées, **Saisir les dimensions** dans le panneau latéral ouvre directement l’éditeur de dimensions.
 - Un avertissement de disposition signale des passages trop étroits, un problème de disposition des chevauchements ou des surfaces hors limites.
+- Si une culture commencée ou des tâches effectuées bloquent le changement de dimensions dans la saison sélectionnée, la fenêtre en précise la raison, indique l’étape suivante (une saison ultérieure compatible, la création de la saison suivante ou la saisie d’une fin de récolte ou d’une date de fin de culture manquante) et propose directement **Corriger les mesures** avec les valeurs saisies.
 
 ## Enregistrer une perte dans le graphique
 
 Pour un plant individuel ou une disposition sélectionnée, **Enregistrer une perte** est accessible directement dans le panneau latéral ainsi que dans le menu contextuel et le menu à trois points. La perte est enregistrée sur la série correspondante pour la saison active sans supprimer de repère ni modifier les quantités planifiées ; pour des plants individuels sélectionnés, vous pouvez reprendre explicitement leur nombre comme quantité perdue.
+
+## Si l’enregistrement échoue
+
+Si l’enregistrement d’une modification dans la vue graphique échoue (tracé, déplacement, redimensionnement, suppression, dimensions, espacements des allées ou statut d’une tâche), la première phrase nomme ce qui est concerné et la seconde ligne indique la cause et la marche à suivre : absence de connexion, délai dépassé, erreur du serveur, mise à jour en cours, session expirée, autorisation manquante ou élément supprimé. **Réessayer** n’est proposé que lorsqu’une nouvelle tentative peut réussir ; en cas d’autorisation manquante ou d’élément supprimé, la boîte d’erreur de tracé propose uniquement **Abandonner**. Après un délai dépassé, le message n’affirme pas que rien n’a été enregistré, et réessayer le premier tracé ne crée jamais de seconde série.

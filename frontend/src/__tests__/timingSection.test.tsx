@@ -16,6 +16,25 @@ const translations: Record<string, string> = {
   'form.harvestDurationDays': 'Erntedauer (Tage)',
   'form.harvestDurationDaysHelp': 'Zeitraum vom Beginn bis zum Ende der Ernte.',
   'form.fieldInfoAriaLabel': 'Info zu {{field}}',
+  'siteHealth.fields.planning_type': 'Planungsart',
+  'siteHealth.fields.recommended_planning_type': 'Empfohlene Planungsart',
+  'siteHealth.fields.standing_time_years': 'Standzeit (Jahre)',
+  'siteHealth.standingTimeHelp': 'Bestimmt das vorgeschlagene Räumungsdatum.',
+  'siteHealth.values.planning_type.single_cycle': 'Satzkultur',
+  'siteHealth.values.planning_type.perennial': 'Dauerkultur',
+  'timingTabs.singleCycleHint': 'Ein Anbauzyklus, danach wird das Beet frei.',
+  'timingTabs.perennialHint': 'Bleibt mehrere Jahre auf dem Beet.',
+  'timingTabs.defaultBadge': 'Standard',
+  'timingTabs.recommendedBadge': 'Empfohlen',
+  'timingTabs.defaultForNewPlans': 'Standard für neue Anbaupläne',
+  'timingTabs.defaultInherited': 'Standard (von der Kultur)',
+  'timingTabs.useAsDefault': 'Als Standard verwenden',
+  'timingTabs.useInheritedDefault': 'Standard der Kultur verwenden',
+  'timingTabs.recommendedForNewPlans': 'Empfohlen für neue Anbaupläne',
+  'timingTabs.recommendedInherited': 'Empfohlen (von der Kultur)',
+  'timingTabs.useAsRecommendation': 'Als Empfehlung verwenden',
+  'timingTabs.useInheritedRecommendation': 'Empfehlung der Kultur verwenden',
+  'timingTabs.removeRecommendation': 'Empfehlung entfernen',
 };
 
 const t = (key: string, options?: Record<string, unknown>) => (translations[key] ?? key)
@@ -220,22 +239,95 @@ describe('timing section', () => {
     expect(fieldRoot).toContainElement(screen.getByRole('button', { name: 'Info zu Erntedauer (Tage)' }));
   });
 
-  it('keeps pins on the annual window and first-harvest delay without info icons', () => {
+  it('keeps pins on standing time, annual window and first-harvest delay with info icons only on propagation and standing time', () => {
+    const standingPin = <button type="button">Standing pin</button>;
     const windowPin = <button type="button">Window pin</button>;
     const delayPin = <button type="button">Delay pin</button>;
-    render(<TimingSection formData={{ annual_harvest_window: '11-15/02-29', first_harvest_delay_years: 0 }}
-      errors={{}} onChange={vi.fn()} t={t} isPerennial
-      getFieldPinProps={(field) => {
-        const button = field === 'annual_harvest_window' ? windowPin
-          : field === 'first_harvest_delay_years' ? delayPin : null;
-        return button ? { pinned: true, fieldSx: {}, endAdornment: button, button } : null;
-      }} />);
+    render(
+      <TimingSection
+        formData={{ standing_time_years: 10, annual_harvest_window: '11-15/02-29', first_harvest_delay_years: 0 }}
+        errors={{}}
+        onChange={vi.fn()}
+        t={t}
+        isPerennial
+        getFieldPinProps={(field) => {
+          const button = field === 'standing_time_years' ? standingPin
+            : field === 'annual_harvest_window' ? windowPin
+              : field === 'first_harvest_delay_years' ? delayPin : null;
+          return button ? { pinned: true, fieldSx: {}, endAdornment: button, button } : null;
+        }}
+      />,
+    );
 
+    const standing = screen.getByRole('spinbutton', { name: 'Standzeit (Jahre)' });
     const start = screen.getByRole('textbox', { name: 'annualHarvest.start' });
     const delay = screen.getByRole('spinbutton', { name: 'annualHarvest.delay' });
+    expect(standing.closest('.MuiInputBase-root')).toContainElement(screen.getByRole('button', { name: 'Standing pin' }));
     expect(start.closest('.MuiInputBase-root')).toContainElement(screen.getByRole('button', { name: 'Window pin' }));
     expect(delay.closest('.MuiInputBase-root')).toContainElement(screen.getByRole('button', { name: 'Delay pin' }));
-    expect(screen.queryAllByTestId('field-info-button')).toHaveLength(1);
+    expect(screen.queryAllByTestId('field-info-button')).toHaveLength(2);
     expect(screen.getByRole('button', { name: 'Info zu Anzuchtdauer (Tage)' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Info zu Standzeit (Jahre)' })).toBeEnabled();
+  });
+
+  it('implements ARIA tabs above the fields with viewing separate from setting the default (#2797)', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(
+      <TimingSection
+        formData={{ ...PRE_CULTIVATION, planning_type: '' }}
+        errors={{}}
+        onChange={onChange}
+        t={t}
+        harvestWindowsSection={<div data-testid="harvest-windows-slot">Ernte</div>}
+      />,
+    );
+
+    const propagation = screen.getByLabelText('Anzuchtdauer (Tage)');
+    const tablist = screen.getByRole('tablist', { name: 'Planungsart' });
+    expect(propagation.compareDocumentPosition(tablist) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    const singleTab = screen.getByRole('tab', { name: 'Satzkultur Standard' });
+    const perennialTab = screen.getByRole('tab', { name: 'Dauerkultur' });
+    expect(singleTab).toHaveAttribute('aria-selected', 'true');
+    expect(perennialTab).toHaveAttribute('aria-selected', 'false');
+    expect(screen.getByRole('tabpanel', { name: 'Satzkultur Standard' })).toContainElement(screen.getByTestId('harvest-windows-slot'));
+    expect(screen.getByText('Ein Anbauzyklus, danach wird das Beet frei.')).toBeVisible();
+    expect(screen.getByText('Standard für neue Anbaupläne')).toBeVisible();
+
+    // Arrow key navigation switches the viewed tab without changing planning_type.
+    singleTab.focus();
+    await user.keyboard('{ArrowRight}');
+    expect(perennialTab).toHaveFocus();
+    expect(perennialTab).toHaveAttribute('aria-selected', 'true');
+    expect(onChange).not.toHaveBeenCalled();
+    expect(screen.getByText('Bleibt mehrere Jahre auf dem Beet.')).toBeVisible();
+    expect(screen.getByRole('spinbutton', { name: 'Standzeit (Jahre)' })).toBeVisible();
+    expect(screen.queryByTestId('harvest-windows-slot')).not.toBeInTheDocument();
+
+    // Only the explicit button changes planning_type.
+    const useDefault = screen.getByRole('button', { name: 'Als Standard verwenden' });
+    expect(useDefault).toHaveAttribute('type', 'button');
+    await user.click(useDefault);
+    expect(onChange).toHaveBeenCalledWith('planning_type', 'perennial');
+  });
+
+  it('hides tabs and renders only single-cycle fields when showPlanningTypeTabs is false (#2797)', () => {
+    render(
+      <TimingSection
+        formData={{ ...PRE_CULTIVATION, life_cycle: 'annual' }}
+        errors={{}}
+        onChange={vi.fn()}
+        t={t}
+        showPlanningTypeTabs={false}
+        harvestWindowsSection={<div data-testid="harvest-windows-slot">Ernte</div>}
+      />,
+    );
+
+    expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Wachstumsdauer (Tage)')).toBeVisible();
+    expect(screen.getByLabelText('Erntedauer (Tage)')).toBeVisible();
+    expect(screen.getByTestId('harvest-windows-slot')).toBeVisible();
+    expect(screen.queryByRole('spinbutton', { name: 'Standzeit (Jahre)' })).not.toBeInTheDocument();
   });
 });

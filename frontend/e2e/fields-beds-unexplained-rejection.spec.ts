@@ -20,7 +20,9 @@ async function saveBedRejectedWithUncodedMessage(page: Page) {
   const response = await rejected;
   expect(response.status()).toBe(400);
   expect(await response.headerValue('x-save-validation')).toBe('bed_create');
-  await expect(page.getByText('Ein unerwarteter Fehler ist aufgetreten. Bitte versuche es erneut.').first()).toBeVisible();
+  await expect(page.getByText(
+    'Speichern fehlgeschlagen. Das hätte nicht passieren dürfen – wir wurden automatisch benachrichtigt.',
+  ).first()).toBeVisible();
 }
 
 test.describe('unexplained growing-area rejection', () => {
@@ -30,7 +32,7 @@ test.describe('unexplained growing-area rejection', () => {
     });
   });
 
-  test('keeps the generic message when a content blocker drops the browser report', async ({ page }) => {
+  test('shows the reported-error notice when a content blocker drops the browser report', async ({ page }) => {
     const blocked: string[] = [];
     await page.route('**/api/client-errors/**', async route => {
       blocked.push(route.request().postDataJSON().action);

@@ -154,11 +154,20 @@
   },
   "errors": {
     "generic": "Ein unerwarteter Fehler ist aufgetreten. Bitte versuche es erneut.",
+    "unresolvedSave": "Speichern fehlgeschlagen. Das hätte nicht passieren dürfen – wir wurden automatisch benachrichtigt.",
+    "unresolvedAction": "Aktion fehlgeschlagen. Das hätte nicht passieren dürfen – wir wurden automatisch benachrichtigt.",
     "sessionExpired": "Deine Sitzung ist abgelaufen. Melde dich bitte erneut an.",
     "maintenanceSave": "OpenFarmPlanner wird gerade aktualisiert. Du kannst gleich wieder speichern.",
     "maintenanceLoad": "OpenFarmPlanner wird gerade aktualisiert. Versuche es gleich noch einmal.",
     "unavailableSave": "OpenFarmPlanner ist gerade nicht erreichbar. Deine Eingaben bleiben erhalten. Prüfe gleich, ob die Änderung gespeichert wurde.",
     "unavailableLoad": "OpenFarmPlanner ist gerade nicht erreichbar. Versuche es gleich noch einmal.",
+    "saveCauses": {
+      "offline": "Keine Verbindung zum Server. Prüfe deine Internetverbindung und versuche es erneut.",
+      "timeout": "Die Antwort hat zu lange gedauert. Die Änderung wurde möglicherweise gespeichert – prüfe die Ansicht oder versuche es erneut.",
+      "server": "Auf dem Server ist ein Fehler aufgetreten. Versuche es gleich noch einmal.",
+      "forbidden": "Dir fehlt die Berechtigung dafür. Wende dich an einen Projekt-Admin.",
+      "notFound": "Der Eintrag existiert nicht mehr. Lade die Ansicht neu, um den aktuellen Stand zu sehen."
+    },
     "noPublicCrops": "Es wurden keine öffentlichen Kulturen gefunden.",
     "bedNotFound": "Das Beet wurde nicht gefunden.",
     "fileTooLarge": "Die Datei ist zu groß (maximal 10 MB).",
@@ -278,7 +287,6 @@
   "disabledReasons": {
     "busy": "Aktion wird gerade verarbeitet.",
     "noChanges": "Es gibt keine ungespeicherten Änderungen.",
-    "invalidDateRange": "Bitte einen gültigen Zeitraum eingeben.",
     "requiredFields": "Bitte alle Pflichtfelder ausfüllen.",
     "selectFile": "Bitte zuerst eine Datei auswählen.",
     "cameraNotReady": "Die Kamera ist noch nicht bereit.",

@@ -1018,6 +1018,7 @@ def pending_exact_identity_matches(
     exclude_proposal_id: int | None = None,
     exclude_public_crop_id: int | None = None,
     limit: int = 5,
+    prefetch_translations: bool = False,
 ) -> list[PublicCropChangeProposal]:
     """Return pending ``KIND_NEW_PUBLISH`` proposals matching an exact publication identity."""
     queryset = (
@@ -1034,6 +1035,8 @@ def pending_exact_identity_matches(
             'proposed_by__trust_profile',
         )
     )
+    if prefetch_translations:
+        queryset = queryset.prefetch_related('public_crop__crop_species__translations')
     if exclude_proposal_id is not None:
         queryset = queryset.exclude(pk=exclude_proposal_id)
     if exclude_public_crop_id is not None:
@@ -1185,6 +1188,87 @@ def _validate_merge_pair(
             )
 
 
+_DEDUPE_KEY_CONSTRAINT_NAME = 'unique_pending_crop_proposal_dedupe_key'
+
+
+def _is_dedupe_key_integrity_error(exc: IntegrityError) -> bool:
+    """Return True when ``exc`` came from the pending-proposal dedupe unique index."""
+    constraint = getattr(getattr(exc.__cause__, 'diag', None), 'constraint_name', None)
+    message = str(exc)
+    return (
+        constraint == _DEDUPE_KEY_CONSTRAINT_NAME
+        or f'constraint "{_DEDUPE_KEY_CONSTRAINT_NAME}"' in message
+        or 'UNIQUE constraint failed: farm_publiccropchangeproposal.active_dedupe_key' in message
+    )
+
+
+def _resolve_edit_target_dedupe_key_locked(
+    *,
+    target: PublicCropChangeProposal,
+    source: PublicCropChangeProposal,
+) -> str | None:
+    """Keep the single-key invariant across legacy unconsolidated edit siblings (#2760).
+
+    Locks all remaining pending edit siblings for the same contributor and entry
+    (plus any pending row holding ``dedupe_key``) in deterministic primary-key
+    order before deciding whether ``target`` should hold ``dedupe_key``.
+    """
+    if target.proposed_by_id is None:
+        return None
+    dedupe_key = edit_dedupe_key(target.proposed_by_id, target.public_crop_id)
+    siblings = list(
+        PublicCropChangeProposal.objects
+        .select_for_update(of=('self',))
+        .filter(status=PublicCropChangeProposal.STATUS_PENDING)
+        .filter(
+            Q(
+                public_crop_id=target.public_crop_id,
+                proposed_by_id=target.proposed_by_id,
+                kind=PublicCropChangeProposal.KIND_EDIT,
+            )
+            | Q(active_dedupe_key=dedupe_key),
+        )
+        .exclude(pk__in=[target.pk, source.pk])
+        .order_by('pk')
+    )
+    if any(sibling.active_dedupe_key == dedupe_key for sibling in siblings):
+        return None
+    return dedupe_key
+
+
+def _resolve_new_publish_target_dedupe_key_locked(
+    *,
+    target: PublicCropChangeProposal,
+    source: PublicCropChangeProposal,
+) -> str | None:
+    """Keep the single-key invariant across legacy new-publish merges (#2760)."""
+    if target.active_dedupe_key:
+        return target.active_dedupe_key
+    if target.proposed_by_id is None:
+        return None
+    dedupe_key = new_publish_dedupe_key(
+        user_id=target.proposed_by_id,
+        source_crop_id=target.source_crop_id,
+        publish_as_general=bool((target.proposed_data or {}).get('_publish_as_general')),
+        source_project_id=target.source_project_id,
+        crop_species_id=target.public_crop.crop_species_id,
+        variety_normalized=target.public_crop.variety_normalized,
+    )
+    key_holders = list(
+        PublicCropChangeProposal.objects
+        .select_for_update(of=('self',))
+        .filter(
+            status=PublicCropChangeProposal.STATUS_PENDING,
+            active_dedupe_key=dedupe_key,
+        )
+        .exclude(pk__in=[target.pk, source.pk])
+        .order_by('pk')
+    )
+    if key_holders:
+        return None
+    return dedupe_key
+
+
 def _merge_edit_pair_locked(
     *,
     target: PublicCropChangeProposal,
@@ -1243,6 +1327,9 @@ def _merge_edit_pair_locked(
         changed_fields=sorted(set(older_fields) | set(newer_fields)),
         merged_proposal_id=source.pk,
     )
+    target_dedupe_key = _resolve_edit_target_dedupe_key_locked(
+        target=target, source=source,
+    )
     now = timezone.now()
     source.status = PublicCropChangeProposal.STATUS_MERGED
     source.merged_into = target
@@ -1252,7 +1339,7 @@ def _merge_edit_pair_locked(
     source.save(update_fields=[
         'status', 'merged_into', 'active_dedupe_key', 'reviewed_by', 'reviewed_at', 'updated_at',
     ])
-    target.active_dedupe_key = edit_dedupe_key(target.proposed_by_id, target.public_crop_id)
+    target.active_dedupe_key = target_dedupe_key
     target.save(update_fields=[
         'proposed_data', 'base_state', 'proposed_provenance', 'base_version', 'active_dedupe_key',
         'revision', 'origin_api', 'origin_declared_agent', 'consolidation_events', 'updated_at',
@@ -1294,6 +1381,9 @@ def _merge_new_publish_pair_locked(
         changed_fields=[],
         merged_proposal_id=source.pk,
     )
+    target_dedupe_key = _resolve_new_publish_target_dedupe_key_locked(
+        target=target, source=source,
+    )
     now = timezone.now()
     source.status = PublicCropChangeProposal.STATUS_MERGED
     source.merged_into = target
@@ -1305,8 +1395,10 @@ def _merge_new_publish_pair_locked(
     ])
     if source.public_crop.status == PublicCrop.STATUS_DRAFT:
         withdraw_new_publish_proposal(public_crop=source.public_crop, user=user)
+    target.active_dedupe_key = target_dedupe_key
     target.save(update_fields=[
-        'revision', 'origin_api', 'origin_declared_agent', 'consolidation_events', 'updated_at',
+        'active_dedupe_key', 'revision', 'origin_api', 'origin_declared_agent',
+        'consolidation_events', 'updated_at',
     ])
     _advance_updated_at(target, previous_updated_at)
 
@@ -1322,7 +1414,10 @@ def merge_pending_proposals(
     expected_proposal_revision: int | None = None,
 ) -> PublicCropChangeProposal:
     """Safely merge a legacy duplicate pending proposal into ``target_proposal_id``."""
-    from farm.services.public_crop_proposals import _check_reviewed_state
+    from farm.services.public_crop_proposals import (
+        ChangeProposalReviewError,
+        _check_reviewed_state,
+    )
     from farm.services.public_crops import (
         dismiss_change_proposal_notifications,
         notify_moderators_of_change_proposal,
@@ -1334,42 +1429,52 @@ def merge_pending_proposals(
     except (TypeError, ValueError):
         raise PublicCropChangeProposal.DoesNotExist() from None
 
-    with transaction.atomic():
-        locked_crop = PublicCrop.objects.select_for_update().get(pk=public_crop.pk)
-        # Lock proposals in deterministic primary-key order to prevent deadlocks.
-        ids = sorted({target_pk, source_pk})
-        locked_rows = {
-            row.pk: row
-            for row in (
-                PublicCropChangeProposal.objects
-                .select_for_update(of=('self',))
-                .select_related(
-                    'public_crop',
-                    'proposed_by__public_profile',
-                    'reviewed_by__public_profile',
+    try:
+        with transaction.atomic():
+            locked_crop = PublicCrop.objects.select_for_update().get(pk=public_crop.pk)
+            # Lock proposals in deterministic primary-key order to prevent deadlocks.
+            ids = sorted({target_pk, source_pk})
+            locked_rows = {
+                row.pk: row
+                for row in (
+                    PublicCropChangeProposal.objects
+                    .select_for_update(of=('self',))
+                    .select_related(
+                        'public_crop',
+                        'proposed_by__public_profile',
+                        'reviewed_by__public_profile',
+                    )
+                    .filter(pk__in=ids)
+                    .order_by('pk')
                 )
-                .filter(pk__in=ids)
-                .order_by('pk')
+            }
+            target = locked_rows.get(target_pk)
+            source = locked_rows.get(source_pk)
+            if target is None or source is None or target.public_crop_id != locked_crop.pk:
+                raise PublicCropChangeProposal.DoesNotExist()
+            _validate_merge_pair(target, source)
+            _check_reviewed_state(
+                target,
+                locked_crop,
+                expected_version=expected_version,
+                expected_proposal_updated_at=expected_proposal_updated_at,
+                expected_proposal_revision=expected_proposal_revision,
             )
-        }
-        target = locked_rows.get(target_pk)
-        source = locked_rows.get(source_pk)
-        if target is None or source is None or target.public_crop_id != locked_crop.pk:
-            raise PublicCropChangeProposal.DoesNotExist()
-        _validate_merge_pair(target, source)
-        _check_reviewed_state(
-            target,
-            locked_crop,
-            expected_version=expected_version,
-            expected_proposal_updated_at=expected_proposal_updated_at,
-            expected_proposal_revision=expected_proposal_revision,
-        )
-        if target.kind == PublicCropChangeProposal.KIND_EDIT:
-            _merge_edit_pair_locked(
-                target=target, source=source, locked_crop=locked_crop, user=user,
-            )
-        else:
-            _merge_new_publish_pair_locked(target=target, source=source, user=user)
+            if target.kind == PublicCropChangeProposal.KIND_EDIT:
+                _merge_edit_pair_locked(
+                    target=target, source=source, locked_crop=locked_crop, user=user,
+                )
+            else:
+                _merge_new_publish_pair_locked(target=target, source=source, user=user)
+    except IntegrityError as exc:
+        if _is_dedupe_key_integrity_error(exc):
+            raise ChangeProposalReviewError(
+                'proposal_merge_conflict',
+                'These proposals could not be merged because another pending proposal '
+                'changed concurrently. Reload the queue and try again.',
+                status_code=409,
+            ) from exc
+        raise
 
     dismiss_change_proposal_notifications(source)
     notify_moderators_of_change_proposal(target, updated=True)

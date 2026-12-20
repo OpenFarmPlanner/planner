@@ -84,9 +84,9 @@ PAGE_SIZE = 100
 PLANTING_PLAN_LIST_QUERIES = 19
 
 # What comparing an import preview's neighbours costs on top of the same rows
-# without neighbours: the Kultur index, the project's relations, and resolving
-# the three distinct neighbour names.
-COMPANION_PREVIEW_QUERIES = 9
+# without neighbours: the Kultur index, the project's relations, the flagged
+# species-group index, and resolving the three distinct neighbour names.
+COMPANION_PREVIEW_QUERIES = 10
 
 
 class ListEndpointQueryCountTest(ProjectApiTestCase):
@@ -635,7 +635,7 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
         family names and default breaks come from the family list, loaded once
         (two queries: families and their translations)."""
         url = '/openfarmplanner/api/crops/'
-        self.assert_list_query_count(url, 16, expected_rows=ROW_COUNT * 2)
+        self.assert_list_query_count(url, 17, expected_rows=ROW_COUNT * 2)
         colors = {}
         for crop in self.crops:
             crop.plant_health = {'entries': [
@@ -648,7 +648,7 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
             )
             colors[variety.pk] = crop.display_color or '#3b82f6'
         # Imported copies and additional varieties must keep the list budget flat.
-        with self.assertNumQueries(16):
+        with self.assertNumQueries(17):
             response = self.client.get(url)
         self.assertEqual(response.status_code, 200)
         rows = response.data['results']
@@ -667,7 +667,7 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
             self.assertEqual(response.status_code, 200)
             self.assertEqual(response.data['created_count'], 3)
             self.assert_list_query_count(
-                '/openfarmplanner/api/crops/', 16,
+                '/openfarmplanner/api/crops/', 17,
                 expected_rows=ROW_COUNT * 2 + (batch + 1) * 3,
             )
 
@@ -780,7 +780,7 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
                 status=PublicCrop.STATUS_REMOVED if index % 2 else PublicCrop.STATUS_WITHDRAWN,
             )
 
-        with self.assertNumQueries(16):
+        with self.assertNumQueries(17):
             response = self.client.get('/openfarmplanner/api/crops/')
         self.assertEqual(response.status_code, 200)
         linked = [row for row in response.data['results'] if row['source_public_crop']]
@@ -810,7 +810,7 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
                 proposed_by=self.user,
             )
 
-        with self.assertNumQueries(16):
+        with self.assertNumQueries(17):
             response = self.client.get('/openfarmplanner/api/crops/')
         self.assertEqual(response.status_code, 200)
         rows = response.data['results']
@@ -848,7 +848,7 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
             crop.library_pinned_fields = ['notes']
             crop.save()
 
-        with self.assertNumQueries(16):
+        with self.assertNumQueries(17):
             response = self.client.get('/openfarmplanner/api/crops/')
         self.assertEqual(response.status_code, 200)
         pinned_rows = [row for row in response.data['results'] if row['library_pinned_fields']]
@@ -873,7 +873,7 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
                 project=self.project, crop_id=crop.pk, companion_text=f'Neighbour {index}', kind='bad',
             )
 
-        with self.assertNumQueries(17):
+        with self.assertNumQueries(18):
             response = self.client.get('/openfarmplanner/api/crops/')
         self.assertEqual(response.status_code, 200)
         rows_by_id = {row['id']: row for row in response.data['results']}
@@ -1678,7 +1678,8 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
         plant-family list once per page (families plus translations), and the
         variety trade names behind `variety_display`/`trade_names` are one
         prefetch per page."""
-        self.assert_list_query_count('/openfarmplanner/api/public-crops/', 12)
+        # +1: page-wide flagged species-group index.
+        self.assert_list_query_count('/openfarmplanner/api/public-crops/', 13)
 
     def test_public_crops_list_carries_the_species_scientific_name(self):
         """The derived fallback reads the already joined species: no extra query."""
@@ -1757,8 +1758,29 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
         `localized_name`; without the viewset's `prefetch_related` that is
         three queries per species, so a regression would show up as roughly
         `3 * PAGE_SIZE` here instead of a constant."""
+        # +1: page-wide flagged species-group index.
         self.assert_list_query_count(
-            '/openfarmplanner/api/crop-species/', 9, expected_rows=PAGE_SIZE,
+            '/openfarmplanner/api/crop-species/', 10, expected_rows=PAGE_SIZE,
+        )
+
+    def test_crop_species_list_query_count_with_flagged_groups(self):
+        """Flagged species groups load member counts and group translations
+        once per page rather than per serialized species."""
+        CropSpecies.objects.create(
+            name='A-Group Tomato',
+            scientific_name='Solanum testgroupus',
+            status=CropSpecies.STATUS_PUBLISHED,
+            is_species_group=True,
+        )
+        CropSpecies.objects.create(
+            name='A-Group Cherry Tomato',
+            scientific_name='Solanum testgroupus var. cerasiforme',
+            status=CropSpecies.STATUS_PUBLISHED,
+        )
+        # +2 over the zero-group path: one query for published binomial members
+        # and one prefetch of group translations, still O(1) across PAGE_SIZE.
+        self.assert_list_query_count(
+            '/openfarmplanner/api/crop-species/', 12, expected_rows=PAGE_SIZE,
         )
 
     def test_crop_species_list_query_count_includes_proposals(self):
@@ -1772,8 +1794,9 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
         self.user.is_staff = True
         self.user.save(update_fields=['is_staff'])
 
+        # +1: page-wide flagged species-group index.
         self.assert_list_query_count(
-            '/openfarmplanner/api/crop-species/?include_proposed=1', 7,
+            '/openfarmplanner/api/crop-species/?include_proposed=1', 8,
             expected_rows=PAGE_SIZE,
         )
 
@@ -1781,7 +1804,8 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
         """The public crop library list serves published entries with their
         species translations and variety trade names resolved for the whole page."""
         # +2: the plant-family list behind `crop_family_display_name`, once per page.
-        self.assert_list_query_count('/openfarmplanner/api/crop-library/', 11)
+        # +1: page-wide flagged species-group index.
+        self.assert_list_query_count('/openfarmplanner/api/crop-library/', 12)
 
     def test_crop_library_list_query_count_is_flat_for_behind_kultur_copies(self):
         """`is_up_to_date` compares a pristine copy that is behind its entry
@@ -1799,7 +1823,7 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
             )
         self.client.defaults['HTTP_X_PROJECT_ID'] = str(self.project.id)
 
-        with self.assertNumQueries(13):
+        with self.assertNumQueries(14):
             response = self.client.get('/openfarmplanner/api/public-crops/')
         self.assertEqual(response.status_code, 200)
         statuses = [row['project_import_status'] for row in response.data['results']]
@@ -1932,7 +1956,7 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
             )
 
         self.assert_list_query_count(
-            '/openfarmplanner/api/public-crops/moderation-queue/', 7,
+            '/openfarmplanner/api/public-crops/moderation-queue/', 9,
         )
 
     def test_bulk_approval_preview_loads_species_translations_once(self):
@@ -1978,6 +2002,112 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
         self.assertEqual(two, four)
         self.assertEqual(four, 1)
 
+    def _create_variety_parent_proposals(self, count: int, *, prefix: str) -> list[int]:
+        ids: list[int] = []
+        for index in range(count):
+            species = CropSpecies.objects.create(
+                name=f'{prefix} species {index}', status=CropSpecies.STATUS_PUBLISHED,
+            )
+            parent_entry = PublicCrop.objects.create(
+                name=species.name,
+                variety='',
+                status=PublicCrop.STATUS_PUBLISHED,
+                crop_species=species,
+                created_by=self.user,
+                version=1,
+            )
+            parent = Crop.objects.create(
+                project=self.project,
+                name=species.name,
+                crop_species=species,
+                source_public_crop=parent_entry,
+                source_public_version=parent_entry.version,
+                growth_duration_days=50,
+                harvest_duration_days=20,
+            )
+            source_variety = Crop.objects.create(
+                project=self.project,
+                name=species.name,
+                variety=f'{prefix} Sorte {index}',
+                crop_species=species,
+                growth_duration_days=45,
+                harvest_duration_days=15,
+            )
+            draft = PublicCrop.objects.create(
+                name=species.name,
+                variety=source_variety.variety,
+                status=PublicCrop.STATUS_DRAFT,
+                crop_species=species,
+                created_by=self.user,
+                version=1,
+                growth_duration_days=45,
+                harvest_duration_days=15,
+            )
+            proposal = PublicCropChangeProposal.objects.create(
+                public_crop=draft,
+                proposed_by=self.user,
+                kind=PublicCropChangeProposal.KIND_NEW_PUBLISH,
+                summary=f'{prefix} variety {index}',
+                proposed_data={
+                    '_source_crop_id': source_variety.pk,
+                    '_source_updated_at': source_variety.updated_at.isoformat(),
+                    '_publish_as_general': False,
+                    '_variety_parent': {
+                        'crop_id': parent.pk,
+                        'public_crop_id': parent_entry.pk,
+                        'already_linked': True,
+                        'expected_updated_at': parent.updated_at.isoformat(),
+                        'base_version': parent_entry.version,
+                        'pull_fields': [],
+                        'pin_fields': [],
+                    },
+                },
+            )
+            if index % 2 == 1:
+                PublicCrop.objects.filter(pk=parent_entry.pk).update(
+                    status=PublicCrop.STATUS_WITHDRAWN,
+                )
+            ids.append(proposal.pk)
+        return ids
+
+    def test_pending_change_proposals_list_query_count_with_variety_parents(self):
+        """Pending new-variety proposals with linked/stale parents keep the queue list
+        at a constant query count."""
+        grant_public_library_moderator_access(self.user)
+        self._create_variety_parent_proposals(ROW_COUNT, prefix='QueueVar')
+        self.assert_list_query_count(
+            '/openfarmplanner/api/public-crops/pending-change-proposals/', 8,
+        )
+
+    def test_bulk_approval_preview_loads_variety_parents_in_constant_queries(self):
+        """Bulk preview (#2846) checks variety parents from one batch preload so the
+        crop and membership query counts stay constant as pending varieties grow."""
+        from farm.services.public_crop_proposal_bulk import preview_bulk_approval
+
+        def parent_check_queries(ids: list[int]) -> tuple[int, int]:
+            with CaptureQueriesContext(connection) as queries:
+                previews = preview_bulk_approval(ids)
+            for idx, item in enumerate(previews):
+                expected_status = 'parent_changed' if idx % 2 == 1 else 'approvable'
+                expected_blocker = 'parent_changed' if idx % 2 == 1 else None
+                self.assertIsNotNone(item.review)
+                self.assertEqual(item.review.status, expected_status)
+                self.assertEqual(item.blocker, expected_blocker)
+            crop_queries = sum(
+                '"farm_crop"' in query['sql'] or '`farm_crop`' in query['sql']
+                for query in queries.captured_queries
+            )
+            membership_queries = sum(
+                'farm_projectmembership' in query['sql']
+                for query in queries.captured_queries
+            )
+            return crop_queries, membership_queries
+
+        two = parent_check_queries(self._create_variety_parent_proposals(2, prefix='BulkTwo'))
+        four = parent_check_queries(self._create_variety_parent_proposals(4, prefix='BulkFour'))
+        self.assertEqual(two, four)
+        self.assertEqual(four, (2, 1))
+
     @override_settings(CROP_LIBRARY_CONTRIBUTOR_TRUST_ENABLED=True)
     def test_live_contribution_feed_list_query_count(self):
         """The recent-live feed (#2419) resolves entry, species, the contributor's
@@ -2013,7 +2143,7 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
             PublicCropReport.objects.create(public_crop=entry, reported_by=author, reason='spam')
 
         self.assert_list_query_count(
-            '/openfarmplanner/api/public-crops/live-contributions/', 6,
+            '/openfarmplanner/api/public-crops/live-contributions/', 8,
         )
 
     def test_my_contributions_list_query_count(self):
@@ -2068,7 +2198,7 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
             )
 
         self.assert_list_query_count(
-            '/openfarmplanner/api/public-crops/my-contributions/', 5,
+            '/openfarmplanner/api/public-crops/my-contributions/', 8,
         )
 
     def test_project_contributions_list_query_count(self):
@@ -2102,7 +2232,7 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
             )
 
         self.assert_list_query_count(
-            '/openfarmplanner/api/public-crops/project-contributions/', 7,
+            '/openfarmplanner/api/public-crops/project-contributions/', 8,
         )
 
     def test_public_crop_reports_list_query_count(self):
@@ -2318,7 +2448,7 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
                     derived_from_public_crop=entry,
                 )
             self.assert_list_query_count(
-                '/openfarmplanner/api/crops/', 16,
+                '/openfarmplanner/api/crops/', 17,
                 expected_rows=Crop.objects.filter(project=self.project).count(),
             )
             response = self.client.get('/openfarmplanner/api/crops/')

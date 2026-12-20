@@ -35,6 +35,7 @@ import {
   DialogTitle,
   Divider,
   FormControl,
+  FormHelperText,
   IconButton,
   InputLabel,
   ListItemButton,
@@ -51,6 +52,7 @@ import {
 import AddOutlinedIcon from '@mui/icons-material/AddOutlined';
 import ArrowBackOutlinedIcon from '@mui/icons-material/ArrowBackOutlined';
 import CloseIcon from '@mui/icons-material/Close';
+import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlineOutlined';
 import DownloadOutlinedIcon from '@mui/icons-material/DownloadOutlined';
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
 import ForumOutlinedIcon from '@mui/icons-material/ForumOutlined';
@@ -61,7 +63,7 @@ import SearchOutlinedIcon from '@mui/icons-material/SearchOutlined';
 import SpaOutlinedIcon from '@mui/icons-material/SpaOutlined';
 import SyncOutlinedIcon from '@mui/icons-material/SyncOutlined';
 import { cropSpeciesAPI, publicCropAPI, publicLibraryModeratorRequestAPI } from '../../api/api';
-import { formatYieldPerAreaValue } from '../../harvests/harvestDisplay';
+import { formatExpectedYield } from '../../crops/cropDetailFormatters';
 import type {
   CultivationType,
   Crop,
@@ -79,8 +81,8 @@ import { GuestDemoNotice } from '../../components/GuestDemoNotice';
 import PageContainer from '../../components/layout/PageContainer';
 import { DetailPageActions } from '../../components/layout/DetailPageActions';
 import { useTranslation } from '../../i18n';
-import { DisabledActionTooltip } from '../../components/DisabledActionTooltip';
 import { getLanguageDisplayName, normalizeLanguageTag } from '../../i18n/languages';
+import { findFirstInvalidControl, focusFirstInvalidField } from '../../utils/formValidation';
 import { showGlobalSnackbar } from '../../utils/globalSnackbar';
 import { dataCeilingMessage, extractApiErrorCode, LIBRARY_EDITOR_MODERATOR_REQUIRED_CODE } from '../../api/errors';
 import { LocalizedMarkdownNotes } from '../components/LocalizedMarkdownNotes';
@@ -272,16 +274,19 @@ export default function PublicCropLibraryPage() {
   const [newTopicOpen, setNewTopicOpen] = useState(false);
   const [topicTitle, setTopicTitle] = useState('');
   const [commentBody, setCommentBody] = useState('');
+  const [newTopicErrors, setNewTopicErrors] = useState<{ title: boolean; body: boolean }>({ title: false, body: false });
   const [topicRevision, setTopicRevision] = useState<number | undefined>();
   const [replyTo, setReplyTo] = useState<number | null>(null);
   const [editingCommentId, setEditingCommentId] = useState<number | null>(null);
   const [submittingComment, setSubmittingComment] = useState(false);
+  const submittingCommentRef = useRef(false);
   const [importingId, setImportingId] = useState<number | null>(null);
   const importInFlight = useRef(false);
   const [linkImport, setLinkImport] = useState<{ publicCrop: PublicCrop; candidates: CropLinkCandidate[] } | null>(null);
   const [importConflict, setImportConflict] = useState<{
     publicCropId: number;
     name: string;
+    existingCropId?: number;
     varietyChange: { from: string; to: string } | null;
     allowNew: boolean;
   } | null>(null);
@@ -298,7 +303,10 @@ export default function PublicCropLibraryPage() {
   const [removeDialogIsOwn, setRemoveDialogIsOwn] = useState(false);
   const [removeDialogCropName, setRemoveDialogCropName] = useState('');
   const [removeReason, setRemoveReason] = useState<PublicCropRemovalReason | ''>('');
+  const [removeReasonError, setRemoveReasonError] = useState(false);
+  const [removeFocusRequest, setRemoveFocusRequest] = useState(0);
   const [removing, setRemoving] = useState(false);
+  const removingRef = useRef(false);
   const [descriptionDrafts, setDescriptionDrafts] = useState<Record<string, string>>({});
   const [mobileSelectorOpen, setMobileSelectorOpen] = useState(false);
   const [selectedSpeciesViewKey, setSelectedSpeciesViewKey] = useState<string | null>(null);
@@ -334,6 +342,10 @@ export default function PublicCropLibraryPage() {
   const savedCropsRef = useRef<Map<number, PublicCrop>>(new Map());
   const newTopicButtonRef = useRef<HTMLButtonElement>(null);
   const newTopicTitleInputRef = useRef<HTMLInputElement>(null);
+  const newTopicTitleContainerRef = useRef<HTMLDivElement>(null);
+  const newTopicBodyInputRef = useRef<HTMLInputElement>(null);
+  const newTopicBodyContainerRef = useRef<HTMLDivElement>(null);
+  const removeReasonFieldRef = useRef<HTMLDivElement>(null);
   const activeCommentFormInputRef = useRef<HTMLInputElement>(null);
   const replyActionRefs = useRef(new Map<number, HTMLButtonElement>());
   const commentRefs = useRef(new Map<number, HTMLDivElement>());
@@ -549,6 +561,14 @@ export default function PublicCropLibraryPage() {
     [crops, selectedCropId],
   );
   const isOwnPublicCrop = Boolean(selectedCrop?.is_contributor);
+  const canWithdrawOwnEntry = Boolean(
+    selectedCrop
+    && selectedCrop.status === 'published'
+    && isOwnPublicCrop
+    && canEditPublicCrop,
+  );
+  const isDetailsTab = activeTab === PUBLIC_CROP_TAB_INDEX_BY_PARAM.details;
+  const hasOverflowMenuActions = isDetailsTab || canWithdrawOwnEntry;
 
   const handleSelectedTopicMissing = useCallback((): void => {
     if (selectedCrop === null) return;
@@ -737,6 +757,7 @@ export default function PublicCropLibraryPage() {
         companionSourceCrop,
         crops,
         (familyKey) => t('companions.familyLabel', { name: plantFamilies.getName(familyKey) }),
+        (speciesName) => t('companions.speciesGroupLabel', { name: speciesName }),
       )
       : []),
     [companionSourceCrop, crops, plantFamilies, t],
@@ -756,7 +777,7 @@ export default function PublicCropLibraryPage() {
     const cropValue = selectedSpeciesCrop[field];
     return arePublicValuesEqual(ownValue, cropValue) ? null : 'ownValue';
   }, [isSpeciesView, selectedCrop, selectedSpeciesCrop]);
-  const renderFieldProvenance = useCallback((field: keyof PublicCrop) => {
+  const renderFieldProvenance = useCallback((field: keyof PublicCrop, fieldLabel: string) => {
     const provenance = resolveEffectiveFieldProvenance(
       selectedCrop,
       field,
@@ -766,6 +787,8 @@ export default function PublicCropLibraryPage() {
     return (
       <FieldProvenanceIndicator
         provenance={provenance}
+        display="popover"
+        fieldLabel={fieldLabel}
         testId={`field-provenance-${provenanceGroupKeyForField(String(field))}`}
       />
     );
@@ -1171,6 +1194,7 @@ export default function PublicCropLibraryPage() {
     setNewTopicOpen(false);
     setEditDialogOpen(false);
     setTranslationDialogOpen(false);
+    setRangeMenuAnchor(null);
     setReplyTo(null);
     setEditingCommentId(null);
     setCommentBody('');
@@ -1241,6 +1265,7 @@ export default function PublicCropLibraryPage() {
     name: string,
     mode?: 'update' | 'new',
     newEntry?: PublicCrop,
+    targetCropId?: number,
   ): Promise<void> => {
     if (importInFlight.current) return;
     importInFlight.current = true;
@@ -1267,7 +1292,9 @@ export default function PublicCropLibraryPage() {
         ? await publicCropAPI.importToProject(publicCropId, undefined, {
           linkToLibrary: true, baseVersion: newEntry.version, expectedProjectId,
         })
-        : await publicCropAPI.importToProject(publicCropId, mode);
+        : targetCropId !== undefined
+          ? await publicCropAPI.importToProject(publicCropId, mode, { targetCropId })
+          : await publicCropAPI.importToProject(publicCropId, mode);
       if (newEntry && Number(window.localStorage.getItem('activeProjectId')) !== expectedProjectId) {
         showGlobalSnackbar({ message: t('library.importProjectChanged'), severity: 'error' });
         return;
@@ -1299,12 +1326,22 @@ export default function PublicCropLibraryPage() {
         showGlobalSnackbar({ message: t('library.importMatchChanged'), severity: 'error' });
         return;
       }
+      if (code === 'multiple_linked_crops') {
+        showGlobalSnackbar({ message: t('library.importMultipleLinked', { name }), severity: 'error' });
+        return;
+      }
+      if (code === 'target_crop_not_linked') {
+        setImportConflict(null);
+        showGlobalSnackbar({ message: t('library.importError'), severity: 'error' });
+        return;
+      }
       if (axios.isAxiosError(error) && error.response?.status === 409) {
         const conflict = error.response.data as ImportPublicCropConfirmationRequiredError | undefined;
         if (conflict?.code === 'import_requires_confirmation') {
           setImportConflict({
             publicCropId,
             name,
+            existingCropId: conflict.existing_crop_id,
             allowNew: conflict.can_import_as_new !== false,
             varietyChange: conflict.variety_changed
               ? { from: conflict.existing_variety ?? '', to: conflict.public_variety ?? '' }
@@ -1348,7 +1385,13 @@ export default function PublicCropLibraryPage() {
     if (!importConflict) {
       return;
     }
-    void performImport(importConflict.publicCropId, importConflict.name, 'update');
+    void performImport(
+      importConflict.publicCropId,
+      importConflict.name,
+      'update',
+      undefined,
+      importConflict.existingCropId,
+    );
   }, [importConflict, performImport]);
 
   const handleImportConflictNew = useCallback((): void => {
@@ -1385,15 +1428,21 @@ export default function PublicCropLibraryPage() {
     setTranslationDialogOpen(false);
   };
 
+  useEffect(() => {
+    if (removeFocusRequest === 0) return;
+    focusFirstInvalidField([findFirstInvalidControl(removeReasonFieldRef.current)]);
+  }, [removeFocusRequest]);
+
   const openRemoveDialog = useCallback((): void => {
-    if (!selectedCrop) {
+    if (!selectedCrop || blockInGuestDemo('cropLibraryEdit')) {
       return;
     }
     setRemoveDialogIsOwn(isOwnPublicCrop);
     setRemoveDialogCropName(getCropTitle(selectedCrop, t, language));
     setRemoveReason('');
+    setRemoveReasonError(false);
     setRemoveDialogOpen(true);
-  }, [isOwnPublicCrop, language, selectedCrop, t]);
+  }, [blockInGuestDemo, isOwnPublicCrop, language, selectedCrop, t]);
 
   const closeRemoveDialog = (): void => {
     if (removing) {
@@ -1401,14 +1450,21 @@ export default function PublicCropLibraryPage() {
     }
     setRemoveDialogOpen(false);
     setRemoveReason('');
+    setRemoveReasonError(false);
   };
 
   const handleConfirmRemove = async (): Promise<void> => {
-    if (!selectedCrop || (!isOwnPublicCrop && !removeReason)) {
+    if (!selectedCrop || removing || removingRef.current) {
+      return;
+    }
+    if (!isOwnPublicCrop && !removeReason) {
+      setRemoveReasonError(true);
+      setRemoveFocusRequest((count) => count + 1);
       return;
     }
     const targetCrop = selectedCrop;
     const withdrawingOwnEntry = isOwnPublicCrop;
+    removingRef.current = true;
     setRemoving(true);
     try {
       await publicCropAPI.remove(
@@ -1424,6 +1480,7 @@ export default function PublicCropLibraryPage() {
       });
       setRemoveDialogOpen(false);
       setRemoveReason('');
+      setRemoveReasonError(false);
       updateSelectedCropId(null, { replace: true });
       await loadCrops();
     } catch {
@@ -1432,6 +1489,7 @@ export default function PublicCropLibraryPage() {
         severity: 'error',
       });
     } finally {
+      removingRef.current = false;
       setRemoving(false);
     }
   };
@@ -1514,9 +1572,12 @@ export default function PublicCropLibraryPage() {
               label: t('library.relinkSpecies.action'),
               onClick: openRelinkSpeciesDialog,
             }] : []),
-            ...(selectedCrop ? [{
+            // Contributors (including moderators on their own entries) withdraw
+            // via the entry's "More actions" menu so the action is reachable
+            // without moderator rights and never appears twice.
+            ...(selectedCrop && !isOwnPublicCrop && canEditPublicCrop ? [{
               id: 'public-crop-library-remove',
-              label: isOwnPublicCrop ? t('library.withdrawAction') : t('library.removeAction'),
+              label: t('library.removeAction'),
               onClick: openRemoveDialog,
               destructive: true,
             }] : []),
@@ -1524,7 +1585,7 @@ export default function PublicCropLibraryPage() {
         },
       ]
       : []),
-  ], [canModeratePublicLibrary, isOwnPublicCrop, openModeration, openMyContributions, showMyContributionsAction, openProvenanceDialog, openRelinkSpeciesDialog, openRemoveDialog, pendingModerationCount, selectedCrop, t]);
+  ], [canEditPublicCrop, canModeratePublicLibrary, isOwnPublicCrop, openModeration, openMyContributions, showMyContributionsAction, openProvenanceDialog, openRelinkSpeciesDialog, openRemoveDialog, pendingModerationCount, selectedCrop, t]);
 
   useTopbarContextActions(setTopbarContextActions, topbarContextActions);
 
@@ -1680,9 +1741,25 @@ export default function PublicCropLibraryPage() {
 
   const handleCommentSubmit = async (event: FormEvent<HTMLFormElement>): Promise<void> => {
     event.preventDefault();
-    if (!selectedCrop || !commentBody.trim() || (!selectedTopicId && !topicTitle.trim())) {
+    if (!selectedCrop || submittingComment || submittingCommentRef.current || isDiscussionWritingDisabled) {
       return;
     }
+    if (!selectedTopicId) {
+      const titleMissing = !topicTitle.trim();
+      const bodyMissing = !commentBody.trim();
+      if (titleMissing || bodyMissing) {
+        setNewTopicErrors({ title: titleMissing, body: bodyMissing });
+        focusFirstInvalidField([
+          titleMissing && { focusTarget: newTopicTitleInputRef.current, scrollTarget: newTopicTitleContainerRef.current },
+          bodyMissing && { focusTarget: newTopicBodyInputRef.current, scrollTarget: newTopicBodyContainerRef.current },
+        ]);
+        return;
+      }
+      setNewTopicErrors({ title: false, body: false });
+    } else if (!commentBody.trim()) {
+      return;
+    }
+    submittingCommentRef.current = true;
     setSubmittingComment(true);
     try {
       if (selectedTopicId) {
@@ -1705,6 +1782,7 @@ export default function PublicCropLibraryPage() {
         });
         setNewTopicOpen(false);
         setTopicTitle('');
+        setNewTopicErrors({ title: false, body: false });
         setTopicRevision(undefined);
       }
       setCommentBody('');
@@ -1714,6 +1792,7 @@ export default function PublicCropLibraryPage() {
     } catch {
       showGlobalSnackbar({ message: t('library.page.discussion.commentError'), severity: 'error' });
     } finally {
+      submittingCommentRef.current = false;
       setSubmittingComment(false);
     }
   };
@@ -1743,11 +1822,13 @@ export default function PublicCropLibraryPage() {
         replace: false,
       });
     }
+    setNewTopicErrors({ title: false, body: false });
     setNewTopicOpen(true);
     setTopicRevision(revision.id);
   };
 
   const openNewTopicForm = (): void => {
+    setNewTopicErrors({ title: false, body: false });
     setNewTopicOpen(true);
     setTopicRevision(undefined);
   };
@@ -1766,9 +1847,11 @@ export default function PublicCropLibraryPage() {
     setEditingCommentId(null);
     setCommentBody('');
     setCommentActionMenu(null);
+    setRangeMenuAnchor(null);
     if (value !== PUBLIC_CROP_TAB_INDEX_BY_PARAM.discussion) {
       setNewTopicOpen(false);
       setTopicTitle('');
+      setNewTopicErrors({ title: false, body: false });
       setTopicRevision(undefined);
     }
   };
@@ -1777,6 +1860,7 @@ export default function PublicCropLibraryPage() {
     setNewTopicOpen(false);
     setTopicTitle('');
     setCommentBody('');
+    setNewTopicErrors({ title: false, body: false });
     setTopicRevision(undefined);
     window.setTimeout(() => {
       newTopicButtonRef.current?.focus();
@@ -1868,7 +1952,7 @@ export default function PublicCropLibraryPage() {
     <DetailPageActions
       compact={useCompactLibraryLayout}
       suppressTooltips={Boolean(varietyImport)}
-      overflowLabel={activeTab === PUBLIC_CROP_TAB_INDEX_BY_PARAM.details ? t('buttons.moreActions') : undefined}
+      overflowLabel={hasOverflowMenuActions ? t('buttons.moreActions') : undefined}
       onOpenOverflow={event => setRangeMenuAnchor(event.currentTarget)}
       primaryActions={[
         {
@@ -1896,9 +1980,9 @@ export default function PublicCropLibraryPage() {
       ]}
     />
   ) : null), [
-    activeTab,
     directEditDisabledReason,
     handleImport,
+    hasOverflowMenuActions,
     hasSeparateUpdate,
     importingId,
     importSelectedEntry,
@@ -2283,28 +2367,6 @@ export default function PublicCropLibraryPage() {
 
                     {activeTab === 0 ? (
                       <Stack spacing={2.5} sx={{ p: { xs: 2, sm: 2.5 } }}>
-                        <Menu anchorEl={rangeMenuAnchor} open={Boolean(rangeMenuAnchor)}
-                          onClose={() => setRangeMenuAnchor(null)}>
-                          <MenuItem role="menuitemcheckbox" aria-checked={showEmptyRanges} selected={showEmptyRanges}
-                            onClick={() => {
-                              setShowEmptyRanges(value => !value);
-                              setRangeMenuAnchor(null);
-                            }}>
-                            <FactCheckOutlinedIcon sx={{ fontSize: 18, mr: 1, color: 'text.secondary' }} />
-                            {t('detail.ranges.showAll')}
-                          </MenuItem>
-                          {canModeratePublicLibrary && selectedCrop.status === 'published' ? (
-                            <MenuItem
-                              onClick={() => {
-                                setRangeMenuAnchor(null);
-                                openProvenanceDialog();
-                              }}
-                            >
-                              <LockOutlinedIcon sx={{ fontSize: 18, mr: 1, color: 'text.secondary' }} />
-                              {t('library.provenance.manageAction')}
-                            </MenuItem>
-                          ) : null}
-                        </Menu>
                         {showVarietyValueLegend ? (
                           <VarietyValueLegend
                             sampleLabel={t('hierarchy.ownValueLegendSample')}
@@ -2340,7 +2402,7 @@ export default function PublicCropLibraryPage() {
                                 <DetailRow
                                   label={t('form.seedType')}
                                   value={getSeedTypeLabel(selectedCrop.seed_type, t)}
-                                  caption={renderFieldProvenance('seed_type')}
+                                  valueEndAdornment={renderFieldProvenance('seed_type', t('form.seedType'))}
                                 />
                               ) : null}
                               {hasDetailValue(publicBotanicalName.value) ? (
@@ -2348,9 +2410,10 @@ export default function PublicCropLibraryPage() {
                                   label={t('form.botanicalName')}
                                   value={publicBotanicalName.value}
                                   source={publicBotanicalName.derived ? undefined : getPublicFieldSource('botanical_name')}
-                                  caption={publicBotanicalName.derived
-                                    ? t('form.botanicalNameFromSpecies')
-                                    : renderFieldProvenance('botanical_name')}
+                                  caption={publicBotanicalName.derived ? t('form.botanicalNameFromSpecies') : null}
+                                  valueEndAdornment={publicBotanicalName.derived
+                                    ? null
+                                    : renderFieldProvenance('botanical_name', t('form.botanicalName'))}
                                 />
                               ) : null}
                               {hasDetailValue(getPublicFieldValue('eppo_code', selectedCrop.eppo_code)) ? (
@@ -2359,27 +2422,41 @@ export default function PublicCropLibraryPage() {
                                   value={<EppoCodeLink code={getPublicFieldValue('eppo_code', selectedCrop.eppo_code)} />}
                                 />
                               ) : null}
+                              {selectedCrop.crop_species_group ? (
+                                <DetailRow
+                                  label={t('library.speciesGroup.detailLabel')}
+                                  value={selectedCrop.crop_species_group.id === selectedCrop.crop_species
+                                    ? t('library.speciesGroup.isGroupSummary', {
+                                      count: selectedCrop.crop_species_group.member_count,
+                                    })
+                                    : t('library.speciesGroup.belongsToSummary', {
+                                      group: selectedCrop.crop_species_group.display_name || selectedCrop.crop_species_group.name,
+                                      count: selectedCrop.crop_species_group.member_count,
+                                    })}
+                                />
+                              ) : null}
                               {publicLifeCycleRows.map(({ field, value }) => (
                                 <DetailRow
                                   key={field}
                                   label={t(`siteHealth.fields.${field}`)}
                                   value={formatSiteHealthValue(field, value, t)}
                                   source={getPublicFieldSource(field)}
-                                  caption={field === 'life_cycle' ? renderFieldProvenance('life_cycle') : null}
+                                  valueEndAdornment={field === 'life_cycle'
+                                    ? renderFieldProvenance('life_cycle', t(`siteHealth.fields.${field}`))
+                                    : null}
                                 />
                               ))}
                             </DetailGrid>
                           </DetailSection>,
                           hasSpecificPropertyValues(selectedCrop.specific_property_profile, selectedCrop.specific_properties) ? (
-                            <Stack key="specific-properties" spacing={0.75}>
-                              <SpecificPropertiesDetails
-                                profile={selectedCrop.specific_property_profile}
-                                values={selectedCrop.specific_properties}
-                                variety={selectedCrop.variety}
-                                t={t}
-                              />
-                              {renderFieldProvenance('specific_properties')}
-                            </Stack>
+                            <SpecificPropertiesDetails
+                              key="specific-properties"
+                              profile={selectedCrop.specific_property_profile}
+                              values={selectedCrop.specific_properties}
+                              variety={selectedCrop.variety}
+                              titleEndAdornment={renderFieldProvenance('specific_properties', t('specificProperties.title'))}
+                              t={t}
+                            />
                           ) : null,
                           hasAnyDetailValue(
                             getPublicFieldValue('crop_family', selectedCrop.crop_family),
@@ -2392,7 +2469,7 @@ export default function PublicCropLibraryPage() {
                                     label={t('library.page.fields.cropFamily')}
                                     value={plantFamilies.getName(getPublicFieldValue('crop_family', selectedCrop.crop_family))}
                                     source={getPublicFieldSource('crop_family')}
-                                    caption={renderFieldProvenance('crop_family')}
+                                    valueEndAdornment={renderFieldProvenance('crop_family', t('library.page.fields.cropFamily'))}
                                   />
                                 ) : null}
                                 {hasDetailValue(getPublicFieldValue('nutrient_demand', selectedCrop.nutrient_demand)) ? (
@@ -2400,7 +2477,7 @@ export default function PublicCropLibraryPage() {
                                     label={t('library.page.fields.nutrientDemand')}
                                     value={getNutrientDemandLabel(getPublicFieldValue('nutrient_demand', selectedCrop.nutrient_demand), t, t('library.page.notSpecified'))}
                                     source={getPublicFieldSource('nutrient_demand')}
-                                    caption={renderFieldProvenance('nutrient_demand')}
+                                    valueEndAdornment={renderFieldProvenance('nutrient_demand', t('library.page.fields.nutrientDemand'))}
                                   />
                                 ) : null}
                               </DetailGrid>
@@ -2418,15 +2495,15 @@ export default function PublicCropLibraryPage() {
                               <CropTimingDetails
                                 cultivationTypes={publicActiveCultivationTypes}
                                 cultivationSource={getPublicFieldSource('cultivation_types') ?? getPublicFieldSource('cultivation_type')}
-                                cultivationCaption={renderFieldProvenance('cultivation_types')}
+                                cultivationEndAdornment={renderFieldProvenance('cultivation_types', t('form.cultivationType'))}
                                 isPerennial={publicPlanningType === 'perennial'}
                                 annualWindow={getPublicFieldValue('annual_harvest_window', selectedCrop.annual_harvest_window)}
                                 delay={getPublicFieldValue('first_harvest_delay_years', selectedCrop.first_harvest_delay_years)}
                                 value={field => getPublicFieldValue(field, selectedCrop[field])}
                                 source={getPublicFieldSource}
-                                caption={field => (field === 'propagation_duration_days' && publicActiveCultivationTypes.length > 0
+                                valueEndAdornment={(field, label) => (field === 'propagation_duration_days' && publicActiveCultivationTypes.length > 0
                                   ? null
-                                  : renderFieldProvenance(field))}
+                                  : renderFieldProvenance(field, label))}
                                 locale={locale}
                                 t={t}
                               />
@@ -2443,7 +2520,7 @@ export default function PublicCropLibraryPage() {
                                     label={t('library.page.fields.distanceWithinRow')}
                                     value={formatMetersAsCentimeters(getPublicFieldValue('distance_within_row_m', selectedCrop.distance_within_row_m), locale, t('library.page.notSpecified'))}
                                     source={getPublicFieldSource('distance_within_row_m')}
-                                    caption={renderFieldProvenance('distance_within_row_m')}
+                                    valueEndAdornment={renderFieldProvenance('distance_within_row_m', t('library.page.fields.distanceWithinRow'))}
                                   />
                                 ) : null}
                                 {hasDetailValue(getPublicFieldValue('row_spacing_m', selectedCrop.row_spacing_m)) ? (
@@ -2451,7 +2528,7 @@ export default function PublicCropLibraryPage() {
                                     label={t('library.page.fields.rowSpacing')}
                                     value={formatMetersAsCentimeters(getPublicFieldValue('row_spacing_m', selectedCrop.row_spacing_m), locale, t('library.page.notSpecified'))}
                                     source={getPublicFieldSource('row_spacing_m')}
-                                    caption={renderFieldProvenance('row_spacing_m')}
+                                    valueEndAdornment={renderFieldProvenance('row_spacing_m', t('library.page.fields.rowSpacing'))}
                                   />
                                 ) : null}
                                 {showSowingDepth ? (
@@ -2459,7 +2536,7 @@ export default function PublicCropLibraryPage() {
                                     label={t('library.page.fields.sowingDepth')}
                                     value={formatMetersRangeAsCentimeters(sowingDepth, sowingDepthMax, locale, t)}
                                     source={getPublicFieldSource('sowing_depth_m') ?? getPublicFieldSource('sowing_depth_max_m')}
-                                    caption={renderFieldProvenance('sowing_depth_m')}
+                                    valueEndAdornment={renderFieldProvenance('sowing_depth_m', t('library.page.fields.sowingDepth'))}
                                   />
                                 ) : null}
                               </DetailGrid>
@@ -2478,16 +2555,17 @@ export default function PublicCropLibraryPage() {
                                     label={t('library.page.fields.harvestMethod')}
                                     value={getHarvestMethodLabel(harvestMethod, t, t('library.page.notSpecified'))}
                                     source={getPublicFieldSource('harvest_method')}
-                                    caption={expectedYield == null || !hasDetailValue(expectedYield) ? renderFieldProvenance('expected_yield') : null}
+                                    valueEndAdornment={expectedYield == null || !hasDetailValue(expectedYield)
+                                      ? renderFieldProvenance('expected_yield', t('library.page.fields.harvestMethod'))
+                                      : null}
                                   />
                                 ) : null}
                                 {expectedYield != null && hasDetailValue(expectedYield) ? (
                                   <DetailRow
                                     label={t('library.page.fields.expectedYield')}
-                                    value={`${harvestMethod === 'per_sqm' ? formatYieldPerAreaValue(expectedYield, locale)
-                                      : formatLocalizedNumber(expectedYield, locale, t('library.page.notSpecified'), { maximumFractionDigits: 2 })} ${expectedYieldUnit}`}
+                                    value={`${formatExpectedYield(expectedYield, t('library.page.notSpecified'), locale)} ${expectedYieldUnit}`}
                                     source={getPublicFieldSource('expected_yield')}
-                                    caption={renderFieldProvenance('expected_yield')}
+                                    valueEndAdornment={renderFieldProvenance('expected_yield', t('library.page.fields.expectedYield'))}
                                   />
                                 ) : null}
                                 {([
@@ -2501,7 +2579,7 @@ export default function PublicCropLibraryPage() {
                                       label={t(label)}
                                       value={formatLocalizedNumber(value, locale, t('library.page.notSpecified'), { maximumFractionDigits: 3 })}
                                       source={getPublicFieldSource(field)}
-                                      caption={renderFieldProvenance(field)}
+                                      valueEndAdornment={renderFieldProvenance(field, t(label))}
                                     />
                                   ) : null;
                                 })}
@@ -2524,9 +2602,14 @@ export default function PublicCropLibraryPage() {
                                 seedingRequirementTypeSource={getPublicFieldSource('seeding_requirement_type')}
                                 thousandKernelWeightG={getPublicFieldValue('thousand_kernel_weight_g', selectedCrop.thousand_kernel_weight_g)}
                                 thousandKernelWeightSource={getPublicFieldSource('thousand_kernel_weight_g')}
-                                seedRateCaption={renderFieldProvenance('seed_rate_value')}
-                                seedingRequirementCaption={renderFieldProvenance('seeding_requirement')}
-                                thousandKernelWeightCaption={renderFieldProvenance('thousand_kernel_weight_g')}
+                                seedRateEndAdornment={renderFieldProvenance(
+                                  'seed_rate_value',
+                                  publicActiveCultivationTypes.length > 1
+                                    ? t('detail.fields.seedRateByCultivation')
+                                    : t('form.seedAmountLabel'),
+                                )}
+                                seedingRequirementEndAdornment={renderFieldProvenance('seeding_requirement', t('detail.fields.seedingRequirement'))}
+                                thousandKernelWeightEndAdornment={renderFieldProvenance('thousand_kernel_weight_g', t('form.thousandKernelWeightLabel'))}
                                 locale={locale}
                                 t={t}
                               />
@@ -2537,7 +2620,7 @@ export default function PublicCropLibraryPage() {
                               key="germination"
                               rows={germinationRows}
                               source={getPublicFieldSource}
-                              caption={field => renderFieldProvenance(field)}
+                              valueEndAdornment={(field, label) => renderFieldProvenance(field, label)}
                               t={t}
                               locale={locale}
                             />
@@ -2555,15 +2638,15 @@ export default function PublicCropLibraryPage() {
                                       label={t(`siteHealth.fields.${field}`)}
                                       value={formatSiteHealthValue(field, getPublicFieldValue(field, selectedCrop[field]), t)}
                                       source={getPublicFieldSource(field)}
-                                      caption={renderFieldProvenance(field)}
+                                      valueEndAdornment={renderFieldProvenance(field, t(`siteHealth.fields.${field}`))}
                                     />
                                   ))}
                                 {publicPlantHealth?.entries.length ? (
                                   <Box sx={{ gridColumn: '1 / -1' }}>
-                                    <PlantHealthChips value={publicPlantHealth} />
-                                    {renderFieldProvenance('plant_health') ? (
-                                      <Box sx={{ mt: 0.5 }}>{renderFieldProvenance('plant_health')}</Box>
-                                    ) : null}
+                                    <PlantHealthChips
+                                      value={publicPlantHealth}
+                                      labelEndAdornment={renderFieldProvenance('plant_health', t('plantHealth.label'))}
+                                    />
                                   </Box>
                                 ) : null}
                                 {hasDetailValue(getPublicFieldValue('pests_diseases', selectedCrop.pests_diseases)) ? (
@@ -2572,7 +2655,7 @@ export default function PublicCropLibraryPage() {
                                       label={t('plantHealth.notes')}
                                       value={formatSiteHealthValue('pests_diseases', getPublicFieldValue('pests_diseases', selectedCrop.pests_diseases), t)}
                                       source={getPublicFieldSource('pests_diseases')}
-                                      caption={renderFieldProvenance('pests_diseases')}
+                                      labelEndAdornment={renderFieldProvenance('pests_diseases', t('plantHealth.notes'))}
                                     />
                                   </Box>
                                 ) : null}
@@ -2580,16 +2663,21 @@ export default function PublicCropLibraryPage() {
                             </DetailSection>
                           ) : null,
                           selectedCompanionRows.length > 0 ? (
-                            <Stack key="companions" spacing={0.75}>
-                              <LibraryCompanionsSection
-                                rows={selectedCompanionRows}
-                                onSelectEntry={(entry) => updateSelectedCropId(entry.id)}
-                              />
-                              {renderFieldProvenance('companions')}
-                            </Stack>
+                            <LibraryCompanionsSection
+                              key="companions"
+                              rows={selectedCompanionRows}
+                              titleEndAdornment={renderFieldProvenance('companions', t('companions.title'))}
+                              onSelectEntry={(entry) => updateSelectedCropId(entry.id)}
+                            />
                           ) : null,
                           hasDetailValue(selectedCropDescription.text) ? (
-                            <DetailSection key="notes" title={t('library.page.sections.notes')} outlined showHeaderDivider>
+                            <DetailSection
+                              key="notes"
+                              title={t('library.page.sections.notes')}
+                              titleEndAdornment={renderFieldProvenance('notes', t('library.page.sections.notes'))}
+                              outlined
+                              showHeaderDivider
+                            >
                               {/* The public description is translatable; when only
                                   another language exists, say so instead of showing
                                   it as if it were this language. */}
@@ -2608,9 +2696,6 @@ export default function PublicCropLibraryPage() {
                                   </Button>
                                 ) : null}
                               />
-                              {renderFieldProvenance('notes') ? (
-                                <Box sx={{ mt: 1 }}>{renderFieldProvenance('notes')}</Box>
-                              ) : null}
                             </DetailSection>
                           ) : null,
                           hasAnyDetailValue(selectedCrop.original_language_code, selectedCrop.published_at, selectedCrop.updated_at) ? (
@@ -2694,10 +2779,47 @@ export default function PublicCropLibraryPage() {
                           ) : null}
                           {newTopicOpen ? anonymousPostingNotice : null}
                           {newTopicOpen ? (
-                            <Box component="form" onSubmit={(event) => void handleCommentSubmit(event)} sx={{ display: 'grid', gap: 1, pb: 1.25, borderBottom: '1px solid', borderColor: 'divider' }}>
+                            <Box component="form" noValidate onSubmit={(event) => void handleCommentSubmit(event)} sx={{ display: 'grid', gap: 1, pb: 1.25, borderBottom: '1px solid', borderColor: 'divider' }}>
                               <Typography variant="subtitle2">{t('library.page.discussion.newTopic')}</Typography>
-                              <TextField inputRef={newTopicTitleInputRef} label={t('library.page.discussion.titleLabel')} value={topicTitle} onChange={(event) => setTopicTitle(event.target.value)} />
-                              <TextField label={t('library.page.discussion.commentLabel')} value={commentBody} onChange={(event) => setCommentBody(event.target.value)} multiline minRows={2} maxRows={8} />
+                              <Box ref={newTopicTitleContainerRef}>
+                                <TextField
+                                  inputRef={newTopicTitleInputRef}
+                                  label={t('library.page.discussion.titleLabel')}
+                                  value={topicTitle}
+                                  onChange={(event) => {
+                                    const nextValue = event.target.value;
+                                    setTopicTitle(nextValue);
+                                    if (newTopicErrors.title && nextValue.trim()) {
+                                      setNewTopicErrors((prev) => ({ ...prev, title: false }));
+                                    }
+                                  }}
+                                  error={newTopicErrors.title}
+                                  helperText={newTopicErrors.title ? t('library.page.discussion.titleRequired') : undefined}
+                                  required
+                                  fullWidth
+                                />
+                              </Box>
+                              <Box ref={newTopicBodyContainerRef}>
+                                <TextField
+                                  inputRef={newTopicBodyInputRef}
+                                  label={t('library.page.discussion.commentLabel')}
+                                  value={commentBody}
+                                  onChange={(event) => {
+                                    const nextValue = event.target.value;
+                                    setCommentBody(nextValue);
+                                    if (newTopicErrors.body && nextValue.trim()) {
+                                      setNewTopicErrors((prev) => ({ ...prev, body: false }));
+                                    }
+                                  }}
+                                  error={newTopicErrors.body}
+                                  helperText={newTopicErrors.body ? t('library.page.discussion.commentRequired') : undefined}
+                                  required
+                                  fullWidth
+                                  multiline
+                                  minRows={2}
+                                  maxRows={8}
+                                />
+                              </Box>
                               {topicRevision ? (
                                 <Stack direction="row" spacing={1} sx={{ alignItems: "center", }} >
                                   <Typography variant="caption" color="text.secondary">{t('library.page.discussion.versionReference')}</Typography>
@@ -2705,8 +2827,8 @@ export default function PublicCropLibraryPage() {
                                 </Stack>
                               ) : null}
                               <Stack direction="row" spacing={1}>
-                                <Button type="submit" variant="contained" disabled={submittingComment || !topicTitle.trim() || !commentBody.trim()}>{t('library.page.discussion.create')}</Button>
-                                <Button onClick={cancelNewTopicForm}>{t('library.page.discussion.cancel')}</Button>
+                                <Button type="submit" variant="contained" disabled={submittingComment || isDiscussionWritingDisabled}>{t('library.page.discussion.create')}</Button>
+                                <Button type="button" onClick={cancelNewTopicForm} disabled={submittingComment}>{t('library.page.discussion.cancel')}</Button>
                               </Stack>
                             </Box>
                           ) : null}
@@ -2859,6 +2981,52 @@ export default function PublicCropLibraryPage() {
           )}
         </Stack>
       </Box>
+      {!isContributionsView && selectedCrop && hasOverflowMenuActions ? (
+        <Menu
+          anchorEl={rangeMenuAnchor}
+          open={Boolean(rangeMenuAnchor)}
+          onClose={() => setRangeMenuAnchor(null)}
+        >
+          {isDetailsTab ? (
+            <MenuItem
+              role="menuitemcheckbox"
+              aria-checked={showEmptyRanges}
+              selected={showEmptyRanges}
+              onClick={() => {
+                setShowEmptyRanges(value => !value);
+                setRangeMenuAnchor(null);
+              }}
+            >
+              <FactCheckOutlinedIcon sx={{ fontSize: 18, mr: 1, color: 'text.secondary' }} />
+              {t('detail.ranges.showAll')}
+            </MenuItem>
+          ) : null}
+          {isDetailsTab && canModeratePublicLibrary && selectedCrop.status === 'published' ? (
+            <MenuItem
+              onClick={() => {
+                setRangeMenuAnchor(null);
+                openProvenanceDialog();
+              }}
+            >
+              <LockOutlinedIcon sx={{ fontSize: 18, mr: 1, color: 'text.secondary' }} />
+              {t('library.provenance.manageAction')}
+            </MenuItem>
+          ) : null}
+          {isDetailsTab && canWithdrawOwnEntry ? <Divider sx={{ my: 0.5 }} /> : null}
+          {canWithdrawOwnEntry ? (
+            <MenuItem
+              onClick={() => {
+                setRangeMenuAnchor(null);
+                openRemoveDialog();
+              }}
+              sx={{ color: 'error.main' }}
+            >
+              <DeleteOutlineIcon sx={{ fontSize: 18, mr: 1, color: 'error.main' }} />
+              {t('library.withdrawAction')}
+            </MenuItem>
+          ) : null}
+        </Menu>
+      ) : null}
       <PublicCropFiltersPopover
         anchorEl={libraryFilterAnchorEl}
         onClose={() => setLibraryFilterAnchorEl(null)}
@@ -2961,58 +3129,73 @@ export default function PublicCropLibraryPage() {
         varietyEditable={canManageModeratorRequests}
       />
       <Dialog open={removeDialogOpen} onClose={closeRemoveDialog} maxWidth="sm" fullWidth>
-        <DialogTitle>
-          {removeDialogIsOwn ? t('library.withdrawDialog.title') : t('library.removeDialog.title')}
-        </DialogTitle>
-        <DialogContent sx={{ pt: 1 }}>
-          <Typography variant="body1" color="text.secondary" sx={{ mb: removeDialogIsOwn ? 0 : 2 }}>
-            {t(removeDialogIsOwn ? 'library.withdrawDialog.message' : 'library.removeDialog.moderationMessage', {
-              name: removeDialogCropName,
-            })}
-          </Typography>
-          {!removeDialogIsOwn ? (
-            <FormControl fullWidth size="small">
-              <InputLabel id="public-crop-removal-reason-label">
-                {t('library.removeDialog.reasonLabel')}
-              </InputLabel>
-              <Select
-                labelId="public-crop-removal-reason-label"
-                value={removeReason}
-                label={t('library.removeDialog.reasonLabel')}
-                onChange={(event) => setRemoveReason(event.target.value as PublicCropRemovalReason)}
-              >
-                {([
-                  'accidental_publication',
-                  'test_data',
-                  'duplicate',
-                  'wrong_mapping',
-                  'unlawful_content',
-                  'other',
-                ] as PublicCropRemovalReason[]).map((reason) => (
-                  <MenuItem key={reason} value={reason}>
-                    {t(`library.removeReasons.${reason}`)}
-                  </MenuItem>
-                ))}
-              </Select>
-            </FormControl>
-          ) : null}
-        </DialogContent>
-        <DialogActions sx={{ px: 3, pb: 2.5, pt: 1 }}>
-          <Button variant="outlined" onClick={closeRemoveDialog} disabled={removing}>
-            {t('common:actions.cancel')}
-          </Button>
-          <DisabledActionTooltip
-            title={removing
-              ? t('common:disabledReasons.busy')
-              : !removeDialogIsOwn && !removeReason
-                ? t('disabledReasons.selectRemovalReason')
-                : ''}
-          >
+        <Box
+          component="form"
+          noValidate
+          onSubmit={(event) => {
+            event.preventDefault();
+            void handleConfirmRemove();
+          }}
+          sx={{ display: 'flex', flexDirection: 'column', minHeight: 0, flex: 1 }}
+        >
+          <DialogTitle>
+            {removeDialogIsOwn ? t('library.withdrawDialog.title') : t('library.removeDialog.title')}
+          </DialogTitle>
+          <DialogContent sx={{ pt: 1 }}>
+            <Typography variant="body1" color="text.secondary" sx={{ mb: removeDialogIsOwn ? 0 : 2 }}>
+              {t(removeDialogIsOwn ? 'library.withdrawDialog.message' : 'library.removeDialog.moderationMessage', {
+                name: removeDialogCropName,
+              })}
+            </Typography>
+            {!removeDialogIsOwn ? (
+              <FormControl ref={removeReasonFieldRef} fullWidth size="small" required error={removeReasonError}>
+                <InputLabel id="public-crop-removal-reason-label">
+                  {t('library.removeDialog.reasonLabel')}
+                </InputLabel>
+                <Select
+                  labelId="public-crop-removal-reason-label"
+                  value={removeReason}
+                  label={t('library.removeDialog.reasonLabel')}
+                  disabled={removing}
+                  SelectDisplayProps={{
+                    'aria-invalid': removeReasonError || undefined,
+                    'aria-describedby': removeReasonError ? 'public-crop-removal-reason-error' : undefined,
+                  }}
+                  onChange={(event) => {
+                    setRemoveReason(event.target.value as PublicCropRemovalReason);
+                    setRemoveReasonError(false);
+                  }}
+                >
+                  {([
+                    'accidental_publication',
+                    'test_data',
+                    'duplicate',
+                    'wrong_mapping',
+                    'unlawful_content',
+                    'other',
+                  ] as PublicCropRemovalReason[]).map((reason) => (
+                    <MenuItem key={reason} value={reason}>
+                      {t(`library.removeReasons.${reason}`)}
+                    </MenuItem>
+                  ))}
+                </Select>
+                {removeReasonError ? (
+                  <FormHelperText id="public-crop-removal-reason-error" error>
+                    {t('library.removeDialog.reasonRequired')}
+                  </FormHelperText>
+                ) : null}
+              </FormControl>
+            ) : null}
+          </DialogContent>
+          <DialogActions sx={{ px: 3, pb: 2.5, pt: 1 }}>
+            <Button type="button" variant="outlined" onClick={closeRemoveDialog} disabled={removing}>
+              {t('common:actions.cancel')}
+            </Button>
             <Button
+              type="submit"
               color="error"
               variant="contained"
-              disabled={(!removeDialogIsOwn && !removeReason) || removing}
-              onClick={() => void handleConfirmRemove()}
+              disabled={removing}
             >
               {removing
                 ? t('library.moderation.saving')
@@ -3020,8 +3203,8 @@ export default function PublicCropLibraryPage() {
                   ? t('library.withdrawDialog.confirm')
                   : t('library.removeAction')}
             </Button>
-          </DisabledActionTooltip>
-        </DialogActions>
+          </DialogActions>
+        </Box>
       </Dialog>
       {varietyImport ? <PublicCropVarietyImportDialog key={varietyImport.id} parent={varietyImport}
         termsAlreadyAccepted={Boolean(user?.public_library_terms_accepted)} onClose={() => setVarietyImport(null)}

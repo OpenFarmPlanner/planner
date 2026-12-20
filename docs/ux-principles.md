@@ -87,7 +87,29 @@ Examples:
 - Owner-approved exception: the Planting Plans cultivation-type column shows its compact labels without a full-label tooltip or dotted hint underline; full choice labels remain in the cell editor ([#2561](https://github.com/OpenFarmPlanner/planner/issues/2561)).
 - Owner-approved refinement: the Planting Plans Bed metres column renders values computed from a recorded bed width as ordinary cells without a tooltip or dotted hint underline; cells using the assumed project default width (`≈`) and cells without a valid width (`—`) keep their tooltip and dotted underline ([#2596](https://github.com/OpenFarmPlanner/planner/issues/2596)).
 
-Put essential warnings, requirements, errors and reasons an action is unavailable in the visible UI or behind an explicit control that supports keyboard and touch. Use the active UI language for tooltip text and accessible names. Keep explanatory tooltip availability independent of account age and feature use. Use one shared behavior across accounts and revisit a personal opt-out only if targeted cleanup leaves demonstrable overload.
+Put essential warnings, requirements, errors and reasons an action is unavailable in the visible UI or behind an explicit control that supports keyboard and touch (for form submit actions, see [Form submission and field errors](#form-submission-and-field-errors)). Use the active UI language for tooltip text and accessible names. Keep explanatory tooltip availability independent of account age and feature use. Use one shared behavior across accounts and revisit a personal opt-out only if targeted cleanup leaves demonstrable overload.
+
+## Form submission and field errors
+
+Owner decision (2026-12-16, [#2711](https://github.com/OpenFarmPlanner/planner/issues/2711)): keep primary submit buttons enabled for correctable in-form input so mouse, touch and keyboard users are told directly at the field what is missing or invalid. Disable a button only when the user cannot fix the cause in the form.
+
+| Cause | Button | Feedback |
+| --- | --- | --- |
+| Correctable in the form: required field empty, value invalid, required choice or consent missing | enabled | Error at the field after pressing the button |
+| Not correctable in the form: missing permission, missing prerequisite, data still loading or failed to load | disabled | Reason as today (tooltip), visible in the UI where it is essential |
+| Request running | disabled | Loading state on the button |
+
+This refines the standing rule that disabled buttons explain why; buttons that remain disabled (permissions, prerequisites, loading, or deliberate locks such as "nothing has changed" save buttons, confirmation phrases or bulk actions waiting for a list selection) keep their explanation.
+
+After pressing the button with missing or invalid input:
+
+1. No request is sent and the input is kept.
+2. **All** affected fields show an error at once, each with a specific localized text linked to its field (`aria-invalid` and an accessible error description).
+3. The first affected field in visual order scrolls into view and receives focus.
+4. A field's error disappears as soon as its input is corrected.
+5. Nothing is red when the form opens. Fields that already validate while typing (for example a negative number) may keep doing so.
+6. Existing helper text that carries information stays visible alongside the error, in its normal color.
+7. Pressing Enter in a form behaves like pressing the button, without double submission. Forms with `type="submit"` set `noValidate` so browser-native validation bubbles do not replace localized field errors.
 
 ## UX issue preflight
 

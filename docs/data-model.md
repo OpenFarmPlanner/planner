@@ -358,6 +358,9 @@ erDiagram
   licensing provenance. Rows without recorded creation evidence retain an
   unknown origin. The API can also recognize retained creation revisions
   that belong to a file-import group.
+  `expected_yield` is stored as `Decimal(11, 3)` in kg (up to 8 whole digits and
+  3 decimal places, 1 g resolution) per m² or per plant as indicated by
+  `harvest_method`.
 - **`PublicCrop`** is the shared, cross-project "crop library" — it has
   no owning `Project`, only optional *provenance* links back to the project
   and crop it was published from. Published rows are intended to be
@@ -370,7 +373,8 @@ erDiagram
   Published perennial entries carry the productive lifespan along with
   the life-cycle category and any configured harvest window and delay. Its
   optional `recommended_planning_type` is described under
-  [planning type](#planning-type-2395).
+  [planning type](#planning-type-2395). Like `Crop`, `PublicCrop.expected_yield`
+  uses `Decimal(11, 3)` in kg (up to 3 decimal places).
 - **`Supplier`** stores a project supplier's name (up to 200 characters)
   and an optional homepage (up to 2,048 characters after trimming and adding
   the HTTPS scheme when omitted). Its project-unique comparison name allows up
@@ -1062,11 +1066,24 @@ of them is `farm/services/planning_type.py`.
   lifespan unnecessary). Migration 0207 types plans whose crop was not
   perennial as single-cycle and keeps any removal date they carry.
 
-In the interface, the crop form edits the project default next to the life
-cycle and the library form the recommendation. The planting-plan table has an
-optional *Planungsart* column (hidden by default, shown through Columns,
-filterable) whose cell edits the plan's type; the mobile plan form has the
-same choice and the plan details show it. A form shows the crop's default
+In the interface (#2797), *Zeitplanung* in the crop and library forms shows
+*Anbauart* and *Anzuchtdauer* above two tabs: *Satzkultur* (*Wachstumsdauer*,
+*Erntedauer*, and in the project form the seasonal *Ernte* windows) and
+*Dauerkultur* (*Standzeit*, *Jahre bis zur ersten Ernte*, *Jährlicher
+Erntebeginn*, *Jährliches Ernteende*). Switching tabs is view-only and does not
+change `planning_type` or mark the form dirty; the active default tab carries
+*Standard* (library: *Empfohlen*) and the other tab offers *Als Standard
+verwenden* (library: *Als Empfehlung verwenden*). Varieties show inherited
+defaults and can return to the crop's default; library entries can clear a
+recommendation. Saving preserves both tabs' values regardless of which tab is
+open or which type is the default, and validation errors on the closed tab open
+it and move focus there. For annual and biennial crops without a perennial
+default/recommendation or any own/inherited/draft perennial values, *Zeitplanung*
+hides the tabs and shows only the single-cycle fields; *Lebensdauer* remains
+display-only and never alters `planning_type` or stored values. The planting-plan
+table has an optional *Planungsart* column (hidden by default, shown through
+Columns, filterable) whose cell edits the plan's type; the mobile plan form has
+the same choice and the plan details show it. A form shows the crop's default
 until a type is chosen, and choosing another crop returns to that crop's
 default. The crop spreadsheet, the planting-plan exchange and the project
 tabular export carry the field with localized labels.
@@ -1131,14 +1148,24 @@ season is assigned by the start date of its effective annual window.
 when a plan switches between one-time and recurring harvest starts. The task
 keeps its ID and status while it is hidden.
 
-## Companion note languages
+## Companion note languages and species groups
 
 `CropCompanion.notes` stores note/source prose by language; public companions
 carry the same `notes` map in their existing JSON list. Identity, kind and reason
 remain shared and language independent. The compatibility `note` field is
 resolved to the requested language in API responses, without fallback. See
 [Companion planting](./crop-companions.md) for locale patches, migration,
-reciprocal pairs and reversible ordinary spreadsheet cells.
+reciprocal pairs, species-group targets and reversible ordinary spreadsheet cells.
+
+`CropSpecies.is_species_group` (schema-only migration
+`crops.0024_crop_species_group_and_revisions`, default `False`) marks a
+published plain-binomial species as a **species group** (*Sammelart*) whose
+membership is derived from matching `genus + epithet` (preserving hybrid `×`)
+across published species. Changes to species group flags and scientific names
+are audited in `CropSpeciesRevision`. `CropCompanion.companion_species`
+(schema-only migration `farm.0212_crop_companion_species_group`, `PROTECT`)
+adds a fourth companion target alongside `companion_crop`, `companion_family`,
+and `companion_text` under `crop_companion_exactly_one_target`.
 
 ## Plant-health identities and evidence
 

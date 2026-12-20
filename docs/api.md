@@ -152,7 +152,10 @@ Branch on `code`, never on `detail`. Messages may be reworded; codes are stable
 | `crop_name_required` | 400 | `publish-public` | The crop has no name. |
 | `existing_crop_requires_link` | 409 | `POST /api/public-crops/{id}/import/` | The project already has an unlinked crop that matches the entry; `import-preview` lists it. Nothing was imported. |
 | `duplicate_general_crop` | 409 | `POST /api/public-crops/{id}/import/` | Several general crops of the project match the entry's species; nothing was imported. |
-| `import_requires_confirmation` | 409 | `POST /api/public-crops/{id}/import/` | The linked crop has local changes; `existing_crop_id` names it. Send `mode: "update"` to overwrite it on purpose. |
+| `import_requires_confirmation` | 409 | `POST /api/public-crops/{id}/import/` | The linked crop has local changes; `existing_crop_id` names it. Send `mode: "update"` with `target_crop_id` to overwrite it on purpose. |
+| `multiple_linked_crops` | 409 | `POST /api/public-crops/{id}/import/` | Several crops in the project are linked to this entry (`linked_crop_ids` lists them). Specify `target_crop_id` instead of relying on the deprecated targetless update. |
+| `target_crop_not_linked` | 400 | `POST /api/public-crops/{id}/import/` | `target_crop_id` is not an active crop in the bound project linked to this library entry. |
+| `invalid_target_crop_id` | 400 | `POST /api/public-crops/{id}/import/` | `target_crop_id` is not a positive integer, or was combined with `mode: "new"`. |
 | `public_crop_import_project_changed` | 409 | `POST /api/public-crops/{id}/import/` | `expected_project_id` differs from the project of the token. |
 | `public_library_terms_required` | 400 | `publish-public` | Send `accepted_public_library_terms: true` once. |
 | `public_crop_publishing_checks_failed` | 400 | `publish-public` | Data-quality checks failed; `checks.blocking_reasons` names every failed check (`missing_crop_species`, `crop_species_unavailable`, `missing_original_language`, `missing_required_fields`, `duplicates`). |
@@ -307,8 +310,9 @@ never returns drafts, withdrawn or removed entries, whoever owns the token.
 token's project as a linked crop; `GET /api/public-crops/{id}/import-preview/`
 lists the project crops it would collide with. A matching crop answers `409`
 (`existing_crop_requires_link`, `duplicate_general_crop`,
-`import_requires_confirmation`, `public_crop_import_project_changed`), never an
-overwrite. Details and the refused actions:
+`import_requires_confirmation`, `multiple_linked_crops`,
+`public_crop_import_project_changed`), never an overwrite. Details and the
+refused actions:
 [agent-api.md](./agent-api.md#crop-library-for-every-token-2693).
 
 ## Public crop library write rules
@@ -346,7 +350,11 @@ clears all pins. When a library update is pending, `GET
 /api/crops/{id}/public-update/` marks each change with `locally_changed`,
 `pinnable` and `pin_blocked_reason` (as in `public-sync`; `can_keep_local` is
 deprecated and equals `locally_changed` and `pinnable`); `POST
-/api/public-crops/{id}/import/` with `mode: "update"` takes `pin_fields` (keep
+/api/public-crops/{id}/import/` with `mode: "update"` takes `target_crop_id`
+(the reviewed project crop to update; must belong to the active project and be
+linked to the entry, otherwise `400 target_crop_not_linked`; omitting it is
+deprecated and refused with `409 multiple_linked_crops` when several crops are
+linked), `pin_fields` (keep
 those values of the update pinned instead of taking the library value: any
 change with `pinnable: true`, whether a local edit, a library-only change or
 both; anything else is `library_pin_field_not_in_update`), `unpin_fields`

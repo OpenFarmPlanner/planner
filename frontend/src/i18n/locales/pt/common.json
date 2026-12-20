@@ -155,11 +155,20 @@
   },
   "errors": {
     "generic": "Ocorreu um erro inesperado. Tente novamente.",
+    "unresolvedSave": "Não foi possível guardar. Isto não devia ter acontecido – fomos notificados automaticamente.",
+    "unresolvedAction": "A ação falhou. Isto não devia ter acontecido – fomos notificados automaticamente.",
     "sessionExpired": "A sessão expirou. Inicie sessão novamente.",
     "maintenanceSave": "OpenFarmPlanner está a ser atualizado. Poderá voltar a guardar dentro de momentos.",
     "maintenanceLoad": "OpenFarmPlanner está a ser atualizado. Tente novamente dentro de momentos.",
     "unavailableSave": "OpenFarmPlanner não está acessível neste momento. Os dados introduzidos mantêm-se. Verifique daqui a pouco se a alteração foi guardada.",
     "unavailableLoad": "OpenFarmPlanner não está acessível neste momento. Tente novamente dentro de momentos.",
+    "saveCauses": {
+      "offline": "Sem ligação ao servidor. Verifique a ligação à Internet e tente novamente.",
+      "timeout": "O servidor demorou demasiado tempo a responder. A alteração pode ter sido guardada — verifique a vista ou tente novamente.",
+      "server": "Ocorreu um erro no servidor. Tente novamente dentro de momentos.",
+      "forbidden": "Não tem permissão para esta alteração. Contacte um administrador do projeto.",
+      "notFound": "Este registo já não existe. Recarregue a vista para ver o estado atual."
+    },
     "noPublicCrops": "Não foram encontradas culturas públicas.",
     "bedNotFound": "O canteiro não foi encontrado.",
     "fileTooLarge": "O ficheiro é demasiado grande (máximo de 10 MB).",
@@ -280,7 +289,6 @@
   "disabledReasons": {
     "busy": "A ação está a ser processada.",
     "noChanges": "Não existem alterações não guardadas.",
-    "invalidDateRange": "Introduza primeiro um intervalo de datas válido.",
     "requiredFields": "Preencha todos os campos obrigatórios.",
     "selectFile": "Selecione primeiro um ficheiro.",
     "cameraNotReady": "A câmara ainda não está pronta.",

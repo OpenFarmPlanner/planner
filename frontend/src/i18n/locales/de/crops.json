@@ -217,6 +217,9 @@
     "offerCurrency": "Währung des Angebots",
     "offerPackagePrice": "Packungspreis",
     "offerCurrencyRequired": "Wähle eine Währung für die Packungspreise.",
+    "offerPackageSizeDuplicate": "Diese Packungsgröße ist bereits vorhanden.",
+    "offerPackagePriceInvalid": "Gib einen Preis ab 0 mit höchstens 4 Nachkommastellen ein.",
+    "offerPricedPackageSizeInvalid": "Jede Packung mit Preis braucht eine eindeutige Menge größer als 0 und eine Einheit.",
     "seedExemptionStatusHelpButton": "Hilfe zur Saatgut-Ausnahme",
     "supplierDataMissingSupplier": "Bitte einen Lieferanten auswählen oder die Lieferantendaten entfernen.",
     "removeSupplierData": "Lieferantendaten entfernen",
@@ -324,6 +327,8 @@
     "seedRateUnitRequired": "Wenn eine Menge angegeben wird, muss auch eine Einheit gewählt werden.",
     "seedRateValueRequired": "Die Menge muss größer als 0 sein.",
     "seedRateValueWholeNumberRequired": "Die Menge muss für diese Einheit eine ganze Zahl sein.",
+    "seedRateUnitUnsupported": "Diese Einheit wird nicht unterstützt.",
+    "seedRateValueBelowMinimum": "Die Menge liegt unter dem Mindestwert für diese Einheit.",
     "thousandKernelWeightLabel": "1000-Korn-Gewicht (g)",
     "seedPackagesLabel": "Verpackungsgrößen beim Lieferanten",
     "thousandKernelWeightHelp": "Dient zur Umrechnung zwischen Kornzahl und Gewicht.",
@@ -696,7 +701,17 @@
       "selectiveChangeNotice": "Nur diese Änderung wird zurückgenommen. Andere spätere Änderungen bleiben erhalten. Die Rücknahme wird als neuer Eintrag gespeichert.",
       "restorePlantingPlan": "Der Anbauplan wird auf seinen Stand vor dieser Änderung zurückgesetzt.",
       "changeUndone": "Änderung rückgängig gemacht",
-      "changeAlreadyUndone": "Diese Änderung wurde bereits rückgängig gemacht. Einen früheren Projektstand kannst du über „Version wiederherstellen“ wählen."
+      "changeAlreadyUndone": "Diese Änderung wurde bereits rückgängig gemacht. Einen früheren Projektstand kannst du über „Version wiederherstellen“ wählen.",
+      "plantingPlansCreatedSummary_one": "{{count}} Anbauplan angelegt",
+      "plantingPlansCreatedSummary_other": "{{count}} Anbaupläne angelegt",
+      "plantingPlansCreateUndone_one": "Anlegen von {{count}} Anbauplan rückgängig gemacht",
+      "plantingPlansCreateUndone_other": "Anlegen von {{count}} Anbauplänen rückgängig gemacht",
+      "removeCreatedPlantingPlans_one": "{{count}} neu angelegter Anbauplan wird entfernt.",
+      "removeCreatedPlantingPlans_other": "{{count}} neu angelegte Anbaupläne werden entfernt.",
+      "removeCreatedGrowingAreas_one": "{{count}} neu angelegte Anbaufläche wird entfernt.",
+      "removeCreatedGrowingAreas_other": "{{count}} neu angelegte Anbauflächen werden entfernt.",
+      "restoreUpdatedGrowingAreas_one": "{{count}} bestehende Anbaufläche wird auf ihren Stand vor dem Import zurückgesetzt.",
+      "restoreUpdatedGrowingAreas_other": "{{count}} bestehende Anbauflächen werden auf ihren Stand vor dem Import zurückgesetzt."
     }
   },
   "shortcuts": {
@@ -1176,8 +1191,11 @@
           "publicNameHelper": "Wird öffentlich als Autor deiner Beiträge in der Kulturbibliothek angezeigt, auch bei deinen bisherigen Beiträgen.",
           "save": "Speichern",
           "cancel": "Abbrechen",
-          "saveError": "Der Name konnte nicht gespeichert werden."
-        }
+          "saveError": "Der Name konnte nicht gespeichert werden.",
+          "publicNameRequired": "Gib einen Namen ein."
+        },
+        "titleRequired": "Gib einen Titel ein.",
+        "commentRequired": "Gib einen Kommentar ein."
       },
       "edit": {
         "open": "Bearbeiten",
@@ -1262,6 +1280,7 @@
     "importButton": "Importieren und verknüpfen",
     "importProjectChanged": "Das aktive Projekt hat sich geändert. Starte den Import im gewünschten Projekt neu.",
     "importMatchChanged": "Die passenden Kulturen im Projekt haben sich geändert. Starte den Import erneut, um Ziel und Werte zu prüfen.",
+    "importMultipleLinked": "Mehrere Kulturen in diesem Projekt sind mit „{{name}}“ verknüpft. Öffne die gewünschte Kultur unter „Kulturen“, um sie dort aus der Bibliothek zu aktualisieren.",
     "importUpdateButton": "Im Projekt aktualisieren",
     "importing": "Importiere…",
     "importSuccess": "„{{name}}“ wurde in dieses Projekt importiert.",
@@ -1355,7 +1374,8 @@
       "title": "Aus Bibliothek entfernen?",
       "message": "„{{name}}“ verschwindet aus der Kulturbibliothek. Bereits importierte Kulturen in Projekten bleiben vollständig erhalten. Du kannst die Kultur später erneut veröffentlichen.",
       "moderationMessage": "Bist du sicher, dass du „{{name}}“ aus der Kulturbibliothek entfernen möchtest? Der Eintrag wird für alle Nutzer entfernt. Bereits importierte Projektkulturen bleiben unverändert. Bitte wähle den Moderationsgrund.",
-      "reasonLabel": "Grund"
+      "reasonLabel": "Grund",
+      "reasonRequired": "Wähle einen Grund aus."
     },
     "withdrawDialog": {
       "title": "Aus Bibliothek zurückziehen?",
@@ -1374,6 +1394,7 @@
       "unlawful_content": "Unzulässiger Inhalt",
       "species_rejected": "Kulturart-Vorschlag abgelehnt",
       "proposal_rejected": "Veröffentlichungsvorschlag abgelehnt",
+      "proposal_withdrawn": "Veröffentlichungsvorschlag zurückgezogen",
       "other": "Sonstiges",
       "contribution_reverted": "Direkte Veröffentlichung zurückgenommen"
     },
@@ -1389,6 +1410,9 @@
       "scientificNameLabel": "Lateinischer Name der Kulturart",
       "synonymsLabel": "Synonyme ({{language}})",
       "synonymsHelper": "Mehrere Synonyme mit Komma trennen. Nur Bezeichnungen für dieselbe Kulturart. Eine abweichende Anbau- oder Erntecharakteristik gehört als eigene Kulturart angelegt.",
+      "synonymsNameRequiredHint": "Trage zuerst einen Namen in dieser Sprache ein.",
+      "nameRequiredForSynonyms": "Trage einen Namen in dieser Sprache ein oder entferne die Synonyme.",
+      "duplicateNameError": "Diesen Namen trägt bereits die Kulturart „{{species}}“.",
       "eppoNone": "Kein EPPO-Code hinterlegt",
       "save": "Speichern",
       "saveSuccess": "Die Kulturart wurde gespeichert.",
@@ -1561,6 +1585,7 @@
           "pendingIdentity": "Weiterer offener Vorschlag (#{{id}}) für „{{name}}“ von {{contributor}} wartet auf Prüfung.",
           "otherContributor": "Weiterer offener Vorschlag (#{{id}}) von {{contributor}} für denselben Eintrag (getrennt prüfen).",
           "mergeSuccess": "Die Vorschläge wurden zusammengeführt.",
+          "mergeConflict": "Die Vorschläge können nicht zusammengeführt werden, weil sich inzwischen ein Vorschlag geändert hat.",
           "mergeError": "Die Vorschläge konnten nicht zusammengeführt werden."
         },
         "filters": {
@@ -1790,8 +1815,7 @@
         "levelLabel": "Stufe",
         "reason": "Grund",
         "reasonHint": "Nur für die Moderation sichtbar. Sachlich und beitragsbezogen, ohne private Angaben.",
-        "reasonRequired": "Gib zuerst einen Grund an",
-        "chooseOtherLevel": "Wähle eine andere Stufe",
+        "chooseOtherLevel": "Wähle eine andere Stufe.",
         "cannotChange": "Diese Stufe kannst du nicht ändern.",
         "save": "Stufe speichern",
         "replaceReason": "Grund ersetzen",
@@ -1854,7 +1878,8 @@
       "linkMiddle": " und den ",
       "termsLinkLabel": "Nutzungsbedingungen",
       "linkSuffix": ".",
-      "confirmButton": "Veröffentlichen"
+      "confirmButton": "Veröffentlichen",
+      "acceptLicenseRequired": "Stimme den Beitragsbedingungen zu."
     },
     "publishWizard": {
       "title": "Kultur veröffentlichen",
@@ -2013,7 +2038,8 @@
       "blockingReasons": {
         "missingCropSpecies": "Bitte wähle eine offizielle Kulturart aus.",
         "cropSpeciesUnavailable": "Die zugeordnete Kulturart ist in der Kulturbibliothek nicht mehr verfügbar. Bitte wähle eine offizielle Kulturart aus.",
-        "missingOriginalLanguage": "Bitte wähle die Originalsprache aus."
+        "missingOriginalLanguage": "Bitte wähle die Originalsprache aus.",
+        "speciesGroupNotPublishable": "Diese Kulturart ist als Sammelart markiert und kann nicht direkt für neue Einträge verwendet werden. Bitte wähle eine konkretere Kulturart."
       },
       "pendingDraftNotice": "Du hast bereits einen offenen Veröffentlichungsentwurf (Revision {{revision}}) für diese Kultur. Beim Absenden wird dieser Entwurf aktualisiert.",
       "pendingDuplicatesNotice_one": "Es liegt bereits 1 offener Vorschlag für denselben Eintrag vor. Die Moderation prüft mögliche Überschneidungen.",
@@ -2021,10 +2047,11 @@
       "reviewNoticeMixed": "Neue Einträge und fehlende Werte werden direkt veröffentlicht. Änderungen an bestehenden oder geschützten Werten prüft zuerst die Moderation.",
       "contribute": "Beitragen",
       "requiredFieldHelper": "Pflichtangabe für die Kulturbibliothek",
-      "requiredFieldTooltip": {
-        "growth_duration_days": "Trag zuerst die Wachstumsdauer ein.",
-        "annual_harvest_window": "Trag zuerst das Erntefenster ein."
-      }
+      "requiredFieldErrors": {
+        "growth_duration_days": "Trag die Wachstumsdauer ein.",
+        "annual_harvest_window": "Trag das Erntefenster ein."
+      },
+      "speciesGroupNotice": "„{{name}}“ ist eine Sammelart für Nachbarschaften. Bitte wähle für einen neuen Bibliothekseintrag eine konkretere Kulturart."
     },
     "nameHints": {
       "intro": "Für diese Kulturart gibt es bereits ähnliche Sortennamen. Prüfe, ob es dieselbe Sorte ist. Das ist nur ein Hinweis; die Moderation prüft den Eintrag.",
@@ -2161,7 +2188,6 @@
       "noChanges": "Keine Abweichungen zum öffentlichen Eintrag.",
       "loading": "Abweichungen werden geladen …",
       "loadError": "Die Abweichungen konnten nicht geladen werden. Bitte versuche es erneut.",
-      "acceptLicenseFirst": "Bitte stimme zuerst den Beitragsbedingungen zu.",
       "summaryPull_one": "{{count}} Wert wird in deine Kultur übernommen",
       "summaryPull_other": "{{count}} Werte werden in deine Kultur übernommen",
       "summaryPush_one": "{{count}} Wert wird in der Kulturbibliothek aktualisiert",
@@ -2268,7 +2294,6 @@
       "keepLocalDescription": "Jetzt behalten, später erneut vergleichen"
     },
     "importDecision": {
-      "selectTarget": "Wähle eine vorhandene Kultur und warte, bis der Vergleich geladen ist.",
       "shareUnavailable": "Mit deinem Konto kannst du in diesem Schritt keine Werte direkt teilen. Du kannst Bibliothekswerte übernehmen oder eigene Werte nur lokal behalten.",
       "title": "Werte aus der Kulturbibliothek übernehmen",
       "existing": "Diese Kultur gibt es bereits im Projekt. Wähle, welche Werte du übernimmst.",
@@ -2282,7 +2307,8 @@
       "linkHelp": "Verknüpft die Kultur mit der Bibliothek, spätere Änderungen werden zur Prüfung angeboten. Öffentlich werden nur Werte, die du ausdrücklich teilst.",
       "failed": "Die Werte konnten nicht übernommen werden. Prüfe Ziel und Vergleich erneut. Bei einem neuen Eintrag schließe den Dialog und lade die Bibliothek neu.",
       "success": "Bibliothekswerte übernommen.",
-      "projectChanged": "Das aktive Projekt hat sich geändert. Schließe den Dialog und starte den Import im gewünschten Projekt neu."
+      "projectChanged": "Das aktive Projekt hat sich geändert. Schließe den Dialog und starte den Import im gewünschten Projekt neu.",
+      "targetRequired": "Wähle eine Kultur aus."
     },
     "batchImport": {
       "selectCultures": "Kulturen auswählen",
@@ -2314,6 +2340,11 @@
         "skipped": "Übersprungen",
         "alreadyLinked": "Bereits verknüpft",
         "linkedUpdate": "Verknüpft · Aktualisierung verfügbar"
+      },
+      "reviewReason": {
+        "synonym": "Nur über ein Synonym gefunden. Ist das dieselbe Kultur?",
+        "ambiguousName": "Der Name ist nicht eindeutig. Ist das dieselbe Kultur?",
+        "multipleMatches": "Mehrere passende Kulturen im Projekt. Welche ist gemeint?"
       },
       "review": "Prüfen",
       "reviewNamed": "{{name}} prüfen",
@@ -2349,7 +2380,8 @@
         "limit": "Pro Sammelimport sind höchstens {{max}} Einträge (und höchstens {{maxVarieties}} Sorten je Kultur) möglich. Wähle weniger Kulturen aus oder schalte „Sorten einbeziehen“ für diesen Import aus.",
         "request": "Das Ergebnis konnte nicht bestätigt werden. Versuche es erneut, um denselben Import zu prüfen.",
         "receipt": "Das Ergebnis ist nicht verfügbar. Prüfe deine Projektkulturen vor einem weiteren Import."
-      }
+      },
+      "chooseValueRequired": "Wähle eine Option aus."
     },
     "varietyImport": {
       "availableCount_one": "{{count}} Sorte verfügbar",
@@ -2653,13 +2685,18 @@
         "urlPlaceholder": "https://…",
         "anonymousLine": "Deine Quelle erscheint ohne Namen.",
         "publicNamePlaceholder": "z. B. Vorname oder Hofname",
-        "publicNameRequired": "Gib zuerst einen Namen ein.",
         "addSpecific": "Quelle für bestimmte Werte hinzufügen",
         "specificTitle": "Quelle für bestimmte Werte",
         "removeSpecific": "Quelle für bestimmte Werte entfernen",
         "appliesTo": "Gilt für",
         "appliesToHint": "Wähle aus, für welche Werte diese Quelle gilt.",
         "specificNeedsGroups": "Wähle aus, für welche Werte die zusätzliche Quelle gilt."
+      },
+      "popover": {
+        "title": "Quelle",
+        "appliesTo": "Gilt für:",
+        "buttonAriaLabel": "Quelle für {{field}}: {{status}}",
+        "buttonAriaLabelGeneric": "Quelle: {{status}}"
       }
     },
     "contributionOutcome": {
@@ -2696,6 +2733,43 @@
         "tooLong": "Höchstens {{max}} Zeichen.",
         "invalid": "Die Nachricht muss reiner Text sein."
       }
+    },
+    "speciesGroup": {
+      "badge": "Sammelart",
+      "detailLabel": "Sammelart",
+      "isGroupSummary_one": "Sammelart ({{count}} Kulturart)",
+      "isGroupSummary_other": "Sammelart ({{count}} Kulturarten)",
+      "belongsToSummary_one": "Gehört zur Sammelart {{group}} ({{count}} Kulturart)",
+      "belongsToSummary_other": "Gehört zur Sammelart {{group}} ({{count}} Kulturarten)",
+      "flagLabel": "Als Sammelart für Nachbarschaften verwenden",
+      "flagRequiresPlainBinomial": "Nur für veröffentlichte Kulturarten mit einfachem wissenschaftlichen Binomen (Gattung und Art ohne Unterart oder Varietät) möglich.",
+      "flagExistsForBinomial": "Für diesen botanischen Artnamen ist bereits „{{group}}“ als Sammelart markiert.",
+      "unflagButton": "Sammelart-Markierung entfernen",
+      "scientificNameEntersGroup": "Mit diesem wissenschaftlichen Namen gehört diese Kulturart zur Sammelart „{{group}}“.",
+      "scientificNameLeavesGroup": "Mit diesem wissenschaftlichen Namen gehört diese Kulturart nicht mehr zur Sammelart „{{group}}“.",
+      "scientificNameSwitchesGroup": "Mit diesem wissenschaftlichen Namen wechselt diese Kulturart von der Sammelart „{{from}}“ zur Sammelart „{{to}}“.",
+      "saveAnyway": "Trotzdem speichern",
+      "unflagDialogTitle": "Sammelart-Markierung von „{{name}}“ entfernen",
+      "unflagLoadError": "Die betroffenen Nachbarschaften konnten nicht geladen werden.",
+      "unflagNoDependentsIntro": "Auf diese Sammelart verweisen derzeit keine Nachbarschaften in der Kulturbibliothek oder in Projekten.",
+      "unflagHasDependentsIntro_one": "Auf diese Sammelart verweist derzeit {{count}} Nachbarschaft. Beim Entfernen wird sie auf die einzelnen Kulturarten aufgeteilt.",
+      "unflagHasDependentsIntro_other": "Auf diese Sammelart verweisen derzeit {{count}} Nachbarschaften. Beim Entfernen werden sie auf die einzelnen Kulturarten aufgeteilt.",
+      "unflagMembersHeading_one": "Enthaltene Kulturart ({{count}})",
+      "unflagMembersHeading_other": "Enthaltene Kulturarten ({{count}})",
+      "unflagLibraryHeading_one": "Betroffene Nachbarschaft in der Kulturbibliothek ({{count}})",
+      "unflagLibraryHeading_other": "Betroffene Nachbarschaften in der Kulturbibliothek ({{count}})",
+      "unflagSplitLibraryCount_one": "Wird auf {{count}} Kulturart aufgeteilt",
+      "unflagSplitLibraryCount_other": "Wird auf {{count}} Kulturarten aufgeteilt",
+      "unflagProjectHeading_one": "Betroffene Nachbarschaft in Projekten ({{count}})",
+      "unflagProjectHeading_other": "Betroffene Nachbarschaften in Projekten ({{count}})",
+      "unflagCustomProjectCrop": "Eigene Projektkultur",
+      "unflagSplitProjectCount_one": "Wird auf {{count}} passende Kultur im Projekt aufgeteilt",
+      "unflagSplitProjectCount_other": "Wird auf {{count}} passende Kulturen im Projekt aufgeteilt",
+      "unflagProjectFallbackText": "Keine passende Kultur im Projekt — wird als Freitext-Nachbar behalten",
+      "unflagConfirm": "Markierung entfernen",
+      "unflagConfirmSplit": "Aufteilen und Markierung entfernen",
+      "unflagSuccess": "Die Sammelart-Markierung wurde entfernt.",
+      "unflagError": "Die Sammelart-Markierung konnte nicht entfernt werden."
     }
   },
   "commands": {
@@ -2845,9 +2919,7 @@
   },
   "disabledReasons": {
     "requiredSpeciesNames": "Bitte zuerst in jeder erforderlichen Sprache einen Namen eingeben.",
-    "requiredComment": "Bitte zuerst einen Kommentar eingeben.",
     "selectEntry": "Wähle zuerst einen Eintrag aus.",
-    "selectRemovalReason": "Bitte zuerst einen Grund auswählen.",
     "alreadyRejected": "Dieses Update wurde bereits abgelehnt."
   },
   "companions": {
@@ -2899,7 +2971,8 @@
       "period": "{{crop}} ({{start}} bis {{end}})",
       "viaFamily": "gehört zu: {{family}}",
       "tableTooltip": "Schlechter Nachbar auf dem Beet: {{names}}",
-      "tableAriaLabel": "Schlechte Nachbarn auf dem Beet"
+      "tableAriaLabel": "Schlechte Nachbarn auf dem Beet",
+      "viaSpeciesGroup": "gehört zu: {{species}}"
     },
     "import": {
       "created_one": "{{count}} Nachbar übernommen.",
@@ -2925,7 +2998,8 @@
     },
     "noteShowMore": "Mehr anzeigen",
     "noteShowLess": "Weniger anzeigen",
-    "sourceLinkPage": "{{host}}, S. {{page}}"
+    "sourceLinkPage": "{{host}}, S. {{page}}",
+    "speciesGroupLabel": "{{name}} (alle Kulturarten)"
   },
   "timingWindows": {
     "sectionTitle": "Saisonale Zeiträume",
@@ -3054,9 +3128,23 @@
     "invalidDelay": "Gib eine ganze Zahl ab 0 ein.",
     "importFormat": "Schreibe das jährliche Erntefenster in „{{window}}“ als Monat-Tag/Monat-Tag, zum Beispiel 09-01/10-15. Trage in „{{delay}}“ die Anzahl ganzer Jahre ab Pflanzung ein, zum Beispiel 2."
   },
+  "timingTabs": {
+    "singleCycleHint": "Ein Anbauzyklus, danach wird das Beet frei.",
+    "perennialHint": "Bleibt mehrere Jahre auf dem Beet.",
+    "defaultBadge": "Standard",
+    "recommendedBadge": "Empfohlen",
+    "defaultForNewPlans": "Standard für neue Anbaupläne",
+    "defaultInherited": "Standard (von der Kultur)",
+    "useAsDefault": "Als Standard verwenden",
+    "useInheritedDefault": "Standard der Kultur verwenden",
+    "recommendedForNewPlans": "Empfohlen für neue Anbaupläne",
+    "recommendedInherited": "Empfohlen (von der Kultur)",
+    "useAsRecommendation": "Als Empfehlung verwenden",
+    "useInheritedRecommendation": "Empfehlung der Kultur verwenden",
+    "removeRecommendation": "Empfehlung entfernen"
+  },
   "siteHealth": {
     "inheritedLight": "Von der Kultur übernommen ({{value}})",
-    "inheritedPlanningType": "Von der Kultur übernommen ({{value}})",
     "title": "Standort und Pflanzengesundheit",
     "pestsPlaceholder": "z. B. Möhrenfliege: mit Kulturschutznetz abdecken",
     "fields": {

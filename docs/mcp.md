@@ -273,7 +273,9 @@ idempotency, or moderation code.
     pagination) and `preview_public_crop_import` (scope `read`) show published entries
     only, never drafts, withdrawn or removed ones. `import_public_crop` (scope `write`)
     imports one entry into the selected project as a crop linked to it and never overwrites a
-    project crop on its own: a matching crop answers 409 and the preview names it. Agents
+    project crop on its own: a matching crop answers 409 and the preview names it. Updating a
+    linked crop (`mode: "update"`) takes `target_crop_id` (omitting it is deprecated and
+    refused with 409 `multiple_linked_crops` when several project crops are linked). Agents
     should search the library and import a match before calling `create_crop`.
   - **7 superuser `library_direct_edit` tools** (`preview_crop_public_sync`,
     `sync_crop_with_public_library`, `preview_crop_public_update`,
