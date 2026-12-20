@@ -440,6 +440,69 @@ describe('CropSpeciesEditDialog', () => {
     expect(screen.getByLabelText('Als Sammelart für Nachbarschaften verwenden')).toBeDisabled();
   });
 
+  const tomatoMember: CropSpecies = {
+    ...species,
+    id: 80,
+    name: 'Beefsteak tomato',
+    display_name: 'Fleischtomate',
+    scientific_name: 'Solanum lycopersicum',
+    is_species_group: false,
+    can_be_species_group: false,
+    species_group: {
+      id: 79, name: 'Tomato', display_name: 'Tomate', scientific_name: 'Solanum lycopersicum', member_count: 5,
+    },
+  };
+
+  it.each([
+    ['are still loading', () => new Promise(() => {})],
+    ['could not be loaded', () => Promise.reject(new Error('network'))],
+  ])('does not warn about leaving the group or hold back saving while the groups %s', async (_state, listGroups) => {
+    const user = userEvent.setup();
+    apiMocks.list.mockImplementation(listGroups);
+    apiMocks.get.mockResolvedValue({ data: tomatoMember });
+    renderDialog();
+
+    const synonyms = await screen.findByLabelText('Synonyme (Deutsch)');
+    await waitFor(() => expect(apiMocks.list).toHaveBeenCalled());
+    expect(screen.queryByTestId('species-group-change-warning')).not.toBeInTheDocument();
+
+    await user.type(synonyms, ', Ochsenherz');
+    await user.click(screen.getByRole('button', { name: 'Speichern' }));
+
+    await waitFor(() => expect(apiMocks.update).toHaveBeenCalledTimes(1));
+    expect(apiMocks.update).toHaveBeenCalledWith(80, expect.objectContaining({ translations: expect.any(Array) }));
+  });
+
+  it('warns before saving when a scientific name edit moves a member species out of its group', async () => {
+    const user = userEvent.setup();
+    const tomatoGroup: CropSpecies = {
+      id: 79,
+      name: 'Tomato',
+      display_name: 'Tomate',
+      scientific_name: 'Solanum lycopersicum',
+      status: 'published',
+      is_species_group: true,
+    };
+    apiMocks.list.mockResolvedValue({ data: { count: 1, next: null, previous: null, results: [tomatoGroup] } });
+    apiMocks.get.mockResolvedValue({ data: tomatoMember });
+    renderDialog();
+
+    const latin = await screen.findByLabelText('Lateinischer Name der Kulturart');
+    await waitFor(() => expect(apiMocks.list).toHaveBeenCalled());
+    expect(screen.queryByTestId('species-group-change-warning')).not.toBeInTheDocument();
+
+    await user.clear(latin);
+    await user.type(latin, 'Solanum pimpinellifolium');
+
+    expect(await screen.findByTestId('species-group-change-warning'))
+      .toHaveTextContent('nicht mehr zur Sammelart „Tomate“');
+    await user.click(screen.getByRole('button', { name: 'Speichern' }));
+    expect(apiMocks.update).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: 'Trotzdem speichern' }));
+    await waitFor(() => expect(apiMocks.update).toHaveBeenCalledWith(80, { scientific_name: 'Solanum pimpinellifolium' }));
+  });
+
   it('allows flagging a plain binomial species and disables the checkbox on infraspecific names', async () => {
     const user = userEvent.setup();
     apiMocks.get.mockResolvedValue({

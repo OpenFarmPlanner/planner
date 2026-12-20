@@ -73,7 +73,11 @@ function SpeciesEditForm({ species, onClose, onSaved }: SpeciesEditFormProps): J
     [displayLanguage],
   );
   const storedByCode = useMemo(() => getStoredTranslationsByLanguage(species), [species]);
-  const { speciesGroups } = useSpeciesGroups(true);
+  const {
+    speciesGroups,
+    loading: speciesGroupsLoading,
+    failed: speciesGroupsFailed,
+  } = useSpeciesGroups(true);
 
   const [scientificName, setScientificName] = useState(species.scientific_name ?? '');
   const [eppoCode, setEppoCode] = useState(species.eppo_code ?? '');
@@ -112,8 +116,13 @@ function SpeciesEditForm({ species, onClose, onSaved }: SpeciesEditFormProps): J
     return found ? { id: found.id, name: found.display_name || found.name } : null;
   }, [scientificName, species.is_species_group, speciesGroups]);
 
+  // Group membership can only change with the scientific name, and the target
+  // group is only known once the groups loaded; never block saving otherwise.
+  const scientificNameChanged = scientificName.trim() !== (species.scientific_name ?? '').trim();
+  const canCompareGroups = scientificNameChanged && !speciesGroupsLoading && !speciesGroupsFailed;
+
   const groupMembershipWarning = useMemo(() => {
-    if (species.is_species_group) return null;
+    if (species.is_species_group || !canCompareGroups) return null;
     if (initialGroup?.id === nextGroup?.id) return null;
     if (!initialGroup && nextGroup) {
       return t('library.speciesGroup.scientificNameEntersGroup', { group: nextGroup.name });
@@ -128,7 +137,7 @@ function SpeciesEditForm({ species, onClose, onSaved }: SpeciesEditFormProps): J
       });
     }
     return null;
-  }, [initialGroup, nextGroup, species.is_species_group, t]);
+  }, [canCompareGroups, initialGroup, nextGroup, species.is_species_group, t]);
 
   const plainBinomial = isPlainScientificBinomial(scientificName);
   const collidingGroup = useMemo(() => {
