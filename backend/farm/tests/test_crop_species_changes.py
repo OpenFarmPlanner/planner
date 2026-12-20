@@ -719,6 +719,24 @@ class SpeciesChangeRevertTests(SpeciesChangeFixture):
 
         self.assertIn({'code': 'entry_edited_since', 'public_crop_id': self.general.pk}, blockers)
 
+    def test_a_deleted_entry_keeps_its_row_and_the_rest_can_be_reverted(self) -> None:
+        change_id = self.committed_change()
+        PublicCrop.objects.filter(pk=self.draft.pk).delete()
+
+        row = CropSpeciesChangeEntry.objects.get(
+            change_id=change_id, target_species=self.kopfsalat,
+        )
+        self.assertIsNone(row.public_crop_id)
+        self.assertEqual(row.before_species_id, self.salat.pk)
+        detail = self.client.get(f'{API}{change_id}/')
+        self.assertEqual(detail.status_code, status.HTTP_200_OK)
+        self.assertEqual(detail.data['revert_blockers'], [])
+        response = self.client.post(f'{API}{change_id}/revert/')
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.grazer.refresh_from_db()
+        self.assertEqual(self.grazer.crop_species_id, self.salat.pk)
+
     def test_a_new_general_entry_on_the_old_species_blocks_the_revert(self) -> None:
         change_id = self.committed_change()
         newcomer = PublicCrop.objects.create(

@@ -166,7 +166,7 @@ class Migration(migrations.Migration):
                         blank=True,
                         default=dict,
                         encoder=django.core.serializers.json.DjangoJSONEncoder,
-                        help_text="Status, removal reason, status note and cleared variety-only values at commit.",
+                        help_text="Status, removal reason and status note before the commit, plus the status timestamp the commit left (applied_status_changed_at).",
                     ),
                 ),
                 (
@@ -198,7 +198,9 @@ class Migration(migrations.Migration):
                 (
                     "public_crop",
                     models.ForeignKey(
-                        on_delete=django.db.models.deletion.CASCADE,
+                        help_text="Cleared when the entry is deleted for good; the row stays as the record of the change.",
+                        null=True,
+                        on_delete=django.db.models.deletion.SET_NULL,
                         related_name="species_change_entries",
                         to="farm.publiccrop",
                     ),

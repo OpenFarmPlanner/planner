@@ -2871,7 +2871,12 @@ and stale-name reconciliation use one dedicated action:
   name-only update: `public_crop_field_changes()` drops `name` and an applied
   update keeps the crop's species and name (`library_species_differs()`), so a
   library correction never renames a project crop behind the species change it
-  has not adopted. Repairing only a stale public name never notifies.
+  has not adopted. The other way round, a republish from the publishing
+  project keeps the entry's library species and name unless the user picks
+  another species than the crop's own (`library_species_for_update()`; the
+  publish dialogs preselect the crop's species, so that counts as no choice),
+  and the project crop keeps its species. Repairing only a stale public name
+  never notifies.
 - **The old species is left alone.** It stays published and usable by whatever
   else maps to it correctly. Taking it out of circulation is the separate
   species reject/lifecycle decision, not something this action triggers.
@@ -2944,7 +2949,8 @@ follows (see "Not yet" below).
   `withdraw`, blank while unmapped; `target_species`; `suggested_species`; and,
   once committed, `before_species`, `before_state` and `applied_version`).
   Every revision a commit or revert writes points back through
-  `PublicCropRevision.species_change`.
+  `PublicCropRevision.species_change`. Deleting an entry for good clears the
+  row's `public_crop` (`SET_NULL`) instead of erasing the record of the change.
 - **Shapes.** A split has one input and at least two outputs, a merge at least
   two inputs and one output (which may be one of the inputs), a swap one and
   one. Inputs must be published species; outputs must not be rejected, and a
@@ -2965,17 +2971,25 @@ follows (see "Not yet" below).
   identity conflict (including two moves onto one identity and a general entry
   onto a species that keeps its own), crop-specific properties the target
   species' profile does not allow, and a change that moves nothing.
-- **Commit.** One transaction under a row lock re-checks the blockers, cancels
+- **Commit.** One transaction locks the change and every entry it maps or
+  should map, re-checks the blockers and then each entry under its lock (still
+  active, still on an input), so two overlapping drafts cannot both apply to
+  one entry; a stale draft answers `species_change_blocked`. It then cancels
   pending relink requests of the moved entries (their requester is told), moves
   each entry with the relink service (`species_relinked` revision) or removes
   it (`removed`, reason `species_change`, so a contributor cannot simply
   republish it), records what it did per entry and notifies the linked
   projects once. No project crop changes.
 - **Revert.** A committed change can be reverted while nothing was built on
-  it: an entry with a newer version, another species or status, or an old
-  identity meanwhile taken by another entry blocks the revert
+  it: an entry with a newer version, another species or status, a withdrawn
+  entry no longer removed for `species_change` with the status timestamp the
+  commit left (`before_state.applied_status_changed_at`, so one reinstated and
+  removed again is not republished), or an old identity meanwhile taken by
+  another entry (a returning general entry by a new general entry of the old
+  species, a moved or withdrawn variety by the identity rule) blocks the revert
   (`revert_blockers` on the detail). Entries move back and get their earlier
-  status, reason and note; projects are told again. Variety-only fields a move
+  status, reason and note; an entry deleted since is skipped; projects are
+  told again. Variety-only fields a move
   cleared on an entry that became general are not restored.
 - **Access.** `/api/public-crops/species-changes/` (list, create, update,
   `entries`, `preview`, `commit`, `revert`, `cancel`) is for library moderators

@@ -2754,7 +2754,13 @@ class CropSpeciesChangeEntry(models.Model):
 
     change = models.ForeignKey(CropSpeciesChange, on_delete=models.CASCADE, related_name='entries')
     public_crop = models.ForeignKey(
-        PublicCrop, on_delete=models.CASCADE, related_name='species_change_entries',
+        PublicCrop,
+        null=True,
+        on_delete=models.SET_NULL,
+        related_name='species_change_entries',
+        help_text=(
+            'Cleared when the entry is deleted for good; the row stays as the record of the change.'
+        ),
     )
     action = models.CharField(max_length=20, choices=ACTION_CHOICES, blank=True)
     target_species = models.ForeignKey(
@@ -2783,7 +2789,10 @@ class CropSpeciesChangeEntry(models.Model):
         default=dict,
         blank=True,
         encoder=DjangoJSONEncoder,
-        help_text='Status, removal reason, status note and cleared variety-only values at commit.',
+        help_text=(
+            'Status, removal reason and status note before the commit, plus the status '
+            'timestamp the commit left (applied_status_changed_at).'
+        ),
     )
     applied_version = models.PositiveIntegerField(
         null=True,

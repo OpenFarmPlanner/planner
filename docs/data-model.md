@@ -832,9 +832,10 @@ erDiagram
   swap of crop species (`input_species`, `output_species`, `status`
   `draft`/`committed`/`reverted`/`cancelled`). Each `CropSpeciesChangeEntry`
   maps one library entry (`move` to an output, `keep`, `withdraw`) and, once
-  committed, stores its previous species and status and the version the commit
-  produced, which is what makes a revert safe to check. Project crops are never
-  written by it. See
+  committed, stores its previous species and status and the version and status
+  timestamp the commit produced, which is what makes a revert safe to check. A
+  hard-deleted entry clears the row's `public_crop` and the row stays. Project
+  crops are never written by it. See
   [crop-library-architecture.md §10](./crop-library-architecture.md#10-crop-species-changes-split-merge-swap-2762).
 - **`PublicCropChangeProposal`** is the moderation queue for crop-library
   contributions that may not apply live, and since #2419 (once

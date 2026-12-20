@@ -571,6 +571,7 @@ def _load_preview_context(change: CropSpeciesChange) -> _PreviewContext:
     }
     entries = list(
         change.entries
+        .filter(public_crop__isnull=False)
         .select_related(
             'public_crop', 'public_crop__source_project_crop',
             'public_crop__source_project_crop__project',
@@ -991,9 +992,11 @@ def species_change_revert_blockers(change: CropSpeciesChange) -> list[dict[str, 
     """
     if change.status != CropSpeciesChange.STATUS_COMMITTED:
         return [{'code': 'species_change_not_committed'}]
+    # An entry deleted for good since has nothing left to put back.
     entries = list(
         change.entries
         .exclude(action=CropSpeciesChangeEntry.ACTION_KEEP)
+        .filter(public_crop__isnull=False)
         .select_related('public_crop')
     )
     applied_ids = {entry.public_crop_id for entry in entries}
@@ -1029,6 +1032,7 @@ def revert_species_change(*, change: CropSpeciesChange, user: Any) -> CropSpecie
     entries = (
         change.entries
         .exclude(action=CropSpeciesChangeEntry.ACTION_KEEP)
+        .filter(public_crop__isnull=False)
         .select_related('before_species')
         .order_by('-id')
     )
