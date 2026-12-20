@@ -20,7 +20,10 @@ class Migration(migrations.Migration):
                 db_default=False,
                 db_index=True,
                 default=False,
-                help_text="Marks a published plain-binomial species as a species group (Sammelart) that companion-planting relations may target.",
+                help_text=(
+                    "Marks a published plain-binomial species as a species group "
+                    "(Sammelart) that companion-planting relations may target."
+                ),
             ),
         ),
         migrations.CreateModel(
