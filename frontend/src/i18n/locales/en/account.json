@@ -249,6 +249,8 @@
       "permissionFor": "Permissions for {{projectName}}",
       "autoAdd": "Automatically add new projects I create",
       "autoAddHelper": "New projects only get read access. Projects you are invited to are not added automatically.",
+      "moderationRead": "Read moderation queue",
+      "moderationReadHelper": "This connection may read pending crop library contributions but cannot decide on them. Names and trust levels are not transferred.",
       "emptyError": "Select at least one project. To end access completely, revoke the connection."
     },
     "connections": {

@@ -249,6 +249,8 @@
       "permissionFor": "Autorisations pour {{projectName}}",
       "autoAdd": "Ajouter automatiquement les nouveaux projets que je crée",
       "autoAddHelper": "Les nouveaux projets reçoivent uniquement l’accès en lecture. Les projets auxquels vous êtes invité ne sont pas ajoutés automatiquement.",
+      "moderationRead": "Lire la file de modération",
+      "moderationReadHelper": "Cette connexion peut lire les contributions en attente à la bibliothèque de cultures, mais ne peut pas statuer sur elles. Les noms et les niveaux de confiance ne sont pas transmis.",
       "emptyError": "Sélectionnez au moins un projet. Pour mettre fin complètement à l’accès, révoquez la connexion."
     },
     "connections": {

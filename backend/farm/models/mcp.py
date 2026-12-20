@@ -4,7 +4,8 @@ Every bearer credential and authorization code is stored solely as a keyed
 HMAC-SHA256 digest (``django.utils.crypto.salted_hmac``). Grants bind one
 OAuth client to one user and one or more projects, each with one of the
 existing ``ProjectApiToken`` scopes (``read``, ``write``, or ``delete``, #2752),
-and never grant ``library_direct_edit``.
+and never grant ``library_direct_edit``. A moderator may let a connection read
+the crop-library moderation queue (``library_moderation_read``, #2750).
 """
 
 from __future__ import annotations
@@ -103,6 +104,14 @@ class McpOAuthGrant(TimestampedModel):
         help_text=(
             'Add projects the user creates later to this connection with read access. '
             'Projects joined by invitation are never added.'
+        ),
+    )
+    library_moderation_read = models.BooleanField(
+        default=False,
+        help_text=(
+            'Moderator opt-in: the connection may read the crop-library moderation queue, '
+            'without personal data (#2750). Only honored while the user is an active '
+            'public-library moderator; never permits decisions.'
         ),
     )
     resource = models.CharField(
@@ -375,8 +384,21 @@ class McpOAuthAccessToken(models.Model):
         return False
 
     def reads_library_moderation(self) -> bool:
-        """OAuth 2.1 grants never enable moderator queue read opt-in (#2503)."""
-        return False
+        """Whether this connection may read the crop-library moderation queue (#2750).
+
+        Re-evaluated on every request like the API-token opt-in (#2503): the
+        connection's switch alone is not enough, the user must still be an
+        active public-library moderator. Permitted with any project scope,
+        including ``read``, because queue access is read-only.
+        """
+        from crops.permissions import is_public_library_moderator
+
+        user = self.user
+        return bool(
+            self.grant.library_moderation_read
+            and user.is_active
+            and is_public_library_moderator(user)
+        )
 
     def touch_last_used(self, *, now=None, min_interval_seconds: int = 60) -> None:
         """Coalesced usage timestamp update on both access token and parent grant."""

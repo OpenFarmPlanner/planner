@@ -23,6 +23,8 @@ vi.mock('../api/api', () => ({
   },
 }));
 
+const mockAuth = vi.hoisted(() => ({ isModerator: false }));
+
 vi.mock('../auth/useAuth', () => ({
   useAuth: () => ({
     user: {
@@ -30,9 +32,12 @@ vi.mock('../auth/useAuth', () => ({
         { project_id: 7, project_name: 'Sonnenhof', role: 'admin' },
         { project_id: 9, project_name: 'Bergfeld', role: 'member' },
       ],
+      is_public_library_moderator: mockAuth.isModerator,
     },
   }),
 }));
+
+const MODERATION_SWITCH = 'Moderationswarteschlange lesen';
 
 function makeConnection(overrides: Partial<McpOAuthConnection> = {}): McpOAuthConnection {
   return {
@@ -42,6 +47,7 @@ function makeConnection(overrides: Partial<McpOAuthConnection> = {}): McpOAuthCo
     client_uri: 'https://claude.ai',
     projects: [{ id: 7, name: 'Sonnenhof', scope: 'write' }],
     auto_add_new_projects: false,
+    library_moderation_read: false,
     status: 'active',
     created_at: '2026-12-09T10:00:00Z',
     last_used_at: null,
@@ -68,6 +74,7 @@ function makeAuthContext(
       { id: 7, name: 'Sonnenhof' },
       { id: 9, name: 'Bergfeld' },
     ],
+    can_read_library_moderation: false,
     ...overrides,
   };
 }
@@ -77,6 +84,52 @@ describe('AccountSettingsMcpConnectionsCard', () => {
     listConnectionsMock.mockReset();
     updateConnectionMock.mockReset();
     revokeConnectionMock.mockReset();
+    mockAuth.isModerator = false;
+  });
+
+  it('marks connections that may read the moderation queue', async () => {
+    listConnectionsMock.mockResolvedValueOnce({
+      data: [
+        makeConnection({ library_moderation_read: true }),
+        makeConnection({ id: 2, client_name: 'ChatGPT' }),
+      ],
+    });
+
+    render(<AccountSettingsMcpConnectionsCard />);
+
+    expect(await screen.findByText('ChatGPT')).toBeInTheDocument();
+    expect(screen.getAllByText('Moderation (lesen)')).toHaveLength(1);
+  });
+
+  it('lets a moderator switch moderation queue access in the edit dialog', async () => {
+    mockAuth.isModerator = true;
+    const connection = makeConnection();
+    listConnectionsMock.mockResolvedValue({ data: [connection] });
+    updateConnectionMock.mockResolvedValueOnce({
+      data: { ...connection, library_moderation_read: true },
+    });
+
+    render(<AccountSettingsMcpConnectionsCard />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Bearbeiten' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Verbindung bearbeiten' });
+    const moderationSwitch = within(dialog).getByRole('switch', { name: MODERATION_SWITCH });
+
+    expect(moderationSwitch).not.toBeChecked();
+    expect(moderationSwitch).toHaveAccessibleDescription(
+      'Diese Verbindung darf offene Beiträge zur Kulturbibliothek lesen, aber nicht darüber entscheiden. Namen und Vertrauensstufen werden nicht übertragen.',
+    );
+    await userEvent.click(moderationSwitch);
+    // Granting queue access is more access: the data transfer notice appears.
+    expect(within(dialog).getByText(/externen KI-Client übertragen/)).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+
+    await waitFor(() =>
+      expect(updateConnectionMock).toHaveBeenCalledWith(1, {
+        projects: [{ project_id: 7, scope: 'write' }],
+        auto_add_new_projects: false,
+        library_moderation_read: true,
+      }),
+    );
   });
 
   it('lists the projects and permissions of active connections and revokes on button click', async () => {
@@ -161,6 +214,8 @@ describe('AccountSettingsMcpConnectionsCard', () => {
         name: 'Neue Projekte, die ich erstelle, automatisch hinzufügen',
       }),
     ).not.toBeChecked();
+    // Only moderators are offered moderation queue access.
+    expect(within(dialog).queryByRole('switch', { name: MODERATION_SWITCH })).not.toBeInTheDocument();
     expect(within(dialog).queryByText(/externen KI-Client übertragen/)).not.toBeInTheDocument();
 
     await userEvent.click(sonnenhof);
@@ -342,6 +397,51 @@ describe('McpOAuthAuthorizePage', () => {
     expect(assignMock).toHaveBeenCalledWith(
       'https://claude.ai/api/mcp/auth_callback?code=abc&state=state-xyz',
     );
+    vi.unstubAllGlobals();
+  });
+
+  it('offers moderators the moderation queue switch, off by default', async () => {
+    getAuthorizeContextMock.mockResolvedValueOnce({
+      data: makeAuthContext({
+        projects: [{ id: 7, name: 'Sonnenhof' }],
+        can_read_library_moderation: true,
+      }),
+    });
+    submitAuthorizeDecisionMock.mockResolvedValue({
+      data: { redirect_url: 'https://claude.ai/api/mcp/auth_callback?code=abc' },
+    });
+    vi.stubGlobal('location', { ...window.location, assign: vi.fn() });
+
+    renderAuthorizePage();
+
+    const moderationSwitch = await screen.findByRole('switch', { name: MODERATION_SWITCH });
+    expect(moderationSwitch).not.toBeChecked();
+    await userEvent.click(moderationSwitch);
+    await userEvent.click(screen.getByRole('button', { name: 'Zugriff erlauben' }));
+    await waitFor(() =>
+      expect(submitAuthorizeDecisionMock).toHaveBeenCalledWith(
+        expect.objectContaining({ decision: 'approve', library_moderation_read: true }),
+      ),
+    );
+    vi.unstubAllGlobals();
+  });
+
+  it('shows no moderation queue switch to other users and never sends it', async () => {
+    getAuthorizeContextMock.mockResolvedValueOnce({
+      data: makeAuthContext({ projects: [{ id: 7, name: 'Sonnenhof' }] }),
+    });
+    submitAuthorizeDecisionMock.mockResolvedValue({
+      data: { redirect_url: 'https://claude.ai/api/mcp/auth_callback?code=abc' },
+    });
+    vi.stubGlobal('location', { ...window.location, assign: vi.fn() });
+
+    renderAuthorizePage();
+
+    expect(await screen.findByRole('checkbox', { name: 'Sonnenhof' })).toBeChecked();
+    expect(screen.queryByRole('switch', { name: MODERATION_SWITCH })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Zugriff erlauben' }));
+    await waitFor(() => expect(submitAuthorizeDecisionMock).toHaveBeenCalled());
+    expect(submitAuthorizeDecisionMock.mock.calls[0][0].library_moderation_read).toBeUndefined();
     vi.unstubAllGlobals();
   });
 

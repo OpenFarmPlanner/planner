@@ -23,6 +23,7 @@ export default function McpOAuthAuthorizePage() {
   const [context, setContext] = useState<McpOAuthAuthorizeContext | null>(null);
   const [selection, setSelection] = useState<McpProjectSelection>({});
   const [autoAddNewProjects, setAutoAddNewProjects] = useState(false);
+  const [libraryModerationRead, setLibraryModerationRead] = useState(false);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -45,6 +46,7 @@ export default function McpOAuthAuthorizePage() {
         // Least privilege: read access, and nothing preselected among several projects.
         setSelection(initialMcpProjectSelection(data.projects));
         setAutoAddNewProjects(false);
+        setLibraryModerationRead(false);
       })
       .catch((err) => {
         if (!cancelled) {
@@ -80,6 +82,10 @@ export default function McpOAuthAuthorizePage() {
         decision,
         projects: decision === 'approve' ? mcpSelectionToPayload(selection) : undefined,
         auto_add_new_projects: decision === 'approve' ? autoAddNewProjects : undefined,
+        library_moderation_read:
+          decision === 'approve' && context.can_read_library_moderation
+            ? libraryModerationRead
+            : undefined,
       });
       window.location.assign(res.data.redirect_url);
     } catch (err) {
@@ -131,6 +137,11 @@ export default function McpOAuthAuthorizePage() {
                   onSelectionChange={setSelection}
                   autoAddNewProjects={autoAddNewProjects}
                   onAutoAddNewProjectsChange={setAutoAddNewProjects}
+                  moderationRead={
+                    context.can_read_library_moderation
+                      ? { checked: libraryModerationRead, onChange: setLibraryModerationRead }
+                      : undefined
+                  }
                   disabled={submitting}
                 />
               )}

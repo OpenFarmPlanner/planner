@@ -106,8 +106,9 @@ token-reachable serializer follows it:
 - `history_user` and `actor_label` of `GET /api/crops/{id}/history/` use the
   same label (resolved from the recorded account). A stored label of an older
   entry that is an address is replaced by `Member`.
-- Task `assigned_to` is an id; contributions, the moderation queue and
-  `actor_origin` carry public display names or connection names only.
+- Task `assigned_to` is an id; contributions and `actor_origin` carry public
+  display names or connection names only. The moderation queue carries no
+  person at all (#2750, see below).
 
 Browser sessions keep the full object, including `email` and
 `display_label` of the form `Name (email)`. A serializer used without a request
@@ -333,8 +334,11 @@ species approval stay session-only.
 
 A crop-library moderator can create a project API token (of any scope, including
 `read`) with `library_moderation_read: true` — account settings show the switch
-only to public-library moderators (#2503). Such a token gains **read-only**
-access to the crop-library moderation queue:
+only to public-library moderators (#2503). A moderator can also allow an MCP
+OAuth connection the same access through the two MCP tools below, with **Read
+moderation queue** on the consent page or in the connection's edit dialog
+(#2750, [mcp.md](./mcp.md#moderation-queue-for-moderators-2750)). Such a token
+gains **read-only** access to the crop-library moderation queue:
 
 - `GET /api/public-crops/moderation-queue/` — paginated list of queued
   contributions (`pending` by default). Supported query parameters:
@@ -343,33 +347,61 @@ access to the crop-library moderation queue:
   - `kind`: `new_publish` (new entry), `edit` (direct edit / proposal),
     `sync_push` (project-crop sync push / update), or `restore` (version restore)
   - `crop_species`: integer `CropSpecies` ID
-  - `contributor`: case-insensitive substring match against the contributor's
-    public display name only (never email, username, or legal name)
   - `min_age_days` / `max_age_days`: non-negative integer age bounds in days
   - `page` / `page_size`: standard pagination (default 100, max 1000)
-- `GET /api/public-crops/moderation-queue/{id}/` — full read-only detail of one
+  - `contributor` (public display name) is for browser sessions only; a token
+    or connection that sends it gets `400 invalid_query_parameter`, because
+    looking people up by name is no part of a technical review (#2750).
+- `GET /api/public-crops/moderation-queue/{id}/` — read-only detail of one
   contribution: `revision`, `consolidation_events`, field-level `review` diff
-  against the base revision (identical to the moderation UI),
-  `decision_history`, `moderator_comments`, privacy-safe `contributor`
-  (`display_name` and `trust_level` only, never email or private account data),
-  `possible_duplicates`, `review.name_suggestions` / `review.type_name_match` /
-  `review.contributor_note` (advisory name hints of a new variety within its
-  species and the contributor's own explanation, #2421),
-  `merge_candidates` (same-contributor duplicates with
-  `can_merge: true` and privacy-safe cross-contributor/identity overlaps with
+  against the base revision (the moderation UI's review, see below),
+  `decision_history`, `possible_duplicates`, `review.name_suggestions` /
+  `review.type_name_match` (advisory name hints of a new variety within its
+  species, #2421), `merge_candidates` (same-contributor duplicates with
+  `can_merge: true` and cross-contributor/identity overlaps with
   `can_merge: false`), `curation_status`, `field_provenance`, and
   `available_actions` (the actions the caller could perform in the web UI, e.g.
   `approve`, `approve_fields`, `reject`). `review.bulk_eligible` and
   `review.bulk_blocker` say whether the web UI's bulk approval would take the
   proposal (#2394); the API itself never approves.
 
+**No personal data (#2750).** A token or connection passes the responses on to
+an external AI provider that neither the contributors nor the other moderators
+agreed to, so its responses (built in `farm/services/moderation_queue_privacy.py`
+from allowlists) contain no display names, trust levels, user names, user IDs or
+email addresses of contributors, reviewers or other actors, in any nested part:
+
+- `contributor` is `{"label": "contributor_1"}`: a label numbered in order of
+  appearance that is meaningful only within one response (the same contributor
+  has the same label within a list page or within one detail, including its
+  `merge_candidates`); `null` when the account no longer exists. `reviewer`,
+  `moderator_comments` and the history's `reviewer` / `actor` are left out.
+- Notes become flags that point the moderator to the app: `has_review_note`
+  (proposal and each `proposal_decision` in the history), `has_note` (each
+  entry of `group_decisions`, `review.decisions` and each `status_change`),
+  and `review.has_contributor_note` instead of the contributor's explanation.
+  `summary` keeps only its system-composed part (for example
+  `Update awaiting moderation: Tomate (Harzfeuer)`); `has_contributor_reason`
+  says that the contributor added a reason or wrote the summary themselves.
+- Provenance (`field_provenance`, `proposed_provenance`, and the
+  `current_provenance` / `proposed_provenance` of each review group) keeps
+  status, protection, sources and scope, without `author_label`, `author_id`,
+  `reviewed_by_label` and `reviewed_by_id`. `consolidation_events` keep their
+  technical keys (`at`, `revision`, `action`, origin flags, changed and
+  cancelled fields, `merged_proposal_id`).
+
+Browser sessions of moderators keep the full responses with display names,
+trust levels and notes; the moderation UI itself uses other endpoints and is
+unchanged.
+
 Guard rails: the endpoints accept only `GET`/`HEAD`/`OPTIONS`; approving,
 rejecting, or merging through the API is rejected and stays in the web UI.
 Normal read throttles (`api_token_read`) apply, reads made with a moderator
-token are logged to the application audit log without secrets or emails, and
-moderator status is re-checked on every request (losing moderator access revokes
-queue reads immediately). The same two read operations are exposed over MCP as
-`list_moderation_queue` and `get_moderation_queue_item` ([mcp.md](./mcp.md)).
+token or connection are logged to the application audit log without secrets or
+emails, and moderator status is re-checked on every request (losing moderator
+access revokes queue reads of every token and connection immediately). The same
+two read operations are exposed over MCP as `list_moderation_queue` and
+`get_moderation_queue_item` ([mcp.md](./mcp.md)).
 
 ### Crop-library contributions (read-only)
 

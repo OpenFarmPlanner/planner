@@ -249,6 +249,8 @@
       "permissionFor": "Berechtigungen für {{projectName}}",
       "autoAdd": "Neue Projekte, die ich erstelle, automatisch hinzufügen",
       "autoAddHelper": "Neue Projekte erhalten nur Leserecht. Projekte, zu denen du eingeladen wirst, kommen nicht automatisch dazu.",
+      "moderationRead": "Moderationswarteschlange lesen",
+      "moderationReadHelper": "Diese Verbindung darf offene Beiträge zur Kulturbibliothek lesen, aber nicht darüber entscheiden. Namen und Vertrauensstufen werden nicht übertragen.",
       "emptyError": "Wähle mindestens ein Projekt aus. Um den Zugriff ganz zu beenden, widerrufe die Verbindung."
     },
     "connections": {
