@@ -518,6 +518,48 @@ class SpeciesChangeCommitTests(SpeciesChangeFixture):
         self.assertEqual(self.bijella.crop_species_id, self.salat.pk)
         self.assertFalse(Notification.objects.exists())
 
+    def test_an_overlapping_draft_cannot_commit_after_the_other(self) -> None:
+        first = self.create_split()
+        second = self.create_split()
+        for change in (first, second):
+            self.map_entries(change['id'], self.full_split_mapping())
+        self.client.post(f'{API}{first["id"]}/commit/')
+
+        response = self.client.post(f'{API}{second["id"]}/commit/')
+
+        self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
+        self.assertIn('stale_entry', {b['code'] for b in response.data['blockers']})
+        self.assertEqual(
+            CropSpeciesChange.objects.get(pk=second['id']).status, CropSpeciesChange.STATUS_DRAFT,
+        )
+
+    def test_the_commit_rechecks_each_entry_under_its_lock(self) -> None:
+        from unittest import mock
+
+        first = self.create_split()
+        second = self.create_split()
+        for change in (first, second):
+            self.map_entries(change['id'], self.full_split_mapping())
+        # The second commit read its preview before the first one moved the entries.
+        stale_preview = self.client.get(f'{API}{second["id"]}/preview/').data
+        self.client.post(f'{API}{first["id"]}/commit/')
+        moved_to = {
+            entry.pk: PublicCrop.objects.get(pk=entry.pk).crop_species_id
+            for entry in (self.bijella, self.grazer, self.little_gem)
+        }
+
+        with mock.patch(
+            'farm.services.crop_species_changes.build_species_change_preview',
+            return_value=stale_preview,
+        ):
+            response = self.client.post(f'{API}{second["id"]}/commit/')
+
+        self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
+        self.assertEqual(response.data['code'], 'species_change_blocked')
+        for public_crop_id, species_id in moved_to.items():
+            self.assertEqual(PublicCrop.objects.get(pk=public_crop_id).crop_species_id, species_id)
+        self.assertFalse(PublicCropRevision.objects.filter(species_change_id=second['id']).exists())
+
     def test_a_parked_single_correction_is_superseded_by_the_commit(self) -> None:
         parked = PublicCropSpeciesRelinkRequest.objects.create(
             public_crop=self.grazer, from_crop_species=self.salat,
@@ -642,6 +684,79 @@ class SpeciesChangeRevertTests(SpeciesChangeFixture):
         blockers = self.client.get(f'{API}{change_id}/').data['revert_blockers']
 
         self.assertIn({'code': 'entry_edited_since', 'public_crop_id': self.general.pk}, blockers)
+
+    def remove_general_again(self, reason: str) -> None:
+        from farm.services.public_crops import _set_public_crop_status
+
+        self.general.refresh_from_db()
+        restored = _set_public_crop_status(
+            public_crop=self.general, status=PublicCrop.STATUS_PUBLISHED, user=self.moderator,
+        )
+        _set_public_crop_status(
+            public_crop=restored, status=PublicCrop.STATUS_REMOVED, user=self.moderator,
+            reason=reason, note='',
+        )
+
+    def test_a_withdrawn_entry_removed_again_for_another_reason_blocks_the_revert(self) -> None:
+        change_id = self.committed_change()
+        self.remove_general_again(PublicCrop.REMOVAL_REASON_DUPLICATE)
+
+        response = self.client.post(f'{API}{change_id}/revert/')
+
+        self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
+        self.assertIn(
+            {'code': 'entry_edited_since', 'public_crop_id': self.general.pk},
+            response.data['blockers'],
+        )
+        self.general.refresh_from_db()
+        self.assertEqual(self.general.status, PublicCrop.STATUS_REMOVED)
+
+    def test_a_withdrawn_entry_reinstated_and_withdrawn_again_blocks_the_revert(self) -> None:
+        change_id = self.committed_change()
+        self.remove_general_again(PublicCrop.REMOVAL_REASON_SPECIES_CHANGE)
+
+        blockers = self.client.get(f'{API}{change_id}/').data['revert_blockers']
+
+        self.assertIn({'code': 'entry_edited_since', 'public_crop_id': self.general.pk}, blockers)
+
+    def test_a_new_general_entry_on_the_old_species_blocks_the_revert(self) -> None:
+        change_id = self.committed_change()
+        newcomer = PublicCrop.objects.create(
+            name='QaSalat', variety='', status=PublicCrop.STATUS_PUBLISHED,
+            crop_species=self.salat,
+        )
+
+        response = self.client.post(f'{API}{change_id}/revert/')
+
+        self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
+        self.assertIn(
+            {
+                'code': 'identity_conflict', 'public_crop_id': self.general.pk,
+                'conflicting_public_crop_id': newcomer.pk,
+            },
+            response.data['blockers'],
+        )
+
+    def test_a_new_entry_with_a_withdrawn_varietys_identity_blocks_the_revert(self) -> None:
+        change = self.create_split()
+        self.map_entries(change['id'], {**self.full_split_mapping(), self.bijella: 'withdraw'})
+        self.assertEqual(
+            self.client.post(f'{API}{change["id"]}/commit/').status_code, status.HTTP_200_OK,
+        )
+        newcomer = PublicCrop.objects.create(
+            name='QaSalat', variety='Bijella', status=PublicCrop.STATUS_PUBLISHED,
+            crop_species=self.salat,
+        )
+
+        blockers = self.client.get(f'{API}{change["id"]}/').data['revert_blockers']
+
+        self.assertIn(
+            {
+                'code': 'identity_conflict', 'public_crop_id': self.bijella.pk,
+                'conflicting_public_crop_id': newcomer.pk,
+            },
+            blockers,
+        )
 
 
 class SpeciesChangeMergeAndSwapTests(SpeciesChangeFixture):

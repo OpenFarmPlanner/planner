@@ -77,6 +77,8 @@ BLOCKER_IDENTITY_CONFLICT = 'identity_conflict'
 BLOCKER_SPECIFIC_PROPERTIES = 'invalid_specific_properties'
 BLOCKER_NOTHING_TO_CHANGE = 'nothing_to_change'
 REVERT_BLOCKER_EDITED = 'entry_edited_since'
+# Key in ``CropSpeciesChangeEntry.before_state``: the status stamp the commit left behind.
+APPLIED_STATUS_CHANGED_AT = 'applied_status_changed_at'
 
 _MIN_SUGGESTION_TERM_LENGTH = 3
 _ENTRY_STAYS_ACTIONS = frozenset({
@@ -808,6 +810,45 @@ def _withdrawal_note(change: CropSpeciesChange) -> str:
     return f'Crop species change #{change.pk} ({change.change_type}) into {outputs}.'
 
 
+def _lock_change_entries(change: CropSpeciesChange) -> None:
+    """Lock every entry the draft maps or should map before its preview is read.
+
+    Another change (or a single correction) may move or withdraw an entry at
+    the same time; under the locks the preview, and the per-entry check in the
+    commit, read the entries as they are now, so two overlapping drafts cannot
+    both apply to one entry.
+    """
+    input_ids, output_ids = _species_ids(change)
+    mapped_ids = change.entries.filter(public_crop__isnull=False).values('public_crop_id')
+    list(
+        PublicCrop.objects
+        .select_for_update()
+        .filter(
+            Q(pk__in=mapped_ids)
+            | Q(pk__in=expected_entries_query(input_ids, output_ids).values('pk')),
+        )
+        .order_by('pk')
+        .values_list('pk', flat=True)
+    )
+
+
+def _require_entry_still_in_change(
+    public_crop: PublicCrop, input_ids: set[int], output_ids: set[int],
+) -> None:
+    """Refuse the commit for an entry another change moved or withdrew meanwhile."""
+    if (
+        public_crop.status in ACTIVE_ENTRY_STATUSES
+        and public_crop.crop_species_id in input_ids
+        and public_crop.crop_species_id not in output_ids
+    ):
+        return
+    raise CropSpeciesChangeError(
+        'The crop species change has blockers.',
+        code='species_change_blocked',
+        details={'blockers': [{'code': BLOCKER_STALE, 'public_crop_id': public_crop.pk}]},
+    )
+
+
 @transaction.atomic
 def commit_species_change(*, change: CropSpeciesChange, user: Any) -> CropSpeciesChange:
     """Apply a blocker-free draft to the library, notify linked projects, and audit it.
@@ -820,6 +861,7 @@ def commit_species_change(*, change: CropSpeciesChange, user: Any) -> CropSpecie
     _require_moderator(user)
     change = CropSpeciesChange.objects.select_for_update().get(pk=change.pk)
     _require_status(change, CropSpeciesChange.STATUS_DRAFT)
+    _lock_change_entries(change)
     preview = build_species_change_preview(change)
     if preview['blockers']:
         raise CropSpeciesChangeError(
@@ -827,13 +869,18 @@ def commit_species_change(*, change: CropSpeciesChange, user: Any) -> CropSpecie
             code='species_change_blocked',
             details={'blockers': preview['blockers']},
         )
+    input_ids, output_ids = _species_ids(change)
     moves: list[LibrarySpeciesMove] = []
     note = _withdrawal_note(change)
-    entries = change.entries.exclude(action=CropSpeciesChangeEntry.ACTION_KEEP).select_related(
-        'target_species',
+    entries = (
+        change.entries
+        .exclude(action=CropSpeciesChangeEntry.ACTION_KEEP)
+        .filter(public_crop__isnull=False)
+        .select_related('target_species')
     )
     for entry in entries:
         public_crop = PublicCrop.objects.select_for_update().get(pk=entry.public_crop_id)
+        _require_entry_still_in_change(public_crop, input_ids, output_ids)
         entry.before_species_id = public_crop.crop_species_id
         entry.before_state = {
             'status': public_crop.status,
@@ -861,6 +908,7 @@ def commit_species_change(*, change: CropSpeciesChange, user: Any) -> CropSpecie
             )
             to_species_id = None
         entry.applied_version = updated.version
+        entry.before_state[APPLIED_STATUS_CHANGED_AT] = _status_stamp(updated)
         entry.save(update_fields=['before_species', 'before_state', 'applied_version'])
         moves.append(LibrarySpeciesMove(
             public_crop=updated,
@@ -877,13 +925,69 @@ def commit_species_change(*, change: CropSpeciesChange, user: Any) -> CropSpecie
     return change
 
 
+def _status_stamp(public_crop: PublicCrop) -> str | None:
+    changed_at = public_crop.status_changed_at
+    return changed_at.isoformat() if changed_at else None
+
+
+def _entry_unchanged_since_commit(entry: CropSpeciesChangeEntry) -> bool:
+    """Whether nothing touched ``entry``'s public crop after the change applied to it.
+
+    Besides the version and species, the status must be the one the change
+    left behind, set by the change itself: an entry withdrawn by the change,
+    reinstated and removed again for another reason is no longer the change's.
+    """
+    public_crop = entry.public_crop
+    state = entry.before_state or {}
+    if public_crop.version != entry.applied_version:
+        return False
+    if APPLIED_STATUS_CHANGED_AT in state and state[APPLIED_STATUS_CHANGED_AT] != _status_stamp(
+        public_crop,
+    ):
+        return False
+    if entry.action == CropSpeciesChangeEntry.ACTION_MOVE:
+        return (
+            public_crop.crop_species_id == entry.target_species_id
+            and public_crop.status == state.get('status')
+        )
+    return (
+        public_crop.status == PublicCrop.STATUS_REMOVED
+        and public_crop.removal_reason == PublicCrop.REMOVAL_REASON_SPECIES_CHANGE
+    )
+
+
+def _revert_identity_conflict(
+    entry: CropSpeciesChangeEntry, applied_ids: set[int],
+) -> PublicCrop | None:
+    """An entry outside the change that took the identity ``entry`` returns to."""
+    public_crop = entry.public_crop
+    if is_species_level_entry(public_crop):
+        return (
+            PublicCrop.objects
+            .filter(
+                crop_species_id=entry.before_species_id,
+                variety_normalized='',
+                status=PublicCrop.STATUS_PUBLISHED,
+            )
+            .exclude(pk__in=list(applied_ids))
+            .order_by('-updated_at', '-id')
+            .first()
+        )
+    conflict = find_public_crop_identity_conflict(
+        public_crop, variety=public_crop.variety, crop_species_id=entry.before_species_id,
+    )
+    return conflict if conflict is not None and conflict.pk not in applied_ids else None
+
+
 def species_change_revert_blockers(change: CropSpeciesChange) -> list[dict[str, Any]]:
     """Why a committed change can no longer be reverted as a whole (empty when it can).
 
-    A revert is only safe while nothing touched the moved entries: a newer
-    version, another species or another status means somebody built on the
-    change, and undoing it would silently discard that work. Moving back must
-    also not collide with an entry that took the old identity meanwhile.
+    A revert is only safe while nothing touched the entries it moved or
+    withdrew: a newer version, another species or another status means
+    somebody built on the change, and undoing it would silently discard that
+    work. Moving back or reinstating must also not collide with an entry that
+    took the old identity meanwhile (a general entry with the species' new
+    general entry, a variety with the identity rule).
     """
     if change.status != CropSpeciesChange.STATUS_COMMITTED:
         return [{'code': 'species_change_not_committed'}]
@@ -895,29 +999,16 @@ def species_change_revert_blockers(change: CropSpeciesChange) -> list[dict[str, 
     applied_ids = {entry.public_crop_id for entry in entries}
     blockers: list[dict[str, Any]] = []
     for entry in entries:
-        public_crop = entry.public_crop
-        if entry.action == CropSpeciesChangeEntry.ACTION_MOVE:
-            unchanged = (
-                public_crop.crop_species_id == entry.target_species_id
-                and public_crop.status == entry.before_state.get('status')
-            )
-        else:
-            unchanged = public_crop.status == PublicCrop.STATUS_REMOVED
-        if not unchanged or public_crop.version != entry.applied_version:
-            blockers.append({'code': REVERT_BLOCKER_EDITED, 'public_crop_id': public_crop.pk})
+        if not _entry_unchanged_since_commit(entry):
+            blockers.append({'code': REVERT_BLOCKER_EDITED, 'public_crop_id': entry.public_crop_id})
             continue
-        if entry.action == CropSpeciesChangeEntry.ACTION_MOVE and not is_species_level_entry(
-            public_crop,
-        ):
-            conflict = find_public_crop_identity_conflict(
-                public_crop, variety=public_crop.variety, crop_species_id=entry.before_species_id,
-            )
-            if conflict is not None and conflict.pk not in applied_ids:
-                blockers.append({
-                    'code': BLOCKER_IDENTITY_CONFLICT,
-                    'public_crop_id': public_crop.pk,
-                    'conflicting_public_crop_id': conflict.pk,
-                })
+        conflict = _revert_identity_conflict(entry, applied_ids)
+        if conflict is not None:
+            blockers.append({
+                'code': BLOCKER_IDENTITY_CONFLICT,
+                'public_crop_id': entry.public_crop_id,
+                'conflicting_public_crop_id': conflict.pk,
+            })
     return blockers
 
 
