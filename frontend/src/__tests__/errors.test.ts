@@ -2,6 +2,7 @@ import { createInstance } from 'i18next';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
   dataCeilingMessage,
+  explainGraphicSaveError,
   extractApiErrorMessage,
   isAreaContainmentError,
   isAreaInputSpacingMissingError,
@@ -1116,3 +1117,197 @@ describe('production missing-key safeguards with extractApiErrorMessage (#2833)'
     ]);
   });
 });
+
+describe('explainGraphicSaveError (#2777)', () => {
+  const headline = 'Die Anordnung konnte nicht gespeichert werden.';
+  const unconfirmed = 'Es ist unklar, ob die Anordnung gespeichert wurde.';
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it.each(SUPPORTED_LANGUAGES.map(({ code }) => code))(
+    'explains every transport, HTTP, session and maintenance cause cleanly in %s without status codes or raw details',
+    async language => {
+      await loadLanguages([language]);
+      const t = i18n.getFixedT(language, ['fields', 'common']);
+      const fallback = t('graphical.cropLayout.saveError');
+      const unconfirmedFallback = t('graphical.cropLayout.saveUnconfirmed');
+
+      const cases: Array<{
+        label: string;
+        error: unknown;
+        cause: string;
+        retryable: boolean;
+        expectedHeadline: string;
+        expectedDetailKey: string;
+      }> = [
+        {
+          label: 'network error (offline)',
+          error: { isAxiosError: true, code: 'ERR_NETWORK', message: 'Network Error' },
+          cause: 'offline',
+          retryable: true,
+          expectedHeadline: fallback,
+          expectedDetailKey: 'common:errors.saveCauses.offline',
+        },
+        {
+          label: 'client timeout',
+          error: { isAxiosError: true, code: 'ECONNABORTED', message: 'timeout of 10000ms exceeded' },
+          cause: 'timeout',
+          retryable: true,
+          expectedHeadline: unconfirmedFallback,
+          expectedDetailKey: 'common:errors.saveCauses.timeout',
+        },
+        {
+          label: 'gateway timeout (504)',
+          error: createAxiosError(504, { detail: '504 Gateway Time-out raw nginx message' }),
+          cause: 'timeout',
+          retryable: true,
+          expectedHeadline: unconfirmedFallback,
+          expectedDetailKey: 'common:errors.saveCauses.timeout',
+        },
+        {
+          label: 'server error (500)',
+          error: createAxiosError(500, { detail: 'Internal Server Error traceback 500' }),
+          cause: 'server',
+          retryable: true,
+          expectedHeadline: fallback,
+          expectedDetailKey: 'common:errors.saveCauses.server',
+        },
+        {
+          label: 'missing permission (403)',
+          error: createAxiosError(403, { detail: 'You do not have permission to perform this action.' }),
+          cause: 'forbidden',
+          retryable: false,
+          expectedHeadline: fallback,
+          expectedDetailKey: 'common:errors.saveCauses.forbidden',
+        },
+        {
+          label: 'deleted record (404)',
+          error: createAxiosError(404, { detail: 'Not found.' }),
+          cause: 'notFound',
+          retryable: false,
+          expectedHeadline: fallback,
+          expectedDetailKey: 'common:errors.saveCauses.notFound',
+        },
+        {
+          label: 'expired session (401)',
+          error: createAxiosError(401, { detail: 'Authentication credentials were not provided.' }),
+          cause: 'sessionExpired',
+          retryable: false,
+          expectedHeadline: fallback,
+          expectedDetailKey: 'common:errors.sessionExpired',
+        },
+        {
+          label: 'maintenance write lock (503)',
+          error: {
+            ...createAxiosError(503, { code: 'write_locked', detail: 'Deploy write lock active' }),
+            config: { method: 'post' },
+          },
+          cause: 'maintenance',
+          retryable: true,
+          expectedHeadline: fallback,
+          expectedDetailKey: 'common:errors.maintenanceSave',
+        },
+        {
+          label: 'backend restart unavailable (502)',
+          error: {
+            ...createAxiosError(502, { detail: 'Bad Gateway' }),
+            config: { method: 'post' },
+          },
+          cause: 'unavailable',
+          retryable: true,
+          expectedHeadline: unconfirmedFallback,
+          expectedDetailKey: 'common:errors.unavailableSave',
+        },
+      ];
+
+      for (const item of cases) {
+        const result = explainGraphicSaveError(item.error, t, { fallback, unconfirmedFallback });
+        const expectedDetail = t(item.expectedDetailKey);
+        expect(result.cause, item.label).toBe(item.cause);
+        expect(result.retryable, item.label).toBe(item.retryable);
+        expect(result.headline, item.label).toBe(item.expectedHeadline);
+        expect(result.detail, item.label).toBe(expectedDetail);
+        expect(result.message, item.label).toBe(`${item.expectedHeadline}\n${expectedDetail}`);
+        expect(result.message, item.label).not.toMatch(/\b(401|403|404|408|500|502|503|504)\b/);
+        expect(result.message, item.label).not.toMatch(/traceback|nginx|permission to perform|Not found|Deploy write lock/i);
+      }
+
+      // Timeout headline must differ from the definitive "could not be saved" headline.
+      expect(unconfirmedFallback).not.toBe(fallback);
+    },
+  );
+
+  it('detects navigator.onLine === false and TimeoutError / Failed to fetch non-Axios errors', async () => {
+    await loadLanguages(['de']);
+    const t = i18n.getFixedT('de', ['fields', 'common']);
+
+    vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false);
+    const offline = explainGraphicSaveError(new Error('offline'), t, { fallback: headline, unconfirmedFallback: unconfirmed });
+    expect(offline.cause).toBe('offline');
+    expect(offline.retryable).toBe(true);
+
+    vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(true);
+    const fetchFail = explainGraphicSaveError(new TypeError('Failed to fetch'), t, { fallback: headline, unconfirmedFallback: unconfirmed });
+    expect(fetchFail.cause).toBe('offline');
+    expect(fetchFail.retryable).toBe(true);
+
+    const timeoutErr = new Error('aborted');
+    timeoutErr.name = 'TimeoutError';
+    const timeout = explainGraphicSaveError(timeoutErr, t, { fallback: headline, unconfirmedFallback: unconfirmed });
+    expect(timeout.cause).toBe('timeout');
+    expect(timeout.headline).toBe(unconfirmed);
+    expect(timeout.retryable).toBe(true);
+  });
+
+  it('preserves existing specific Graphic reasons and distinguishes retryable vs non-retryable conflicts', async () => {
+    await loadLanguages(['de']);
+    const t = i18n.getFixedT('de', ['fields', 'common']);
+
+    const overlap = explainGraphicSaveError(
+      createAxiosError(409, { code: 'layout_overlapping_footprint', detail: 'Overlap' }),
+      t,
+      { fallback: headline, unconfirmedFallback: unconfirmed },
+    );
+    expect(overlap.cause).toBe('specific');
+    expect(overlap.retryable).toBe(false);
+    expect(overlap.message).toBe(t('graphical.cropLayout.overlap'));
+
+    const busy = explainGraphicSaveError(
+      createAxiosError(409, { code: 'layout_allocation_busy', detail: 'Busy' }),
+      t,
+      { fallback: headline, unconfirmedFallback: unconfirmed },
+    );
+    expect(busy.cause).toBe('specific');
+    expect(busy.retryable).toBe(true);
+    expect(busy.message).toBe(t('graphical.cropLayout.allocationBusy'));
+
+    const requestChanged = explainGraphicSaveError(
+      createAxiosError(409, { code: 'layout_request_changed', detail: 'Changed' }),
+      t,
+      { fallback: headline, unconfirmedFallback: unconfirmed },
+    );
+    expect(requestChanged.cause).toBe('specific');
+    expect(requestChanged.retryable).toBe(false);
+    expect(requestChanged.message).toBe(t('individualPlants.requestChanged'));
+
+    const guestDemo = explainGraphicSaveError(
+      createAxiosError(403, { code: 'guest_demo_restricted', detail: 'Guest demo' }),
+      t,
+      { fallback: headline, unconfirmedFallback: unconfirmed },
+    );
+    expect(guestDemo.cause).toBe('guestDemo');
+    expect(guestDemo.retryable).toBe(false);
+    expect(guestDemo.message).toBe(t('common:guestDemo.restricted'));
+
+    const drfAuthExpired = explainGraphicSaveError(
+      createAxiosError(403, { detail: 'Authentication credentials were not provided.' }),
+      t,
+      { fallback: headline, unconfirmedFallback: unconfirmed },
+    );
+    expect(drfAuthExpired.cause).toBe('sessionExpired');
+    expect(drfAuthExpired.retryable).toBe(false);
+  });
+});
+

@@ -67,6 +67,10 @@ describe('graphicSaveStatus (#1993)', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Alle Änderungen gespeichert');
     expect(screen.getByRole('img', { name: 'Alle Änderungen gespeichert' })).toBeInTheDocument();
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    // Failed writes are announced once by their specific error Alert, not repeated here (#2777).
+    rerender(<GraphicalSaveStatus status="failed" />);
+    expect(screen.getByRole('status')).toHaveTextContent('');
+    expect(screen.getByRole('img', { name: 'Änderung nicht gespeichert' })).toBeInTheDocument();
   });
 
   it('confirms quietly beside the summary line without a live region or a row of its own (#2715)', () => {

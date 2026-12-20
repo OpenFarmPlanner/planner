@@ -185,7 +185,12 @@ test('keeps a layout that failed to save visible as unsaved and offers retry and
       ? route.fulfill({ status: 500, json: { detail: 'The server is unavailable.' } }) : route.continue()));
   await drawRow(0.2, 0.6);
   const toolbar = layoutToolbar(page);
-  await expect(toolbar.getByRole('alert')).toBeVisible();
+  const creationAlert = toolbar.getByRole('alert');
+  await expect(creationAlert).toBeVisible();
+  await expect(creationAlert).toContainText('Die Anordnung konnte nicht gespeichert werden.');
+  await expect(creationAlert).toContainText('Auf dem Server ist ein Fehler aufgetreten.');
+  await expect(creationAlert).not.toContainText('500');
+  await expect(creationAlert).not.toContainText('The server is unavailable.');
   // The error box replaces the quiet status (#2715).
   await expect(status(page)).toHaveCount(0);
   await expect(done(page)).toBeDisabled();
@@ -218,6 +223,103 @@ test('keeps a layout that failed to save visible as unsaved and offers retry and
   await expect(toolbar.getByRole('alert')).toBeVisible();
   failSave = false;
   await toolbar.getByRole('button', { name: 'Erneut versuchen', exact: true }).click();
+  await expect.poll(async () => (await plansOf(page, lettuce.id)).map(planParts)).toEqual([2]);
+  await expect(status(page)).toHaveAttribute('data-status', 'saved');
+  await done(page).click();
+  await expect(toolbar).toHaveCount(0);
+});
+
+test('explains offline, missing permission and timeout with idempotent retry while drawing (#2777)', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { meadow, lettuce } = await setUp(page, request, 'draw-release-causes');
+  await page.locator(`[data-graphical-object-target="field:${meadow.id}"]`).press('Enter');
+  await openAddIndividualPlants(page, 'Kopfsalat');
+  await placementTool(individualPlantsPanel(page), 'Reihe').click();
+  const drawRow = async (x: number, length: number) => {
+    const { rect: parcel } = await settledTarget(page, `field-rect-${meadow.id}`);
+    await drag(page, at(parcel, x, 0.1), at(parcel, x, 0.1 + length));
+  };
+
+  // 1. Timeout where the server actually committed the first drawn layout:
+  // the message does not claim nothing was saved, and Retry replays the same request_id without creating a second plan.
+  let mode: 'timeout-after-commit' | 'offline' | 'forbidden' | 'pass' = 'timeout-after-commit';
+  let postCount = 0;
+  await page.route(url => url.pathname === '/api/planting-plans/', async route => {
+    if (route.request().method() !== 'POST') {
+      await route.continue();
+      return;
+    }
+    postCount += 1;
+    if (mode === 'timeout-after-commit') {
+      mode = 'pass';
+      const upstream = await route.fetch();
+      expect(upstream.status()).toBe(201);
+      await route.fulfill({ status: 504, json: { detail: '504 Gateway Time-out' } });
+      return;
+    }
+    if (mode === 'offline') {
+      mode = 'pass';
+      await route.abort('internetdisconnected');
+      return;
+    }
+    await route.continue();
+  });
+
+  await drawRow(0.2, 0.6);
+  const toolbar = layoutToolbar(page);
+  const alert = toolbar.getByRole('alert');
+  await expect(alert).toBeVisible();
+  await expect(alert).toContainText('Das Speichern der Anordnung wurde nicht bestätigt.');
+  await expect(alert).not.toContainText('konnte nicht gespeichert werden');
+  await expect(alert).toContainText('Die Antwort hat zu lange gedauert.');
+  await expect(alert).not.toContainText('504');
+  // Exactly one live-region error announcement: no duplicate text in top-bar status.
+  await expect(page.getByTestId('graphical-save-status').locator('[role="status"]')).toHaveText('');
+  await expect(alert.getByRole('button', { name: 'Erneut versuchen', exact: true })).toBeVisible();
+  await expect(alert.getByRole('button', { name: 'Verwerfen', exact: true })).toBeVisible();
+
+  await alert.getByRole('button', { name: 'Erneut versuchen', exact: true }).click();
+  await expect(status(page)).toHaveAttribute('data-status', 'saved');
+  expect(postCount).toBe(2);
+  // Backend replayed the first creation instead of creating a duplicate planting plan.
+  await expect.poll(async () => (await plansOf(page, lettuce.id)).map(planParts)).toEqual([1]);
+
+  // 2. Missing permission (403) on an added row: offers ONLY Discard, never Try again.
+  let placementMode: 'forbidden' | 'offline' | 'pass' = 'forbidden';
+  await page.route(url => /\/api\/planting-plans\/\d+\/layout-placement\/$/.test(url.pathname), async route => {
+    if (placementMode === 'forbidden') {
+      placementMode = 'pass';
+      await route.fulfill({ status: 403, json: { detail: 'You do not have permission to perform this action.' } });
+      return;
+    }
+    if (placementMode === 'offline') {
+      placementMode = 'pass';
+      await route.abort('internetdisconnected');
+      return;
+    }
+    await route.continue();
+  });
+
+  await drawRow(0.4, 0.4);
+  await expect(alert).toBeVisible();
+  await expect(alert).toContainText('Die Anordnung konnte nicht gespeichert werden.');
+  await expect(alert).toContainText('Dir fehlt die Berechtigung dafür.');
+  await expect(alert).not.toContainText('403');
+  await expect(alert).not.toContainText('permission to perform');
+  await expect(alert.getByRole('button', { name: 'Erneut versuchen', exact: true })).toHaveCount(0);
+  await expect(alert.getByRole('button', { name: 'Verwerfen', exact: true })).toBeVisible();
+  await alert.getByRole('button', { name: 'Verwerfen', exact: true }).click();
+  await expect(alert).toHaveCount(0);
+  await expect(toolbar.getByTestId('crop-layout-rows')).toContainText('1 Reihe');
+
+  // 3. Offline draw + reconnect retry: explains no connection and succeeds on Retry.
+  placementMode = 'offline';
+  await drawRow(0.4, 0.4);
+  await expect(alert).toBeVisible();
+  await expect(alert).toContainText('Die Anordnung konnte nicht gespeichert werden.');
+  await expect(alert).toContainText('Keine Verbindung zum Server.');
+  await expect(alert.getByRole('button', { name: 'Erneut versuchen', exact: true })).toBeVisible();
+  await alert.getByRole('button', { name: 'Erneut versuchen', exact: true }).click();
   await expect.poll(async () => (await plansOf(page, lettuce.id)).map(planParts)).toEqual([2]);
   await expect(status(page)).toHaveAttribute('data-status', 'saved');
   await done(page).click();

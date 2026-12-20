@@ -804,5 +804,72 @@ describe('crop-layout draft history', () => {
       expect(result.current.edit).toBeNull();
       expect(getMock).toHaveBeenCalledTimes(1);
     });
+
+    it('reuses the same request_id when retrying a timed-out first drawn layout and marks 403/404 as non-retryable (#2777)', async () => {
+      createMock.mockReset();
+      const timeoutErr = new AxiosError('timeout of 10000ms exceeded', 'ECONNABORTED');
+      const created = savedPlan(77, 2, row(0.5, 2), 1, 'Bohne');
+      createMock.mockRejectedValueOnce(timeoutErr).mockResolvedValueOnce({ data: created });
+      const handlers = { onCreated: vi.fn(), onSaved: vi.fn(), onRejected: vi.fn() };
+      const { result } = renderHook(() => useCropLayoutEdit());
+
+      act(() => {
+        result.current.draw({ areaKey: 'bed:2', locationId: 1, layout: row(0.5, 2), creation: makeCreation(2) }, handlers);
+      });
+      await waitFor(() => expect(result.current.error).toContain('fields:graphical.cropLayout.saveUnconfirmed'));
+      expect(result.current.errorRetryable).toBe(true);
+      const firstRequestId = createMock.mock.calls[0][0].request_id;
+      expect(firstRequestId).toMatch(/^[0-9a-f-]{36}$/i);
+
+      await act(async () => { await result.current.retryDrawn(); });
+      await waitFor(() => expect(result.current.edit?.plan.id).toBe(77));
+      expect(createMock).toHaveBeenCalledTimes(2);
+      expect(createMock.mock.calls[1][0].request_id).toBe(firstRequestId);
+
+      // Non-retryable 403 on a new drawn area sets errorRetryable = false.
+      const forbidden = new AxiosError('forbidden', 'ERR_BAD_REQUEST', undefined, undefined, {
+        status: 403, statusText: 'Forbidden', headers: {}, config: { headers: new AxiosHeaders() },
+        data: { detail: 'You do not have permission to perform this action.' },
+      });
+      createMock.mockRejectedValueOnce(forbidden);
+      act(() => {
+        result.current.draw({ areaKey: 'bed:3', locationId: 1, layout: row(0.5, 2), creation: makeCreation(3) }, handlers);
+      });
+      await waitFor(() => expect(result.current.error).toContain('fields:graphical.cropLayout.saveError'));
+      expect(result.current.errorRetryable).toBe(false);
+    });
+
+    it('renews the request_id when a retry after an edit is rejected as a changed request, so the next retry saves (#2777)', async () => {
+      createMock.mockReset();
+      const timeoutErr = new AxiosError('timeout of 10000ms exceeded', 'ECONNABORTED');
+      const changed = new AxiosError('conflict', 'ERR_BAD_REQUEST', undefined, undefined, {
+        status: 409, statusText: 'Conflict', headers: {}, config: { headers: new AxiosHeaders() },
+        data: { code: 'layout_request_changed', detail: 'The request id was used with different data.' },
+      });
+      const created = savedPlan(78, 2, row(0.5, 2), 1, 'Bohne');
+      createMock.mockRejectedValueOnce(timeoutErr).mockRejectedValueOnce(changed).mockResolvedValueOnce({ data: created });
+      const handlers = { onCreated: vi.fn(), onSaved: vi.fn(), onRejected: vi.fn() };
+      const { result } = renderHook(() => useCropLayoutEdit());
+
+      act(() => {
+        result.current.draw({ areaKey: 'bed:2', locationId: 1, layout: row(0.5, 2), creation: makeCreation(2) }, handlers);
+      });
+      await waitFor(() => expect(result.current.errorRetryable).toBe(true));
+      const firstRequestId = createMock.mock.calls[0][0].request_id;
+
+      act(() => result.current.change({ ...result.current.edit!.values, xM: 0.6 }));
+      act(() => result.current.endTyping());
+      await act(async () => { await result.current.retryDrawn(); });
+      await waitFor(() => expect(createMock).toHaveBeenCalledTimes(2));
+      expect(createMock.mock.calls[1][0].request_id).toBe(firstRequestId);
+      expect(result.current.errorRetryable).toBe(true);
+
+      await act(async () => { await result.current.retryDrawn(); });
+      await waitFor(() => expect(result.current.edit?.plan.id).toBe(78));
+      expect(createMock).toHaveBeenCalledTimes(3);
+      expect(createMock.mock.calls[2][0].request_id).toMatch(/^[0-9a-f-]{36}$/i);
+      expect(createMock.mock.calls[2][0].request_id).not.toBe(firstRequestId);
+    });
   });
 });
+

@@ -998,7 +998,7 @@ test('restores the automatic arrangement after a rejected first change (#2671)',
   await length.press('Enter');
   expect((await rejected).status()).toBe(400);
   await expect(editor.getByRole('alert')).toContainText(
-    'Aktion fehlgeschlagen. Das hätte nicht passieren dürfen – wir wurden automatisch benachrichtigt.',
+    'Speichern fehlgeschlagen. Das hätte nicht passieren dürfen – wir wurden automatisch benachrichtigt.',
   );
   await expect(length).toHaveValue(initial);
   await expect(inspector).toContainText('Automatisch angeordnet');
@@ -2702,7 +2702,7 @@ test('edits a layout opened from the bed menu by keyboard and recovers from a fa
   await length.press('Enter');
   expect((await failedSave).status()).toBe(400);
   await expect(editor.getByRole('alert')).toContainText(
-    'Aktion fehlgeschlagen. Das hätte nicht passieren dürfen – wir wurden automatisch benachrichtigt.',
+    'Speichern fehlgeschlagen. Das hätte nicht passieren dürfen – wir wurden automatisch benachrichtigt.',
   );
   await expect(length).toHaveValue('3');
   await page.unroute(planPath);

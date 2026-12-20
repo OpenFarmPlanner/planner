@@ -904,7 +904,9 @@ test.describe('location spacing in a touch-capable browser', () => {
     await checkbox.uncheck();
     await page.route(`**/locations/${hofgarten.id}/`, route => route.fulfill({ status: 503 }), { times: 1 });
     await apply.click();
-    await expect(dialog.getByRole('alert')).toHaveText('Die Abstände konnten nicht gespeichert werden.');
+    await expect(dialog.getByRole('alert')).toHaveText([
+      'Die Abstände konnten nicht gespeichert werden.\nAuf dem Server ist ein Fehler aufgetreten. Versuche es gleich noch einmal.',
+    ]);
     await expect(parcel).toHaveValue('82,5');
     await apply.click();
     await expect(dialog).toHaveCount(0);

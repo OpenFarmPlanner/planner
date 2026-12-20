@@ -162,6 +162,13 @@
     "maintenanceLoad": "OpenFarmPlanner est en cours de mise à jour. Veuillez réessayer dans un instant.",
     "unavailableSave": "OpenFarmPlanner est momentanément inaccessible. Vos saisies sont conservées. Vérifiez dans un instant si la modification a été enregistrée.",
     "unavailableLoad": "OpenFarmPlanner est momentanément inaccessible. Veuillez réessayer dans un instant.",
+    "saveCauses": {
+      "offline": "Aucune connexion au serveur. Vérifiez votre connexion Internet et réessayez.",
+      "timeout": "Le serveur a mis trop de temps à répondre. La modification a peut-être été enregistrée — vérifiez l’affichage ou réessayez.",
+      "server": "Une erreur s’est produite sur le serveur. Réessayez dans un instant.",
+      "forbidden": "Vous n’avez pas l’autorisation pour cette modification. Adressez-vous à un administrateur du projet.",
+      "notFound": "Cet élément n’existe plus. Rechargez la vue pour voir l’état actuel."
+    },
     "noPublicCrops": "Aucune culture publique n'a été trouvée.",
     "bedNotFound": "La planche est introuvable.",
     "fileTooLarge": "Le fichier est trop volumineux (10 Mo maximum).",

@@ -5,6 +5,7 @@ import {
 } from './draftHistory';
 import { isAxiosError } from 'axios';
 import { plantingPlanAPI } from '../api/api';
+import { explainGraphicSaveError } from '../api/errors';
 import type {
   GraphicAppendChoice, GraphicAppendGroup, IndividualMoveAssessment, IndividualMoveReassignment, IndividualMoveResponse, GraphicPlacementInput, GraphicPlacementScene, GraphicStemPoint, IndividualPlacementInput, IndividualPlacementParent, PlantingPlan, PlanCultivationType, Season, StemCoordinates,
 } from '../api/types';
@@ -108,6 +109,31 @@ function saveError(error: unknown): PlacementFailure {
   return key && Object.hasOwn(collisionErrors, key) ? collisionErrors[key] : 'saveFailed';
 }
 
+const RETRYABLE_INDIVIDUAL_ERRORS: ReadonlySet<PlacementError> = new Set([
+  'geometryChanged',
+  'appendChanged',
+]);
+
+/** Maps an individual-plant error key and optional raw failure via the shared Graphic save-error helper (#2777). */
+export function explainIndividualPlantError(
+  error: PlacementError,
+  cause: unknown,
+  t: (key: string, options?: Record<string, unknown>) => string,
+): { message: string; retryable: boolean } {
+  if (error !== 'saveFailed') {
+    return {
+      message: t(`fields:individualPlants.${error}`),
+      retryable: RETRYABLE_INDIVIDUAL_ERRORS.has(error),
+    };
+  }
+  const explained = explainGraphicSaveError(cause, t, {
+    fallback: t('fields:individualPlants.saveFailed'),
+    unconfirmedFallback: t('fields:individualPlants.saveUnconfirmed'),
+    operation: 'plan_save',
+  });
+  return { message: explained.message, retryable: explained.retryable };
+}
+
 export function validIndividualCanopy(canopy: Draft['canopy'], invalidInput = false) {
   return !invalidInput && (canopy == null || Number(canopy) >= 0.01 && Number(canopy) <= 99999.99);
 }
@@ -158,13 +184,15 @@ interface Editor {
   saving: boolean;
   positionSave: boolean;
   error: PlacementError | null;
+  /** Raw error for `saveFailed`, mapped through the shared Graphic save-error helper (#2777). */
+  errorCause?: unknown;
   /** The pending question of a direct session; its plants wait unsaved until it is answered. */
   question: AppendQuestion | null;
 }
 
 const initialEditor: Editor = {
   open: false, parent: null, planId: null, selectedKey: null,
-  draft: null, placing: null, tool: DEFAULT_TOOL_SETTINGS, toolNotice: null, saving: false, positionSave: false, error: null,
+  draft: null, placing: null, tool: DEFAULT_TOOL_SETTINGS, toolNotice: null, saving: false, positionSave: false, error: null, errorCause: undefined,
   question: null,
 };
 
@@ -235,7 +263,7 @@ export function useIndividualPlants(
   const saving = useRef(false);
   const [movingPlans, setMovingPlans] = useState<ReadonlySet<number>>(new Set());
   const [moveFailure, setMoveFailure] = useState<{
-    scope: string; error: PlacementFailure; action: 'move' | 'remove';
+    scope: string; error: PlacementFailure; action: 'move' | 'remove'; cause?: unknown;
   } | null>(null);
   // A move whose records cannot follow a split stops and names them (#2126).
   const [blockedMove, setBlockedMove] = useState<{ scope: string; assessment: IndividualMoveAssessment } | null>(null);
@@ -247,8 +275,8 @@ export function useIndividualPlants(
     return true;
   };
   const closeBlockedMove = () => setBlockedMove(null);
-  const showMoveError = (error: PlacementFailure | null, action: 'move' | 'remove' = 'move') =>
-    setMoveFailure(error && { scope, error, action });
+  const showMoveError = (error: PlacementFailure | null, action: 'move' | 'remove' = 'move', cause?: unknown) =>
+    setMoveFailure(error && { scope, error, action, cause });
   if (state.scope !== scope) {
     setState({ scope, editor: initialEditor });
     setBlockedMove(null);
@@ -301,7 +329,11 @@ export function useIndividualPlants(
     setState(value => {
       if (value.scope !== scope) return value;
       const next = typeof changes === 'function' ? changes(value.editor) : changes;
-      const merged = { ...value.editor, ...next };
+      const merged = {
+        ...value.editor,
+        ...next,
+        ...('error' in next && !('errorCause' in next) ? { errorCause: undefined } : {}),
+      };
       if ('placing' in next && next.placing !== value.editor.placing && merged.draft?.undoneAreaPlans) {
         merged.draft = { ...merged.draft, undoneAreaPlans: undefined };
       }
@@ -478,7 +510,7 @@ export function useIndividualPlants(
       return;
     }
     const failure = saveError(error);
-    if (typeof failure === 'string') update({ saving: false, error: failure });
+    if (typeof failure === 'string') update({ saving: false, error: failure, errorCause: error });
     else update(value => value.draft?.requestId === requestId
       ? { draft: { ...value.draft, conflict: failure }, saving: false, error: null } : { saving: false });
   };
@@ -748,7 +780,7 @@ export function useIndividualPlants(
           return;
         }
         const failure = saveError(error);
-        if (typeof failure === 'string') updateSavingDraft({ saving: false, error: failure });
+        if (typeof failure === 'string') updateSavingDraft({ saving: false, error: failure, errorCause: error });
         else update(value => value.draft?.requestId === draft.requestId
           ? { draft: { ...value.draft, conflict: failure }, saving: false, error: null } : {});
       }
@@ -786,7 +818,7 @@ export function useIndividualPlants(
       } catch (error) {
         if (scopeGeneration.current === generation) {
           if (blockedFailure(error)) return null;
-          showMoveError(saveError(error));
+          showMoveError(saveError(error), 'move', error);
           if (isAxiosError(error) && error.response?.status === 409) {
             try {
               const { data: latest } = await plantingPlanAPI.get(planId);
@@ -833,8 +865,8 @@ export function useIndividualPlants(
       } catch (error) {
         if (scopeGeneration.current !== generation) return null;
         const reason = saveError(error);
-        if (typeof reason === 'object') showMoveError(reason);
-        updateSameDraft({ draft, error: typeof reason === 'string' ? reason : null });
+        if (typeof reason === 'object') showMoveError(reason, 'move', error);
+        updateSameDraft({ draft, error: typeof reason === 'string' ? reason : null, errorCause: typeof reason === 'string' ? error : undefined });
         await refreshSavedStemDraft();
         updateSameDraft({ saving: false, positionSave: false });
         return null;
@@ -904,7 +936,7 @@ export function useIndividualPlants(
       return mergeConfirmedPlans(data.plans, generation, true) ? data.batch_id : null;
     } catch (error) {
       if (scopeGeneration.current !== generation) return null;
-      showMoveError(saveError(error), 'remove');
+      showMoveError(saveError(error), 'remove', error);
       if (isAxiosError(error) && error.response?.status === 409) setAttempt(value => value + 1);
       return null;
     } finally {
@@ -926,6 +958,7 @@ export function useIndividualPlants(
     canUndoStems: Boolean(editor.draft?.history?.past.length), canRedoStems: Boolean(editor.draft?.history?.future.length),
     movingPlans, moveSavedStems, applyConfirmedGroupPlans, showMoveError, moveError: moveFailure?.scope === scope ? moveFailure.error : null,
     moveErrorAction: moveFailure?.scope === scope ? moveFailure.action : undefined,
+    moveErrorCause: moveFailure?.scope === scope ? moveFailure.cause : undefined,
     loading: Boolean(scope) && !current, failed: current?.failed ?? false,
     refresh: () => setAttempt(value => value + 1),
   };

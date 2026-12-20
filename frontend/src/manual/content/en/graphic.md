@@ -60,3 +60,7 @@ In **Edit areas** mode you add fields and beds, move them or change their dimens
 ## Record a crop loss in the Graphic
 
 For a selected individual plant or planting layout, **Record loss** is available directly in the sidebar as well as the context and three-dot menus. The incident is saved on the underlying planting plan for the active season without deleting plant markers or reducing planned quantities; for selected individual plants, you can explicitly apply the selected plant count as the loss extent.
+
+## When saving fails
+
+If saving a change in the Graphic fails (drawing, moving, resizing, removing, dimensions, path spacing or task status), the first sentence names what was affected and the second line gives the cause and next step: no connection, timeout, server error, maintenance update, expired session, missing permission or a record that no longer exists. **Try again** is offered only where a retry can succeed; for missing permission or a deleted record, the drawing error box offers only **Discard**. After a timeout, the message does not claim that nothing was saved, and retrying the first drawn layout never creates a second planting plan.

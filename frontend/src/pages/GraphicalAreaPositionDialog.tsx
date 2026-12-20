@@ -74,7 +74,10 @@ export function GraphicalAreaPositionDialog({
             ))}
           </Stack>
           {attempted && invalid && <Alert severity="error" sx={{ mt: 2 }}>{t('graphical.position.invalid')}</Alert>}
-          {error && <Alert severity="error" sx={{ mt: 2 }} action={onReload
+          {error && <Alert severity="error" sx={{
+            mt: 2,
+            '& .MuiAlert-message': { overflowWrap: 'anywhere', whiteSpace: 'pre-line', minWidth: 0 },
+          }} action={onReload
             ? <Button color="inherit" disabled={saving} onClick={onReload}
                 sx={{ minHeight: 44 }}>{t('graphical.position.reload')}</Button>
             : undefined}>{error}</Alert>}

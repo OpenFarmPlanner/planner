@@ -1,7 +1,7 @@
 import { useEffect, useId, useState } from 'react';
 import { Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, Typography, type DialogProps } from '@mui/material';
 import { plantingPlanAPI } from '../api/api';
-import { extractApiErrorMessage } from '../api/errors';
+import { explainGraphicSaveError } from '../api/errors';
 import type { GraphicPlacementScene, PlantingPlan } from '../api/types';
 import { formatCropDisplayName } from '../crops/cropDisplay';
 import { useTranslation } from '../i18n';
@@ -25,7 +25,13 @@ export function CropLayoutConversionDialog({ plan, scene, container, onClose, on
     void plantingPlanAPI.previewCropLayoutConversion(plan.id, plan.updated_at, scene).then(({ data }) => {
       if (current) setPreview(data);
     }, failure => {
-      if (current) setError(extractApiErrorMessage(failure, t, t('graphical.cropLayout.saveError')));
+      if (current) {
+        setError(explainGraphicSaveError(failure, t, {
+          fallback: t('graphical.cropLayout.saveError'),
+          unconfirmedFallback: t('graphical.cropLayout.saveUnconfirmed'),
+          operation: 'plan_save',
+        }).message);
+      }
     });
     return () => { current = false; };
   }, [plan, scene, t]);
@@ -36,7 +42,11 @@ export function CropLayoutConversionDialog({ plan, scene, container, onClose, on
       const { data } = await plantingPlanAPI.convertCropLayout(plan.id, plan.updated_at, preview.confirmation_token, scene);
       onConverted(data.plan, data.undo_batch_id);
     } catch (failure) {
-      setError(extractApiErrorMessage(failure, t, t('graphical.cropLayout.saveError')));
+      setError(explainGraphicSaveError(failure, t, {
+        fallback: t('graphical.cropLayout.saveError'),
+        unconfirmedFallback: t('graphical.cropLayout.saveUnconfirmed'),
+        operation: 'plan_save',
+      }).message);
       setSaving(false);
     }
   };
@@ -46,7 +56,11 @@ export function CropLayoutConversionDialog({ plan, scene, container, onClose, on
       <DialogTitle id={titleId}>{t('graphical.cropLayout.conversion.title')}</DialogTitle>
       <DialogContent>
         <Typography sx={{ mb: 1 }}>{formatCropDisplayName(plan)}</Typography>
-        {error ? <Alert severity="error">{error}</Alert> : preview ? <>
+        {error ? (
+          <Alert severity="error" sx={{ '& .MuiAlert-message': { overflowWrap: 'anywhere', whiteSpace: 'pre-line', minWidth: 0 } }}>
+            {error}
+          </Alert>
+        ) : preview ? <>
           <Typography>{t('graphical.cropLayout.conversion.preview', {
             count: preview.plants, plants: number(preview.plants), area: number(preview.area_sqm),
           })}</Typography>

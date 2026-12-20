@@ -162,6 +162,13 @@
     "maintenanceLoad": "OpenFarmPlanner está a ser atualizado. Tente novamente dentro de momentos.",
     "unavailableSave": "OpenFarmPlanner não está acessível neste momento. Os dados introduzidos mantêm-se. Verifique daqui a pouco se a alteração foi guardada.",
     "unavailableLoad": "OpenFarmPlanner não está acessível neste momento. Tente novamente dentro de momentos.",
+    "saveCauses": {
+      "offline": "Sem ligação ao servidor. Verifique a ligação à Internet e tente novamente.",
+      "timeout": "O servidor demorou demasiado tempo a responder. A alteração pode ter sido guardada — verifique a vista ou tente novamente.",
+      "server": "Ocorreu um erro no servidor. Tente novamente dentro de momentos.",
+      "forbidden": "Não tem permissão para esta alteração. Contacte um administrador do projeto.",
+      "notFound": "Este registo já não existe. Recarregue a vista para ver o estado atual."
+    },
     "noPublicCrops": "Não foram encontradas culturas públicas.",
     "bedNotFound": "O canteiro não foi encontrado.",
     "fileTooLarge": "O ficheiro é demasiado grande (máximo de 10 MB).",
