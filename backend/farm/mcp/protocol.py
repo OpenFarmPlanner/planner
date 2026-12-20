@@ -9,7 +9,8 @@ from typing import Any
 
 from config.version import get_version
 
-from .dispatcher import ToolArgumentError, dispatch_tool_call
+from .dispatcher import DispatchResult, ToolArgumentError, dispatch_tool_call
+from .project_selection import ToolProjectSelection, select_tool_project
 from .registry import MCP_TOOLS_BY_NAME, list_tools_for_credential
 
 logger = logging.getLogger(__name__)
@@ -23,11 +24,16 @@ JSONRPC_METHOD_NOT_FOUND = -32601
 JSONRPC_INVALID_PARAMS = -32602
 JSONRPC_INTERNAL_ERROR = -32603
 JSONRPC_RATE_LIMITED = -32029
+# Names the project a tool result belongs to (#2752).
+SELECTED_PROJECT_KEY = 'selected_project'
 
 SERVER_INSTRUCTIONS = (
-    'Project-scoped OpenFarmPlanner MCP server. Every tool runs against the single project '
-    'bound to your OAuth connection or API token. Call get_agent_context first to inspect the '
-    'bound project and granted scope. List tools return count, page, page_size, total_pages, '
+    'Project-scoped OpenFarmPlanner MCP server. An OAuth connection can reach several '
+    'projects, each with its own scope (read, write or delete); an API token reaches one. '
+    'Call list_connected_projects first and pass project_id to every project tool; it is '
+    'required when several projects are connected, and IDs of crops, beds, seasons, plans '
+    'and import drafts must belong to that project. Responses name the project in '
+    'selected_project. List tools return count, page, page_size, total_pages, '
     'next_page and previous_page; request next_page as page until it is null. Lists of crops, '
     'planting plans, tasks and library crops are compact: use the matching get_* tool for '
     'the full record.'
@@ -122,7 +128,15 @@ def _handle_tools_call(msg_id: Any, params: Any, request) -> ProtocolResponse:
 
     spec = MCP_TOOLS_BY_NAME[tool_name]
     try:
-        dispatch = dispatch_tool_call(spec, arguments, outer_request=request)
+        selection = select_tool_project(spec, arguments, request.auth)
+        if selection.error is not None:
+            return _tool_result(msg_id, selection.error, selection)
+        dispatch = dispatch_tool_call(
+            spec,
+            selection.arguments,
+            outer_request=request,
+            credential=selection.credential,
+        )
     except ToolArgumentError as exc:
         return ProtocolResponse(
             status_code=200,
@@ -148,13 +162,28 @@ def _handle_tools_call(msg_id: Any, params: Any, request) -> ProtocolResponse:
             headers=headers,
         )
 
+    return _tool_result(msg_id, dispatch, selection)
+
+
+def _tool_result(
+    msg_id: Any,
+    dispatch: DispatchResult,
+    selection: ToolProjectSelection,
+) -> ProtocolResponse:
+    """Wrap a tool outcome as an MCP ``tools/call`` result naming its project."""
     if dispatch.is_error:
         structured: dict[str, Any] = {'status': dispatch.status_code, 'error': dispatch.data}
-        text = json.dumps(structured, ensure_ascii=False)
     else:
         structured = (
             dispatch.data if isinstance(dispatch.data, dict) else {'items': dispatch.data}
         )
+    if selection.project is not None:
+        structured = {**structured, SELECTED_PROJECT_KEY: selection.project.as_dict()}
+    if dispatch.is_error:
+        text = json.dumps(structured, ensure_ascii=False)
+    elif selection.project is not None:
+        text = json.dumps(structured, ensure_ascii=False, separators=(',', ':'))
+    else:
         text = json.dumps(dispatch.data, ensure_ascii=False, separators=(',', ':'))
 
     return ProtocolResponse(

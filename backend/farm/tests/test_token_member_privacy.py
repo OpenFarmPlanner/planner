@@ -38,8 +38,6 @@ from farm.models import (
     Field,
     Location,
     McpOAuthAccessToken,
-    McpOAuthClient,
-    McpOAuthGrant,
     NoteAttachment,
     PlantingPlan,
     Project,
@@ -53,6 +51,7 @@ from farm.models import (
     Task,
 )
 from farm.services import public_crop_proposals
+from farm.tests.mcp_helpers import create_mcp_client, create_mcp_grant
 
 User = get_user_model()
 
@@ -222,14 +221,10 @@ class TokenMemberPrivacyCase(APITestCase):
         return client
 
     def _oauth_client(self, *, user: Any) -> APIClient:
-        oauth_app = McpOAuthClient.objects.create(
-            client_id=McpOAuthClient.generate_client_id(),
-            client_name='Privacy Client',
-            redirect_uris=['https://claude.ai/api/mcp/auth_callback'],
-        )
-        grant = McpOAuthGrant.objects.create(
-            client=oauth_app, user=user, project=self.project,
-            scope=ProjectApiToken.SCOPE_READ, resource='http://testserver/api/mcp',
+        grant = create_mcp_grant(
+            user=user,
+            projects={self.project: ProjectApiToken.SCOPE_READ},
+            client=create_mcp_client('Privacy Client'),
         )
         _token, raw = McpOAuthAccessToken.create_token(grant=grant)
         client = APIClient()

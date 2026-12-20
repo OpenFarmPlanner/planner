@@ -30,6 +30,7 @@ from farm.models import (
     McpOAuthAuthorizationCode,
     McpOAuthClient,
     McpOAuthGrant,
+    McpOAuthGrantProject,
     McpOAuthRefreshToken,
     Project,
     ProjectApiToken,
@@ -494,13 +495,27 @@ class McpOAuthTokenLifecycleAndSecurityTests(McpOAuthTestBase):
             200,
         )
 
-        # Removing project membership kills access and refresh immediately.
+        # Removing project membership ends access to that project immediately (#2752):
+        # the connection itself stays valid, but its tool calls reach no project.
         ProjectMembership.objects.filter(user=self.user, project=self.project).delete()
         self.assertEqual(
             mcp_client.post(
                 '/api/mcp/', {'jsonrpc': '2.0', 'id': 2, 'method': 'ping'}, format='json',
             ).status_code,
-            401,
+            200,
+        )
+        refused = mcp_client.post(
+            '/api/mcp/',
+            {
+                'jsonrpc': '2.0', 'id': 3, 'method': 'tools/call',
+                'params': {'name': 'list_crops', 'arguments': {}},
+            },
+            format='json',
+        )
+        self.assertTrue(refused.data['result']['isError'])
+        self.assertEqual(
+            refused.data['result']['structuredContent']['error']['code'],
+            'no_connected_project',
         )
         refresh_after_removal = self._post_form(
             '/api/mcp/oauth/token/',
@@ -511,16 +526,24 @@ class McpOAuthTokenLifecycleAndSecurityTests(McpOAuthTestBase):
                 'resource': self.resource_uri,
             },
         )
-        self.assertEqual(refresh_after_removal.status_code, 400)
+        self.assertEqual(refresh_after_removal.status_code, 200)
+        self.assertEqual(refresh_after_removal.json()['scope'], ProjectApiToken.SCOPE_READ)
 
-        # Restore membership and test expiry + self-service revocation.
+        # Joining the project again does not bring it back to the connection.
         ProjectMembership.objects.create(user=self.user, project=self.project, role='admin')
+        self.assertFalse(McpOAuthGrantProject.objects.filter(project=self.project).exists())
+
+        # Expiry still denies access immediately.
         token_obj = McpOAuthAccessToken.objects.latest('id')
         token_obj.expires_at = timezone.now() - timedelta(seconds=1)
         token_obj.save(update_fields=['expires_at'])
+        expired_client = APIClient()
+        expired_client.credentials(
+            HTTP_AUTHORIZATION=f'Bearer {refresh_after_removal.json()["access_token"]}',
+        )
         self.assertEqual(
-            mcp_client.post(
-                '/api/mcp/', {'jsonrpc': '2.0', 'id': 3, 'method': 'ping'}, format='json',
+            expired_client.post(
+                '/api/mcp/', {'jsonrpc': '2.0', 'id': 4, 'method': 'ping'}, format='json',
             ).status_code,
             401,
         )
@@ -876,7 +899,10 @@ class McpClientIdMetadataDocumentTests(McpCimdTestBase):
             self.authorize_params(CLAUDE_CIMD_URL, self.redirect_uri), granted_scope=None,
         )
         self.assertEqual(decision.status_code, 200, decision.data)
-        self.assertEqual(McpOAuthGrant.objects.get().scope, ProjectApiToken.SCOPE_READ)
+        self.assertEqual(
+            list(McpOAuthGrant.objects.get().grant_projects.values_list('scope', flat=True)),
+            [ProjectApiToken.SCOPE_READ],
+        )
 
 
 def _http_response(

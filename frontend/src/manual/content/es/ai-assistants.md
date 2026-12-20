@@ -6,7 +6,7 @@ Con un asistente de IA como Claude o ChatGPT trabajas con tu proyecto en lenguaj
 - **Comprobar:** proponer bancales adecuados con superficie libre y comprobar la rotación de cultivos y los periodos.
 - **Modificar:** según los permisos, crear y editar cultivos, incorporar fichas de la biblioteca de cultivos, y crear y modificar series planificadas.
 
-Una conexión vale siempre para un solo proyecto. Los miembros, las invitaciones, los ajustes de la cuenta y la administración del proyecto quedan cerrados para los asistentes.
+Una conexión vale para los proyectos que selecciones, cada uno con su propio permiso. Con varios proyectos conectados, el asistente indica el proyecto en cada solicitud; puede consultar cuáles están conectados. Puede leer los ajustes del proyecto (región, moneda, medidas predeterminadas de los bancales, patrón de temporada y reglas de las siembras escalonadas), pero no cambiarlos. Los miembros, las invitaciones, los ajustes de la cuenta y la administración del proyecto quedan cerrados para los asistentes.
 
 ## Conectar
 
@@ -19,7 +19,7 @@ La dirección del servidor está en **Ajustes de la cuenta → Acceso a la API**
    ```
 
 2. El asistente abre el inicio de sesión de OpenFarmPlanner. Inicia sesión si todavía no lo has hecho.
-3. Elige el **Proyecto** y los **Permisos**. **Lectura** viene preseleccionado.
+3. En **Seleccionar proyectos**, elige los proyectos y los **Permisos** de cada uno. **Lectura** viene preseleccionado; si solo tienes un proyecto, ya está seleccionado. Con **Añadir automáticamente los nuevos proyectos que cree**, los proyectos que crees más adelante se añaden con **Lectura**; los proyectos a los que te inviten, no.
 4. Confirma con **Permitir acceso**. **Rechazar** cancela; en ese caso no se transfiere ningún dato.
 
 Los programas que no admiten este inicio de sesión pueden usar en su lugar un token de API, que creas en la misma página.
@@ -32,7 +32,7 @@ Los programas que no admiten este inicio de sesión pueden usar en su lugar un t
 | **Lectura y escritura** | Además, crear y editar cultivos, incorporar fichas de la biblioteca de cultivos, importar cultivos, y crear y modificar series planificadas. |
 | **Lectura, escritura y eliminación** | Además, eliminar y restaurar cultivos. |
 
-Elige el permiso más pequeño que baste para tus preguntas. Para cambiar de permiso, revoca la conexión y vuelve a conectar el asistente.
+Elige el permiso más pequeño que baste para tus preguntas. Puedes cambiar los proyectos y los permisos más adelante sin volver a conectar el asistente (ver abajo).
 
 ### Series
 
@@ -40,11 +40,11 @@ Con **Lectura y escritura**, un asistente conectado puede crear series planifica
 
 ## Desconectar
 
-En **Ajustes de la cuenta → Acceso a la API**, **Conexiones MCP (OAuth)** muestra cada conexión con su proyecto y su permiso. **Revocar** termina una conexión de inmediato; después, el asistente ya no puede acceder al proyecto. Si te retiran de un proyecto, tus conexiones a ese proyecto terminan automáticamente.
+En **Ajustes de la cuenta → Acceso a la API**, **Conexiones MCP (OAuth)** muestra cada conexión con sus proyectos y permisos. **Editar** abre **Editar conexión**: allí cambias los proyectos, los permisos y si los proyectos nuevos se añaden automáticamente; **Guardar** se aplica desde la siguiente solicitud del asistente. Si concedes más que antes, ves el mismo aviso sobre la transferencia de datos que al conectar. **Revocar** termina una conexión de inmediato; después, el asistente ya no puede acceder a ninguno de sus proyectos. Si te retiran de un proyecto o lo abandonas, el acceso a ese proyecto termina automáticamente; los demás proyectos de la conexión siguen conectados.
 
 ## Protección de datos
 
-Los datos del proyecto seleccionado se transfieren al asistente conectado y a su proveedor dentro del permiso concedido. Las direcciones de correo de los demás miembros del proyecto no se incluyen: los miembros aparecen solo con su nombre. El proveedor trata los datos según su propia política de privacidad; los detalles figuran en nuestra política de privacidad.
+Los datos de los proyectos seleccionados se transfieren al asistente conectado y a su proveedor dentro del permiso concedido para cada uno. Las direcciones de correo de los demás miembros del proyecto no se incluyen: los miembros aparecen solo con su nombre. El proveedor trata los datos según su propia política de privacidad; los detalles figuran en nuestra política de privacidad.
 
 ## Preguntas de ejemplo
 

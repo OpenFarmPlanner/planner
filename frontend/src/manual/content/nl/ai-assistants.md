@@ -6,7 +6,7 @@ Met een AI-assistent zoals Claude of ChatGPT werk je in gewone taal met je proje
 - **Controleren:** geschikte bedden met vrije oppervlakte voorstellen en vruchtwisseling en perioden controleren.
 - **Wijzigen:** afhankelijk van de rechten gewassen aanmaken en bewerken, items uit de gewassenbibliotheek overnemen en geplande teelten aanmaken en wijzigen.
 
-Een verbinding geldt altijd voor precies één project. Leden, uitnodigingen, accountinstellingen en het projectbeheer blijven gesloten voor assistenten.
+Een verbinding geldt voor de projecten die je selecteert, elk met een eigen recht. Met meerdere verbonden projecten noemt de assistent bij elk verzoek het project; hij kan opvragen welke verbonden zijn. De projectinstellingen (regio, valuta, standaardmaten van de bedden, seizoenspatroon en regels voor opvolgteelten) kan hij lezen, maar niet wijzigen. Leden, uitnodigingen, accountinstellingen en het projectbeheer blijven gesloten voor assistenten.
 
 ## Verbinden
 
@@ -19,7 +19,7 @@ Het adres van de server staat onder **Accountinstellingen → API-toegang** bij 
    ```
 
 2. De assistent opent de aanmelding van OpenFarmPlanner. Meld je aan als je dat nog niet bent.
-3. Kies het **Project** en de **Rechten**. **Lezen** is vooraf geselecteerd.
+3. Kies onder **Projecten selecteren** de projecten en per project de **Rechten**. **Lezen** is vooraf geselecteerd; heb je maar één project, dan is het al geselecteerd. Met **Nieuwe projecten die ik maak automatisch toevoegen** komen projecten die je later aanmaakt erbij met **Lezen**; projecten waarvoor je wordt uitgenodigd niet.
 4. Bevestig met **Toegang toestaan**. **Weigeren** breekt af; er worden dan geen gegevens doorgestuurd.
 
 Programma's zonder deze aanmelding kunnen in plaats daarvan een API-token gebruiken, dat je op dezelfde pagina aanmaakt.
@@ -32,7 +32,7 @@ Programma's zonder deze aanmelding kunnen in plaats daarvan een API-token gebrui
 | **Lezen en schrijven** | Daarnaast gewassen aanmaken en bewerken, items uit de gewassenbibliotheek overnemen, gewassen importeren en geplande teelten aanmaken en wijzigen. |
 | **Lezen, schrijven en verwijderen** | Daarnaast gewassen verwijderen en herstellen. |
 
-Kies het kleinste recht dat voor je vragen volstaat. Voor een ander recht trek je de verbinding in en verbind je de assistent opnieuw.
+Kies het kleinste recht dat voor je vragen volstaat. Projecten en rechten kun je later wijzigen zonder de assistent opnieuw te verbinden (zie hieronder).
 
 ### Teelten
 
@@ -40,11 +40,11 @@ Met **Lezen en schrijven** kan een verbonden assistent geplande teelten in besta
 
 ## Verbinding verbreken
 
-Onder **Accountinstellingen → API-toegang** toont **MCP-verbindingen (OAuth)** elke verbinding met haar project en recht. **Intrekken** beëindigt een verbinding direct; de assistent heeft daarna geen toegang meer tot het project. Word je uit een project verwijderd, dan eindigen je verbindingen met dat project automatisch.
+Onder **Accountinstellingen → API-toegang** toont **MCP-verbindingen (OAuth)** elke verbinding met haar projecten en rechten. **Bewerken** opent **Verbinding bewerken**: daar wijzig je de projecten, de rechten en of nieuwe projecten automatisch worden toegevoegd; **Opslaan** geldt vanaf het volgende verzoek van de assistent. Geef je meer vrij dan voorheen, dan zie je dezelfde melding over de gegevensoverdracht als bij het verbinden. **Intrekken** beëindigt een verbinding direct; de assistent heeft daarna geen toegang meer tot haar projecten. Word je uit een project verwijderd of verlaat je het, dan eindigt de toegang tot dat project automatisch; de andere projecten van de verbinding blijven verbonden.
 
 ## Privacy
 
-Gegevens uit het gekozen project worden binnen het verleende recht doorgestuurd naar de verbonden assistent en zijn aanbieder. De e-mailadressen van andere projectleden horen daar niet bij: leden verschijnen alleen met hun naam. De aanbieder verwerkt de gegevens volgens zijn eigen privacyverklaring; details staan in onze privacyverklaring.
+Gegevens uit de gekozen projecten worden binnen het per project verleende recht doorgestuurd naar de verbonden assistent en zijn aanbieder. De e-mailadressen van andere projectleden horen daar niet bij: leden verschijnen alleen met hun naam. De aanbieder verwerkt de gegevens volgens zijn eigen privacyverklaring; details staan in onze privacyverklaring.
 
 ## Voorbeeldvragen
 

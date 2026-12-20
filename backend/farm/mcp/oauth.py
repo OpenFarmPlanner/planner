@@ -22,10 +22,17 @@ from farm.models import (
     McpOAuthClient,
     McpOAuthGrant,
     McpOAuthRefreshToken,
-    Project,
     ProjectApiToken,
-    ProjectMembership,
     hash_mcp_token,
+)
+from farm.services.mcp_connections import (
+    SCOPE_RANK,
+    ProjectSelectionError,
+    connected_projects,
+    highest_scope,
+    parse_project_selection,
+    require_member_projects,
+    set_grant_projects,
 )
 
 SUPPORTED_SCOPES = (
@@ -33,11 +40,6 @@ SUPPORTED_SCOPES = (
     ProjectApiToken.SCOPE_WRITE,
     ProjectApiToken.SCOPE_DELETE,
 )
-SCOPE_RANK = {
-    ProjectApiToken.SCOPE_READ: 1,
-    ProjectApiToken.SCOPE_WRITE: 2,
-    ProjectApiToken.SCOPE_DELETE: 3,
-}
 LOOPBACK_HOSTS = frozenset({'localhost', '127.0.0.1', '::1'})
 PKCE_CHALLENGE_RE = re.compile(r'^[A-Za-z0-9\-_]{43,128}$')
 PKCE_VERIFIER_RE = re.compile(r'^[A-Za-z0-9\-._~]{43,128}$')
@@ -402,23 +404,6 @@ def build_callback_url(redirect_uri: str, query_params: dict[str, str]) -> str:
     return urlunsplit((parsed.scheme, parsed.netloc, parsed.path, combined, ''))
 
 
-def _require_active_project_membership(user, project_id: int) -> Project:
-    membership = (
-        ProjectMembership.objects
-        .select_related('project')
-        .filter(
-            user=user,
-            project_id=project_id,
-            project__is_active=True,
-            project__deleted_at__isnull=True,
-        )
-        .first()
-    )
-    if membership is None:
-        raise OAuthError('access_denied', 'You are not a member of the selected project.')
-    return membership.project
-
-
 def _persist_client(client: McpOAuthClient) -> McpOAuthClient:
     """Store or refresh a metadata-document client once a user approves it."""
     if not client.uses_metadata_document:
@@ -441,22 +426,35 @@ def issue_authorization_code(
     *,
     validated: ValidatedAuthorizeRequest,
     user,
-    project_id: int,
-    granted_scope: str,
+    raw_projects: Any,
+    auto_add_new_projects: bool = False,
 ) -> str:
-    """Create an approved project-bound grant and return its single-use auth code."""
-    if granted_scope not in validated.allowed_scopes:
-        raise OAuthError('invalid_scope', 'Selected scope exceeds the requested scope.')
-    project = _require_active_project_membership(user, project_id)
+    """Create an approved grant for the selected projects and return its auth code.
+
+    ``raw_projects`` is the consent page's ``[{"project_id": …, "scope": …}]``;
+    every scope is capped to the requested scope and every project must be an
+    active project the user is a member of (#2752).
+    """
+    try:
+        selection = parse_project_selection(
+            raw_projects, allowed_scopes=validated.allowed_scopes,
+        )
+    except ProjectSelectionError as exc:
+        error = 'invalid_scope' if exc.code == 'invalid_scope' else 'invalid_request'
+        raise OAuthError(error, exc.message) from exc
+    try:
+        require_member_projects(user, selection)
+    except ProjectSelectionError as exc:
+        raise OAuthError('access_denied', exc.message) from exc
     with transaction.atomic():
         client = _persist_client(validated.client)
         grant = McpOAuthGrant.objects.create(
             client=client,
             user=user,
-            project=project,
-            scope=granted_scope,
+            auto_add_new_projects=auto_add_new_projects,
             resource=validated.resource,
         )
+        set_grant_projects(grant, selection)
         _code_obj, raw_code = McpOAuthAuthorizationCode.create_code(
             grant=grant,
             redirect_uri=validated.redirect_uri,
@@ -467,14 +465,15 @@ def issue_authorization_code(
 
 
 def _verify_grant_still_authorized(grant: McpOAuthGrant) -> None:
-    if grant.is_revoked or not grant.client.is_active:
+    # Projects are checked per tool call (#2752); a connection whose projects are
+    # all gone stays valid but reaches nothing until the user edits or revokes it.
+    if grant.is_revoked or not grant.client.is_active or not grant.user.is_active:
         raise OAuthError('invalid_grant', 'Authorization grant is no longer active.')
-    if not grant.user.is_active or not grant.project.is_active or grant.project.deleted_at:
-        raise OAuthError('invalid_grant', 'Authorization grant is no longer active.')
-    if not ProjectMembership.objects.filter(
-        user_id=grant.user_id, project_id=grant.project_id,
-    ).exists():
-        raise OAuthError('invalid_grant', 'Project membership is no longer active.')
+
+
+def _granted_scope(grant: McpOAuthGrant) -> str:
+    """The broadest scope the grant holds in any of its projects right now."""
+    return highest_scope(item.scope for item in connected_projects(grant))
 
 
 def _token_response_payload(
@@ -514,7 +513,7 @@ def exchange_authorization_code(
         code_obj = (
             McpOAuthAuthorizationCode.objects
             .select_for_update()
-            .select_related('grant__client', 'grant__user', 'grant__project')
+            .select_related('grant__client', 'grant__user')
             .filter(code_hash=hash_mcp_token(raw_code))
             .first()
         )
@@ -550,7 +549,7 @@ def exchange_authorization_code(
     return _token_response_payload(
         raw_access=raw_access,
         raw_refresh=raw_refresh,
-        scope=grant.scope,
+        scope=_granted_scope(grant),
         access_ttl=access_ttl,
     )
 
@@ -574,7 +573,7 @@ def exchange_refresh_token(
         token_obj = (
             McpOAuthRefreshToken.objects
             .select_for_update()
-            .select_related('grant__client', 'grant__user', 'grant__project')
+            .select_related('grant__client', 'grant__user')
             .filter(token_hash=hash_mcp_token(raw_refresh_token))
             .first()
         )
@@ -607,7 +606,7 @@ def exchange_refresh_token(
     return _token_response_payload(
         raw_access=raw_access,
         raw_refresh=raw_refresh,
-        scope=grant.scope,
+        scope=_granted_scope(grant),
         access_ttl=access_ttl,
     )
 
