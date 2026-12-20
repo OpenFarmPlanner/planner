@@ -266,6 +266,30 @@ class SpeciesChangeDraftTests(SpeciesChangeFixture):
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
         self.assertIn(late.pk, [row['public_crop_id'] for row in response.data['entries']])
 
+    def test_saving_a_mapping_drops_an_entry_that_left_the_inputs(self) -> None:
+        change = self.create_split()
+        elsewhere = self.species('QaElsewhere', '')
+        PublicCrop.objects.filter(pk=self.grazer.pk).update(crop_species=elsewhere)
+
+        response = self.map_entries(change['id'], self.full_split_mapping())
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.assertNotIn(
+            self.grazer.pk, [row['public_crop_id'] for row in response.data['entries']],
+        )
+
+    def test_a_mapping_for_an_entry_never_in_the_change_is_refused(self) -> None:
+        change = self.create_split()
+        stranger = PublicCrop.objects.create(
+            name='QaElsewhere', variety='Fremd', status=PublicCrop.STATUS_PUBLISHED,
+            crop_species=self.species('QaElsewhere', ''),
+        )
+
+        response = self.map_entries(change['id'], {stranger: self.kopfsalat})
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(response.data['code'], 'unknown_species_change_entry')
+
     def test_a_cancelled_draft_cannot_be_committed(self) -> None:
         change = self.create_split()
         self.assertEqual(

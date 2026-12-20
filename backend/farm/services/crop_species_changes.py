@@ -234,19 +234,22 @@ def _default_mapping(
     return '', None
 
 
-def sync_change_entries(change: CropSpeciesChange) -> None:
+def sync_change_entries(change: CropSpeciesChange) -> set[int]:
     """Bring a draft's mapping rows in line with the entries the inputs hold now.
 
     New entries (a draft published since, a fresh variety) get a row with the
     default mapping; rows of entries that left the inputs are dropped; a target
     that is no longer an output is cleared so the moderator maps it again.
+    Returns the ids of the public crops whose rows were dropped.
     """
     input_ids, output_ids = _species_ids(change)
     expected = {
         entry.pk: entry
         for entry in expected_entries_query(input_ids, output_ids)
     }
-    change.entries.exclude(public_crop_id__in=list(expected)).delete()
+    stale = change.entries.exclude(public_crop_id__in=list(expected))
+    dropped = set(stale.values_list('public_crop_id', flat=True))
+    stale.delete()
     existing = set(change.entries.values_list('public_crop_id', flat=True))
     missing = [entry for entry_id, entry in expected.items() if entry_id not in existing]
     change.entries.filter(
@@ -256,7 +259,7 @@ def sync_change_entries(change: CropSpeciesChange) -> None:
         suggested_species__isnull=True,
     ).update(suggested_species=None)
     if not missing:
-        return
+        return dropped
     outputs = list(CropSpecies.objects.filter(pk__in=output_ids).prefetch_related('translations'))
     inputs = list(CropSpecies.objects.filter(pk__in=input_ids).prefetch_related('translations'))
     terms = _suggestion_terms(outputs, inputs)
@@ -272,6 +275,7 @@ def sync_change_entries(change: CropSpeciesChange) -> None:
             suggested_species_id=suggested_id,
         ))
     CropSpeciesChangeEntry.objects.bulk_create(rows)
+    return dropped
 
 
 def _load_species(ids: Sequence[int]) -> list[CropSpecies]:
@@ -345,18 +349,21 @@ def set_species_change_entries(
     """Store the moderator's mapping: ``{public_crop, action, target_species}`` per entry.
 
     The rows are synced with the inputs first, so an entry that appeared since
-    the draft was opened can be mapped right away.
+    the draft was opened can be mapped right away, and a mapping for an entry
+    that has left the inputs since (moved, deleted) is dropped with its row.
     """
     _require_moderator(user)
     change = CropSpeciesChange.objects.select_for_update().get(pk=change.pk)
     _require_status(change, CropSpeciesChange.STATUS_DRAFT)
-    sync_change_entries(change)
+    dropped = sync_change_entries(change)
     _, output_ids = _species_ids(change)
     entries = {
         entry.public_crop_id: entry
         for entry in change.entries.select_related('public_crop')
     }
     for mapping in mappings:
+        if mapping['public_crop'] in dropped:
+            continue
         entry = entries.get(mapping['public_crop'])
         if entry is None:
             raise CropSpeciesChangeError(
