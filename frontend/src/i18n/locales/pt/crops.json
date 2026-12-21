@@ -1328,6 +1328,7 @@
     "importProjectChanged": "O projeto ativo mudou. Reinicie a importação no projeto pretendido.",
     "importMatchChanged": "As culturas correspondentes neste projeto foram alteradas. Importe novamente para rever o destino e os valores.",
     "importMultipleLinked": "Várias culturas neste projeto estão ligadas a «{{name}}». Abra a cultura pretendida em Culturas para a atualizar a partir da biblioteca.",
+    "importSpeciesRetired": "«{{name}}» pertence a uma espécie cultivada juntada ou substituída. Só pode ser importada para projetos que já cultivam essa espécie cultivada.",
     "importUpdateButton": "Atualizar no projeto",
     "importing": "A importar…",
     "importSuccess": "«{{name}}» foi importada para este projeto.",
@@ -1796,6 +1797,7 @@
         "restore": "Restaurar",
         "restoreSuccess": "«{{name}}» foi restaurada e está novamente publicada.",
         "restoreError": "Não foi possível restaurar a cultura.",
+        "restoreSpeciesRetired": "A cultura pertence a uma espécie cultivada juntada ou substituída e não pode ser restaurada.",
         "loadError": "Não foi possível carregar as culturas removidas.",
         "reason": "Motivo",
         "removedOn": "Removida em {{date}}"
@@ -2022,6 +2024,7 @@
             "output_species_rejected": "A espécie cultivada «{{species}}» foi rejeitada.",
             "input_species_retired": "A espécie cultivada «{{species}}» foi entretanto juntada ou substituída.",
             "output_species_retired": "A espécie cultivada «{{species}}» foi entretanto juntada ou substituída e já não pode ser selecionada.",
+            "kept_on_retired_species": "«{{name}}» não pode ficar em «{{species}}», que deixará de poder ser selecionada. É preciso mover a entrada ou removê-la da biblioteca.",
             "missing_general_entry": "«{{name}}» ficaria sem registo geral em «{{species}}».",
             "identity_conflict": "«{{name}}»: já existe aí um registo com a mesma variedade.",
             "identity_conflict_general": "«{{name}}»: já existe aí um registo geral.",

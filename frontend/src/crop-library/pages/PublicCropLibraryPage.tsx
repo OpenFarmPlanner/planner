@@ -2,6 +2,7 @@ import { resolveBotanicalNameDisplay } from '../../crops/botanicalNameFallback';
 import { CropSpeciesEditDialog } from '../components/CropSpeciesEditDialog';
 import { PublicCropVarietyImportDialog } from '../components/PublicCropVarietyImportDialog';
 import { PublicCropLinkStatus, PublicCropVarietySummary } from '../components/PublicCropImportMetadata';
+import { publicCropRestoreErrorKey } from '../publicCropRestoreError';
 import { countPublicCropVarieties, getPublicCropImportAction, PUBLIC_CROP_IMPORT_LABELS } from '../publicCropImportActions';
 import { PublicCropBatchImportDialog } from '../components/PublicCropBatchImportDialog';
 import { PublicCropBatchActions, PublicCropBatchSelectButton } from '../components/PublicCropBatchSelection';
@@ -1338,6 +1339,10 @@ export default function PublicCropLibraryPage() {
         showGlobalSnackbar({ message: ceiling ?? t('library.importProjectChanged'), severity: 'error' });
         return;
       }
+      if (code === 'crop_species_retired') {
+        showGlobalSnackbar({ message: t('library.importSpeciesRetired', { name }), severity: 'error' });
+        return;
+      }
       if (newEntry && (code === 'existing_crop_requires_link' || code === 'duplicate_general_crop')) {
         showGlobalSnackbar({ message: t('library.importMatchChanged'), severity: 'error' });
         return;
@@ -1528,8 +1533,8 @@ export default function PublicCropLibraryPage() {
         severity: 'success',
       });
       void loadCrops({ preserveExisting: true });
-    } catch {
-      showGlobalSnackbar({ message: t('library.moderation.removed.restoreError'), severity: 'error' });
+    } catch (error) {
+      showGlobalSnackbar({ message: t(publicCropRestoreErrorKey(error)), severity: 'error' });
     } finally {
       setRestoringUnavailableEntry(false);
     }

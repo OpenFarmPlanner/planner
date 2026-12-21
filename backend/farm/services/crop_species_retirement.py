@@ -48,6 +48,15 @@ def _retiring_input_links():
     )
 
 
+def inputs_retired_by(
+    change_type: str, input_ids: Iterable[int], output_ids: Iterable[int],
+) -> set[int]:
+    """The inputs a change of ``change_type`` retires once committed: none for a split."""
+    if change_type not in RETIRING_CHANGE_TYPES:
+        return set()
+    return set(input_ids) - set(output_ids)
+
+
 def retired_species_ids(species_ids: Iterable[int] | None = None) -> set[int]:
     """Ids of the retired species among ``species_ids`` (all of them when ``None``); one query."""
     links = _retiring_input_links()

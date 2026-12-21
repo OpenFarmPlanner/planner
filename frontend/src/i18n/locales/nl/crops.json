@@ -1289,6 +1289,7 @@
     "importProjectChanged": "Het actieve project is gewijzigd. Start de import opnieuw in het bedoelde project.",
     "importMatchChanged": "Overeenkomende gewassen in dit project zijn gewijzigd. Importeer opnieuw om het doel en de waarden te beoordelen.",
     "importMultipleLinked": "Meerdere gewassen in dit project zijn gekoppeld aan ‘{{name}}’. Open het gewenste gewas onder Gewassen om het daar vanuit de bibliotheek bij te werken.",
+    "importSpeciesRetired": "‘{{name}}’ hoort bij een samengevoegde of vervangen gewassoort. Het kan alleen worden geïmporteerd in projecten die deze gewassoort al telen.",
     "importUpdateButton": "In project bijwerken",
     "importing": "Importeren…",
     "importSuccess": "‘{{name}}’ is in dit project geïmporteerd.",
@@ -1748,6 +1749,7 @@
         "restore": "Herstellen",
         "restoreSuccess": "‘{{name}}’ is hersteld en opnieuw gepubliceerd.",
         "restoreError": "Het gewas kon niet worden hersteld.",
+        "restoreSpeciesRetired": "Het gewas hoort bij een samengevoegde of vervangen gewassoort en kan niet worden hersteld.",
         "loadError": "De verwijderde gewassen konden niet worden geladen.",
         "reason": "Reden",
         "removedOn": "Verwijderd op {{date}}"
@@ -1968,6 +1970,7 @@
             "output_species_rejected": "De gewassoort ‘{{species}}’ is afgewezen.",
             "input_species_retired": "De gewassoort \"{{species}}\" is inmiddels samengevoegd of vervangen.",
             "output_species_retired": "De gewassoort \"{{species}}\" is inmiddels samengevoegd of vervangen en kan niet meer worden geselecteerd.",
+            "kept_on_retired_species": "‘{{name}}’ kan niet bij ‘{{species}}’ blijven, omdat die gewassoort daarna niet meer te selecteren is. Verplaats het item of verwijder het uit de bibliotheek.",
             "missing_general_entry": "‘{{name}}’ zou onder ‘{{species}}’ geen algemeen item hebben.",
             "identity_conflict": "‘{{name}}’: daar bestaat al een item met hetzelfde ras.",
             "identity_conflict_general": "‘{{name}}’: daar bestaat al een algemeen item.",

@@ -63,6 +63,7 @@ import ChangeProposalQueue, {
 import ContributionPolicyPanel from '../components/ContributionPolicyPanel';
 import CropSpeciesChangesPanel from '../components/CropSpeciesChangesPanel';
 import ContributorTrustDialog from '../components/ContributorTrustDialog';
+import { publicCropRestoreErrorKey } from '../publicCropRestoreError';
 import { useTrustDialogFocus } from '../trustDialogFocus';
 import LiveContributionsPanel from '../components/LiveContributionsPanel';
 import { isContributorTrustEnabled } from '../contributorTrust';
@@ -841,8 +842,8 @@ export default function PublicLibraryModerationPage() {
       await publicCropAPI.restore(crop.id);
       showGlobalSnackbar({ message: t('library.moderation.removed.restoreSuccess', { name }), severity: 'success' });
       await loadQueues();
-    } catch {
-      showGlobalSnackbar({ message: t('library.moderation.removed.restoreError'), severity: 'error' });
+    } catch (error) {
+      showGlobalSnackbar({ message: t(publicCropRestoreErrorKey(error)), severity: 'error' });
     } finally {
       setBusyAction(null);
     }

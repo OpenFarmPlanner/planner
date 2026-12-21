@@ -1328,6 +1328,7 @@
     "importProjectChanged": "El proyecto activo ha cambiado. Reinicia la importación en el proyecto deseado.",
     "importMatchChanged": "Los cultivos coincidentes de este proyecto han cambiado. Vuelve a importar para revisar el destino y los valores.",
     "importMultipleLinked": "Varios cultivos de este proyecto están vinculados a «{{name}}». Abre el cultivo deseado en Cultivos para actualizarlo desde la biblioteca allí.",
+    "importSpeciesRetired": "«{{name}}» pertenece a una especie de cultivo fusionada o sustituida. Solo se puede importar en proyectos que ya cultivan esa especie de cultivo.",
     "importUpdateButton": "Actualizar en el proyecto",
     "importing": "Importando…",
     "importSuccess": "«{{name}}» se ha importado a este proyecto.",
@@ -1798,6 +1799,7 @@
         "restore": "Restaurar",
         "restoreSuccess": "«{{name}}» se ha restaurado y vuelve a estar publicado.",
         "restoreError": "No se ha podido restaurar el cultivo.",
+        "restoreSpeciesRetired": "El cultivo pertenece a una especie de cultivo fusionada o sustituida y no se puede restaurar.",
         "loadError": "No se han podido cargar los cultivos eliminados.",
         "reason": "Motivo",
         "removedOn": "Eliminado el {{date}}"
@@ -2024,6 +2026,7 @@
             "output_species_rejected": "La especie de cultivo «{{species}}» fue rechazada.",
             "input_species_retired": "La especie de cultivo «{{species}}» se ha fusionado o sustituido entretanto.",
             "output_species_retired": "La especie de cultivo «{{species}}» se ha fusionado o sustituido entretanto y ya no se puede seleccionar.",
+            "kept_on_retired_species": "«{{name}}» no puede quedarse en «{{species}}», que dejará de poder seleccionarse. Mueve la ficha o quítala de la biblioteca.",
             "missing_general_entry": "«{{name}}» no tendría ficha general en «{{species}}».",
             "identity_conflict": "«{{name}}»: allí ya existe una ficha con la misma variedad.",
             "identity_conflict_general": "«{{name}}»: allí ya existe una ficha general.",

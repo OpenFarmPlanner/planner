@@ -252,15 +252,16 @@ class SpeciesReviewApplyTests(SpeciesReviewFixture):
             user=self.moderator, change_type='swap',
             input_species_ids=[self.salat.pk], output_species_ids=[self.roemersalat.pk],
         )
+        # A swap retires its input, so nothing may be kept on it (#2762).
         set_species_change_entries(change=swap, user=self.moderator, mappings=[
-            {
-                'public_crop': self.bijella.pk, 'action': 'move',
-                'target_species': self.roemersalat.pk,
-            },
             *(
-                {'public_crop': entry.pk, 'action': 'keep'}
-                for entry in (self.general, self.grazer, self.little_gem, self.draft)
+                {
+                    'public_crop': entry.pk, 'action': 'move',
+                    'target_species': self.roemersalat.pk,
+                }
+                for entry in (self.bijella, self.grazer, self.little_gem, self.draft)
             ),
+            {'public_crop': self.general.pk, 'action': 'withdraw'},
         ])
         commit_species_change(change=swap, user=self.moderator)
 

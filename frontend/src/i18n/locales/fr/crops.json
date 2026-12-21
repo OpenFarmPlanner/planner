@@ -1328,6 +1328,7 @@
     "importProjectChanged": "Le projet actif a changé. Relancez l’importation dans le projet souhaité.",
     "importMatchChanged": "Les cultures correspondantes de ce projet ont changé. Relancez l’importation pour vérifier la cible et les valeurs.",
     "importMultipleLinked": "Plusieurs cultures de ce projet sont liées à « {{name}} ». Ouvrez la culture souhaitée dans Cultures pour la mettre à jour depuis la bibliothèque.",
+    "importSpeciesRetired": "« {{name}} » appartient à une espèce cultivée fusionnée ou remplacée. Elle ne peut être importée que dans les projets qui cultivent déjà cette espèce cultivée.",
     "importUpdateButton": "Mettre à jour dans le projet",
     "importing": "Import…",
     "importSuccess": "« {{name}} » a été importée dans ce projet.",
@@ -1798,6 +1799,7 @@
         "restore": "Restaurer",
         "restoreSuccess": "« {{name}} » a été restaurée et est de nouveau publiée.",
         "restoreError": "La culture n'a pas pu être restaurée.",
+        "restoreSpeciesRetired": "La culture appartient à une espèce cultivée fusionnée ou remplacée et ne peut pas être restaurée.",
         "loadError": "Les cultures supprimées n'ont pas pu être chargées.",
         "reason": "Motif",
         "removedOn": "Supprimée le {{date}}"
@@ -2024,6 +2026,7 @@
             "output_species_rejected": "L'espèce cultivée « {{species}} » a été refusée.",
             "input_species_retired": "L'espèce cultivée « {{species}} » a entre-temps été fusionnée ou remplacée.",
             "output_species_retired": "L'espèce cultivée « {{species}} » a entre-temps été fusionnée ou remplacée et n'est plus sélectionnable.",
+            "kept_on_retired_species": "« {{name}} » ne peut pas rester sous « {{species}} », qui ne sera plus sélectionnable. Déplacez la fiche ou retirez-la de la bibliothèque.",
             "missing_general_entry": "« {{name}} » n'aurait pas de fiche générale sous « {{species}} ».",
             "identity_conflict": "« {{name}} » : une fiche avec la même variété y existe déjà.",
             "identity_conflict_general": "« {{name}} » : une fiche générale y existe déjà.",

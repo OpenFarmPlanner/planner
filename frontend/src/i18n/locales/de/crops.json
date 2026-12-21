@@ -1289,6 +1289,7 @@
     "importProjectChanged": "Das aktive Projekt hat sich geändert. Starte den Import im gewünschten Projekt neu.",
     "importMatchChanged": "Die passenden Kulturen im Projekt haben sich geändert. Starte den Import erneut, um Ziel und Werte zu prüfen.",
     "importMultipleLinked": "Mehrere Kulturen in diesem Projekt sind mit „{{name}}“ verknüpft. Öffne die gewünschte Kultur unter „Kulturen“, um sie dort aus der Bibliothek zu aktualisieren.",
+    "importSpeciesRetired": "„{{name}}“ gehört zu einer zusammengeführten oder ersetzten Kulturart und kann nur in Projekte importiert werden, die diese Kulturart schon anbauen.",
     "importUpdateButton": "Im Projekt aktualisieren",
     "importing": "Importiere…",
     "importSuccess": "„{{name}}“ wurde in dieses Projekt importiert.",
@@ -1748,6 +1749,7 @@
         "restore": "Wiederherstellen",
         "restoreSuccess": "„{{name}}“ wurde wiederhergestellt und ist wieder veröffentlicht.",
         "restoreError": "Die Kultur konnte nicht wiederhergestellt werden.",
+        "restoreSpeciesRetired": "Die Kultur gehört zu einer zusammengeführten oder ersetzten Kulturart und kann nicht wiederhergestellt werden.",
         "loadError": "Die entfernten Kulturen konnten nicht geladen werden.",
         "reason": "Grund",
         "removedOn": "Entfernt am {{date}}"
@@ -1968,6 +1970,7 @@
             "output_species_rejected": "Die Kulturart „{{species}}“ wurde abgelehnt.",
             "input_species_retired": "Die Kulturart „{{species}}“ wurde inzwischen zusammengeführt oder ersetzt.",
             "output_species_retired": "Die Kulturart „{{species}}“ wurde inzwischen zusammengeführt oder ersetzt und ist nicht mehr wählbar.",
+            "kept_on_retired_species": "„{{name}}“ kann nicht bei „{{species}}“ bleiben, weil diese Kulturart danach nicht mehr wählbar ist. Verschiebe den Eintrag oder entferne ihn aus der Bibliothek.",
             "missing_general_entry": "Für „{{name}}“ gäbe es unter „{{species}}“ keinen allgemeinen Eintrag.",
             "identity_conflict": "„{{name}}“: Dort gibt es bereits einen Eintrag mit derselben Sorte.",
             "identity_conflict_general": "„{{name}}“: Dort gibt es bereits einen allgemeinen Eintrag.",

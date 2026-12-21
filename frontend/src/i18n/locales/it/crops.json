@@ -1328,6 +1328,7 @@
     "importProjectChanged": "Il progetto attivo è cambiato. Riavvia l'importazione nel progetto desiderato.",
     "importMatchChanged": "Le colture corrispondenti nel progetto sono cambiate. Importa di nuovo per esaminare destinazione e valori.",
     "importMultipleLinked": "Più colture in questo progetto sono collegate a «{{name}}». Apri la coltura desiderata in Colture per aggiornarla dalla biblioteca lì.",
+    "importSpeciesRetired": "«{{name}}» appartiene a una specie coltivata unita o sostituita. Si può importare solo nei progetti che coltivano già questa specie coltivata.",
     "importUpdateButton": "Aggiorna nel progetto",
     "importing": "Importazione…",
     "importSuccess": "«{{name}}» è stata importata in questo progetto.",
@@ -1796,6 +1797,7 @@
         "restore": "Ripristina",
         "restoreSuccess": "«{{name}}» è stata ripristinata ed è nuovamente pubblicata.",
         "restoreError": "Impossibile ripristinare la coltura.",
+        "restoreSpeciesRetired": "La coltura appartiene a una specie coltivata unita o sostituita e non può essere ripristinata.",
         "loadError": "Impossibile caricare le colture rimosse.",
         "reason": "Motivo",
         "removedOn": "Rimossa il {{date}}"
@@ -2022,6 +2024,7 @@
             "output_species_rejected": "La specie coltivata «{{species}}» è stata rifiutata.",
             "input_species_retired": "La specie coltivata «{{species}}» è stata nel frattempo unita o sostituita.",
             "output_species_retired": "La specie coltivata «{{species}}» è stata nel frattempo unita o sostituita e non è più selezionabile.",
+            "kept_on_retired_species": "«{{name}}» non può restare in «{{species}}», che non sarà più selezionabile. Sposta la voce o rimuovila dalla biblioteca.",
             "missing_general_entry": "«{{name}}» non avrebbe una voce generale sotto «{{species}}».",
             "identity_conflict": "«{{name}}»: lì esiste già una voce con la stessa varietà.",
             "identity_conflict_general": "«{{name}}»: lì esiste già una voce generale.",

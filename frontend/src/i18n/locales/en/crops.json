@@ -1289,6 +1289,7 @@
     "importProjectChanged": "The active project has changed. Restart the import in the intended project.",
     "importMatchChanged": "Matching crops in this project have changed. Import again to review the target and values.",
     "importMultipleLinked": "Several crops in this project are linked to \"{{name}}\". Open the crop you want under Crops to update it from the library there.",
+    "importSpeciesRetired": "\"{{name}}\" belongs to a crop species that was merged or replaced. It can only be imported into projects that already grow that crop species.",
     "importUpdateButton": "Update in project",
     "importing": "Importing…",
     "importSuccess": "\"{{name}}\" was imported into this project.",
@@ -1748,6 +1749,7 @@
         "restore": "Restore",
         "restoreSuccess": "\"{{name}}\" has been restored and is published again.",
         "restoreError": "The crop could not be restored.",
+        "restoreSpeciesRetired": "The crop belongs to a crop species that was merged or replaced and cannot be restored.",
         "loadError": "The removed crops could not be loaded.",
         "reason": "Reason",
         "removedOn": "Removed on {{date}}"
@@ -1968,6 +1970,7 @@
             "output_species_rejected": "The crop species \"{{species}}\" was rejected.",
             "input_species_retired": "The crop species \"{{species}}\" has since been merged or replaced.",
             "output_species_retired": "The crop species \"{{species}}\" has since been merged or replaced and can no longer be selected.",
+            "kept_on_retired_species": "\"{{name}}\" cannot stay under \"{{species}}\", which will no longer be selectable. Move the entry or remove it from the library.",
             "missing_general_entry": "\"{{name}}\" would have no general entry under \"{{species}}\".",
             "identity_conflict": "\"{{name}}\": an entry with the same variety already exists there.",
             "identity_conflict_general": "\"{{name}}\": a general entry already exists there.",

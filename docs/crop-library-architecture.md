@@ -3296,6 +3296,14 @@ its own crops under "Project review" below.
   - **Library entries:** a new entry, a species proposal (the name already
     exists) and a moderator relink (`crop_species_retired`) cannot use a
     retired species; an own entry already on it keeps it on a renewed publish.
+    A merge or swap cannot keep an entry on the input it retires
+    (`keep_on_retired_species`; a draft mapped earlier shows the preview
+    blocker `kept_on_retired_species`), so every entry moves or is withdrawn.
+    A moderator cannot restore an entry removed or withdrawn on a retired
+    species (`crop_species_retired`). Importing (single, selection, batch),
+    linking or copying an entry on a retired species answers
+    `crop_species_retired` (409, or the batch group's `error_code`) unless
+    the project already grows that species or the linked crop already has it.
   - **Project review:** offered species a later merge or swap retired are
     left out unless the library entry itself sits on it, and choosing one
     answers `species_review_species_unavailable`.

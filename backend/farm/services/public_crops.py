@@ -107,7 +107,7 @@ from farm.services.crop_inheritance import (
 )
 from farm.services.crop_library_usage import record_crop_library_outcome
 from farm.services.crop_plant_health import canonical_public_plant_health, publication_plant_health
-from farm.services.crop_species_retirement import is_retired_species
+from farm.services.crop_species_retirement import is_retired_species, retired_choice_allowed
 from farm.services.planning_type import (
     initial_crop_planning_type,
     legacy_planning_type,
@@ -1949,6 +1949,37 @@ class CropLinkConflictError(APIException):
         return self.message
 
 
+class PublicCropSpeciesRetiredError(CropLinkConflictError):
+    """The entry sits on a species a merge or swap retired, which the project does not use."""
+
+    def __init__(self) -> None:
+        self.code = 'crop_species_retired'
+        self.message = (
+            'This library entry belongs to a crop species that was merged into or '
+            'replaced by another one; it can only be used in projects that already '
+            'grow that crop species.'
+        )
+        APIException.__init__(self, {'code': self.code, 'detail': self.message})
+
+
+def require_selectable_entry_species(
+    public_crop: PublicCrop, *, project_id: int, current_species_id: int | None = None,
+) -> None:
+    """Refuse to bring a retired species into a project through a library entry (#2762).
+
+    Importing, linking or copying an entry on a species a committed merge or
+    swap retired would spread it to projects that never used it. A project
+    that already grows the species (or a crop that already has it) may still
+    take the entry, as with :func:`retired_choice_allowed` for project crops.
+    """
+    if not retired_choice_allowed(
+        public_crop.crop_species_id,
+        current_species_id=current_species_id,
+        project_id=project_id,
+    ):
+        raise PublicCropSpeciesRetiredError()
+
+
 class VarietyPublicationParentConflict(APIException):
     """The private parent or its public entry changed before publication."""
 
@@ -2182,6 +2213,9 @@ def link_project_crop_to_public_reference(
             raise CropLinkConflictError('crop_link_conflict')
         if public_crop.status != PublicCrop.STATUS_PUBLISHED or crop.source_public_crop_id:
             raise CropLinkConflictError()
+        require_selectable_entry_species(
+            public_crop, project_id=crop.project_id, current_species_id=crop.crop_species_id,
+        )
         if not (crop.variety or '').strip() and public_crop.crop_species_id:
             if Crop.objects.filter(
                 project_id=crop.project_id, crop_species_id=public_crop.crop_species_id,
@@ -6623,6 +6657,15 @@ def reinstate_removed_public_crop(*, public_crop: PublicCrop, user: User | None)
         raise PublicCropStatusTransitionError(
             'Only a removed or withdrawn public crop can be restored.',
         )
+    if is_retired_species(locked.crop_species_id):
+        # Published again on a retired species, the entry would be importable
+        # into any project. Only a published entry can be relinked, so it stays
+        # removed until the change is reverted.
+        raise PublicCropStatusTransitionError(
+            'This entry belongs to a crop species that was merged into or replaced by '
+            'another one and cannot be published on it again.',
+            code='crop_species_retired',
+        )
     _sync_single_public_crop_name_if_stale(locked, user=user, record_revision=True)
     return _set_public_crop_status(
         public_crop=locked,
@@ -7501,6 +7544,7 @@ def import_public_crop_into_project(
     public_crop = PublicCrop.objects.select_for_update().get(pk=public_crop.pk)
     if public_crop.status != PublicCrop.STATUS_PUBLISHED:
         raise CropLinkConflictError()
+    require_selectable_entry_species(public_crop, project_id=project.pk)
     existing = _resolve_import_target_crop(
         public_crop=public_crop,
         project=project,

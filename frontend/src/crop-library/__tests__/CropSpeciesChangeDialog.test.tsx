@@ -184,6 +184,49 @@ describe('CropSpeciesChangeDialog (#2762)', () => {
     )).toBeInTheDocument();
   });
 
+  it('does not offer to keep an entry on the crop species a swap retires (#2762)', async () => {
+    const user = userEvent.setup();
+    speciesChangeApi.speciesChange.mockResolvedValue({
+      data: change({ change_type: 'swap', output_species: [KOPF] }),
+    });
+    speciesChangeApi.speciesChangePreview.mockResolvedValue({
+      data: preview({
+        output_species: [KOPF],
+        entries: [entry({ action: 'move', target_species_id: 2 })],
+        blockers: [],
+        can_commit: true,
+      }),
+    });
+
+    renderDialog();
+
+    await user.click(await screen.findByRole('combobox', { name: 'Zuordnung' }));
+    const options = screen.getAllByRole('option').map((option) => option.textContent);
+    expect(options).toEqual(['Zu „Kopfsalat“ verschieben', 'Aus der Bibliothek entfernen']);
+  });
+
+  it('explains why an older draft cannot keep an entry on a retired species', async () => {
+    speciesChangeApi.speciesChange.mockResolvedValue({
+      data: change({ change_type: 'swap', output_species: [KOPF] }),
+    });
+    speciesChangeApi.speciesChangePreview.mockResolvedValue({
+      data: preview({
+        output_species: [KOPF],
+        entries: [entry({ action: 'keep' })],
+        blockers: [{ code: 'kept_on_retired_species', public_crop_id: 50, species_id: 1 }],
+      }),
+    });
+
+    renderDialog();
+
+    const blockers = await screen.findByTestId('crop-species-change-blockers');
+    expect(within(blockers).getByText(
+      '„Salat (Little Gem)“ kann nicht bei „Salat“ bleiben, weil diese Kulturart danach nicht mehr wählbar ist. '
+      + 'Verschiebe den Eintrag oder entferne ihn aus der Bibliothek.',
+    )).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Zuordnung' })).toHaveTextContent('Bei „Salat“ belassen');
+  });
+
   it('keeps a committed change from being reverted once its entries were edited', async () => {
     speciesChangeApi.speciesChange.mockResolvedValue({
       data: change({

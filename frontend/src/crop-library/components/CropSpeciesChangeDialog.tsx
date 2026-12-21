@@ -74,6 +74,8 @@ interface EntryCardProps {
   busy: boolean;
   outputs: CropSpeciesChangeSpecies[];
   speciesById: Map<number, CropSpeciesChangeSpecies>;
+  /** False when the change retires the entry's species, so it cannot stay there (#2762). */
+  canKeep: boolean;
   onChoose: (choice: SpeciesChangeChoice) => void;
 }
 
@@ -90,12 +92,13 @@ function choiceLabel(
   return t(`${PREFIX}.actions.${action}`, { species: species ? speciesChangeSpeciesLabel(species) : '' });
 }
 
-function EntryCard({ entry, choice, editable, busy, outputs, speciesById, onChoose }: EntryCardProps) {
+function EntryCard({ entry, choice, editable, busy, outputs, speciesById, canKeep, onChoose }: EntryCardProps) {
   const { t } = useTranslation(['crops', 'common']);
   const choices: SpeciesChangeChoice[] = [
     ...(choice === '' ? ['' as const] : []),
     ...outputs.map((output) => `move:${output.id}` as const),
-    'keep',
+    // A draft mapped before keeping was refused still shows its choice; the preview blocks it.
+    ...(canKeep || choice === 'keep' ? ['keep' as const] : []),
     ...(entry.status === 'published' ? ['withdraw' as const] : []),
   ];
   const suggested = entry.suggested_species_id !== null ? speciesById.get(entry.suggested_species_id) : undefined;
@@ -229,6 +232,13 @@ export default function CropSpeciesChangeDialog({ changeId, formatDate, onClose,
     () => new Map((preview?.entries ?? []).map((entry) => [entry.public_crop_id, entry])),
     [preview],
   );
+
+  // A merge or swap retires its inputs that are not also outputs (#2762).
+  const retiringInputIds = useMemo(() => {
+    if (!preview || (change?.change_type !== 'merge' && change?.change_type !== 'swap')) return new Set<number>();
+    const outputIds = new Set(preview.output_species.map((species) => species.id));
+    return new Set(preview.input_species.map((species) => species.id).filter((id) => !outputIds.has(id)));
+  }, [change?.change_type, preview]);
 
   const isDraft = change?.status === 'draft';
   const isCommitted = change?.status === 'committed';
@@ -388,6 +398,7 @@ export default function CropSpeciesChangeDialog({ changeId, formatDate, onClose,
                       busy={busy}
                       outputs={preview.output_species}
                       speciesById={speciesById}
+                      canKeep={!retiringInputIds.has(entry.crop_species_id ?? -1)}
                       onChoose={(choice) => {
                         setChoices((previous) => ({ ...previous, [entry.public_crop_id]: choice }));
                         setDirty(true);

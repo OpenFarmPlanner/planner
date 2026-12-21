@@ -74,7 +74,7 @@ from farm.services.crop_species_change_pointers import (
     APPLIED_STATUS_CHANGED_AT,
     status_stamp,
 )
-from farm.services.crop_species_retirement import retired_species_ids
+from farm.services.crop_species_retirement import inputs_retired_by, retired_species_ids
 from farm.services.public_crop_values import json_safe
 from farm.services.public_crops import (
     _apply_public_crop_species_relink,
@@ -97,6 +97,7 @@ BLOCKER_OUTPUT_PROPOSED = 'output_species_proposed'
 BLOCKER_OUTPUT_REJECTED = 'output_species_rejected'
 BLOCKER_INPUT_RETIRED = 'input_species_retired'
 BLOCKER_OUTPUT_RETIRED = 'output_species_retired'
+BLOCKER_KEPT_ON_RETIRED = 'kept_on_retired_species'
 BLOCKER_MISSING_GENERAL = 'missing_general_entry'
 BLOCKER_IDENTITY_CONFLICT = 'identity_conflict'
 BLOCKER_SPECIFIC_PROPERTIES = 'invalid_specific_properties'
@@ -396,7 +397,8 @@ def set_species_change_entries(
     change = CropSpeciesChange.objects.select_for_update().get(pk=change.pk)
     _require_status(change, CropSpeciesChange.STATUS_DRAFT)
     dropped = sync_change_entries(change)
-    _, output_ids = _species_ids(change)
+    input_ids, output_ids = _species_ids(change)
+    retiring = inputs_retired_by(change.change_type, input_ids, output_ids)
     entries = {
         entry.public_crop_id: entry
         for entry in change.entries.select_related('public_crop')
@@ -429,6 +431,15 @@ def set_species_change_entries(
             raise CropSpeciesChangeError(
                 'Only a published entry can be withdrawn; move or keep a draft.',
                 code='withdraw_requires_published_entry',
+                details={'public_crop_id': entry.public_crop_id},
+            )
+        if (
+            action == CropSpeciesChangeEntry.ACTION_KEEP
+            and entry.public_crop.crop_species_id in retiring
+        ):
+            raise CropSpeciesChangeError(
+                'This change retires the entry\'s crop species: move or withdraw the entry.',
+                code='keep_on_retired_species',
                 details={'public_crop_id': entry.public_crop_id},
             )
         entry.action = action
@@ -587,6 +598,7 @@ class _PreviewContext:
     withdrawing: list[CropSpeciesChangeEntry]
     general_after: dict[int, PublicCrop]
     retired_general_species: set[int]
+    retiring_input_ids: set[int]
     conflicts: dict[int, int]
     source_crops: dict[int, Crop]
     usage: dict[int, dict[str, int]]
@@ -648,6 +660,7 @@ def _load_preview_context(change: CropSpeciesChange) -> _PreviewContext:
             for entry in [*moving, *withdrawing]
             if is_species_level_entry(entry.public_crop)
         },
+        retiring_input_ids=inputs_retired_by(change.change_type, input_ids, output_ids),
         conflicts=_identity_conflicts(moving, leaving_ids, staying_general) if is_draft else {},
         source_crops=source_crops,
         usage=usage,
@@ -730,6 +743,17 @@ def _entry_blockers(context: _PreviewContext, entry: CropSpeciesChangeEntry) -> 
         blockers.append({'code': BLOCKER_STALE, 'public_crop_id': public_crop.pk})
     if not entry.action:
         blockers.append({'code': BLOCKER_UNMAPPED, 'public_crop_id': public_crop.pk})
+    if (
+        entry.action == CropSpeciesChangeEntry.ACTION_KEEP
+        and public_crop.crop_species_id in context.retiring_input_ids
+    ):
+        # An entry kept on a species the commit retires would stay importable
+        # on it; a draft mapped before this rule must be mapped again.
+        blockers.append({
+            'code': BLOCKER_KEPT_ON_RETIRED,
+            'public_crop_id': public_crop.pk,
+            'species_id': public_crop.crop_species_id,
+        })
     if public_crop.pk in context.conflicts:
         blockers.append({
             'code': BLOCKER_IDENTITY_CONFLICT,
