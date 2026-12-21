@@ -438,6 +438,15 @@ CROSS_PROJECT_CASES: dict[str, list[tuple[ArgumentBuilder, bool]] | str] = {
         ),
     ],
     'relink_public_crop_species': 'Edits the shared library entry; no project record IDs.',
+    'create_crop_species_change': (
+        'Drafts a library crop species change; no project record IDs.'
+    ),
+    'update_crop_species_change': (
+        'Edits a library crop species change draft; no project record IDs.'
+    ),
+    'map_crop_species_change_entries': (
+        'Maps library entries of a crop species change draft; no project record IDs.'
+    ),
     'suggest_moderation_decision': (
         'Stores a suggestion on a library contribution; no project record IDs.'
     ),
