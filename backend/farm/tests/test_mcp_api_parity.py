@@ -42,6 +42,7 @@ class McpApiParityContractTests(APITestCase):
             cls.live_ordinary,
             cls.live_library_admin,
             cls.live_moderation_read,
+            cls.live_moderation_suggest,
         ) = collect_live_api_operations()
         cls.compiled_schemas = get_compiled_tool_schemas()
 
@@ -52,7 +53,9 @@ class McpApiParityContractTests(APITestCase):
         ordinary_specs = [
             spec
             for spec in MCP_TOOL_SPECS
-            if not spec.requires_library_direct_edit and not spec.requires_library_moderation_read
+            if not spec.requires_library_direct_edit
+            and not spec.requires_library_moderation_read
+            and not spec.requires_library_moderation_suggest
         ]
         mapped_ops = {spec.operation_key for spec in ordinary_specs}
         excluded_ops = set(MCP_EXCLUDED_OPERATIONS)
@@ -97,6 +100,29 @@ class McpApiParityContractTests(APITestCase):
                 ProjectApiToken.SCOPE_READ,
                 f'{spec.name} must require only read scope.',
             )
+
+    def test_moderation_suggest_operations_have_exact_mcp_parity(self) -> None:
+        """The one suggestion write is mapped, needs its opt-in and decides nothing (#2751)."""
+        suggest_specs = [
+            spec for spec in MCP_TOOL_SPECS if spec.requires_library_moderation_suggest
+        ]
+        self.assertEqual(
+            {spec.operation_key for spec in suggest_specs},
+            self.live_moderation_suggest,
+            'Moderator library_moderation_suggest API surface drifted from farm.mcp.registry.',
+        )
+        self.assertEqual([spec.name for spec in suggest_specs], ['suggest_moderation_decision'])
+        for spec in suggest_specs:
+            self.assertEqual(spec.method, 'put')
+            self.assertTrue(spec.path.endswith('/suggestion/'))
+            self.assertFalse(spec.project_scoped)
+
+    def test_no_tool_approves_rejects_or_merges_proposals(self) -> None:
+        """Decisions stay in the app (#2503, #2750, #2751)."""
+        for spec in MCP_TOOL_SPECS:
+            with self.subTest(tool=spec.name):
+                for verb in ('approve', 'reject', 'merge', 'reopen', 'undo-reject'):
+                    self.assertNotIn(f'/{verb}', spec.path)
 
     def test_tool_names_and_operation_keys_are_unique(self) -> None:
         names = [spec.name for spec in MCP_TOOL_SPECS]

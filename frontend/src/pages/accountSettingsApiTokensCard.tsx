@@ -116,6 +116,9 @@ function ApiTokenTable({ tokens, onRevoke, showActions = true }: ApiTokenTablePr
               {params.row.library_moderation_read ? (
                 <Chip size="small" color="info" variant="outlined" label={t('apiTokens.libraryModerationRead')} />
               ) : null}
+              {params.row.library_moderation_suggest ? (
+                <Chip size="small" color="info" variant="outlined" label={t('apiTokens.libraryModerationSuggest')} />
+              ) : null}
             </Stack>
           ),
         },
@@ -230,6 +233,7 @@ export default function AccountSettingsApiTokensCard() {
   const [expiresAt, setExpiresAt] = useState('');
   const [libraryDirectEdit, setLibraryDirectEdit] = useState(false);
   const [libraryModerationRead, setLibraryModerationRead] = useState(false);
+  const [libraryModerationSuggest, setLibraryModerationSuggest] = useState(false);
 
   const memberships = useMemo(() => user?.memberships ?? [], [user?.memberships]);
   // Only a superuser may opt their own writing token into live library edits (#1650).
@@ -283,6 +287,7 @@ export default function AccountSettingsApiTokensCard() {
     setExpiresAt('');
     setLibraryDirectEdit(false);
     setLibraryModerationRead(false);
+    setLibraryModerationSuggest(false);
     setFormError(null);
   };
 
@@ -308,7 +313,10 @@ export default function AccountSettingsApiTokensCard() {
         expires_at: expiresAt ? new Date(`${expiresAt}T23:59:59`).toISOString() : null,
         ...(canEditLibraryDirectly && libraryDirectEdit ? { library_direct_edit: true } : {}),
         ...(canReadLibraryModeration && libraryModerationRead
-          ? { library_moderation_read: true }
+          ? {
+            library_moderation_read: true,
+            ...(libraryModerationSuggest ? { library_moderation_suggest: true } : {}),
+          }
           : {}),
       });
       setCreatedToken(response.data);
@@ -465,7 +473,10 @@ export default function AccountSettingsApiTokensCard() {
                 control={(
                   <Switch
                     checked={libraryModerationRead}
-                    onChange={(_, checked) => setLibraryModerationRead(checked)}
+                    onChange={(_, checked) => {
+                      setLibraryModerationRead(checked);
+                      if (!checked) setLibraryModerationSuggest(false);
+                    }}
                     slotProps={{ input: { 'aria-describedby': 'api-token-library-moderation-read-helper' } }}
                   />
                 )}
@@ -474,6 +485,22 @@ export default function AccountSettingsApiTokensCard() {
               <FormHelperText id="api-token-library-moderation-read-helper" sx={{ mt: 0 }}>
                 {t('apiTokens.form.libraryModerationReadHelper')}
               </FormHelperText>
+              <Box sx={{ pl: 4, mt: 1 }}>
+                <FormControlLabel
+                  disabled={!libraryModerationRead}
+                  control={(
+                    <Switch
+                      checked={libraryModerationRead && libraryModerationSuggest}
+                      onChange={(_, checked) => setLibraryModerationSuggest(checked)}
+                      slotProps={{ input: { 'aria-describedby': 'api-token-library-moderation-suggest-helper' } }}
+                    />
+                  )}
+                  label={t('apiTokens.form.libraryModerationSuggest')}
+                />
+                <FormHelperText id="api-token-library-moderation-suggest-helper" sx={{ mt: 0 }}>
+                  {t('apiTokens.form.libraryModerationSuggestHelper')}
+                </FormHelperText>
+              </Box>
             </Box>
           ) : null}
           <TextField

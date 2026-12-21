@@ -1,6 +1,7 @@
 // Project and permission choice for an MCP connection, shared by the OAuth
 // consent page and the edit dialog in the account settings (#2752), plus the
-// moderators' switch for reading the crop-library moderation queue (#2750).
+// moderators' switches for reading the crop-library moderation queue (#2750)
+// and for adding suggested decisions to it (#2751).
 
 import {
   Box,
@@ -38,6 +39,15 @@ interface McpProjectSelectionFieldsProps {
     checked: boolean;
     onChange: (next: boolean) => void;
   };
+  /**
+   * Suggested moderation decisions (#2751), shown with `moderationRead` only.
+   * It needs the queue access: it is off while that is off, and switching the
+   * queue access off switches it off too.
+   */
+  moderationSuggest?: {
+    checked: boolean;
+    onChange: (next: boolean) => void;
+  };
   error?: string | null;
   disabled?: boolean;
 }
@@ -50,12 +60,14 @@ export default function McpProjectSelectionFields({
   autoAddNewProjects,
   onAutoAddNewProjectsChange,
   moderationRead,
+  moderationSuggest,
   error = null,
   disabled = false,
 }: McpProjectSelectionFieldsProps) {
   const { t } = useTranslation('account');
   const autoAddHelperId = useId();
   const moderationReadHelperId = useId();
+  const moderationSuggestHelperId = useId();
   const selectedCount = projects.filter((project) => selection[project.id] !== undefined).length;
   const allSelected = projects.length > 0 && selectedCount === projects.length;
 
@@ -199,7 +211,10 @@ export default function McpProjectSelectionFields({
             control={
               <Switch
                 checked={moderationRead.checked}
-                onChange={(event) => moderationRead.onChange(event.target.checked)}
+                onChange={(event) => {
+                  moderationRead.onChange(event.target.checked);
+                  if (!event.target.checked) moderationSuggest?.onChange(false);
+                }}
                 slotProps={{ input: { 'aria-describedby': moderationReadHelperId } }}
               />
             }
@@ -208,6 +223,24 @@ export default function McpProjectSelectionFields({
           <FormHelperText id={moderationReadHelperId}>
             {t('mcpOAuth.selection.moderationReadHelper')}
           </FormHelperText>
+          {moderationSuggest ? (
+            <Box sx={{ pl: 4, mt: 1 }}>
+              <FormControlLabel
+                disabled={disabled || !moderationRead.checked}
+                control={
+                  <Switch
+                    checked={moderationRead.checked && moderationSuggest.checked}
+                    onChange={(event) => moderationSuggest.onChange(event.target.checked)}
+                    slotProps={{ input: { 'aria-describedby': moderationSuggestHelperId } }}
+                  />
+                }
+                label={t('mcpOAuth.selection.moderationSuggest')}
+              />
+              <FormHelperText id={moderationSuggestHelperId}>
+                {t('mcpOAuth.selection.moderationSuggestHelper')}
+              </FormHelperText>
+            </Box>
+          ) : null}
         </Box>
       ) : null}
     </Stack>

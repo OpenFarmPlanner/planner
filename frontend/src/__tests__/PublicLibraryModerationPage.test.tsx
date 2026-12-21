@@ -26,6 +26,7 @@ const apiMocks = vi.hoisted(() => ({
   publicCropList: vi.fn(),
   publicCropRestore: vi.fn(),
   pendingChangeProposals: vi.fn(),
+  moderationSuggestionEvaluation: vi.fn(),
   changeProposalReview: vi.fn(),
   approveChangeProposal: vi.fn(),
   rejectChangeProposal: vi.fn(),
@@ -151,6 +152,7 @@ vi.mock('../api/api', () => ({
     listAll: async (params?: unknown) => (await apiMocks.publicCropList(params)).data,
     restore: apiMocks.publicCropRestore,
     pendingChangeProposals: apiMocks.pendingChangeProposals,
+    moderationSuggestionEvaluation: apiMocks.moderationSuggestionEvaluation,
     changeProposalReview: apiMocks.changeProposalReview,
     approveChangeProposal: apiMocks.approveChangeProposal,
     rejectChangeProposal: apiMocks.rejectChangeProposal,
@@ -221,6 +223,9 @@ describe('PublicLibraryModerationPage', () => {
     apiMocks.moderatorRequestApprove.mockResolvedValue({ data: { id: 3, status: 'approved' } });
     apiMocks.moderatorRequestReject.mockResolvedValue({ data: { id: 3, status: 'rejected' } });
     apiMocks.publicCropList.mockResolvedValue({ data: { results: [] } });
+    apiMocks.moderationSuggestionEvaluation.mockResolvedValue({
+      data: { window_days: 90, matched: 0, changed: 0, opposite: 0, unclear: 0, total: 0 },
+    });
     apiMocks.publicCropRestore.mockResolvedValue({ data: { id: 9, status: 'published' } });
     apiMocks.moderatorContributionMessages.mockResolvedValue({
       data: {

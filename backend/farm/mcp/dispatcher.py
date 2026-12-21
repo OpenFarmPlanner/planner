@@ -302,6 +302,7 @@ def dispatch_tool_call(
         getattr(view_class, 'api_token_actions', None)
         or getattr(view_class, 'api_token_library_admin_actions', None)
         or getattr(view_class, 'api_token_moderation_read_actions', None)
+        or getattr(view_class, 'api_token_moderation_suggest_actions', None)
     ):
         return DispatchResult(
             status_code=403,

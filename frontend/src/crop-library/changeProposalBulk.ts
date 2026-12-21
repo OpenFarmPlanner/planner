@@ -6,6 +6,7 @@
  * queue and turns the reviewed preview into the approval request.
  */
 import type {
+  ModerationSuggestionRecommendation,
   PublicCropBulkApprovalItem,
   PublicCropBulkApprovalPreviewItem,
   PublicCropChangeProposal,
@@ -17,6 +18,9 @@ export const BULK_APPROVAL_LIMIT = 50;
 
 export type QueueSubmittedFilter = '' | 'last7' | 'last30' | 'older30';
 
+/** A recommendation of an AI suggestion, or `none` for rows without one (#2751). */
+export type QueueAiSuggestionFilter = '' | ModerationSuggestionRecommendation | 'none';
+
 export interface QueueFilters {
   /** A contributor's public label; `''` for every contributor. */
   contributor: string | null;
@@ -24,9 +28,12 @@ export interface QueueFilters {
   /** A crop option key (see `cropKey`); `''` for every crop. */
   crop: string;
   submitted: QueueSubmittedFilter;
+  aiSuggestion: QueueAiSuggestionFilter;
 }
 
-export const EMPTY_QUEUE_FILTERS: QueueFilters = { contributor: null, kind: '', crop: '', submitted: '' };
+export const EMPTY_QUEUE_FILTERS: QueueFilters = {
+  contributor: null, kind: '', crop: '', submitted: '', aiSuggestion: '',
+};
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -54,6 +61,13 @@ const matchesSubmitted = (proposal: PublicCropChangeProposal, filter: QueueSubmi
   return ageDays > 30;
 };
 
+/** An outdated suggestion still counts under its recommendation; its row marks it outdated. */
+const matchesAiSuggestion = (proposal: PublicCropChangeProposal, filter: QueueAiSuggestionFilter): boolean => {
+  if (!filter) return true;
+  const recommendation = proposal.ai_suggestion?.recommendation;
+  return filter === 'none' ? !recommendation : recommendation === filter;
+};
+
 export function filterQueue(
   proposals: PublicCropChangeProposal[],
   filters: QueueFilters,
@@ -64,11 +78,13 @@ export function filterQueue(
     && (!filters.kind || (proposal.kind ?? 'edit') === filters.kind)
     && (!filters.crop || cropKey(proposal) === filters.crop)
     && matchesSubmitted(proposal, filters.submitted, now)
+    && matchesAiSuggestion(proposal, filters.aiSuggestion)
   ));
 }
 
 export function hasActiveQueueFilter(filters: QueueFilters): boolean {
-  return filters.contributor !== null || Boolean(filters.kind || filters.crop || filters.submitted);
+  return filters.contributor !== null
+    || Boolean(filters.kind || filters.crop || filters.submitted || filters.aiSuggestion);
 }
 
 const sortedDistinct = (values: string[], locale?: string): string[] => (

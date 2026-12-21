@@ -40,6 +40,7 @@ import type {
   PublicCropBulkApprovalPreview,
   PublicCropBulkApprovalResult,
   PublicCropChangeProposal,
+  PublicCropModerationSuggestionEvaluation,
   PublicCropChangeProposalReviewedState,
   PublicCropProposalReview,
   PublicLibraryModeratorRequest,
@@ -200,6 +201,9 @@ export default function PublicLibraryModerationPage() {
   const [moderatorRequests, setModeratorRequests] = useState<PublicLibraryModeratorRequest[]>([]);
   const [removedCrops, setRemovedCrops] = useState<PublicCrop[]>([]);
   const [changeProposals, setChangeProposals] = useState<PublicCropChangeProposal[]>([]);
+  const [aiSuggestionEvaluation, setAiSuggestionEvaluation] = useState<
+    PublicCropModerationSuggestionEvaluation | null
+  >(null);
   const [proposalStatusView, setProposalStatusView] = useState<ChangeProposalQueueStatusView>('pending');
   const [proposalsLoading, setProposalsLoading] = useState(false);
   const proposalStatusRef = useRef<ChangeProposalQueueStatusView>('pending');
@@ -316,6 +320,10 @@ export default function PublicLibraryModerationPage() {
     }
     setLoading(true);
     setError('');
+    // Optional context (#2751): the queue works the same without these totals.
+    const evaluation = publicCropAPI.moderationSuggestionEvaluation()
+      .then(({ data }) => data)
+      .catch(() => null);
     try {
       const speciesResponse = await cropSpeciesAPI.list({ status: 'proposed', include_proposed: true });
       setSpeciesProposals(speciesResponse.data.results);
@@ -339,6 +347,7 @@ export default function PublicLibraryModerationPage() {
       if (seq === proposalRequestSeqRef.current) {
         setChangeProposals(results);
       }
+      setAiSuggestionEvaluation(await evaluation);
     } catch {
       setError(t('library.moderation.loadError'));
     } finally {
@@ -873,6 +882,7 @@ export default function PublicLibraryModerationPage() {
               onReviewDialogOpenChange={handleReviewDialogOpenChange}
               onMessagesChanged={() => { void refreshProposalsQuietly(); }}
               requestedReview={requestedReview}
+              aiSuggestionEvaluation={aiSuggestionEvaluation}
             />
 
             {/* Placed above the late-loading panels below so their loading never moves its controls. */}

@@ -1643,6 +1643,7 @@
             "last30": "Últimos 30 dias",
             "older30": "Há mais de 30 dias"
           },
+          "aiSuggestion": "Sugestão da IA",
           "empty": "Nenhuma contribuição pendente corresponde aos filtros."
         },
         "bulk": {
@@ -1733,7 +1734,29 @@
           "reply_received": "Resposta recebida"
         },
         "newRepliesIntro": "Contribuições em que quem as enviou respondeu à moderação.",
-        "newRepliesEmpty": "Sem novas respostas."
+        "newRepliesEmpty": "Sem novas respostas.",
+        "aiSuggestion": {
+          "filter": {
+            "approve": "Sugestão da IA: Aprovar",
+            "reject": "Sugestão da IA: Rejeitar",
+            "unclear": "Sugestão da IA: Incerta",
+            "none": "Sem sugestão da IA"
+          },
+          "markerOutdated": "{{label}} (desatualizada)",
+          "meta": "Adicionada através de {{name}} em {{date}}",
+          "use": "Usar sugestão",
+          "outdated": "Desatualizada, a contribuição foi alterada entretanto",
+          "groups": "Sugestão por grupo de campos",
+          "groupDecision": {
+            "accept": "{{group}}: aplicar",
+            "reject": "{{group}}: não aplicar"
+          },
+          "sources": "Fontes",
+          "noteDraft": "Rascunho dos comentários",
+          "applied": "Sugestão aplicada. Nada é guardado até escolher «Aprovar» ou «Rejeitar».",
+          "checkError": "Não foi possível verificar a sugestão. Tente novamente.",
+          "evaluation": "Sugestões da IA dos últimos {{days}} dias: {{matched}} decididas como sugerido, {{changed}} alteradas, {{opposite}} decididas no sentido contrário, {{unclear}} sem recomendação"
+        }
       },
       "speciesList": {
         "title": "Espécies cultivadas",

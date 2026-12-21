@@ -26,6 +26,7 @@ def create_mcp_grant(
     resource: str = TEST_MCP_RESOURCE,
     auto_add_new_projects: bool = False,
     library_moderation_read: bool = False,
+    library_moderation_suggest: bool = False,
 ) -> McpOAuthGrant:
     """Create a connection reaching ``projects`` (``{project: scope}``)."""
     grant = McpOAuthGrant.objects.create(
@@ -34,6 +35,7 @@ def create_mcp_grant(
         resource=resource,
         auto_add_new_projects=auto_add_new_projects,
         library_moderation_read=library_moderation_read,
+        library_moderation_suggest=library_moderation_suggest,
     )
     McpOAuthGrantProject.objects.bulk_create([
         McpOAuthGrantProject(grant=grant, project=project, scope=scope)

@@ -109,6 +109,7 @@ import type {
   PublicCropBulkApprovalItem,
   PublicCropBulkApprovalPreview,
   PublicCropBulkApprovalResult,
+  PublicCropModerationSuggestionEvaluation,
   PublicCropDiscussionComment,
   PublicCropDiscussionTopic,
   PublicCropMatchResponse,
@@ -590,6 +591,11 @@ export const publicCropAPI = {
     }),
   bulkApproveChangeProposals: (items: PublicCropBulkApprovalItem[]) =>
     http.post<PublicCropBulkApprovalResult>('/public-crops/pending-change-proposals/bulk-approve/', { items }),
+  // Totals of the last 90 days of decisions on AI suggestions, without names (#2751).
+  moderationSuggestionEvaluation: () =>
+    http.get<PublicCropModerationSuggestionEvaluation>(
+      '/public-crops/pending-change-proposals/ai-suggestion-evaluation/',
+    ),
   approveChangeProposal: (
     id: number,
     proposalId: number,

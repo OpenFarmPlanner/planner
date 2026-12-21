@@ -394,7 +394,7 @@ Browser sessions of moderators keep the full responses with display names,
 trust levels and notes; the moderation UI itself uses other endpoints and is
 unchanged.
 
-Guard rails: the endpoints accept only `GET`/`HEAD`/`OPTIONS`; approving,
+Guard rails: the queue endpoints accept only `GET`/`HEAD`/`OPTIONS`; approving,
 rejecting, or merging through the API is rejected and stays in the web UI.
 Normal read throttles (`api_token_read`) apply, reads made with a moderator
 token or connection are logged to the application audit log without secrets or
@@ -402,6 +402,43 @@ emails, and moderator status is re-checked on every request (losing moderator
 access revokes queue reads of every token and connection immediately). The same
 two read operations are exposed over MCP as `list_moderation_queue` and
 `get_moderation_queue_item` ([mcp.md](./mcp.md)).
+
+### Suggested moderation decisions (second moderator opt-in)
+
+A moderator's token with `library_moderation_read: true` can also carry
+`library_moderation_suggest: true` (**Add suggested decisions** in account
+settings, below the queue switch, #2751); MCP connections get the same switch
+([mcp.md](./mcp.md#suggested-moderation-decisions-2751)). The token creation
+refuses it without `library_moderation_read` or from a user who is not a
+moderator (400). Such a token may store one suggestion per pending contribution:
+
+- `PUT /api/public-crops/moderation-queue/{id}/suggestion/` with
+  `proposal_revision` and `entry_version` (the `review.proposal_revision` and
+  `review.current_version` the client assessed), `recommendation` (`approve`,
+  `reject` or `unclear`), `reason` (plain text, at most 1000 characters) and
+  optionally `group_decisions` (`[{group, decision, note}]` for open field groups;
+  `accept` is refused for a conflict, `reject` for a group that cannot be rejected
+  on its own; not allowed with `reject`; omitted groups keep the default),
+  `sources` (at most 10 `http`/`https` URLs of at most 500 characters) and
+  `review_note_draft` (at most 2000 characters). A new suggestion replaces the
+  earlier one.
+- `409 proposal_review_stale` (with the current `proposal_revision` and
+  `entry_version`) when the contribution or its entry changed since; `409
+  proposal_not_pending` when it was decided or withdrawn; `400` with a code such
+  as `unknown_group`, `group_not_acceptable`, `group_not_rejectable` or
+  `no_group_accepted` for group decisions the review does not allow.
+- The response returns the stored suggestion with `outdated: false`, without the
+  token or connection name. Browser sessions are refused (`403
+  credential_required`): moderators decide in the app.
+
+The opt-in is the permission: a `read` token may store suggestions, and the
+endpoint needs no project data. Moderator status is re-checked on every request,
+the normal per-user write limits apply, and each stored suggestion is logged to
+the audit log (`moderation_suggestion_stored`) without secrets or names. A
+suggestion has no effect of its own: status, library entry, notifications and
+bulk-approval eligibility stay unchanged; the moderator takes it over, changes
+it or ignores it in the moderation view. Contributors never see a suggestion,
+and the read responses of tokens and connections do not contain it.
 
 ### Crop-library contributions (read-only)
 

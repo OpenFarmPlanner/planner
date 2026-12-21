@@ -160,7 +160,9 @@
       "libraryDirectEdit": "Editar directamente la biblioteca de cultivos",
       "libraryDirectEditHelper": "Los cambios en la biblioteca de cultivos hechos con este token se publican al instante, sin moderación.",
       "libraryModerationRead": "Leer la cola de moderación",
-      "libraryModerationReadHelper": "Este token puede consultar la cola de moderación de la biblioteca de cultivos en modo de solo lectura (sin decisiones)."
+      "libraryModerationReadHelper": "Este token puede consultar la cola de moderación de la biblioteca de cultivos en modo de solo lectura (sin decisiones).",
+      "libraryModerationSuggest": "Añadir sugerencias de decisión",
+      "libraryModerationSuggestHelper": "Este token puede añadir una sugerencia a las contribuciones pendientes. Solo tú puedes aprobarlas o rechazarlas en la aplicación."
     },
     "created": {
       "title": "Tu nuevo token de API",
@@ -171,7 +173,8 @@
       "confirm": "He guardado el token"
     },
     "libraryDirectEdit": "Biblioteca directa",
-    "libraryModerationRead": "Moderación (lectura)"
+    "libraryModerationRead": "Moderación (lectura)",
+    "libraryModerationSuggest": "Moderación (sugerencias)"
   },
   "cropLibraryToken": {
     "title": "Token de API de la biblioteca de cultivos",
@@ -251,6 +254,8 @@
       "autoAddHelper": "Los proyectos nuevos solo obtienen acceso de lectura. Los proyectos a los que te inviten no se añaden automáticamente.",
       "moderationRead": "Leer la cola de moderación",
       "moderationReadHelper": "Esta conexión puede leer las contribuciones pendientes a la biblioteca de cultivos, pero no puede decidir sobre ellas. No se transmiten nombres ni niveles de confianza.",
+      "moderationSuggest": "Añadir sugerencias de decisión",
+      "moderationSuggestHelper": "Esta conexión puede añadir una sugerencia a las contribuciones pendientes. Solo tú puedes aprobarlas o rechazarlas en la aplicación.",
       "emptyError": "Selecciona al menos un proyecto. Para terminar el acceso por completo, revoca la conexión."
     },
     "connections": {

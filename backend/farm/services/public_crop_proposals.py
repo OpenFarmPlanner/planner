@@ -1391,6 +1391,8 @@ def _approve_locked(
     provenance_updates: Mapping[str, Any] | None = None,
     require_bulk_eligible: bool = False,
 ) -> PublicCropChangeProposal:
+    from farm.services import moderation_suggestions
+
     locked = PublicCrop.objects.select_for_update().get(pk=public_crop.pk)
     proposal = _lock_pending_proposal(locked, proposal_id)
     _check_reviewed_state(
@@ -1401,6 +1403,8 @@ def _approve_locked(
     )
     if require_bulk_eligible:
         _check_bulk_eligible(proposal, locked)
+    # Read before the approval changes the entry version (#2751).
+    suggestion = moderation_suggestions.current_suggestion(proposal, locked)
     records: list[dict[str, Any]] = []
     save_proposed_data = False
     if proposal.kind == PublicCropChangeProposal.KIND_NEW_PUBLISH:
@@ -1477,6 +1481,7 @@ def _approve_locked(
         user, review_note, records,
         save_proposed_data=save_proposed_data,
     )
+    moderation_suggestions.record_decision_outcome(proposal, suggestion)
     return proposal
 
 
@@ -1581,6 +1586,8 @@ def _reject_locked(
     expected_proposal_updated_at: str | None = None,
     expected_proposal_revision: int | None = None,
 ) -> PublicCropChangeProposal:
+    from farm.services import moderation_suggestions
+
     locked = PublicCrop.objects.select_for_update().get(pk=public_crop.pk)
     proposal = _lock_pending_proposal(locked, proposal_id)
     _check_optional_reject_state(
@@ -1590,6 +1597,7 @@ def _reject_locked(
         expected_proposal_updated_at=expected_proposal_updated_at,
         expected_proposal_revision=expected_proposal_revision,
     )
+    suggestion = moderation_suggestions.current_suggestion(proposal, locked)
     if proposal.kind == PublicCropChangeProposal.KIND_NEW_PUBLISH:
         reject_new_publish_proposal(public_crop=locked, user=user)
         proposal.public_crop = locked
@@ -1620,6 +1628,7 @@ def _reject_locked(
         'rejection_notification_id',
         'updated_at',
     ])
+    moderation_suggestions.record_decision_outcome(proposal, suggestion)
     return proposal
 
 
@@ -1843,9 +1852,13 @@ def _restore_rejected_proposal_to_pending(
     user: Any,
     unread_notification_only: bool,
 ) -> PublicCropChangeProposal:
+    from farm.services.moderation_suggestions import forget_decision_outcome
     from farm.services.public_crop_proposal_dedupe import _advance_updated_at
     from notifications.models import Notification
     from notifications.realtime import schedule_notification_update
+
+    # The rejection no longer stands, so it no longer counts for the evaluation (#2751).
+    forget_decision_outcome(proposal)
 
     if proposal.rejection_notification_id is not None:
         notification_qs = Notification.objects.filter(

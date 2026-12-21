@@ -56,13 +56,22 @@ interface McpConnectionsTableProps {
 function ConnectionProjects({ connection }: { connection: McpOAuthConnection }) {
   const { t } = useTranslation('account');
   const moderationChip = connection.library_moderation_read ? (
-    <Chip
-      size="small"
-      color="info"
-      variant="outlined"
-      label={t('apiTokens.libraryModerationRead')}
-      sx={{ alignSelf: 'flex-start' }}
-    />
+    <Stack direction="row" useFlexGap sx={{ flexWrap: 'wrap', gap: 0.5 }}>
+      <Chip
+        size="small"
+        color="info"
+        variant="outlined"
+        label={t('apiTokens.libraryModerationRead')}
+      />
+      {connection.library_moderation_suggest ? (
+        <Chip
+          size="small"
+          color="info"
+          variant="outlined"
+          label={t('apiTokens.libraryModerationSuggest')}
+        />
+      ) : null}
+    </Stack>
   ) : null;
   if (connection.projects.length === 0) {
     const noProjects = (

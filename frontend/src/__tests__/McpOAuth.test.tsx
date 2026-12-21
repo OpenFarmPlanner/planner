@@ -38,6 +38,7 @@ vi.mock('../auth/useAuth', () => ({
 }));
 
 const MODERATION_SWITCH = 'Moderationswarteschlange lesen';
+const SUGGEST_SWITCH = 'Entscheidungsvorschläge eintragen';
 
 function makeConnection(overrides: Partial<McpOAuthConnection> = {}): McpOAuthConnection {
   return {
@@ -48,6 +49,7 @@ function makeConnection(overrides: Partial<McpOAuthConnection> = {}): McpOAuthCo
     projects: [{ id: 7, name: 'Sonnenhof', scope: 'write' }],
     auto_add_new_projects: false,
     library_moderation_read: false,
+    library_moderation_suggest: false,
     status: 'active',
     created_at: '2026-12-09T10:00:00Z',
     last_used_at: null,
@@ -128,8 +130,55 @@ describe('AccountSettingsMcpConnectionsCard', () => {
         projects: [{ project_id: 7, scope: 'write' }],
         auto_add_new_projects: false,
         library_moderation_read: true,
+        library_moderation_suggest: false,
       }),
     );
+  });
+
+  it('lets a moderator switch suggested decisions only together with queue access (#2751)', async () => {
+    mockAuth.isModerator = true;
+    const connection = makeConnection({ library_moderation_read: true });
+    listConnectionsMock.mockResolvedValue({ data: [connection] });
+    updateConnectionMock.mockResolvedValue({
+      data: { ...connection, library_moderation_suggest: true },
+    });
+
+    render(<AccountSettingsMcpConnectionsCard />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Bearbeiten' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Verbindung bearbeiten' });
+    const suggestSwitch = within(dialog).getByRole('switch', { name: SUGGEST_SWITCH });
+    expect(suggestSwitch).not.toBeChecked();
+    expect(suggestSwitch).toHaveAccessibleDescription(
+      'Diese Verbindung darf zu offenen Beiträgen einen Vorschlag hinterlegen. Annehmen und ablehnen kannst nur du in der App.',
+    );
+
+    await userEvent.click(suggestSwitch);
+    await userEvent.click(within(dialog).getByRole('switch', { name: MODERATION_SWITCH }));
+    // Switching the queue access off switches suggestions off as well.
+    expect(suggestSwitch).not.toBeChecked();
+    expect(suggestSwitch).toBeDisabled();
+    await userEvent.click(within(dialog).getByRole('switch', { name: MODERATION_SWITCH }));
+    await userEvent.click(suggestSwitch);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+
+    await waitFor(() =>
+      expect(updateConnectionMock).toHaveBeenCalledWith(1, {
+        projects: [{ project_id: 7, scope: 'write' }],
+        auto_add_new_projects: false,
+        library_moderation_read: true,
+        library_moderation_suggest: true,
+      }),
+    );
+  });
+
+  it('marks connections that may add suggested decisions (#2751)', async () => {
+    listConnectionsMock.mockResolvedValueOnce({
+      data: [makeConnection({ library_moderation_read: true, library_moderation_suggest: true })],
+    });
+
+    render(<AccountSettingsMcpConnectionsCard />);
+
+    expect(await screen.findByText('Moderation (Vorschläge)')).toBeInTheDocument();
   });
 
   it('lists the projects and permissions of active connections and revokes on button click', async () => {
@@ -415,12 +464,20 @@ describe('McpOAuthAuthorizePage', () => {
     renderAuthorizePage();
 
     const moderationSwitch = await screen.findByRole('switch', { name: MODERATION_SWITCH });
+    const suggestSwitch = screen.getByRole('switch', { name: SUGGEST_SWITCH });
     expect(moderationSwitch).not.toBeChecked();
+    expect(suggestSwitch).not.toBeChecked();
+    expect(suggestSwitch).toBeDisabled();
     await userEvent.click(moderationSwitch);
+    await userEvent.click(suggestSwitch);
     await userEvent.click(screen.getByRole('button', { name: 'Zugriff erlauben' }));
     await waitFor(() =>
       expect(submitAuthorizeDecisionMock).toHaveBeenCalledWith(
-        expect.objectContaining({ decision: 'approve', library_moderation_read: true }),
+        expect.objectContaining({
+          decision: 'approve',
+          library_moderation_read: true,
+          library_moderation_suggest: true,
+        }),
       ),
     );
     vi.unstubAllGlobals();
@@ -439,9 +496,11 @@ describe('McpOAuthAuthorizePage', () => {
 
     expect(await screen.findByRole('checkbox', { name: 'Sonnenhof' })).toBeChecked();
     expect(screen.queryByRole('switch', { name: MODERATION_SWITCH })).not.toBeInTheDocument();
+    expect(screen.queryByRole('switch', { name: SUGGEST_SWITCH })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Zugriff erlauben' }));
     await waitFor(() => expect(submitAuthorizeDecisionMock).toHaveBeenCalled());
     expect(submitAuthorizeDecisionMock.mock.calls[0][0].library_moderation_read).toBeUndefined();
+    expect(submitAuthorizeDecisionMock.mock.calls[0][0].library_moderation_suggest).toBeUndefined();
     vi.unstubAllGlobals();
   });
 

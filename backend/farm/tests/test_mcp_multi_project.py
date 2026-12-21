@@ -244,7 +244,7 @@ class McpProjectSelectionTests(McpMultiProjectTestBase):
         self.assertEqual(non_project, {
             'list_connected_projects', 'list_public_crops', 'get_public_crop',
             'list_plant_families', 'get_plant_family', 'list_moderation_queue',
-            'get_moderation_queue_item',
+            'get_moderation_queue_item', 'suggest_moderation_decision',
         })
         for name in ('list_connected_projects', 'list_public_crops', 'list_plant_families'):
             with self.subTest(tool=name):
@@ -438,6 +438,9 @@ CROSS_PROJECT_CASES: dict[str, list[tuple[ArgumentBuilder, bool]] | str] = {
         ),
     ],
     'relink_public_crop_species': 'Edits the shared library entry; no project record IDs.',
+    'suggest_moderation_decision': (
+        'Stores a suggestion on a library contribution; no project record IDs.'
+    ),
 }
 
 

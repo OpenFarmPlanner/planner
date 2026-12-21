@@ -7,6 +7,7 @@
  */
 import type { TFunction } from 'i18next';
 import type {
+  PublicCropModerationSuggestion,
   PublicCropProposalGroupDecision,
   PublicCropProposalGroupDecisionValue,
   PublicCropProposalGroupReview,
@@ -34,6 +35,28 @@ export function initialGroupDecisions(review: PublicCropProposalReview): GroupDe
     group.key,
     { decision: group.status === 'conflict' ? 'reject' : 'accept', note: '' },
   ]));
+}
+
+/**
+ * The field-group decisions an AI suggestion proposes, ready for the moderator
+ * to check (#2751). Starts from the defaults and applies each suggested
+ * decision the group allows; a suggested rejection of the whole contribution
+ * leaves the groups as they are, since "Reject" decides it as a whole.
+ */
+export function suggestedGroupDecisions(
+  review: PublicCropProposalReview,
+  suggestion: PublicCropModerationSuggestion,
+): GroupDecisionDrafts {
+  const drafts = initialGroupDecisions(review);
+  if (suggestion.recommendation === 'reject') return drafts;
+  const groups = new Map(openGroups(review).map((group) => [group.key, group]));
+  suggestion.group_decisions.forEach((item) => {
+    const group = groups.get(item.group);
+    if (!group) return;
+    const allowed = item.decision === 'accept' ? canAcceptGroup(group) : canRejectGroup(group);
+    if (allowed) drafts[group.key] = { decision: item.decision, note: item.note ?? '' };
+  });
+  return drafts;
 }
 
 export function canAcceptGroup(group: PublicCropProposalGroupReview): boolean {

@@ -5,7 +5,8 @@ HMAC-SHA256 digest (``django.utils.crypto.salted_hmac``). Grants bind one
 OAuth client to one user and one or more projects, each with one of the
 existing ``ProjectApiToken`` scopes (``read``, ``write``, or ``delete``, #2752),
 and never grant ``library_direct_edit``. A moderator may let a connection read
-the crop-library moderation queue (``library_moderation_read``, #2750).
+the crop-library moderation queue (``library_moderation_read``, #2750) and,
+on top of that, store suggested decisions (``library_moderation_suggest``, #2751).
 """
 
 from __future__ import annotations
@@ -112,6 +113,14 @@ class McpOAuthGrant(TimestampedModel):
             'Moderator opt-in: the connection may read the crop-library moderation queue, '
             'without personal data (#2750). Only honored while the user is an active '
             'public-library moderator; never permits decisions.'
+        ),
+    )
+    library_moderation_suggest = models.BooleanField(
+        default=False,
+        help_text=(
+            'Moderator opt-in on top of library_moderation_read: the connection may store a '
+            'suggested decision on a pending crop-library contribution (#2751). Only honored '
+            'together with an honored library_moderation_read; never decides anything.'
         ),
     )
     resource = models.CharField(
@@ -399,6 +408,20 @@ class McpOAuthAccessToken(models.Model):
             and user.is_active
             and is_public_library_moderator(user)
         )
+
+    def writes_moderation_suggestions(self) -> bool:
+        """Whether this connection may store suggested moderation decisions (#2751).
+
+        Needs its own switch on top of the queue access, checked live like it,
+        so losing the moderator role or the queue access ends it at once. Works
+        with any project scope: a suggestion changes no project data.
+        """
+        return bool(self.grant.library_moderation_suggest and self.reads_library_moderation())
+
+    @property
+    def connection_label(self) -> str:
+        """The name moderators see on a suggestion: the registered client's name."""
+        return self.grant.client.client_name or self.grant.client.client_id
 
     def touch_last_used(self, *, now=None, min_interval_seconds: int = 60) -> None:
         """Coalesced usage timestamp update on both access token and parent grant."""

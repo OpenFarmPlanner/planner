@@ -42,6 +42,7 @@ import type {
   PublicCropBulkApprovalResult,
   PublicCropChangeProposal,
   PublicCropFieldProvenanceUpdate,
+  PublicCropModerationSuggestionEvaluation,
   PublicCropProposalGroupDecision,
   PublicCropProposalMergeCandidate,
   PublicCropProposalReview,
@@ -58,8 +59,10 @@ import {
   approvalBlocker,
   groupDecisionsPayload,
   initialGroupDecisions,
+  suggestedGroupDecisions,
   type GroupDecisionDrafts,
 } from '../changeProposalReview';
+import ModerationSuggestionPanel, { ModerationSuggestionChip } from './ModerationSuggestionPanel';
 import ChangeProposalGroupReview from './ChangeProposalGroupReview';
 import ChangeProposalBulkApprovalDialog from './ChangeProposalBulkApprovalDialog';
 import ChangeProposalQueueToolbar from './ChangeProposalQueueToolbar';
@@ -139,6 +142,15 @@ export interface ChangeProposalQueueProps {
    * the parent clears it once `onReviewDialogOpenChange` reports the dialog open.
    */
   requestedReview?: PublicCropChangeProposal | null;
+  /** How moderators decided on AI suggestions lately, shown in the pending view (#2751). */
+  aiSuggestionEvaluation?: PublicCropModerationSuggestionEvaluation | null;
+}
+
+/** Whether a fresh review still shows exactly the state and suggestion the dialog shows (#2751). */
+function sameReviewedState(shown: PublicCropProposalReview, fresh: PublicCropProposalReview): boolean {
+  return fresh.proposal_revision === shown.proposal_revision
+    && fresh.current_version === shown.current_version
+    && fresh.proposal_updated_at === shown.proposal_updated_at;
 }
 
 /** Why the policy queued a proposal instead of publishing it, once per reason. */
@@ -213,6 +225,7 @@ export default function ChangeProposalQueue({
   onReviewDialogOpenChange,
   onMessagesChanged,
   requestedReview = null,
+  aiSuggestionEvaluation = null,
 }: ChangeProposalQueueProps) {
   const { t, i18n } = useTranslation('crops');
   const theme = useTheme();
@@ -225,6 +238,9 @@ export default function ChangeProposalQueue({
   const [decisions, setDecisions] = useState<GroupDecisionDrafts>({});
   const [provenanceDrafts, setProvenanceDrafts] = useState<GroupProvenanceDrafts>({});
   const [reviewReloadToken, setReviewReloadToken] = useState(0);
+  const [suggestionOutdated, setSuggestionOutdated] = useState(false);
+  const [suggestionApplied, setSuggestionApplied] = useState(false);
+  const [suggestionCheckError, setSuggestionCheckError] = useState(false);
   const [filters, setFilters] = useState<QueueFilters>(EMPTY_QUEUE_FILTERS);
   const [selectedIds, setSelectedIds] = useState<Set<number>>(() => new Set());
   const [bulkProposals, setBulkProposals] = useState<PublicCropChangeProposal[] | null>(null);
@@ -248,6 +264,10 @@ export default function ChangeProposalQueue({
   const isReviewingDecided = reviewing !== null && (isRejectedView || reviewing.status !== 'pending');
   const isDecidedRow = (proposal: PublicCropChangeProposal): boolean => (
     isRejectedView || proposal.status !== 'pending'
+  );
+  // A suggestion only matters while the contribution waits for a decision (#2751).
+  const showsAiSuggestion = (proposal: PublicCropChangeProposal): boolean => (
+    statusView === 'pending' && Boolean(proposal.ai_suggestion)
   );
 
   const handleStatusChange = (
@@ -290,6 +310,9 @@ export default function ChangeProposalQueue({
         setGroupReview(review);
         setDecisions(initialGroupDecisions(review));
         setProvenanceDrafts({});
+        setSuggestionOutdated(false);
+        setSuggestionApplied(false);
+        setSuggestionCheckError(false);
       })
       .catch(() => {
         if (!cancelled) setGroupReviewError(true);
@@ -310,6 +333,9 @@ export default function ChangeProposalQueue({
     setGroupReviewError(false);
     setDecisions({});
     setProvenanceDrafts({});
+    setSuggestionOutdated(false);
+    setSuggestionApplied(false);
+    setSuggestionCheckError(false);
   };
 
   const [openedRequest, setOpenedRequest] = useState<PublicCropChangeProposal | null>(null);
@@ -335,6 +361,39 @@ export default function ChangeProposalQueue({
         : undefined,
     });
     setReviewing(null);
+  };
+
+  /**
+   * Fills the form from the AI suggestion after rechecking it (#2751): a
+   * contribution changed meanwhile marks it outdated, a newer suggestion is
+   * shown first. Nothing is saved until "Approve" or "Reject".
+   */
+  const takeOverSuggestion = async (): Promise<void> => {
+    const shown = groupReview;
+    if (!reviewing || !shown?.ai_suggestion) return;
+    setSuggestionCheckError(false);
+    let fresh: PublicCropProposalReview;
+    try {
+      fresh = await loadReview(reviewing);
+    } catch {
+      setSuggestionCheckError(true);
+      return;
+    }
+    const suggestion = fresh.ai_suggestion;
+    if (!suggestion || suggestion.outdated || !sameReviewedState(shown, fresh)) {
+      setSuggestionOutdated(true);
+      return;
+    }
+    if (suggestion.submitted_at !== shown.ai_suggestion.submitted_at) {
+      setGroupReview({ ...shown, ai_suggestion: suggestion });
+      setSuggestionApplied(false);
+      return;
+    }
+    setDecisions(suggestedGroupDecisions(shown, suggestion));
+    if (suggestion.review_note_draft) {
+      setReviewNote(suggestion.review_note_draft.slice(0, REVIEW_NOTE_MAX_LENGTH));
+    }
+    setSuggestionApplied(true);
   };
 
   const handleMergeCandidate = async (candidate: PublicCropProposalMergeCandidate): Promise<void> => {
@@ -427,6 +486,17 @@ export default function ChangeProposalQueue({
             ? t('library.moderation.contributions.newRepliesIntro')
             : t('library.moderation.contributions.intro')}
       </Typography>
+      {statusView === 'pending' && aiSuggestionEvaluation && aiSuggestionEvaluation.total > 0 ? (
+        <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }} data-testid="ai-suggestion-evaluation">
+          {t('library.moderation.contributions.aiSuggestion.evaluation', {
+            days: aiSuggestionEvaluation.window_days,
+            matched: aiSuggestionEvaluation.matched,
+            changed: aiSuggestionEvaluation.changed,
+            opposite: aiSuggestionEvaluation.opposite,
+            unclear: aiSuggestionEvaluation.unclear,
+          })}
+        </Typography>
+      ) : null}
       {loading ? (
         <Box sx={{ display: 'flex', justifyContent: 'center', py: 2 }}>
           <CircularProgress size={24} />
@@ -449,6 +519,7 @@ export default function ChangeProposalQueue({
             selectedCount={selectedShown.length}
             busy={busyAction !== null}
             showBulkActions={bulkEnabled}
+            showAiSuggestionFilter={statusView === 'pending'}
             onFiltersChange={setFilters}
             onBulkApprove={() => setBulkProposals(selectedShown)}
           />
@@ -514,7 +585,8 @@ export default function ChangeProposalQueue({
                       </Typography>
                     ) : null}
                     {(isNewRepliesView && proposal.status !== 'pending')
-                      || (proposal.message_state && SHOWN_MESSAGE_STATES.has(proposal.message_state)) ? (
+                      || (proposal.message_state && SHOWN_MESSAGE_STATES.has(proposal.message_state))
+                      || showsAiSuggestion(proposal) ? (
                       <Stack direction="row" spacing={0.5} useFlexGap sx={{ mt: 0.5, flexWrap: 'wrap' }}>
                         {isNewRepliesView && proposal.status !== 'pending' ? (
                           <Chip
@@ -531,6 +603,9 @@ export default function ChangeProposalQueue({
                             label={t(`library.moderation.contributions.messageState.${proposal.message_state}`)}
                             data-testid={`proposal-message-state-${proposal.id}`}
                           />
+                        ) : null}
+                        {showsAiSuggestion(proposal) && proposal.ai_suggestion ? (
+                          <ModerationSuggestionChip marker={proposal.ai_suggestion} proposalId={proposal.id} />
                         ) : null}
                       </Stack>
                     ) : null}
@@ -803,6 +878,20 @@ export default function ChangeProposalQueue({
                 <Box sx={{ display: 'flex', justifyContent: 'center', py: 2 }}>
                   <CircularProgress size={24} aria-label={t('library.moderation.contributions.groups.loading')} />
                 </Box>
+              ) : null}
+              {groupReview?.ai_suggestion ? (
+                <ModerationSuggestionPanel
+                  suggestion={groupReview.ai_suggestion}
+                  review={groupReview}
+                  outdated={suggestionOutdated || groupReview.ai_suggestion.outdated}
+                  applied={suggestionApplied}
+                  busy={busyAction !== null}
+                  formatDate={formatDate}
+                  onUse={() => { void takeOverSuggestion(); }}
+                />
+              ) : null}
+              {suggestionCheckError ? (
+                <Alert severity="error">{t('library.moderation.contributions.aiSuggestion.checkError')}</Alert>
               ) : null}
               {groupReview && groupReview.groups.length > 0 ? (
                 <ChangeProposalGroupReview

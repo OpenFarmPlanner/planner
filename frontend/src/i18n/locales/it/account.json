@@ -160,7 +160,9 @@
       "libraryDirectEdit": "Modificare direttamente la biblioteca delle colture",
       "libraryDirectEditHelper": "Le modifiche alla biblioteca delle colture fatte con questo token vengono pubblicate subito, senza moderazione.",
       "libraryModerationRead": "Leggere la coda di moderazione",
-      "libraryModerationReadHelper": "Questo token può consultare la coda di moderazione della biblioteca delle colture in sola lettura (senza decisioni)."
+      "libraryModerationReadHelper": "Questo token può consultare la coda di moderazione della biblioteca delle colture in sola lettura (senza decisioni).",
+      "libraryModerationSuggest": "Aggiungere suggerimenti di decisione",
+      "libraryModerationSuggestHelper": "Questo token può aggiungere un suggerimento ai contributi in sospeso. Solo tu puoi approvarli o rifiutarli nell'app."
     },
     "created": {
       "title": "Il tuo nuovo token API",
@@ -171,7 +173,8 @@
       "confirm": "Ho conservato il token"
     },
     "libraryDirectEdit": "Biblioteca diretta",
-    "libraryModerationRead": "Moderazione (lettura)"
+    "libraryModerationRead": "Moderazione (lettura)",
+    "libraryModerationSuggest": "Moderazione (suggerimenti)"
   },
   "cropLibraryToken": {
     "title": "Token API della biblioteca delle colture",
@@ -251,6 +254,8 @@
       "autoAddHelper": "I nuovi progetti ricevono solo l’accesso in lettura. I progetti a cui vieni invitato non vengono aggiunti automaticamente.",
       "moderationRead": "Leggere la coda di moderazione",
       "moderationReadHelper": "Questa connessione può leggere i contributi in sospeso alla biblioteca delle colture, ma non può decidere su di essi. Nomi e livelli di fiducia non vengono trasmessi.",
+      "moderationSuggest": "Aggiungere suggerimenti di decisione",
+      "moderationSuggestHelper": "Questa connessione può aggiungere un suggerimento ai contributi in sospeso. Solo tu puoi approvarli o rifiutarli nell'app.",
       "emptyError": "Seleziona almeno un progetto. Per terminare completamente l’accesso, revoca la connessione."
     },
     "connections": {
