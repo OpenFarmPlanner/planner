@@ -314,7 +314,9 @@ item carries a reason or note. These placeholders do not count as neighbours, un
 good/bad conflicts. The import template has a neighbour example on its Kultur
 row.
 
-The backend resolves each name once every row of the file exists: first a
+The backend resolves each name once every row of the file exists (a species
+group a committed merge or swap retired is skipped; it keeps its binomial
+until a moderator unflags it, after which its successor can be flagged): first a
 **flagged species group** whose name in any language is exactly the given name
 (even in older projects that also contain a crop with the same name such as
 "Tomate"), then a crop of the project with that name, then a flagged species

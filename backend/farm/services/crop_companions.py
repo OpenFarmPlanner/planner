@@ -537,7 +537,8 @@ class CompanionNameResolver:
         )
 
     def _crop_by_species(self, name: str) -> Crop | None:
-        species = find_species_by_common_name(name)
+        # Looks up crops the project already has, which keep a retired species (#2762).
+        species = find_species_by_common_name(name, include_retired=True)
         if species is None:
             return None
         return (

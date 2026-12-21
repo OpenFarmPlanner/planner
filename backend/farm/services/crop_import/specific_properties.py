@@ -17,7 +17,9 @@ class SpecificPropertyImportError(serializers.ValidationError):
     default_code = "specific_properties_invalid"
 
 
-def apply_specific_property_cells(data: dict[str, Any], existing: Crop | None = None) -> None:
+def apply_specific_property_cells(
+    data: dict[str, Any], existing: Crop | None = None, *, project_id: int | None = None,
+) -> None:
     columns = {
         key.removeprefix(PROPERTY_COLUMN_PREFIX): data.pop(key)
         for key in list(data)
@@ -41,7 +43,7 @@ def apply_specific_property_cells(data: dict[str, Any], existing: Crop | None = 
     elif existing is not None:
         species = existing.crop_species
     else:
-        species = find_species_by_common_name(data.get("name"))
+        species = find_species_by_common_name(data.get("name"), project_id=project_id)
     errors = specific_property_errors(properties, getattr(species, "specific_property_profile", ""))
     if errors:
         raise SpecificPropertyImportError({"specific_properties": errors})

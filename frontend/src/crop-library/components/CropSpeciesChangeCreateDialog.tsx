@@ -35,6 +35,8 @@ const KNOWN_CREATE_ERRORS = new Set([
   'invalid_species_sets',
   'input_species_not_published',
   'output_species_rejected',
+  'input_species_retired',
+  'output_species_retired',
   'unknown_crop_species',
 ]);
 

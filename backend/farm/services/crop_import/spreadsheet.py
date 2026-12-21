@@ -15,7 +15,7 @@ from django.db import transaction
 from rest_framework.exceptions import ValidationError
 
 from crops.plant_families import coerce_plant_family_key
-from crops.services import find_species_by_common_name
+from crops.services import find_species_by_common_name, match_species_by_common_name
 from farm.crops.serializers import CropSerializer
 from farm.crops.serializers.crops import SKIP_SPECIES_REVIEW_CONTEXT
 from farm.models import Crop, Project, Supplier
@@ -209,18 +209,51 @@ def _normalize_crop_family(crop_data: dict) -> None:
         crop_data['crop_family'] = coerce_plant_family_key(raw_family) or raw_family
 
 
-def resolve_import_crop_species(crop_data: dict) -> None:
+def resolve_import_crop_species(crop_data: dict, *, project_id: int | None = None) -> None:
     """Link a new row to the species its name names, as the crop form does.
 
     A sheet has no species column, so without this an imported Sorte had no
     species, hence no general Kultur to inherit from, and lost every value it
-    inherits (nutrient demand, family, cultivation type, ...).
+    inherits (nutrient demand, family, cultivation type, ...). A name of a
+    retired species joins the project's crop group on it, or otherwise
+    resolves to its successor (#2762, see ``find_species_by_common_name``).
     """
     if crop_data.get('crop_species'):
         return
-    species = find_species_by_common_name(crop_data.get('name'))
+    species = find_species_by_common_name(crop_data.get('name'), project_id=project_id)
     if species is not None:
         crop_data['crop_species'] = species.pk
+
+
+def species_successor_hint(
+    crop_data: dict, *, project_id: int, language: str,
+) -> dict[str, Any] | None:
+    """The successor a new row's name resolves to instead of a retired species (#2762).
+
+    A non-blocking preview hint: the row is still imported, on the species
+    the merge or swap went to, and the grower sees which one.
+    """
+    if crop_data.get('crop_species'):
+        return None
+    match = match_species_by_common_name(crop_data.get('name'), project_id=project_id)
+    if match.replaces is None or match.species is None:
+        return None
+    return {
+        'retired_species_id': match.replaces.pk,
+        'crop_species_id': match.species.pk,
+        'display_name': match.species.localized_name(language)[0],
+    }
+
+
+def _create_result(
+    index: int, crop_data: dict, *, project_id: int, language: str,
+) -> dict[str, Any]:
+    """Preview outcome of a row that creates a crop, with its successor hint if any."""
+    result: dict[str, Any] = {'index': index, 'status': 'create', 'import_data': crop_data}
+    successor = species_successor_hint(crop_data, project_id=project_id, language=language)
+    if successor is not None:
+        result['species_successor'] = successor
+    return result
 
 
 def resolve_supplier(project: Project, crop_data: dict) -> Supplier | None:
@@ -604,7 +637,7 @@ def preview_crop_import(
             matching_crop = _match_import_row(project, crop_data)
             _drop_supplier_input_naming_selection(crop_data, matching_crop)
             apply_plant_health_cell(crop_data, project.pk, matching_crop)
-            apply_specific_property_cells(crop_data, matching_crop)
+            apply_specific_property_cells(crop_data, matching_crop, project_id=project.pk)
             timing_window_issues = [
                 *germination_issues, *apply_timing_window_cells(crop_data, matching_crop),
             ]
@@ -636,11 +669,9 @@ def preview_crop_import(
                     'import_data': crop_data,
                 }
             else:
-                result = {
-                    'index': idx,
-                    'status': 'create',
-                    'import_data': crop_data,
-                }
+                result = _create_result(
+                    idx, crop_data, project_id=project.pk, language=companion_note_language,
+                )
             if companions is not None:
                 result['companions'] = companions
             if timing_window_issues:
@@ -789,7 +820,7 @@ def _save_import_row(
                 add_supplier_rows(matching_crop, supplier_names, offer_import)
                 return matching_crop, {}
     if matching_crop is None:
-        resolve_import_crop_species(crop_data)
+        resolve_import_crop_species(crop_data, project_id=project.pk)
     if crop_data.get('display_color') == INHERIT_DISPLAY_COLOR:
         crop_data['display_color'] = ''
     # Resolve project-scoped references from trusted context; any project
@@ -893,7 +924,7 @@ def apply_crop_import(
             matching_crop = _match_import_row(project, crop_data)
             _drop_supplier_input_naming_selection(crop_data, matching_crop)
             apply_plant_health_cell(crop_data, project.pk, matching_crop)
-            apply_specific_property_cells(crop_data, matching_crop)
+            apply_specific_property_cells(crop_data, matching_crop, project_id=project.pk)
             if matching_crop and not confirm_updates:
                 results.append({'index': idx, 'status': 'skipped', 'crop_id': matching_crop.pk})
                 continue

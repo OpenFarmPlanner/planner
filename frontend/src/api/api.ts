@@ -407,6 +407,8 @@ export const cropSpeciesAPI = {
       page_size?: number;
       is_species_group?: boolean;
       exclude_species_groups?: boolean;
+      /** Moderators only: also list species a committed merge or swap retired. */
+      include_retired?: boolean;
     },
     signal?: AbortSignal,
   ) => http.get<PaginatedResponse<CropSpecies>>('/crop-species/', { params, signal }),

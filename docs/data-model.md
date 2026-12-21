@@ -870,7 +870,10 @@ erDiagram
   through the project's crop species review (see
   `Project.confirm_crop_library_changes`). The successor pointer of a withdrawn
   entry ("split into …") is derived from the newest committed withdrawing row
-  and is not stored. See
+  and is not stored. Neither is "retired": the input species of a committed
+  merge or swap that is not also its output is hidden from new choices
+  (`farm/services/crop_species_retirement.py`; no `CropSpecies` field), and
+  a revert makes it selectable again. See
   [crop-library-architecture.md §10](./crop-library-architecture.md#10-crop-species-changes-split-merge-swap-2762).
 - **`PublicCropChangeProposal`** is the moderation queue for crop-library
   contributions that may not apply live, and since #2419 (once

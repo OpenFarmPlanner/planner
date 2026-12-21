@@ -54,6 +54,8 @@ export function PublicCropBatchImportDialog({ open, projectId, initialParents, o
   const [resultOpen, setResultOpen] = useState(false);
   const [results, setResults] = useState<Map<number, EntryResult>>(() => new Map());
   const [failedParents, setFailedParents] = useState<PublicCrop[]>([]);
+  // Entries on a merged or replaced crop species fail again on a retry (#2762).
+  const [retiredParents, setRetiredParents] = useState<PublicCrop[]>([]);
   const applyInFlight = useRef(false);
   const pendingRequest = useRef<PublicCropBatchImportRequest | null>(null);
   const mounted = useRef(false);
@@ -154,8 +156,9 @@ export function PublicCropBatchImportDialog({ open, projectId, initialParents, o
         }
         return updated;
       });
-      const failed = new Set(result.groups.flatMap(group => 'error_code' in group ? [group.parent_id] : []));
-      setFailedParents(parents.filter(parent => failed.has(parent.id)));
+      const failedCodes = new Map(result.groups.flatMap(group => 'error_code' in group ? [[group.parent_id, group.error_code] as const] : []));
+      setFailedParents(parents.filter(parent => failedCodes.has(parent.id) && failedCodes.get(parent.id) !== 'crop_species_retired'));
+      setRetiredParents(parents.filter(parent => failedCodes.get(parent.id) === 'crop_species_retired'));
       setResultOpen(true);
       if (Number(localStorage.getItem('activeProjectId')) === projectId && result.groups.length) {
         // The server has confirmed the result. Refresh failures cannot repeat the import.
@@ -218,12 +221,15 @@ export function PublicCropBatchImportDialog({ open, projectId, initialParents, o
               <Typography component="li">{t('library.batchImport.linkedCount', { count: linkedCount })}</Typography>
               <Typography component="li">{t('library.batchImport.skippedCount', { count: skippedCount })}</Typography>
               {excludedCount > 0 && <Typography component="li">{t('library.batchImport.excludedCount', { count: excludedCount })}</Typography>}
-              <Typography component="li">{t('library.batchImport.failedCount', { count: failedParents.length })}</Typography>
+              <Typography component="li">{t('library.batchImport.failedCount', { count: failedParents.length + retiredParents.length })}</Typography>
             </Stack>
           </Box>
           {failedParents.length > 0 && <Alert severity="warning" sx={{ overflowWrap: 'anywhere' }}>
             {t('library.batchImport.failedGroups', { names: failedParents.map(title).join(', ') })}
           </Alert>}
+          {retiredParents.map(parent => <Alert key={parent.id} severity="warning" sx={{ overflowWrap: 'anywhere' }}>
+            {t('library.importSpeciesRetired', { name: title(parent) })}
+          </Alert>)}
         </> : <>
           <Stack direction="row" useFlexGap sx={{ alignItems: 'center', flexWrap: 'wrap', columnGap: 1 }}>
             <FormControlLabel label={t('library.batchImport.includeVarieties')} control={<Checkbox checked={includeVarieties}

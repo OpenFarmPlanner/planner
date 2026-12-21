@@ -597,7 +597,74 @@ def find_published_species_by_name(name: str | None) -> CropSpecies | None:
     )
 
 
-def find_species_by_common_name(name: str | None) -> CropSpecies | None:
+def species_with_name(normalized: str) -> QuerySet[CropSpecies]:
+    """Every species, of any status, whose name, common name or synonym is ``normalized``.
+
+    The species-name uniqueness check: a name that already exists in any
+    language names the same species.
+    """
+    from .models import CropSpecies
+
+    return CropSpecies.objects.filter(
+        Q(name_normalized=normalized)
+        | Q(translations__common_name_normalized=normalized)
+        | Q(translations__search_text_normalized__icontains=f'\n{normalized}\n'),
+    ).distinct()
+
+
+@dataclass(frozen=True)
+class SpeciesNameMatch:
+    """What a crop name resolves to; ``replaces`` is the retired species it stood for (#2762)."""
+
+    species: CropSpecies | None
+    replaces: CropSpecies | None = None
+
+
+def match_species_by_common_name(
+    name: str | None,
+    *,
+    include_retired: bool = False,
+    project_id: int | None = None,
+) -> SpeciesNameMatch:
+    """:func:`find_species_by_common_name`, also naming the retired species a name stood for.
+
+    ``replaces`` is set when the name matched only a species a committed
+    merge or swap retired and resolved to its successor instead, so an import
+    preview can say which species a row will get.
+    """
+    from farm.services.crop_species_retirement import (
+        project_uses_species,
+        retired_species_ids,
+        selectable_successor,
+    )
+
+    normalized = normalize_text(name)
+    if not normalized:
+        return SpeciesNameMatch(None)
+    matches = [
+        species
+        for species in public_species_mapping_targets(_species_matching_name(normalized))
+        if not is_discouraged_public_species(species)
+    ]
+    if not matches or include_retired:
+        return SpeciesNameMatch(matches[0] if matches else None)
+    retired = retired_species_ids(species.pk for species in matches)
+    active = next((species for species in matches if species.pk not in retired), None)
+    if active is not None:
+        return SpeciesNameMatch(active)
+    species = matches[0]
+    if project_uses_species(project_id, species.pk):
+        return SpeciesNameMatch(species)
+    successor = selectable_successor(species)
+    return SpeciesNameMatch(successor, replaces=species if successor is not None else None)
+
+
+def find_species_by_common_name(
+    name: str | None,
+    *,
+    include_retired: bool = False,
+    project_id: int | None = None,
+) -> CropSpecies | None:
     """The species whose canonical name or *any* translation matches ``name``.
 
     This is what makes "Tomate" and "Tomato" resolve to one species, so
@@ -606,14 +673,18 @@ def find_species_by_common_name(name: str | None) -> CropSpecies | None:
 
     Restricted to species a user may actually map onto — see
     `find_published_species_by_name` when the question is library coverage.
+
+    A name (or synonym) of a species that a committed merge or swap retired
+    (#2762) resolves to the species it was merged or swapped into, since that
+    is where the library put its entries; with no published successor it
+    resolves to nothing, like an unknown name. Two exceptions keep the retired
+    species itself: ``include_retired`` (lookups of existing crops, which keep
+    their reference) and a ``project_id`` whose crops already use it (a new
+    variety joins the project's existing crop group).
     """
-    normalized = normalize_text(name)
-    if not normalized:
-        return None
-    for species in public_species_mapping_targets(_species_matching_name(normalized)):
-        if not is_discouraged_public_species(species):
-            return species
-    return None
+    return match_species_by_common_name(
+        name, include_retired=include_retired, project_id=project_id,
+    ).species
 
 
 def find_exact_crop_match(*, name: str | None, variety: str | None) -> PublicCrop | None:

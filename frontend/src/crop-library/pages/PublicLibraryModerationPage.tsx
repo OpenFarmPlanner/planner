@@ -63,6 +63,7 @@ import ChangeProposalQueue, {
 import ContributionPolicyPanel from '../components/ContributionPolicyPanel';
 import CropSpeciesChangesPanel from '../components/CropSpeciesChangesPanel';
 import ContributorTrustDialog from '../components/ContributorTrustDialog';
+import { publicCropRestoreErrorKey } from '../publicCropRestoreError';
 import { useTrustDialogFocus } from '../trustDialogFocus';
 import LiveContributionsPanel from '../components/LiveContributionsPanel';
 import { isContributorTrustEnabled } from '../contributorTrust';
@@ -841,8 +842,8 @@ export default function PublicLibraryModerationPage() {
       await publicCropAPI.restore(crop.id);
       showGlobalSnackbar({ message: t('library.moderation.removed.restoreSuccess', { name }), severity: 'success' });
       await loadQueues();
-    } catch {
-      showGlobalSnackbar({ message: t('library.moderation.removed.restoreError'), severity: 'error' });
+    } catch (error) {
+      showGlobalSnackbar({ message: t(publicCropRestoreErrorKey(error)), severity: 'error' });
     } finally {
       setBusyAction(null);
     }
@@ -854,7 +855,8 @@ export default function PublicLibraryModerationPage() {
     const timeoutId = window.setTimeout(() => {
       setAliasLoading(true);
       setAliasError('');
-      cropSpeciesAPI.list({ q: aliasSearch.trim(), page_size: ALIAS_SPECIES_PAGE_SIZE })
+      // Retired species stay editable here, unlike in every picker (#2762).
+      cropSpeciesAPI.list({ q: aliasSearch.trim(), page_size: ALIAS_SPECIES_PAGE_SIZE, include_retired: true })
         .then((response) => {
           if (cancelled) return;
           setAliasSpecies(response.data.results);
@@ -1160,6 +1162,13 @@ export default function PublicLibraryModerationPage() {
                                     color="info"
                                     variant="outlined"
                                     label={t('library.speciesGroup.badge')}
+                                  />
+                                ) : null}
+                                {species.is_retired ? (
+                                  <Chip
+                                    size="small"
+                                    variant="outlined"
+                                    label={t('library.moderation.speciesList.retired')}
                                   />
                                 ) : null}
                               </Box>

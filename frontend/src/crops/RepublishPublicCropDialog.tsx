@@ -20,6 +20,7 @@ import { formatCropDisplayName, getCropDisplayName } from './cropDisplay';
 import { CropSpeciesPicker } from './CropSpeciesPicker';
 import { getCropSpeciesOptionLabel } from './cropSpeciesMatching';
 import { needsCropSpeciesSelection } from './publishChecks';
+import { retiredSpeciesNameMessage } from './speciesProposalErrors';
 import { findSpeciesGroupByName } from './speciesGroups';
 import { useCropSpeciesSearch } from './useCropSpeciesSearch';
 import { useSpeciesGroups } from './useSpeciesGroups';
@@ -226,7 +227,8 @@ export function RepublishPublicCropDialog({
       setSpeciesInputValue(getCropSpeciesOptionLabel(response.data));
       onConfirm({ cropSpeciesId: response.data.id, ...extra });
     } catch (error) {
-      setProposeError(extractApiErrorMessage(error, t, t('library.publishWizard.proposeSpeciesError')));
+      setProposeError(retiredSpeciesNameMessage(error, t)
+        ?? extractApiErrorMessage(error, t, t('library.publishWizard.proposeSpeciesError')));
       setFocusInvalidRequest((count) => count + 1);
     } finally {
       proposingRef.current = false;

@@ -250,6 +250,7 @@ const canonicalFields: Record<string, string> = {
   standing_time_years: 'crops:siteHealth.fields.standing_time_years',
   first_harvest_delay_years: 'crops:annualHarvest.delay',
   annual_harvest_window: 'crops:annualHarvest.window',
+  crop_species: 'crops:history.fieldLabels.cropSpecies',
 };
 const structuredValidationKeys: Record<string, string> = {
   required: 'common:validation.required', null: 'common:validation.required', blank: 'common:validation.required',
@@ -294,6 +295,8 @@ const structuredValidationKeys: Record<string, string> = {
 /** Codes whose message already names what is wrong, so no field label is prefixed. */
 const standaloneCodes: Record<string, string> = {
   crop_variety_conflict: 'crops:form.duplicateNameVariety',
+  // A species a merge or swap retired, chosen for a new crop (`farm/crops/serializers/crops.py`, #2762).
+  crop_species_retired: 'crops:form.cropSpeciesRetired',
   planting_date_outside_season: 'plantingPlans:validation.plantingDateOutsideSeason',
   crop_or_bed_required: 'plantingPlans:validation.cropOrBedRequired',
   individual_planting_date_required: 'plantingPlans:validation.plantingDateRequired',

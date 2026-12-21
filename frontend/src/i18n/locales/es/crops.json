@@ -182,6 +182,7 @@
     "copyValuesToCropDisabledTooltip": "Solo es relevante si se indica una variedad.",
     "cropNameConflict": "Este cultivo ya existe en este proyecto. Añade una nueva variedad o elige otro nombre.",
     "duplicateNameVariety": "Ya existe un cultivo con este nombre y esta variedad en este proyecto.",
+    "cropSpeciesRetired": "Esta especie de cultivo se ha fusionado o sustituido y ya no se puede elegir para cultivos nuevos. Elige otra especie de cultivo.",
     "existingCropHint": "El cultivo «{{name}}» ya existe en este proyecto. En su lugar, puedes añadirle una nueva variedad.",
     "existingCropFirstVarietyHint": "«{{variety}}» se añadirá como nueva variedad al cultivo existente «{{name}}».",
     "existingCropAddVarietyAction": "Añadir variedad",
@@ -1045,6 +1046,7 @@
     },
     "timingWindowIssue": "Fila {{row}}, {{column}}: {{message}} El valor no se importa.",
     "timingWindowIssueWithValue": "Fila {{row}}, {{column}}, «{{value}}»: {{message}} El valor no se importa.",
+    "speciesSuccessor": "Fila {{row}}: «{{name}}» es una especie de cultivo fusionada o sustituida. El cultivo se crea con la especie de cultivo «{{species}}».",
     "numberCellIgnored": "Fila {{row}}, {{column}}: «{{value}}» no es un número. El valor no se importa.",
     "cellErrors": {
       "range_not_recognized": "Indica un número o un rango como «18–25»."
@@ -1328,6 +1330,7 @@
     "importProjectChanged": "El proyecto activo ha cambiado. Reinicia la importación en el proyecto deseado.",
     "importMatchChanged": "Los cultivos coincidentes de este proyecto han cambiado. Vuelve a importar para revisar el destino y los valores.",
     "importMultipleLinked": "Varios cultivos de este proyecto están vinculados a «{{name}}». Abre el cultivo deseado en Cultivos para actualizarlo desde la biblioteca allí.",
+    "importSpeciesRetired": "«{{name}}» pertenece a una especie de cultivo fusionada o sustituida. Solo se puede importar en proyectos que ya cultivan esa especie de cultivo.",
     "importUpdateButton": "Actualizar en el proyecto",
     "importing": "Importando…",
     "importSuccess": "«{{name}}» se ha importado a este proyecto.",
@@ -1783,7 +1786,8 @@
         "loadError": "No se han podido cargar las especies de cultivo.",
         "column": "Alias",
         "none": "Sin alias",
-        "edit": "Editar especie de cultivo"
+        "edit": "Editar especie de cultivo",
+        "retired": "Ya no seleccionable"
       },
       "requests": {
         "title": "Solicitudes de moderador",
@@ -1797,6 +1801,7 @@
         "restore": "Restaurar",
         "restoreSuccess": "«{{name}}» se ha restaurado y vuelve a estar publicado.",
         "restoreError": "No se ha podido restaurar el cultivo.",
+        "restoreSpeciesRetired": "El cultivo pertenece a una especie de cultivo fusionada o sustituida y no se puede restaurar.",
         "loadError": "No se han podido cargar los cultivos eliminados.",
         "reason": "Motivo",
         "removedOn": "Eliminado el {{date}}"
@@ -1999,7 +2004,9 @@
             "invalid_species_sets": "Las especies de cultivo no encajan con este tipo de cambio.",
             "input_species_not_published": "Solo se pueden cambiar especies de cultivo aprobadas.",
             "output_species_rejected": "Una especie de cultivo rechazada no puede ser una nueva especie de cultivo.",
-            "unknown_crop_species": "Una de las especies de cultivo ya no existe."
+            "unknown_crop_species": "Una de las especies de cultivo ya no existe.",
+            "input_species_retired": "Esta especie de cultivo ya se fusionó o se sustituyó y no se puede volver a cambiar.",
+            "output_species_retired": "Una especie de cultivo fusionada o sustituida no puede ser una nueva especie de cultivo."
           }
         },
         "dialog": {
@@ -2019,6 +2026,9 @@
             "stale_entry": "«{{name}}» ya no pertenece a una especie de cultivo actual o ya no está activa.",
             "output_species_proposed": "La especie de cultivo «{{species}}» todavía no está aprobada.",
             "output_species_rejected": "La especie de cultivo «{{species}}» fue rechazada.",
+            "input_species_retired": "La especie de cultivo «{{species}}» se ha fusionado o sustituido entretanto.",
+            "output_species_retired": "La especie de cultivo «{{species}}» se ha fusionado o sustituido entretanto y ya no se puede seleccionar.",
+            "kept_on_retired_species": "«{{name}}» no puede quedarse en «{{species}}», que dejará de poder seleccionarse. Mueve la ficha o quítala de la biblioteca.",
             "missing_general_entry": "«{{name}}» no tendría ficha general en «{{species}}».",
             "identity_conflict": "«{{name}}»: allí ya existe una ficha con la misma variedad.",
             "identity_conflict_general": "«{{name}}»: allí ya existe una ficha general.",
@@ -2052,6 +2062,7 @@
           "saveMapping": "Guardar asignación",
           "mappingSaved": "Asignación guardada.",
           "saveError": "No se ha podido guardar la asignación.",
+          "keepOnRetiredSpecies": "Una ficha no puede quedarse en una especie de cultivo que este cambio deja sin poder seleccionarse. Muévela o quítala de la biblioteca.",
           "saveFirst": "Guarda primero la asignación.",
           "blocked": "Resuelve primero los puntos pendientes.",
           "notRevertible": "Se han modificado fichas desde que se aplicó el cambio.",
@@ -2367,7 +2378,8 @@
       "proposingHelp": "Se propondrá una nueva especie de cultivo: {{name}}",
       "matchSynonym": "Sinónimo: <synonym>{{synonym}}</synonym>",
       "matchFuzzy": "Nombre similar",
-      "publishAsHelp": "Tu cultivo «{{localName}}» se publicará como «{{officialName}}»."
+      "publishAsHelp": "Tu cultivo «{{localName}}» se publicará como «{{officialName}}».",
+      "nameRetired": "Esta especie de cultivo se ha fusionado o sustituido. Elige «{{species}}» en su lugar."
     },
     "relinkSpecies": {
       "action": "Asignar otra especie de cultivo",
@@ -2390,7 +2402,8 @@
       "duplicateSpeciesError": "Ya existe una especie de cultivo publicada con este nombre. Revisa los nombres o elige la especie de cultivo existente en la lista.",
       "approvalFailedError": "No se ha podido aprobar la especie de cultivo. Tu selección se conserva: inténtalo de nuevo.",
       "varietyAdminOnly": "Solo los administradores pueden cambiar el nombre de la variedad.",
-      "unchangedTooltip": "Elige otra especie de cultivo u otra variedad."
+      "unchangedTooltip": "Elige otra especie de cultivo u otra variedad.",
+      "retiredError": "Esta especie de cultivo se fusionó o se sustituyó y ya no se puede seleccionar."
     },
     "sync": {
       "dialogTitle": "Sincronizar con la biblioteca de cultivos",

@@ -1885,6 +1885,11 @@ export interface CropSpecies {
   /** Only set on `?q=` search results; null on plain list/detail responses. */
   search_match?: CropSpeciesSearchMatch | null;
   status: 'published' | 'proposed' | 'rejected';
+  /**
+   * A committed merge or swap retired the species (#2762): it is no new choice.
+   * Lists leave it out unless a moderator asks with `include_retired`.
+   */
+  is_retired?: boolean;
   proposed_by_label?: string;
   reviewed_by_label?: string;
   review_note?: string;
