@@ -2872,11 +2872,18 @@ and stale-name reconciliation use one dedicated action:
   update keeps the crop's species and name (`library_species_differs()`), so a
   library correction never renames a project crop behind the species change it
   has not adopted. The other way round, a republish from the publishing
-  project keeps the entry's library species and name unless the user picks
-  another species than the crop's own (`library_species_for_update()`; the
-  publish dialogs preselect the crop's species, so that counts as no choice),
-  and the project crop keeps its species. Repairing only a stale public name
-  never notifies.
+  project keeps the entry's library species and name while the library itself
+  last moved the entry away from the crop's species (its latest species change
+  is a `species_relinked` revision leaving that species), unless the user picks
+  a third species (`library_species_for_update()`; the publish dialogs
+  preselect the crop's species, so that counts as no choice). The project crop
+  keeps its species. Without such a library move the crop's species is
+  published, so a species the project corrected itself still reaches its
+  entry. Likewise a variety's republish does not follow a parent general entry
+  the library moved off the crop's species (`parent_entry_moved_by_library()`):
+  neither the entry nor the project variety moves, and there is no
+  `linked_parent_species_mismatch`. Repairing only a stale public name never
+  notifies.
 - **The old species is left alone.** It stays published and usable by whatever
   else maps to it correctly. Taking it out of circulation is the separate
   species reject/lifecycle decision, not something this action triggers.

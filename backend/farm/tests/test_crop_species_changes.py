@@ -632,6 +632,61 @@ class SpeciesChangeCommitTests(SpeciesChangeFixture):
             self.grazer_crop.refresh_from_db()
             self.assertEqual(self.grazer_crop.crop_species_id, self.salat.pk)
 
+    def prepare_republish(self) -> None:
+        Crop.objects.filter(pk=self.grazer_crop.pk).update(growth_duration_days=60)
+        PublicCrop.objects.filter(pk=self.grazer.pk).update(growth_duration_days=60)
+        self.grazer_crop.refresh_from_db()
+        self.grazer.refresh_from_db()
+
+    def test_a_republish_after_a_local_species_correction_publishes_it(self) -> None:
+        from farm.services.public_crops import publish_crop_to_public_library
+
+        self.prepare_republish()
+        Crop.objects.filter(pk=self.grazer_crop.pk).update(crop_species=self.kopfsalat)
+        self.grazer_crop.refresh_from_db()
+
+        for crop_species_id in (None, self.kopfsalat.pk):
+            PublicCrop.objects.filter(pk=self.grazer.pk).update(crop_species=self.salat)
+            publish_crop_to_public_library(
+                crop=self.grazer_crop, user=self.owner, crop_species_id=crop_species_id,
+                original_language_code='de',
+            )
+            self.grazer.refresh_from_db()
+            self.assertEqual(self.grazer.crop_species_id, self.kopfsalat.pk)
+            self.assertEqual(self.grazer.name, 'QaKopf')
+
+    def test_a_variety_republish_does_not_follow_a_relinked_general_entry(self) -> None:
+        from farm.services.public_crops import (
+            build_publishing_check_result,
+            publish_crop_to_public_library,
+            relink_public_crop_species,
+        )
+
+        self.prepare_republish()
+        runner = self.species('QaRunner', '')
+        relink_public_crop_species(
+            public_crop=self.general, user=self.moderator, crop_species=runner,
+        )
+        self.general.refresh_from_db()
+        self.assertEqual(self.general.crop_species_id, runner.pk)
+
+        for crop_species_id in (None, self.salat.pk):
+            check = build_publishing_check_result(
+                crop=self.grazer_crop, crop_species_id=crop_species_id,
+                original_language_code='de', user=self.owner,
+            )
+            self.assertEqual(check.blocking_reasons, [])
+            publish_crop_to_public_library(
+                crop=self.grazer_crop, user=self.owner, crop_species_id=crop_species_id,
+                original_language_code='de',
+            )
+            self.grazer.refresh_from_db()
+            self.assertEqual(self.grazer.crop_species_id, self.salat.pk)
+            self.grazer_crop.refresh_from_db()
+            self.assertEqual(self.grazer_crop.crop_species_id, self.salat.pk)
+        self.general_crop.refresh_from_db()
+        self.assertEqual(self.general_crop.crop_species_id, self.salat.pk)
+
     def test_a_republish_may_still_choose_another_species_explicitly(self) -> None:
         from farm.services.public_crops import publish_crop_to_public_library
 
@@ -739,6 +794,29 @@ class SpeciesChangeRevertTests(SpeciesChangeFixture):
         blockers = self.client.get(f'{API}{change_id}/').data['revert_blockers']
 
         self.assertIn({'code': 'entry_edited_since', 'public_crop_id': self.general.pk}, blockers)
+
+    def test_the_revert_locks_its_entries_in_order_before_checking_them(self) -> None:
+        from unittest import mock
+
+        from farm.services import crop_species_changes as service
+
+        change_id = self.committed_change()
+        calls = mock.Mock()
+        with (
+            mock.patch.object(
+                service, '_lock_public_crops', wraps=service._lock_public_crops,
+            ) as lock,
+            mock.patch.object(
+                service, 'species_change_revert_blockers',
+                wraps=service.species_change_revert_blockers,
+            ) as blockers,
+        ):
+            calls.attach_mock(lock, 'lock')
+            calls.attach_mock(blockers, 'blockers')
+            response = self.client.post(f'{API}{change_id}/revert/')
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.assertEqual([name for name, _args, _kwargs in calls.mock_calls], ['lock', 'blockers'])
 
     def test_a_deleted_entry_keeps_its_row_and_the_rest_can_be_reverted(self) -> None:
         change_id = self.committed_change()
