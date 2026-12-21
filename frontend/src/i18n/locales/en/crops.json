@@ -714,7 +714,11 @@
       "restoreUpdatedGrowingAreas_other": "{{count}} existing growing areas will return to their state before the import.",
       "speciesReviewSummary_one": "Crop species review: {{count}} crop",
       "speciesReviewSummary_other": "Crop species review: {{count}} crops",
-      "speciesReviewUndone": "Crop species review undone"
+      "speciesReviewUndone": "Crop species review undone",
+      "speciesReviewAutomaticSummary_one": "Crop library: {{count}} crop switched automatically",
+      "speciesReviewAutomaticSummary_other": "Crop library: {{count}} crops switched automatically",
+      "speciesReviewAutomaticUndone": "Automatic crop library change undone",
+      "cropLibraryActor": "Crop library"
     }
   },
   "shortcuts": {

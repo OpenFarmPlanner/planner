@@ -140,6 +140,10 @@ erDiagram
   of its own, so the engagement dashboard only counts revisions after this
   point as user changes. Projects created before the field were backfilled
   from their seed revisions.
+- **`Project.confirm_crop_library_changes`** (#2762, off by default) makes a
+  committed crop species swap wait for the project's crop species review
+  instead of being applied to the project's linked crops automatically.
+  Project admins change it in project settings ("Anbauplanung", group "Kulturbibliothek").
 - **Unclear / needs check**: the invariant "a project always has at least
   one admin" is enforced only in `ProjectMembersView` view logic, not at the
   database level.
@@ -853,7 +857,9 @@ erDiagram
   committed, stores its previous species and status and the version and status
   timestamp the commit produced, which is what makes a revert safe to check. A
   hard-deleted entry clears the row's `public_crop` and the row stays. Project
-  crops are never written by it. See
+  crops are written only when a committed swap is applied automatically,
+  through the project's crop species review (see
+  `Project.confirm_crop_library_changes`). See
   [crop-library-architecture.md §10](./crop-library-architecture.md#10-crop-species-changes-split-merge-swap-2762).
 - **`PublicCropChangeProposal`** is the moderation queue for crop-library
   contributions that may not apply live, and since #2419 (once

@@ -714,7 +714,11 @@
       "restoreUpdatedGrowingAreas_other": "{{count}} bestehende Anbauflächen werden auf ihren Stand vor dem Import zurückgesetzt.",
       "speciesReviewSummary_one": "Kulturart-Prüfung: {{count}} Kultur",
       "speciesReviewSummary_other": "Kulturart-Prüfung: {{count}} Kulturen",
-      "speciesReviewUndone": "Kulturart-Prüfung rückgängig gemacht"
+      "speciesReviewUndone": "Kulturart-Prüfung rückgängig gemacht",
+      "speciesReviewAutomaticSummary_one": "Kulturbibliothek: {{count}} Kultur automatisch umgestellt",
+      "speciesReviewAutomaticSummary_other": "Kulturbibliothek: {{count}} Kulturen automatisch umgestellt",
+      "speciesReviewAutomaticUndone": "Automatische Umstellung der Kulturbibliothek rückgängig gemacht",
+      "cropLibraryActor": "Kulturbibliothek"
     }
   },
   "shortcuts": {

@@ -543,6 +543,17 @@ class ProjectsApiTests(APITestCase):
         self.assertEqual(self.project.default_bed_length_m, 12)
         self.assertIsNone(self.project.default_bed_width_m)
 
+    def test_admin_can_have_crop_library_changes_confirmed_first(self) -> None:
+        url = f'/openfarmplanner/api/projects/{self.project.id}/'
+        self.assertFalse(self.client.get(url).data['confirm_crop_library_changes'])
+
+        response = self.client.patch(url, {'confirm_crop_library_changes': True}, format='json')
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.assertTrue(response.data['confirm_crop_library_changes'])
+        self.project.refresh_from_db()
+        self.assertTrue(self.project.confirm_crop_library_changes)
+
     def test_bed_defaults_reject_nonpositive_and_nonfinite_dimensions(self) -> None:
         url = f'/openfarmplanner/api/projects/{self.project.id}/'
         for field in ('default_bed_length_m', 'default_bed_width_m'):
@@ -563,6 +574,7 @@ class ProjectsApiTests(APITestCase):
                 'allow_succession_during_harvest': False, 'name': 'Renamed',
                 'default_currency': 'CHF',
                 'default_bed_length_m': 10,
+                'confirm_crop_library_changes': True,
             },
             format='json',
         )
@@ -570,6 +582,7 @@ class ProjectsApiTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
         self.project.refresh_from_db()
         self.assertTrue(self.project.allow_succession_during_harvest)
+        self.assertFalse(self.project.confirm_crop_library_changes)
         self.assertEqual(self.project.name, 'P1')
         self.assertEqual(self.project.default_currency, '')
         self.assertIsNone(self.project.default_bed_length_m)

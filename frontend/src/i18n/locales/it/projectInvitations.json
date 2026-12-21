@@ -155,6 +155,11 @@
     "saveAriaLabel": "Salva pianificazione colturale",
     "cancelAriaLabel": "Scarta modifiche alla pianificazione colturale"
   },
+  "cropLibrary": {
+    "title": "Biblioteca delle colture",
+    "confirmChanges": "Conferma sempre prima le modifiche della biblioteca delle colture",
+    "confirmChangesHelp": "Quando la biblioteca delle colture sostituisce una specie coltivata, le colture collegate la seguono automaticamente. Se attivo, controlli prima ogni modifica."
+  },
   "tabular": {
     "title": "Esporta i dati del progetto",
     "history": "Per ripristinare una versione precedente, usa la cronologia del progetto.",

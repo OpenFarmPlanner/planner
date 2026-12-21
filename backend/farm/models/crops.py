@@ -2795,8 +2795,9 @@ class CropSpeciesChange(models.Model):
     Modelled on iNaturalist's taxon changes: the change is drafted with input
     and output species, every library entry of the inputs is mapped
     (:class:`CropSpeciesChangeEntry`), the impact is previewed, and only the
-    commit moves the entries. Committing changes the library only, never a
-    project crop; projects linked to a moved entry are notified instead.
+    commit moves the entries. Committing changes the library; projects linked
+    to a moved entry are notified, and a swap is applied to their linked crops
+    unless the project confirms crop library changes first.
     """
 
     TYPE_SPLIT = 'split'

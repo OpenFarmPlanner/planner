@@ -714,7 +714,11 @@
       "restoreUpdatedGrowingAreas_other": "{{count}} bestaande teeltoppervlakken keren terug naar de toestand vóór de import.",
       "speciesReviewSummary_one": "Gewassoortcontrole: {{count}} gewas",
       "speciesReviewSummary_other": "Gewassoortcontrole: {{count}} gewassen",
-      "speciesReviewUndone": "Gewassoortcontrole ongedaan gemaakt"
+      "speciesReviewUndone": "Gewassoortcontrole ongedaan gemaakt",
+      "speciesReviewAutomaticSummary_one": "Gewassenbibliotheek: {{count}} gewas automatisch omgezet",
+      "speciesReviewAutomaticSummary_other": "Gewassenbibliotheek: {{count}} gewassen automatisch omgezet",
+      "speciesReviewAutomaticUndone": "Automatische wijziging van de gewassenbibliotheek ongedaan gemaakt",
+      "cropLibraryActor": "Gewassenbibliotheek"
     }
   },
   "shortcuts": {

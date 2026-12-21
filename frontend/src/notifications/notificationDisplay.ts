@@ -199,11 +199,15 @@ export function getNotificationLink(notification: AppNotification): string | nul
     return '/app/public-library-moderation';
   }
   // A library species change opens the project's crop species review (#2762); a
-  // change linked to a single crop also selects that crop.
+  // change linked to a single crop also selects that crop. A swap the project
+  // already took over in full has nothing left to review: it opens the crops.
   if (notification.notification_type === 'crop_library_species_changed') {
-    return notification.target_id === null
-      ? `/app/crops?${SPECIES_REVIEW_PARAM}=1`
-      : `/app/crops?cropId=${notification.target_id}&${SPECIES_REVIEW_PARAM}=1`;
+    const review = notification.context?.status === 'applied' ? '' : `${SPECIES_REVIEW_PARAM}=1`;
+    const params = [
+      notification.target_id === null ? '' : `cropId=${notification.target_id}`,
+      review,
+    ].filter(Boolean).join('&');
+    return params ? `/app/crops?${params}` : '/app/crops';
   }
   if (notification.target_id === null) {
     return null;

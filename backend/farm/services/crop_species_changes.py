@@ -7,16 +7,20 @@ withdrawn. The read-only preview shows what a commit would do and what blocks
 it; the commit then moves the mapped entries in one transaction, so an
 interrupted commit leaves nothing half done and can simply be run again.
 
-Committing changes the library only. Project crops linked to a moved entry,
+Committing changes the library. Project crops linked to a moved entry,
 including the publishing project's source crops, keep their crop species; each
 linked project is told once instead (see
-:mod:`farm.services.crop_species_change_notifications`). Details:
-docs/crop-library-architecture.md, "Crop species changes".
+:mod:`farm.services.crop_species_change_notifications`). Only a swap is applied
+to linked crops automatically, through the project review's own apply path and
+not in projects that confirm crop library changes first
+(:func:`farm.services.crop_species_review.apply_species_change_automatically`).
+Details: docs/crop-library-architecture.md, "Crop species changes".
 """
 
 from __future__ import annotations
 
 import copy
+import logging
 import re
 from collections import defaultdict
 from collections.abc import Iterable, Sequence
@@ -36,6 +40,7 @@ from farm.models import (
     Crop,
     CropSpeciesChange,
     CropSpeciesChangeEntry,
+    Project,
     PublicCrop,
     PublicCropChangeProposal,
     PublicCropSpeciesRelinkRequest,
@@ -43,6 +48,7 @@ from farm.models import (
 )
 from farm.services.crop_inheritance import (
     CROP_INHERITABLE_FIELDS,
+    GeneralCropIdentityConflict,
     build_effective_crop_values,
     build_general_crop_index,
     is_unset_crop_value,
@@ -51,6 +57,7 @@ from farm.services.crop_species_change_notifications import (
     STATUS_COMMITTED,
     STATUS_REVERTED,
     LibrarySpeciesMove,
+    linked_project_crops,
     notify_projects_of_library_species_change,
 )
 from farm.services.public_crop_values import json_safe
@@ -64,6 +71,7 @@ from farm.services.public_crops import (
 from farm.utils.normalization import normalize_text
 
 User = get_user_model()
+logger = logging.getLogger(__name__)
 
 ACTIVE_ENTRY_STATUSES = (PublicCrop.STATUS_PUBLISHED, PublicCrop.STATUS_DRAFT)
 
@@ -930,8 +938,51 @@ def commit_species_change(*, change: CropSpeciesChange, user: Any) -> CropSpecie
     change.save(update_fields=['status', 'committed_by', 'committed_at', 'updated_at'])
     notify_projects_of_library_species_change(
         moves=moves, change_kind=change.change_type, status=STATUS_COMMITTED, change_id=change.pk,
+        applied_crop_ids=_apply_swap_to_projects(change, moves),
     )
     return change
+
+
+def _apply_swap_to_projects(
+    change: CropSpeciesChange, moves: Sequence[LibrarySpeciesMove],
+) -> dict[int, list[int]]:
+    """Apply a committed swap to the linked crops of every project that takes it over.
+
+    A swap is unambiguous (owner decision 2026-12-17); splits and merges only
+    notify. Each project runs in a savepoint of its own: a project that is
+    busy or changed meanwhile keeps its crops in the review, and the other
+    projects and the library commit are not affected. Returns the moved crop
+    ids per project.
+    """
+    from farm.history.import_operations import ImportOperationConflict
+    from farm.services.crop_species_review import (
+        SpeciesReviewConflict,
+        apply_species_change_automatically,
+    )
+
+    if change.change_type != CropSpeciesChange.TYPE_SWAP:
+        return {}
+    project_ids = {
+        crop.project_id for crop in linked_project_crops(move.public_crop for move in moves)
+    }
+    projects = Project.objects.filter(
+        pk__in=project_ids, is_active=True, deleted_at__isnull=True,
+        confirm_crop_library_changes=False,
+    ).order_by('pk')
+    applied: dict[int, list[int]] = {}
+    for project in projects:
+        try:
+            with transaction.atomic():
+                crop_ids = apply_species_change_automatically(project, change)
+        except (SpeciesReviewConflict, GeneralCropIdentityConflict, ImportOperationConflict):
+            logger.info(
+                'Crop species change %s left for the review of project %s.',
+                change.pk, project.pk, exc_info=True,
+            )
+            continue
+        if crop_ids:
+            applied[project.pk] = crop_ids
+    return applied
 
 
 def _status_stamp(public_crop: PublicCrop) -> str | None:

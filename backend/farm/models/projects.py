@@ -94,6 +94,14 @@ class Project(TimestampedModel):
         ),
     )
 
+    confirm_crop_library_changes = models.BooleanField(
+        default=False,
+        help_text=(
+            'Whether crop library changes that are otherwise applied to linked crops '
+            'automatically (a crop species swap) wait for the project review instead (#2762).'
+        ),
+    )
+
     class Meta:
         ordering = ['name']
 

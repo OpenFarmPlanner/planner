@@ -155,6 +155,11 @@
     "saveAriaLabel": "Anbauplanung speichern",
     "cancelAriaLabel": "Änderungen an der Anbauplanung verwerfen"
   },
+  "cropLibrary": {
+    "title": "Kulturbibliothek",
+    "confirmChanges": "Änderungen der Kulturbibliothek immer zuerst bestätigen",
+    "confirmChangesHelp": "Ersetzt die Kulturbibliothek eine Kulturart, werden verknüpfte Kulturen sonst automatisch umgestellt. Eingeschaltet prüfst du jede Änderung zuerst selbst."
+  },
   "tabular": {
     "title": "Projektdaten exportieren",
     "history": "Zur Wiederherstellung dient der Projektversionsverlauf.",

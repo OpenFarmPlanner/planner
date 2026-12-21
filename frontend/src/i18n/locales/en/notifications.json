@@ -47,7 +47,11 @@
     "crop_library_species_changed_committed_other": "The crop library reassigned entries of the crop species \"{{from_names}}\". {{count}} crops in \"{{project_name}}\" are linked to them and keep their crop species until you change them.",
     "crop_library_species_changed_other": "The crop library reassigned entries of the crop species \"{{from_names}}\". {{count}} crops in \"{{project_name}}\" are linked to them and keep their crop species until you change them.",
     "crop_library_species_changed_reverted_one": "The crop library reverted its change to the crop species \"{{from_names}}\". {{count}} crop in \"{{project_name}}\" is linked to it and stays unchanged.",
-    "crop_library_species_changed_reverted_other": "The crop library reverted its change to the crop species \"{{from_names}}\". {{count}} crops in \"{{project_name}}\" are linked to it and stay unchanged."
+    "crop_library_species_changed_reverted_other": "The crop library reverted its change to the crop species \"{{from_names}}\". {{count}} crops in \"{{project_name}}\" are linked to it and stay unchanged.",
+    "crop_library_species_changed_applied_one": "The crop library replaced the crop species \"{{from_names}}\" with \"{{to_names}}\". The linked crop in \"{{project_name}}\" was switched automatically; you can undo this in the version history.",
+    "crop_library_species_changed_applied_other": "The crop library replaced the crop species \"{{from_names}}\" with \"{{to_names}}\". The {{count}} linked crops in \"{{project_name}}\" were switched automatically; you can undo this in the version history.",
+    "crop_library_species_changed_applied_partly_one": "The crop library replaced the crop species \"{{from_names}}\" with \"{{to_names}}\". {{applied_count}} of {{count}} linked crops in \"{{project_name}}\" were switched automatically; the others wait for your review.",
+    "crop_library_species_changed_applied_partly_other": "The crop library replaced the crop species \"{{from_names}}\" with \"{{to_names}}\". {{applied_count}} of {{count}} linked crops in \"{{project_name}}\" were switched automatically; the others wait for your review."
   },
   "reviewFeedback": {
     "label": "Moderator feedback",

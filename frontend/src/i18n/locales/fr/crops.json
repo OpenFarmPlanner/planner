@@ -741,7 +741,12 @@
       "speciesReviewSummary_one": "Vérification des espèces cultivées : {{count}} culture",
       "speciesReviewSummary_many": "Vérification des espèces cultivées : {{count}} cultures",
       "speciesReviewSummary_other": "Vérification des espèces cultivées : {{count}} cultures",
-      "speciesReviewUndone": "Vérification des espèces cultivées annulée"
+      "speciesReviewUndone": "Vérification des espèces cultivées annulée",
+      "speciesReviewAutomaticSummary_one": "Bibliothèque de cultures : {{count}} culture modifiée automatiquement",
+      "speciesReviewAutomaticSummary_many": "Bibliothèque de cultures : {{count}} cultures modifiées automatiquement",
+      "speciesReviewAutomaticSummary_other": "Bibliothèque de cultures : {{count}} cultures modifiées automatiquement",
+      "speciesReviewAutomaticUndone": "Modification automatique de la bibliothèque de cultures annulée",
+      "cropLibraryActor": "Bibliothèque de cultures"
     }
   },
   "shortcuts": {

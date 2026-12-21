@@ -155,6 +155,11 @@
     "saveAriaLabel": "Guardar planeamento de culturas",
     "cancelAriaLabel": "Descartar alterações do planeamento de culturas"
   },
+  "cropLibrary": {
+    "title": "Biblioteca de culturas",
+    "confirmChanges": "Confirmar sempre primeiro as alterações da biblioteca de culturas",
+    "confirmChangesHelp": "Quando a biblioteca de culturas substitui uma espécie cultivada, as culturas associadas acompanham-na automaticamente. Se estiver ativado, cada alteração é revista primeiro."
+  },
   "tabular": {
     "title": "Exportar dados do projeto",
     "history": "Utilize o histórico do projeto para restaurar uma versão anterior.",

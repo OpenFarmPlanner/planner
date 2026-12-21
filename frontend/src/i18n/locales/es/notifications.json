@@ -50,7 +50,13 @@
     "crop_library_species_changed_other": "La biblioteca de cultivos ha reasignado fichas de la especie de cultivo «{{from_names}}». {{count}} cultivos de «{{project_name}}» están vinculados a ellas y conservan su especie de cultivo hasta que la cambies.",
     "crop_library_species_changed_reverted_one": "La biblioteca de cultivos ha deshecho su cambio de la especie de cultivo «{{from_names}}». {{count}} cultivo de «{{project_name}}» está vinculado y no cambia.",
     "crop_library_species_changed_reverted_many": "La biblioteca de cultivos ha deshecho su cambio de la especie de cultivo «{{from_names}}». {{count}} cultivos de «{{project_name}}» están vinculados y no cambian.",
-    "crop_library_species_changed_reverted_other": "La biblioteca de cultivos ha deshecho su cambio de la especie de cultivo «{{from_names}}». {{count}} cultivos de «{{project_name}}» están vinculados y no cambian."
+    "crop_library_species_changed_reverted_other": "La biblioteca de cultivos ha deshecho su cambio de la especie de cultivo «{{from_names}}». {{count}} cultivos de «{{project_name}}» están vinculados y no cambian.",
+    "crop_library_species_changed_applied_one": "La biblioteca de cultivos ha sustituido la especie de cultivo «{{from_names}}» por «{{to_names}}». El cultivo vinculado de «{{project_name}}» se ha cambiado automáticamente; puedes deshacerlo en el historial de versiones.",
+    "crop_library_species_changed_applied_many": "La biblioteca de cultivos ha sustituido la especie de cultivo «{{from_names}}» por «{{to_names}}». Los {{count}} cultivos vinculados de «{{project_name}}» se han cambiado automáticamente; puedes deshacerlo en el historial de versiones.",
+    "crop_library_species_changed_applied_other": "La biblioteca de cultivos ha sustituido la especie de cultivo «{{from_names}}» por «{{to_names}}». Los {{count}} cultivos vinculados de «{{project_name}}» se han cambiado automáticamente; puedes deshacerlo en el historial de versiones.",
+    "crop_library_species_changed_applied_partly_one": "La biblioteca de cultivos ha sustituido la especie de cultivo «{{from_names}}» por «{{to_names}}». {{applied_count}} de {{count}} cultivos vinculados de «{{project_name}}» se han cambiado automáticamente; los demás esperan tu revisión.",
+    "crop_library_species_changed_applied_partly_many": "La biblioteca de cultivos ha sustituido la especie de cultivo «{{from_names}}» por «{{to_names}}». {{applied_count}} de {{count}} cultivos vinculados de «{{project_name}}» se han cambiado automáticamente; los demás esperan tu revisión.",
+    "crop_library_species_changed_applied_partly_other": "La biblioteca de cultivos ha sustituido la especie de cultivo «{{from_names}}» por «{{to_names}}». {{applied_count}} de {{count}} cultivos vinculados de «{{project_name}}» se han cambiado automáticamente; los demás esperan tu revisión."
   },
   "reviewFeedback": {
     "label": "Comentarios de la moderación",

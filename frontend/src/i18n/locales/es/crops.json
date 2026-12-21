@@ -741,7 +741,12 @@
       "speciesReviewSummary_one": "Revisión de especies de cultivo: {{count}} cultivo",
       "speciesReviewSummary_many": "Revisión de especies de cultivo: {{count}} cultivos",
       "speciesReviewSummary_other": "Revisión de especies de cultivo: {{count}} cultivos",
-      "speciesReviewUndone": "Revisión de especies de cultivo deshecha"
+      "speciesReviewUndone": "Revisión de especies de cultivo deshecha",
+      "speciesReviewAutomaticSummary_one": "Biblioteca de cultivos: {{count}} cultivo cambiado automáticamente",
+      "speciesReviewAutomaticSummary_many": "Biblioteca de cultivos: {{count}} cultivos cambiados automáticamente",
+      "speciesReviewAutomaticSummary_other": "Biblioteca de cultivos: {{count}} cultivos cambiados automáticamente",
+      "speciesReviewAutomaticUndone": "Cambio automático de la biblioteca de cultivos deshecho",
+      "cropLibraryActor": "Biblioteca de cultivos"
     }
   },
   "shortcuts": {

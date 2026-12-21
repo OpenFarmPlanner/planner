@@ -741,7 +741,12 @@
       "speciesReviewSummary_one": "Verifica delle specie coltivate: {{count}} coltura",
       "speciesReviewSummary_many": "Verifica delle specie coltivate: {{count}} colture",
       "speciesReviewSummary_other": "Verifica delle specie coltivate: {{count}} colture",
-      "speciesReviewUndone": "Verifica delle specie coltivate annullata"
+      "speciesReviewUndone": "Verifica delle specie coltivate annullata",
+      "speciesReviewAutomaticSummary_one": "Biblioteca delle colture: {{count}} coltura aggiornata automaticamente",
+      "speciesReviewAutomaticSummary_many": "Biblioteca delle colture: {{count}} colture aggiornate automaticamente",
+      "speciesReviewAutomaticSummary_other": "Biblioteca delle colture: {{count}} colture aggiornate automaticamente",
+      "speciesReviewAutomaticUndone": "Modifica automatica della biblioteca delle colture annullata",
+      "cropLibraryActor": "Biblioteca delle colture"
     }
   },
   "shortcuts": {

@@ -431,6 +431,22 @@ describe('getBatchSummary', () => {
     }), t)).toBe('Kulturart-Prüfung rückgängig gemacht');
   });
 
+  it('names a crop library swap applied automatically, its actor and its Undo (#2762)', () => {
+    const automatic = buildEntry({
+      is_batch: true,
+      batch_operation_type: 'crop_import',
+      batch_context: { source: 'library_species_review', automatic: true, applied_count: 4, updated_count: 4 },
+    });
+    expect(getBatchSummary(automatic, t)).toBe('Kulturbibliothek: 4 Kulturen automatisch umgestellt');
+    expect(getHistoryActorLabel(automatic, t('history.unknownUser'), t)).toBe('Kulturbibliothek');
+    expect(getImportUndoTextKeys(automatic).action).toBe('history.import.undoChange');
+    expect(getBatchSummary(buildEntry({
+      is_batch: true,
+      batch_operation_type: 'batch_reverted',
+      batch_context: { reverted_operation_type: 'crop_import', source: 'library_species_review', automatic: true },
+    }), t)).toBe('Automatische Umstellung der Kulturbibliothek rückgängig gemacht');
+  });
+
   it('falls back for an operation type it does not know', () => {
     expect(getBatchSummary(buildEntry({ is_batch: true, batch_operation_type: 'etwas_neues' }), t))
       .toBe('Mehrere Änderungen');

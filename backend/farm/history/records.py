@@ -87,6 +87,16 @@ def revision_actor(user: Any, *, public_label: str = '') -> Iterator[None]:
         _revision_actor.reset(token)
 
 
+@contextmanager
+def system_revision_actor() -> Iterator[None]:
+    """Attribute nested history writes to nobody: a change no person made in the project."""
+    token = _revision_actor.set('')
+    try:
+        yield
+    finally:
+        _revision_actor.reset(token)
+
+
 # Entity types that participate in per-entity revision history and whole-project
 # point-in-time restore, in FK-dependency order (parents before children).
 _RESTORABLE_ENTITY_TYPES: list[tuple[type, str]] = [

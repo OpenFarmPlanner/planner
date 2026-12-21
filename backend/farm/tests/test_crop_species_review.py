@@ -13,7 +13,14 @@ from uuid import uuid4
 
 from rest_framework import status
 
-from farm.models import BatchOperation, Crop, CropSpeciesChange, EntityRevision, PublicCrop
+from farm.models import (
+    BatchOperation,
+    Crop,
+    CropSpeciesChange,
+    EntityRevision,
+    Project,
+    PublicCrop,
+)
 from farm.services.crop_species_changes import (
     commit_species_change,
     create_species_change,
@@ -22,6 +29,7 @@ from farm.services.crop_species_changes import (
 )
 from farm.services.crop_species_review import review_items
 from farm.tests.test_crop_species_changes import SpeciesChangeFixture
+from notifications.models import Notification
 
 REVIEW = '/openfarmplanner/api/crops/library-species-review/'
 
@@ -570,3 +578,202 @@ class SpeciesReviewAfterRevertTests(SpeciesReviewFixture):
         self.assertCountEqual(
             [item.crop.pk for item in review_items(self.farm.pk)], self.review(),
         )
+
+
+class SpeciesSwapAutomaticTests(SpeciesChangeFixture):
+    """A committed swap is applied to whole crop groups automatically, and announced."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.garten = self.species('QaGarten', '')
+
+    def commit(self, change_type: str = 'swap', **kwargs: Any) -> CropSpeciesChange:
+        change = create_species_change(
+            user=self.moderator, change_type=change_type,
+            input_species_ids=kwargs.get('inputs', [self.salat.pk]),
+            output_species_ids=kwargs.get('outputs', [self.garten.pk]),
+        )
+        return commit_species_change(change=change, user=self.moderator)
+
+    def farm_crops(self) -> list[Crop]:
+        return [self.general_crop, self.bijella_crop, self.grazer_crop, self.little_gem_crop]
+
+    def species_of(self, *crops: Crop) -> set[int]:
+        for crop in crops:
+            crop.refresh_from_db()
+        return {crop.crop_species_id for crop in crops}
+
+    def notification(self, user: Any) -> Notification:
+        return Notification.objects.get(
+            recipient=user, notification_type=Notification.TYPE_CROP_LIBRARY_SPECIES_CHANGED,
+        )
+
+    def automatic_batch(self, project: Any) -> BatchOperation:
+        return BatchOperation.objects.get(
+            project=project, operation_type=BatchOperation.TYPE_CROP_IMPORT,
+            context__source='library_species_review',
+        )
+
+    def test_a_swap_moves_whole_crop_groups_and_keeps_their_names(self) -> None:
+        change = self.commit()
+
+        self.assertEqual(self.species_of(*self.farm_crops()), {self.garten.pk})
+        self.assertEqual(
+            self.species_of(self.imported_general, self.imported_bijella), {self.garten.pk},
+        )
+        self.assertEqual({crop.name for crop in self.farm_crops()}, {'Salat'})
+        self.assertEqual(review_items(self.farm.pk), [])
+        self.assertEqual(review_items(self.other_farm.pk), [])
+        batch = self.automatic_batch(self.farm)
+        self.assertTrue(batch.context['automatic'])
+        self.assertEqual(batch.context['change_id'], change.pk)
+        self.assertEqual(batch.context['applied_count'], 4)
+        self.assertIsNone(batch.initiated_by_id)
+        self.assertEqual(batch.user_name, '')
+        self.assertFalse(
+            batch.revisions.exclude(user_name='').exists(),
+            'the moderator must not appear in the project history',
+        )
+        self.assertEqual(batch.revisions.filter(entity_type='project').count(), 2)
+
+    def test_the_announcement_says_what_was_applied(self) -> None:
+        change = self.commit()
+
+        owner = self.notification(self.owner)
+        self.assertEqual(owner.context['status'], 'applied')
+        self.assertEqual(owner.context['applied_count'], 4)
+        self.assertEqual(owner.context['count'], 4)
+        self.assertEqual(owner.context['change_id'], change.pk)
+        self.assertCountEqual(
+            owner.context['applied_crop_ids'], [crop.pk for crop in self.farm_crops()],
+        )
+        self.assertIn('moved along automatically', owner.message)
+        self.assertEqual(self.notification(self.importer).context['status'], 'applied')
+
+    def test_a_project_that_confirms_library_changes_first_only_reviews_them(self) -> None:
+        Project.objects.filter(pk=self.other_farm.pk).update(confirm_crop_library_changes=True)
+
+        self.commit()
+
+        self.assertEqual(
+            self.species_of(self.imported_general, self.imported_bijella), {self.salat.pk},
+        )
+        self.assertCountEqual(
+            [item.crop.pk for item in review_items(self.other_farm.pk)],
+            [self.imported_general.pk, self.imported_bijella.pk],
+        )
+        importer = self.notification(self.importer)
+        self.assertEqual(importer.context['status'], 'committed')
+        self.assertNotIn('applied_count', importer.context)
+        self.assertEqual(self.species_of(*self.farm_crops()), {self.garten.pk})
+
+    def test_a_group_with_an_unlinked_variety_stays_in_the_review(self) -> None:
+        own = Crop.objects.create(
+            name='Salat', variety='Eigene', crop_species=self.salat, project=self.other_farm,
+        )
+
+        self.commit()
+
+        self.assertEqual(
+            self.species_of(self.imported_general, self.imported_bijella, own), {self.salat.pk},
+        )
+        self.assertEqual(self.notification(self.importer).context['status'], 'committed')
+        self.assertFalse(BatchOperation.objects.filter(
+            project=self.other_farm, context__source='library_species_review',
+        ).exists())
+
+    def test_a_blocked_crop_keeps_its_whole_group_in_the_review(self) -> None:
+        Crop.objects.create(name='Gartensalat', crop_species=self.garten, project=self.other_farm)
+
+        self.commit()
+
+        self.assertEqual(
+            self.species_of(self.imported_general, self.imported_bijella), {self.salat.pk},
+        )
+        general = next(
+            item for item in review_items(self.other_farm.pk)
+            if item.crop.pk == self.imported_general.pk
+        )
+        self.assertEqual(general.suggested_species_id, self.garten.pk)
+
+    def test_a_variety_that_would_inherit_other_values_stays_in_the_review(self) -> None:
+        self.imported_general.delete()
+        self.general.growth_duration_days = 50
+        self.general.save(update_fields=['growth_duration_days'])
+
+        self.commit()
+
+        self.assertEqual(self.species_of(self.imported_bijella), {self.salat.pk})
+        self.assertEqual(self.species_of(*self.farm_crops()), {self.garten.pk})
+
+    def test_a_project_changed_meanwhile_is_left_to_the_review(self) -> None:
+        from unittest import mock
+
+        from farm.services import crop_species_review
+        from farm.services.crop_species_review import SpeciesReviewConflict
+
+        real = crop_species_review.apply_species_change_automatically
+
+        def busy_other_farm(project: Any, change: Any) -> list[int]:
+            if project.pk == self.other_farm.pk:
+                raise SpeciesReviewConflict('species_review_stale', 'Changed meanwhile.')
+            return real(project, change)
+
+        with mock.patch.object(
+            crop_species_review, 'apply_species_change_automatically', busy_other_farm,
+        ):
+            change = self.commit()
+
+        self.assertEqual(change.status, CropSpeciesChange.STATUS_COMMITTED)
+        self.assertEqual(
+            self.species_of(self.imported_general, self.imported_bijella), {self.salat.pk},
+        )
+        self.assertEqual(self.species_of(*self.farm_crops()), {self.garten.pk})
+        self.assertEqual(self.notification(self.importer).context['status'], 'committed')
+
+    def test_splits_and_merges_are_never_applied_automatically(self) -> None:
+        empty = self.species('QaLeer', '')
+        self.commit('merge', inputs=[self.salat.pk, empty.pk], outputs=[self.garten.pk])
+
+        self.assertEqual(
+            self.species_of(*self.farm_crops(), self.imported_general, self.imported_bijella),
+            {self.salat.pk},
+        )
+        self.assertFalse(BatchOperation.objects.filter(
+            context__source='library_species_review',
+        ).exists())
+
+    def test_a_project_admin_can_undo_the_automatic_application(self) -> None:
+        self.commit()
+        batch = self.automatic_batch(self.other_farm)
+        self.client.force_authenticate(self.importer)
+
+        undo = self.client.post(
+            f'/openfarmplanner/api/history/batch/{batch.pk}/revert/', {}, format='json',
+            HTTP_X_PROJECT_ID=str(self.other_farm.pk),
+        )
+
+        self.assertEqual(undo.status_code, status.HTTP_200_OK, undo.data)
+        self.assertEqual(
+            self.species_of(self.imported_general, self.imported_bijella), {self.salat.pk},
+        )
+        revert = BatchOperation.objects.get(
+            project=self.other_farm, operation_type=BatchOperation.TYPE_REVERTED,
+        )
+        self.assertTrue(revert.context['automatic'])
+        self.assertCountEqual(
+            [item.crop.pk for item in review_items(self.other_farm.pk)],
+            [self.imported_general.pk, self.imported_bijella.pk],
+        )
+
+    def test_a_member_cannot_undo_the_automatic_application(self) -> None:
+        self.commit()
+        batch = self.automatic_batch(self.farm)
+        self.client.force_authenticate(self.member)
+
+        undo = self.client.post(
+            f'/openfarmplanner/api/history/batch/{batch.pk}/revert/', {}, format='json',
+            HTTP_X_PROJECT_ID=str(self.farm.pk),
+        )
+
+        self.assertEqual(undo.status_code, status.HTTP_403_FORBIDDEN)

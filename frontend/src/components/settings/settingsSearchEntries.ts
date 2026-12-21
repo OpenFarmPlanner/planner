@@ -122,6 +122,12 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
   { id: 'seasonPattern', page: 'project', section: 'season-pattern', labelKey: 'navigation:seasonPattern.title' },
   { id: 'scheduling', page: 'project', section: 'scheduling', labelKey: 'projectInvitations:scheduling.title' },
   { id: 'succession', page: 'project', section: 'scheduling', labelKey: 'projectInvitations:scheduling.allowSuccession' },
+  {
+    id: 'confirmCropLibraryChanges',
+    page: 'project',
+    section: 'scheduling',
+    labelKey: 'projectInvitations:cropLibrary.confirmChanges',
+  },
   { id: 'members', page: 'project', section: 'members', labelKey: 'projectInvitations:membersSectionTitle' },
   { id: 'projectExport', page: 'project', section: 'project-export', labelKey: 'crops:export.submit' },
   {

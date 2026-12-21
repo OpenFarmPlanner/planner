@@ -50,7 +50,13 @@
     "crop_library_species_changed_other": "A biblioteca de culturas reatribuiu registos da espécie cultivada «{{from_names}}». {{count}} culturas em «{{project_name}}» estão associadas e mantêm a sua espécie cultivada até serem alteradas.",
     "crop_library_species_changed_reverted_one": "A biblioteca de culturas anulou a alteração da espécie cultivada «{{from_names}}». {{count}} cultura em «{{project_name}}» está associada e mantém-se inalterada.",
     "crop_library_species_changed_reverted_many": "A biblioteca de culturas anulou a alteração da espécie cultivada «{{from_names}}». {{count}} culturas em «{{project_name}}» estão associadas e mantêm-se inalteradas.",
-    "crop_library_species_changed_reverted_other": "A biblioteca de culturas anulou a alteração da espécie cultivada «{{from_names}}». {{count}} culturas em «{{project_name}}» estão associadas e mantêm-se inalteradas."
+    "crop_library_species_changed_reverted_other": "A biblioteca de culturas anulou a alteração da espécie cultivada «{{from_names}}». {{count}} culturas em «{{project_name}}» estão associadas e mantêm-se inalteradas.",
+    "crop_library_species_changed_applied_one": "A biblioteca de culturas substituiu a espécie cultivada «{{from_names}}» por «{{to_names}}». A cultura associada em «{{project_name}}» foi alterada automaticamente; é possível anular isto no histórico de versões.",
+    "crop_library_species_changed_applied_many": "A biblioteca de culturas substituiu a espécie cultivada «{{from_names}}» por «{{to_names}}». As {{count}} culturas associadas em «{{project_name}}» foram alteradas automaticamente; é possível anular isto no histórico de versões.",
+    "crop_library_species_changed_applied_other": "A biblioteca de culturas substituiu a espécie cultivada «{{from_names}}» por «{{to_names}}». As {{count}} culturas associadas em «{{project_name}}» foram alteradas automaticamente; é possível anular isto no histórico de versões.",
+    "crop_library_species_changed_applied_partly_one": "A biblioteca de culturas substituiu a espécie cultivada «{{from_names}}» por «{{to_names}}». {{applied_count}} de {{count}} culturas associadas em «{{project_name}}» foram alteradas automaticamente; as restantes aguardam revisão.",
+    "crop_library_species_changed_applied_partly_many": "A biblioteca de culturas substituiu a espécie cultivada «{{from_names}}» por «{{to_names}}». {{applied_count}} de {{count}} culturas associadas em «{{project_name}}» foram alteradas automaticamente; as restantes aguardam revisão.",
+    "crop_library_species_changed_applied_partly_other": "A biblioteca de culturas substituiu a espécie cultivada «{{from_names}}» por «{{to_names}}». {{applied_count}} de {{count}} culturas associadas em «{{project_name}}» foram alteradas automaticamente; as restantes aguardam revisão."
   },
   "reviewFeedback": {
     "label": "Comentários da moderação",

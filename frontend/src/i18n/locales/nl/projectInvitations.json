@@ -155,6 +155,11 @@
     "saveAriaLabel": "Teeltplanning opslaan",
     "cancelAriaLabel": "Wijzigingen in de teeltplanning verwerpen"
   },
+  "cropLibrary": {
+    "title": "Gewassenbibliotheek",
+    "confirmChanges": "Wijzigingen in de gewassenbibliotheek altijd eerst bevestigen",
+    "confirmChangesHelp": "Als de gewassenbibliotheek een gewassoort vervangt, volgen gekoppelde gewassen anders automatisch. Ingeschakeld controleer je elke wijziging eerst zelf."
+  },
   "tabular": {
     "title": "Projectgegevens exporteren",
     "history": "Gebruik de projectgeschiedenis om een eerdere versie te herstellen.",

@@ -109,9 +109,15 @@ the situation rather than in `crops.services`:
   correction (`change_kind` `relink`) and the commit or revert of a crop
   species change (`split`/`merge`/`swap`, `status` `committed`/`reverted`,
   see [crop-library-architecture.md §10](./crop-library-architecture.md)).
-  Nothing in the project changes; the notification is the only effect, and it
+  Nothing in the project changes, except that a committed swap is applied
+  first to the crop groups a project takes over automatically (unless the
+  project confirms crop library changes first); the notification then says so
+  with `status` `applied` (every linked crop moved) or `applied_partly` (the
+  others wait in the review) and `applied_count`/`applied_crop_ids`. It
   opens the project's crop species review (`/app/crops?speciesReview=1`, with
-  `cropId` when a single crop is affected), where the project decides per crop. Every
+  `cropId` when a single crop is affected), where the project decides per
+  crop; an `applied` notification has nothing left to review and opens the
+  crop list (or the single crop) instead. Every
   active member of every project linked to a moved entry — by import
   (`source_public_crop`) or as the publishing project (the entry's
   `source_project_crop`) — gets **one** notification per project and event,
@@ -121,8 +127,8 @@ the situation rather than in `crops.services`:
   `from_names`/`to_names` and, for a change, `change_id`. When the list is
   read, `notification_localization.py` replaces the names with the species
   names in the reader's language (the stored names stay when a species no
-  longer exists); the frontend picks the committed or reverted wording from
-  `status` and the plural from `count`. With exactly one linked
+  longer exists); the frontend picks the committed, reverted, applied or
+  partly applied wording from `status` and the plural from `count`. With exactly one linked
   crop the target is that crop (`target_type` `crop`), otherwise the link opens
   the project's crop list. A name-only repair notifies nobody.
 
