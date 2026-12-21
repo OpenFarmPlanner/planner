@@ -3293,7 +3293,9 @@ its own crops under "Project review" below.
     published; a project that already has a crop group on the retired species
     keeps it. Companion lookups of existing crops still find the retired
     species, but a neighbour name (import, library sync) no longer resolves
-    to a retired species group. The templates themselves are unchanged (#2763). The sheet
+    to a retired species group, and a retired group does not keep its
+    successor from being flagged as the group for the same binomial (the
+    successor then takes over the binomial; both keep the members). The templates themselves are unchanged (#2763). The sheet
     import preview (`POST /api/crops/import/preview/`) marks such a new row
     with `species_successor` (the retired and the successor species, with
     its display name), which the import dialog shows as a non-blocking
