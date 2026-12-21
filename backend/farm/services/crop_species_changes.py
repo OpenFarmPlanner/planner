@@ -29,9 +29,11 @@ from dataclasses import field as dataclass_field
 from typing import Any
 
 from django.contrib.auth import get_user_model
-from django.db import transaction
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db import DatabaseError, transaction
 from django.db.models import Count, Q
 from django.utils import timezone
+from rest_framework.exceptions import APIException
 
 from crops.models import CropSpecies
 from crops.permissions import is_public_library_moderator
@@ -950,8 +952,9 @@ def _apply_swap_to_projects(
 
     A swap is unambiguous (owner decision 2026-12-17); splits and merges only
     notify. Each project runs in a savepoint of its own: a project that is
-    busy or changed meanwhile keeps its crops in the review, and the other
-    projects and the library commit are not affected. Returns the moved crop
+    busy, changed meanwhile or failing for any other reason (a database or
+    validation error, a data ceiling) keeps its crops in the review, and the
+    other projects and the library commit are not affected. Returns the moved crop
     ids per project.
     """
     from farm.history.import_operations import ImportOperationConflict
@@ -977,6 +980,15 @@ def _apply_swap_to_projects(
         except (SpeciesReviewConflict, GeneralCropIdentityConflict, ImportOperationConflict):
             logger.info(
                 'Crop species change %s left for the review of project %s.',
+                change.pk, project.pk, exc_info=True,
+            )
+            continue
+        except (DatabaseError, APIException, DjangoValidationError):
+            # The savepoint undid this project's part; the library commit and the
+            # other projects go on, and this project keeps its crops in the review.
+            logger.warning(
+                'Crop species change %s could not be applied to project %s; '
+                'left for its review.',
                 change.pk, project.pk, exc_info=True,
             )
             continue

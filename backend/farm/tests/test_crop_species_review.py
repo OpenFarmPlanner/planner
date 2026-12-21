@@ -11,6 +11,8 @@ from __future__ import annotations
 from typing import Any
 from uuid import uuid4
 
+from django.db import transaction
+from django.test import override_settings
 from rest_framework import status
 
 from farm.models import (
@@ -730,6 +732,47 @@ class SpeciesSwapAutomaticTests(SpeciesChangeFixture):
         )
         self.assertEqual(self.species_of(*self.farm_crops()), {self.garten.pk})
         self.assertEqual(self.notification(self.importer).context['status'], 'committed')
+
+    def test_a_project_over_its_crop_ceiling_does_not_abort_the_library_commit(self) -> None:
+        self.imported_general.delete()
+
+        with override_settings(MAX_CROPS_PER_PROJECT=1):
+            change = self.commit()
+
+        self.assertEqual(change.status, CropSpeciesChange.STATUS_COMMITTED)
+        self.bijella.refresh_from_db()
+        self.assertEqual(self.bijella.crop_species_id, self.garten.pk)
+        self.assertEqual(self.species_of(self.imported_bijella), {self.salat.pk})
+        self.assertEqual(Crop.objects.filter(project=self.other_farm).count(), 1)
+        self.assertEqual(self.species_of(*self.farm_crops()), {self.garten.pk})
+
+    def test_a_database_error_in_one_project_does_not_abort_the_library_commit(self) -> None:
+        from unittest import mock
+
+        from django.core.exceptions import ValidationError
+        from django.db import OperationalError
+
+        from farm.services import crop_species_review
+
+        real = crop_species_review.apply_species_change_automatically
+        for error in (OperationalError('deadlock detected'), ValidationError('invalid')):
+            with self.subTest(error=type(error).__name__):
+                def failing_other_farm(project: Any, change: Any, error: Exception = error) -> Any:
+                    if project.pk == self.other_farm.pk:
+                        raise error
+                    return real(project, change)
+
+                with mock.patch.object(
+                    crop_species_review, 'apply_species_change_automatically', failing_other_farm,
+                ), transaction.atomic():
+                    change = self.commit()
+                    self.assertEqual(change.status, CropSpeciesChange.STATUS_COMMITTED)
+                    self.assertEqual(
+                        self.species_of(self.imported_general, self.imported_bijella),
+                        {self.salat.pk},
+                    )
+                    self.assertEqual(self.species_of(*self.farm_crops()), {self.garten.pk})
+                    transaction.set_rollback(True)
 
     def test_splits_and_merges_are_never_applied_automatically(self) -> None:
         empty = self.species('QaLeer', '')
