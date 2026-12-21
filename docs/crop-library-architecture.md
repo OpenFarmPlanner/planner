@@ -3193,9 +3193,12 @@ its own crops under "Project review" below.
     error, a data ceiling) is left to the review; the library commit and the
     other projects are not affected. The notification reports `applied` when
     nothing of the change is left in the project's review, otherwise
-    `applied_partly`. For a swap the moderation dialog says so before the
-    commit (preview and confirmation) and before a revert, instead of "crops
-    stay unchanged".
+    `applied_partly`. Companion entries that name a crop species follow the
+    crops' species, as with a manual review: after a swap they stop matching
+    the moved crops, and after its undo they match again. For a swap the
+    moderation dialog tells the moderator that linked crops are switched (back)
+    automatically, before the commit (preview and confirmation) and before a
+    revert, instead of "crops stay unchanged".
   - **Revert of an automatic application.** Reverting the swap undoes each
     project's automatic group of that change (`change_id`, not yet undone)
     with the project's own selective undo (`undo_crop_import`), in a savepoint
