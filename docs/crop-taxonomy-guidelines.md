@@ -182,6 +182,16 @@ Design: [rfc-variety-trade-names.md](./rfc-variety-trade-names.md).
 - Renaming the canonical name of a published species is a `PATCH` on the
   existing row — never a delete and re-create — so published crops keep their
   species link.
+- **Two species that are one, or a wrong one:** merge or swap them with a crop
+  species change on the moderation page, never a delete. The input species
+  stays for the crops and entries that already use it, but is hidden from new
+  choices (no picker or search offers it, and `GET /api/crop-species/` lists it
+  only for a moderator who asks with `include_retired=1`); a name or synonym
+  imported without a picker resolves to the species it went to. Its synonyms
+  stay on it and stop matching in pickers: add the ones that still apply to the
+  successor yourself. A revert of the change makes the species selectable again.
+  A split keeps its input. Details:
+  [crop-library-architecture.md §10](./crop-library-architecture.md#10-crop-species-changes-split-merge-swap-2762).
 - Never add supplier or shop categories (`Asiatisches Blattgemüse`,
   `Gründüngung`, a plain `Bohne` or `Kohl`) as a crop species: they mix several
   species with different growing and harvest logic. Reject such proposals in
@@ -213,4 +223,5 @@ Two scoping rules matter when reading the output:
 - "Resolves to a species" means the library *knows* the name, which is a wider
   question than which species a user may map onto. The discouraged umbrella
   names above (`Bohne`) are excluded as mapping targets but are still part of
-  the library, so they count as covered rather than as gaps.
+  the library, so they count as covered rather than as gaps. The same holds
+  for a species a merge or swap retired.

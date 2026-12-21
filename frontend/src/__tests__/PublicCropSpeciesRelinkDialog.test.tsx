@@ -313,4 +313,20 @@ describe('PublicCropSpeciesRelinkDialog', () => {
     ).toBeInTheDocument();
     expect(onRelinked).not.toHaveBeenCalled();
   });
+
+  it('explains inline that a species merged or replaced meanwhile is no target (#2762)', async () => {
+    relinkSpeciesMock.mockRejectedValue({
+      isAxiosError: true,
+      response: { status: 400, data: { code: 'crop_species_retired' } },
+    });
+    const onRelinked = renderDialog();
+
+    const user = await pickSpecies('Feuer', /Feuerbohne/);
+    await user.click(screen.getByRole('button', { name: 'Kulturart ändern' }));
+
+    expect(
+      await screen.findByText('Diese Kulturart wurde zusammengeführt oder ersetzt und ist nicht mehr wählbar.'),
+    ).toBeInTheDocument();
+    expect(onRelinked).not.toHaveBeenCalled();
+  });
 });

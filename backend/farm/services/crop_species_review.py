@@ -71,6 +71,7 @@ from farm.services.crop_inheritance import (
     lock_crop_project,
     validate_crop_identity,
 )
+from farm.services.crop_species_retirement import is_retired_species, retired_species_ids
 from farm.services.public_crop_values import json_safe
 from farm.services.public_crops import (
     _create_crop_from_public,
@@ -454,14 +455,27 @@ def _group_varieties(
     ]
 
 
+def _offered_species_ids(item: ReviewItem, retired: set[int]) -> list[int]:
+    """The item's options without species a later merge or swap retired (#2762).
+
+    The suggestion is the library entry's own species and stays, since
+    following the entry keeps an existing reference.
+    """
+    return [
+        species_id for species_id in item.option_species_ids
+        if species_id not in retired or species_id == item.suggested_species_id
+    ]
+
+
 def _item_payload(
     view: _ProjectView, item: ReviewItem, review_crop_ids: set[int], language_code: str,
+    retired: set[int],
 ) -> dict[str, Any]:
     crop = item.crop
     options = [
         option for option in (
             _option_payload(view, crop, species_id, language_code, review_crop_ids)
-            for species_id in item.option_species_ids
+            for species_id in _offered_species_ids(item, retired)
         )
         if option is not None
     ]
@@ -494,9 +508,13 @@ def build_species_review(project: Project, *, language_code: str) -> dict[str, A
         return {'items': []}
     view = _project_view(project.pk, items)
     review_crop_ids = {item.crop.pk for item in items}
+    retired = retired_species_ids(
+        species_id for item in items for species_id in item.option_species_ids
+    )
     return {
         'items': [
-            _item_payload(view, item, review_crop_ids, language_code) for item in items
+            _item_payload(view, item, review_crop_ids, language_code, retired)
+            for item in items
         ],
     }
 
@@ -513,7 +531,10 @@ def species_review_option(
         )
     view = _project_view(project.pk, [item])
     chosen = _load_species([species_id]).get(species_id)
-    if chosen is None or chosen.status != CropSpecies.STATUS_PUBLISHED:
+    if (
+        chosen is None or chosen.status != CropSpecies.STATUS_PUBLISHED
+        or _retired_target(item, species_id)
+    ):
         raise SpeciesReviewConflict(
             'species_review_species_unavailable', 'This crop species cannot be chosen.',
             status_code=400, crop_id=crop_id,
@@ -597,6 +618,30 @@ def _fingerprint(project_id: int, decisions: Sequence[ReviewDecision], language:
         ],
     ]
     return sha256(json.dumps(payload, separators=(',', ':')).encode()).hexdigest()
+
+
+def _retired_target(item: ReviewItem, species_id: int) -> bool:
+    """Whether ``species_id`` is a retired species the item does not suggest (#2762)."""
+    return species_id != item.suggested_species_id and is_retired_species(species_id)
+
+
+def _refuse_retired_targets(
+    items: Mapping[int, ReviewItem], decisions: Sequence[ReviewDecision],
+) -> None:
+    """A crop moves onto a retired species only by following its entry's own suggestion."""
+    chosen = {
+        decision.crop_id: decision.species_id
+        for decision in decisions
+        if decision.species_id is not None
+        and decision.species_id != items[decision.crop_id].suggested_species_id
+    }
+    retired = retired_species_ids(chosen.values())
+    for crop_id, species_id in chosen.items():
+        if species_id in retired:
+            raise SpeciesReviewConflict(
+                'species_review_species_unavailable', 'This crop species cannot be chosen.',
+                status_code=400, crop_id=crop_id,
+            )
 
 
 def _chosen_species(decisions: Sequence[ReviewDecision]) -> dict[int, CropSpecies]:
@@ -764,6 +809,7 @@ def _run_decisions(
     items = {item.crop.pk: item for item in review_items(project.pk)}
     _check_decisions(items, decisions)
     species = _chosen_species(decisions)
+    _refuse_retired_targets(items, decisions)
     review_crop_ids = set(items)
     counts = {'applied_count': 0, 'kept_count': 0, 'moved_variety_count': 0,
               'created_general_count': 0}

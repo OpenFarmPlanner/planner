@@ -1733,7 +1733,8 @@
         "loadError": "De gewassoorten konden niet worden geladen.",
         "column": "Aliassen",
         "none": "Geen aliassen",
-        "edit": "Gewassoort bewerken"
+        "edit": "Gewassoort bewerken",
+        "retired": "Niet meer selecteerbaar"
       },
       "requests": {
         "title": "Moderatoraanvragen",
@@ -1943,7 +1944,9 @@
             "invalid_species_sets": "De gewassoorten passen niet bij deze soort wijziging.",
             "input_species_not_published": "Alleen goedgekeurde gewassoorten kunnen worden gewijzigd.",
             "output_species_rejected": "Een afgewezen gewassoort kan geen nieuwe gewassoort zijn.",
-            "unknown_crop_species": "Een van de gewassoorten bestaat niet meer."
+            "unknown_crop_species": "Een van de gewassoorten bestaat niet meer.",
+            "input_species_retired": "Deze gewassoort is al samengevoegd of vervangen en kan niet opnieuw worden gewijzigd.",
+            "output_species_retired": "Een samengevoegde of vervangen gewassoort kan geen nieuwe gewassoort zijn."
           }
         },
         "dialog": {
@@ -1963,6 +1966,8 @@
             "stale_entry": "‘{{name}}’ hoort niet meer bij een huidige gewassoort of is niet meer actief.",
             "output_species_proposed": "De gewassoort ‘{{species}}’ is nog niet goedgekeurd.",
             "output_species_rejected": "De gewassoort ‘{{species}}’ is afgewezen.",
+            "input_species_retired": "De gewassoort \"{{species}}\" is inmiddels samengevoegd of vervangen.",
+            "output_species_retired": "De gewassoort \"{{species}}\" is inmiddels samengevoegd of vervangen en kan niet meer worden geselecteerd.",
             "missing_general_entry": "‘{{name}}’ zou onder ‘{{species}}’ geen algemeen item hebben.",
             "identity_conflict": "‘{{name}}’: daar bestaat al een item met hetzelfde ras.",
             "identity_conflict_general": "‘{{name}}’: daar bestaat al een algemeen item.",
@@ -2331,7 +2336,8 @@
       "duplicateSpeciesError": "Er bestaat al een gepubliceerde gewassoort met deze naam. Controleer de namen of kies de bestaande gewassoort uit de lijst.",
       "approvalFailedError": "De gewassoort kon niet worden goedgekeurd. Je keuze blijft behouden. Probeer het opnieuw.",
       "varietyAdminOnly": "Alleen beheerders kunnen het ras hernoemen.",
-      "unchangedTooltip": "Kies een andere gewassoort of een ander ras."
+      "unchangedTooltip": "Kies een andere gewassoort of een ander ras.",
+      "retiredError": "Deze gewassoort is samengevoegd of vervangen en kan niet meer worden geselecteerd."
     },
     "sync": {
       "dialogTitle": "Synchroniseren met de gewassenbibliotheek",

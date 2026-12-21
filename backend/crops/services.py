@@ -597,7 +597,12 @@ def find_published_species_by_name(name: str | None) -> CropSpecies | None:
     )
 
 
-def find_species_by_common_name(name: str | None) -> CropSpecies | None:
+def find_species_by_common_name(
+    name: str | None,
+    *,
+    include_retired: bool = False,
+    project_id: int | None = None,
+) -> CropSpecies | None:
     """The species whose canonical name or *any* translation matches ``name``.
 
     This is what makes "Tomate" and "Tomato" resolve to one species, so
@@ -606,14 +611,39 @@ def find_species_by_common_name(name: str | None) -> CropSpecies | None:
 
     Restricted to species a user may actually map onto — see
     `find_published_species_by_name` when the question is library coverage.
+
+    A name (or synonym) of a species that a committed merge or swap retired
+    (#2762) resolves to the species it was merged or swapped into, since that
+    is where the library put its entries; with no published successor it
+    resolves to nothing, like an unknown name. Two exceptions keep the retired
+    species itself: ``include_retired`` (lookups of existing crops, which keep
+    their reference) and a ``project_id`` whose crops already use it (a new
+    variety joins the project's existing crop group).
     """
+    from farm.services.crop_species_retirement import (
+        project_uses_species,
+        retired_species_ids,
+        selectable_successor,
+    )
+
     normalized = normalize_text(name)
     if not normalized:
         return None
-    for species in public_species_mapping_targets(_species_matching_name(normalized)):
-        if not is_discouraged_public_species(species):
-            return species
-    return None
+    matches = [
+        species
+        for species in public_species_mapping_targets(_species_matching_name(normalized))
+        if not is_discouraged_public_species(species)
+    ]
+    if not matches or include_retired:
+        return matches[0] if matches else None
+    retired = retired_species_ids(species.pk for species in matches)
+    active = next((species for species in matches if species.pk not in retired), None)
+    if active is not None:
+        return active
+    species = matches[0]
+    if project_uses_species(project_id, species.pk):
+        return species
+    return selectable_successor(species)
 
 
 def find_exact_crop_match(*, name: str | None, variety: str | None) -> PublicCrop | None:

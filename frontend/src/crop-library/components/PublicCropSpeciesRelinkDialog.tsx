@@ -52,6 +52,7 @@ const INLINE_ERROR_KEYS: Record<string, string> = {
   public_crop_variety_conflict: 'library.relinkSpecies.conflictError',
   crop_species_unchanged: 'library.relinkSpecies.unchangedError',
   crop_species_rejected: 'library.relinkSpecies.rejectedError',
+  crop_species_retired: 'library.relinkSpecies.retiredError',
   duplicate_crop_species: 'library.relinkSpecies.duplicateSpeciesError',
   // Belt-and-braces: the variety field is already disabled for a
   // non-admin, so this should not normally fire from this dialog.

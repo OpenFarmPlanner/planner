@@ -24,7 +24,7 @@ two disagree about what exists, this file wins.
 | Non-destructive lifecycle (`draft`/`published`/`withdrawn`/`removed`) + status events + staff hard delete | **implemented** |
 | Moderation surfaces: species proposals, moderator-access requests, restoring removed entries (`/app/public-library-moderation`) | **implemented** |
 | Moderator crop-species correction of a published entry ("Andere Kulturart zuordnen", §9) | **implemented** |
-| Crop species changes: reviewed split, merge and swap of crop species with a mapped, previewed, atomic and revertible move of the library entries (§10) | **implemented, parts 1–2** (#2762): library side, project notifications, the per-project crop species review with restore point, the automatic application of swaps, successor pointers of withdrawn entries and draft/preview access for moderators' direct-edit tokens; hiding the input species of a merge or swap from new choices follows (part 2d) |
+| Crop species changes: reviewed split, merge and swap of crop species with a mapped, previewed, atomic and revertible move of the library entries (§10) | **implemented, parts 1–2** (#2762): library side, project notifications, the per-project crop species review with restore point, the automatic application of swaps, successor pointers of withdrawn entries, draft/preview access for moderators' direct-edit tokens, and hiding the input species of a committed merge or swap from new choices (part 2d) |
 | Locally pinned fields of a linked crop ("Nur lokal", `Crop.library_pinned_fields`) | **implemented** — see "Locally pinned fields" in §0 |
 | Full library workspace at `/app/crop-library` (browse, import, discuss, edit, versions) | **implemented** |
 | Curated global plant-family list (`PlantFamily`) referenced by `crop_family` on project and public crops | **implemented** — see "Plant families" below |
@@ -3063,7 +3063,11 @@ its own crops under "Project review" below.
 - **Shapes.** A split has one input and at least two outputs, a merge at least
   two inputs and one output (which may be one of the inputs), a swap one and
   one. Inputs must be published species; outputs must not be rejected, and a
-  still proposed output blocks the commit until it is approved.
+  still proposed output blocks the commit until it is approved. Neither may be
+  a species an earlier committed merge or swap retired (see "Retired input
+  species"): drafting answers `input_species_retired`/`output_species_retired`,
+  and a draft one of whose species was retired since shows the same codes as
+  preview blockers.
 - **Draft and mapping.** Creating a change lists every active (`published` or
   `draft`) entry of the inputs. A swap or merge maps everything to its single
   output; a split suggests an output only when exactly one output name is a
@@ -3118,9 +3122,15 @@ its own crops under "Project review" below.
   from the change row of the newest committed change that withdrew the entry
   (`action` `withdraw`), as long as the entry still has the status timestamp
   the commit left (`before_state.applied_status_changed_at`) and at least one
-  output species is published. The pointer
-  (`change_id`, `change_type`, `committed_at` and, for the published output
-  species only, each one's localized name and published general entry, or
+  successor is selectable. The successors are the change's output species as
+  they stand now: an output a later merge or swap retired is replaced by the
+  species it went to, followed along the chain, and only published species
+  that are not retired are named (a chain that ends in a rejected or proposed
+  species names nothing for that output). An output whose general entry was
+  withdrawn by a later split stays named with `public_crop_id: null`, since
+  a split keeps its input selectable. The pointer
+  (`change_id`, `change_type`, `committed_at` and, for each selectable
+  successor species, its localized name and published general entry, or
   `null`) is served as
   `replaced_by` on library entries (the moderators' removed list), as
   `replaced_by` in the structured 404 of `GET /api/public-crops/<id>/`, and as
@@ -3255,10 +3265,45 @@ its own crops under "Project review" below.
     the way back. A project whose group was undone and that has nothing left
     to review gets the `undone` notification, one with crops still waiting in the
     review `undone_partly`, instead of `reverted`.
-- **Not yet (rest of #2762).** Hiding the input crop species of a committed
-  merge or swap from new choices (existing references stay; a revert makes it
-  selectable again; owner decision, part 2d). Committing a change through the
-  API stays app-only.
+- **Retired input species.** Like an iNaturalist swap or merge deactivating
+  its input taxon, the input crop species of a committed merge or swap is
+  hidden from new choices (owner decision 2026-12-21); a split keeps its
+  input selectable, and so does a merge for the input that is also its
+  output. Nothing is stored: `farm/services/crop_species_retirement.py`
+  derives "retired" from the committed changes (an input that is not an
+  output of the same committed merge or swap), so a revert makes the species
+  selectable again at once. Existing crops and library entries keep their
+  reference and keep showing it; only new choices change:
+  - **Species lists and search** (`GET /api/crop-species/`, with and without
+    `q`, species groups included) leave retired species out, so no picker
+    offers them: new crops, the publishing wizard, proposals, relinks, the
+    review's "other species" and the species change dialog. A library
+    moderator may ask for them with `include_retired=1` (the moderation
+    page's species list does, and marks them "Nicht mehr wählbar");
+    `is_retired` is on every species. Retrieve and update still find a
+    retired species, so moderators can keep editing it.
+  - **Project crops** (form, REST, MCP, imports) refuse a retired species as
+    a new choice with the field error `crop_species_retired`. A crop keeps
+    the species it already has, and a crop may join a crop group the project
+    already has on it (a new variety under an existing general crop).
+  - **Names resolved without a picker** (spreadsheet and agent imports, the
+    demo/new-project templates, duplicate and library-match lookups): a name
+    or synonym of a retired species resolves to the species its merge or swap
+    went to, following chains, or to nothing when that species is not
+    published; a project that already has a crop group on the retired species
+    keeps it. Companion lookups of existing crops still find the retired
+    species. The templates themselves are unchanged (#2763).
+  - **Library entries:** a new entry, a species proposal (the name already
+    exists) and a moderator relink (`crop_species_retired`) cannot use a
+    retired species; an own entry already on it keeps it on a renewed publish.
+  - **Project review:** offered species a later merge or swap retired are
+    left out unless the library entry itself sits on it, and choosing one
+    answers `species_review_species_unavailable`.
+  - **Synonyms** stay on the retired species and stop matching in pickers; a
+    moderator who wants them on the successor adds them there in the species
+    editor.
+- **Not yet (rest of #2762).** Committing a change through the API stays
+  app-only.
 
 ## Explicit linking from publish and import
 

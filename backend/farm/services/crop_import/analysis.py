@@ -745,7 +745,7 @@ def analyze_item(
         if not analysis.errors and analysis.api_value is not None
     }
     try:
-        apply_specific_property_cells(property_payload, existing)
+        apply_specific_property_cells(property_payload, existing, project_id=project.pk)
     except SpecificPropertyImportError as error:
         row_errors.append(_issue('specific_properties_invalid', str(error)))
     if existing is not None:

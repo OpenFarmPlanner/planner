@@ -1783,7 +1783,8 @@
         "loadError": "Les espèces cultivées n'ont pas pu être chargées.",
         "column": "Alias",
         "none": "Aucun alias",
-        "edit": "Modifier l'espèce cultivée"
+        "edit": "Modifier l'espèce cultivée",
+        "retired": "Plus sélectionnable"
       },
       "requests": {
         "title": "Demandes de modérateur",
@@ -1999,7 +2000,9 @@
             "invalid_species_sets": "Les espèces cultivées ne correspondent pas à ce type de modification.",
             "input_species_not_published": "Seules les espèces cultivées approuvées peuvent être modifiées.",
             "output_species_rejected": "Une espèce cultivée refusée ne peut pas être une nouvelle espèce cultivée.",
-            "unknown_crop_species": "L'une des espèces cultivées n'existe plus."
+            "unknown_crop_species": "L'une des espèces cultivées n'existe plus.",
+            "input_species_retired": "Cette espèce cultivée a déjà été fusionnée ou remplacée et ne peut plus être modifiée.",
+            "output_species_retired": "Une espèce cultivée fusionnée ou remplacée ne peut pas être une nouvelle espèce cultivée."
           }
         },
         "dialog": {
@@ -2019,6 +2022,8 @@
             "stale_entry": "« {{name}} » n'appartient plus à une espèce cultivée actuelle ou n'est plus active.",
             "output_species_proposed": "L'espèce cultivée « {{species}} » n'est pas encore approuvée.",
             "output_species_rejected": "L'espèce cultivée « {{species}} » a été refusée.",
+            "input_species_retired": "L'espèce cultivée « {{species}} » a entre-temps été fusionnée ou remplacée.",
+            "output_species_retired": "L'espèce cultivée « {{species}} » a entre-temps été fusionnée ou remplacée et n'est plus sélectionnable.",
             "missing_general_entry": "« {{name}} » n'aurait pas de fiche générale sous « {{species}} ».",
             "identity_conflict": "« {{name}} » : une fiche avec la même variété y existe déjà.",
             "identity_conflict_general": "« {{name}} » : une fiche générale y existe déjà.",
@@ -2390,7 +2395,8 @@
       "duplicateSpeciesError": "Une espèce cultivée publiée portant ce nom existe déjà. Vérifiez les noms ou choisissez plutôt l'espèce cultivée existante dans la liste.",
       "approvalFailedError": "L'espèce cultivée n'a pas pu être approuvée. Votre sélection est conservée — veuillez réessayer.",
       "varietyAdminOnly": "Seuls les administrateurs peuvent renommer la variété.",
-      "unchangedTooltip": "Choisissez une autre espèce cultivée ou une autre variété."
+      "unchangedTooltip": "Choisissez une autre espèce cultivée ou une autre variété.",
+      "retiredError": "Cette espèce cultivée a été fusionnée ou remplacée et n'est plus sélectionnable."
     },
     "sync": {
       "dialogTitle": "Synchroniser avec la bibliothèque de cultures",

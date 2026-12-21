@@ -11,7 +11,7 @@ from django.db import IntegrityError, models, transaction
 from django.utils import timezone
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
-from rest_framework.exceptions import APIException
+from rest_framework.exceptions import APIException, ErrorDetail
 from rest_framework.fields import empty
 
 from config.languages import DEFAULT_LANGUAGE_CODE, resolve_request_language
@@ -95,6 +95,7 @@ from farm.services.crop_inheritance import (
 )
 from farm.services.crop_plant_health import canonical_plant_health
 from farm.services.crop_species_change_pointers import cached_species_change_pointer
+from farm.services.crop_species_retirement import retired_choice_allowed
 from farm.services.crop_species_review import species_review_crop_ids
 from farm.services.crop_tags import canonical_tags
 from farm.services.planning_type import (
@@ -1603,6 +1604,7 @@ class CropSerializer(serializers.ModelSerializer):
             attrs, errors,
         )
 
+        self._validate_crop_species_selectable(attrs, errors)
         general_name_conflict = self._validate_name_and_duplicates(attrs, errors)
         cultivation_types = self._validate_cultivation_types(attrs, errors)
         self._apply_seed_requirements_alias(attrs, errors, cultivation_types)
@@ -1645,6 +1647,29 @@ class CropSerializer(serializers.ModelSerializer):
         self._validate_library_pinned_fields(attrs)
         self._run_model_clean(attrs)
         return attrs
+
+    def _validate_crop_species_selectable(self, attrs: dict[str, Any], errors: dict) -> None:
+        """A crop species a committed merge or swap retired is no new choice (#2762).
+
+        A crop keeps the species it already has, and a crop may join a crop
+        group the project already has on it (a new variety under an existing
+        general crop); choosing it anew is refused with ``crop_species_retired``.
+        """
+        if 'crop_species' not in attrs:
+            return
+        species = attrs['crop_species']
+        project = self._resolve_project(attrs, instance_first=True)
+        if retired_choice_allowed(
+            getattr(species, 'pk', None),
+            current_species_id=getattr(self.instance, 'crop_species_id', None),
+            project_id=getattr(project, 'pk', None),
+        ):
+            return
+        errors['crop_species'] = [ErrorDetail(
+            'This crop species was merged into or replaced by another one and can no '
+            'longer be chosen for a new crop.',
+            code='crop_species_retired',
+        )]
 
     def _validate_standing_time(self, attrs: dict[str, Any], errors: dict) -> None:
         """A perennial default planning type needs a productive lifespan (#2395).

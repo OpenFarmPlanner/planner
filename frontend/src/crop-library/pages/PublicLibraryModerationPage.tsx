@@ -854,7 +854,8 @@ export default function PublicLibraryModerationPage() {
     const timeoutId = window.setTimeout(() => {
       setAliasLoading(true);
       setAliasError('');
-      cropSpeciesAPI.list({ q: aliasSearch.trim(), page_size: ALIAS_SPECIES_PAGE_SIZE })
+      // Retired species stay editable here, unlike in every picker (#2762).
+      cropSpeciesAPI.list({ q: aliasSearch.trim(), page_size: ALIAS_SPECIES_PAGE_SIZE, include_retired: true })
         .then((response) => {
           if (cancelled) return;
           setAliasSpecies(response.data.results);
@@ -1160,6 +1161,13 @@ export default function PublicLibraryModerationPage() {
                                     color="info"
                                     variant="outlined"
                                     label={t('library.speciesGroup.badge')}
+                                  />
+                                ) : null}
+                                {species.is_retired ? (
+                                  <Chip
+                                    size="small"
+                                    variant="outlined"
+                                    label={t('library.moderation.speciesList.retired')}
                                   />
                                 ) : null}
                               </Box>

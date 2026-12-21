@@ -8,6 +8,11 @@ pointer itself. It is derived from the change row the commit already writes,
 so a revert (change ``reverted``, entry published again) clears it with no
 extra step, and an entry that was restored and later removed again (another
 status timestamp than the one the commit left) no longer points anywhere.
+
+Successors are the change's output species as they stand now: an output that
+a later merge or swap retired is replaced by the species it went to, followed
+along the chain (:mod:`farm.services.crop_species_retirement`), and only
+selectable (published, not retired) species are named.
 """
 
 from __future__ import annotations
@@ -15,10 +20,9 @@ from __future__ import annotations
 from collections.abc import Callable, Iterable, MutableMapping
 from typing import Any
 
-from django.db.models import Prefetch
-
 from crops.models import CropSpecies
 from farm.models import CropSpeciesChange, CropSpeciesChangeEntry, PublicCrop
+from farm.services.crop_species_retirement import selectable_successors
 
 # Key in ``CropSpeciesChangeEntry.before_state``: the status stamp the commit left behind.
 APPLIED_STATUS_CHANGED_AT = 'applied_status_changed_at'
@@ -59,14 +63,7 @@ def _withdrawing_rows(entry_ids: list[int]) -> dict[int, CropSpeciesChangeEntry]
             change__status=CropSpeciesChange.STATUS_COMMITTED,
         )
         .select_related('change')
-        .prefetch_related(Prefetch(
-            'change__output_species',
-            queryset=(
-                CropSpecies.objects
-                .filter(status=CropSpecies.STATUS_PUBLISHED)
-                .prefetch_related('translations')
-            ),
-        ))
+        .prefetch_related('change__output_species')
         .order_by('-change__committed_at', '-change_id')
     )
     latest: dict[int, CropSpeciesChangeEntry] = {}
@@ -93,8 +90,22 @@ def _published_general_entries(species_ids: set[int]) -> dict[int, int]:
     return generals
 
 
+def _successor_species(
+    row: CropSpeciesChangeEntry, successors_by_output: dict[int, list[CropSpecies]],
+) -> list[CropSpecies]:
+    """The selectable species the change's outputs stand for now, without duplicates."""
+    found: dict[int, CropSpecies] = {}
+    for output in row.change.output_species.all():
+        for species in successors_by_output.get(output.pk, ()):
+            found.setdefault(species.pk, species)
+    return list(found.values())
+
+
 def _pointer_payload(
-    row: CropSpeciesChangeEntry, generals: dict[int, int], language_code: str | None,
+    row: CropSpeciesChangeEntry,
+    successor_species: list[CropSpecies],
+    generals: dict[int, int],
+    language_code: str | None,
 ) -> dict[str, Any]:
     change = row.change
     successors = [
@@ -103,7 +114,7 @@ def _pointer_payload(
             'display_name': species.localized_name(language_code)[0],
             'public_crop_id': generals.get(species.pk),
         }
-        for species in change.output_species.all()
+        for species in successor_species
     ]
     successors.sort(key=lambda item: (item['display_name'].casefold(), item['crop_species_id']))
     return {
@@ -119,9 +130,10 @@ def species_change_pointers(
 ) -> dict[int, dict[str, Any]]:
     """``entry_id -> pointer`` for every given entry a committed species change withdrew.
 
-    The pointer names the change (id, type, commit time) and its published
-    output species, each with its published general library entry when one
-    exists. An entry whose change has no published output species any more
+    The pointer names the change (id, type, commit time) and the selectable
+    species its outputs stand for now (an output a later merge or swap
+    retired is followed to where it went), each with its published general
+    library entry when one exists. An entry left with no selectable successor
     gets no pointer, since it could only say "replaced by nothing".
     Costs no query when none of the entries was removed by a species change,
     otherwise a constant number however many entries are passed.
@@ -140,13 +152,22 @@ def species_change_pointers(
     }
     if not rows:
         return {}
-    species_ids = {
+    successors_by_output = selectable_successors(
         species.pk for row in rows.values() for species in row.change.output_species.all()
-    }
-    generals = _published_general_entries(species_ids)
-    return {
-        entry_id: _pointer_payload(row, generals, language_code)
+    )
+    successors = {
+        entry_id: species
         for entry_id, row in rows.items()
+        if (species := _successor_species(row, successors_by_output))
+    }
+    if not successors:
+        return {}
+    generals = _published_general_entries(
+        {species.pk for species_list in successors.values() for species in species_list},
+    )
+    return {
+        entry_id: _pointer_payload(rows[entry_id], species, generals, language_code)
+        for entry_id, species in successors.items()
     }
 
 

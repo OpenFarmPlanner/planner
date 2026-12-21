@@ -1781,7 +1781,8 @@
         "loadError": "Impossibile caricare la specie coltivata.",
         "column": "Nomi alternativi",
         "none": "Nessun nome alternativo",
-        "edit": "Modifica specie coltivata"
+        "edit": "Modifica specie coltivata",
+        "retired": "Non più selezionabile"
       },
       "requests": {
         "title": "Richieste di moderazione",
@@ -1997,7 +1998,9 @@
             "invalid_species_sets": "Le specie coltivate non corrispondono a questo tipo di modifica.",
             "input_species_not_published": "Si possono modificare solo specie coltivate approvate.",
             "output_species_rejected": "Una specie coltivata rifiutata non può essere una nuova specie coltivata.",
-            "unknown_crop_species": "Una delle specie coltivate non esiste più."
+            "unknown_crop_species": "Una delle specie coltivate non esiste più.",
+            "input_species_retired": "Questa specie coltivata è già stata unita o sostituita e non può essere modificata di nuovo.",
+            "output_species_retired": "Una specie coltivata unita o sostituita non può essere una nuova specie coltivata."
           }
         },
         "dialog": {
@@ -2017,6 +2020,8 @@
             "stale_entry": "«{{name}}» non appartiene più a una specie coltivata attuale o non è più attiva.",
             "output_species_proposed": "La specie coltivata «{{species}}» non è ancora approvata.",
             "output_species_rejected": "La specie coltivata «{{species}}» è stata rifiutata.",
+            "input_species_retired": "La specie coltivata «{{species}}» è stata nel frattempo unita o sostituita.",
+            "output_species_retired": "La specie coltivata «{{species}}» è stata nel frattempo unita o sostituita e non è più selezionabile.",
             "missing_general_entry": "«{{name}}» non avrebbe una voce generale sotto «{{species}}».",
             "identity_conflict": "«{{name}}»: lì esiste già una voce con la stessa varietà.",
             "identity_conflict_general": "«{{name}}»: lì esiste già una voce generale.",
@@ -2388,7 +2393,8 @@
       "duplicateSpeciesError": "Esiste già una specie coltivata pubblicata con questo nome. Verifica i nomi o seleziona dall'elenco la specie esistente.",
       "approvalFailedError": "Impossibile approvare la specie coltivata. La selezione viene mantenuta: riprova.",
       "varietyAdminOnly": "Solo gli amministratori possono rinominare la varietà.",
-      "unchangedTooltip": "Scegli una specie coltivata o una varietà diversa."
+      "unchangedTooltip": "Scegli una specie coltivata o una varietà diversa.",
+      "retiredError": "Questa specie coltivata è stata unita o sostituita e non è più selezionabile."
     },
     "sync": {
       "dialogTitle": "Sincronizza con la biblioteca delle colture",

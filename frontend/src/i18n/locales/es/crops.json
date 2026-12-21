@@ -1783,7 +1783,8 @@
         "loadError": "No se han podido cargar las especies de cultivo.",
         "column": "Alias",
         "none": "Sin alias",
-        "edit": "Editar especie de cultivo"
+        "edit": "Editar especie de cultivo",
+        "retired": "Ya no seleccionable"
       },
       "requests": {
         "title": "Solicitudes de moderador",
@@ -1999,7 +2000,9 @@
             "invalid_species_sets": "Las especies de cultivo no encajan con este tipo de cambio.",
             "input_species_not_published": "Solo se pueden cambiar especies de cultivo aprobadas.",
             "output_species_rejected": "Una especie de cultivo rechazada no puede ser una nueva especie de cultivo.",
-            "unknown_crop_species": "Una de las especies de cultivo ya no existe."
+            "unknown_crop_species": "Una de las especies de cultivo ya no existe.",
+            "input_species_retired": "Esta especie de cultivo ya se fusionó o se sustituyó y no se puede volver a cambiar.",
+            "output_species_retired": "Una especie de cultivo fusionada o sustituida no puede ser una nueva especie de cultivo."
           }
         },
         "dialog": {
@@ -2019,6 +2022,8 @@
             "stale_entry": "«{{name}}» ya no pertenece a una especie de cultivo actual o ya no está activa.",
             "output_species_proposed": "La especie de cultivo «{{species}}» todavía no está aprobada.",
             "output_species_rejected": "La especie de cultivo «{{species}}» fue rechazada.",
+            "input_species_retired": "La especie de cultivo «{{species}}» se ha fusionado o sustituido entretanto.",
+            "output_species_retired": "La especie de cultivo «{{species}}» se ha fusionado o sustituido entretanto y ya no se puede seleccionar.",
             "missing_general_entry": "«{{name}}» no tendría ficha general en «{{species}}».",
             "identity_conflict": "«{{name}}»: allí ya existe una ficha con la misma variedad.",
             "identity_conflict_general": "«{{name}}»: allí ya existe una ficha general.",
@@ -2390,7 +2395,8 @@
       "duplicateSpeciesError": "Ya existe una especie de cultivo publicada con este nombre. Revisa los nombres o elige la especie de cultivo existente en la lista.",
       "approvalFailedError": "No se ha podido aprobar la especie de cultivo. Tu selección se conserva: inténtalo de nuevo.",
       "varietyAdminOnly": "Solo los administradores pueden cambiar el nombre de la variedad.",
-      "unchangedTooltip": "Elige otra especie de cultivo u otra variedad."
+      "unchangedTooltip": "Elige otra especie de cultivo u otra variedad.",
+      "retiredError": "Esta especie de cultivo se fusionó o se sustituyó y ya no se puede seleccionar."
     },
     "sync": {
       "dialogTitle": "Sincronizar con la biblioteca de cultivos",

@@ -1350,7 +1350,8 @@ class CropLibraryQueryCountTest(DRFAPITestCase):
         """`translations`, `display_name` and `display_language_code` all read
         the same prefetched translation rows."""
         # +1: species groups index, loaded once per page.
-        with self.assertNumQueries(9):
+        # +1: species a committed merge or swap retired, once per request (#2762).
+        with self.assertNumQueries(10):
             response = self.client.get('/openfarmplanner/api/crop-species/')
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)

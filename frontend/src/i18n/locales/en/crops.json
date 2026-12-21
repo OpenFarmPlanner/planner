@@ -1733,7 +1733,8 @@
         "loadError": "The crop species could not be loaded.",
         "column": "Aliases",
         "none": "No aliases",
-        "edit": "Edit crop species"
+        "edit": "Edit crop species",
+        "retired": "No longer selectable"
       },
       "requests": {
         "title": "Moderator requests",
@@ -1943,7 +1944,9 @@
             "invalid_species_sets": "The crop species do not fit this kind of change.",
             "input_species_not_published": "Only approved crop species can be changed.",
             "output_species_rejected": "A rejected crop species cannot be a new crop species.",
-            "unknown_crop_species": "One of the crop species no longer exists."
+            "unknown_crop_species": "One of the crop species no longer exists.",
+            "input_species_retired": "This crop species was already merged or replaced and cannot be changed again.",
+            "output_species_retired": "A merged or replaced crop species cannot be a new crop species."
           }
         },
         "dialog": {
@@ -1963,6 +1966,8 @@
             "stale_entry": "\"{{name}}\" no longer belongs to a current crop species or is no longer active.",
             "output_species_proposed": "The crop species \"{{species}}\" is not approved yet.",
             "output_species_rejected": "The crop species \"{{species}}\" was rejected.",
+            "input_species_retired": "The crop species \"{{species}}\" has since been merged or replaced.",
+            "output_species_retired": "The crop species \"{{species}}\" has since been merged or replaced and can no longer be selected.",
             "missing_general_entry": "\"{{name}}\" would have no general entry under \"{{species}}\".",
             "identity_conflict": "\"{{name}}\": an entry with the same variety already exists there.",
             "identity_conflict_general": "\"{{name}}\": a general entry already exists there.",
@@ -2331,7 +2336,8 @@
       "duplicateSpeciesError": "A published crop species with this name already exists. Check the names, or pick the existing crop species from the list instead.",
       "approvalFailedError": "The crop species could not be approved. Your selection is kept — please try again.",
       "varietyAdminOnly": "Only administrators can rename the variety.",
-      "unchangedTooltip": "Choose a different crop species or variety."
+      "unchangedTooltip": "Choose a different crop species or variety.",
+      "retiredError": "This crop species was merged or replaced and can no longer be selected."
     },
     "sync": {
       "dialogTitle": "Sync with crop library",

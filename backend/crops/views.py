@@ -27,6 +27,7 @@ from accounts.demo_access import guest_demo_forbidden_response, is_active_guest_
 from config.languages import REQUIRED_PUBLIC_CROP_SPECIES_LANGUAGE_CODES
 from config.responses import api_error_response
 from farm.agent_api.permissions import ApiTokenAccessPermission, client_declared_as_agent
+from farm.services.crop_species_retirement import retired_species_ids
 from farm.services.public_crop_trade_names import matched_trade_name
 
 from . import services
@@ -48,6 +49,7 @@ from .permissions import (
 )
 from .plant_family_serializers import PlantFamilySerializer, PlantFamilyTranslationsUpdateSerializer
 from .serializers import (
+    RETIRED_SPECIES_CONTEXT_KEY,
     CropSerializer,
     CropSpeciesRevisionSerializer,
     CropSpeciesSerializer,
@@ -99,6 +101,9 @@ class CropSpeciesViewSet(viewsets.ModelViewSet):
     crop_library_token_actions = {'list', 'retrieve', 'create', 'update', 'partial_update'}
 
     def get_queryset(self):
+        return self._without_retired(self._base_queryset())
+
+    def _base_queryset(self):
         queryset = CropSpecies.objects.select_related(
             'proposed_by__public_profile',
             'reviewed_by__public_profile',
@@ -124,6 +129,36 @@ class CropSpeciesViewSet(viewsets.ModelViewSet):
         if params.get('exclude_species_groups') in {'1', 'true', 'True'}:
             queryset = queryset.filter(is_species_group=False)
         return queryset
+
+    def _retired_species_ids(self) -> set[int]:
+        """Species a committed merge or swap retired, loaded once per request (#2762)."""
+        cached = getattr(self, '_retired_species_ids_cache', None)
+        if cached is None:
+            cached = retired_species_ids()
+            self._retired_species_ids_cache = cached
+        return cached
+
+    def _without_retired(self, queryset):
+        """Lists and searches never offer a retired species as a new choice.
+
+        Only a library moderator may ask for them with ``include_retired`` (the
+        moderation page's species list, where they stay editable). Retrieve,
+        update and the moderation actions still find a retired species, so
+        existing references keep showing it.
+        """
+        if self.action != 'list':
+            return queryset
+        include_retired = self.request.query_params.get('include_retired') in {'1', 'true', 'True'}
+        if include_retired and is_public_library_moderator(self.request.user):
+            return queryset
+        retired = self._retired_species_ids()
+        return queryset.exclude(pk__in=sorted(retired)) if retired else queryset
+
+    def get_serializer_context(self) -> dict[str, Any]:
+        context = super().get_serializer_context()
+        if getattr(self, 'action', None) == 'list':
+            context[RETIRED_SPECIES_CONTEXT_KEY] = self._retired_species_ids()
+        return context
 
     def list(self, request, *args, **kwargs):
         query = (request.query_params.get('q') or '').strip()[

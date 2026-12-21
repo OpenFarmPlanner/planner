@@ -107,6 +107,7 @@ from farm.services.crop_inheritance import (
 )
 from farm.services.crop_library_usage import record_crop_library_outcome
 from farm.services.crop_plant_health import canonical_public_plant_health, publication_plant_health
+from farm.services.crop_species_retirement import is_retired_species
 from farm.services.planning_type import (
     initial_crop_planning_type,
     legacy_planning_type,
@@ -1780,7 +1781,9 @@ def get_public_required_field_gaps(crop: Crop, *, require_variety: bool = True) 
 PUBLISHABLE_CROP_SPECIES_STATUSES = (CropSpecies.STATUS_PUBLISHED, CropSpecies.STATUS_PROPOSED)
 
 
-def resolve_publishing_crop_species(*, crop: Crop, crop_species_id: int | None) -> CropSpecies | None:
+def resolve_publishing_crop_species(
+    *, crop: Crop, crop_species_id: int | None, keep_species_id: int | None = None,
+) -> CropSpecies | None:
     """A species usable as the publish target: published, or still pending moderation.
 
     A `proposed` species is intentionally allowed here so a user who just
@@ -1788,17 +1791,21 @@ def resolve_publishing_crop_species(*, crop: Crop, crop_species_id: int | None) 
     approval before publishing their variety under it — the variety publishes
     right away and becomes fully official once the species is approved (the
     `CropSpecies` row is updated in place, so nothing needs to be relinked).
-    `rejected` species are excluded.
+    `rejected` species are excluded, and so is a species a committed merge or
+    swap retired (#2762), unless it is ``keep_species_id``: the species of the
+    own entry this publish updates, which keeps its reference.
     """
     if crop_species_id:
-        return CropSpecies.objects.filter(
+        species = CropSpecies.objects.filter(
             id=crop_species_id, status__in=PUBLISHABLE_CROP_SPECIES_STATUSES,
         ).first()
-    return (
-        crop.crop_species
-        if crop.crop_species and crop.crop_species.status in PUBLISHABLE_CROP_SPECIES_STATUSES
-        else None
-    )
+    elif crop.crop_species and crop.crop_species.status in PUBLISHABLE_CROP_SPECIES_STATUSES:
+        species = crop.crop_species
+    else:
+        species = None
+    if species is not None and species.pk != keep_species_id and is_retired_species(species.pk):
+        return None
+    return species
 
 
 def library_moved_entry_from(entry: PublicCrop, species_id: int | None) -> bool:
@@ -3910,6 +3917,7 @@ def build_publishing_check_result(
         crop=crop, crop_species_id=crop_species_id, update_target=update_target,
     ) or kept_species or parent_species or resolve_publishing_crop_species(
         crop=crop, crop_species_id=crop_species_id,
+        keep_species_id=update_target.crop_species_id if update_target else None,
     )
     language_code = normalize_language_code(original_language_code)
     available_language_codes = detect_available_language_codes(crop)
@@ -4529,6 +4537,12 @@ def _validate_public_crop_species_relink(
         raise PublicCropSpeciesRelinkError(
             'A rejected crop species cannot be used as a mapping target.',
             code='crop_species_rejected',
+        )
+    if crop_species.pk != public_crop.crop_species_id and is_retired_species(crop_species.pk):
+        raise PublicCropSpeciesRelinkError(
+            'A crop species that was merged into or replaced by another one cannot be '
+            'used as a mapping target.',
+            code='crop_species_retired',
         )
     if (
         variety is not None

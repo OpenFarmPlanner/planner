@@ -1733,7 +1733,8 @@
         "loadError": "Die Kulturarten konnten nicht geladen werden.",
         "column": "Synonyme",
         "none": "Keine Synonyme",
-        "edit": "Kulturart bearbeiten"
+        "edit": "Kulturart bearbeiten",
+        "retired": "Nicht mehr wählbar"
       },
       "requests": {
         "title": "Moderator-Anfragen",
@@ -1943,7 +1944,9 @@
             "invalid_species_sets": "Die Kulturarten passen nicht zur Art der Änderung.",
             "input_species_not_published": "Nur freigegebene Kulturarten können geändert werden.",
             "output_species_rejected": "Eine abgelehnte Kulturart kann keine neue Kulturart sein.",
-            "unknown_crop_species": "Eine der Kulturarten gibt es nicht mehr."
+            "unknown_crop_species": "Eine der Kulturarten gibt es nicht mehr.",
+            "input_species_retired": "Diese Kulturart wurde bereits zusammengeführt oder ersetzt und kann nicht erneut geändert werden.",
+            "output_species_retired": "Eine zusammengeführte oder ersetzte Kulturart kann keine neue Kulturart sein."
           }
         },
         "dialog": {
@@ -1963,6 +1966,8 @@
             "stale_entry": "„{{name}}“ gehört nicht mehr zu einer bisherigen Kulturart oder ist nicht mehr aktiv.",
             "output_species_proposed": "Die Kulturart „{{species}}“ ist noch nicht freigegeben.",
             "output_species_rejected": "Die Kulturart „{{species}}“ wurde abgelehnt.",
+            "input_species_retired": "Die Kulturart „{{species}}“ wurde inzwischen zusammengeführt oder ersetzt.",
+            "output_species_retired": "Die Kulturart „{{species}}“ wurde inzwischen zusammengeführt oder ersetzt und ist nicht mehr wählbar.",
             "missing_general_entry": "Für „{{name}}“ gäbe es unter „{{species}}“ keinen allgemeinen Eintrag.",
             "identity_conflict": "„{{name}}“: Dort gibt es bereits einen Eintrag mit derselben Sorte.",
             "identity_conflict_general": "„{{name}}“: Dort gibt es bereits einen allgemeinen Eintrag.",
@@ -2331,7 +2336,8 @@
       "duplicateSpeciesError": "Eine veröffentlichte Kulturart mit diesem Namen existiert bereits. Prüfe die Bezeichnungen oder wähle stattdessen die bestehende Kulturart aus der Liste.",
       "approvalFailedError": "Die Kulturart konnte nicht freigegeben werden. Deine Auswahl bleibt erhalten — bitte versuche es erneut.",
       "varietyAdminOnly": "Nur Administratoren können die Sorte umbenennen.",
-      "unchangedTooltip": "Wähle eine andere Kulturart oder Sorte aus."
+      "unchangedTooltip": "Wähle eine andere Kulturart oder Sorte aus.",
+      "retiredError": "Diese Kulturart wurde zusammengeführt oder ersetzt und ist nicht mehr wählbar."
     },
     "sync": {
       "dialogTitle": "Mit Kulturbibliothek abgleichen",

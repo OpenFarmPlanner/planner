@@ -74,6 +74,7 @@ from farm.services.crop_species_change_pointers import (
     APPLIED_STATUS_CHANGED_AT,
     status_stamp,
 )
+from farm.services.crop_species_retirement import retired_species_ids
 from farm.services.public_crop_values import json_safe
 from farm.services.public_crops import (
     _apply_public_crop_species_relink,
@@ -94,6 +95,8 @@ BLOCKER_UNLISTED = 'unlisted_entry'
 BLOCKER_STALE = 'stale_entry'
 BLOCKER_OUTPUT_PROPOSED = 'output_species_proposed'
 BLOCKER_OUTPUT_REJECTED = 'output_species_rejected'
+BLOCKER_INPUT_RETIRED = 'input_species_retired'
+BLOCKER_OUTPUT_RETIRED = 'output_species_retired'
 BLOCKER_MISSING_GENERAL = 'missing_general_entry'
 BLOCKER_IDENTITY_CONFLICT = 'identity_conflict'
 BLOCKER_SPECIFIC_PROPERTIES = 'invalid_specific_properties'
@@ -150,7 +153,9 @@ def validate_species_sets(
     A split has one input and at least two outputs, a merge at least two
     inputs and one output (which may be one of the inputs), a swap one of
     each. Inputs must be published species; outputs may still be proposals,
-    which the preview reports as a blocker until they are approved.
+    which the preview reports as a blocker until they are approved. A species
+    an earlier committed merge or swap retired is neither (#2762): it is no
+    new choice, and a second retirement would make its successor ambiguous.
     """
     input_ids = {species.pk for species in input_species}
     output_ids = {species.pk for species in output_species}
@@ -176,6 +181,19 @@ def validate_species_sets(
     if any(species.status == CropSpecies.STATUS_REJECTED for species in output_species):
         raise CropSpeciesChangeError(
             'A rejected crop species cannot be an output.', code='output_species_rejected',
+        )
+    retired = retired_species_ids(input_ids | output_ids)
+    if retired & input_ids:
+        raise CropSpeciesChangeError(
+            'A crop species that a committed merge or swap retired cannot be changed again.',
+            code=BLOCKER_INPUT_RETIRED,
+            details={'species_ids': sorted(retired & input_ids)},
+        )
+    if retired & output_ids:
+        raise CropSpeciesChangeError(
+            'A crop species that a committed merge or swap retired cannot be an output.',
+            code=BLOCKER_OUTPUT_RETIRED,
+            details={'species_ids': sorted(retired & output_ids)},
         )
 
 
@@ -644,7 +662,11 @@ def _load_preview_context(change: CropSpeciesChange) -> _PreviewContext:
 
 
 def _change_level_blockers(context: _PreviewContext) -> list[dict[str, Any]]:
-    """Unlisted entries and output species that cannot take entries yet."""
+    """Unlisted entries, output species that cannot take entries yet, and retired species.
+
+    A species another change retired since this draft was created blocks it
+    the same way it is refused when drafting (see :func:`validate_species_sets`).
+    """
     listed = {entry.public_crop_id for entry in context.entries}
     blockers: list[dict[str, Any]] = [
         {'code': BLOCKER_UNLISTED, 'public_crop_id': public_crop_id}
@@ -660,6 +682,15 @@ def _change_level_blockers(context: _PreviewContext) -> list[dict[str, Any]]:
             blockers.append({'code': BLOCKER_OUTPUT_PROPOSED, 'species_id': species_id})
         elif status == CropSpecies.STATUS_REJECTED:
             blockers.append({'code': BLOCKER_OUTPUT_REJECTED, 'species_id': species_id})
+    retired = retired_species_ids(context.input_ids | context.output_ids)
+    blockers.extend(
+        {'code': BLOCKER_INPUT_RETIRED, 'species_id': species_id}
+        for species_id in sorted(retired & context.input_ids)
+    )
+    blockers.extend(
+        {'code': BLOCKER_OUTPUT_RETIRED, 'species_id': species_id}
+        for species_id in sorted(retired & context.output_ids)
+    )
     if not context.moving and not context.withdrawing:
         blockers.append({'code': BLOCKER_NOTHING_TO_CHANGE})
     return blockers

@@ -251,7 +251,12 @@ contract:
 
 Every token and MCP connection reads the **published** crop library and can
 bring an entry into its bound project, so agents take crops from the library
-instead of creating duplicates with `POST /api/crops/`:
+instead of creating duplicates with `POST /api/crops/`. That endpoint and
+`PATCH` refuse a crop species a committed merge or swap retired with the field
+error `crop_species_retired`, unless the crop already has it or the project
+already has a crop group on it (#2762, see
+[crop-library-architecture.md §10](./crop-library-architecture.md#10-crop-species-changes-split-merge-swap-2762)).
+The library endpoints:
 
 - `GET /api/public-crops/` searches with `q` (free text over names, varieties
   and species names in every language, so "Tomate" and "Tomato" both find the
@@ -262,8 +267,8 @@ instead of creating duplicates with `POST /api/crops/`:
   moderator view needs a browser session or a direct-edit token. The publisher's
   `source_project` and `source_project_crop` IDs are `null` for these tokens;
   the authorship label follows the same opt-in rule as in the browser. Where a
-  linked entry went after a crop species change withdrew it (its published
-  output species only) shows on the project crop instead:
+  linked entry went after a crop species change withdrew it (its selectable
+  successor species only) shows on the project crop instead:
   `source_public_crop_replaced_by` on
   `GET /api/crops/` and `GET /api/crops/{id}/` (#2762, see
   [crop-library-architecture.md §10](./crop-library-architecture.md#10-crop-species-changes-split-merge-swap-2762)).

@@ -582,6 +582,47 @@ class SpeciesReviewAfterRevertTests(SpeciesReviewFixture):
         )
 
 
+
+class SpeciesReviewRetiredSpeciesTests(SpeciesReviewFixture):
+    """A species a later merge or swap retired is no review choice any more (#2762, part 2d)."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        Project.objects.update(confirm_crop_library_changes=True)
+        self.butter = self.species('QaButter', '')
+        swap = create_species_change(
+            user=self.moderator, change_type='swap',
+            input_species_ids=[self.kopfsalat.pk], output_species_ids=[self.butter.pk],
+        )
+        commit_species_change(change=swap, user=self.moderator)
+
+    def test_the_review_no_longer_offers_a_retired_output(self) -> None:
+        options = [
+            option['species']['id'] for option in self.review()[self.bijella_crop.pk]['options']
+        ]
+
+        self.assertNotIn(self.kopfsalat.pk, options)
+        self.assertCountEqual(
+            options, [self.pfluecksalat.pk, self.eisbergsalat.pk, self.roemersalat.pk],
+        )
+
+    def test_a_retired_species_cannot_be_previewed_or_applied(self) -> None:
+        option = self.client.get(
+            f'{REVIEW}option/',
+            {'crop_id': self.bijella_crop.pk, 'species_id': self.kopfsalat.pk},
+            **self.headers(),
+        )
+        applied = self.apply([
+            {'crop_id': self.bijella_crop.pk, 'action': 'apply', 'species_id': self.kopfsalat.pk},
+        ])
+
+        for response in (option, applied):
+            self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST, response.data)
+            self.assertEqual(response.data['code'], 'species_review_species_unavailable')
+        self.bijella_crop.refresh_from_db()
+        self.assertEqual(self.bijella_crop.crop_species_id, self.salat.pk)
+
+
 class SpeciesSwapAutomaticTests(SpeciesChangeFixture):
     """A committed swap is applied to whole crop groups automatically, and announced."""
 
