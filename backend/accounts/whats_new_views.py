@@ -55,5 +55,6 @@ class WhatsNewSummaryView(AccountAPIView):
                 request.user,
                 serializer.validated_data['account'],
                 include_legal=serializer.validated_data['legal'],
+                several_summaries=serializer.validated_data['summaries'],
             )
         )

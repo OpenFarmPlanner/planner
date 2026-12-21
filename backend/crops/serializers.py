@@ -32,6 +32,7 @@ from .models import (
 )
 from .plant_family_serializers import PlantFamilyField, plant_family_display_name
 from .species_groups import get_request_species_group_index, validate_species_group_flag
+from .species_similarity import species_fuzzy_distance, species_search_terms
 
 
 def get_request_language(context: dict) -> str:
@@ -56,42 +57,6 @@ def get_request_region(context: dict) -> str:
     except Exception:  # noqa: BLE001
         return ''
     return getattr(active_project, 'region', '') if active_project is not None else ''
-
-
-def _bounded_levenshtein(left: str, right: str, max_distance: int) -> int:
-    """Small typo-distance helper for proposal hints."""
-    if abs(len(left) - len(right)) > max_distance:
-        return max_distance + 1
-    previous = list(range(len(right) + 1))
-    for left_index, left_char in enumerate(left, start=1):
-        current = [left_index]
-        row_min = current[0]
-        for right_index, right_char in enumerate(right, start=1):
-            substitution_cost = 0 if left_char == right_char else 1
-            value = min(
-                previous[right_index] + 1,
-                current[right_index - 1] + 1,
-                previous[right_index - 1] + substitution_cost,
-            )
-            current.append(value)
-            row_min = min(row_min, value)
-        if row_min > max_distance:
-            return max_distance + 1
-        previous = current
-    return previous[-1]
-
-
-def _species_search_terms(species: CropSpecies) -> set[str]:
-    terms = {species.name_normalized}
-    for translation in species.translations.all():
-        terms.add(translation.common_name_normalized)
-        terms.update(term for term in translation.search_text_normalized.splitlines() if term)
-    return {term for term in terms if term}
-
-
-def _species_fuzzy_distance(left: str, right: str) -> int:
-    max_distance = 1 if min(len(left), len(right)) < 8 else 2
-    return _bounded_levenshtein(left, right, max_distance)
 
 
 class CropSpeciesTranslationSerializer(serializers.ModelSerializer):
@@ -414,9 +379,9 @@ class CropSpeciesSerializer(serializers.ModelSerializer):
                 if candidate.id in seen_ids:
                     continue
                 if any(
-                    _species_fuzzy_distance(obj.name_normalized, term)
+                    species_fuzzy_distance(obj.name_normalized, term)
                     <= (1 if min(len(obj.name_normalized), len(term)) < 8 else 2)
-                    for term in _species_search_terms(candidate)
+                    for term in species_search_terms(candidate)
                 ):
                     similar_items.append(candidate)
                     seen_ids.add(candidate.id)

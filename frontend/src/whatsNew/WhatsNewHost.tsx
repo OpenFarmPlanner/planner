@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { useLocation } from 'react-router';
-import type { WhatsNewSummary } from './types';
+import type { WhatsNewOverviewSummary, WhatsNewSummary } from './types';
 import { hasOpenAppLayer, isSafeAppOpeningPoint } from './safeOpeningPoint';
 import { useWhatsNew } from './whatsNewContext';
 import { WhatsNewHistoryDialog } from './WhatsNewHistoryDialog';
@@ -42,9 +42,10 @@ export function WhatsNewHost({ autoOpenAllowed, fallbackFocusRef }: WhatsNewHost
   const [overviewOpen, setOverviewOpen] = useState(false);
   const [historyFromOverview, setHistoryFromOverview] = useState(false);
   // Kept while the dialog closes, so its content does not collapse during the transition.
-  const [overview, setOverview] = useState<Pick<WhatsNewSummary, 'entries' | 'legal' | 'releases' | 'summary'> & {
+  const [overview, setOverview] = useState<Pick<WhatsNewSummary, 'entries' | 'legal' | 'releases'> & {
+    summaries: WhatsNewOverviewSummary[];
     additionalUnread: number;
-  }>({ entries: [], legal: [], releases: [], summary: null, additionalUnread: 0 });
+  }>({ entries: [], legal: [], releases: [], summaries: [], additionalUnread: 0 });
   const openingStartedAt = useRef<{ account: number; at: number } | null>(null);
   const account = whatsNew?.account ?? null;
   const openingStatus = whatsNew?.openingStatus ?? null;
@@ -105,8 +106,9 @@ export function WhatsNewHost({ autoOpenAllowed, fallbackFocusRef }: WhatsNewHost
       context.claimSummary().then(summary => {
         // Already recorded as presented, so a later effect run must not drop it.
         const { legal } = summary;
+        const summaries = summary.summaries ?? [];
         if (!mounted.current || !summary.shown
-          || (summary.entries.length === 0 && !summary.summary && legal.length === 0)) return;
+          || (summary.entries.length === 0 && summaries.length === 0 && legal.length === 0)) return;
         const active = document.activeElement;
         previousFocus.current = {
           element: active instanceof HTMLElement ? active : null,
@@ -118,7 +120,7 @@ export function WhatsNewHost({ autoOpenAllowed, fallbackFocusRef }: WhatsNewHost
           entries: summary.entries,
           legal,
           releases: summary.releases,
-          summary: summary.summary ?? null,
+          summaries,
           // Legal notices stay unread until the history opens but are already on screen: not "more".
           additionalUnread: Math.max(0, summary.status.unread - legal.filter(entry => entry.unread).length),
         });
@@ -134,7 +136,7 @@ export function WhatsNewHost({ autoOpenAllowed, fallbackFocusRef }: WhatsNewHost
       <WhatsNewOverviewDialog
         open={overviewOpen}
         entries={overview.entries}
-        summary={overview.summary}
+        summaries={overview.summaries}
         legal={overview.legal}
         releases={overview.releases}
         additionalUnread={overview.additionalUnread}

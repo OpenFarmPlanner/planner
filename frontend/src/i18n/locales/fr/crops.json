@@ -1490,7 +1490,6 @@
         "approveDialogIntro": "Vérifiez les noms publics de « {{name}} ». Un nom est obligatoire dans chaque langue requise avant la publication de l’espèce cultivée.",
         "scientificNameLabel": "Nom latin",
         "scientificNameFamily": "Famille botanique : {{family}}",
-        "sharedScientificName": "Ce nom latin est déjà utilisé par : {{names}}. Plusieurs espèces cultivées peuvent appartenir à la même espèce botanique (par exemple le chou-rave et le chou frisé). Vérifiez le nom, puis approuvez l'espèce cultivée.",
         "approveAnyway": "Approuver quand même",
         "eppoCodeLabel": "Code OEPP (facultatif)",
         "eppoCodeHint": "5 ou 6 caractères (lettres majuscules ou chiffres). Seul le format est vérifié.",
@@ -2968,6 +2967,12 @@
         "tooLong": "{{max}} caractères au maximum.",
         "invalid": "Le message doit être du texte brut."
       }
+    },
+    "sharedScientificName": {
+      "infoSpecies": "Même espèce botanique que :",
+      "infoGroup": "Appartient au groupe d'espèces :",
+      "warningIntro": "Ce nom latin est déjà utilisé et un nom ressemble à celui d'une espèce cultivée existante. Vérifiez s'il s'agit d'un doublon.",
+      "signal": "« {{ownName}} » ressemble à « {{matchingName}} » de <speciesLink>{{species}}</speciesLink>."
     },
     "speciesGroup": {
       "badge": "Groupe d'espèces",

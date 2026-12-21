@@ -1488,7 +1488,6 @@
         "approveDialogIntro": "Verifica i nomi pubblici di «{{name}}». Prima della pubblicazione è richiesto un nome in ogni lingua obbligatoria.",
         "scientificNameLabel": "Nome latino",
         "scientificNameFamily": "Famiglia botanica: {{family}}",
-        "sharedScientificName": "Questo nome latino è già usato da: {{names}}. Più specie coltivate possono appartenere alla stessa specie botanica (come cavolo rapa e cavolo riccio). Verifica il nome e poi approva la specie coltivata.",
         "approveAnyway": "Approva comunque",
         "eppoCodeLabel": "Codice EPPO (facoltativo)",
         "eppoCodeHint": "5 o 6 caratteri (lettere maiuscole o cifre). Viene controllato solo il formato.",
@@ -2968,6 +2967,12 @@
         "tooLong": "Al massimo {{max}} caratteri.",
         "invalid": "Il messaggio deve essere testo semplice."
       }
+    },
+    "sharedScientificName": {
+      "infoSpecies": "Stessa specie botanica di:",
+      "infoGroup": "Appartiene al gruppo di specie:",
+      "warningIntro": "Questo nome latino è già in uso e un nome somiglia a quello di una specie coltivata esistente. Verifica se si tratta di un duplicato.",
+      "signal": "«{{ownName}}» somiglia a «{{matchingName}}» di <speciesLink>{{species}}</speciesLink>."
     },
     "speciesGroup": {
       "badge": "Gruppo di specie",

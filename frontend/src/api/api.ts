@@ -119,6 +119,7 @@ import type {
   PublicCropDuplicateCandidate,
   PublicCropTranslations,
   CropSpecies,
+  SharedScientificNameReview,
   CropSpeciesTranslation,
   PlantFamily,
   PublicLibraryModeratorRequest,
@@ -408,7 +409,8 @@ export const cropSpeciesAPI = {
    * `options.scientificName` replaces the proposed Latin name (only the single
    * approval dialog sends it; bulk approval keeps the proposed one). A name
    * that published species already carry is answered with a 409
-   * `shared_scientific_name` until `confirmSharedScientificName` is set.
+   * `shared_scientific_name` only when one of its names also resembles a
+   * sharing species, until `confirmSharedScientificName` is set.
    */
   approve: (
     id: number,
@@ -436,7 +438,17 @@ export const cropSpeciesAPI = {
   // Moderator-only: synonyms and shared species metadata are curated here, so a
   // regional name never has to become a second crop species. Send only the
   // fields that changed; an omitted field stays as stored.
-  update: (id: number, patch: CropSpeciesPatch) => http.patch<CropSpecies>(`/crop-species/${id}/`, patch),
+  // A changed Latin name that comes with a resembling name is answered with a 409
+  // `shared_scientific_name` until `confirmSharedScientificName` is set.
+  update: (id: number, patch: CropSpeciesPatch, options: { confirmSharedScientificName?: boolean } = {}) => http.patch<CropSpecies>(
+    `/crop-species/${id}/`,
+    options.confirmSharedScientificName ? { ...patch, confirm_shared_scientific_name: true } : patch,
+  ),
+  /** Published species sharing a Latin name, for the inline information of the approval and edit dialogs. */
+  sharedScientificName: (id: number, scientificName: string, signal?: AbortSignal) => http.get<SharedScientificNameReview>(
+    `/crop-species/${id}/shared-scientific-name/`,
+    { params: { scientific_name: scientificName }, signal },
+  ),
   unflagPreview: (id: number) => http.get<import('./types').SpeciesGroupUnflagPreview>(
     `/crop-species/${id}/unflag-preview/`,
   ),

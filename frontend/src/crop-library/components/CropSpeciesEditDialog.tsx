@@ -17,7 +17,7 @@ import {
 } from '@mui/material';
 
 import { cropSpeciesAPI } from '../../api/api';
-import type { CropSpecies, CropSpeciesTranslation } from '../../api/types';
+import type { CropSpecies, CropSpeciesTranslation, SharedScientificNameReview } from '../../api/types';
 import { DisabledActionTooltip } from '../../components/DisabledActionTooltip';
 import { parseSpeciesAliasInput } from '../../crops/cropSpeciesMatching';
 import { isInvalidEppoCodeInput } from '../../crops/eppoCode';
@@ -42,6 +42,8 @@ import {
   getStoredTranslationsByLanguage,
 } from '../cropSpeciesPatch';
 import { SpeciesLanguageFieldRow } from './SpeciesApprovalFields';
+import { SharedScientificNameWarning } from './SharedScientificNameNotice';
+import { getSharedScientificNameConflict } from '../sharedScientificName';
 import { SpeciesEppoFields } from './SpeciesEppoFields';
 import { SpeciesGroupUnflagDialog } from './SpeciesGroupUnflagDialog';
 
@@ -85,6 +87,9 @@ function SpeciesEditForm({ species, onClose, onSaved }: SpeciesEditFormProps): J
   const [markAsGroup, setMarkAsGroup] = useState(Boolean(species.is_species_group));
   const [unflagOpen, setUnflagOpen] = useState(false);
   const [groupChangeConfirmed, setGroupChangeConfirmed] = useState(false);
+  // Set after a real duplicate signal for the new Latin name (409); the next save confirms it.
+  const [sharedNameConflict, setSharedNameConflict] = useState<SharedScientificNameReview | null>(null);
+  const sharedNameWarningRef = useRef<HTMLDivElement | null>(null);
   const [addedNames, setAddedNames] = useState<Record<string, string>>({});
   const [synonyms, setSynonyms] = useState<Record<string, string>>(() => Object.fromEntries(
     (species.translations ?? []).map((translation) => [translation.language_code, joinSynonyms(translation)]),
@@ -215,13 +220,19 @@ function SpeciesEditForm({ species, onClose, onSaved }: SpeciesEditFormProps): J
     savingRef.current = true;
     setSaving(true);
     try {
-      const response = await cropSpeciesAPI.update(species.id, patch);
+      const response = sharedNameConflict !== null
+        ? await cropSpeciesAPI.update(species.id, patch, { confirmSharedScientificName: true })
+        : await cropSpeciesAPI.update(species.id, patch);
       showGlobalSnackbar({ message: t('library.speciesEditor.saveSuccess'), severity: 'success' });
       onSaved(response.data);
       onClose();
     } catch (error) {
+      const sharedName = getSharedScientificNameConflict(error);
       const conflicts = extractSpeciesTranslationConflicts(error);
-      if (conflicts.length > 0) {
+      if (sharedName) {
+        setSharedNameConflict(sharedName);
+        sharedNameWarningRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
+      } else if (conflicts.length > 0) {
         const conflictErrors: Partial<Record<SupportedLanguage, string>> = {};
         for (const conflict of conflicts) {
           conflictErrors[conflict.languageCode] = t('library.speciesEditor.duplicateNameError', {
@@ -290,11 +301,19 @@ function SpeciesEditForm({ species, onClose, onSaved }: SpeciesEditFormProps): J
               onChange={(event) => {
                 setScientificName(event.target.value);
                 setGroupChangeConfirmed(false);
+                setSharedNameConflict(null);
               }}
               disabled={saving}
               slotProps={{ htmlInput: { maxLength: 200, lang: 'la' } }}
               fullWidth
             />
+            {sharedNameConflict ? (
+              <SharedScientificNameWarning
+                signals={sharedNameConflict.duplicate_signals}
+                species={sharedNameConflict.species}
+                alertRef={sharedNameWarningRef}
+              />
+            ) : null}
             {groupMembershipWarning ? (
               <Alert severity="warning" ref={groupWarningRef} data-testid="species-group-change-warning">
                 {groupMembershipWarning}
@@ -393,7 +412,7 @@ function SpeciesEditForm({ species, onClose, onSaved }: SpeciesEditFormProps): J
             <Button type="submit" variant="contained" disabled={saving}>
               {saving
                 ? t('library.moderation.saving')
-                : groupMembershipWarning && groupChangeConfirmed
+                : sharedNameConflict || (groupMembershipWarning && groupChangeConfirmed)
                   ? t('library.speciesGroup.saveAnyway')
                   : t('library.speciesEditor.save')}
             </Button>

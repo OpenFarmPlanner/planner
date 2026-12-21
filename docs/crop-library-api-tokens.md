@@ -79,7 +79,7 @@ Reachable (`write` scope required for anything but GET):
 |---|---|
 | `GET /api/crop-species/`, `GET /api/crop-species/{id}/` | Same visibility rules as a session request — a non-moderator only sees published, mapping-eligible species; pass `?include_proposed=true` to see pending proposals as a moderator. |
 | `POST /api/crop-species/` | Propose a new species. Any authenticated user may propose; not moderator-gated. |
-| `PATCH`/`PUT /api/crop-species/{id}/` | Edit a species, including its nested `translations` — `common_name`, **`synonyms`**, and **`regional_names`** — and setting `is_species_group: true` on a published plain-binomial species. Requires the bound user to be a moderator. Removing `is_species_group` is rejected (`403`) on API tokens and stays web-UI-only. |
+| `PATCH`/`PUT /api/crop-species/{id}/` | Edit a species, including its nested `translations` — `common_name`, **`synonyms`**, and **`regional_names`** — and setting `is_species_group: true` on a published plain-binomial species. Requires the bound user to be a moderator. Removing `is_species_group` is rejected (`403`) on API tokens and stays web-UI-only. Changing the Latin name of a published species to one that other species carry and with a similar common name or synonym is answered `409 shared_scientific_name` until the request repeats with `confirm_shared_scientific_name: true` (#2791). |
 
 The plant-health surface also allows list/retrieve, proposal creation and
 moderator-bound entry/host updates under `/api/plant-health/`. The same read/write

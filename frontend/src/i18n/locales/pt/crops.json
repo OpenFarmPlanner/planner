@@ -1488,7 +1488,6 @@
         "approveDialogIntro": "Verifique os nomes públicos de «{{name}}». É necessário um nome em cada idioma obrigatório antes da publicação da espécie cultivada.",
         "scientificNameLabel": "Nome latino",
         "scientificNameFamily": "Família botânica: {{family}}",
-        "sharedScientificName": "Este nome latino já é utilizado por: {{names}}. Várias espécies cultivadas podem pertencer à mesma espécie botânica, como a couve-rábano e a couve-galega. Verifique o nome e aprove a espécie cultivada.",
         "approveAnyway": "Aprovar mesmo assim",
         "eppoCodeLabel": "Código EPPO (opcional)",
         "eppoCodeHint": "5 ou 6 carateres (letras maiúsculas ou algarismos). Apenas o formato é verificado.",
@@ -2968,6 +2967,12 @@
         "tooLong": "No máximo {{max}} caracteres.",
         "invalid": "A mensagem tem de ser texto simples."
       }
+    },
+    "sharedScientificName": {
+      "infoSpecies": "Mesma espécie botânica que:",
+      "infoGroup": "Pertence ao grupo de espécies:",
+      "warningIntro": "Este nome latino já está em uso e um nome é semelhante ao de uma espécie cultivada existente. Verifique se é uma duplicação.",
+      "signal": "«{{ownName}}» é semelhante a «{{matchingName}}» de <speciesLink>{{species}}</speciesLink>."
     },
     "speciesGroup": {
       "badge": "Grupo de espécies",

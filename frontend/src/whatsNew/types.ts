@@ -78,8 +78,8 @@ export interface WhatsNewSummary {
   shown: boolean;
   /** The highlights of a highlight overview; empty when a release summary is shown. */
   entries: WhatsNewEntry[];
-  /** The release summary the overview shows instead of single highlights. */
-  summary?: WhatsNewOverviewSummary | null;
+  /** The release summaries the overview shows instead of single highlights: at most three, newest first. */
+  summaries?: WhatsNewOverviewSummary[];
   /** Privacy and terms notices shown in their own block above the rest, newest first; no upper limit. */
   legal: WhatsNewEntry[];
   /** The publications the shown entries come from, newest first. */

@@ -1448,7 +1448,6 @@
         "approveDialogIntro": "Prüfe die öffentlichen Namen für „{{name}}“. Ein Name ist in jeder erforderlichen Sprache Pflicht, bevor die Kulturart veröffentlicht wird.",
         "scientificNameLabel": "Lateinischer Name",
         "scientificNameFamily": "Pflanzenfamilie: {{family}}",
-        "sharedScientificName": "Diesen lateinischen Namen tragen bereits: {{names}}. Mehrere Kulturarten können zur selben Art gehören (etwa Kohlrabi und Grünkohl). Prüfe die Angabe und nimm die Kulturart dann an.",
         "approveAnyway": "Trotzdem annehmen",
         "eppoCodeLabel": "EPPO-Code (optional)",
         "eppoCodeHint": "5–6 Zeichen (Großbuchstaben oder Ziffern). Das System prüft nur das Format.",
@@ -2883,6 +2882,12 @@
         "tooLong": "Höchstens {{max}} Zeichen.",
         "invalid": "Die Nachricht muss reiner Text sein."
       }
+    },
+    "sharedScientificName": {
+      "infoSpecies": "Gleiche botanische Art wie:",
+      "infoGroup": "Gehört zur Sammelart:",
+      "warningIntro": "Dieser lateinische Name wird bereits geführt, und ein Name ähnelt einer bestehenden Kulturart. Prüfe, ob es ein Doppeleintrag ist.",
+      "signal": "„{{ownName}}“ ähnelt „{{matchingName}}“ bei <speciesLink>{{species}}</speciesLink>."
     },
     "speciesGroup": {
       "badge": "Sammelart",

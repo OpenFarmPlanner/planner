@@ -1,0 +1,33 @@
+id = "2791-shared-latin-name-information"
+category = "improved"
+highlight = false
+link = "/app/public-library-moderation"
+audience = "moderators"
+
+[text.de]
+summary = "Beim Annehmen einer Kulturart zeigt die Moderation einen gemeinsamen lateinischen Namen als Hinweis; nachgefragt wird nur bei Verdacht auf ein Duplikat."
+details = "Tragen schon andere Kulturarten denselben lateinischen Namen, nennt der Dialog sie (oder die Sammelart) mit Link und die Kulturart lässt sich mit einem Klick annehmen. Nur wenn zusätzlich ein Name oder Synonym einer dieser Kulturarten ähnlich klingt, fragt der Dialog nach und nennt Kulturart und Namen. Dasselbe gilt, wenn du den lateinischen Namen einer veröffentlichten Kulturart änderst."
+
+[text.en]
+summary = "When approving a crop species, moderation now sees a shared Latin name as information and is only asked to confirm when a duplicate looks likely."
+details = "If other crop species already carry the same Latin name, the dialog lists them (or the species group) with links and the crop species can be approved in one click. Only when a name or synonym of one of them also sounds similar does the dialog ask for confirmation, naming the species and the names. The same applies when you change the Latin name of a published crop species."
+
+[text.fr]
+summary = "À l’approbation d’une espèce cultivée, la modération voit un nom latin partagé comme information et ne confirme qu’en cas de doublon probable."
+details = "Si d’autres espèces cultivées portent déjà le même nom latin, la boîte de dialogue les liste (ou indique le groupe d’espèces) avec des liens et l’espèce s’approuve en un clic. Une confirmation n’est demandée que si un nom ou un synonyme de l’une d’elles ressemble aussi à celui de l’espèce ; la boîte de dialogue cite alors l’espèce et les noms. Il en va de même quand vous modifiez le nom latin d’une espèce publiée."
+
+[text.es]
+summary = "Al aprobar una especie de cultivo, la moderación ve un nombre latino compartido como información y solo debe confirmar cuando un duplicado parece probable."
+details = "Si otras especies de cultivo ya tienen el mismo nombre latino, el diálogo las muestra (o el grupo de especies) con enlaces y la especie se aprueba con un clic. Solo se pide confirmación cuando además un nombre o sinónimo de una de ellas se parece; entonces el diálogo nombra la especie y los nombres. Lo mismo se aplica al cambiar el nombre latino de una especie publicada."
+
+[text.it]
+summary = "Quando approva una specie coltivata, la moderazione vede un nome latino condiviso come informazione e deve confermare solo se un duplicato appare probabile."
+details = "Se altre specie coltivate hanno già lo stesso nome latino, la finestra le elenca (o indica il gruppo di specie) con collegamenti e la specie si approva con un clic. La conferma viene chiesta solo se anche un nome o un sinonimo di una di esse è simile; la finestra indica allora la specie e i nomi. Lo stesso vale quando modifichi il nome latino di una specie pubblicata."
+
+[text.pt]
+summary = "Ao aprovar uma espécie cultivada, a moderação vê um nome latino partilhado como informação e só tem de confirmar quando um duplicado parece provável."
+details = "Se outras espécies cultivadas já têm o mesmo nome latino, a janela lista-as (ou o grupo de espécies) com ligações e a espécie aprova-se com um clique. Só é pedida confirmação quando também um nome ou sinónimo de uma delas é semelhante; a janela indica então a espécie e os nomes. O mesmo aplica-se ao alterar o nome latino de uma espécie publicada."
+
+[text.nl]
+summary = "Bij het goedkeuren van een gewassoort is een gedeelde Latijnse naam een hint; bevestigen hoeft alleen bij een waarschijnlijke dubbele invoer."
+details = "Hebben andere gewassoorten al dezelfde Latijnse naam, dan toont het venster ze (of de soortengroep) met links en keur je de gewassoort met één klik goed. Alleen als ook een naam of synoniem van een ervan lijkt op de nieuwe, vraagt het venster om bevestiging en noemt het de soort en de namen. Hetzelfde geldt als je de Latijnse naam van een gepubliceerde gewassoort wijzigt."
