@@ -711,7 +711,10 @@
       "removeCreatedGrowingAreas_one": "{{count}} neu angelegte Anbaufläche wird entfernt.",
       "removeCreatedGrowingAreas_other": "{{count}} neu angelegte Anbauflächen werden entfernt.",
       "restoreUpdatedGrowingAreas_one": "{{count}} bestehende Anbaufläche wird auf ihren Stand vor dem Import zurückgesetzt.",
-      "restoreUpdatedGrowingAreas_other": "{{count}} bestehende Anbauflächen werden auf ihren Stand vor dem Import zurückgesetzt."
+      "restoreUpdatedGrowingAreas_other": "{{count}} bestehende Anbauflächen werden auf ihren Stand vor dem Import zurückgesetzt.",
+      "speciesReviewSummary_one": "Kulturart-Prüfung: {{count}} Kultur",
+      "speciesReviewSummary_other": "Kulturart-Prüfung: {{count}} Kulturen",
+      "speciesReviewUndone": "Kulturart-Prüfung rückgängig gemacht"
     }
   },
   "shortcuts": {
@@ -1346,7 +1349,9 @@
       "republish": "Wieder veröffentlichen",
       "republishTooltip": "Den zurückgezogenen Eintrag wieder in der Kulturbibliothek veröffentlichen.",
       "updateProposal": "Vorschlag aktualisieren",
-      "updateProposalTooltip": "Du hast weitere lokale Änderungen. Übertrage sie in deinen offenen Vorschlag."
+      "updateProposalTooltip": "Du hast weitere lokale Änderungen. Übertrage sie in deinen offenen Vorschlag.",
+      "speciesReview": "Kulturart prüfen",
+      "speciesReviewTooltip": "Die Kulturbibliothek hat die Kulturart dieser Kultur geändert. Entscheide, ob du die Änderung übernimmst."
     },
     "publishSuccess": "„{{name}}“ wurde in die Kulturbibliothek veröffentlicht.",
     "publishPendingModeration": "„{{name}}“ wurde zur Prüfung eingereicht und erscheint in der Kulturbibliothek, sobald ein Moderator den Beitrag freigegeben hat.",
@@ -3522,6 +3527,57 @@
         "empty": "Ausdrücklich keine Einträge",
         "unspecified": "Nicht angegeben"
       }
+    }
+  },
+  "speciesReview": {
+    "title": "Kulturart-Änderungen prüfen",
+    "intro": "Die Kulturbibliothek hat die Kulturart dieser Kulturen geändert. Deine Kulturen bleiben unverändert, bis du hier entscheidest.",
+    "restorePoint": "Beim Anwenden wird vorher ein Wiederherstellungspunkt gespeichert, du kannst also alles rückgängig machen.",
+    "loadError": "Die Prüfung konnte nicht geladen werden.",
+    "empty": "Keine Kultur wartet auf eine Entscheidung.",
+    "general": "Kultur",
+    "variety": "Sorte",
+    "currentSpecies": "Kulturart: {{species}}",
+    "kind": {
+      "moved": "In der Kulturbibliothek steht „{{entry}}“ jetzt unter {{species}}.",
+      "withdrawn": "„{{entry}}“ wurde beim Aufteilen der Kulturart zurückgezogen. Wähle eine passende Kulturart."
+    },
+    "decision": "Entscheidung",
+    "choices": {
+      "undecided": "Später entscheiden",
+      "apply": "Zu {{species}} wechseln",
+      "suggested": "Vorschlag: zu {{species}} wechseln",
+      "other": "Andere Kulturart wählen …",
+      "keep": "Beibehalten ({{species}})"
+    },
+    "otherSpecies": "Kulturart",
+    "rename": "Umbenennen in „{{name}}“",
+    "renameConflict": "Der Name ist im Projekt schon vergeben.",
+    "generalCrop": {
+      "existing": "Erbt danach von der Kultur „{{name}}“.",
+      "library": "Erbt danach von „{{name}}“, das aus der Kulturbibliothek übernommen wird.",
+      "none": "Im Projekt gibt es zu dieser Kulturart keine Kultur; die Sorte behält nur ihre eigenen Werte."
+    },
+    "changedValues": "Geänderte Werte: {{changes}}",
+    "noChangedValues": "Die geerbten Werte bleiben gleich.",
+    "blocked": {
+      "general_crop_exists": "Das Projekt hat bereits eine Kultur für {{species}}. Behalte diese Kultur oder wähle eine andere Kulturart.",
+      "invalid_specific_properties": "Die kulturspezifischen Eigenschaften passen nicht zu {{species}}."
+    },
+    "moveVarieties": "Sorten mitnehmen: {{names}}",
+    "applyAll": "Alle Vorschläge übernehmen",
+    "submit": "Anwenden",
+    "nothingDecided": "Triff mindestens eine Entscheidung.",
+    "chooseSpecies": "Wähle eine Kulturart.",
+    "applied_one": "{{count}} Kultur geprüft",
+    "applied_other": "{{count}} Kulturen geprüft",
+    "undone": "Kulturart-Prüfung rückgängig gemacht",
+    "undoFailed": "Die Prüfung konnte nicht rückgängig gemacht werden.",
+    "errors": {
+      "stale": "Die Prüfung hat sich inzwischen geändert und wurde neu geladen.",
+      "identity": "„{{name}}“ kollidiert mit einer anderen Kultur des Projekts.",
+      "properties": "Die kulturspezifischen Eigenschaften von „{{name}}“ passen nicht zur gewählten Kulturart.",
+      "generic": "Die Entscheidungen konnten nicht angewendet werden."
     }
   }
 }

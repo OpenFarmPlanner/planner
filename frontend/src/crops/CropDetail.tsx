@@ -41,6 +41,7 @@ import { getLibraryPinnedValueLabel, isLibraryFieldPinned, type LibraryPinFormFi
 import { CropLibraryStatusIcon } from './CropLibraryStatusIcon';
 import { canUnlinkPublicCrop, type CropLibraryTrigger } from './cropLibraryAction';
 import { CropSpeciesPendingChip } from './CropSpeciesPendingChip';
+import { SPECIES_REVIEW_PARAM } from './speciesReview/speciesReviewModel';
 import { getSeedTypeLabel, matchesSeedTypeFilter } from './seedType';
 import { usePublicCropUpdate } from './usePublicCropUpdate';
 import {
@@ -526,11 +527,21 @@ const detailSectionGridSx = {
     }
     navigate(`/app/crop-library?${params.toString()}`);
   }, [navigate]);
+  // The crops page opens the crop species review from this parameter (#2762).
+  const openSpeciesReview = useCallback((): void => {
+    const next = new URLSearchParams(searchParams);
+    next.set(SPECIES_REVIEW_PARAM, '1');
+    setSearchParams(next);
+  }, [searchParams, setSearchParams]);
   const runLibraryTrigger = useCallback((trigger: CropLibraryTrigger, rowId: string): void => {
     // Same guards as the badge-row button, which is disabled while a publish
     // of the selected crop is in flight or while its diff is loading.
     if (trigger === 'contributions') {
       openContributionsForCrop(selectedCrop);
+      return;
+    }
+    if (trigger === 'speciesReview') {
+      openSpeciesReview();
       return;
     }
     if (trigger === 'publish') {
@@ -540,7 +551,7 @@ const detailSectionGridSx = {
     } else if (!publicUpdate.isLoading) {
       publicUpdate.openDiff();
     }
-  }, [isPublishingCrop, onPublishCrop, openContributionsForCrop, publicUpdate, selectedCrop]);
+  }, [isPublishingCrop, onPublishCrop, openContributionsForCrop, openSpeciesReview, publicUpdate, selectedCrop]);
   const handleListLibraryAction = (node: ProjectCropHierarchyItem, trigger: CropLibraryTrigger, rowId: string): void => {
     const cropId = node.crop?.id;
     if (cropId === undefined) {
@@ -548,6 +559,10 @@ const detailSectionGridSx = {
     }
     if (trigger === 'contributions') {
       openContributionsForCrop(node.crop);
+      return;
+    }
+    if (trigger === 'speciesReview') {
+      openSpeciesReview();
       return;
     }
     if (selectedCrop?.id === cropId) {
@@ -1096,6 +1111,7 @@ const detailSectionGridSx = {
                             controller={publicUpdate}
                             onPublish={() => onPublishCrop?.()}
                             onOpenContributions={() => openContributionsForCrop(selectedCrop)}
+                            onOpenSpeciesReview={openSpeciesReview}
                             isPublishing={isPublishingCrop}
                           />
                         ) : null}

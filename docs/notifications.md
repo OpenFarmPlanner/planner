@@ -109,7 +109,9 @@ the situation rather than in `crops.services`:
   correction (`change_kind` `relink`) and the commit or revert of a crop
   species change (`split`/`merge`/`swap`, `status` `committed`/`reverted`,
   see [crop-library-architecture.md §10](./crop-library-architecture.md)).
-  Nothing in the project changes; the notification is the only effect. Every
+  Nothing in the project changes; the notification is the only effect, and it
+  opens the project's crop species review (`/app/crops?speciesReview=1`, with
+  `cropId` when a single crop is affected), where the project decides per crop. Every
   active member of every project linked to a moved entry — by import
   (`source_public_crop`) or as the publishing project (the entry's
   `source_project_crop`) — gets **one** notification per project and event,

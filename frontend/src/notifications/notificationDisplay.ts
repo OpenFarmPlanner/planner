@@ -10,6 +10,7 @@ import type { TFunction } from 'i18next';
 import type { AppNotification, PublicCropFieldChange } from '../api/types';
 import { formatPublicCropFieldChanges } from '../crop-library/components/publicCropLibrary/formatters';
 import { getCropFieldLabel } from '../pages/cropsHistoryUtils';
+import { SPECIES_REVIEW_PARAM } from '../crops/speciesReview/speciesReviewModel';
 
 /**
  * `context`, with any `changed_fields` diff rendered into a `changes` string.
@@ -197,9 +198,12 @@ export function getNotificationLink(notification: AppNotification): string | nul
   if (notification.notification_type === 'crop_library_moderation_summary') {
     return '/app/public-library-moderation';
   }
-  // A library species change linked to several crops of the project has no single target crop (#2762).
-  if (notification.notification_type === 'crop_library_species_changed' && notification.target_id === null) {
-    return '/app/crops';
+  // A library species change opens the project's crop species review (#2762); a
+  // change linked to a single crop also selects that crop.
+  if (notification.notification_type === 'crop_library_species_changed') {
+    return notification.target_id === null
+      ? `/app/crops?${SPECIES_REVIEW_PARAM}=1`
+      : `/app/crops?cropId=${notification.target_id}&${SPECIES_REVIEW_PARAM}=1`;
   }
   if (notification.target_id === null) {
     return null;

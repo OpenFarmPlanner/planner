@@ -24,7 +24,7 @@ two disagree about what exists, this file wins.
 | Non-destructive lifecycle (`draft`/`published`/`withdrawn`/`removed`) + status events + staff hard delete | **implemented** |
 | Moderation surfaces: species proposals, moderator-access requests, restoring removed entries (`/app/public-library-moderation`) | **implemented** |
 | Moderator crop-species correction of a published entry ("Andere Kulturart zuordnen", §9) | **implemented** |
-| Crop species changes: reviewed split, merge and swap of crop species with a mapped, previewed, atomic and revertible move of the library entries (§10) | **implemented, part 1** (#2762): library side and project notifications; the per-project review dialog and automatic swaps follow |
+| Crop species changes: reviewed split, merge and swap of crop species with a mapped, previewed, atomic and revertible move of the library entries (§10) | **implemented, parts 1–2** (#2762): library side, project notifications and the per-project crop species review with restore point; automatic swaps, retiring input species and successor pointers follow |
 | Locally pinned fields of a linked crop ("Nur lokal", `Crop.library_pinned_fields`) | **implemented** — see "Locally pinned fields" in §0 |
 | Full library workspace at `/app/crop-library` (browse, import, discuss, edit, versions) | **implemented** |
 | Curated global plant-family list (`PlantFamily`) referenced by `crop_family` on project and public crops | **implemented** — see "Plant families" below |
@@ -352,6 +352,11 @@ The public Crop Library follows an open-data model:
   tooltip, on hover and on keyboard focus):
   1. **not linked** -> button "In Bibliothek teilen", up arrow, opens
      the publishing wizard.
+  1a. **crop species change waiting for review** (`library_species_review`,
+     §10 "Project review") -> button "Kulturart prüfen", blue, down arrow,
+     opens the project's crop species review. Ranked before a withdrawn entry
+     because a split withdraws entries it replaces, and before every push and
+     pull case because an update cannot settle the species.
   1b. **linked entry withdrawn or removed** (`public_publish_blocked_reason`
      `entry_withdrawn` / `entry_removed`, with `source_public_crop_status`) ->
      no push/pull button, only a neutral status chip "Eintrag zurückgezogen" /
@@ -2958,8 +2963,8 @@ examples rather than silently leaving blank columns.
 A taxonomy correction that concerns a crop species as a whole — "Salat" turns
 out to be "Kopfsalat", "Eissalat" and "Römersalat"; two species are the same;
 one name was simply wrong — goes through one reviewed change instead of many
-single relinks. Part 1 covers the library side; the per-project review dialog
-follows (see "Not yet" below).
+single relinks. The library side is described first, the project's review of
+its own crops under "Project review" below.
 
 - **Model.** `farm.CropSpeciesChange` (`change_type` `split`/`merge`/`swap`,
   `status` `draft`/`committed`/`reverted`/`cancelled`, M2M `input_species` and
@@ -3022,11 +3027,55 @@ follows (see "Not yet" below).
   in a browser session only; project API tokens are refused until the token
   scopes of #2761 exist. The moderation page lists the changes and opens one
   dialog for mapping, preview, commit and revert.
-- **Not yet (part 2 of #2762).** The project review dialog (per crop: apply,
-  choose another output or keep; restore point and undo; keeping a crop group
-  together), automatic application of swaps with a per-project "always confirm
-  first" setting, retiring the input species of a merge or swap, a pointer from
-  a removed entry to its successors, and API-token/MCP access.
+- **Project review.** A project's own crops never change with the library;
+  each project decides in its crop species review
+  (`farm/services/crop_species_review.py`, `GET /api/crops/library-species-review/`).
+  A crop waits there when it is linked to a library entry
+  (`source_public_crop`) and that entry either sits on another crop species
+  with a `species_relinked` revision that moved it away from the crop's
+  species (a committed change, its revert or a single moderator relink), or
+  was withdrawn by a committed split (`removed`, reason `species_change`,
+  entry action `withdraw`). A moved entry suggests its new species and, when
+  a committed change moved it, also offers that change's other outputs; a
+  withdrawn entry offers the outputs without a suggestion. The crop list marks
+  waiting crops with `library_species_review`, which the library action of the
+  crop ("Kulturart prüfen") and the species-change notification open
+  (`/app/crops?speciesReview=1`).
+  - **Preview per option.** The rename to the species' official name in the
+    request language (unless the name is taken in the project), the general
+    crop a variety inherits from afterwards (the project's own, the target's
+    library general entry that would be imported, or none), the effective
+    values that change, and blockers: a general crop onto a species that
+    already has one in the project (`general_crop_exists`) and crop-specific
+    properties the target's profile does not allow. `GET …/option/?crop_id=&species_id=`
+    previews any other published species the user picks.
+  - **Decisions.** Per crop: apply an offered or another published species,
+    keep, or leave it undecided (it stays in the review). "Keep" stores the
+    entry's species in `Crop.library_species_kept`; the crop returns to the
+    review only when its entry moves to yet another species. A general crop
+    takes the project's not-reviewed varieties of its species along when the
+    request lists them (the dialog lists and preselects them), so a crop group
+    is not split by accident; reviewed varieties are decided one by one.
+  - **Apply.** `POST …/apply/` (`expected_project_id`, `request_id`, at most
+    500 decisions) runs as one `crop_import` history group with
+    `source: library_species_review`: project checkpoints before and after
+    (the restore point), one revision per changed crop, general crops first,
+    a variety moving to a species without a project general crop imports that
+    species' library general entry. The whole request rolls back on any
+    conflict (`species_review_stale` when the review changed meanwhile,
+    `species_review_identity_conflict`,
+    `species_review_invalid_specific_properties`); an exact retry with the same
+    `request_id` returns the first receipt. A crop that now matches its entry
+    again counts as unmodified from its source.
+  - **Undo.** The crops page offers Undo right after applying, also to a
+    member who is not a project admin when they applied the review themselves;
+    history shows the group as "Kulturart-Prüfung" with the admin-only
+    selective undo of import groups.
+  - **Access.** Browser session only, like the library side.
+- **Not yet (rest of #2762).** Automatic application of swaps and renames with
+  a per-project "always confirm crop library changes first" setting (splits are
+  never applied automatically), retiring the input species of a merge or swap,
+  a pointer from a removed entry to its successors, and API-token/MCP access.
 
 ## Explicit linking from publish and import
 

@@ -152,6 +152,10 @@ export interface Crop {
   public_update_available?: boolean;
   /** True when the user explicitly declined exactly the library version that is pending. */
   public_update_rejected?: boolean;
+  /** True while the library moved or withdrew the linked entry and the project has not decided yet (#2762). */
+  library_species_review?: boolean;
+  /** Library species the project chose not to adopt in the crop species review. */
+  library_species_kept?: number | null;
   /** Why pushing this copy into the public library is blocked, or null when it is allowed. */
   public_publish_blocked_reason?: PublicPublishBlockedReason | null;
   /** True while this crop's own library entry sits under a crop species no moderator reviewed yet. */
@@ -4697,4 +4701,72 @@ export interface CropSpeciesChangeMapping {
   public_crop: number;
   action: CropSpeciesChangeAction;
   target_species?: number | null;
+}
+
+/** The project's review of crop library species changes (#2762). */
+export type CropSpeciesReviewKind = 'moved' | 'withdrawn';
+export type CropSpeciesReviewBlockedReason = 'general_crop_exists' | 'invalid_specific_properties';
+
+export interface CropSpeciesReviewSpecies {
+  id: number;
+  display_name: string;
+  /** The crop name the crop takes when it is renamed after this species. */
+  rename_to: string;
+}
+
+export interface CropSpeciesReviewOption {
+  species: CropSpeciesReviewSpecies;
+  /** The crop's name with variety after a rename. */
+  new_display_name: string;
+  /** Renaming would collide with another crop of the project. */
+  rename_conflict: boolean;
+  /** The general crop a variety inherits from afterwards: the project's own or one imported from the library. */
+  general_crop: { name: string; source: 'existing' | 'library' } | null;
+  /** Effective values that change once the crop sits on this species. */
+  changed_values: PublicCropFieldChange[];
+  blocked_reason: CropSpeciesReviewBlockedReason | null;
+}
+
+export interface CropSpeciesReviewItem {
+  crop_id: number;
+  name: string;
+  variety: string;
+  display_name: string;
+  is_variety: boolean;
+  crop_species: CropSpeciesReviewSpecies | null;
+  kind: CropSpeciesReviewKind;
+  change_id: number | null;
+  change_type: CropSpeciesChangeType | null;
+  library_entry: { id: number; display_name: string };
+  /** The library's mapping for the crop's entry; null when the crop has to be decided by hand. */
+  suggested_species_id: number | null;
+  options: CropSpeciesReviewOption[];
+  /** Varieties of a general crop that are not reviewed themselves; applying offers to take them along. */
+  group_varieties: { crop_id: number; display_name: string }[];
+}
+
+export interface CropSpeciesReview {
+  items: CropSpeciesReviewItem[];
+}
+
+export interface CropSpeciesReviewDecision {
+  crop_id: number;
+  action: 'apply' | 'keep';
+  species_id?: number;
+  rename?: boolean;
+  variety_ids?: number[];
+}
+
+export interface CropSpeciesReviewApplyPayload {
+  expected_project_id: number;
+  request_id: string;
+  decisions: CropSpeciesReviewDecision[];
+}
+
+export interface CropSpeciesReviewResult {
+  batch_id: number | null;
+  applied_count: number;
+  kept_count: number;
+  moved_variety_count: number;
+  created_general_count: number;
 }

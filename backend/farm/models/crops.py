@@ -473,7 +473,19 @@ class Crop(TimestampedModel):
             'meaningless without a sync link and cleared by an unlink.'
         ),
     )
-    
+    library_species_kept = models.ForeignKey(
+        'crops.CropSpecies',
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='+',
+        help_text=(
+            'Crop species of the linked library entry that the project chose not to adopt '
+            'in the crop species review (#2762). Hides that review item until the entry '
+            'moves to another species.'
+        ),
+    )
+
     # Normalized fields for matching and deduplication.
     name_normalized = models.CharField(
         max_length=200,

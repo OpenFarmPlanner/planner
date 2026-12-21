@@ -62,6 +62,11 @@ from .crops.views.library_contribution_moderation import (
 )
 from .crops.views.moderation_queue import PublicCropModerationQueueViewSet
 from .crops.views.species_changes import CropSpeciesChangeViewSet
+from .crops.views.species_review import (
+    CropSpeciesReviewApplyView,
+    CropSpeciesReviewOptionView,
+    CropSpeciesReviewView,
+)
 from .crops.views.task_templates import CropTaskTemplateViewSet
 from .feedback.views import FeedbackView
 from .history.views import (
@@ -185,6 +190,21 @@ urlpatterns = [
         'crops/bulk-library-update/preview/',
         BulkCropLibraryUpdatePreviewView.as_view(),
         name='crop-bulk-library-update-preview',
+    ),
+    path(
+        'crops/library-species-review/',
+        CropSpeciesReviewView.as_view(),
+        name='crop-library-species-review',
+    ),
+    path(
+        'crops/library-species-review/option/',
+        CropSpeciesReviewOptionView.as_view(),
+        name='crop-library-species-review-option',
+    ),
+    path(
+        'crops/library-species-review/apply/',
+        CropSpeciesReviewApplyView.as_view(),
+        name='crop-library-species-review-apply',
     ),
     path('public-crops/', include(species_change_router.urls)),
     path(

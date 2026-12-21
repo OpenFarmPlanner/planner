@@ -42,6 +42,10 @@ import type {
   CropBulkLibraryUpdateApplyPayload,
   CropBulkLibraryUpdatePreview,
   CropBulkLibraryUpdateResult,
+  CropSpeciesReview,
+  CropSpeciesReviewApplyPayload,
+  CropSpeciesReviewOption,
+  CropSpeciesReviewResult,
   CropBulkLibraryUpdateSelection,
   Location,
   LocationPathSpacing,
@@ -260,6 +264,11 @@ export const cropAPI = {
     http.post<CropBulkLibraryUpdatePreview>('/crops/bulk-library-update/preview/', selection, { signal }),
   bulkLibraryUpdate: (payload: CropBulkLibraryUpdateApplyPayload) =>
     http.post<CropBulkLibraryUpdateResult>('/crops/bulk-library-update/', payload),
+  speciesReview: () => http.get<CropSpeciesReview>('/crops/library-species-review/'),
+  speciesReviewOption: (crop_id: number, species_id: number) =>
+    http.get<CropSpeciesReviewOption>('/crops/library-species-review/option/', { params: { crop_id, species_id } }),
+  applySpeciesReview: (payload: CropSpeciesReviewApplyPayload) =>
+    http.post<CropSpeciesReviewResult>('/crops/library-species-review/apply/', payload),
   resetVarietyColors: (expected_project_id: number, crops: CropColorResetEntry[]) =>
     http.post<{ updated_count: number; undo_token: string | null }>('/crops/reset-colors/', { expected_project_id, crops }),
   undoVarietyColorReset: (expected_project_id: number, undo_token: string) =>

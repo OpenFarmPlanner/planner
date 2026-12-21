@@ -737,7 +737,11 @@
       "removeCreatedGrowingAreas_other": "Verranno rimosse {{count}} superfici coltivate create dall’importazione.",
       "restoreUpdatedGrowingAreas_one": "{{count}} superficie coltivata esistente tornerà allo stato precedente all’importazione.",
       "restoreUpdatedGrowingAreas_many": "{{count}} superfici coltivate esistenti torneranno allo stato precedente all’importazione.",
-      "restoreUpdatedGrowingAreas_other": "{{count}} superfici coltivate esistenti torneranno allo stato precedente all’importazione."
+      "restoreUpdatedGrowingAreas_other": "{{count}} superfici coltivate esistenti torneranno allo stato precedente all’importazione.",
+      "speciesReviewSummary_one": "Verifica delle specie coltivate: {{count}} coltura",
+      "speciesReviewSummary_many": "Verifica delle specie coltivate: {{count}} colture",
+      "speciesReviewSummary_other": "Verifica delle specie coltivate: {{count}} colture",
+      "speciesReviewUndone": "Verifica delle specie coltivate annullata"
     }
   },
   "shortcuts": {
@@ -1385,7 +1389,9 @@
       "republish": "Pubblica di nuovo",
       "republishTooltip": "Pubblica di nuovo nella biblioteca la voce ritirata.",
       "updateProposal": "Aggiorna proposta",
-      "updateProposalTooltip": "Hai nuove modifiche locali. Inviale per aggiornare la tua proposta in esame."
+      "updateProposalTooltip": "Hai nuove modifiche locali. Inviale per aggiornare la tua proposta in esame.",
+      "speciesReview": "Verifica specie coltivata",
+      "speciesReviewTooltip": "La biblioteca delle colture ha modificato la specie coltivata di questa coltura. Decidi se applicare la modifica."
     },
     "publishSuccess": "«{{name}}» è stata pubblicata nella biblioteca.",
     "publishPendingModeration": "«{{name}}» è stata inviata per l'esame e apparirà nella biblioteca dopo l'approvazione di un moderatore.",
@@ -3635,6 +3641,58 @@
         "empty": "Esplicitamente nessuna voce",
         "unspecified": "Non indicato"
       }
+    }
+  },
+  "speciesReview": {
+    "title": "Verifica le modifiche della specie coltivata",
+    "intro": "La biblioteca delle colture ha modificato la specie coltivata di queste colture. Le tue colture restano invariate finché non decidi qui.",
+    "restorePoint": "Prima di applicare viene salvato un punto di ripristino, così potrai annullare tutto in seguito.",
+    "loadError": "Impossibile caricare la verifica.",
+    "empty": "Nessuna coltura è in attesa di una decisione.",
+    "general": "Coltura",
+    "variety": "Varietà",
+    "currentSpecies": "Specie coltivata: {{species}}",
+    "kind": {
+      "moved": "Nella biblioteca delle colture, «{{entry}}» ora è sotto {{species}}.",
+      "withdrawn": "«{{entry}}» è stata ritirata quando la sua specie coltivata è stata divisa. Scegli una specie coltivata adatta."
+    },
+    "decision": "Decisione",
+    "choices": {
+      "undecided": "Decidi più tardi",
+      "apply": "Passa a {{species}}",
+      "suggested": "Suggerimento: passa a {{species}}",
+      "other": "Scegli un’altra specie coltivata…",
+      "keep": "Mantieni ({{species}})"
+    },
+    "otherSpecies": "Specie coltivata",
+    "rename": "Rinomina in «{{name}}»",
+    "renameConflict": "Questo nome è già usato nel progetto.",
+    "generalCrop": {
+      "existing": "Poi eredita dalla coltura «{{name}}».",
+      "library": "Poi eredita da «{{name}}», che viene ripresa dalla biblioteca delle colture.",
+      "none": "Il progetto non ha una coltura per questa specie coltivata; la varietà mantiene solo i propri valori."
+    },
+    "changedValues": "Valori modificati: {{changes}}",
+    "noChangedValues": "I valori ereditati restano invariati.",
+    "blocked": {
+      "general_crop_exists": "Il progetto ha già una coltura per {{species}}. Mantieni questa coltura o scegli un’altra specie coltivata.",
+      "invalid_specific_properties": "Le proprietà specifiche della coltura non si applicano a {{species}}."
+    },
+    "moveVarieties": "Sposta anche le varietà: {{names}}",
+    "applyAll": "Applica tutti i suggerimenti",
+    "submit": "Applica",
+    "nothingDecided": "Prendi almeno una decisione.",
+    "chooseSpecies": "Scegli una specie coltivata.",
+    "applied_one": "{{count}} coltura verificata",
+    "applied_many": "{{count}} colture verificate",
+    "applied_other": "{{count}} colture verificate",
+    "undone": "Verifica delle specie coltivate annullata",
+    "undoFailed": "Impossibile annullare la verifica.",
+    "errors": {
+      "stale": "Nel frattempo la verifica è cambiata ed è stata ricaricata.",
+      "identity": "«{{name}}» è in conflitto con un’altra coltura del progetto.",
+      "properties": "Le proprietà specifiche della coltura di «{{name}}» non si applicano alla specie coltivata scelta.",
+      "generic": "Impossibile applicare le decisioni."
     }
   }
 }

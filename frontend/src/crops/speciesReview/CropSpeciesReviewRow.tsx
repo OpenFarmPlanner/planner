@@ -1,0 +1,220 @@
+import { useState } from 'react';
+import {
+  Alert,
+  Box,
+  Checkbox,
+  Chip,
+  FormControlLabel,
+  MenuItem,
+  Stack,
+  TextField,
+  Typography,
+} from '@mui/material';
+import type { CropSpecies, CropSpeciesReviewItem, CropSpeciesReviewOption } from '../../api/types';
+import { formatPublicCropFieldChanges } from '../../crop-library/components/publicCropLibrary/formatters';
+import { useTranslation } from '../../i18n';
+import { CropSpeciesPicker } from '../CropSpeciesPicker';
+import {
+  rowError,
+  selectedOption,
+  type SpeciesReviewChoiceValue,
+  type SpeciesReviewRowState,
+} from './speciesReviewModel';
+
+const PREFIX = 'speciesReview';
+
+interface CropSpeciesReviewRowProps {
+  item: CropSpeciesReviewItem;
+  row: SpeciesReviewRowState;
+  busy: boolean;
+  /** Field errors are shown once a submit was attempted. */
+  showErrors: boolean;
+  species: CropSpecies[];
+  speciesLoading: boolean;
+  onChange: (row: SpeciesReviewRowState) => void;
+  /** Loads what moving the crop to any other species would change. */
+  onPickOther: (species: CropSpecies) => Promise<CropSpeciesReviewOption | null>;
+}
+
+function OptionDetails({ item, option }: { item: CropSpeciesReviewItem; option: CropSpeciesReviewOption }) {
+  const { t } = useTranslation(['crops', 'common']);
+  if (option.blocked_reason) {
+    return (
+      <Alert severity="warning" data-testid={`species-review-blocked-${item.crop_id}`}>
+        {t(`${PREFIX}.blocked.${option.blocked_reason}`, { species: option.species.display_name })}
+      </Alert>
+    );
+  }
+  const lines: string[] = [];
+  if (item.is_variety) {
+    lines.push(option.general_crop
+      ? t(`${PREFIX}.generalCrop.${option.general_crop.source}`, { name: option.general_crop.name })
+      : t(`${PREFIX}.generalCrop.none`));
+    lines.push(option.changed_values.length > 0
+      ? t(`${PREFIX}.changedValues`, { changes: formatPublicCropFieldChanges(option.changed_values, t) })
+      : t(`${PREFIX}.noChangedValues`));
+  }
+  return (
+    <>
+      {lines.map((line) => (
+        <Typography key={line} variant="body2" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>
+          {line}
+        </Typography>
+      ))}
+    </>
+  );
+}
+
+/**
+ * One affected crop: what the library did, the decision (apply an offered
+ * species, choose another one, keep, or decide later), and for an applied
+ * species the rename, the general crop it inherits from afterwards and the
+ * values that change.
+ */
+export function CropSpeciesReviewRow({
+  item, row, busy, showErrors, species, speciesLoading, onChange, onPickOther,
+}: CropSpeciesReviewRowProps) {
+  const { t } = useTranslation(['crops', 'common']);
+  const [otherInput, setOtherInput] = useState('');
+  const [otherSpecies, setOtherSpecies] = useState<CropSpecies | null>(null);
+  const currentSpecies = item.crop_species?.display_name ?? '';
+  const option = selectedOption(item, row);
+  const error = showErrors ? rowError(item, row) : null;
+  const choices: { value: SpeciesReviewChoiceValue; label: string }[] = [
+    { value: '', label: t(`${PREFIX}.choices.undecided`) },
+    ...item.options.map((offered) => ({
+      value: `species:${offered.species.id}` as const,
+      label: t(
+        offered.species.id === item.suggested_species_id ? `${PREFIX}.choices.suggested` : `${PREFIX}.choices.apply`,
+        { species: offered.species.display_name },
+      ),
+    })),
+    { value: 'other', label: t(`${PREFIX}.choices.other`) },
+    { value: 'keep', label: t(`${PREFIX}.choices.keep`, { species: currentSpecies }) },
+  ];
+  const kindText = t(`${PREFIX}.kind.${item.kind}`, {
+    entry: item.library_entry.display_name,
+    species: item.kind === 'moved'
+      ? item.options.find((offered) => offered.species.id === item.suggested_species_id)?.species.display_name ?? ''
+      : currentSpecies,
+  });
+
+  const pickOther = async (picked: CropSpecies | null): Promise<void> => {
+    setOtherSpecies(picked);
+    if (!picked) {
+      onChange({ ...row, otherOption: null });
+      return;
+    }
+    onChange({ ...row, otherOption: await onPickOther(picked) });
+  };
+
+  return (
+    <Box
+      component="li"
+      sx={{ border: 1, borderColor: 'divider', borderRadius: 1, p: 1.5 }}
+      data-testid={`species-review-row-${item.crop_id}`}
+    >
+      <Stack
+        direction={{ xs: 'column', md: 'row' }}
+        spacing={1.5}
+        sx={{ justifyContent: 'space-between', alignItems: { xs: 'stretch', md: 'flex-start' } }}
+      >
+        <Box sx={{ minWidth: 0, flex: 1 }}>
+          <Stack direction="row" spacing={1} useFlexGap sx={{ alignItems: 'center', flexWrap: 'wrap', rowGap: 0.5 }}>
+            <Typography variant="subtitle2" sx={{ overflowWrap: 'anywhere' }}>{item.display_name}</Typography>
+            <Chip
+              size="small"
+              variant="outlined"
+              label={t(item.is_variety ? `${PREFIX}.variety` : `${PREFIX}.general`)}
+            />
+          </Stack>
+          <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>
+            {t(`${PREFIX}.currentSpecies`, { species: currentSpecies })}
+          </Typography>
+          <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>{kindText}</Typography>
+        </Box>
+        <TextField
+          select
+          size="small"
+          label={t(`${PREFIX}.decision`)}
+          value={row.choice}
+          disabled={busy}
+          onChange={(event) => onChange({ ...row, choice: event.target.value as SpeciesReviewChoiceValue })}
+          sx={{ width: { xs: '100%', md: 360 }, flexShrink: 0 }}
+          slotProps={{
+            select: { displayEmpty: true },
+            inputLabel: { shrink: true },
+            htmlInput: { 'data-testid': `species-review-choice-${item.crop_id}` },
+          }}
+        >
+          {choices.map((choice) => (
+            <MenuItem key={choice.value || 'undecided'} value={choice.value}>{choice.label}</MenuItem>
+          ))}
+        </TextField>
+      </Stack>
+      {row.choice === 'other' ? (
+        <Box sx={{ mt: 1.5 }}>
+          <CropSpeciesPicker
+            species={species}
+            loading={speciesLoading}
+            value={otherSpecies}
+            onChange={(picked) => void pickOther(picked)}
+            inputValue={otherInput}
+            onInputValueChange={setOtherInput}
+            proposalName={null}
+            onProposalNameChange={() => undefined}
+            allowProposal={false}
+            label={t(`${PREFIX}.otherSpecies`)}
+            errorText={error === 'chooseSpecies' ? t(`${PREFIX}.chooseSpecies`) : undefined}
+            disabled={busy}
+          />
+        </Box>
+      ) : null}
+      {option ? (
+        <Stack spacing={0.5} sx={{ mt: 1 }}>
+          <OptionDetails item={item} option={option} />
+          {!option.blocked_reason ? (
+            <FormControlLabel
+              control={(
+                <Checkbox
+                  size="small"
+                  checked={row.rename && !option.rename_conflict}
+                  disabled={busy || option.rename_conflict}
+                  onChange={(event) => onChange({ ...row, rename: event.target.checked })}
+                />
+              )}
+              label={(
+                <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>
+                  {t(`${PREFIX}.rename`, { name: option.new_display_name })}
+                  {option.rename_conflict ? ` ${t(`${PREFIX}.renameConflict`)}` : ''}
+                </Typography>
+              )}
+            />
+          ) : null}
+          {!option.blocked_reason && item.group_varieties.length > 0 ? (
+            <FormControlLabel
+              control={(
+                <Checkbox
+                  size="small"
+                  checked={row.varietyIds.length > 0}
+                  disabled={busy}
+                  onChange={(event) => onChange({
+                    ...row,
+                    varietyIds: event.target.checked ? item.group_varieties.map((variety) => variety.crop_id) : [],
+                  })}
+                />
+              )}
+              label={(
+                <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>
+                  {t(`${PREFIX}.moveVarieties`, {
+                    names: item.group_varieties.map((variety) => variety.display_name).join(', '),
+                  })}
+                </Typography>
+              )}
+            />
+          ) : null}
+        </Stack>
+      ) : null}
+    </Box>
+  );
+}

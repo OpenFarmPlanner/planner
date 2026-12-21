@@ -9,6 +9,7 @@ import type { Crop } from '../api/types';
  */
 export type CropLibraryActionKind =
   | 'publish'
+  | 'speciesReview'
   | 'pullUpdate'
   | 'pushUpdate'
   | 'updateProposal'
@@ -50,7 +51,7 @@ export interface CropLibraryAction {
 }
 
 /** The destination a library action opens: publishing wizard, pull diff, or My contributions. */
-export type CropLibraryTrigger = 'publish' | 'diff' | 'contributions';
+export type CropLibraryTrigger = 'publish' | 'diff' | 'contributions' | 'speciesReview';
 
 export interface CropLibrarySyncFlags {
   /** An undecided library update exists. */
@@ -83,6 +84,11 @@ export function readCropLibrarySyncFlags(crop: Crop | null | undefined): CropLib
  *    - If the user has a pending new-publish draft without newer local edits
  *      -> `proposalPending` chip linking to My contributions.
  *    - Otherwise -> `publish`.
+ * 1a. The library moved or withdrew the linked entry in a crop species change
+ *    and the project has not decided yet (`library_species_review`, #2762)
+ *    -> a button opening the crop species review. Ranked before every other
+ *    linked state: a library update would not change the crop species, and a
+ *    split's withdrawn entry is what the review resolves.
  * 1b. The linked entry is withdrawn or removed (`public_publish_blocked_reason`
  *    `entry_withdrawn` / `entry_removed`; the link is kept because both are
  *    restorable) -> a status chip only. Ranked before every push and pull case:
@@ -155,6 +161,18 @@ export function resolveCropLibraryAction(
       disabled: false,
       tooltipKey: 'libraryAction.publishTooltip',
       trigger: 'publish',
+    };
+  }
+
+  if (crop?.library_species_review) {
+    return {
+      kind: 'speciesReview',
+      variant: 'button',
+      labelKey: 'libraryAction.speciesReview',
+      color: 'info',
+      disabled: false,
+      tooltipKey: 'libraryAction.speciesReviewTooltip',
+      trigger: 'speciesReview',
     };
   }
 
@@ -275,6 +293,7 @@ export function resolveCropLibraryStatusVisual(action: CropLibraryAction): CropL
     case 'publish':
       return 'notLinked';
     case 'pullUpdate':
+    case 'speciesReview':
       return 'pull';
     case 'pushUpdate':
     case 'updateProposal':

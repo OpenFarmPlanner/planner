@@ -711,7 +711,10 @@
       "removeCreatedGrowingAreas_one": "{{count}} nieuw aangemaakt teeltoppervlak wordt verwijderd.",
       "removeCreatedGrowingAreas_other": "{{count}} nieuw aangemaakte teeltoppervlakken worden verwijderd.",
       "restoreUpdatedGrowingAreas_one": "{{count}} bestaand teeltoppervlak keert terug naar de toestand vóór de import.",
-      "restoreUpdatedGrowingAreas_other": "{{count}} bestaande teeltoppervlakken keren terug naar de toestand vóór de import."
+      "restoreUpdatedGrowingAreas_other": "{{count}} bestaande teeltoppervlakken keren terug naar de toestand vóór de import.",
+      "speciesReviewSummary_one": "Gewassoortcontrole: {{count}} gewas",
+      "speciesReviewSummary_other": "Gewassoortcontrole: {{count}} gewassen",
+      "speciesReviewUndone": "Gewassoortcontrole ongedaan gemaakt"
     }
   },
   "shortcuts": {
@@ -1346,7 +1349,9 @@
       "republish": "Opnieuw publiceren",
       "republishTooltip": "Publiceer het ingetrokken item opnieuw in de gewassenbibliotheek.",
       "updateProposal": "Voorstel bijwerken",
-      "updateProposalTooltip": "Je hebt nieuwere lokale wijzigingen. Dien ze in om je openstaande voorstel bij te werken."
+      "updateProposalTooltip": "Je hebt nieuwere lokale wijzigingen. Dien ze in om je openstaande voorstel bij te werken.",
+      "speciesReview": "Gewassoort controleren",
+      "speciesReviewTooltip": "De gewassenbibliotheek heeft de gewassoort van dit gewas gewijzigd. Beslis of je de wijziging toepast."
     },
     "publishSuccess": "‘{{name}}’ is in de gewassenbibliotheek gepubliceerd.",
     "publishPendingModeration": "‘{{name}}’ is ter beoordeling ingediend en verschijnt in de gewassenbibliotheek zodra een moderator het heeft goedgekeurd.",
@@ -3522,6 +3527,57 @@
         "empty": "Uitdrukkelijk geen vermeldingen",
         "unspecified": "Niet opgegeven"
       }
+    }
+  },
+  "speciesReview": {
+    "title": "Gewassoortwijzigingen controleren",
+    "intro": "De gewassenbibliotheek heeft de gewassoort van deze gewassen gewijzigd. Je gewassen blijven ongewijzigd tot je hier beslist.",
+    "restorePoint": "Bij het toepassen wordt eerst een herstelpunt opgeslagen, zodat je alles daarna ongedaan kunt maken.",
+    "loadError": "De controle kon niet worden geladen.",
+    "empty": "Er wacht geen gewas op een beslissing.",
+    "general": "Gewas",
+    "variety": "Ras",
+    "currentSpecies": "Gewassoort: {{species}}",
+    "kind": {
+      "moved": "In de gewassenbibliotheek staat ‘{{entry}}’ nu onder {{species}}.",
+      "withdrawn": "‘{{entry}}’ is ingetrokken toen de gewassoort werd gesplitst. Kies een passende gewassoort."
+    },
+    "decision": "Beslissing",
+    "choices": {
+      "undecided": "Later beslissen",
+      "apply": "Wijzigen naar {{species}}",
+      "suggested": "Voorstel: wijzigen naar {{species}}",
+      "other": "Andere gewassoort kiezen…",
+      "keep": "Behouden ({{species}})"
+    },
+    "otherSpecies": "Gewassoort",
+    "rename": "Hernoemen naar ‘{{name}}’",
+    "renameConflict": "Deze naam wordt al gebruikt in het project.",
+    "generalCrop": {
+      "existing": "Erft daarna van het gewas ‘{{name}}’.",
+      "library": "Erft daarna van ‘{{name}}’, dat uit de gewassenbibliotheek wordt overgenomen.",
+      "none": "Het project heeft geen gewas voor deze gewassoort; het ras behoudt alleen zijn eigen waarden."
+    },
+    "changedValues": "Gewijzigde waarden: {{changes}}",
+    "noChangedValues": "Geërfde waarden blijven gelijk.",
+    "blocked": {
+      "general_crop_exists": "Het project heeft al een gewas voor {{species}}. Behoud dit gewas of kies een andere gewassoort.",
+      "invalid_specific_properties": "De gewasspecifieke eigenschappen zijn niet van toepassing op {{species}}."
+    },
+    "moveVarieties": "Rassen meeverplaatsen: {{names}}",
+    "applyAll": "Alle voorstellen toepassen",
+    "submit": "Toepassen",
+    "nothingDecided": "Neem minstens één beslissing.",
+    "chooseSpecies": "Kies een gewassoort.",
+    "applied_one": "{{count}} gewas gecontroleerd",
+    "applied_other": "{{count}} gewassen gecontroleerd",
+    "undone": "Gewassoortcontrole ongedaan gemaakt",
+    "undoFailed": "De controle kon niet ongedaan worden gemaakt.",
+    "errors": {
+      "stale": "De controle is intussen gewijzigd en opnieuw geladen.",
+      "identity": "‘{{name}}’ botst met een ander gewas van het project.",
+      "properties": "De gewasspecifieke eigenschappen van ‘{{name}}’ zijn niet van toepassing op de gekozen gewassoort.",
+      "generic": "De beslissingen konden niet worden toegepast."
     }
   }
 }

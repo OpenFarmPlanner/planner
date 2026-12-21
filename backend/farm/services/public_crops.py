@@ -1800,6 +1800,17 @@ def library_moved_entry_from(entry: PublicCrop, species_id: int | None) -> bool:
         .order_by('-version', '-id')
         .values_list('action', 'changed_fields')
     )
+    return revisions_moved_entry_from(revisions, species_id)
+
+
+def revisions_moved_entry_from(
+    revisions: Iterable[tuple[str, Any]], species_id: int | None,
+) -> bool:
+    """:func:`library_moved_entry_from` over an entry's ``(action, changed_fields)``
+    revisions, newest first, so a caller checking many entries loads them in one query.
+    """
+    if species_id is None:
+        return False
     for action, changed_fields in revisions:
         change = next(
             (
