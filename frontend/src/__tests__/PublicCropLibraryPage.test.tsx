@@ -3203,6 +3203,47 @@ describe('PublicCropLibraryPage', () => {
       expect(screen.getByRole('heading', { name: 'Kulturen' })).toBeInTheDocument();
     });
 
+    it('points a reader of an entry a crop species change withdrew to its successors (#2762)', async () => {
+      const user = userEvent.setup();
+      publicCropApiMocks.get.mockRejectedValueOnce({
+        isAxiosError: true,
+        response: {
+          status: 404,
+          data: {
+            code: 'public_crop_removed',
+            entry_status: 'removed',
+            public_crop_id: 21,
+            source_crop_id: null,
+            can_restore: false,
+            replaced_by: {
+              change_id: 4,
+              change_type: 'split',
+              committed_at: '2026-12-21T10:00:00Z',
+              successors: [
+                { crop_species_id: 7, display_name: 'Kopfsalat', public_crop_id: publicCrops[0].id },
+                { crop_species_id: 8, display_name: 'Römersalat', public_crop_id: null },
+              ],
+            },
+          },
+        },
+      });
+
+      renderPage(['/app/crop-library?cropId=21']);
+
+      expect(await screen.findByText(
+        'Der Eintrag wurde in Kopfsalat und Römersalat aufgeteilt.',
+      )).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Römersalat öffnen' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Wiederherstellen' })).not.toBeInTheDocument();
+
+      await user.click(screen.getByRole('button', { name: 'Kopfsalat öffnen' }));
+
+      await waitFor(() => {
+        expect(screen.getByLabelText('current route')).toHaveTextContent(`cropId=${publicCrops[0].id}`);
+      });
+      expect(screen.queryByText(/Der Eintrag wurde in Kopfsalat/)).not.toBeInTheDocument();
+    });
+
     it('lets a moderator restore a withdrawn or removed entry directly from the notice', async () => {
       const user = userEvent.setup();
       authMocks.user.is_public_library_moderator = true;

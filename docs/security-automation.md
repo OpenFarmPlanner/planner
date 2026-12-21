@@ -764,6 +764,60 @@ node --test tests/test_codex_security_request.cjs tests/test_security_review_com
 
 ## Security decisions
 
+### 2026-12-21 — Crop species change drafts through moderator direct-edit tokens (#2762)
+
+A moderator's direct-edit token (see the #2761 decision below) also reaches
+the crop species changes of the library
+(`/api/public-crops/species-changes/`), with the same live checks on every
+request (`edits_library_entries_directly()` in the token permission, the
+moderator permission of the view, and the moderator check of the service):
+
+- It may list and read drafts, create them, change (`PATCH`) and map
+  (`entries`) the drafts its owner created, and read the preview, with the rules and error codes of the
+  app (`api_token_library_editor_actions`; MCP tools
+  `list_/get_/create_/update_crop_species_change`,
+  `map_crop_species_change_entries`, `preview_crop_species_change`, all
+  `library_direct_edit`).
+- Token draft writes (create, `PATCH`, `entries`) count against the per-user
+  `library_write` limit, like the token's entry edits; a superuser's
+  direct-edit token draws on its per-token `library_admin_token_write` limit
+  instead (#1650). Reads and browser moderation do not count.
+- `commit`, `revert` and `cancel` answer 403 to every token and have no MCP
+  tool. Only a commit changes the library and the projects, so a stolen token
+  can at most prepare a draft that a moderator then commits in the app after
+  seeing the preview there.
+- The preview shows, as in the app, draft and unpublished entries' labels.
+  For the crops in other projects that a commit would touch, the token
+  response carries only their ids (`crop_id`, `project_id`,
+  `crop_species_id`) and the names of the inherited fields that would change:
+  the project name, the crop's local name (`display_name`) and every old and
+  new value stay out, because the token has no read access to other projects'
+  planning data. Member emails are never part of it. Drafts
+  record the owner as `created_by`, without the token prefix, and draft edits
+  record no editor. A token therefore changes only drafts its owner created;
+  another moderator's draft answers `403 species_change_not_own_draft` and is
+  edited in the app. A draft changes nothing, and the commit is attributed to
+  the moderator who commits it.
+
+Successor pointers of withdrawn entries (`replaced_by`) are added to the
+structured 404 of `GET /api/public-crops/<id>/` for every signed-in browser
+user, not only the entry's contributor and moderators. The pointer names only
+the change type and date, the published output crop species (proposed ones
+are left out, and without any published one there is no pointer) and their
+published general entries, all of which are public; it reveals only that the id was a library
+entry a committed change withdrew. Other unavailable entries keep the
+contributor/moderator rule, and ordinary API tokens keep the plain 404.
+
+Accepted residual risks:
+
+- A stolen moderator token can create drafts and edit and map its owner's
+  drafts, until it expires or is revoked or the owner loses the role.
+  A draft has no effect until a moderator commits it in the app, and the
+  preview then shows exactly what the commit would do.
+- Through the preview the token learns which crops of other projects are
+  linked to the affected entries and which inherited fields of theirs a commit
+  would change (ids and field names, no values or names).
+
 ### 2026-12-21 — Direct-edit API tokens for crop-library moderators (#2761)
 
 `library_direct_edit` on a project API token, until now superuser-only (#1650),
@@ -790,7 +844,9 @@ A moderator's token reaches only the library entry editor
 - Project-crop sync and publishing, removed entries, the moderator view of
   unpublished entries, decisions on proposals, removing or restoring entries
   and species approval stay unavailable, as for an ordinary token. The writes
-  count against the per-user `library_write` limit.
+  count against the per-user `library_write` limit. Exception since #2762: the
+  crop species change preview (see the decision above) shows such a token the
+  ids and labels of draft entries of the species it changes.
 
 Every revision written through a project API token records the token's
 non-secret display prefix (`origin_api_token_prefix`), shown only to

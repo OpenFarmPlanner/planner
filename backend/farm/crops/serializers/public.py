@@ -54,6 +54,7 @@ from farm.services.crop_inheritance import (
     taxonomy_botanical_name_fallback,
 )
 from farm.services.crop_plant_health import canonical_public_plant_health
+from farm.services.crop_species_change_pointers import cached_species_change_pointer
 from farm.services.planning_type import PERENNIAL, apply_legacy_planning_type
 from farm.services.public_crop_proposals import proposal_base_status
 from farm.services.public_crops import (
@@ -67,7 +68,8 @@ from farm.services.public_crops import (
 from farm.services.public_pseudonyms import has_public_name, number_topic_authors
 from farm.sowing_depth import SOWING_DEPTH_FIELDS, complete_single_depth_write, sowing_depth_errors
 
-from .crops import CropSerializer
+from .crops import CropSerializer, serialized_siblings
+from .species_changes import SpeciesChangePointerSerializer
 
 PUBLIC_CROP_PROPOSABLE_FIELDS = {
     'seed_type',
@@ -205,6 +207,13 @@ class PublicCropSerializer(serializers.ModelSerializer):
         help_text='Name of crop_family in the request language, or null.',
     )
     companions = serializers.SerializerMethodField()
+    replaced_by = serializers.SerializerMethodField(
+        help_text=(
+            'For an entry a committed crop species change withdrew (status removed, reason '
+            'species_change): the change and its output species, each with its published '
+            'general entry (#2762). Null otherwise; a revert clears it.'
+        ),
+    )
 
     def get_companions(self, obj: PublicCrop) -> list[dict[str, Any]]:
         group_ids = get_request_species_group_index(self.context).group_ids()
@@ -299,6 +308,7 @@ class PublicCropSerializer(serializers.ModelSerializer):
             'id',
             'status',
             'removal_reason',
+            'replaced_by',
             'name',
             'variety',
             'variety_trade_name',
@@ -514,6 +524,15 @@ class PublicCropSerializer(serializers.ModelSerializer):
         if active_project is None:
             active_project = get_active_project_optional(request)
         return getattr(active_project, 'region', '') if active_project is not None else ''
+
+    @extend_schema_field(SpeciesChangePointerSerializer(allow_null=True))
+    def get_replaced_by(self, obj: PublicCrop) -> dict[str, Any] | None:
+        return cached_species_change_pointer(
+            self.context,
+            obj,
+            batch=lambda: serialized_siblings(self),
+            language_code=self._language(),
+        )
 
     def get_crop_species_name(self, obj: PublicCrop) -> str:
         """Species name in the caller's language; never empty, never an id."""

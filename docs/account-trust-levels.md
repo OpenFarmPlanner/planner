@@ -144,7 +144,8 @@ they cover every endpoint without a per-view opt-in.
   `is_library_write(request)`: `PublicCropViewSet` for entry edits,
   translations and change proposals, `CropViewSet` for `publish-public` and
   a `public-sync` that pushes fields (a preview or a pull-only sync is not
-  counted). Trade-name edits and reports keep their own
+  counted), and `CropSpeciesChangeViewSet` for an API token's crop species
+  change drafts (create, update, `entries`; #2762). Trade-name edits and reports keep their own
   `public_crop_trade_name_write` / `public_crop_report` scopes.
 - **`X-Client-Declared-Type: agent` changes no limit.** It only sets the
   `origin_declared_agent` provenance flag, so automation and people get the

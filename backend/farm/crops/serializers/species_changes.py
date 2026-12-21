@@ -129,3 +129,23 @@ class CropSpeciesChangeSerializer(serializers.ModelSerializer):
 
     def get_revert_blockers(self, obj: CropSpeciesChange) -> list[dict[str, Any]] | None:
         return self.context.get('revert_blockers', {}).get(obj.pk)
+
+
+class SpeciesChangeSuccessorSerializer(serializers.Serializer):
+    """One output species a withdrawn entry points to."""
+
+    crop_species_id = serializers.IntegerField()
+    display_name = serializers.CharField(help_text='Species name in the request language.')
+    public_crop_id = serializers.IntegerField(
+        allow_null=True,
+        help_text="The species' published general library entry, or null when it has none.",
+    )
+
+
+class SpeciesChangePointerSerializer(serializers.Serializer):
+    """Where a library entry withdrawn by a committed crop species change went (#2762)."""
+
+    change_id = serializers.IntegerField()
+    change_type = serializers.ChoiceField(choices=CropSpeciesChange.TYPE_CHOICES)
+    committed_at = serializers.DateTimeField(allow_null=True)
+    successors = SpeciesChangeSuccessorSerializer(many=True)

@@ -70,6 +70,10 @@ from farm.services.crop_species_change_notifications import (
     linked_project_crops,
     notify_projects_of_library_species_change,
 )
+from farm.services.crop_species_change_pointers import (
+    APPLIED_STATUS_CHANGED_AT,
+    status_stamp,
+)
 from farm.services.public_crop_values import json_safe
 from farm.services.public_crops import (
     _apply_public_crop_species_relink,
@@ -95,8 +99,6 @@ BLOCKER_IDENTITY_CONFLICT = 'identity_conflict'
 BLOCKER_SPECIFIC_PROPERTIES = 'invalid_specific_properties'
 BLOCKER_NOTHING_TO_CHANGE = 'nothing_to_change'
 REVERT_BLOCKER_EDITED = 'entry_edited_since'
-# Key in ``CropSpeciesChangeEntry.before_state``: the status stamp the commit left behind.
-APPLIED_STATUS_CHANGED_AT = 'applied_status_changed_at'
 
 _MIN_SUGGESTION_TERM_LENGTH = 3
 _ENTRY_STAYS_ACTIONS = frozenset({
@@ -935,7 +937,7 @@ def commit_species_change(*, change: CropSpeciesChange, user: Any) -> CropSpecie
             )
             to_species_id = None
         entry.applied_version = updated.version
-        entry.before_state[APPLIED_STATUS_CHANGED_AT] = _status_stamp(updated)
+        entry.before_state[APPLIED_STATUS_CHANGED_AT] = status_stamp(updated)
         entry.save(update_fields=['before_species', 'before_state', 'applied_version'])
         moves.append(LibrarySpeciesMove(
             public_crop=updated,
@@ -1011,11 +1013,6 @@ def _apply_swap_to_projects(
     return applied
 
 
-def _status_stamp(public_crop: PublicCrop) -> str | None:
-    changed_at = public_crop.status_changed_at
-    return changed_at.isoformat() if changed_at else None
-
-
 def _entry_unchanged_since_commit(entry: CropSpeciesChangeEntry) -> bool:
     """Whether nothing touched ``entry``'s public crop after the change applied to it.
 
@@ -1027,7 +1024,7 @@ def _entry_unchanged_since_commit(entry: CropSpeciesChangeEntry) -> bool:
     state = entry.before_state or {}
     if public_crop.version != entry.applied_version:
         return False
-    if APPLIED_STATUS_CHANGED_AT in state and state[APPLIED_STATUS_CHANGED_AT] != _status_stamp(
+    if APPLIED_STATUS_CHANGED_AT in state and state[APPLIED_STATUS_CHANGED_AT] != status_stamp(
         public_crop,
     ):
         return False
