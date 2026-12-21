@@ -415,6 +415,22 @@ describe('getBatchSummary', () => {
     }), t)).toBe('Einzelpflanzen platziert');
   });
 
+  it('names a crop species review and its Undo (#2762)', () => {
+    const review = buildEntry({
+      is_batch: true,
+      batch_operation_type: 'crop_import',
+      batch_context: { source: 'library_species_review', applied_count: 2, kept_count: 1, updated_count: 3 },
+    });
+    expect(getBatchSummary(review, t)).toBe('Kulturart-Prüfung: 3 Kulturen');
+    expect(getImportUndoTextKeys(review).action).toBe('history.import.undoChange');
+    expect(showsCropImportCaption(review)).toBe(true);
+    expect(getBatchSummary(buildEntry({
+      is_batch: true,
+      batch_operation_type: 'batch_reverted',
+      batch_context: { reverted_operation_type: 'crop_import', source: 'library_species_review' },
+    }), t)).toBe('Kulturart-Prüfung rückgängig gemacht');
+  });
+
   it('falls back for an operation type it does not know', () => {
     expect(getBatchSummary(buildEntry({ is_batch: true, batch_operation_type: 'etwas_neues' }), t))
       .toBe('Mehrere Änderungen');

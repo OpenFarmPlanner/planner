@@ -711,7 +711,10 @@
       "removeCreatedGrowingAreas_one": "{{count}} newly created growing area will be removed.",
       "removeCreatedGrowingAreas_other": "{{count}} newly created growing areas will be removed.",
       "restoreUpdatedGrowingAreas_one": "{{count}} existing growing area will return to its state before the import.",
-      "restoreUpdatedGrowingAreas_other": "{{count}} existing growing areas will return to their state before the import."
+      "restoreUpdatedGrowingAreas_other": "{{count}} existing growing areas will return to their state before the import.",
+      "speciesReviewSummary_one": "Crop species review: {{count}} crop",
+      "speciesReviewSummary_other": "Crop species review: {{count}} crops",
+      "speciesReviewUndone": "Crop species review undone"
     }
   },
   "shortcuts": {
@@ -1346,7 +1349,9 @@
       "republish": "Publish again",
       "republishTooltip": "Publish the withdrawn entry in the crop library again.",
       "updateProposal": "Update proposal",
-      "updateProposalTooltip": "You have newer local changes. Submit them to update your pending proposal."
+      "updateProposalTooltip": "You have newer local changes. Submit them to update your pending proposal.",
+      "speciesReview": "Review crop species",
+      "speciesReviewTooltip": "The crop library changed the crop species of this crop. Decide whether to apply the change."
     },
     "publishSuccess": "\"{{name}}\" was published to the crop library.",
     "publishPendingModeration": "\"{{name}}\" was submitted for review and will appear in the crop library once a moderator has approved it.",
@@ -3551,5 +3556,60 @@
         "unspecified": "Not specified"
       }
     }
+  },
+  "speciesReview": {
+    "title": "Review crop species changes",
+    "intro": "The crop library changed the crop species of these crops. Your crops stay as they are until you decide here.",
+    "restorePoint": "Applying saves a restore point first, so you can undo everything afterwards.",
+    "loadError": "The review could not be loaded.",
+    "empty": "No crop is waiting for a decision.",
+    "general": "Crop",
+    "variety": "Variety",
+    "currentSpecies": "Crop species: {{species}}",
+    "kind": {
+      "moved": "In the crop library, “{{entry}}” is now under {{species}}.",
+      "withdrawn": "“{{entry}}” was withdrawn when its crop species was split. Choose a suitable crop species."
+    },
+    "decision": "Decision",
+    "choices": {
+      "undecided": "Decide later",
+      "apply": "Change to {{species}}",
+      "suggested": "Suggested: change to {{species}}",
+      "other": "Choose another crop species…",
+      "keep": "Keep ({{species}})"
+    },
+    "otherSpecies": "Crop species",
+    "rename": "Rename to “{{name}}”",
+    "renameConflict": "This name is already used in the project.",
+    "generalCrop": {
+      "existing": "Then inherits from the crop “{{name}}”.",
+      "library": "Then inherits from “{{name}}”, which is taken over from the crop library.",
+      "none": "The project has no crop for this crop species; the variety keeps only its own values."
+    },
+    "changedValues": "Changed values: {{changes}}",
+    "noChangedValues": "Inherited values stay the same.",
+    "blocked": {
+      "general_crop_exists": "The project already has a crop for {{species}}. Keep this crop or choose another crop species.",
+      "invalid_specific_properties": "The crop-specific properties do not apply to {{species}}."
+    },
+    "moveVarieties": "Move varieties along: {{names}}",
+    "applyAll": "Apply all suggestions",
+    "submit": "Apply",
+    "nothingDecided": "Make at least one decision.",
+    "chooseSpecies": "Choose a crop species.",
+    "applied_one": "{{count}} crop reviewed",
+    "applied_other": "{{count}} crops reviewed",
+    "undone": "Crop species review undone",
+    "undoFailed": "The review could not be undone.",
+    "errors": {
+      "stale": "The review changed in the meantime and was reloaded.",
+      "identity": "“{{name}}” clashes with another crop of the project.",
+      "properties": "The crop-specific properties of “{{name}}” do not apply to the chosen crop species.",
+      "generic": "The decisions could not be applied.",
+      "groupUndecided": "Decide on the varieties of “{{name}}” too; otherwise they are left without a crop."
+    },
+    "leftBehind": "These varieties stay under {{species}} and then no longer inherit from this crop: {{names}}",
+    "leftBehindValues": "{{name}}: {{changes}}",
+    "decideLeftBehind": "Decide on these varieties too: keep them, change them or choose another crop species."
   }
 }

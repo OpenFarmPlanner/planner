@@ -737,7 +737,11 @@
       "removeCreatedGrowingAreas_other": "{{count}} surfaces de culture nouvellement créées seront supprimées.",
       "restoreUpdatedGrowingAreas_one": "{{count}} surface de culture existante retrouvera son état avant l’import.",
       "restoreUpdatedGrowingAreas_many": "{{count}} surfaces de culture existantes retrouveront leur état avant l’import.",
-      "restoreUpdatedGrowingAreas_other": "{{count}} surfaces de culture existantes retrouveront leur état avant l’import."
+      "restoreUpdatedGrowingAreas_other": "{{count}} surfaces de culture existantes retrouveront leur état avant l’import.",
+      "speciesReviewSummary_one": "Vérification des espèces cultivées : {{count}} culture",
+      "speciesReviewSummary_many": "Vérification des espèces cultivées : {{count}} cultures",
+      "speciesReviewSummary_other": "Vérification des espèces cultivées : {{count}} cultures",
+      "speciesReviewUndone": "Vérification des espèces cultivées annulée"
     }
   },
   "shortcuts": {
@@ -1385,7 +1389,9 @@
       "republish": "Publier à nouveau",
       "republishTooltip": "Publier à nouveau la fiche retirée dans la bibliothèque de cultures.",
       "updateProposal": "Mettre à jour la proposition",
-      "updateProposalTooltip": "Vous avez de nouvelles modifications locales. Envoyez-les pour mettre à jour votre proposition en cours."
+      "updateProposalTooltip": "Vous avez de nouvelles modifications locales. Envoyez-les pour mettre à jour votre proposition en cours.",
+      "speciesReview": "Vérifier l’espèce cultivée",
+      "speciesReviewTooltip": "La bibliothèque de cultures a modifié l’espèce cultivée de cette culture. Décidez si vous appliquez la modification."
     },
     "publishSuccess": "« {{name}} » a été publiée dans la bibliothèque de cultures.",
     "publishPendingModeration": "« {{name}} » a été soumise à examen et apparaîtra dans la bibliothèque de cultures dès qu'un modérateur l'aura approuvée.",
@@ -3664,5 +3670,61 @@
         "unspecified": "Non renseigné"
       }
     }
+  },
+  "speciesReview": {
+    "title": "Vérifier les modifications d’espèce cultivée",
+    "intro": "La bibliothèque de cultures a modifié l’espèce cultivée de ces cultures. Vos cultures restent inchangées jusqu’à ce que vous décidiez ici.",
+    "restorePoint": "L’application enregistre d’abord un point de restauration : vous pourrez tout annuler ensuite.",
+    "loadError": "La vérification n’a pas pu être chargée.",
+    "empty": "Aucune culture n’attend de décision.",
+    "general": "Culture",
+    "variety": "Variété",
+    "currentSpecies": "Espèce cultivée : {{species}}",
+    "kind": {
+      "moved": "Dans la bibliothèque de cultures, « {{entry}} » relève désormais de {{species}}.",
+      "withdrawn": "« {{entry}} » a été retirée lors de la scission de son espèce cultivée. Choisissez une espèce cultivée adaptée."
+    },
+    "decision": "Décision",
+    "choices": {
+      "undecided": "Décider plus tard",
+      "apply": "Passer à {{species}}",
+      "suggested": "Suggestion : passer à {{species}}",
+      "other": "Choisir une autre espèce cultivée…",
+      "keep": "Conserver ({{species}})"
+    },
+    "otherSpecies": "Espèce cultivée",
+    "rename": "Renommer en « {{name}} »",
+    "renameConflict": "Ce nom est déjà utilisé dans le projet.",
+    "generalCrop": {
+      "existing": "Héritera ensuite de la culture « {{name}} ».",
+      "library": "Héritera ensuite de « {{name}} », reprise de la bibliothèque de cultures.",
+      "none": "Le projet n’a pas de culture pour cette espèce cultivée ; la variété ne garde que ses propres valeurs."
+    },
+    "changedValues": "Valeurs modifiées : {{changes}}",
+    "noChangedValues": "Les valeurs héritées restent les mêmes.",
+    "blocked": {
+      "general_crop_exists": "Le projet a déjà une culture pour {{species}}. Conservez cette culture ou choisissez une autre espèce cultivée.",
+      "invalid_specific_properties": "Les propriétés propres à la culture ne conviennent pas à {{species}}."
+    },
+    "moveVarieties": "Déplacer aussi les variétés : {{names}}",
+    "applyAll": "Appliquer toutes les suggestions",
+    "submit": "Appliquer",
+    "nothingDecided": "Prenez au moins une décision.",
+    "chooseSpecies": "Choisissez une espèce cultivée.",
+    "applied_one": "{{count}} culture vérifiée",
+    "applied_many": "{{count}} cultures vérifiées",
+    "applied_other": "{{count}} cultures vérifiées",
+    "undone": "Vérification des espèces cultivées annulée",
+    "undoFailed": "La vérification n’a pas pu être annulée.",
+    "errors": {
+      "stale": "La vérification a changé entre-temps et a été rechargée.",
+      "identity": "« {{name}} » entre en conflit avec une autre culture du projet.",
+      "properties": "Les propriétés propres à la culture de « {{name}} » ne conviennent pas à l’espèce cultivée choisie.",
+      "generic": "Les décisions n’ont pas pu être appliquées.",
+      "groupUndecided": "Décidez aussi pour les variétés de « {{name}} » ; sinon elles restent sans culture."
+    },
+    "leftBehind": "Ces variétés restent sous {{species}} et n’héritent alors plus de cette culture : {{names}}",
+    "leftBehindValues": "{{name}} : {{changes}}",
+    "decideLeftBehind": "Décidez aussi pour ces variétés : les conserver, les changer ou choisir une autre espèce cultivée."
   }
 }

@@ -59,6 +59,7 @@ from farm.models import (
     PublicCropChangeProposalMessage,
     PublicCropModerationSuggestion,
     PublicCropReport,
+    PublicCropRevision,
     PublicCropTradeName,
     Season,
     SeedPackage,
@@ -2035,6 +2036,66 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
             )
 
         self.assert_list_query_count('/openfarmplanner/api/public-crops/species-changes/', 10)
+
+    def _add_species_review_crops(self, offset: int) -> None:
+        """Linked crops whose library entry the library moved to another species."""
+        for index in range(offset, offset + ROW_COUNT):
+            source, target = (
+                CropSpecies.objects.create(name=f'Review {part} {index}')
+                for part in ('source', 'target')
+            )
+            CropSpeciesTranslation.objects.create(
+                species=target, language_code='en', common_name=target.name,
+            )
+            PublicCrop.objects.create(
+                name=target.name, variety='', status='published', crop_species=target,
+            )
+            entry = PublicCrop.objects.create(
+                name=target.name, variety=f'Moved {index}', status='published',
+                crop_species=target,
+            )
+            PublicCropRevision.objects.create(
+                public_crop=entry, version=2, snapshot={},
+                action=PublicCropRevision.ACTION_SPECIES_RELINKED,
+                changed_fields=[
+                    {'field': 'crop_species', 'old_value': source.pk, 'new_value': target.pk},
+                ],
+            )
+            Crop.objects.create(
+                project=self.project, name=source.name, variety=f'Moved {index}',
+                crop_species=source, source_public_crop=entry, source_public_version=1,
+            )
+
+    def test_crop_species_review_query_count_is_flat(self):
+        """The project's crop species review (#2762): the review candidates, their entries'
+        revisions and committed change rows (with the change outputs), the project's crops,
+        its general crop index, the option species with their translations and the
+        library's general entries, plus the session lookups. More rows cost nothing."""
+        url = '/openfarmplanner/api/crops/library-species-review/'
+        self._add_species_review_crops(0)
+        self.client.get(url)  # Warm the connection's one-off JSON support probe.
+        with CaptureQueriesContext(connection) as baseline:
+            first = self.client.get(url)
+        self.assertEqual(len(first.data['items']), ROW_COUNT)
+        self._add_species_review_crops(ROW_COUNT)
+        with self.assertNumQueries(len(baseline)):
+            response = self.client.get(url)
+        self.assertEqual(len(response.data['items']), ROW_COUNT * 2)
+        self.assertTrue(all(item['options'] for item in response.data['items']))
+
+    def test_crops_list_query_count_is_flat_for_species_review(self):
+        """The crop list's `library_species_review` flag resolves the review once per page:
+        three queries on top of the 17 of `test_crops_list_query_count` (the review
+        candidates, their entries' revisions and committed change rows)."""
+        url = '/openfarmplanner/api/crops/'
+        self._add_species_review_crops(0)
+        # Warm the connection's one-off JSON support probe outside the budget.
+        first = self.client.get(url)
+        self.assertTrue(any(row['library_species_review'] for row in first.data['results']))
+        rows = len(first.data['results'])
+        self.assert_list_query_count(url, 20, expected_rows=rows)
+        self._add_species_review_crops(ROW_COUNT)
+        self.assert_list_query_count(url, 20, expected_rows=rows + ROW_COUNT)
 
     def test_bulk_approval_preview_loads_species_translations_once(self):
         """Type-name matches (#2714) read the species translations of all

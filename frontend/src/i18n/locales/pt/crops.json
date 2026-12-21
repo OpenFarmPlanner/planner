@@ -737,7 +737,11 @@
       "removeCreatedGrowingAreas_other": "Serão removidas {{count}} áreas de cultivo criadas pela importação.",
       "restoreUpdatedGrowingAreas_one": "{{count}} área de cultivo existente voltará ao estado anterior à importação.",
       "restoreUpdatedGrowingAreas_many": "{{count}} áreas de cultivo existentes voltarão ao estado anterior à importação.",
-      "restoreUpdatedGrowingAreas_other": "{{count}} áreas de cultivo existentes voltarão ao estado anterior à importação."
+      "restoreUpdatedGrowingAreas_other": "{{count}} áreas de cultivo existentes voltarão ao estado anterior à importação.",
+      "speciesReviewSummary_one": "Revisão de espécies cultivadas: {{count}} cultura",
+      "speciesReviewSummary_many": "Revisão de espécies cultivadas: {{count}} culturas",
+      "speciesReviewSummary_other": "Revisão de espécies cultivadas: {{count}} culturas",
+      "speciesReviewUndone": "Revisão de espécies cultivadas anulada"
     }
   },
   "shortcuts": {
@@ -1385,7 +1389,9 @@
       "republish": "Publicar novamente",
       "republishTooltip": "Voltar a publicar o registo retirado na biblioteca.",
       "updateProposal": "Atualizar proposta",
-      "updateProposalTooltip": "Tens novas alterações locais. Envia-as para atualizar a tua proposta pendente."
+      "updateProposalTooltip": "Tens novas alterações locais. Envia-as para atualizar a tua proposta pendente.",
+      "speciesReview": "Rever espécie cultivada",
+      "speciesReviewTooltip": "A biblioteca de culturas alterou a espécie cultivada desta cultura. Decida se a alteração deve ser aplicada."
     },
     "publishSuccess": "«{{name}}» foi publicada na biblioteca de culturas.",
     "publishPendingModeration": "«{{name}}» foi enviada para análise e aparecerá na biblioteca após aprovação por um moderador.",
@@ -3664,5 +3670,61 @@
         "unspecified": "Não indicado"
       }
     }
+  },
+  "speciesReview": {
+    "title": "Rever alterações de espécie cultivada",
+    "intro": "A biblioteca de culturas alterou a espécie cultivada destas culturas. As culturas ficam como estão até ser tomada uma decisão aqui.",
+    "restorePoint": "Ao aplicar, é guardado primeiro um ponto de restauro, para que tudo possa ser anulado depois.",
+    "loadError": "Não foi possível carregar a revisão.",
+    "empty": "Nenhuma cultura aguarda uma decisão.",
+    "general": "Cultura",
+    "variety": "Variedade",
+    "currentSpecies": "Espécie cultivada: {{species}}",
+    "kind": {
+      "moved": "Na biblioteca de culturas, «{{entry}}» está agora em {{species}}.",
+      "withdrawn": "«{{entry}}» foi retirada quando a sua espécie cultivada foi dividida. Escolha uma espécie cultivada adequada."
+    },
+    "decision": "Decisão",
+    "choices": {
+      "undecided": "Decidir mais tarde",
+      "apply": "Mudar para {{species}}",
+      "suggested": "Sugestão: mudar para {{species}}",
+      "other": "Escolher outra espécie cultivada…",
+      "keep": "Manter ({{species}})"
+    },
+    "otherSpecies": "Espécie cultivada",
+    "rename": "Mudar o nome para «{{name}}»",
+    "renameConflict": "Este nome já é usado no projeto.",
+    "generalCrop": {
+      "existing": "Depois herda da cultura «{{name}}».",
+      "library": "Depois herda de «{{name}}», que é importada da biblioteca de culturas.",
+      "none": "O projeto não tem uma cultura para esta espécie cultivada; a variedade mantém apenas os seus próprios valores."
+    },
+    "changedValues": "Valores alterados: {{changes}}",
+    "noChangedValues": "Os valores herdados mantêm-se.",
+    "blocked": {
+      "general_crop_exists": "O projeto já tem uma cultura para {{species}}. Mantenha esta cultura ou escolha outra espécie cultivada.",
+      "invalid_specific_properties": "As propriedades específicas da cultura não se aplicam a {{species}}."
+    },
+    "moveVarieties": "Mover também as variedades: {{names}}",
+    "applyAll": "Aplicar todas as sugestões",
+    "submit": "Aplicar",
+    "nothingDecided": "Tome pelo menos uma decisão.",
+    "chooseSpecies": "Escolha uma espécie cultivada.",
+    "applied_one": "{{count}} cultura revista",
+    "applied_many": "{{count}} culturas revistas",
+    "applied_other": "{{count}} culturas revistas",
+    "undone": "Revisão de espécies cultivadas anulada",
+    "undoFailed": "Não foi possível anular a revisão.",
+    "errors": {
+      "stale": "Entretanto, a revisão mudou e foi recarregada.",
+      "identity": "«{{name}}» entra em conflito com outra cultura do projeto.",
+      "properties": "As propriedades específicas da cultura de «{{name}}» não se aplicam à espécie cultivada escolhida.",
+      "generic": "Não foi possível aplicar as decisões.",
+      "groupUndecided": "Decida também sobre as variedades de «{{name}}»; caso contrário, ficam sem cultura."
+    },
+    "leftBehind": "Estas variedades ficam em {{species}} e deixam de herdar desta cultura: {{names}}",
+    "leftBehindValues": "{{name}}: {{changes}}",
+    "decideLeftBehind": "Decida também sobre estas variedades: manter, mudar ou escolher outra espécie cultivada."
   }
 }

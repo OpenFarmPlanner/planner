@@ -349,10 +349,10 @@ describe('crop library species change notification (#2762)', () => {
     render(<NotificationItemContent notification={reverted} />);
 
     expect(screen.getByText(/hat ihre Änderung der Kulturart „Salat“ rückgängig gemacht\. 1 Kultur in/)).toBeInTheDocument();
-    expect(getNotificationLink(reverted)).toBe('/app/crops?cropId=41');
+    expect(getNotificationLink(reverted)).toBe('/app/crops?cropId=41&speciesReview=1');
   });
 
-  it('opens the project crop list when several crops are linked', () => {
-    expect(getNotificationLink(CHANGED)).toBe('/app/crops');
+  it('opens the crop species review when several crops are linked', () => {
+    expect(getNotificationLink(CHANGED)).toBe('/app/crops?speciesReview=1');
   });
 });

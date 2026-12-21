@@ -250,6 +250,15 @@ def _apply_custom_import_context(batch: BatchOperation, summary: dict[str, Any])
             if summary.get(key) is not None:
                 batch.context[key] = summary[key]
         return True
+    if source == "library_species_review":
+        # Crops moved to or kept on a crop species after a library change (#2762).
+        batch.context["source"] = source
+        for key in (
+            "created_count", "updated_count", "applied_count", "kept_count",
+            "moved_variety_count",
+        ):
+            batch.context[key] = summary.get(key, 0)
+        return True
     if source == "planting_plan_update":
         # One plan changed through an API token or MCP connection (#2695).
         batch.context["source"] = source
