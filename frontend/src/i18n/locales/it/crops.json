@@ -703,6 +703,7 @@
       "restoreUpdated_other": "{{count}} colture esistenti torneranno allo stato precedente all’importazione.",
       "laterEdit": "I dati interessati sono stati modificati successivamente. L’annullamento è bloccato per conservare tali modifiche.",
       "dependentData": "Altri dati fanno riferimento a questa importazione. L’annullamento è bloccato per proteggere i collegamenti e i dati.",
+      "inheritedValues": "Queste varietà sono state aggiunte o modificate successivamente ed ereditano da una coltura che l’annullamento ripristina. Anche i loro valori ereditati cambiano. L’annullamento resta possibile.",
       "summary_many": "{{count}} colture importate",
       "removeCreated_many": "Verranno rimosse {{count}} colture create dall’importazione.",
       "restoreUpdated_many": "{{count}} colture esistenti torneranno allo stato precedente all’importazione.",

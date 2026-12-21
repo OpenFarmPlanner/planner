@@ -96,7 +96,9 @@ export function useProjectHistory(showSnackbar: ShowSnackbar): ProjectHistory {
     if (!pendingImportUndo?.batch_id || !importUndoPreview || importUndoPreview.conflicts.length || undoBusy) return;
     setUndoBusy(true);
     try {
-      await cropAPI.revertBatch(pendingImportUndo.batch_id);
+      await cropAPI.revertBatch(
+        pendingImportUndo.batch_id, importUndoPreview.warnings?.map(warning => warning.object_id) ?? [],
+      );
       cancelImportUndo();
       setOpen(false);
       showSnackbar(t(`crops:${getImportUndoTextKeys(pendingImportUndo).done}`), 'success');

@@ -687,6 +687,7 @@
       "restoreUpdated_other": "{{count}} existing crops will return to their state before the import.",
       "laterEdit": "Affected records were edited later. Undo is blocked to preserve your later changes.",
       "dependentData": "Other records refer to this import. Undo is blocked to protect references and data.",
+      "inheritedValues": "These varieties were added or edited later and inherit from a crop that the undo resets. Their inherited values change with it. You can still undo.",
       "undone": "Import undone",
       "alreadyUndone": "This import has already been undone. Use “Restore this version” to choose an earlier project state.",
       "unavailableState": "The previous state is no longer fully available or conflicts with other records. Undo is blocked; nothing was changed.",

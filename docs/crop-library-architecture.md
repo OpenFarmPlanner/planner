@@ -3259,8 +3259,9 @@ its own crops under "Project review" below.
     group is also kept when another crop of the project sits on
     a crop species the group moved crops from or to (any such crop, for
     example a variety a member added after the swap, would otherwise lose or
-    gain inherited values; the selective undo checks only the group's own
-    rows), and when the undo
+    gain inherited values; nobody is there to confirm that, while an admin's
+    selective undo names such varieties as warnings to confirm, #2904), and
+    when the undo
     refuses it (a crop edited since, a dependency) or fails; its crops then wait in the review with
     the way back. A project whose group was undone and that has nothing left
     to review gets the `undone` notification, one with crops still waiting in the

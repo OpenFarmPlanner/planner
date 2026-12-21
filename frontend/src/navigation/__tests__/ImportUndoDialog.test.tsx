@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { I18nextProvider } from 'react-i18next';
 import i18n from '../../i18n';
@@ -161,5 +161,37 @@ describe('ImportUndoDialog', () => {
     renderUndoDialog(buildHistory(entry, null, { importUndoError: 'already_undone' }));
 
     expect(screen.getByText(/Diese Änderung wurde bereits rückgängig gemacht/)).toBeVisible();
+  });
+
+  it('names crops whose inherited values change and still lets the admin confirm the undo', async () => {
+    await i18n.changeLanguage('de');
+    const user = userEvent.setup();
+    const history = buildHistory(buildEntry({ batch_context: { created_count: 0, updated_count: 1 } }), {
+      created_count: 0, updated_count: 1, conflicts: [],
+      warnings: [{ code: 'inherited_values', object_type: 'crop', object_id: 7, object_display_name: 'Salat (Neu)' }],
+    });
+    renderUndoDialog(history);
+
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent(/erben von einer Kultur, die die Rücknahme zurücksetzt/);
+    expect(within(alert).getByText('Salat (Neu)')).toBeVisible();
+    const confirm = screen.getByRole('button', { name: 'Nur diesen Import rückgängig machen' });
+    expect(confirm).toBeEnabled();
+    await user.click(confirm);
+    expect(history.confirmImportUndo).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the undo blocked when a conflict comes with an inherited-value warning', async () => {
+    await i18n.changeLanguage('de');
+    renderUndoDialog(buildHistory(buildEntry({ batch_context: { created_count: 0, updated_count: 1 } }), {
+      created_count: 0, updated_count: 1,
+      conflicts: [{ code: 'later_edit', object_type: 'crop', object_id: 3, object_display_name: 'Salat' }],
+      warnings: [{ code: 'inherited_values', object_type: 'crop', object_id: 7, object_display_name: 'Salat (Neu)' }],
+    }));
+
+    expect(screen.getAllByRole('alert')).toHaveLength(2);
+    expect(screen.getByText(/Betroffene Datensätze wurden später bearbeitet/)).toBeVisible();
+    expect(screen.getByText('Salat (Neu)')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Nur diesen Import rückgängig machen' })).toBeDisabled();
   });
 });

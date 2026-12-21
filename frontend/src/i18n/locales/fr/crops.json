@@ -703,6 +703,7 @@
       "restoreUpdated_other": "{{count}} cultures existantes retrouveront leur état avant l’import.",
       "laterEdit": "Des enregistrements concernés ont été modifiés ensuite. L’annulation est bloquée pour préserver ces modifications.",
       "dependentData": "D’autres enregistrements font référence à cet import. L’annulation est bloquée pour préserver les liens et les données.",
+      "inheritedValues": "Ces variétés ont été ajoutées ou modifiées ensuite et héritent d’une culture que l’annulation rétablit. Leurs valeurs héritées changent aussi. L’annulation reste possible.",
       "summary_many": "{{count}} cultures importées",
       "removeCreated_many": "{{count}} cultures nouvellement créées seront supprimées.",
       "restoreUpdated_many": "{{count}} cultures existantes retrouveront leur état avant l’import.",

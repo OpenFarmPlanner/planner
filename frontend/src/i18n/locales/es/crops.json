@@ -703,6 +703,7 @@
       "restoreUpdated_other": "{{count}} cultivos existentes volverán a su estado anterior a la importación.",
       "laterEdit": "Los registros afectados se editaron después. La operación está bloqueada para conservar esos cambios.",
       "dependentData": "Otros registros hacen referencia a esta importación. La operación está bloqueada para proteger los vínculos y los datos.",
+      "inheritedValues": "Estas variedades se añadieron o editaron después y heredan de un cultivo que la operación restablece. Sus valores heredados también cambian. La operación sigue siendo posible.",
       "summary_many": "{{count}} cultivos importados",
       "removeCreated_many": "Se eliminarán {{count}} cultivos recién creados.",
       "restoreUpdated_many": "{{count}} cultivos existentes volverán a su estado anterior a la importación.",

@@ -230,9 +230,20 @@ badge. **Undo only this import** is an additional overflow-menu action, includin
 on the current import group; ordinary revisions do not expose it.
 
 `POST /api/history/batch/{id}/undo-preview/` checks a project-admin's selected
-import and returns created/updated counts and localized-by-code conflicts. The
-execution endpoint `POST /api/history/batch/{id}/revert/` recomputes those checks
-under project/row locks. It refuses changed after-images, interleaved same-row
+import and returns created/updated counts, localized-by-code conflicts and
+warnings. A conflict blocks the undo. A warning (`inherited_values`, #2904) names
+an active variety outside the group that was added or edited after the group
+started and sits on a crop species whose general crop the group created,
+changed or moved: the undo changes what it inherits. A variety unchanged since
+the group simply inherits what it did before the group, which is what the undo
+promises, so it is not named. The check is one query
+(`crops_beside_import`, shared with the automatic undo's guard). The undo still
+runs, but only once the request names every warned crop in
+`confirmed_inheritance_crop_ids`; otherwise the revert answers 409
+`crop_import_undo_unconfirmed` with the fresh preview. The dialog shows the
+warnings with the names above its confirm button, and confirming the dialog
+confirms them. The execution endpoint `POST /api/history/batch/{id}/revert/`
+recomputes those checks under project/row locks. It refuses changed after-images, interleaved same-row
 edits and dependencies from other records, including nullable references that a
 normal delete would silently clear. It never cascades away later plans/tasks or
 silently overwrites newer work. An accepted inverse applies only recorded

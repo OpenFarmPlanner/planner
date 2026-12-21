@@ -1,0 +1,24 @@
+id = "2904-undo-names-inheriting-varieties"
+category = "fixed"
+highlight = false
+
+[text.de]
+summary = "Nur diesen Import rückgängig machen nennt jetzt später angelegte Sorten, deren geerbte Werte sich dadurch ändern, bevor du die Rücknahme bestätigst."
+
+[text.en]
+summary = "Undo only this import now names varieties added later whose inherited values it changes, before you confirm the undo."
+
+[text.fr]
+summary = "Annuler uniquement cet import cite désormais les variétés ajoutées ensuite dont les valeurs héritées changent, avant que tu confirmes l’annulation."
+
+[text.es]
+summary = "Deshacer solo esta importación indica ahora las variedades añadidas después cuyos valores heredados cambian, antes de que confirmes."
+
+[text.it]
+summary = "Annulla solo questa importazione ora indica le varietà aggiunte dopo i cui valori ereditati cambiano, prima che tu confermi l’annullamento."
+
+[text.pt]
+summary = "Anular apenas esta importação indica agora as variedades adicionadas depois cujos valores herdados mudam, antes de confirmares a anulação."
+
+[text.nl]
+summary = "Alleen deze import ongedaan maken noemt nu later toegevoegde rassen waarvan de overgeërfde waarden veranderen, voordat je bevestigt."

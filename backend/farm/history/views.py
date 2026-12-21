@@ -49,7 +49,12 @@ from farm.services.geometry_changes import (
 from farm.services.graphic_area_moves import revert_graphic_area_move
 
 from .actors import ProjectHistoryActorMixin, history_origin
-from .import_operations import ImportOperationConflict, import_undo_preview, undo_crop_import
+from .import_operations import (
+    ImportOperationConflict,
+    ImportUndoNeedsConfirmation,
+    import_undo_preview,
+    undo_crop_import,
+)
 from .linked_batches import LinkedBatchUnavailable, link_batches, linked_members
 from .payloads import (
     ACTOR_KIND_CROP_LIBRARY,
@@ -75,7 +80,12 @@ from .restore import (
     restore_crop_from_revision,
     revert_batch_operation,
 )
-from .serializers import CropHistoryEntrySerializer, CropRestoreSerializer, ProjectRestoreSerializer
+from .serializers import (
+    CropHistoryEntrySerializer,
+    CropRestoreSerializer,
+    ImportUndoSerializer,
+    ProjectRestoreSerializer,
+)
 from .throttling import ProjectRestorePreviewIpThrottle, ProjectRestorePreviewUserThrottle
 
 
@@ -480,16 +490,9 @@ class BatchOperationRevertView(ProjectHistoryActorMixin, APIView):
     def _revert(request, active_project, batch):
         try:
             if batch.operation_type == BatchOperation.TYPE_CROP_IMPORT:
-                preview = undo_crop_import(
-                    active_project, batch, user_name=_current_actor_label(request)
-                )
-                if preview["conflicts"]:
-                    return api_error_response(
-                        code="crop_import_undo_conflict",
-                        detail="Later edits or dependent records prevent undoing this import.",
-                        status_code=status.HTTP_409_CONFLICT,
-                        **preview,
-                    )
+                refused = _undo_import(request, active_project, batch)
+                if refused is not None:
+                    return refused
             elif batch.operation_type == BatchOperation.TYPE_CROP_BULK_DELETE:
                 restored = recover_crop_deletion(
                     active_project, batch.pk, user=request.user,
@@ -523,6 +526,33 @@ class BatchOperationRevertView(ProjectHistoryActorMixin, APIView):
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             )
         return Response({"detail": "Reverted."}, status=status.HTTP_200_OK)
+
+
+def _undo_import(request, project, batch: BatchOperation) -> Response | None:
+    """Selective undo of an import group; a response only when it is refused."""
+    confirmation = ImportUndoSerializer(data=request.data)
+    confirmation.is_valid(raise_exception=True)
+    try:
+        preview = undo_crop_import(
+            project, batch, user_name=_current_actor_label(request),
+            confirmed_crop_ids=confirmation.validated_data['confirmed_inheritance_crop_ids'],
+        )
+    except ImportUndoNeedsConfirmation as exc:
+        return api_error_response(
+            code=exc.code,
+            detail='Undoing this import changes inherited values of other crops. '
+            'Confirm the crops in the warnings first.',
+            status_code=status.HTTP_409_CONFLICT,
+            **exc.preview,
+        )
+    if preview["conflicts"]:
+        return api_error_response(
+            code="crop_import_undo_conflict",
+            detail="Later edits or dependent records prevent undoing this import.",
+            status_code=status.HTTP_409_CONFLICT,
+            **preview,
+        )
+    return None
 
 
 class ImportUndoPreviewView(APIView):

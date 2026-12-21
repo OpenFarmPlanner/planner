@@ -687,6 +687,7 @@
       "restoreUpdated_other": "{{count}} bestehende Kulturen werden auf ihren Stand vor dem Import zurückgesetzt.",
       "laterEdit": "Betroffene Datensätze wurden später bearbeitet. Die Rücknahme ist gesperrt; deine späteren Änderungen bleiben erhalten.",
       "dependentData": "Andere Datensätze verweisen auf diesen Import. Die Rücknahme ist gesperrt, damit keine Verweise oder Daten verloren gehen.",
+      "inheritedValues": "Diese Sorten wurden später angelegt oder bearbeitet und erben von einer Kultur, die die Rücknahme zurücksetzt. Dabei ändern sich ihre geerbten Werte mit. Die Rücknahme bleibt möglich.",
       "undone": "Import rückgängig gemacht",
       "alreadyUndone": "Dieser Import wurde bereits rückgängig gemacht. Einen früheren Projektstand kannst du über „Version wiederherstellen“ wählen.",
       "unavailableState": "Der frühere Zustand ist nicht mehr vollständig verfügbar oder kollidiert mit anderen Datensätzen. Die Rücknahme ist gesperrt; es wurde nichts geändert.",

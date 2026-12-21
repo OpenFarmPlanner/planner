@@ -6,7 +6,9 @@ from django.contrib.auth import get_user_model
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
 from django.core.management import call_command
+from django.db import connection
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from crops.models import CropSpecies
@@ -894,9 +896,13 @@ class ImportOperationHistoryTests(TestCase):
 
         return BatchOperation.objects.get(request_id=self.import_id)
 
-    def undo(self, *, preview: bool = False):
+    def undo(self, *, preview: bool = False, confirmed: list[object] | None = None):
         suffix = "undo-preview" if preview else "revert"
-        return self.client.post(f"/openfarmplanner/api/history/batch/{self.batch().pk}/{suffix}/")
+        data = {} if confirmed is None else {"confirmed_inheritance_crop_ids": confirmed}
+        return self.client.post(
+            f"/openfarmplanner/api/history/batch/{self.batch().pk}/{suffix}/",
+            data=data, content_type="application/json",
+        )
 
     def test_selective_undo_interprets_legacy_crop_snapshots(self):
         result = self.apply([
@@ -1091,7 +1097,10 @@ class ImportOperationHistoryTests(TestCase):
         bed = Bed.objects.create(project=self.project, field=field, name="Later bed", area_sqm=3)
         preview = self.undo(preview=True)
         self.assertEqual(preview.status_code, 200, preview.content)
-        self.assertEqual(preview.json(), {"created_count": 1, "updated_count": 0, "conflicts": []})
+        self.assertEqual(
+            preview.json(),
+            {"created_count": 1, "updated_count": 0, "conflicts": [], "warnings": []},
+        )
         response = self.undo()
         self.assertEqual(response.status_code, 200, response.content)
         self.assertFalse(Crop.objects.filter(pk=imported_id).exists())
@@ -1112,6 +1121,115 @@ class ImportOperationHistoryTests(TestCase):
         self.crop.refresh_from_db()
         self.assertEqual(self.crop.notes, "Before import")
         self.assertFalse(Crop.objects.filter(name="Created by import").exists())
+
+    def general_crop_with_variety(self) -> tuple[Crop, Crop]:
+        species = CropSpecies.objects.create(
+            name="Undo warning species", name_normalized="undo-warning-species",
+        )
+        general = Crop.objects.create(
+            project=self.project, name="Kohl", crop_species=species, growth_duration_days=50,
+        )
+        existing = Crop.objects.create(
+            project=self.project, name="Kohl", variety="Alt", crop_species=species,
+        )
+        return general, existing
+
+    def import_general_crop_change(self, general: Crop) -> None:
+        response = self.apply([{"name": general.name, "growth_duration_days": 70}])
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(self.apply([], phase="finalize").status_code, 200)
+        general.refresh_from_db()
+        self.assertEqual(general.growth_duration_days, 70)
+
+    def test_undo_preview_names_varieties_added_since_that_inherit_from_the_import(self) -> None:
+        """A variety added after the import would get other inherited values (#2904)."""
+        general, existing = self.general_crop_with_variety()
+        self.import_general_crop_change(general)
+        added = Crop.objects.create(
+            project=self.project, name="Kohl", variety="Neu", crop_species=general.crop_species,
+        )
+
+        preview = self.undo(preview=True)
+
+        self.assertEqual(preview.status_code, 200, preview.content)
+        self.assertEqual(preview.json()["conflicts"], [])
+        # "Alt" was there before the import and gets back what it inherited then.
+        self.assertEqual(preview.json()["warnings"], [{
+            "code": "inherited_values", "object_type": "crop", "object_id": added.pk,
+            "object_display_name": "Kohl (Neu)",
+        }])
+        self.assertNotIn(existing.pk, [w["object_id"] for w in preview.json()["warnings"]])
+
+    def test_undo_refuses_until_the_inherited_value_warnings_are_confirmed(self) -> None:
+        general, existing = self.general_crop_with_variety()
+        self.import_general_crop_change(general)
+        added = Crop.objects.create(
+            project=self.project, name="Kohl", variety="Neu", crop_species=general.crop_species,
+        )
+
+        for confirmed in (None, [], [existing.pk]):
+            refused = self.undo(confirmed=confirmed)
+            self.assertEqual(refused.status_code, 409, refused.content)
+            self.assertEqual(refused.json()["code"], "crop_import_undo_unconfirmed")
+            self.assertEqual(
+                [warning["object_id"] for warning in refused.json()["warnings"]], [added.pk],
+            )
+        general.refresh_from_db()
+        self.assertEqual(general.growth_duration_days, 70)
+        self.assertIsNone(self.batch().reverted_at)
+        self.assertFalse(BatchOperation.objects.filter(
+            project=self.project, operation_type=BatchOperation.TYPE_REVERTED,
+        ).exists())
+
+        confirmed = self.undo(confirmed=[added.pk])
+
+        self.assertEqual(confirmed.status_code, 200, confirmed.content)
+        general.refresh_from_db()
+        self.assertEqual(general.growth_duration_days, 50)
+        self.assertIsNotNone(self.batch().reverted_at)
+
+    def test_undo_rejects_a_malformed_confirmation(self) -> None:
+        general, _existing = self.general_crop_with_variety()
+        self.import_general_crop_change(general)
+
+        response = self.undo(confirmed=["not a crop"])
+
+        self.assertEqual(response.status_code, 400, response.content)
+        self.assertIsNone(self.batch().reverted_at)
+
+    def test_a_variety_added_beside_an_imported_variety_needs_no_confirmation(self) -> None:
+        general, _existing = self.general_crop_with_variety()
+        response = self.apply([{"name": "Kohl", "variety": "Import"}])
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(self.apply([], phase="finalize").status_code, 200)
+        Crop.objects.create(
+            project=self.project, name="Kohl", variety="Neu", crop_species=general.crop_species,
+        )
+
+        preview = self.undo(preview=True)
+
+        self.assertEqual(preview.status_code, 200, preview.content)
+        self.assertEqual(preview.json()["warnings"], [])
+        self.assertEqual(self.undo().status_code, 200)
+
+    def test_inherited_value_warnings_take_constant_queries(self) -> None:
+        general, _existing = self.general_crop_with_variety()
+        self.import_general_crop_change(general)
+        Crop.objects.create(
+            project=self.project, name="Kohl", variety="Neu 1", crop_species=general.crop_species,
+        )
+        with CaptureQueriesContext(connection) as one_crop:
+            self.assertEqual(len(self.undo(preview=True).json()["warnings"]), 1)
+        for number in (2, 3, 4):
+            Crop.objects.create(
+                project=self.project, name="Kohl", variety=f"Neu {number}",
+                crop_species=general.crop_species,
+            )
+
+        with CaptureQueriesContext(connection) as four_crops:
+            self.assertEqual(len(self.undo(preview=True).json()["warnings"]), 4)
+
+        self.assertEqual(len(four_crops), len(one_crop))
 
     def test_undo_writes_the_restored_crop_to_its_own_history(self) -> None:
         """The crop's newest revision is the undo, by the admin who undid it (#2903)."""

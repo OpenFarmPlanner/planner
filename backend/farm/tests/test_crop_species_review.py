@@ -1042,6 +1042,44 @@ class SpeciesSwapAutomaticTests(SpeciesChangeFixture):
         self.assertEqual(self.notification(self.owner).context['status'], 'reverted')
         self.assertEqual(self.notification(self.importer).context['status'], 'undone')
 
+    def test_an_admin_undo_names_a_crop_added_since_and_needs_its_confirmation(self) -> None:
+        """The manual undo of the same group warns instead of refusing (#2904)."""
+        Crop.objects.filter(pk=self.general_crop.pk).update(growth_duration_days=50)
+        self.commit()
+        added = Crop.objects.create(
+            name='Salat', variety='Neu', crop_species=self.garten, project=self.farm,
+        )
+        batch = self.automatic_batch(self.farm)
+        self.client.force_authenticate(self.owner)
+        url = f'/openfarmplanner/api/history/batch/{batch.pk}'
+        headers = {'HTTP_X_PROJECT_ID': str(self.farm.pk)}
+
+        preview = self.client.post(f'{url}/undo-preview/', {}, format='json', **headers)
+
+        self.assertEqual(preview.status_code, status.HTTP_200_OK, preview.data)
+        self.assertEqual(preview.data['conflicts'], [])
+        self.assertEqual(preview.data['warnings'], [{
+            'code': 'inherited_values', 'object_type': 'crop', 'object_id': added.pk,
+            'object_display_name': 'Salat (Neu)',
+        }])
+
+        refused = self.client.post(f'{url}/revert/', {}, format='json', **headers)
+
+        self.assertEqual(refused.status_code, status.HTTP_409_CONFLICT, refused.data)
+        self.assertEqual(refused.data['code'], 'crop_import_undo_unconfirmed')
+        self.assertEqual(self.species_of(*self.farm_crops(), added), {self.garten.pk})
+
+        undone = self.client.post(
+            f'{url}/revert/', {'confirmed_inheritance_crop_ids': [added.pk]}, format='json',
+            **headers,
+        )
+
+        self.assertEqual(undone.status_code, status.HTTP_200_OK, undone.data)
+        self.assertEqual(self.species_of(*self.farm_crops()), {self.salat.pk})
+        self.assertEqual(self.species_of(added), {self.garten.pk})
+        batch.refresh_from_db()
+        self.assertIsNotNone(batch.reverted_at)
+
     def test_a_project_that_confirms_first_by_now_reviews_the_revert(self) -> None:
         change = self.commit()
         Project.objects.filter(pk=self.farm.pk).update(confirm_crop_library_changes=True)
