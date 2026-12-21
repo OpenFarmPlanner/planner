@@ -532,6 +532,39 @@ class SpeciesReviewUndoTests(SpeciesReviewFixture):
             self.little_gem_crop.pk,
         ])
 
+    def test_the_undo_is_the_newest_entry_of_each_crop_history(self) -> None:
+        response = self.apply([{
+            'crop_id': self.bijella_crop.pk, 'action': 'apply',
+            'species_id': self.pfluecksalat.pk, 'rename': True,
+        }])
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+
+        undo = self.client.post(
+            f'/openfarmplanner/api/history/batch/{response.data["batch_id"]}/revert/',
+            {}, format='json', **self.headers(),
+        )
+        self.assertEqual(undo.status_code, status.HTTP_200_OK, undo.data)
+        history = self.client.get(
+            f'/openfarmplanner/api/crops/{self.bijella_crop.pk}/history/', **self.headers(),
+        )
+
+        self.assertEqual(history.status_code, status.HTTP_200_OK, history.data)
+        newest = history.data[0]
+        self.assertTrue(newest['is_current_version'])
+        self.assertNotIn('actor_kind', newest)
+        self.assertIn(
+            {
+                'field': 'crop_species_id', 'old_value': self.pfluecksalat.pk,
+                'new_value': self.salat.pk,
+            },
+            newest['changes'],
+        )
+        revision = EntityRevision.objects.get(pk=newest['history_id'])
+        self.bijella_crop.refresh_from_db()
+        self.assertEqual(revision.snapshot['name'], self.bijella_crop.name)
+        self.assertEqual(revision.batch_operation.operation_type, BatchOperation.TYPE_REVERTED)
+        self.assertEqual(revision.actor_account_id, self.member.pk)
+
     def test_another_member_needs_admin_rights_to_undo_it(self) -> None:
         response = self.apply([{'crop_id': self.general_crop.pk, 'action': 'keep'}])
         other = self.importer
@@ -1074,10 +1107,70 @@ class SpeciesSwapAutomaticTests(SpeciesChangeFixture):
             group = groups[operation_type]
             self.assertIsNone(group['actor_label'])
             self.assertEqual(group.get('actor_kind'), 'crop_library', operation_type)
-        # The selective undo writes no crop revisions, so only the application has children.
-        children = groups[BatchOperation.TYPE_CROP_IMPORT]['children']
-        self.assertTrue(children)
-        self.assertEqual({child.get('actor_kind') for child in children}, {'crop_library'})
+        # The application and its undo both record crop revisions (#2903).
+        for operation_type in (BatchOperation.TYPE_CROP_IMPORT, BatchOperation.TYPE_REVERTED):
+            children = groups[operation_type]['children']
+            self.assertTrue(children, operation_type)
+            self.assertEqual({child.get('actor_kind') for child in children}, {'crop_library'})
+
+    def test_the_crop_history_names_the_crop_library_for_the_automatic_undo(self) -> None:
+        """Reverting the swap writes the switched-back crop into its own history (#2903)."""
+        change = self.commit()
+        revert_species_change(change=change, user=self.moderator)
+        self.client.force_authenticate(self.importer)
+
+        response = self.client.get(
+            f'/openfarmplanner/api/crops/{self.imported_bijella.pk}/history/',
+            HTTP_X_PROJECT_ID=str(self.other_farm.pk),
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        newest = response.data[0]
+        self.assertTrue(newest['is_current_version'])
+        self.assertIsNone(newest['actor_label'])
+        self.assertEqual(newest.get('actor_kind'), 'crop_library')
+        self.assertIn(
+            {
+                'field': 'crop_species_id', 'old_value': self.garten.pk,
+                'new_value': self.salat.pk,
+            },
+            newest['changes'],
+        )
+        revision = EntityRevision.objects.get(pk=newest['history_id'])
+        self.assertIsNone(revision.actor_account_id)
+        self.assertEqual(revision.batch_operation.operation_type, BatchOperation.TYPE_REVERTED)
+        self.imported_bijella.refresh_from_db()
+        self.assertEqual(
+            revision.snapshot['crop_species_id'], self.imported_bijella.crop_species_id,
+        )
+        self.assertEqual(
+            EntityRevision.objects.filter(
+                batch_operation=revision.batch_operation, entity_type='crop',
+                object_id=self.imported_bijella.pk,
+            ).count(),
+            1,
+        )
+
+    def test_an_admin_undo_of_the_automatic_application_names_the_admin(self) -> None:
+        self.commit()
+        batch = self.automatic_batch(self.other_farm)
+        self.client.force_authenticate(self.importer)
+        headers = {'HTTP_X_PROJECT_ID': str(self.other_farm.pk)}
+
+        undo = self.client.post(
+            f'/openfarmplanner/api/history/batch/{batch.pk}/revert/', {}, format='json', **headers,
+        )
+        self.assertEqual(undo.status_code, status.HTTP_200_OK, undo.data)
+        newest = self.client.get(
+            f'/openfarmplanner/api/crops/{self.imported_bijella.pk}/history/', **headers,
+        ).data[0]
+
+        self.assertTrue(newest['is_current_version'])
+        self.assertNotIn('actor_kind', newest)
+        self.assertTrue(newest['actor_label'])
+        revision = EntityRevision.objects.get(pk=newest['history_id'])
+        self.assertEqual(revision.actor_account_id, self.importer.pk)
+        self.assertEqual(revision.snapshot['crop_species_id'], self.salat.pk)
 
     def test_a_member_cannot_undo_the_automatic_application(self) -> None:
         self.commit()
