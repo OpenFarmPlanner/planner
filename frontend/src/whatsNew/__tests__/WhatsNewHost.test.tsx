@@ -164,7 +164,7 @@ describe('WhatsNewHost', () => {
   it('shows the release summary as a list of areas in stored order instead of single highlights', async () => {
     const value = context({
       claimSummary: vi.fn().mockResolvedValue({
-        shown: true, legal: [], entries: [], summary: releaseSummary(true), releases: [release180], status: { ...status, unread: 40 },
+        shown: true, legal: [], entries: [], summaries: [releaseSummary(true)], releases: [release180], status: { ...status, unread: 40 },
       }),
     });
     const dialog = await openOverview(value);
@@ -190,10 +190,51 @@ describe('WhatsNewHost', () => {
     expect(value.markSeen).not.toHaveBeenCalled();
   });
 
+  it('shows one section per missed release, newest first, with its version and date and one closing sentence', async () => {
+    const newer: WhatsNewOverviewSummary = {
+      id: 'release-1-9-0', release: release190.id, more: false, areas: [area('Planung', 'Planning')],
+    };
+    const value = context({
+      claimSummary: vi.fn().mockResolvedValue({
+        shown: true, legal: [], entries: [], summaries: [newer, releaseSummary(true)],
+        releases: [release190, release180], status: { ...status, unread: 9 },
+      }),
+    });
+    const dialog = await openOverview(value);
+    expect(dialog).toHaveAccessibleDescription('Versionen 1.8.0 und 1.9.0 · 1.–4. Dezember 2026');
+    const headings = within(dialog).getAllByRole('heading', { level: 3 });
+    expect(headings.map(heading => heading.textContent)).toEqual([
+      'Version 1.9.0 · 4. Dezember 2026', 'Version 1.8.0 · 1. Dezember 2026',
+    ]);
+    const sections = within(dialog).getAllByRole('region');
+    expect(within(sections[0]).getAllByRole('listitem')).toHaveLength(1);
+    expect(within(sections[1]).getAllByRole('listitem')).toHaveLength(3);
+    // One closing sentence for the whole overview, since the older release has uncovered entries.
+    expect(within(dialog).getAllByText('Dazu kommen viele kleinere Verbesserungen und Korrekturen.')).toHaveLength(1);
+    expect(within(dialog).getByRole('button', { name: 'Alle Änderungen ansehen' })).toHaveFocus();
+  });
+
+  it('keeps the legal block above several summaries', async () => {
+    const newer: WhatsNewOverviewSummary = {
+      id: 'release-1-9-0', release: release190.id, more: false, areas: [area('Planung', 'Planning')],
+    };
+    const dialog = await openOverview(context({
+      claimSummary: vi.fn().mockResolvedValue({
+        shown: true, entries: [], summaries: [newer, releaseSummary(false)],
+        releases: [release190, release180], status: { ...status, unread: 5 },
+        legal: [{ ...entry('privacy-b'), legal: 'privacy', link: null, category: 'improved' }],
+      }),
+    }));
+    const lists = within(dialog).getAllByRole('list');
+    expect(lists).toHaveLength(3);
+    expect(within(lists[0]).getByText('Neu: privacy-b <b>bleibt Text</b>')).toBeInTheDocument();
+    expect(within(dialog).queryByText('Dazu kommen viele kleinere Verbesserungen und Korrekturen.')).not.toBeInTheDocument();
+  });
+
   it('omits the closing sentence when the summary covers every unread entry', async () => {
     const dialog = await openOverview(context({
       claimSummary: vi.fn().mockResolvedValue({
-        shown: true, legal: [], entries: [], summary: releaseSummary(false), releases: [release180], status: { ...status, unread: 3 },
+        shown: true, legal: [], entries: [], summaries: [releaseSummary(false)], releases: [release180], status: { ...status, unread: 3 },
       }),
     }));
     expect(within(dialog).getAllByRole('listitem')).toHaveLength(3);
@@ -210,7 +251,7 @@ describe('WhatsNewHost', () => {
   it('shows a privacy-only overview with the legal block, document links and no release line', async () => {
     const value = context({
       claimSummary: vi.fn().mockResolvedValue({
-        shown: true, entries: [], summary: null, releases: [], status: { ...status, unread: 2 },
+        shown: true, entries: [], releases: [], status: { ...status, unread: 2 },
         legal: [legalEntry('privacy-b', 'privacy'), legalEntry('terms-a', 'terms')],
       }),
     });
@@ -241,7 +282,7 @@ describe('WhatsNewHost', () => {
     await i18n.changeLanguage(language);
     renderHost(context({
       claimSummary: vi.fn().mockResolvedValue({
-        shown: true, entries: [], summary: null, releases: [], status,
+        shown: true, entries: [], releases: [], status,
         legal: [legalEntry('privacy-b', 'privacy'), legalEntry('terms-a', 'terms')],
       }),
     }));
@@ -260,7 +301,7 @@ describe('WhatsNewHost', () => {
   it('puts the legal block above the summary and does not count it as more updates', async () => {
     const dialog = await openOverview(context({
       claimSummary: vi.fn().mockResolvedValue({
-        shown: true, entries: [], summary: releaseSummary(false), releases: [release180], status: { ...status, unread: 3 },
+        shown: true, entries: [], summaries: [releaseSummary(false)], releases: [release180], status: { ...status, unread: 3 },
         legal: [legalEntry('privacy-b', 'privacy')],
       }),
     }));
@@ -278,7 +319,7 @@ describe('WhatsNewHost', () => {
   ])('subtracts the unread legal notices from the "more" count (%i unread, legal unread: %s)', async (unread, legalUnread, label) => {
     const dialog = await openOverview(context({
       claimSummary: vi.fn().mockResolvedValue({
-        shown: true, entries: [entry('a')], summary: null, releases: [release180], status: { ...status, unread },
+        shown: true, entries: [entry('a')], releases: [release180], status: { ...status, unread },
         legal: [legalEntry('privacy-b', 'privacy', { unread: legalUnread })],
       }),
     }));

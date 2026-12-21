@@ -84,7 +84,7 @@ test('overview, history and account isolation follow the activated timeline', as
     const dialog = overview(first);
     await expect(dialog).toBeVisible({ timeout: 15_000 });
     await expect(dialog).toHaveAccessibleDescription(releaseName('1.8.0'));
-    await expect(dialog.getByRole('heading', { level: 3 })).toHaveCount(0);
+    await expect(dialog.getByRole('heading', { name: /^Version / })).toHaveCount(0);
     await expect(dialog.getByRole('listitem')).toHaveCount(3);
     await expect(dialog.getByText('Neuerung fix (de)')).toHaveCount(0);
     // 5 unread entries published, 3 shown -> 2 additional unread remain.
@@ -481,6 +481,81 @@ test('shows the release summary by area and keeps moderator-only entries from ot
     await expect(history(moderator).getByText('Ungelesen')).toHaveCount(4);
     await page.reload();
     await expectNoOverview(page);
+  } finally {
+    await resetE2EScenario(request, SCENARIO);
+  }
+});
+
+test('shows the summaries of every missed release, three at most, under the legal block (#2869)', async ({ browser, request }) => {
+  test.setTimeout(180_000);
+  await resetE2EScenario(request, SCENARIO);
+  const { invitee } = await invokeE2EAction(request, 'setup_demo', {
+    scenario_id: SCENARIO, invitation_state: 'accepted',
+  }) as { invitee: LoginCredentials };
+  const releases = ['1.8.0', '1.9.0', '1.10.0', '1.11.0'];
+  const entries: object[] = [];
+  const summaries: object[] = [];
+  try {
+    for (const [index, version] of releases.entries()) {
+      const key = `rel-${index + 1}`;
+      entries.push({ key: `${key}-a` }, { key: `${key}-fix`, category: 'fixed', highlight: false });
+      summaries.push({ key, covers: [`${key}-a`], areas: index === 3 ? 2 : 1 });
+      const notices = index === 3
+        ? [{ key: 'privacy-one', legal: 'privacy', category: 'improved', link: null, details: false }] : [];
+      await publish(request, `missed-${index + 1}`, [...entries, ...notices], version, undefined, [...summaries]);
+    }
+
+    const page = await signIn(browser, invitee);
+    const dialog = overview(page);
+    await expect(dialog).toBeVisible({ timeout: 15_000 });
+    // Four missed summaries: the newest three, newest first, each under its own version and date.
+    const headings = dialog.getByRole('heading', { name: /^Version / });
+    await expect(headings).toHaveCount(3);
+    await expect(headings.nth(0)).toHaveText(releaseName('1.11.0'));
+    await expect(headings.nth(1)).toHaveText(releaseName('1.10.0'));
+    await expect(headings.nth(2)).toHaveText(releaseName('1.9.0'));
+    await expect(dialog).toHaveAccessibleDescription(/^Versionen 1\.9\.0, 1\.10\.0 und 1\.11\.0 · /);
+    await expect(dialog.getByText('Bereich 1 rel-1:')).toHaveCount(0);
+    await expect(dialog.getByText('Bereich 1 rel-2:')).toBeVisible();
+    await expect(dialog.getByText('Bereich 2 rel-4:')).toBeVisible();
+    await expect(dialog.getByText('Dazu kommen viele kleinere Verbesserungen und Korrekturen.')).toHaveCount(1);
+    // The legal block stays above every summary.
+    const block = dialog.getByRole('region', { name: 'Rechtliche Änderungen' });
+    const blockBox = await block.boundingBox();
+    const firstBox = await headings.nth(0).boundingBox();
+    expect(blockBox && firstBox && blockBox.y + blockBox.height <= firstBox.y).toBe(true);
+    const seeAll = dialog.getByRole('button', { name: 'Alle Änderungen ansehen' });
+    await expect(seeAll).toBeFocused();
+    for (const viewport of [{ width: 375, height: 800 }, { width: 800, height: 375 }, { width: 1440, height: 900 }]) {
+      await page.setViewportSize(viewport);
+      const overflows = await dialog.evaluate(node => [...node.querySelectorAll('.MuiDialog-paper, .MuiDialogContent-root')]
+        .some(element => element.scrollWidth > element.clientWidth + 1));
+      expect(overflows, `overflow at ${viewport.width}x${viewport.height}`).toBe(false);
+      // The content scrolls inside the dialog; both buttons stay reachable.
+      await expect(seeAll).toBeInViewport();
+      await expect(dialog.getByRole('button', { name: 'Schließen', exact: true }).last()).toBeInViewport();
+      await page.screenshot({ path: test.info().outputPath(`summaries-overview-${viewport.width}x${viewport.height}.png`) });
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+
+    // Presented once; the fourth summary stays in the history, reachable from "Alle Änderungen ansehen".
+    await page.reload();
+    await expectNoOverview(page);
+    const timeline = await openHistory(page);
+    await expect(timeline.getByRole('heading', { name: 'Auf einen Blick' })).toHaveCount(4);
+    await expect(timeline.getByText('Bereich 1 rel-1:')).toBeVisible();
+    await timeline.getByRole('button', { name: 'Schließen' }).click();
+
+    // A later release shows only its own summary: the earlier ones were already presented.
+    await publish(request, 'missed-5', [...entries, { key: 'rel-5-a' }], '1.12.0', undefined,
+      [...summaries, { key: 'rel-5', covers: ['rel-5-a'], areas: 1 }]);
+    await page.goto('/app/dashboard');
+    await expect(dialog).toBeVisible({ timeout: 15_000 });
+    await expect(dialog.getByRole('heading', { name: /^Version / })).toHaveCount(0);
+    await expect(dialog.getByText('Bereich 1 rel-5:')).toBeVisible();
+    await expect(dialog.getByText('Bereich 1 rel-4:')).toHaveCount(0);
   } finally {
     await resetE2EScenario(request, SCENARIO);
   }

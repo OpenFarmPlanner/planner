@@ -60,6 +60,17 @@ class WhatsNewClaimSerializer(WhatsNewAccountSerializer):
             'claims legal notices, so a stale browser bundle cannot discard them unseen.'
         ),
     )
+    summaries = serializers.BooleanField(
+        required=False,
+        default=False,
+        help_text=(
+            'The client renders several release summaries. A client that predates it is '
+            'shown, and claims, the newest summary only, so a stale bundle never records '
+            'summaries it did not display. Deprecated: remove once no client without it is '
+            'served (after the first release that ships this field has been deployed to '
+            'production for a full release cycle).'
+        ),
+    )
 
 
 class WhatsNewEventSerializer(WhatsNewAccountSerializer):
@@ -216,8 +227,12 @@ def summary_candidates(
     return pending[:SUMMARY_LIMIT]
 
 
-def pending_summary(view: AccountView, content: Content) -> ReleaseNoteSummary | None:
-    """The newest summary that may open an overview: new, unannounced, with unread entries."""
+def pending_summaries(view: AccountView, content: Content) -> list[ReleaseNoteSummary]:
+    """Every summary that may open an overview, newest first.
+
+    A summary is due when its publication is new and activated since the last overview, neither
+    it nor a summary it replaces was presented, and a covered entry is still unread.
+    """
     acknowledged = view.acknowledged
     unread = {
         entry.entry_id
@@ -232,7 +247,7 @@ def pending_summary(view: AccountView, content: Content) -> ReleaseNoteSummary |
         and not view.summary_presented(summary)
         and unread.intersection(summary.covers)
     ]
-    return max(candidates, key=_summary_order, default=None)
+    return sorted(candidates, key=_summary_order, reverse=True)
 
 
 def pending_legal(view: AccountView, entries: list[ReleaseNoteEntry]) -> list[ReleaseNoteEntry]:
@@ -255,21 +270,29 @@ def pending_legal(view: AccountView, entries: list[ReleaseNoteEntry]) -> list[Re
 class Overview:
     """What an automatic overview presents.
 
-    ``legal`` (own block, always first) is independent of the opt-out; ``summary`` or up to three
-    ``highlights`` follow only for accounts that show updates automatically.
+    ``legal`` (own block, always first) is independent of the opt-out; up to three ``summaries``
+    (newest first) or up to three ``highlights`` follow only for accounts that show updates
+    automatically.
     """
 
-    summary: ReleaseNoteSummary | None
+    summaries: list[ReleaseNoteSummary]
     highlights: list[ReleaseNoteEntry]
     legal: list[ReleaseNoteEntry]
 
 
 def plan_overview(
-    view: AccountView, content: Content, *, include_legal: bool = True
+    view: AccountView,
+    content: Content,
+    *,
+    include_legal: bool = True,
+    summary_limit: int = SUMMARY_LIMIT,
 ) -> Overview | None:
-    """Decide the overview; the summary wins when its publication is the newest one due."""
+    """Decide the overview; the due summaries win unless a newer publication has highlights.
+
+    Due summaries beyond ``summary_limit`` stay in the history.
+    """
     legal = pending_legal(view, content.entries) if include_legal else []
-    summary: ReleaseNoteSummary | None = None
+    summaries: list[ReleaseNoteSummary] = []
     highlights: list[ReleaseNoteEntry] = []
     if view.auto_show:
         covered = frozenset(
@@ -279,17 +302,15 @@ def plan_overview(
             for entry_id in presented.covers
         )
         highlights = summary_candidates(view, content.entries, covered)
-        summary = pending_summary(view, content)
-        if summary is not None and (
+        due = pending_summaries(view, content)[:summary_limit]
+        if due and (
             not highlights
-            or summary.introduced_by.activated_at >= highlights[0].introduced_by.activated_at
+            or due[0].introduced_by.activated_at >= highlights[0].introduced_by.activated_at
         ):
-            highlights = []
-        else:
-            summary = None
-    if summary is None and not highlights and not legal:
+            summaries, highlights = due, []
+    if not summaries and not highlights and not legal:
         return None
-    return Overview(summary, highlights, legal)
+    return Overview(summaries, highlights, legal)
 
 
 def _status(
@@ -427,12 +448,19 @@ def _has_more_unread(
     )
 
 
-def _record_release_summary(
-    row: UserProjectSettings, summary: ReleaseNoteSummary, now: datetime
+def _record_release_summaries(
+    row: UserProjectSettings, shown: list[ReleaseNoteSummary], now: datetime
 ) -> list[str]:
-    """Record the summary as presented; its covered entries stay unread until the history opens."""
+    """Record every shown summary as presented; covered entries stay unread in the history."""
     row.whats_new_summary_at = now
-    row.whats_new_summaries_shown = [*row.whats_new_summaries_shown, summary.summary_id]
+    row.whats_new_summaries_shown = [
+        *row.whats_new_summaries_shown,
+        *(
+            summary.summary_id
+            for summary in shown
+            if summary.summary_id not in row.whats_new_summaries_shown
+        ),
+    ]
     return ['whats_new_summary_at', 'whats_new_summaries_shown']
 
 
@@ -458,8 +486,8 @@ def _record_legal(row: UserProjectSettings, shown: list[ReleaseNoteEntry]) -> li
 
 def _record_overview(row: UserProjectSettings, overview: Overview, now: datetime) -> None:
     fields: list[str] = []
-    if overview.summary is not None:
-        fields += _record_release_summary(row, overview.summary, now)
+    if overview.summaries:
+        fields += _record_release_summaries(row, overview.summaries, now)
     if overview.highlights:
         fields += _record_highlights(row, overview.highlights, now)
     if overview.legal:
@@ -472,12 +500,30 @@ def _overview_payload(
     overview: Overview | None, view: AccountView, content: Content
 ) -> dict[str, Any]:
     if overview is None:
-        return {'shown': False, 'entries': [], 'summary': None, 'legal': [], 'releases': []}
+        return {
+            'shown': False,
+            'entries': [],
+            'summary': None,
+            'summaries': [],
+            'legal': [],
+            'releases': [],
+        }
     acknowledged = view.acknowledged
-    summary = overview.summary
+    summaries = [
+        {
+            **_summary_payload(summary, LANGUAGES),
+            'more': _has_more_unread(summary, view, content.entries),
+        }
+        for summary in overview.summaries
+    ]
     releases = (
-        [_release_payload(summary.introduced_by)]
-        if summary is not None
+        list(
+            {
+                summary.introduced_by_id: _release_payload(summary.introduced_by)
+                for summary in overview.summaries
+            }.values()
+        )
+        if summaries
         else _represented_releases(overview.highlights)
     )
     return {
@@ -485,14 +531,10 @@ def _overview_payload(
         'entries': [
             _entry_payload(entry, view, acknowledged, LANGUAGES) for entry in overview.highlights
         ],
-        'summary': (
-            None
-            if summary is None
-            else {
-                **_summary_payload(summary, LANGUAGES),
-                'more': _has_more_unread(summary, view, content.entries),
-            }
-        ),
+        'summaries': summaries,
+        # Deprecated alias of the newest summary for clients that predate ``summaries``;
+        # remove together with the claim's ``summaries`` request flag.
+        'summary': summaries[0] if summaries else None,
         'legal': [_entry_payload(entry, view, acknowledged, LANGUAGES) for entry in overview.legal],
         'releases': releases,
     }
@@ -500,18 +542,28 @@ def _overview_payload(
 
 @transaction.atomic
 def claim_summary(
-    user: AbstractBaseUser, account: int, *, include_legal: bool = False
+    user: AbstractBaseUser,
+    account: int,
+    *,
+    include_legal: bool = False,
+    several_summaries: bool = False,
 ) -> dict[str, Any]:
     """Present the automatic overview at most once per publication, across tabs and devices.
 
     ``include_legal`` is sent by clients that render the legal-notice block; the others leave the
-    notices pending for the next opening with an up-to-date client.
+    notices pending for the next opening with an up-to-date client. ``several_summaries`` is sent
+    by clients that render a list of release summaries; the others get the newest one only.
     """
     require_account(user, account)
     row = locked_hint_settings(user)
     view = _account_view(user, row)
     content = _content(user)
-    overview = plan_overview(view, content, include_legal=include_legal)
+    overview = plan_overview(
+        view,
+        content,
+        include_legal=include_legal,
+        summary_limit=SUMMARY_LIMIT if several_summaries else 1,
+    )
     if overview is not None:
         _record_overview(row, overview, timezone.now())
     payload = _overview_payload(overview, view, content)

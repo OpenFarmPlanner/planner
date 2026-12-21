@@ -106,7 +106,12 @@ their entries).
    three highlights without a summary). Correct wrong wording in all seven
    languages, German first, with the terms of `docs/i18n-glossary.md`; do not
    rewrite correct text.
-5. **Write the release summary** (more than three visible entries).
+5. **Write the release summary** (more than three visible entries). **One
+   summary per release, covering only the entries of this release**: the overview
+   shows the summaries of every deploy an account missed, so never write a
+   combined summary across releases that already shipped (no "unseen" text that
+   repeats entries of an earlier release, even when that release had no summary),
+   and never put an entry that reached production into `covers`.
    `release-summaries/release-<next version with hyphens>.toml`; the next
    version is the title of the open `chore(release): vX.Y.Z` PR (the ID is a
    stable name, it need not change if the version later advances). `covers`

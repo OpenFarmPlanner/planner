@@ -476,10 +476,14 @@ class WhatsNewApiBase(APITestCase):
         user = user or self.user
         return self.client.get(f'{ROOT}status/?account={user.pk}').data
 
-    def claim(self, user=None, *, legal: bool = True) -> dict[str, Any]:
-        """Claim as the current client does: it renders the legal-notice block."""
+    def claim(
+        self, user=None, *, legal: bool = True, summaries: bool = True
+    ) -> dict[str, Any]:
+        """Claim as the current client does: it renders the legal block and several summaries."""
         return self.client.post(
-            f'{ROOT}summary/', {'account': (user or self.user).pk, 'legal': legal}, format='json'
+            f'{ROOT}summary/',
+            {'account': (user or self.user).pk, 'legal': legal, 'summaries': summaries},
+            format='json',
         ).data
 
     def feed(self, language: str = 'de') -> dict[str, Any]:
@@ -1015,30 +1019,161 @@ class WhatsNewSummaryApiTest(WhatsNewApiBase):
         self.assertEqual(claimed['summary']['id'], 's1')
         self.assertFalse(claimed['summary']['more'])
 
-    def test_two_missed_summaries_show_only_the_newest_and_both_in_the_history(self):
-        first = [entry('a'), entry('b')]
-        self.publish(first, 'r1', at=START, version='1.8.0', summaries=[summary('s-1-8', ['a'])])
-        both = [summary('s-1-8', ['a']), summary('s-1-9', ['c'], areas=1)]
-        self.publish(
-            [*first, entry('c'), entry('d', 'improved', False)],
-            'r2',
-            COMMIT_B,
-            at=START + timedelta(days=1),
-            version='1.9.0',
-            summaries=both,
-        )
-        with self.at(START + timedelta(days=2)):
+    def shown_summaries(self, claimed: dict[str, Any]) -> list[str]:
+        return [item['id'] for item in claimed['summaries']]
+
+    def publish_releases(self, count: int, *, first: int = 1) -> None:
+        """Publish releases 1.1.0 to 1.<count>.0, each with a summary of its own entry.
+
+        Releases below ``first`` are republished unchanged context but not activated again.
+        """
+        entries: list[dict[str, Any]] = []
+        summaries: list[dict[str, Any]] = []
+        for index in range(1, count + 1):
+            entries = [*entries, entry(f'e{index}'), entry(f'x{index}', 'fixed', False)]
+            summaries = [*summaries, summary(f's{index}', [f'e{index}'], areas=1)]
+            if index < first:
+                continue
+            self.publish(
+                entries, f'r{index}', COMMIT_B if index % 2 else COMMIT_A,
+                at=START + timedelta(days=index), version=f'1.{index}.0', summaries=summaries,
+            )
+
+    def test_two_missed_summaries_are_shown_newest_first_and_recorded(self):
+        self.publish_releases(2)
+        with self.at(START + timedelta(days=3)):
+            self.assertTrue(self.status()['summary_due'])
             claimed = self.claim()
-        self.assertEqual(claimed['summary']['id'], 's-1-9')
-        self.assertEqual(claimed['releases'], [self.release('r2')])
+            self.assertFalse(self.claim()['shown'])
+        self.assertEqual(self.shown_summaries(claimed), ['s2', 's1'])
+        self.assertEqual(claimed['summary']['id'], 's2')
+        self.assertEqual(claimed['entries'], [])
+        self.assertEqual(claimed['releases'], [self.release('r2'), self.release('r1')])
         self.assertEqual(
-            self.feed_summaries(),
-            [('1.9.0', ['s-1-9'], ['Area 1 de']), ('1.8.0', ['s-1-8'], ['Area 1 de', 'Area 2 de'])],
+            [item['release'] for item in claimed['summaries']],
+            [self.release('r2')['id'], self.release('r1')['id']],
         )
-        # The older summary never opens a later overview on its own.
-        with self.at(START + timedelta(days=20)):
+        # Every unread entry stays unread, each release has an uncovered fix.
+        self.assertEqual(claimed['status']['unread'], 4)
+        self.assertTrue(all(item['more'] for item in claimed['summaries']))
+        row = UserProjectSettings.objects.get(user=self.user)
+        self.assertEqual(sorted(row.whats_new_summaries_shown), ['s1', 's2'])
+        self.assertEqual((row.whats_new_seen, row.whats_new_summarized), ([], []))
+        self.assertEqual(
+            [item[1] for item in self.feed_summaries()], [['s2'], ['s1']]
+        )
+
+    def test_an_account_that_saw_the_first_overview_gets_only_the_new_summary(self):
+        self.publish_releases(1)
+        with self.at(START + timedelta(days=1, hours=1)):
+            self.assertEqual(self.shown_summaries(self.claim()), ['s1'])
+        self.publish_releases(2, first=2)
+        with self.at(START + timedelta(days=3)):
+            claimed = self.claim()
+            # An account that missed both still gets both.
+            self.client.force_authenticate(self.other)
+            other = self.claim(self.other)
+        self.assertEqual(self.shown_summaries(claimed), ['s2'])
+        self.assertEqual(claimed['releases'], [self.release('r2')])
+        self.assertEqual(self.shown_summaries(other), ['s2', 's1'])
+
+    def test_a_summary_whose_covered_entries_were_all_read_is_left_out(self):
+        self.publish_releases(2)
+        self.assertEqual(self.event(event='seen', entries=['e1']).status_code, 200)
+        with self.at(START + timedelta(days=3)):
+            claimed = self.claim()
+        self.assertEqual(self.shown_summaries(claimed), ['s2'])
+        self.assertEqual(claimed['releases'], [self.release('r2')])
+
+    def test_partly_read_covered_entries_keep_the_summary_due(self):
+        entries = [entry('a'), entry('b'), entry('fix', 'fixed', False)]
+        self.publish(
+            entries, 'r1', at=START, version='1.1.0', summaries=[summary('s1', ['a', 'b'])]
+        )
+        self.event(event='seen', entries=['a'])
+        with self.at(START + timedelta(hours=1)):
+            self.assertEqual(self.shown_summaries(self.claim()), ['s1'])
+
+    def test_all_summaries_read_in_the_history_open_no_overview(self):
+        self.publish_releases(2)
+        self.event(event='seen', entries=['e1', 'e2'])
+        with self.at(START + timedelta(days=3)):
             self.assertFalse(self.status()['summary_due'])
             self.assertFalse(self.claim()['shown'])
+
+    def test_four_missed_summaries_show_three_and_leave_the_oldest_in_the_history(self):
+        self.publish_releases(4)
+        with self.at(START + timedelta(days=5)):
+            claimed = self.claim()
+            self.assertFalse(self.claim()['shown'])
+        self.assertEqual(self.shown_summaries(claimed), ['s4', 's3', 's2'])
+        self.assertEqual(
+            claimed['releases'], [self.release('r4'), self.release('r3'), self.release('r2')]
+        )
+        row = UserProjectSettings.objects.get(user=self.user)
+        self.assertEqual(sorted(row.whats_new_summaries_shown), ['s2', 's3', 's4'])
+        # The fourth stays reachable in the history and never opens a later overview.
+        self.assertEqual(
+            [item[1] for item in self.feed_summaries()], [['s4'], ['s3'], ['s2'], ['s1']]
+        )
+        with self.at(START + timedelta(days=30)):
+            self.assertFalse(self.status()['summary_due'])
+
+    def test_a_client_without_the_summaries_flag_gets_and_records_the_newest_only(self):
+        self.publish_releases(2)
+        with self.at(START + timedelta(days=3)):
+            claimed = self.claim(summaries=False)
+        self.assertEqual(self.shown_summaries(claimed), ['s2'])
+        self.assertEqual(claimed['summary']['id'], 's2')
+        self.assertEqual(claimed['releases'], [self.release('r2')])
+        row = UserProjectSettings.objects.get(user=self.user)
+        self.assertEqual(row.whats_new_summaries_shown, ['s2'])
+
+    def test_replaced_summaries_are_shown_once_in_their_original_release(self):
+        self.publish_releases(2)
+        with self.at(START + timedelta(days=3)):
+            self.assertEqual(self.shown_summaries(self.claim()), ['s2', 's1'])
+        self.publish(
+            [entry('e1'), entry('x1', 'fixed', False), entry('e2'), entry('x2', 'fixed', False)],
+            'r3', COMMIT_C, at=START + timedelta(days=4), version='1.2.0',
+            summaries=[
+                summary('s1b', ['e1'], areas=1, replaces=['s1']),
+                summary('s2b', ['e2'], areas=1, replaces=['s2']),
+            ],
+        )
+        with self.at(START + timedelta(days=5)):
+            self.assertFalse(self.claim()['shown'])
+            self.client.force_authenticate(self.other)
+            other = self.claim(self.other)
+        self.assertEqual(self.shown_summaries(other), ['s2b', 's1b'])
+        self.assertEqual(other['releases'], [self.release('r2'), self.release('r1')])
+
+    def test_the_closing_sentence_flag_is_per_summary(self):
+        self.publish_releases(1)
+        self.publish(
+            [entry('e1'), entry('x1', 'fixed', False), entry('e2')],
+            'r2', COMMIT_A, at=START + timedelta(days=2), version='1.2.0',
+            summaries=[summary('s1', ['e1']), summary('s2', ['e2'])],
+        )
+        with self.at(START + timedelta(days=3)):
+            claimed = self.claim()
+        self.assertEqual(
+            [(item['id'], item['more']) for item in claimed['summaries']],
+            [('s2', False), ('s1', True)],
+        )
+
+    def test_the_legal_block_comes_with_several_summaries(self):
+        self.publish_releases(2)
+        self.publish(
+            [entry('e1'), entry('x1', 'fixed', False), entry('e2'), entry('x2', 'fixed', False),
+             legal('privacy-update')],
+            'r3', COMMIT_C, at=START + timedelta(days=3), version='1.3.0',
+            summaries=[summary('s1', ['e1']), summary('s2', ['e2'])],
+        )
+        with self.at(START + timedelta(days=4)):
+            claimed = self.claim()
+        self.assertEqual([item['id'] for item in claimed['legal']], ['privacy-update'])
+        self.assertEqual(self.shown_summaries(claimed), ['s2', 's1'])
 
     def test_one_activation_with_several_new_summaries_shows_the_newest_release(self):
         items = [entry('a'), entry('b')]

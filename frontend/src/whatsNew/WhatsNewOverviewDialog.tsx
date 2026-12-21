@@ -18,9 +18,9 @@ const METADATA_ID = 'whats-new-overview-metadata';
 interface WhatsNewOverviewDialogProps {
   open: boolean;
   entries: WhatsNewEntry[];
-  /** The release summary shown instead of single highlights, when the newest update has one. */
-  summary?: WhatsNewOverviewSummary | null;
-  /** Privacy-policy and terms notices, shown as their own block above the summary or highlights. */
+  /** The release summaries shown instead of single highlights, newest first (at most three). */
+  summaries?: WhatsNewOverviewSummary[];
+  /** Privacy-policy and terms notices, shown as their own block above the summaries or highlights. */
   legal?: WhatsNewEntry[];
   /** The publications the entries (or the summary) come from, newest first. */
   releases: WhatsNewPublication[];
@@ -31,11 +31,34 @@ interface WhatsNewOverviewDialogProps {
   onReadMore: () => void;
 }
 
-/** The highlights per introducing publication, in the order received (newest first). */
-function groupByRelease(entries: WhatsNewEntry[]): [number, WhatsNewEntry[]][] {
-  const groups = new Map<number, WhatsNewEntry[]>();
-  for (const entry of entries) groups.set(entry.release, [...(groups.get(entry.release) ?? []), entry]);
+/** The items per introducing publication, in the order received (newest first). */
+function groupByRelease<T extends { release: number }>(items: T[]): [number, T[]][] {
+  const groups = new Map<number, T[]>();
+  for (const item of items) groups.set(item.release, [...(groups.get(item.release) ?? []), item]);
   return [...groups];
+}
+
+/** One section per publication, each under its own version and date once several are shown. */
+function SummaryGroups({ summaries, labels }: { summaries: WhatsNewOverviewSummary[]; labels: Map<number, string> }) {
+  const { i18n } = useTranslation('navigation');
+  const language = whatsNewLanguage(i18n.language);
+  const groups = groupByRelease(summaries);
+  const attributed = groups.length > 1;
+  return (
+    <Stack spacing={1.5}>
+      {groups.map(([release, items]) => {
+        const headingId = `whats-new-overview-summary-${release}`;
+        return (
+          <Box key={release} component="section" aria-labelledby={attributed ? headingId : undefined}>
+            {attributed ? (
+              <Typography id={headingId} variant="subtitle2" component="h3">{labels.get(release)}</Typography>
+            ) : null}
+            {items.map(item => <WhatsNewSummaryAreas key={item.id} areas={item.areas} language={language} />)}
+          </Box>
+        );
+      })}
+    </Stack>
+  );
 }
 
 function HighlightGroups({ entries, labels }: { entries: WhatsNewEntry[]; labels: Map<number, string> }) {
@@ -74,16 +97,17 @@ function HighlightGroups({ entries, labels }: { entries: WhatsNewEntry[]; labels
 
 /**
  * The compact, dismissible overview: privacy-policy and terms notices in their
- * own block first, then the newest update's release summary
- * (areas in their stored order), or else at most three highlights. When
- * highlights come from several publications, each group names its own
- * version and date, so earlier highlights are never attributed to the latest
- * update.
+ * own block first, then the release summaries of every missed update (at most
+ * three, newest first, areas in their stored order), or else at most three
+ * highlights. When summaries or highlights come from several publications,
+ * each group names its own version and date, so earlier ones are never
+ * attributed to the latest update. The closing sentence appears once, when
+ * any shown summary's publication has more unread entries.
  */
 export function WhatsNewOverviewDialog({
   open,
   entries,
-  summary = null,
+  summaries = [],
   legal = [],
   releases,
   additionalUnread = 0,
@@ -91,12 +115,12 @@ export function WhatsNewOverviewDialog({
   onExited,
   onReadMore,
 }: WhatsNewOverviewDialogProps) {
-  const { t, i18n } = useTranslation(['navigation', 'common']);
-  const language = whatsNewLanguage(i18n.language);
+  const { t } = useTranslation(['navigation', 'common']);
   const releaseText = useWhatsNewReleaseText();
   const metadata = releaseText.metadata(releases);
   const labels = releaseText.labels(releases);
-  const historyActionLabel = summary
+  const hasSummaries = summaries.length > 0;
+  const historyActionLabel = hasSummaries
     ? t('navigation:whatsNew.seeAllChanges')
     : additionalUnread > 0
       ? t('navigation:whatsNew.readMoreCount', { count: additionalUnread })
@@ -121,10 +145,10 @@ export function WhatsNewOverviewDialog({
       <DialogContent>
         <Stack spacing={2}>
           {legal.length > 0 ? <WhatsNewLegalBlock entries={legal} /> : null}
-          {summary ? (
+          {hasSummaries ? (
             <Stack spacing={1.5}>
-              <WhatsNewSummaryAreas areas={summary.areas} language={language} />
-              {summary.more ? (
+              <SummaryGroups summaries={summaries} labels={labels} />
+              {summaries.some(summary => summary.more) ? (
                 <Typography variant="body2">{t('navigation:whatsNew.summaryMore')}</Typography>
               ) : null}
             </Stack>
