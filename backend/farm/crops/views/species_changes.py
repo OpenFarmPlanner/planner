@@ -107,7 +107,9 @@ class CropSpeciesChangeViewSet(viewsets.GenericViewSet):
         'list', 'retrieve', 'create', 'partial_update', 'entries', 'preview',
     }
     # Token draft writes count against the per-user `library_write` scope like
-    # the token's entry edits (#2376, #2761); browser moderation does not.
+    # the token's entry edits (#2376, #2761), a superuser's direct-edit token
+    # against its per-token `library_admin_token_write` scope instead (#1650);
+    # browser moderation does not count.
     _TOKEN_LIBRARY_WRITE_ACTIONS = frozenset({'create', 'partial_update', 'entries'})
     http_method_names = ['get', 'post', 'patch', 'put', 'head', 'options']
     permission_classes = [

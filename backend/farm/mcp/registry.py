@@ -23,7 +23,7 @@ from farm.agent_api.schema import _is_legacy_alias, _public_api_prefix
 from farm.models import McpOAuthAccessToken, ProjectApiToken
 from farm.services.mcp_connections import SCOPE_RANK, connected_projects, highest_scope
 
-MCP_INVENTORY_VERSION = '2026-12-21.3'
+MCP_INVENTORY_VERSION = '2026-12-21.4'
 HTTP_METHODS = frozenset({'get', 'post', 'put', 'patch', 'delete'})
 MAX_SCHEMA_DEPTH = 12
 SEASON_HEADER_ARG = 'season_id'
@@ -1311,7 +1311,9 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
         description=(
             'library_direct_edit token of a superuser or crop-library moderator only: change the '
             'reason, input or output species of a draft crop species change. Changing the '
-            'species lists the inputs\' entries again; mappings that no longer fit are dropped.'
+            'species lists the inputs\' entries again; mappings that no longer fit are dropped. '
+            'Only drafts the token\'s owner created; others answer 403 '
+            'species_change_not_own_draft.'
         ),
         path='/api/public-crops/species-changes/{id}/',
         method='patch',
@@ -1339,7 +1341,9 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
             'library_direct_edit token of a superuser or crop-library moderator only: set where '
             'the listed library entries of a draft crop species change go (action move with a '
             'target_species among the outputs, keep, withdraw for published entries, or empty '
-            'to unmap); entries not listed keep their mapping. Returns the updated preview.'
+            'to unmap); entries not listed keep their mapping. Returns the updated preview. '
+            'Only drafts the token\'s owner created; others answer 403 '
+            'species_change_not_own_draft.'
         ),
         path='/api/public-crops/species-changes/{id}/entries/',
         method='put',
