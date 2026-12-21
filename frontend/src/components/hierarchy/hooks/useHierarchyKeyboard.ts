@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import useEventCallback from "@mui/utils/useEventCallback";
 import type { GridRowId } from "@mui/x-data-grid";
 import type { HierarchyRow } from "../utils/types";
 import { getHierarchyKeyboardAction } from "../utils/hierarchyKeyboardNavigation";
@@ -82,107 +83,112 @@ export function useHierarchyKeyboard({
   onInsertShortcut,
   onDuplicateShortcut,
 }: UseHierarchyKeyboardParams): void {
-  // Window-level keyboard handlers: Alt+T focus, ArrowDown/Up navigation,
-  // ArrowLeft/Right expand/collapse. A separate listener handles context-menu
-  // keyboard shortcuts so its dependency array stays minimal.
-  useEffect(() => {
-    const tableOwnsKeys = (): boolean => (
-      treeActiveRef.current && !isFocusOnControlOutsideTable(tableWrapperRef.current)
+  // Document- and window-level handlers: outside pointer press, Alt+T focus,
+  // ArrowDown/Up navigation, ArrowLeft/Right expand/collapse, Insert, Ctrl+D
+  // and the context-menu key. Each is a stable event callback that always
+  // calls the latest props, so the listeners stay attached from mount to
+  // unmount. Re-subscribing them on every prop change (e.g. each row-mode
+  // change, which recreates discardActiveRowEdit) left a window between the
+  // commit and the passive effect in which the previous closure still saw the
+  // old row modes and dropped an outside click (#2878).
+  const tableOwnsKeys = (): boolean => (
+    treeActiveRef.current && !isFocusOnControlOutsideTable(tableWrapperRef.current)
+  );
+
+  const handleDocumentPointerDown = useEventCallback((event: MouseEvent | TouchEvent): void => {
+    const tableWrapper = tableWrapperRef.current;
+    if (tableWrapper?.contains(event.target as Node)) return;
+    if (tableWrapper && isInsideOwnSelectMenu(event, tableWrapper)) return;
+    if (
+      event.target instanceof Element
+      && event.target.closest('[data-grid-view-control], .MuiDialog-root, .MuiPickersPopper-root')
+    ) {
+      return;
+    }
+    discardActiveRowEdit();
+    setTreeActive(false);
+  });
+
+  // Insert mirrors the row's primary, highlighted "create" context menu
+  // action (e.g. "Parzelle hinzufügen", "Beet hinzufügen"). It is scoped to
+  // the table being active (treeActiveRef) and never fires while editing
+  // text, so it can't collide with browser/OS shortcuts or interrupt typing.
+  const handleInsertShortcut = useEventCallback((event: KeyboardEvent): void => {
+    if (event.key !== "Insert") return;
+    if (!tableOwnsKeys()) return;
+    if (isTypingInEditableElement(document.activeElement)) return;
+
+    event.preventDefault();
+    onInsertShortcut();
+  });
+
+  // Ctrl+D / ⌘D duplicates the active bed row. The browser's own Ctrl+D
+  // (bookmark) is only suppressed when the table is active, nothing is
+  // being typed or edited, and the handler actually duplicated a row.
+  const handleDuplicateShortcut = useEventCallback((event: KeyboardEvent): void => {
+    if (!onDuplicateShortcut) return;
+    if (event.key !== "d" && event.key !== "D") return;
+    if (!isPrimaryModifierOnly(event)) return;
+    if (contextMenuState !== null || !tableOwnsKeys()) return;
+    if (isTypingInEditableElement(document.activeElement)) return;
+    if (event.repeat) {
+      event.preventDefault();
+      return;
+    }
+    if (onDuplicateShortcut()) {
+      event.preventDefault();
+    }
+  });
+
+  const handleFocusTable = useEventCallback((event: KeyboardEvent): void => {
+    if (!event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    if (event.key !== "t" && event.key !== "T") return;
+    if (isTypingInEditableElement(document.activeElement)) return;
+
+    const firstRow = rowsRef.current[0];
+    if (!firstRow) return;
+
+    event.preventDefault();
+    const targetId = firstRow.id;
+    activateFirstRow(targetId);
+
+    const selectedElement = document.querySelector(`[data-id="${String(targetId)}"]`);
+    if (selectedElement instanceof HTMLElement) {
+      selectedElement.scrollIntoView({ block: "nearest" });
+    }
+  });
+
+  const handleTreeNavigation = useEventCallback((event: KeyboardEvent): void => {
+    const currentSelectedRowId = selectedRowIdRef.current;
+    if (contextMenuState !== null || !tableOwnsKeys() || !currentSelectedRowId) return;
+    if (isTypingInEditableElement(document.activeElement)) return;
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+
+    const action = getHierarchyKeyboardAction({
+      expandedRows: expandedRowsRef.current,
+      key: event.key,
+      rows: rowsRef.current,
+      selectedRowId: currentSelectedRowId,
+    });
+    if (!action) return;
+
+    if (action.type === "select") {
+      selectRow(action.rowId);
+    } else {
+      toggleExpand(action.rowId);
+    }
+
+    event.preventDefault();
+
+    const selectedElement = document.querySelector(
+      `[data-id="${String(action.rowId)}"]`,
     );
+    if (selectedElement instanceof HTMLElement) {
+      selectedElement.scrollIntoView({ block: "nearest" });
+    }
+  });
 
-    const handleDocumentPointerDown = (event: MouseEvent | TouchEvent) => {
-      const tableWrapper = tableWrapperRef.current;
-      if (tableWrapper?.contains(event.target as Node)) return;
-      if (tableWrapper && isInsideOwnSelectMenu(event, tableWrapper)) return;
-      if (
-        event.target instanceof Element
-        && event.target.closest('[data-grid-view-control], .MuiDialog-root, .MuiPickersPopper-root')
-      ) {
-        return;
-      }
-      discardActiveRowEdit();
-      setTreeActive(false);
-    };
-
-    // Insert mirrors the row's primary, highlighted "create" context menu
-    // action (e.g. "Parzelle hinzufügen", "Beet hinzufügen"). It is scoped to
-    // the table being active (treeActiveRef) and never fires while editing
-    // text, so it can't collide with browser/OS shortcuts or interrupt typing.
-    const handleInsertShortcut = (event: KeyboardEvent) => {
-      if (event.key !== "Insert") return;
-      if (!tableOwnsKeys()) return;
-      if (isTypingInEditableElement(document.activeElement)) return;
-
-      event.preventDefault();
-      onInsertShortcut();
-    };
-
-    // Ctrl+D / ⌘D duplicates the active bed row. The browser's own Ctrl+D
-    // (bookmark) is only suppressed when the table is active, nothing is
-    // being typed or edited, and the handler actually duplicated a row.
-    const handleDuplicateShortcut = (event: KeyboardEvent) => {
-      if (!onDuplicateShortcut) return;
-      if (event.key !== "d" && event.key !== "D") return;
-      if (!isPrimaryModifierOnly(event)) return;
-      if (contextMenuState !== null || !tableOwnsKeys()) return;
-      if (isTypingInEditableElement(document.activeElement)) return;
-      if (event.repeat) {
-        event.preventDefault();
-        return;
-      }
-      if (onDuplicateShortcut()) {
-        event.preventDefault();
-      }
-    };
-
-    const handleFocusTable = (event: KeyboardEvent) => {
-      if (!event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-      if (event.key !== "t" && event.key !== "T") return;
-      if (isTypingInEditableElement(document.activeElement)) return;
-
-      const firstRow = rowsRef.current[0];
-      if (!firstRow) return;
-
-      event.preventDefault();
-      const targetId = firstRow.id;
-      activateFirstRow(targetId);
-
-      const selectedElement = document.querySelector(`[data-id="${String(targetId)}"]`);
-      if (selectedElement instanceof HTMLElement) {
-        selectedElement.scrollIntoView({ block: "nearest" });
-      }
-    };
-
-    const handleTreeNavigation = (event: KeyboardEvent) => {
-      const currentSelectedRowId = selectedRowIdRef.current;
-      if (contextMenuState !== null || !tableOwnsKeys() || !currentSelectedRowId) return;
-      if (isTypingInEditableElement(document.activeElement)) return;
-      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-
-      const action = getHierarchyKeyboardAction({
-        expandedRows: expandedRowsRef.current,
-        key: event.key,
-        rows: rowsRef.current,
-        selectedRowId: currentSelectedRowId,
-      });
-      if (!action) return;
-
-      if (action.type === "select") {
-        selectRow(action.rowId);
-      } else {
-        toggleExpand(action.rowId);
-      }
-
-      event.preventDefault();
-
-      const selectedElement = document.querySelector(
-        `[data-id="${String(action.rowId)}"]`,
-      );
-      if (selectedElement instanceof HTMLElement) {
-        selectedElement.scrollIntoView({ block: "nearest" });
-      }
-    };
-
+  useEffect(() => {
     document.addEventListener("mousedown", handleDocumentPointerDown);
     // Touch devices need their own listener: on a tap outside a focused input,
     // mobile Safari/Chrome often only dismiss the on-screen keyboard on that
@@ -203,43 +209,43 @@ export function useHierarchyKeyboard({
       window.removeEventListener("keydown", handleInsertShortcut);
       window.removeEventListener("keydown", handleDuplicateShortcut);
     };
-  }, [activateFirstRow, contextMenuState, discardActiveRowEdit, expandedRowsRef, onDuplicateShortcut, onInsertShortcut, rowsRef, selectRow, selectedRowIdRef, setTreeActive, tableWrapperRef, toggleExpand, treeActiveRef]);
+  }, [handleDocumentPointerDown, handleDuplicateShortcut, handleFocusTable, handleInsertShortcut, handleTreeNavigation]);
 
   // Context-menu keyboard trigger (ContextMenu key / Shift+F10).
+  const handleContextMenuKeyboard = useEventCallback((event: KeyboardEvent): void => {
+    const shouldOpen =
+      event.key === "ContextMenu" || (event.shiftKey && event.key === "F10");
+    const currentSelectedRowId = selectedRowIdRef.current;
+    if (
+      !shouldOpen ||
+      !treeActiveRef.current ||
+      isFocusOnControlOutsideTable(tableWrapperRef.current) ||
+      !currentSelectedRowId ||
+      isTypingInEditableElement(document.activeElement)
+    ) {
+      return;
+    }
+
+    const selectedRow = rowsRef.current.find((row) => row.id === currentSelectedRowId);
+    if (!selectedRow) return;
+
+    event.preventDefault();
+    event.stopPropagation();
+    const targetElement = document.querySelector(
+      `[data-id="${String(currentSelectedRowId)}"]`,
+    ) as HTMLElement | null;
+    if (!targetElement) return;
+    const rect = targetElement.getBoundingClientRect();
+    openContextMenuForRow(
+      selectedRow,
+      rect.left + Math.min(240, rect.width),
+      rect.top + 12,
+      targetElement,
+    );
+  });
+
   useEffect(() => {
-    const handleContextMenuKeyboard = (event: KeyboardEvent) => {
-      const shouldOpen =
-        event.key === "ContextMenu" || (event.shiftKey && event.key === "F10");
-      const currentSelectedRowId = selectedRowIdRef.current;
-      if (
-        !shouldOpen ||
-        !treeActiveRef.current ||
-        isFocusOnControlOutsideTable(tableWrapperRef.current) ||
-        !currentSelectedRowId ||
-        isTypingInEditableElement(document.activeElement)
-      ) {
-        return;
-      }
-
-      const selectedRow = rowsRef.current.find((row) => row.id === currentSelectedRowId);
-      if (!selectedRow) return;
-
-      event.preventDefault();
-      event.stopPropagation();
-      const targetElement = document.querySelector(
-        `[data-id="${String(currentSelectedRowId)}"]`,
-      ) as HTMLElement | null;
-      if (!targetElement) return;
-      const rect = targetElement.getBoundingClientRect();
-      openContextMenuForRow(
-        selectedRow,
-        rect.left + Math.min(240, rect.width),
-        rect.top + 12,
-        targetElement,
-      );
-    };
-
     window.addEventListener("keydown", handleContextMenuKeyboard);
     return () => window.removeEventListener("keydown", handleContextMenuKeyboard);
-  }, [openContextMenuForRow, rowsRef, selectedRowIdRef, tableWrapperRef, treeActiveRef]);
+  }, [handleContextMenuKeyboard]);
 }

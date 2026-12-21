@@ -6,10 +6,12 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import theme from '../../../theme';
 import { AlertSnackbar } from '../AlertSnackbar';
+import { computeSnackbarBottomOffset } from '../openDialogLayering';
 
 describe('AlertSnackbar', () => {
   afterEach(() => {
     vi.useRealTimers();
+    vi.restoreAllMocks();
     Reflect.deleteProperty(document, 'fullscreenElement');
   });
 
@@ -201,5 +203,75 @@ describe('AlertSnackbar', () => {
       document.body.click();
     });
     expect(onInfoClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('lifts the snackbar clear of dialog actions that reach the bottom of the viewport and drops back once the dialog closes', async () => {
+    // jsdom has no layout: place the dialog footer at the bottom of a 900px viewport.
+    const viewportHeight = window.innerHeight;
+    const actionsTop = viewportHeight - 70;
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function rect(this: HTMLElement) {
+      if (this.classList.contains('MuiDialogActions-root')) {
+        return DOMRect.fromRect({ x: 400, y: actionsTop, width: 600, height: 60 });
+      }
+      if (this.classList.contains('MuiSnackbar-root')) {
+        return DOMRect.fromRect({ x: 380, y: viewportHeight - 72, width: 680, height: 48 });
+      }
+      return DOMRect.fromRect({ x: 0, y: 0, width: 0, height: 0 });
+    });
+
+    function LongDialogHarness({ dialogOpen }: { dialogOpen: boolean }) {
+      return (
+        <ThemeProvider theme={theme}>
+          <Dialog open={dialogOpen} onClose={() => undefined}>
+            <DialogTitle>Update from library</DialogTitle>
+            <DialogActions>
+              <Button>Cancel</Button>
+              <Button>Apply</Button>
+            </DialogActions>
+          </Dialog>
+          <AlertSnackbar open message="Apply failed" severity="error" onClose={() => undefined} />
+        </ThemeProvider>
+      );
+    }
+
+    const { rerender } = render(<LongDialogHarness dialogOpen />);
+    const snackbarRoot = screen.getByRole('alert').closest('.MuiSnackbar-root') as HTMLElement;
+    // 8px theme gap above the footer.
+    await waitFor(() => expect(snackbarRoot.style.bottom).toBe(`${viewportHeight - actionsTop + 8}px`));
+
+    rerender(<LongDialogHarness dialogOpen={false} />);
+    await waitFor(() => expect(snackbarRoot.style.bottom).toBe(''));
+  });
+
+  it('keeps the default position when no dialog is open', () => {
+    render(
+      <ThemeProvider theme={theme}>
+        <AlertSnackbar open message="Page error" severity="error" onClose={() => undefined} />
+      </ThemeProvider>,
+    );
+    const snackbarRoot = screen.getByRole('alert').closest('.MuiSnackbar-root') as HTMLElement;
+    expect(snackbarRoot.style.bottom).toBe('');
+  });
+});
+
+describe('computeSnackbarBottomOffset', () => {
+  const base = { snackbarHeight: 48, viewportHeight: 900, defaultOffset: 24, gap: 8 };
+
+  it('keeps the default position without dialog actions', () => {
+    expect(computeSnackbarBottomOffset({ ...base, actionsRect: null })).toBeNull();
+  });
+
+  it('keeps the default position when the dialog footer sits above the snackbar', () => {
+    // Default snackbar top: 900 - 24 - 48 = 828.
+    expect(computeSnackbarBottomOffset({ ...base, actionsRect: { top: 760, bottom: 828 } })).toBeNull();
+  });
+
+  it('rises just above a dialog footer that reaches into the snackbar area', () => {
+    expect(computeSnackbarBottomOffset({ ...base, actionsRect: { top: 820, bottom: 868 } })).toBe(88);
+  });
+
+  it('never rises above the top of the viewport', () => {
+    expect(computeSnackbarBottomOffset({ ...base, viewportHeight: 120, actionsRect: { top: 20, bottom: 110 } }))
+      .toBe(120 - 48 - 8);
   });
 });

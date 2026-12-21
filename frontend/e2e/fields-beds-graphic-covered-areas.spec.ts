@@ -239,6 +239,9 @@ test('covered parcel in Edit areas: select and drag by outside name, selected-pa
   // Undo restores the parcel position in one step.
   await page.keyboard.press('Control+z');
   await expect.poll(async () => Math.abs(((await nodeBox(page, `field-rect-${coveredParcel.id}`))!).x - parcelBefore.x)).toBeLessThan(2);
+  // The checked undo keeps the workspace busy until its refreshes finish; Redo is enabled again only then,
+  // and a click on the next parcel name before that is ignored (#2873).
+  await expect(page.getByTestId('graphical-history-tools').getByRole('button', { name: 'Wiederholen' })).toBeEnabled();
 
   // Partly filled parcel: select parcel -> drag starting on its bed moves parcel; plain click selects bed, next drag moves bed.
   const partialLabel = (await nodeBox(page, `field-label-${partialParcel.id}`))!;
