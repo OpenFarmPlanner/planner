@@ -739,6 +739,17 @@ class SpeciesSwapAutomaticTests(SpeciesChangeFixture):
             )
         self.assertEqual(Crop.objects.filter(project=self.other_farm).count(), 1)
 
+    def test_the_setting_is_read_again_under_the_project_lock(self) -> None:
+        from farm.services.crop_species_review import apply_species_change_automatically
+
+        Project.objects.update(confirm_crop_library_changes=True)
+        change = self.commit()
+        stale = Project.objects.get(pk=self.farm.pk)
+        stale.confirm_crop_library_changes = False
+
+        self.assertEqual(apply_species_change_automatically(stale, change), [])
+        self.assertEqual(self.species_of(*self.farm_crops()), {self.salat.pk})
+
     def test_a_project_changed_meanwhile_is_left_to_the_review(self) -> None:
         from unittest import mock
 

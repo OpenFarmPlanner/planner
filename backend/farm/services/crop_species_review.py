@@ -912,6 +912,9 @@ def apply_species_change_automatically(
     if project.confirm_crop_library_changes:
         return []
     lock_crop_project(project.pk)
+    # Read the setting again under the lock: an admin may have turned it on meanwhile.
+    if Project.objects.filter(pk=project.pk, confirm_crop_library_changes=True).exists():
+        return []
     decisions = automatic_decisions(project.pk, change)
     if not decisions:
         return []
