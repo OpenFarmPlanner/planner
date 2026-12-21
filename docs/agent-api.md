@@ -556,7 +556,7 @@ the project, `read`, `write`, or `delete`, and optionally an expiry date (at
 most one year out). The plaintext is shown once, in a dialog, with an explicit
 note that it cannot be retrieved again.
 
-The date picker offers today up to today + 365 days (today + 7 for a
+The date picker offers tomorrow up to today + 365 days (today + 7 for a
 direct-edit token). A date outside that range is explained at the date field
 before any request; if one reaches the API anyway, the `400` carries the
 stable `field_errors` code on `expires_at` (#2766): `expiry_in_past`,

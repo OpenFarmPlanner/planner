@@ -14,15 +14,15 @@ export function dateInputInDays(days: number, now: Date = new Date()): string {
   return `${date.getFullYear()}-${month}-${day}`;
 }
 
-/** The `min`/`max` attributes of an expiry date input: today up to `maxDays` ahead. */
+/** The `min`/`max` attributes of an expiry date input: tomorrow up to `maxDays` ahead. */
 export function expiryDateLimits(maxDays: number): { min: string; max: string } {
-  return { min: dateInputInDays(0), max: dateInputInDays(maxDays) };
+  return { min: dateInputInDays(1), max: dateInputInDays(maxDays) };
 }
 
 type Translate = Parameters<typeof extractApiErrorMessage>[1];
 
 /**
- * The localized reason a picked expiry date lies outside today … `maxDays` ahead.
+ * The localized reason a picked expiry date lies outside tomorrow … `maxDays` ahead.
  *
  * The forms skip the browser's constraint check, so a typed date outside the
  * picker limits is explained at the field, in the page language, before any request.
