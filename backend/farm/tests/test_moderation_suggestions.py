@@ -510,6 +510,7 @@ class SuggestionValidationTests(SuggestionTestBase):
             'http://8.8.8.8/x',
             'https://[2001:4860:4860::8888]/',
             'https://sub.example.co.uk:8443/path#frag',
+            'http://[::ffff:8.8.8.8]/',
         ):
             with self.subTest(url=url):
                 self.assertTrue(moderation_suggestions.is_http_url(url))

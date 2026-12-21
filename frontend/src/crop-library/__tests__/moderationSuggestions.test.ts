@@ -7,7 +7,7 @@ import type {
 } from '../../api/types';
 import { EMPTY_QUEUE_FILTERS, filterQueue, hasActiveQueueFilter } from '../changeProposalBulk';
 import { suggestedGroupDecisions } from '../changeProposalReview';
-import { isPublicHttpUrl, isSafeHttpUrl } from '../provenanceGroups';
+import { isPublicHttpUrl } from '../provenanceGroups';
 
 const group = (key: string, overrides: Partial<PublicCropProposalGroupReview> = {}): PublicCropProposalGroupReview => ({
   key,
@@ -114,19 +114,13 @@ describe('the AI suggestion queue filter (#2751)', () => {
 });
 
 describe('source links (#2751)', () => {
-  it('refuses credentials in any provenance or suggestion link', () => {
-    expect(isSafeHttpUrl('https://example.org/x')).toBe(true);
-    expect(isSafeHttpUrl('https://user:pw@example.org/x')).toBe(false);
-    expect(isSafeHttpUrl('https://example.org@evil.example/x')).toBe(false);
-    expect(isSafeHttpUrl('javascript:alert(1)')).toBe(false);
-  });
-
   it('links AI suggestion sources only to public hosts', () => {
     for (const url of [
       'https://example.org/catalogue?id=1',
       'http://8.8.8.8/x',
       'https://[2001:4860:4860::8888]/',
       'https://172.32.0.1/',
+      'http://[::ffff:8.8.8.8]/',
     ]) {
       expect(isPublicHttpUrl(url), url).toBe(true);
     }
@@ -142,7 +136,9 @@ describe('source links (#2751)', () => {
       'http://[::1]/',
       'http://[::ffff:127.0.0.1]/',
       'http://[fd00::1]/',
+      'http://[::ffff:192.168.0.1]/',
       'https://user:pw@example.org/x',
+      'https://example.org@evil.example/x',
       'data:text/html,x',
     ]) {
       expect(isPublicHttpUrl(url), url).toBe(false);
