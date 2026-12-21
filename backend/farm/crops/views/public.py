@@ -1823,6 +1823,8 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
         or rejects each open field group with an optional note (#2415); without
         it the whole proposal is approved. ``group_provenance`` optionally sets
         review status, protection and sources for accepted groups (#2418).
+        ``ai_suggestion_submitted_at`` names the AI suggestion shown in the
+        review; only that one counts for the evaluation (#2751).
         """
         if (forbidden := self._guest_demo_write_forbidden(request)) is not None:
             return forbidden
@@ -1844,6 +1846,7 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
                 review_against_current=request.data.get('review_against_current') is True,
                 group_decisions=request.data.get('group_decisions'),
                 group_provenance=request.data.get('group_provenance'),
+                ai_suggestion_submitted_at=request.data.get('ai_suggestion_submitted_at'),
             )
         except PublicCropChangeProposal.DoesNotExist:
             raise Http404('No PublicCropChangeProposal matches the given query.') from None
@@ -1882,6 +1885,7 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
                 expected_proposal_revision=_optional_int(
                     request.data.get('expected_proposal_revision'),
                 ),
+                ai_suggestion_submitted_at=request.data.get('ai_suggestion_submitted_at'),
             )
         except PublicCropChangeProposal.DoesNotExist:
             raise Http404('No PublicCropChangeProposal matches the given query.') from None

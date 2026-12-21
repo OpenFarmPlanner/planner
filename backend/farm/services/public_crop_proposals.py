@@ -1390,6 +1390,7 @@ def _approve_locked(
     decisions: Mapping[str, GroupDecision] | None,
     provenance_updates: Mapping[str, Any] | None = None,
     require_bulk_eligible: bool = False,
+    ai_suggestion_submitted_at: Any = None,
 ) -> PublicCropChangeProposal:
     from farm.services import moderation_suggestions
 
@@ -1404,7 +1405,9 @@ def _approve_locked(
     if require_bulk_eligible:
         _check_bulk_eligible(proposal, locked)
     # Read before the approval changes the entry version (#2751).
-    suggestion = moderation_suggestions.current_suggestion(proposal, locked)
+    suggestion = moderation_suggestions.current_suggestion(
+        proposal, locked, ai_suggestion_submitted_at,
+    )
     records: list[dict[str, Any]] = []
     save_proposed_data = False
     if proposal.kind == PublicCropChangeProposal.KIND_NEW_PUBLISH:
@@ -1498,6 +1501,7 @@ def approve_change_proposal(
     group_decisions: Any = None,
     group_provenance: Any = None,
     require_bulk_eligible: bool = False,
+    ai_suggestion_submitted_at: Any = None,
 ) -> PublicCropChangeProposal:
     """Approve one proposal exactly as reviewed, or raise without writing anything.
 
@@ -1509,6 +1513,8 @@ def approve_change_proposal(
     group (#2415); without it the proposal is approved as a whole.
     ``group_provenance`` optionally records moderator-reviewed/curated status,
     protection and sources for accepted groups (#2418).
+    ``ai_suggestion_submitted_at`` names the AI suggestion the moderator saw;
+    only that one is compared with the decision (#2751).
     ``require_bulk_eligible`` refuses, under the write locks, a proposal a
     bulk approval has to leave to single review (#2394). The decision, the
     entry's new version and its history are written in one transaction; the
@@ -1533,6 +1539,7 @@ def approve_change_proposal(
         decisions=clean_group_decisions(group_decisions),
         provenance_updates=validated_provenance,
         require_bulk_eligible=require_bulk_eligible,
+        ai_suggestion_submitted_at=ai_suggestion_submitted_at,
     )
     dismiss_change_proposal_notifications(proposal)
     notify_change_proposal_reviewed(proposal)
@@ -1585,6 +1592,7 @@ def _reject_locked(
     expected_version: int | None = None,
     expected_proposal_updated_at: str | None = None,
     expected_proposal_revision: int | None = None,
+    ai_suggestion_submitted_at: Any = None,
 ) -> PublicCropChangeProposal:
     from farm.services import moderation_suggestions
 
@@ -1597,7 +1605,9 @@ def _reject_locked(
         expected_proposal_updated_at=expected_proposal_updated_at,
         expected_proposal_revision=expected_proposal_revision,
     )
-    suggestion = moderation_suggestions.current_suggestion(proposal, locked)
+    suggestion = moderation_suggestions.current_suggestion(
+        proposal, locked, ai_suggestion_submitted_at,
+    )
     if proposal.kind == PublicCropChangeProposal.KIND_NEW_PUBLISH:
         reject_new_publish_proposal(public_crop=locked, user=user)
         proposal.public_crop = locked
@@ -1641,8 +1651,13 @@ def reject_change_proposal(
     expected_version: int | None = None,
     expected_proposal_updated_at: str | None = None,
     expected_proposal_revision: int | None = None,
+    ai_suggestion_submitted_at: Any = None,
 ) -> PublicCropChangeProposal:
-    """Reject one pending proposal; the contributor's notice is held during the undo window."""
+    """Reject one pending proposal; the contributor's notice is held during the undo window.
+
+    ``ai_suggestion_submitted_at`` names the AI suggestion the moderator saw
+    (#2751); only that one is compared with the decision.
+    """
     from farm.services.public_crops import dismiss_change_proposal_notifications
 
     proposal = _reject_locked(
@@ -1653,6 +1668,7 @@ def reject_change_proposal(
         expected_version=expected_version,
         expected_proposal_updated_at=expected_proposal_updated_at,
         expected_proposal_revision=expected_proposal_revision,
+        ai_suggestion_submitted_at=ai_suggestion_submitted_at,
     )
     dismiss_change_proposal_notifications(proposal)
     return proposal

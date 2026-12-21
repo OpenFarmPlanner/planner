@@ -22,6 +22,7 @@ proposal and by ``cleanup_history`` 30 days after the decision.
 
 from __future__ import annotations
 
+import ipaddress
 from collections.abc import Iterable, Mapping
 from datetime import datetime, timedelta
 from typing import Any
@@ -32,6 +33,7 @@ from django.core.validators import URLValidator
 from django.db import transaction
 from django.db.models import Count
 from django.utils import timezone
+from django.utils.dateparse import parse_datetime
 
 from farm.models import (
     PublicCrop,
@@ -81,15 +83,33 @@ class SuggestionError(Exception):
         self.context = context
 
 
+def _is_local_host(hostname: str) -> bool:
+    """Loopback, private-network and other non-public hosts; no DNS lookup."""
+    host = hostname.lower().rstrip('.')
+    if host == 'localhost' or host.endswith('.localhost'):
+        return True
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        return False
+    mapped = getattr(address, 'ipv4_mapped', None)
+    return not (mapped or address).is_global
+
+
 def is_http_url(value: str) -> bool:
-    """Whether ``value`` is an absolute http(s) URL the moderation view may link to."""
-    if urlsplit(value).scheme.lower() not in SOURCE_SCHEMES:
+    """Whether ``value`` is an absolute public http(s) URL the moderation view may link to.
+
+    Refuses credentials in the URL (``user:pw@``) and loopback or
+    private-network hosts, the same as the frontend's ``isPublicHttpUrl``.
+    """
+    parts = urlsplit(value)
+    if parts.scheme.lower() not in SOURCE_SCHEMES or '@' in parts.netloc:
         return False
     try:
         _SOURCE_VALIDATOR(value)
     except DjangoValidationError:
         return False
-    return True
+    return not _is_local_host(parts.hostname or '')
 
 
 def suggestion_of(proposal: PublicCropChangeProposal) -> PublicCropModerationSuggestion | None:
@@ -308,13 +328,36 @@ def queue_marker(proposal: PublicCropChangeProposal) -> dict[str, Any] | None:
     }
 
 
+def _parse_submitted_at(value: Any) -> datetime | None:
+    if not isinstance(value, str) or not value:
+        return None
+    try:
+        return parse_datetime(value)
+    except ValueError:
+        return None
+
+
 def current_suggestion(
     proposal: PublicCropChangeProposal,
     entry: PublicCrop,
+    shown_submitted_at: Any,
 ) -> PublicCropModerationSuggestion | None:
-    """The suggestion made for exactly this state, read before a decision changes it."""
+    """The suggestion the moderator saw, if it still fits this state.
+
+    Read before a decision changes the state. ``shown_submitted_at`` is the
+    ``submitted_at`` of the suggestion shown in the review: without it, or
+    when the AI client replaced the suggestion since, the decision is not
+    compared with any suggestion.
+    """
+    shown = _parse_submitted_at(shown_submitted_at)
+    if shown is None:
+        return None
     suggestion = PublicCropModerationSuggestion.objects.filter(proposal=proposal).first()
-    if suggestion is None or is_outdated(suggestion, proposal, entry):
+    if (
+        suggestion is None
+        or suggestion.submitted_at != shown
+        or is_outdated(suggestion, proposal, entry)
+    ):
         return None
     return suggestion
 

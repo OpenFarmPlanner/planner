@@ -98,6 +98,8 @@ export interface ChangeProposalReviewDetails {
   groupDecisions?: PublicCropProposalGroupDecision[];
   /** Optional per-group provenance updates set by the moderator during approval (#2418). */
   groupProvenance?: Record<string, PublicCropFieldProvenanceUpdate>;
+  /** `submitted_at` of the AI suggestion shown in the dialog, if one was shown (#2751). */
+  aiSuggestionSubmittedAt?: string;
 }
 
 export type ChangeProposalQueueStatusView = 'pending' | 'rejected' | 'new_replies';
@@ -269,6 +271,10 @@ export default function ChangeProposalQueue({
   const showsAiSuggestion = (proposal: PublicCropChangeProposal): boolean => (
     statusView === 'pending' && Boolean(proposal.ai_suggestion)
   );
+  // Decided contributions never show a suggestion: it only prepares an open decision.
+  const shownSuggestion = statusView === 'pending' && reviewing?.status === 'pending'
+    ? groupReview?.ai_suggestion ?? null
+    : null;
 
   const handleStatusChange = (
     _event: React.MouseEvent<HTMLElement>,
@@ -359,6 +365,7 @@ export default function ChangeProposalQueue({
       groupProvenance: action === 'approve' && groupReview
         ? buildGroupProvenancePayload(groupReview, decisions, provenanceDrafts)
         : undefined,
+      aiSuggestionSubmittedAt: shownSuggestion?.submitted_at,
     });
     setReviewing(null);
   };
@@ -879,11 +886,11 @@ export default function ChangeProposalQueue({
                   <CircularProgress size={24} aria-label={t('library.moderation.contributions.groups.loading')} />
                 </Box>
               ) : null}
-              {groupReview?.ai_suggestion ? (
+              {groupReview && shownSuggestion ? (
                 <ModerationSuggestionPanel
-                  suggestion={groupReview.ai_suggestion}
+                  suggestion={shownSuggestion}
                   review={groupReview}
-                  outdated={suggestionOutdated || groupReview.ai_suggestion.outdated}
+                  outdated={suggestionOutdated || shownSuggestion.outdated}
                   applied={suggestionApplied}
                   busy={busyAction !== null}
                   formatDate={formatDate}

@@ -8,7 +8,7 @@ import type {
 import { DisabledActionTooltip } from '../../components/DisabledActionTooltip';
 import { useTranslation } from '../../i18n';
 import { groupLabel } from '../changeProposalReview';
-import { isSafeHttpUrl } from '../provenanceGroups';
+import { isPublicHttpUrl } from '../provenanceGroups';
 
 const PREFIX = 'library.moderation.contributions.aiSuggestion';
 
@@ -149,7 +149,7 @@ export default function ModerationSuggestionPanel({
             <Box component="ul" sx={{ m: 0, pl: 2.5 }}>
               {suggestion.sources.map((source) => (
                 <Typography component="li" variant="body2" key={source} sx={{ overflowWrap: 'anywhere' }}>
-                  {isSafeHttpUrl(source) ? (
+                  {isPublicHttpUrl(source) ? (
                     <Link href={source} target="_blank" rel="nofollow ugc noopener noreferrer">
                       {source}
                     </Link>

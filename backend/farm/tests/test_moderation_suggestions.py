@@ -130,7 +130,18 @@ class SuggestionTestBase(ModerationQueueTestBase):
         target = proposal or self.proposal
         return f'{PUBLIC_CROPS_URL}{target.public_crop_id}/change-proposals/{target.pk}/review/'
 
-    def _session_approve(self, group_decisions: list[dict] | None = None):
+    def _shown(self, proposal: PublicCropChangeProposal | None = None) -> str:
+        """``submitted_at`` of the suggestion the session review shows right now."""
+        response = self._session_client(self.moderator).get(self._review_url(proposal))
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        return response.data['ai_suggestion']['submitted_at']
+
+    def _session_approve(
+        self,
+        group_decisions: list[dict] | None = None,
+        *,
+        shown: str | None = None,
+    ):
         self.proposal.refresh_from_db()
         payload: dict[str, Any] = {
             'expected_version': self.proposal.public_crop.version,
@@ -139,6 +150,8 @@ class SuggestionTestBase(ModerationQueueTestBase):
         }
         if group_decisions is not None:
             payload['group_decisions'] = group_decisions
+        if shown is not None:
+            payload['ai_suggestion_submitted_at'] = shown
         return self._session_client(self.moderator).post(
             f'{PUBLIC_CROPS_URL}{self.proposal.public_crop_id}/change-proposals/'
             f'{self.proposal.pk}/approve/',
@@ -431,9 +444,11 @@ class SuggestionEffectTests(SuggestionTestBase):
 
         reject_change_proposal(
             public_crop=self.spinach_entry, proposal_id=other.pk, user=self.moderator,
+            ai_suggestion_submitted_at=self._shown(other),
         )
         call_command('cleanup_history', stdout=open('/dev/null', 'w'))
         self.assertTrue(PublicCropModerationSuggestion.objects.exists())
+        self.assertTrue(PublicCropModerationSuggestionOutcome.objects.exists())
         PublicCropChangeProposal.objects.filter(pk=other.pk).update(
             updated_at=timezone.now() - timedelta(days=31),
         )
@@ -469,6 +484,13 @@ class SuggestionValidationTests(SuggestionTestBase):
             'javascript link': {'sources': ['javascript:alert(1)']},
             'data link': {'sources': ['data:text/html,<script>alert(1)</script>']},
             'relative link': {'sources': ['/app/admin']},
+            'credentials in link': {'sources': ['https://user:pw@example.org/x']},
+            'user in link': {'sources': ['https://example.org@evil.example/x']},
+            'loopback link': {'sources': ['http://127.0.0.1:8000/admin/']},
+            'localhost link': {'sources': ['http://localhost/admin/']},
+            'private network link': {'sources': ['http://192.168.1.1/']},
+            'ipv6 loopback link': {'sources': ['http://[::1]/']},
+            'mapped loopback link': {'sources': ['http://[::ffff:127.0.0.1]/']},
             'too many links': {
                 'sources': [f'https://example.org/{index}' for index in range(11)],
             },
@@ -481,6 +503,16 @@ class SuggestionValidationTests(SuggestionTestBase):
                 response = self._put(client, **overrides)
                 self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST, response.data)
         self.assertFalse(PublicCropModerationSuggestion.objects.exists())
+
+    def test_public_http_links_are_accepted(self) -> None:
+        for url in (
+            'https://example.org/catalogue?id=1',
+            'http://8.8.8.8/x',
+            'https://[2001:4860:4860::8888]/',
+            'https://sub.example.co.uk:8443/path#frag',
+        ):
+            with self.subTest(url=url):
+                self.assertTrue(moderation_suggestions.is_http_url(url))
 
     def test_group_decisions_are_validated_and_completed(self) -> None:
         client, _ = self._suggest_client()
@@ -581,7 +613,9 @@ class SuggestionEvaluationTests(SuggestionTestBase):
 
     def test_approval_as_suggested_matches(self) -> None:
         self._put(self.client_)
-        self.assertEqual(self._session_approve().status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            self._session_approve(shown=self._shown()).status_code, status.HTTP_200_OK,
+        )
         self.assertEqual(self._decision_outcome(), 'matched')
 
     def test_approval_with_other_groups_changes_the_suggestion(self) -> None:
@@ -589,7 +623,7 @@ class SuggestionEvaluationTests(SuggestionTestBase):
         response = self._session_approve([
             {'group': self.keys[0], 'decision': 'accept'},
             {'group': self.keys[1], 'decision': 'reject'},
-        ])
+        ], shown=self._shown())
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
         self.assertEqual(self._decision_outcome(), 'changed')
 
@@ -598,26 +632,71 @@ class SuggestionEvaluationTests(SuggestionTestBase):
         response = self._session_approve([
             {'group': self.keys[0], 'decision': 'accept'},
             {'group': self.keys[1], 'decision': 'reject', 'note': 'Own wording'},
-        ])
+        ], shown=self._shown())
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
         self.assertEqual(self._decision_outcome(), 'matched')
 
     def test_rejecting_a_suggested_approval_goes_against_it(self) -> None:
         self._put(self.client_)
-        reject_change_proposal(
-            public_crop=self.tomato_entry, proposal_id=self.proposal.pk, user=self.moderator,
+        response = self._session_client(self.moderator).post(
+            f'{PUBLIC_CROPS_URL}{self.tomato_entry.pk}/change-proposals/'
+            f'{self.proposal.pk}/reject/',
+            {'ai_suggestion_submitted_at': self._shown()}, format='json',
         )
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
         self.assertEqual(self._decision_outcome(), 'opposite')
 
     def test_approving_a_suggested_rejection_goes_against_it(self) -> None:
         self._put(self.client_, recommendation='reject')
-        self.assertEqual(self._session_approve().status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            self._session_approve(shown=self._shown()).status_code, status.HTTP_200_OK,
+        )
         self.assertEqual(self._decision_outcome(), 'opposite')
+
+    def test_decision_without_the_shown_suggestion_records_nothing(self) -> None:
+        self._put(self.client_)
+        self.assertEqual(self._session_approve().status_code, status.HTTP_200_OK)
+        second = self._create_edit_proposal(entry=self.spinach_entry, data={'notes': 'Again'})
+        self.client_.put(self._url(second), self._body(second), format='json')
+        for shown in (None, '', 'not a date', 42):
+            with self.subTest(shown=shown):
+                self.assertIsNone(moderation_suggestions.current_suggestion(
+                    second, self.spinach_entry, shown,
+                ))
+        reject_change_proposal(
+            public_crop=self.spinach_entry, proposal_id=second.pk, user=self.moderator,
+        )
+        self.assertFalse(PublicCropModerationSuggestionOutcome.objects.exists())
+
+    def test_suggestion_replaced_while_the_review_is_open_does_not_count(self) -> None:
+        self._put(self.client_)
+        shown = self._shown()
+        self.assertEqual(
+            self._put(self.client_, recommendation='reject').status_code, status.HTTP_200_OK,
+        )
+        self.assertNotEqual(self._shown(), shown)
+        self.assertEqual(self._session_approve(shown=shown).status_code, status.HTTP_200_OK)
+        self.assertFalse(PublicCropModerationSuggestionOutcome.objects.exists())
+
+        second = self._create_edit_proposal(entry=self.spinach_entry, data={'notes': 'Again'})
+        self.client_.put(self._url(second), self._body(second), format='json')
+        replaced_view = self._shown(second)
+        self.client_.put(
+            self._url(second), self._body(second, recommendation='reject'), format='json',
+        )
+        reject_change_proposal(
+            public_crop=self.spinach_entry, proposal_id=second.pk, user=self.moderator,
+            ai_suggestion_submitted_at=self._shown(second),
+        )
+        self.assertNotEqual(replaced_view, self._shown(second))
+        outcome = PublicCropModerationSuggestionOutcome.objects.get(proposal=second)
+        self.assertEqual((outcome.recommendation, outcome.outcome), ('reject', 'matched'))
 
     def test_unclear_suggestion_and_totals(self) -> None:
         self._put(self.client_, recommendation='unclear')
         reject_change_proposal(
             public_crop=self.tomato_entry, proposal_id=self.proposal.pk, user=self.moderator,
+            ai_suggestion_submitted_at=self._shown(),
         )
         self.assertEqual(self._decision_outcome(), 'unclear')
         second = self._create_edit_proposal(entry=self.spinach_entry, data={'notes': 'Again'})
@@ -626,6 +705,7 @@ class SuggestionEvaluationTests(SuggestionTestBase):
         )
         reject_change_proposal(
             public_crop=self.spinach_entry, proposal_id=second.pk, user=self.moderator,
+            ai_suggestion_submitted_at=self._shown(second),
         )
         self.assertEqual(self._evaluation(), {
             'window_days': 90, 'matched': 1, 'changed': 0, 'opposite': 0, 'unclear': 1, 'total': 2,
@@ -633,6 +713,7 @@ class SuggestionEvaluationTests(SuggestionTestBase):
 
     def test_outdated_suggestion_and_undone_rejection_do_not_count(self) -> None:
         self._put(self.client_)
+        shown = self._shown()
         PublicCropChangeProposal.objects.filter(pk=self.proposal.pk).update(revision=2)
         self.proposal.refresh_from_db()
         approve_change_proposal(
@@ -641,6 +722,7 @@ class SuggestionEvaluationTests(SuggestionTestBase):
             user=self.moderator,
             expected_version=self.tomato_entry.version,
             expected_proposal_updated_at=self.proposal.updated_at.isoformat(),
+            ai_suggestion_submitted_at=shown,
         )
         self.assertFalse(PublicCropModerationSuggestionOutcome.objects.exists())
 
@@ -648,6 +730,7 @@ class SuggestionEvaluationTests(SuggestionTestBase):
         self.client_.put(self._url(second), self._body(second), format='json')
         rejected = reject_change_proposal(
             public_crop=self.spinach_entry, proposal_id=second.pk, user=self.moderator,
+            ai_suggestion_submitted_at=self._shown(second),
         )
         self.assertEqual(self._evaluation()['opposite'], 1)
         undo = self._session_client(self.moderator).post(
@@ -659,7 +742,7 @@ class SuggestionEvaluationTests(SuggestionTestBase):
 
     def test_evaluation_counts_only_the_last_90_days_without_people(self) -> None:
         self._put(self.client_)
-        self._session_approve()
+        self._session_approve(shown=self._shown())
         self.assertEqual(self._evaluation()['matched'], 1)
         PublicCropModerationSuggestionOutcome.objects.update(
             decided_at=timezone.now() - timedelta(days=91),

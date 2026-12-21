@@ -1397,18 +1397,25 @@ The rules live in `farm/services/moderation_suggestions.py`:
   the queue filter *KI-Vorschlag* (*Annehmen*, *Ablehnen*, *Unklar*, *Ohne
   KI-Vorschlag*). The review (`.../change-proposals/{id}/review/`, sessions
   only) returns the full suggestion; the dialog shows it next to the comparison
-  with reason, sources (only http/https become links, everything else is plain
-  text), connection name and date. **Vorschlag übernehmen** reloads the review
+  with reason, sources (only public http/https URLs without credentials become
+  links, everything else is plain text), connection name and date. The panel
+  appears only for pending contributions in the *Offen* view. **Vorschlag übernehmen** reloads the review
   first: if the contribution changed meanwhile, the suggestion is marked
   outdated; otherwise it fills the field-group decisions (only those each group
   allows) and the feedback note. Nothing is saved until the moderator chooses
   the existing *Annehmen* or *Ablehnen*. The bulk approval lists each
-  contribution's suggestion; its rules are unchanged.
+  contribution's suggestion; its rules are unchanged. The moderation page loads
+  the evaluation totals alongside the queue, never holding it up.
 - **Contributors never see it.** My contributions, project contributions, the
   data export and the minimized queue responses of tokens and connections leave
   it out.
-- **Evaluation.** Every approval or rejection of a contribution with a current
-  suggestion records one `PublicCropModerationSuggestionOutcome` (no person):
+- **Evaluation.** A decision is compared only with the suggestion the moderator
+  saw: approve and reject send its `submitted_at` as
+  `ai_suggestion_submitted_at`, and an outcome is recorded only when that is
+  still the stored, current suggestion. A decision without it (bulk approval,
+  no suggestion shown) or after the AI client replaced the suggestion records
+  nothing. Each counted approval or rejection records one
+  `PublicCropModerationSuggestionOutcome` (no person):
   `matched` (same direction and, for an approval, the same rejected groups),
   `changed` (approved with other groups), `opposite` or, for an `unclear`
   suggestion, `unclear`. Undoing a rejection or reopening a contribution drops

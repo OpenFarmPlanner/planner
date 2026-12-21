@@ -99,14 +99,49 @@ export function provenanceGroupKeyForField(field: string): string {
   return FIELD_TO_PROVENANCE_GROUP[field] ?? field;
 }
 
-export function isSafeHttpUrl(url: string | null | undefined): boolean {
-  if (!url) return false;
+function parseHttpUrl(url: string | null | undefined): URL | null {
+  if (!url) return null;
   try {
     const parsed = new URL(url);
-    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
+    // Credentials in a link (`https://trusted@evil.example`) disguise its target.
+    if (parsed.username || parsed.password) return null;
+    return parsed;
   } catch {
-    return false;
+    return null;
   }
+}
+
+export function isSafeHttpUrl(url: string | null | undefined): boolean {
+  return parseHttpUrl(url) !== null;
+}
+
+const NON_PUBLIC_IPV4 = [
+  /^0\./,
+  /^10\./,
+  /^127\./,
+  /^169\.254\./,
+  /^172\.(1[6-9]|2\d|3[01])\./,
+  /^192\.168\./,
+  /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./,
+];
+
+function isLocalHost(hostname: string): boolean {
+  const host = hostname.toLowerCase().replace(/\.$/, '');
+  if (host === 'localhost' || host.endsWith('.localhost')) return true;
+  if (host.startsWith('[')) {
+    const address = host.slice(1, -1);
+    return address === '::' || address === '::1' || address.startsWith('::ffff:')
+      || /^f[cd]/.test(address) || /^fe[89ab]/.test(address);
+  }
+  // The URL parser already normalizes numeric hosts such as `2130706433`.
+  return /^\d+\.\d+\.\d+\.\d+$/.test(host) && NON_PUBLIC_IPV4.some((range) => range.test(host));
+}
+
+/** A safe http(s) link that also points to a public host (AI suggestion sources, #2751). */
+export function isPublicHttpUrl(url: string | null | undefined): boolean {
+  const parsed = parseHttpUrl(url);
+  return parsed !== null && !isLocalHost(parsed.hostname);
 }
 
 export function hasVisibleProvenance(entry: PublicCropFieldProvenance | null | undefined): boolean {

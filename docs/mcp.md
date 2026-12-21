@@ -305,8 +305,8 @@ with `library_moderation_read`.
   `entry_version` from `get_moderation_queue_item` (`review.proposal_revision`,
   `review.current_version`), `recommendation` (`approve`, `reject`, `unclear`), a
   plain-text `reason` (at most 1000 characters), optional `group_decisions`
-  (`{group, decision, note}` per open field group, not with `reject`), at most 10 http(s)
-  `sources` and an optional `review_note_draft` (at most 2000 characters). A stale
+  (`{group, decision, note}` per open field group, not with `reject`), at most 10 public
+  http(s) `sources` (no credentials, loopback or private-network hosts) and an optional `review_note_draft` (at most 2000 characters). A stale
   revision or version answers 409 `proposal_review_stale` with the current values; a
   decided contribution answers 409 `proposal_not_pending`. A new suggestion replaces the
   earlier one. It needs no project permission beyond `read` and no `project_id`

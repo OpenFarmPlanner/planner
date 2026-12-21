@@ -312,6 +312,31 @@ describe('PublicLibraryModerationPage', () => {
     expect(within(dialog).queryByText(/älter als die Konfliktprüfung/)).not.toBeInTheDocument();
   });
 
+  it('shows the queue without waiting for the AI suggestion totals, which follow (#2751)', async () => {
+    let resolveEvaluation: (value: unknown) => void = () => undefined;
+    apiMocks.moderationSuggestionEvaluation.mockReturnValue(new Promise((resolve) => {
+      resolveEvaluation = resolve;
+    }));
+    renderPage();
+
+    expect(await screen.findByText('Tomate (Roma)')).toBeInTheDocument();
+    expect(screen.queryByTestId('ai-suggestion-evaluation')).not.toBeInTheDocument();
+
+    resolveEvaluation({
+      data: { window_days: 90, matched: 2, changed: 1, opposite: 0, unclear: 0, total: 3 },
+    });
+    expect(await screen.findByTestId('ai-suggestion-evaluation')).toHaveTextContent('2 wie vorgeschlagen entschieden');
+  });
+
+  it('keeps the queue when the AI suggestion totals fail to load (#2751)', async () => {
+    apiMocks.moderationSuggestionEvaluation.mockRejectedValue(new Error('offline'));
+    renderPage();
+
+    expect(await screen.findByText('Tomate (Roma)')).toBeInTheDocument();
+    expect(screen.queryByText('Die Moderationsdaten konnten nicht geladen werden.')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('ai-suggestion-evaluation')).not.toBeInTheDocument();
+  });
+
   it('opens the contribution a reply notification links to and refreshes the view after a message (#2753)', async () => {
     const proposal = (await apiMocks.pendingChangeProposals()).data.results[0];
     const reply = {

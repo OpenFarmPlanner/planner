@@ -619,7 +619,8 @@ export const publicCropAPI = {
     reviewNote = '',
     reviewed?: Pick<
       PublicCropChangeProposalReviewedState,
-      'expected_version' | 'expected_proposal_updated_at' | 'expected_proposal_revision'
+      | 'expected_version' | 'expected_proposal_updated_at' | 'expected_proposal_revision'
+      | 'ai_suggestion_submitted_at'
     >,
   ) =>
     http.post<PublicCropChangeProposalRejectionResponse>(

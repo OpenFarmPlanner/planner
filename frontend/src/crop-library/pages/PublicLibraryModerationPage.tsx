@@ -320,10 +320,11 @@ export default function PublicLibraryModerationPage() {
     }
     setLoading(true);
     setError('');
-    // Optional context (#2751): the queue works the same without these totals.
-    const evaluation = publicCropAPI.moderationSuggestionEvaluation()
-      .then(({ data }) => data)
-      .catch(() => null);
+    // Optional context (#2751): loaded alongside, never holding up the queue,
+    // which works the same without these totals.
+    publicCropAPI.moderationSuggestionEvaluation()
+      .then(({ data }) => setAiSuggestionEvaluation(data))
+      .catch(() => setAiSuggestionEvaluation(null));
     try {
       const speciesResponse = await cropSpeciesAPI.list({ status: 'proposed', include_proposed: true });
       setSpeciesProposals(speciesResponse.data.results);
@@ -347,7 +348,6 @@ export default function PublicLibraryModerationPage() {
       if (seq === proposalRequestSeqRef.current) {
         setChangeProposals(results);
       }
-      setAiSuggestionEvaluation(await evaluation);
     } catch {
       setError(t('library.moderation.loadError'));
     } finally {
@@ -555,7 +555,12 @@ export default function PublicLibraryModerationPage() {
   ): Promise<void> => {
     setBusyAction(`proposal-${proposal.id}-${action}`);
     try {
-      const reviewed = reviewedProposalState(proposal, details.review);
+      // Only the AI suggestion shown in the dialog is compared with the decision (#2751).
+      const reviewed = {
+        ...reviewedProposalState(proposal, details.review),
+        ...(details.aiSuggestionSubmittedAt
+          ? { ai_suggestion_submitted_at: details.aiSuggestionSubmittedAt } : {}),
+      };
       if (action === 'approve') {
         if (details.groupProvenance) {
           await publicCropAPI.approveChangeProposal(

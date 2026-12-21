@@ -1030,6 +1030,8 @@ export interface PublicCropChangeProposalReviewedState {
   expected_proposal_revision?: number;
   /** Explicit confirmation for a proposal without a recorded base. */
   review_against_current?: boolean;
+  /** `submitted_at` of the AI suggestion shown in the review; only that one is evaluated (#2751). */
+  ai_suggestion_submitted_at?: string;
 }
 
 export type PublicCropProposalGroupDecisionValue = 'accept' | 'reject';

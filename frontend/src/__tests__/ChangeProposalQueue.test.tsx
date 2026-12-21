@@ -1,7 +1,7 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import ChangeProposalQueue from '../crop-library/components/ChangeProposalQueue';
+import ChangeProposalQueue, { type ChangeProposalQueueStatusView } from '../crop-library/components/ChangeProposalQueue';
 import type {
   ContributionMessageEntry,
   ModeratorMessageThread,
@@ -96,6 +96,7 @@ interface RenderOptions {
   onManageContributor?: (userId: number) => void;
   showRoutingDetails?: boolean;
   aiSuggestionEvaluation?: PublicCropModerationSuggestionEvaluation | null;
+  statusView?: ChangeProposalQueueStatusView;
 }
 
 const renderQueue = ({
@@ -109,6 +110,7 @@ const renderQueue = ({
   onManageContributor,
   showRoutingDetails,
   aiSuggestionEvaluation,
+  statusView,
 }: RenderOptions = {}) => {
   const onReview = vi.fn().mockResolvedValue(undefined);
   const formatDate = (value?: string | null) => (value ? '23.03.2026' : '');
@@ -126,6 +128,7 @@ const renderQueue = ({
       onManageContributor={onManageContributor}
       showRoutingDetails={showRoutingDetails}
       aiSuggestionEvaluation={aiSuggestionEvaluation}
+      statusView={statusView}
     />,
   );
   return { ...view, onReview };
@@ -1662,7 +1665,37 @@ describe('AI suggestions (#2751)', () => {
         { group: 'distance_within_row_m', decision: 'reject', note: 'Katalog nennt 50 cm.' },
         { group: 'row_spacing_m', decision: 'reject', note: '' },
       ],
+      aiSuggestionSubmittedAt: '2026-12-20T09:00:00.000Z',
     });
+  });
+
+  it('names the suggestion shown in the dialog when deciding, so only it is evaluated', async () => {
+    const user = userEvent.setup();
+    const { onReview } = renderQueue({ loadReview: (item) => Promise.resolve(reviewWith(item)) });
+    await openReview(user);
+    await user.click(within(dialog()).getByRole('button', { name: 'Ablehnen' }));
+    expect(onReview).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 1 }), 'reject', '',
+      expect.objectContaining({ aiSuggestionSubmittedAt: '2026-12-20T09:00:00.000Z' }),
+    );
+  });
+
+  it('shows no suggestion outside the open contributions', async () => {
+    const user = userEvent.setup();
+    const loadReview = vi.fn((item: PublicCropChangeProposal) => Promise.resolve(reviewWith(item)));
+    const { onReview } = renderQueue({
+      proposals: [proposal({ ai_suggestion: { recommendation: 'approve', outdated: false } })],
+      loadReview,
+      statusView: 'new_replies',
+    });
+    expect(screen.queryByTestId('proposal-ai-suggestion-1')).not.toBeInTheDocument();
+
+    await openReview(user);
+    await waitFor(() => expect(loadReview).toHaveBeenCalled());
+    expect(within(dialog()).queryByTestId('ai-suggestion-panel')).not.toBeInTheDocument();
+    expect(within(dialog()).queryByText('Veraltet, der Beitrag wurde seither geändert')).not.toBeInTheDocument();
+    await user.click(within(dialog()).getByRole('button', { name: 'Ablehnen' }));
+    expect(onReview.mock.calls[0][3]).not.toHaveProperty('aiSuggestionSubmittedAt', expect.anything());
   });
 
   it('cannot take over an outdated suggestion', async () => {
