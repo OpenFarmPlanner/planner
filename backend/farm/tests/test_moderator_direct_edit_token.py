@@ -163,6 +163,23 @@ class ModeratorDirectEditTokenCreationTests(ModeratorDirectEditTokenTestCase):
                     self.assertIn('expires_at', response.data)
         self.assertFalse(ProjectApiToken.objects.exists())
 
+    def test_direct_edit_expiry_rejections_carry_stable_codes(self) -> None:
+        """A missing or too distant expiry is localized at the date field (#2766)."""
+        cases = [
+            (None, {'code': 'direct_edit_expiry_required'}),
+            (_in_days(9), {'code': 'direct_edit_expiry_too_far', 'limit': 7}),
+            (_in_days(-1), {'code': 'expiry_in_past'}),
+            (_in_days(400), {'code': 'expiry_too_far', 'limit': 365}),
+        ]
+        for expires_at, expected in cases:
+            with self.subTest(code=expected['code']):
+                data: dict[str, Any] = {'library_direct_edit': True}
+                if expires_at is not None:
+                    data['expires_at'] = expires_at
+                response = self._create(self.moderator, **data)
+                self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+                self.assertEqual(response.data['field_errors'], {'expires_at': [expected]})
+
     def test_normal_users_and_read_tokens_cannot_opt_in(self) -> None:
         cases = [
             (self.member, {'scope': 'write'}),

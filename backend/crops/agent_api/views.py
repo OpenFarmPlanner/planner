@@ -19,11 +19,12 @@ from rest_framework.response import Response
 
 from config.responses import api_error_response
 from crops.models import CropLibraryApiToken
+from farm.common.validation_codes import FieldErrorCodesMixin
 
 from .serializers import CropLibraryApiTokenCreateSerializer, CropLibraryApiTokenSerializer
 
 
-class CropLibraryApiTokenViewSet(viewsets.ViewSet):
+class CropLibraryApiTokenViewSet(FieldErrorCodesMixin, viewsets.ViewSet):
     """List, create, and revoke the calling user's own crop-library API tokens.
 
     Every query is filtered by ``user=request.user``; there is no code path
@@ -52,6 +53,7 @@ class CropLibraryApiTokenViewSet(viewsets.ViewSet):
                 status_code=status.HTTP_403_FORBIDDEN,
             )
         serializer = CropLibraryApiTokenCreateSerializer(data=request.data)
+        self._validated_serializer = serializer  # Its `error_params` fill in the expiry limit.
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
 

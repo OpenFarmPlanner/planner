@@ -808,6 +808,45 @@ describe('extractApiErrorMessage', () => {
     expect(send).toHaveBeenCalledTimes(4);
   });
 
+  it('localizes a rejected token expiry date at its field without an unknown_field incident (#2766)', async () => {
+    await loadLanguages(['de', 'fr']);
+    const send = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 204 }));
+    const rejection = (entry: object) => createAxiosError(400, {
+      expires_at: ['The expiry date must be within 365 days.'],
+      code: 'validation_error',
+      field_errors: { expires_at: [entry] },
+    });
+    const cases: [object, string, string][] = [
+      [{ code: 'expiry_in_past' }, 'Wähle ein Datum in der Zukunft.', 'Choisissez une date dans le futur.'],
+      [
+        { code: 'expiry_too_far', limit: 365 },
+        'Wähle ein Datum innerhalb der nächsten 365 Tage.',
+        'Choisissez une date dans les 365 prochains jours.',
+      ],
+      [
+        { code: 'direct_edit_expiry_required' },
+        'Direkte Bearbeitung braucht ein Ablaufdatum.',
+        "La modification directe exige une date d'expiration.",
+      ],
+      [
+        { code: 'direct_edit_expiry_too_far', limit: 7 },
+        'Bei direkter Bearbeitung höchstens 7 Tage in der Zukunft.',
+        "Avec la modification directe, au maximum 7 jours à l'avance.",
+      ],
+    ];
+
+    for (const [entry, german, french] of cases) {
+      for (const [language, message, label] of [['de', german, 'Ablaufdatum'], ['fr', french, "Date d'expiration"]]) {
+        const t = i18n.getFixedT(language, ['account', 'common']);
+        const onFields = vi.fn();
+        expect(extractApiErrorMessage(rejection(entry), t, fallbackMessage, 'api_action', onFields))
+          .toBe(`${label}: ${message}`);
+        expect(onFields).toHaveBeenCalledWith({ expires_at: message });
+      }
+    }
+    expect(send).not.toHaveBeenCalled();
+  });
+
   it('keeps explained field errors and non-reported fallbacks off the reported-incident wording (#2806)', async () => {
     await loadLanguages(['de']);
     const t = i18n.getFixedT('de', ['crops', 'common']);

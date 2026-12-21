@@ -6,12 +6,36 @@ from django.utils import timezone
 from rest_framework import serializers
 
 from crops.permissions import is_public_library_moderator
+from farm.common.validation_codes import coded
 from farm.models import ProjectApiToken, ProjectMembership
 from farm.models.agent_api import LIBRARY_DIRECT_EDIT_MAX_LIFETIME_DAYS
 
 # Upper bound on how far into the future a token may be valid. An unbounded
 # credential is a credential nobody ever rotates.
 MAX_TOKEN_LIFETIME_DAYS = 365
+
+# Stable codes of a rejected expiry date (#2766). The browser localizes them and
+# fills in the day limit; `crops.agent_api.serializers` sends the first two as well.
+EXPIRY_IN_PAST = 'expiry_in_past'
+EXPIRY_TOO_FAR = 'expiry_too_far'
+DIRECT_EDIT_EXPIRY_REQUIRED = 'direct_edit_expiry_required'
+DIRECT_EDIT_EXPIRY_TOO_FAR = 'direct_edit_expiry_too_far'
+
+
+def validate_token_expiry(value, max_days: int):
+    """Keep an expiry date in the future and at most ``max_days`` days ahead."""
+    if value is None:
+        return None
+    now = timezone.now()
+    if value <= now:
+        raise serializers.ValidationError(
+            coded('The expiry date must be in the future.', EXPIRY_IN_PAST)
+        )
+    if (value - now).days > max_days:
+        raise serializers.ValidationError(
+            coded(f'The expiry date must be within {max_days} days.', EXPIRY_TOO_FAR)
+        )
+    return value
 
 
 class ProjectApiTokenSerializer(serializers.ModelSerializer):
@@ -51,6 +75,11 @@ class ProjectApiTokenCreateSerializer(serializers.Serializer):
         default=ProjectApiToken.SCOPE_READ,
     )
     expires_at = serializers.DateTimeField(required=False, allow_null=True)
+    # Day limits the browser shows for the expiry codes (`validation_codes.with_field_errors`).
+    error_params = {
+        EXPIRY_TOO_FAR: {'limit': MAX_TOKEN_LIFETIME_DAYS},
+        DIRECT_EDIT_EXPIRY_TOO_FAR: {'limit': LIBRARY_DIRECT_EDIT_MAX_LIFETIME_DAYS},
+    }
     library_direct_edit = serializers.BooleanField(default=False)
     library_moderation_read = serializers.BooleanField(default=False)
     library_moderation_suggest = serializers.BooleanField(default=False)
@@ -79,16 +108,7 @@ class ProjectApiTokenCreateSerializer(serializers.Serializer):
 
     def validate_expires_at(self, value):
         """Keep expiry in the future and within the maximum lifetime."""
-        if value is None:
-            return None
-        now = timezone.now()
-        if value <= now:
-            raise serializers.ValidationError('The expiry date must be in the future.')
-        if (value - now).days > MAX_TOKEN_LIFETIME_DAYS:
-            raise serializers.ValidationError(
-                f'The expiry date must be within {MAX_TOKEN_LIFETIME_DAYS} days.'
-            )
-        return value
+        return validate_token_expiry(value, MAX_TOKEN_LIFETIME_DAYS)
 
     def validate(self, attrs: dict) -> dict:
         """Validate the direct-edit (#1650, #2761) and moderator queue opt-ins (#2503, #2751)."""
@@ -139,13 +159,17 @@ class ProjectApiTokenCreateSerializer(serializers.Serializer):
         expires_at = attrs.get('expires_at')
         if expires_at is None:
             raise serializers.ValidationError({
-                'expires_at': 'Tokens that edit the crop library directly need an expiry date.',
+                'expires_at': coded(
+                    'Tokens that edit the crop library directly need an expiry date.',
+                    DIRECT_EDIT_EXPIRY_REQUIRED,
+                ),
             })
         if (expires_at - timezone.now()).days > LIBRARY_DIRECT_EDIT_MAX_LIFETIME_DAYS:
             raise serializers.ValidationError({
-                'expires_at': (
+                'expires_at': coded(
                     'Tokens that edit the crop library directly must expire by the end '
-                    f'of day {LIBRARY_DIRECT_EDIT_MAX_LIFETIME_DAYS} from now.'
+                    f'of day {LIBRARY_DIRECT_EDIT_MAX_LIFETIME_DAYS} from now.',
+                    DIRECT_EDIT_EXPIRY_TOO_FAR,
                 ),
             })
 

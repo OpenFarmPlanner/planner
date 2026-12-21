@@ -25,7 +25,7 @@ import {
   Typography,
 } from '@mui/material';
 import { DataGrid, type GridColDef, type GridSortModel } from '@mui/x-data-grid';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { cropLibraryTokenAPI } from '../api/api';
 import { CROP_LIBRARY_TOKEN_DOCS_URL } from '../api/apiDocsUrl';
@@ -40,6 +40,13 @@ import MomentCell from './AccountSettingsMomentCell';
 import { settingsAccessTableSx, useWideSettingsTable } from './accountSettingsTable';
 import { InlineEditor, SectionAlerts } from './accountSettingsCards';
 import { SettingsSubsection } from '../components/settings/SettingsSection';
+import { focusFirstInvalidField } from '../utils/formValidation';
+import {
+  TOKEN_MAX_LIFETIME_DAYS,
+  expiryDateLimits,
+  expiryRangeError,
+  tokenCreateError,
+} from './accountSettingsTokenExpiry';
 
 const SCOPES: CropLibraryTokenScope[] = ['read', 'write'];
 
@@ -196,6 +203,8 @@ export default function AccountSettingsCropLibraryTokenCard() {
   const [name, setName] = useState('');
   const [scope, setScope] = useState<CropLibraryTokenScope>('read');
   const [expiresAt, setExpiresAt] = useState('');
+  const [expiryError, setExpiryError] = useState<string | null>(null);
+  const expiresAtInputRef = useRef<HTMLInputElement | null>(null);
 
   const isSuperuser = user?.is_superuser ?? false;
 
@@ -237,6 +246,7 @@ export default function AccountSettingsCropLibraryTokenCard() {
     setName('');
     setScope('read');
     setExpiresAt('');
+    setExpiryError(null);
     setFormError(null);
   };
 
@@ -247,6 +257,12 @@ export default function AccountSettingsCropLibraryTokenCard() {
 
   const handleCreate = async () => {
     if (!name.trim()) {
+      return;
+    }
+    const rangeError = expiryRangeError(expiresAt, TOKEN_MAX_LIFETIME_DAYS, t);
+    setExpiryError(rangeError);
+    if (rangeError) {
+      focusFirstInvalidField([expiresAtInputRef.current]);
       return;
     }
     setSubmitting(true);
@@ -262,7 +278,12 @@ export default function AccountSettingsCropLibraryTokenCard() {
       closeForm();
       await loadTokens();
     } catch (error) {
-      setFormError(extractApiErrorMessage(error, t, t('errors.generic')));
+      const rejection = tokenCreateError(error, t, t('errors.generic'));
+      setFormError(rejection.formError);
+      setExpiryError(rejection.expiryError);
+      if (rejection.expiryError) {
+        focusFirstInvalidField([expiresAtInputRef.current]);
+      }
     } finally {
       setSubmitting(false);
     }
@@ -347,6 +368,7 @@ export default function AccountSettingsCropLibraryTokenCard() {
           onCancel={closeForm}
           submitting={submitting}
           saveDisabled={!name.trim()}
+          noValidate
         >
           {formError ? <Alert severity="error">{formError}</Alert> : null}
           <TextField
@@ -374,10 +396,15 @@ export default function AccountSettingsCropLibraryTokenCard() {
             type="date"
             label={t('cropLibraryToken.form.expiresAt')}
             value={expiresAt}
-            onChange={(event) => setExpiresAt(event.target.value)}
+            onChange={(event) => {
+              setExpiresAt(event.target.value);
+              setExpiryError(null);
+            }}
             sx={mediumStackedFieldSx}
-            helperText={t('cropLibraryToken.form.expiresAtHelper')}
-            slotProps={{ inputLabel: { shrink: true } }}
+            error={Boolean(expiryError)}
+            helperText={expiryError ?? t('cropLibraryToken.form.expiresAtHelper')}
+            inputRef={expiresAtInputRef}
+            slotProps={{ inputLabel: { shrink: true }, htmlInput: expiryDateLimits(TOKEN_MAX_LIFETIME_DAYS) }}
           />
         </InlineEditor>
       </Stack>

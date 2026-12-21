@@ -45,19 +45,17 @@ import { InlineEditor, SectionAlerts } from './accountSettingsCards';
 import { SettingsSubsection } from '../components/settings/SettingsSection';
 import { settingsFlatAlertSx } from '../components/settings/settingsStyles';
 import { focusFirstInvalidField } from '../utils/formValidation';
+import {
+  TOKEN_MAX_LIFETIME_DAYS,
+  dateInputInDays,
+  expiryDateLimits,
+  expiryRangeError,
+  tokenCreateError,
+} from './accountSettingsTokenExpiry';
 
 const SCOPES: ApiTokenScope[] = ['read', 'write', 'delete'];
 // Mirrors LIBRARY_DIRECT_EDIT_MAX_LIFETIME_DAYS in backend/farm/models/agent_api.py (#2761).
 const LIBRARY_DIRECT_EDIT_MAX_LIFETIME_DAYS = 7;
-
-/** The latest expiry date (YYYY-MM-DD, local time) a direct-edit token may have. */
-function latestDirectEditExpiryDate(now: Date = new Date()): string {
-  const latest = new Date(now);
-  latest.setDate(latest.getDate() + LIBRARY_DIRECT_EDIT_MAX_LIFETIME_DAYS);
-  const month = String(latest.getMonth() + 1).padStart(2, '0');
-  const day = String(latest.getDate()).padStart(2, '0');
-  return `${latest.getFullYear()}-${month}-${day}`;
-}
 
 function formatDateInput(value: string): string {
   return new Date(`${value}T00:00:00`).toLocaleDateString(getActiveFormattingLocale());
@@ -260,8 +258,10 @@ export default function AccountSettingsApiTokensCard() {
   // Moderators and superusers may opt their own writing token into live library edits (#1650, #2761).
   const canEditLibraryDirectly = canReadLibraryModeration && scope !== 'read';
   const editsLibraryDirectly = canEditLibraryDirectly && libraryDirectEdit;
-  const visibleExpiryError = editsLibraryDirectly ? expiryError : null;
-  const latestDirectEditExpiry = latestDirectEditExpiryDate();
+  const latestDirectEditExpiry = dateInputInDays(LIBRARY_DIRECT_EDIT_MAX_LIFETIME_DAYS);
+  const expiryLimits = expiryDateLimits(
+    editsLibraryDirectly ? LIBRARY_DIRECT_EDIT_MAX_LIFETIME_DAYS : TOKEN_MAX_LIFETIME_DAYS,
+  );
 
   const loadTokens = useCallback(async () => {
     setLoading(true);
@@ -336,7 +336,7 @@ export default function AccountSettingsApiTokensCard() {
     if (!name.trim() || projectId === '') {
       return;
     }
-    const nextExpiryError = directEditExpiryError();
+    const nextExpiryError = directEditExpiryError() ?? expiryRangeError(expiresAt, TOKEN_MAX_LIFETIME_DAYS, t);
     setExpiryError(nextExpiryError);
     if (nextExpiryError) {
       focusFirstInvalidField([expiresAtInputRef.current]);
@@ -365,7 +365,12 @@ export default function AccountSettingsApiTokensCard() {
       closeForm();
       await loadTokens();
     } catch (error) {
-      setFormError(extractApiErrorMessage(error, t, t('errors.generic')));
+      const rejection = tokenCreateError(error, t, t('errors.generic'));
+      setFormError(rejection.formError);
+      setExpiryError(rejection.expiryError);
+      if (rejection.expiryError) {
+        focusFirstInvalidField([expiresAtInputRef.current]);
+      }
     } finally {
       setSubmitting(false);
     }
@@ -455,6 +460,7 @@ export default function AccountSettingsApiTokensCard() {
           onCancel={closeForm}
           submitting={submitting}
           saveDisabled={!name.trim() || projectId === ''}
+          noValidate
         >
           {formError ? <Alert severity="error">{formError}</Alert> : null}
           <TextField
@@ -482,7 +488,10 @@ export default function AccountSettingsApiTokensCard() {
             select
             label={t('apiTokens.form.scope')}
             value={scope}
-            onChange={(event) => setScope(event.target.value as ApiTokenScope)}
+            onChange={(event) => {
+              setScope(event.target.value as ApiTokenScope);
+              setExpiryError(null);
+            }}
             sx={mediumStackedFieldSx}
             helperText={t(`apiTokens.scopeHelp.${scope}`)}
           >
@@ -500,7 +509,7 @@ export default function AccountSettingsApiTokensCard() {
                     checked={libraryDirectEdit}
                     onChange={(_, checked) => {
                       setLibraryDirectEdit(checked);
-                      if (!checked) setExpiryError(null);
+                      setExpiryError(null);
                     }}
                     slotProps={{ input: { 'aria-describedby': 'api-token-library-direct-edit-helper' } }}
                   />
@@ -557,12 +566,12 @@ export default function AccountSettingsApiTokensCard() {
               setExpiryError(null);
             }}
             sx={mediumStackedFieldSx}
-            error={Boolean(visibleExpiryError)}
-            helperText={visibleExpiryError ?? (editsLibraryDirectly
+            error={Boolean(expiryError)}
+            helperText={expiryError ?? (editsLibraryDirectly
               ? t('apiTokens.form.expiresAtDirectEditHelper', { date: formatDateInput(latestDirectEditExpiry) })
               : t('apiTokens.form.expiresAtHelper'))}
             inputRef={expiresAtInputRef}
-            slotProps={{ inputLabel: { shrink: true } }}
+            slotProps={{ inputLabel: { shrink: true }, htmlInput: expiryLimits }}
           />
         </InlineEditor>
       </Stack>

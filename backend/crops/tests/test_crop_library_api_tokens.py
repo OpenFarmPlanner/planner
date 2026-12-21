@@ -389,6 +389,26 @@ class CropLibraryApiTokenSelfServiceTests(CropLibraryApiTokenTestBase):
         token = CropLibraryApiToken.objects.get(pk=response.data['id'])
         self.assertEqual(token.user, self.admin)
 
+    def test_rejected_expiry_dates_carry_stable_codes_and_the_day_limit(self):
+        """The browser localizes the codes at the date field (#2766)."""
+        self.client.force_authenticate(user=self.admin)
+        cases = [
+            (timezone.timedelta(days=-1), {'code': 'expiry_in_past'}),
+            (timezone.timedelta(days=367), {'code': 'expiry_too_far', 'limit': 365}),
+        ]
+        for offset, expected in cases:
+            with self.subTest(code=expected['code']):
+                response = self.client.post(
+                    TOKEN_URL,
+                    {'name': 'Rejected', 'expires_at': (timezone.now() + offset).isoformat()},
+                )
+
+                self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+                self.assertEqual(response.data['code'], 'validation_error')
+                self.assertEqual(response.data['field_errors'], {'expires_at': [expected]})
+                self.assertEqual(len(response.data['expires_at']), 1)
+        self.assertFalse(CropLibraryApiToken.objects.exists())
+
     def test_list_only_returns_the_caller_s_own_tokens(self):
         self.issue_token(user=self.admin, name='Admin token')
         other_admin = User.objects.create_user(

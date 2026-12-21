@@ -48,6 +48,7 @@ const FALLBACK_LABEL_FIELDS = [
   'in_row_spacing_m',
   'planned_harvest_start_date',
   'notes',
+  'expires_at',
 ] as const;
 
 /**
@@ -258,6 +259,11 @@ const structuredValidationKeys: Record<string, string> = {
   max_digits: 'common:validation.numberTooLarge', max_whole_digits: 'common:validation.numberTooLarge',
   max_decimal_places: 'common:validation.maxDecimalPlaces',
   does_not_exist: 'common:validation.relatedMissing', project_mismatch: 'common:validation.notInProject',
+  // API-token expiry dates (`farm/agent_api/serializers.py`, #2766).
+  expiry_in_past: 'common:validation.expiryInPast',
+  expiry_too_far: 'common:validation.expiryTooFar',
+  direct_edit_expiry_required: 'common:validation.expiryDirectEditRequired',
+  direct_edit_expiry_too_far: 'common:validation.expiryDirectEditTooFar',
   invalid_currency: 'crops:form.offerCurrencyRequired',
   invalid_package_price: 'crops:form.offerPackagePriceInvalid',
   invalid_priced_package_size: 'crops:form.offerPricedPackageSizeInvalid',
