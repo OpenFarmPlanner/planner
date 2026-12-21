@@ -1,0 +1,32 @@
+id = "2865-library-value-card-word-wrap"
+category = "fixed"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+title = "Werte im Bibliotheksabgleich am Smartphone lesbar"
+summary = "Im Abgleich mit der Kulturbibliothek werden Wörter am Smartphone nicht mehr mitten im Wort getrennt, sondern mit Trennstrich umbrochen."
+
+[text.en]
+title = "Readable values in the library comparison on phones"
+summary = "In the crop library comparison, words are no longer cut mid-word on phones but hyphenated at proper break points."
+
+[text.fr]
+title = "Valeurs lisibles dans la comparaison avec la bibliothèque"
+summary = "Dans la comparaison avec la bibliothèque de cultures, les mots ne sont plus coupés n'importe où sur smartphone, mais avec un trait d'union."
+
+[text.es]
+title = "Valores legibles en la comparación con la biblioteca"
+summary = "En la comparación con la biblioteca de cultivos, las palabras ya no se cortan a mitad en el móvil, sino con guion."
+
+[text.it]
+title = "Valori leggibili nel confronto con la biblioteca"
+summary = "Nel confronto con la biblioteca colture, su smartphone le parole non vengono più spezzate a metà ma con il trattino."
+
+[text.pt]
+title = "Valores legíveis na comparação com a biblioteca"
+summary = "Na comparação com a biblioteca de culturas, as palavras já não são cortadas a meio no telemóvel, mas com hífen."
+
+[text.nl]
+title = "Leesbare waarden in de vergelijking met de bibliotheek"
+summary = "In de vergelijking met de gewassenbibliotheek worden woorden op de telefoon niet meer midden in het woord afgebroken, maar met een koppelteken."
