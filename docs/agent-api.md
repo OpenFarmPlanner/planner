@@ -332,7 +332,8 @@ owner's browser rights:
   `PUT /api/public-crops/species-changes/{id}/entries/` and
   `GET /api/public-crops/species-changes/{id}/preview/`, with the same rules and
   error codes as the moderation page. `PATCH` and `entries` change only drafts the
-  token's owner created (`403 species_change_not_own_draft` otherwise)
+  token's owner created (`403 species_change_not_own_draft` otherwise), and the
+  token's draft writes count against the per-user `library_write` limit
   ([crop-library-architecture.md §10](./crop-library-architecture.md#10-crop-species-changes-split-merge-swap-2762)).
   For other projects' crops the token preview carries only `crop_id`,
   `project_id`, `crop_species_id` and the names of the inherited fields that would

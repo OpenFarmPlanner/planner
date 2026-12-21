@@ -106,6 +106,9 @@ class CropSpeciesChangeViewSet(viewsets.GenericViewSet):
     api_token_library_editor_actions = {
         'list', 'retrieve', 'create', 'partial_update', 'entries', 'preview',
     }
+    # Token draft writes count against the per-user `library_write` scope like
+    # the token's entry edits (#2376, #2761); browser moderation does not.
+    _TOKEN_LIBRARY_WRITE_ACTIONS = frozenset({'create', 'partial_update', 'entries'})
     http_method_names = ['get', 'post', 'patch', 'put', 'head', 'options']
     permission_classes = [
         permissions.IsAuthenticated,
@@ -113,6 +116,12 @@ class CropSpeciesChangeViewSet(viewsets.GenericViewSet):
         IsPublicLibraryModeratorPermission,
     ]
     serializer_class = CropSpeciesChangeSerializer
+
+    def is_library_write(self, request: Request) -> bool:
+        return (
+            self.action in self._TOKEN_LIBRARY_WRITE_ACTIONS
+            and get_request_api_token(request) is not None
+        )
 
     def get_queryset(self) -> QuerySet[CropSpeciesChange]:
         queryset = (

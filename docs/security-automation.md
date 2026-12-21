@@ -778,6 +778,9 @@ moderator permission of the view, and the moderator check of the service):
   `list_/get_/create_/update_crop_species_change`,
   `map_crop_species_change_entries`, `preview_crop_species_change`, all
   `library_direct_edit`).
+- Token draft writes (create, `PATCH`, `entries`) count against the per-user
+  `library_write` limit, like the token's entry edits; reads and browser
+  moderation do not.
 - `commit`, `revert` and `cancel` answer 403 to every token and have no MCP
   tool. Only a commit changes the library and the projects, so a stolen token
   can at most prepare a draft that a moderator then commits in the app after

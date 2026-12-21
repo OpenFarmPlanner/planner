@@ -9,13 +9,24 @@ from __future__ import annotations
 
 from datetime import timedelta
 from typing import Any
+from unittest.mock import patch
 
+from django.core.cache import cache
 from django.utils import timezone
 from rest_framework import status
+from rest_framework.settings import api_settings
 from rest_framework.test import APIClient, APITestCase
+from rest_framework.throttling import SimpleRateThrottle
+from rest_framework.views import APIView
 
+from accounts.throttling import (
+    LibraryWriteRateThrottle,
+    UserWriteBurstRateThrottle,
+    UserWriteRateThrottle,
+)
 from crops.models import CropSpecies, CropSpeciesTranslation
 from crops.permissions import grant_public_library_moderator_access
+from farm.agent_api.throttling import LibraryAdminTokenWriteRateThrottle
 from farm.mcp.registry import MCP_TOOLS_BY_NAME, credential_allows_tool
 from farm.models import (
     Crop,
@@ -1274,6 +1285,35 @@ class SpeciesChangeTokenTests(SpeciesChangeFixture):
                               format='json').status_code,
             status.HTTP_200_OK,
         )
+
+    def test_token_draft_writes_count_as_library_writes(self) -> None:
+        _, client = self.token()
+        throttles = [
+            UserWriteBurstRateThrottle, UserWriteRateThrottle, LibraryWriteRateThrottle,
+            LibraryAdminTokenWriteRateThrottle,
+        ]
+        rates = {**api_settings.DEFAULT_THROTTLE_RATES, 'library_write': '3/hour'}
+        cache.clear()
+        with patch.object(APIView, 'throttle_classes', throttles), \
+                patch.object(SimpleRateThrottle, 'THROTTLE_RATES', rates):
+            created = client.post(API, self.split_payload(), format='json')
+            change_id = created.data['id']
+            patched = client.patch(f'{API}{change_id}/', {'reason': 'Again'}, format='json')
+            mapped = client.put(f'{API}{change_id}/entries/', {'entries': [
+                {'public_crop': self.general.pk, 'action': 'withdraw'},
+            ]}, format='json')
+            refused = client.post(API, self.split_payload(), format='json')
+            read = client.get(f'{API}{change_id}/preview/')
+            in_the_app = self.client.post(API, self.split_payload(), format='json')
+        cache.clear()
+
+        for response in (created, patched, mapped):
+            self.assertLess(response.status_code, 300, response.data)
+            self.assertIn('"library_write";q=3;w=3600', response['RateLimit-Policy'])
+        self.assertEqual(refused.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+        self.assertEqual(read.status_code, status.HTTP_200_OK)
+        self.assertEqual(in_the_app.status_code, status.HTTP_201_CREATED)
+        self.assertNotIn('library_write', in_the_app.get('RateLimit-Policy', ''))
 
     def test_commit_revert_and_cancel_stay_in_the_app(self) -> None:
         change = self.create_split()
