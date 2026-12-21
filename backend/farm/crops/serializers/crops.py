@@ -223,9 +223,11 @@ def serialized_siblings(serializer: serializers.BaseSerializer) -> list[Any]:
     whole page at once instead of once per row.
     """
     parent = serializer.parent
-    if isinstance(parent, serializers.ListSerializer) and parent.instance is not None:
-        return list(parent.instance)
-    return []
+    if not isinstance(parent, serializers.ListSerializer) or parent.instance is None:
+        return []
+    rows = parent.instance
+    # A Manager is not iterable; ListSerializer.to_representation calls .all() too.
+    return list(rows.all() if isinstance(rows, models.manager.BaseManager) else rows)
 
 
 class CropSerializer(serializers.ModelSerializer):

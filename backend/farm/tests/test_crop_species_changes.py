@@ -15,7 +15,7 @@ from django.core.cache import cache
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.settings import api_settings
-from rest_framework.test import APIClient, APITestCase
+from rest_framework.test import APIClient, APIRequestFactory, APITestCase, force_authenticate
 from rest_framework.throttling import SimpleRateThrottle
 from rest_framework.views import APIView
 
@@ -27,6 +27,7 @@ from accounts.throttling import (
 from crops.models import CropSpecies, CropSpeciesTranslation
 from crops.permissions import grant_public_library_moderator_access
 from farm.agent_api.throttling import LibraryAdminTokenWriteRateThrottle
+from farm.crops.serializers.public import PublicCropSerializer
 from farm.mcp.registry import MCP_TOOLS_BY_NAME, credential_allows_tool
 from farm.models import (
     Crop,
@@ -1564,6 +1565,18 @@ class SpeciesChangePointerTests(SpeciesChangeFixture):
 
         self.assertIsNone(self.removed_list()[self.general.pk]['replaced_by'])
         self.assertIsNone(self.project_crop(self.general_crop)['source_public_crop_replaced_by'])
+
+    def test_a_list_serializer_given_a_manager_resolves_the_pointers(self) -> None:
+        self.commit_split()
+        request = APIRequestFactory().get(PUBLIC_CROPS)
+        request.session = {}
+        force_authenticate(request, user=self.moderator)
+        context = {'request': APIView().initialize_request(request)}
+
+        rows = PublicCropSerializer(PublicCrop.objects, many=True, context=context).data
+
+        pointer = next(row for row in rows if row['id'] == self.general.pk)['replaced_by']
+        self.assertEqual(pointer['change_type'], 'split')
 
     def test_successors_link_only_published_general_entries(self) -> None:
         self.commit_split()
