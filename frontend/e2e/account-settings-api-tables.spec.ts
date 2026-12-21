@@ -172,3 +172,40 @@ test('the settings pages never scroll horizontally on tablet and phone', async (
     }
   }
 });
+
+async function expectTokenRightsChipsVisible(page: Page, label: string): Promise<void> {
+  const rightsCell = page.locator('.MuiDataGrid-row[data-id="1"] .MuiDataGrid-cell[data-field="scope"]').first();
+  await rightsCell.scrollIntoViewIfNeeded();
+  const chips = rightsCell.locator('.MuiChip-root');
+  await expect(chips).toHaveCount(4);
+  const outside = await rightsCell.evaluate(cell => {
+    const bounds = cell.getBoundingClientRect();
+    return [...cell.querySelectorAll('.MuiChip-root')].map(chip => {
+      const box = chip.getBoundingClientRect();
+      return box.left >= bounds.left - 1 && box.right <= bounds.right + 1
+        && box.top >= bounds.top - 1 && box.bottom <= bounds.bottom + 1;
+    });
+  });
+  expect(outside, `${label}: a rights chip is cut off by its cell`).toEqual([true, true, true, true]);
+  const truncated = await chips.locator('.MuiChip-label').evaluateAll(
+    labels => labels.map(node => node.scrollWidth > node.clientWidth + 1),
+  );
+  expect(truncated, `${label}: a rights chip label is truncated`).toEqual([false, false, false, false]);
+}
+
+test('the rights chips of a project API token are fully visible on phones, tablets and desktop', async ({ page, request }, info) => {
+  test.setTimeout(120_000);
+  await loginWithDeterministicProject(page, request, 'account-api-token-rights', { loginAsAdmin: true });
+  await mockAccessLists(page);
+  const viewports = [[375, 800], [768, 900], [800, 375], [1024, 900], [1440, 900]] as const;
+  for (const [width, height] of viewports) {
+    await page.setViewportSize({ width, height });
+    await page.goto('/app/account-settings#api-access');
+    await page.reload();
+    const grid = page.getByRole('grid').first();
+    await expect(grid).toBeVisible();
+    await expectTokenRightsChipsVisible(page, `${width}x${height}`);
+    await expectNoHorizontalPageOverflow(page);
+    await grid.screenshot({ path: info.outputPath(`api-token-rights-${width}x${height}.png`), animations: 'disabled' });
+  }
+});
