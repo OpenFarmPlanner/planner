@@ -182,6 +182,7 @@
     "copyValuesToCropDisabledTooltip": "Solo es relevante si se indica una variedad.",
     "cropNameConflict": "Este cultivo ya existe en este proyecto. Añade una nueva variedad o elige otro nombre.",
     "duplicateNameVariety": "Ya existe un cultivo con este nombre y esta variedad en este proyecto.",
+    "cropSpeciesRetired": "Esta especie de cultivo se ha fusionado o sustituido y ya no se puede elegir para cultivos nuevos. Elige otra especie de cultivo.",
     "existingCropHint": "El cultivo «{{name}}» ya existe en este proyecto. En su lugar, puedes añadirle una nueva variedad.",
     "existingCropFirstVarietyHint": "«{{variety}}» se añadirá como nueva variedad al cultivo existente «{{name}}».",
     "existingCropAddVarietyAction": "Añadir variedad",

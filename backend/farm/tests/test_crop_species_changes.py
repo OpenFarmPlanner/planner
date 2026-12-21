@@ -1809,6 +1809,12 @@ class SpeciesRetirementTests(SpeciesChangeFixture):
         for response in (created, moved):
             self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST, response.data)
             self.assertEqual(response.data['crop_species'][0].code, 'crop_species_retired')
+            # A registered save rule, so the crop form localizes it at the field.
+            body = response.json()
+            self.assertEqual(
+                body['field_errors'], {'crop_species': [{'code': 'crop_species_retired'}]},
+            )
+            self.assertIn('crop_species:crop_species_retired', response['X-Save-Validation'])
         fresh_crop.refresh_from_db()
         self.assertIsNone(fresh_crop.crop_species_id)
 

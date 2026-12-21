@@ -182,6 +182,7 @@
     "copyValuesToCropDisabledTooltip": "Pertinent uniquement lorsqu'une variété est indiquée.",
     "cropNameConflict": "Cette culture existe déjà dans ce projet. Ajoutez plutôt une nouvelle variété ou choisissez un autre nom.",
     "duplicateNameVariety": "Une culture portant ce nom et cette variété existe déjà dans ce projet.",
+    "cropSpeciesRetired": "Cette espèce cultivée a été fusionnée ou remplacée et ne peut plus être choisie pour de nouvelles cultures. Choisissez une autre espèce cultivée.",
     "existingCropHint": "La culture « {{name}} » existe déjà dans ce projet. Vous pouvez plutôt lui ajouter une nouvelle variété.",
     "existingCropFirstVarietyHint": "« {{variety}} » sera ajoutée comme nouvelle variété à la culture existante « {{name}} ».",
     "existingCropAddVarietyAction": "Ajouter une variété",

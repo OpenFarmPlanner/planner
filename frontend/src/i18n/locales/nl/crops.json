@@ -179,6 +179,7 @@
     "copyValuesToCropDisabledTooltip": "Alleen van toepassing als er een ras is opgegeven.",
     "cropNameConflict": "Dit gewas bestaat al in dit project. Voeg in plaats daarvan een nieuw ras toe of kies een andere naam.",
     "duplicateNameVariety": "Er bestaat al een gewas met deze naam en dit ras in dit project.",
+    "cropSpeciesRetired": "Deze gewassoort is samengevoegd of vervangen en kan niet meer worden gekozen voor nieuwe gewassen. Kies een andere gewassoort.",
     "existingCropHint": "Het gewas ‘{{name}}’ bestaat al in dit project. Je kunt er in plaats daarvan een nieuw ras aan toevoegen.",
     "existingCropFirstVarietyHint": "‘{{variety}}’ wordt als nieuw ras aan het bestaande gewas ‘{{name}}’ toegevoegd.",
     "existingCropAddVarietyAction": "Ras toevoegen",

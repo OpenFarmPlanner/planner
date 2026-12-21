@@ -179,6 +179,7 @@
     "copyValuesToCropDisabledTooltip": "Only relevant when a variety is specified.",
     "cropNameConflict": "This crop already exists in this project. Add a new variety instead or choose a different name.",
     "duplicateNameVariety": "A crop with this name and variety already exists in this project.",
+    "cropSpeciesRetired": "This crop species was merged or replaced and can no longer be chosen for new crops. Choose another crop species.",
     "existingCropHint": "The crop \"{{name}}\" already exists in this project. You can add a new variety to it instead.",
     "existingCropFirstVarietyHint": "\"{{variety}}\" will be added as a new variety to the existing crop \"{{name}}\".",
     "existingCropAddVarietyAction": "Add variety",

@@ -179,6 +179,7 @@
     "copyValuesToCropDisabledTooltip": "Nur relevant, wenn eine Sorte angegeben ist.",
     "cropNameConflict": "Diese Kultur existiert bereits in diesem Projekt. Füge stattdessen eine neue Sorte hinzu oder wähle einen anderen Namen.",
     "duplicateNameVariety": "Eine Kultur mit diesem Namen und dieser Sorte existiert in diesem Projekt bereits.",
+    "cropSpeciesRetired": "Diese Kulturart wurde zusammengeführt oder ersetzt und ist für neue Kulturen nicht mehr wählbar. Wähle eine andere Kulturart.",
     "existingCropHint": "Die Kultur „{{name}}“ gibt es in diesem Projekt bereits. Du kannst ihr stattdessen eine neue Sorte hinzufügen.",
     "existingCropFirstVarietyHint": "„{{variety}}“ wird als neue Sorte zur bestehenden Kultur „{{name}}“ hinzugefügt.",
     "existingCropAddVarietyAction": "Sorte hinzufügen",
