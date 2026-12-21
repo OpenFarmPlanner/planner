@@ -2882,7 +2882,10 @@ and stale-name reconciliation use one dedicated action:
   count. Without such a library move the crop's species is published, so a
   species the project corrected itself still reaches its entry. A parent
   general entry the library moved off the crop's species
-  (`parent_entry_moved_by_library()`) is handled the same way: a republish of
+  (`parent_entry_moved_by_library()`, on the same relink evidence; a group the
+  project moved itself keeps the usual parent checks, including
+  `linked_parent_species_mismatch` for an explicit species) is handled the
+  same way: a republish of
   an existing variety entry neither follows nor fights it (the entry stays on
   its species, or on the parent's if it already is there, and there is no
   `linked_parent_species_mismatch`), while a first publish of a new variety
@@ -2995,7 +2998,10 @@ follows (see "Not yet" below).
   approval is handled like an update of an own entry (the source crop's parent
   link, which describes the old species, neither blocks nor creates a general
   entry, and the project crop keeps its species), and it gets a version of its
-  own because the move already wrote revisions.
+  own because the move already wrote revisions. If the target species lost its
+  published general entry since the commit, the approval is refused with
+  `linked_parent_entry_unavailable` (the moderation page asks to review the
+  contribution again) rather than creating one from the old species' Kultur.
 - **Revert.** A committed change can be reverted while nothing was built on
   it: an entry with a newer version, another species or status, a withdrawn
   entry no longer removed for `species_change` with the status timestamp the

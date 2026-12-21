@@ -581,9 +581,7 @@ class SpeciesChangeCommitTests(SpeciesChangeFixture):
             self.assertEqual(PublicCrop.objects.get(pk=public_crop_id).crop_species_id, species_id)
         self.assertFalse(PublicCropRevision.objects.filter(species_change_id=second['id']).exists())
 
-    def approve_moved_draft(self, general_action: str) -> None:
-        from farm.services.public_crops import approve_new_publish_proposal
-
+    def commit_with_draft_source(self, general_action: str) -> Crop:
         maikoenig_crop = self.crop(self.farm, 'Maikönig')
         PublicCrop.objects.filter(pk=self.draft.pk).update(
             source_project_crop=maikoenig_crop, source_project=self.farm,
@@ -593,6 +591,38 @@ class SpeciesChangeCommitTests(SpeciesChangeFixture):
         committed = self.client.post(f'{API}{change["id"]}/commit/')
         self.assertEqual(committed.status_code, status.HTTP_200_OK, committed.data)
         self.draft.refresh_from_db()
+        return maikoenig_crop
+
+    def test_a_moved_draft_is_not_approved_without_a_general_entry(self) -> None:
+        from farm.services.public_crops import (
+            VarietyPublicationParentConflict,
+            approve_new_publish_proposal,
+        )
+
+        maikoenig_crop = self.commit_with_draft_source('withdraw')
+        PublicCrop.objects.filter(pk=self.output_generals[self.kopfsalat.pk].pk).update(
+            status=PublicCrop.STATUS_REMOVED,
+        )
+
+        with self.assertRaises(VarietyPublicationParentConflict) as raised:
+            approve_new_publish_proposal(
+                public_crop=self.draft, source_crop=maikoenig_crop,
+                publish_as_general=False, user=self.moderator,
+            )
+
+        self.assertEqual(raised.exception.detail['code'], 'linked_parent_entry_unavailable')
+        self.draft.refresh_from_db()
+        self.assertEqual(self.draft.status, PublicCrop.STATUS_DRAFT)
+        self.assertFalse(
+            PublicCrop.objects.filter(
+                crop_species=self.kopfsalat, variety='', status=PublicCrop.STATUS_PUBLISHED,
+            ).exists(),
+        )
+
+    def approve_moved_draft(self, general_action: str) -> None:
+        from farm.services.public_crops import approve_new_publish_proposal
+
+        maikoenig_crop = self.commit_with_draft_source(general_action)
 
         approved = approve_new_publish_proposal(
             public_crop=self.draft, source_crop=maikoenig_crop,
@@ -771,6 +801,33 @@ class SpeciesChangeCommitTests(SpeciesChangeFixture):
             self.assertEqual(entry.crop_species_id, runner.pk)
         self.general_crop.refresh_from_db()
         self.assertEqual(self.general_crop.crop_species_id, self.salat.pk)
+
+    def test_a_group_the_project_moved_itself_keeps_the_parent_checks(self) -> None:
+        from farm.services.public_crops import (
+            PUBLISH_BLOCKER_PARENT_SPECIES_MISMATCH,
+            VarietyPublicationParentConflict,
+            build_publishing_check_result,
+            publish_crop_to_public_library,
+        )
+
+        runner = self.species('QaRunner', '')
+        tokio = self.crop(self.farm, 'Tokio')
+        Crop.objects.filter(pk__in=[self.general_crop.pk, tokio.pk]).update(crop_species=runner)
+        Crop.objects.filter(pk=tokio.pk).update(growth_duration_days=60)
+        tokio.refresh_from_db()
+
+        check = build_publishing_check_result(
+            crop=tokio, crop_species_id=runner.pk, original_language_code='de', user=self.owner,
+        )
+        self.assertIn(PUBLISH_BLOCKER_PARENT_SPECIES_MISMATCH, check.blocking_reasons)
+        with self.assertRaises(VarietyPublicationParentConflict) as raised:
+            publish_crop_to_public_library(
+                crop=tokio, user=self.owner, crop_species_id=runner.pk,
+                original_language_code='de',
+            )
+
+        self.assertEqual(raised.exception.detail['code'], PUBLISH_BLOCKER_PARENT_SPECIES_MISMATCH)
+        self.assertFalse(PublicCrop.objects.filter(variety='Tokio').exists())
 
     def test_a_republish_may_still_choose_another_species_explicitly(self) -> None:
         from farm.services.public_crops import publish_crop_to_public_library
