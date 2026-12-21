@@ -102,6 +102,15 @@ class UserProjectSettings(models.Model):
         blank=True,
         help_text='Release-summary IDs already presented in an automatic overview.',
     )
+    whats_new_legal_shown = models.JSONField(
+        default=list,
+        blank=True,
+        help_text=(
+            'Legal-notice entry IDs (privacy policy, terms) already presented in an automatic '
+            'overview; independent of whats_new_seen, so opening the history does not remove '
+            'a notice from the overview.'
+        ),
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -503,6 +512,14 @@ class ReleaseNoteEntry(models.Model):
         (AUDIENCE_EVERYONE, 'Everyone'),
         (AUDIENCE_MODERATORS, 'Crop-library moderators'),
     ]
+    LEGAL_NONE = ''
+    LEGAL_PRIVACY = 'privacy'
+    LEGAL_TERMS = 'terms'
+    LEGAL_DOCUMENT_CHOICES = [
+        (LEGAL_NONE, 'Not a legal notice'),
+        (LEGAL_PRIVACY, 'Privacy policy'),
+        (LEGAL_TERMS, 'Terms of use'),
+    ]
 
     environment = models.CharField(max_length=32)
     entry_id = models.CharField(max_length=80)
@@ -521,6 +538,16 @@ class ReleaseNoteEntry(models.Model):
         blank=True,
         default=AUDIENCE_EVERYONE,
         help_text='Empty for everyone; "moderators": crop-library moderators only.',
+    )
+    legal_document = models.CharField(
+        max_length=16,
+        choices=LEGAL_DOCUMENT_CHOICES,
+        blank=True,
+        default=LEGAL_NONE,
+        help_text=(
+            'Empty for an ordinary entry; "privacy" or "terms" marks a legal notice that every '
+            'account sees in the automatic overview until it was shown there.'
+        ),
     )
 
     class Meta:

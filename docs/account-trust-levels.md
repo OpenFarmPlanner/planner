@@ -1021,6 +1021,12 @@ acceptance, and Terms are not asked again.
 
 ### Informing existing accounts
 
+*Superseded for later changes (2026-12-20, #2868):* every change to the text of
+the privacy policy or the terms now reaches every existing account in the
+What's New overview through a `legal = true` release note (see
+[Legal notices](./user-release-notes.md#legal-notices)); CI enforces it. This
+section records the earlier decision for the #2528 change.
+
 On 2026-12-16 the owner decided that **existing accounts are not informed
 separately** — neither by email nor by an in-app notice (#2577, #2720).
 #2528 had added an in-app dialog, but it interrupted every account including

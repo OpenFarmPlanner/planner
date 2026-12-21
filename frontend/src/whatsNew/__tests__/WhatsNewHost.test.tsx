@@ -16,7 +16,8 @@ const status: WhatsNewStatus = { account: 3, published: true, auto_show: true, u
 const release180: WhatsNewPublication = { id: 11, version: '1.8.0', date: '2026-12-01T12:00:00+00:00' };
 const release190: WhatsNewPublication = { id: 12, version: '1.9.0', date: '2026-12-04T12:00:00+00:00' };
 const entry = (id: string, overrides: Partial<WhatsNewEntry> = {}): WhatsNewEntry => ({
-  id, release: release180.id, category: 'new', highlight: true, link: '/app/crops', available: true, unread: true,
+  id, release: release180.id, category: 'new', highlight: true, legal: null, link: '/app/crops', available: true,
+  unread: true,
   text: { de: { summary: `Neu: ${id} <b>bleibt Text</b>`, details: 'Erster Absatz\n\nZweiter Absatz' },
     en: { summary: `New: ${id}`, details: null } },
   ...overrides,
@@ -40,7 +41,7 @@ function context(overrides: Partial<WhatsNewContextValue> = {}): WhatsNewContext
     openHistory: vi.fn(), closeHistory: vi.fn(), refresh: vi.fn(), markSeen: vi.fn().mockResolvedValue(undefined),
     setAutoShow: vi.fn(),
     claimSummary: vi.fn().mockResolvedValue({
-      shown: true, entries: [entry('a'), entry('b')], releases: [release180], status,
+      shown: true, legal: [], entries: [entry('a'), entry('b')], releases: [release180], status,
     }),
     takeOpeningCheck: () => (checked ? false : (checked = true)),
     ...overrides,
@@ -102,7 +103,7 @@ describe('WhatsNewHost', () => {
     await i18n.changeLanguage(language);
     const value = context({
       claimSummary: vi.fn().mockResolvedValue({
-        shown: true,
+        shown: true, legal: [],
         entries: [entry('a'), entry('b'), entry('c')],
         releases: [release180],
         status: { ...status, unread },
@@ -121,7 +122,7 @@ describe('WhatsNewHost', () => {
   it('attributes highlights of several updates to their own version and date', async () => {
     const dialog = await openOverview(context({
       claimSummary: vi.fn().mockResolvedValue({
-        shown: true,
+        shown: true, legal: [],
         entries: [entry('b', { release: release190.id }), entry('a'), entry('c', { category: 'improved' })],
         releases: [release190, release180],
         status: { ...status, unread: 12 },
@@ -143,7 +144,7 @@ describe('WhatsNewHost', () => {
   it('keeps the open overview when the language changes and formats it anew', async () => {
     const value = context({
       claimSummary: vi.fn().mockResolvedValue({
-        shown: true,
+        shown: true, legal: [],
         entries: [entry('a'), entry('b')],
         releases: [release180],
         status: { ...status, unread: 3 },
@@ -163,7 +164,7 @@ describe('WhatsNewHost', () => {
   it('shows the release summary as a list of areas in stored order instead of single highlights', async () => {
     const value = context({
       claimSummary: vi.fn().mockResolvedValue({
-        shown: true, entries: [], summary: releaseSummary(true), releases: [release180], status: { ...status, unread: 40 },
+        shown: true, legal: [], entries: [], summary: releaseSummary(true), releases: [release180], status: { ...status, unread: 40 },
       }),
     });
     const dialog = await openOverview(value);
@@ -192,12 +193,126 @@ describe('WhatsNewHost', () => {
   it('omits the closing sentence when the summary covers every unread entry', async () => {
     const dialog = await openOverview(context({
       claimSummary: vi.fn().mockResolvedValue({
-        shown: true, entries: [], summary: releaseSummary(false), releases: [release180], status: { ...status, unread: 3 },
+        shown: true, legal: [], entries: [], summary: releaseSummary(false), releases: [release180], status: { ...status, unread: 3 },
       }),
     }));
     expect(within(dialog).getAllByRole('listitem')).toHaveLength(3);
     expect(within(dialog).queryByText('Dazu kommen viele kleinere Verbesserungen und Korrekturen.')).not.toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'Alle Änderungen ansehen' })).toBeInTheDocument();
+  });
+
+  const legalEntry = (id: string, legal: 'privacy' | 'terms', overrides: Partial<WhatsNewEntry> = {}) => entry(id, {
+    category: 'improved', legal, link: null, unread: true,
+    text: { de: { summary: `Rechtstext ${id}`, details: null }, en: { summary: `Legal text ${id}`, details: null } },
+    ...overrides,
+  });
+
+  it('shows a privacy-only overview with the legal block, document links and no release line', async () => {
+    const value = context({
+      claimSummary: vi.fn().mockResolvedValue({
+        shown: true, entries: [], summary: null, releases: [], status: { ...status, unread: 2 },
+        legal: [legalEntry('privacy-b', 'privacy'), legalEntry('terms-a', 'terms')],
+      }),
+    });
+    const dialog = await openOverview(value);
+    expect(dialog).not.toHaveAccessibleDescription();
+    const block = within(dialog).getByRole('region', { name: 'Rechtliche Änderungen' });
+    expect(within(block).getAllByRole('listitem').map(item => item.textContent)).toEqual([
+      'Rechtstext privacy-bDatenschutzerklärung lesen', 'Rechtstext terms-aNutzungsbedingungen lesen',
+    ]);
+    const privacy = within(block).getByRole('link', { name: 'Datenschutzerklärung lesen' });
+    const terms = within(block).getByRole('link', { name: 'Nutzungsbedingungen lesen' });
+    expect(privacy).toHaveAttribute('href', '/datenschutz');
+    expect(terms).toHaveAttribute('href', '/nutzungsbedingungen');
+    for (const link of [privacy, terms]) {
+      expect(link).toHaveAttribute('target', '_blank');
+      expect(link).toHaveAttribute('rel', expect.stringContaining('noopener'));
+    }
+    // Both notices are on screen: no "more" count, and nothing but the legal block and the buttons.
+    expect(within(dialog).queryByText('Dazu kommen viele kleinere Verbesserungen und Korrekturen.')).not.toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Alle Änderungen ansehen' })).toHaveFocus();
+  });
+
+  it.each([
+    ['de', '/datenschutz', '/nutzungsbedingungen', 'Datenschutzerklärung lesen', 'Nutzungsbedingungen lesen'],
+    ['en', '/en/privacy', '/en/terms', 'Read the privacy policy', 'Read the terms of use'],
+    ['nl', '/nl/privacy', '/nl/voorwaarden', 'De privacyverklaring lezen', 'De gebruiksvoorwaarden lezen'],
+  ])('links the legal notices to the public pages in the UI language (%s)', async (language, privacyPath, termsPath, privacyLabel, termsLabel) => {
+    await i18n.changeLanguage(language);
+    renderHost(context({
+      claimSummary: vi.fn().mockResolvedValue({
+        shown: true, entries: [], summary: null, releases: [], status,
+        legal: [legalEntry('privacy-b', 'privacy'), legalEntry('terms-a', 'terms')],
+      }),
+    }));
+    await act(async () => { vi.advanceTimersByTime(OPENING_SETTLE_MS); });
+    const dialog = await screen.findByRole('dialog');
+    const privacy = within(dialog).getByRole('link', { name: privacyLabel });
+    const terms = within(dialog).getByRole('link', { name: termsLabel });
+    expect(privacy).toHaveAttribute('href', privacyPath);
+    expect(terms).toHaveAttribute('href', termsPath);
+    // Reachable by keyboard without closing or re-opening the overview.
+    privacy.focus();
+    expect(privacy).toHaveFocus();
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+  });
+
+  it('puts the legal block above the summary and does not count it as more updates', async () => {
+    const dialog = await openOverview(context({
+      claimSummary: vi.fn().mockResolvedValue({
+        shown: true, entries: [], summary: releaseSummary(false), releases: [release180], status: { ...status, unread: 3 },
+        legal: [legalEntry('privacy-b', 'privacy')],
+      }),
+    }));
+    const lists = within(dialog).getAllByRole('list');
+    expect(lists).toHaveLength(2);
+    expect(within(lists[0]).getByText('Rechtstext privacy-b')).toBeInTheDocument();
+    expect(within(lists[1]).getAllByRole('listitem')).toHaveLength(3);
+    expect(within(dialog).getByRole('region', { name: 'Rechtliche Änderungen' })).toBeInTheDocument();
+  });
+
+  it.each([
+    [1, true, 'Mehr lesen'],
+    [3, true, '2 weitere Neuerungen ansehen'],
+    [1, false, '1 weitere Neuerung ansehen'],
+  ])('subtracts the unread legal notices from the "more" count (%i unread, legal unread: %s)', async (unread, legalUnread, label) => {
+    const dialog = await openOverview(context({
+      claimSummary: vi.fn().mockResolvedValue({
+        shown: true, entries: [entry('a')], summary: null, releases: [release180], status: { ...status, unread },
+        legal: [legalEntry('privacy-b', 'privacy', { unread: legalUnread })],
+      }),
+    }));
+    expect(within(dialog).getByRole('button', { name: label })).toBeInTheDocument();
+  });
+
+  it('opens nothing when the claim returns neither highlights, a summary nor legal notices', async () => {
+    const value = context({
+      claimSummary: vi.fn().mockResolvedValue({ shown: true, entries: [], legal: [], releases: [], status }),
+    });
+    renderHost(value);
+    await act(async () => { vi.advanceTimersByTime(OPENING_SETTLE_MS); });
+    expect(value.claimSummary).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('offers the document link in the history for every legal notice and keeps the history open when it is used', async () => {
+    vi.useRealTimers();
+    const value = renderHistory([{
+      ...release180,
+      entries: [
+        legalEntry('privacy-b', 'privacy', { unread: true }),
+        legalEntry('terms-a', 'terms', { unread: false }),
+        legalEntry('gone', 'privacy', { available: false }),
+      ],
+    }]);
+    const dialog = await screen.findByRole('dialog', { name: 'Was ist neu?' });
+    const privacy = await within(dialog).findByRole('link', { name: 'Datenschutzerklärung lesen' });
+    expect(privacy).toHaveAttribute('href', '/datenschutz');
+    expect(within(dialog).getByRole('link', { name: 'Nutzungsbedingungen lesen' })).toHaveAttribute('href', '/nutzungsbedingungen');
+    // An entry that is no longer available offers no link.
+    expect(within(dialog).getAllByRole('link')).toHaveLength(2);
+    fireEvent.click(privacy);
+    expect(value.closeHistory).not.toHaveBeenCalled();
   });
 
   it('closes with Escape', async () => {
@@ -395,7 +510,7 @@ describe('WhatsNewHost', () => {
     try {
       const value = context({
         claimSummary: vi.fn().mockResolvedValue({
-          shown: true, entries: [entry('a')], releases: [release180], status,
+          shown: true, legal: [], entries: [entry('a')], releases: [release180], status,
         }),
       });
       render(

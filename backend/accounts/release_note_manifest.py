@@ -27,6 +27,7 @@ MAX_AREAS = 5
 AREA_LABEL_MAX_LENGTH = 40
 AREA_TEXT_MAX_LENGTH = 160
 AUDIENCES = ('moderators',)
+LEGAL_DOCUMENTS = ('privacy', 'terms')
 ID_PATTERN = re.compile(r'[a-z0-9]+(?:-[a-z0-9]+)*')
 ID_MAX_LENGTH = 80
 SHA1_PATTERN = re.compile(r'[0-9a-f]{40}')
@@ -65,6 +66,7 @@ class ManifestEntry:
     link: str
     text: dict[str, dict[str, str | None]]
     audience: str = ''
+    legal_document: str = ''
 
 
 @dataclass(frozen=True)
@@ -147,6 +149,18 @@ def _entry_text(data: object, where: str) -> tuple[dict[str, dict[str, str | Non
     return text, problems
 
 
+def _legal_document(data: Mapping[str, Any], where: str) -> tuple[str, list[str]]:
+    """``legal`` and ``legal_document`` go together: both absent, or true and a known document."""
+    legal, document = data.get('legal'), data.get('legal_document')
+    if legal is None and document is None:
+        return '', []
+    if legal is True and document in LEGAL_DOCUMENTS:
+        return document, []
+    return '', [
+        f'{where}: legal must be true together with legal_document {" or ".join(LEGAL_DOCUMENTS)}'
+    ]
+
+
 def _entry(data: object, index: int) -> tuple[ManifestEntry | None, list[str]]:
     where = f'entries[{index}]'
     if not isinstance(data, Mapping):
@@ -169,12 +183,17 @@ def _entry(data: object, index: int) -> tuple[ManifestEntry | None, list[str]]:
     audience = data.get('audience')
     if audience is not None and audience not in AUDIENCES:
         problems.append(f'{where}.audience must be one of {", ".join(AUDIENCES)} or absent')
+    legal_document, legal_problems = _legal_document(data, where)
+    problems += legal_problems
+    if legal_document and audience:
+        problems.append(f'{where}: a legal notice must be visible to everyone')
     text, text_problems = _entry_text(data.get('text'), where)
     problems += text_problems
     if problems:
         return None, problems
     return ManifestEntry(
-        data['id'], data['category'], data['highlight'], link or '', text, audience or ''
+        data['id'], data['category'], data['highlight'], link or '', text, audience or '',
+        legal_document,
     ), []
 
 
