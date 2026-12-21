@@ -38,6 +38,7 @@ const apiMocks = vi.hoisted(() => ({
   revertLiveContribution: vi.fn(),
   contributionStats: vi.fn(),
   contributionPolicy: vi.fn(),
+  speciesChanges: vi.fn(),
   setDirectPublication: vi.fn(),
   contributorTrustList: vi.fn(),
   contributorTrust: vi.fn(),
@@ -162,6 +163,7 @@ vi.mock('../api/api', () => ({
     revertLiveContribution: apiMocks.revertLiveContribution,
     contributionStats: apiMocks.contributionStats,
     contributionPolicy: apiMocks.contributionPolicy,
+    speciesChanges: apiMocks.speciesChanges,
     setDirectPublication: apiMocks.setDirectPublication,
     contributorTrustList: apiMocks.contributorTrustList,
     contributorTrust: apiMocks.contributorTrust,
@@ -273,6 +275,7 @@ describe('PublicLibraryModerationPage', () => {
       data: { direct_publication_enabled: true, changed_at: null, reason: '', history: [] },
     });
     apiMocks.contributorTrustList.mockResolvedValue({ data: { count: 0, next: null, previous: null, results: [] } });
+    apiMocks.speciesChanges.mockResolvedValue({ data: { count: 0, next: null, previous: null, results: [] } });
     apiMocks.contributorTrust.mockResolvedValue({ data: trustDetail() });
   });
 
