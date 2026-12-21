@@ -117,7 +117,7 @@ export function PublicCropUpdateDialog({ crop, controller }: PublicCropUpdateDia
           ) : null}
 
           {varietyChange ? (
-            <Alert severity="info" data-testid="crop-public-update-variety-change">
+            <Alert severity="info" sx={wholeWordWrapSx} data-testid="crop-public-update-variety-change">
               {t('library.importConflictDialog.varietyRenamed', {
                 from: formatPublicCropValue('variety', varietyChange.local_value, t),
                 to: formatPublicCropValue('variety', varietyChange.public_value, t),
