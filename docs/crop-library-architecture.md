@@ -24,7 +24,7 @@ two disagree about what exists, this file wins.
 | Non-destructive lifecycle (`draft`/`published`/`withdrawn`/`removed`) + status events + staff hard delete | **implemented** |
 | Moderation surfaces: species proposals, moderator-access requests, restoring removed entries (`/app/public-library-moderation`) | **implemented** |
 | Moderator crop-species correction of a published entry ("Andere Kulturart zuordnen", §9) | **implemented** |
-| Crop species changes: reviewed split, merge and swap of crop species with a mapped, previewed, atomic and revertible move of the library entries (§10) | **implemented, parts 1–2** (#2762): library side, project notifications and the per-project crop species review with restore point; automatic swaps, retiring input species and successor pointers follow |
+| Crop species changes: reviewed split, merge and swap of crop species with a mapped, previewed, atomic and revertible move of the library entries (§10) | **implemented, parts 1–2** (#2762): library side, project notifications, the per-project crop species review with restore point and the automatic application of swaps; retiring input species and successor pointers follow |
 | Locally pinned fields of a linked crop ("Nur lokal", `Crop.library_pinned_fields`) | **implemented** — see "Locally pinned fields" in §0 |
 | Full library workspace at `/app/crop-library` (browse, import, discuss, edit, versions) | **implemented** |
 | Curated global plant-family list (`PlantFamily`) referenced by `crop_family` on project and public crops | **implemented** — see "Plant families" below |
@@ -3081,7 +3081,8 @@ its own crops under "Project review" below.
   each entry with the relink service (`species_relinked` revision) or removes
   it (`removed`, reason `species_change`, so a contributor cannot simply
   republish it), records what it did per entry and notifies the linked
-  projects once. No project crop changes. A moved draft stays approvable: its
+  projects once. Project crops change only for a swap, through the project
+  review (see "Automatic application" below). A moved draft stays approvable: its
   approval is handled like an update of an own entry (the source crop's parent
   link, which describes the old species, neither blocks nor creates a general
   entry, and the project crop keeps its species), and it gets a version of its
@@ -3098,15 +3099,18 @@ its own crops under "Project review" below.
   species, a moved or withdrawn variety by the identity rule) blocks the revert
   (`revert_blockers` on the detail). Entries move back and get their earlier
   status, reason and note; an entry deleted since is skipped; projects are
-  told again. Variety-only fields a move
-  cleared on an entry that became general are not restored.
+  told again. A revert is never applied to project crops on its own, with one
+  exception: what the commit of a swap applied automatically is undone again
+  (see "Automatic application" below); every other crop the revert concerns
+  waits in the review. Variety-only fields a move cleared on an entry that
+  became general are not restored.
 - **Access.** `/api/public-crops/species-changes/` (list, create, update,
   `entries`, `preview`, `commit`, `revert`, `cancel`) is for library moderators
   in a browser session only; project API tokens are refused until the token
   scopes of #2761 exist. The moderation page lists the changes and opens one
   dialog for mapping, preview, commit and revert.
-- **Project review.** A project's own crops never change with the library;
-  each project decides in its crop species review
+- **Project review.** A project's own crops never change with the library by
+  themselves; each project decides in its crop species review
   (`farm/services/crop_species_review.py`, `GET /api/crops/library-species-review/`).
   A crop waits there when it is linked to a library entry
   (`source_public_crop`) and that entry either sits on another crop species
@@ -3161,9 +3165,57 @@ its own crops under "Project review" below.
     history shows the group as "Kulturart-Prüfung" with the admin-only
     selective undo of import groups.
   - **Access.** Browser session only, like the library side.
-- **Not yet (rest of #2762).** Automatic application of swaps and renames with
-  a per-project "always confirm crop library changes first" setting (splits are
-  never applied automatically), retiring the input species of a merge or swap,
+  - **Automatic application.** A swap is unambiguous (owner decision
+    2026-12-17), so committing one applies it to the linked crops of every
+    project that does not confirm crop library changes first
+    (`Project.confirm_crop_library_changes`, project settings "Anbauplanung", group "Kulturbibliothek",
+    admin-only like the other project settings, off by default). Splits,
+    merges, single relinks and reverts only notify. The commit runs
+    `apply_species_change_automatically` per project in a savepoint of its own
+    and with the review's own apply path, so the result is the same history
+    group, restore point and undo as a manual review, marked
+    `automatic: true` with the `change_id`, attributed to nobody in the project
+    (`initiated_by` empty, no user name; history shows "Kulturbibliothek") and
+    therefore undone by a project admin only. It decides per crop group (every
+    crop of the project on one crop species): a group is applied only when
+    each of its crops is linked to an entry this change moved to the same
+    species, no other crop of the project already sits on the target species
+    (it would start or stop inheriting from the moved general crop, which can
+    also shift crop rotation breaks), none is blocked, and a group without its
+    general crop would neither need the target's general crop imported from
+    the library nor inherit other values; otherwise the whole group stays in
+    the review, so a group with a local, unlinked crop, a crop already on the
+    target species, a blocked crop (`general_crop_exists`, crop-specific
+    properties), a general import or a value change asks first. The automatic path only changes crop species: it
+    never imports or creates a crop, and crops keep their names (renames stay
+    a review decision). The setting is read again under the project lock. A
+    project that is busy, changed meanwhile or fails for any other reason
+    (lock held, stale review, identity conflict, a database or validation
+    error, a data ceiling) is left to the review; the library commit and the
+    other projects are not affected. The notification reports `applied` when
+    nothing of the change is left in the project's review, otherwise
+    `applied_partly`. Companion entries that name a crop species follow the
+    crops' species, as with a manual review: after a swap they stop matching
+    the moved crops, and after its undo they match again. For a swap the
+    moderation dialog tells the moderator that linked crops are switched (back)
+    automatically, before the commit (preview and confirmation) and before a
+    revert, instead of "crops stay unchanged".
+  - **Revert of an automatic application.** Reverting the swap undoes each
+    project's automatic group of that change (`change_id`, not yet undone)
+    with the project's own selective undo (`undo_crop_import`), in a savepoint
+    per project and attributed to nobody, so the crops return to their
+    previous species. A project that confirms crop library changes first by the
+    time of the revert gets no automatic undo; its crops wait in the review. A
+    group is also kept when another crop of the project sits on
+    a crop species the group moved crops from or to (any such crop, for
+    example a variety a member added after the swap, would otherwise lose or
+    gain inherited values; the selective undo checks only the group's own
+    rows), and when the undo
+    refuses it (a crop edited since, a dependency) or fails; its crops then wait in the review with
+    the way back. A project whose group was undone and that has nothing left
+    to review gets the `undone` notification, one with crops still waiting in the
+    review `undone_partly`, instead of `reverted`.
+- **Not yet (rest of #2762).** Retiring the input species of a merge or swap,
   a pointer from a removed entry to its successors, and API-token/MCP access.
 
 ## Explicit linking from publish and import

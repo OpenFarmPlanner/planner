@@ -193,7 +193,7 @@ def _record_changes(
 def _create_import_batch(
     project: Project,
     identifier: UUID,
-    actor_id: int,
+    actor_id: int | None,
     actor_label: str,
     context: dict[str, Any] | None = None,
 ) -> BatchOperation:
@@ -212,7 +212,7 @@ def _create_import_batch(
 
 
 def _existing_import_response(
-    batch: BatchOperation, project: Project, actor_id: int, request_fingerprint: str | None,
+    batch: BatchOperation, project: Project, actor_id: int | None, request_fingerprint: str | None,
 ) -> dict[str, Any] | None:
     if (
         batch.project_id != project.pk
@@ -305,7 +305,7 @@ def execute_import_request(
     project: Project,
     *,
     request_id: Any,
-    actor_id: int,
+    actor_id: int | None,
     actor_label: str,
     phase: str | None,
     run: Callable[[], dict[str, Any]],
@@ -315,7 +315,9 @@ def execute_import_request(
     """One logical client UUID groups all HTTP batches without timestamp heuristics.
 
     ``context`` seeds the context of a new import group, for example the
-    connection ``origin`` of an API token or MCP request (#2695).
+    connection ``origin`` of an API token or MCP request (#2695). ``actor_id``
+    is ``None`` for a change nobody in the project made, such as a crop
+    library swap applied automatically (#2762).
     """
     if request_id is None:
         return run()
@@ -346,6 +348,12 @@ def execute_import_request(
                 batch.context[_RESPONSE] = summary
         batch.save()
         return summary
+
+
+def import_batch_changes(batch: BatchOperation, label: str) -> dict[str, dict[str, Any]]:
+    """The ``{pk: {"before", "after"}}`` row images an import group recorded for ``label``."""
+    changes = batch.context.get(_INTERNAL)
+    return dict(changes.get(label, {})) if isinstance(changes, dict) else {}
 
 
 def _counted_labels_for_batch(batch: BatchOperation) -> set[str]:
@@ -531,6 +539,9 @@ def undo_crop_import(project: Project, batch: BatchOperation, *, user_name: str)
             revert_context["source"] = batch.context["source"]
         if history_origin(batch.context) is not None:
             revert_context["reverted_from_connection"] = True
+        if batch.context.get("automatic") is True:
+            # A crop library swap the project took over automatically (#2762).
+            revert_context["automatic"] = True
         revert = start_batch_operation(
             project=project,
             operation_type=BatchOperation.TYPE_REVERTED,

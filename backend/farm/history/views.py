@@ -51,7 +51,11 @@ from farm.services.graphic_area_moves import revert_graphic_area_move
 from .actors import ProjectHistoryActorMixin, history_origin
 from .import_operations import ImportOperationConflict, import_undo_preview, undo_crop_import
 from .linked_batches import LinkedBatchUnavailable, link_batches, linked_members
-from .payloads import build_crop_history_payload
+from .payloads import (
+    ACTOR_KIND_CROP_LIBRARY,
+    build_crop_history_payload,
+    is_crop_library_batch,
+)
 from .project_restore import (
     AUTOMATIC_BACKUP_KEY,
     CHECKPOINT_KEY,
@@ -73,6 +77,11 @@ from .restore import (
 )
 from .serializers import CropHistoryEntrySerializer, CropRestoreSerializer, ProjectRestoreSerializer
 from .throttling import ProjectRestorePreviewIpThrottle, ProjectRestorePreviewUserThrottle
+
+
+def _crop_library_actor_fields(batch: BatchOperation) -> dict:
+    """Name the crop library as the actor of a group no member made (#2762)."""
+    return {"actor_kind": ACTOR_KIND_CROP_LIBRARY} if is_crop_library_batch(batch) else {}
 
 
 def _origin_fields(batch: BatchOperation) -> dict:
@@ -172,10 +181,15 @@ class ProjectHistoryListView(APIView):
                 ):
                     group["batch_context"]["is_reverted"] = batch.reverted_at is not None
                 group.update(_origin_fields(batch))
+                group.update(_crop_library_actor_fields(batch))
                 groups_by_batch[batch.id] = group
                 payload.append(group)
             if row.entity_type != "project":
-                group["children"].append({**revision_payload(row), **_origin_fields(batch)})
+                group["children"].append({
+                    **revision_payload(row),
+                    **_origin_fields(batch),
+                    **({} if row.user_name else _crop_library_actor_fields(batch)),
+                })
 
         for group in groups_by_batch.values():
             group['children'] = CropHistoryEntrySerializer(group['children'], many=True).data

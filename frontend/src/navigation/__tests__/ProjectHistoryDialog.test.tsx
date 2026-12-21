@@ -151,6 +151,22 @@ describe('ProjectHistoryDialog', () => {
     expect(screen.getAllByText(t('commandPalette.historyBy', { actor: 'Martin' }))).toHaveLength(2);
   });
 
+  it('names the crop library for the automatic undo of a reverted crop species swap (#2762)', () => {
+    renderDialog([
+      entry({ is_batch: true, batch_id: 28, batch_operation_type: 'batch_reverted',
+        actor_label: null, history_user: null, actor_kind: 'crop_library',
+        batch_context: {
+          source: 'library_species_review', automatic: true,
+          reverted_operation_type: 'crop_import', created_count: 0, updated_count: 2,
+        },
+        children: [] }),
+    ]);
+
+    expect(screen.getByText(t('commandPalette.historyBy', { actor: 'Kulturbibliothek' }))).toBeVisible();
+    expect(screen.queryByText(t('commandPalette.historyBy', { actor: 'Unbekannter Benutzer' })))
+      .not.toBeInTheDocument();
+  });
+
   it('retains the legacy season undo as a secondary action', async () => {
     const user = userEvent.setup();
     const season = entry({ is_batch: true, batch_id: 8, batch_operation_type: 'season_delete',

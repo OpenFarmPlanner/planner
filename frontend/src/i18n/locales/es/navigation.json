@@ -571,6 +571,7 @@
       "seasonPattern": "temporada,temporadas,año de cultivo,año,periodo",
       "scheduling": "planificación,fechas,intervalo,días,planificación de cultivos",
       "succession": "cultivo siguiente,sucesión,solapamiento,cosecha",
+      "confirmCropLibraryChanges": "biblioteca de cultivos,biblioteca,especie de cultivo,confirmar,automático,sustituir,revisar",
       "members": "miembros,invitar,equipo,roles,compartir,usuarios",
       "projectExport": "exportar,proyecto,copia de seguridad,json",
       "deleteProject": "eliminar proyecto,eliminar,papelera",

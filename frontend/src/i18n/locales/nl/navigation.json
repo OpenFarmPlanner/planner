@@ -550,6 +550,7 @@
       "seasonPattern": "seizoen,seizoenen,teeltjaar,jaar,periode",
       "scheduling": "planning,datums,interval,dagen,teeltplanning",
       "succession": "nateelt,opvolging,overlap,oogst",
+      "confirmCropLibraryChanges": "gewassenbibliotheek,bibliotheek,gewassoort,bevestigen,automatisch,vervangen,controleren",
       "members": "leden,uitnodigen,team,rollen,delen,gebruikers",
       "projectExport": "export,project,back-up,json",
       "deleteProject": "project verwijderen,verwijderen,prullenbak",

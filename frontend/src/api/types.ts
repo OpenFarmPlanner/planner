@@ -4330,6 +4330,8 @@ export interface CropHistoryEntry {
   actor_label?: string | null;
   /** Set when the change came through an API token or MCP connection. */
   actor_origin?: HistoryActorOrigin;
+  /** Set for a change no member made: a crop library change the project took over automatically. */
+  actor_kind?: 'crop_library';
   is_current_version?: boolean;
   is_automatic_backup?: boolean;
   changes?: CropHistoryChange[];

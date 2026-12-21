@@ -1319,11 +1319,13 @@ export interface ProjectPayload {
   updated_at: string;
   allow_succession_during_harvest: boolean;
   succession_min_days_after_harvest_start: number;
+  /** On: a crop library swap waits for the crop species review instead of applying itself (#2762). */
+  confirm_crop_library_changes: boolean;
 }
 
 export type ProjectSchedulingSettings = Pick<
   ProjectPayload,
-  'allow_succession_during_harvest' | 'succession_min_days_after_harvest_start'
+  'allow_succession_during_harvest' | 'succession_min_days_after_harvest_start' | 'confirm_crop_library_changes'
 >;
 
 export type ProjectRegion = 'germany' | 'austria' | 'switzerland';

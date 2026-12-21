@@ -118,7 +118,8 @@ export function getHistoryActorLabel(
   unknownUser: string,
   t: TFunction<'crops'>,
 ): string {
-  const actor = entry.actor_label?.trim() || entry.history_user?.trim() || unknownUser;
+  const actor = entry.actor_label?.trim() || entry.history_user?.trim()
+    || (isCropLibraryChange(entry) ? t('history.import.cropLibraryActor') : unknownUser);
   const connection = entry.actor_origin?.name?.trim();
   return connection ? t('history.actorViaConnection', { actor, connection }) : actor;
 }
@@ -397,6 +398,19 @@ export function isSpeciesReviewEntry(entry: CropHistoryEntry | null | undefined)
 }
 
 /**
+ * A change no member made because the project took over a crop library change
+ * automatically: the history group itself, or one crop's revision within it (#2762).
+ */
+function isCropLibraryChange(entry: CropHistoryEntry): boolean {
+  return entry.actor_kind === 'crop_library' || isAutomaticSpeciesReviewEntry(entry);
+}
+
+/** A crop library swap the project took over automatically, made by no member (#2762). */
+export function isAutomaticSpeciesReviewEntry(entry: CropHistoryEntry | null | undefined): boolean {
+  return isSpeciesReviewEntry(entry) && entry?.batch_context?.automatic === true;
+}
+
+/**
  * Changes made through a connection (#2724) and crop species reviews (#2762)
  * use change-undo wording instead of import wording.
  */
@@ -464,6 +478,9 @@ function batchBaseText(
       return t('library.bulkUpdate.historySummary', { count: Number(context.updated_count ?? 0) });
     }
     if (context.source === SPECIES_REVIEW_SOURCE) {
+      if (context.automatic === true) {
+        return t('history.import.speciesReviewAutomaticSummary', { count: Number(context.applied_count ?? 0) });
+      }
       return t('history.import.speciesReviewSummary', {
         count: Number(context.applied_count ?? 0) + Number(context.kept_count ?? 0),
       });
@@ -520,7 +537,8 @@ export function getBatchSummary(entry: CropHistoryEntry, t: TFunction<'crops'>):
         return t('library.bulkUpdate.historyUndone');
       }
       if (context.source === SPECIES_REVIEW_SOURCE) {
-        return t('history.import.speciesReviewUndone');
+        return t(context.automatic === true
+          ? 'history.import.speciesReviewAutomaticUndone' : 'history.import.speciesReviewUndone');
       }
       if (context.source === 'growing_area_import') {
         return t('history.import.growingAreasUndone');

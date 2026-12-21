@@ -29,6 +29,7 @@ class ProjectSerializer(serializers.ModelSerializer):
             'created_at', 'updated_at',
             'allow_succession_during_harvest', 'succession_min_days_after_harvest_start',
             'default_bed_length_m', 'default_bed_width_m',
+            'confirm_crop_library_changes',
         ]
         read_only_fields = ['id', 'slug', 'is_active', 'deleted_at', 'created_at', 'updated_at']
 

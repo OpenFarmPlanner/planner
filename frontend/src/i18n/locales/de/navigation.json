@@ -550,6 +550,7 @@
       "seasonPattern": "saison,saisonen,anbaujahr,jahr,zeitraum",
       "scheduling": "planung,termine,abstand,tage,anbauplanung",
       "succession": "folgekultur,nachkultur,überlappung,ernte",
+      "confirmCropLibraryChanges": "kulturbibliothek,bibliothek,kulturart,bestätigen,automatisch,ersetzen,prüfen",
       "members": "mitglieder,einladen,team,rollen,teilen,benutzer",
       "projectExport": "export,projekt,sicherung,backup,json",
       "deleteProject": "projekt löschen,löschen",

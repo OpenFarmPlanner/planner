@@ -212,7 +212,16 @@ is the same kind of group: its before-checkpoint is the restore point the
 review dialog promises. Besides project admins, the member who applied that
 review may revert it (`POST /api/history/batch/{id}/revert/`, the crops page's
 Undo right after applying); the undo preview and the history action stay
-admin-only.
+admin-only. A crop library swap the project took over automatically is the
+same group marked `automatic: true` (and `change_id`): nobody in the project
+made it, so it has no initiator or user name (history names the crop library
+as its actor), only project admins undo it, and its undo group keeps the
+`automatic` marker. Reverting the swap in the library undoes the group the
+same way, attributed to nobody; a group the undo refuses stays. The project
+history marks these groups (the application and its automatic undo) and
+their crop revisions, and the crop's own history and the global crop
+history mark the crop revisions of these groups that no member made, with
+`actor_kind` `crop_library`, so all of them name the crop library.
 
 The primary **Restore this version** action selects the group's last revision,
 just like a flat entry. The newest flat/grouped entry gets the current-version

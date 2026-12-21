@@ -1063,6 +1063,9 @@ class SpeciesChangeMergeAndSwapTests(SpeciesChangeFixture):
         self.assertIn(self.bijella.pk, listed)
 
     def test_a_swap_maps_every_entry_to_its_output_by_default(self) -> None:
+        # Projects that confirm library changes first keep their crops (automatic
+        # application: test_crop_species_review.SpeciesSwapAutomaticTests).
+        Project.objects.update(confirm_crop_library_changes=True)
         target = self.species('QaGarten', '')
         PublicCrop.objects.create(
             name='QaGarten', variety='Old', status=PublicCrop.STATUS_PUBLISHED,

@@ -355,4 +355,81 @@ describe('crop library species change notification (#2762)', () => {
   it('opens the crop species review when several crops are linked', () => {
     expect(getNotificationLink(CHANGED)).toBe('/app/crops?speciesReview=1');
   });
+
+  it('announces a swap applied automatically and opens the crops', () => {
+    const applied = {
+      ...CHANGED,
+      id: 22,
+      context: {
+        ...CHANGED.context, change_kind: 'swap', status: 'applied', to_names: 'Gartensalat',
+        applied_count: 2, applied_crop_ids: [41, 42],
+      },
+    } as unknown as AppNotification;
+
+    render(<NotificationItemContent notification={applied} />);
+
+    expect(screen.getByText(
+      'Die Kulturbibliothek hat die Kulturart „Salat“ durch „Gartensalat“ ersetzt. 2 von 2 verknüpften Kulturen '
+      + 'in „Hof am Bach“ wurden automatisch umgestellt; du kannst das im Versionsverlauf rückgängig machen.',
+    )).toBeInTheDocument();
+    expect(getNotificationLink(applied)).toBe('/app/crops');
+    expect(getNotificationLink({ ...applied, target_type: 'crop', target_id: 41 } as AppNotification))
+      .toBe('/app/crops?cropId=41');
+  });
+
+  it('sends the crops a swap could not take over to the review', () => {
+    const partly = {
+      ...CHANGED,
+      id: 23,
+      context: {
+        ...CHANGED.context, change_kind: 'swap', status: 'applied_partly', to_names: 'Gartensalat',
+        count: 3, applied_count: 2,
+      },
+    } as unknown as AppNotification;
+
+    render(<NotificationItemContent notification={partly} />);
+
+    expect(screen.getByText(/2 von 3 verknüpften Kulturen in „Hof am Bach“ wurden automatisch umgestellt; die übrigen warten auf deine Prüfung\./))
+      .toBeInTheDocument();
+    expect(getNotificationLink(partly)).toBe('/app/crops?speciesReview=1');
+  });
+
+  it('announces that reverting a swap switched the crops back and opens the crops', () => {
+    const undone = {
+      ...CHANGED,
+      id: 24,
+      context: {
+        ...CHANGED.context, change_kind: 'swap', status: 'undone', to_names: 'Gartensalat',
+        undone_count: 2, undone_crop_ids: [41, 42],
+      },
+    } as unknown as AppNotification;
+
+    render(<NotificationItemContent notification={undone} />);
+
+    expect(screen.getByText(
+      'Die Kulturbibliothek hat ihre Änderung der Kulturart „Salat“ rückgängig gemacht. 2 von 2 verknüpften '
+      + 'Kulturen in „Hof am Bach“ wurden automatisch auf ihre vorherige Kulturart zurückgesetzt.',
+    )).toBeInTheDocument();
+    expect(getNotificationLink(undone)).toBe('/app/crops');
+  });
+
+  it('says what a revert switched back while other crops wait in the review', () => {
+    const partly = {
+      ...CHANGED,
+      id: 25,
+      context: {
+        ...CHANGED.context, change_kind: 'swap', status: 'undone_partly', to_names: 'Gartensalat',
+        count: 3, undone_count: 2,
+      },
+    } as unknown as AppNotification;
+
+    render(<NotificationItemContent notification={partly} />);
+
+    expect(screen.getByText(
+      'Die Kulturbibliothek hat ihre Änderung der Kulturart „Salat“ rückgängig gemacht. 2 von 3 verknüpften '
+      + 'Kulturen in „Hof am Bach“ wurden automatisch auf ihre vorherige Kulturart zurückgesetzt; die übrigen '
+      + 'warten auf deine Prüfung.',
+    )).toBeInTheDocument();
+    expect(getNotificationLink(partly)).toBe('/app/crops?speciesReview=1');
+  });
 });

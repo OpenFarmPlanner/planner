@@ -155,6 +155,11 @@
     "saveAriaLabel": "Save crop planning",
     "cancelAriaLabel": "Discard crop planning changes"
   },
+  "cropLibrary": {
+    "title": "Crop library",
+    "confirmChanges": "Always confirm crop library changes first",
+    "confirmChangesHelp": "When the crop library replaces a crop species, linked crops otherwise follow automatically. Turned on, you review each change first."
+  },
   "tabular": {
     "title": "Export project data",
     "history": "Use project version history to restore a previous version.",

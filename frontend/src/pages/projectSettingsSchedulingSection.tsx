@@ -14,6 +14,7 @@ const MAX_MIN_DAYS = 365;
 const DEFAULT_SETTINGS: ProjectSchedulingSettings = {
   allow_succession_during_harvest: true,
   succession_min_days_after_harvest_start: 14,
+  confirm_crop_library_changes: false,
 };
 
 const parseMinDays = (value: string): number | null => {
@@ -34,13 +35,16 @@ interface ProjectSettingsSchedulingSectionProps {
  * "Anbauplanung": whether a follow-up crop may take over a bed during the
  * harvest phase of the previous crop, and how many days after its harvest
  * start (docs/bed-occupancy.md). The plans recompute their overlap infos on
- * every load, so nothing else has to refresh after saving.
+ * every load, so nothing else has to refresh after saving. Also whether a crop
+ * species swap of the crop library waits for the project's crop species review
+ * instead of applying itself (docs/crop-library-architecture.md, "Project review").
  */
 export function ProjectSettingsSchedulingSection({ id, projectId, canEdit }: ProjectSettingsSchedulingSectionProps) {
   const { t } = useTranslation(['projectInvitations', 'common']);
   const [saved, setSaved] = useState<ProjectSchedulingSettings>(DEFAULT_SETTINGS);
   const [allowDraft, setAllowDraft] = useState(DEFAULT_SETTINGS.allow_succession_during_harvest);
   const [minDaysDraft, setMinDaysDraft] = useState(String(DEFAULT_SETTINGS.succession_min_days_after_harvest_start));
+  const [confirmLibraryDraft, setConfirmLibraryDraft] = useState(DEFAULT_SETTINGS.confirm_crop_library_changes);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [invalidFocusSeq, setInvalidFocusSeq] = useState(0);
@@ -66,10 +70,12 @@ export function ProjectSettingsSchedulingSection({ id, projectId, canEdit }: Pro
         const loaded = {
           allow_succession_during_harvest: data.allow_succession_during_harvest,
           succession_min_days_after_harvest_start: data.succession_min_days_after_harvest_start,
+          confirm_crop_library_changes: data.confirm_crop_library_changes === true,
         };
         setSaved(loaded);
         setAllowDraft(loaded.allow_succession_during_harvest);
         setMinDaysDraft(String(loaded.succession_min_days_after_harvest_start));
+        setConfirmLibraryDraft(loaded.confirm_crop_library_changes);
         setError(null);
       } catch {
         if (!cancelled) {
@@ -85,7 +91,8 @@ export function ProjectSettingsSchedulingSection({ id, projectId, canEdit }: Pro
   const minDays = parseMinDays(minDaysDraft);
   const minDaysInvalid = allowDraft && minDays === null;
   const hasChanges = allowDraft !== saved.allow_succession_during_harvest
-    || minDaysDraft.trim() !== String(saved.succession_min_days_after_harvest_start);
+    || minDaysDraft.trim() !== String(saved.succession_min_days_after_harvest_start)
+    || confirmLibraryDraft !== saved.confirm_crop_library_changes;
   const disabledReason = isSaving
     ? t('common:disabledReasons.busy')
     : !hasChanges
@@ -95,6 +102,7 @@ export function ProjectSettingsSchedulingSection({ id, projectId, canEdit }: Pro
   const handleCancel = (): void => {
     setAllowDraft(saved.allow_succession_during_harvest);
     setMinDaysDraft(String(saved.succession_min_days_after_harvest_start));
+    setConfirmLibraryDraft(saved.confirm_crop_library_changes);
     setError(null);
   };
 
@@ -111,6 +119,7 @@ export function ProjectSettingsSchedulingSection({ id, projectId, canEdit }: Pro
       allow_succession_during_harvest: allowDraft,
       // A switched-off rule keeps its last valid gap for when it is switched on again.
       succession_min_days_after_harvest_start: minDays ?? saved.succession_min_days_after_harvest_start,
+      confirm_crop_library_changes: confirmLibraryDraft,
     };
     isSavingRef.current = true;
     setIsSaving(true);
@@ -203,6 +212,23 @@ export function ProjectSettingsSchedulingSection({ id, projectId, canEdit }: Pro
             {t('scheduling.minDaysHelp')}
           </Typography>
         </Box>
+        <Stack component="fieldset" spacing={1} sx={{ border: 0, p: 0, m: 0, minWidth: 0 }}>
+          <Typography component="legend" variant="subtitle2" sx={{ mb: 1 }}>{t('cropLibrary.title')}</Typography>
+          <FormControlLabel
+            control={(
+              <Switch
+                checked={confirmLibraryDraft}
+                onChange={(event) => setConfirmLibraryDraft(event.target.checked)}
+                disabled={!canEdit || isSaving}
+                slotProps={{ input: { 'aria-describedby': 'project-crop-library-confirm-help' } }}
+              />
+            )}
+            label={t('cropLibrary.confirmChanges')}
+          />
+          <Typography id="project-crop-library-confirm-help" variant="body2" color="text.secondary">
+            {t('cropLibrary.confirmChangesHelp')}
+          </Typography>
+        </Stack>
         {error ? <Alert severity="error" sx={settingsFlatAlertSx}>{error}</Alert> : null}
       </Stack>
     </SettingsSection>

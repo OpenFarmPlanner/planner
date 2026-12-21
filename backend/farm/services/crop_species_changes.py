@@ -7,16 +7,20 @@ withdrawn. The read-only preview shows what a commit would do and what blocks
 it; the commit then moves the mapped entries in one transaction, so an
 interrupted commit leaves nothing half done and can simply be run again.
 
-Committing changes the library only. Project crops linked to a moved entry,
+Committing changes the library. Project crops linked to a moved entry,
 including the publishing project's source crops, keep their crop species; each
 linked project is told once instead (see
-:mod:`farm.services.crop_species_change_notifications`). Details:
-docs/crop-library-architecture.md, "Crop species changes".
+:mod:`farm.services.crop_species_change_notifications`). Only a swap is applied
+to linked crops automatically, through the project review's own apply path and
+not in projects that confirm crop library changes first
+(:func:`farm.services.crop_species_review.apply_species_change_automatically`).
+Details: docs/crop-library-architecture.md, "Crop species changes".
 """
 
 from __future__ import annotations
 
 import copy
+import logging
 import re
 from collections import defaultdict
 from collections.abc import Iterable, Sequence
@@ -25,17 +29,22 @@ from dataclasses import field as dataclass_field
 from typing import Any
 
 from django.contrib.auth import get_user_model
-from django.db import transaction
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db import DatabaseError, transaction
 from django.db.models import Count, Q
 from django.utils import timezone
+from rest_framework.exceptions import APIException
 
 from crops.models import CropSpecies
 from crops.permissions import is_public_library_moderator
 from crops.specific_properties import specific_property_errors
+from farm.history.records import system_revision_actor
 from farm.models import (
+    BatchOperation,
     Crop,
     CropSpeciesChange,
     CropSpeciesChangeEntry,
+    Project,
     PublicCrop,
     PublicCropChangeProposal,
     PublicCropSpeciesRelinkRequest,
@@ -43,14 +52,22 @@ from farm.models import (
 )
 from farm.services.crop_inheritance import (
     CROP_INHERITABLE_FIELDS,
+    GeneralCropIdentityConflict,
     build_effective_crop_values,
     build_general_crop_index,
     is_unset_crop_value,
+    lock_crop_project,
 )
 from farm.services.crop_species_change_notifications import (
+    STATUS_APPLIED,
+    STATUS_APPLIED_PARTLY,
     STATUS_COMMITTED,
     STATUS_REVERTED,
+    STATUS_UNDONE,
+    STATUS_UNDONE_PARTLY,
+    AutomaticOutcome,
     LibrarySpeciesMove,
+    linked_project_crops,
     notify_projects_of_library_species_change,
 )
 from farm.services.public_crop_values import json_safe
@@ -64,6 +81,7 @@ from farm.services.public_crops import (
 from farm.utils.normalization import normalize_text
 
 User = get_user_model()
+logger = logging.getLogger(__name__)
 
 ACTIVE_ENTRY_STATUSES = (PublicCrop.STATUS_PUBLISHED, PublicCrop.STATUS_DRAFT)
 
@@ -930,8 +948,67 @@ def commit_species_change(*, change: CropSpeciesChange, user: Any) -> CropSpecie
     change.save(update_fields=['status', 'committed_by', 'committed_at', 'updated_at'])
     notify_projects_of_library_species_change(
         moves=moves, change_kind=change.change_type, status=STATUS_COMMITTED, change_id=change.pk,
+        automatic=_apply_swap_to_projects(change, moves),
     )
     return change
+
+
+def _apply_swap_to_projects(
+    change: CropSpeciesChange, moves: Sequence[LibrarySpeciesMove],
+) -> dict[int, AutomaticOutcome]:
+    """Apply a committed swap to the linked crops of every project that takes it over.
+
+    A swap is unambiguous (owner decision 2026-12-17); splits and merges only
+    notify. Each project runs in a savepoint of its own: a project that is
+    busy, changed meanwhile or failing for any other reason (a database or
+    validation error, a data ceiling) keeps its crops in the review, and the
+    other projects and the library commit are not affected. Returns, per
+    project, the moved crops and whether anything of the change is left for
+    its review.
+    """
+    from farm.history.import_operations import ImportOperationConflict
+    from farm.services.crop_species_review import (
+        SpeciesReviewConflict,
+        apply_species_change_automatically,
+        change_review_pending,
+    )
+
+    if change.change_type != CropSpeciesChange.TYPE_SWAP:
+        return {}
+    project_ids = {
+        crop.project_id for crop in linked_project_crops(move.public_crop for move in moves)
+    }
+    projects = Project.objects.filter(
+        pk__in=project_ids, is_active=True, deleted_at__isnull=True,
+        confirm_crop_library_changes=False,
+    ).order_by('pk')
+    applied: dict[int, AutomaticOutcome] = {}
+    for project in projects:
+        try:
+            with transaction.atomic():
+                crop_ids = apply_species_change_automatically(project, change)
+                pending = bool(crop_ids) and change_review_pending(project.pk, change.pk)
+        except (SpeciesReviewConflict, GeneralCropIdentityConflict, ImportOperationConflict):
+            logger.info(
+                'Crop species change %s left for the review of project %s.',
+                change.pk, project.pk, exc_info=True,
+            )
+            continue
+        except (DatabaseError, APIException, DjangoValidationError):
+            # The savepoint undid this project's part; the library commit and the
+            # other projects go on, and this project keeps its crops in the review.
+            logger.warning(
+                'Crop species change %s could not be applied to project %s; '
+                'left for its review.',
+                change.pk, project.pk, exc_info=True,
+            )
+            continue
+        if crop_ids:
+            applied[project.pk] = AutomaticOutcome(
+                status=STATUS_APPLIED_PARTLY if pending else STATUS_APPLIED,
+                crop_ids=tuple(crop_ids),
+            )
+    return applied
 
 
 def _status_stamp(public_crop: PublicCrop) -> str | None:
@@ -1077,8 +1154,120 @@ def revert_species_change(*, change: CropSpeciesChange, user: Any) -> CropSpecie
     change.save(update_fields=['status', 'reverted_by', 'reverted_at', 'updated_at'])
     notify_projects_of_library_species_change(
         moves=moves, change_kind=change.change_type, status=STATUS_REVERTED, change_id=change.pk,
+        automatic=_undo_automatic_applications(change, moves),
     )
     return change
+
+
+def _undo_reaches_other_crops(batch: BatchOperation) -> bool:
+    """Whether undoing an automatic group would change crops outside it.
+
+    Crops inherit by crop species, so any crop that is not part of the group
+    but sits on a species the group moved crops from or to (a variety a member
+    added after the swap, or one that already sat there) could gain or lose
+    inherited values. The selective undo does not look at such crops, so the
+    group is left to the review.
+    """
+    from farm.history.import_operations import import_batch_changes
+
+    rows = import_batch_changes(batch, 'crop')
+    species_ids = {
+        image.get('crop_species_id')
+        for row in rows.values()
+        for image in (row.get('before'), row.get('after'))
+        if image
+    }
+    species_ids.discard(None)
+    return (
+        Crop.objects
+        .filter(project_id=batch.project_id, crop_species_id__in=species_ids)
+        .exclude(pk__in=[int(pk) for pk in rows])
+        .exists()
+    )
+
+
+def _undo_automatic_applications(
+    change: CropSpeciesChange, moves: Sequence[LibrarySpeciesMove],
+) -> dict[int, AutomaticOutcome]:
+    """Undo what the commit of ``change`` applied to projects automatically.
+
+    Each automatic history group of the change is undone through the
+    project's own selective undo, in a savepoint per project and attributed
+    to nobody in the project, unless the project confirms crop library
+    changes first by now. A group that cannot be undone cleanly (a crop
+    edited since, another crop on one of its crop species, a busy
+    project, any other error) is kept; its crops then
+    show up in the review with the way back. Returns, per project, the crops
+    switched back and whether anything of the revert is left for its review.
+    """
+    from farm.history import import_operations
+    from farm.services.crop_species_review import (
+        SPECIES_REVIEW_SOURCE,
+        entries_review_pending,
+    )
+
+    batches = (
+        BatchOperation.objects
+        .filter(
+            operation_type=BatchOperation.TYPE_CROP_IMPORT,
+            completed_at__isnull=False,
+            reverted_at__isnull=True,
+            context__source=SPECIES_REVIEW_SOURCE,
+            context__automatic=True,
+            context__change_id=change.pk,
+            project__is_active=True,
+            project__deleted_at__isnull=True,
+        )
+        .select_related('project')
+        .order_by('project_id', 'pk')
+    )
+    entry_ids = {move.public_crop.pk for move in moves}
+    undone: dict[int, AutomaticOutcome] = {}
+    for batch in batches:
+        project = batch.project
+        try:
+            with transaction.atomic(), system_revision_actor():
+                lock_crop_project(project.pk)
+                if Project.objects.filter(
+                    pk=project.pk, confirm_crop_library_changes=True,
+                ).exists():
+                    # The project asked to confirm library changes first by now.
+                    continue
+                if _undo_reaches_other_crops(batch):
+                    logger.info(
+                        'Automatic application of crop species change %s kept in project %s: '
+                        'other crops sit on its crop species.',
+                        change.pk, project.pk,
+                    )
+                    continue
+                result = import_operations.undo_crop_import(project, batch, user_name='')
+                if result['conflicts']:
+                    logger.info(
+                        'Automatic application of crop species change %s kept in project %s: %s',
+                        change.pk, project.pk, result['conflicts'],
+                    )
+                    continue
+                crop_ids = tuple(sorted(
+                    batch.revisions.filter(entity_type='crop').values_list('object_id', flat=True),
+                ))
+                pending = entries_review_pending(project.pk, entry_ids)
+        except (import_operations.ImportOperationConflict, GeneralCropIdentityConflict):
+            logger.info(
+                'Automatic application of crop species change %s kept in project %s.',
+                change.pk, project.pk, exc_info=True,
+            )
+            continue
+        except (DatabaseError, APIException, DjangoValidationError):
+            logger.warning(
+                'Automatic application of crop species change %s could not be undone in '
+                'project %s; left for its review.',
+                change.pk, project.pk, exc_info=True,
+            )
+            continue
+        undone[project.pk] = AutomaticOutcome(
+            status=STATUS_UNDONE_PARTLY if pending else STATUS_UNDONE, crop_ids=crop_ids,
+        )
+    return undone
 
 
 def species_change_entry_counts(changes: Sequence[CropSpeciesChange]) -> dict[int, dict[str, int]]:

@@ -550,6 +550,7 @@
       "seasonPattern": "season,seasons,growing year,year,period",
       "scheduling": "planning,scheduling,dates,interval,days,crop planning",
       "succession": "succession,follow-up crop,overlap,harvest",
+      "confirmCropLibraryChanges": "crop library,library,crop species,confirm,automatic,replace,review",
       "members": "members,invite,team,roles,share,users",
       "projectExport": "export,project,backup,json",
       "deleteProject": "delete project,delete,trash",

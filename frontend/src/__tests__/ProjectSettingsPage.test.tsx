@@ -28,7 +28,10 @@ const revokeInvitationMock = vi.fn();
 const updateProjectMock = vi.fn(async () => ({ data: { id: 1, name: 'Beta' } }));
 const deleteProjectMock = vi.fn(async () => ({}));
 const getProjectMock = vi.fn(async () => ({
-  data: { id: 1, name: 'Alpha', allow_succession_during_harvest: true, succession_min_days_after_harvest_start: 14 },
+  data: {
+    id: 1, name: 'Alpha', allow_succession_during_harvest: true, succession_min_days_after_harvest_start: 14,
+    confirm_crop_library_changes: false,
+  },
 }));
 const restoreProjectMock = vi.fn(async () => ({ data: { id: 1, name: 'Alpha' } }));
 const refreshUserMock = vi.fn(async () => null);
@@ -754,6 +757,7 @@ describe('ProjectSettingsPage', () => {
     await waitFor(() => expect(updateProjectMock).toHaveBeenCalledWith(1, {
       allow_succession_during_harvest: true,
       succession_min_days_after_harvest_start: 21,
+      confirm_crop_library_changes: false,
     }));
     await expectSuccessSnackbar('Projekteinstellungen gespeichert.');
     await waitFor(() => expect(toggle).toBeEnabled());
@@ -764,7 +768,34 @@ describe('ProjectSettingsPage', () => {
     await waitFor(() => expect(updateProjectMock).toHaveBeenLastCalledWith(1, {
       allow_succession_during_harvest: false,
       succession_min_days_after_harvest_start: 21,
+      confirm_crop_library_changes: false,
     }));
+  });
+
+  it('saves whether crop library changes are confirmed first (#2762)', async () => {
+    render(<MemoryRouter><ProjectSettingsPage /></MemoryRouter>);
+    const section = await screen.findByRole('region', { name: 'Anbauplanung' });
+    const library = within(section).getByRole('group', { name: 'Kulturbibliothek' });
+    const toggle = within(library).getByRole('switch', { name: 'Änderungen der Kulturbibliothek immer zuerst bestätigen' });
+    const save = within(section).getByRole('button', { name: 'Anbauplanung speichern' });
+    await waitFor(() => expect(within(section).getByRole('textbox', { name: 'Mindestabstand ab Erntebeginn' })).toHaveValue('14'));
+    expect(toggle).not.toBeChecked();
+    expect(toggle).toHaveAccessibleDescription(/werden verknüpfte Kulturen sonst automatisch umgestellt/);
+    expect(save).toBeDisabled();
+
+    fireEvent.click(toggle);
+    fireEvent.click(within(section).getByRole('button', { name: 'Änderungen an der Anbauplanung verwerfen' }));
+    expect(toggle).not.toBeChecked();
+
+    fireEvent.click(toggle);
+    fireEvent.click(save);
+    await waitFor(() => expect(updateProjectMock).toHaveBeenCalledWith(1, {
+      allow_succession_during_harvest: true,
+      succession_min_days_after_harvest_start: 14,
+      confirm_crop_library_changes: true,
+    }));
+    await expectSuccessSnackbar('Projekteinstellungen gespeichert.');
+    await waitFor(() => expect(save).toBeDisabled());
   });
 
   it('rejects a negative succession gap at the field without disabling Save and focuses the field on submit', async () => {
@@ -791,6 +822,7 @@ describe('ProjectSettingsPage', () => {
     await waitFor(() => expect(updateProjectMock).toHaveBeenCalledWith(1, {
       allow_succession_during_harvest: true,
       succession_min_days_after_harvest_start: 20,
+      confirm_crop_library_changes: false,
     }));
   });
 

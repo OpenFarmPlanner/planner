@@ -18,7 +18,13 @@ no general crop, and can take a general crop's remaining varieties along. All
 of it runs as one grouped history operation, so the state before is a restore
 point and the whole review can be undone. Keeping a crop records the entry's
 species on ``Crop.library_species_kept`` so the item stays hidden until the
-entry moves again. Details: docs/crop-library-architecture.md, "Project review".
+entry moves again.
+
+A committed swap is unambiguous, so :func:`apply_species_change_automatically`
+applies it to the crop groups it moved as a whole, through the same apply
+path, unless the project asked to confirm crop library changes first. Whatever
+it cannot apply safely stays in the review. Details:
+docs/crop-library-architecture.md, "Project review".
 """
 
 from __future__ import annotations
@@ -30,15 +36,20 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from hashlib import sha256
 from typing import Any
-from uuid import UUID
+from uuid import UUID, uuid4
 
+from django.conf import settings
 from django.db.models import F, Q
 from django.utils import timezone
 
 from crops.models import CropSpecies
 from crops.services import official_species_name
 from farm.history.import_operations import execute_import_request
-from farm.history.records import current_revision_batch, revision_actor
+from farm.history.records import (
+    current_revision_batch,
+    revision_actor,
+    system_revision_actor,
+)
 from farm.models import (
     Crop,
     CropSpeciesChange,
@@ -635,20 +646,40 @@ def _save_moved_crop(crop: Crop, target: CropSpecies, new_name: str | None) -> N
         crop.is_modified_from_source = was_modified
 
 
-def _ensure_general_crop(project: Project, variety: Crop, target: CropSpecies) -> bool:
-    """Import the library's general entry when the moved variety has no general crop."""
+def _missing_general_entry(
+    project: Project, variety: Crop, target: CropSpecies,
+) -> PublicCrop | None:
+    """The library's general entry to import when the moved variety has no general crop."""
     if find_general_crop(project.pk, target.pk, exclude_pk=variety.pk) is not None:
-        return False
+        return None
     general_entry = find_general_public_crop(target)
     if general_entry is None:
-        return False
+        return None
     name_taken = Crop.objects.filter(
         Q(variety_normalized__isnull=True) | Q(variety_normalized=''),
         project=project,
         name_normalized=normalize_text(general_entry.name) or '',
     ).exists()
-    if name_taken:
+    return None if name_taken else general_entry
+
+
+def _ensure_general_crop(
+    project: Project, variety: Crop, target: CropSpecies, *, import_generals: bool = True,
+) -> bool:
+    """Import the library's general entry when the moved variety has no general crop.
+
+    Without ``import_generals`` (the automatic path, which only changes crop
+    species) a variety that would need one is refused, so it stays in the review.
+    """
+    general_entry = _missing_general_entry(project, variety, target)
+    if general_entry is None:
         return False
+    if not import_generals:
+        raise SpeciesReviewConflict(
+            'species_review_needs_decision',
+            'Moving this variety would import a general crop from the library.',
+            crop_id=variety.pk,
+        )
     _create_crop_from_public(public_crop=general_entry, project=project)
     return True
 
@@ -727,6 +758,7 @@ def _check_decisions(items: Mapping[int, ReviewItem], decisions: Sequence[Review
 
 def _run_decisions(
     project: Project, decisions: Sequence[ReviewDecision], language_code: str,
+    *, import_generals: bool = True,
 ) -> dict[str, Any]:
     lock_crop_project(project.pk)
     items = {item.crop.pk: item for item in review_items(project.pk)}
@@ -752,7 +784,9 @@ def _run_decisions(
         new_name = official_species_name(target, language_code) if decision.rename else None
         if item.crop.variety_normalized:
             _save_moved_crop(item.crop, target, new_name)
-            counts['created_general_count'] += _ensure_general_crop(project, item.crop, target)
+            counts['created_general_count'] += _ensure_general_crop(
+                project, item.crop, target, import_generals=import_generals,
+            )
         else:
             counts['moved_variety_count'] += _apply_general(
                 project, item, decision, target, new_name, review_crop_ids,
@@ -791,3 +825,132 @@ def apply_species_review(
             context={'source': SPECIES_REVIEW_SOURCE},
             run=lambda: _run_decisions(project, normalized, language_code),
         )
+
+
+# --- Automatic application -----------------------------------------------------
+
+
+def _applies_automatically(
+    view: _ProjectView, item: ReviewItem, target_id: int, group_has_general: bool,
+) -> bool:
+    """Whether applying ``target_id`` to ``item`` needs no decision of the project."""
+    target = view.species.get(target_id)
+    if target is None or target.status != CropSpecies.STATUS_PUBLISHED:
+        return False
+    crop = item.crop
+    if _option_blocked_reason(view, crop, target_id) is not None:
+        return False
+    if not crop.variety_normalized or group_has_general:
+        # The general crop moves along, so its varieties keep inheriting from it.
+        return True
+    general, source = _general_after(view, crop, target_id)
+    if source == GENERAL_SOURCE_LIBRARY:
+        # Would import a general crop: more than a species change, so the project decides.
+        return False
+    index = dict(view.general_index)
+    if general is not None:
+        index[target_id] = general
+    else:
+        index.pop(target_id, None)
+    return not _changed_values(crop, target_id, index)
+
+
+def automatic_decisions(project_id: int, change: CropSpeciesChange) -> list[dict[str, Any]]:
+    """Apply decisions for the crop groups of the project that ``change`` moved as a whole.
+
+    A group is every crop of the project on one crop species. It is applied
+    only when each of its crops is linked to an entry the change moved to the
+    same species, no other crop of the project sits on that species (it would
+    start or stop inheriting from the group), none of them is blocked, no
+    variety would need a general crop imported from the library and none would
+    inherit different values; otherwise the whole group stays in the review,
+    so the automatic path never tears a crop group apart or decides anything
+    the review dialog would ask about. Crops keep their names.
+    """
+    items = [
+        item for item in review_items(project_id)
+        if item.kind == KIND_MOVED and item.change is not None and item.change.pk == change.pk
+    ]
+    if not items:
+        return []
+    view = _project_view(project_id, items)
+    groups: dict[int, list[ReviewItem]] = defaultdict(list)
+    for item in items:
+        groups[item.crop.crop_species_id].append(item)
+    decisions: list[dict[str, Any]] = []
+    for species_id, group in groups.items():
+        targets = {item.suggested_species_id for item in group}
+        members = {crop.pk for crop in view.crops if crop.crop_species_id == species_id}
+        if len(targets) != 1 or members != {item.crop.pk for item in group}:
+            continue
+        target_id = targets.pop()
+        if any(crop.crop_species_id == target_id for crop in view.crops):
+            # A crop already on the target would start or stop inheriting from the group.
+            continue
+        has_general = any(not item.crop.variety_normalized for item in group)
+        if not all(_applies_automatically(view, item, target_id, has_general) for item in group):
+            continue
+        decisions.extend(
+            {
+                'crop_id': item.crop.pk,
+                'action': ACTION_APPLY,
+                'species_id': target_id,
+                'expected_entry_species_id': item.entry.crop_species_id,
+            }
+            for item in group
+        )
+    return decisions
+
+
+def change_review_pending(project_id: int, change_id: int) -> bool:
+    """Whether any crop of the project still waits for a decision on ``change_id``."""
+    return any(
+        item.change is not None and item.change.pk == change_id
+        for item in review_items(project_id)
+    )
+
+
+def entries_review_pending(project_id: int, entry_ids: Iterable[int]) -> bool:
+    """Whether any crop of the project linked to ``entry_ids`` waits in the review."""
+    ids = set(entry_ids)
+    return any(item.entry.pk in ids for item in review_items(project_id))
+
+
+def apply_species_change_automatically(
+    project: Project, change: CropSpeciesChange,
+) -> list[int]:
+    """Apply a committed swap to the project's crops as one undoable history group.
+
+    Runs the review's own apply path, attributed to nobody in the project and
+    marked ``automatic``; returns the ids of the crops it moved (none when the
+    project confirms library changes first or nothing qualifies). Raises
+    :class:`SpeciesReviewConflict` or :class:`GeneralCropIdentityConflict` when
+    the project changed meanwhile; the caller then leaves it to the review.
+    """
+    if project.confirm_crop_library_changes:
+        return []
+    lock_crop_project(project.pk)
+    # Read the setting again under the lock: an admin may have turned it on meanwhile.
+    if Project.objects.filter(pk=project.pk, confirm_crop_library_changes=True).exists():
+        return []
+    decisions = automatic_decisions(project.pk, change)
+    if not decisions:
+        return []
+    normalized = _normalized_decisions(decisions)
+    language_code = settings.LANGUAGE_CODE
+    with system_revision_actor():
+        execute_import_request(
+            project,
+            request_id=uuid4(),
+            actor_id=None,
+            actor_label='',
+            phase=None,
+            request_fingerprint=_fingerprint(project.pk, normalized, language_code),
+            context={
+                'source': SPECIES_REVIEW_SOURCE, 'automatic': True, 'change_id': change.pk,
+            },
+            run=lambda: _run_decisions(
+                project, normalized, language_code, import_generals=False,
+            ),
+        )
+    return [decision.crop_id for decision in normalized]

@@ -741,7 +741,12 @@
       "speciesReviewSummary_one": "Revisión de especies de cultivo: {{count}} cultivo",
       "speciesReviewSummary_many": "Revisión de especies de cultivo: {{count}} cultivos",
       "speciesReviewSummary_other": "Revisión de especies de cultivo: {{count}} cultivos",
-      "speciesReviewUndone": "Revisión de especies de cultivo deshecha"
+      "speciesReviewUndone": "Revisión de especies de cultivo deshecha",
+      "speciesReviewAutomaticSummary_one": "Biblioteca de cultivos: {{count}} cultivo cambiado automáticamente",
+      "speciesReviewAutomaticSummary_many": "Biblioteca de cultivos: {{count}} cultivos cambiados automáticamente",
+      "speciesReviewAutomaticSummary_other": "Biblioteca de cultivos: {{count}} cultivos cambiados automáticamente",
+      "speciesReviewAutomaticUndone": "Cambio automático de la biblioteca de cultivos deshecho",
+      "cropLibraryActor": "Biblioteca de cultivos"
     }
   },
   "shortcuts": {
@@ -2002,6 +2007,7 @@
           "totals": "Mover: {{moved}} · Quitar: {{withdrawn}} · Mantener: {{kept}} · Pendientes: {{unmapped}}.",
           "projects": "Proyectos afectados: {{projects}} · cultivos importados: {{crops}}.",
           "projectsKeepCrops": "Los proyectos vinculados reciben un aviso. Sus cultivos conservan su especie de cultivo hasta que los proyectos la cambien.",
+          "projectsFollowSwap": "Los proyectos vinculados reciben un aviso. Una sustitución cambia automáticamente sus cultivos vinculados, salvo en los proyectos que confirman primero los cambios de la biblioteca de cultivos; lo que no puede seguirla sin preguntar pasa a su revisión.",
           "blockersTitle": "Por resolver antes de aplicar:",
           "revertBlockersTitle": "Este cambio ya no se puede deshacer:",
           "blockers": {
@@ -2060,6 +2066,7 @@
             "commit": {
               "title": "¿Aplicar el cambio de especie de cultivo?",
               "message": "Mover: {{moved}} · Quitar: {{withdrawn}}. Los proyectos afectados ({{projects}}) reciben un aviso; sus cultivos no cambian.",
+              "messageSwap": "Mover: {{moved}} · Quitar: {{withdrawn}}. Los proyectos afectados ({{projects}}) reciben un aviso; los cultivos vinculados se cambian automáticamente, salvo en los proyectos que confirman primero los cambios.",
               "confirm": "Aplicar"
             },
             "cancel": {
@@ -2070,6 +2077,7 @@
             "revert": {
               "title": "¿Deshacer el cambio de especie de cultivo?",
               "message": "Las fichas vuelven a su especie de cultivo y a su estado anteriores. Los proyectos afectados reciben un aviso.",
+              "messageSwap": "Las fichas vuelven a su especie de cultivo y a su estado anteriores. Los proyectos afectados reciben un aviso; los cultivos cambiados automáticamente vuelven atrás, salvo que se hayan modificado desde entonces.",
               "confirm": "Deshacer"
             }
           }

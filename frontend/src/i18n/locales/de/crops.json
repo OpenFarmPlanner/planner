@@ -714,7 +714,11 @@
       "restoreUpdatedGrowingAreas_other": "{{count}} bestehende Anbauflächen werden auf ihren Stand vor dem Import zurückgesetzt.",
       "speciesReviewSummary_one": "Kulturart-Prüfung: {{count}} Kultur",
       "speciesReviewSummary_other": "Kulturart-Prüfung: {{count}} Kulturen",
-      "speciesReviewUndone": "Kulturart-Prüfung rückgängig gemacht"
+      "speciesReviewUndone": "Kulturart-Prüfung rückgängig gemacht",
+      "speciesReviewAutomaticSummary_one": "Kulturbibliothek: {{count}} Kultur automatisch umgestellt",
+      "speciesReviewAutomaticSummary_other": "Kulturbibliothek: {{count}} Kulturen automatisch umgestellt",
+      "speciesReviewAutomaticUndone": "Automatische Umstellung der Kulturbibliothek rückgängig gemacht",
+      "cropLibraryActor": "Kulturbibliothek"
     }
   },
   "shortcuts": {
@@ -1947,6 +1951,7 @@
           "totals": "Verschieben: {{moved}} · Entfernen: {{withdrawn}} · Belassen: {{kept}} · Offen: {{unmapped}}.",
           "projects": "Betroffene Projekte: {{projects}} · importierte Kulturen: {{crops}}.",
           "projectsKeepCrops": "Verknüpfte Projekte werden benachrichtigt. Deren Kulturen behalten ihre Kulturart, bis die Projekte sie selbst ändern.",
+          "projectsFollowSwap": "Verknüpfte Projekte werden benachrichtigt. Beim Ersetzen werden ihre verknüpften Kulturen automatisch umgestellt, außer in Projekten, die Änderungen der Kulturbibliothek zuerst bestätigen; was nicht ohne Rückfrage folgen kann, kommt dort in die Prüfung.",
           "blockersTitle": "Vor dem Ausführen zu klären:",
           "revertBlockersTitle": "Rückgängig machen ist nicht mehr möglich:",
           "blockers": {
@@ -2003,6 +2008,7 @@
             "commit": {
               "title": "Kulturart-Änderung ausführen?",
               "message": "Verschieben: {{moved}} · Entfernen: {{withdrawn}}. Betroffene Projekte ({{projects}}) werden benachrichtigt; ihre Kulturen bleiben unverändert.",
+              "messageSwap": "Verschieben: {{moved}} · Entfernen: {{withdrawn}}. Betroffene Projekte ({{projects}}) werden benachrichtigt; verknüpfte Kulturen werden automatisch umgestellt, außer in Projekten, die Änderungen zuerst bestätigen.",
               "confirm": "Ausführen"
             },
             "cancel": {
@@ -2013,6 +2019,7 @@
             "revert": {
               "title": "Kulturart-Änderung rückgängig machen?",
               "message": "Die Einträge kehren zu ihrer bisherigen Kulturart und ihrem bisherigen Status zurück. Betroffene Projekte werden benachrichtigt.",
+              "messageSwap": "Die Einträge kehren zu ihrer bisherigen Kulturart und ihrem bisherigen Status zurück. Betroffene Projekte werden benachrichtigt; automatisch umgestellte Kulturen werden auf ihre vorherige Kulturart zurückgesetzt, sofern sie seither nicht geändert wurden.",
               "confirm": "Rückgängig machen"
             }
           }

@@ -14,7 +14,7 @@ Un projet contient toutes les données d’une ferme : surfaces, cultures, sé
 Chaque personne du projet a le rôle **Membre** ou **Administrateur** ; il reste toujours au moins un administrateur. Les modifications des autres apparaissent sans recharger la page. **Rôles et droits** dans la section **Membres** ouvre la comparaison à tout moment :
 
 - **Membre :** consulte, crée, modifie et supprime les données courantes du projet (surfaces de culture, cultures, séries, récoltes, tâches et fournisseurs), gère les saisons et le modèle de saison, exporte les données du projet, consulte la liste des membres et l’historique des versions, et annule ses propres déplacements dans la vue graphique.
-- **Administrateur :** dispose de tous les droits d’un membre et peut en plus modifier les paramètres du projet (nom, termes régionaux, devise par défaut, dimensions par défaut des planches, planification des cultures), inviter des personnes, révoquer des invitations, modifier le rôle d’autres membres ou les retirer, restaurer des versions antérieures dans l’historique, et supprimer le projet ou le restaurer sous 30 jours.
+- **Administrateur :** dispose de tous les droits d’un membre et peut en plus modifier les paramètres du projet (nom, termes régionaux, devise par défaut, dimensions par défaut des planches, planification des cultures, bibliothèque de cultures), inviter des personnes, révoquer des invitations, modifier le rôle d’autres membres ou les retirer, restaurer des versions antérieures dans l’historique, et supprimer le projet ou le restaurer sous 30 jours.
 
 Le rôle **Administrateur** s’applique uniquement à ce projet — pas à l’administration de la plateforme, à la modération de la bibliothèque publique de cultures ni aux jetons API.
 

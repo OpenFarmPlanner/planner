@@ -741,7 +741,12 @@
       "speciesReviewSummary_one": "Vérification des espèces cultivées : {{count}} culture",
       "speciesReviewSummary_many": "Vérification des espèces cultivées : {{count}} cultures",
       "speciesReviewSummary_other": "Vérification des espèces cultivées : {{count}} cultures",
-      "speciesReviewUndone": "Vérification des espèces cultivées annulée"
+      "speciesReviewUndone": "Vérification des espèces cultivées annulée",
+      "speciesReviewAutomaticSummary_one": "Bibliothèque de cultures : {{count}} culture modifiée automatiquement",
+      "speciesReviewAutomaticSummary_many": "Bibliothèque de cultures : {{count}} cultures modifiées automatiquement",
+      "speciesReviewAutomaticSummary_other": "Bibliothèque de cultures : {{count}} cultures modifiées automatiquement",
+      "speciesReviewAutomaticUndone": "Modification automatique de la bibliothèque de cultures annulée",
+      "cropLibraryActor": "Bibliothèque de cultures"
     }
   },
   "shortcuts": {
@@ -2002,6 +2007,7 @@
           "totals": "Déplacer : {{moved}} · Retirer : {{withdrawn}} · Conserver : {{kept}} · À traiter : {{unmapped}}.",
           "projects": "Projets concernés : {{projects}} · cultures importées : {{crops}}.",
           "projectsKeepCrops": "Les projets liés sont avertis. Leurs cultures conservent leur espèce cultivée jusqu'à ce que les projets la modifient.",
+          "projectsFollowSwap": "Les projets liés sont avertis. Un remplacement modifie automatiquement leurs cultures liées, sauf dans les projets qui confirment d'abord les modifications de la bibliothèque de cultures ; ce qui ne peut pas suivre sans question passe à leur vérification.",
           "blockersTitle": "À régler avant d'appliquer :",
           "revertBlockersTitle": "Cette modification ne peut plus être annulée :",
           "blockers": {
@@ -2060,6 +2066,7 @@
             "commit": {
               "title": "Appliquer la modification d'espèce cultivée ?",
               "message": "Déplacer : {{moved}} · Retirer : {{withdrawn}}. Les projets concernés ({{projects}}) sont avertis ; leurs cultures restent inchangées.",
+              "messageSwap": "Déplacer : {{moved}} · Retirer : {{withdrawn}}. Les projets concernés ({{projects}}) sont avertis ; les cultures liées sont modifiées automatiquement, sauf dans les projets qui confirment d'abord les modifications.",
               "confirm": "Appliquer"
             },
             "cancel": {
@@ -2070,6 +2077,7 @@
             "revert": {
               "title": "Annuler la modification d'espèce cultivée ?",
               "message": "Les fiches retrouvent leur espèce cultivée et leur statut précédents. Les projets concernés sont avertis.",
+              "messageSwap": "Les fiches retrouvent leur espèce cultivée et leur statut précédents. Les projets concernés sont avertis ; les cultures modifiées automatiquement reviennent en arrière, sauf si elles ont été modifiées depuis.",
               "confirm": "Annuler la modification"
             }
           }

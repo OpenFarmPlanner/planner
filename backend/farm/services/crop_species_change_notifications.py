@@ -3,13 +3,16 @@
 A species correction or a committed crop species change (split, merge, swap)
 changes the library only. Project crops keep their own crop species until
 somebody in the project changes it, so every project linked to a moved entry
-gets one bundled notification per member instead of a silent move.
+gets one bundled notification per member instead of a silent move. A swap the
+project took over automatically is announced the same way, with what was
+applied (``applied`` / ``applied_partly``), and so is undoing it again when
+the swap is reverted (``undone`` / ``undone_partly``).
 """
 
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
 from django.contrib.auth import get_user_model
@@ -23,6 +26,22 @@ User = get_user_model()
 CHANGE_KIND_RELINK = 'relink'
 STATUS_COMMITTED = 'committed'
 STATUS_REVERTED = 'reverted'
+# Per project, for a committed swap the project took over automatically: with
+# nothing of the change left to review, or with crops still waiting in it.
+STATUS_APPLIED = 'applied'
+STATUS_APPLIED_PARTLY = 'applied_partly'
+# Per project, for a reverted swap whose automatic application was undone too:
+# with nothing left to review, or with crops still waiting in the review.
+STATUS_UNDONE = 'undone'
+STATUS_UNDONE_PARTLY = 'undone_partly'
+
+
+@dataclass(frozen=True)
+class AutomaticOutcome:
+    """What a library change did to one project's crops on its own (#2762)."""
+
+    status: str
+    crop_ids: tuple[int, ...]
 
 
 @dataclass(frozen=True)
@@ -69,10 +88,29 @@ def _species_names(species_ids: Iterable[int | None]) -> tuple[list[int], list[s
 
 def _english_message(
     *, change_kind: str, status: str, from_names: Sequence[str], to_names: Sequence[str],
-    crop_count: int, project_name: str,
+    crop_count: int, project_name: str, applied_count: int = 0,
 ) -> str:
     source = ', '.join(f'"{name}"' for name in from_names)
     target = ', '.join(f'"{name}"' for name in to_names) or 'nothing'
+    if status in (STATUS_APPLIED, STATUS_APPLIED_PARTLY):
+        summary = f'The crop library replaced {source} with {target}.'
+        remainder = (
+            '' if status == STATUS_APPLIED else ' The other crops wait for your review.'
+        )
+        return (
+            f'{summary} {applied_count} of {crop_count} linked crop(s) in project '
+            f'"{project_name}" moved along automatically; you can undo this in the project '
+            f'history.{remainder}'
+        )
+    if status in (STATUS_UNDONE, STATUS_UNDONE_PARTLY):
+        remainder = (
+            '' if status == STATUS_UNDONE else ' The other crops wait for your review.'
+        )
+        return (
+            f'The crop library reverted its change of {source}. {applied_count} of '
+            f'{crop_count} linked crop(s) in project "{project_name}" were switched back '
+            f'automatically to their previous crop species.{remainder}'
+        )
     if status == STATUS_REVERTED:
         summary = f'The crop library reverted its change of {source}.'
     elif change_kind == CHANGE_KIND_RELINK:
@@ -91,13 +129,15 @@ def notify_projects_of_library_species_change(
     change_kind: str,
     status: str = STATUS_COMMITTED,
     change_id: int | None = None,
+    automatic: Mapping[int, AutomaticOutcome] | None = None,
 ) -> int:
     """One notification per active member of every project linked to a moved entry.
 
     ``change_kind`` is the change type (``split``/``merge``/``swap``) or
     ``relink`` for a single correction; ``status`` tells a commit from its
-    revert. Nothing in the project is changed here. Returns the number of
-    notifications created.
+    revert. ``automatic`` maps a project to what the change already did to
+    its crops automatically; its notification then says so with that status.
+    Nothing in the project is changed here. Returns the number of notifications created.
     """
     from notifications.models import Notification
     from notifications.services import create_notification
@@ -129,9 +169,15 @@ def notify_projects_of_library_species_change(
             continue
         recipients = members_by_project.get(project_id, [])
         crop_ids = [crop.pk for crop in project_crops]
+        outcome = (automatic or {}).get(project_id)
+        automatic_ids = sorted(set(outcome.crop_ids)) if outcome is not None else []
+        project_status = outcome.status if outcome is not None else status
+        prefix = (
+            'undone' if project_status in (STATUS_UNDONE, STATUS_UNDONE_PARTLY) else 'applied'
+        )
         context = {
             'change_kind': change_kind,
-            'status': status,
+            'status': project_status,
             'project_id': project_id,
             'project_name': project.name,
             'crop_count': len(crop_ids),
@@ -142,6 +188,10 @@ def notify_projects_of_library_species_change(
             'from_names': ', '.join(from_names),
             'to_names': ', '.join(to_names),
             **({'change_id': change_id} if change_id is not None else {}),
+            **(
+                {f'{prefix}_count': len(automatic_ids), f'{prefix}_crop_ids': automatic_ids}
+                if outcome is not None else {}
+            ),
         }
         single_crop = len(crop_ids) == 1
         for recipient in recipients:
@@ -149,8 +199,9 @@ def notify_projects_of_library_species_change(
                 recipient=recipient,
                 notification_type=Notification.TYPE_CROP_LIBRARY_SPECIES_CHANGED,
                 message=_english_message(
-                    change_kind=change_kind, status=status, from_names=from_names,
+                    change_kind=change_kind, status=project_status, from_names=from_names,
                     to_names=to_names, crop_count=len(crop_ids), project_name=project.name,
+                    applied_count=len(automatic_ids),
                 ),
                 context=context,
                 target_type=Notification.TARGET_CROP if single_crop else '',

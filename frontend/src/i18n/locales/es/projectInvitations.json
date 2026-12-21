@@ -155,6 +155,11 @@
     "saveAriaLabel": "Guardar la planificación de cultivos",
     "cancelAriaLabel": "Descartar los cambios de la planificación de cultivos"
   },
+  "cropLibrary": {
+    "title": "Biblioteca de cultivos",
+    "confirmChanges": "Confirmar siempre primero los cambios de la biblioteca de cultivos",
+    "confirmChangesHelp": "Cuando la biblioteca de cultivos sustituye una especie de cultivo, los cultivos vinculados la siguen automáticamente. Si está activado, revisas primero cada cambio."
+  },
   "tabular": {
     "title": "Exportar datos del proyecto",
     "history": "Usa el historial del proyecto para restaurar una versión anterior.",

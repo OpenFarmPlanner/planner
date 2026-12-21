@@ -69,6 +69,13 @@ describe('CropsHistoryDialog', () => {
     expect(screen.getByText(/Library editor/)).toBeVisible();
   });
 
+  it.each([false, true])('names the crop library for a change it applied automatically with mobile layout %s', (isMobile) => {
+    renderDialog({ isMobile, items: [entry({ actor_kind: 'crop_library' })] });
+
+    expect(screen.getByText(/Kulturbibliothek/)).toBeVisible();
+    expect(screen.queryByText(/Unbekannter Nutzer/)).not.toBeInTheDocument();
+  });
+
   it('focuses a restore error inside the still-open mobile dialog', async () => {
     const user = userEvent.setup();
     const message = 'Der gespeicherte Lieferant ist nicht mehr verfügbar.';

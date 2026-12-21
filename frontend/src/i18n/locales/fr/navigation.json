@@ -571,6 +571,7 @@
       "seasonPattern": "saison,saisons,année de culture,année,période",
       "scheduling": "planification,dates,intervalle,jours,planification des cultures",
       "succession": "culture suivante,succession,chevauchement,récolte",
+      "confirmCropLibraryChanges": "bibliothèque de cultures,bibliothèque,espèce cultivée,confirmer,automatique,remplacer,vérifier",
       "members": "membres,inviter,équipe,rôles,partager,utilisateurs",
       "projectExport": "export,projet,sauvegarde,json",
       "deleteProject": "supprimer le projet,supprimer,corbeille",

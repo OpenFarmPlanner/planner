@@ -5,9 +5,13 @@ from typing import Any
 from django.contrib.auth import get_user_model
 
 from farm.common.serializer_fields import NEUTRAL_MEMBER_LABEL, token_member_label
-from farm.models import EntityRevision
+from farm.models import BatchOperation, EntityRevision
 
 from .records import _build_entity_revision_changes
+
+# Crop revisions no member made, written while a project took over a crop
+# library change automatically (#2762): the frontend names the crop library.
+ACTOR_KIND_CROP_LIBRARY = 'crop_library'
 
 
 def _member_safe_actor_labels(rows: list[EntityRevision]) -> dict[int, str | None]:
@@ -32,6 +36,39 @@ def _member_safe_actor_labels(rows: list[EntityRevision]) -> dict[int, str | Non
     return labels
 
 
+CROP_LIBRARY_BATCH_SOURCE = 'library_species_review'
+
+
+def is_crop_library_batch(batch: BatchOperation) -> bool:
+    """A group no member made: a crop library change applied, or undone, automatically."""
+    context = batch.context or {}
+    return (
+        not batch.user_name
+        and batch.initiated_by_id is None
+        and context.get('source') == CROP_LIBRARY_BATCH_SOURCE
+        and context.get('automatic') is True
+    )
+
+
+def _crop_library_batch_ids(rows: list[EntityRevision]) -> set[int]:
+    """Batches among ``rows`` that applied (or undid) a crop library change automatically."""
+    batch_ids = {
+        row.batch_operation_id for row in rows
+        if row.batch_operation_id and not row.user_name and not row.actor_account_id
+    }
+    if not batch_ids:
+        return set()
+    return set(
+        BatchOperation.objects
+        .filter(
+            pk__in=batch_ids,
+            context__source=CROP_LIBRARY_BATCH_SOURCE,
+            context__automatic=True,
+        )
+        .values_list('pk', flat=True)
+    )
+
+
 def build_crop_history_payload(
     rows: list[EntityRevision],
     *,
@@ -47,6 +84,7 @@ def build_crop_history_payload(
     for an API token or MCP connection set `hide_member_emails`.
     """
     actor_labels = _member_safe_actor_labels(rows) if hide_member_emails else None
+    crop_library_batches = _crop_library_batch_ids(rows)
     current_revision_id = rows[0].id if rows else None
     payload: list[dict[str, Any]] = []
 
@@ -61,7 +99,7 @@ def build_crop_history_payload(
             ),
             None,
         )
-        payload.append({
+        entry: dict[str, Any] = {
             'history_id': row.id,
             'crop_id': row.object_id,
             'history_date': row.created_at,
@@ -78,6 +116,9 @@ def build_crop_history_payload(
                 previous_snapshot,
                 row.changed_fields,
             ),
-        })
+        }
+        if not actor_label and row.batch_operation_id in crop_library_batches:
+            entry['actor_kind'] = ACTOR_KIND_CROP_LIBRARY
+        payload.append(entry)
 
     return payload
