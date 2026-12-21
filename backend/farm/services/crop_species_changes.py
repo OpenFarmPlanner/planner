@@ -1023,6 +1023,15 @@ def revert_species_change(*, change: CropSpeciesChange, user: Any) -> CropSpecie
     _require_moderator(user)
     change = CropSpeciesChange.objects.select_for_update().get(pk=change.pk)
     _require_status(change, CropSpeciesChange.STATUS_COMMITTED)
+    # Lock the entries before checking them, so a concurrent edit cannot slip in
+    # between the check and the revert and be silently overwritten.
+    list(
+        PublicCrop.objects
+        .select_for_update()
+        .filter(pk__in=change.entries.filter(public_crop__isnull=False).values('public_crop_id'))
+        .order_by('pk')
+        .values_list('pk', flat=True)
+    )
     blockers = species_change_revert_blockers(change)
     if blockers:
         raise CropSpeciesChangeError(
