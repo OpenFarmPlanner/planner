@@ -220,7 +220,8 @@ as its actor), only project admins undo it, and its undo group keeps the
 same way, attributed to nobody; a group the undo refuses stays. The project
 history marks these groups (the application and its automatic undo) and
 their crop revisions, and the crop's own history and the global crop
-history mark the crop revisions of these groups that no member made, with
+history mark the crop revisions of these groups (the undo's included) that no
+member made, with
 `actor_kind` `crop_library`, so all of them name the crop library.
 
 The primary **Restore this version** action selects the group's last revision,
@@ -236,8 +237,13 @@ edits and dependencies from other records, including nullable references that a
 normal delete would silently clear. It never cascades away later plans/tasks or
 silently overwrites newer work. An accepted inverse applies only recorded
 before-images as one transaction, preserves independent later rows, and writes
-a new `batch_reverted` entry with complete state checkpoints. A second undo is
-refused. Older season batch revert behavior remains available through its existing
+a new `batch_reverted` entry with complete state checkpoints. Each crop the
+inverse changes also gets a revision in that group, attributed like the group
+(the person who undid it, or nobody for an automatic undo), so the crop's own
+history ends in its current state (#2903). These crop revisions are internal:
+the group's closing checkpoint is the selectable version. A second undo is
+refused, and so is reverting the undo group itself. Older season batch revert
+behavior remains available through its existing
 overflow action and API; import-specific checks do not change that contract.
 Legacy batch reverts also save a separate selectable backup and finish their
 group with a complete checkpoint. Reverting that group still composes using

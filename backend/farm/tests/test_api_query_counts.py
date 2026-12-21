@@ -375,10 +375,14 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
         )
         counts: list[int] = []
         for size in (3, 12):
-            for _ in range(size):
+            for index in range(size):
+                # Automatic applications and their undo groups both carry crop revisions (#2903).
                 batch = BatchOperation.objects.create(
                     project=self.project,
-                    operation_type=BatchOperation.TYPE_CROP_IMPORT,
+                    operation_type=(
+                        BatchOperation.TYPE_CROP_IMPORT if index % 2
+                        else BatchOperation.TYPE_REVERTED
+                    ),
                     context={"source": "library_species_review", "automatic": True},
                 )
                 EntityRevision.objects.create(
