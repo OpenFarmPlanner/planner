@@ -35,9 +35,12 @@ Terminology and forms of address: [`docs/i18n-glossary.md`](../../../docs/i18n-g
    (or `"terms"`; one entry per document): CI `pr-check` fails otherwise, and
    the app then shows it to every existing account in the What's New overview
    regardless of the release summary and the "Show updates automatically"
-   setting. Say in `details` whether the user has to accept again (that is a
-   separate consent decision). Never edit a `legal` entry that reached
-   production; write a new one. Only a pure wording fix that leaves the
+   setting. Mention consent in `details` only when renewed consent is required;
+   otherwise leave it out (the consent decision is recorded in the PR or issue,
+   not in the text). Never edit a `legal` entry that reached production to
+   change its content; write a new one. The one exception is a pure wording
+   correction without change of meaning, which may edit it in place (same ID,
+   no `replaces`). Only a pure wording fix that leaves the
    version stamp unchanged may use `Release note: none - <reason>`. Rules:
    "Legal notices" in the doc.
 7. **Write German first**, then en, fr, es, it, pt (pt-PT), nl. Say what the

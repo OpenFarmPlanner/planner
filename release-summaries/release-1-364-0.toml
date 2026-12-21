@@ -57,13 +57,13 @@ covers = [
 ]
 
 [[areas]]
-de = { label = "Datenschutzerklärung", text = "Sie beschreibt jetzt externe Anwendungen wie KI-Assistenten, Fehlerberichte und die Prüfung von Bibliotheksbeiträgen. Neu zustimmen musst du nicht." }
-en = { label = "Privacy policy", text = "It now covers external applications such as AI assistants, error reports and the review of library contributions. You do not need to accept it again." }
-fr = { label = "Politique de confidentialité", text = "Elle couvre désormais les applications externes comme les assistants d'IA, les rapports d'erreur et l'examen des contributions. Aucune nouvelle acceptation." }
-es = { label = "Política de privacidad", text = "Ahora describe aplicaciones externas como asistentes de IA, informes de errores y la revisión de contribuciones. No necesitas volver a aceptarla." }
-it = { label = "Informativa sulla privacy", text = "Ora descrive applicazioni esterne come gli assistenti IA, le segnalazioni di errore e la verifica dei contributi. Non devi accettarla di nuovo." }
-pt = { label = "Política de privacidade", text = "Descreve agora aplicações externas como assistentes de IA, relatórios de erros e a revisão de contribuições. Não é necessário aceitá-la novamente." }
-nl = { label = "Privacyverklaring", text = "Die beschrijft nu externe toepassingen zoals AI-assistenten, foutmeldingen en de controle van bibliotheekbijdragen. Je hoeft niet opnieuw te accepteren." }
+de = { label = "Datenschutzerklärung", text = "Sie beschreibt jetzt externe Anwendungen wie KI-Assistenten, Fehlerberichte und die Prüfung von Bibliotheksbeiträgen." }
+en = { label = "Privacy policy", text = "It now covers external applications such as AI assistants, error reports and the review of library contributions." }
+fr = { label = "Politique de confidentialité", text = "Elle couvre désormais les applications externes comme les assistants d'IA, les rapports d'erreur et l'examen des contributions." }
+es = { label = "Política de privacidad", text = "Ahora describe aplicaciones externas como asistentes de IA, informes de errores y la revisión de contribuciones." }
+it = { label = "Informativa sulla privacy", text = "Ora descrive applicazioni esterne come gli assistenti IA, le segnalazioni di errore e la verifica dei contributi." }
+pt = { label = "Política de privacidade", text = "Descreve agora aplicações externas como assistentes de IA, relatórios de erros e a revisão de contribuições." }
+nl = { label = "Privacyverklaring", text = "Die beschrijft nu externe toepassingen zoals AI-assistenten, foutmeldingen en de controle van bibliotheekbijdragen." }
 
 [[areas]]
 de = { label = "Anbauplanung und Import", text = "Mit der Planungsart planst du Kulturen als Satz- oder Dauerkultur; Anbauflächen und ganze Anbaupläne übernimmst du aus Tabellen, mit Vorschau." }

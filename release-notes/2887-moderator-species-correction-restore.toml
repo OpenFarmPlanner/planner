@@ -1,0 +1,25 @@
+id = "2887-moderator-species-correction-restore"
+category = "fixed"
+highlight = false
+audience = "moderators"
+
+[text.de]
+summary = "Moderatoren können die Kulturart eines Bibliothekseintrags wieder korrigieren und entfernte Einträge wiederherstellen."
+
+[text.en]
+summary = "Moderators can correct a library entry’s crop species and restore removed entries again."
+
+[text.fr]
+summary = "Les modérateurs peuvent à nouveau corriger l’espèce cultivée d’une fiche de la bibliothèque et restaurer les fiches supprimées."
+
+[text.es]
+summary = "Los moderadores vuelven a poder corregir la especie de cultivo de una ficha de la biblioteca y restaurar las fichas eliminadas."
+
+[text.it]
+summary = "I moderatori possono di nuovo correggere la specie coltivata di una scheda della biblioteca e ripristinare le schede rimosse."
+
+[text.pt]
+summary = "Os moderadores voltam a poder corrigir a espécie cultivada de uma ficha da biblioteca e restaurar fichas removidas."
+
+[text.nl]
+summary = "Moderatoren kunnen de gewassoort van een bibliotheekitem weer corrigeren en verwijderde items herstellen."
