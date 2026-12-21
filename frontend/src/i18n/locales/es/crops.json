@@ -2062,6 +2062,7 @@
           "saveMapping": "Guardar asignación",
           "mappingSaved": "Asignación guardada.",
           "saveError": "No se ha podido guardar la asignación.",
+          "keepOnRetiredSpecies": "Una ficha no puede quedarse en una especie de cultivo que este cambio deja sin poder seleccionarse. Muévela o quítala de la biblioteca.",
           "saveFirst": "Guarda primero la asignación.",
           "blocked": "Resuelve primero los puntos pendientes.",
           "notRevertible": "Se han modificado fichas desde que se aplicó el cambio.",

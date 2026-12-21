@@ -2004,6 +2004,7 @@
           "saveMapping": "Toewijzing opslaan",
           "mappingSaved": "Toewijzing opgeslagen.",
           "saveError": "De toewijzing kon niet worden opgeslagen.",
+          "keepOnRetiredSpecies": "Een item kan niet blijven bij een gewassoort die door deze wijziging niet meer te selecteren is. Verplaats het of verwijder het uit de bibliotheek.",
           "saveFirst": "Sla eerst de toewijzing op.",
           "blocked": "Los eerst de openstaande punten op.",
           "notRevertible": "Er zijn sinds het uitvoeren items gewijzigd.",

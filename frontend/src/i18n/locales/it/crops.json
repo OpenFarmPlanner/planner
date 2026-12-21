@@ -2060,6 +2060,7 @@
           "saveMapping": "Salva assegnazione",
           "mappingSaved": "Assegnazione salvata.",
           "saveError": "Impossibile salvare l'assegnazione.",
+          "keepOnRetiredSpecies": "Una voce non può restare in una specie coltivata che questa modifica rende non più selezionabile. Spostala o rimuovila dalla biblioteca.",
           "saveFirst": "Salva prima l'assegnazione.",
           "blocked": "Risolvi prima i punti aperti.",
           "notRevertible": "Alcune voci sono state modificate dopo l'applicazione.",

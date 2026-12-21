@@ -2062,6 +2062,7 @@
           "saveMapping": "Enregistrer l'association",
           "mappingSaved": "Association enregistrée.",
           "saveError": "L'association n'a pas pu être enregistrée.",
+          "keepOnRetiredSpecies": "Une fiche ne peut pas rester sous une espèce cultivée que ce changement rend non sélectionnable. Déplacez-la ou retirez-la de la bibliothèque.",
           "saveFirst": "Enregistrez d'abord l'association.",
           "blocked": "Réglez d'abord les points en suspens.",
           "notRevertible": "Des fiches ont été modifiées depuis l'application.",

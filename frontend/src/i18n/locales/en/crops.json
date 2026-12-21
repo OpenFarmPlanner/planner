@@ -2004,6 +2004,7 @@
           "saveMapping": "Save mapping",
           "mappingSaved": "Mapping saved.",
           "saveError": "The mapping could not be saved.",
+          "keepOnRetiredSpecies": "An entry cannot stay under a crop species this change makes no longer selectable. Move it or remove it from the library.",
           "saveFirst": "Save the mapping first.",
           "blocked": "Resolve the open points first.",
           "notRevertible": "Entries have been changed since the change was applied.",

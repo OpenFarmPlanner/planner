@@ -67,6 +67,24 @@ function blockerMessage(
   });
 }
 
+/** The localized refusal of a mapping that keeps an entry on the species the change retires (#2762). */
+function refusedKeepMessage(
+  error: unknown,
+  entries: Map<number, CropSpeciesChangePreviewEntry>,
+  species: Map<number, CropSpeciesChangeSpecies>,
+  t: TFunction,
+): string | null {
+  if (extractApiErrorCode(error) !== 'keep_on_retired_species') return null;
+  const data = (error as { response?: { data?: { public_crop_id?: unknown } } }).response?.data;
+  const entry = typeof data?.public_crop_id === 'number' ? entries.get(data.public_crop_id) : undefined;
+  if (!entry) return t(`${PREFIX}.keepOnRetiredSpecies`);
+  return blockerMessage({
+    code: 'kept_on_retired_species',
+    public_crop_id: entry.public_crop_id,
+    species_id: entry.crop_species_id ?? undefined,
+  }, entries, species, t);
+}
+
 interface EntryCardProps {
   entry: CropSpeciesChangePreviewEntry;
   choice: SpeciesChangeChoice;
@@ -260,8 +278,11 @@ export default function CropSpeciesChangeDialog({ changeId, formatDate, onClose,
       showGlobalSnackbar({ message: t(`${PREFIX}.mappingSaved`), severity: 'success' });
       onChanged();
       return true;
-    } catch {
-      showGlobalSnackbar({ message: t(`${PREFIX}.saveError`), severity: 'error' });
+    } catch (error) {
+      showGlobalSnackbar({
+        message: refusedKeepMessage(error, entriesById, speciesById, t) ?? t(`${PREFIX}.saveError`),
+        severity: 'error',
+      });
       return false;
     } finally {
       setBusy(false);

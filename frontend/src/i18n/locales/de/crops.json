@@ -2004,6 +2004,7 @@
           "saveMapping": "Zuordnung speichern",
           "mappingSaved": "Zuordnung gespeichert.",
           "saveError": "Die Zuordnung konnte nicht gespeichert werden.",
+          "keepOnRetiredSpecies": "Ein Eintrag kann nicht bei einer Kulturart bleiben, die diese Änderung nicht mehr wählbar macht. Verschiebe ihn oder entferne ihn aus der Bibliothek.",
           "saveFirst": "Speichere zuerst die Zuordnung.",
           "blocked": "Kläre zuerst die offenen Punkte.",
           "notRevertible": "Einträge wurden seit der Ausführung geändert.",

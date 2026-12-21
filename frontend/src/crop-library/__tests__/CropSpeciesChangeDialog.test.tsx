@@ -23,6 +23,9 @@ const speciesChangeApi = vi.hoisted(() => ({
 }));
 
 const speciesApi = vi.hoisted(() => ({ list: vi.fn() }));
+const snackbar = vi.hoisted(() => vi.fn());
+
+vi.mock('../../utils/globalSnackbar', () => ({ showGlobalSnackbar: snackbar }));
 
 vi.mock('../../api/api', async () => {
   const actual = await vi.importActual<typeof import('../../api/api')>('../../api/api');
@@ -225,6 +228,29 @@ describe('CropSpeciesChangeDialog (#2762)', () => {
       + 'Verschiebe den Eintrag oder entferne ihn aus der Bibliothek.',
     )).toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: 'Zuordnung' })).toHaveTextContent('Bei „Salat“ belassen');
+  });
+
+  it('names the entry when saving a mapping that keeps it on a retired species is refused (#2762)', async () => {
+    const user = userEvent.setup();
+    speciesChangeApi.speciesChange.mockResolvedValue({ data: change({ change_type: 'swap', output_species: [KOPF] }) });
+    speciesChangeApi.speciesChangePreview.mockResolvedValue({
+      data: preview({ output_species: [KOPF], entries: [entry({ action: 'move', target_species_id: 2 })], blockers: [] }),
+    });
+    speciesChangeApi.setSpeciesChangeEntries.mockRejectedValue({
+      isAxiosError: true,
+      response: { status: 400, data: { code: 'keep_on_retired_species', public_crop_id: 50 } },
+    });
+
+    renderDialog();
+    await user.click(await screen.findByRole('combobox', { name: 'Zuordnung' }));
+    await user.click(screen.getByRole('option', { name: 'Aus der Bibliothek entfernen' }));
+    await user.click(screen.getByRole('button', { name: 'Zuordnung speichern' }));
+
+    await waitFor(() => expect(snackbar).toHaveBeenCalledWith({
+      message: '„Salat (Little Gem)“ kann nicht bei „Salat“ bleiben, weil diese Kulturart danach nicht mehr wählbar ist. '
+        + 'Verschiebe den Eintrag oder entferne ihn aus der Bibliothek.',
+      severity: 'error',
+    }));
   });
 
   it('keeps a committed change from being reverted once its entries were edited', async () => {

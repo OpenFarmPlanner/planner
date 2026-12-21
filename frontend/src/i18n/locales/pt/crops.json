@@ -2060,6 +2060,7 @@
           "saveMapping": "Guardar atribuição",
           "mappingSaved": "Atribuição guardada.",
           "saveError": "Não foi possível guardar a atribuição.",
+          "keepOnRetiredSpecies": "Uma entrada não pode ficar numa espécie cultivada que esta alteração deixa de permitir selecionar. É preciso movê-la ou removê-la da biblioteca.",
           "saveFirst": "Guarde primeiro a atribuição.",
           "blocked": "Resolva primeiro os pontos em aberto.",
           "notRevertible": "Alguns registos foram alterados depois da aplicação.",
