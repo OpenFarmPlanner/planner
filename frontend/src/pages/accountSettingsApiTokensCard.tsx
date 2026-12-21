@@ -40,7 +40,7 @@ import { mediumStackedFieldSx, wideSingleColumnFieldSx } from '../components/for
 import { actionButtonSx } from './accountSettingsForm';
 import { getActiveFormattingLocale } from '../utils/numberLocalization';
 import MomentCell from './AccountSettingsMomentCell';
-import { settingsAccessTableSx } from './accountSettingsTable';
+import { settingsAccessTableSx, useWideSettingsTable } from './accountSettingsTable';
 import { InlineEditor, SectionAlerts } from './accountSettingsCards';
 import { SettingsSubsection } from '../components/settings/SettingsSection';
 import { settingsFlatAlertSx } from '../components/settings/settingsStyles';
@@ -92,6 +92,7 @@ function getTimestamp(value: string | null): number {
 
 function ApiTokenTable({ tokens, onRevoke, showActions = true }: ApiTokenTableProps) {
   const { t } = useTranslation('account');
+  const wide = useWideSettingsTable();
 
   const columns = useMemo<GridColDef<ApiToken>[]>(
     () => {
@@ -99,8 +100,8 @@ function ApiTokenTable({ tokens, onRevoke, showActions = true }: ApiTokenTablePr
         {
           field: 'name',
           headerName: t('apiTokens.columns.name'),
-          flex: 1.5,
-          minWidth: 130,
+          flex: wide ? 1.5 : 1.7,
+          minWidth: wide ? 130 : 240,
           renderCell: (params) => (
             <Typography
               variant="body2"
@@ -114,10 +115,14 @@ function ApiTokenTable({ tokens, onRevoke, showActions = true }: ApiTokenTablePr
         {
           field: 'scope',
           headerName: t('apiTokens.columns.scope'),
-          flex: 1.2,
-          minWidth: 170,
+          flex: wide ? 1.2 : 1,
+          minWidth: wide ? 170 : 140,
           renderCell: (params) => (
-            <Stack direction="row" useFlexGap sx={{ alignItems: 'center', flexWrap: 'wrap', gap: 0.5, py: 0.75, minWidth: 0 }}>
+            <Stack
+              direction="row"
+              useFlexGap
+              sx={{ alignItems: 'center', flexWrap: wide ? 'wrap' : 'nowrap', gap: 0.5, py: wide ? 0.75 : 0, minWidth: 0 }}
+            >
               <Chip size="small" variant="outlined" label={t(`apiTokens.scopes.${params.value}`)} />
               {params.row.library_direct_edit ? (
                 <Chip size="small" color="warning" variant="outlined" label={t('apiTokens.libraryDirectEdit')} />
@@ -135,18 +140,20 @@ function ApiTokenTable({ tokens, onRevoke, showActions = true }: ApiTokenTablePr
           field: 'project_name',
           headerName: t('apiTokens.columns.project'),
           flex: 1,
-          minWidth: 130,
-          renderCell: (params) => (
-            <Typography variant="body2" sx={{ py: 0.75, overflowWrap: 'anywhere' }}>
-              {params.value}
-            </Typography>
-          ),
+          minWidth: wide ? 130 : 160,
+          renderCell: wide
+            ? (params) => (
+              <Typography variant="body2" sx={{ py: 0.75, overflowWrap: 'anywhere' }}>
+                {params.value}
+              </Typography>
+            )
+            : undefined,
         },
         {
           field: 'created_at',
           headerName: t('apiTokens.columns.created'),
           flex: 1,
-          minWidth: 140,
+          minWidth: wide ? 140 : 150,
           valueGetter: (_value, row) => getTimestamp(row.created_at),
           renderCell: (params) => <MomentCell value={params.row.created_at} fallback="–" />,
         },
@@ -154,7 +161,7 @@ function ApiTokenTable({ tokens, onRevoke, showActions = true }: ApiTokenTablePr
           field: 'expires_at',
           headerName: t('apiTokens.columns.expires'),
           flex: 1,
-          minWidth: 140,
+          minWidth: wide ? 140 : 150,
           valueGetter: (_value, row) => getTimestamp(row.expires_at),
           renderCell: (params) => (
             <MomentCell value={params.row.expires_at} fallback={t('apiTokens.meta.never')} />
@@ -164,7 +171,7 @@ function ApiTokenTable({ tokens, onRevoke, showActions = true }: ApiTokenTablePr
           field: 'last_used_at',
           headerName: t('apiTokens.columns.lastUsed'),
           flex: 1,
-          minWidth: 175,
+          minWidth: wide ? 175 : 150,
           valueGetter: (_value, row) => getTimestamp(row.last_used_at),
           renderCell: (params) => (
             <MomentCell value={params.row.last_used_at} fallback={t('apiTokens.meta.neverUsed')} />
@@ -203,7 +210,7 @@ function ApiTokenTable({ tokens, onRevoke, showActions = true }: ApiTokenTablePr
         },
       ];
     },
-    [onRevoke, showActions, t],
+    [onRevoke, showActions, t, wide],
   );
 
   return (
@@ -211,7 +218,7 @@ function ApiTokenTable({ tokens, onRevoke, showActions = true }: ApiTokenTablePr
       rows={tokens}
       columns={columns}
       autoHeight
-      getRowHeight={() => 'auto'}
+      getRowHeight={wide ? () => 'auto' : undefined}
       hideFooter
       disableRowSelectionOnClick
       initialState={{ sorting: { sortModel: API_TOKEN_SORT_MODEL } }}

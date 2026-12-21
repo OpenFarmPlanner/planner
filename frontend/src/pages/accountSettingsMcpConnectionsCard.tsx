@@ -25,7 +25,7 @@ import { useTranslation } from '../i18n';
 import { useManualChapterHref } from '../manual/useManualChapterHref';
 import { SectionAlerts } from './accountSettingsCards';
 import MomentCell from './AccountSettingsMomentCell';
-import { settingsAccessTableSx } from './accountSettingsTable';
+import { settingsAccessTableSx, useWideSettingsTable } from './accountSettingsTable';
 import McpConnectionEditDialog from './accountSettingsMcpConnectionEditDialog';
 
 const CONNECTION_SORT_MODEL: GridSortModel = [{ field: 'created_at', sort: 'desc' }];
@@ -101,6 +101,7 @@ function ConnectionProjects({ connection }: { connection: McpOAuthConnection }) 
 
 function McpConnectionsTable({ connections, onEdit, onRevoke }: McpConnectionsTableProps) {
   const { t } = useTranslation(['account', 'common']);
+  const wide = useWideSettingsTable();
 
   const columns = useMemo<GridColDef<McpOAuthConnection>[]>(() => {
     const base: GridColDef<McpOAuthConnection>[] = [
@@ -122,7 +123,7 @@ function McpConnectionsTable({ connections, onEdit, onRevoke }: McpConnectionsTa
         field: 'created_at',
         headerName: t('mcpOAuth.connections.columns.connected'),
         flex: 1,
-        minWidth: 140,
+        minWidth: wide ? 140 : 110,
         sortComparator: (a, b) => getTimestamp(a) - getTimestamp(b),
         renderCell: (params) => <MomentCell value={params.row.created_at} fallback="—" />,
       },
@@ -130,7 +131,7 @@ function McpConnectionsTable({ connections, onEdit, onRevoke }: McpConnectionsTa
         field: 'last_used_at',
         headerName: t('apiTokens.columns.lastUsed'),
         flex: 1,
-        minWidth: 175,
+        minWidth: wide ? 175 : 110,
         sortComparator: (a, b) => getTimestamp(a) - getTimestamp(b),
         renderCell: (params) => (
           <MomentCell value={params.row.last_used_at} fallback={t('apiTokens.meta.neverUsed')} />
@@ -166,7 +167,7 @@ function McpConnectionsTable({ connections, onEdit, onRevoke }: McpConnectionsTa
       });
     }
     return base;
-  }, [onEdit, onRevoke, t]);
+  }, [onEdit, onRevoke, t, wide]);
 
   return (
     <Box sx={{ width: '100%' }}>

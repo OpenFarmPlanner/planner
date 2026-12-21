@@ -1,3 +1,5 @@
+import { useMediaQuery, useTheme } from '@mui/material';
+
 import { getActiveFormattingLocale } from '../utils/numberLocalization';
 
 const SHORT_MOMENT_OPTIONS: Intl.DateTimeFormatOptions = {
@@ -18,6 +20,15 @@ export const settingsAccessTableSx = {
   // horizontal scroll to a table that otherwise fits.
   '& .MuiDataGrid-columnHeader--last': { overflow: 'hidden' },
 } as const;
+
+/**
+ * The 1200 px settings page only exists from `lg` up. There the tables get tighter column minimums
+ * and content-sized rows; below it they keep their earlier widths and scroll inside their container.
+ */
+export function useWideSettingsTable(): boolean {
+  const theme = useTheme();
+  return useMediaQuery(theme.breakpoints.up('lg'));
+}
 
 function parseMoment(value: string | null): Date | null {
   if (!value) {
