@@ -48,6 +48,15 @@ def _retiring_input_links():
     )
 
 
+def retired_species_expression() -> Exists:
+    """``Exists`` expression telling, per ``CropSpecies`` row, whether it is retired.
+
+    Annotate or filter a species queryset with it to learn retirement in the
+    same query.
+    """
+    return Exists(_retiring_input_links().filter(cropspecies_id=OuterRef('pk')))
+
+
 def inputs_retired_by(
     change_type: str, input_ids: Iterable[int], output_ids: Iterable[int],
 ) -> set[int]:

@@ -26,6 +26,8 @@ from accounts.throttling import (
 )
 from crops.models import CropSpecies, CropSpeciesTranslation
 from crops.permissions import grant_public_library_moderator_access
+from crops.plant_health_models import PlantHealthEntry, PlantHealthHost
+from crops.species_groups import SpeciesGroupIndex
 from farm.agent_api.throttling import LibraryAdminTokenWriteRateThrottle
 from farm.crops.serializers.public import PublicCropSerializer
 from farm.mcp.registry import MCP_TOOLS_BY_NAME, credential_allows_tool
@@ -42,6 +44,7 @@ from farm.models import (
     PublicCropRevision,
     PublicCropSpeciesRelinkRequest,
 )
+from farm.services.crop_companions import TARGET_SPECIES, CompanionNameResolver
 from farm.services.crop_species_changes import (
     build_species_change_preview,
     commit_species_change,
@@ -1670,6 +1673,7 @@ class SpeciesChangePointerTests(SpeciesChangeFixture):
 
 
 SPECIES = '/openfarmplanner/api/crop-species/'
+PLANT_HEALTH_HOSTS = '/openfarmplanner/api/plant-health/hosts/'
 
 
 class SpeciesRetirementTests(SpeciesChangeFixture):
@@ -2123,3 +2127,49 @@ class SpeciesRetirementTests(SpeciesChangeFixture):
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST, response.data)
         self.assertIn('name', response.data)
         self.assertNotEqual(response.data.get('code'), 'crop_species_name_retired')
+
+    def test_a_retired_species_gets_no_new_plant_health_host_link(self) -> None:
+        entry = PlantHealthEntry.objects.create(
+            name='Synthetic leaf spot', kind='pest', scientific_name='Syntheticus folii',
+            status=PlantHealthEntry.STATUS_PUBLISHED,
+        )
+        archived = PlantHealthHost.objects.create(
+            entry=entry, species=self.salat, variety_name='', is_active=False,
+        )
+        self.commit_swap()
+        client = APIClient()
+        client.force_authenticate(self.moderator)
+        source = {'url': 'https://example.org/synthetic-host', 'title': 'Synthetic host evidence'}
+
+        def link(variety: str) -> Any:
+            return client.post(PLANT_HEALTH_HOSTS, {
+                'entry': entry.pk, 'species': self.salat.pk,
+                'variety_name': variety, 'sources': [source],
+            }, format='json')
+
+        refused = link('Maikönig')
+        self.assertEqual(refused.status_code, status.HTTP_400_BAD_REQUEST, refused.data)
+        self.assertEqual(refused.data['species'][0].code, 'crop_species_retired')
+        self.assertFalse(PlantHealthHost.objects.filter(variety_name='Maikönig').exists())
+
+        restored = link('')
+        self.assertEqual(restored.status_code, status.HTTP_201_CREATED, restored.data)
+        self.assertEqual(restored.data['id'], archived.pk)
+
+        successor = client.post(PLANT_HEALTH_HOSTS, {
+            'entry': entry.pk, 'species': self.garten.pk, 'sources': [source],
+        }, format='json')
+        self.assertEqual(successor.status_code, status.HTTP_201_CREATED, successor.data)
+
+    def test_a_retired_species_group_is_no_companion_target_by_name(self) -> None:
+        CropSpecies.objects.filter(pk=self.salat.pk).update(is_species_group=True)
+        self.commit_swap()
+        groups = SpeciesGroupIndex()
+
+        for name in ('QaSalat', 'Lactuca sativa', 'QaSalat (alle Kulturarten)'):
+            with self.subTest(name=name):
+                self.assertIsNone(groups.find_group_by_name(name))
+                self.assertIsNone(groups.find_group_by_name(name, strip_suffix=True))
+        self.assertEqual(groups.group_by_id(self.salat.pk), self.salat)
+        target = CompanionNameResolver(self.farm.pk).resolve('QaSalat', create=False)
+        self.assertNotEqual(target.type, TARGET_SPECIES)

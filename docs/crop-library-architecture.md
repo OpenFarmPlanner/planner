@@ -3292,7 +3292,8 @@ its own crops under "Project review" below.
     went to, following chains, or to nothing when that species is not
     published; a project that already has a crop group on the retired species
     keeps it. Companion lookups of existing crops still find the retired
-    species. The templates themselves are unchanged (#2763). The sheet
+    species, but a neighbour name (import, library sync) no longer resolves
+    to a retired species group. The templates themselves are unchanged (#2763). The sheet
     import preview (`POST /api/crops/import/preview/`) marks such a new row
     with `species_successor` (the retired and the successor species, with
     its display name), which the import dialog shows as a non-blocking
@@ -3317,6 +3318,9 @@ its own crops under "Project review" below.
     successor pointer (left out when none is selectable), unless the library
     entry itself sits on it; choosing a retired species answers
     `species_review_species_unavailable`.
+  - **Plant-health host links:** a new host link cannot use a retired species
+    (`crop_species_retired` on `species`); existing links stay, can be edited
+    and an archived one can be restored.
   - **Synonyms** stay on the retired species and stop matching in pickers; a
     moderator who wants them on the successor adds them there in the species
     editor.
