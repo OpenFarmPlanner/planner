@@ -1950,6 +1950,7 @@
           "totals": "Move: {{moved}} · Remove: {{withdrawn}} · Keep: {{kept}} · Open: {{unmapped}}.",
           "projects": "Affected projects: {{projects}} · imported crops: {{crops}}.",
           "projectsKeepCrops": "Linked projects are notified. Their crops keep their crop species until the projects change them.",
+          "projectsFollowSwap": "Linked projects are notified. A replacement switches their linked crops automatically, except in projects that confirm crop library changes first; whatever cannot follow without a question goes to their review.",
           "blockersTitle": "To resolve before applying:",
           "revertBlockersTitle": "This change can no longer be reverted:",
           "blockers": {
@@ -2006,6 +2007,7 @@
             "commit": {
               "title": "Apply crop species change?",
               "message": "Move: {{moved}} · Remove: {{withdrawn}}. Affected projects ({{projects}}) are notified; their crops stay unchanged.",
+              "messageSwap": "Move: {{moved}} · Remove: {{withdrawn}}. Affected projects ({{projects}}) are notified; linked crops are switched automatically, except in projects that confirm changes first.",
               "confirm": "Apply"
             },
             "cancel": {
@@ -2016,6 +2018,7 @@
             "revert": {
               "title": "Revert crop species change?",
               "message": "The entries return to their previous crop species and status. Affected projects are notified.",
+              "messageSwap": "The entries return to their previous crop species and status. Affected projects are notified; crops switched automatically are switched back unless they were changed since.",
               "confirm": "Revert"
             }
           }

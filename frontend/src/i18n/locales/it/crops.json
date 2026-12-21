@@ -2004,6 +2004,7 @@
           "totals": "Sposta: {{moved}} · Rimuovi: {{withdrawn}} · Mantieni: {{kept}} · Da assegnare: {{unmapped}}.",
           "projects": "Progetti interessati: {{projects}} · colture importate: {{crops}}.",
           "projectsKeepCrops": "I progetti collegati ricevono un avviso. Le loro colture mantengono la specie coltivata finché i progetti non la modificano.",
+          "projectsFollowSwap": "I progetti collegati ricevono un avviso. Una sostituzione aggiorna automaticamente le loro colture collegate, tranne nei progetti che confermano prima le modifiche della biblioteca delle colture; ciò che non può seguirla senza domande passa al loro controllo.",
           "blockersTitle": "Da risolvere prima di applicare:",
           "revertBlockersTitle": "Questa modifica non può più essere annullata:",
           "blockers": {
@@ -2062,6 +2063,7 @@
             "commit": {
               "title": "Applicare la modifica della specie coltivata?",
               "message": "Sposta: {{moved}} · Rimuovi: {{withdrawn}}. I progetti interessati ({{projects}}) ricevono un avviso; le loro colture restano invariate.",
+              "messageSwap": "Sposta: {{moved}} · Rimuovi: {{withdrawn}}. I progetti interessati ({{projects}}) ricevono un avviso; le colture collegate vengono aggiornate automaticamente, tranne nei progetti che confermano prima le modifiche.",
               "confirm": "Applica"
             },
             "cancel": {
@@ -2072,6 +2074,7 @@
             "revert": {
               "title": "Annullare la modifica della specie coltivata?",
               "message": "Le voci tornano alla specie coltivata e allo stato precedenti. I progetti interessati ricevono un avviso.",
+              "messageSwap": "Le voci tornano alla specie coltivata e allo stato precedenti. I progetti interessati ricevono un avviso; le colture aggiornate automaticamente tornano indietro, a meno che non siano state modificate nel frattempo.",
               "confirm": "Annulla modifica"
             }
           }

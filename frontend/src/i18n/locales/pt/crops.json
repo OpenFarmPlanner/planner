@@ -2004,6 +2004,7 @@
           "totals": "Mover: {{moved}} · Remover: {{withdrawn}} · Manter: {{kept}} · Por atribuir: {{unmapped}}.",
           "projects": "Projetos afetados: {{projects}} · culturas importadas: {{crops}}.",
           "projectsKeepCrops": "Os projetos associados são notificados. As suas culturas mantêm a espécie cultivada até os projetos a alterarem.",
+          "projectsFollowSwap": "Os projetos associados são notificados. Uma substituição altera automaticamente as suas culturas associadas, exceto nos projetos que confirmam primeiro as alterações da biblioteca de culturas; o que não puder acompanhar sem pergunta passa para a revisão do projeto.",
           "blockersTitle": "A resolver antes de aplicar:",
           "revertBlockersTitle": "Esta alteração já não pode ser anulada:",
           "blockers": {
@@ -2062,6 +2063,7 @@
             "commit": {
               "title": "Aplicar a alteração de espécie cultivada?",
               "message": "Mover: {{moved}} · Remover: {{withdrawn}}. Os projetos afetados ({{projects}}) são notificados; as suas culturas mantêm-se inalteradas.",
+              "messageSwap": "Mover: {{moved}} · Remover: {{withdrawn}}. Os projetos afetados ({{projects}}) são notificados; as culturas associadas são alteradas automaticamente, exceto nos projetos que confirmam primeiro as alterações.",
               "confirm": "Aplicar"
             },
             "cancel": {
@@ -2072,6 +2074,7 @@
             "revert": {
               "title": "Anular a alteração de espécie cultivada?",
               "message": "Os registos voltam à espécie cultivada e ao estado anteriores. Os projetos afetados são notificados.",
+              "messageSwap": "Os registos voltam à espécie cultivada e ao estado anteriores. Os projetos afetados são notificados; as culturas alteradas automaticamente voltam atrás, exceto se tiverem sido alteradas entretanto.",
               "confirm": "Anular alteração"
             }
           }

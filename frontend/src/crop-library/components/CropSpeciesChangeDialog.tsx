@@ -232,6 +232,8 @@ export default function CropSpeciesChangeDialog({ changeId, formatDate, onClose,
 
   const isDraft = change?.status === 'draft';
   const isCommitted = change?.status === 'committed';
+  // A swap is applied to linked project crops automatically (#2762); other changes only notify.
+  const isSwap = change?.change_type === 'swap';
   const revertBlockers = change?.revert_blockers ?? [];
 
   const saveMapping = async (): Promise<boolean> => {
@@ -347,7 +349,7 @@ export default function CropSpeciesChangeDialog({ changeId, formatDate, onClose,
                 {t(`${PREFIX}.projects`, { projects: totals.projects, crops: totals.imported_crops })}
               </Typography>
               {isDraft ? (
-                <Alert severity="info">{t(`${PREFIX}.projectsKeepCrops`)}</Alert>
+                <Alert severity="info">{t(`${PREFIX}.${isSwap ? 'projectsFollowSwap' : 'projectsKeepCrops'}`)}</Alert>
               ) : null}
               {isDraft && preview.blockers.length > 0 ? (
                 <Alert severity="warning" data-testid="crop-species-change-blockers">
@@ -435,7 +437,7 @@ export default function CropSpeciesChangeDialog({ changeId, formatDate, onClose,
       <ConfirmationDialog
         open={pending !== null}
         title={pending ? t(`${PREFIX}.confirm.${pending}.title`) : ''}
-        message={pending ? t(`${PREFIX}.confirm.${pending}.message`, {
+        message={pending ? t(`${PREFIX}.confirm.${pending}.${isSwap ? 'messageSwap' : 'message'}`, {
           moved: totals?.moved ?? 0,
           withdrawn: totals?.withdrawn ?? 0,
           projects: totals?.projects ?? 0,

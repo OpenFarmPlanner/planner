@@ -1950,6 +1950,7 @@
           "totals": "Verplaatsen: {{moved}} · Verwijderen: {{withdrawn}} · Behouden: {{kept}} · Open: {{unmapped}}.",
           "projects": "Betrokken projecten: {{projects}} · geïmporteerde gewassen: {{crops}}.",
           "projectsKeepCrops": "Gekoppelde projecten krijgen een melding. Hun gewassen houden hun gewassoort tot de projecten die zelf wijzigen.",
+          "projectsFollowSwap": "Gekoppelde projecten krijgen een melding. Een vervanging zet hun gekoppelde gewassen automatisch om, behalve in projecten die wijzigingen in de gewassenbibliotheek eerst bevestigen; wat niet zonder vraag kan volgen, gaat daar naar de controle.",
           "blockersTitle": "Op te lossen voor het uitvoeren:",
           "revertBlockersTitle": "Deze wijziging kan niet meer ongedaan worden gemaakt:",
           "blockers": {
@@ -2006,6 +2007,7 @@
             "commit": {
               "title": "Gewassoortwijziging uitvoeren?",
               "message": "Verplaatsen: {{moved}} · Verwijderen: {{withdrawn}}. Betrokken projecten ({{projects}}) krijgen een melding; hun gewassen blijven ongewijzigd.",
+              "messageSwap": "Verplaatsen: {{moved}} · Verwijderen: {{withdrawn}}. Betrokken projecten ({{projects}}) krijgen een melding; gekoppelde gewassen worden automatisch omgezet, behalve in projecten die wijzigingen eerst bevestigen.",
               "confirm": "Uitvoeren"
             },
             "cancel": {
@@ -2016,6 +2018,7 @@
             "revert": {
               "title": "Gewassoortwijziging ongedaan maken?",
               "message": "De items keren terug naar hun vorige gewassoort en status. Betrokken projecten krijgen een melding.",
+              "messageSwap": "De items keren terug naar hun vorige gewassoort en status. Betrokken projecten krijgen een melding; automatisch omgezette gewassen worden teruggezet, tenzij ze sindsdien zijn gewijzigd.",
               "confirm": "Ongedaan maken"
             }
           }

@@ -157,6 +157,33 @@ describe('CropSpeciesChangeDialog (#2762)', () => {
     await waitFor(() => expect(speciesChangeApi.commitSpeciesChange).toHaveBeenCalledWith(9));
   });
 
+  it('tells the moderator that committing a swap switches linked crops automatically', async () => {
+    const user = userEvent.setup();
+    speciesChangeApi.speciesChange.mockResolvedValue({
+      data: change({ change_type: 'swap', output_species: [KOPF] }),
+    });
+    speciesChangeApi.speciesChangePreview.mockResolvedValue({
+      data: preview({
+        output_species: [KOPF],
+        entries: [entry({ action: 'move', target_species_id: 2, suggested_species_id: 2 })],
+        totals: { ...preview().totals, moved: 1, unmapped: 0 },
+        blockers: [],
+        can_commit: true,
+      }),
+    });
+
+    renderDialog();
+
+    expect(await screen.findByText(/Beim Ersetzen werden ihre verknüpften Kulturen automatisch umgestellt/))
+      .toBeInTheDocument();
+    expect(screen.queryByText(/Deren Kulturen behalten ihre Kulturart/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Ausführen' }));
+    const confirm = await screen.findByRole('dialog', { name: 'Kulturart-Änderung ausführen?' });
+    expect(within(confirm).getByText(
+      /verknüpfte Kulturen werden automatisch umgestellt, außer in Projekten, die Änderungen zuerst bestätigen/,
+    )).toBeInTheDocument();
+  });
+
   it('keeps a committed change from being reverted once its entries were edited', async () => {
     speciesChangeApi.speciesChange.mockResolvedValue({
       data: change({
