@@ -103,7 +103,6 @@ def validate_species_group_flag(
 ) -> dict[str, str]:
     """Validate whether a species may have ``is_species_group=True``."""
     from crops.models import CropSpecies
-    from farm.services.crop_species_retirement import retired_species_expression
 
     if not is_species_group:
         return {}
@@ -119,10 +118,7 @@ def validate_species_group_flag(
                 'infraspecific parts.'
             ),
         }
-    # A group a committed merge or swap retired (#2762) does not block its
-    # successor from becoming the group for the same binomial.
     others = CropSpecies.objects.filter(
-        ~retired_species_expression(),
         status=CropSpecies.STATUS_PUBLISHED,
         is_species_group=True,
     )
@@ -164,7 +160,6 @@ class SpeciesGroupIndex:
         self._groups_by_name: dict[str, CropSpecies] | None = None
         self._retired_group_ids: set[int] = set()
         self._selectable_groups_by_binomial: dict[str, CropSpecies] = {}
-        self._group_ids_by_binomial: dict[str, list[int]] = {}
 
     def _load_groups(self) -> None:
         if self._groups_by_id is not None:
@@ -182,21 +177,16 @@ class SpeciesGroupIndex:
         by_id: dict[int, CropSpecies] = {}
         by_binomial: dict[str, CropSpecies] = {}
         selectable_by_binomial: dict[str, CropSpecies] = {}
-        ids_by_binomial: dict[str, list[int]] = {}
         for group in groups:
             by_id[group.pk] = group
             key = binomial_key(group.scientific_name)
             if key:
                 by_binomial.setdefault(key, group)
-                ids_by_binomial.setdefault(key, []).append(group.pk)
                 if not group.is_retired:
                     selectable_by_binomial.setdefault(key, group)
         self._groups_by_id = by_id
-        # A retired group (#2762) yields its binomial to a successor flagged on
-        # it, but keeps its members for the relations that still point at it.
-        self._groups_by_binomial = {**by_binomial, **selectable_by_binomial}
+        self._groups_by_binomial = by_binomial
         self._selectable_groups_by_binomial = selectable_by_binomial
-        self._group_ids_by_binomial = ids_by_binomial
         self._retired_group_ids = {group.pk for group in groups if group.is_retired}
 
     def _load_members(self) -> None:
@@ -216,8 +206,9 @@ class SpeciesGroupIndex:
             .values_list('id', 'scientific_name')
         )
         for species_id, sci_name in rows:
-            for group_id in self._group_ids_by_binomial.get(binomial_key(sci_name) or '', ()):
-                members[group_id].add(species_id)
+            group = self._groups_by_binomial.get(binomial_key(sci_name) or '')
+            if group is not None:
+                members[group.pk].add(species_id)
         self._member_ids_by_group = members
 
     def has_groups(self) -> bool:
@@ -269,7 +260,7 @@ class SpeciesGroupIndex:
         if parsed is None or not parsed.is_plain_binomial:
             return False
         self._load_groups()
-        existing = self._selectable_groups_by_binomial.get(parsed.binomial_key)
+        existing = self._groups_by_binomial.get(parsed.binomial_key)
         return existing is None or existing.pk == species.pk
 
     def serialize_group_for(

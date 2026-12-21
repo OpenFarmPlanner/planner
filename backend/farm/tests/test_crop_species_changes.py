@@ -2174,30 +2174,6 @@ class SpeciesRetirementTests(SpeciesChangeFixture):
         target = CompanionNameResolver(self.farm.pk).resolve('QaSalat', create=False)
         self.assertNotEqual(target.type, TARGET_SPECIES)
 
-    def test_the_successor_of_a_retired_species_group_can_become_the_group(self) -> None:
-        CropSpecies.objects.filter(pk=self.salat.pk).update(is_species_group=True)
-        CropSpecies.objects.filter(pk=self.garten.pk).update(scientific_name='Lactuca sativa')
-        client = APIClient()
-        client.force_authenticate(self.moderator)
-
-        def flag() -> Any:
-            return client.patch(
-                f'{SPECIES}{self.garten.pk}/', {'is_species_group': True}, format='json',
-            )
-
-        blocked = flag()
-        self.assertEqual(blocked.status_code, status.HTTP_400_BAD_REQUEST, blocked.data)
-        self.assertIn('is_species_group', blocked.data)
-
-        self.commit_swap()
-        flagged = flag()
-
-        self.assertEqual(flagged.status_code, status.HTTP_200_OK, flagged.data)
-        groups = SpeciesGroupIndex()
-        self.assertEqual(groups.find_group_by_name('Lactuca sativa'), self.garten)
-        self.assertEqual(groups.group_for_species(self.kopfsalat), self.garten)
-        self.assertIn(self.kopfsalat.pk, groups.member_species_ids(self.salat.pk))
-
     def test_the_agent_import_preview_names_the_successor_of_a_retired_name(self) -> None:
         self.commit_swap()
         fresh = self.fresh_project('agent-import-farm')
