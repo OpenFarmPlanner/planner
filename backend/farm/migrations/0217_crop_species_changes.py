@@ -10,7 +10,7 @@ class Migration(migrations.Migration):
 
     dependencies = [
         ("crops", "0024_crop_species_group_and_revisions"),
-        ("farm", "0215_remove_mcp_oauth_single_project"),
+        ("farm", "0216_mcp_oauth_grant_library_moderation_read"),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
 
@@ -129,7 +129,9 @@ class Migration(migrations.Migration):
             name="species_change",
             field=models.ForeignKey(
                 blank=True,
-                help_text="The crop species change (split, merge or swap) that wrote this revision.",
+                help_text=(
+                    "The crop species change (split, merge or swap) that wrote this revision."
+                ),
                 null=True,
                 on_delete=django.db.models.deletion.SET_NULL,
                 related_name="revisions",
@@ -166,14 +168,20 @@ class Migration(migrations.Migration):
                         blank=True,
                         default=dict,
                         encoder=django.core.serializers.json.DjangoJSONEncoder,
-                        help_text="Status, removal reason and status note before the commit, plus the status timestamp the commit left (applied_status_changed_at).",
+                        help_text=(
+                            "Status, removal reason and status note before the commit, plus the "
+                            "status timestamp the commit left (applied_status_changed_at)."
+                        ),
                     ),
                 ),
                 (
                     "applied_version",
                     models.PositiveIntegerField(
                         blank=True,
-                        help_text="Entry version the commit left behind; a later edit makes the change unrevertible.",
+                        help_text=(
+                            "Entry version the commit left behind; a later edit makes the change "
+                            "unrevertible."
+                        ),
                         null=True,
                     ),
                 ),
@@ -198,7 +206,10 @@ class Migration(migrations.Migration):
                 (
                     "public_crop",
                     models.ForeignKey(
-                        help_text="Cleared when the entry is deleted for good; the row stays as the record of the change.",
+                        help_text=(
+                            "Cleared when the entry is deleted for good; the row stays as the "
+                            "record of the change."
+                        ),
                         null=True,
                         on_delete=django.db.models.deletion.SET_NULL,
                         related_name="species_change_entries",
@@ -209,7 +220,10 @@ class Migration(migrations.Migration):
                     "suggested_species",
                     models.ForeignKey(
                         blank=True,
-                        help_text="Output species suggested from the entry's names, botanical name and notes.",
+                        help_text=(
+                            "Output species suggested from the entry's names, botanical name and "
+                            "notes."
+                        ),
                         null=True,
                         on_delete=django.db.models.deletion.SET_NULL,
                         related_name="species_change_entries_as_suggestion",
