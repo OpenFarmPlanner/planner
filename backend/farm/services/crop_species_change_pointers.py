@@ -61,7 +61,11 @@ def _withdrawing_rows(entry_ids: list[int]) -> dict[int, CropSpeciesChangeEntry]
         .select_related('change')
         .prefetch_related(Prefetch(
             'change__output_species',
-            queryset=CropSpecies.objects.filter(status=CropSpecies.STATUS_PUBLISHED).prefetch_related('translations'),
+            queryset=(
+                CropSpecies.objects
+                .filter(status=CropSpecies.STATUS_PUBLISHED)
+                .prefetch_related('translations')
+            ),
         ))
         .order_by('-change__committed_at', '-change_id')
     )
@@ -115,8 +119,10 @@ def species_change_pointers(
 ) -> dict[int, dict[str, Any]]:
     """``entry_id -> pointer`` for every given entry a committed species change withdrew.
 
-    The pointer names the change (id, type, commit time) and its output
-    species, each with its published general library entry when one exists.
+    The pointer names the change (id, type, commit time) and its published
+    output species, each with its published general library entry when one
+    exists. An entry whose change has no published output species any more
+    gets no pointer, since it could only say "replaced by nothing".
     Costs no query when none of the entries was removed by a species change,
     otherwise a constant number however many entries are passed.
     """
@@ -130,7 +136,7 @@ def species_change_pointers(
     rows = {
         entry_id: row
         for entry_id, row in _withdrawing_rows(list(removed)).items()
-        if _withdrew_current_state(row, removed[entry_id])
+        if _withdrew_current_state(row, removed[entry_id]) and row.change.output_species.all()
     }
     if not rows:
         return {}

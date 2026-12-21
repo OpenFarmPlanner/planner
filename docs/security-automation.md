@@ -802,8 +802,9 @@ moderator permission of the view, and the moderator check of the service):
 Successor pointers of withdrawn entries (`replaced_by`) are added to the
 structured 404 of `GET /api/public-crops/<id>/` for every signed-in browser
 user, not only the entry's contributor and moderators. The pointer names only
-the change type and date, the output crop species and their published general
-entries, all of which are public; it reveals only that the id was a library
+the change type and date, the published output crop species (proposed ones
+are left out, and without any published one there is no pointer) and their
+published general entries, all of which are public; it reveals only that the id was a library
 entry a committed change withdrew. Other unavailable entries keep the
 contributor/moderator rule, and ordinary API tokens keep the plain 404.
 

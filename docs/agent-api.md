@@ -262,8 +262,9 @@ instead of creating duplicates with `POST /api/crops/`:
   moderator view needs a browser session or a direct-edit token. The publisher's
   `source_project` and `source_project_crop` IDs are `null` for these tokens;
   the authorship label follows the same opt-in rule as in the browser. Where a
-  linked entry went after a crop species change withdrew it shows on the
-  project crop instead: `source_public_crop_replaced_by` on
+  linked entry went after a crop species change withdrew it (its published
+  output species only) shows on the project crop instead:
+  `source_public_crop_replaced_by` on
   `GET /api/crops/` and `GET /api/crops/{id}/` (#2762, see
   [crop-library-architecture.md §10](./crop-library-architecture.md#10-crop-species-changes-split-merge-swap-2762)).
 - `POST /api/public-crops/{id}/import/` (scope `write`) imports one entry into

@@ -3117,9 +3117,11 @@ its own crops under "Project review" below.
   stored; `farm/services/crop_species_change_pointers.py` derives the pointer
   from the change row of the newest committed change that withdrew the entry
   (`action` `withdraw`), as long as the entry still has the status timestamp
-  the commit left (`before_state.applied_status_changed_at`). The pointer
-  (`change_id`, `change_type`, `committed_at` and per output species its
-  localized name and published general entry, or `null`) is served as
+  the commit left (`before_state.applied_status_changed_at`) and at least one
+  output species is published. The pointer
+  (`change_id`, `change_type`, `committed_at` and, for the published output
+  species only, each one's localized name and published general entry, or
+  `null`) is served as
   `replaced_by` on library entries (the moderators' removed list), as
   `replaced_by` in the structured 404 of `GET /api/public-crops/<id>/`, and as
   `source_public_crop_replaced_by` on project crops linked to the entry. The

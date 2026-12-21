@@ -1591,6 +1591,19 @@ class SpeciesChangePointerTests(SpeciesChangeFixture):
         self.assertNotIn(self.kopfsalat.pk, ids)
         self.assertIn(self.roemersalat.pk, ids)
 
+    def test_no_pointer_remains_when_no_output_species_is_published(self) -> None:
+        self.commit_split()
+        CropSpecies.objects.filter(pk__in=[species.pk for species in self.outputs]).update(
+            status=CropSpecies.STATUS_PROPOSED,
+        )
+        self.client.force_authenticate(self.outsider)
+
+        response = self.client.get(f'{PUBLIC_CROPS}{self.general.pk}/')
+
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertNotIn('replaced_by', response.data)
+        self.assertIsNone(self.project_crop(self.general_crop)['source_public_crop_replaced_by'])
+
     def test_successors_link_only_published_general_entries(self) -> None:
         self.commit_split()
         PublicCrop.objects.filter(pk=self.output_generals[self.kopfsalat.pk].pk).update(
