@@ -929,6 +929,33 @@ class SpeciesSwapAutomaticTests(SpeciesChangeFixture):
             [self.imported_general.pk, self.imported_bijella.pk],
         )
 
+    def test_the_crop_history_names_the_crop_library_for_the_automatic_change(self) -> None:
+        self.commit()
+        self.client.force_authenticate(self.importer)
+        headers = {'HTTP_X_PROJECT_ID': str(self.other_farm.pk)}
+
+        crop_history = self.client.get(
+            f'/openfarmplanner/api/crops/{self.imported_bijella.pk}/history/', **headers,
+        )
+        global_history = self.client.get('/openfarmplanner/api/history/global/', **headers)
+
+        for response in (crop_history, global_history):
+            self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+            automatic = [
+                entry for entry in response.data
+                if entry['crop_id'] == self.imported_bijella.pk
+                and any(change['field'] == 'crop_species_id' for change in entry['changes'])
+            ]
+            self.assertTrue(automatic)
+            self.assertEqual({entry.get('actor_kind') for entry in automatic}, {'crop_library'})
+        manual = Crop.objects.get(pk=self.imported_bijella.pk)
+        manual.notes = 'Edited by the importer'
+        manual.save()
+        latest = self.client.get(
+            f'/openfarmplanner/api/crops/{self.imported_bijella.pk}/history/', **headers,
+        ).data[0]
+        self.assertNotIn('actor_kind', latest)
+
     def test_a_member_cannot_undo_the_automatic_application(self) -> None:
         self.commit()
         batch = self.automatic_batch(self.farm)

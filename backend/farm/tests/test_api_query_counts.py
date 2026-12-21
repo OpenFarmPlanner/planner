@@ -366,6 +366,40 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
             self.assertEqual(response.status_code, 200)
             self.assertNotIn("_import_changes", response.content.decode())
 
+    def test_crop_history_actor_kinds_do_not_add_per_row_queries(self):
+        from farm.models import BatchOperation
+
+        urls = (
+            f"/openfarmplanner/api/crops/{self.crop.pk}/history/",
+            "/openfarmplanner/api/history/global/",
+        )
+        counts: list[int] = []
+        for size in (3, 12):
+            for _ in range(size):
+                batch = BatchOperation.objects.create(
+                    project=self.project,
+                    operation_type=BatchOperation.TYPE_CROP_IMPORT,
+                    context={"source": "library_species_review", "automatic": True},
+                )
+                EntityRevision.objects.create(
+                    project=self.project,
+                    entity_type="crop",
+                    object_id=self.crop.pk,
+                    action="updated",
+                    snapshot={},
+                    batch_operation=batch,
+                )
+            for position, url in enumerate(urls):
+                if size == 3:
+                    with CaptureQueriesContext(connection) as queries:
+                        response = self.client.get(url)
+                    counts.append(len(queries))
+                else:
+                    with self.assertNumQueries(counts[position]):
+                        response = self.client.get(url)
+                self.assertEqual(response.status_code, 200)
+                self.assertIn("crop_library", response.content.decode())
+
     def test_project_restore_reference_reads_do_not_grow_for_unchanged_rows(self):
         from farm.history.project_restore import capture_project_state, record_project_checkpoint
 

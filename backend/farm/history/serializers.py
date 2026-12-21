@@ -18,6 +18,9 @@ class CropHistoryEntrySerializer(serializers.Serializer):
     # Present only for changes made through an API token or MCP connection
     # (#2695): {"kind": "api_token" | "mcp_connection", "name": "<connection name>"}.
     actor_origin = serializers.DictField(required=False)
+    # Present only for a change no member made: "crop_library" when a project
+    # took over a crop library change automatically (#2762).
+    actor_kind = serializers.CharField(required=False)
     is_current_version = serializers.BooleanField(required=False)
     is_automatic_backup = serializers.BooleanField(required=False)
     changes = serializers.ListField(child=serializers.DictField(), required=False)

@@ -119,7 +119,7 @@ export function getHistoryActorLabel(
   t: TFunction<'crops'>,
 ): string {
   const actor = entry.actor_label?.trim() || entry.history_user?.trim()
-    || (isAutomaticSpeciesReviewEntry(entry) ? t('history.import.cropLibraryActor') : unknownUser);
+    || (isCropLibraryChange(entry) ? t('history.import.cropLibraryActor') : unknownUser);
   const connection = entry.actor_origin?.name?.trim();
   return connection ? t('history.actorViaConnection', { actor, connection }) : actor;
 }
@@ -395,6 +395,14 @@ export function isGrowingAreaImportEntry(entry: CropHistoryEntry | null | undefi
 export function isSpeciesReviewEntry(entry: CropHistoryEntry | null | undefined): boolean {
   return entry?.batch_operation_type === 'crop_import'
     && entry.batch_context?.source === SPECIES_REVIEW_SOURCE;
+}
+
+/**
+ * A change no member made because the project took over a crop library change
+ * automatically: the history group itself, or one crop's revision within it (#2762).
+ */
+function isCropLibraryChange(entry: CropHistoryEntry): boolean {
+  return entry.actor_kind === 'crop_library' || isAutomaticSpeciesReviewEntry(entry);
 }
 
 /** A crop library swap the project took over automatically, made by no member (#2762). */

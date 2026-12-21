@@ -352,6 +352,14 @@ describe('getHistoryActorLabel', () => {
     },
   );
 
+  it('names the crop library for a crop revision of an automatic library change (#2762)', () => {
+    const automatic = buildEntry({ actor_kind: 'crop_library' });
+    const byMember = buildEntry({ actor_kind: 'crop_library', actor_label: 'Martin' });
+
+    expect(getHistoryActorLabel(automatic, t('history.unknownUser'), t)).toBe('Kulturbibliothek');
+    expect(getHistoryActorLabel(byMember, t('history.unknownUser'), t)).toBe('Martin');
+  });
+
   it('keeps manual changes labelled with the account alone', () => {
     const manual = buildEntry({ actor_label: 'Martin' });
     const blankOrigin = buildEntry({
