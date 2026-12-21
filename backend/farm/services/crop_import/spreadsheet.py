@@ -17,6 +17,7 @@ from rest_framework.exceptions import ValidationError
 from crops.plant_families import coerce_plant_family_key
 from crops.services import find_species_by_common_name
 from farm.crops.serializers import CropSerializer
+from farm.crops.serializers.crops import SKIP_SPECIES_REVIEW_CONTEXT
 from farm.models import Crop, Project, Supplier
 from farm.services.crop_companions import (
     LEGACY_COMPANION_LIMIT_CODE,
@@ -314,7 +315,7 @@ def compute_crop_diff(
 ) -> list[dict]:
     """Field-by-field differences the import row would apply to the crop."""
     diff = []
-    serializer = CropSerializer(existing_crop)
+    serializer = CropSerializer(existing_crop, context={SKIP_SPECIES_REVIEW_CONTEXT: True})
     existing_data = serializer.data
     effective_values = existing_data.get('effective_values') or {}
 

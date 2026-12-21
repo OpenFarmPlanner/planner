@@ -206,6 +206,14 @@ An undone group cannot replay its receipt. A separately confirmed retry of
 failed cultures creates its own history group if it changes project data.
 [Bulk library import contract](crop-library-architecture.md#bulk-import-across-cultures)
 
+A crop species review (#2762, `source="library_species_review"`, see
+[crop-library-architecture.md §10](./crop-library-architecture.md#10-crop-species-changes-split-merge-swap-2762))
+is the same kind of group: its before-checkpoint is the restore point the
+review dialog promises. Besides project admins, the member who applied that
+review may revert it (`POST /api/history/batch/{id}/revert/`, the crops page's
+Undo right after applying); the undo preview and the history action stay
+admin-only.
+
 The primary **Restore this version** action selects the group's last revision,
 just like a flat entry. The newest flat/grouped entry gets the current-version
 badge. **Undo only this import** is an additional overflow-menu action, including

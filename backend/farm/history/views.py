@@ -350,11 +350,14 @@ def _revert_checked_or_other_batch(project, batch, *, actor_id, actor_label):
 
 
 def _can_undo_own_move(batch) -> bool:
-    """Members may undo their own committed Graphic moves; other batches need an admin."""
+    """Members may undo their own committed Graphic moves and their own crop species
+    review (#2762); other batches need an admin."""
     context = batch.context
     kind = batch.operation_type
     return bool(
         kind == BatchOperation.TYPE_AREA_MOVE
+        or (kind == BatchOperation.TYPE_CROP_IMPORT
+            and context.get('source') == 'library_species_review')
         or (kind == BatchOperation.TYPE_INDIVIDUAL_PLACEMENT and context.get('position_only'))
         or context.get('_reparent_redo')
         or (kind == BatchOperation.TYPE_REVERTED and REDO_RECEIPT in context)

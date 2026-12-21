@@ -926,6 +926,29 @@ class ImportOperationHistoryTests(TestCase):
         self.assertEqual(self.crop.germination_days_min, 7)
         self.assertEqual(self.crop.notes, '')
 
+    def test_selective_undo_accepts_crop_snapshots_from_before_species_review(self) -> None:
+        """Crop images recorded before farm 0219 lack ``library_species_kept_id`` (#2762)."""
+        result = self.apply([
+            {'name': self.crop.name, 'variety': self.crop.variety, 'notes': 'Imported'},
+        ])
+        self.assertEqual(result.status_code, 200, result.content)
+        finalize = self.apply([], phase='finalize')
+        self.assertEqual(finalize.status_code, 200, finalize.content)
+        batch = self.batch()
+        change = batch.context['_import_changes']['crop'][str(self.crop.pk)]
+        change['before'].pop('library_species_kept_id')
+        change['after'].pop('library_species_kept_id')
+        batch.save(update_fields=['context'])
+
+        preview = self.undo(preview=True)
+        self.assertEqual(preview.status_code, 200, preview.content)
+        self.assertEqual(preview.json()['conflicts'], [])
+        reverted = self.undo()
+        self.assertEqual(reverted.status_code, 200, reverted.content)
+        self.crop.refresh_from_db()
+        self.assertEqual(self.crop.notes, '')
+        self.assertIsNone(self.crop.library_species_kept_id)
+
     def test_nested_crop_children_survive_exact_and_later_version_restore(self) -> None:
         from farm.models import CropSupplierData, SeedPackage, Supplier
 

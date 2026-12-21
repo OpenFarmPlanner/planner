@@ -253,3 +253,74 @@ test('the library update dialog keeps a chosen value local and fits every viewpo
   expect(updated.public_update_available).toBe(false);
   await expect(pullButton).toBeHidden();
 });
+
+// The project's crop species review (#2762): after the crop library moves a
+// linked entry to another crop species, the crop offers "Kulturart prüfen",
+// the review applies the suggestion as one step and the snackbar undoes it.
+const REVIEW_VIEWPORTS = [
+  { key: 'phone', width: 375, height: 800 },
+  { key: 'phone-landscape', width: 800, height: 375 },
+  { key: 'desktop', width: 1440, height: 900 },
+] as const;
+
+test('a crop moved by the library is reviewed, applied and undone', async ({ page, request }, testInfo) => {
+  // Moving a library entry to another crop species needs a library moderator.
+  await loginWithDeterministicProject(
+    page, request, `crop-species-review-${testInfo.workerIndex}`, { loginAsAdmin: true, libraryModerator: true },
+  );
+  await page.goto('/app/crops');
+  await waitForPageStable(page, /Kulturbibliothek/i);
+
+  const species = await apiRequest<{ results: Array<{ id: number; name: string }> }>(page, 'GET', '/crop-species/');
+  const [from, to] = species.results;
+  const variety = `Prüfsorte ${Date.now()}`;
+  const crop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
+    name: from.name,
+    variety,
+    crop_species: from.id,
+    growth_duration_days: 40,
+    harvest_duration_days: 14,
+  });
+  const published = await apiRequest<{ public_crop: { id: number } }>(
+    page,
+    'POST',
+    `/crops/${crop.id}/publish-public/`,
+    { accepted_public_library_terms: true, crop_species_id: from.id, original_language_code: 'de' },
+  );
+  await apiRequest(page, 'POST', `/public-crops/${published.public_crop.id}/relink-species/`, {
+    crop_species: to.id,
+    note: 'E2E crop species review',
+  });
+
+  await page.goto(`/app/crops?cropId=${crop.id}`);
+  await waitForPageStable(page, /Kulturbibliothek/i);
+  await page.getByTestId('crop-detail-badge-row').getByRole('button', { name: 'Kulturart prüfen' }).click();
+
+  const dialog = page.getByRole('dialog', { name: 'Kulturart-Änderungen prüfen' });
+  const row = dialog.getByTestId(`species-review-row-${crop.id}`);
+  await expect(row).toBeVisible();
+  await expect(page).not.toHaveURL(/speciesReview=/);
+  await dialog.getByRole('button', { name: 'Alle Vorschläge übernehmen' }).click();
+  await expect(row.getByRole('checkbox', { name: /Umbenennen in/ })).toBeChecked();
+
+  for (const viewport of REVIEW_VIEWPORTS) {
+    await page.setViewportSize({ width: viewport.width, height: viewport.height });
+    await expect(row).toBeVisible();
+    await expectNoHorizontalPageOverflow(page);
+    await expectNoHorizontalElementOverflow(row);
+    await expect(dialog.getByRole('button', { name: 'Anwenden' })).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath(`crop-species-review-${viewport.key}.png`) });
+  }
+
+  await dialog.getByRole('button', { name: 'Anwenden' }).click();
+  await expect(dialog).toBeHidden();
+  const undo = page.getByTestId('crop-species-review-undo');
+  await expect(undo).toContainText('1 Kultur geprüft');
+  await expect(page.getByTestId('crop-detail-badge-row').getByRole('button', { name: 'Kulturart prüfen' }))
+    .toBeHidden();
+
+  await undo.getByRole('button', { name: 'Rückgängig' }).click();
+  await expect(page.getByText('Kulturart-Prüfung rückgängig gemacht')).toBeVisible();
+  await expect(page.getByTestId('crop-detail-badge-row').getByRole('button', { name: 'Kulturart prüfen' }))
+    .toBeVisible();
+});

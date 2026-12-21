@@ -345,6 +345,8 @@ def _with_legacy_snapshot_fields(model: type, snapshot: dict) -> dict:
         snapshot.setdefault('specific_properties', {})
         snapshot.setdefault('first_harvest_delay_years', None)
         snapshot.setdefault('estimated_canopy_diameter_m', None)
+        # Crop snapshots recorded before farm 0219 (#2762) have no kept review species.
+        snapshot.setdefault('library_species_kept_id', None)
         if 'planning_type' not in snapshot:
             # Before #2395 a perennial life cycle planned perennial plantings.
             planning_type = legacy_planning_type(snapshot.get('life_cycle'))

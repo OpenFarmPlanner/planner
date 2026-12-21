@@ -94,6 +94,7 @@ from farm.services.crop_inheritance import (
     validate_crop_identity,
 )
 from farm.services.crop_plant_health import canonical_plant_health
+from farm.services.crop_species_review import species_review_crop_ids
 from farm.services.crop_tags import canonical_tags
 from farm.services.planning_type import (
     PERENNIAL,
@@ -206,6 +207,11 @@ def _add_seed_rate_unit_constraint_error(
     entry_error = _seed_rate_entry_error(method, {'value': value, 'unit': unit})
     if entry_error:
         errors[error_field] = entry_error
+
+
+# Serializer context flag for callers that never read the review flag (the
+# spreadsheet import diff serializes one crop per row, #2762).
+SKIP_SPECIES_REVIEW_CONTEXT = 'skip_library_species_review'
 
 
 class CropSerializer(serializers.ModelSerializer):
@@ -533,6 +539,12 @@ class CropSerializer(serializers.ModelSerializer):
     owned_public_crop_role = serializers.SerializerMethodField()
     public_update_available = serializers.SerializerMethodField()
     public_update_rejected = serializers.SerializerMethodField()
+    library_species_review = serializers.SerializerMethodField(
+        help_text=(
+            'The library moved or withdrew the linked entry in a crop species change and the '
+            'project has not decided yet; the crop species review lists it (#2762).'
+        ),
+    )
     public_publish_blocked_reason = serializers.SerializerMethodField()
     public_crop_species_pending = serializers.SerializerMethodField()
     public_change_proposal_pending = serializers.SerializerMethodField()
@@ -594,7 +606,8 @@ class CropSerializer(serializers.ModelSerializer):
         # via update and inject data across tenant boundaries.
         # `derived_from_public_crop` is provenance: set server-side from the
         # library link a crop is created or linked with, never by a client.
-        read_only_fields = ['project', 'derived_from_public_crop']
+        # `library_species_kept` is written only by the crop species review (#2762).
+        read_only_fields = ['project', 'derived_from_public_crop', 'library_species_kept']
 
     def _request_language(self) -> str:
         request = self.context.get('request')
@@ -911,6 +924,18 @@ class CropSerializer(serializers.ModelSerializer):
         return is_public_crop_update_rejected(
             self._with_companion_index(obj), self._general_crop_index(obj),
         )
+
+    def get_library_species_review(self, obj: Crop) -> bool:
+        """Whether the crop waits in the project's crop species review, built once per request."""
+        if (
+            not obj.source_public_crop_id or not obj.crop_species_id
+            or self.context.get(SKIP_SPECIES_REVIEW_CONTEXT)
+        ):
+            return False
+        cache = self.context.setdefault('_species_review_crop_ids_by_project', {})
+        if obj.project_id not in cache:
+            cache[obj.project_id] = species_review_crop_ids(obj.project_id)
+        return obj.pk in cache[obj.project_id]
 
     def get_public_crop_species_pending(self, obj: Crop) -> bool:
         """Whether this crop's own public entry sits under an unreviewed species.

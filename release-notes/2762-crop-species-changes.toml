@@ -4,29 +4,29 @@ highlight = false
 link = "/app/crops"
 
 [text.de]
-summary = "Ordnet die Kulturbibliothek Einträge einer anderen Kulturart zu, bleiben deine Kulturen unverändert und du bekommst eine Benachrichtigung."
-details = "Das gilt für importierte und selbst veröffentlichte Kulturen. Moderatoren können Kulturarten jetzt in einem geprüften Schritt aufteilen, zusammenführen oder ersetzen und das rückgängig machen."
+summary = "Ordnet die Kulturbibliothek Einträge einer anderen Kulturart zu, entscheidest du pro Kultur, ob deine Kulturen folgen – mit Rückgängig."
+details = "Die Benachrichtigung öffnet die Prüfung: Vorschlag übernehmen, andere Kulturart wählen oder beibehalten, auch für alle auf einmal. Bis dahin bleiben importierte und selbst veröffentlichte Kulturen unverändert. Moderatoren können Kulturarten in einem geprüften Schritt aufteilen, zusammenführen oder ersetzen."
 
 [text.en]
-summary = "When the crop library moves entries to another crop species, your crops stay unchanged and you get a notification."
-details = "This applies to imported crops and to crops you published. Moderators can now split, merge or replace crop species in one reviewed step and revert it."
+summary = "When the crop library moves entries to another crop species, you decide per crop whether your crops follow, with Undo."
+details = "The notification opens the review: apply the suggestion, choose another crop species or keep it, also for all at once. Until then, imported crops and crops you published stay unchanged. Moderators can split, merge or replace crop species in one reviewed step."
 
 [text.fr]
-summary = "Quand la bibliothèque de cultures réaffecte des fiches à une autre espèce cultivée, vos cultures restent inchangées et vous recevez une notification."
-details = "Cela vaut pour les cultures importées et pour celles que vous avez publiées. Les modérateurs peuvent désormais scinder, fusionner ou remplacer des espèces cultivées en une étape vérifiée et l'annuler."
+summary = "Quand la bibliothèque de cultures réaffecte des fiches à une autre espèce cultivée, vous décidez par culture si les vôtres suivent, avec annulation."
+details = "La notification ouvre la vérification : appliquer la suggestion, choisir une autre espèce cultivée ou conserver, aussi pour toutes d'un coup. D'ici là, les cultures importées et celles que vous avez publiées restent inchangées. Les modérateurs peuvent scinder, fusionner ou remplacer des espèces cultivées en une étape vérifiée."
 
 [text.es]
-summary = "Cuando la biblioteca de cultivos pasa fichas a otra especie de cultivo, tus cultivos no cambian y recibes una notificación."
-details = "Esto vale para los cultivos importados y para los que has publicado. Los moderadores pueden ahora dividir, fusionar o sustituir especies de cultivo en un paso revisado y deshacerlo."
+summary = "Cuando la biblioteca de cultivos pasa fichas a otra especie de cultivo, decides por cultivo si los tuyos la siguen, con opción de deshacer."
+details = "La notificación abre la revisión: aplicar la sugerencia, elegir otra especie de cultivo o mantenerla, también para todos a la vez. Hasta entonces, los cultivos importados y los que has publicado no cambian. Los moderadores pueden dividir, fusionar o sustituir especies de cultivo en un paso revisado."
 
 [text.it]
-summary = "Quando la biblioteca delle colture sposta voci in un'altra specie coltivata, le tue colture restano invariate e ricevi una notifica."
-details = "Vale per le colture importate e per quelle che hai pubblicato. I moderatori possono ora dividere, unire o sostituire specie coltivate in un passaggio verificato e annullarlo."
+summary = "Quando la biblioteca delle colture sposta voci in un'altra specie coltivata, decidi per ogni coltura se le tue la seguono, con annullamento."
+details = "La notifica apre la verifica: applicare il suggerimento, scegliere un'altra specie coltivata o mantenerla, anche per tutte in una volta. Fino ad allora le colture importate e quelle che hai pubblicato restano invariate. I moderatori possono dividere, unire o sostituire specie coltivate in un passaggio verificato."
 
 [text.pt]
-summary = "Quando a biblioteca de culturas passa registos para outra espécie cultivada, as culturas do projeto mantêm-se inalteradas e é enviada uma notificação."
-details = "Aplica-se às culturas importadas e às culturas publicadas pelo projeto. Os moderadores podem agora dividir, juntar ou substituir espécies cultivadas num passo revisto e anulá-lo."
+summary = "Quando a biblioteca de culturas passa registos para outra espécie cultivada, decide-se por cultura se as do projeto acompanham, com anulação."
+details = "A notificação abre a revisão: aplicar a sugestão, escolher outra espécie cultivada ou manter, também para todas de uma vez. Até lá, as culturas importadas e as publicadas pelo projeto mantêm-se inalteradas. Os moderadores podem dividir, juntar ou substituir espécies cultivadas num passo revisto."
 
 [text.nl]
-summary = "Als de gewassenbibliotheek items aan een andere gewassoort toewijst, blijven je gewassen ongewijzigd en krijg je een melding."
-details = "Dat geldt voor geïmporteerde gewassen en voor gewassen die je zelf hebt gepubliceerd. Moderators kunnen gewassoorten nu in één gecontroleerde stap splitsen, samenvoegen of vervangen en dat ongedaan maken."
+summary = "Als de gewassenbibliotheek items aan een andere gewassoort toewijst, beslis je per gewas of je gewassen volgen, met ongedaan maken."
+details = "De melding opent de controle: voorstel toepassen, een andere gewassoort kiezen of behouden, ook voor alle tegelijk. Tot dan blijven geïmporteerde en zelf gepubliceerde gewassen ongewijzigd. Moderators kunnen gewassoorten in één gecontroleerde stap splitsen, samenvoegen of vervangen."

@@ -352,6 +352,8 @@ const BATCH_COUNT_KEYS: Record<string, string> = {
   updated: 'history.batch.countUpdated',
 };
 
+const SPECIES_REVIEW_SOURCE = 'library_species_review';
+
 const NON_CROP_IMPORT_SOURCES = new Set([
   'planting_plan_import',
   'planting_plan_update',
@@ -388,9 +390,18 @@ export function isGrowingAreaImportEntry(entry: CropHistoryEntry | null | undefi
     && entry.batch_context?.source === 'growing_area_import';
 }
 
-/** Changes made through a connection use change-undo wording instead of import wording (#2724). */
+/** Decisions applied in the project's crop species review (#2762). */
+export function isSpeciesReviewEntry(entry: CropHistoryEntry | null | undefined): boolean {
+  return entry?.batch_operation_type === 'crop_import'
+    && entry.batch_context?.source === SPECIES_REVIEW_SOURCE;
+}
+
+/**
+ * Changes made through a connection (#2724) and crop species reviews (#2762)
+ * use change-undo wording instead of import wording.
+ */
 export function usesChangeUndoWording(entry: CropHistoryEntry | null | undefined): boolean {
-  return isPlantingPlanUpdateEntry(entry) || isConnectionPlantingPlanCreateEntry(entry);
+  return isPlantingPlanUpdateEntry(entry) || isConnectionPlantingPlanCreateEntry(entry) || isSpeciesReviewEntry(entry);
 }
 
 /** Only crop imports and library bulk updates show the crop created/updated caption (#2724). */
@@ -452,6 +463,11 @@ function batchBaseText(
     if (context.source === 'public_library_bulk_update') {
       return t('library.bulkUpdate.historySummary', { count: Number(context.updated_count ?? 0) });
     }
+    if (context.source === SPECIES_REVIEW_SOURCE) {
+      return t('history.import.speciesReviewSummary', {
+        count: Number(context.applied_count ?? 0) + Number(context.kept_count ?? 0),
+      });
+    }
     if (context.source === 'growing_area_import') {
       return t('history.import.growingAreasSummary', { count: Number(context.created_count ?? 0) });
     }
@@ -502,6 +518,9 @@ export function getBatchSummary(entry: CropHistoryEntry, t: TFunction<'crops'>):
     if (context.reverted_operation_type === 'crop_import') {
       if (context.source === 'public_library_bulk_update') {
         return t('library.bulkUpdate.historyUndone');
+      }
+      if (context.source === SPECIES_REVIEW_SOURCE) {
+        return t('history.import.speciesReviewUndone');
       }
       if (context.source === 'growing_area_import') {
         return t('history.import.growingAreasUndone');

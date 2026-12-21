@@ -18,6 +18,29 @@ const crop = (over: Partial<Crop> = {}): Crop => ({
 });
 
 describe('resolveCropLibraryAction', () => {
+  it('a library crop species change waiting for review takes precedence (#2762)', () => {
+    const action = resolveCropLibraryAction(
+      crop({
+        source_public_crop: 9,
+        library_species_review: true,
+        public_update_available: true,
+        public_publish_blocked_reason: 'entry_removed',
+      }),
+      openUpdate,
+    );
+    expect(action).toMatchObject({
+      kind: 'speciesReview',
+      labelKey: 'libraryAction.speciesReview',
+      tooltipKey: 'libraryAction.speciesReviewTooltip',
+      trigger: 'speciesReview',
+    });
+    expect(resolveCropLibraryStatusVisual(action)).toBe('pull');
+  });
+
+  it('ignores the review flag on a crop without library link', () => {
+    expect(resolveCropLibraryAction(crop({ library_species_review: true }), inSync).kind).not.toBe('speciesReview');
+  });
+
   it('state 2c: an own proposal under review replaces the push with a status chip', () => {
     const action = resolveCropLibraryAction(
       crop({

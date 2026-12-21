@@ -26,6 +26,8 @@ interface CropLibraryActionButtonProps {
   onPublish: () => void;
   /** Opens "My contributions" when clicking a pending-proposal status chip (#2502). */
   onOpenContributions?: () => void;
+  /** Opens the project's crop species review after a library species change (#2762). */
+  onOpenSpeciesReview?: () => void;
   /** True while a publish/push request the wizard started is in flight. */
   isPublishing: boolean;
 }
@@ -43,6 +45,7 @@ export function CropLibraryActionButton({
   controller,
   onPublish,
   onOpenContributions,
+  onOpenSpeciesReview,
   isPublishing,
 }: CropLibraryActionButtonProps) {
   const { t } = useTranslation('crops');
@@ -62,6 +65,8 @@ export function CropLibraryActionButton({
       controller.openDiff();
     } else if (action.trigger === 'contributions') {
       onOpenContributions?.();
+    } else if (action.trigger === 'speciesReview') {
+      onOpenSpeciesReview?.();
     }
   };
 
@@ -108,7 +113,9 @@ export function CropLibraryActionButton({
 
   const loading = action.trigger === 'diff' ? controller.isLoading : isPublishing;
   // Direction of the sync: down = pull from the library, up = publish/push to it.
-  const Icon = action.kind === 'pullUpdate' ? ArrowDownwardIcon : ArrowUpwardIcon;
+  const Icon = action.kind === 'pullUpdate' || action.kind === 'speciesReview'
+    ? ArrowDownwardIcon
+    : ArrowUpwardIcon;
 
   const button = (
     <Button
