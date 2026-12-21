@@ -369,7 +369,7 @@ describe('crop library species change notification (#2762)', () => {
     render(<NotificationItemContent notification={applied} />);
 
     expect(screen.getByText(
-      'Die Kulturbibliothek hat die Kulturart „Salat“ durch „Gartensalat“ ersetzt. Die 2 verknüpften Kulturen '
+      'Die Kulturbibliothek hat die Kulturart „Salat“ durch „Gartensalat“ ersetzt. 2 von 2 verknüpften Kulturen '
       + 'in „Hof am Bach“ wurden automatisch umgestellt; du kannst das im Versionsverlauf rückgängig machen.',
     )).toBeInTheDocument();
     expect(getNotificationLink(applied)).toBe('/app/crops');
