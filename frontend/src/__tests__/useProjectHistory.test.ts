@@ -147,6 +147,31 @@ describe('selective import undo', () => {
     expect(reload).toHaveBeenCalledOnce();
   });
 
+  it('says the list changed when the server refuses for crops the shown preview lacked', async () => {
+    const warning = { code: 'inherited_values', object_type: 'crop', object_id: 7, object_display_name: 'Salat (Neu)' };
+    api.importUndoPreview.mockResolvedValueOnce({ data: { created_count: 0, updated_count: 1, conflicts: [], warnings: [] } })
+      .mockResolvedValueOnce({ data: { created_count: 0, updated_count: 1, conflicts: [], warnings: [warning] } });
+    api.revertBatch.mockRejectedValueOnce({
+      isAxiosError: true,
+      response: { status: 409, data: { code: 'crop_import_undo_unconfirmed', warnings: [warning] } },
+    });
+    const { result } = setup();
+    await act(async () => { await result.current.requestImportUndo(ENTRIES[0]); });
+    expect(result.current.importUndoListChanged).toBe(false);
+
+    await act(async () => { await result.current.confirmImportUndo(); });
+
+    expect(api.revertBatch).toHaveBeenCalledWith(10, []);
+    expect(result.current.importUndoPreview?.warnings).toEqual([warning]);
+    expect(result.current.importUndoListChanged).toBe(true);
+    expect(reload).not.toHaveBeenCalled();
+
+    api.revertBatch.mockResolvedValueOnce({ data: {} });
+    await act(async () => { await result.current.confirmImportUndo(); });
+    expect(api.revertBatch).toHaveBeenLastCalledWith(10, [7]);
+    expect(reload).toHaveBeenCalledOnce();
+  });
+
   it('keeps a conflicting import untouched', async () => {
     api.importUndoPreview.mockResolvedValue({ data: { created_count: 1, updated_count: 0, conflicts: [{ code: 'later_edit' }] } });
     const { result } = setup();
@@ -180,6 +205,7 @@ describe('selective import undo', () => {
     await act(async () => { await result.current.confirmImportUndo(); });
     expect(api.revertBatch).toHaveBeenCalledOnce();
     expect(result.current.importUndoPreview?.conflicts[0].code).toBe('dependent_data');
+    expect(result.current.importUndoListChanged).toBe(false);
     expect(reload).not.toHaveBeenCalled();
   });
 });

@@ -132,7 +132,7 @@ for (const [width, height] of [[375, 800], [800, 375], [1440, 900]]) {
       await page.setViewportSize({ width, height });
       await loginWithDeterministicProject(page, request, scenario, { loginAsAdmin: true });
       await page.goto('/app/crops');
-      const name = `Synthetic inherited crop ${width}`;
+      const name = `Synthetic inherited crop ${randomUUID().slice(0, 8)}`;
       const species = await apiRequest<CropSpecies>(page, 'POST', '/crop-species/', { name });
       const general = await apiRequest<Crop>(page, 'POST', '/crops/', {
         name, crop_species: species.id, growth_duration_days: 50,

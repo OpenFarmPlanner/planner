@@ -3,7 +3,7 @@ import { cropAPI } from '../api/api';
 import { extractApiErrorMessage, isGeometryUndoConflict } from '../api/errors';
 import type { CropHistoryEntry, ProjectRestorePreview } from '../api/types';
 import { useTranslation } from '../i18n';
-import { getImportUndoTextKeys } from '../pages/cropsHistoryUtils';
+import { getImportUndoTextKeys, getUnconfirmedImportUndoWarnings } from '../pages/cropsHistoryUtils';
 
 type ShowSnackbar = (message: string, severity: 'success' | 'error' | 'info') => void;
 type RestorePreviewFailure = 'unavailable' | 'conflict' | 'geometry_conflict' | 'stale' | 'too_large' | 'throttled';
@@ -40,6 +40,8 @@ export interface ProjectHistory {
   pendingImportUndo: CropHistoryEntry | null;
   importUndoPreview: Awaited<ReturnType<typeof cropAPI.importUndoPreview>>['data'] | null;
   importUndoError: 'unavailable' | 'already_undone' | null;
+  /** The server refused the undo for warnings the shown preview lacked; the preview was reloaded. */
+  importUndoListChanged: boolean;
   undoBusy: boolean;
   requestImportUndo: (entry: CropHistoryEntry) => Promise<void>;
   cancelImportUndo: () => void;
@@ -68,6 +70,7 @@ export function useProjectHistory(showSnackbar: ShowSnackbar): ProjectHistory {
   const [pendingImportUndo, setPendingImportUndo] = useState<CropHistoryEntry | null>(null);
   const [importUndoPreview, setImportUndoPreview] = useState<ProjectHistory['importUndoPreview']>(null);
   const [importUndoError, setImportUndoError] = useState<ProjectHistory['importUndoError']>(null);
+  const [importUndoListChanged, setImportUndoListChanged] = useState(false);
   const [undoBusy, setUndoBusy] = useState(false);
   const undoRequest = useRef(0);
 
@@ -76,6 +79,7 @@ export function useProjectHistory(showSnackbar: ShowSnackbar): ProjectHistory {
     setPendingImportUndo(null);
     setImportUndoPreview(null);
     setImportUndoError(null);
+    setImportUndoListChanged(false);
   }, []);
 
   const requestImportUndo = useCallback(async (entry: CropHistoryEntry): Promise<void> => {
@@ -83,6 +87,7 @@ export function useProjectHistory(showSnackbar: ShowSnackbar): ProjectHistory {
     setPendingImportUndo(entry);
     setImportUndoPreview(null);
     setImportUndoError(null);
+    setImportUndoListChanged(false);
     try {
       const response = await cropAPI.importUndoPreview(entry.batch_id!);
       if (request === undoRequest.current) setImportUndoPreview(response.data);
@@ -103,9 +108,11 @@ export function useProjectHistory(showSnackbar: ShowSnackbar): ProjectHistory {
       setOpen(false);
       showSnackbar(t(`crops:${getImportUndoTextKeys(pendingImportUndo).done}`), 'success');
       window.location.reload();
-    } catch {
+    } catch (error) {
       // A later edit can invalidate a preview; refresh the same checks before retry.
       await requestImportUndo(pendingImportUndo);
+      // New crops to confirm: say so, so a quick second click does not confirm them unread.
+      setImportUndoListChanged(getUnconfirmedImportUndoWarnings(error) !== null);
     } finally {
       setUndoBusy(false);
     }
@@ -217,7 +224,7 @@ export function useProjectHistory(showSnackbar: ShowSnackbar): ProjectHistory {
     cancelRestore,
     restoreVersion,
     revertBatch,
-    pendingImportUndo, importUndoPreview, importUndoError, undoBusy,
+    pendingImportUndo, importUndoPreview, importUndoError, importUndoListChanged, undoBusy,
     requestImportUndo, cancelImportUndo, confirmImportUndo,
     pendingBatchRevert, requestBatchRevert,
   };

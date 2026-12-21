@@ -704,6 +704,8 @@
       "laterEdit": "Los registros afectados se editaron después. La operación está bloqueada para conservar esos cambios.",
       "dependentData": "Otros registros hacen referencia a esta importación. La operación está bloqueada para proteger los vínculos y los datos.",
       "inheritedValues": "Estas variedades se añadieron o editaron después y heredan de un cultivo que la operación restablece. Sus valores heredados también cambian. La operación sigue siendo posible.",
+      "otherWarning": "La operación también cambia estos registros. Sigue siendo posible.",
+      "listChanged": "La lista ha cambiado entretanto. Revísala antes de volver a confirmar.",
       "summary_many": "{{count}} cultivos importados",
       "removeCreated_many": "Se eliminarán {{count}} cultivos recién creados.",
       "restoreUpdated_many": "{{count}} cultivos existentes volverán a su estado anterior a la importación.",
@@ -3746,6 +3748,7 @@
     "applied_many": "{{count}} cultivos revisados",
     "applied_other": "{{count}} cultivos revisados",
     "undone": "Revisión de especies de cultivo deshecha",
+    "undoConfirm": "Deshacer la revisión de especies de cultivo",
     "undoFailed": "No se ha podido deshacer la revisión.",
     "errors": {
       "stale": "La revisión ha cambiado mientras tanto y se ha vuelto a cargar.",

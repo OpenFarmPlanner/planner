@@ -43,6 +43,7 @@ function buildHistory(
     pendingImportUndo: entry,
     importUndoPreview: preview,
     importUndoError: null,
+    importUndoListChanged: false,
     undoBusy: false,
     requestImportUndo: vi.fn(),
     cancelImportUndo: vi.fn(),
@@ -193,5 +194,38 @@ describe('ImportUndoDialog', () => {
     expect(screen.getByText(/Betroffene Datensätze wurden später bearbeitet/)).toBeVisible();
     expect(screen.getByText('Salat (Neu)')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Nur diesen Import rückgängig machen' })).toBeDisabled();
+  });
+
+  it('shows warnings before the count lines so short screens reach them first', async () => {
+    await i18n.changeLanguage('de');
+    renderUndoDialog(buildHistory(buildEntry({ batch_context: { created_count: 0, updated_count: 1 } }), {
+      created_count: 0, updated_count: 1, conflicts: [],
+      warnings: [{ code: 'inherited_values', object_type: 'crop', object_id: 7, object_display_name: 'Salat (Neu)' }],
+    }));
+
+    const alert = screen.getByRole('alert');
+    const count = screen.getByText('1 bestehende Kultur wird auf ihren Stand vor dem Import zurückgesetzt.');
+    expect(alert.compareDocumentPosition(count) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('reads an unknown warning code as a warning that does not block the undo', async () => {
+    await i18n.changeLanguage('de');
+    renderUndoDialog(buildHistory(buildEntry({ batch_context: { created_count: 0, updated_count: 1 } }), {
+      created_count: 0, updated_count: 1, conflicts: [],
+      warnings: [{ code: 'future_warning', object_type: 'crop', object_id: 7, object_display_name: 'Salat (Neu)' }],
+    }));
+
+    expect(screen.getByRole('alert')).toHaveTextContent(/bleibt trotzdem möglich/);
+    expect(screen.getByRole('button', { name: 'Nur diesen Import rückgängig machen' })).toBeEnabled();
+  });
+
+  it('says the list changed after the server named crops the earlier preview lacked', async () => {
+    await i18n.changeLanguage('de');
+    renderUndoDialog(buildHistory(buildEntry({ batch_context: { created_count: 0, updated_count: 1 } }), {
+      created_count: 0, updated_count: 1, conflicts: [],
+      warnings: [{ code: 'inherited_values', object_type: 'crop', object_id: 7, object_display_name: 'Salat (Neu)' }],
+    }, { importUndoListChanged: true }));
+
+    expect(screen.getByText(/Die Liste hat sich inzwischen geändert/)).toBeVisible();
   });
 });

@@ -3,22 +3,22 @@ category = "fixed"
 highlight = false
 
 [text.de]
-summary = "Nur diesen Import rückgängig machen nennt jetzt später angelegte Sorten, deren geerbte Werte sich dadurch ändern, bevor du die Rücknahme bestätigst."
+summary = "Das Rückgängigmachen eines Imports oder einer Kulturart-Prüfung nennt jetzt später angelegte oder bearbeitete Sorten, deren geerbte Werte sich ändern können."
 
 [text.en]
-summary = "Undo only this import now names varieties added later whose inherited values it changes, before you confirm the undo."
+summary = "Undoing an import or a crop species review now names varieties added or edited since whose inherited values can change, and asks you to confirm."
 
 [text.fr]
-summary = "Annuler uniquement cet import cite désormais les variétés ajoutées ensuite dont les valeurs héritées changent, avant que tu confirmes l’annulation."
+summary = "Annuler un import ou une vérification des espèces cultivées cite désormais les variétés ajoutées ou modifiées depuis dont les valeurs héritées peuvent changer."
 
 [text.es]
-summary = "Deshacer solo esta importación indica ahora las variedades añadidas después cuyos valores heredados cambian, antes de que confirmes."
+summary = "Deshacer una importación o una revisión de especies de cultivo indica ahora las variedades añadidas o editadas después cuyos valores heredados pueden cambiar."
 
 [text.it]
-summary = "Annulla solo questa importazione ora indica le varietà aggiunte dopo i cui valori ereditati cambiano, prima che tu confermi l’annullamento."
+summary = "Annullare un’importazione o una verifica delle specie coltivate ora indica le varietà aggiunte o modificate dopo i cui valori ereditati possono cambiare."
 
 [text.pt]
-summary = "Anular apenas esta importação indica agora as variedades adicionadas depois cujos valores herdados mudam, antes de confirmares a anulação."
+summary = "Anular uma importação ou uma revisão de espécies cultivadas indica agora as variedades adicionadas ou editadas depois cujos valores herdados podem mudar."
 
 [text.nl]
-summary = "Alleen deze import ongedaan maken noemt nu later toegevoegde rassen waarvan de overgeërfde waarden veranderen, voordat je bevestigt."
+summary = "Een import of gewassoortcontrole ongedaan maken noemt nu later toegevoegde of bewerkte rassen waarvan de overgeërfde waarden kunnen veranderen."

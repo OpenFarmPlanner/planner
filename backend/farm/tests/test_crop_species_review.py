@@ -567,6 +567,57 @@ class SpeciesReviewUndoTests(SpeciesReviewFixture):
         self.assertEqual(revision.batch_operation.operation_type, BatchOperation.TYPE_REVERTED)
         self.assertEqual(revision.actor_account_id, self.member.pk)
 
+    def test_the_immediate_undo_of_a_keep_only_review_needs_no_confirmation(self) -> None:
+        """Keeping a crop changes nothing its varieties inherit (#2904)."""
+        response = self.apply([{'crop_id': self.general_crop.pk, 'action': 'keep'}])
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.bijella_crop.notes = 'Edited after the review'
+        self.bijella_crop.save()
+
+        undo = self.client.post(
+            f'/openfarmplanner/api/history/batch/{response.data["batch_id"]}/revert/',
+            {}, format='json', **self.headers(),
+        )
+
+        self.assertEqual(undo.status_code, status.HTTP_200_OK, undo.data)
+        self.general_crop.refresh_from_db()
+        self.assertIsNone(self.general_crop.library_species_kept_id)
+
+    def test_a_member_confirms_a_variety_whose_inherited_values_the_undo_changes(self) -> None:
+        """Without the admin-only preview the refusal itself names the crops (#2904)."""
+        response = self.apply([
+            {
+                'crop_id': self.general_crop.pk, 'action': 'apply',
+                'species_id': self.pfluecksalat.pk,
+            },
+            *self.keep_varieties(),
+        ])
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        added = Crop.objects.create(
+            name='Salat', variety='Neu', crop_species=self.pfluecksalat, project=self.farm,
+        )
+        # Another project's crop on the same species is never named.
+        Crop.objects.create(
+            name='Salat', variety='Fremd', crop_species=self.pfluecksalat, project=self.other_farm,
+        )
+        url = f'/openfarmplanner/api/history/batch/{response.data["batch_id"]}/revert/'
+
+        refused = self.client.post(url, {}, format='json', **self.headers())
+
+        self.assertEqual(refused.status_code, status.HTTP_409_CONFLICT, refused.data)
+        self.assertEqual(refused.data['code'], 'crop_import_undo_unconfirmed')
+        self.assertEqual(refused.data['warnings'], [{
+            'code': 'inherited_values', 'object_type': 'crop', 'object_id': added.pk,
+            'object_display_name': 'Salat (Neu)',
+        }])
+        undone = self.client.post(
+            url, {'confirmed_inheritance_crop_ids': [added.pk]}, format='json',
+            **self.headers(),
+        )
+        self.assertEqual(undone.status_code, status.HTTP_200_OK, undone.data)
+        self.general_crop.refresh_from_db()
+        self.assertEqual(self.general_crop.crop_species_id, self.salat.pk)
+
     def test_another_member_needs_admin_rights_to_undo_it(self) -> None:
         response = self.apply([{'crop_id': self.general_crop.pk, 'action': 'keep'}])
         other = self.importer

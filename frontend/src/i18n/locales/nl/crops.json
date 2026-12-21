@@ -688,6 +688,8 @@
       "laterEdit": "Betrokken gegevens zijn later bewerkt. Ongedaan maken is geblokkeerd om die wijzigingen te behouden.",
       "dependentData": "Andere gegevens verwijzen naar deze import. Ongedaan maken is geblokkeerd om verwijzingen en gegevens te beschermen.",
       "inheritedValues": "Deze rassen zijn later toegevoegd of bewerkt en erven van een gewas dat het ongedaan maken terugzet. Hun overgeërfde waarden veranderen mee. Ongedaan maken blijft mogelijk.",
+      "otherWarning": "Ongedaan maken wijzigt ook deze gegevens. Het blijft mogelijk.",
+      "listChanged": "De lijst is intussen gewijzigd. Controleer hem voordat je opnieuw bevestigt.",
       "undone": "Import ongedaan gemaakt",
       "alreadyUndone": "Deze import is al ongedaan gemaakt. Gebruik ‘Deze versie herstellen’ om een eerdere projecttoestand te kiezen.",
       "unavailableState": "De eerdere toestand is niet meer volledig beschikbaar of conflicteert met andere gegevens. Ongedaan maken is geblokkeerd; er is niets gewijzigd.",
@@ -3630,6 +3632,7 @@
     "applied_one": "{{count}} gewas gecontroleerd",
     "applied_other": "{{count}} gewassen gecontroleerd",
     "undone": "Gewassoortcontrole ongedaan gemaakt",
+    "undoConfirm": "Gewassoortcontrole ongedaan maken",
     "undoFailed": "De controle kon niet ongedaan worden gemaakt.",
     "errors": {
       "stale": "De controle is intussen gewijzigd en opnieuw geladen.",

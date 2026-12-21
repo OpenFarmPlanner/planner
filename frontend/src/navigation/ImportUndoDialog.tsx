@@ -3,30 +3,8 @@ import { ConfirmationDialog } from '../components/feedback/ConfirmationDialog';
 import { useTranslation } from '../i18n';
 import type { ImportUndoIssue } from '../api/types';
 import { getImportUndoPreviewLines, getImportUndoTextKeys } from '../pages/cropsHistoryUtils';
+import { ImportUndoIssueAlerts } from './ImportUndoIssueAlerts';
 import type { ProjectHistory } from './useProjectHistory';
-
-const ISSUE_MESSAGE_KEYS: Record<string, string> = {
-  later_edit: 'history.import.laterEdit',
-  unavailable_state: 'history.import.unavailableState',
-  inherited_values: 'history.import.inheritedValues',
-};
-
-function ImportUndoIssueAlerts({ issues, history }: { issues: ImportUndoIssue[]; history: ProjectHistory }) {
-  const { t } = useTranslation('crops');
-  const codes = [...new Set(issues.map(issue => issue.code))];
-  return codes.map(code => {
-    const names = [...new Set(issues.filter(issue => issue.code === code)
-      .map(issue => issue.object_display_name || history.pendingImportUndo?.children?.find(child =>
-        child.object_id === issue.object_id && child.object_type === issue.object_type)?.object_display_name)
-      .filter((name): name is string => Boolean(name)))];
-    return <Alert severity="warning" key={code}>
-      <Typography variant="body2">{t(ISSUE_MESSAGE_KEYS[code] ?? 'history.import.dependentData')}</Typography>
-      {names.length ? <Stack component="ul" spacing={0.5} sx={{ pl: 2, mb: 0 }}>
-        {names.map(name => <Typography component="li" variant="body2" key={name} sx={{ overflowWrap: 'anywhere' }}>{name}</Typography>)}
-      </Stack> : null}
-    </Alert>;
-  });
-}
 
 export function ImportUndoDialog({ history }: { history: ProjectHistory }) {
   const { t } = useTranslation('crops');
@@ -34,6 +12,8 @@ export function ImportUndoDialog({ history }: { history: ProjectHistory }) {
   const texts = getImportUndoTextKeys(history.pendingImportUndo);
   const previewLines = preview ? getImportUndoPreviewLines(history.pendingImportUndo, preview, t) : [];
   const blocked = Boolean(preview?.conflicts.length);
+  const resolveName = (issue: ImportUndoIssue) => history.pendingImportUndo?.children?.find(child =>
+    child.object_id === issue.object_id && child.object_type === issue.object_type)?.object_display_name;
   return <ConfirmationDialog
     open={Boolean(history.pendingImportUndo)}
     fullWidth
@@ -47,11 +27,13 @@ export function ImportUndoDialog({ history }: { history: ProjectHistory }) {
         {t(history.importUndoError === 'already_undone' ? texts.alreadyUndone : 'history.import.previewError')}
       </Alert> : null}
       {preview ? <>
+        {/* Conflicts and warnings come first, so a short screen shows them before the confirm button. */}
+        {history.importUndoListChanged ? <Alert severity="info">{t('history.import.listChanged')}</Alert> : null}
+        <ImportUndoIssueAlerts issues={preview.conflicts} kind="conflict" resolveName={resolveName} />
+        <ImportUndoIssueAlerts issues={preview.warnings ?? []} kind="warning" resolveName={resolveName} />
         {previewLines.map((line, index) => (
           <Typography key={index} variant="body2">{line}</Typography>
         ))}
-        <ImportUndoIssueAlerts issues={preview.conflicts} history={history} />
-        <ImportUndoIssueAlerts issues={preview.warnings ?? []} history={history} />
       </> : null}
     </Stack>}
     cancelLabel={t('restoreDialog.cancel')}

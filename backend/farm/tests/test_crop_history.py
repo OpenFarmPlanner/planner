@@ -1128,6 +1128,7 @@ class ImportOperationHistoryTests(TestCase):
         )
         general = Crop.objects.create(
             project=self.project, name="Kohl", crop_species=species, growth_duration_days=50,
+            cultivation_type="pre_cultivation", cultivation_types=["pre_cultivation"],
         )
         existing = Crop.objects.create(
             project=self.project, name="Kohl", variety="Alt", crop_species=species,
@@ -1159,6 +1160,40 @@ class ImportOperationHistoryTests(TestCase):
             "object_display_name": "Kohl (Neu)",
         }])
         self.assertNotIn(existing.pk, [w["object_id"] for w in preview.json()["warnings"]])
+
+    def test_a_general_crop_change_its_varieties_do_not_inherit_needs_no_confirmation(
+        self,
+    ) -> None:
+        """Notes are not inherited, so no variety's inherited values change (#2904)."""
+        general, existing = self.general_crop_with_variety()
+        response = self.apply([{"name": general.name, "notes": "Imported notes"}])
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(self.apply([], phase="finalize").status_code, 200)
+        existing.notes = "Edited after the import"
+        existing.save()
+        Crop.objects.create(
+            project=self.project, name="Kohl", variety="Neu", crop_species=general.crop_species,
+        )
+
+        preview = self.undo(preview=True)
+
+        self.assertEqual(preview.status_code, 200, preview.content)
+        self.assertEqual(preview.json()["warnings"], [])
+        self.assertEqual(self.undo().status_code, 200)
+        general.refresh_from_db()
+        self.assertEqual(general.notes, "")
+
+    def test_an_edited_variety_is_named_like_an_added_one(self) -> None:
+        general, existing = self.general_crop_with_variety()
+        self.import_general_crop_change(general)
+        existing.notes = "Edited after the import"
+        existing.save()
+
+        preview = self.undo(preview=True)
+
+        self.assertEqual(
+            [warning["object_id"] for warning in preview.json()["warnings"]], [existing.pk],
+        )
 
     def test_undo_refuses_until_the_inherited_value_warnings_are_confirmed(self) -> None:
         general, existing = self.general_crop_with_variety()

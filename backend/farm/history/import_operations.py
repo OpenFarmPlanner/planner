@@ -14,7 +14,9 @@ from django.db.models.deletion import Collector, ProtectedError, RestrictedError
 from django.utils import timezone
 
 from farm.models import BatchOperation, Crop, EntityRevision, Project, format_crop_display_name
+from farm.models.crops import crop_field_attname
 from farm.services.crop_inheritance import (
+    CROP_INHERITABLE_FIELDS,
     GENERAL_CROP_ROW_Q,
     GeneralCropIdentityConflict,
     lock_crop_project,
@@ -50,6 +52,16 @@ _INTERNAL = "_import_changes"
 _REQUEST_FINGERPRINT = "_request_fingerprint"
 _RESPONSE = "_request_response"
 _PLANNED_PAIRS = "_planned_companion_pairs"
+# Crop image keys whose change on a general crop can change what its varieties
+# inherit: the inherited fields, the colour and timing windows (all kinds are
+# inherited), and what makes the row the species' general crop.
+_INHERITANCE_KEYS = frozenset(
+    {crop_field_attname(field) for field in CROP_INHERITABLE_FIELDS}
+    | {
+        "crop_species_id", "variety", "variety_normalized", "deleted_at",
+        "display_color", "timing_windows",
+    }
+)
 
 
 def current_import_pair_plan() -> dict | None:
@@ -387,13 +399,15 @@ def crops_beside_import(
     other inherited values: a variety a member added after the group on a
     species the group moved a general crop to, for example. The undo itself
     only looks at the group's own rows. ``inheriting_only`` narrows this to
-    varieties on a species whose general crop the group created, changed or
-    moved, the crops whose inherited values the undo can actually change.
+    varieties on a species whose general crop the group created, deleted or
+    changed in a way its varieties inherit (see ``_INHERITANCE_KEYS``), the
+    crops whose inherited values the undo can actually change.
     """
     rows = import_batch_changes(batch, "crop")
     species_ids = {
         image.get("crop_species_id")
         for row in rows.values()
+        if not inheriting_only or _changes_inheritance(row)
         for image in (row.get("before"), row.get("after"))
         if image and not (inheriting_only and (image.get("variety") or "").strip())
     }
@@ -406,12 +420,24 @@ def crops_beside_import(
     return crops.exclude(GENERAL_CROP_ROW_Q) if inheriting_only else crops
 
 
+def _changes_inheritance(change: dict[str, Any]) -> bool:
+    """Whether a recorded crop change can change what varieties inherit from the row."""
+    before, after = change.get("before"), change.get("after")
+    if before is None or after is None:
+        return True
+    before = _with_legacy_snapshot_fields(Crop, dict(before))
+    after = _with_legacy_snapshot_fields(Crop, dict(after))
+    return any(before.get(key) != after.get(key) for key in _INHERITANCE_KEYS)
+
+
 def _inherited_value_warnings(batch: BatchOperation) -> list[dict[str, Any]]:
-    """Varieties added or changed since the group whose inherited values the undo changes.
+    """Varieties added or edited since the group whose inherited values the undo can change.
 
     A variety that was there before the group and is unchanged since gets
     back what it inherited before the group, which is what the undo promises.
-    One query, whatever the number of crops.
+    Any edit of a variety since the group start counts, even one of its own
+    notes, because the row's ``updated_at`` is the only trace of it. One query,
+    whatever the number of crops.
     """
     crops = (
         crops_beside_import(batch, inheriting_only=True)
