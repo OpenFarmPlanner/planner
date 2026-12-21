@@ -209,6 +209,11 @@ def _add_seed_rate_unit_constraint_error(
         errors[error_field] = entry_error
 
 
+# Serializer context flag for callers that never read the review flag (the
+# spreadsheet import diff serializes one crop per row, #2762).
+SKIP_SPECIES_REVIEW_CONTEXT = 'skip_library_species_review'
+
+
 class CropSerializer(serializers.ModelSerializer):
     """Serializer for crop data with unit conversion and supplier helpers."""
     crop_display_name = serializers.SerializerMethodField(read_only=True)
@@ -922,7 +927,10 @@ class CropSerializer(serializers.ModelSerializer):
 
     def get_library_species_review(self, obj: Crop) -> bool:
         """Whether the crop waits in the project's crop species review, built once per request."""
-        if not obj.source_public_crop_id or not obj.crop_species_id:
+        if (
+            not obj.source_public_crop_id or not obj.crop_species_id
+            or self.context.get(SKIP_SPECIES_REVIEW_CONTEXT)
+        ):
             return False
         cache = self.context.setdefault('_species_review_crop_ids_by_project', {})
         if obj.project_id not in cache:
