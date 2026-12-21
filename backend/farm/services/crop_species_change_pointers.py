@@ -61,7 +61,7 @@ def _withdrawing_rows(entry_ids: list[int]) -> dict[int, CropSpeciesChangeEntry]
         .select_related('change')
         .prefetch_related(Prefetch(
             'change__output_species',
-            queryset=CropSpecies.objects.prefetch_related('translations'),
+            queryset=CropSpecies.objects.filter(status=CropSpecies.STATUS_PUBLISHED).prefetch_related('translations'),
         ))
         .order_by('-change__committed_at', '-change_id')
     )

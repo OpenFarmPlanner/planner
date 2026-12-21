@@ -1578,6 +1578,19 @@ class SpeciesChangePointerTests(SpeciesChangeFixture):
         pointer = next(row for row in rows if row['id'] == self.general.pk)['replaced_by']
         self.assertEqual(pointer['change_type'], 'split')
 
+    def test_pointer_never_names_an_output_species_that_is_not_published(self) -> None:
+        self.commit_split()
+        CropSpecies.objects.filter(pk=self.kopfsalat.pk).update(
+            status=CropSpecies.STATUS_PROPOSED,
+        )
+        self.client.force_authenticate(self.outsider)
+
+        response = self.client.get(f'{PUBLIC_CROPS}{self.general.pk}/')
+
+        ids = [item['crop_species_id'] for item in response.data['replaced_by']['successors']]
+        self.assertNotIn(self.kopfsalat.pk, ids)
+        self.assertIn(self.roemersalat.pk, ids)
+
     def test_successors_link_only_published_general_entries(self) -> None:
         self.commit_split()
         PublicCrop.objects.filter(pk=self.output_generals[self.kopfsalat.pk].pk).update(
