@@ -1448,7 +1448,6 @@
         "approveDialogIntro": "Controleer de openbare namen voor ‘{{name}}’. Voordat de gewassoort wordt gepubliceerd, is een naam in elke verplichte taal nodig.",
         "scientificNameLabel": "Latijnse naam",
         "scientificNameFamily": "Plantenfamilie: {{family}}",
-        "sharedScientificName": "Deze Latijnse naam wordt al gebruikt door: {{names}}. Meerdere gewassoorten kunnen tot dezelfde botanische soort behoren, zoals koolrabi en boerenkool. Controleer de naam en keur daarna de gewassoort goed.",
         "approveAnyway": "Toch goedkeuren",
         "eppoCodeLabel": "EPPO-code (optioneel)",
         "eppoCodeHint": "5 of 6 tekens (hoofdletters of cijfers). Alleen het formaat wordt gecontroleerd.",
@@ -2860,6 +2859,12 @@
         "tooLong": "Maximaal {{max}} tekens.",
         "invalid": "Het bericht moet platte tekst zijn."
       }
+    },
+    "sharedScientificName": {
+      "infoSpecies": "Dezelfde botanische soort als:",
+      "infoGroup": "Hoort bij soortengroep:",
+      "warningIntro": "Deze Latijnse naam is al in gebruik en een naam lijkt op die van een bestaande gewassoort. Controleer of het een dubbele invoer is.",
+      "signal": "“{{ownName}}” lijkt op “{{matchingName}}” van <speciesLink>{{species}}</speciesLink>."
     },
     "speciesGroup": {
       "badge": "Soortengroep",

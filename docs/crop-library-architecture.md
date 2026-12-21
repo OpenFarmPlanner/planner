@@ -2349,12 +2349,32 @@ Latin name (`scientific_name`) above the language fields; `approve()` stores
 it when the request sends one and leaves it untouched when it does not (bulk
 approval). A Latin name is deliberately **not** a species identity — cabbage,
 kale and kohlrabi are all *Brassica oleracea* — so the duplicate check above
-still runs on the common names only. Instead, an edited Latin name that a
-published species already carries is answered once with a 409
-`shared_scientific_name` listing those species; the dialog shows them in a
-warning, the button turns into "Trotzdem annehmen", and the repeated request
-carries `confirm_shared_scientific_name`. Editing the name again drops the
-confirmation.
+still runs on the common names only. A Latin name that published species
+already carry is therefore **information**, not a blocker (#2791): the approval
+dialog shows "Gleiche botanische Art wie: …" with a link per species (or the
+flagged species group instead of the list) and approves in one click. The
+information comes from `GET /api/crop-species/{id}/shared-scientific-name/?scientific_name=…`
+(moderators only, read-only, proposals included).
+
+Only a **real duplicate signal** asks for a confirmation: besides the shared
+Latin name, a common name, synonym or regional name of the species (as
+approved) is similar to one of those of a sharing species. The similarity is
+the one of the proposal hint `similar_species` (`crops/species_similarity.py`:
+the sharing species' name contains the proposed one, or a typo-sized edit
+distance), in any language and directional on purpose, so "Snackgurke" is not
+similar to "Gurke". The check lives in `crops/shared_scientific_name.py`. In
+that case `approve()` answers 409 `shared_scientific_name` with `species`,
+`species_total`, `species_group` and `duplicate_signals` (the own name, the
+resembling name and the species), the dialog names species and names, the
+button turns into "Trotzdem annehmen", and the repeated request carries
+`confirm_shared_scientific_name`. Editing the name again drops the
+confirmation. Before #2791 every shared Latin name answered 409; an agent client
+that sends `confirm_shared_scientific_name` keeps working unchanged.
+`PATCH /api/crop-species/{id}/` applies the same rule when it changes the
+Latin name of a published species (409 `shared_scientific_name` with the same
+payload, repeated with `confirm_shared_scientific_name: true`; the species
+editor shows the same warning with "Trotzdem speichern"). Bulk approval sends
+no Latin name and is never asked.
 
 Both approval forms (the moderation queue's dialog and the relink dialog
 below) use the shared `SpeciesApprovalFields`: per language the common name and

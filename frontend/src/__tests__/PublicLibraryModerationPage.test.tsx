@@ -20,6 +20,7 @@ const apiMocks = vi.hoisted(() => ({
   cropSpeciesReject: vi.fn(),
   cropSpeciesGet: vi.fn(),
   cropSpeciesUpdate: vi.fn(),
+  cropSpeciesSharedScientificName: vi.fn(),
   moderatorRequestList: vi.fn(),
   moderatorRequestApprove: vi.fn(),
   moderatorRequestReject: vi.fn(),
@@ -47,6 +48,10 @@ const apiMocks = vi.hoisted(() => ({
   sendModeratorContributionMessage: vi.fn(),
   markContributionRepliesDone: vi.fn(),
 }));
+
+const noSharedScientificName = {
+  species: [], species_total: 0, species_group: null, duplicate_signals: [],
+};
 
 /** The page reads `?contributionId=` from a reply notification's link (#2753). */
 const renderPage = (initialEntry = '/app/public-library-moderation') => render(
@@ -140,6 +145,7 @@ vi.mock('../api/api', () => ({
     reject: apiMocks.cropSpeciesReject,
     get: apiMocks.cropSpeciesGet,
     update: apiMocks.cropSpeciesUpdate,
+    sharedScientificName: apiMocks.cropSpeciesSharedScientificName,
   },
   publicLibraryModeratorRequestAPI: {
     list: apiMocks.moderatorRequestList,
@@ -181,6 +187,7 @@ describe('PublicLibraryModerationPage', () => {
     authUser.is_staff = true;
     authUser.is_superuser = false;
     authUser.crop_library_contributor_trust_enabled = true;
+    apiMocks.cropSpeciesSharedScientificName.mockResolvedValue({ data: noSharedScientificName });
     // The proposal queue and the alias curation section read the same
     // endpoint; only the queue asks for `status: 'proposed'`, so the alias
     // table stays empty unless a test fills it.
@@ -953,22 +960,86 @@ describe('PublicLibraryModerationPage', () => {
     expect(apiMocks.cropSpeciesApprove).not.toHaveBeenCalled();
   });
 
-  it('asks for confirmation when published species already carry the Latin name', async () => {
-    const user = userEvent.setup();
-    apiMocks.cropSpeciesList.mockResolvedValue({ data: { results: [{ ...completeProposal, scientific_name: 'Brassica oleracea' }] } });
-    const conflict = Object.assign(new Error('conflict'), {
-      isAxiosError: true,
-      response: { status: 409, data: { code: 'shared_scientific_name', species: [{ id: 4, name: 'Kale' }, { id: 5, name: 'Kohlrabi' }] } },
-    });
-    apiMocks.cropSpeciesApprove.mockRejectedValueOnce(conflict);
+  const sharedNameReview = (overrides: Record<string, unknown> = {}) => ({
+    species: [{ id: 4, name: 'Kale', display_name: 'Grünkohl' }, { id: 5, name: 'Kohlrabi' }],
+    species_total: 2,
+    species_group: null,
+    duplicate_signals: [],
+    ...overrides,
+  });
 
+  const openApprovalWithLatinName = async (user: ReturnType<typeof userEvent.setup>) => {
+    apiMocks.cropSpeciesList.mockResolvedValue({ data: { results: [{ ...completeProposal, scientific_name: 'Brassica oleracea' }] } });
     renderPage();
     const speciesTable = await screen.findByRole('table', { name: 'Kulturart-Vorschläge' });
     await user.click(within(speciesTable).getByRole('button', { name: 'Annehmen' }));
-    const dialog = screen.getByRole('dialog', { name: 'Kulturart annehmen' });
+    return screen.getByRole('dialog', { name: 'Kulturart annehmen' });
+  };
+
+  it('shows species sharing the Latin name as information and approves in one step', async () => {
+    const user = userEvent.setup();
+    apiMocks.cropSpeciesSharedScientificName.mockResolvedValue({ data: sharedNameReview() });
+    const dialog = await openApprovalWithLatinName(user);
+
+    const info = await within(dialog).findByTestId('shared-scientific-name-info');
+    expect(info).toHaveTextContent('Gleiche botanische Art wie: Grünkohl, Kohlrabi');
+    expect(within(info).getByRole('link', { name: 'Grünkohl' })).toHaveAttribute(
+      'href', '/app/public-library-moderation?speciesId=4',
+    );
+    expect(within(dialog).queryByTestId('shared-scientific-name-warning')).not.toBeInTheDocument();
+    expect(apiMocks.cropSpeciesSharedScientificName).toHaveBeenCalledWith(31, 'Brassica oleracea', expect.anything());
+
     await user.click(within(dialog).getByRole('button', { name: 'Annehmen' }));
 
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Diesen lateinischen Namen tragen bereits: Kale, Kohlrabi.');
+    await waitFor(() => expect(apiMocks.cropSpeciesApprove).toHaveBeenCalledTimes(1));
+    expect(apiMocks.cropSpeciesApprove).toHaveBeenLastCalledWith(
+      31, '', expect.any(Array), { scientificName: 'Brassica oleracea', confirmSharedScientificName: false },
+    );
+  });
+
+  it('shows the species group instead of the list when the Latin name belongs to one', async () => {
+    const user = userEvent.setup();
+    apiMocks.cropSpeciesSharedScientificName.mockResolvedValue({
+      data: sharedNameReview({ species_group: { id: 9, name: 'Cabbage', display_name: 'Kohl' } }),
+    });
+    const dialog = await openApprovalWithLatinName(user);
+
+    const info = await within(dialog).findByTestId('shared-scientific-name-info');
+    expect(info).toHaveTextContent('Gehört zur Sammelart: Kohl');
+    expect(within(info).queryByRole('link', { name: 'Grünkohl' })).not.toBeInTheDocument();
+  });
+
+  it('asks for confirmation only on a real duplicate signal and names species and reason', async () => {
+    const user = userEvent.setup();
+    apiMocks.cropSpeciesSharedScientificName.mockResolvedValue({ data: sharedNameReview() });
+    apiMocks.cropSpeciesApprove.mockRejectedValueOnce(Object.assign(new Error('conflict'), {
+      isAxiosError: true,
+      response: {
+        status: 409,
+        data: {
+          code: 'shared_scientific_name',
+          ...sharedNameReview({
+            duplicate_signals: [{
+              species_id: 4,
+              species_name: 'Kale',
+              species_display_name: 'Grünkohl',
+              own_name: 'Eissalate',
+              matching_name: 'Eissalat',
+            }],
+          }),
+        },
+      },
+    }));
+    const dialog = await openApprovalWithLatinName(user);
+    await within(dialog).findByTestId('shared-scientific-name-info');
+    await user.click(within(dialog).getByRole('button', { name: 'Annehmen' }));
+
+    const warning = await within(dialog).findByTestId('shared-scientific-name-warning');
+    expect(warning).toHaveTextContent('„Eissalate“ ähnelt „Eissalat“ bei Grünkohl.');
+    expect(within(warning).getByRole('link', { name: 'Grünkohl' })).toHaveAttribute(
+      'href', '/app/public-library-moderation?speciesId=4',
+    );
+    expect(within(dialog).queryByTestId('shared-scientific-name-info')).not.toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Trotzdem annehmen' }));
 
     await waitFor(() => expect(apiMocks.cropSpeciesApprove).toHaveBeenLastCalledWith(
@@ -978,23 +1049,28 @@ describe('PublicLibraryModerationPage', () => {
 
   it('drops the confirmation once the Latin name is edited again', async () => {
     const user = userEvent.setup();
-    apiMocks.cropSpeciesList.mockResolvedValue({ data: { results: [{ ...completeProposal, scientific_name: 'Brassica oleracea' }] } });
     apiMocks.cropSpeciesApprove.mockRejectedValueOnce(Object.assign(new Error('conflict'), {
       isAxiosError: true,
-      response: { status: 409, data: { code: 'shared_scientific_name', species: [{ id: 4, name: 'Kale' }] } },
+      response: { status: 409, data: { code: 'shared_scientific_name', ...sharedNameReview() } },
     }));
-
-    renderPage();
-    const speciesTable = await screen.findByRole('table', { name: 'Kulturart-Vorschläge' });
-    await user.click(within(speciesTable).getByRole('button', { name: 'Annehmen' }));
-    const dialog = screen.getByRole('dialog', { name: 'Kulturart annehmen' });
+    const dialog = await openApprovalWithLatinName(user);
     await user.click(within(dialog).getByRole('button', { name: 'Annehmen' }));
     await within(dialog).findByRole('button', { name: 'Trotzdem annehmen' });
 
     await user.type(within(dialog).getByLabelText('Lateinischer Name'), ' var. gongylodes');
 
-    expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument();
+    expect(within(dialog).queryByTestId('shared-scientific-name-warning')).not.toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'Annehmen' })).toBeEnabled();
+  });
+
+  it('opens the species editor from the deep link of a species link', async () => {
+    apiMocks.cropSpeciesGet.mockResolvedValue({
+      data: { ...completeProposal, id: 4, status: 'published', scientific_name: 'Brassica oleracea' },
+    });
+
+    renderPage('/app/public-library-moderation?speciesId=4');
+
+    await waitFor(() => expect(apiMocks.cropSpeciesGet).toHaveBeenCalledWith(4));
   });
 
   it('approves several complete proposals at once and reports failures per species', async () => {
@@ -1284,6 +1360,45 @@ describe('PublicLibraryModerationPage', () => {
 
     const speciesSection = await screen.findByRole('table', { name: 'Kulturarten' });
     expect(await within(speciesSection).findByText('Gehört zur Sammelart Tomate (5 Kulturarten)')).toBeInTheDocument();
+  });
+
+  it('confirms a changed Latin name of a published species only on a real duplicate signal', async () => {
+    const user = userEvent.setup();
+    const potato = {
+      id: 12, name: 'Kartoffel', display_name: 'Kartoffel', status: 'published', scientific_name: '',
+      translations: [{ language_code: 'de', common_name: 'Kartoffel', synonyms: [], regional_names: {} }],
+    };
+    apiMocks.cropSpeciesList.mockResolvedValue({ data: { results: [potato] } });
+    apiMocks.cropSpeciesGet.mockResolvedValue({ data: potato });
+    apiMocks.cropSpeciesUpdate.mockRejectedValueOnce(Object.assign(new Error('conflict'), {
+      isAxiosError: true,
+      response: {
+        status: 409,
+        data: {
+          code: 'shared_scientific_name',
+          species: [{ id: 4, name: 'Tomate' }],
+          species_total: 1,
+          species_group: null,
+          duplicate_signals: [{
+            species_id: 4, species_name: 'Tomate', own_name: 'Erdapfel', matching_name: 'Erdapfel ',
+          }],
+        },
+      },
+    })).mockResolvedValue({ data: { ...potato, scientific_name: 'Solanum lycopersicum' } });
+
+    renderPage();
+    const speciesSection = await screen.findByRole('table', { name: 'Kulturarten' });
+    await user.click(within(speciesSection).getByRole('button', { name: 'Kulturart bearbeiten' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Kulturart bearbeiten' });
+    await user.type(await within(dialog).findByLabelText('Lateinischer Name der Kulturart'), 'Solanum lycopersicum');
+    await user.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+
+    expect(await within(dialog).findByTestId('shared-scientific-name-warning')).toHaveTextContent('Tomate');
+    await user.click(within(dialog).getByRole('button', { name: 'Trotzdem speichern' }));
+
+    await waitFor(() => expect(apiMocks.cropSpeciesUpdate).toHaveBeenLastCalledWith(
+      12, { scientific_name: 'Solanum lycopersicum' }, { confirmSharedScientificName: true },
+    ));
   });
 
   it('edits the synonyms of a published crop species in the shared species dialog', async () => {
