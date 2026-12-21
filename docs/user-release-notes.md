@@ -163,7 +163,12 @@ summary file next to the fragments: `release-summaries/<summary-id>.toml`. It
 is a separate directory so that `release-notes/` keeps holding fragments only.
 Nothing generates summaries in the app, at build time or at deploy time; a
 release without a summary (a hotfix, a small release) keeps the overview of up
-to three highlights.
+to three highlights. **One summary per release, covering only that release's
+own entries.** The overview shows the summary of every deploy an account
+missed, so the editorial pass never writes a combined summary across shipped
+releases (no "unseen since v1.362.1" text): a release that shipped without a
+summary stays without one, and its entries are reached through the highlights
+or the history.
 
 ```toml
 id = "release-1-361-0"                                   # stable, never reused
@@ -183,8 +188,8 @@ de = { label = "Hilfe", text = "Es gibt ein neues Handbuch und eine globale Such
 - **ID.** Lowercase words and hyphens like entry IDs, never the ID of an entry.
   Recommended: `release-<version with hyphens>`. When one activation
   introduces several summaries (a deploy that skipped a release), the overview
-  takes the one whose ID sorts last with digit runs compared as numbers, so
-  this convention also picks the newest release.
+  lists them newest first, ordering the IDs with digit runs compared as
+  numbers, so this convention also puts the newest release first.
 - **`covers`** lists the entries the summary sums up. Every ID must be an entry
   in the same revision that no other entry replaces (cover the replacing entry
   instead). The overview adds its closing sentence ("Dazu kommen viele
@@ -556,31 +561,41 @@ to retry.
   with crop-library moderator rights; for every other account they are left
   out of the history, the unread count, the menu indicator and the overview,
   and they never count towards a summary's closing sentence.
-- **Release summary in the overview.** When the newest publication due for an
-  overview has a release summary, the overview shows that summary instead of
-  single entries: its areas as a list in the stored order and the UI language
-  (bold label with a colon, then the sentence), the closing sentence only when
-  that publication has unread entries the summary does not cover, and the
-  buttons "Schließen" and "Alle Änderungen ansehen" (no count; it keeps the
-  initial focus). Title and version/date line are unchanged. A summary is due
-  when its publication is new for the account (not a baseline, activated after
-  the account was created and after the last overview), it was never shown to
-  the account (nor one it replaces), and at least one covered entry is still
-  unread. If several missed publications have summaries, only the newest is
-  shown; the older ones stay in the history and never open an overview later.
-  If a newer publication has highlights but no summary, the highlight overview
-  below applies; it leaves out highlights a shown summary already covered.
-  Showing a summary marks nothing as read: the covered entries stay unread
-  until the history is opened. Safe points, the "Show updates
-  automatically" setting and the single claim are the same as below. There is
-  no waiting period between overviews: each publication with new content opens
-  at most one, however recently the previous one was shown.
+- **Release summaries in the overview.** The overview lists the summary of
+  every due release, newest first, at most three, each list item being the
+  areas in the stored order and the UI language (bold label with a colon, then
+  the sentence). When more than one release is represented, each section has
+  its own heading "Version 1.9.0 · 4. Dezember 2026" (the highlight overview's
+  per-publication pattern); a single summary has no heading because the line
+  under the title already names it. The closing sentence appears once, at the
+  end, when any represented release has unread entries its summary does not
+  cover. Buttons "Schließen" and "Alle Änderungen ansehen" (no count; it keeps
+  the initial focus) and the title are unchanged, and the legal block stays
+  above all summaries. A summary is due when its publication is new for the
+  account (not a baseline, activated after the account was created and after
+  the last overview), it was never shown to the account (nor one it replaces),
+  and at least one covered entry is still unread. So an account that saw the
+  previous overview gets only the new summary, an account that missed two
+  deploys gets both, and a summary whose covered entries were all read in the
+  history is left out. With more than three due summaries the newest three are
+  shown; the older ones stay in the history behind "Alle Änderungen ansehen"
+  and never open a later overview. The claim records every shown summary in
+  `whats_new_summaries_shown`. Highlights of a newer publication without a
+  summary keep appearing beside the summaries (at most three, each publication
+  under its own heading, newest first, recorded as the highlight overview
+  below does); highlights a presented or due summary covers, and those of a
+  publication that has a due summary, are left out. Showing
+  summaries marks nothing as read: the covered entries stay unread until the
+  history is opened. Safe points, the "Show updates automatically" setting and
+  the single claim are the same as below. There is no waiting period between
+  overviews: each publication with new content opens at most one, however
+  recently the previous one was shown.
 - **Release summary in the history.** Each history section shows its
   summaries first, under a small "Auf einen Blick" heading, so a summary can
   be read again (for example after the overview was dismissed).
 - **Automatic overview.** After sign-in or a restored session, once per app
   opening, the app may show one dialog titled "OpenFarmPlanner wurde
-  aktualisiert" with a release summary (above) or at most three highlights (`highlight = true`, newest
+  aktualisiert" with release summaries (above) or at most three highlights (`highlight = true`, newest
   activation first). A secondary line below the title names the represented
   version and publication date ("Version 1.8.0 · 4. Dezember 2026"). When the
   highlights come from several missed publications, the line lists each
@@ -628,10 +643,16 @@ to retry.
   identity), `version` and `date` (ISO activation time); every entry carries
   `release`, the `id` of the publication that first activated it. Each
   history section also carries `summaries` (`id`, `release`, `areas` in the
-  requested language). The claim carries `summary`: `null` for a highlight
-  overview, otherwise `id`, `release`, `areas` in all seven languages and
-  `more` (closing sentence), with `entries` empty and `releases` naming the
-  summary's publication. `legal` lists the notices of the legal block (every
+  requested language). The claim carries `summaries`: empty for a highlight
+  overview, otherwise up to three items (newest first) with `id`, `release`,
+  `areas` in all seven languages and `more` (closing sentence), with `entries`
+  empty and `releases` naming the summaries' publications, newest first. The
+  claim body's `summaries: true` says the client renders the list; a client
+  without it (a tab running a bundle from before the deploy) gets and records
+  the newest summary only. Deprecated: `summary` (the first item of
+  `summaries`, or `null`; a client without the request flag also gets no highlights beside it) and that request flag stay until no bundle that lacks
+  them is served, i.e. one full release cycle after the release that
+  introduced `summaries` reached production. `legal` lists the notices of the legal block (every
   language, newest first, empty when there are none), and every entry carries
   `legal` (`"privacy"`, `"terms"` or `null`); `releases` names only the
   publications of the summary or highlights. The dates
@@ -648,8 +669,8 @@ to retry.
   and several missed publications, same-day hotfix with the same version,
   rollback and redeploy) and the query counts of the history and the claim;
   `WhatsNewSummaryApiTest` covers release summaries (order, languages,
-  closing sentence, two missed releases, rollback, redeploy, hotfix,
-  replacement) and moderator-only entries; `WhatsNewLegalNoticeApiTest` covers
+  closing sentence, two and four missed releases, an already presented one,
+  partly and fully read history, rollback, redeploy, hotfix, replacement) and moderator-only entries; `WhatsNewLegalNoticeApiTest` covers
   the legal block (a notice the summary ignores, two missed deploys, the
   opt-out with only the block, shown once across clients, history before the
   overview, baselines and new accounts, rollback and replacement, stale
@@ -662,7 +683,9 @@ to retry.
   browser contexts. It covers the title and metadata line of a single update,
   an unchanged-version hotfix in its own section, one overview for two missed
   publications, a language switch, rollback, redeploy, a new version and the
-  legal block (with and without the opt-out, links in de, en and nl).
+  legal block (with and without the opt-out, links in de, en and nl) and four
+  missed summaries (three shown under the legal block at 375x800, 800x375 and
+  1440x900, the oldest in the history, only the newest after the next deploy).
 - **Manually on a local or throwaway database:** build a manifest from a
   local commit (`python3 scripts/release_notes.py build --revision HEAD
   --output /tmp/notes.json`), make sure `config/version.py` of the running
