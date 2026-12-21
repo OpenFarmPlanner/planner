@@ -245,6 +245,17 @@ def species_successor_hint(
     }
 
 
+def _create_result(
+    index: int, crop_data: dict, *, project_id: int, language: str,
+) -> dict[str, Any]:
+    """Preview outcome of a row that creates a crop, with its successor hint if any."""
+    result: dict[str, Any] = {'index': index, 'status': 'create', 'import_data': crop_data}
+    successor = species_successor_hint(crop_data, project_id=project_id, language=language)
+    if successor is not None:
+        result['species_successor'] = successor
+    return result
+
+
 def resolve_supplier(project: Project, crop_data: dict) -> Supplier | None:
     """Resolve an existing supplier for matching without changing the project."""
     supplier_id = crop_data.get('supplier_id')
@@ -658,16 +669,9 @@ def preview_crop_import(
                     'import_data': crop_data,
                 }
             else:
-                result = {
-                    'index': idx,
-                    'status': 'create',
-                    'import_data': crop_data,
-                }
-                successor = species_successor_hint(
-                    crop_data, project_id=project.pk, language=companion_note_language,
+                result = _create_result(
+                    idx, crop_data, project_id=project.pk, language=companion_note_language,
                 )
-                if successor is not None:
-                    result['species_successor'] = successor
             if companions is not None:
                 result['companions'] = companions
             if timing_window_issues:
