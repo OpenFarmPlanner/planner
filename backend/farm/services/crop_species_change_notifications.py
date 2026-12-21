@@ -25,10 +25,18 @@ User = get_user_model()
 CHANGE_KIND_RELINK = 'relink'
 STATUS_COMMITTED = 'committed'
 STATUS_REVERTED = 'reverted'
-# Per project, for a committed swap the project took over automatically: all
-# of its linked crops, or only some (the others wait in the review).
+# Per project, for a committed swap the project took over automatically: with
+# nothing of the change left to review, or with crops still waiting in it.
 STATUS_APPLIED = 'applied'
 STATUS_APPLIED_PARTLY = 'applied_partly'
+
+
+@dataclass(frozen=True)
+class AutomaticOutcome:
+    """What a library change did to one project's crops on its own (#2762)."""
+
+    status: str
+    crop_ids: tuple[int, ...]
 
 
 @dataclass(frozen=True)
@@ -107,15 +115,15 @@ def notify_projects_of_library_species_change(
     change_kind: str,
     status: str = STATUS_COMMITTED,
     change_id: int | None = None,
-    applied_crop_ids: Mapping[int, Sequence[int]] | None = None,
+    automatic: Mapping[int, AutomaticOutcome] | None = None,
 ) -> int:
     """One notification per active member of every project linked to a moved entry.
 
     ``change_kind`` is the change type (``split``/``merge``/``swap``) or
     ``relink`` for a single correction; ``status`` tells a commit from its
-    revert. ``applied_crop_ids`` maps a project to the crops a swap was
-    already applied to automatically; its notification then says so. Nothing
-    in the project is changed here. Returns the number of notifications created.
+    revert. ``automatic`` maps a project to what the change already did to
+    its crops automatically; its notification then says so with that status.
+    Nothing in the project is changed here. Returns the number of notifications created.
     """
     from notifications.models import Notification
     from notifications.services import create_notification
@@ -147,12 +155,9 @@ def notify_projects_of_library_species_change(
             continue
         recipients = members_by_project.get(project_id, [])
         crop_ids = [crop.pk for crop in project_crops]
-        applied = sorted(set((applied_crop_ids or {}).get(project_id, ())))
-        project_status = status
-        if applied:
-            project_status = (
-                STATUS_APPLIED if set(crop_ids) <= set(applied) else STATUS_APPLIED_PARTLY
-            )
+        outcome = (automatic or {}).get(project_id)
+        applied = sorted(set(outcome.crop_ids)) if outcome is not None else []
+        project_status = outcome.status if outcome is not None else status
         context = {
             'change_kind': change_kind,
             'status': project_status,

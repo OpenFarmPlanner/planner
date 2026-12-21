@@ -56,8 +56,11 @@ from farm.services.crop_inheritance import (
     is_unset_crop_value,
 )
 from farm.services.crop_species_change_notifications import (
+    STATUS_APPLIED,
+    STATUS_APPLIED_PARTLY,
     STATUS_COMMITTED,
     STATUS_REVERTED,
+    AutomaticOutcome,
     LibrarySpeciesMove,
     linked_project_crops,
     notify_projects_of_library_species_change,
@@ -940,27 +943,29 @@ def commit_species_change(*, change: CropSpeciesChange, user: Any) -> CropSpecie
     change.save(update_fields=['status', 'committed_by', 'committed_at', 'updated_at'])
     notify_projects_of_library_species_change(
         moves=moves, change_kind=change.change_type, status=STATUS_COMMITTED, change_id=change.pk,
-        applied_crop_ids=_apply_swap_to_projects(change, moves),
+        automatic=_apply_swap_to_projects(change, moves),
     )
     return change
 
 
 def _apply_swap_to_projects(
     change: CropSpeciesChange, moves: Sequence[LibrarySpeciesMove],
-) -> dict[int, list[int]]:
+) -> dict[int, AutomaticOutcome]:
     """Apply a committed swap to the linked crops of every project that takes it over.
 
     A swap is unambiguous (owner decision 2026-12-17); splits and merges only
     notify. Each project runs in a savepoint of its own: a project that is
     busy, changed meanwhile or failing for any other reason (a database or
     validation error, a data ceiling) keeps its crops in the review, and the
-    other projects and the library commit are not affected. Returns the moved crop
-    ids per project.
+    other projects and the library commit are not affected. Returns, per
+    project, the moved crops and whether anything of the change is left for
+    its review.
     """
     from farm.history.import_operations import ImportOperationConflict
     from farm.services.crop_species_review import (
         SpeciesReviewConflict,
         apply_species_change_automatically,
+        change_review_pending,
     )
 
     if change.change_type != CropSpeciesChange.TYPE_SWAP:
@@ -972,11 +977,12 @@ def _apply_swap_to_projects(
         pk__in=project_ids, is_active=True, deleted_at__isnull=True,
         confirm_crop_library_changes=False,
     ).order_by('pk')
-    applied: dict[int, list[int]] = {}
+    applied: dict[int, AutomaticOutcome] = {}
     for project in projects:
         try:
             with transaction.atomic():
                 crop_ids = apply_species_change_automatically(project, change)
+                pending = bool(crop_ids) and change_review_pending(project.pk, change.pk)
         except (SpeciesReviewConflict, GeneralCropIdentityConflict, ImportOperationConflict):
             logger.info(
                 'Crop species change %s left for the review of project %s.',
@@ -993,7 +999,10 @@ def _apply_swap_to_projects(
             )
             continue
         if crop_ids:
-            applied[project.pk] = crop_ids
+            applied[project.pk] = AutomaticOutcome(
+                status=STATUS_APPLIED_PARTLY if pending else STATUS_APPLIED,
+                crop_ids=tuple(crop_ids),
+            )
     return applied
 
 

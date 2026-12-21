@@ -652,6 +652,17 @@ class SpeciesSwapAutomaticTests(SpeciesChangeFixture):
         self.assertIn('moved along automatically', owner.message)
         self.assertEqual(self.notification(self.importer).context['status'], 'applied')
 
+    def test_a_linked_crop_outside_the_review_does_not_make_the_application_partial(self) -> None:
+        Crop.objects.filter(pk=self.little_gem_crop.pk).update(crop_species=self.kopfsalat)
+
+        self.commit()
+
+        self.assertEqual(review_items(self.farm.pk), [])
+        owner = self.notification(self.owner)
+        self.assertEqual(owner.context['status'], 'applied')
+        self.assertEqual(owner.context['applied_count'], 3)
+        self.assertEqual(owner.context['count'], 4)
+
     def test_a_project_that_confirms_library_changes_first_only_reviews_them(self) -> None:
         Project.objects.filter(pk=self.other_farm.pk).update(confirm_crop_library_changes=True)
 

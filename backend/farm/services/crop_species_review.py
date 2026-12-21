@@ -898,6 +898,14 @@ def automatic_decisions(project_id: int, change: CropSpeciesChange) -> list[dict
     return decisions
 
 
+def change_review_pending(project_id: int, change_id: int) -> bool:
+    """Whether any crop of the project still waits for a decision on ``change_id``."""
+    return any(
+        item.change is not None and item.change.pk == change_id
+        for item in review_items(project_id)
+    )
+
+
 def apply_species_change_automatically(
     project: Project, change: CropSpeciesChange,
 ) -> list[int]:

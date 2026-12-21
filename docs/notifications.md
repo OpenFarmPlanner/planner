@@ -112,8 +112,11 @@ the situation rather than in `crops.services`:
   Nothing in the project changes, except that a committed swap is applied
   first to the crop groups a project takes over automatically (unless the
   project confirms crop library changes first); the notification then says so
-  with `status` `applied` (every linked crop moved) or `applied_partly` (the
-  others wait in the review) and `applied_count`/`applied_crop_ids`. It
+  with `status` `applied` (nothing of the change is left in the project's
+  review) or `applied_partly` (crops of the change still wait in the review)
+  and `applied_count`/`applied_crop_ids`. A linked crop the project had
+  already moved itself is no review item, so it does not make an
+  application partial. It
   opens the project's crop species review (`/app/crops?speciesReview=1`, with
   `cropId` when a single crop is affected), where the project decides per
   crop; an `applied` notification has nothing left to review and opens the
