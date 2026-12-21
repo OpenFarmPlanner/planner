@@ -1191,7 +1191,8 @@ def _undo_automatic_applications(
 
     Each automatic history group of the change is undone through the
     project's own selective undo, in a savepoint per project and attributed
-    to nobody in the project. A group that cannot be undone cleanly (a crop
+    to nobody in the project, unless the project confirms crop library
+    changes first by now. A group that cannot be undone cleanly (a crop
     edited since, a crop added since on one of its crop species, a busy
     project, any other error) is kept; its crops then
     show up in the review with the way back. Returns, per project, the crops
@@ -1225,6 +1226,11 @@ def _undo_automatic_applications(
         try:
             with transaction.atomic(), system_revision_actor():
                 lock_crop_project(project.pk)
+                if Project.objects.filter(
+                    pk=project.pk, confirm_crop_library_changes=True,
+                ).exists():
+                    # The project asked to confirm library changes first by now.
+                    continue
                 if _undo_reaches_other_crops(batch):
                     logger.info(
                         'Automatic application of crop species change %s kept in project %s: '

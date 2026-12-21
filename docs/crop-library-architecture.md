@@ -3198,7 +3198,9 @@ its own crops under "Project review" below.
     project's automatic group of that change (`change_id`, not yet undone)
     with the project's own selective undo (`undo_crop_import`), in a savepoint
     per project and attributed to nobody, so the crops return to their
-    previous species. A group is kept when another crop of the project sits on
+    previous species. A project that confirms crop library changes first by the
+    time of the revert gets no automatic undo; its crops wait in the review. A
+    group is also kept when another crop of the project sits on
     a crop species the group moved crops from or to (a variety a member added
     after the swap would otherwise lose or gain inherited values; the
     selective undo checks only the group's own rows), and when the undo
