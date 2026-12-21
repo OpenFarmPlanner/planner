@@ -30,11 +30,13 @@ interface InlineEditorProps {
   onCancel: () => void;
   submitting: boolean;
   saveDisabled?: boolean;
+  /** Skip the browser's own constraint check when the form reports invalid fields itself. */
+  noValidate?: boolean;
   sx?: SxProps<Theme>;
   children: ReactNode;
 }
 
-export function InlineEditor({ open, saveLabel, onSave, onCancel, submitting, saveDisabled = false, sx, children }: InlineEditorProps) {
+export function InlineEditor({ open, saveLabel, onSave, onCancel, submitting, saveDisabled = false, noValidate = false, sx, children }: InlineEditorProps) {
   const { t } = useTranslation(['account', 'common']);
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>): void => {
@@ -47,7 +49,7 @@ export function InlineEditor({ open, saveLabel, onSave, onCancel, submitting, sa
 
   return (
     <Collapse in={open} unmountOnExit>
-      <Stack component="form" spacing={2} sx={sx} onSubmit={handleSubmit}>
+      <Stack component="form" noValidate={noValidate} spacing={2} sx={sx} onSubmit={handleSubmit}>
         {children}
         <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
           <DisabledActionTooltip

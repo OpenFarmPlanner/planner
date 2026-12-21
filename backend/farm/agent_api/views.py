@@ -20,6 +20,7 @@ from rest_framework.views import APIView
 
 from config.responses import api_error_response
 from farm.common.mixins import ProjectScopedMixin
+from farm.common.validation_codes import FieldErrorCodesMixin
 from farm.models import CropImportDraft, McpOAuthAccessToken, Project, ProjectApiToken
 from farm.services.crop_import import analyze_import_payload
 from farm.services.crop_import.apply import ImportExecutionError, apply_import_draft
@@ -47,7 +48,7 @@ from .serializers import (
 )
 
 
-class ProjectApiTokenViewSet(viewsets.ViewSet):
+class ProjectApiTokenViewSet(FieldErrorCodesMixin, viewsets.ViewSet):
     """List, create, and revoke the calling user's own API tokens.
 
     Every query is filtered by ``user=request.user``; there is no code path
@@ -76,6 +77,7 @@ class ProjectApiTokenViewSet(viewsets.ViewSet):
         serializer = ProjectApiTokenCreateSerializer(
             data=request.data, context={'request': request}
         )
+        self._validated_serializer = serializer  # Its `error_params` fill in the expiry limits.
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
 

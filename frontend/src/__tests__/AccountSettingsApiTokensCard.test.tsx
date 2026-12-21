@@ -543,4 +543,81 @@ describe('AccountSettingsApiTokensCard', () => {
     await waitFor(() => expect(createMock).toHaveBeenCalled());
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
+
+  it('limits the expiry date to tomorrow up to one year ahead, or seven days for direct edits (#2766)', async () => {
+    const user = userEvent.setup();
+    authUser.is_public_library_moderator = true;
+    listMock.mockResolvedValue({ data: [] });
+
+    render(<AccountSettingsApiTokensCard />);
+    await screen.findByText('Du hast noch keine API-Tokens erstellt.');
+    await user.click(screen.getByRole('button', { name: 'Token erstellen' }));
+
+    const expiry = screen.getByLabelText('Ablaufdatum (optional)');
+    expect(expiry).toHaveAttribute('min', dateInDays(1));
+    expect(expiry).toHaveAttribute('max', dateInDays(365));
+
+    await user.click(screen.getByRole('combobox', { name: 'Berechtigungen' }));
+    await user.click(await screen.findByRole('option', { name: 'Lesen und schreiben' }));
+    await user.click(screen.getByRole('switch', { name: 'Kulturbibliothek direkt bearbeiten' }));
+    expect(screen.getByLabelText('Ablaufdatum')).toHaveAttribute('max', dateInDays(7));
+  });
+
+  it('explains an expiry date outside the picker limits at the date field without a request (#2766)', async () => {
+    const user = userEvent.setup();
+    listMock.mockResolvedValue({ data: [] });
+
+    render(<AccountSettingsApiTokensCard />);
+    await screen.findByText('Du hast noch keine API-Tokens erstellt.');
+    await user.click(screen.getByRole('button', { name: 'Token erstellen' }));
+    await user.type(screen.getByLabelText('Name'), 'Codex');
+    const expiry = screen.getByLabelText('Ablaufdatum (optional)');
+
+    for (const [days, message] of [
+      [800, 'Wähle ein Datum innerhalb der nächsten 365 Tage.'],
+      [-3, 'Wähle ein Datum in der Zukunft.'],
+    ] as const) {
+      fireEvent.change(expiry, { target: { value: dateInDays(days) } });
+      await user.click(screen.getAllByRole('button', { name: 'Token erstellen' })[0]);
+      expect(expiry).toHaveAttribute('aria-invalid', 'true');
+      expect(expiry).toHaveAccessibleDescription(message);
+      expect(expiry).toHaveFocus();
+      expect(screen.getAllByRole('button', { name: 'Token erstellen' })[0]).toBeEnabled();
+    }
+    expect(createMock).not.toHaveBeenCalled();
+  });
+
+  it('shows a rejected expiry date at the date field instead of a generic error (#2766)', async () => {
+    const user = userEvent.setup();
+    listMock.mockResolvedValue({ data: [] });
+    createMock.mockRejectedValue({
+      isAxiosError: true,
+      response: {
+        status: 400,
+        data: {
+          expires_at: ['The expiry date must be within 365 days.'],
+          code: 'validation_error',
+          field_errors: { expires_at: [{ code: 'expiry_too_far', limit: 365 }] },
+        },
+        headers: {},
+      },
+    });
+
+    render(<AccountSettingsApiTokensCard />);
+    await screen.findByText('Du hast noch keine API-Tokens erstellt.');
+    await user.click(screen.getByRole('button', { name: 'Token erstellen' }));
+    await user.type(screen.getByLabelText('Name'), 'Codex');
+    fireEvent.change(screen.getByLabelText('Ablaufdatum (optional)'), { target: { value: dateInDays(30) } });
+    await user.click(screen.getAllByRole('button', { name: 'Token erstellen' })[0]);
+
+    const expiry = screen.getByLabelText('Ablaufdatum (optional)');
+    await waitFor(() => expect(expiry).toHaveAttribute('aria-invalid', 'true'));
+    expect(expiry).toHaveAccessibleDescription('Wähle ein Datum innerhalb der nächsten 365 Tage.');
+    expect(expiry).toHaveFocus();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Token erstellen' })[0]).toBeEnabled();
+
+    fireEvent.change(expiry, { target: { value: dateInDays(31) } });
+    expect(expiry).not.toHaveAttribute('aria-invalid', 'true');
+  });
 });

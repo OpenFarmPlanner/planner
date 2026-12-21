@@ -310,8 +310,9 @@ for themselves with `library_direct_edit: true` (the account settings offer the
 switch only to them). A new token with this flag needs an `expires_at` that
 lies at most seven whole days ahead (the check counts whole days, so up to
 7 days 23:59; the account settings offer today + 7 as the latest date and send
-the end of that day). Otherwise `400` on `expires_at`, for superusers too;
-tokens created before #2761 keep working as created. The token's rights are the intersection of the
+the end of that day). Otherwise `400` on `expires_at`, for superusers too
+(codes `direct_edit_expiry_required` and `direct_edit_expiry_too_far`, see
+below); tokens created before #2761 keep working as created. The token's rights are the intersection of the
 flag and the owner's live role, re-checked on every request.
 
 **A moderator's token** (#2761) reaches only the library entry editor, with the
@@ -554,6 +555,16 @@ links to the generated API reference at `/api/docs/`). Choose a name,
 the project, `read`, `write`, or `delete`, and optionally an expiry date (at
 most one year out). The plaintext is shown once, in a dialog, with an explicit
 note that it cannot be retrieved again.
+
+The date picker offers tomorrow up to today + 365 days (today + 7 for a
+direct-edit token). A date outside that range is explained at the date field
+before any request; if one reaches the API anyway, the `400` carries the
+stable `field_errors` code on `expires_at` (#2766): `expiry_in_past`,
+`expiry_too_far` (with `limit` 365), `direct_edit_expiry_required` or
+`direct_edit_expiry_too_far` (with `limit` 7). The same codes apply to the
+crop-library token endpoint (`expiry_in_past`, `expiry_too_far`). The browser
+localizes them in `frontend/src/api/errors.ts`, so no `unknown_field`
+incident is reported.
 
 After creation, tokens are shown in a MUI DataGrid table inside the account
 settings card. Active tokens are listed directly with these columns:

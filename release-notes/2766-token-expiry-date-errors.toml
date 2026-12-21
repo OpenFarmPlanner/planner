@@ -1,0 +1,31 @@
+id = "2766-token-expiry-date-errors"
+category = "fixed"
+highlight = false
+
+[text.de]
+title = "Ablaufdatum von API-Tokens"
+summary = "Beim Erstellen eines API-Tokens lässt sich nur noch ein Ablaufdatum bis zu einem Jahr voraus wählen, und eine unpassende Eingabe wird direkt am Feld erklärt."
+
+[text.en]
+title = "API token expiry date"
+summary = "When you create an API token, you can now only pick an expiry date up to one year ahead, and an unsuitable date is explained right at the field."
+
+[text.fr]
+title = "Date d'expiration des jetons d'API"
+summary = "Pour un jeton d'API, vous ne pouvez choisir qu'une date d'expiration jusqu'à un an à l'avance ; une date inadaptée est expliquée directement dans le champ."
+
+[text.es]
+title = "Fecha de caducidad de los tokens de API"
+summary = "Al crear un token de API, solo puedes elegir una fecha de caducidad de hasta un año en el futuro, y una fecha no válida se explica justo en el campo."
+
+[text.it]
+title = "Data di scadenza dei token API"
+summary = "Quando crei un token API puoi scegliere solo una data di scadenza fino a un anno da oggi, e una data non valida viene spiegata direttamente nel campo."
+
+[text.pt]
+title = "Data de validade dos tokens de API"
+summary = "Ao criar um token de API, só pode escolher uma data de validade até um ano no futuro, e uma data inadequada é explicada diretamente no campo."
+
+[text.nl]
+title = "Vervaldatum van API-tokens"
+summary = "Bij het aanmaken van een API-token kun je alleen nog een vervaldatum tot een jaar vooruit kiezen, en een ongeschikte datum wordt direct bij het veld uitgelegd."

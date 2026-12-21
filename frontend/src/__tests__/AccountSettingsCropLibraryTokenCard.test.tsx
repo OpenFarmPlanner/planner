@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import AccountSettingsCropLibraryTokenCard from '../pages/accountSettingsCropLibraryTokenCard';
 import type { CropLibraryToken, CropLibraryTokenCreated } from '../api/types';
@@ -35,6 +35,12 @@ function token(overrides: Partial<CropLibraryToken> = {}): CropLibraryToken {
     revoked_at: null,
     ...overrides,
   };
+}
+
+function dateInDays(days: number): string {
+  const date = new Date();
+  date.setDate(date.getDate() + days);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 }
 
 function createdToken(overrides: Partial<CropLibraryTokenCreated> = {}): CropLibraryTokenCreated {
@@ -177,5 +183,73 @@ describe('AccountSettingsCropLibraryTokenCard', () => {
 
     await waitFor(() => expect(createMock).toHaveBeenCalled());
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('limits the expiry date to tomorrow up to one year ahead (#2766)', async () => {
+    const user = userEvent.setup();
+    listMock.mockResolvedValue({ data: [] });
+
+    render(<AccountSettingsCropLibraryTokenCard />);
+    await screen.findByText('Es wurde noch kein Kulturbibliothek-Token erstellt.');
+    await user.click(screen.getByRole('button', { name: 'Token erstellen' }));
+
+    const expiry = screen.getByLabelText('Ablaufdatum (optional)');
+    expect(expiry).toHaveAttribute('min', dateInDays(1));
+    expect(expiry).toHaveAttribute('max', dateInDays(365));
+  });
+
+  it('explains an expiry date outside the picker limits at the date field without a request (#2766)', async () => {
+    const user = userEvent.setup();
+    listMock.mockResolvedValue({ data: [] });
+
+    render(<AccountSettingsCropLibraryTokenCard />);
+    await screen.findByText('Es wurde noch kein Kulturbibliothek-Token erstellt.');
+    await user.click(screen.getByRole('button', { name: 'Token erstellen' }));
+    await user.type(screen.getByLabelText('Name'), 'crop-data sync');
+    const expiry = screen.getByLabelText('Ablaufdatum (optional)');
+
+    for (const [days, message] of [
+      [800, 'Wähle ein Datum innerhalb der nächsten 365 Tage.'],
+      [-3, 'Wähle ein Datum in der Zukunft.'],
+    ] as const) {
+      fireEvent.change(expiry, { target: { value: dateInDays(days) } });
+      await user.click(screen.getAllByRole('button', { name: 'Token erstellen' })[0]);
+      expect(expiry).toHaveAttribute('aria-invalid', 'true');
+      expect(expiry).toHaveAccessibleDescription(message);
+      expect(expiry).toHaveFocus();
+      expect(screen.getAllByRole('button', { name: 'Token erstellen' })[0]).toBeEnabled();
+    }
+    expect(createMock).not.toHaveBeenCalled();
+  });
+
+  it('shows a rejected expiry date at the date field instead of a generic error (#2766)', async () => {
+    const user = userEvent.setup();
+    listMock.mockResolvedValue({ data: [] });
+    createMock.mockRejectedValue({
+      isAxiosError: true,
+      response: {
+        status: 400,
+        data: {
+          expires_at: ['The expiry date must be in the future.'],
+          code: 'validation_error',
+          field_errors: { expires_at: [{ code: 'expiry_in_past' }] },
+        },
+        headers: {},
+      },
+    });
+
+    render(<AccountSettingsCropLibraryTokenCard />);
+    await screen.findByText('Es wurde noch kein Kulturbibliothek-Token erstellt.');
+    await user.click(screen.getByRole('button', { name: 'Token erstellen' }));
+    await user.type(screen.getByLabelText('Name'), 'crop-data sync');
+    fireEvent.change(screen.getByLabelText('Ablaufdatum (optional)'), { target: { value: dateInDays(30) } });
+    await user.click(screen.getAllByRole('button', { name: 'Token erstellen' })[0]);
+
+    const expiry = screen.getByLabelText('Ablaufdatum (optional)');
+    await waitFor(() => expect(expiry).toHaveAttribute('aria-invalid', 'true'));
+    expect(expiry).toHaveAccessibleDescription('Wähle ein Datum in der Zukunft.');
+    expect(expiry).toHaveFocus();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Token erstellen' })[0]).toBeEnabled();
   });
 });

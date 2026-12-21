@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from django.utils import timezone
 from rest_framework import serializers
 
 from crops.models import CropLibraryApiToken
+from farm.agent_api.serializers import EXPIRY_TOO_FAR, validate_token_expiry
 
 # Same bound as `farm.agent_api.serializers.MAX_TOKEN_LIFETIME_DAYS` — an
 # unbounded credential is a credential nobody ever rotates.
@@ -42,6 +42,8 @@ class CropLibraryApiTokenCreateSerializer(serializers.Serializer):
         default=CropLibraryApiToken.SCOPE_READ,
     )
     expires_at = serializers.DateTimeField(required=False, allow_null=True)
+    # Day limit the browser shows for the expiry code (`validation_codes.with_field_errors`).
+    error_params = {EXPIRY_TOO_FAR: {'limit': MAX_TOKEN_LIFETIME_DAYS}}
 
     def validate_name(self, value: str) -> str:
         """Require a non-empty label so tokens stay distinguishable in listings."""
@@ -52,13 +54,4 @@ class CropLibraryApiTokenCreateSerializer(serializers.Serializer):
 
     def validate_expires_at(self, value):
         """Keep expiry in the future and within the maximum lifetime."""
-        if value is None:
-            return None
-        now = timezone.now()
-        if value <= now:
-            raise serializers.ValidationError('The expiry date must be in the future.')
-        if (value - now).days > MAX_TOKEN_LIFETIME_DAYS:
-            raise serializers.ValidationError(
-                f'The expiry date must be within {MAX_TOKEN_LIFETIME_DAYS} days.'
-            )
-        return value
+        return validate_token_expiry(value, MAX_TOKEN_LIFETIME_DAYS)

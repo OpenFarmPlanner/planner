@@ -886,6 +886,41 @@ class ApiTokenManagementEndpointTests(ApiTokenTestBase):
         )
         self.assertEqual(response.status_code, 400)
 
+    def test_rejected_expiry_dates_carry_stable_codes_and_the_day_limit(self):
+        """The browser localizes the codes at the date field (#2766)."""
+        cases = [
+            (timedelta(days=-1), {'code': 'expiry_in_past'}),
+            (timedelta(days=367), {'code': 'expiry_too_far', 'limit': 365}),
+        ]
+        for offset, expected in cases:
+            with self.subTest(code=expected['code']):
+                response = self.client.post(
+                    '/api/api-tokens/',
+                    {
+                        'name': 'Rejected',
+                        'project': self.project.id,
+                        'expires_at': (timezone.now() + offset).isoformat(),
+                    },
+                    format='json',
+                )
+
+                self.assertEqual(response.status_code, 400)
+                self.assertEqual(response.data['code'], 'validation_error')
+                self.assertEqual(response.data['field_errors'], {'expires_at': [expected]})
+                self.assertEqual(len(response.data['expires_at']), 1)
+
+    def test_expiry_at_the_lifetime_limit_is_accepted(self):
+        response = self.client.post(
+            '/api/api-tokens/',
+            {
+                'name': 'Limit',
+                'project': self.project.id,
+                'expires_at': (timezone.now() + timedelta(days=365, hours=12)).isoformat(),
+            },
+            format='json',
+        )
+        self.assertEqual(response.status_code, 201)
+
     def test_create_accepts_a_future_expiry(self):
         expires_at = timezone.now() + timedelta(days=30)
 
