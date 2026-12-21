@@ -11,6 +11,6 @@ describe('whatsNewApi', () => {
 
   it('tells the server this client renders the legal-notice block when it claims the overview', async () => {
     await claimWhatsNewSummary(7);
-    expect(postHintUpdate).toHaveBeenCalledWith('/auth/account/whats-new/summary/', { account: 7, legal: true });
+    expect(postHintUpdate).toHaveBeenCalledWith('/auth/account/whats-new/summary/', { account: 7, legal: true, summaries: true });
   });
 });
