@@ -33,7 +33,7 @@ import copy
 import json
 from collections import defaultdict
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from hashlib import sha256
 from typing import Any
 from uuid import UUID, uuid4
@@ -71,7 +71,11 @@ from farm.services.crop_inheritance import (
     lock_crop_project,
     validate_crop_identity,
 )
-from farm.services.crop_species_retirement import is_retired_species, retired_species_ids
+from farm.services.crop_species_retirement import (
+    is_retired_species,
+    retired_species_ids,
+    selectable_successors,
+)
 from farm.services.public_crop_values import json_safe
 from farm.services.public_crops import (
     _create_crop_from_public,
@@ -455,27 +459,47 @@ def _group_varieties(
     ]
 
 
-def _offered_species_ids(item: ReviewItem, retired: set[int]) -> list[int]:
-    """The item's options without species a later merge or swap retired (#2762).
+def _offered_species_ids(
+    item: ReviewItem, retired: set[int], successors: Mapping[int, list[CropSpecies]],
+) -> tuple[int, ...]:
+    """The item's options, a species a later merge or swap retired replaced by its successors.
 
-    The suggestion is the library entry's own species and stays, since
-    following the entry keeps an existing reference.
+    The successors follow merge and swap chains and are selectable only, as
+    in the successor pointer (#2762). The suggestion is the library entry's
+    own species and stays, since following the entry keeps an existing
+    reference.
     """
+    offered: list[int] = []
+    for species_id in item.option_species_ids:
+        if species_id in retired and species_id != item.suggested_species_id:
+            offered.extend(species.pk for species in successors.get(species_id, ()))
+        else:
+            offered.append(species_id)
+    return tuple(dict.fromkeys(offered))
+
+
+def _with_offered_options(items: Sequence[ReviewItem]) -> list[ReviewItem]:
+    """The items with the options a grower is offered now; constant queries."""
+    retired = retired_species_ids(
+        species_id for item in items for species_id in item.option_species_ids
+    )
+    if not retired:
+        return list(items)
+    successors = selectable_successors(retired)
     return [
-        species_id for species_id in item.option_species_ids
-        if species_id not in retired or species_id == item.suggested_species_id
+        replace(item, option_species_ids=_offered_species_ids(item, retired, successors))
+        for item in items
     ]
 
 
 def _item_payload(
     view: _ProjectView, item: ReviewItem, review_crop_ids: set[int], language_code: str,
-    retired: set[int],
 ) -> dict[str, Any]:
     crop = item.crop
     options = [
         option for option in (
             _option_payload(view, crop, species_id, language_code, review_crop_ids)
-            for species_id in _offered_species_ids(item, retired)
+            for species_id in item.option_species_ids
         )
         if option is not None
     ]
@@ -506,14 +530,12 @@ def build_species_review(project: Project, *, language_code: str) -> dict[str, A
     items = review_items(project.pk)
     if not items:
         return {'items': []}
+    items = _with_offered_options(items)
     view = _project_view(project.pk, items)
     review_crop_ids = {item.crop.pk for item in items}
-    retired = retired_species_ids(
-        species_id for item in items for species_id in item.option_species_ids
-    )
     return {
         'items': [
-            _item_payload(view, item, review_crop_ids, language_code, retired)
+            _item_payload(view, item, review_crop_ids, language_code)
             for item in items
         ],
     }

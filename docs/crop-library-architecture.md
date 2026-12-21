@@ -3308,9 +3308,11 @@ its own crops under "Project review" below.
     linking or copying an entry on a retired species answers
     `crop_species_retired` (409, or the batch group's `error_code`) unless
     the project already grows that species or the linked crop already has it.
-  - **Project review:** offered species a later merge or swap retired are
-    left out unless the library entry itself sits on it, and choosing one
-    answers `species_review_species_unavailable`.
+  - **Project review:** an offered species a later merge or swap retired is
+    replaced by its selectable successors, following chains like the
+    successor pointer (left out when none is selectable), unless the library
+    entry itself sits on it; choosing a retired species answers
+    `species_review_species_unavailable`.
   - **Synonyms** stay on the retired species and stop matching in pickers; a
     moderator who wants them on the successor adds them there in the species
     editor.

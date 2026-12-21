@@ -15,6 +15,7 @@ from django.db import transaction
 from django.test import override_settings
 from rest_framework import status
 
+from crops.models import CropSpecies
 from farm.models import (
     BatchOperation,
     Crop,
@@ -597,12 +598,37 @@ class SpeciesReviewRetiredSpeciesTests(SpeciesReviewFixture):
         )
         commit_species_change(change=swap, user=self.moderator)
 
-    def test_the_review_no_longer_offers_a_retired_output(self) -> None:
+    def test_the_review_offers_the_successor_of_an_output_a_later_swap_retired(self) -> None:
+        # The split offered QaKopf; the swap QaKopf -> QaButter retired it since.
         options = [
             option['species']['id'] for option in self.review()[self.bijella_crop.pk]['options']
         ]
 
         self.assertNotIn(self.kopfsalat.pk, options)
+        self.assertCountEqual(options, [
+            self.pfluecksalat.pk, self.eisbergsalat.pk, self.roemersalat.pk, self.butter.pk,
+        ])
+
+    def test_the_review_follows_a_chain_and_drops_a_successor_that_is_not_selectable(
+        self,
+    ) -> None:
+        garten = self.species('QaGarten', '')
+        swap = create_species_change(
+            user=self.moderator, change_type='swap',
+            input_species_ids=[self.butter.pk], output_species_ids=[garten.pk],
+        )
+        commit_species_change(change=swap, user=self.moderator)
+
+        options = [
+            option['species']['id'] for option in self.review()[self.bijella_crop.pk]['options']
+        ]
+        self.assertIn(garten.pk, options)
+        self.assertNotIn(self.butter.pk, options)
+
+        CropSpecies.objects.filter(pk=garten.pk).update(status=CropSpecies.STATUS_REJECTED)
+        options = [
+            option['species']['id'] for option in self.review()[self.bijella_crop.pk]['options']
+        ]
         self.assertCountEqual(
             options, [self.pfluecksalat.pk, self.eisbergsalat.pk, self.roemersalat.pk],
         )
