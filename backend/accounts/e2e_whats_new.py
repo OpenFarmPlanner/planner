@@ -32,6 +32,7 @@ from .release_note_manifest import (
     AUDIENCES,
     CATEGORIES,
     LANGUAGES,
+    LEGAL_DOCUMENTS,
     MAX_AREAS,
     content_digest,
     is_entry_id,
@@ -83,6 +84,10 @@ def _entry(entry_id: str, key: str, spec: dict[str, Any]) -> dict[str, Any]:
         if spec['audience'] not in AUDIENCES:
             raise ValidationError({'entries': f'Invalid audience for {key!r}.'})
         item['audience'] = spec['audience']
+    if 'legal' in spec:
+        if spec['legal'] not in LEGAL_DOCUMENTS:
+            raise ValidationError({'entries': f'Invalid legal document for {key!r}.'})
+        item.update({'highlight': True, 'legal': True, 'legal_document': spec['legal']})
     return item
 
 

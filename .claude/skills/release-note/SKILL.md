@@ -29,15 +29,26 @@ Terminology and forms of address: [`docs/i18n-glossary.md`](../../../docs/i18n-g
    characters) and optional `details` (all languages or none). Add
    `audience = "moderators"` when the entry only describes crop-library
    moderation tools; anything contributors experience stays for everyone.
-6. **Write German first**, then en, fr, es, it, pt (pt-PT), nl. Say what the
+6. **Privacy policy or terms text changed?** (`legal.privacy.*` or
+   `legal.terms.*` in a `home.json`, including the version stamp.) The note is
+   mandatory and must carry `legal = true` and `legal_document = "privacy"`
+   (or `"terms"`; one entry per document): CI `pr-check` fails otherwise, and
+   the app then shows it to every existing account in the What's New overview
+   regardless of the release summary and the "Show updates automatically"
+   setting. Say in `details` whether the user has to accept again (that is a
+   separate consent decision). Never edit a `legal` entry that reached
+   production; write a new one. Only a pure wording fix that leaves the
+   version stamp unchanged may use `Release note: none - <reason>`. Rules:
+   "Legal notices" in the doc.
+7. **Write German first**, then en, fr, es, it, pt (pt-PT), nl. Say what the
    grower can now do or what now works; no PR titles, code names, markup or
    URLs.
-7. **Validate**: `python3 scripts/release_notes.py check`, then
+8. **Validate**: `python3 scripts/release_notes.py check`, then
    `PR_TITLE='<title>' PR_BODY='<body>' python3 scripts/release_notes.py pr-check --base origin/main --head HEAD`.
-8. **Reverts and backports**: follow "Lifecycle rules" in the doc (revert
+9. **Reverts and backports**: follow "Lifecycle rules" in the doc (revert
    deletes the fragment; a partial backport gets its own entry that the full
    entry lists in `replaces`).
-9. **Release summaries** (`release-summaries/<summary-id>.toml`: `covers`,
+10. **Release summaries** (`release-summaries/<summary-id>.toml`: `covers`,
    one to five `[[areas]]` with `label` and `text` in all languages) belong to
    the release flow, not to a feature PR. To correct one that has not reached
    production, add a new ID that lists the old one in `replaces` and delete the

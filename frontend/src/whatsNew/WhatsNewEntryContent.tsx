@@ -6,6 +6,7 @@ import { Link as RouterLink } from 'react-router';
 import { useTranslation } from '../i18n';
 import type { SupportedLanguage } from '../i18n/languages';
 import type { WhatsNewEntry } from './types';
+import { WhatsNewLegalLink } from './WhatsNewLegalLink';
 import { destinationLinkLabel, isBetaDestination } from './whatsNewDestinations';
 import { whatsNewStyles } from './whatsNewStyles';
 import { detailParagraphs, entryText } from './whatsNewText';
@@ -138,6 +139,8 @@ export function WhatsNewEntryContent({
           {t('whatsNew.unavailable')}
         </Typography>
       ) : null}
+
+      {entry.legal && entry.available ? <WhatsNewLegalLink document={entry.legal} /> : null}
 
       {showInlineLink ? renderLink() : null}
 

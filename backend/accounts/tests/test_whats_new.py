@@ -42,6 +42,7 @@ ROOT = '/openfarmplanner/api/auth/account/whats-new/'
 FIXTURES = Path(settings.BASE_DIR).parent / 'tests' / 'fixtures' / 'release_notes'
 FIXTURE = FIXTURES / 'expected-manifest.json'
 SUMMARY_FIXTURE = FIXTURES / 'expected-manifest-with-summary.json'
+LEGAL_FIXTURE = FIXTURES / 'expected-manifest-with-legal.json'
 COMMIT_A, COMMIT_B, COMMIT_C = 'a' * 40, 'b' * 40, 'c' * 40
 START = datetime(2026, 12, 1, 8, 0, tzinfo=UTC)
 
@@ -84,6 +85,17 @@ def summary(
 
 def moderators_only(item: dict[str, Any]) -> dict[str, Any]:
     return {**item, 'audience': 'moderators'}
+
+
+def legal(entry_id: str, document: str = 'privacy', **overrides: Any) -> dict[str, Any]:
+    """A legal notice as the producer writes it: always a highlight, with its document."""
+    return {
+        **entry(entry_id, 'improved'),
+        'highlight': True,
+        'legal': True,
+        'legal_document': document,
+        **overrides,
+    }
 
 
 def manifest_bytes(
@@ -194,6 +206,20 @@ class ManifestValidationTest(TestCase):
         with self.assertRaisesRegex(ManifestError, 'content_sha256 does not match'):
             parse_manifest(json.dumps(data).encode())
 
+    def test_accepts_the_producers_golden_manifest_with_a_legal_notice(self):
+        data = json.loads(LEGAL_FIXTURE.read_text())
+        data['source']['app_version'] = get_version()
+        manifest = parse_manifest(json.dumps(data).encode())
+        self.assertEqual(
+            {item.id: item.legal_document for item in manifest.entries},
+            {'bed-rotation-hint': '', 'privacy-policy-update': 'privacy'},
+        )
+        # The hash covers the legal fields: dropping one no longer matches.
+        for item in data['entries']:
+            item.pop('legal', None)
+        with self.assertRaisesRegex(ManifestError, 'content_sha256 does not match|legal'):
+            parse_manifest(json.dumps(data).encode())
+
     def test_rejects_invalid_summaries_and_audiences(self):
         items = [entry('one'), entry('two')]
         missing_language = summary('s1', ['one'])
@@ -223,6 +249,21 @@ class ManifestValidationTest(TestCase):
                 parse_manifest(manifest_bytes(manifest_entries, summaries=summaries))
         parsed = parse_manifest(manifest_bytes([moderators_only(entry('one'))]))
         self.assertEqual(parsed.entries[0].audience, 'moderators')
+
+    def test_legal_notices_carry_their_document_and_reject_inconsistent_fields(self):
+        parsed = parse_manifest(manifest_bytes([legal('a'), legal('b', 'terms'), entry('c')]))
+        self.assertEqual([item.legal_document for item in parsed.entries], ['privacy', 'terms', ''])
+        cases = {
+            'document without legal': {**entry('a'), 'legal_document': 'privacy'},
+            'legal without document': {**entry('a'), 'legal': True},
+            'unknown document': legal('a', 'imprint'),
+            'legal false': legal('a', legal=False),
+            'document as bool': legal('a', True),
+            'moderators only': legal('a', audience='moderators'),
+        }
+        for name, item in cases.items():
+            with self.subTest(name), self.assertRaises(ManifestError):
+                parse_manifest(manifest_bytes([item]))
 
     def test_ignores_unknown_optional_fields(self):
         item = {**entry('one'), 'future_field': 1}
@@ -305,6 +346,20 @@ class ActivationTest(TestCase):
         self.assertEqual(
             (rows['date-fix'].available, rows['date-fix'].superseded_by), (False, 'seed-export')
         )
+
+
+class LegalActivationTest(TestCase):
+    def test_the_legal_document_is_stored_and_follows_a_corrected_redeploy(self):
+        activate([legal('privacy-change'), entry('plain')], 'd1', hours=0)
+        rows = {row.entry_id: row for row in ReleaseNoteEntry.objects.all()}
+        self.assertEqual(
+            (rows['privacy-change'].legal_document, rows['plain'].legal_document), ('privacy', '')
+        )
+        # The same entry shipped again as a terms notice keeps its row and publication.
+        activate([legal('privacy-change', 'terms'), entry('plain')], 'd2', COMMIT_B, hours=1)
+        row = ReleaseNoteEntry.objects.get(entry_id='privacy-change')
+        self.assertEqual(row.legal_document, 'terms')
+        self.assertEqual(row.introduced_by.deployment_id, 'd1')
 
 
 class SummaryActivationTest(TestCase):
@@ -421,9 +476,10 @@ class WhatsNewApiBase(APITestCase):
         user = user or self.user
         return self.client.get(f'{ROOT}status/?account={user.pk}').data
 
-    def claim(self, user=None) -> dict[str, Any]:
+    def claim(self, user=None, *, legal: bool = True) -> dict[str, Any]:
+        """Claim as the current client does: it renders the legal-notice block."""
         return self.client.post(
-            f'{ROOT}summary/', {'account': (user or self.user).pk}, format='json'
+            f'{ROOT}summary/', {'account': (user or self.user).pk, 'legal': legal}, format='json'
         ).data
 
     def feed(self, language: str = 'de') -> dict[str, Any]:
@@ -1135,6 +1191,270 @@ class WhatsNewSummaryApiTest(WhatsNewApiBase):
             self.assertEqual(len(self.feed()['releases']), 5)
 
 
+class WhatsNewLegalNoticeApiTest(WhatsNewApiBase):
+    """Privacy and terms notices: their own overview block, independent of summaries and opt-out."""
+
+    def legal_ids(self, claimed: dict[str, Any]) -> list[str]:
+        return [item['id'] for item in claimed['legal']]
+
+    def test_a_privacy_change_reaches_the_overview_even_when_the_summary_ignores_it(self):
+        items = [entry('a'), entry('b'), legal('privacy-change')]
+        self.publish(items, 'r1', at=START, summaries=[summary('s1', ['a', 'b'])])
+        with self.at(START + timedelta(hours=1)):
+            status = self.status()
+            self.assertTrue(status['summary_due'])
+            claimed = self.claim()
+        self.assertTrue(claimed['shown'])
+        self.assertEqual(self.legal_ids(claimed), ['privacy-change'])
+        self.assertEqual(claimed['summary']['id'], 's1')
+        self.assertEqual(claimed['entries'], [])
+        notice = claimed['legal'][0]
+        self.assertEqual((notice['legal'], notice['highlight']), ('privacy', True))
+        self.assertEqual(set(notice['text']), set(LANGUAGES))
+        self.assertFalse(claimed['status']['summary_due'])
+        self.assertFalse(self.claim()['shown'])
+
+    def test_legal_notices_never_appear_as_highlights_or_in_the_closing_sentence(self):
+        self.publish(
+            [entry('a'), legal('privacy-change')],
+            'r1',
+            at=START,
+            version='1.8.0',
+            summaries=[summary('s1', ['a'])],
+        )
+        with self.at(START + timedelta(hours=1)):
+            claimed = self.claim()
+        self.assertFalse(claimed['summary']['more'])
+        self.assertEqual(self.legal_ids(claimed), ['privacy-change'])
+        self.publish(
+            [entry('b'), legal('terms-change', 'terms')],
+            'r2',
+            COMMIT_B,
+            at=START + timedelta(days=1),
+        )
+        with self.at(START + timedelta(days=1, hours=1)):
+            highlights = self.claim()
+        self.assertEqual([item['id'] for item in highlights['entries']], ['b'])
+        self.assertEqual(self.legal_ids(highlights), ['terms-change'])
+
+    def test_a_release_with_only_a_privacy_change_opens_the_overview(self):
+        self.publish([legal('privacy-change')], 'r1', at=START, version='1.8.0')
+        with self.at(START + timedelta(hours=1)):
+            self.assertTrue(self.status()['summary_due'])
+            claimed = self.claim()
+        self.assertEqual((claimed['entries'], claimed['summary']), ([], None))
+        self.assertEqual(claimed['releases'], [])
+        self.assertEqual(self.legal_ids(claimed), ['privacy-change'])
+
+    def test_a_summary_covering_only_a_legal_notice_opens_nothing_by_itself(self):
+        self.publish(
+            [legal('privacy-change'), entry('fix', 'fixed', False)],
+            'r1',
+            at=START,
+            summaries=[summary('s1', ['privacy-change'])],
+        )
+        with self.at(START + timedelta(hours=1)):
+            claimed = self.claim()
+        self.assertEqual(self.legal_ids(claimed), ['privacy-change'])
+        self.assertIsNone(claimed['summary'])
+
+    def test_a_user_who_missed_two_deploys_sees_both_notices_newest_first_without_a_limit(self):
+        self.publish([legal('privacy-one')], 'r1', at=START)
+        self.publish(
+            [legal('privacy-one'), legal('terms-two', 'terms')],
+            'r2',
+            COMMIT_B,
+            at=START + timedelta(days=3),
+        )
+        extras = [legal(f'privacy-extra-{index}') for index in range(4)]
+        self.publish(
+            [legal('privacy-one'), legal('terms-two', 'terms'), *extras],
+            'r3',
+            COMMIT_C,
+            at=START + timedelta(days=5),
+        )
+        with self.at(START + timedelta(days=6)):
+            claimed = self.claim()
+        self.assertEqual(
+            self.legal_ids(claimed),
+            [*(f'privacy-extra-{index}' for index in range(4)), 'terms-two', 'privacy-one'],
+        )
+        self.assertEqual([item['legal'] for item in claimed['legal']][-2:], ['terms', 'privacy'])
+
+    def test_the_legal_block_survives_the_opt_out_and_carries_nothing_else(self):
+        """Offline for months, opened the history once, then turned the automatic overview off."""
+        self.publish([legal('privacy-one'), entry('a')], 'r1', at=START)
+        self.publish(
+            [legal('privacy-one'), entry('a'), legal('terms-two', 'terms'), entry('b')],
+            'r2',
+            COMMIT_B,
+            at=START + timedelta(days=60),
+            summaries=[summary('s1', ['a', 'b'])],
+        )
+        with self.at(START + timedelta(days=90)):
+            self.event(event='seen', entries=['privacy-one', 'a'])
+            self.event(event='auto_show', enabled=False)
+        self.publish(
+            [
+                legal('privacy-one'),
+                entry('a'),
+                legal('terms-two', 'terms'),
+                entry('b'),
+                legal('privacy-three'),
+            ],
+            'r3',
+            COMMIT_C,
+            at=START + timedelta(days=170),
+        )
+        with self.at(START + timedelta(days=180)):
+            status = self.status()
+            self.assertTrue(status['summary_due'])
+            self.assertFalse(status['auto_show'])
+            claimed = self.claim()
+        self.assertEqual(self.legal_ids(claimed), ['privacy-three', 'terms-two', 'privacy-one'])
+        self.assertEqual(
+            (claimed['entries'], claimed['summary'], claimed['releases']), ([], None, [])
+        )
+        row = UserProjectSettings.objects.get(user=self.user)
+        self.assertEqual(row.whats_new_summarized, [])
+        self.assertEqual(row.whats_new_summaries_shown, [])
+        self.assertIsNone(row.whats_new_summary_at)
+        # Neither the status nor a later claim presents the same notices again.
+        with self.at(START + timedelta(days=181)):
+            self.assertFalse(self.status()['summary_due'])
+            self.assertFalse(self.claim()['shown'])
+
+    def test_turning_updates_back_on_still_offers_the_summary_missed_while_off(self):
+        self.event(event='auto_show', enabled=False)
+        self.publish(
+            [entry('a'), legal('privacy-change')], 'r1', at=START, summaries=[summary('s1', ['a'])]
+        )
+        with self.at(START + timedelta(hours=1)):
+            self.assertEqual(self.legal_ids(self.claim()), ['privacy-change'])
+        self.event(event='auto_show', enabled=True)
+        with self.at(START + timedelta(hours=2)):
+            claimed = self.claim()
+        self.assertEqual(claimed['summary']['id'], 's1')
+        self.assertEqual(claimed['legal'], [])
+
+    def test_a_client_without_the_legal_block_never_consumes_the_notices(self):
+        self.publish([legal('privacy-change'), entry('a', 'fixed', False)], 'r1', at=START)
+        with self.at(START + timedelta(hours=1)):
+            self.assertTrue(self.status()['summary_due'])
+            stale = self.claim(legal=False)
+            self.assertFalse(stale['shown'])
+            self.assertEqual(stale['legal'], [])
+            row = UserProjectSettings.objects.get(user=self.user)
+            self.assertEqual(row.whats_new_legal_shown, [])
+            self.assertTrue(self.status()['summary_due'])
+            self.assertEqual(self.legal_ids(self.claim()), ['privacy-change'])
+        # Without the flag the request is the one older clients send.
+        response = self.client.post(f'{ROOT}summary/', {'account': self.user.pk}, format='json')
+        self.assertFalse(response.data['shown'])
+
+    def test_entries_are_shown_once_across_tabs_devices_and_requests(self):
+        self.publish([legal('privacy-change'), entry('a')], 'r1', at=START)
+        with self.at(START + timedelta(hours=1)):
+            results = [self.claim() for _ in range(3)]
+        self.assertEqual([bool(result['legal']) for result in results], [True, False, False])
+        self.assertEqual(
+            UserProjectSettings.objects.get(user=self.user).whats_new_legal_shown,
+            ['privacy-change'],
+        )
+        # Another account still gets its own presentation.
+        self.client.force_authenticate(self.other)
+        with self.at(START + timedelta(hours=2)):
+            self.assertEqual(self.legal_ids(self.claim(self.other)), ['privacy-change'])
+
+    def test_opening_the_history_marks_the_notice_read_but_keeps_it_for_the_overview(self):
+        self.publish([legal('privacy-change')], 'r1', at=START)
+        with self.at(START + timedelta(hours=1)):
+            feed = self.feed()
+            self.assertTrue(feed['releases'][0]['entries'][0]['unread'])
+            seen = self.event(event='seen', entries=['privacy-change']).data
+            self.assertEqual(seen['unread'], 0)
+            self.assertTrue(seen['summary_due'])
+            claimed = self.claim()
+        self.assertEqual(self.legal_ids(claimed), ['privacy-change'])
+        self.assertFalse(claimed['legal'][0]['unread'])
+        row = UserProjectSettings.objects.get(user=self.user)
+        self.assertEqual(row.whats_new_seen, ['privacy-change'])
+
+    def test_showing_the_overview_leaves_the_notice_unread_in_the_history(self):
+        self.publish([legal('privacy-change'), entry('a')], 'r1', at=START)
+        with self.at(START + timedelta(hours=1)):
+            claimed = self.claim()
+            self.assertEqual(claimed['status']['unread'], 1)
+            entries = self.feed()['releases'][0]['entries']
+        self.assertEqual(
+            {item['id']: (item['unread'], item['legal']) for item in entries},
+            {'privacy-change': (True, 'privacy'), 'a': (False, None)},
+        )
+
+    def test_accounts_created_after_the_publication_and_baselines_get_nothing(self):
+        self.publish([legal('baseline-notice')], 'baseline', at=START, historical=True)
+        self.publish([legal('privacy-change')], 'r1', COMMIT_B, at=START + timedelta(hours=1))
+        newcomer = get_user_model().objects.create_user(username='newcomer', password='testpass')
+        self.client.force_authenticate(newcomer)
+        self.assertFalse(self.status(newcomer)['summary_due'])
+        self.assertFalse(self.claim(newcomer)['shown'])
+        self.client.force_authenticate(self.user)
+        with self.at(START + timedelta(hours=2)):
+            self.assertEqual(self.legal_ids(self.claim()), ['privacy-change'])
+
+    def test_a_rolled_back_or_replaced_notice_is_not_shown(self):
+        self.publish([legal('privacy-one')], 'r1', at=START)
+        self.publish(
+            [entry('a', 'fixed', False)], 'rollback', COMMIT_B, at=START + timedelta(hours=1)
+        )
+        with self.at(START + timedelta(hours=2)):
+            self.assertFalse(self.status()['summary_due'])
+        newer = legal('privacy-two', replaces=['privacy-one'])
+        self.publish(
+            [newer],
+            'r2',
+            COMMIT_C,
+            at=START + timedelta(hours=3),
+            replaced={'privacy-one': 'privacy-two'},
+        )
+        with self.at(START + timedelta(hours=4)):
+            claimed = self.claim()
+        self.assertEqual(self.legal_ids(claimed), ['privacy-two'])
+        self.assertEqual(claimed['legal'][0]['id'], 'privacy-two')
+
+    def test_the_history_marks_every_legal_notice_with_its_document(self):
+        items = [legal('privacy-change'), legal('terms-change', 'terms'), entry('a')]
+        self.publish(items, 'r1', at=START)
+        entries = {item['id']: item for item in self.feed('nl')['releases'][0]['entries']}
+        self.assertEqual(
+            {key: item['legal'] for key, item in entries.items()},
+            {'privacy-change': 'privacy', 'terms-change': 'terms', 'a': None},
+        )
+        self.assertTrue(entries['privacy-change']['highlight'])
+
+    def test_a_legal_notice_without_the_highlight_flag_is_still_a_highlight(self):
+        self.publish([legal('privacy-change', highlight=False)], 'r1', at=START)
+        item = self.feed()['releases'][0]['entries'][0]
+        self.assertTrue(item['highlight'])
+
+    def test_legal_queries_stay_constant(self):
+        for user in (self.user, self.other):
+            UserProjectSettings.objects.create(user=user)
+        entries = [legal('privacy-0'), entry('a')]
+        self.publish(entries, 'r1', at=START)
+        with self.at(START + timedelta(hours=1)), self.assertNumQueries(9):
+            self.assertEqual(len(self.claim()['legal']), 1)
+        for index in range(2, 7):
+            entries = [*entries, legal(f'privacy-{index}'), legal(f'terms-{index}', 'terms')]
+            self.publish(entries, f'r{index}', COMMIT_B, at=START + timedelta(hours=index + 1))
+        self.client.force_authenticate(self.other)
+        with self.at(START + timedelta(hours=10)), self.assertNumQueries(9):
+            self.assertEqual(len(self.claim(self.other)['legal']), 11)
+        self.client.force_authenticate(self.user)
+        with self.assertNumQueries(6):
+            self.assertEqual(len(self.feed()['releases']), 6)
+
+
 class E2ETimelineFixtureTest(TestCase):
     def test_publishes_scenario_timeline_and_resets_only_its_rows(self):
         from accounts import e2e_whats_new
@@ -1164,6 +1484,13 @@ class E2ETimelineFixtureTest(TestCase):
         )
         self.assertEqual(ReleaseNoteSummary.objects.get().summary_id, 'e2e-s1-sum')
         self.assertEqual(ReleaseNoteEntry.objects.get(entry_id='e2e-s1-mod').audience, 'moderators')
+        e2e_whats_new.publish(
+            's1', 'r5', [{'key': 'a'}, {'key': 'law', 'legal': 'terms'}], [user.email]
+        )
+        law = ReleaseNoteEntry.objects.get(entry_id='e2e-s1-law')
+        self.assertEqual((law.legal_document, law.highlight), ('terms', True))
+        with self.assertRaises(ValidationError):
+            e2e_whats_new.publish('s1', 'r6', [{'key': 'a', 'legal': 'imprint'}], [user.email])
         invalid = ([{'key': 'x', 'covers': []}], [{'key': 'x', 'covers': ['a'], 'areas': 6}])
         for summaries in invalid:
             with self.assertRaises(ValidationError):

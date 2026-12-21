@@ -5,6 +5,7 @@ from rest_framework.response import Response
 from .views import AccountAPIView
 from .whats_new import (
     WhatsNewAccountSerializer,
+    WhatsNewClaimSerializer,
     WhatsNewEventSerializer,
     WhatsNewFeedQuerySerializer,
     claim_summary,
@@ -47,6 +48,12 @@ class WhatsNewSummaryView(AccountAPIView):
     permission_classes = [permissions.IsAuthenticated]
 
     def post(self, request: Request) -> Response:
-        serializer = WhatsNewAccountSerializer(data=request.data)
+        serializer = WhatsNewClaimSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        return Response(claim_summary(request.user, serializer.validated_data['account']))
+        return Response(
+            claim_summary(
+                request.user,
+                serializer.validated_data['account'],
+                include_legal=serializer.validated_data['legal'],
+            )
+        )

@@ -74,7 +74,7 @@ their entries).
    (the Ops deploy marker names it). The list is the only thing you may edit;
    everything else already reached production and stays unchanged.
 2. **Count.** `unshipped` prints how many entries are visible to everyone
-   (entries with `audience = "moderators"` do not count). Up to three need no
+   (entries with `audience = "moderators"` and legal notices do not count). Up to three need no
    summary: still do steps 3 and 4, skip step 5.
 3. **Merge, fold and drop (entries).** Read the German summaries and the
    `details` of every listed entry, and the code or routes when a claim is unclear.
@@ -89,6 +89,15 @@ their entries).
      folded into the feature's entry: the feature entry describes the final state
      and lists the intermediate entry in `replaces`.
    - Never put an ID that reached production (not in the list) into `replaces`.
+   - **Legal notices** (`legal = true`, `legal_document`): leave them alone.
+     The overview announces every one automatically in its own block (also for
+     accounts that turned the automatic overview off), so the summary needs no
+     privacy or terms area and does not have to cover them, and the gate neither
+     counts them nor asks for coverage. Never fold a legal entry into an
+     ordinary one, never put one into `replaces` of an ordinary entry (a legal
+     entry can only be replaced by another legal entry) and never edit one that
+     reached production. A hand-written "Datenschutzerklärung" area from an
+     earlier pass can go: keep it only if it says something the entry does not.
 4. **Check each remaining entry.** `link` leads to the screen the text
    describes (look up the real route in `frontend/src/App.tsx` and the page, fix
    or remove the link; a Graphic note must not point at the bed list);
@@ -102,7 +111,8 @@ their entries).
    version is the title of the open `chore(release): vX.Y.Z` PR (the ID is a
    stable name, it need not change if the version later advances). `covers`
    lists the surviving entries (never a replaced one): every `highlight = true`
-   entry and every entry worth naming; small ones may stay uncovered. One to five
+   entry except legal notices, and every entry worth naming; small ones may stay
+   uncovered. One to five
    `[[areas]]`, ordered by relevance for growers, each with a `label` (at most 40
    characters) and one `text` sentence (at most 160) in de, en, fr, es, it, pt, nl,
    German first. If an unshipped summary exists, write the new one under a new ID
