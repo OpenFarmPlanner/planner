@@ -44,6 +44,10 @@ If you moderate the crop library, connecting also offers **Read moderation queue
 
 With queue access on, you can also switch on **Add suggested decisions** (also in **Edit connection**; switching queue access off ends it too). The assistant may then add a suggestion to a pending contribution: approve, reject or unclear, with a short reason and optionally sources, a decision per field group and a draft of the feedback. A new suggestion replaces the earlier one. The suggestion changes nothing in the contribution and sends no notification; the contributor never sees it. Only you can approve or reject in the app.
 
+### Edit the crop library directly (API token)
+
+If you moderate the crop library, you can switch on **Edit the crop library directly** when you create an API token with **Read and write** or more. Such a token needs an expiry date at most seven days ahead. A tool can then edit library entries as you can in the browser: changes go live immediately, without moderation, and it can correct an entry's crop species and read its **Versions**. Changing protected or curated values, approving or rejecting contributions and removing entries remain in the app; renaming a variety stays reserved to administrators, as in the browser. **Versions** shows which token a change came through, and the other moderators find it under **Published directly**. Give the token only to tools you trust; it stops working as soon as you no longer moderate.
+
 ## Disconnect
 
 Under **Account settings → API access**, **MCP connections (OAuth)** lists every connection with its projects and permissions. **Edit** opens **Edit connection**: there you change the projects, the permissions and whether new projects are added automatically; **Save** applies from the assistant's next request. If you grant more than before, you see the same data transfer notice as when connecting. **Revoke** ends a connection immediately; the assistant can no longer access any of its projects afterwards. If you are removed from a project or leave it, access to that project ends automatically; the other projects of the connection stay connected.

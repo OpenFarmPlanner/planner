@@ -1,8 +1,9 @@
 """CI drift contract tests pinning 100% API-to-MCP coverage parity (#952).
 
 This test fails whenever an externally accessible API operation (ordinary
-``api_token_actions`` or superuser ``api_token_library_admin_actions``) is
-added, renamed, or removed without updating ``farm.mcp.registry``.
+``api_token_actions``, superuser ``api_token_library_admin_actions`` or the
+direct-edit entry editor ``api_token_library_editor_actions``) is added,
+renamed, or removed without updating ``farm.mcp.registry``.
 """
 
 from __future__ import annotations
@@ -41,6 +42,7 @@ class McpApiParityContractTests(APITestCase):
         (
             cls.live_ordinary,
             cls.live_library_admin,
+            cls.live_library_editor,
             cls.live_moderation_read,
             cls.live_moderation_suggest,
         ) = collect_live_api_operations()
@@ -72,7 +74,10 @@ class McpApiParityContractTests(APITestCase):
         )
 
     def test_library_admin_operations_have_exact_mcp_parity(self) -> None:
-        admin_specs = [spec for spec in MCP_TOOL_SPECS if spec.requires_library_direct_edit]
+        admin_specs = [
+            spec for spec in MCP_TOOL_SPECS
+            if spec.requires_library_direct_edit and not spec.includes_moderator_direct_edit
+        ]
         mapped_admin_ops = {spec.operation_key for spec in admin_specs}
 
         self.assertEqual(
@@ -80,6 +85,21 @@ class McpApiParityContractTests(APITestCase):
             self.live_library_admin,
             'Superuser library_direct_edit API surface drifted from farm.mcp.registry.',
         )
+
+    def test_library_editor_operations_have_exact_mcp_parity(self) -> None:
+        """Entry history and species correction for moderators' direct-edit tokens (#2761)."""
+        editor_specs = [spec for spec in MCP_TOOL_SPECS if spec.includes_moderator_direct_edit]
+        self.assertEqual(
+            {spec.operation_key for spec in editor_specs},
+            self.live_library_editor,
+            'Moderator library_direct_edit API surface drifted from farm.mcp.registry.',
+        )
+        self.assertEqual(
+            sorted(spec.name for spec in editor_specs),
+            ['list_public_crop_versions', 'relink_public_crop_species'],
+        )
+        for spec in editor_specs:
+            self.assertTrue(spec.requires_library_direct_edit, spec.name)
 
     def test_moderation_read_operations_have_exact_mcp_parity(self) -> None:
         moderation_specs = [

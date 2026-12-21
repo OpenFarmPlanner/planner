@@ -153,7 +153,9 @@ they cover every endpoint without a per-view opt-in.
   `ProjectApiToken` with `library_direct_edit` draws on
   `library_admin_token_write` per token instead of `library_write`, so a
   research batch does not exhaust the browser's contribution budget; the
-  per-user write budget still applies (#1650).
+  per-user write budget still applies (#1650). A moderator's direct-edit
+  token (#2761) keeps drawing on `library_write`, like the moderator's
+  browser edits.
 - **The crop-library token is outside the user budget.** The platform
   admin's `CropLibraryApiToken` keeps its own `crop_library_token_read` /
   `crop_library_token_write` ceilings (#1650).
@@ -288,7 +290,11 @@ decision point. It returns true for:
   is a token whose owner is an active superuser and opted it into
   `library_direct_edit` (`ProjectApiToken.edits_library_directly()`, #1650);
   it never comes from trust, and losing the superuser role ends it on the
-  next request.
+  next request. In the library entry editor (`PUT`/`PATCH` on an entry,
+  `entry_editor_requires_moderation_queue`), a moderator's opted-in token with
+  an expiry of at most seven days (`edits_library_entries_directly()`, #2761)
+  applies live exactly when its owner's established browser session would;
+  losing the moderator role ends it on the next request.
 - any session-authenticated user still at the `new` trust level, however
   old or active the account is.
 
@@ -301,6 +307,7 @@ behavior; trust alone never opens the editor (#2417).
 | Session, `new` (including revoked automatic promotions) | Queued as a `PublicCropChangeProposal` |
 | API token, any trust level | Queued as a `PublicCropChangeProposal` |
 | Superuser's token with `library_direct_edit` | Applies live; `base_version` required, origin recorded in the version |
+| Moderator's token with `library_direct_edit` (#2761), owner `established` | Entry edits apply live like the owner's browser edits, except protected and curated groups (`403`); `base_version` required, token prefix recorded in the version; restores are not reachable |
 | Anonymous | Rejected earlier by authentication, never reaches this check |
 
 Since #2419 this decision only covers the moderator-only editor and
@@ -766,7 +773,7 @@ request):
 | `ordinary` | Session, `new` | Live: missing values in the low-risk groups (`ORDINARY_LOW_RISK_GROUPS`), a value equal to the inherited one, new non-conflicting entries for official species (both general entries and varieties — including a variety published alongside its new general entry), and changes or removals of own values in low-risk groups on own unused entries (`own_unused_entry`). Reviewed: everything else |
 | `review_required` | Restricted account | Everything reviewed |
 | `contributions_disabled` | Restricted account | Refused (`403 library_contributions_disabled`) |
-| `api_token` | Any other project token | Everything reviewed |
+| `api_token` | Any other project token, including a moderator's direct-edit token (#2761: it writes live only in the entry editor) | Everything reviewed |
 | `declared_agent` | `X-Client-Declared-Type: agent` on a session | Everything reviewed (a declaration only ever makes routing stricter) |
 
 **What is reviewed for an ordinary contributor:** a change to an existing

@@ -392,6 +392,10 @@ class McpOAuthAccessToken(models.Model):
         """OAuth 2.1 grants never bypass crop-library moderation (#952, #1650)."""
         return False
 
+    def edits_library_entries_directly(self) -> bool:
+        """OAuth 2.1 grants never edit library entries live either (#2761)."""
+        return False
+
     def reads_library_moderation(self) -> bool:
         """Whether this connection may read the crop-library moderation queue (#2750).
 

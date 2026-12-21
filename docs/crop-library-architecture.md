@@ -2851,10 +2851,11 @@ and stale-name reconciliation use one dedicated action:
   #2660 so it is not confused with "Kulturart bearbeiten", which edits the species
   itself) in the moderator context menu of the
   public library page, next to "Aus Bibliothek entfernen". It is also opted
-  into `api_token_library_admin_actions` so a superuser's `library_direct_edit`
-  project API token (#1650) can relink entries or repair stale names without
-  shell access.
-- **Moderator-gated for sessions; superuser direct-edit token for automation.**
+  into `api_token_library_editor_actions` so a superuser's or moderator's
+  `library_direct_edit` project API token (#1650, #2761) can relink entries or
+  repair stale names without shell access; moving the variety stays
+  admin-only through a token as in the browser.
+- **Moderator-gated for sessions; direct-edit token for automation.**
   A relink invents nothing: it points the entry at the species it belongs to
   and derives `name` and `name_normalized` from `crop_species.canonical_name(original_language_code)`.
   `name` is never accepted in the payload — unknown fields (including `name`)

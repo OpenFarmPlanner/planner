@@ -1499,6 +1499,7 @@
         },
         "origin": {
           "api": "API-Zugang",
+          "apiWithPrefix": "API-Zugang {{prefix}}…",
           "agent": "Automatisierter Client",
           "agentTooltip": "Selbstauskunft des Clients – nicht überprüfbar."
         },

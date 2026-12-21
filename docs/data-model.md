@@ -77,7 +77,12 @@ erDiagram
   grants no administrative access at all. The `delete` scope is limited to
   crop soft-delete/restore. `library_direct_edit` lets a superuser's own
   token write the public crop library live, as their session could, while
-  they remain an active superuser (#1650). `library_moderation_read`
+  they remain an active superuser (#1650). A crop-library moderator may set it
+  too (#2761): their token then reaches only the library entry editor (live
+  field edits without protected or curated groups, the crop species
+  correction and entry history), with their browser rights, while they remain
+  an active moderator and only if the token expires within seven days of its
+  creation; every new token with the flag needs that expiry. `library_moderation_read`
   (migration `0199_projectapitoken_library_moderation_read`) lets a
   public-library moderator opt a token (of any scope, including `read`) into
   strictly read-only access to the crop-library moderation queue over REST
@@ -832,7 +837,9 @@ erDiagram
   reverts restore revision-accurate citations without carrying newer badges
   back to unverified revisions. `origin_api` /
   `origin_declared_agent` record whether the change came through an API token
-  and whether the client declared itself an agent (#1650).
+  and whether the client declared itself an agent (#1650);
+  `origin_api_token_prefix` (migration `0220_library_direct_edit_moderator_tokens`) names the project API token by
+  its non-secret display prefix, shown to moderators only (#2761).
 - **`PublicCrop.field_provenance`** (#2418) stores field-group provenance and
   curation metadata (`status`: `community` | `reviewed` | `curated`, explicit
   `protected` boolean allowed only on `reviewed`/`curated`, list of `sources`,

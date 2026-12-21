@@ -43,16 +43,38 @@ def requires_moderation_queue(request: Request) -> bool:
     direct-edit/publish behavior. The one token exception is a token whose
     superuser owner opted it into direct library edits
     (`ProjectApiToken.edits_library_directly`, #1650); it never follows from
-    trust.
+    trust. The library entry editor additionally lets a moderator's direct-edit
+    token write live, see ``entry_editor_requires_moderation_queue`` (#2761).
     """
     token = get_request_api_token(request)
     if token is not None:
         return not token.edits_library_directly()
-    user = getattr(request, 'user', None)
+    return _account_requires_moderation_queue(getattr(request, 'user', None))
+
+
+def _account_requires_moderation_queue(user: Any) -> bool:
+    """Whether a signed-in account's own library edits are queued for review."""
     if user is None or not user.is_authenticated:
         return False
     # Restricted accounts (#2419) are queued like every other non-trusted one.
     return resolve_trust_level(user) != AccountTrustProfile.TRUST_ESTABLISHED
+
+
+def entry_editor_requires_moderation_queue(request: Request) -> bool:
+    """``requires_moderation_queue`` for the library entry editor (``PUT``/``PATCH``).
+
+    A crop-library moderator's direct-edit token (#2761) edits live exactly
+    when its owner's own browser edit would: the token's opt-in and the
+    owner's live role and trust level must both allow it. A superuser's
+    direct-edit token keeps the #1650 exception, which never follows from
+    trust; every other token queues.
+    """
+    token = get_request_api_token(request)
+    if token is not None and token.edits_library_entries_directly():
+        if token.edits_library_directly():
+            return False
+        return _account_requires_moderation_queue(getattr(request, 'user', None))
+    return requires_moderation_queue(request)
 
 
 def library_contributions_disabled_response(policy: ContributionPolicy) -> Response | None:
@@ -88,6 +110,18 @@ def describe_contribution_origin(request: Request) -> tuple[bool, bool]:
     return origin_api, origin_declared_agent
 
 
+def request_api_token_prefix(request: Request) -> str:
+    """The display prefix of the project API token behind the request, or ``''``.
+
+    MCP OAuth access tokens rotate within minutes, so their prefix would name
+    nothing a moderator could recognize; only project API tokens are named.
+    """
+    from farm.models import ProjectApiToken
+
+    token = get_request_api_token(request)
+    return token.token_prefix if isinstance(token, ProjectApiToken) else ''
+
+
 class ContributionOriginMixin:
     """Stamp public-crop revisions written by this request with its origin.
 
@@ -113,7 +147,9 @@ class ContributionOriginMixin:
         origin_api, origin_declared_agent = describe_contribution_origin(request)
         if origin_api or origin_declared_agent:
             stack.enter_context(public_crop_revision_origin(
-                origin_api=origin_api, origin_declared_agent=origin_declared_agent,
+                origin_api=origin_api,
+                origin_declared_agent=origin_declared_agent,
+                api_token_prefix=request_api_token_prefix(request),
             ))
 
 

@@ -163,7 +163,8 @@ Existing project-bound API tokens created under **Account settings → API acces
 ([agent-api.md](./agent-api.md)) work directly on `/api/mcp` via
 `Authorization: Bearer ofp_pat_…` for MCP clients that support static bearer headers.
 They preserve their exact project binding, scope (`read`/`write`/`delete`),
-superuser-only `library_direct_edit` opt-in (#1650, #2404), and moderator-only
+`library_direct_edit` opt-in of a superuser (#1650, #2404) or crop-library moderator
+(#2761), and moderator-only
 `library_moderation_read` opt-in (#2503) with its second opt-in
 `library_moderation_suggest` (#2751).
 
@@ -360,12 +361,18 @@ idempotency, or moderation code.
     linked crop (`mode: "update"`) takes `target_crop_id` (omitting it is deprecated and
     refused with 409 `multiple_linked_crops` when several project crops are linked). Agents
     should search the library and import a match before calling `create_crop`.
-  - **7 superuser `library_direct_edit` tools** (`preview_crop_public_sync`,
+  - **7 `library_direct_edit` tools** (`preview_crop_public_sync`,
     `sync_crop_with_public_library`, `preview_crop_public_update`,
     `preview_crop_publish_public`, `preview_crop_publish_public_with_mappings`,
     `list_public_crop_versions`, `relink_public_crop_species`), visible and callable
-    **only** when authenticating with an active superuser's opted-in
-    `ProjectApiToken(library_direct_edit=True)`.
+    **only** when authenticating with an opted-in
+    `ProjectApiToken(library_direct_edit=True)`. The first five need an active
+    superuser; `list_public_crop_versions` and `relink_public_crop_species`
+    (`includes_moderator_direct_edit`, view attribute `api_token_library_editor_actions`)
+    also work for an active crop-library moderator's token with an expiry of at most
+    seven days (#2761). Such a token also makes `update_public_crop` and
+    `replace_public_crop` write live, with the owner's browser rights: the variety and
+    protected or curated values stay in the app, and `base_version` is required.
   - **2 moderator `library_moderation_read` read-only tools** (`list_moderation_queue`,
     `get_moderation_queue_item`), visible and callable **only** for an active
     public-library moderator's opted-in `ProjectApiToken(library_moderation_read=True)`
@@ -476,8 +483,9 @@ a new field is needed to identify, filter or choose an entry.
   rotated refresh token immediately revokes the entire `McpOAuthGrant` and all of its
   tokens.
 - **Live authorization re-checks:** every MCP request and refresh re-checks user
-  `is_active`, audience (`resource`), active `is_superuser` (for `library_direct_edit`
-  PATs), and live public-library moderator permission (for `library_moderation_read`
+  `is_active`, audience (`resource`), active `is_superuser` or, for a moderator's
+  token, live moderator status and a bounded expiry (for `library_direct_edit` PATs,
+  #2761), and live public-library moderator permission (for `library_moderation_read`
   PATs and connections, #2750, and `library_moderation_suggest`, #2751). Every tool call re-checks, for the project it acts on, project active/not-deleted
   status, live `ProjectMembership` and the permission granted for that project (#2752).
 - **Transport & origin protection:** incoming `Origin` headers are validated against the

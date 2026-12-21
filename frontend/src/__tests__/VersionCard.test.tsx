@@ -78,6 +78,12 @@ describe('VersionCard', () => {
       expect(chips()).toEqual(expect.arrayContaining(['API-Zugang', 'Automatisierter Client']));
     });
 
+    it('names the API token for moderators when the history carries its prefix (#2761)', () => {
+      renderCard({ rev: revision({ origin_api: true, origin_api_token_prefix: 'abcd1234' }) });
+      expect(chips()).toEqual(expect.arrayContaining(['API-Zugang abcd1234…']));
+      expect(chips()).not.toContain('API-Zugang');
+    });
+
     it('shows no origin for a browser change', () => {
       renderCard();
       expect(chips()).not.toContain('API-Zugang');

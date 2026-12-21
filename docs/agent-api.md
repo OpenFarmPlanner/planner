@@ -290,19 +290,46 @@ instead of creating duplicates with `POST /api/crops/`:
   version, as in the browser.
 - `versions`, `relink-species`, batch and selection imports and every other
   library action stay refused; see the direct-edit section below for the
-  superuser opt-in.
+  superuser and moderator opt-in.
 
 An ordinary token contributes to the public crop library from its project's
 own crops: `publish-public` queues a new entry or an edit as a change
 proposal, whatever the account's trust level. Editing an entry directly is
 reserved for library moderators (#2417), and a moderator's token still
-queues its edits.
+queues its edits unless it has the direct-edit opt-in below.
 
-### Direct library edits (superuser opt-in)
+### Direct library edits (superuser and moderator opt-in)
 
-A superuser can create a `write` or `delete` token for themselves with
-`library_direct_edit: true` (the account settings offer the switch only to
-them). Such a token keeps every rule above and additionally (#1650, #2404):
+A superuser or crop-library moderator can create a `write` or `delete` token
+for themselves with `library_direct_edit: true` (the account settings offer the
+switch only to them). A new token with this flag needs `expires_at` within seven
+days (`400` on `expires_at` otherwise, for superusers too; tokens created before
+#2761 keep working as created). The token's rights are the intersection of the
+flag and the owner's live role, re-checked on every request.
+
+**A moderator's token** (#2761) reaches only the library entry editor, with the
+owner's browser rights:
+
+- `PATCH`/`PUT /api/public-crops/{id}/` write live instead of queuing, once the
+  owner's own browser edit would (an account that is not established still
+  queues). Changing the `variety` answers `403
+  public_crop_identity_admin_required`, as in the browser. Protected or curated
+  field groups (`403 public_crop_protected_field_requires_review` with
+  `protected_groups`) and `field_provenance` curation changes (`403
+  moderator_required`) stay in the app.
+- `POST /api/public-crops/{id}/relink-species/` corrects the crop species; a
+  `variety` change answers `403 public_crop_identity_admin_required`.
+- `GET /api/public-crops/{id}/versions/` reads the entry history.
+
+Everything else stays as for an ordinary token: project-crop sync and publishing
+(`public-sync`, `public-update`, `publish-public` still queues), removed
+entries, the `library_write` rate limit, approving or rejecting proposals,
+removing or restoring entries and approving crop species. A token stops working
+this way on the next request once the owner is no longer an active moderator; a
+token without an expiry, or with one more than seven days after its creation,
+never does.
+
+**A superuser's token** keeps every rule above and additionally (#1650, #2404):
 
 - reads the history of an entry, `GET /api/public-crops/{id}/versions/`, and
   sees removed entries (`status=removed`) like a moderator's browser session;
@@ -319,15 +346,21 @@ Guard rails: `PATCH /api/public-crops/{id}/`, `POST /api/public-crops/{id}/relin
 and a sync push must send `base_version` (missing → `400 base_version_required`,
 stale → `409`); only the fields named in the request are written (`name` is
 always derived from `crop_species` and rejected as a write field); every
-resulting version records `origin_api` (and `origin_declared_agent` when the
-client sends `X-Client-Declared-Type: agent`) in the entry's version history;
-the writes draw on their own per-token `library_admin_token_write` scope
-instead of `library_write`. Canonical species renames themselves remain on
+resulting version records `origin_api`, the token's display prefix
+(`origin_api_token_prefix`, shown only to moderators in the version history,
+#2761) and `origin_declared_agent` when the client sends
+`X-Client-Declared-Type: agent`; every live entry edit through a direct-edit
+token is also listed, unseen, in the moderators' live-contributions feed
+(`GET /api/public-crops/live-contributions/`, #2419), so another moderator can
+take a second look and revert it (species corrections and provenance-only
+changes stay in the version history). A superuser token's writes draw on their
+own per-token `library_admin_token_write` scope instead of `library_write`. Canonical species renames themselves remain on
 `PATCH /api/crop-species/{id}/` via a crop-library token
 ([crop-library-api-tokens.md](./crop-library-api-tokens.md)) and propagate
 automatically to linked public entries. The exception is checked on every
-request: once the owner is no longer an active superuser, the token behaves
-like any other token. Approving or rejecting proposals, deleting entries and
+request: once the owner is no longer an active superuser (or, for a
+moderator's token, an active moderator), the token behaves like any other
+token. Approving or rejecting proposals, deleting entries and
 species approval stay session-only.
 
 ### Moderation queue read access (moderator opt-in)

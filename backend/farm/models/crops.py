@@ -2704,6 +2704,16 @@ class PublicCropRevision(models.Model):
             'The client declared itself an automated agent (X-Client-Declared-Type); self-reported.'
         ),
     )
+    origin_api_token_prefix = models.CharField(
+        max_length=16,
+        blank=True,
+        default='',
+        db_default='',
+        help_text=(
+            'Non-secret display prefix of the project API token that wrote this version (#2761); '
+            'empty for browser sessions and MCP OAuth connections.'
+        ),
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
