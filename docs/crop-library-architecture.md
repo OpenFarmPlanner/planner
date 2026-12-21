@@ -3141,8 +3141,9 @@ its own crops under "Project review" below.
   preview when its owner opted it into direct library edits and is still an
   active moderator with a bounded token (`edits_library_entries_directly()`,
   #2761, view attribute `api_token_library_editor_actions`), with the same
-  rules and error codes; its preview names the publishing project of an
-  entry's crop by id only. `commit`, `revert` and `cancel` answer 403 to every
+  rules and error codes; for other projects' crops its preview carries only
+  ids and the names of the inherited fields that would change, never the
+  project or crop name or any value. `commit`, `revert` and `cancel` answer 403 to every
   token and have no MCP tool: they stay in the app. The moderation page lists
   the changes and opens one dialog for mapping, preview, commit and revert.
 - **Project review.** A project's own crops never change with the library by

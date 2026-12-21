@@ -61,16 +61,24 @@ def _identity_conflict_response(error: PublicCropIdentityConflictError) -> Respo
     )
 
 
-def _without_project_names(preview: dict[str, Any]) -> dict[str, Any]:
-    """The preview for an API token: publishing projects by id only, never by name.
+def _redacted_for_token(preview: dict[str, Any]) -> dict[str, Any]:
+    """The preview for an API token: other projects' crops by id and field name only.
 
-    A token is bound to one project; the names of other projects stay in the
-    app, where the moderator reads them.
+    A token is bound to one project and has no read access to other projects'
+    planning data. It learns which crop of which project an entry was
+    published from and which inherited fields would change, but not the
+    crop's local name, the project's name or any value; the moderator reads
+    those in the app.
     """
     for row in preview.get('entries', []):
         source_crop = row.get('source_crop')
-        if source_crop is not None:
-            source_crop.pop('project_name', None)
+        if source_crop is None:
+            continue
+        source_crop.pop('project_name', None)
+        source_crop.pop('display_name', None)
+        source_crop['changed_fields'] = [
+            {'field': item['field']} for item in source_crop.get('changed_fields', [])
+        ]
     return preview
 
 
@@ -192,7 +200,7 @@ class CropSpeciesChangeViewSet(viewsets.GenericViewSet):
             change, language_code=resolve_request_language(request),
         )
         if get_request_api_token(request) is not None:
-            return _without_project_names(preview)
+            return _redacted_for_token(preview)
         return preview
 
     @action(detail=True, methods=['get'], url_path='preview')

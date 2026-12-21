@@ -782,10 +782,13 @@ moderator permission of the view, and the moderator check of the service):
   tool. Only a commit changes the library and the projects, so a stolen token
   can at most prepare a draft that a moderator then commits in the app after
   seeing the preview there.
-- The preview shows, as in the app, draft and unpublished entries' labels and
-  the ids and changed inherited values of the crops in other projects that a
-  commit would touch. The token response leaves out the project names
-  (`source_crop.project_name`); member emails are never part of it. Drafts
+- The preview shows, as in the app, draft and unpublished entries' labels.
+  For the crops in other projects that a commit would touch, the token
+  response carries only their ids (`crop_id`, `project_id`,
+  `crop_species_id`) and the names of the inherited fields that would change:
+  the project name, the crop's local name (`display_name`) and every old and
+  new value stay out, because the token has no read access to other projects'
+  planning data. Member emails are never part of it. Drafts
   record the owner as `created_by`, without the token prefix: a draft changes
   nothing, and the commit is attributed to the moderator who commits it.
 
@@ -804,8 +807,8 @@ Accepted residual risks:
   A draft has no effect until a moderator commits it in the app, and the
   preview then shows exactly what the commit would do.
 - Through the preview the token learns which crops of other projects are
-  linked to the affected entries (by id), as the owner can in the app; project
-  names stay out of the token response.
+  linked to the affected entries and which inherited fields of theirs a commit
+  would change (ids and field names, no values or names).
 
 ### 2026-12-21 — Direct-edit API tokens for crop-library moderators (#2761)
 

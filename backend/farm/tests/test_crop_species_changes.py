@@ -1182,6 +1182,69 @@ class SpeciesChangeTokenTests(SpeciesChangeFixture):
         self.assertEqual(token_source['project_id'], self.farm.pk)
         self.assertEqual(token_source['crop_id'], self.bijella_crop.pk)
 
+    def map_bijella_with_private_values(self) -> int:
+        """A draft whose preview shows the publishing project's private values for Bijella."""
+        Crop.objects.filter(pk=self.general_crop.pk).update(
+            row_spacing_m=0.3, pests_diseases='Private notes of the owner farm',
+        )
+        change = self.create_split()
+        self.map_entries(change['id'], {self.bijella: self.pfluecksalat})
+        return change['id']
+
+    def source_crop_of(self, preview: dict[str, Any], entry: PublicCrop) -> dict[str, Any]:
+        return next(
+            row['source_crop'] for row in preview['entries'] if row['public_crop_id'] == entry.pk
+        )
+
+    def test_the_token_preview_names_changed_fields_without_values_or_crop_names(self) -> None:
+        change_id = self.map_bijella_with_private_values()
+        _, client = self.token()
+
+        session_preview = self.client.get(f'{API}{change_id}/preview/').data
+        session = self.source_crop_of(session_preview, self.bijella)
+        changed = [item['field'] for item in session['changed_fields']]
+        self.assertIn('row_spacing_m', changed)
+        self.assertIn('pests_diseases', changed)
+        self.assertEqual(session['display_name'], 'Salat (Bijella)')
+        self.assertIn('old_value', session['changed_fields'][0])
+
+        mapped = client.put(f'{API}{change_id}/entries/', {'entries': [
+            {'public_crop': self.bijella.pk, 'action': 'move',
+             'target_species': self.pfluecksalat.pk},
+        ]}, format='json')
+        self.assertEqual(mapped.status_code, status.HTTP_200_OK, mapped.data)
+        responses = {
+            'preview': client.get(f'{API}{change_id}/preview/').data,
+            'entries': mapped.data,
+        }
+        for label, preview in responses.items():
+            with self.subTest(label):
+                source = self.source_crop_of(preview, self.bijella)
+                self.assertEqual(source['changed_fields'], [{'field': name} for name in changed])
+                self.assertNotIn('display_name', source)
+                self.assertNotIn('project_name', source)
+                self.assertEqual(source['crop_id'], self.bijella_crop.pk)
+                self.assertEqual(source['project_id'], self.farm.pk)
+                self.assertNotIn('Private notes', str(preview))
+        self.assertNotIn('Private notes', str(client.get(f'{API}{change_id}/').data))
+
+    def test_the_mcp_preview_carries_no_private_values(self) -> None:
+        change_id = self.map_bijella_with_private_values()
+        _, client = self.token()
+
+        response = client.post(MCP_URL, {
+            'jsonrpc': '2.0', 'id': 1, 'method': 'tools/call',
+            'params': {'name': 'preview_crop_species_change', 'arguments': {'id': change_id}},
+        }, format='json')
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        result = response.json()['result']
+        self.assertFalse(result['isError'], result)
+        source = self.source_crop_of(result['structuredContent'], self.bijella)
+        self.assertIn({'field': 'pests_diseases'}, source['changed_fields'])
+        self.assertNotIn('display_name', source)
+        self.assertNotIn('Private notes', response.content.decode())
+
     def test_commit_revert_and_cancel_stay_in_the_app(self) -> None:
         change = self.create_split()
         self.map_entries(change['id'], self.full_split_mapping())

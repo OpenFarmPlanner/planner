@@ -333,8 +333,10 @@ owner's browser rights:
   `GET /api/public-crops/species-changes/{id}/preview/`, with the same rules and
   error codes as the moderation page
   ([crop-library-architecture.md §10](./crop-library-architecture.md#10-crop-species-changes-split-merge-swap-2762)).
-  The preview names the publishing project of an entry's crop by `project_id` only
-  (no `project_name`). `commit`, `revert` and `cancel` answer `403` to every token:
+  For other projects' crops the token preview carries only `crop_id`,
+  `project_id`, `crop_species_id` and the names of the inherited fields that would
+  change (`changed_fields: [{"field": …}]`): no project name, no local crop name
+  and no values. `commit`, `revert` and `cancel` answer `403` to every token:
   they stay in the app.
 
 Everything else stays as for an ordinary token: project-crop sync and publishing
