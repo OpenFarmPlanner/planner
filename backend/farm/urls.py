@@ -61,6 +61,7 @@ from .crops.views.library_contribution_moderation import (
     LiveContributionViewSet,
 )
 from .crops.views.moderation_queue import PublicCropModerationQueueViewSet
+from .crops.views.species_changes import CropSpeciesChangeViewSet
 from .crops.views.task_templates import CropTaskTemplateViewSet
 from .feedback.views import FeedbackView
 from .history.views import (
@@ -141,6 +142,12 @@ router.register(r'crop-task-templates', CropTaskTemplateViewSet)
 router.register(r'projects', ProjectViewSet, basename='projects')
 router.register(r'api-tokens', ProjectApiTokenViewSet, basename='api-tokens')
 
+# Moderator crop species changes (#2762), routed ahead of `public-crops/<pk>/`.
+species_change_router = SimpleRouter()
+species_change_router.register(
+    r'species-changes', CropSpeciesChangeViewSet, basename='crop-species-changes',
+)
+
 # Deprecated pre-"Crop" spellings of the renamed endpoints, kept so clients that
 # predate the rename keep working: a browser still running the old JS bundle
 # across a deploy, and external agents whose integrations we do not control.
@@ -179,6 +186,7 @@ urlpatterns = [
         BulkCropLibraryUpdatePreviewView.as_view(),
         name='crop-bulk-library-update-preview',
     ),
+    path('public-crops/', include(species_change_router.urls)),
     path(
         'public-crops/moderation-queue/',
         PublicCropModerationQueueViewSet.as_view({'get': 'list'}),

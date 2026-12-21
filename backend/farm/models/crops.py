@@ -1540,6 +1540,7 @@ class PublicCrop(TimestampedModel):
     REMOVAL_REASON_PROPOSAL_REJECTED = 'proposal_rejected'
     REMOVAL_REASON_PROPOSAL_WITHDRAWN = 'proposal_withdrawn'
     REMOVAL_REASON_CONTRIBUTION_REVERTED = 'contribution_reverted'
+    REMOVAL_REASON_SPECIES_CHANGE = 'species_change'
     REMOVAL_REASON_OTHER = 'other'
     REMOVAL_REASON_CHOICES = [
         (REMOVAL_REASON_ACCIDENTAL, 'Accidental publication'),
@@ -1561,6 +1562,9 @@ class PublicCrop(TimestampedModel):
         # System-applied only: a moderator reverted the live contribution that
         # published the entry (#2419), see farm.services.live_contributions.
         (REMOVAL_REASON_CONTRIBUTION_REVERTED, 'Live contribution reverted'),
+        # System-applied only: a committed crop species change (split, merge or
+        # swap, #2762) retired the entry; the change records where it went.
+        (REMOVAL_REASON_SPECIES_CHANGE, 'Replaced by a crop species change'),
         (REMOVAL_REASON_OTHER, 'Other'),
     ]
 
@@ -2551,6 +2555,14 @@ class PublicCropRevision(models.Model):
     )
     changed_fields = models.JSONField(default=list, blank=True, encoder=DjangoJSONEncoder)
     restored_from_version = models.PositiveIntegerField(null=True, blank=True)
+    species_change = models.ForeignKey(
+        'CropSpeciesChange',
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='revisions',
+        help_text='The crop species change (split, merge or swap) that wrote this revision.',
+    )
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         null=True,
@@ -2650,6 +2662,156 @@ class PublicCropSpeciesRelinkRequest(models.Model):
 
     def __str__(self) -> str:
         return f'{self.public_crop_id} -> species {self.to_crop_species_id} ({self.status})'
+
+
+class CropSpeciesChange(models.Model):
+    """A moderator's reviewed split, merge or swap of crop species in the library (#2762).
+
+    Modelled on iNaturalist's taxon changes: the change is drafted with input
+    and output species, every library entry of the inputs is mapped
+    (:class:`CropSpeciesChangeEntry`), the impact is previewed, and only the
+    commit moves the entries. Committing changes the library only, never a
+    project crop; projects linked to a moved entry are notified instead.
+    """
+
+    TYPE_SPLIT = 'split'
+    TYPE_MERGE = 'merge'
+    TYPE_SWAP = 'swap'
+    TYPE_CHOICES = [
+        (TYPE_SPLIT, 'Split'),
+        (TYPE_MERGE, 'Merge'),
+        (TYPE_SWAP, 'Swap'),
+    ]
+
+    STATUS_DRAFT = 'draft'
+    STATUS_COMMITTED = 'committed'
+    STATUS_REVERTED = 'reverted'
+    STATUS_CANCELLED = 'cancelled'
+    STATUS_CHOICES = [
+        (STATUS_DRAFT, 'Draft'),
+        (STATUS_COMMITTED, 'Committed'),
+        (STATUS_REVERTED, 'Reverted'),
+        (STATUS_CANCELLED, 'Cancelled'),
+    ]
+
+    change_type = models.CharField(max_length=20, choices=TYPE_CHOICES)
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default=STATUS_DRAFT)
+    input_species = models.ManyToManyField(
+        'crops.CropSpecies', related_name='species_changes_as_input',
+    )
+    output_species = models.ManyToManyField(
+        'crops.CropSpecies', related_name='species_changes_as_output',
+    )
+    reason = models.TextField(blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='crop_species_changes_created',
+    )
+    committed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='crop_species_changes_committed',
+    )
+    reverted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='crop_species_changes_reverted',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    committed_at = models.DateTimeField(null=True, blank=True)
+    reverted_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['-created_at', '-id']
+
+    def __str__(self) -> str:
+        return f'{self.change_type} #{self.pk} ({self.status})'
+
+
+class CropSpeciesChangeEntry(models.Model):
+    """Where one library entry of a change's input species goes.
+
+    ``before_*`` and ``applied_version`` are written by the commit: they are
+    what a revert restores and how it recognises an entry edited since.
+    """
+
+    ACTION_MOVE = 'move'
+    ACTION_KEEP = 'keep'
+    ACTION_WITHDRAW = 'withdraw'
+    ACTION_CHOICES = [
+        (ACTION_MOVE, 'Move to an output species'),
+        (ACTION_KEEP, 'Keep on the input species'),
+        (ACTION_WITHDRAW, 'Withdraw from the library'),
+    ]
+
+    change = models.ForeignKey(CropSpeciesChange, on_delete=models.CASCADE, related_name='entries')
+    public_crop = models.ForeignKey(
+        PublicCrop,
+        null=True,
+        on_delete=models.SET_NULL,
+        related_name='species_change_entries',
+        help_text=(
+            'Cleared when the entry is deleted for good; the row stays as the record of the change.'
+        ),
+    )
+    action = models.CharField(max_length=20, choices=ACTION_CHOICES, blank=True)
+    target_species = models.ForeignKey(
+        'crops.CropSpecies',
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name='species_change_entries_as_target',
+    )
+    suggested_species = models.ForeignKey(
+        'crops.CropSpecies',
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='species_change_entries_as_suggestion',
+        help_text='Output species suggested from the entry\'s names, botanical name and notes.',
+    )
+    before_species = models.ForeignKey(
+        'crops.CropSpecies',
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name='species_change_entries_as_before',
+    )
+    before_state = models.JSONField(
+        default=dict,
+        blank=True,
+        encoder=DjangoJSONEncoder,
+        help_text=(
+            'Status, removal reason and status note before the commit, plus the status '
+            'timestamp the commit left (applied_status_changed_at).'
+        ),
+    )
+    applied_version = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        help_text=(
+            'Entry version the commit left behind; a later edit makes the change unrevertible.'
+        ),
+    )
+
+    class Meta:
+        ordering = ['id']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['change', 'public_crop'], name='unique_crop_species_change_entry',
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f'{self.change_id}: {self.public_crop_id} -> {self.action or "unmapped"}'
 
 
 class SeedPackage(TimestampedModel):

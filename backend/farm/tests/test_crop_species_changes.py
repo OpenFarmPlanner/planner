@@ -1,0 +1,1098 @@
+"""Crop species changes: draft, preview, commit and revert a split, merge or swap (#2762).
+
+The fixture is the issue's hard case: a library "Salat" (general entry plus
+varieties that belong to three different lettuce types, and a pending draft)
+published from one project and imported into another.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from rest_framework import status
+from rest_framework.test import APITestCase
+
+from crops.models import CropSpecies, CropSpeciesTranslation
+from crops.permissions import grant_public_library_moderator_access
+from farm.models import (
+    Crop,
+    CropSpeciesChange,
+    CropSpeciesChangeEntry,
+    EntityRevision,
+    Project,
+    ProjectApiToken,
+    ProjectMembership,
+    PublicCrop,
+    PublicCropChangeProposal,
+    PublicCropRevision,
+    PublicCropSpeciesRelinkRequest,
+)
+from farm.services.crop_species_changes import (
+    build_species_change_preview,
+    commit_species_change,
+    create_species_change,
+)
+from farm.tests.api_base import User
+from notifications.models import Notification
+
+API = '/openfarmplanner/api/public-crops/species-changes/'
+
+
+class SpeciesChangeFixture(APITestCase):
+    def setUp(self) -> None:
+        self.moderator = User.objects.create_user(
+            username='change-moderator', email='change-moderator@example.com',
+            password='pw', is_active=True,
+        )
+        grant_public_library_moderator_access(self.moderator)
+        self.owner = User.objects.create_user(
+            username='change-owner', email='change-owner@example.com', password='pw',
+        )
+        self.member = User.objects.create_user(
+            username='change-member', email='change-member@example.com', password='pw',
+        )
+        self.importer = User.objects.create_user(
+            username='change-importer', email='change-importer@example.com', password='pw',
+        )
+        self.outsider = User.objects.create_user(
+            username='change-outsider', email='change-outsider@example.com', password='pw',
+        )
+        self.farm = Project.objects.create(name='Owner farm', slug='owner-farm')
+        ProjectMembership.objects.create(user=self.owner, project=self.farm, role='admin')
+        ProjectMembership.objects.create(user=self.member, project=self.farm, role='member')
+        self.other_farm = Project.objects.create(name='Other farm', slug='other-farm')
+        ProjectMembership.objects.create(user=self.importer, project=self.other_farm, role='admin')
+
+        self.salat = self.species('QaSalat', 'Lactuca sativa')
+        self.kopfsalat = self.species('QaKopf', 'Lactuca sativa var. capitata')
+        self.eisbergsalat = self.species('QaEisberg', '')
+        self.roemersalat = self.species('QaRömer', 'Lactuca sativa var. longifolia')
+        self.pfluecksalat = self.species('QaPflück', 'Lactuca sativa var. crispa')
+        self.outputs = [self.kopfsalat, self.eisbergsalat, self.roemersalat, self.pfluecksalat]
+
+        self.general_crop = self.crop(self.farm, '')
+        self.bijella_crop = self.crop(self.farm, 'Bijella')
+        self.grazer_crop = self.crop(self.farm, 'Grazer Krauthäuptel 2')
+        self.little_gem_crop = self.crop(self.farm, 'Little Gem')
+        self.general = self.entry('', self.general_crop)
+        self.bijella = self.entry('Bijella', self.bijella_crop, notes='Ein QaPflück.')
+        self.grazer = self.entry('Grazer Krauthäuptel 2', self.grazer_crop)
+        self.little_gem = self.entry(
+            'Little Gem', self.little_gem_crop, botanical_name='Lactuca sativa var. longifolia',
+        )
+        self.draft = self.entry('Maikönig', None, status=PublicCrop.STATUS_DRAFT)
+        self.draft_proposal = PublicCropChangeProposal.objects.create(
+            public_crop=self.draft, proposed_by=self.owner, summary='New variety',
+            kind=PublicCropChangeProposal.KIND_NEW_PUBLISH,
+        )
+        for crop, entry in (
+            (self.general_crop, self.general), (self.bijella_crop, self.bijella),
+            (self.grazer_crop, self.grazer), (self.little_gem_crop, self.little_gem),
+        ):
+            crop.source_public_crop = entry
+            crop.source_public_version = entry.version
+            crop.save(update_fields=['source_public_crop', 'source_public_version'])
+        self.imported_general = self.crop(self.other_farm, '', linked=self.general)
+        self.imported_bijella = self.crop(self.other_farm, 'Bijella', linked=self.bijella)
+
+        self.output_generals = {
+            species.pk: PublicCrop.objects.create(
+                name=species.name, variety='', status=PublicCrop.STATUS_PUBLISHED,
+                crop_species=species,
+            )
+            for species in self.outputs
+        }
+        self.client.force_authenticate(self.moderator)
+
+    def species(self, name: str, scientific_name: str) -> CropSpecies:
+        species = CropSpecies.objects.create(name=name, scientific_name=scientific_name)
+        CropSpeciesTranslation.objects.create(species=species, language_code='de', common_name=name)
+        return species
+
+    def crop(self, project: Project, variety: str, linked: PublicCrop | None = None) -> Crop:
+        return Crop.objects.create(
+            name='Salat', variety=variety, crop_species=self.salat, project=project,
+            source_public_crop=linked,
+            source_public_version=linked.version if linked else None,
+        )
+
+    def entry(
+        self, variety: str, source_crop: Crop | None, *, status: str = PublicCrop.STATUS_PUBLISHED,
+        notes: str = '', botanical_name: str = '',
+    ) -> PublicCrop:
+        return PublicCrop.objects.create(
+            name='QaSalat', variety=variety, status=status, crop_species=self.salat,
+            source_project_crop=source_crop, source_project=self.farm if source_crop else None,
+            notes=notes, botanical_name=botanical_name, original_language_code='de',
+            created_by=self.owner,
+        )
+
+    def create_split(self) -> dict[str, Any]:
+        response = self.client.post(API, {
+            'change_type': 'split',
+            'input_species': [self.salat.pk],
+            'output_species': [species.pk for species in self.outputs],
+            'reason': 'Lettuce types differ in spacing, growing time and yield.',
+        }, format='json')
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+        return response.data
+
+    def map_entries(self, change_id: int, mapping: dict[PublicCrop, Any]) -> Any:
+        entries = []
+        for entry, value in mapping.items():
+            if isinstance(value, CropSpecies):
+                entries.append(
+                    {'public_crop': entry.pk, 'action': 'move', 'target_species': value.pk},
+                )
+            else:
+                entries.append({'public_crop': entry.pk, 'action': value})
+        return self.client.put(f'{API}{change_id}/entries/', {'entries': entries}, format='json')
+
+    def full_split_mapping(self) -> dict[PublicCrop, Any]:
+        return {
+            self.general: 'withdraw',
+            self.bijella: self.pfluecksalat,
+            self.grazer: self.eisbergsalat,
+            self.little_gem: self.roemersalat,
+            self.draft: self.kopfsalat,
+        }
+
+    def blocker_codes(self, preview: dict[str, Any]) -> set[str]:
+        return {blocker['code'] for blocker in preview['blockers']}
+
+    def project_crops(self) -> list[Crop]:
+        return [
+            self.general_crop, self.bijella_crop, self.grazer_crop, self.little_gem_crop,
+            self.imported_general, self.imported_bijella,
+        ]
+
+    def assert_project_crops_unchanged(self) -> None:
+        for crop in self.project_crops():
+            crop.refresh_from_db()
+            self.assertEqual(crop.crop_species_id, self.salat.pk, crop)
+            self.assertEqual(crop.name, 'Salat')
+
+
+class SpeciesChangeDraftTests(SpeciesChangeFixture):
+    def test_a_split_draft_lists_every_entry_of_the_input_including_drafts(self) -> None:
+        change = self.create_split()
+
+        entries = CropSpeciesChangeEntry.objects.filter(change_id=change['id'])
+        self.assertCountEqual(
+            entries.values_list('public_crop_id', flat=True),
+            [self.general.pk, self.bijella.pk, self.grazer.pk, self.little_gem.pk, self.draft.pk],
+        )
+        self.assertEqual(change['status'], 'draft')
+        self.assertEqual(change['entry_counts'], {'move': 2, 'unmapped': 3})
+
+    def test_suggestions_come_from_notes_and_the_botanical_name(self) -> None:
+        change = self.create_split()
+
+        entries = {
+            entry.public_crop_id: entry
+            for entry in CropSpeciesChangeEntry.objects.filter(change_id=change['id'])
+        }
+        self.assertEqual(entries[self.bijella.pk].suggested_species_id, self.pfluecksalat.pk)
+        self.assertEqual(entries[self.bijella.pk].target_species_id, self.pfluecksalat.pk)
+        self.assertEqual(entries[self.little_gem.pk].suggested_species_id, self.roemersalat.pk)
+        # "Lactuca sativa" names every lettuce type, so it suggests none of them.
+        self.assertIsNone(entries[self.general.pk].suggested_species_id)
+        self.assertEqual(entries[self.grazer.pk].action, '')
+
+    def test_the_species_must_fit_the_change_type(self) -> None:
+        response = self.client.post(API, {
+            'change_type': 'split',
+            'input_species': [self.salat.pk],
+            'output_species': [self.kopfsalat.pk],
+        }, format='json')
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(response.data['code'], 'invalid_species_sets')
+        self.assertFalse(CropSpeciesChange.objects.exists())
+
+    def test_only_moderators_reach_the_endpoints(self) -> None:
+        self.client.force_authenticate(self.owner)
+
+        self.assertEqual(self.client.get(API).status_code, status.HTTP_403_FORBIDDEN)
+        response = self.client.post(API, {
+            'change_type': 'swap',
+            'input_species': [self.salat.pk],
+            'output_species': [self.kopfsalat.pk],
+        }, format='json')
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_api_tokens_are_refused_until_the_moderator_token_exists(self) -> None:
+        self.moderator.is_superuser = True
+        self.moderator.save(update_fields=['is_superuser'])
+        ProjectMembership.objects.create(user=self.moderator, project=self.farm, role='admin')
+        _, raw = ProjectApiToken.create_token(
+            project=self.farm, user=self.moderator, name='direct edit',
+            scope=ProjectApiToken.SCOPE_WRITE, library_direct_edit=True,
+        )
+        self.client.force_authenticate(None)
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {raw}')
+
+        response = self.client.get(API)
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_a_mapping_cannot_target_a_species_outside_the_outputs(self) -> None:
+        change = self.create_split()
+
+        response = self.map_entries(change['id'], {self.grazer: self.salat})
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(response.data['code'], 'invalid_species_change_target')
+
+    def test_a_draft_entry_cannot_be_withdrawn(self) -> None:
+        change = self.create_split()
+
+        response = self.map_entries(change['id'], {self.draft: 'withdraw'})
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(response.data['code'], 'withdraw_requires_published_entry')
+
+    def test_an_entry_published_after_drafting_joins_the_mapping(self) -> None:
+        change = self.create_split()
+        late = self.entry('Lollo Rosso', None)
+
+        preview = self.client.get(f'{API}{change["id"]}/preview/').data
+        self.assertIn(
+            {'code': 'unlisted_entry', 'public_crop_id': late.pk}, preview['blockers'],
+        )
+
+        response = self.map_entries(change['id'], {late: self.pfluecksalat})
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.assertIn(late.pk, [row['public_crop_id'] for row in response.data['entries']])
+
+    def test_saving_a_mapping_drops_an_entry_that_left_the_inputs(self) -> None:
+        change = self.create_split()
+        elsewhere = self.species('QaElsewhere', '')
+        PublicCrop.objects.filter(pk=self.grazer.pk).update(crop_species=elsewhere)
+
+        response = self.map_entries(change['id'], self.full_split_mapping())
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.assertNotIn(
+            self.grazer.pk, [row['public_crop_id'] for row in response.data['entries']],
+        )
+
+    def test_a_mapping_for_an_entry_never_in_the_change_is_refused(self) -> None:
+        change = self.create_split()
+        stranger = PublicCrop.objects.create(
+            name='QaElsewhere', variety='Fremd', status=PublicCrop.STATUS_PUBLISHED,
+            crop_species=self.species('QaElsewhere', ''),
+        )
+
+        response = self.map_entries(change['id'], {stranger: self.kopfsalat})
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(response.data['code'], 'unknown_species_change_entry')
+
+    def test_a_cancelled_draft_cannot_be_committed(self) -> None:
+        change = self.create_split()
+        self.assertEqual(
+            self.client.post(f'{API}{change["id"]}/cancel/').status_code, status.HTTP_200_OK,
+        )
+
+        response = self.client.post(f'{API}{change["id"]}/commit/')
+
+        self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
+        self.assertEqual(response.data['code'], 'species_change_not_draft')
+
+
+class SpeciesChangePreviewTests(SpeciesChangeFixture):
+    def test_the_preview_reports_the_impact_without_changing_anything(self) -> None:
+        change = self.create_split()
+        self.map_entries(change['id'], self.full_split_mapping())
+
+        response = self.client.get(f'{API}{change["id"]}/preview/')
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        preview = response.data
+        self.assertTrue(preview['can_commit'], preview['blockers'])
+        self.assertEqual(preview['totals'], {
+            'entries': 5, 'moved': 4, 'withdrawn': 1, 'kept': 0, 'unmapped': 0, 'drafts': 1,
+            'imported_crops': 2, 'source_crops': 4, 'projects': 2, 'pending_proposals': 1,
+        })
+        rows = {row['public_crop_id']: row for row in preview['entries']}
+        self.assertEqual(rows[self.bijella.pk]['new_display_name'], 'QaPflück (Bijella)')
+        self.assertEqual(
+            rows[self.bijella.pk]['general_entry_after']['id'],
+            self.output_generals[self.pfluecksalat.pk].pk,
+        )
+        self.assertEqual(rows[self.general.pk]['imported_crop_count'], 1)
+        self.assertEqual(rows[self.general.pk]['imported_project_count'], 1)
+        self.assertEqual(rows[self.bijella.pk]['source_crop']['crop_id'], self.bijella_crop.pk)
+        self.assertEqual(rows[self.draft.pk]['pending_proposal_count'], 1)
+        self.assert_project_crops_unchanged()
+        self.bijella.refresh_from_db()
+        self.assertEqual(self.bijella.crop_species_id, self.salat.pk)
+
+    def test_unmapped_entries_block_the_commit(self) -> None:
+        change = self.create_split()
+
+        preview = self.client.get(f'{API}{change["id"]}/preview/').data
+
+        self.assertFalse(preview['can_commit'])
+        self.assertIn('unmapped_entry', self.blocker_codes(preview))
+
+    def test_a_still_proposed_output_species_blocks_the_commit(self) -> None:
+        self.pfluecksalat.status = CropSpecies.STATUS_PROPOSED
+        self.pfluecksalat.save(update_fields=['status'])
+        change = self.create_split()
+        self.map_entries(change['id'], self.full_split_mapping())
+
+        preview = self.client.get(f'{API}{change["id"]}/preview/').data
+
+        self.assertIn(
+            {'code': 'output_species_proposed', 'species_id': self.pfluecksalat.pk},
+            preview['blockers'],
+        )
+
+    def test_a_variety_whose_target_has_no_general_entry_blocks_the_commit(self) -> None:
+        self.output_generals[self.eisbergsalat.pk].delete()
+        change = self.create_split()
+        self.map_entries(change['id'], self.full_split_mapping())
+
+        preview = self.client.get(f'{API}{change["id"]}/preview/').data
+
+        self.assertIn({
+            'code': 'missing_general_entry',
+            'public_crop_id': self.grazer.pk,
+            'species_id': self.eisbergsalat.pk,
+        }, preview['blockers'])
+
+    def test_kept_varieties_lose_their_general_entry_only_through_the_change(self) -> None:
+        change = self.create_split()
+        mapping = self.full_split_mapping()
+        mapping[self.grazer] = 'keep'
+        self.map_entries(change['id'], mapping)
+
+        preview = self.client.get(f'{API}{change["id"]}/preview/').data
+
+        self.assertIn({
+            'code': 'missing_general_entry',
+            'public_crop_id': self.grazer.pk,
+            'species_id': self.salat.pk,
+        }, preview['blockers'])
+
+    def test_an_existing_identity_on_the_target_is_a_conflict(self) -> None:
+        existing = PublicCrop.objects.create(
+            name='QaEisberg', variety='Grazer Krauthäuptel 2',
+            status=PublicCrop.STATUS_PUBLISHED, crop_species=self.eisbergsalat,
+        )
+        change = self.create_split()
+        self.map_entries(change['id'], self.full_split_mapping())
+
+        preview = self.client.get(f'{API}{change["id"]}/preview/').data
+
+        self.assertIn({
+            'code': 'identity_conflict',
+            'public_crop_id': self.grazer.pk,
+            'conflicting_public_crop_id': existing.pk,
+        }, preview['blockers'])
+
+    def test_two_entries_moving_onto_one_identity_conflict(self) -> None:
+        change = self.create_split()
+        mapping = self.full_split_mapping()
+        mapping[self.general] = self.kopfsalat
+        self.map_entries(change['id'], mapping)
+
+        preview = self.client.get(f'{API}{change["id"]}/preview/').data
+
+        self.assertIn({
+            'code': 'identity_conflict',
+            'public_crop_id': self.general.pk,
+            'conflicting_public_crop_id': self.output_generals[self.kopfsalat.pk].pk,
+        }, preview['blockers'])
+
+    def test_the_source_crop_shows_the_values_it_would_inherit_differently(self) -> None:
+        Crop.objects.create(
+            name='QaPflück', variety='', crop_species=self.pfluecksalat, project=self.farm,
+            growth_duration_days=45,
+        )
+        self.general_crop.growth_duration_days = 60
+        self.general_crop.save(update_fields=['growth_duration_days'])
+        change = self.create_split()
+        self.map_entries(change['id'], self.full_split_mapping())
+
+        preview = self.client.get(f'{API}{change["id"]}/preview/').data
+
+        row = next(r for r in preview['entries'] if r['public_crop_id'] == self.bijella.pk)
+        self.assertIn(
+            {'field': 'growth_duration_days', 'old_value': 60, 'new_value': 45},
+            row['source_crop']['changed_fields'],
+        )
+        # A value that is not set on either side is no change, whether it reads '' or None
+        # (a target species without a general Kultur in the project leaves the crop's own blanks).
+        unset = (None, '', [])
+        self.assertEqual([
+            (entry['public_crop_id'], change['field'])
+            for entry in preview['entries'] if entry['source_crop']
+            for change in entry['source_crop']['changed_fields']
+            if change['old_value'] in unset and change['new_value'] in unset
+        ], [])
+
+
+class SpeciesChangeCommitTests(SpeciesChangeFixture):
+    def commit_full_split(self) -> dict[str, Any]:
+        change = self.create_split()
+        self.map_entries(change['id'], self.full_split_mapping())
+        response = self.client.post(f'{API}{change["id"]}/commit/')
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        return response.data
+
+    def test_commit_moves_entries_and_drafts_and_withdraws_the_old_general(self) -> None:
+        change = self.commit_full_split()
+
+        self.assertEqual(change['status'], 'committed')
+        for entry, species, name in (
+            (self.bijella, self.pfluecksalat, 'QaPflück'),
+            (self.grazer, self.eisbergsalat, 'QaEisberg'),
+            (self.little_gem, self.roemersalat, 'QaRömer'),
+            (self.draft, self.kopfsalat, 'QaKopf'),
+        ):
+            entry.refresh_from_db()
+            self.assertEqual(entry.crop_species_id, species.pk)
+            self.assertEqual(entry.name, name)
+        self.draft.refresh_from_db()
+        self.assertEqual(self.draft.status, PublicCrop.STATUS_DRAFT)
+        self.draft_proposal.refresh_from_db()
+        self.assertEqual(self.draft_proposal.status, PublicCropChangeProposal.STATUS_PENDING)
+        self.general.refresh_from_db()
+        self.assertEqual(self.general.status, PublicCrop.STATUS_REMOVED)
+        self.assertEqual(self.general.removal_reason, PublicCrop.REMOVAL_REASON_SPECIES_CHANGE)
+        self.assertIn('QaPflück', self.general.status_note)
+
+    def test_every_moved_entry_gets_a_revision_referencing_the_change(self) -> None:
+        change = self.commit_full_split()
+
+        revisions = PublicCropRevision.objects.filter(species_change_id=change['id'])
+        self.assertCountEqual(
+            revisions.values_list('public_crop_id', flat=True),
+            [self.bijella.pk, self.grazer.pk, self.little_gem.pk, self.draft.pk],
+        )
+        self.assertTrue(all(
+            revision.action == PublicCropRevision.ACTION_SPECIES_RELINKED for revision in revisions
+        ))
+
+    def test_committing_changes_no_project_crop(self) -> None:
+        previous_revisions = EntityRevision.objects.count()
+
+        self.commit_full_split()
+
+        self.assert_project_crops_unchanged()
+        self.assertEqual(EntityRevision.objects.count(), previous_revisions)
+
+    def test_every_affected_project_member_gets_one_notification(self) -> None:
+        change = self.commit_full_split()
+
+        notifications = Notification.objects.filter(
+            notification_type=Notification.TYPE_CROP_LIBRARY_SPECIES_CHANGED,
+        )
+        self.assertCountEqual(
+            notifications.values_list('recipient_id', flat=True),
+            [self.owner.pk, self.member.pk, self.importer.pk],
+        )
+        owner_notification = notifications.get(recipient=self.owner)
+        self.assertEqual(owner_notification.context['change_id'], change['id'])
+        self.assertEqual(owner_notification.context['change_kind'], 'split')
+        self.assertEqual(owner_notification.context['count'], 4)
+        self.assertEqual(
+            owner_notification.context['to_names'],
+            'QaKopf, QaEisberg, QaRömer, QaPflück',
+        )
+        self.assertEqual(notifications.get(recipient=self.importer).context['count'], 2)
+        self.assertEqual(
+            owner_notification.context['to_species_ids'], sorted(s.pk for s in self.outputs),
+        )
+        self.assertEqual(owner_notification.context['from_species_ids'], [self.salat.pk])
+
+    def test_a_deleted_project_is_neither_counted_nor_notified(self) -> None:
+        from django.utils import timezone
+
+        Project.objects.filter(pk=self.other_farm.pk).update(deleted_at=timezone.now())
+        change = self.create_split()
+        self.map_entries(change['id'], self.full_split_mapping())
+
+        preview = self.client.get(f'{API}{change["id"]}/preview/').data
+        self.client.post(f'{API}{change["id"]}/commit/')
+
+        self.assertEqual(preview['totals']['projects'], 1)
+        self.assertEqual(preview['totals']['imported_crops'], 0)
+        self.assertCountEqual(
+            Notification.objects.values_list('recipient_id', flat=True),
+            [self.owner.pk, self.member.pk],
+        )
+
+    def test_a_blocked_change_commits_nothing(self) -> None:
+        change = self.create_split()
+
+        response = self.client.post(f'{API}{change["id"]}/commit/')
+
+        self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
+        self.assertEqual(response.data['code'], 'species_change_blocked')
+        self.assertIn('unmapped_entry', {b['code'] for b in response.data['blockers']})
+        self.bijella.refresh_from_db()
+        self.assertEqual(self.bijella.crop_species_id, self.salat.pk)
+        self.assertFalse(Notification.objects.exists())
+
+    def test_an_overlapping_draft_cannot_commit_after_the_other(self) -> None:
+        first = self.create_split()
+        second = self.create_split()
+        for change in (first, second):
+            self.map_entries(change['id'], self.full_split_mapping())
+        self.client.post(f'{API}{first["id"]}/commit/')
+
+        response = self.client.post(f'{API}{second["id"]}/commit/')
+
+        self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
+        self.assertIn('stale_entry', {b['code'] for b in response.data['blockers']})
+        self.assertEqual(
+            CropSpeciesChange.objects.get(pk=second['id']).status, CropSpeciesChange.STATUS_DRAFT,
+        )
+
+    def test_the_commit_rechecks_each_entry_under_its_lock(self) -> None:
+        from unittest import mock
+
+        first = self.create_split()
+        second = self.create_split()
+        for change in (first, second):
+            self.map_entries(change['id'], self.full_split_mapping())
+        # The second commit read its preview before the first one moved the entries.
+        stale_preview = self.client.get(f'{API}{second["id"]}/preview/').data
+        self.client.post(f'{API}{first["id"]}/commit/')
+        moved_to = {
+            entry.pk: PublicCrop.objects.get(pk=entry.pk).crop_species_id
+            for entry in (self.bijella, self.grazer, self.little_gem)
+        }
+
+        with mock.patch(
+            'farm.services.crop_species_changes.build_species_change_preview',
+            return_value=stale_preview,
+        ):
+            response = self.client.post(f'{API}{second["id"]}/commit/')
+
+        self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
+        self.assertEqual(response.data['code'], 'species_change_blocked')
+        for public_crop_id, species_id in moved_to.items():
+            self.assertEqual(PublicCrop.objects.get(pk=public_crop_id).crop_species_id, species_id)
+        self.assertFalse(PublicCropRevision.objects.filter(species_change_id=second['id']).exists())
+
+    def commit_with_draft_source(self, general_action: str) -> Crop:
+        maikoenig_crop = self.crop(self.farm, 'Maikönig')
+        PublicCrop.objects.filter(pk=self.draft.pk).update(
+            source_project_crop=maikoenig_crop, source_project=self.farm,
+        )
+        change = self.create_split()
+        self.map_entries(change['id'], {**self.full_split_mapping(), self.general: general_action})
+        committed = self.client.post(f'{API}{change["id"]}/commit/')
+        self.assertEqual(committed.status_code, status.HTTP_200_OK, committed.data)
+        self.draft.refresh_from_db()
+        return maikoenig_crop
+
+    def test_a_moved_draft_is_not_approved_without_a_general_entry(self) -> None:
+        from farm.services.public_crops import (
+            VarietyPublicationParentConflict,
+            approve_new_publish_proposal,
+        )
+
+        maikoenig_crop = self.commit_with_draft_source('withdraw')
+        PublicCrop.objects.filter(pk=self.output_generals[self.kopfsalat.pk].pk).update(
+            status=PublicCrop.STATUS_REMOVED,
+        )
+
+        with self.assertRaises(VarietyPublicationParentConflict) as raised:
+            approve_new_publish_proposal(
+                public_crop=self.draft, source_crop=maikoenig_crop,
+                publish_as_general=False, user=self.moderator,
+            )
+
+        self.assertEqual(raised.exception.detail['code'], 'linked_parent_entry_unavailable')
+        self.draft.refresh_from_db()
+        self.assertEqual(self.draft.status, PublicCrop.STATUS_DRAFT)
+        self.assertFalse(
+            PublicCrop.objects.filter(
+                crop_species=self.kopfsalat, variety='', status=PublicCrop.STATUS_PUBLISHED,
+            ).exists(),
+        )
+
+    def approve_moved_draft(self, general_action: str) -> None:
+        from farm.services.public_crops import approve_new_publish_proposal
+
+        maikoenig_crop = self.commit_with_draft_source(general_action)
+
+        approved = approve_new_publish_proposal(
+            public_crop=self.draft, source_crop=maikoenig_crop,
+            publish_as_general=False, user=self.moderator,
+        )
+
+        self.assertEqual(approved.status, PublicCrop.STATUS_PUBLISHED)
+        self.assertEqual(approved.crop_species_id, self.kopfsalat.pk)
+        maikoenig_crop.refresh_from_db()
+        self.assertEqual(maikoenig_crop.crop_species_id, self.salat.pk)
+        self.assertEqual(maikoenig_crop.source_public_crop_id, self.draft.pk)
+
+    def test_a_moved_draft_can_be_approved_after_its_general_entry_was_withdrawn(self) -> None:
+        self.approve_moved_draft('withdraw')
+
+    def test_a_moved_draft_can_be_approved_while_its_general_entry_stays(self) -> None:
+        self.approve_moved_draft('keep')
+
+    def test_a_parked_single_correction_is_superseded_by_the_commit(self) -> None:
+        parked = PublicCropSpeciesRelinkRequest.objects.create(
+            public_crop=self.grazer, from_crop_species=self.salat,
+            to_crop_species=self.kopfsalat, requested_by=self.moderator,
+        )
+
+        self.commit_full_split()
+
+        parked.refresh_from_db()
+        self.assertEqual(parked.status, PublicCropSpeciesRelinkRequest.STATUS_CANCELLED)
+
+    def test_the_update_notice_offers_no_name_only_update_after_a_split(self) -> None:
+        from farm.services.public_crops import public_crop_update_changes
+
+        self.commit_full_split()
+
+        for crop in (self.imported_bijella, self.bijella_crop):
+            crop.refresh_from_db()
+            fields = {field for field, _local, _remote in public_crop_update_changes(crop)}
+            self.assertNotIn('name', fields)
+
+    def relink_grazer(self) -> None:
+        from farm.services.public_crops import relink_public_crop_species
+
+        Crop.objects.filter(pk=self.grazer_crop.pk).update(growth_duration_days=60)
+        PublicCrop.objects.filter(pk=self.grazer.pk).update(growth_duration_days=60)
+        self.grazer_crop.refresh_from_db()
+        self.grazer.refresh_from_db()
+
+        relink_public_crop_species(
+            public_crop=self.grazer, user=self.moderator, crop_species=self.eisbergsalat,
+        )
+        self.grazer.refresh_from_db()
+        self.assertEqual(self.grazer.crop_species_id, self.eisbergsalat.pk)
+
+    def test_a_republish_from_the_publishing_project_keeps_the_new_species(self) -> None:
+        from farm.services.public_crops import publish_crop_to_public_library
+
+        self.relink_grazer()
+
+        for crop_species_id in (None, self.salat.pk):
+            publish_crop_to_public_library(
+                crop=self.grazer_crop, user=self.owner, crop_species_id=crop_species_id,
+                original_language_code='de',
+            )
+            self.grazer.refresh_from_db()
+            self.assertEqual(self.grazer.crop_species_id, self.eisbergsalat.pk)
+            self.assertEqual(self.grazer.name, 'QaEisberg')
+            self.grazer_crop.refresh_from_db()
+            self.assertEqual(self.grazer_crop.crop_species_id, self.salat.pk)
+
+    def prepare_republish(self) -> None:
+        Crop.objects.filter(pk=self.grazer_crop.pk).update(growth_duration_days=60)
+        PublicCrop.objects.filter(pk=self.grazer.pk).update(growth_duration_days=60)
+        self.grazer_crop.refresh_from_db()
+        self.grazer.refresh_from_db()
+
+    def test_a_republish_after_a_local_species_correction_publishes_it(self) -> None:
+        from farm.services.public_crops import publish_crop_to_public_library
+
+        self.prepare_republish()
+        Crop.objects.filter(pk=self.grazer_crop.pk).update(crop_species=self.kopfsalat)
+        self.grazer_crop.refresh_from_db()
+
+        for crop_species_id in (None, self.kopfsalat.pk):
+            PublicCrop.objects.filter(pk=self.grazer.pk).update(crop_species=self.salat)
+            publish_crop_to_public_library(
+                crop=self.grazer_crop, user=self.owner, crop_species_id=crop_species_id,
+                original_language_code='de',
+            )
+            self.grazer.refresh_from_db()
+            self.assertEqual(self.grazer.crop_species_id, self.kopfsalat.pk)
+            self.assertEqual(self.grazer.name, 'QaKopf')
+
+    def test_a_variety_republish_does_not_follow_a_relinked_general_entry(self) -> None:
+        from farm.services.public_crops import (
+            build_publishing_check_result,
+            publish_crop_to_public_library,
+            relink_public_crop_species,
+        )
+
+        self.prepare_republish()
+        runner = self.species('QaRunner', '')
+        relink_public_crop_species(
+            public_crop=self.general, user=self.moderator, crop_species=runner,
+        )
+        self.general.refresh_from_db()
+        self.assertEqual(self.general.crop_species_id, runner.pk)
+
+        for crop_species_id in (None, self.salat.pk):
+            check = build_publishing_check_result(
+                crop=self.grazer_crop, crop_species_id=crop_species_id,
+                original_language_code='de', user=self.owner,
+            )
+            self.assertEqual(check.blocking_reasons, [])
+            publish_crop_to_public_library(
+                crop=self.grazer_crop, user=self.owner, crop_species_id=crop_species_id,
+                original_language_code='de',
+            )
+            self.grazer.refresh_from_db()
+            self.assertEqual(self.grazer.crop_species_id, self.salat.pk)
+            self.grazer_crop.refresh_from_db()
+            self.assertEqual(self.grazer_crop.crop_species_id, self.salat.pk)
+        self.general_crop.refresh_from_db()
+        self.assertEqual(self.general_crop.crop_species_id, self.salat.pk)
+
+    def test_a_republish_after_two_library_moves_keeps_the_last_species(self) -> None:
+        from farm.services.public_crops import (
+            publish_crop_to_public_library,
+            relink_public_crop_species,
+        )
+
+        self.relink_grazer()
+        relink_public_crop_species(
+            public_crop=self.grazer, user=self.moderator, crop_species=self.kopfsalat,
+        )
+
+        publish_crop_to_public_library(
+            crop=self.grazer_crop, user=self.owner, original_language_code='de',
+        )
+
+        self.grazer.refresh_from_db()
+        self.assertEqual(self.grazer.crop_species_id, self.kopfsalat.pk)
+        self.grazer_crop.refresh_from_db()
+        self.assertEqual(self.grazer_crop.crop_species_id, self.salat.pk)
+
+    def test_a_new_variety_follows_a_relinked_general_entry_in_the_library_only(self) -> None:
+        from farm.services.public_crops import (
+            publish_crop_to_public_library,
+            relink_public_crop_species,
+        )
+
+        runner = self.species('QaRunner', '')
+        relink_public_crop_species(
+            public_crop=self.general, user=self.moderator, crop_species=runner,
+        )
+
+        for variety, crop_species_id in (('Tokio', None), ('Kyoto', self.salat.pk)):
+            crop = self.crop(self.farm, variety)
+            Crop.objects.filter(pk=crop.pk).update(growth_duration_days=60)
+            crop.refresh_from_db()
+
+            entry, _duplicates, outcome = publish_crop_to_public_library(
+                crop=crop, user=self.owner, crop_species_id=crop_species_id,
+                original_language_code='de',
+            )
+
+            self.assertEqual(outcome, 'created')
+            self.assertEqual(entry.crop_species_id, runner.pk)
+            crop.refresh_from_db()
+            self.assertEqual(crop.crop_species_id, self.salat.pk)
+            self.assertEqual(crop.source_public_crop_id, entry.pk)
+            # A republish keeps the entry with its parent entry.
+            publish_crop_to_public_library(
+                crop=crop, user=self.owner, original_language_code='de',
+            )
+            entry.refresh_from_db()
+            self.assertEqual(entry.crop_species_id, runner.pk)
+        self.general_crop.refresh_from_db()
+        self.assertEqual(self.general_crop.crop_species_id, self.salat.pk)
+
+    def test_a_group_the_project_moved_itself_keeps_the_parent_checks(self) -> None:
+        from farm.services.public_crops import (
+            PUBLISH_BLOCKER_PARENT_SPECIES_MISMATCH,
+            VarietyPublicationParentConflict,
+            build_publishing_check_result,
+            publish_crop_to_public_library,
+        )
+
+        runner = self.species('QaRunner', '')
+        tokio = self.crop(self.farm, 'Tokio')
+        Crop.objects.filter(pk__in=[self.general_crop.pk, tokio.pk]).update(crop_species=runner)
+        Crop.objects.filter(pk=tokio.pk).update(growth_duration_days=60)
+        tokio.refresh_from_db()
+
+        check = build_publishing_check_result(
+            crop=tokio, crop_species_id=runner.pk, original_language_code='de', user=self.owner,
+        )
+        self.assertIn(PUBLISH_BLOCKER_PARENT_SPECIES_MISMATCH, check.blocking_reasons)
+        with self.assertRaises(VarietyPublicationParentConflict) as raised:
+            publish_crop_to_public_library(
+                crop=tokio, user=self.owner, crop_species_id=runner.pk,
+                original_language_code='de',
+            )
+
+        self.assertEqual(raised.exception.detail['code'], PUBLISH_BLOCKER_PARENT_SPECIES_MISMATCH)
+        self.assertFalse(PublicCrop.objects.filter(variety='Tokio').exists())
+
+    def test_a_republish_may_still_choose_another_species_explicitly(self) -> None:
+        from farm.services.public_crops import publish_crop_to_public_library
+
+        self.relink_grazer()
+        self.general_crop.source_public_crop = None
+        self.general_crop.save(update_fields=['source_public_crop'])
+
+        publish_crop_to_public_library(
+            crop=self.grazer_crop, user=self.owner, crop_species_id=self.kopfsalat.pk,
+            original_language_code='de',
+        )
+
+        self.grazer.refresh_from_db()
+        self.assertEqual(self.grazer.crop_species_id, self.kopfsalat.pk)
+        self.assertEqual(self.grazer.name, 'QaKopf')
+
+
+class SpeciesChangeRevertTests(SpeciesChangeFixture):
+    def committed_change(self) -> int:
+        change = self.create_split()
+        self.map_entries(change['id'], self.full_split_mapping())
+        self.client.post(f'{API}{change["id"]}/commit/')
+        Notification.objects.all().delete()
+        return change['id']
+
+    def test_a_revert_restores_species_names_and_statuses(self) -> None:
+        change_id = self.committed_change()
+        self.assertEqual(self.client.get(f'{API}{change_id}/').data['revert_blockers'], [])
+
+        response = self.client.post(f'{API}{change_id}/revert/')
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.assertEqual(response.data['status'], 'reverted')
+        for entry in (self.bijella, self.grazer, self.little_gem, self.draft):
+            entry.refresh_from_db()
+            self.assertEqual(entry.crop_species_id, self.salat.pk)
+            self.assertEqual(entry.name, 'QaSalat')
+        self.general.refresh_from_db()
+        self.assertEqual(self.general.status, PublicCrop.STATUS_PUBLISHED)
+        self.assertEqual(self.general.removal_reason, '')
+        self.assert_project_crops_unchanged()
+        self.assertEqual(
+            Notification.objects.filter(
+                notification_type=Notification.TYPE_CROP_LIBRARY_SPECIES_CHANGED,
+                context__status='reverted',
+            ).count(),
+            3,
+        )
+
+    def test_a_later_edit_of_a_moved_entry_blocks_the_revert(self) -> None:
+        change_id = self.committed_change()
+        self.grazer.refresh_from_db()
+        self.grazer.version += 1
+        self.grazer.save(update_fields=['version'])
+
+        response = self.client.post(f'{API}{change_id}/revert/')
+
+        self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
+        self.assertEqual(response.data['code'], 'species_change_not_revertible')
+        self.assertIn(
+            {'code': 'entry_edited_since', 'public_crop_id': self.grazer.pk},
+            response.data['blockers'],
+        )
+        self.bijella.refresh_from_db()
+        self.assertEqual(self.bijella.crop_species_id, self.pfluecksalat.pk)
+
+    def test_a_restored_withdrawn_entry_blocks_the_revert(self) -> None:
+        change_id = self.committed_change()
+        PublicCrop.objects.filter(pk=self.general.pk).update(status=PublicCrop.STATUS_PUBLISHED)
+
+        blockers = self.client.get(f'{API}{change_id}/').data['revert_blockers']
+
+        self.assertIn({'code': 'entry_edited_since', 'public_crop_id': self.general.pk}, blockers)
+
+    def remove_general_again(self, reason: str) -> None:
+        from farm.services.public_crops import _set_public_crop_status
+
+        self.general.refresh_from_db()
+        restored = _set_public_crop_status(
+            public_crop=self.general, status=PublicCrop.STATUS_PUBLISHED, user=self.moderator,
+        )
+        _set_public_crop_status(
+            public_crop=restored, status=PublicCrop.STATUS_REMOVED, user=self.moderator,
+            reason=reason, note='',
+        )
+
+    def test_a_withdrawn_entry_removed_again_for_another_reason_blocks_the_revert(self) -> None:
+        change_id = self.committed_change()
+        self.remove_general_again(PublicCrop.REMOVAL_REASON_DUPLICATE)
+
+        response = self.client.post(f'{API}{change_id}/revert/')
+
+        self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
+        self.assertIn(
+            {'code': 'entry_edited_since', 'public_crop_id': self.general.pk},
+            response.data['blockers'],
+        )
+        self.general.refresh_from_db()
+        self.assertEqual(self.general.status, PublicCrop.STATUS_REMOVED)
+
+    def test_a_withdrawn_entry_reinstated_and_withdrawn_again_blocks_the_revert(self) -> None:
+        change_id = self.committed_change()
+        self.remove_general_again(PublicCrop.REMOVAL_REASON_SPECIES_CHANGE)
+
+        blockers = self.client.get(f'{API}{change_id}/').data['revert_blockers']
+
+        self.assertIn({'code': 'entry_edited_since', 'public_crop_id': self.general.pk}, blockers)
+
+    def test_the_revert_locks_its_entries_in_order_before_checking_them(self) -> None:
+        from unittest import mock
+
+        from farm.services import crop_species_changes as service
+
+        change_id = self.committed_change()
+        calls = mock.Mock()
+        with (
+            mock.patch.object(
+                service, '_lock_public_crops', wraps=service._lock_public_crops,
+            ) as lock,
+            mock.patch.object(
+                service, 'species_change_revert_blockers',
+                wraps=service.species_change_revert_blockers,
+            ) as blockers,
+        ):
+            calls.attach_mock(lock, 'lock')
+            calls.attach_mock(blockers, 'blockers')
+            response = self.client.post(f'{API}{change_id}/revert/')
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.assertEqual([name for name, _args, _kwargs in calls.mock_calls], ['lock', 'blockers'])
+
+    def test_a_deleted_entry_keeps_its_row_and_the_rest_can_be_reverted(self) -> None:
+        change_id = self.committed_change()
+        PublicCrop.objects.filter(pk=self.draft.pk).delete()
+
+        row = CropSpeciesChangeEntry.objects.get(
+            change_id=change_id, target_species=self.kopfsalat,
+        )
+        self.assertIsNone(row.public_crop_id)
+        self.assertEqual(row.before_species_id, self.salat.pk)
+        detail = self.client.get(f'{API}{change_id}/')
+        self.assertEqual(detail.status_code, status.HTTP_200_OK)
+        self.assertEqual(detail.data['revert_blockers'], [])
+        response = self.client.post(f'{API}{change_id}/revert/')
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.grazer.refresh_from_db()
+        self.assertEqual(self.grazer.crop_species_id, self.salat.pk)
+
+    def test_a_new_general_entry_on_the_old_species_blocks_the_revert(self) -> None:
+        change_id = self.committed_change()
+        newcomer = PublicCrop.objects.create(
+            name='QaSalat', variety='', status=PublicCrop.STATUS_PUBLISHED,
+            crop_species=self.salat,
+        )
+
+        response = self.client.post(f'{API}{change_id}/revert/')
+
+        self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
+        self.assertIn(
+            {
+                'code': 'identity_conflict', 'public_crop_id': self.general.pk,
+                'conflicting_public_crop_id': newcomer.pk,
+            },
+            response.data['blockers'],
+        )
+
+    def test_a_new_entry_with_a_withdrawn_varietys_identity_blocks_the_revert(self) -> None:
+        change = self.create_split()
+        self.map_entries(change['id'], {**self.full_split_mapping(), self.bijella: 'withdraw'})
+        self.assertEqual(
+            self.client.post(f'{API}{change["id"]}/commit/').status_code, status.HTTP_200_OK,
+        )
+        newcomer = PublicCrop.objects.create(
+            name='QaSalat', variety='Bijella', status=PublicCrop.STATUS_PUBLISHED,
+            crop_species=self.salat,
+        )
+
+        blockers = self.client.get(f'{API}{change["id"]}/').data['revert_blockers']
+
+        self.assertIn(
+            {
+                'code': 'identity_conflict', 'public_crop_id': self.bijella.pk,
+                'conflicting_public_crop_id': newcomer.pk,
+            },
+            blockers,
+        )
+
+
+class SpeciesChangeMergeAndSwapTests(SpeciesChangeFixture):
+    def test_a_merge_moves_both_inputs_and_needs_one_general_entry(self) -> None:
+        karfiol = self.species('QaKarfiol', '')
+        karfiol_general = PublicCrop.objects.create(
+            name='QaKarfiol', variety='', status=PublicCrop.STATUS_PUBLISHED, crop_species=karfiol,
+        )
+        karfiol_variety = PublicCrop.objects.create(
+            name='QaKarfiol', variety='Neckarperle', status=PublicCrop.STATUS_PUBLISHED,
+            crop_species=karfiol,
+        )
+        target = self.species('QaBlumenkohl', '')
+        change = create_species_change(
+            user=self.moderator, change_type='merge',
+            input_species_ids=[self.salat.pk, karfiol.pk], output_species_ids=[target.pk],
+        )
+
+        preview = build_species_change_preview(change)
+        self.assertIn('identity_conflict', self.blocker_codes(preview))
+        self.map_entries(change.pk, {karfiol_general: 'withdraw'})
+        preview = build_species_change_preview(change)
+        self.assertTrue(preview['can_commit'], preview['blockers'])
+
+        commit_species_change(change=change, user=self.moderator)
+
+        karfiol_variety.refresh_from_db()
+        self.general.refresh_from_db()
+        self.assertEqual(karfiol_variety.crop_species_id, target.pk)
+        self.assertEqual(self.general.crop_species_id, target.pk)
+        self.assertEqual(self.general.name, 'QaBlumenkohl')
+        karfiol_general.refresh_from_db()
+        self.assertEqual(karfiol_general.status, PublicCrop.STATUS_REMOVED)
+
+    def test_a_merge_into_one_of_its_inputs_leaves_that_inputs_entries_alone(self) -> None:
+        change = create_species_change(
+            user=self.moderator, change_type='merge',
+            input_species_ids=[self.salat.pk, self.kopfsalat.pk],
+            output_species_ids=[self.kopfsalat.pk],
+        )
+
+        listed = set(change.entries.values_list('public_crop_id', flat=True))
+
+        self.assertNotIn(self.output_generals[self.kopfsalat.pk].pk, listed)
+        self.assertIn(self.bijella.pk, listed)
+
+    def test_a_swap_maps_every_entry_to_its_output_by_default(self) -> None:
+        target = self.species('QaGarten', '')
+        PublicCrop.objects.create(
+            name='QaGarten', variety='Old', status=PublicCrop.STATUS_PUBLISHED,
+            crop_species=target,
+        )
+        change = create_species_change(
+            user=self.moderator, change_type='swap',
+            input_species_ids=[self.salat.pk], output_species_ids=[target.pk],
+        )
+
+        preview = build_species_change_preview(change)
+        self.assertEqual(preview['totals']['moved'], 5)
+        self.assertTrue(preview['can_commit'], preview['blockers'])
+        commit_species_change(change=change, user=self.moderator)
+
+        for entry in (self.general, self.bijella, self.draft):
+            entry.refresh_from_db()
+            self.assertEqual(entry.crop_species_id, target.pk)
+        self.assert_project_crops_unchanged()
+
+    def test_a_swap_onto_an_existing_general_entry_is_a_conflict(self) -> None:
+        change = create_species_change(
+            user=self.moderator, change_type='swap',
+            input_species_ids=[self.salat.pk], output_species_ids=[self.kopfsalat.pk],
+        )
+
+        preview = build_species_change_preview(change)
+
+        self.assertIn({
+            'code': 'identity_conflict',
+            'public_crop_id': self.general.pk,
+            'conflicting_public_crop_id': self.output_generals[self.kopfsalat.pk].pk,
+        }, preview['blockers'])

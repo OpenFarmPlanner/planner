@@ -1331,6 +1331,39 @@ class LocalizedCropLibraryNotificationsTest(ProjectApiTestCase):
         self.assertEqual(by_id[removed.id]['name'], 'Boerenkool')
         self.assertEqual(by_id[removed.id]['species_name'], 'Boerenkool')
 
+    def test_library_species_change_notifications_localize_species_names(self) -> None:
+        from notifications.services import create_notification
+
+        changed = create_notification(
+            recipient=self.user,
+            notification_type=Notification.TYPE_CROP_LIBRARY_SPECIES_CHANGED,
+            message='Changed',
+            context={
+                'change_kind': 'swap', 'status': 'committed', 'count': 1,
+                'from_species_ids': [self.kale.pk], 'to_species_ids': [self.lettuce.pk],
+                'from_names': 'Kale', 'to_names': 'Lettuce',
+            },
+        )
+        partly_deleted = create_notification(
+            recipient=self.user,
+            notification_type=Notification.TYPE_CROP_LIBRARY_SPECIES_CHANGED,
+            message='Changed',
+            context={
+                'change_kind': 'merge', 'status': 'committed', 'count': 1,
+                'from_species_ids': [self.kale.pk, 999999], 'to_species_ids': [self.lettuce.pk],
+                'from_names': 'Kale, Gone', 'to_names': 'Lettuce',
+            },
+        )
+
+        res = self.client.get('/openfarmplanner/api/notifications/', HTTP_ACCEPT_LANGUAGE='nl')
+
+        self.assertEqual(res.status_code, 200)
+        by_id = {row['id']: row['context'] for row in res.data['results']}
+        self.assertEqual(by_id[changed.id]['from_names'], 'Boerenkool')
+        self.assertEqual(by_id[changed.id]['to_names'], 'Sla')
+        self.assertEqual(by_id[partly_deleted.id]['from_names'], 'Kale, Gone')
+        self.assertEqual(by_id[partly_deleted.id]['to_names'], 'Sla')
+
     def test_notifications_list_keeps_constant_query_count_when_localizing(self) -> None:
         from django.db import connection
         from django.test.utils import CaptureQueriesContext

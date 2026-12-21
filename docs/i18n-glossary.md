@@ -216,6 +216,7 @@ FR/ES/IT: `_one`, `_many`, `_other`. French treats **0 as singular**
 | Mischkultur | Companion planting | Association de cultures | Asociación de cultivos | consociazione | consociação | combinatieteelt |
 | Guter / schlechter Nachbar | Good / bad neighbor | Bon / mauvais voisin | Buen / mal vecino | buon / cattivo vicino | bom / mau vizinho | goede / slechte buur |
 | Kulturbibliothek-Eintrag | Library entry | Fiche de la bibliothèque | Ficha de la biblioteca | voce della biblioteca | entrada da biblioteca | bibliotheekitem |
+| Kulturart-Änderung (Aufteilen / Zusammenführen / Ersetzen) | Crop species change (Split / Merge / Replace) | Modification d'espèce cultivée (Scinder / Fusionner / Remplacer) | Cambio de especie de cultivo (Dividir / Fusionar / Sustituir) | modifica della specie coltivata (Dividi / Unisci / Sostituisci) | alteração de espécie cultivada (Dividir / Juntar / Substituir) | gewassoortwijziging (Splitsen / Samenvoegen / Vervangen) |
 | Synonym | Synonym | Synonyme | Sinónimo | sinonimo | sinónimo | synoniem |
 
 ### Seasonal time windows and durations

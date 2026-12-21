@@ -1396,7 +1396,8 @@
       "proposal_rejected": "Voorstel voor nieuwe publicatie afgewezen",
       "proposal_withdrawn": "Voorstel voor nieuwe publicatie ingetrokken",
       "other": "Anders",
-      "contribution_reverted": "Directe publicatie teruggedraaid"
+      "contribution_reverted": "Directe publicatie teruggedraaid",
+      "species_change": "Vervangen door een gewassoortwijziging"
     },
     "loadError": "De gewassenbibliotheek kon niet worden geladen.",
     "versionLabel": "Versie",
@@ -1862,6 +1863,132 @@
         "resumed": "Directe publicatie hervat.",
         "switchChanged": "Een andere moderator heeft de instelling intussen gewijzigd.",
         "switchError": "De instelling kon niet worden opgeslagen."
+      },
+      "speciesChanges": {
+        "title": "Gewassoortwijzigingen",
+        "intro": "Splits een gewassoort, voeg er meerdere samen of vervang er een door een andere. De items wisselen in één stap; gekoppelde projecten krijgen een melding.",
+        "new": "Nieuwe gewassoortwijziging",
+        "empty": "Nog geen gewassoortwijzigingen.",
+        "loadError": "De gewassoortwijzigingen konden niet worden geladen.",
+        "open": "Openen",
+        "meta_one": "{{date}} · {{count}} item",
+        "meta_other": "{{date}} · {{count}} items",
+        "types": {
+          "split": "Splitsen",
+          "merge": "Samenvoegen",
+          "swap": "Vervangen"
+        },
+        "statuses": {
+          "draft": "Concept",
+          "committed": "Uitgevoerd",
+          "reverted": "Ongedaan gemaakt",
+          "cancelled": "Verworpen"
+        },
+        "create": {
+          "title": "Nieuwe gewassoortwijziging",
+          "type": "Soort wijziging",
+          "typeHelp": {
+            "split": "Eén gewassoort wordt in meerdere gesplitst.",
+            "merge": "Meerdere gewassoorten worden tot één samengevoegd.",
+            "swap": "De items van een gewassoort gaan over naar een andere."
+          },
+          "inputSingle": "Huidige gewassoort",
+          "inputMultiple": "Huidige gewassoorten",
+          "outputSingle": "Nieuwe gewassoort",
+          "outputMultiple": "Nieuwe gewassoorten",
+          "reason": "Reden",
+          "submit": "Concept aanmaken",
+          "error": "De gewassoortwijziging kon niet worden aangemaakt.",
+          "errors": {
+            "inputSingle": "Kies een huidige gewassoort.",
+            "inputMultiple": "Kies minstens twee huidige gewassoorten.",
+            "outputSingle": "Kies een nieuwe gewassoort.",
+            "outputMultiple": "Kies minstens twee nieuwe gewassoorten.",
+            "overlap": "Een nieuwe gewassoort kan niet ook een huidige zijn.",
+            "invalid_species_sets": "De gewassoorten passen niet bij deze soort wijziging.",
+            "input_species_not_published": "Alleen goedgekeurde gewassoorten kunnen worden gewijzigd.",
+            "output_species_rejected": "Een afgewezen gewassoort kan geen nieuwe gewassoort zijn.",
+            "unknown_crop_species": "Een van de gewassoorten bestaat niet meer."
+          }
+        },
+        "dialog": {
+          "title": "{{type}}: {{summary}}",
+          "loadError": "De gewassoortwijziging kon niet worden geladen.",
+          "createdBy": "Aangemaakt op {{date}} door {{user}}",
+          "committedBy": "Uitgevoerd op {{date}} door {{user}}",
+          "totals": "Verplaatsen: {{moved}} · Verwijderen: {{withdrawn}} · Behouden: {{kept}} · Open: {{unmapped}}.",
+          "projects": "Betrokken projecten: {{projects}} · geïmporteerde gewassen: {{crops}}.",
+          "projectsKeepCrops": "Gekoppelde projecten krijgen een melding. Hun gewassen houden hun gewassoort tot de projecten die zelf wijzigen.",
+          "blockersTitle": "Op te lossen voor het uitvoeren:",
+          "revertBlockersTitle": "Deze wijziging kan niet meer ongedaan worden gemaakt:",
+          "blockers": {
+            "unmapped_entry": "‘{{name}}’ is nog niet toegewezen.",
+            "unlisted_entry": "Er zijn intussen nieuwe items bijgekomen. Sla de toewijzing op om ze op te nemen.",
+            "stale_entry": "‘{{name}}’ hoort niet meer bij een huidige gewassoort of is niet meer actief.",
+            "output_species_proposed": "De gewassoort ‘{{species}}’ is nog niet goedgekeurd.",
+            "output_species_rejected": "De gewassoort ‘{{species}}’ is afgewezen.",
+            "missing_general_entry": "‘{{name}}’ zou onder ‘{{species}}’ geen algemeen item hebben.",
+            "identity_conflict": "‘{{name}}’: daar bestaat al een item met hetzelfde ras.",
+            "identity_conflict_general": "‘{{name}}’: daar bestaat al een algemeen item.",
+            "invalid_specific_properties": "‘{{name}}’ heeft gewasspecifieke eigenschappen die niet bij de nieuwe gewassoort passen.",
+            "nothing_to_change": "Er wordt geen item verplaatst of verwijderd.",
+            "entry_edited_since": "‘{{name}}’ is sinds het uitvoeren gewijzigd.",
+            "unknown": "Een item kan zo niet worden overgenomen."
+          },
+          "noEntries": "Er zijn geen items onder de huidige gewassoorten.",
+          "general": "Algemeen item",
+          "draftEntry": "Concept",
+          "action": "Toewijzing",
+          "actions": {
+            "unmapped": "Nog niet toegewezen",
+            "move": "Verplaatsen naar ‘{{species}}’",
+            "keep": "Laten bij ‘{{species}}’",
+            "withdraw": "Uit de bibliotheek verwijderen"
+          },
+          "suggested": "Suggestie: {{species}}",
+          "newName": "Nieuwe naam: {{name}}",
+          "generalAfter": "Erft daarna van het algemene item ‘{{name}}’.",
+          "imported_one": "{{count}} keer in projecten geïmporteerd.",
+          "imported_other": "{{count}} keer in projecten geïmporteerd.",
+          "sourceCrop": "Gepubliceerd vanuit ‘{{project}}’: {{crop}}.",
+          "sourceCropChanges": "Als het project de nieuwe gewassoort overneemt, veranderen daar deze overgenomen waarden: {{changes}}",
+          "pendingProposals_one": "{{count}} openstaande bijdrage voor dit item.",
+          "pendingProposals_other": "{{count}} openstaande bijdragen voor dit item.",
+          "parkedCorrection": "Een geparkeerde gewassoortcorrectie wordt verworpen.",
+          "saveMapping": "Toewijzing opslaan",
+          "mappingSaved": "Toewijzing opgeslagen.",
+          "saveError": "De toewijzing kon niet worden opgeslagen.",
+          "saveFirst": "Sla eerst de toewijzing op.",
+          "blocked": "Los eerst de openstaande punten op.",
+          "notRevertible": "Er zijn sinds het uitvoeren items gewijzigd.",
+          "stale": "De bibliotheek is intussen gewijzigd. Controleer het bijgewerkte voorbeeld.",
+          "commit": "Uitvoeren",
+          "cancelDraft": "Concept verwerpen",
+          "revert": "Ongedaan maken",
+          "commitSuccess": "Gewassoortwijziging uitgevoerd.",
+          "commitError": "De gewassoortwijziging kon niet worden uitgevoerd.",
+          "cancelSuccess": "Concept verworpen.",
+          "cancelError": "Het concept kon niet worden verworpen.",
+          "revertSuccess": "Gewassoortwijziging ongedaan gemaakt.",
+          "revertError": "De gewassoortwijziging kon niet ongedaan worden gemaakt.",
+          "confirm": {
+            "commit": {
+              "title": "Gewassoortwijziging uitvoeren?",
+              "message": "Verplaatsen: {{moved}} · Verwijderen: {{withdrawn}}. Betrokken projecten ({{projects}}) krijgen een melding; hun gewassen blijven ongewijzigd.",
+              "confirm": "Uitvoeren"
+            },
+            "cancel": {
+              "title": "Concept verwerpen?",
+              "message": "Het concept wordt verworpen. In de bibliotheek verandert niets.",
+              "confirm": "Verwerpen"
+            },
+            "revert": {
+              "title": "Gewassoortwijziging ongedaan maken?",
+              "message": "De items keren terug naar hun vorige gewassoort en status. Betrokken projecten krijgen een melding.",
+              "confirm": "Ongedaan maken"
+            }
+          }
+        }
       }
     },
     "publishConfirm": {

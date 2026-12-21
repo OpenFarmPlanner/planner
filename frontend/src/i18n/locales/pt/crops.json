@@ -1436,7 +1436,8 @@
       "proposal_rejected": "Proposta de nova publicação rejeitada",
       "proposal_withdrawn": "Proposta de nova publicação retirada",
       "other": "Outro",
-      "contribution_reverted": "Publicação direta revertida"
+      "contribution_reverted": "Publicação direta revertida",
+      "species_change": "Substituído por uma alteração de espécie cultivada"
     },
     "loadError": "Não foi possível carregar a biblioteca de culturas.",
     "versionLabel": "Versão",
@@ -1913,6 +1914,135 @@
         "resumed": "Publicação direta retomada.",
         "switchChanged": "Outro moderador alterou entretanto a definição.",
         "switchError": "Não foi possível guardar a definição."
+      },
+      "speciesChanges": {
+        "title": "Alterações de espécies cultivadas",
+        "intro": "Divida uma espécie cultivada, junte várias numa só ou substitua uma por outra. Os registos mudam num só passo; os projetos associados são notificados.",
+        "new": "Nova alteração de espécie cultivada",
+        "empty": "Ainda não há alterações de espécies cultivadas.",
+        "loadError": "Não foi possível carregar as alterações de espécies cultivadas.",
+        "open": "Abrir",
+        "meta_one": "{{date}} · {{count}} registo",
+        "meta_many": "{{date}} · {{count}} registos",
+        "meta_other": "{{date}} · {{count}} registos",
+        "types": {
+          "split": "Dividir",
+          "merge": "Juntar",
+          "swap": "Substituir"
+        },
+        "statuses": {
+          "draft": "Rascunho",
+          "committed": "Aplicada",
+          "reverted": "Anulada",
+          "cancelled": "Descartada"
+        },
+        "create": {
+          "title": "Nova alteração de espécie cultivada",
+          "type": "Tipo de alteração",
+          "typeHelp": {
+            "split": "Uma espécie cultivada é dividida em várias.",
+            "merge": "Várias espécies cultivadas são juntadas numa só.",
+            "swap": "Os registos de uma espécie cultivada passam para outra."
+          },
+          "inputSingle": "Espécie cultivada atual",
+          "inputMultiple": "Espécies cultivadas atuais",
+          "outputSingle": "Nova espécie cultivada",
+          "outputMultiple": "Novas espécies cultivadas",
+          "reason": "Motivo",
+          "submit": "Criar rascunho",
+          "error": "Não foi possível criar a alteração de espécie cultivada.",
+          "errors": {
+            "inputSingle": "Escolha uma espécie cultivada atual.",
+            "inputMultiple": "Escolha pelo menos duas espécies cultivadas atuais.",
+            "outputSingle": "Escolha uma nova espécie cultivada.",
+            "outputMultiple": "Escolha pelo menos duas novas espécies cultivadas.",
+            "overlap": "Uma nova espécie cultivada não pode ser também uma atual.",
+            "invalid_species_sets": "As espécies cultivadas não correspondem a este tipo de alteração.",
+            "input_species_not_published": "Só é possível alterar espécies cultivadas aprovadas.",
+            "output_species_rejected": "Uma espécie cultivada rejeitada não pode ser uma nova espécie cultivada.",
+            "unknown_crop_species": "Uma das espécies cultivadas já não existe."
+          }
+        },
+        "dialog": {
+          "title": "{{type}}: {{summary}}",
+          "loadError": "Não foi possível carregar a alteração de espécie cultivada.",
+          "createdBy": "Criada a {{date}} por {{user}}",
+          "committedBy": "Aplicada a {{date}} por {{user}}",
+          "totals": "Mover: {{moved}} · Remover: {{withdrawn}} · Manter: {{kept}} · Por atribuir: {{unmapped}}.",
+          "projects": "Projetos afetados: {{projects}} · culturas importadas: {{crops}}.",
+          "projectsKeepCrops": "Os projetos associados são notificados. As suas culturas mantêm a espécie cultivada até os projetos a alterarem.",
+          "blockersTitle": "A resolver antes de aplicar:",
+          "revertBlockersTitle": "Esta alteração já não pode ser anulada:",
+          "blockers": {
+            "unmapped_entry": "«{{name}}» ainda não está atribuído.",
+            "unlisted_entry": "Entretanto foram adicionados novos registos. Guarde a atribuição para os incluir.",
+            "stale_entry": "«{{name}}» já não pertence a uma espécie cultivada atual ou já não está ativo.",
+            "output_species_proposed": "A espécie cultivada «{{species}}» ainda não está aprovada.",
+            "output_species_rejected": "A espécie cultivada «{{species}}» foi rejeitada.",
+            "missing_general_entry": "«{{name}}» ficaria sem registo geral em «{{species}}».",
+            "identity_conflict": "«{{name}}»: já existe aí um registo com a mesma variedade.",
+            "identity_conflict_general": "«{{name}}»: já existe aí um registo geral.",
+            "invalid_specific_properties": "«{{name}}» tem propriedades específicas da cultura que não se adequam à nova espécie cultivada.",
+            "nothing_to_change": "Nenhum registo é movido ou removido.",
+            "entry_edited_since": "«{{name}}» foi alterado depois da aplicação.",
+            "unknown": "Não é possível transferir um registo desta forma."
+          },
+          "noEntries": "Não há registos nas espécies cultivadas atuais.",
+          "general": "Registo geral",
+          "draftEntry": "Rascunho",
+          "action": "Atribuição",
+          "actions": {
+            "unmapped": "Ainda não atribuído",
+            "move": "Mover para «{{species}}»",
+            "keep": "Manter em «{{species}}»",
+            "withdraw": "Remover da biblioteca"
+          },
+          "suggested": "Sugestão: {{species}}",
+          "newName": "Novo nome: {{name}}",
+          "generalAfter": "Depois herda do registo geral «{{name}}».",
+          "imported_one": "Importado {{count}} vez em projetos.",
+          "imported_many": "Importado {{count}} vezes em projetos.",
+          "imported_other": "Importado {{count}} vezes em projetos.",
+          "sourceCrop": "Publicado a partir de «{{project}}»: {{crop}}.",
+          "sourceCropChanges": "Se o projeto adotar a nova espécie cultivada, estes valores herdados mudam aí: {{changes}}",
+          "pendingProposals_one": "{{count}} contribuição pendente para este registo.",
+          "pendingProposals_many": "{{count}} contribuições pendentes para este registo.",
+          "pendingProposals_other": "{{count}} contribuições pendentes para este registo.",
+          "parkedCorrection": "Uma correção de espécie cultivada pendente é descartada.",
+          "saveMapping": "Guardar atribuição",
+          "mappingSaved": "Atribuição guardada.",
+          "saveError": "Não foi possível guardar a atribuição.",
+          "saveFirst": "Guarde primeiro a atribuição.",
+          "blocked": "Resolva primeiro os pontos em aberto.",
+          "notRevertible": "Alguns registos foram alterados depois da aplicação.",
+          "stale": "Entretanto a biblioteca mudou. Verifique a pré-visualização atualizada.",
+          "commit": "Aplicar",
+          "cancelDraft": "Descartar rascunho",
+          "revert": "Anular alteração",
+          "commitSuccess": "Alteração de espécie cultivada aplicada.",
+          "commitError": "Não foi possível aplicar a alteração de espécie cultivada.",
+          "cancelSuccess": "Rascunho descartado.",
+          "cancelError": "Não foi possível descartar o rascunho.",
+          "revertSuccess": "Alteração de espécie cultivada anulada.",
+          "revertError": "Não foi possível anular a alteração de espécie cultivada.",
+          "confirm": {
+            "commit": {
+              "title": "Aplicar a alteração de espécie cultivada?",
+              "message": "Mover: {{moved}} · Remover: {{withdrawn}}. Os projetos afetados ({{projects}}) são notificados; as suas culturas mantêm-se inalteradas.",
+              "confirm": "Aplicar"
+            },
+            "cancel": {
+              "title": "Descartar o rascunho?",
+              "message": "O rascunho é descartado. Nada muda na biblioteca.",
+              "confirm": "Descartar"
+            },
+            "revert": {
+              "title": "Anular a alteração de espécie cultivada?",
+              "message": "Os registos voltam à espécie cultivada e ao estado anteriores. Os projetos afetados são notificados.",
+              "confirm": "Anular alteração"
+            }
+          }
+        }
       }
     },
     "publishConfirm": {

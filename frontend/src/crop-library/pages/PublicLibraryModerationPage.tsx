@@ -59,6 +59,7 @@ import ChangeProposalQueue, {
   type ChangeProposalReviewDetails,
 } from '../components/ChangeProposalQueue';
 import ContributionPolicyPanel from '../components/ContributionPolicyPanel';
+import CropSpeciesChangesPanel from '../components/CropSpeciesChangesPanel';
 import ContributorTrustDialog from '../components/ContributorTrustDialog';
 import { useTrustDialogFocus } from '../trustDialogFocus';
 import LiveContributionsPanel from '../components/LiveContributionsPanel';
@@ -1272,6 +1273,9 @@ export default function PublicLibraryModerationPage() {
                 </TableContainer>
               )}
             </Paper>
+
+            {/* Split, merge or swap crop species with a reviewed, revertible entry mapping (#2762). */}
+            <CropSpeciesChangesPanel formatDate={formatDate} />
           </>
         )}
       </Stack>

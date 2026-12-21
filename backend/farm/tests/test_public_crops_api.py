@@ -44,6 +44,7 @@ from farm.services.crop_library_usage import OperationTotal, build_crop_library_
 from farm.services.demo_project import DEMO_PROJECT_DESCRIPTION, create_personal_demo_project
 from farm.services.engagement_dashboard import build_engagement_dashboard
 from farm.services.public_crops import (
+    _apply_public_crop_update,
     build_public_crop_payload,
     build_public_crop_snapshot,
     ensure_general_public_crop,
@@ -7891,37 +7892,32 @@ class PublicCropSpeciesRelinkApiTest(DRFAPITestCase):
         self.assertEqual(self.entry.status, PublicCrop.STATUS_PUBLISHED)
         self.assertFalse(PublicCropStatusEvent.objects.filter(public_crop=self.entry).exists())
 
-    def test_the_owned_private_crop_group_moves_with_the_entry(self):
-        self.authenticate(self.moderator)
-
-        self.client.post(self.url, {'crop_species': self.correct_species.id}, format='json')
-
-        self.source_crop.refresh_from_db()
-        self.sibling_crop.refresh_from_db()
-        self.assertEqual(self.source_crop.crop_species_id, self.correct_species.id)
-        self.assertEqual(self.sibling_crop.crop_species_id, self.correct_species.id)
-        revisions = EntityRevision.objects.filter(project=self.project, entity_type='crop')
-        for crop in (self.source_crop, self.sibling_crop):
-            revision = revisions.filter(object_id=crop.pk).latest('id')
-            self.assertEqual(revision.snapshot['crop_species_id'], self.correct_species.pk)
-            self.assertEqual(revision.user_name, 'Crop library moderation')
-            self.assertEqual(
-                revision.snapshot.get('_project_version_internal', False),
-                crop == self.sibling_crop,
-            )
-
-    def test_a_moved_variety_sibling_snapshot_carries_the_new_species(self):
+    def test_the_publishing_project_crops_keep_their_species(self):
+        # #2762: a library correction never moves project crops by itself, not
+        # even the publishing project's own group; that project is told instead.
         variety_sibling = Crop.objects.create(
             name='Bean', variety='Borlotto', crop_species=self.broad_species, project=self.project,
         )
+        previous_revisions = EntityRevision.objects.filter(project=self.project).count()
         self.authenticate(self.moderator)
 
-        self.client.post(self.url, {'crop_species': self.correct_species.id}, format='json')
+        response = self.client.post(
+            self.url, {'crop_species': self.correct_species.id}, format='json',
+        )
 
-        revision = EntityRevision.objects.filter(
-            project=self.project, entity_type='crop', object_id=variety_sibling.pk,
-        ).latest('id')
-        self.assertEqual(revision.snapshot['crop_species_id'], self.correct_species.pk)
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        for crop in (self.source_crop, self.sibling_crop, variety_sibling):
+            crop.refresh_from_db()
+            self.assertEqual(crop.crop_species_id, self.broad_species.id)
+        self.assertEqual(
+            EntityRevision.objects.filter(project=self.project).count(), previous_revisions,
+        )
+        notifications = Notification.objects.filter(
+            notification_type=Notification.TYPE_CROP_LIBRARY_SPECIES_CHANGED,
+            recipient=self.contributor,
+        )
+        self.assertEqual(notifications.count(), 1)
+        self.assertEqual(notifications.get().context['project_id'], self.project.id)
 
     def test_a_crop_group_of_another_species_is_not_dragged_along(self):
         unrelated_species = CropSpecies.objects.create(name='Soybean')
@@ -8086,11 +8082,13 @@ class PublicCropSpeciesRelinkApiTest(DRFAPITestCase):
         self.assertEqual((crop.variety, crop.seed_type), ('', ''))
         self.assertEqual(crop.notes, 'General culture note')
 
-    def test_conversion_to_general_conflict_keeps_seed_type_version_and_history(self):
+    def test_conversion_to_general_no_longer_depends_on_the_publishing_project(self):
+        # The publishing project's own general Kultur of the target species used
+        # to block the correction, because the project group moved along. Since
+        # #2762 only the library moves, so the project's crops stay as they are.
         self.authenticate(self.admin)
         self.entry.seed_type = 'f1_hybrid'
         self.entry.save(update_fields=['seed_type'])
-        before = ensure_public_crop_revision(self.entry)
         Crop.objects.create(
             name='Runner bean', variety='', project=self.project, crop_species=self.correct_species,
         )
@@ -8100,14 +8098,11 @@ class PublicCropSpeciesRelinkApiTest(DRFAPITestCase):
             'crop_species': self.correct_species.pk, 'variety': '',
         }, format='json')
 
-        self.assertEqual(response.status_code, 409, response.data)
+        self.assertEqual(response.status_code, 200, response.data)
         self.entry.refresh_from_db()
-        self.assertEqual(self.entry.variety, 'Neckarkoenigin')
-        self.assertEqual(self.entry.crop_species_id, self.broad_species.pk)
-        self.assertEqual(self.entry.seed_type, 'f1_hybrid')
-        self.assertEqual(self.entry.version, before.version)
-        self.assertEqual(list(self.entry.revisions.all()), [before])
-        self.assertFalse(self.entry.species_relink_requests.exists())
+        self.assertEqual(self.entry.variety, '')
+        self.assertEqual(self.entry.crop_species_id, self.correct_species.pk)
+        self.assertEqual(self.entry.seed_type, '')
         for crop in (self.source_crop, self.sibling_crop):
             crop.refresh_from_db()
             self.assertEqual(crop.crop_species_id, self.broad_species.pk)
@@ -8417,15 +8412,13 @@ class PublicCropSpeciesRelinkProposalTest(DRFAPITestCase):
         ).exists())
 
 
-class CropSpeciesReassignmentNotificationTest(DRFAPITestCase):
-    """Private Sorten whose inherited values move when a moderator corrects a mapping.
+class LibrarySpeciesCorrectionNotificationTest(DRFAPITestCase):
+    """Projects linked to a corrected entry are told once, and nothing in them moves (#2762).
 
-    Inheritance in this project is live and project-local: a Sorte resolves its
-    unset fields through the general Kultur of its `(project, crop_species)`
-    group. A legacy variety with a different name than its general moves alone
-    onto the corrected species, where it inherits the existing general Kultur.
-    What the Sorte is planned with changes without anybody in the project touching anything,
-    which is what gets announced.
+    Before #2762 a correction moved the publishing project's whole crop group
+    and only spoke up when inherited values changed. Now the library entry
+    moves alone; every project linked to it, the publishing one included, gets
+    one notification per member and keeps its crops as they are.
     """
 
     def setUp(self):
@@ -8442,6 +8435,10 @@ class CropSpeciesReassignmentNotificationTest(DRFAPITestCase):
             username='reassign-collaborator', email='reassign-collaborator@example.com',
             password='testpass', is_active=True,
         )
+        self.importer = User.objects.create_user(
+            username='reassign-importer', email='reassign-importer@example.com',
+            password='testpass', is_active=True,
+        )
         self.outsider = User.objects.create_user(
             username='reassign-outsider', email='reassign-outsider@example.com',
             password='testpass', is_active=True,
@@ -8451,17 +8448,14 @@ class CropSpeciesReassignmentNotificationTest(DRFAPITestCase):
         ProjectMembership.objects.create(
             user=self.collaborator, project=self.project, role='member',
         )
+        self.other_project = Project.objects.create(name='Importing Project', slug='importing')
+        ProjectMembership.objects.create(
+            user=self.importer, project=self.other_project, role='admin',
+        )
         self.broad_species = CropSpecies.objects.create(name='Chard-like greens')
         self.correct_species = CropSpecies.objects.create(name='Swiss chard')
-        # A differently named legacy variety moves alone; its old general stays
-        # on the old species, and the target general supplies inherited values.
-        self.existing_general = Crop.objects.create(
-            name='Krautstiel', variety='', crop_species=self.correct_species,
-            project=self.project, rotation_break_years=3,
-        )
-        self.wrong_general = Crop.objects.create(
-            name='Broad greens', variety='', crop_species=self.broad_species,
-            project=self.project, rotation_break_years=3,
+        self.same_name_general = Crop.objects.create(
+            name='Mangold', variety='', crop_species=self.broad_species, project=self.project,
         )
         self.variety = Crop.objects.create(
             name='Mangold', variety='Lucullus', crop_species=self.broad_species,
@@ -8472,101 +8466,100 @@ class CropSpeciesReassignmentNotificationTest(DRFAPITestCase):
             crop_species=self.broad_species, created_by=self.owner,
             source_project_crop=self.variety, source_project=self.project,
         )
+        self.imported = Crop.objects.create(
+            name='Mangold', variety='Lucullus', crop_species=self.broad_species,
+            project=self.other_project, source_public_crop=self.entry,
+        )
         self.client.force_authenticate(user=self.moderator)
         self.url = f'/openfarmplanner/api/public-crops/{self.entry.id}/relink-species/'
 
-    def set_existing_general_values(self, **values):
-        for field, value in values.items():
-            setattr(self.existing_general, field, value)
-        self.existing_general.save(update_fields=list(values))
-
-    def relink(self):
-        return self.client.post(self.url, {'crop_species': self.correct_species.id}, format='json')
-
-    def reassignment_notifications(self):
-        return Notification.objects.filter(
-            notification_type=Notification.TYPE_CROP_SPECIES_REASSIGNED,
+    def relink(self, species=None):
+        return self.client.post(
+            self.url, {'crop_species': (species or self.correct_species).id}, format='json',
         )
 
-    def test_relink_rejects_a_group_move_that_would_duplicate_the_general(self):
-        self.wrong_general.name = self.variety.name
-        self.wrong_general.save(update_fields=['name', 'name_normalized'])
-        response = self.relink()
-        self.assertEqual(response.status_code, 409, response.data)
-        for row in (self.wrong_general, self.variety):
-            row.refresh_from_db()
-            self.assertEqual(row.crop_species_id, self.broad_species.pk)
-        self.entry.refresh_from_db()
-        self.assertEqual(self.entry.crop_species_id, self.broad_species.pk)
-        self.assertFalse(self.reassignment_notifications().exists())
+    def change_notifications(self):
+        return Notification.objects.filter(
+            notification_type=Notification.TYPE_CROP_LIBRARY_SPECIES_CHANGED,
+        )
 
-    def test_no_notification_when_the_correction_changes_no_inherited_value(self):
+    def test_no_project_crop_moves_and_no_value_changes(self):
         response = self.relink()
 
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.variety.refresh_from_db()
-        self.assertEqual(self.variety.crop_species_id, self.correct_species.id)
-        self.assertFalse(self.reassignment_notifications().exists())
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        for crop in (self.same_name_general, self.variety, self.imported):
+            crop.refresh_from_db()
+            self.assertEqual(crop.crop_species_id, self.broad_species.id)
+        self.assertFalse(Notification.objects.filter(
+            notification_type=Notification.TYPE_CROP_SPECIES_REASSIGNED,
+        ).exists())
 
-    def test_every_project_member_is_told_when_an_inherited_value_moves(self):
-        self.set_existing_general_values(rotation_break_years=4)
-
+    def test_every_member_of_every_linked_project_is_told_once(self):
         self.relink()
 
-        recipients = set(self.reassignment_notifications().values_list('recipient_id', flat=True))
-        self.assertIn(self.owner.id, recipients)
-        self.assertIn(self.collaborator.id, recipients)
+        recipients = list(self.change_notifications().values_list('recipient_id', flat=True))
+        self.assertCountEqual(recipients, [self.owner.id, self.collaborator.id, self.importer.id])
         self.assertNotIn(self.outsider.id, recipients)
 
-    def test_the_notification_names_the_changed_values_and_both_species(self):
-        self.set_existing_general_values(rotation_break_years=4)
-
+    def test_the_notification_names_the_project_the_crops_and_both_species(self):
         self.relink()
 
-        notification = self.reassignment_notifications().filter(recipient=self.owner).first()
-        self.assertIsNotNone(notification)
-        self.assertEqual(notification.context['old_name'], 'Chard-like greens')
-        self.assertEqual(notification.context['new_name'], 'Swiss chard')
-        self.assertIn(
-            {'field': 'rotation_break_years', 'old_value': 3, 'new_value': 4},
-            notification.context['changed_fields'],
-        )
-
-    def test_the_notification_points_at_the_affected_project_crop(self):
-        self.set_existing_general_values(rotation_break_years=4)
-
-        self.relink()
-
-        notification = self.reassignment_notifications().filter(recipient=self.owner).first()
+        notification = self.change_notifications().get(recipient=self.owner)
+        self.assertEqual(notification.context['change_kind'], 'relink')
+        self.assertEqual(notification.context['status'], 'committed')
+        self.assertEqual(notification.context['project_name'], 'Reassign Project')
+        self.assertEqual(notification.context['crop_ids'], [self.variety.id])
+        self.assertEqual(notification.context['count'], 1)
+        self.assertEqual(notification.context['from_names'], 'Chard-like greens')
+        self.assertEqual(notification.context['to_names'], 'Swiss chard')
         self.assertEqual(notification.target_type, Notification.TARGET_CROP)
         self.assertEqual(notification.target_id, self.variety.id)
 
-    def test_a_sorte_value_the_sorte_sets_itself_is_not_reported_as_changed(self):
-        # A local override wins over both general Kulturen, so nothing moves for
-        # that field — an existing override is not what this notification is about.
-        self.variety.growth_duration_days = 70
-        self.variety.save(update_fields=['growth_duration_days'])
-        self.wrong_general.growth_duration_days = 80
-        self.wrong_general.save(update_fields=['growth_duration_days'])
-        self.set_existing_general_values(growth_duration_days=90)
+    def test_a_name_only_repair_notifies_nobody(self):
+        self.entry.name = 'Stale name'
+        self.entry.save(update_fields=['name', 'name_normalized'])
 
-        self.relink()
+        response = self.relink(self.broad_species)
 
-        changed_for_variety = [
-            change['field']
-            for notification in self.reassignment_notifications().filter(target_id=self.variety.id)
-            for change in notification.context['changed_fields']
-        ]
-        self.assertNotIn('growth_duration_days', changed_for_variety)
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.assertFalse(self.change_notifications().exists())
 
-    def test_an_entry_without_a_source_project_crop_notifies_nobody(self):
+    def test_an_unlinked_entry_notifies_nobody(self):
         self.entry.source_project_crop = None
         self.entry.save(update_fields=['source_project_crop'])
-        self.set_existing_general_values(rotation_break_years=4)
+        self.imported.source_public_crop = None
+        self.imported.save(update_fields=['source_public_crop'])
 
         self.relink()
 
-        self.assertFalse(self.reassignment_notifications().exists())
+        self.assertFalse(self.change_notifications().exists())
+
+    def test_the_update_notice_offers_no_name_only_update_after_the_move(self):
+        self.imported.source_public_version = self.entry.version
+        self.imported.save(update_fields=['source_public_version'])
+
+        self.relink()
+
+        self.imported.refresh_from_db()
+        self.assertFalse(has_pending_public_crop_update(self.imported))
+
+    def test_taking_over_a_later_update_keeps_the_crop_species_and_name(self):
+        self.imported.source_public_version = self.entry.version
+        self.imported.save(update_fields=['source_public_version'])
+        self.relink()
+        self.entry.refresh_from_db()
+        self.entry.growth_duration_days = 77
+        self.entry.version += 1
+        self.entry.save(update_fields=['growth_duration_days', 'version'])
+        self.imported.refresh_from_db()
+        self.assertTrue(has_pending_public_crop_update(self.imported))
+
+        _apply_public_crop_update(crop=self.imported, public_crop=self.entry)
+
+        self.imported.refresh_from_db()
+        self.assertEqual(self.imported.growth_duration_days, 77)
+        self.assertEqual(self.imported.crop_species_id, self.broad_species.id)
+        self.assertEqual(self.imported.name, 'Mangold')
 
 
 class PublicCropFieldSyncApiTest(DRFAPITestCase):

@@ -1396,7 +1396,8 @@
       "proposal_rejected": "Veröffentlichungsvorschlag abgelehnt",
       "proposal_withdrawn": "Veröffentlichungsvorschlag zurückgezogen",
       "other": "Sonstiges",
-      "contribution_reverted": "Direkte Veröffentlichung zurückgenommen"
+      "contribution_reverted": "Direkte Veröffentlichung zurückgenommen",
+      "species_change": "Durch Kulturart-Änderung ersetzt"
     },
     "loadError": "Die Kulturbibliothek konnte nicht geladen werden.",
     "versionLabel": "Version",
@@ -1862,6 +1863,132 @@
         "resumed": "Direkte Veröffentlichung fortgesetzt.",
         "switchChanged": "Eine andere Moderator:in hat die Einstellung inzwischen geändert.",
         "switchError": "Die Einstellung konnte nicht gespeichert werden."
+      },
+      "speciesChanges": {
+        "title": "Kulturart-Änderungen",
+        "intro": "Teile eine Kulturart auf, führe mehrere zusammen oder ersetze eine durch eine andere. Die Einträge wechseln in einem Schritt; verknüpfte Projekte werden benachrichtigt.",
+        "new": "Neue Kulturart-Änderung",
+        "empty": "Noch keine Kulturart-Änderungen.",
+        "loadError": "Die Kulturart-Änderungen konnten nicht geladen werden.",
+        "open": "Öffnen",
+        "meta_one": "{{date}} · {{count}} Eintrag",
+        "meta_other": "{{date}} · {{count}} Einträge",
+        "types": {
+          "split": "Aufteilen",
+          "merge": "Zusammenführen",
+          "swap": "Ersetzen"
+        },
+        "statuses": {
+          "draft": "Entwurf",
+          "committed": "Ausgeführt",
+          "reverted": "Rückgängig gemacht",
+          "cancelled": "Verworfen"
+        },
+        "create": {
+          "title": "Neue Kulturart-Änderung",
+          "type": "Art der Änderung",
+          "typeHelp": {
+            "split": "Eine Kulturart wird in mehrere aufgeteilt.",
+            "merge": "Mehrere Kulturarten werden zu einer zusammengeführt.",
+            "swap": "Die Einträge einer Kulturart gehören künftig zu einer anderen."
+          },
+          "inputSingle": "Bisherige Kulturart",
+          "inputMultiple": "Bisherige Kulturarten",
+          "outputSingle": "Neue Kulturart",
+          "outputMultiple": "Neue Kulturarten",
+          "reason": "Begründung",
+          "submit": "Entwurf anlegen",
+          "error": "Die Kulturart-Änderung konnte nicht angelegt werden.",
+          "errors": {
+            "inputSingle": "Wähle eine bisherige Kulturart.",
+            "inputMultiple": "Wähle mindestens zwei bisherige Kulturarten.",
+            "outputSingle": "Wähle eine neue Kulturart.",
+            "outputMultiple": "Wähle mindestens zwei neue Kulturarten.",
+            "overlap": "Eine neue Kulturart darf nicht zugleich eine bisherige sein.",
+            "invalid_species_sets": "Die Kulturarten passen nicht zur Art der Änderung.",
+            "input_species_not_published": "Nur freigegebene Kulturarten können geändert werden.",
+            "output_species_rejected": "Eine abgelehnte Kulturart kann keine neue Kulturart sein.",
+            "unknown_crop_species": "Eine der Kulturarten gibt es nicht mehr."
+          }
+        },
+        "dialog": {
+          "title": "{{type}}: {{summary}}",
+          "loadError": "Die Kulturart-Änderung konnte nicht geladen werden.",
+          "createdBy": "Angelegt am {{date}} von {{user}}",
+          "committedBy": "Ausgeführt am {{date}} von {{user}}",
+          "totals": "Verschieben: {{moved}} · Entfernen: {{withdrawn}} · Belassen: {{kept}} · Offen: {{unmapped}}.",
+          "projects": "Betroffene Projekte: {{projects}} · importierte Kulturen: {{crops}}.",
+          "projectsKeepCrops": "Verknüpfte Projekte werden benachrichtigt. Deren Kulturen behalten ihre Kulturart, bis die Projekte sie selbst ändern.",
+          "blockersTitle": "Vor dem Ausführen zu klären:",
+          "revertBlockersTitle": "Rückgängig machen ist nicht mehr möglich:",
+          "blockers": {
+            "unmapped_entry": "„{{name}}“ ist noch nicht zugeordnet.",
+            "unlisted_entry": "Inzwischen sind neue Einträge hinzugekommen. Speichere die Zuordnung, um sie aufzunehmen.",
+            "stale_entry": "„{{name}}“ gehört nicht mehr zu einer bisherigen Kulturart oder ist nicht mehr aktiv.",
+            "output_species_proposed": "Die Kulturart „{{species}}“ ist noch nicht freigegeben.",
+            "output_species_rejected": "Die Kulturart „{{species}}“ wurde abgelehnt.",
+            "missing_general_entry": "Für „{{name}}“ gäbe es unter „{{species}}“ keinen allgemeinen Eintrag.",
+            "identity_conflict": "„{{name}}“: Dort gibt es bereits einen Eintrag mit derselben Sorte.",
+            "identity_conflict_general": "„{{name}}“: Dort gibt es bereits einen allgemeinen Eintrag.",
+            "invalid_specific_properties": "„{{name}}“ hat kulturspezifische Eigenschaften, die zur neuen Kulturart nicht passen.",
+            "nothing_to_change": "Kein Eintrag wird verschoben oder entfernt.",
+            "entry_edited_since": "„{{name}}“ wurde seit der Ausführung geändert.",
+            "unknown": "Ein Eintrag kann so nicht übernommen werden."
+          },
+          "noEntries": "Unter den bisherigen Kulturarten gibt es keine Einträge.",
+          "general": "Allgemeiner Eintrag",
+          "draftEntry": "Entwurf",
+          "action": "Zuordnung",
+          "actions": {
+            "unmapped": "Noch nicht zugeordnet",
+            "move": "Zu „{{species}}“ verschieben",
+            "keep": "Bei „{{species}}“ belassen",
+            "withdraw": "Aus der Bibliothek entfernen"
+          },
+          "suggested": "Vorschlag: {{species}}",
+          "newName": "Neuer Name: {{name}}",
+          "generalAfter": "Erbt danach vom allgemeinen Eintrag „{{name}}“.",
+          "imported_one": "{{count}}-mal in Projekte importiert.",
+          "imported_other": "{{count}}-mal in Projekte importiert.",
+          "sourceCrop": "Veröffentlicht aus „{{project}}“: {{crop}}.",
+          "sourceCropChanges": "Übernimmt das Projekt die neue Kulturart, ändern sich dort geerbte Werte: {{changes}}",
+          "pendingProposals_one": "{{count}} offener Beitrag zu diesem Eintrag.",
+          "pendingProposals_other": "{{count}} offene Beiträge zu diesem Eintrag.",
+          "parkedCorrection": "Eine geparkte Kulturart-Korrektur wird verworfen.",
+          "saveMapping": "Zuordnung speichern",
+          "mappingSaved": "Zuordnung gespeichert.",
+          "saveError": "Die Zuordnung konnte nicht gespeichert werden.",
+          "saveFirst": "Speichere zuerst die Zuordnung.",
+          "blocked": "Kläre zuerst die offenen Punkte.",
+          "notRevertible": "Einträge wurden seit der Ausführung geändert.",
+          "stale": "Die Bibliothek hat sich inzwischen geändert. Prüfe die aktualisierte Vorschau.",
+          "commit": "Ausführen",
+          "cancelDraft": "Entwurf verwerfen",
+          "revert": "Rückgängig machen",
+          "commitSuccess": "Kulturart-Änderung ausgeführt.",
+          "commitError": "Die Kulturart-Änderung konnte nicht ausgeführt werden.",
+          "cancelSuccess": "Entwurf verworfen.",
+          "cancelError": "Der Entwurf konnte nicht verworfen werden.",
+          "revertSuccess": "Kulturart-Änderung rückgängig gemacht.",
+          "revertError": "Die Kulturart-Änderung konnte nicht rückgängig gemacht werden.",
+          "confirm": {
+            "commit": {
+              "title": "Kulturart-Änderung ausführen?",
+              "message": "Verschieben: {{moved}} · Entfernen: {{withdrawn}}. Betroffene Projekte ({{projects}}) werden benachrichtigt; ihre Kulturen bleiben unverändert.",
+              "confirm": "Ausführen"
+            },
+            "cancel": {
+              "title": "Entwurf verwerfen?",
+              "message": "Der Entwurf wird verworfen. In der Bibliothek ändert sich nichts.",
+              "confirm": "Verwerfen"
+            },
+            "revert": {
+              "title": "Kulturart-Änderung rückgängig machen?",
+              "message": "Die Einträge kehren zu ihrer bisherigen Kulturart und ihrem bisherigen Status zurück. Betroffene Projekte werden benachrichtigt.",
+              "confirm": "Rückgängig machen"
+            }
+          }
+        }
       }
     },
     "publishConfirm": {

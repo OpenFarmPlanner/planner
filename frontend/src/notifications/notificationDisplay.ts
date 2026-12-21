@@ -197,6 +197,10 @@ export function getNotificationLink(notification: AppNotification): string | nul
   if (notification.notification_type === 'crop_library_moderation_summary') {
     return '/app/public-library-moderation';
   }
+  // A library species change linked to several crops of the project has no single target crop (#2762).
+  if (notification.notification_type === 'crop_library_species_changed' && notification.target_id === null) {
+    return '/app/crops';
+  }
   if (notification.target_id === null) {
     return null;
   }

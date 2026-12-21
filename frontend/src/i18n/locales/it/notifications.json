@@ -41,7 +41,16 @@
     "public_crop_change_proposal_closed": "La tua proposta per «{{name}}» è stata chiusa perché la voce è stata ritirata dalla biblioteca delle colture.",
     "public_crop_contribution_question": "Domanda sul tuo contributo «{{name}}»",
     "public_crop_contribution_message": "Nuovo messaggio della moderazione sul tuo contributo «{{name}}»",
-    "public_crop_contribution_reply": "Nuova risposta sul contributo «{{name}}»"
+    "public_crop_contribution_reply": "Nuova risposta sul contributo «{{name}}»",
+    "crop_library_species_changed_committed_one": "La biblioteca delle colture ha riassegnato voci della specie coltivata «{{from_names}}». {{count}} coltura in «{{project_name}}» è collegata e mantiene la sua specie coltivata finché non la modifichi.",
+    "crop_library_species_changed_one": "La biblioteca delle colture ha riassegnato voci della specie coltivata «{{from_names}}». {{count}} coltura in «{{project_name}}» è collegata e mantiene la sua specie coltivata finché non la modifichi.",
+    "crop_library_species_changed_committed_many": "La biblioteca delle colture ha riassegnato voci della specie coltivata «{{from_names}}». {{count}} colture in «{{project_name}}» sono collegate e mantengono la loro specie coltivata finché non la modifichi.",
+    "crop_library_species_changed_many": "La biblioteca delle colture ha riassegnato voci della specie coltivata «{{from_names}}». {{count}} colture in «{{project_name}}» sono collegate e mantengono la loro specie coltivata finché non la modifichi.",
+    "crop_library_species_changed_committed_other": "La biblioteca delle colture ha riassegnato voci della specie coltivata «{{from_names}}». {{count}} colture in «{{project_name}}» sono collegate e mantengono la loro specie coltivata finché non la modifichi.",
+    "crop_library_species_changed_other": "La biblioteca delle colture ha riassegnato voci della specie coltivata «{{from_names}}». {{count}} colture in «{{project_name}}» sono collegate e mantengono la loro specie coltivata finché non la modifichi.",
+    "crop_library_species_changed_reverted_one": "La biblioteca delle colture ha annullato la modifica della specie coltivata «{{from_names}}». {{count}} coltura in «{{project_name}}» è collegata e resta invariata.",
+    "crop_library_species_changed_reverted_many": "La biblioteca delle colture ha annullato la modifica della specie coltivata «{{from_names}}». {{count}} colture in «{{project_name}}» sono collegate e restano invariate.",
+    "crop_library_species_changed_reverted_other": "La biblioteca delle colture ha annullato la modifica della specie coltivata «{{from_names}}». {{count}} colture in «{{project_name}}» sono collegate e restano invariate."
   },
   "reviewFeedback": {
     "label": "Feedback della moderazione",

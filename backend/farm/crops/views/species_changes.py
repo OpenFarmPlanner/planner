@@ -1,0 +1,210 @@
+"""Moderator endpoints for crop species changes: split, merge, swap (#2762).
+
+Browser sessions of library moderators only for now. Token access to drafts
+and the preview waits for the moderator direct-edit token (#2761); commit,
+revert and cancel stay in the app even then.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from django.db.models import QuerySet
+from django.shortcuts import get_object_or_404
+from rest_framework import permissions, status, viewsets
+from rest_framework.decorators import action
+from rest_framework.request import Request
+from rest_framework.response import Response
+
+from config.languages import resolve_request_language
+from config.responses import api_error_response
+from farm.agent_api.permissions import ApiTokenAccessPermission
+from farm.crops.serializers.species_changes import (
+    CropSpeciesChangeCreateSerializer,
+    CropSpeciesChangeEntriesSerializer,
+    CropSpeciesChangeSerializer,
+    CropSpeciesChangeUpdateSerializer,
+)
+from farm.crops.views.moderation_queue import IsPublicLibraryModeratorPermission
+from farm.models import CropSpeciesChange
+from farm.services import crop_species_changes as changes
+from farm.services.public_crops import PublicCropIdentityConflictError
+
+_CONFLICT_CODES = frozenset({
+    'species_change_not_draft',
+    'species_change_not_committed',
+    'species_change_blocked',
+    'species_change_not_revertible',
+})
+
+
+def _error_response(error: changes.CropSpeciesChangeError) -> Response:
+    if error.permission:
+        status_code = status.HTTP_403_FORBIDDEN
+    elif error.code in _CONFLICT_CODES:
+        status_code = status.HTTP_409_CONFLICT
+    else:
+        status_code = status.HTTP_400_BAD_REQUEST
+    return api_error_response(
+        code=error.code, detail=str(error), status_code=status_code, **error.details,
+    )
+
+
+def _identity_conflict_response(error: PublicCropIdentityConflictError) -> Response:
+    return api_error_response(
+        code=error.code,
+        detail=str(error),
+        status_code=status.HTTP_409_CONFLICT,
+        conflicting_public_crop_id=error.conflicting_public_crop.id,
+    )
+
+
+class CropSpeciesChangeViewSet(viewsets.GenericViewSet):
+    """Draft, map, preview, commit and revert a crop species change."""
+
+    # No `api_token_*actions`: every token request is refused (see module docstring).
+    http_method_names = ['get', 'post', 'patch', 'put', 'head', 'options']
+    permission_classes = [
+        permissions.IsAuthenticated,
+        ApiTokenAccessPermission,
+        IsPublicLibraryModeratorPermission,
+    ]
+    serializer_class = CropSpeciesChangeSerializer
+
+    def get_queryset(self) -> QuerySet[CropSpeciesChange]:
+        queryset = (
+            CropSpeciesChange.objects
+            .select_related(
+                'created_by__public_profile',
+                'committed_by__public_profile',
+                'reverted_by__public_profile',
+            )
+            .prefetch_related('input_species__translations', 'output_species__translations')
+        )
+        status_filter = self.request.query_params.get('status')
+        if self.action == 'list' and status_filter:
+            queryset = queryset.filter(status=status_filter)
+        return queryset
+
+    def _serialize(self, change: CropSpeciesChange, *, detail: bool = False) -> dict[str, Any]:
+        change = self.get_queryset().get(pk=change.pk)
+        context = {
+            **self.get_serializer_context(),
+            'language_code': resolve_request_language(self.request),
+            'entry_counts': changes.species_change_entry_counts([change]),
+        }
+        if detail and change.status == CropSpeciesChange.STATUS_COMMITTED:
+            context['revert_blockers'] = {
+                change.pk: changes.species_change_revert_blockers(change),
+            }
+        return CropSpeciesChangeSerializer(change, context=context).data
+
+    def list(self, request: Request) -> Response:
+        queryset = self.get_queryset()
+        page = self.paginate_queryset(queryset)
+        items = list(page) if page is not None else list(queryset)
+        serializer = CropSpeciesChangeSerializer(
+            items,
+            many=True,
+            context={
+                **self.get_serializer_context(),
+                'language_code': resolve_request_language(request),
+                'entry_counts': changes.species_change_entry_counts(items),
+            },
+        )
+        if page is not None:
+            return self.get_paginated_response(serializer.data)
+        return Response(serializer.data)
+
+    def retrieve(self, request: Request, pk: str | None = None) -> Response:
+        change = get_object_or_404(self.get_queryset(), pk=pk)
+        return Response(self._serialize(change, detail=True))
+
+    def create(self, request: Request) -> Response:
+        serializer = CropSpeciesChangeCreateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        try:
+            change = changes.create_species_change(
+                user=request.user,
+                change_type=data['change_type'],
+                input_species_ids=data['input_species'],
+                output_species_ids=data['output_species'],
+                reason=data['reason'],
+            )
+        except changes.CropSpeciesChangeError as error:
+            return _error_response(error)
+        return Response(self._serialize(change, detail=True), status=status.HTTP_201_CREATED)
+
+    def partial_update(self, request: Request, pk: str | None = None) -> Response:
+        change = get_object_or_404(self.get_queryset(), pk=pk)
+        serializer = CropSpeciesChangeUpdateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        try:
+            change = changes.update_species_change(
+                change=change,
+                user=request.user,
+                reason=data.get('reason'),
+                input_species_ids=data.get('input_species'),
+                output_species_ids=data.get('output_species'),
+            )
+        except changes.CropSpeciesChangeError as error:
+            return _error_response(error)
+        return Response(self._serialize(change, detail=True))
+
+    @action(detail=True, methods=['put'], url_path='entries')
+    def entries(self, request: Request, pk: str | None = None) -> Response:
+        """Replace the mapping of the listed entries; the rest keep theirs."""
+        change = get_object_or_404(self.get_queryset(), pk=pk)
+        serializer = CropSpeciesChangeEntriesSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            change = changes.set_species_change_entries(
+                change=change, user=request.user, mappings=serializer.validated_data['entries'],
+            )
+        except changes.CropSpeciesChangeError as error:
+            return _error_response(error)
+        return Response(self._preview(request, change))
+
+    def _preview(self, request: Request, change: CropSpeciesChange) -> dict[str, Any]:
+        return changes.build_species_change_preview(
+            change, language_code=resolve_request_language(request),
+        )
+
+    @action(detail=True, methods=['get'], url_path='preview')
+    def preview(self, request: Request, pk: str | None = None) -> Response:
+        """The read-only impact of committing the change, with its blockers."""
+        change = get_object_or_404(self.get_queryset(), pk=pk)
+        return Response(self._preview(request, change))
+
+    @action(detail=True, methods=['post'], url_path='commit')
+    def commit(self, request: Request, pk: str | None = None) -> Response:
+        change = get_object_or_404(self.get_queryset(), pk=pk)
+        try:
+            change = changes.commit_species_change(change=change, user=request.user)
+        except changes.CropSpeciesChangeError as error:
+            return _error_response(error)
+        except PublicCropIdentityConflictError as error:
+            return _identity_conflict_response(error)
+        return Response(self._serialize(change, detail=True))
+
+    @action(detail=True, methods=['post'], url_path='revert')
+    def revert(self, request: Request, pk: str | None = None) -> Response:
+        change = get_object_or_404(self.get_queryset(), pk=pk)
+        try:
+            change = changes.revert_species_change(change=change, user=request.user)
+        except changes.CropSpeciesChangeError as error:
+            return _error_response(error)
+        except PublicCropIdentityConflictError as error:
+            return _identity_conflict_response(error)
+        return Response(self._serialize(change, detail=True))
+
+    @action(detail=True, methods=['post'], url_path='cancel')
+    def cancel(self, request: Request, pk: str | None = None) -> Response:
+        change = get_object_or_404(self.get_queryset(), pk=pk)
+        try:
+            change = changes.cancel_species_change(change=change, user=request.user)
+        except changes.CropSpeciesChangeError as error:
+            return _error_response(error)
+        return Response(self._serialize(change, detail=True))
