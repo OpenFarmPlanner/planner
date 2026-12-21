@@ -842,7 +842,9 @@ A moderator's token reaches only the library entry editor
 - Project-crop sync and publishing, removed entries, the moderator view of
   unpublished entries, decisions on proposals, removing or restoring entries
   and species approval stay unavailable, as for an ordinary token. The writes
-  count against the per-user `library_write` limit.
+  count against the per-user `library_write` limit. Exception since #2762: the
+  crop species change preview (see the decision above) shows such a token the
+  ids and labels of draft entries of the species it changes.
 
 Every revision written through a project API token records the token's
 non-secret display prefix (`origin_api_token_prefix`), shown only to
