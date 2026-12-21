@@ -1,4 +1,5 @@
-// Edit dialog for the projects and permissions of one active MCP connection (#2752).
+// Edit dialog for the projects and permissions of one active MCP connection (#2752)
+// and, for moderators, its moderation queue read access (#2750).
 
 import {
   Alert,
@@ -51,6 +52,13 @@ export default function McpConnectionEditDialog({
   );
   const [selection, setSelection] = useState<McpProjectSelection>(initialSelection);
   const [autoAddNewProjects, setAutoAddNewProjects] = useState(connection.auto_add_new_projects);
+  const [libraryModerationRead, setLibraryModerationRead] = useState(
+    connection.library_moderation_read,
+  );
+  // Only a crop-library moderator may let a connection read the moderation queue (#2750).
+  const canReadLibraryModeration = Boolean(
+    user?.is_public_library_moderator || user?.is_staff || user?.is_superuser,
+  );
   const [selectionError, setSelectionError] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -64,12 +72,14 @@ export default function McpConnectionEditDialog({
     [user?.memberships],
   );
 
-  const grantsMore = mcpSelectionGrantsMore(
-    initialSelection,
-    selection,
-    connection.auto_add_new_projects,
-    autoAddNewProjects,
-  );
+  const grantsMore =
+    mcpSelectionGrantsMore(
+      initialSelection,
+      selection,
+      connection.auto_add_new_projects,
+      autoAddNewProjects,
+    ) ||
+    (canReadLibraryModeration && libraryModerationRead && !connection.library_moderation_read);
 
   const changeSelection = (next: McpProjectSelection) => {
     setSelection(next);
@@ -87,6 +97,7 @@ export default function McpConnectionEditDialog({
       const response = await mcpOAuthAPI.updateConnection(connection.id, {
         projects: mcpSelectionToPayload(selection),
         auto_add_new_projects: autoAddNewProjects,
+        ...(canReadLibraryModeration ? { library_moderation_read: libraryModerationRead } : {}),
       });
       onSaved(response.data);
     } catch (error) {
@@ -120,6 +131,11 @@ export default function McpConnectionEditDialog({
             onSelectionChange={changeSelection}
             autoAddNewProjects={autoAddNewProjects}
             onAutoAddNewProjectsChange={setAutoAddNewProjects}
+            moderationRead={
+              canReadLibraryModeration
+                ? { checked: libraryModerationRead, onChange: setLibraryModerationRead }
+                : undefined
+            }
             error={selectionError}
             disabled={saving}
           />

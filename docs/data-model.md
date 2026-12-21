@@ -105,6 +105,11 @@ erDiagram
   project and scope, automatic option off) and
   `0215_remove_mcp_oauth_single_project` (drops the old columns). See
   [mcp.md](./mcp.md#several-projects-per-connection-2752).
+  `McpOAuthGrant.library_moderation_read` (migration
+  `0216_mcp_oauth_grant_library_moderation_read`, default off, #2750) lets a
+  public-library moderator allow a connection to read the crop-library
+  moderation queue without personal data, honoured only while the user is a
+  moderator.
 - Every API request that touches project-scoped data must send an
   `X-Project-Id` header (token-authenticated requests are the exception —
   their project comes from the token row); `ProjectScopedMixin` (`backend/farm/common/mixins.py`)

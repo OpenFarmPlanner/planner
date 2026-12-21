@@ -1,8 +1,10 @@
-"""Read-only serializers for the crop-library moderation queue API (#2503).
+"""Read-only serializers for the crop-library moderation queue API (#2503, #2750).
 
-Every serializer here is strictly read-only and exposes contributors solely via
-public display name and trust level — never email addresses, usernames, or
-other private account attributes.
+Every serializer here is strictly read-only. Browser sessions of moderators see
+contributors by public display name and trust level — never email addresses,
+usernames, or other private account attributes. API tokens and MCP connections
+get the ``Minimal*`` variants without any personal data
+(``farm/services/moderation_queue_privacy.py``).
 """
 
 from __future__ import annotations
@@ -13,7 +15,7 @@ from rest_framework import serializers
 
 from config.languages import DEFAULT_LANGUAGE_CODE, resolve_request_language
 from farm.models import PublicCropChangeProposal
-from farm.services import moderation_queue, public_crop_proposals
+from farm.services import moderation_queue, moderation_queue_privacy, public_crop_proposals
 from farm.services.crop_display import format_public_crop_label
 from farm.services.public_crops import public_crop_proposed_restore_version
 
@@ -199,3 +201,129 @@ class ModerationQueueDetailSerializer(ModerationQueueListSerializer):
         if review is not None:
             return list(review.merge_candidates)
         return moderation_queue.merge_candidates_for_proposal(obj, language_code=self._language())
+
+
+def _contributor_labels(context: dict[str, Any]) -> moderation_queue_privacy.ContributorLabels:
+    """The labels shared by every item of one response."""
+    labels = context.get('contributor_labels')
+    if labels is None:
+        labels = moderation_queue_privacy.ContributorLabels()
+        context['contributor_labels'] = labels
+    return labels
+
+
+class _MinimalProposalFieldsMixin:
+    """Methods of the fields both minimized serializers replace or add (#2750)."""
+
+    context: dict[str, Any]
+
+    def get_contributor(self, obj: PublicCropChangeProposal) -> dict[str, str | None]:
+        return _contributor_labels(self.context).contributor(obj.proposed_by_id)
+
+    def get_summary(self, obj: PublicCropChangeProposal) -> str:
+        return moderation_queue_privacy.minimal_summary(obj.summary)[0]
+
+    def get_has_contributor_reason(self, obj: PublicCropChangeProposal) -> bool:
+        return moderation_queue_privacy.minimal_summary(obj.summary)[1]
+
+    def get_has_review_note(self, obj: PublicCropChangeProposal) -> bool:
+        return bool((obj.review_note or '').strip())
+
+    def get_proposed_provenance(self, obj: PublicCropChangeProposal) -> Any:
+        return moderation_queue_privacy.without_people(obj.proposed_provenance)
+
+
+class MinimalModerationQueueListSerializer(
+    _MinimalProposalFieldsMixin, ModerationQueueListSerializer,
+):
+    """List item for API tokens and MCP connections: no personal data (#2750).
+
+    No reviewer, no trust level, no name; ``summary`` keeps only its
+    system-composed part, and flags say that a note or a contributor's reason
+    exists in the app.
+    """
+
+    contributor = serializers.SerializerMethodField()
+    summary = serializers.SerializerMethodField()
+    has_contributor_reason = serializers.SerializerMethodField()
+    has_review_note = serializers.SerializerMethodField()
+    proposed_provenance = serializers.SerializerMethodField()
+
+    class Meta(ModerationQueueListSerializer.Meta):
+        fields = [
+            *(
+                name for name in ModerationQueueListSerializer.Meta.fields
+                if name not in {'reviewer', 'review_note'}
+            ),
+            'has_contributor_reason',
+            'has_review_note',
+        ]
+        read_only_fields = fields
+
+
+class MinimalModerationQueueDetailSerializer(
+    _MinimalProposalFieldsMixin, ModerationQueueDetailSerializer,
+):
+    """Detail for API tokens and MCP connections: the technical review without people (#2750).
+
+    Keeps proposed and current values, the field-level diff, sources, provenance
+    without authors and reviewers, duplicates, merge candidates, conflicts,
+    bulk-approval eligibility and past decisions without names and notes.
+    ``moderator_comments`` is left out: ``has_review_note`` and the
+    ``has_note`` of each group decision say that a note exists.
+    """
+
+    contributor = serializers.SerializerMethodField()
+    summary = serializers.SerializerMethodField()
+    has_contributor_reason = serializers.SerializerMethodField()
+    has_review_note = serializers.SerializerMethodField()
+    proposed_provenance = serializers.SerializerMethodField()
+    group_decisions = serializers.SerializerMethodField()
+    consolidation_events = serializers.SerializerMethodField()
+
+    class Meta(ModerationQueueDetailSerializer.Meta):
+        fields = [
+            *(
+                name for name in ModerationQueueDetailSerializer.Meta.fields
+                if name not in {'reviewer', 'review_note', 'moderator_comments'}
+            ),
+            'has_contributor_reason',
+            'has_review_note',
+        ]
+        read_only_fields = fields
+
+    def get_group_decisions(self, obj: PublicCropChangeProposal) -> list[dict[str, Any]]:
+        return moderation_queue_privacy.minimal_group_decisions(obj.group_decisions)
+
+    def get_consolidation_events(self, obj: PublicCropChangeProposal) -> list[dict[str, Any]]:
+        return moderation_queue_privacy.minimal_consolidation_events(obj.consolidation_events)
+
+    def _minimal_merge_candidates(self, obj: PublicCropChangeProposal) -> list[dict[str, Any]]:
+        """Labelled once per contribution: ``review`` and ``merge_candidates`` repeat them."""
+        cache: dict[int, list[dict[str, Any]]] = self.__dict__.setdefault(
+            '_minimal_merge_candidates_by_id', {},
+        )
+        if obj.pk not in cache:
+            labels = _contributor_labels(self.context)
+            # The contribution's own contributor is always the first label.
+            labels.label(obj.proposed_by_id)
+            cache[obj.pk] = moderation_queue_privacy.minimal_merge_candidates(
+                super().get_merge_candidates(obj), labels,
+            )
+        return cache[obj.pk]
+
+    def get_review(self, obj: PublicCropChangeProposal) -> dict[str, Any]:
+        return moderation_queue_privacy.minimal_review(
+            super().get_review(obj), self._minimal_merge_candidates(obj),
+        )
+
+    def get_decision_history(self, obj: PublicCropChangeProposal) -> list[dict[str, Any]]:
+        return moderation_queue_privacy.minimal_decision_history(
+            super().get_decision_history(obj),
+        )
+
+    def get_field_provenance(self, obj: PublicCropChangeProposal) -> dict[str, Any]:
+        return moderation_queue_privacy.without_people(super().get_field_provenance(obj))
+
+    def get_merge_candidates(self, obj: PublicCropChangeProposal) -> list[dict[str, Any]]:
+        return self._minimal_merge_candidates(obj)

@@ -75,8 +75,10 @@ return `413`.
    advertised scopes); the user chooses more if needed. **Select all** only selects:
    the projects it adds get `read`, so `delete` is never granted to every project in
    one step. The optional **Automatically add new projects I create** is off by default
-   (#2752, [details](#several-projects-per-connection-2752)). The decision posts
-   `projects: [{"project_id", "scope"}]` and `auto_add_new_projects`. Deprecated shim: a
+   (#2752, [details](#several-projects-per-connection-2752)). Moderators also see
+   **Read moderation queue**, off by default (#2750). The decision posts
+   `projects: [{"project_id", "scope"}]`, `auto_add_new_projects` and, from moderators,
+   `library_moderation_read`. Deprecated shim: a
    consent page loaded before #2752 still posts `project_id` with an optional
    `granted_scope` (default `read`, #2748); it can be removed once no such page can be
    open.
@@ -85,8 +87,9 @@ return `413`.
    rotating refresh token (`ofp_mcp_rt_…`, 30-day TTL).
 
 OAuth 2.1 tokens are strictly audience-bound to `/api/mcp` and rejected on direct REST
-endpoints. OAuth grants **never** enable `library_direct_edit` or
-`library_moderation_read`.
+endpoints. OAuth grants **never** enable `library_direct_edit`. A crop-library moderator
+may switch on **Read moderation queue** (`library_moderation_read`) for the whole
+connection ([moderation queue](#moderation-queue-for-moderators-2750)).
 
 ### Client identification: metadata documents and registration (#2748)
 
@@ -236,6 +239,41 @@ bound to its one project over REST and MCP.
 - **Shared limits.** The read limit stays keyed per connection, the write limits per
   user; more projects do not raise them.
 
+## Moderation queue for moderators (#2750)
+
+A public-library moderator can let a connection read the crop-library moderation
+queue, for example to have Claude pre-assess pending contributions. The switch
+`McpOAuthGrant.library_moderation_read` belongs to the whole connection, not to a
+project.
+
+- **Consent.** The consent context returns `can_read_library_moderation`; only then
+  does the page show **Read moderation queue**, off by default. The decision takes
+  `library_moderation_read` (boolean, default `false`); from a user who is not a
+  moderator, `true` is refused with `access_denied` and no grant is created, so a
+  manipulated request cannot enable it.
+- **Editing.** `PATCH /api/mcp/oauth/connections/<id>/` takes an optional
+  `library_moderation_read`; when omitted the switch stays as it is, and `true` from
+  a user who is not a moderator is a 400. The edit dialog shows the switch to
+  moderators only and sends it only for them. The change applies from the next
+  request on, also to access tokens already issued. The connection list returns the
+  access in effect (switch on and the user still a moderator) as
+  `library_moderation_read`, shown as a chip in **Account settings → API access**.
+- **Live check.** `McpOAuthAccessToken.reads_library_moderation()` requires the
+  switch, an active user and live moderator status on every request, like the API
+  token opt-in; losing the role hides `list_moderation_queue` and
+  `get_moderation_queue_item` from `tools/list` and refuses calls with 403 at once.
+- **Any permission, no project.** Queue access is read-only and works with every
+  project permission, including `read`. The two tools read no project data
+  (`project_scoped=False`), so they need no `project_id` even with several projects.
+- **Read only.** No tool approves, rejects or merges, and an OAuth token is refused
+  on the REST decision endpoints. `library_direct_edit` stays unavailable to
+  connections.
+- **No personal data.** Connections and API tokens get the minimized responses:
+  contributors only as a per-response label such as `contributor_1`, no reviewer,
+  trust level, user ID, email address or note (flags such as `has_review_note`
+  instead), and no `contributor` name filter. Details:
+  [agent-api.md](./agent-api.md#moderation-queue-read-access-moderator-opt-in).
+
 ## Supported tools and API parity
 
 MCP tools dispatch directly through Django's URL resolver and the real DRF views
@@ -284,10 +322,11 @@ idempotency, or moderation code.
     **only** when authenticating with an active superuser's opted-in
     `ProjectApiToken(library_direct_edit=True)`.
   - **2 moderator `library_moderation_read` read-only tools** (`list_moderation_queue`,
-    `get_moderation_queue_item`), visible and callable **only** when authenticating with
-    an active public-library moderator's opted-in
-    `ProjectApiToken(library_moderation_read=True)` (works with `read` scope; never
-    permits approvals, rejections, or other writes; #2503).
+    `get_moderation_queue_item`), visible and callable **only** for an active
+    public-library moderator's opted-in `ProjectApiToken(library_moderation_read=True)`
+    (#2503) or OAuth connection with **Read moderation queue** switched on (#2750); they
+    work with `read` scope, never permit approvals, rejections, or other writes, and
+    return no personal data of contributors or moderators.
 - **Explicit documented exclusions (`MCP_EXCLUDED_OPERATIONS`):**
   - `GET /api/agent/openapi.json` — REST OpenAPI discovery is replaced by native MCP
     `tools/list`.
@@ -390,7 +429,7 @@ a new field is needed to identify, filter or choose an entry.
 - **Live authorization re-checks:** every MCP request and refresh re-checks user
   `is_active`, audience (`resource`), active `is_superuser` (for `library_direct_edit`
   PATs), and live public-library moderator permission (for `library_moderation_read`
-  PATs). Every tool call re-checks, for the project it acts on, project active/not-deleted
+  PATs and connections, #2750). Every tool call re-checks, for the project it acts on, project active/not-deleted
   status, live `ProjectMembership` and the permission granted for that project (#2752).
 - **Transport & origin protection:** incoming `Origin` headers are validated against the
   server origin and `MCP_ALLOWED_ORIGINS` / `CORS_ALLOWED_ORIGINS` (DNS-rebinding
@@ -444,7 +483,8 @@ connector directory listing.
   `display_label`; a member without a name is labelled `Member #<id>`, never by username
   (derived from the address). The `actor_label` and `history_user` of crop history entries
   follow the same rule, and contribution, moderation and task responses carry no addresses
-  at all. Browser sessions are unchanged. `farm/tests/test_token_member_privacy.py` calls
+  at all. The moderation queue goes further and carries no person at all (#2750,
+  [details](#moderation-queue-for-moderators-2750)). Browser sessions are unchanged. `farm/tests/test_token_member_privacy.py` calls
   every read tool and fails if a member address appears (#2746).
 - Write actions are recorded in project history under the authorizing user's account.
 - **Immediate revocation:** open **Account settings → API access** and click **Revoke**

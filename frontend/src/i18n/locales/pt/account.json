@@ -249,6 +249,8 @@
       "permissionFor": "Permissões para {{projectName}}",
       "autoAdd": "Adicionar automaticamente os novos projetos que eu criar",
       "autoAddHelper": "Os novos projetos recebem apenas acesso de leitura. Os projetos para os quais receber um convite não são adicionados automaticamente.",
+      "moderationRead": "Ler a fila de moderação",
+      "moderationReadHelper": "Esta ligação pode ler as contribuições pendentes para a biblioteca de culturas, mas não pode decidir sobre elas. Os nomes e os níveis de confiança não são transmitidos.",
       "emptyError": "Selecione pelo menos um projeto. Para terminar o acesso por completo, revogue a ligação."
     },
     "connections": {

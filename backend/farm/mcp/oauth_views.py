@@ -19,6 +19,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from config.responses import api_error_response
+from crops.permissions import is_public_library_moderator
 from farm.models import McpOAuthGrant, ProjectApiToken
 from farm.project_context import get_user_memberships
 from farm.services.mcp_connections import (
@@ -219,6 +220,8 @@ class McpOAuthAuthorizeContextView(APIView):
             'resource': validated.resource,
             'state': validated.state,
             'projects': projects,
+            # Only a moderator is offered the moderation queue switch (#2750).
+            'can_read_library_moderation': is_public_library_moderator(request.user),
         })
 
 
@@ -276,16 +279,22 @@ class McpOAuthAuthorizeDecisionView(APIView):
             )
 
         auto_add = data.get('auto_add_new_projects', False)
-        if not isinstance(auto_add, bool):
-            return _oauth_error_response(
-                OAuthError('invalid_request', 'auto_add_new_projects must be a boolean.'),
-            )
+        moderation_read = data.get('library_moderation_read', False)
+        for name, value in (
+            ('auto_add_new_projects', auto_add),
+            ('library_moderation_read', moderation_read),
+        ):
+            if not isinstance(value, bool):
+                return _oauth_error_response(
+                    OAuthError('invalid_request', f'{name} must be a boolean.'),
+                )
         try:
             raw_code = issue_authorization_code(
                 validated=validated,
                 user=request.user,
                 raw_projects=_decision_projects(data),
                 auto_add_new_projects=auto_add,
+                library_moderation_read=moderation_read,
             )
         except OAuthError as exc:
             return _oauth_error_response(exc)
@@ -365,12 +374,16 @@ class McpOAuthConnectionSerializer(serializers.ModelSerializer):
 
     ``projects`` lists only the projects the connection reaches right now, so it
     expects the grants to carry ``live_projects`` (``prefetch_live_grant_projects``).
+    ``library_moderation_read`` is the moderation queue access in effect: the
+    connection's switch while its user is a moderator (#2750); it needs
+    ``is_moderator`` in the context.
     """
 
     client_id = serializers.CharField(source='client.client_id', read_only=True)
     client_name = serializers.CharField(source='client.client_name', read_only=True)
     client_uri = serializers.CharField(source='client.client_uri', read_only=True)
     projects = serializers.SerializerMethodField()
+    library_moderation_read = serializers.SerializerMethodField()
     status = serializers.CharField(read_only=True)
 
     class Meta:
@@ -382,6 +395,7 @@ class McpOAuthConnectionSerializer(serializers.ModelSerializer):
             'client_uri',
             'projects',
             'auto_add_new_projects',
+            'library_moderation_read',
             'status',
             'created_at',
             'last_used_at',
@@ -395,12 +409,18 @@ class McpOAuthConnectionSerializer(serializers.ModelSerializer):
             for row in grant.live_projects
         ]
 
+    def get_library_moderation_read(self, grant: McpOAuthGrant) -> bool:
+        return bool(grant.library_moderation_read and self.context.get('is_moderator'))
+
 
 class McpOAuthConnectionUpdateSerializer(serializers.Serializer):
     """The project selection of an edited connection (#2752)."""
 
     projects = serializers.JSONField()
     auto_add_new_projects = serializers.BooleanField()
+    # Optional: left unchanged when omitted, so a client that does not know the
+    # switch cannot turn it off by accident (#2750).
+    library_moderation_read = serializers.BooleanField(required=False)
 
     def validate_projects(self, value: Any) -> dict[int, str]:
         try:
@@ -409,6 +429,14 @@ class McpOAuthConnectionUpdateSerializer(serializers.Serializer):
         except ProjectSelectionError as exc:
             raise serializers.ValidationError(exc.message, code=exc.code) from exc
         return selection
+
+    def validate_library_moderation_read(self, value: bool) -> bool:
+        if value and not is_public_library_moderator(self.context['user']):
+            raise serializers.ValidationError(
+                'Only crop-library moderators can allow moderation queue read access.',
+                code='not_a_moderator',
+            )
+        return value
 
 
 class McpOAuthConnectionViewSet(viewsets.ViewSet):
@@ -429,6 +457,10 @@ class McpOAuthConnectionViewSet(viewsets.ViewSet):
             .filter(user=self.request.user)
         )
 
+    def _serialize(self, connections: Any, *, many: bool = False) -> Any:
+        context = {'is_moderator': is_public_library_moderator(self.request.user)}
+        return McpOAuthConnectionSerializer(connections, many=many, context=context).data
+
     @extend_schema(exclude=True)
     def list(self, request: Request) -> Response:
         blocked = _reject_agent_session(request)
@@ -448,7 +480,7 @@ class McpOAuthConnectionViewSet(viewsets.ViewSet):
                     {'project': ['A valid integer is required.']},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
-        return Response(McpOAuthConnectionSerializer(connections, many=True).data)
+        return Response(self._serialize(connections, many=True))
 
     @extend_schema(exclude=True)
     def partial_update(self, request: Request, pk: str | None = None) -> Response:
@@ -484,9 +516,15 @@ class McpOAuthConnectionViewSet(viewsets.ViewSet):
                 )
             set_grant_projects(locked, serializer.validated_data['projects'])
             locked.auto_add_new_projects = serializer.validated_data['auto_add_new_projects']
-            locked.save(update_fields=['auto_add_new_projects', 'updated_at'])
+            update_fields = ['auto_add_new_projects', 'updated_at']
+            if 'library_moderation_read' in serializer.validated_data:
+                locked.library_moderation_read = serializer.validated_data[
+                    'library_moderation_read'
+                ]
+                update_fields.append('library_moderation_read')
+            locked.save(update_fields=update_fields)
         updated = self.get_queryset().get(pk=grant.pk)
-        return Response(McpOAuthConnectionSerializer(updated).data, status=status.HTTP_200_OK)
+        return Response(self._serialize(updated), status=status.HTTP_200_OK)
 
     @extend_schema(exclude=True)
     def destroy(self, request: Request, pk: str | None = None) -> Response:
@@ -495,4 +533,4 @@ class McpOAuthConnectionViewSet(viewsets.ViewSet):
             return blocked
         grant = get_object_or_404(self.get_queryset(), pk=pk)
         grant.revoke()
-        return Response(McpOAuthConnectionSerializer(grant).data, status=status.HTTP_200_OK)
+        return Response(self._serialize(grant), status=status.HTTP_200_OK)

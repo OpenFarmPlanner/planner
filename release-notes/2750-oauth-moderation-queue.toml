@@ -1,0 +1,33 @@
+id = "2750-oauth-moderation-queue"
+category = "new"
+highlight = false
+audience = "moderators"
+link = "/app/account-settings"
+
+[text.de]
+summary = "Moderatoren können einem verbundenen KI-Assistenten erlauben, offene Beiträge zur Kulturbibliothek zu lesen – ohne Namen und Vertrauensstufen."
+details = "Beim Verbinden oder später unter Kontoeinstellungen → API-Zugriff mit Bearbeiten schaltest du „Moderationswarteschlange lesen“ ein. Der Assistent kann offene Beiträge auflisten und öffnen, aber nicht darüber entscheiden. Beitragende erscheinen nur als neutrale Kennung, Notizen nur als Hinweis, dass es sie gibt. Das gilt auch für API-Tokens. Verlierst du die Moderationsrolle, endet der Zugriff sofort."
+
+[text.en]
+summary = "Moderators can let a connected AI assistant read pending crop library contributions, without names or trust levels."
+details = "Turn on Read moderation queue when connecting, or later with Edit under Account settings → API access. The assistant can list and open pending contributions but cannot decide on them. Contributors appear only as a neutral label, and notes only as a hint that they exist. The same applies to API tokens. If you lose the moderator role, access ends immediately."
+
+[text.fr]
+summary = "Les modérateurs peuvent laisser un assistant IA connecté lire les contributions en attente à la bibliothèque, sans noms ni niveaux de confiance."
+details = "Activez « Lire la file de modération » lors de la connexion, ou plus tard avec Modifier sous Paramètres du compte → Accès à l'API. L'assistant peut lister et ouvrir les contributions en attente, mais pas décider. Les contributeurs n'apparaissent que sous un libellé neutre, et les notes seulement comme indication qu'elles existent. Il en va de même pour les jetons API. Si vous perdez le rôle de modérateur, l'accès prend fin immédiatement."
+
+[text.es]
+summary = "Los moderadores pueden dejar que un asistente de IA conectado lea las contribuciones pendientes a la biblioteca, sin nombres ni niveles de confianza."
+details = "Activa «Leer la cola de moderación» al conectar, o más tarde con Editar en Ajustes de la cuenta → Acceso a la API. El asistente puede listar y abrir las contribuciones pendientes, pero no decidir sobre ellas. Los contribuyentes solo aparecen con una etiqueta neutra y las notas solo como aviso de que existen. Lo mismo vale para los tokens de API. Si pierdes el rol de moderador, el acceso termina de inmediato."
+
+[text.it]
+summary = "I moderatori possono consentire a un assistente IA collegato di leggere i contributi in attesa alla biblioteca, senza nomi né livelli di fiducia."
+details = "Attiva «Leggere la coda di moderazione» durante il collegamento, o più tardi con Modifica in Impostazioni account → Accesso API. L'assistente può elencare e aprire i contributi in attesa, ma non decidere. I contributori compaiono solo con un'etichetta neutra e le note solo come indicazione che esistono. Lo stesso vale per i token API. Se perdi il ruolo di moderatore, l'accesso termina subito."
+
+[text.pt]
+summary = "Os moderadores podem deixar um assistente de IA ligado ler contribuições pendentes para a biblioteca, sem nomes nem níveis de confiança."
+details = "Ative «Ler a fila de moderação» ao ligar, ou mais tarde com Editar em Definições da conta → Acesso à API. O assistente pode listar e abrir contribuições pendentes, mas não decidir sobre elas. Os contribuidores aparecem apenas com uma etiqueta neutra e as notas apenas como indicação de que existem. O mesmo se aplica aos tokens de API. Se perder o papel de moderador, o acesso termina de imediato."
+
+[text.nl]
+summary = "Moderators kunnen een verbonden AI-assistent openstaande bijdragen aan de gewassenbibliotheek laten lezen, zonder namen of vertrouwensniveaus."
+details = "Zet ‘Moderatiewachtrij lezen’ aan bij het verbinden, of later met Bewerken onder Accountinstellingen → API-toegang. De assistent kan openstaande bijdragen tonen en openen, maar er niet over beslissen. Bijdragers verschijnen alleen als neutraal label, notities alleen als aanwijzing dat ze bestaan. Hetzelfde geldt voor API-tokens. Verlies je de moderatorrol, dan stopt de toegang meteen."

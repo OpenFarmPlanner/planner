@@ -4364,6 +4364,8 @@ export interface McpOAuthConnection {
   /** Projects the connection reaches right now (active projects the user is still a member of). */
   projects: McpOAuthConnectedProject[];
   auto_add_new_projects: boolean;
+  /** Moderation queue read access in effect: the switch is on and the user is a moderator (#2750). */
+  library_moderation_read: boolean;
   status: McpOAuthConnectionStatus;
   created_at: string;
   last_used_at: string | null;
@@ -4388,6 +4390,8 @@ export interface McpOAuthAuthorizeContext {
   resource: string;
   state: string;
   projects: McpOAuthAuthorizeProject[];
+  /** Whether the signed-in user is a crop-library moderator and is offered the queue switch. */
+  can_read_library_moderation: boolean;
 }
 
 export interface McpOAuthAuthorizeDecisionPayload {
@@ -4402,11 +4406,15 @@ export interface McpOAuthAuthorizeDecisionPayload {
   decision: 'approve' | 'deny';
   projects?: McpOAuthProjectSelectionItem[];
   auto_add_new_projects?: boolean;
+  /** Accepted only from a crop-library moderator (read-only queue access, #2750). */
+  library_moderation_read?: boolean;
 }
 
 export interface McpOAuthConnectionUpdatePayload {
   projects: McpOAuthProjectSelectionItem[];
   auto_add_new_projects: boolean;
+  /** Sent only by moderators; left unchanged when omitted (#2750). */
+  library_moderation_read?: boolean;
 }
 
 export interface McpOAuthAuthorizeDecisionResponse {

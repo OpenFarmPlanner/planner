@@ -1,5 +1,6 @@
 // Project and permission choice for an MCP connection, shared by the OAuth
-// consent page and the edit dialog in the account settings (#2752).
+// consent page and the edit dialog in the account settings (#2752), plus the
+// moderators' switch for reading the crop-library moderation queue (#2750).
 
 import {
   Box,
@@ -29,6 +30,14 @@ interface McpProjectSelectionFieldsProps {
   onSelectionChange: (next: McpProjectSelection) => void;
   autoAddNewProjects: boolean;
   onAutoAddNewProjectsChange: (next: boolean) => void;
+  /**
+   * Read access to the crop-library moderation queue for the whole connection
+   * (#2750). The switch is shown only when this is passed, i.e. to moderators.
+   */
+  moderationRead?: {
+    checked: boolean;
+    onChange: (next: boolean) => void;
+  };
   error?: string | null;
   disabled?: boolean;
 }
@@ -40,11 +49,13 @@ export default function McpProjectSelectionFields({
   onSelectionChange,
   autoAddNewProjects,
   onAutoAddNewProjectsChange,
+  moderationRead,
   error = null,
   disabled = false,
 }: McpProjectSelectionFieldsProps) {
   const { t } = useTranslation('account');
   const autoAddHelperId = useId();
+  const moderationReadHelperId = useId();
   const selectedCount = projects.filter((project) => selection[project.id] !== undefined).length;
   const allSelected = projects.length > 0 && selectedCount === projects.length;
 
@@ -180,6 +191,25 @@ export default function McpProjectSelectionFields({
         />
         <FormHelperText id={autoAddHelperId}>{t('mcpOAuth.selection.autoAddHelper')}</FormHelperText>
       </Box>
+
+      {moderationRead ? (
+        <Box>
+          <FormControlLabel
+            disabled={disabled}
+            control={
+              <Switch
+                checked={moderationRead.checked}
+                onChange={(event) => moderationRead.onChange(event.target.checked)}
+                slotProps={{ input: { 'aria-describedby': moderationReadHelperId } }}
+              />
+            }
+            label={t('mcpOAuth.selection.moderationRead')}
+          />
+          <FormHelperText id={moderationReadHelperId}>
+            {t('mcpOAuth.selection.moderationReadHelper')}
+          </FormHelperText>
+        </Box>
+      ) : null}
     </Stack>
   );
 }

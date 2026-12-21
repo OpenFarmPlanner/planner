@@ -857,8 +857,20 @@ class ProposalDeduplicationTests(DRFAPITestCase):
         )
         self.assertEqual(q_detail.status_code, status.HTTP_200_OK)
         self.assertEqual(ui_review.status_code, status.HTTP_200_OK)
-        self.assertEqual(q_detail.data['merge_candidates'], ui_review.data['merge_candidates'])
+        # The token's candidates are the UI's, with a contributor label instead of a name (#2750).
+        self.assertEqual(
+            [
+                {key: value for key, value in item.items() if key != 'contributor'}
+                for item in q_detail.data['merge_candidates']
+            ],
+            [
+                {key: value for key, value in item.items() if key != 'contributor'}
+                for item in ui_review.data['merge_candidates']
+            ],
+        )
         by_id = {c['proposal_id']: c for c in q_detail.data['merge_candidates']}
+        self.assertEqual(by_id[duplicate.pk]['contributor'], {'label': 'contributor_1'})
+        self.assertEqual(by_id[other_user_prop.pk]['contributor'], {'label': 'contributor_2'})
         self.assertTrue(by_id[duplicate.pk]['can_merge'])
         self.assertEqual(by_id[duplicate.pk]['match_reason'], 'same_contributor_duplicate')
         self.assertFalse(by_id[other_user_prop.pk]['can_merge'])

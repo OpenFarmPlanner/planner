@@ -249,6 +249,8 @@
       "permissionFor": "Rechten voor {{projectName}}",
       "autoAdd": "Nieuwe projecten die ik maak automatisch toevoegen",
       "autoAddHelper": "Nieuwe projecten krijgen alleen leesrechten. Projecten waarvoor je wordt uitgenodigd, worden niet automatisch toegevoegd.",
+      "moderationRead": "Moderatiewachtrij lezen",
+      "moderationReadHelper": "Deze verbinding mag openstaande bijdragen aan de gewassenbibliotheek lezen, maar er niet over beslissen. Namen en vertrouwensniveaus worden niet doorgegeven.",
       "emptyError": "Selecteer minstens één project. Trek de verbinding in om de toegang volledig te beëindigen."
     },
     "connections": {

@@ -1,11 +1,16 @@
-"""Read-only API views for the crop-library moderation queue (#2503).
+"""Read-only API views for the crop-library moderation queue (#2503, #2750).
 
 Access is restricted to active public-library moderators:
 - Browser sessions of moderators pass through directly.
-- Project API tokens require an explicit ``library_moderation_read=True`` opt-in
-  AND an owner who still holds moderator privileges at request time.
-- Normal users, ordinary project tokens, and MCP OAuth grants always receive 403.
+- Project API tokens and MCP OAuth connections require an explicit
+  ``library_moderation_read=True`` opt-in AND a user who still holds moderator
+  privileges at request time.
+- Normal users and tokens or connections without the opt-in receive 403.
 - Every write HTTP method is rejected; decisions stay in the web UI.
+
+Tokens and connections pass responses on to an external AI provider, so they
+get the minimized serializers without any personal data about contributors or
+moderators, and cannot filter by contributor name (#2750).
 """
 
 from __future__ import annotations
@@ -22,9 +27,12 @@ from config.responses import api_error_response
 from crops.permissions import is_public_library_moderator
 from farm.agent_api.permissions import ApiTokenAccessPermission, get_request_api_token
 from farm.crops.serializers.moderation_queue import (
+    MinimalModerationQueueDetailSerializer,
+    MinimalModerationQueueListSerializer,
     ModerationQueueDetailSerializer,
     ModerationQueueListSerializer,
 )
+from farm.models import McpOAuthAccessToken
 from farm.services import moderation_queue, public_crop_proposals
 
 logger = logging.getLogger(__name__)
@@ -110,6 +118,13 @@ def _parse_list_filters(request: Request) -> tuple[dict[str, Any] | None, Respon
         )
 
     contributor = (params.get('contributor') or '').strip() or None
+    if contributor is not None and get_request_api_token(request) is not None:
+        # Looking people up by name is no part of a technical review (#2750).
+        return None, api_error_response(
+            code='invalid_query_parameter',
+            detail="Parameter 'contributor' is not available for API tokens and MCP connections.",
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
     return {
         'status_filter': status_filter,
         'kind_filter': kind_filter,
@@ -126,9 +141,30 @@ def _log_token_moderation_read(
     action: str,
     proposal_id: int | None = None,
 ) -> None:
-    """Audit reads performed with a moderator-opted-in API token (never logs secrets or PII)."""
+    """Audit reads performed with a moderator-opted-in credential (never logs secrets or PII)."""
     token = get_request_api_token(request)
     if token is None:
+        return
+    if isinstance(token, McpOAuthAccessToken):
+        project = token.selected_project
+        logger.info(
+            'Moderation queue read via MCP connection action=%s user_id=%s grant_id=%s '
+            'token_prefix=%s proposal_id=%s',
+            action,
+            request.user.pk,
+            token.grant_id,
+            token.token_prefix,
+            proposal_id if proposal_id is not None else '-',
+            extra={
+                'event': 'moderation_queue_token_read',
+                'action': action,
+                'user_id': request.user.pk,
+                'grant_id': token.grant_id,
+                'token_prefix': token.token_prefix,
+                'project_id': project.pk if project is not None else None,
+                'proposal_id': proposal_id,
+            },
+        )
         return
     logger.info(
         'Moderation queue read via API token action=%s user_id=%s token_id=%s '
@@ -154,8 +190,8 @@ class PublicCropModerationQueueViewSet(viewsets.GenericViewSet):
     """Strictly read-only moderation queue endpoints for crop-library moderators (#2503)."""
 
     # Deliberately NOT in `api_token_actions`: ordinary project tokens never reach
-    # these views. Only a moderator's `library_moderation_read=True` token unlocks
-    # `list` and `retrieve` via `ApiTokenAccessPermission`.
+    # these views. Only a moderator's `library_moderation_read=True` token or MCP
+    # connection unlocks `list` and `retrieve` via `ApiTokenAccessPermission`.
     api_token_moderation_read_actions = {'list', 'retrieve'}
     http_method_names = ['get', 'head', 'options']
     permission_classes = [
@@ -181,7 +217,11 @@ class PublicCropModerationQueueViewSet(viewsets.GenericViewSet):
         page = self.paginate_queryset(queryset)
         items = list(page) if page is not None else list(queryset)
         actions_by_id = moderation_queue.available_actions_for_list_page(items, request.user)
-        serializer = ModerationQueueListSerializer(
+        serializer_class = (
+            MinimalModerationQueueListSerializer
+            if get_request_api_token(request) is not None else ModerationQueueListSerializer
+        )
+        serializer = serializer_class(
             items,
             many=True,
             context={'request': request, 'available_actions_by_id': actions_by_id},
@@ -201,7 +241,11 @@ class PublicCropModerationQueueViewSet(viewsets.GenericViewSet):
             include_merge_candidates=True,
             language_code=resolve_request_language(request),
         )
-        serializer = ModerationQueueDetailSerializer(
+        serializer_class = (
+            MinimalModerationQueueDetailSerializer
+            if get_request_api_token(request) is not None else ModerationQueueDetailSerializer
+        )
+        serializer = serializer_class(
             proposal,
             context={'request': request, 'review': review},
         )
