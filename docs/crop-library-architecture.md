@@ -3178,12 +3178,14 @@ its own crops under "Project review" below.
     therefore undone by a project admin only. It decides per crop group (every
     crop of the project on one crop species): a group is applied only when
     each of its crops is linked to an entry this change moved to the same
-    species, none is blocked, and a group without its general crop would
-    neither need the target's general crop imported from the library nor
-    inherit other values; otherwise the whole group stays in the review, so a
-    group with a local, unlinked crop, a blocked crop
-    (`general_crop_exists`, crop-specific properties), a general import or a
-    value change asks first. The automatic path only changes crop species: it
+    species, no other crop of the project already sits on the target species
+    (it would start or stop inheriting from the moved general crop, which can
+    also shift crop rotation breaks), none is blocked, and a group without its
+    general crop would neither need the target's general crop imported from
+    the library nor inherit other values; otherwise the whole group stays in
+    the review, so a group with a local, unlinked crop, a crop already on the
+    target species, a blocked crop (`general_crop_exists`, crop-specific
+    properties), a general import or a value change asks first. The automatic path only changes crop species: it
     never imports or creates a crop, and crops keep their names (renames stay
     a review decision). The setting is read again under the project lock. A
     project that is busy, changed meanwhile or fails for any other reason

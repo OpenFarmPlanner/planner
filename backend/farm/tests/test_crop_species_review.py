@@ -709,6 +709,40 @@ class SpeciesSwapAutomaticTests(SpeciesChangeFixture):
         )
         self.assertEqual(general.suggested_species_id, self.garten.pk)
 
+    def test_a_crop_already_on_the_target_species_keeps_the_group_in_the_review(self) -> None:
+        from farm.services.crop_inheritance import (
+            build_effective_crop_values,
+            build_general_crop_index,
+        )
+
+        Crop.objects.filter(pk=self.imported_general.pk).update(growth_duration_days=50)
+        alt = Crop.objects.create(
+            name='Gartensalat', variety='Alt', crop_species=self.garten, project=self.other_farm,
+        )
+
+        def alt_growth() -> Any:
+            alt.refresh_from_db()
+            index = build_general_crop_index(self.other_farm.pk)
+            return build_effective_crop_values(alt, index).get('growth_duration_days')
+
+        before = alt_growth()
+
+        self.commit()
+
+        self.assertEqual(
+            self.species_of(self.imported_general, self.imported_bijella), {self.salat.pk},
+        )
+        self.assertCountEqual(
+            [item.crop.pk for item in review_items(self.other_farm.pk)],
+            [self.imported_general.pk, self.imported_bijella.pk],
+        )
+        self.assertFalse(BatchOperation.objects.filter(
+            project=self.other_farm, context__source='library_species_review',
+        ).exists())
+        self.assertEqual(self.notification(self.importer).context['status'], 'committed')
+        self.assertEqual(alt_growth(), before)
+        self.assertNotEqual(before, 50)
+
     def test_a_variety_that_would_inherit_other_values_stays_in_the_review(self) -> None:
         self.imported_general.delete()
         self.general.growth_duration_days = 50

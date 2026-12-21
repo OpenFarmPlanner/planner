@@ -860,7 +860,8 @@ def automatic_decisions(project_id: int, change: CropSpeciesChange) -> list[dict
 
     A group is every crop of the project on one crop species. It is applied
     only when each of its crops is linked to an entry the change moved to the
-    same species, none of them is blocked, no variety would need a general
+    same species, no other crop of the project sits on that species (it would
+    start or stop inheriting from the group), none of them is blocked, no variety would need a general
     crop imported from the library and none would inherit different values;
     otherwise the whole group stays in the review, so the
     automatic path never tears a crop group apart or decides anything the
@@ -883,6 +884,9 @@ def automatic_decisions(project_id: int, change: CropSpeciesChange) -> list[dict
         if len(targets) != 1 or members != {item.crop.pk for item in group}:
             continue
         target_id = targets.pop()
+        if any(crop.crop_species_id == target_id for crop in view.crops):
+            # A crop already on the target would start or stop inheriting from the group.
+            continue
         has_general = any(not item.crop.variety_normalized for item in group)
         if not all(_applies_automatically(view, item, target_id, has_general) for item in group):
             continue
