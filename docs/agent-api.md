@@ -854,6 +854,11 @@ Warned about (accepted, but shown in the preview and requiring
 - a value inside the hard range but outside the plausible band — an unusually
   small or large spacing, an extreme seed rate, a very long harvest window.
 - a seed rate given for a cultivation type the crop does not list.
+- a new crop whose name names a crop species a committed merge or swap
+  retired (#2762): it is created with the species that one went to. The row
+  carries the warning `crop_species_successor` (on `name`) and
+  `species_successor` (`retired_species_id`, `crop_species_id`,
+  `display_name`); `species_successor` is `null` on every other row.
 
 Ignored and reported, never guessed:
 

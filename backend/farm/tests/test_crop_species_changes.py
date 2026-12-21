@@ -2197,3 +2197,55 @@ class SpeciesRetirementTests(SpeciesChangeFixture):
         self.assertEqual(groups.find_group_by_name('Lactuca sativa'), self.garten)
         self.assertEqual(groups.group_for_species(self.kopfsalat), self.garten)
         self.assertIn(self.kopfsalat.pk, groups.member_species_ids(self.salat.pk))
+
+    def test_the_agent_import_preview_names_the_successor_of_a_retired_name(self) -> None:
+        self.commit_swap()
+        fresh = self.fresh_project('agent-import-farm')
+        _, raw = ProjectApiToken.create_token(
+            project=fresh, user=self.outsider, name='agent', scope=ProjectApiToken.SCOPE_WRITE,
+        )
+        client = APIClient()
+        client.credentials(HTTP_AUTHORIZATION=f'Bearer {raw}')
+        expected = {
+            'retired_species_id': self.salat.pk,
+            'crop_species_id': self.garten.pk,
+            'display_name': 'QaGarten',
+        }
+
+        rest = client.post(
+            '/openfarmplanner/api/crop-imports/preview/',
+            {'items': [{'name': 'QaSalat'}, {'name': 'QaGarten'}]}, format='json',
+        )
+        self.assertEqual(rest.status_code, status.HTTP_200_OK, rest.data)
+        retired_row, plain_row = rest.data['items']
+        self.assertEqual(retired_row['action'], 'create')
+        self.assertEqual(retired_row['species_successor'], expected)
+        self.assertEqual(
+            [(w['code'], w['field']) for w in retired_row['warnings']],
+            [('crop_species_successor', 'name')],
+        )
+        self.assertIn('QaGarten', retired_row['warnings'][0]['message'])
+        self.assertIsNone(plain_row['species_successor'])
+        self.assertEqual(plain_row['warnings'], [])
+        self.assertTrue(rest.data['has_warnings'])
+
+        mcp = client.post(MCP_URL, {
+            'jsonrpc': '2.0', 'id': 1, 'method': 'tools/call',
+            'params': {'name': 'preview_crop_import', 'arguments': {
+                'items': [{'name': 'QaSalat'}],
+            }},
+        }, format='json')
+        result = mcp.json()['result']
+        self.assertFalse(result.get('isError'), result)
+        draft = result['structuredContent']
+        self.assertEqual(draft['items'][0]['species_successor'], expected)
+
+        applied = client.post(
+            f"/openfarmplanner/api/crop-imports/{draft['draft_id']}/apply/",
+            {'checksum': draft['checksum'], 'acknowledge_warnings': True, 'confirm': True},
+            format='json',
+        )
+        self.assertEqual(applied.status_code, status.HTTP_200_OK, applied.data)
+        self.assertEqual(
+            Crop.objects.get(project=fresh, name='QaSalat').crop_species_id, self.garten.pk,
+        )

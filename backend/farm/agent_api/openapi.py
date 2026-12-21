@@ -459,6 +459,19 @@ def _preview_item_schema() -> dict[str, Any]:
             },
             'matched_crop_id': {'type': ['integer', 'null']},
             'matched_by': {'type': ['string', 'null']},
+            'species_successor': {
+                'type': ['object', 'null'],
+                'description': (
+                    'Set on a new row whose name names a crop species a merge or swap '
+                    'retired: the crop is created with the species it went to. '
+                    'Reported with the warning crop_species_successor.'
+                ),
+                'properties': {
+                    'retired_species_id': {'type': 'integer'},
+                    'crop_species_id': {'type': 'integer'},
+                    'display_name': {'type': 'string'},
+                },
+            },
             'fields': {
                 'type': 'array',
                 'items': {'$ref': '#/components/schemas/CropImportPreviewField'},
