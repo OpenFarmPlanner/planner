@@ -119,7 +119,15 @@ function ApiTokenTable({ tokens, onRevoke, showActions = true }: ApiTokenTablePr
             <Stack
               direction="row"
               useFlexGap
-              sx={{ alignItems: 'center', flexWrap: wide ? 'wrap' : 'nowrap', gap: 0.5, py: wide ? 0.75 : 0, minWidth: 0 }}
+              sx={{
+                alignItems: 'center',
+                flexWrap: 'wrap',
+                gap: 0.5,
+                py: 0.75,
+                minWidth: 0,
+                '& .MuiChip-root': { height: 'auto', minHeight: 24 },
+                '& .MuiChip-label': { whiteSpace: 'normal', py: 0.25 },
+              }}
             >
               <Chip size="small" variant="outlined" label={t(`apiTokens.scopes.${params.value}`)} />
               {params.row.library_direct_edit ? (
@@ -216,7 +224,7 @@ function ApiTokenTable({ tokens, onRevoke, showActions = true }: ApiTokenTablePr
       rows={tokens}
       columns={columns}
       autoHeight
-      getRowHeight={wide ? () => 'auto' : undefined}
+      getRowHeight={() => 'auto'}
       hideFooter
       disableRowSelectionOnClick
       initialState={{ sorting: { sortModel: API_TOKEN_SORT_MODEL } }}
