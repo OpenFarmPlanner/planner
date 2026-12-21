@@ -3203,9 +3203,10 @@ its own crops under "Project review" below.
     previous species. A project that confirms crop library changes first by the
     time of the revert gets no automatic undo; its crops wait in the review. A
     group is also kept when another crop of the project sits on
-    a crop species the group moved crops from or to (a variety a member added
-    after the swap would otherwise lose or gain inherited values; the
-    selective undo checks only the group's own rows), and when the undo
+    a crop species the group moved crops from or to (any such crop, for
+    example a variety a member added after the swap, would otherwise lose or
+    gain inherited values; the selective undo checks only the group's own
+    rows), and when the undo
     refuses it (a crop edited since, a dependency) or fails; its crops then wait in the review with
     the way back. A project whose group was undone and that has nothing left
     to review gets the `undone` notification, one with crops still waiting in the

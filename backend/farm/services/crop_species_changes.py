@@ -1162,10 +1162,11 @@ def revert_species_change(*, change: CropSpeciesChange, user: Any) -> CropSpecie
 def _undo_reaches_other_crops(batch: BatchOperation) -> bool:
     """Whether undoing an automatic group would change crops outside it.
 
-    Crops inherit by crop species, so a crop that is not part of the group but
-    sits on a species the group moved crops from or to (a variety a member
-    added after the swap, say) could gain or lose inherited values. The selective
-    undo does not look at such crops, so the group is left to the review.
+    Crops inherit by crop species, so any crop that is not part of the group
+    but sits on a species the group moved crops from or to (a variety a member
+    added after the swap, or one that already sat there) could gain or lose
+    inherited values. The selective undo does not look at such crops, so the
+    group is left to the review.
     """
     from farm.history.import_operations import import_batch_changes
 
@@ -1194,7 +1195,7 @@ def _undo_automatic_applications(
     project's own selective undo, in a savepoint per project and attributed
     to nobody in the project, unless the project confirms crop library
     changes first by now. A group that cannot be undone cleanly (a crop
-    edited since, a crop added since on one of its crop species, a busy
+    edited since, another crop on one of its crop species, a busy
     project, any other error) is kept; its crops then
     show up in the review with the way back. Returns, per project, the crops
     switched back and whether anything of the revert is left for its review.
@@ -1235,7 +1236,7 @@ def _undo_automatic_applications(
                 if _undo_reaches_other_crops(batch):
                     logger.info(
                         'Automatic application of crop species change %s kept in project %s: '
-                        'crops added since depend on it.',
+                        'other crops sit on its crop species.',
                         change.pk, project.pk,
                     )
                     continue
