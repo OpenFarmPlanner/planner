@@ -10,7 +10,11 @@ import { DisabledActionTooltip } from '../components/DisabledActionTooltip';
 import { SettingsLayout, type SettingsLayoutSection } from '../components/settings/SettingsLayout';
 import type { ProjectSettingsSectionId } from '../components/settings/settingsSearchEntries';
 import { SettingsSection } from '../components/settings/SettingsSection';
-import { settingsActionButtonSx, settingsFlatAlertSx } from '../components/settings/settingsStyles';
+import {
+  SETTINGS_CONTENT_MAX_WIDTH,
+  settingsActionButtonSx,
+  settingsFlatAlertSx,
+} from '../components/settings/settingsStyles';
 import { TypeaheadSelect as Select } from '../components/inputs/TypeaheadSelect';
 import { CurrencyField } from '../components/inputs/CurrencyField';
 import { extractApiErrorMessage } from '../api/errors';
@@ -354,7 +358,7 @@ export default function ProjectSettingsPage() {
       : '';
 
   return (
-    <Box sx={{ p: { xs: 2, sm: 3 }, width: '100%', maxWidth: 820, mx: 'auto', boxSizing: 'border-box' }}>
+    <Box sx={{ p: { xs: 2, sm: 3 }, width: '100%', maxWidth: SETTINGS_CONTENT_MAX_WIDTH, mx: 'auto', boxSizing: 'border-box' }}>
       <SettingsLayout sections={sections} navPlacement="top">
         <SettingsSection
           id="general"

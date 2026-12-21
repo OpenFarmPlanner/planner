@@ -36,19 +36,12 @@ import { useTranslation } from '../i18n';
 import { getDataGridLocaleText } from '../components/data-grid/localeText';
 import { mediumStackedFieldSx, wideSingleColumnFieldSx } from '../components/forms/formLayout';
 import { actionButtonSx } from './accountSettingsForm';
+import MomentCell from './AccountSettingsMomentCell';
+import { settingsAccessTableSx, useWideSettingsTable } from './accountSettingsTable';
 import { InlineEditor, SectionAlerts } from './accountSettingsCards';
 import { SettingsSubsection } from '../components/settings/SettingsSection';
-import { getActiveFormattingLocale } from '../utils/numberLocalization';
 
 const SCOPES: CropLibraryTokenScope[] = ['read', 'write'];
-
-function formatMoment(value: string | null, fallback: string): string {
-  if (!value) {
-    return fallback;
-  }
-  const parsed = new Date(value);
-  return Number.isNaN(parsed.getTime()) ? fallback : parsed.toLocaleString(getActiveFormattingLocale());
-}
 
 function isInactiveToken(token: CropLibraryToken): boolean {
   if (token.status === 'revoked' || token.status === 'expired' || token.revoked_at) {
@@ -79,6 +72,7 @@ function getTimestamp(value: string | null): number {
 
 function CropLibraryTokenTable({ tokens, onRevoke, showActions = true }: CropLibraryTokenTableProps) {
   const { t } = useTranslation('account');
+  const wide = useWideSettingsTable();
 
   const columns = useMemo<GridColDef<CropLibraryToken>[]>(
     () => {
@@ -86,8 +80,8 @@ function CropLibraryTokenTable({ tokens, onRevoke, showActions = true }: CropLib
         {
           field: 'name',
           headerName: t('cropLibraryToken.columns.name'),
-          flex: 1.7,
-          minWidth: 240,
+          flex: wide ? 1.5 : 1.7,
+          minWidth: wide ? 130 : 240,
           renderCell: (params) => (
             <Typography
               variant="body2"
@@ -102,7 +96,7 @@ function CropLibraryTokenTable({ tokens, onRevoke, showActions = true }: CropLib
           field: 'scope',
           headerName: t('cropLibraryToken.columns.scope'),
           flex: 1,
-          minWidth: 140,
+          minWidth: wide ? 130 : 140,
           renderCell: (params) => (
             <Chip size="small" variant="outlined" label={t(`cropLibraryToken.scopes.${params.value}`)} />
           ),
@@ -111,35 +105,29 @@ function CropLibraryTokenTable({ tokens, onRevoke, showActions = true }: CropLib
           field: 'created_at',
           headerName: t('cropLibraryToken.columns.created'),
           flex: 1,
-          minWidth: 150,
+          minWidth: wide ? 140 : 150,
           valueGetter: (_value, row) => getTimestamp(row.created_at),
-          valueFormatter: (value) => formatMoment(new Date(value as number).toISOString(), '–'),
+          renderCell: (params) => <MomentCell value={params.row.created_at} fallback="–" />,
         },
         {
           field: 'expires_at',
           headerName: t('cropLibraryToken.columns.expires'),
           flex: 1,
-          minWidth: 150,
+          minWidth: wide ? 140 : 150,
           valueGetter: (_value, row) => getTimestamp(row.expires_at),
-          valueFormatter: (value) => {
-            const timestamp = value as number;
-            return timestamp === 0
-              ? t('cropLibraryToken.meta.never')
-              : formatMoment(new Date(timestamp).toISOString(), '–');
-          },
+          renderCell: (params) => (
+            <MomentCell value={params.row.expires_at} fallback={t('cropLibraryToken.meta.never')} />
+          ),
         },
         {
           field: 'last_used_at',
           headerName: t('cropLibraryToken.columns.lastUsed'),
           flex: 1,
-          minWidth: 150,
+          minWidth: wide ? 175 : 150,
           valueGetter: (_value, row) => getTimestamp(row.last_used_at),
-          valueFormatter: (value) => {
-            const timestamp = value as number;
-            return timestamp === 0
-              ? t('cropLibraryToken.meta.neverUsed')
-              : formatMoment(new Date(timestamp).toISOString(), '–');
-          },
+          renderCell: (params) => (
+            <MomentCell value={params.row.last_used_at} fallback={t('cropLibraryToken.meta.neverUsed')} />
+          ),
         },
       ];
 
@@ -174,7 +162,7 @@ function CropLibraryTokenTable({ tokens, onRevoke, showActions = true }: CropLib
         },
       ];
     },
-    [onRevoke, showActions, t],
+    [onRevoke, showActions, t, wide],
   );
 
   return (
@@ -186,12 +174,7 @@ function CropLibraryTokenTable({ tokens, onRevoke, showActions = true }: CropLib
       disableRowSelectionOnClick
       initialState={{ sorting: { sortModel: TOKEN_SORT_MODEL } }}
       localeText={getDataGridLocaleText()}
-      sx={{
-        width: '100%',
-        borderColor: 'divider',
-        '& .MuiDataGrid-columnHeaderTitle': { fontWeight: 600 },
-        '& .MuiDataGrid-cell': { alignItems: 'center' },
-      }}
+      sx={settingsAccessTableSx}
     />
   );
 }

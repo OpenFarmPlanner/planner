@@ -939,7 +939,7 @@ Account and project settings share one shell, `components/settings/`:
 
 - `SettingsLayout` takes `sections` (`{ id, label, tone?: 'danger' }`) and a
   `navPlacement` of `side` (account settings: a ~232px link column beside a
-  max-820px content column) or `top` (a tab bar above the content). Below `md`
+  max-1200px content column) or `top` (a tab bar above the content). Below `md`
   both become a horizontally scrolling tab bar. Links are real `<a href="#id">`
   anchors; the active one (`aria-current="true"`) follows the section in view
   via IntersectionObserver, and a `#id` deep link scrolls to its section on
@@ -971,7 +971,7 @@ table behind the collapsed toggle **Abgelaufene und widerrufene Tokens anzeigen
 ## Project Settings UI
 
 `/app/project-settings` keeps the project sidebar and uses the same
-`SettingsLayout` with `navPlacement="top"` (a tab bar above a centred 820px
+`SettingsLayout` with `navPlacement="top"` (a tab bar above a centred 1200px
 column). Sections:
 
 - **Allgemein** (`#general`) — project name and regional terms in one form with
