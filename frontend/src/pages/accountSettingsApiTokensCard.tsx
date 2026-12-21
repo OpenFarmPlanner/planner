@@ -261,6 +261,7 @@ export default function AccountSettingsApiTokensCard() {
   // Moderators and superusers may opt their own writing token into live library edits (#1650, #2761).
   const canEditLibraryDirectly = canReadLibraryModeration && scope !== 'read';
   const editsLibraryDirectly = canEditLibraryDirectly && libraryDirectEdit;
+  const visibleExpiryError = editsLibraryDirectly ? expiryError : null;
   const latestDirectEditExpiry = latestDirectEditExpiryDate();
 
   const loadTokens = useCallback(async () => {
@@ -557,8 +558,8 @@ export default function AccountSettingsApiTokensCard() {
               setExpiryError(null);
             }}
             sx={mediumStackedFieldSx}
-            error={Boolean(expiryError)}
-            helperText={expiryError ?? (editsLibraryDirectly
+            error={Boolean(visibleExpiryError)}
+            helperText={visibleExpiryError ?? (editsLibraryDirectly
               ? t('apiTokens.form.expiresAtDirectEditHelper', { date: formatDateInput(latestDirectEditExpiry) })
               : t('apiTokens.form.expiresAtHelper'))}
             inputRef={expiresAtInputRef}

@@ -339,6 +339,30 @@ describe('AccountSettingsApiTokensCard', () => {
     });
   });
 
+  it('hides the direct-edit expiry error once the token becomes read-only (#2761)', async () => {
+    const user = userEvent.setup();
+    authUser.is_public_library_moderator = true;
+    listMock.mockResolvedValue({ data: [] });
+
+    render(<AccountSettingsApiTokensCard />);
+    await screen.findByText('Du hast noch keine API-Tokens erstellt.');
+    await user.click(screen.getByRole('button', { name: 'Token erstellen' }));
+    await user.type(screen.getByLabelText('Name'), 'Sync');
+    await user.click(screen.getByRole('combobox', { name: 'Berechtigungen' }));
+    await user.click(await screen.findByRole('option', { name: 'Lesen und schreiben' }));
+    await user.click(screen.getByRole('switch', { name: 'Kulturbibliothek direkt bearbeiten' }));
+    await user.click(screen.getAllByRole('button', { name: 'Token erstellen' })[0]);
+    expect(screen.getByLabelText('Ablaufdatum')).toHaveAttribute('aria-invalid', 'true');
+
+    await user.click(screen.getByRole('combobox', { name: 'Berechtigungen' }));
+    await user.click(await screen.findByRole('option', { name: 'Lesen' }));
+
+    const expiry = screen.getByLabelText('Ablaufdatum (optional)');
+    expect(expiry).not.toHaveAttribute('aria-invalid', 'true');
+    expect(expiry).not.toHaveAccessibleDescription(/Direkte Bearbeitung/);
+    expect(createMock).not.toHaveBeenCalled();
+  });
+
   it('marks a token that edits the crop library directly', async () => {
     listMock.mockResolvedValue({ data: [token({ scope: 'write', library_direct_edit: true })] });
 
