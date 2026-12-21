@@ -75,7 +75,7 @@ export function ExistingCropLinkDialog({ publicCrop, candidates, onClose, onLink
   const formRef = useRef<HTMLFormElement | null>(null);
   const [projectId] = useState(() => Number(window.localStorage.getItem('activeProjectId')));
   const hasProject = Number.isInteger(projectId) && projectId > 0;
-  const [failed, setFailed] = useState<'failed' | 'projectChanged' | null>(null);
+  const [failed, setFailed] = useState<'failed' | 'projectChanged' | 'speciesRetired' | null>(null);
   const targetId = typeof target === 'number' ? target : undefined;
   const preview = usePublicCropSyncPreview(targetId, publicCrop.id, Boolean(targetId), true);
   const snapshot = preview.preview ? `${targetId}:${preview.preview.public_version}:${preview.preview.crop_updated_at}` : '';
@@ -243,7 +243,9 @@ export function ExistingCropLinkDialog({ publicCrop, candidates, onClose, onLink
       setExplicitShares(new Set());
       setAcceptedLicense(false);
       setShowConsentError(false);
-      setFailed(extractApiErrorCode(error) === 'public_crop_import_project_changed' ? 'projectChanged' : 'failed');
+      const code = extractApiErrorCode(error);
+      setFailed(code === 'public_crop_import_project_changed' ? 'projectChanged'
+        : code === 'crop_species_retired' ? 'speciesRetired' : 'failed');
       preview.reload();
     } finally {
       submittingRef.current = false;
@@ -338,7 +340,9 @@ export function ExistingCropLinkDialog({ publicCrop, candidates, onClose, onLink
               />
             ) : null}
             {target === 'new' && !hasProject ? <Alert severity="warning">{t('library.importDecision.projectChanged')}</Alert> : null}
-            {failed ? <Alert severity="error">{t(`library.importDecision.${failed}`)}</Alert> : null}
+            {failed ? <Alert severity="error">{failed === 'speciesRetired'
+              ? t('library.importSpeciesRetired', { name: getPublicCropTitle(publicCrop, i18n.resolvedLanguage ?? i18n.language, t('library.translation.missingName')) })
+              : t(`library.importDecision.${failed}`)}</Alert> : null}
           </Stack>
         </DialogContent>
         <DialogActions sx={{ flexWrap: 'wrap', gap: 1 }}>

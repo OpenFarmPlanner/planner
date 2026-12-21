@@ -287,6 +287,20 @@ describe('PublicCropBatchImportDialog row actions', () => {
     expect(screen.getByText('Übersprungen (1)')).toBeInTheDocument();
   });
 
+  it('names an entry on a merged or replaced crop species instead of offering a retry (#2762)', async () => {
+    setupNew([newParent, newVariety, cucumber], [newParent, cucumber]);
+    await screen.findByText(/Bereit \(3\)/);
+    apiMocks.importBatch.mockResolvedValue({ data: { groups: [
+      { parent_id: 10, entries: [{ public_crop_id: 10, operation: 'created' }] },
+      { parent_id: 12, error_code: 'crop_species_retired' },
+    ] } });
+    await userEvent.click(screen.getByRole('button', { name: text.batchImport.import }));
+
+    expect(await screen.findByText(text.importSpeciesRetired.replace('{{name}}', 'Cucumber'))).toBeInTheDocument();
+    expect(screen.getByText(text.batchImport.failedCount.replace('{{count}}', '1'))).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: text.batchImport.retryFailed })).toBeNull();
+  });
+
   it('offers all three actions as batch default and keeps individual choices and rows in review', async () => {
     setupNew([newParent, cucumber, matchedParent, reviewParent], [newParent, cucumber, matchedParent, reviewParent]);
     await screen.findByText(/Bereit \(3\)/);
