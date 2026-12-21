@@ -38,10 +38,12 @@ import { useTranslation } from '../i18n';
 import { getDataGridLocaleText } from '../components/data-grid/localeText';
 import { mediumStackedFieldSx, wideSingleColumnFieldSx } from '../components/forms/formLayout';
 import { actionButtonSx } from './accountSettingsForm';
+import { getActiveFormattingLocale } from '../utils/numberLocalization';
+import MomentCell from './AccountSettingsMomentCell';
+import { settingsAccessTableSx, useWideSettingsTable } from './accountSettingsTable';
 import { InlineEditor, SectionAlerts } from './accountSettingsCards';
 import { SettingsSubsection } from '../components/settings/SettingsSection';
 import { settingsFlatAlertSx } from '../components/settings/settingsStyles';
-import { getActiveFormattingLocale } from '../utils/numberLocalization';
 import { focusFirstInvalidField } from '../utils/formValidation';
 
 const SCOPES: ApiTokenScope[] = ['read', 'write', 'delete'];
@@ -59,15 +61,6 @@ function latestDirectEditExpiryDate(now: Date = new Date()): string {
 
 function formatDateInput(value: string): string {
   return new Date(`${value}T00:00:00`).toLocaleDateString(getActiveFormattingLocale());
-}
-
-/** Format an ISO timestamp for display, or return the placeholder for null. */
-function formatMoment(value: string | null, fallback: string): string {
-  if (!value) {
-    return fallback;
-  }
-  const parsed = new Date(value);
-  return Number.isNaN(parsed.getTime()) ? fallback : parsed.toLocaleString(getActiveFormattingLocale());
 }
 
 function isInactiveToken(token: ApiToken): boolean {
@@ -99,6 +92,7 @@ function getTimestamp(value: string | null): number {
 
 function ApiTokenTable({ tokens, onRevoke, showActions = true }: ApiTokenTableProps) {
   const { t } = useTranslation('account');
+  const wide = useWideSettingsTable();
 
   const columns = useMemo<GridColDef<ApiToken>[]>(
     () => {
@@ -106,8 +100,8 @@ function ApiTokenTable({ tokens, onRevoke, showActions = true }: ApiTokenTablePr
         {
           field: 'name',
           headerName: t('apiTokens.columns.name'),
-          flex: 1.7,
-          minWidth: 240,
+          flex: wide ? 1.5 : 1.7,
+          minWidth: wide ? 130 : 240,
           renderCell: (params) => (
             <Typography
               variant="body2"
@@ -121,10 +115,14 @@ function ApiTokenTable({ tokens, onRevoke, showActions = true }: ApiTokenTablePr
         {
           field: 'scope',
           headerName: t('apiTokens.columns.scope'),
-          flex: 1,
-          minWidth: 140,
+          flex: wide ? 1.2 : 1,
+          minWidth: wide ? 170 : 140,
           renderCell: (params) => (
-            <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center', minWidth: 0 }}>
+            <Stack
+              direction="row"
+              useFlexGap
+              sx={{ alignItems: 'center', flexWrap: wide ? 'wrap' : 'nowrap', gap: 0.5, py: wide ? 0.75 : 0, minWidth: 0 }}
+            >
               <Chip size="small" variant="outlined" label={t(`apiTokens.scopes.${params.value}`)} />
               {params.row.library_direct_edit ? (
                 <Chip size="small" color="warning" variant="outlined" label={t('apiTokens.libraryDirectEdit')} />
@@ -142,37 +140,42 @@ function ApiTokenTable({ tokens, onRevoke, showActions = true }: ApiTokenTablePr
           field: 'project_name',
           headerName: t('apiTokens.columns.project'),
           flex: 1,
-          minWidth: 160,
+          minWidth: wide ? 130 : 160,
+          renderCell: wide
+            ? (params) => (
+              <Typography variant="body2" sx={{ py: 0.75, overflowWrap: 'anywhere' }}>
+                {params.value}
+              </Typography>
+            )
+            : undefined,
         },
         {
           field: 'created_at',
           headerName: t('apiTokens.columns.created'),
           flex: 1,
-          minWidth: 150,
+          minWidth: wide ? 140 : 150,
           valueGetter: (_value, row) => getTimestamp(row.created_at),
-          valueFormatter: (value) => formatMoment(new Date(value as number).toISOString(), '–'),
+          renderCell: (params) => <MomentCell value={params.row.created_at} fallback="–" />,
         },
         {
           field: 'expires_at',
           headerName: t('apiTokens.columns.expires'),
           flex: 1,
-          minWidth: 150,
+          minWidth: wide ? 140 : 150,
           valueGetter: (_value, row) => getTimestamp(row.expires_at),
-          valueFormatter: (value) => {
-            const timestamp = value as number;
-            return timestamp === 0 ? t('apiTokens.meta.never') : formatMoment(new Date(timestamp).toISOString(), '–');
-          },
+          renderCell: (params) => (
+            <MomentCell value={params.row.expires_at} fallback={t('apiTokens.meta.never')} />
+          ),
         },
         {
           field: 'last_used_at',
           headerName: t('apiTokens.columns.lastUsed'),
           flex: 1,
-          minWidth: 150,
+          minWidth: wide ? 175 : 150,
           valueGetter: (_value, row) => getTimestamp(row.last_used_at),
-          valueFormatter: (value) => {
-            const timestamp = value as number;
-            return timestamp === 0 ? t('apiTokens.meta.neverUsed') : formatMoment(new Date(timestamp).toISOString(), '–');
-          },
+          renderCell: (params) => (
+            <MomentCell value={params.row.last_used_at} fallback={t('apiTokens.meta.neverUsed')} />
+          ),
         },
       ];
 
@@ -207,7 +210,7 @@ function ApiTokenTable({ tokens, onRevoke, showActions = true }: ApiTokenTablePr
         },
       ];
     },
-    [onRevoke, showActions, t],
+    [onRevoke, showActions, t, wide],
   );
 
   return (
@@ -215,16 +218,12 @@ function ApiTokenTable({ tokens, onRevoke, showActions = true }: ApiTokenTablePr
       rows={tokens}
       columns={columns}
       autoHeight
+      getRowHeight={wide ? () => 'auto' : undefined}
       hideFooter
       disableRowSelectionOnClick
       initialState={{ sorting: { sortModel: API_TOKEN_SORT_MODEL } }}
       localeText={getDataGridLocaleText()}
-      sx={{
-        width: '100%',
-        borderColor: 'divider',
-        '& .MuiDataGrid-columnHeaderTitle': { fontWeight: 600 },
-        '& .MuiDataGrid-cell': { alignItems: 'center' },
-      }}
+      sx={settingsAccessTableSx}
     />
   );
 }

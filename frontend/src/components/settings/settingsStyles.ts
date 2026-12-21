@@ -3,8 +3,16 @@ import type { Theme } from '@mui/material/styles';
 /** Width of the side navigation column on the settings pages. */
 export const SETTINGS_SIDE_NAV_WIDTH = 232;
 
-/** Readable maximum width of the settings content column. */
-export const SETTINGS_CONTENT_MAX_WIDTH = 820;
+/** Maximum width of the settings content column on account and project settings; wide enough for the API-access tables. */
+export const SETTINGS_CONTENT_MAX_WIDTH = 1200;
+
+/** Readable line length: explanatory text and alerts keep this width inside the wider content column. */
+export const SETTINGS_TEXT_MAX_WIDTH = 820;
+
+/** Caps the lines of paragraphs and alerts below a settings card; tables keep the full width. */
+export const settingsReadableTextSx = {
+  '& p, & .MuiAlert-root': { maxWidth: SETTINGS_TEXT_MAX_WIDTH },
+} as const;
 
 /** Minimum touch target height for settings navigation links and actions. */
 const MIN_TOUCH_TARGET = 44;

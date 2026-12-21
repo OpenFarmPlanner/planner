@@ -1,0 +1,32 @@
+id = "2767-wider-api-access-tables"
+category = "improved"
+highlight = false
+link = "/app/account-settings#api-access"
+
+[text.de]
+title = "API-Zugriff ohne seitliches Scrollen"
+summary = "Konto- und Projekteinstellungen nutzen mehr Breite, sodass die Tabellen zu API-Tokens und MCP-Verbindungen samt Widerrufen-Schaltfläche ohne Scrollen passen."
+
+[text.en]
+title = "API access without sideways scrolling"
+summary = "Account and project settings use more width, so the API token and MCP connection tables, including the Revoke button, fit without scrolling."
+
+[text.fr]
+title = "Accès API sans défilement latéral"
+summary = "Les paramètres du compte et du projet sont plus larges : les tableaux des jetons d'API et des connexions MCP, bouton Révoquer compris, tiennent sans défilement."
+
+[text.es]
+title = "Acceso a la API sin desplazamiento lateral"
+summary = "Los ajustes de la cuenta y del proyecto usan más ancho, así que las tablas de tokens de API y conexiones MCP, con el botón Revocar, caben sin desplazarse."
+
+[text.it]
+title = "Accesso API senza scorrimento laterale"
+summary = "Le impostazioni di account e progetto sono più larghe: le tabelle dei token API e delle connessioni MCP, con il pulsante Revoca, ci stanno senza scorrere."
+
+[text.pt]
+title = "Acesso à API sem deslocamento lateral"
+summary = "As definições da conta e do projeto usam mais largura, por isso as tabelas de tokens de API e ligações MCP, com o botão Revogar, cabem sem deslocar."
+
+[text.nl]
+title = "API-toegang zonder zijwaarts scrollen"
+summary = "Account- en projectinstellingen zijn breder: de tabellen met API-tokens en MCP-verbindingen, inclusief de knop Intrekken, passen zonder scrollen."
