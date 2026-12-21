@@ -85,6 +85,7 @@ import { CropSeedDetails, type CropSeedRateRow, type ValueSource } from './CropS
 import { VarietyValueLegend } from './VarietyValueLegend';
 import { CropVarietiesOverview } from './CropVarietiesOverview';
 import { CropCompanionsSection } from './CropCompanionsSection';
+import { wholeWordWrapSx } from '../components/text/wholeWordWrapStyles';
 import { varietySpecificValueHighlightSx } from './varietyValueAccent';
 import { getEffectiveCropValue, isEmptyCropValue, getVarietyOwnValueSource } from './varietyValueSource';
 import { collectProjectTags, getEffectiveCropTags } from './cropTags';
@@ -1082,7 +1083,7 @@ const detailSectionGridSx = {
                           <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 700, textTransform: 'uppercase' }}>
                             {t('hierarchy.varietyLabel')}
                           </Typography>
-                          <Typography variant="body2" color="text.primary" sx={{ fontWeight: 600 }}>
+                          <Typography variant="body2" color="text.primary" sx={[{ fontWeight: 600 }, wholeWordWrapSx]} data-testid="crop-detail-variety">
                             {selectedCrop.variety}
                           </Typography>
                           {selectedCrop.display_color_override !== undefined && selectedCropColor ? (
