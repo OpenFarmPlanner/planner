@@ -1422,6 +1422,31 @@ describe('PublicLibraryModerationPage', () => {
     expect(await within(speciesSection).findByText('Gehört zur Sammelart Tomate (5 Kulturarten)')).toBeInTheDocument();
   });
 
+  it('lists retired species for editing and marks them as no longer selectable (#2762)', async () => {
+    const salat = {
+      id: 81, name: 'Salat', display_name: 'Salat', status: 'published', is_retired: true, translations: [],
+    };
+    const gartensalat = {
+      id: 82, name: 'Gartensalat', display_name: 'Gartensalat', status: 'published', is_retired: false, translations: [],
+    };
+    apiMocks.cropSpeciesList.mockImplementation((params?: { status?: string }) => (
+      params?.status === 'proposed'
+        ? Promise.resolve({ data: { results: [] } })
+        : Promise.resolve({ data: { results: [salat, gartensalat] } })
+    ));
+
+    renderPage();
+
+    const speciesSection = await screen.findByRole('table', { name: 'Kulturarten' });
+    const salatRow = (await within(speciesSection).findByText('Salat')).closest('tr') as HTMLElement;
+    const gartenRow = within(speciesSection).getByText('Gartensalat').closest('tr') as HTMLElement;
+    expect(within(salatRow).getByText('Nicht mehr wählbar')).toBeInTheDocument();
+    expect(within(gartenRow).queryByText('Nicht mehr wählbar')).not.toBeInTheDocument();
+    expect(apiMocks.cropSpeciesList).toHaveBeenCalledWith(
+      expect.objectContaining({ include_retired: true }),
+    );
+  });
+
   it('confirms a changed Latin name of a published species only on a real duplicate signal', async () => {
     const user = userEvent.setup();
     const potato = {

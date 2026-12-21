@@ -164,6 +164,10 @@ export function usePublicCropLibrary({
         setPublicLibraryError(ceiling ?? t('library.importProjectChanged'));
         return;
       }
+      if (code === 'crop_species_retired') {
+        setPublicLibraryError(t('library.importSpeciesRetired', { name }));
+        return;
+      }
       if (initialImport) {
         setPublicLibraryError(t((code === 'existing_crop_requires_link' || code === 'duplicate_general_crop')
           ? 'library.importMatchChanged' : 'library.importError'));

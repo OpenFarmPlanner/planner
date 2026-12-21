@@ -680,6 +680,29 @@ describe('extractApiErrorMessage', () => {
   );
 
   it.each(SUPPORTED_LANGUAGES.map(({ code }) => code))(
+    'localizes a crop species merged or replaced meanwhile in %s without sending an incident (#2762)',
+    async (language) => {
+      await loadLanguages([language]);
+      const t = i18n.getFixedT(language, ['crops', 'common']);
+      const send = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 204 }));
+      const fields: Record<string, string>[] = [];
+      const rejected = createAxiosError(400, {
+        crop_species: ['English text for API clients.'],
+        code: 'validation_error',
+        field_errors: { crop_species: [{ code: 'crop_species_retired' }] },
+      }, 'crop_create crop_species:crop_species_retired');
+      const expected = t('form.cropSpeciesRetired');
+      expect(expected).not.toMatch(/^form\./);
+
+      expect(extractApiErrorMessage(rejected, t, fallbackMessage, 'crop_save', (messages) => {
+        fields.push(messages);
+      })).toBe(expected);
+      expect(fields.at(-1)).toEqual({ crop_species: expected });
+      expect(send).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(SUPPORTED_LANGUAGES.map(({ code }) => code))(
     'localizes rejected crop seed-rate values and units in %s without sending an incident', async (language) => {
       await loadLanguages([language]);
       const t = i18n.getFixedT(language, ['crops', 'common']);

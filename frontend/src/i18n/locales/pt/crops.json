@@ -182,6 +182,7 @@
     "copyValuesToCropDisabledTooltip": "Apenas relevante quando é indicada uma variedade.",
     "cropNameConflict": "Esta cultura já existe neste projeto. Adicione uma nova variedade ou escolha outro nome.",
     "duplicateNameVariety": "Já existe uma cultura com este nome e variedade neste projeto.",
+    "cropSpeciesRetired": "Esta espécie cultivada foi juntada ou substituída e já não pode ser escolhida para novas culturas. É preciso escolher outra espécie cultivada.",
     "existingCropHint": "A cultura «{{name}}» já existe neste projeto. É possível adicionar-lhe uma nova variedade.",
     "existingCropFirstVarietyHint": "«{{variety}}» será adicionada como nova variedade à cultura existente «{{name}}».",
     "existingCropAddVarietyAction": "Adicionar variedade",
@@ -1037,6 +1038,7 @@
     },
     "timingWindowIssue": "Linha {{row}}, {{column}}: {{message}} O valor não é importado.",
     "timingWindowIssueWithValue": "Linha {{row}}, {{column}}, «{{value}}»: {{message}} O valor não é importado.",
+    "speciesSuccessor": "Linha {{row}}: «{{name}}» é uma espécie cultivada juntada ou substituída. A cultura é criada com a espécie cultivada «{{species}}».",
     "numberCellIgnored": "Linha {{row}}, {{column}}: «{{value}}» não é um número. O valor não é importado.",
     "cellErrors": {
       "range_not_recognized": "Introduza um número ou um intervalo, por exemplo «18–25»."
@@ -1328,6 +1330,7 @@
     "importProjectChanged": "O projeto ativo mudou. Reinicie a importação no projeto pretendido.",
     "importMatchChanged": "As culturas correspondentes neste projeto foram alteradas. Importe novamente para rever o destino e os valores.",
     "importMultipleLinked": "Várias culturas neste projeto estão ligadas a «{{name}}». Abra a cultura pretendida em Culturas para a atualizar a partir da biblioteca.",
+    "importSpeciesRetired": "«{{name}}» pertence a uma espécie cultivada juntada ou substituída. Só pode ser importada para projetos que já cultivam essa espécie cultivada.",
     "importUpdateButton": "Atualizar no projeto",
     "importing": "A importar…",
     "importSuccess": "«{{name}}» foi importada para este projeto.",
@@ -1781,7 +1784,8 @@
         "loadError": "Não foi possível carregar a espécie cultivada.",
         "column": "Nomes alternativos",
         "none": "Sem nomes alternativos",
-        "edit": "Editar espécie cultivada"
+        "edit": "Editar espécie cultivada",
+        "retired": "Já não selecionável"
       },
       "requests": {
         "title": "Pedidos de moderação",
@@ -1795,6 +1799,7 @@
         "restore": "Restaurar",
         "restoreSuccess": "«{{name}}» foi restaurada e está novamente publicada.",
         "restoreError": "Não foi possível restaurar a cultura.",
+        "restoreSpeciesRetired": "A cultura pertence a uma espécie cultivada juntada ou substituída e não pode ser restaurada.",
         "loadError": "Não foi possível carregar as culturas removidas.",
         "reason": "Motivo",
         "removedOn": "Removida em {{date}}"
@@ -1997,7 +2002,9 @@
             "invalid_species_sets": "As espécies cultivadas não correspondem a este tipo de alteração.",
             "input_species_not_published": "Só é possível alterar espécies cultivadas aprovadas.",
             "output_species_rejected": "Uma espécie cultivada rejeitada não pode ser uma nova espécie cultivada.",
-            "unknown_crop_species": "Uma das espécies cultivadas já não existe."
+            "unknown_crop_species": "Uma das espécies cultivadas já não existe.",
+            "input_species_retired": "Esta espécie cultivada já foi juntada ou substituída e não pode ser alterada novamente.",
+            "output_species_retired": "Uma espécie cultivada juntada ou substituída não pode ser uma nova espécie cultivada."
           }
         },
         "dialog": {
@@ -2017,6 +2024,9 @@
             "stale_entry": "«{{name}}» já não pertence a uma espécie cultivada atual ou já não está ativo.",
             "output_species_proposed": "A espécie cultivada «{{species}}» ainda não está aprovada.",
             "output_species_rejected": "A espécie cultivada «{{species}}» foi rejeitada.",
+            "input_species_retired": "A espécie cultivada «{{species}}» foi entretanto juntada ou substituída.",
+            "output_species_retired": "A espécie cultivada «{{species}}» foi entretanto juntada ou substituída e já não pode ser selecionada.",
+            "kept_on_retired_species": "«{{name}}» não pode ficar em «{{species}}», que deixará de poder ser selecionada. É preciso mover a entrada ou removê-la da biblioteca.",
             "missing_general_entry": "«{{name}}» ficaria sem registo geral em «{{species}}».",
             "identity_conflict": "«{{name}}»: já existe aí um registo com a mesma variedade.",
             "identity_conflict_general": "«{{name}}»: já existe aí um registo geral.",
@@ -2050,6 +2060,7 @@
           "saveMapping": "Guardar atribuição",
           "mappingSaved": "Atribuição guardada.",
           "saveError": "Não foi possível guardar a atribuição.",
+          "keepOnRetiredSpecies": "Uma entrada não pode ficar numa espécie cultivada que esta alteração deixa de permitir selecionar. É preciso movê-la ou removê-la da biblioteca.",
           "saveFirst": "Guarde primeiro a atribuição.",
           "blocked": "Resolva primeiro os pontos em aberto.",
           "notRevertible": "Alguns registos foram alterados depois da aplicação.",
@@ -2365,7 +2376,8 @@
       "proposingHelp": "Será proposta uma nova espécie cultivada: {{name}}",
       "matchSynonym": "Sinónimo: <synonym>{{synonym}}</synonym>",
       "matchFuzzy": "Nome semelhante",
-      "publishAsHelp": "A cultura «{{localName}}» será publicada como «{{officialName}}»."
+      "publishAsHelp": "A cultura «{{localName}}» será publicada como «{{officialName}}».",
+      "nameRetired": "Esta espécie cultivada foi juntada ou substituída. A espécie a escolher é agora «{{species}}»."
     },
     "relinkSpecies": {
       "action": "Atribuir outra espécie cultivada",
@@ -2388,7 +2400,8 @@
       "duplicateSpeciesError": "Já existe uma espécie cultivada publicada com este nome. Verifique os nomes ou escolha a espécie existente na lista.",
       "approvalFailedError": "Não foi possível aprovar a espécie cultivada. A seleção é mantida. Tente novamente.",
       "varietyAdminOnly": "Apenas os administradores podem mudar o nome da variedade.",
-      "unchangedTooltip": "Escolha outra espécie cultivada ou variedade."
+      "unchangedTooltip": "Escolha outra espécie cultivada ou variedade.",
+      "retiredError": "Esta espécie cultivada foi juntada ou substituída e já não pode ser selecionada."
     },
     "sync": {
       "dialogTitle": "Sincronizar com a biblioteca de culturas",

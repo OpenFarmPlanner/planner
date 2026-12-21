@@ -93,8 +93,8 @@ def _apply_row(item: dict[str, Any], *, project, context: dict[str, Any]) -> dic
 
     if action == ACTION_CREATE:
         payload.update(catalogue.crop_payload(None))
-        resolve_import_crop_species(payload)
-        apply_specific_property_cells(payload)
+        resolve_import_crop_species(payload, project_id=project.pk)
+        apply_specific_property_cells(payload, project_id=project.pk)
         serializer = CropSerializer(data=payload, context=context)
         serializer.is_valid(raise_exception=True)
         # `project` is read-only on the serializer and assigned here from the
@@ -111,7 +111,7 @@ def _apply_row(item: dict[str, Any], *, project, context: dict[str, Any]) -> dic
             f"The crop matched for row {item['index']} no longer exists. Re-run the preview.",
         )
     payload.update(catalogue.crop_payload(existing))
-    apply_specific_property_cells(payload, existing)
+    apply_specific_property_cells(payload, existing, project_id=project.pk)
     serializer = CropSerializer(existing, data=payload, partial=True, context=context)
     serializer.is_valid(raise_exception=True)
     crop = serializer.save()

@@ -26,6 +26,8 @@ from accounts.throttling import (
 )
 from crops.models import CropSpecies, CropSpeciesTranslation
 from crops.permissions import grant_public_library_moderator_access
+from crops.plant_health_models import PlantHealthEntry, PlantHealthHost
+from crops.species_groups import SpeciesGroupIndex
 from farm.agent_api.throttling import LibraryAdminTokenWriteRateThrottle
 from farm.crops.serializers.public import PublicCropSerializer
 from farm.mcp.registry import MCP_TOOLS_BY_NAME, credential_allows_tool
@@ -42,6 +44,7 @@ from farm.models import (
     PublicCropRevision,
     PublicCropSpeciesRelinkRequest,
 )
+from farm.services.crop_companions import TARGET_SPECIES, CompanionNameResolver
 from farm.services.crop_species_changes import (
     build_species_change_preview,
     commit_species_change,
@@ -1619,4 +1622,606 @@ class SpeciesChangePointerTests(SpeciesChangeFixture):
         self.assertEqual(
             successors[self.roemersalat.pk]['public_crop_id'],
             self.output_generals[self.roemersalat.pk].pk,
+        )
+
+    def retire_kopfsalat(self) -> CropSpecies:
+        """Swap the split output QaKopf into QaButter, which moves QaKopf's general entry."""
+        Project.objects.update(confirm_crop_library_changes=True)
+        butter = self.species('QaButter', '')
+        change = create_species_change(
+            user=self.moderator, change_type='swap',
+            input_species_ids=[self.kopfsalat.pk], output_species_ids=[butter.pk],
+        )
+        commit_species_change(change=change, user=self.moderator)
+        return butter
+
+    def test_pointer_follows_a_successor_that_a_later_swap_retired(self) -> None:
+        self.commit_split()
+        butter = self.retire_kopfsalat()
+
+        successors = {
+            item['crop_species_id']: item
+            for item in self.removed_list()[self.general.pk]['replaced_by']['successors']
+        }
+
+        self.assertNotIn(self.kopfsalat.pk, successors)
+        self.assertEqual(successors[butter.pk], {
+            'crop_species_id': butter.pk,
+            'display_name': 'QaButter',
+            'public_crop_id': self.output_generals[self.kopfsalat.pk].pk,
+        })
+        self.assertCountEqual(successors, [
+            butter.pk, self.eisbergsalat.pk, self.roemersalat.pk, self.pfluecksalat.pk,
+        ])
+
+    def test_pointer_drops_a_successor_whose_chain_ends_in_no_selectable_species(self) -> None:
+        self.commit_split()
+        butter = self.retire_kopfsalat()
+        CropSpecies.objects.filter(pk=butter.pk).update(status=CropSpecies.STATUS_REJECTED)
+
+        ids = [
+            item['crop_species_id']
+            for item in self.removed_list()[self.general.pk]['replaced_by']['successors']
+        ]
+        self.assertNotIn(butter.pk, ids)
+        self.assertNotIn(self.kopfsalat.pk, ids)
+
+        CropSpecies.objects.filter(
+            pk__in=[self.eisbergsalat.pk, self.roemersalat.pk, self.pfluecksalat.pk],
+        ).update(status=CropSpecies.STATUS_PROPOSED)
+        self.assertIsNone(self.removed_list()[self.general.pk]['replaced_by'])
+
+
+SPECIES = '/openfarmplanner/api/crop-species/'
+PLANT_HEALTH_HOSTS = '/openfarmplanner/api/plant-health/hosts/'
+
+
+class SpeciesRetirementTests(SpeciesChangeFixture):
+    """A committed merge or swap hides its input species from new choices (#2762, part 2d)."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        # Keep the projects' crops where they are, so they show the retired species.
+        Project.objects.update(confirm_crop_library_changes=True)
+        self.garten = self.species('QaGarten', '')
+
+    def commit_swap(self, source: CropSpecies | None = None, target: CropSpecies | None = None):
+        change = create_species_change(
+            user=self.moderator, change_type='swap',
+            input_species_ids=[(source or self.salat).pk],
+            output_species_ids=[(target or self.garten).pk],
+        )
+        return commit_species_change(change=change, user=self.moderator)
+
+    def listed_ids(self, user: Any, **params: Any) -> set[int]:
+        client = APIClient()
+        client.force_authenticate(user)
+        response = client.get(SPECIES, {'page_size': 1000, **params})
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        return {row['id'] for row in response.data['results']}
+
+    def crop_client(self, user: Any, project: Project) -> APIClient:
+        client = APIClient()
+        client.force_authenticate(user)
+        client.credentials(HTTP_X_PROJECT_ID=str(project.pk))
+        return client
+
+    def test_a_swap_hides_its_input_from_species_lists_and_search(self) -> None:
+        self.commit_swap()
+
+        for user in (self.owner, self.moderator):
+            with self.subTest(user=user.username):
+                self.assertNotIn(self.salat.pk, self.listed_ids(user))
+                self.assertNotIn(self.salat.pk, self.listed_ids(user, q='QaSalat'))
+                self.assertNotIn(self.salat.pk, self.listed_ids(user, q='Lactuca sativa'))
+                self.assertIn(self.garten.pk, self.listed_ids(user))
+
+    def test_only_moderators_can_list_retired_species_on_request(self) -> None:
+        self.commit_swap()
+
+        self.assertNotIn(self.salat.pk, self.listed_ids(self.owner, include_retired='1'))
+        client = APIClient()
+        client.force_authenticate(self.moderator)
+        response = client.get(SPECIES, {'q': 'QaSalat', 'include_retired': '1'})
+        rows = {row['id']: row for row in response.data['results']}
+        self.assertTrue(rows[self.salat.pk]['is_retired'])
+        self.assertFalse(
+            client.get(f'{SPECIES}{self.garten.pk}/').data['is_retired'],
+        )
+        # Retrieve keeps finding it, so existing references keep showing it.
+        retrieved = client.get(f'{SPECIES}{self.salat.pk}/')
+        self.assertEqual(retrieved.status_code, status.HTTP_200_OK)
+        self.assertTrue(retrieved.data['is_retired'])
+
+    def test_a_split_keeps_its_input_selectable(self) -> None:
+        change = self.create_split()
+        self.map_entries(change['id'], self.full_split_mapping())
+        self.client.post(f'{API}{change["id"]}/commit/')
+
+        self.assertIn(self.salat.pk, self.listed_ids(self.owner))
+
+    def test_a_merge_retires_only_the_inputs_that_are_not_its_output(self) -> None:
+        karfiol = self.species('QaKarfiol', '')
+        PublicCrop.objects.create(
+            name='QaKarfiol', variety='Neckarperle', status=PublicCrop.STATUS_PUBLISHED,
+            crop_species=karfiol,
+        )
+        change = create_species_change(
+            user=self.moderator, change_type='merge',
+            input_species_ids=[karfiol.pk, self.kopfsalat.pk],
+            output_species_ids=[self.kopfsalat.pk],
+        )
+        commit_species_change(change=change, user=self.moderator)
+
+        listed = self.listed_ids(self.owner)
+        self.assertNotIn(karfiol.pk, listed)
+        self.assertIn(self.kopfsalat.pk, listed)
+
+    def test_a_revert_makes_the_species_selectable_again(self) -> None:
+        change = self.commit_swap()
+        response = self.client.post(f'{API}{change.pk}/revert/')
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+
+        self.assertIn(self.salat.pk, self.listed_ids(self.owner))
+        fresh = Project.objects.create(name='Fresh farm', slug='fresh-farm')
+        ProjectMembership.objects.create(user=self.outsider, project=fresh, role='admin')
+        response = self.crop_client(self.outsider, fresh).post(
+            CROPS, {'name': 'Salat', 'crop_species': self.salat.pk}, format='json',
+        )
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+
+    def test_existing_crops_keep_and_show_the_retired_species(self) -> None:
+        self.commit_swap()
+        client = self.crop_client(self.member, self.farm)
+
+        shown = client.get(f'{CROPS}{self.bijella_crop.pk}/')
+        self.assertEqual(shown.data['crop_species'], self.salat.pk)
+        response = client.patch(
+            f'{CROPS}{self.bijella_crop.pk}/',
+            {'notes': 'Still lettuce', 'crop_species': self.salat.pk},
+            format='json',
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.bijella_crop.refresh_from_db()
+        self.assertEqual(self.bijella_crop.crop_species_id, self.salat.pk)
+
+    def test_a_new_variety_may_join_the_projects_crop_group_on_the_retired_species(self) -> None:
+        self.commit_swap()
+
+        response = self.crop_client(self.member, self.farm).post(
+            CROPS, {'name': 'Salat', 'variety': 'Neu', 'crop_species': self.salat.pk},
+            format='json',
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+
+    def test_a_retired_species_is_no_new_choice_for_a_crop(self) -> None:
+        self.commit_swap()
+        fresh = Project.objects.create(name='Fresh farm', slug='fresh-farm')
+        ProjectMembership.objects.create(user=self.outsider, project=fresh, role='admin')
+        fresh_crop = Crop.objects.create(name='Kohl', project=fresh)
+        client = self.crop_client(self.outsider, fresh)
+
+        created = client.post(
+            CROPS, {'name': 'Salat', 'crop_species': self.salat.pk}, format='json',
+        )
+        moved = client.patch(
+            f'{CROPS}{fresh_crop.pk}/', {'crop_species': self.salat.pk}, format='json',
+        )
+
+        for response in (created, moved):
+            self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST, response.data)
+            self.assertEqual(response.data['crop_species'][0].code, 'crop_species_retired')
+            # A registered save rule, so the crop form localizes it at the field.
+            body = response.json()
+            self.assertEqual(
+                body['field_errors'], {'crop_species': [{'code': 'crop_species_retired'}]},
+            )
+            self.assertIn('crop_species:crop_species_retired', response['X-Save-Validation'])
+        fresh_crop.refresh_from_db()
+        self.assertIsNone(fresh_crop.crop_species_id)
+
+    def test_names_of_a_retired_species_resolve_to_its_successor(self) -> None:
+        from crops.services import find_species_by_common_name
+
+        self.commit_swap()
+        fresh = Project.objects.create(name='Fresh farm', slug='fresh-farm')
+
+        self.assertEqual(find_species_by_common_name('QaSalat'), self.garten)
+        self.assertEqual(find_species_by_common_name('QaSalat', project_id=fresh.pk), self.garten)
+        self.assertEqual(
+            find_species_by_common_name('QaSalat', project_id=self.farm.pk), self.salat,
+        )
+        self.assertEqual(
+            find_species_by_common_name('QaSalat', include_retired=True), self.salat,
+        )
+        CropSpecies.objects.filter(pk=self.garten.pk).update(status=CropSpecies.STATUS_REJECTED)
+        self.assertIsNone(find_species_by_common_name('QaSalat'))
+
+    def test_a_chain_of_swaps_resolves_to_its_last_selectable_species(self) -> None:
+        from crops.services import find_species_by_common_name
+
+        self.commit_swap()
+        beet = self.species('QaBeet', '')
+        self.commit_swap(self.garten, beet)
+
+        self.assertEqual(find_species_by_common_name('QaSalat'), beet)
+        self.assertEqual(find_species_by_common_name('QaGarten'), beet)
+
+    def test_a_retired_species_is_no_relink_target(self) -> None:
+        self.commit_swap()
+
+        response = self.client.post(
+            f'{PUBLIC_CROPS}{self.output_generals[self.kopfsalat.pk].pk}/relink-species/',
+            {'crop_species': self.salat.pk}, format='json',
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST, response.data)
+        self.assertEqual(response.data['code'], 'crop_species_retired')
+
+    def test_a_retired_species_takes_no_new_library_entries_but_keeps_its_own(self) -> None:
+        from farm.services.public_crops import resolve_publishing_crop_species
+
+        self.commit_swap()
+        crop = Crop.objects.get(pk=self.bijella_crop.pk)
+
+        self.assertIsNone(resolve_publishing_crop_species(crop=crop, crop_species_id=None))
+        self.assertIsNone(
+            resolve_publishing_crop_species(crop=crop, crop_species_id=self.salat.pk),
+        )
+        self.assertEqual(
+            resolve_publishing_crop_species(
+                crop=crop, crop_species_id=None, keep_species_id=self.salat.pk,
+            ),
+            self.salat,
+        )
+
+    def test_a_retired_species_cannot_be_part_of_a_new_change(self) -> None:
+        self.commit_swap()
+
+        for payload, code in (
+            ({'change_type': 'swap', 'input_species': [self.salat.pk],
+              'output_species': [self.kopfsalat.pk]}, 'input_species_retired'),
+            ({'change_type': 'swap', 'input_species': [self.kopfsalat.pk],
+              'output_species': [self.salat.pk]}, 'output_species_retired'),
+        ):
+            with self.subTest(code=code):
+                response = self.client.post(API, payload, format='json')
+                self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+                self.assertEqual(response.data['code'], code)
+                self.assertEqual(response.data['species_ids'], [self.salat.pk])
+
+    def test_a_draft_that_predates_the_retirement_is_blocked(self) -> None:
+        draft = create_species_change(
+            user=self.moderator, change_type='swap',
+            input_species_ids=[self.kopfsalat.pk], output_species_ids=[self.salat.pk],
+        )
+        self.commit_swap()
+
+        preview = build_species_change_preview(draft)
+
+        self.assertIn(
+            {'code': 'output_species_retired', 'species_id': self.salat.pk}, preview['blockers'],
+        )
+        self.assertFalse(preview['can_commit'])
+
+    def test_agents_cannot_choose_a_retired_species_through_mcp(self) -> None:
+        self.commit_swap()
+        fresh = Project.objects.create(name='Agent farm', slug='agent-farm')
+        ProjectMembership.objects.create(user=self.outsider, project=fresh, role='admin')
+        _, raw = ProjectApiToken.create_token(
+            project=fresh, user=self.outsider, name='agent', scope=ProjectApiToken.SCOPE_WRITE,
+        )
+        client = APIClient()
+        client.credentials(HTTP_AUTHORIZATION=f'Bearer {raw}')
+
+        response = client.post(MCP_URL, {
+            'jsonrpc': '2.0', 'id': 1, 'method': 'tools/call',
+            'params': {'name': 'create_crop', 'arguments': {
+                'name': 'Salat', 'crop_species': self.salat.pk,
+            }},
+        }, format='json')
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        result = response.json()['result']
+        self.assertTrue(result['isError'], result)
+        self.assertIn('crop_species_retired', response.content.decode())
+        self.assertFalse(Crop.objects.filter(project=fresh).exists())
+
+    def draft_swap(self) -> dict[str, Any]:
+        response = self.client.post(API, {
+            'change_type': 'swap',
+            'input_species': [self.salat.pk],
+            'output_species': [self.garten.pk],
+        }, format='json')
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+        return response.data
+
+    def fresh_project(self, slug: str) -> Project:
+        project = Project.objects.create(name=slug, slug=slug)
+        ProjectMembership.objects.create(user=self.outsider, project=project, role='admin')
+        return project
+
+    def test_a_swap_cannot_keep_an_entry_on_the_species_it_retires(self) -> None:
+        change = self.draft_swap()
+
+        response = self.map_entries(change['id'], {self.general: 'keep'})
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(response.data['code'], 'keep_on_retired_species')
+        self.assertEqual(
+            CropSpeciesChangeEntry.objects.get(public_crop=self.general).action, 'move',
+        )
+
+    def test_a_keep_mapped_before_the_rule_blocks_the_commit(self) -> None:
+        change = self.draft_swap()
+        CropSpeciesChangeEntry.objects.filter(public_crop=self.general).update(
+            action='keep', target_species=None,
+        )
+
+        preview = self.client.get(f'{API}{change["id"]}/preview/').data
+        self.assertIn({
+            'code': 'kept_on_retired_species',
+            'public_crop_id': self.general.pk,
+            'species_id': self.salat.pk,
+        }, preview['blockers'])
+        self.assertFalse(preview['can_commit'])
+        response = self.client.post(f'{API}{change["id"]}/commit/')
+
+        self.assertEqual(response.status_code, status.HTTP_409_CONFLICT, response.data)
+        self.assertEqual(CropSpeciesChange.objects.get(pk=change['id']).status, 'draft')
+        self.general.refresh_from_db()
+        self.assertEqual(self.general.crop_species_id, self.salat.pk)
+
+    def test_an_entry_withdrawn_by_a_swap_cannot_be_restored_on_the_retired_species(self) -> None:
+        PublicCrop.objects.create(
+            name='QaGarten', variety='', status=PublicCrop.STATUS_PUBLISHED,
+            crop_species=self.garten,
+        )
+        change = self.draft_swap()
+        self.assertEqual(
+            self.map_entries(change['id'], {self.general: 'withdraw'}).status_code,
+            status.HTTP_200_OK,
+        )
+        response = self.client.post(f'{API}{change["id"]}/commit/')
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.general.refresh_from_db()
+        self.assertEqual(self.general.status, PublicCrop.STATUS_REMOVED)
+
+        response = self.client.post(f'/openfarmplanner/api/public-crops/{self.general.pk}/restore/')
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST, response.data)
+        self.assertEqual(response.data['code'], 'crop_species_retired')
+        self.general.refresh_from_db()
+        self.assertEqual(self.general.status, PublicCrop.STATUS_REMOVED)
+
+    def legacy_entry_on_retired_species(self, variety: str = 'Legacy Butterhead') -> PublicCrop:
+        """An entry left published on a retired species, as before keeping was refused."""
+        if not CropSpeciesChange.objects.filter(status=CropSpeciesChange.STATUS_COMMITTED).exists():
+            self.commit_swap()
+        return PublicCrop.objects.create(
+            name='QaSalat', variety=variety, status=PublicCrop.STATUS_PUBLISHED,
+            crop_species=self.salat, created_by=self.owner, original_language_code='de',
+        )
+
+    def test_an_entry_on_a_retired_species_is_not_imported_into_a_project_without_it(
+        self,
+    ) -> None:
+        entry = self.legacy_entry_on_retired_species()
+        general = self.legacy_entry_on_retired_species(variety='')
+        fresh = self.fresh_project('fresh-import')
+        client = self.crop_client(self.outsider, fresh)
+
+        responses = {
+            'import': client.post(
+                f'/openfarmplanner/api/public-crops/{entry.pk}/import/', {}, format='json',
+            ),
+            'import-selection': client.post(
+                f'/openfarmplanner/api/public-crops/{general.pk}/import-selection/', {
+                    'expected_project_id': fresh.pk,
+                    'decisions': [
+                        {'public_crop_id': general.pk, 'base_version': general.version},
+                        {'public_crop_id': entry.pk, 'base_version': entry.version},
+                    ],
+                }, format='json',
+            ),
+        }
+        for name, response in responses.items():
+            with self.subTest(path=name):
+                self.assertEqual(response.status_code, status.HTTP_409_CONFLICT, response.data)
+                self.assertEqual(response.data['code'], 'crop_species_retired')
+        batch = client.post('/openfarmplanner/api/public-crops/import-batch/', {
+            'expected_project_id': fresh.pk,
+            'request_id': '7c1f4a52-3a1e-4d8b-9a59-2762d0000001',
+            'groups': [{'parent_id': general.pk, 'decisions': [
+                {'public_crop_id': general.pk, 'base_version': general.version},
+            ]}],
+        }, format='json')
+        self.assertEqual(batch.status_code, status.HTTP_200_OK, batch.data)
+        self.assertEqual(batch.data['groups'][0]['error_code'], 'crop_species_retired')
+        self.assertFalse(Crop.objects.filter(project=fresh).exists())
+
+    def test_an_entry_on_a_retired_species_is_not_linked_to_a_crop_of_another_species(
+        self,
+    ) -> None:
+        entry = self.legacy_entry_on_retired_species()
+        fresh = self.fresh_project('fresh-link')
+        crop = Crop.objects.create(
+            project=fresh, name='Gartensalat', variety='Legacy Butterhead',
+            crop_species=self.garten,
+        )
+        client = self.crop_client(self.outsider, fresh)
+
+        for path in ('link-public-crop', 'copy-public-crop'):
+            with self.subTest(path=path):
+                response = client.post(f'{CROPS}{crop.pk}/{path}/', {
+                    'public_crop_id': entry.pk, 'base_version': entry.version,
+                    'pull_fields': [], 'expected_updated_at': crop.updated_at.isoformat(),
+                }, format='json')
+                self.assertEqual(response.status_code, status.HTTP_409_CONFLICT, response.data)
+                self.assertEqual(response.data['code'], 'crop_species_retired')
+                crop.refresh_from_db()
+                self.assertEqual(crop.crop_species_id, self.garten.pk)
+                self.assertIsNone(crop.source_public_crop_id)
+
+    def test_a_project_that_grows_the_retired_species_may_still_import_its_entries(self) -> None:
+        entry = self.legacy_entry_on_retired_species()
+
+        response = self.crop_client(self.owner, self.farm).post(
+            f'/openfarmplanner/api/public-crops/{entry.pk}/import/', {}, format='json',
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+        self.assertEqual(response.data['crop']['crop_species'], self.salat.pk)
+
+    def test_the_sheet_import_preview_names_the_successor_of_a_retired_name(self) -> None:
+        self.commit_swap()
+        fresh = self.fresh_project('fresh-sheet')
+        url = f'{CROPS}import/preview/?companion_note_language=de'
+
+        fresh_rows = self.crop_client(self.outsider, fresh).post(
+            url, [{'name': 'QaSalat'}, {'name': 'QaGarten'}], format='json',
+        ).data['results']
+        own_rows = self.crop_client(self.owner, self.farm).post(
+            url, [{'name': 'QaSalat', 'variety': 'Neu'}], format='json',
+        ).data['results']
+
+        self.assertEqual(fresh_rows[0]['status'], 'create')
+        self.assertEqual(fresh_rows[0]['species_successor'], {
+            'retired_species_id': self.salat.pk,
+            'crop_species_id': self.garten.pk,
+            'display_name': 'QaGarten',
+        })
+        # Not a hint for a name of a selectable species, nor where the project grows it.
+        self.assertNotIn('species_successor', fresh_rows[1])
+        self.assertEqual(own_rows[0]['status'], 'create')
+        self.assertNotIn('species_successor', own_rows[0])
+
+    def test_proposing_the_name_of_a_retired_species_names_its_successor(self) -> None:
+        self.commit_swap()
+        client = APIClient()
+        client.force_authenticate(self.owner)
+
+        response = client.post(SPECIES, {
+            'name': 'qasalat',
+            'translations': [{'language_code': 'de', 'common_name': 'qasalat'}],
+        }, format='json', HTTP_ACCEPT_LANGUAGE='de')
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST, response.data)
+        self.assertEqual(response.data['code'], 'crop_species_name_retired')
+        self.assertEqual(response.data['successor'], {
+            'id': self.garten.pk, 'name': 'QaGarten', 'display_name': 'QaGarten',
+        })
+        self.assertFalse(CropSpecies.objects.filter(name='qasalat').exists())
+
+    def test_proposing_a_name_that_still_names_a_selectable_species_is_refused_as_before(
+        self,
+    ) -> None:
+        self.commit_swap()
+        client = APIClient()
+        client.force_authenticate(self.owner)
+
+        response = client.post(SPECIES, {'name': 'QaGarten'}, format='json')
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST, response.data)
+        self.assertIn('name', response.data)
+        self.assertNotEqual(response.data.get('code'), 'crop_species_name_retired')
+
+    def test_a_retired_species_gets_no_new_plant_health_host_link(self) -> None:
+        entry = PlantHealthEntry.objects.create(
+            name='Synthetic leaf spot', kind='pest', scientific_name='Syntheticus folii',
+            status=PlantHealthEntry.STATUS_PUBLISHED,
+        )
+        archived = PlantHealthHost.objects.create(
+            entry=entry, species=self.salat, variety_name='', is_active=False,
+        )
+        self.commit_swap()
+        client = APIClient()
+        client.force_authenticate(self.moderator)
+        source = {'url': 'https://example.org/synthetic-host', 'title': 'Synthetic host evidence'}
+
+        def link(variety: str) -> Any:
+            return client.post(PLANT_HEALTH_HOSTS, {
+                'entry': entry.pk, 'species': self.salat.pk,
+                'variety_name': variety, 'sources': [source],
+            }, format='json')
+
+        refused = link('Maikönig')
+        self.assertEqual(refused.status_code, status.HTTP_400_BAD_REQUEST, refused.data)
+        self.assertEqual(refused.data['species'][0].code, 'crop_species_retired')
+        self.assertFalse(PlantHealthHost.objects.filter(variety_name='Maikönig').exists())
+
+        restored = link('')
+        self.assertEqual(restored.status_code, status.HTTP_201_CREATED, restored.data)
+        self.assertEqual(restored.data['id'], archived.pk)
+
+        successor = client.post(PLANT_HEALTH_HOSTS, {
+            'entry': entry.pk, 'species': self.garten.pk, 'sources': [source],
+        }, format='json')
+        self.assertEqual(successor.status_code, status.HTTP_201_CREATED, successor.data)
+
+    def test_a_retired_species_group_is_no_companion_target_by_name(self) -> None:
+        CropSpecies.objects.filter(pk=self.salat.pk).update(is_species_group=True)
+        self.commit_swap()
+        groups = SpeciesGroupIndex()
+
+        for name in ('QaSalat', 'Lactuca sativa', 'QaSalat (alle Kulturarten)'):
+            with self.subTest(name=name):
+                self.assertIsNone(groups.find_group_by_name(name))
+                self.assertIsNone(groups.find_group_by_name(name, strip_suffix=True))
+        self.assertEqual(groups.group_by_id(self.salat.pk), self.salat)
+        target = CompanionNameResolver(self.farm.pk).resolve('QaSalat', create=False)
+        self.assertNotEqual(target.type, TARGET_SPECIES)
+
+    def test_the_agent_import_preview_names_the_successor_of_a_retired_name(self) -> None:
+        self.commit_swap()
+        fresh = self.fresh_project('agent-import-farm')
+        _, raw = ProjectApiToken.create_token(
+            project=fresh, user=self.outsider, name='agent', scope=ProjectApiToken.SCOPE_WRITE,
+        )
+        client = APIClient()
+        client.credentials(HTTP_AUTHORIZATION=f'Bearer {raw}')
+        expected = {
+            'retired_species_id': self.salat.pk,
+            'crop_species_id': self.garten.pk,
+            'display_name': 'QaGarten',
+        }
+
+        rest = client.post(
+            '/openfarmplanner/api/crop-imports/preview/',
+            {'items': [{'name': 'QaSalat'}, {'name': 'QaGarten'}]}, format='json',
+        )
+        self.assertEqual(rest.status_code, status.HTTP_200_OK, rest.data)
+        retired_row, plain_row = rest.data['items']
+        self.assertEqual(retired_row['action'], 'create')
+        self.assertEqual(retired_row['species_successor'], expected)
+        self.assertEqual(
+            [(w['code'], w['field']) for w in retired_row['warnings']],
+            [('crop_species_successor', 'name')],
+        )
+        self.assertIn('QaGarten', retired_row['warnings'][0]['message'])
+        self.assertIsNone(plain_row['species_successor'])
+        self.assertEqual(plain_row['warnings'], [])
+        self.assertTrue(rest.data['has_warnings'])
+
+        mcp = client.post(MCP_URL, {
+            'jsonrpc': '2.0', 'id': 1, 'method': 'tools/call',
+            'params': {'name': 'preview_crop_import', 'arguments': {
+                'items': [{'name': 'QaSalat'}],
+            }},
+        }, format='json')
+        result = mcp.json()['result']
+        self.assertFalse(result.get('isError'), result)
+        draft = result['structuredContent']
+        self.assertEqual(draft['items'][0]['species_successor'], expected)
+
+        applied = client.post(
+            f"/openfarmplanner/api/crop-imports/{draft['draft_id']}/apply/",
+            {'checksum': draft['checksum'], 'acknowledge_warnings': True, 'confirm': True},
+            format='json',
+        )
+        self.assertEqual(applied.status_code, status.HTTP_200_OK, applied.data)
+        self.assertEqual(
+            Crop.objects.get(project=fresh, name='QaSalat').crop_species_id, self.garten.pk,
         )

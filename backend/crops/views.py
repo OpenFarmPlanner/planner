@@ -27,6 +27,7 @@ from accounts.demo_access import guest_demo_forbidden_response, is_active_guest_
 from config.languages import REQUIRED_PUBLIC_CROP_SPECIES_LANGUAGE_CODES
 from config.responses import api_error_response
 from farm.agent_api.permissions import ApiTokenAccessPermission, client_declared_as_agent
+from farm.services.crop_species_retirement import retired_species_ids, selectable_successor
 from farm.services.public_crop_trade_names import matched_trade_name
 
 from . import services
@@ -48,6 +49,7 @@ from .permissions import (
 )
 from .plant_family_serializers import PlantFamilySerializer, PlantFamilyTranslationsUpdateSerializer
 from .serializers import (
+    RETIRED_SPECIES_CONTEXT_KEY,
     CropSerializer,
     CropSpeciesRevisionSerializer,
     CropSpeciesSerializer,
@@ -99,6 +101,9 @@ class CropSpeciesViewSet(viewsets.ModelViewSet):
     crop_library_token_actions = {'list', 'retrieve', 'create', 'update', 'partial_update'}
 
     def get_queryset(self):
+        return self._without_retired(self._base_queryset())
+
+    def _base_queryset(self):
         queryset = CropSpecies.objects.select_related(
             'proposed_by__public_profile',
             'reviewed_by__public_profile',
@@ -124,6 +129,36 @@ class CropSpeciesViewSet(viewsets.ModelViewSet):
         if params.get('exclude_species_groups') in {'1', 'true', 'True'}:
             queryset = queryset.filter(is_species_group=False)
         return queryset
+
+    def _retired_species_ids(self) -> set[int]:
+        """Species a committed merge or swap retired, loaded once per request (#2762)."""
+        cached = getattr(self, '_retired_species_ids_cache', None)
+        if cached is None:
+            cached = retired_species_ids()
+            self._retired_species_ids_cache = cached
+        return cached
+
+    def _without_retired(self, queryset):
+        """Lists and searches never offer a retired species as a new choice.
+
+        Only a library moderator may ask for them with ``include_retired`` (the
+        moderation page's species list, where they stay editable). Retrieve,
+        update and the moderation actions still find a retired species, so
+        existing references keep showing it.
+        """
+        if self.action != 'list':
+            return queryset
+        include_retired = self.request.query_params.get('include_retired') in {'1', 'true', 'True'}
+        if include_retired and is_public_library_moderator(self.request.user):
+            return queryset
+        retired = self._retired_species_ids()
+        return queryset.exclude(pk__in=sorted(retired)) if retired else queryset
+
+    def get_serializer_context(self) -> dict[str, Any]:
+        context = super().get_serializer_context()
+        if getattr(self, 'action', None) == 'list':
+            context[RETIRED_SPECIES_CONTEXT_KEY] = self._retired_species_ids()
+        return context
 
     def list(self, request, *args, **kwargs):
         query = (request.query_params.get('q') or '').strip()[
@@ -169,6 +204,8 @@ class CropSpeciesViewSet(viewsets.ModelViewSet):
             or bool(str(request.data.get('eppo_source_url') or '').strip())
         ):
             return self._moderator_required_response()
+        if (retired := self._retired_name_response(request.data.get('name'))) is not None:
+            return retired
         revivable = self._revivable_rejected_species(request.data.get('name'))
         serializer = (
             self.get_serializer(revivable, data=request.data)
@@ -189,6 +226,44 @@ class CropSpeciesViewSet(viewsets.ModelViewSet):
         services.notify_moderators_of_species_proposal(species)
         response_status = status.HTTP_200_OK if revivable is not None else status.HTTP_201_CREATED
         return Response(self.get_serializer(species).data, status=response_status)
+
+    def _retired_name_response(self, raw_name: object) -> Response | None:
+        """Name the successor when a proposal repeats the name of a retired species (#2762).
+
+        A merge or swap leaves the old name on its input, so proposing it again
+        would only say that the species already exists, while no picker offers
+        it any more. Only a name whose every match is retired and leads to one
+        selectable species gets this answer; anything else keeps the ordinary
+        validation.
+        """
+        from farm.utils import normalize_text
+
+        trimmed = ' '.join(raw_name.split()) if isinstance(raw_name, str) else ''
+        normalized = normalize_text(trimmed) if trimmed else ''
+        if not normalized:
+            return None
+        clashes = list(services.species_with_name(normalized))
+        clash_ids = {species.pk for species in clashes}
+        if not clash_ids or clash_ids - retired_species_ids(clash_ids):
+            return None
+        successor = next(
+            (found for found in map(selectable_successor, clashes) if found is not None), None,
+        )
+        if successor is None:
+            return None
+        context = self.get_serializer_context()
+        display_name = successor.localized_name(
+            get_request_language(context), get_request_region(context),
+        )[0]
+        return api_error_response(
+            code='crop_species_name_retired',
+            detail=(
+                f'This crop species was merged into or replaced by "{display_name}"; '
+                'choose that one instead.'
+            ),
+            status_code=status.HTTP_400_BAD_REQUEST,
+            successor={'id': successor.pk, 'name': successor.name, 'display_name': display_name},
+        )
 
     @staticmethod
     def _revivable_rejected_species(raw_name: object) -> CropSpecies | None:

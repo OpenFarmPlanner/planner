@@ -60,7 +60,7 @@
     "crop_or_bed_required", "individual_planting_date_required", "crop_variety_conflict",
     "bed_larger_than_parcel", "parcel_larger_than_location", "area_too_large",
     "seed_rate_unit_required", "seed_rate_value_positive", "seed_rate_unit_unsupported",
-    "seed_rate_whole_number_required", "seed_rate_below_unit_minimum"
+    "seed_rate_whole_number_required", "seed_rate_below_unit_minimum", "crop_species_retired"
   ],
   "localized_messages": [
     "the harvest end must be on or after the harvest start.",

@@ -28,6 +28,14 @@ export type ImportPreviewResult = {
    * Despite the name, also range cells (germination, sowing depth).
    */
   timing_window_issues?: TimingWindowImportIssue[];
+  /** A new row whose name stood for a merged or replaced crop species gets its successor (#2762). */
+  species_successor?: ImportSpeciesSuccessor;
+};
+
+export type ImportSpeciesSuccessor = {
+  retired_species_id: number;
+  crop_species_id: number;
+  display_name: string;
 };
 
 /**
@@ -144,6 +152,20 @@ export const buildTimingWindowPreviewWarnings = (
     : 'import.timingWindowIssueWithValue';
   return t(key, { row: rowNumberOf(result.index), column, value: issue.value, message });
 }));
+
+/**
+ * One line per new row whose name names a merged or replaced crop species, e.g.
+ * "Zeile 4: „Salat“ … wird mit der Kulturart „Gartensalat“ angelegt." Not blocking.
+ */
+export const buildSpeciesSuccessorPreviewWarnings = (
+  results: ImportPreviewResult[],
+  rowNumberOf: (index: number) => number,
+  t: Translator,
+): string[] => results.flatMap((result) => (result.species_successor ? [t('import.speciesSuccessor', {
+  row: rowNumberOf(result.index),
+  name: typeof result.import_data.name === 'string' ? result.import_data.name : '',
+  species: result.species_successor.display_name,
+})] : []));
 
 /**
  * The preview's warning about neighbours that would be kept as free text or

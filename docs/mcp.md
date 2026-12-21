@@ -379,6 +379,8 @@ idempotency, or moderation code.
     created; for other projects'
     crops the preview carries only ids and the names of changed fields, never names or
     values.
+    A species an earlier committed merge or swap retired is neither an input nor an
+    output of a new draft (`input_species_retired`/`output_species_retired`).
     Committing, reverting and cancelling a change have no tool and answer 403 to every
     token: they stay in the app. Such a token also makes `update_public_crop` and
     `replace_public_crop` write live, with the owner's browser rights: the variety and

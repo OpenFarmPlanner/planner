@@ -70,6 +70,8 @@ Under **Crops → Import/Export** you export the current crop or all crops:
 
 Duplicate rows with the same name and variety are skipped; only the first row counts.
 
+If a new row names a crop species that was merged or replaced, the import creates the crop with the crop species it went to; the preview shows a notice about it.
+
 ## Download all your data
 
 Under **Account settings → Privacy & data export**, **Download my data** downloads a copy of your account, project and crop library data as a JSON file.

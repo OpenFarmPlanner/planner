@@ -16,6 +16,7 @@ import { cropSpeciesAPI, publicCropAPI } from '../../api/api';
 import { extractApiErrorCode } from '../../api/errors';
 import type { CropSpecies, PublicCrop, PublicCropSpeciesRelinkResponse } from '../../api/types';
 import { CropSpeciesPicker } from '../../crops/CropSpeciesPicker';
+import { retiredSpeciesNameMessage } from '../../crops/speciesProposalErrors';
 import {
   getCropSpeciesOptionLabel,
   buildSpeciesApprovalPayload,
@@ -52,6 +53,7 @@ const INLINE_ERROR_KEYS: Record<string, string> = {
   public_crop_variety_conflict: 'library.relinkSpecies.conflictError',
   crop_species_unchanged: 'library.relinkSpecies.unchangedError',
   crop_species_rejected: 'library.relinkSpecies.rejectedError',
+  crop_species_retired: 'library.relinkSpecies.retiredError',
   duplicate_crop_species: 'library.relinkSpecies.duplicateSpeciesError',
   // Belt-and-braces: the variety field is already disabled for a
   // non-admin, so this should not normally fire from this dialog.
@@ -229,7 +231,7 @@ export function PublicCropSpeciesRelinkDialog({
       await onRelinked(response.data, getCropSpeciesOptionLabel(target));
     } catch (error) {
       const inlineKey = INLINE_ERROR_KEYS[extractApiErrorCode(error) ?? ''];
-      setErrorText(t(
+      setErrorText(retiredSpeciesNameMessage(error, t) ?? t(
         inlineKey
         ?? (approvalAttempted ? 'library.relinkSpecies.approvalFailedError' : 'library.relinkSpecies.error'),
       ));

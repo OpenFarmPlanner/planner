@@ -2831,6 +2831,28 @@ describe('PublicCropLibraryPage', () => {
       window.removeEventListener(GLOBAL_SNACKBAR_EVENT, snackbarSpy);
     });
 
+    it('explains that an entry on a merged or replaced crop species cannot be imported (#2762)', async () => {
+      const user = userEvent.setup();
+      const snackbarSpy = vi.fn<(event: Event) => void>();
+      window.addEventListener(GLOBAL_SNACKBAR_EVENT, snackbarSpy);
+      publicCropApiMocks.importToProject.mockRejectedValue({
+        isAxiosError: true,
+        response: { status: 409, data: { code: 'crop_species_retired' } },
+      });
+      renderPage();
+
+      await importViaButton(user);
+
+      await waitFor(() => expect(snackbarSpy).toHaveBeenCalled());
+      const event = snackbarSpy.mock.calls.at(-1)?.[0] as CustomEvent<GlobalSnackbarDetail>;
+      expect(event.detail.message).toBe(
+        '„Tomate (Roma)“ gehört zu einer zusammengeführten oder ersetzten Kulturart und kann nur in Projekte '
+        + 'importiert werden, die diese Kulturart schon anbauen.',
+      );
+      expect(event.detail.severity).toBe('error');
+      window.removeEventListener(GLOBAL_SNACKBAR_EVENT, snackbarSpy);
+    });
+
     it('closes the stale conflict dialog when the targeted crop is no longer linked', async () => {
       const user = userEvent.setup();
       const conflictError = {
@@ -3288,6 +3310,38 @@ describe('PublicCropLibraryPage', () => {
       await waitFor(() => {
         expect(screen.getByLabelText('current route')).toHaveTextContent('/app/crop-library?cropId=21');
       });
+    });
+
+    it('explains that an entry on a merged or replaced crop species cannot be restored (#2762)', async () => {
+      const user = userEvent.setup();
+      const snackbarSpy = vi.fn<(event: Event) => void>();
+      window.addEventListener(GLOBAL_SNACKBAR_EVENT, snackbarSpy);
+      authMocks.user.is_public_library_moderator = true;
+      publicCropApiMocks.get.mockRejectedValueOnce({
+        isAxiosError: true,
+        response: {
+          status: 404,
+          data: {
+            code: 'public_crop_removed', entry_status: 'removed', public_crop_id: 21,
+            source_crop_id: null, can_restore: true,
+          },
+        },
+      });
+      publicCropApiMocks.restore.mockRejectedValueOnce({
+        isAxiosError: true,
+        response: { status: 400, data: { code: 'crop_species_retired' } },
+      });
+      publicCropApiMocks.list.mockResolvedValue(paginated(publicCrops));
+
+      renderPage(['/app/crop-library?cropId=21&tab=discussion']);
+      await user.click(await screen.findByRole('button', { name: 'Wiederherstellen' }));
+
+      await waitFor(() => expect(snackbarSpy).toHaveBeenCalled());
+      const event = snackbarSpy.mock.calls.at(-1)?.[0] as CustomEvent<GlobalSnackbarDetail>;
+      expect(event.detail.message).toBe(
+        'Die Kultur gehört zu einer zusammengeführten oder ersetzten Kulturart und kann nicht wiederhergestellt werden.',
+      );
+      window.removeEventListener(GLOBAL_SNACKBAR_EVENT, snackbarSpy);
     });
 
     it('frames removing your own entry as reversible withdrawal without a moderation reason and settles without looping', async () => {

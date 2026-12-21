@@ -251,7 +251,12 @@ contract:
 
 Every token and MCP connection reads the **published** crop library and can
 bring an entry into its bound project, so agents take crops from the library
-instead of creating duplicates with `POST /api/crops/`:
+instead of creating duplicates with `POST /api/crops/`. That endpoint and
+`PATCH` refuse a crop species a committed merge or swap retired with the field
+error `crop_species_retired`, unless the crop already has it or the project
+already has a crop group on it (#2762, see
+[crop-library-architecture.md §10](./crop-library-architecture.md#10-crop-species-changes-split-merge-swap-2762)).
+The library endpoints:
 
 - `GET /api/public-crops/` searches with `q` (free text over names, varieties
   and species names in every language, so "Tomate" and "Tomato" both find the
@@ -262,8 +267,8 @@ instead of creating duplicates with `POST /api/crops/`:
   moderator view needs a browser session or a direct-edit token. The publisher's
   `source_project` and `source_project_crop` IDs are `null` for these tokens;
   the authorship label follows the same opt-in rule as in the browser. Where a
-  linked entry went after a crop species change withdrew it (its published
-  output species only) shows on the project crop instead:
+  linked entry went after a crop species change withdrew it (its selectable
+  successor species only) shows on the project crop instead:
   `source_public_crop_replaced_by` on
   `GET /api/crops/` and `GET /api/crops/{id}/` (#2762, see
   [crop-library-architecture.md §10](./crop-library-architecture.md#10-crop-species-changes-split-merge-swap-2762)).
@@ -278,6 +283,9 @@ instead of creating duplicates with `POST /api/crops/`:
   `409 duplicate_general_crop`, a linked crop with local changes `409
   import_requires_confirmation`, and several crops linked to the same entry
   without `target_crop_id` `409 multiple_linked_crops` (`linked_crop_ids`).
+  An entry left on a crop species a committed merge or swap retired answers
+  `409 crop_species_retired` unless the project already grows that species
+  (#2762).
   `GET /api/public-crops/{id}/import-preview/` (scope `read`) lists the
   colliding project crops and classifies each candidate's `match_type`:
   `species` (same crop species), `official_name` (unclassified crop matching an
@@ -846,6 +854,13 @@ Warned about (accepted, but shown in the preview and requiring
 - a value inside the hard range but outside the plausible band — an unusually
   small or large spacing, an extreme seed rate, a very long harvest window.
 - a seed rate given for a cultivation type the crop does not list.
+- a new crop whose name names a crop species a committed merge or swap
+  retired (#2762): it is created with the species that one went to. The row
+  carries the warning `crop_species_successor` (on `name`) and
+  `species_successor` (`retired_species_id`, `crop_species_id`,
+  `display_name`); `species_successor` is `null` on every other row.
+  A merge or swap committed between preview and apply still maps such a row
+  to the successor at apply time, without a warning in the stored draft.
 
 Ignored and reported, never guessed:
 

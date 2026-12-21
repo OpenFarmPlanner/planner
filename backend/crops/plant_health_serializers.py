@@ -134,6 +134,10 @@ class PlantHealthHostSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError({"entry": "Choose an approved catalogue entry."})
         if species.status != CropSpecies.STATUS_PUBLISHED:
             raise serializers.ValidationError({"species": "Choose an approved crop species."})
+        variety = " ".join(
+            attrs.get("variety_name", getattr(self.instance, "variety_name", "")).split()
+        )
+        self._refuse_new_link_to_retired_species(entry, species, variety)
         confirmed = attrs.get("is_confirmed", getattr(self.instance, "is_confirmed", False))
         if confirmed and not entry.has_specific_identity:
             raise serializers.ValidationError(
@@ -142,9 +146,6 @@ class PlantHealthHostSerializer(serializers.ModelSerializer):
                     "a shared pathogen.",
                 }
             )
-        variety = " ".join(
-            attrs.get("variety_name", getattr(self.instance, "variety_name", "")).split()
-        )
         duplicates = PlantHealthHost.objects.filter(
             entry=entry, species=species, variety_name=variety
         )
@@ -158,6 +159,27 @@ class PlantHealthHostSerializer(serializers.ModelSerializer):
             )
         attrs["variety_name"] = variety
         return attrs
+
+    def _refuse_new_link_to_retired_species(
+        self, entry: PlantHealthEntry, species: CropSpecies, variety: str
+    ) -> None:
+        """A merged or replaced species gets no new host link; existing links stay (#2762)."""
+        from farm.services.crop_species_retirement import is_retired_species
+
+        if self.instance is not None or not is_retired_species(species.pk):
+            return
+        if PlantHealthHost.objects.filter(
+            entry=entry, species=species, variety_name=variety
+        ).exists():
+            return
+        raise serializers.ValidationError(
+            {
+                "species": serializers.ErrorDetail(
+                    "This crop species was merged or replaced; link its successor instead.",
+                    code="crop_species_retired",
+                )
+            }
+        )
 
 
 class PlantHealthEntrySerializer(serializers.ModelSerializer):
