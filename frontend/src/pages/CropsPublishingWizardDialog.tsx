@@ -1,4 +1,5 @@
 import { buildKeepOwnValuesSelection, type PublicCropSyncSubmitResult } from '../crops/publicCropSync';
+import { wholeWordWrapSx } from '../components/text/wholeWordWrapStyles';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   Alert,
@@ -1271,7 +1272,7 @@ export function CropsPublishingWizardDialog({
           <DialogTitle>{t('library.sync.dialogTitle')}</DialogTitle>
           <DialogContent dividers>
             <Stack spacing={2.25} sx={{ pt: 0.5 }}>
-              <Typography variant="body2" color="text.secondary">
+              <Typography variant="body2" color="text.secondary" sx={wholeWordWrapSx}>
                 {t('library.sync.intro', {
                   name: selectedPublicCrop ? getPublicCropOptionLabel(selectedPublicCrop) : publicCropInput,
                 })}
