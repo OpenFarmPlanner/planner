@@ -56,6 +56,7 @@ from farm.services.crop_inheritance import (
     build_effective_crop_values,
     build_general_crop_index,
     is_unset_crop_value,
+    lock_crop_project,
 )
 from farm.services.crop_species_change_notifications import (
     STATUS_APPLIED,
@@ -1157,6 +1158,32 @@ def revert_species_change(*, change: CropSpeciesChange, user: Any) -> CropSpecie
     return change
 
 
+def _undo_reaches_other_crops(batch: BatchOperation) -> bool:
+    """Whether undoing an automatic group would change crops outside it.
+
+    Crops inherit by crop species, so a crop that is not part of the group but
+    sits on a species the group moved crops from or to (a variety a member
+    added after the swap, say) could gain or lose inherited values. The selective
+    undo does not look at such crops, so the group is left to the review.
+    """
+    from farm.history.import_operations import import_batch_changes
+
+    rows = import_batch_changes(batch, 'crop')
+    species_ids = {
+        image.get('crop_species_id')
+        for row in rows.values()
+        for image in (row.get('before'), row.get('after'))
+        if image
+    }
+    species_ids.discard(None)
+    return (
+        Crop.objects
+        .filter(project_id=batch.project_id, crop_species_id__in=species_ids)
+        .exclude(pk__in=[int(pk) for pk in rows])
+        .exists()
+    )
+
+
 def _undo_automatic_applications(
     change: CropSpeciesChange, moves: Sequence[LibrarySpeciesMove],
 ) -> dict[int, AutomaticOutcome]:
@@ -1165,7 +1192,8 @@ def _undo_automatic_applications(
     Each automatic history group of the change is undone through the
     project's own selective undo, in a savepoint per project and attributed
     to nobody in the project. A group that cannot be undone cleanly (a crop
-    edited since, a busy project, any other error) is kept; its crops then
+    edited since, a crop added since on one of its crop species, a busy
+    project, any other error) is kept; its crops then
     show up in the review with the way back. Returns, per project, the crops
     switched back when nothing of the revert is left for its review.
     """
@@ -1196,6 +1224,14 @@ def _undo_automatic_applications(
         project = batch.project
         try:
             with transaction.atomic(), system_revision_actor():
+                lock_crop_project(project.pk)
+                if _undo_reaches_other_crops(batch):
+                    logger.info(
+                        'Automatic application of crop species change %s kept in project %s: '
+                        'crops added since depend on it.',
+                        change.pk, project.pk,
+                    )
+                    continue
                 result = import_operations.undo_crop_import(project, batch, user_name='')
                 if result['conflicts']:
                     logger.info(

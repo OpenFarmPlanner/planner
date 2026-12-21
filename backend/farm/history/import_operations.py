@@ -350,6 +350,12 @@ def execute_import_request(
         return summary
 
 
+def import_batch_changes(batch: BatchOperation, label: str) -> dict[str, dict[str, Any]]:
+    """The ``{pk: {"before", "after"}}`` row images an import group recorded for ``label``."""
+    changes = batch.context.get(_INTERNAL)
+    return dict(changes.get(label, {})) if isinstance(changes, dict) else {}
+
+
 def _counted_labels_for_batch(batch: BatchOperation) -> set[str]:
     source = batch.context.get("source")
     if source == "growing_area_import":

@@ -888,6 +888,25 @@ class SpeciesSwapAutomaticTests(SpeciesChangeFixture):
         self.assertEqual(self.species_of(*self.farm_crops()), {self.salat.pk})
         self.assertEqual(self.notification(self.owner).context['status'], 'undone')
 
+    def test_a_revert_keeps_the_group_when_a_crop_added_since_would_lose_its_values(self) -> None:
+        Crop.objects.filter(pk=self.general_crop.pk).update(growth_duration_days=50)
+        change = self.commit()
+        added = Crop.objects.create(
+            name='Salat', variety='Neu', crop_species=self.garten, project=self.farm,
+        )
+        Notification.objects.all().delete()
+
+        revert_species_change(change=change, user=self.moderator)
+
+        self.assertEqual(self.species_of(*self.farm_crops(), added), {self.garten.pk})
+        self.assertIsNone(self.automatic_batch(self.farm).reverted_at)
+        self.assertCountEqual(
+            [item.crop.pk for item in review_items(self.farm.pk)],
+            [crop.pk for crop in self.farm_crops()],
+        )
+        self.assertEqual(self.notification(self.owner).context['status'], 'reverted')
+        self.assertEqual(self.notification(self.importer).context['status'], 'undone')
+
     def test_a_failing_undo_does_not_abort_the_library_revert(self) -> None:
         from unittest import mock
 
