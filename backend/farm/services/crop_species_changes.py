@@ -823,13 +823,19 @@ def _lock_change_entries(change: CropSpeciesChange) -> None:
     """
     input_ids, output_ids = _species_ids(change)
     mapped_ids = change.entries.filter(public_crop__isnull=False).values('public_crop_id')
+    _lock_public_crops(
+        Q(pk__in=mapped_ids)
+        | Q(pk__in=expected_entries_query(input_ids, output_ids).values('pk')),
+    )
+
+
+def _lock_public_crops(condition: Q) -> None:
+    """Row-lock the matching entries in primary-key order, the one order every
+    commit and revert takes, so two of them never wait on each other crosswise."""
     list(
         PublicCrop.objects
         .select_for_update()
-        .filter(
-            Q(pk__in=mapped_ids)
-            | Q(pk__in=expected_entries_query(input_ids, output_ids).values('pk')),
-        )
+        .filter(condition)
         .order_by('pk')
         .values_list('pk', flat=True)
     )
@@ -1025,12 +1031,8 @@ def revert_species_change(*, change: CropSpeciesChange, user: Any) -> CropSpecie
     _require_status(change, CropSpeciesChange.STATUS_COMMITTED)
     # Lock the entries before checking them, so a concurrent edit cannot slip in
     # between the check and the revert and be silently overwritten.
-    list(
-        PublicCrop.objects
-        .select_for_update()
-        .filter(pk__in=change.entries.filter(public_crop__isnull=False).values('public_crop_id'))
-        .order_by('pk')
-        .values_list('pk', flat=True)
+    _lock_public_crops(
+        Q(pk__in=change.entries.filter(public_crop__isnull=False).values('public_crop_id')),
     )
     blockers = species_change_revert_blockers(change)
     if blockers:
