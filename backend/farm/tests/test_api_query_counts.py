@@ -1930,10 +1930,17 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
         contributor public profile + trust profile, reviewer profile, and
         `available_actions` in a constant number of queries per page."""
         grant_public_library_moderator_access(self.user)
-        species = CropSpecies.objects.create(
-            name='ModQueue species', status=CropSpecies.STATUS_PUBLISHED,
+        self._create_moderation_queue_rows(range(ROW_COUNT))
+
+        self.assert_list_query_count(
+            '/openfarmplanner/api/public-crops/moderation-queue/', 9,
         )
-        for index in range(ROW_COUNT):
+
+    def _create_moderation_queue_rows(self, indexes: range) -> None:
+        species, _created = CropSpecies.objects.get_or_create(
+            name='ModQueue species', defaults={'status': CropSpecies.STATUS_PUBLISHED},
+        )
+        for index in indexes:
             entry = PublicCrop.objects.create(
                 name=f'ModQueue crop {index}',
                 variety=f'Sorte {index}',
@@ -1955,9 +1962,32 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
                 **edit_proposal_base(entry, ['notes']),
             )
 
-        self.assert_list_query_count(
-            '/openfarmplanner/api/public-crops/moderation-queue/', 9,
+    def test_public_crop_moderation_queue_token_list_query_count_is_constant(self):
+        """The minimized list for a moderator's token (#2750) labels contributors from
+        the joined proposal row: no query per contributor however many rows exist."""
+        grant_public_library_moderator_access(self.user)
+        _token, raw = ProjectApiToken.create_token(
+            user=self.user, project=self.project, name='Moderation token',
+            scope=ProjectApiToken.SCOPE_READ, library_moderation_read=True,
         )
+        client = APIClient()
+        client.credentials(HTTP_AUTHORIZATION=f'Bearer {raw}')
+        url = '/openfarmplanner/api/public-crops/moderation-queue/'
+        self._create_moderation_queue_rows(range(ROW_COUNT))
+        client.get(url)  # the first request of a token also records its last use
+
+        def count() -> tuple[int, int]:
+            with CaptureQueriesContext(connection) as queries:
+                response = client.get(url)
+            self.assertEqual(response.status_code, 200)
+            return len(queries), len(response.data['results'])
+
+        before, rows = count()
+        self._create_moderation_queue_rows(range(ROW_COUNT, 2 * ROW_COUNT))
+        after, more_rows = count()
+
+        self.assertEqual((rows, more_rows), (ROW_COUNT, 2 * ROW_COUNT))
+        self.assertEqual(after, before)
 
     def test_crop_species_change_list_query_count(self):
         """Crop species changes (#2762): the page count and rows (acting users
@@ -2417,7 +2447,8 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
     def test_mcp_oauth_connections_list_query_count(self):
         """`/mcp/oauth/connections/` is unpaginated; `select_related('client')` and one
         prefetch of the live projects keep the query count constant as grants and their
-        projects grow (#2752)."""
+        projects grow (#2752). The user's own and group permissions are read once per
+        request for the moderation queue switch (#2750)."""
         from farm.tests.mcp_helpers import create_mcp_client, create_mcp_grant
 
         client_app = create_mcp_client('Query Count Client')
@@ -2431,9 +2462,12 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
             projects.update({
                 project: ProjectApiToken.SCOPE_WRITE for project in extra_projects[: index + 1]
             })
-            create_mcp_grant(user=self.user, projects=projects, client=client_app)
+            create_mcp_grant(
+                user=self.user, projects=projects, client=client_app,
+                library_moderation_read=index % 2 == 0,
+            )
 
-        with self.assertNumQueries(4):
+        with self.assertNumQueries(6):
             response = self.client.get('/openfarmplanner/api/mcp/oauth/connections/')
         self.assertEqual(response.status_code, 200)
         self.assertEqual(len(response.data), ROW_COUNT)

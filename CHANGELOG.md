@@ -6,6 +6,27 @@ The format is based on Conventional Commits and is managed by Python Semantic Re
 
 ## Unreleased
 
+- Let moderators read the crop-library moderation queue through an MCP OAuth
+  connection, and drop personal data from every token and MCP queue response
+  (#2750). New `McpOAuthGrant.library_moderation_read` (migration
+  `farm.0216`, default off): the consent context returns
+  `can_read_library_moderation`, the consent decision and
+  `PATCH /api/mcp/oauth/connections/<id>/` take `library_moderation_read`
+  (moderators only; omitted in the PATCH means unchanged), and the connection
+  list returns the access in effect. `McpOAuthAccessToken.reads_library_moderation()`
+  checks the switch and live moderator status on every request. For API tokens
+  and MCP connections, `GET /api/public-crops/moderation-queue/` and its detail
+  (tools `list_moderation_queue`, `get_moderation_queue_item`) now return
+  `contributor` as `{"label": "contributor_N"}` (per response) instead of
+  `display_name` and `trust_level`, leave out `reviewer`, `review_note`,
+  `moderator_comments`, `review.contributor_note`, history actors and notes, and
+  provenance author/reviewer labels and IDs, and add `has_review_note`,
+  `has_note`, `review.has_contributor_note` and `has_contributor_reason`;
+  `summary` keeps only its system-composed part. The `contributor` filter is
+  refused for tokens and connections (`400 invalid_query_parameter`) and removed
+  from the MCP tool schema (`MCP_INVENTORY_VERSION` `2026-12-20.1`). Browser
+  sessions are unchanged. Documented in `docs/mcp.md`, `docs/agent-api.md`,
+  `docs/crop-library-architecture.md` and `docs/data-model.md`.
 - Let one MCP OAuth connection reach several projects with a permission per
   project (#2752). New `McpOAuthGrantProject` (grant, project, scope) and
   `McpOAuthGrant.auto_add_new_projects`; grants and access tokens no longer

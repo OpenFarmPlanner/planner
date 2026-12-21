@@ -1,0 +1,26 @@
+id = "privacy-policy-update"
+category = "improved"
+highlight = true
+legal = true
+legal_document = "privacy"
+
+[text.de]
+summary = "Die Datenschutzerklärung beschreibt jetzt, wie Sicherungskopien aufbewahrt werden."
+
+[text.en]
+summary = "The privacy policy now describes how backups are kept."
+
+[text.fr]
+summary = "La politique de confidentialité décrit désormais la conservation des sauvegardes."
+
+[text.es]
+summary = "La política de privacidad describe ahora cómo se conservan las copias de seguridad."
+
+[text.it]
+summary = "L'informativa sulla privacy descrive ora come vengono conservati i backup."
+
+[text.pt]
+summary = "A política de privacidade descreve agora como são conservadas as cópias de segurança."
+
+[text.nl]
+summary = "De privacyverklaring beschrijft nu hoe back-ups worden bewaard."

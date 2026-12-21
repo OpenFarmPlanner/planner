@@ -14,6 +14,7 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
+from crops.permissions import is_public_library_moderator
 from farm.models import (
     MCP_OAUTH_ACCESS_TOKEN_PREFIX,
     MCP_OAUTH_REFRESH_TOKEN_PREFIX,
@@ -428,13 +429,20 @@ def issue_authorization_code(
     user,
     raw_projects: Any,
     auto_add_new_projects: bool = False,
+    library_moderation_read: bool = False,
 ) -> str:
     """Create an approved grant for the selected projects and return its auth code.
 
     ``raw_projects`` is the consent page's ``[{"project_id": …, "scope": …}]``;
     every scope is capped to the requested scope and every project must be an
-    active project the user is a member of (#2752).
+    active project the user is a member of (#2752). ``library_moderation_read``
+    is refused unless the user is a public-library moderator (#2750).
     """
+    if library_moderation_read and not is_public_library_moderator(user):
+        raise OAuthError(
+            'access_denied',
+            'Only crop-library moderators can allow moderation queue read access.',
+        )
     try:
         selection = parse_project_selection(
             raw_projects, allowed_scopes=validated.allowed_scopes,
@@ -452,6 +460,7 @@ def issue_authorization_code(
             client=client,
             user=user,
             auto_add_new_projects=auto_add_new_projects,
+            library_moderation_read=library_moderation_read,
             resource=validated.resource,
         )
         set_grant_projects(grant, selection)

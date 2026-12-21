@@ -223,7 +223,7 @@
   },
   "whatsNew": {
     "title": "Novità",
-    "description": "Dopo gli aggiornamenti importanti, una breve panoramica. La cronologia resta disponibile nel menu.",
+    "description": "Dopo gli aggiornamenti importanti, una breve panoramica. Le modifiche all’informativa sulla privacy e alle condizioni d’uso vengono sempre mostrate. La cronologia resta disponibile nel menu.",
     "autoShow": "Mostra automaticamente gli aggiornamenti",
     "openHistory": "Mostra tutte le novità",
     "saved": "Salvato.",
@@ -249,6 +249,8 @@
       "permissionFor": "Permessi per {{projectName}}",
       "autoAdd": "Aggiungi automaticamente i nuovi progetti che creo",
       "autoAddHelper": "I nuovi progetti ricevono solo l’accesso in lettura. I progetti a cui vieni invitato non vengono aggiunti automaticamente.",
+      "moderationRead": "Leggere la coda di moderazione",
+      "moderationReadHelper": "Questa connessione può leggere i contributi in sospeso alla biblioteca delle colture, ma non può decidere su di essi. Nomi e livelli di fiducia non vengono trasmessi.",
       "emptyError": "Seleziona almeno un progetto. Per terminare completamente l’accesso, revoca la connessione."
     },
     "connections": {

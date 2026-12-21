@@ -21,7 +21,7 @@ from farm.agent_api.schema import _is_legacy_alias, _public_api_prefix
 from farm.models import McpOAuthAccessToken, ProjectApiToken
 from farm.services.mcp_connections import SCOPE_RANK, connected_projects, highest_scope
 
-MCP_INVENTORY_VERSION = '2026-12-18.3'
+MCP_INVENTORY_VERSION = '2026-12-20.1'
 HTTP_METHODS = frozenset({'get', 'post', 'put', 'patch', 'delete'})
 MAX_SCHEMA_DEPTH = 12
 SEASON_HEADER_ARG = 'season_id'
@@ -1181,14 +1181,17 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
             required=('id', 'crop_species', 'base_version'),
         ),
     ),
-    # --- Crop-library moderation queue (moderator opt-in, read-only, #2503) ---
+    # --- Crop-library moderation queue (moderator opt-in, read-only, #2503, #2750) ---
     McpToolSpec(
         name='list_moderation_queue',
         title='List Crop-Library Moderation Queue',
         description=(
-            'Moderator library_moderation_read token only: list crop-library moderation queue '
-            'contributions (pending by default, or decided/all) with filters for status, kind, '
-            'crop_species, contributor display name, and age (read-only).'
+            'Moderators only, with moderation queue read access enabled for this connection '
+            'or token: list crop-library moderation queue contributions (pending by default, '
+            'or decided/all) with filters for status, kind, crop_species and age (read-only). '
+            'Contributors appear only as a label valid within one response (contributor_1, '
+            '...); names, trust levels and notes are never included, has_review_note says '
+            'that a moderator note exists in the app.'
         ),
         path='/api/public-crops/moderation-queue/',
         method='get',
@@ -1204,7 +1207,6 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
             'status',
             'kind',
             'crop_species',
-            'contributor',
             'min_age_days',
             'max_age_days',
         ),
@@ -1231,10 +1233,6 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
                 'minimum': 1,
                 'description': 'Filter by canonical CropSpecies ID.',
             },
-            'contributor': {
-                'type': 'string',
-                'description': 'Case-insensitive substring match on public display name only.',
-            },
             'min_age_days': {
                 'type': 'integer',
                 'minimum': 0,
@@ -1252,10 +1250,13 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
         name='get_moderation_queue_item',
         title='Get Crop-Library Moderation Queue Item',
         description=(
-            'Moderator library_moderation_read token only: retrieve full read-only detail for '
-            'one crop-library moderation contribution including field-level diff against base '
-            'revision, decision history, moderator comments, contributor display name and trust '
-            'level, duplicate candidates, and available UI actions.'
+            'Moderators only, with moderation queue read access enabled for this connection '
+            'or token: retrieve read-only detail of one crop-library contribution for a '
+            'technical review: proposed and current values, field-level diff against the base '
+            'revision, sources and provenance, possible duplicates, merge candidates, '
+            'conflicts, bulk-approval eligibility, past decisions and available UI actions. '
+            'No names, trust levels, user IDs or notes of contributors or moderators; '
+            'has_review_note, has_note and has_contributor_note flag notes to read in the app.'
         ),
         path='/api/public-crops/moderation-queue/{id}/',
         method='get',

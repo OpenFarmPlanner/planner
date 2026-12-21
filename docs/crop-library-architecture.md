@@ -1360,11 +1360,15 @@ For external pre-assessment (for example by a moderator's AI client via MCP),
 `GET /api/public-crops/moderation-queue/{id}/` (and the matching MCP tools
 `list_moderation_queue` / `get_moderation_queue_item`) expose a filterable,
 strictly read-only view of pending and decided contributions with the same
-field-group diff, decision history, moderator comments, privacy-safe
-contributor summary (display name and trust level only), and `available_actions`
-list — accessible only to moderator sessions or a moderator's opted-in
-`ProjectApiToken(library_moderation_read=True)` (#2503). Decisions remain
-web-UI-only.
+field-group diff, decision history and `available_actions` list — accessible
+only to moderator sessions, a moderator's opted-in
+`ProjectApiToken(library_moderation_read=True)` (#2503) or a moderator's MCP
+connection with the same switch (#2750). Moderator sessions also see the
+moderator comments and the contributor's display name and trust level; tokens
+and connections get no personal data at all (contributors as a per-response
+label such as `contributor_1`, notes replaced by flags, see
+[agent-api.md](./agent-api.md#moderation-queue-read-access-moderator-opt-in)).
+Decisions remain web-UI-only.
 
 Contributors follow up on their own submissions via the **"My contributions"**
 topbar action of the crop library (`/app/crop-library?view=contributions`, #2502,

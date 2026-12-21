@@ -1,0 +1,98 @@
+{
+  "content_sha256": "b4268c36cafb8079ce00749959079c78ca751583a9fe43c71159eb5646942d02",
+  "entries": [
+    {
+      "category": "new",
+      "highlight": true,
+      "id": "bed-rotation-hint",
+      "link": "/app/fields-beds",
+      "replaces": [],
+      "text": {
+        "de": {
+          "details": "Beim Planen einer Kultur siehst du sofort, ob die Fruchtfolge auf diesem Beet eingehalten wird.\n\nDie Anbaupause der Pflanzenfamilie wird automatisch berücksichtigt.",
+          "summary": "Die Beetplanung warnt jetzt, wenn eine Pflanzenfamilie zu früh auf dasselbe Beet zurückkehrt."
+        },
+        "en": {
+          "details": "When you plan a crop, you immediately see whether the crop rotation on that bed is kept.\n\nThe plant family's rotation break is taken into account automatically.",
+          "summary": "Bed planning now warns you when a plant family returns to the same bed too early."
+        },
+        "es": {
+          "details": "Al planificar un cultivo ves enseguida si se respeta la rotación de cultivos en ese bancal.\n\nLa pausa de rotación de la familia de plantas se tiene en cuenta automáticamente.",
+          "summary": "La planificación de bancales te avisa ahora si una familia de plantas vuelve demasiado pronto al mismo bancal."
+        },
+        "fr": {
+          "details": "Lorsque vous planifiez une culture, vous voyez immédiatement si la rotation des cultures est respectée sur cette planche.\n\nLa pause de rotation de la famille de plantes est prise en compte automatiquement.",
+          "summary": "La planification des planches vous avertit désormais si une famille de plantes revient trop tôt sur la même planche."
+        },
+        "it": {
+          "details": "Quando pianifichi una coltura vedi subito se la rotazione colturale su quell'aiuola è rispettata.\n\nLa pausa di rotazione della famiglia botanica viene considerata automaticamente.",
+          "summary": "La pianificazione delle aiuole ora ti avvisa se una famiglia botanica torna troppo presto sulla stessa aiuola."
+        },
+        "nl": {
+          "details": "Bij het plannen van een teelt zie je meteen of de vruchtwisseling op dat bed wordt aangehouden.\n\nDe teeltpauze van de plantenfamilie wordt automatisch meegenomen.",
+          "summary": "De bedplanning waarschuwt je nu als een plantenfamilie te vroeg op hetzelfde bed terugkomt."
+        },
+        "pt": {
+          "details": "Ao planear uma cultura, vê-se de imediato se a rotação de culturas nesse canteiro é respeitada.\n\nA pausa de rotação da família de plantas é considerada automaticamente.",
+          "summary": "O planeamento de canteiros avisa agora quando uma família de plantas regressa demasiado cedo ao mesmo canteiro."
+        }
+      }
+    },
+    {
+      "category": "improved",
+      "highlight": true,
+      "id": "privacy-policy-update",
+      "legal": true,
+      "legal_document": "privacy",
+      "link": null,
+      "replaces": [],
+      "text": {
+        "de": {
+          "details": null,
+          "summary": "Die Datenschutzerklärung beschreibt jetzt, wie Sicherungskopien aufbewahrt werden."
+        },
+        "en": {
+          "details": null,
+          "summary": "The privacy policy now describes how backups are kept."
+        },
+        "es": {
+          "details": null,
+          "summary": "La política de privacidad describe ahora cómo se conservan las copias de seguridad."
+        },
+        "fr": {
+          "details": null,
+          "summary": "La politique de confidentialité décrit désormais la conservation des sauvegardes."
+        },
+        "it": {
+          "details": null,
+          "summary": "L'informativa sulla privacy descrive ora come vengono conservati i backup."
+        },
+        "nl": {
+          "details": null,
+          "summary": "De privacyverklaring beschrijft nu hoe back-ups worden bewaard."
+        },
+        "pt": {
+          "details": null,
+          "summary": "A política de privacidade descreve agora como são conservadas as cópias de segurança."
+        }
+      }
+    }
+  ],
+  "format": "openfarmplanner.user-release-notes",
+  "languages": [
+    "de",
+    "en",
+    "fr",
+    "es",
+    "it",
+    "pt",
+    "nl"
+  ],
+  "replaced": {},
+  "schema_version": 1,
+  "source": {
+    "app_version": "1.0.0",
+    "commit": "6b4eed65bf0193767bfc31200b88749c41e68140",
+    "tree": "93abff89818aa657c7e99b7eca7e86756bdb0c54"
+  }
+}

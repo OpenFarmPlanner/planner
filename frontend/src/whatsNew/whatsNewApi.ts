@@ -17,5 +17,6 @@ export const recordWhatsNewSeen = (account: number, entries: string[]) =>
 export const saveWhatsNewAutoShow = (account: number, enabled: boolean) =>
   postHintUpdate<WhatsNewStatus>(ROOT, { account, event: 'auto_show', enabled });
 
+/** `legal` tells the server this client renders the legal-notice block, so it may present those notices. */
 export const claimWhatsNewSummary = (account: number) =>
-  postHintUpdate<WhatsNewSummary>(`${ROOT}summary/`, { account });
+  postHintUpdate<WhatsNewSummary>(`${ROOT}summary/`, { account, legal: true });

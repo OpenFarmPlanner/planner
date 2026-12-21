@@ -46,6 +46,8 @@ highlight = true                  # worth an automatic highlight in the app
 link = "/app/fields-beds"         # optional: where in the app to try it
 # replaces = ["older-entry-id"]   # optional, see "Lifecycle" below
 # audience = "moderators"         # optional, see "Audience" below
+# legal = true                    # optional: privacy policy or terms change, see "Legal notices" below
+# legal_document = "privacy"      # required with legal = true: privacy | terms
 
 [text.de]
 title = "Fruchtfolge-Warnung bei der Beetplanung"  # optional: short title, max. 80 characters, all languages or none
@@ -106,6 +108,45 @@ that becomes a moderator later finds them in its history. An entry about what
 contributors experience (a notification they receive, their own
 contributions, a review that now happens before publication) stays visible to
 everyone, even when moderators trigger it.
+
+### Legal notices
+
+A change to the text of the privacy policy or the terms of use must reach every
+existing account, whatever the release summary says and whatever the
+account's "Show updates automatically" setting is (#2868). The entry for such
+a change declares both fields:
+
+```toml
+legal = true
+legal_document = "privacy"   # or "terms"
+```
+
+- `legal = true` entries are **always treated as highlighted** (the manifest
+  carries `highlight = true` whatever the fragment says), must be visible to
+  everyone (`audience` is rejected) and can only be **replaced by another
+  `legal = true` entry**; `check` reports each violation with its file.
+  `legal_document` names the document the entry's link opens; it is required
+  with `legal = true` and not allowed without it. A PR that changes both
+  documents adds one entry per document. Existing fragments stay valid.
+- The `link` field keeps its `/app/` rule. The link to the policy comes from
+  `legal_document` and the public-page registry in the app, never from the
+  fragment.
+- **CI.** `pr-check` compares the `legal.privacy.*` and `legal.terms.*` keys of
+  every `frontend/src/i18n/locales/<lang>/home.json` (including the version
+  stamp `legal.<document>.version`) between the PR's base and head. A change
+  without an added or updated `legal = true` fragment for the same document
+  fails with the changed keys and the fix, whatever the PR title says. The only
+  exception is a pure wording fix that changes no content: with
+  `Release note: none - <reason>` it passes **as long as the version stamp of
+  that document is unchanged**; a changed stamp always needs the fragment.
+  Prefer the fragment: it costs one file and tells every account.
+- **Whether renewed consent is needed stays a separate decision** per change
+  (`REQUIRED_DOCUMENTS`, see [`account-trust-levels.md`](./account-trust-levels.md#version-stamp-and-consent)).
+  The overview only informs; say in the entry's `details` whether the user has
+  to accept again.
+- Do not edit a legal entry that already reached production: write a new one.
+  The overview shows an entry once per account, so a corrected text under the
+  old ID would never reach the accounts that saw it.
 
 ## Release summaries
 
@@ -211,7 +252,10 @@ fails, naming the missing step and the uncovered IDs, when
   unshipped summary.
 
 Visible means shown to everyone (no `audience`) and not hidden by `replaces`.
-Up to three entries need no summary. Visible entries without `highlight` that the summary
+`legal = true` entries are announced by the overview's own legal block, so the
+gate neither counts them towards the three entries nor asks the summary to
+cover them (it prints them as a notice); a summary may still cover one, and the
+editorial pass needs no manual privacy area any more. Up to three entries need no summary. Visible entries without `highlight` that the summary
 does not cover are only printed as a notice, so a late small fix does not block
 the release. Pushes to main without `merge=true` and the protected hotfix
 workflow are not gated; a hotfix without a summary falls back to its entries.
@@ -221,7 +265,9 @@ workflow are not gated; a hotfix without a summary falls back to its entries.
 | Valid fragments and summaries, all seven languages, 1-5 areas, covered IDs exist | CI `check` on every PR | writing the summary |
 | A release-triggering PR has a note or a reason | CI `pr-check` | - |
 | More than three visible unshipped entries have a summary | `release-gate` (release only) | writing it |
-| Every unshipped highlight is covered | `release-gate` (release only) | choosing `covers` |
+| Every unshipped highlight is covered (a `legal = true` entry is exempt) | `release-gate` (release only) | choosing `covers` |
+| A privacy or terms text change has a `legal = true` entry | CI `pr-check` | - |
+| A `legal = true` entry is visible to everyone and only replaced by another one | CI `check` | never put one into `replaces` of an ordinary entry |
 | One feature, one entry; no duplicates | no check | `replaces` |
 | No intermediate state users never saw | no check | folding it into the feature entry |
 | `link` leads to the place the text describes; `audience` and `highlight` fit | no check (only the path shape) | review of each entry |
@@ -240,7 +286,9 @@ metadata-only ones included, and on pushes to `main`:
    problem with its file;
 3. on PRs, `pr-check` against the merge commit's base (`HEAD^1`): a
    release-triggering title without a new or updated fragment and without a
-   no-note reason fails with instructions. Editing the PR description re-runs
+   no-note reason fails with instructions, and a changed privacy or terms text
+   without a `legal = true` fragment fails naming the changed keys (see
+   [Legal notices](#legal-notices)). Editing the PR description re-runs
    CI, so adding the reason is enough;
 4. `build` of the exact commit twice and a byte comparison of both outputs.
    The manifest is part of the `quality-reports` artifact.
@@ -309,6 +357,10 @@ is never committed or carried by the version PR.
   are omitted from `entries`.
 - An entry carries `audience` only when its fragment sets it
   (`"moderators"`); a consumer must reject any other value.
+- An entry carries `legal: true` and `legal_document` (`"privacy"` or
+  `"terms"`) only for a legal notice, so manifests and hashes without one are
+  unchanged. A consumer must reject one field without the other, an unknown
+  document and a legal notice with an `audience`; `highlight` is `true` for it.
 - `summaries` is optional and omitted when the revision has no summary file,
   so a manifest without summaries is byte-identical to one built before
   summaries existed (the golden `expected-manifest.json` still passes). It
@@ -471,6 +523,28 @@ to retry.
   first activated it: a rollback, an identical redeploy or a later release
   changes at most its availability marker, never its section, version or
   date, and a rejected stale activation or a `--check` adds nothing.
+- **Legal notices.** Every available `legal = true` entry of a publication
+  activated after the account was created (not a baseline) that no
+  automatic overview has shown to this account yet appears in the overview as
+  its own block "Rechtliche Änderungen", above the release summary or the
+  highlights, newest first and without an upper limit. Each notice shows its
+  title or summary and the link "Datenschutzerklärung lesen" /
+  "Nutzungsbedingungen lesen" (all seven languages) to that document in the UI
+  language, from `usePublicPagePath` and never from the fragment; the link
+  opens in a new tab, so the overview, the history and unsaved work stay as
+  they are. The history shows the same link on the entry. Notices open an
+  overview on their own when nothing else is due, and they appear **even when
+  "Show updates automatically" is off**: the overview then holds only this
+  block, never the summary or highlights, and turning the setting on later
+  still offers the summary missed meanwhile. The single claim, safe points and
+  "once per app opening" are unchanged; a block that is not at a safe point
+  waits for the next opening. Shown notices are recorded in
+  `whats_new_legal_shown`, apart from `whats_new_seen`: opening the history
+  marks a notice read but does not remove it from the next overview, and
+  showing the overview leaves it unread in the history until the history is
+  opened. A legal notice is never one of the three highlights, never needs a
+  summary area and never counts towards the closing sentence or the "N more
+  updates" label. Renewed consent is unrelated: the overview only informs.
 - **Audience.** Entries with `audience = "moderators"` exist only for accounts
   with crop-library moderator rights; for every other account they are left
   out of the history, the unread count, the menu indicator and the overview,
@@ -525,8 +599,8 @@ to retry.
   stay unread in the history and can fill a later overview, but never trigger
   one alone.
 - **Account state** lives on `UserProjectSettings` (`whats_new_seen`,
-  `whats_new_summarized`, `whats_new_summaries_shown`, `whats_new_summary_at`,
-  `whats_new_auto_show`), so it
+  `whats_new_summarized`, `whats_new_summaries_shown`, `whats_new_legal_shown`,
+  `whats_new_summary_at`, `whats_new_auto_show`), so it
   follows the account across projects, devices and tabs (tabs reconcile on
   focus, visibility and a `BroadcastChannel` message after each write), and
   resetting hints does not touch it. Language switches and translation
@@ -537,7 +611,10 @@ to retry.
   `GET /api/auth/account/whats-new/?account=&language=`,
   `POST /api/auth/account/whats-new/` with `{"event": "seen", "entries": [...]}`
   or `{"event": "auto_show", "enabled": bool}`, and
-  `POST /api/auth/account/whats-new/summary/` (the claim). GET requests never
+  `POST /api/auth/account/whats-new/summary/` (the claim; the body carries
+  `legal: true` from a client that renders the legal block, and an older
+  client without it never claims legal notices, so a browser tab running a
+  bundle from before the deploy cannot discard them unseen). GET requests never
   write; responses are never cached by the service worker. Each history
   section in `releases` and each publication in the claim's `releases`
   (the represented ones, newest first) carries `id` (the publication's
@@ -547,7 +624,10 @@ to retry.
   requested language). The claim carries `summary`: `null` for a highlight
   overview, otherwise `id`, `release`, `areas` in all seven languages and
   `more` (closing sentence), with `entries` empty and `releases` naming the
-  summary's publication. The dates
+  summary's publication. `legal` lists the notices of the legal block (every
+  language, newest first, empty when there are none), and every entry carries
+  `legal` (`"privacy"`, `"terms"` or `null`); `releases` names only the
+  publications of the summary or highlights. The dates
   are formatted in the UI language on the client, so a language switch
   changes no state.
 
@@ -562,14 +642,20 @@ to retry.
   rollback and redeploy) and the query counts of the history and the claim;
   `WhatsNewSummaryApiTest` covers release summaries (order, languages,
   closing sentence, two missed releases, rollback, redeploy, hotfix,
-  replacement) and moderator-only entries.
+  replacement) and moderator-only entries; `WhatsNewLegalNoticeApiTest` covers
+  the legal block (a notice the summary ignores, two missed deploys, the
+  opt-out with only the block, shown once across clients, history before the
+  overview, baselines and new accounts, rollback and replacement, stale
+  clients and the query counts).
 - **Browser** (`frontend/e2e/whats-new.spec.ts`) uses the debug-only E2E
   fixture (`whats_new_publish` with an optional synthetic `version`, which the
   manifest and the simulated running release share, optional `summaries`
-  (`key`, `covers`, `areas`) and an entry `audience`; only with `DEBUG=True` and `E2E_TEST_TOKEN`) with two accounts and two
+  (`key`, `covers`, `areas`), an entry `audience` and an entry
+  `legal` (`"privacy"` or `"terms"`); only with `DEBUG=True` and `E2E_TEST_TOKEN`) with two accounts and two
   browser contexts. It covers the title and metadata line of a single update,
   an unchanged-version hotfix in its own section, one overview for two missed
-  publications, a language switch, rollback, redeploy and a new version.
+  publications, a language switch, rollback, redeploy, a new version and the
+  legal block (with and without the opt-out, links in de, en and nl).
 - **Manually on a local or throwaway database:** build a manifest from a
   local commit (`python3 scripts/release_notes.py build --revision HEAD
   --output /tmp/notes.json`), make sure `config/version.py` of the running
@@ -592,9 +678,10 @@ details and link, an improvement and a fix used for revert, full backport and
 partial backport scenarios. `expected-manifest.json` is the golden output of
 the synthetic two-fragment example; the test rebuilds it after dirtying the
 working tree and compares byte for byte. `summary-release-1-2-0.toml` and
-`expected-manifest-with-summary.json` do the same with a release summary; the
-backend tests parse both golden manifests, so producer and consumer agree on
-the content hash.
+`expected-manifest-with-summary.json` do the same with a release summary, and
+`privacy-policy-update.toml` and `expected-manifest-with-legal.json` with a
+legal notice; the backend tests parse all golden manifests, so producer and
+consumer agree on the content hash.
 
 ```bash
 python3 -m unittest discover -s tests -p test_release_notes.py

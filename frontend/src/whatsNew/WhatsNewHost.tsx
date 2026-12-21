@@ -42,9 +42,9 @@ export function WhatsNewHost({ autoOpenAllowed, fallbackFocusRef }: WhatsNewHost
   const [overviewOpen, setOverviewOpen] = useState(false);
   const [historyFromOverview, setHistoryFromOverview] = useState(false);
   // Kept while the dialog closes, so its content does not collapse during the transition.
-  const [overview, setOverview] = useState<Pick<WhatsNewSummary, 'entries' | 'releases' | 'summary'> & {
+  const [overview, setOverview] = useState<Pick<WhatsNewSummary, 'entries' | 'legal' | 'releases' | 'summary'> & {
     additionalUnread: number;
-  }>({ entries: [], releases: [], summary: null, additionalUnread: 0 });
+  }>({ entries: [], legal: [], releases: [], summary: null, additionalUnread: 0 });
   const openingStartedAt = useRef<{ account: number; at: number } | null>(null);
   const account = whatsNew?.account ?? null;
   const openingStatus = whatsNew?.openingStatus ?? null;
@@ -104,7 +104,9 @@ export function WhatsNewHost({ autoOpenAllowed, fallbackFocusRef }: WhatsNewHost
       if (!context || context.account !== account || !context.takeOpeningCheck() || !isSafeAppOpeningPoint()) return;
       context.claimSummary().then(summary => {
         // Already recorded as presented, so a later effect run must not drop it.
-        if (!mounted.current || !summary.shown || (summary.entries.length === 0 && !summary.summary)) return;
+        const { legal } = summary;
+        if (!mounted.current || !summary.shown
+          || (summary.entries.length === 0 && !summary.summary && legal.length === 0)) return;
         const active = document.activeElement;
         previousFocus.current = {
           element: active instanceof HTMLElement ? active : null,
@@ -114,9 +116,11 @@ export function WhatsNewHost({ autoOpenAllowed, fallbackFocusRef }: WhatsNewHost
         };
         setOverview({
           entries: summary.entries,
+          legal,
           releases: summary.releases,
           summary: summary.summary ?? null,
-          additionalUnread: summary.status.unread,
+          // Legal notices stay unread until the history opens but are already on screen: not "more".
+          additionalUnread: Math.max(0, summary.status.unread - legal.filter(entry => entry.unread).length),
         });
         setOverviewOpen(true);
       }, () => undefined);
@@ -131,6 +135,7 @@ export function WhatsNewHost({ autoOpenAllowed, fallbackFocusRef }: WhatsNewHost
         open={overviewOpen}
         entries={overview.entries}
         summary={overview.summary}
+        legal={overview.legal}
         releases={overview.releases}
         additionalUnread={overview.additionalUnread}
         onClose={() => setOverviewOpen(false)}

@@ -55,11 +55,28 @@ interface McpConnectionsTableProps {
 
 function ConnectionProjects({ connection }: { connection: McpOAuthConnection }) {
   const { t } = useTranslation('account');
+  const moderationChip = connection.library_moderation_read ? (
+    <Chip
+      size="small"
+      color="info"
+      variant="outlined"
+      label={t('apiTokens.libraryModerationRead')}
+      sx={{ alignSelf: 'flex-start' }}
+    />
+  ) : null;
   if (connection.projects.length === 0) {
-    return (
+    const noProjects = (
       <Typography variant="body2" color="text.secondary">
         {t('mcpOAuth.connections.noProjects')}
       </Typography>
+    );
+    return moderationChip ? (
+      <Stack spacing={0.5} sx={{ py: 0.75, minWidth: 0 }}>
+        {noProjects}
+        {moderationChip}
+      </Stack>
+    ) : (
+      noProjects
     );
   }
   return (
@@ -77,6 +94,7 @@ function ConnectionProjects({ connection }: { connection: McpOAuthConnection }) 
           <Chip size="small" variant="outlined" label={t(`apiTokens.scopes.${project.scope}`)} />
         </Stack>
       ))}
+      {moderationChip}
     </Stack>
   );
 }

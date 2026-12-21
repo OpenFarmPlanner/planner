@@ -1,0 +1,25 @@
+id = "2863-row-length-from-bed-metres"
+category = "improved"
+highlight = false
+link = "/app/planting-plans"
+
+[text.de]
+summary = "Bei Teilbeeten schlägt „Reihen festlegen“ jetzt die Beetmeter der Pflanzung als Reihenlänge vor statt der ganzen Beetlänge."
+
+[text.en]
+summary = "For partial beds, “Specify rows” now suggests the planting's bed metres as row length instead of the full bed length."
+
+[text.fr]
+summary = "Pour une planche partielle, « Définir les rangs » propose désormais les mètres de planche de la culture comme longueur de rang, non la longueur entière."
+
+[text.es]
+summary = "En bancales parciales, «Definir filas» sugiere ahora los metros de bancal del cultivo como longitud de hilera, en lugar de la longitud completa."
+
+[text.it]
+summary = "Per le aiuole usate solo in parte, «Imposta le file» ora propone i metri di aiuola della coltura come lunghezza delle file, invece dell'intera lunghezza."
+
+[text.pt]
+summary = "Em canteiros parciais, «Definir linhas» sugere agora os metros de canteiro da cultura como comprimento da linha, em vez do comprimento total."
+
+[text.nl]
+summary = "Bij deels gebruikte bedden stelt «Rijen instellen» nu de bedmeters van de teelt voor als rijlengte in plaats van de volledige bedlengte."

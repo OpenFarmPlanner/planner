@@ -6,6 +6,7 @@ import {
 import { useTranslation } from '../i18n';
 import type { WhatsNewEntry, WhatsNewOverviewSummary, WhatsNewPublication } from './types';
 import { WhatsNewEntryContent } from './WhatsNewEntryContent';
+import { WhatsNewLegalBlock } from './WhatsNewLegalBlock';
 import { WhatsNewSummaryAreas } from './WhatsNewSummaryAreas';
 import { useWhatsNewReleaseText } from './whatsNewReleaseText';
 import { whatsNewStyles } from './whatsNewStyles';
@@ -19,6 +20,8 @@ interface WhatsNewOverviewDialogProps {
   entries: WhatsNewEntry[];
   /** The release summary shown instead of single highlights, when the newest update has one. */
   summary?: WhatsNewOverviewSummary | null;
+  /** Privacy-policy and terms notices, shown as their own block above the summary or highlights. */
+  legal?: WhatsNewEntry[];
   /** The publications the entries (or the summary) come from, newest first. */
   releases: WhatsNewPublication[];
   /** Post-claim count of still-unread entries outside the presented highlights. */
@@ -70,7 +73,8 @@ function HighlightGroups({ entries, labels }: { entries: WhatsNewEntry[]; labels
 }
 
 /**
- * The compact, dismissible overview: the newest update's release summary
+ * The compact, dismissible overview: privacy-policy and terms notices in their
+ * own block first, then the newest update's release summary
  * (areas in their stored order), or else at most three highlights. When
  * highlights come from several publications, each group names its own
  * version and date, so earlier highlights are never attributed to the latest
@@ -80,6 +84,7 @@ export function WhatsNewOverviewDialog({
   open,
   entries,
   summary = null,
+  legal = [],
   releases,
   additionalUnread = 0,
   onClose,
@@ -95,7 +100,9 @@ export function WhatsNewOverviewDialog({
     ? t('navigation:whatsNew.seeAllChanges')
     : additionalUnread > 0
       ? t('navigation:whatsNew.readMoreCount', { count: additionalUnread })
-      : t('navigation:whatsNew.readMore');
+      : entries.length === 0
+        ? t('navigation:whatsNew.seeAllChanges')
+        : t('navigation:whatsNew.readMore');
 
   return (
     <Dialog open={open} onClose={onClose} disableRestoreFocus slotProps={{ transition: { onExited } }}
@@ -112,14 +119,17 @@ export function WhatsNewOverviewDialog({
         </IconButton>
       </DialogTitle>
       <DialogContent>
-        {summary ? (
-          <Stack spacing={1.5}>
-            <WhatsNewSummaryAreas areas={summary.areas} language={language} />
-            {summary.more ? (
-              <Typography variant="body2">{t('navigation:whatsNew.summaryMore')}</Typography>
-            ) : null}
-          </Stack>
-        ) : <HighlightGroups entries={entries} labels={labels} />}
+        <Stack spacing={2}>
+          {legal.length > 0 ? <WhatsNewLegalBlock entries={legal} /> : null}
+          {summary ? (
+            <Stack spacing={1.5}>
+              <WhatsNewSummaryAreas areas={summary.areas} language={language} />
+              {summary.more ? (
+                <Typography variant="body2">{t('navigation:whatsNew.summaryMore')}</Typography>
+              ) : null}
+            </Stack>
+          ) : entries.length > 0 ? <HighlightGroups entries={entries} labels={labels} /> : null}
+        </Stack>
       </DialogContent>
       <DialogActions sx={{ flexWrap: 'wrap', gap: 1, px: { xs: 2, sm: 3 }, pb: 2 }}>
         <Button onClick={onClose}>{t('common:actions.close')}</Button>

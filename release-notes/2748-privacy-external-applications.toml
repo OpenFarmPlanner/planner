@@ -2,6 +2,8 @@ id = "2748-privacy-external-applications"
 category = "improved"
 highlight = true
 link = "/app/account-settings"
+legal = true
+legal_document = "privacy"
 
 [text.de]
 summary = "Die Datenschutzerklärung nennt jetzt auch externe Anwendungen wie KI-Assistenten, die Mitglieder mit einem Projekt verbinden."

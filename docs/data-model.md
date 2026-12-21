@@ -105,6 +105,11 @@ erDiagram
   project and scope, automatic option off) and
   `0215_remove_mcp_oauth_single_project` (drops the old columns). See
   [mcp.md](./mcp.md#several-projects-per-connection-2752).
+  `McpOAuthGrant.library_moderation_read` (migration
+  `0216_mcp_oauth_grant_library_moderation_read`, default off, #2750) lets a
+  public-library moderator allow a connection to read the crop-library
+  moderation queue without personal data, honoured only while the user is a
+  moderator.
 - Every API request that touches project-scoped data must send an
   `X-Project-Id` header (token-authenticated requests are the exception —
   their project comes from the token row); `ProjectScopedMixin` (`backend/farm/common/mixins.py`)
@@ -507,10 +512,15 @@ erDiagram
   spacing continues to follow the crop. The detail API provides measured
   `bed_dimensions` as of planting, or the plan's season when undated. The row
   suggestion starts along the longer measured side (named length on a tie).
-  Each suggested row takes a full strip one row spacing wide. The count is
-  bounded by both the transverse bed dimension and the allocated area divided
-  by row length, with no additional margin. For 16 m² in a 10 m × 1.88 m bed
-  and spacings of 4 cm and 25 cm, this gives six 10 m rows and 1,500 plants.
+  A partial allocation is treated as a full-width section of the bed length,
+  i.e. its bed metres (allocated area ÷ bed width, #2863). Along the length the
+  suggested row length is min(bed length, bed metres) and the count is the
+  number of rows that fit across the bed width at the row spacing; across the
+  width the rows are as long as the bed width and fill the bed metres. A full
+  allocation suggests the whole bed. For 16 m² in a 10 m × 1.88 m bed and
+  spacings of 4 cm and 25 cm, this gives seven 8.51 m rows and 1,484 plants.
+  Without a measured width or area the length falls back to the measured
+  side and no count is suggested. Saved rows are never changed by this rule.
   Numeric suggestions supply quantities only. Allocation and free-space
   checks use the recorded allocation and any confirmed placement.
   The table shows a row plan's count exactly and read-only (`≈` marks only the
