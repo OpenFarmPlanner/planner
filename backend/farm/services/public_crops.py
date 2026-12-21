@@ -4726,7 +4726,7 @@ def relink_public_crop_species(
     with transaction.atomic():
         locked = (
             PublicCrop.objects
-            .select_for_update()
+            .select_for_update(of=('self',))
             .select_related('crop_species')
             .get(pk=public_crop.pk)
         )
@@ -6573,7 +6573,7 @@ def reinstate_removed_public_crop(*, public_crop: PublicCrop, user: User | None)
         raise PublicCropPermissionError('Only a moderator may restore a removed public crop.')
     locked = (
         PublicCrop.objects
-        .select_for_update()
+        .select_for_update(of=('self',))
         .select_related('crop_species')
         .get(pk=public_crop.pk)
     )
