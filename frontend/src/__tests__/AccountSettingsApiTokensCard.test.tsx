@@ -544,7 +544,7 @@ describe('AccountSettingsApiTokensCard', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('limits the expiry date to tomorrow up to one year ahead, or seven days for direct edits (#2766)', async () => {
+  it('limits the expiry date to today up to one year ahead, or seven days for direct edits (#2766)', async () => {
     const user = userEvent.setup();
     authUser.is_public_library_moderator = true;
     listMock.mockResolvedValue({ data: [] });
@@ -554,7 +554,7 @@ describe('AccountSettingsApiTokensCard', () => {
     await user.click(screen.getByRole('button', { name: 'Token erstellen' }));
 
     const expiry = screen.getByLabelText('Ablaufdatum (optional)');
-    expect(expiry).toHaveAttribute('min', dateInDays(1));
+    expect(expiry).toHaveAttribute('min', dateInDays(0));
     expect(expiry).toHaveAttribute('max', dateInDays(365));
 
     await user.click(screen.getByRole('combobox', { name: 'Berechtigungen' }));
