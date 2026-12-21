@@ -548,14 +548,25 @@ test('shows the summaries of every missed release, three at most, under the lega
     await expect(timeline.getByText('Bereich 1 rel-1:')).toBeVisible();
     await timeline.getByRole('button', { name: 'Schließen' }).click();
 
-    // A later release shows only its own summary: the earlier ones were already presented.
-    await publish(request, 'missed-5', [...entries, { key: 'rel-5-a' }], '1.12.0', undefined,
-      [...summaries, { key: 'rel-5', covers: ['rel-5-a'], areas: 1 }]);
+    // A later release shows only its own summary beside the highlights of a still newer release
+    // without a summary; the earlier summaries were already presented.
+    const later = [...summaries, { key: 'rel-5', covers: ['rel-5-a'], areas: 1 }];
+    await publish(request, 'missed-5', [...entries, { key: 'rel-5-a' }], '1.12.0', undefined, later);
+    await publish(request, 'missed-6', [...entries, { key: 'rel-5-a' }, { key: 'rel-6-a' }], '1.13.0',
+      undefined, later);
     await page.goto('/app/dashboard');
     await expect(dialog).toBeVisible({ timeout: 15_000 });
-    await expect(dialog.getByRole('heading', { name: /^Version / })).toHaveCount(0);
+    const sectionHeadings = dialog.getByRole('heading', { name: /^Version / });
+    await expect(sectionHeadings).toHaveCount(2);
+    await expect(sectionHeadings.nth(0)).toHaveText(releaseName('1.13.0'));
+    await expect(sectionHeadings.nth(1)).toHaveText(releaseName('1.12.0'));
+    await expect(dialog.getByText('Neuerung rel-6-a (de)')).toBeVisible();
     await expect(dialog.getByText('Bereich 1 rel-5:')).toBeVisible();
     await expect(dialog.getByText('Bereich 1 rel-4:')).toHaveCount(0);
+    await expect(dialog.getByText('Neuerung rel-5-a (de)')).toHaveCount(0);
+    await page.setViewportSize({ width: 800, height: 375 });
+    await expect(dialog.getByRole('button', { name: 'Alle Änderungen ansehen' })).toBeInViewport();
+    await page.screenshot({ path: test.info().outputPath('summaries-and-highlights-800x375.png') });
   } finally {
     await resetE2EScenario(request, SCENARIO);
   }

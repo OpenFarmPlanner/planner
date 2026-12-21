@@ -214,6 +214,25 @@ describe('WhatsNewHost', () => {
     expect(within(dialog).getByRole('button', { name: 'Alle Änderungen ansehen' })).toHaveFocus();
   });
 
+  it('shows the highlights of a newer release without a summary beside the older due summary', async () => {
+    const value = context({
+      claimSummary: vi.fn().mockResolvedValue({
+        shown: true, legal: [], summaries: [releaseSummary(false)],
+        entries: [entry('hotfix', { release: release190.id }), entry('hotfix-2', { release: release190.id })],
+        releases: [release190, release180], status: { ...status, unread: 4 },
+      }),
+    });
+    const dialog = await openOverview(value);
+    const headings = within(dialog).getAllByRole('heading', { level: 3 });
+    expect(headings.map(heading => heading.textContent)).toEqual([
+      'Version 1.9.0 · 4. Dezember 2026', 'Version 1.8.0 · 1. Dezember 2026',
+    ]);
+    const sections = within(dialog).getAllByRole('region');
+    expect(within(sections[0]).getAllByText(/^Neu: hotfix/)).toHaveLength(2);
+    expect(within(sections[1]).getAllByRole('listitem')).toHaveLength(3);
+    expect(within(dialog).getByRole('button', { name: 'Alle Änderungen ansehen' })).toHaveFocus();
+  });
+
   it('keeps the legal block above several summaries', async () => {
     const newer: WhatsNewOverviewSummary = {
       id: 'release-1-9-0', release: release190.id, more: false, areas: [area('Planung', 'Planning')],

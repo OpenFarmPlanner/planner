@@ -203,10 +203,12 @@ def summary_candidates(
     view: AccountView,
     entries: list[ReleaseNoteEntry],
     excluded: frozenset[str] = frozenset(),
+    excluded_releases: frozenset[int] = frozenset(),
 ) -> list[ReleaseNoteEntry]:
     """Return up to three highlights for an automatic overview, or none when it is not due.
 
-    ``excluded`` holds entries a presented release summary already covered.
+    ``excluded`` holds entries a release summary covers; ``excluded_releases`` the publications
+    whose summary is shown, whose uncovered entries the closing sentence stands for.
     """
     if not view.auto_show:
         return []
@@ -218,6 +220,7 @@ def summary_candidates(
             if entry.highlight
             and not entry.legal_document
             and entry.entry_id not in excluded
+            and entry.introduced_by_id not in excluded_releases
             and view.is_unread(entry, acknowledged)
         ),
         key=_sort_key,
@@ -271,8 +274,8 @@ class Overview:
     """What an automatic overview presents.
 
     ``legal`` (own block, always first) is independent of the opt-out; up to three ``summaries``
-    (newest first) or up to three ``highlights`` follow only for accounts that show updates
-    automatically.
+    (newest first) and up to three ``highlights`` of publications without a shown summary follow
+    only for accounts that show updates automatically.
     """
 
     summaries: list[ReleaseNoteSummary]
@@ -285,29 +288,35 @@ def plan_overview(
     content: Content,
     *,
     include_legal: bool = True,
-    summary_limit: int = SUMMARY_LIMIT,
+    several_summaries: bool = True,
 ) -> Overview | None:
-    """Decide the overview; the due summaries win unless a newer publication has highlights.
+    """Decide the overview: the due summaries (newest three) plus the remaining highlights.
 
-    Due summaries beyond ``summary_limit`` stay in the history.
+    Highlights a presented or due summary covers, and those of a publication with a due summary,
+    are left out (a due summary beyond the third stays in the history with its highlights).
+    A client without ``several_summaries`` gets the newest summary and, as before, no
+    highlights beside it.
     """
     legal = pending_legal(view, content.entries) if include_legal else []
     summaries: list[ReleaseNoteSummary] = []
     highlights: list[ReleaseNoteEntry] = []
     if view.auto_show:
+        due = pending_summaries(view, content)
+        summaries = due[: SUMMARY_LIMIT if several_summaries else 1]
         covered = frozenset(
             entry_id
             for presented in content.summaries
             if view.summary_presented(presented)
             for entry_id in presented.covers
+        ) | frozenset(entry_id for summary in due for entry_id in summary.covers)
+        highlights = summary_candidates(
+            view,
+            content.entries,
+            covered,
+            frozenset(summary.introduced_by_id for summary in due),
         )
-        highlights = summary_candidates(view, content.entries, covered)
-        due = pending_summaries(view, content)[:summary_limit]
-        if due and (
-            not highlights
-            or due[0].introduced_by.activated_at >= highlights[0].introduced_by.activated_at
-        ):
-            summaries, highlights = due, []
+        if summaries and not several_summaries:
+            highlights = []
     if not summaries and not highlights and not legal:
         return None
     return Overview(summaries, highlights, legal)
@@ -349,12 +358,6 @@ def _release_payload(publication: ReleaseNotePublication) -> dict[str, Any]:
         'version': publication.app_version,
         'date': publication.activated_at.isoformat(),
     }
-
-
-def _represented_releases(entries: list[ReleaseNoteEntry]) -> list[dict[str, Any]]:
-    """The publications that first activated the given entries, in the entries' order."""
-    publications = {entry.introduced_by_id: entry.introduced_by for entry in entries}
-    return [_release_payload(publication) for publication in publications.values()]
 
 
 def _entry_payload(
@@ -516,16 +519,15 @@ def _overview_payload(
         }
         for summary in overview.summaries
     ]
-    releases = (
-        list(
-            {
-                summary.introduced_by_id: _release_payload(summary.introduced_by)
-                for summary in overview.summaries
-            }.values()
+    publications = {
+        item.introduced_by_id: item.introduced_by
+        for item in sorted(
+            [*overview.summaries, *overview.highlights],
+            key=lambda item: item.introduced_by.activated_at,
+            reverse=True,
         )
-        if summaries
-        else _represented_releases(overview.highlights)
-    )
+    }
+    releases = [_release_payload(publication) for publication in publications.values()]
     return {
         'shown': True,
         'entries': [
@@ -562,7 +564,7 @@ def claim_summary(
         view,
         content,
         include_legal=include_legal,
-        summary_limit=SUMMARY_LIMIT if several_summaries else 1,
+        several_summaries=several_summaries,
     )
     if overview is not None:
         _record_overview(row, overview, timezone.now())

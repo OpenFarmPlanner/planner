@@ -1189,16 +1189,50 @@ class WhatsNewSummaryApiTest(WhatsNewApiBase):
             self.feed_summaries()[0][1], ['release-1-100-0', 'release-1-99-0']
         )
 
-    def test_without_a_summary_the_newest_publication_keeps_the_highlight_overview(self):
+    def test_a_newer_publication_without_a_summary_adds_its_highlights_to_the_due_summary(self):
+        self.publish(
+            [entry('a')], 'r1', at=START, version='1.1.0', summaries=[summary('s1', ['a'])]
+        )
+        self.publish(
+            [entry('a'), entry('hotfix-highlight'), entry('hotfix-fix', 'fixed', False)],
+            'r2', COMMIT_B, at=START + timedelta(hours=1), version='1.2.0',
+            summaries=[summary('s1', ['a'])],
+        )
+        with self.at(START + timedelta(hours=2)):
+            claimed = self.claim()
+            self.assertFalse(self.claim()['shown'])
+        # The summary's own highlight is covered, so only the newer one is listed beside it.
+        self.assertEqual(self.shown_summaries(claimed), ['s1'])
+        self.assertEqual([item['id'] for item in claimed['entries']], ['hotfix-highlight'])
+        self.assertEqual(claimed['releases'], [self.release('r2'), self.release('r1')])
+        row = UserProjectSettings.objects.get(user=self.user)
+        self.assertEqual(row.whats_new_summaries_shown, ['s1'])
+        self.assertEqual(row.whats_new_summarized, ['hotfix-highlight'])
+        self.assertEqual(claimed['status']['unread'], 2)  # the shown highlight counts as presented
+
+    def test_highlights_a_shown_summary_covers_are_not_listed_again(self):
+        items = [entry('a'), entry('b'), entry('uncovered-highlight')]
+        self.publish(
+            items, 'r1', at=START, version='1.1.0', summaries=[summary('s1', ['a', 'b'])]
+        )
+        with self.at(START + timedelta(hours=1)):
+            claimed = self.claim()
+        self.assertEqual(self.shown_summaries(claimed), ['s1'])
+        # Same publication: the closing sentence stands for the uncovered highlight.
+        self.assertEqual(claimed['entries'], [])
+        self.assertTrue(claimed['summaries'][0]['more'])
+
+    def test_a_client_without_the_summaries_flag_gets_no_highlights_beside_the_summary(self):
         self.publish([entry('a')], 'r1', at=START, summaries=[summary('s1', ['a'])])
         self.publish(
             [entry('a'), entry('hotfix-highlight')], 'r2', COMMIT_B, at=START + timedelta(hours=1),
             summaries=[summary('s1', ['a'])],
         )
         with self.at(START + timedelta(hours=2)):
-            claimed = self.claim()
-        self.assertIsNone(claimed['summary'])
-        self.assertEqual([item['id'] for item in claimed['entries']], ['hotfix-highlight', 'a'])
+            claimed = self.claim(summaries=False)
+        self.assertEqual(self.shown_summaries(claimed), ['s1'])
+        self.assertEqual(claimed['entries'], [])
+        self.assertEqual(UserProjectSettings.objects.get(user=self.user).whats_new_summarized, [])
 
     def test_redeploy_rollback_and_hotfix_never_announce_a_summary_twice(self):
         items = [entry('a'), entry('b', 'improved', False)]
@@ -1227,7 +1261,7 @@ class WhatsNewSummaryApiTest(WhatsNewApiBase):
         )
         with self.at(START + timedelta(days=12)):
             claimed = self.claim()
-        self.assertIsNone(claimed['summary'])
+        self.assertEqual(claimed['summaries'], [])
         self.assertEqual([item['id'] for item in claimed['entries']], ['hotfix-highlight'])
         self.assertEqual(ReleaseNoteSummary.objects.get().introduced_by.deployment_id, 'r1')
 

@@ -31,63 +31,58 @@ interface WhatsNewOverviewDialogProps {
   onReadMore: () => void;
 }
 
-/** The items per introducing publication, in the order received (newest first). */
-function groupByRelease<T extends { release: number }>(items: T[]): [number, T[]][] {
-  const groups = new Map<number, T[]>();
-  for (const item of items) groups.set(item.release, [...(groups.get(item.release) ?? []), item]);
-  return [...groups];
+/** The release ids in display order: the publications received (newest first), then any stragglers. */
+function releaseOrder(
+  releases: WhatsNewPublication[], summaries: WhatsNewOverviewSummary[], entries: WhatsNewEntry[],
+): number[] {
+  return [...new Set([...releases.map(release => release.id), ...summaries.map(item => item.release),
+    ...entries.map(entry => entry.release)])];
 }
 
-/** One section per publication, each under its own version and date once several are shown. */
-function SummaryGroups({ summaries, labels }: { summaries: WhatsNewOverviewSummary[]; labels: Map<number, string> }) {
-  const { i18n } = useTranslation('navigation');
-  const language = whatsNewLanguage(i18n.language);
-  const groups = groupByRelease(summaries);
-  const attributed = groups.length > 1;
-  return (
-    <Stack spacing={1.5}>
-      {groups.map(([release, items]) => {
-        const headingId = `whats-new-overview-summary-${release}`;
-        return (
-          <Box key={release} component="section" aria-labelledby={attributed ? headingId : undefined}>
-            {attributed ? (
-              <Typography id={headingId} variant="subtitle2" component="h3">{labels.get(release)}</Typography>
-            ) : null}
-            {items.map(item => <WhatsNewSummaryAreas key={item.id} areas={item.areas} language={language} />)}
-          </Box>
-        );
-      })}
-    </Stack>
-  );
+interface OverviewSectionsProps {
+  summaries: WhatsNewOverviewSummary[];
+  entries: WhatsNewEntry[];
+  releases: WhatsNewPublication[];
+  labels: Map<number, string>;
 }
 
-function HighlightGroups({ entries, labels }: { entries: WhatsNewEntry[]; labels: Map<number, string> }) {
+/**
+ * One section per publication, newest first: its release summary (areas in stored order) and/or its
+ * highlights. Each section names its own version and date once several publications are shown.
+ */
+function OverviewSections({ summaries, entries, releases, labels }: OverviewSectionsProps) {
   const { t, i18n } = useTranslation('navigation');
   const language = whatsNewLanguage(i18n.language);
-  const groups = groupByRelease(entries);
-  const attributed = groups.length > 1;
+  const order = releaseOrder(releases, summaries, entries);
+  const attributed = order.length > 1;
   return (
     <Stack spacing={1.5}>
-      {groups.map(([release, items]) => {
+      {order.map(release => {
         const headingId = `whats-new-overview-release-${release}`;
+        const releaseEntries = entries.filter(entry => entry.release === release);
         return (
           <Box key={release} component="section" aria-labelledby={attributed ? headingId : undefined}>
             {attributed ? (
               <Typography id={headingId} variant="subtitle2" component="h3">{labels.get(release)}</Typography>
             ) : null}
-            <List disablePadding>
-              {items.map((entry, index) => (
-                <Fragment key={entry.id}>
-                  {index > 0 ? <Divider component="li" /> : null}
-                  <ListItem disableGutters sx={{ display: 'block', ...whatsNewStyles.overviewRow }}>
-                    <Typography variant="overline" color="text.secondary" component="p" sx={whatsNewStyles.categoryHeading}>
-                      {t(`whatsNew.categories.${entry.category}`)}
-                    </Typography>
-                    <WhatsNewEntryContent entry={{ ...entry, unread: false }} language={language} showBeta />
-                  </ListItem>
-                </Fragment>
-              ))}
-            </List>
+            {summaries.filter(item => item.release === release).map(item => (
+              <WhatsNewSummaryAreas key={item.id} areas={item.areas} language={language} />
+            ))}
+            {releaseEntries.length > 0 ? (
+              <List disablePadding>
+                {releaseEntries.map((entry, index) => (
+                  <Fragment key={entry.id}>
+                    {index > 0 ? <Divider component="li" /> : null}
+                    <ListItem disableGutters sx={{ display: 'block', ...whatsNewStyles.overviewRow }}>
+                      <Typography variant="overline" color="text.secondary" component="p" sx={whatsNewStyles.categoryHeading}>
+                        {t(`whatsNew.categories.${entry.category}`)}
+                      </Typography>
+                      <WhatsNewEntryContent entry={{ ...entry, unread: false }} language={language} showBeta />
+                    </ListItem>
+                  </Fragment>
+                ))}
+              </List>
+            ) : null}
           </Box>
         );
       })}
@@ -97,9 +92,9 @@ function HighlightGroups({ entries, labels }: { entries: WhatsNewEntry[]; labels
 
 /**
  * The compact, dismissible overview: privacy-policy and terms notices in their
- * own block first, then the release summaries of every missed update (at most
- * three, newest first, areas in their stored order), or else at most three
- * highlights. When summaries or highlights come from several publications,
+ * own block first, then, per publication newest first, the release summaries of every
+ * missed update (at most three, areas in their stored order) and the
+ * highlights of newer updates without a summary (at most three). When summaries or highlights come from several publications,
  * each group names its own version and date, so earlier ones are never
  * attributed to the latest update. The closing sentence appears once, when
  * any shown summary's publication has more unread entries.
@@ -145,14 +140,12 @@ export function WhatsNewOverviewDialog({
       <DialogContent>
         <Stack spacing={2}>
           {legal.length > 0 ? <WhatsNewLegalBlock entries={legal} /> : null}
-          {hasSummaries ? (
-            <Stack spacing={1.5}>
-              <SummaryGroups summaries={summaries} labels={labels} />
-              {summaries.some(summary => summary.more) ? (
-                <Typography variant="body2">{t('navigation:whatsNew.summaryMore')}</Typography>
-              ) : null}
-            </Stack>
-          ) : entries.length > 0 ? <HighlightGroups entries={entries} labels={labels} /> : null}
+          {hasSummaries || entries.length > 0 ? (
+            <OverviewSections summaries={summaries} entries={entries} releases={releases} labels={labels} />
+          ) : null}
+          {summaries.some(summary => summary.more) ? (
+            <Typography variant="body2">{t('navigation:whatsNew.summaryMore')}</Typography>
+          ) : null}
         </Stack>
       </DialogContent>
       <DialogActions sx={{ flexWrap: 'wrap', gap: 1, px: { xs: 2, sm: 3 }, pb: 2 }}>

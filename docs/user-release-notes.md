@@ -580,9 +580,11 @@ to retry.
   history is left out. With more than three due summaries the newest three are
   shown; the older ones stay in the history behind "Alle Änderungen ansehen"
   and never open a later overview. The claim records every shown summary in
-  `whats_new_summaries_shown`. If a newer publication has highlights but no
-  summary, the highlight overview below applies instead (no summaries that
-  time); it leaves out highlights a shown summary already covered. Showing
+  `whats_new_summaries_shown`. Highlights of a newer publication without a
+  summary keep appearing beside the summaries (at most three, each publication
+  under its own heading, newest first, recorded as the highlight overview
+  below does); highlights a presented or due summary covers, and those of a
+  publication that has a due summary, are left out. Showing
   summaries marks nothing as read: the covered entries stay unread until the
   history is opened. Safe points, the "Show updates automatically" setting and
   the single claim are the same as below. There is no waiting period between
@@ -648,7 +650,7 @@ to retry.
   claim body's `summaries: true` says the client renders the list; a client
   without it (a tab running a bundle from before the deploy) gets and records
   the newest summary only. Deprecated: `summary` (the first item of
-  `summaries`, or `null`) and that request flag stay until no bundle that lacks
+  `summaries`, or `null`; a client without the request flag also gets no highlights beside it) and that request flag stay until no bundle that lacks
   them is served, i.e. one full release cycle after the release that
   introduced `summaries` reached production. `legal` lists the notices of the legal block (every
   language, newest first, empty when there are none), and every entry carries
