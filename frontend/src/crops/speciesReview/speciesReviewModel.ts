@@ -59,14 +59,24 @@ export function applyAllSuggestions(
   return next;
 }
 
-export type SpeciesReviewRowError = 'chooseSpecies' | 'blocked';
+export type SpeciesReviewRowError = 'chooseSpecies' | 'blocked' | 'groupUndecided';
 
-/** Why a decided row cannot be applied as it stands, or null. */
-export function rowError(item: CropSpeciesReviewItem, row: SpeciesReviewRowState): SpeciesReviewRowError | null {
+/**
+ * Why a decided row cannot be applied as it stands, or null. A general crop
+ * cannot move while a reviewed variety it would leave behind is still
+ * undecided; keeping it or choosing a species for it counts as a decision.
+ */
+export function rowError(
+  item: CropSpeciesReviewItem,
+  row: SpeciesReviewRowState,
+  state: SpeciesReviewState,
+): SpeciesReviewRowError | null {
   if (row.choice === '' || row.choice === 'keep') return null;
   const option = selectedOption(item, row);
   if (!option) return 'chooseSpecies';
-  return option.blocked_reason ? 'blocked' : null;
+  if (option.blocked_reason) return 'blocked';
+  const waiting = option.left_behind_varieties.some((variety) => (state[variety.crop_id]?.choice ?? '') === '');
+  return waiting ? 'groupUndecided' : null;
 }
 
 /** The request decisions for every decided row; undecided rows stay in the review. */
@@ -77,12 +87,14 @@ export function buildDecisions(
   return items.flatMap((item): CropSpeciesReviewDecision[] => {
     const row = state[item.crop_id];
     if (!row || row.choice === '') return [];
-    if (row.choice === 'keep') return [{ crop_id: item.crop_id, action: 'keep' }];
+    const expected_entry_species_id = item.library_entry.crop_species_id;
+    if (row.choice === 'keep') return [{ crop_id: item.crop_id, action: 'keep', expected_entry_species_id }];
     const option = selectedOption(item, row);
     if (!option) return [];
     return [{
       crop_id: item.crop_id,
       action: 'apply',
+      expected_entry_species_id,
       species_id: option.species.id,
       rename: row.rename && !option.rename_conflict,
       variety_ids: item.is_variety ? [] : row.varietyIds,

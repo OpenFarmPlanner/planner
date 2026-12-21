@@ -3692,7 +3692,11 @@
       "stale": "Nel frattempo la verifica è cambiata ed è stata ricaricata.",
       "identity": "«{{name}}» è in conflitto con un’altra coltura del progetto.",
       "properties": "Le proprietà specifiche della coltura di «{{name}}» non si applicano alla specie coltivata scelta.",
-      "generic": "Impossibile applicare le decisioni."
-    }
+      "generic": "Impossibile applicare le decisioni.",
+      "groupUndecided": "Decidi anche per le varietà di «{{name}}»; altrimenti restano senza coltura."
+    },
+    "leftBehind": "Queste varietà restano in {{species}} e poi non ereditano più da questa coltura: {{names}}",
+    "leftBehindValues": "{{name}}: {{changes}}",
+    "decideLeftBehind": "Decidi anche per queste varietà: mantenerle, cambiarle o scegliere un’altra specie coltivata."
   }
 }

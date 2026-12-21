@@ -48,13 +48,28 @@ function errorCropId(error: unknown): number | null {
   return typeof cropId === 'number' ? cropId : null;
 }
 
+/** The name of a reviewed crop or of a variety taken along with its general crop. */
+function cropName(items: CropSpeciesReviewItem[], cropId: number | null): string | null {
+  if (cropId === null) return null;
+  for (const item of items) {
+    if (item.crop_id === cropId) return item.display_name;
+    const variety = item.group_varieties.find((entry) => entry.crop_id === cropId);
+    if (variety) return variety.display_name;
+  }
+  return null;
+}
+
+const NAMED_ERROR_KEYS: Record<string, string> = {
+  species_review_identity_conflict: 'identity',
+  species_review_invalid_specific_properties: 'properties',
+  species_review_group_undecided: 'groupUndecided',
+};
+
 function applyErrorMessage(error: unknown, items: CropSpeciesReviewItem[], t: TFunction): string {
   const code = extractApiErrorCode(error);
-  const cropId = errorCropId(error);
-  const name = items.find((item) => item.crop_id === cropId)?.display_name ?? '';
-  if (code === 'species_review_identity_conflict') return t(`${PREFIX}.errors.identity`, { name });
-  if (code === 'species_review_invalid_specific_properties') return t(`${PREFIX}.errors.properties`, { name });
-  return t(`${PREFIX}.errors.generic`);
+  const name = cropName(items, errorCropId(error));
+  const key = code ? NAMED_ERROR_KEYS[code] : undefined;
+  return key && name ? t(`${PREFIX}.errors.${key}`, { name }) : t(`${PREFIX}.errors.generic`);
 }
 
 /**
@@ -110,7 +125,7 @@ export default function CropSpeciesReviewDialog({ projectId, onClose, onApplied 
     setSubmitAttempted(true);
     setMessage(null);
     const decisions = buildDecisions(items, rows);
-    const invalid = items.some((item) => rows[item.crop_id] && rowError(item, rows[item.crop_id]));
+    const invalid = items.some((item) => rows[item.crop_id] && rowError(item, rows[item.crop_id], rows));
     if (invalid) return;
     if (decisions.length === 0) {
       setMessage({ severity: 'warning', text: t(`${PREFIX}.nothingDecided`) });
@@ -180,10 +195,13 @@ export default function CropSpeciesReviewDialog({ projectId, onClose, onApplied 
                     item={item}
                     row={rows[item.crop_id]}
                     busy={busy}
-                    showErrors={submitAttempted}
+                    error={submitAttempted ? rowError(item, rows[item.crop_id], rows) : null}
                     species={species}
                     speciesLoading={speciesLoading}
-                    onChange={(row) => setRows((current) => ({ ...current, [item.crop_id]: row }))}
+                    onChange={(update) => setRows((current) => ({
+                      ...current,
+                      [item.crop_id]: update(current[item.crop_id]),
+                    }))}
                     onPickOther={(picked) => pickOther(item, picked)}
                   />
                 ))}

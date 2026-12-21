@@ -3692,7 +3692,11 @@
       "stale": "Entretanto, a revisão mudou e foi recarregada.",
       "identity": "«{{name}}» entra em conflito com outra cultura do projeto.",
       "properties": "As propriedades específicas da cultura de «{{name}}» não se aplicam à espécie cultivada escolhida.",
-      "generic": "Não foi possível aplicar as decisões."
-    }
+      "generic": "Não foi possível aplicar as decisões.",
+      "groupUndecided": "Decida também sobre as variedades de «{{name}}»; caso contrário, ficam sem cultura."
+    },
+    "leftBehind": "Estas variedades ficam em {{species}} e deixam de herdar desta cultura: {{names}}",
+    "leftBehindValues": "{{name}}: {{changes}}",
+    "decideLeftBehind": "Decida também sobre estas variedades: manter, mudar ou escolher outra espécie cultivada."
   }
 }

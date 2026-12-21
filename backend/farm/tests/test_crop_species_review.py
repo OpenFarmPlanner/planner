@@ -54,13 +54,27 @@ class SpeciesReviewFixture(SpeciesChangeFixture):
             'HTTP_ACCEPT_LANGUAGE': 'de',
         }
 
+    def keep_varieties(self, *crops: Crop) -> list[dict[str, Any]]:
+        """Keep decisions for the reviewed Salat varieties a general crop would leave behind."""
+        crops = crops or (self.bijella_crop, self.grazer_crop, self.little_gem_crop)
+        return [{'crop_id': crop.pk, 'action': 'keep'} for crop in crops]
+
     def review(self, project: Any = None) -> dict[int, dict[str, Any]]:
         response = self.client.get(REVIEW, **self.headers(project))
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
         return {item['crop_id']: item for item in response.data['items']}
 
     def apply(self, decisions: list[dict[str, Any]], project: Any = None, **extra: Any) -> Any:
+        """Post decisions; each one sends the entry species its crop currently shows."""
         project = project or self.farm
+        decisions = [
+            {
+                'expected_entry_species_id': Crop.objects.select_related('source_public_crop')
+                .get(pk=decision['crop_id']).source_public_crop.crop_species_id,
+                **decision,
+            }
+            for decision in decisions
+        ]
         return self.client.post(
             f'{REVIEW}apply/',
             {
@@ -256,7 +270,7 @@ class SpeciesReviewApplyTests(SpeciesReviewFixture):
         response = self.apply([{
             'crop_id': self.general_crop.pk, 'action': 'apply',
             'species_id': self.kopfsalat.pk, 'rename': True, 'variety_ids': [private.pk],
-        }])
+        }, *self.keep_varieties()])
 
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
         self.general_crop.refresh_from_db()
@@ -274,7 +288,7 @@ class SpeciesReviewApplyTests(SpeciesReviewFixture):
         response = self.apply([{
             'crop_id': self.general_crop.pk, 'action': 'apply',
             'species_id': self.kopfsalat.pk, 'variety_ids': [self.bijella_crop.pk],
-        }])
+        }, *self.keep_varieties(self.grazer_crop, self.little_gem_crop)])
 
         self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
         self.assertEqual(response.data['code'], 'species_review_stale')
@@ -304,6 +318,86 @@ class SpeciesReviewApplyTests(SpeciesReviewFixture):
             ).exists())
         self.assertEqual(response.data['created_general_count'], 3)
 
+    def test_a_general_crop_lists_the_reviewed_varieties_it_would_leave_behind(self) -> None:
+        Crop.objects.filter(pk=self.general_crop.pk).update(growth_duration_days=60)
+        Crop.objects.filter(pk=self.grazer_crop.pk).update(growth_duration_days=None)
+
+        item = self.review()[self.general_crop.pk]
+
+        self.assertEqual(item['library_entry']['crop_species_id'], self.salat.pk)
+        for option in item['options']:
+            left = {variety['crop_id']: variety for variety in option['left_behind_varieties']}
+            self.assertCountEqual(
+                left, [self.bijella_crop.pk, self.grazer_crop.pk, self.little_gem_crop.pk],
+            )
+            self.assertIn(
+                {'field': 'growth_duration_days', 'old_value': 60, 'new_value': None},
+                left[self.grazer_crop.pk]['changed_values'],
+            )
+        variety_options = self.review()[self.bijella_crop.pk]['options']
+        self.assertTrue(all(option['left_behind_varieties'] == [] for option in variety_options))
+
+    def test_a_general_crop_is_not_applied_while_its_reviewed_varieties_wait(self) -> None:
+        response = self.apply([
+            {'crop_id': self.general_crop.pk, 'action': 'apply', 'species_id': self.kopfsalat.pk},
+            # "Later" for Little Gem: no decision of its own.
+            *self.keep_varieties(self.bijella_crop, self.grazer_crop),
+        ])
+
+        self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
+        self.assertEqual(response.data['code'], 'species_review_group_undecided')
+        self.assertEqual(response.data['crop_id'], self.general_crop.pk)
+        self.general_crop.refresh_from_db()
+        self.bijella_crop.refresh_from_db()
+        self.assertEqual(self.general_crop.crop_species_id, self.salat.pk)
+        self.assertIsNone(self.bijella_crop.library_species_kept_id)
+
+    def test_keep_and_another_species_count_as_decisions_for_left_varieties(self) -> None:
+        response = self.apply([
+            {'crop_id': self.general_crop.pk, 'action': 'apply', 'species_id': self.kopfsalat.pk},
+            {'crop_id': self.bijella_crop.pk, 'action': 'apply', 'species_id': self.roemersalat.pk},
+            *self.keep_varieties(self.grazer_crop, self.little_gem_crop),
+        ])
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.grazer_crop.refresh_from_db()
+        self.bijella_crop.refresh_from_db()
+        self.assertEqual(self.grazer_crop.crop_species_id, self.salat.pk)
+        self.assertEqual(self.bijella_crop.crop_species_id, self.roemersalat.pk)
+
+    def test_a_decision_on_an_entry_species_the_user_did_not_see_is_stale(self) -> None:
+        response = self.apply([{
+            'crop_id': self.bijella_crop.pk, 'action': 'keep',
+            'expected_entry_species_id': self.roemersalat.pk,
+        }])
+
+        self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
+        self.assertEqual(response.data['code'], 'species_review_stale')
+        self.bijella_crop.refresh_from_db()
+        self.assertIsNone(self.bijella_crop.library_species_kept_id)
+        self.assertIn(self.bijella_crop.pk, self.review())
+
+    def test_keep_stores_the_entry_species_the_user_saw(self) -> None:
+        seen = self.review()[self.bijella_crop.pk]['library_entry']['crop_species_id']
+
+        response = self.apply([{
+            'crop_id': self.bijella_crop.pk, 'action': 'keep', 'expected_entry_species_id': seen,
+        }])
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.bijella_crop.refresh_from_db()
+        self.assertEqual(self.bijella_crop.library_species_kept_id, seen)
+
+    def test_the_spreadsheet_import_diff_does_not_build_the_review(self) -> None:
+        from unittest import mock
+
+        from farm.services.crop_import.spreadsheet import compute_crop_diff
+
+        with mock.patch('farm.crops.serializers.crops.species_review_crop_ids') as review:
+            compute_crop_diff(self.bijella_crop, {'notes': 'Neu'}, {})
+
+        review.assert_not_called()
+
     def test_a_general_crop_cannot_move_onto_a_species_with_its_own_general_crop(self) -> None:
         Crop.objects.create(name='Kopf', variety='', crop_species=self.kopfsalat, project=self.farm)
         option = next(
@@ -314,7 +408,7 @@ class SpeciesReviewApplyTests(SpeciesReviewFixture):
 
         response = self.apply([{
             'crop_id': self.general_crop.pk, 'action': 'apply', 'species_id': self.kopfsalat.pk,
-        }])
+        }, *self.keep_varieties()])
 
         self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
         self.assertEqual(response.data['code'], 'species_review_identity_conflict')
@@ -329,9 +423,11 @@ class SpeciesReviewApplyTests(SpeciesReviewFixture):
                 'species_id': self.pfluecksalat.pk,
             },
             {'crop_id': self.general_crop.pk, 'action': 'apply', 'species_id': self.kopfsalat.pk},
+            *self.keep_varieties(self.grazer_crop, self.little_gem_crop),
         ])
 
         self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
+        self.assertEqual(response.data['code'], 'species_review_identity_conflict')
         self.bijella_crop.refresh_from_db()
         self.assertEqual(self.bijella_crop.crop_species_id, self.salat.pk)
 
@@ -351,7 +447,10 @@ class SpeciesReviewApplyTests(SpeciesReviewFixture):
             f'{REVIEW}apply/',
             {
                 'expected_project_id': self.other_farm.pk, 'request_id': str(uuid4()),
-                'decisions': [{'crop_id': self.bijella_crop.pk, 'action': 'keep'}],
+                'decisions': [{
+                    'crop_id': self.bijella_crop.pk, 'action': 'keep',
+                    'expected_entry_species_id': self.pfluecksalat.pk,
+                }],
             },
             format='json', **self.headers(),
         )

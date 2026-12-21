@@ -4725,6 +4725,17 @@ export interface CropSpeciesReviewOption {
   /** Effective values that change once the crop sits on this species. */
   changed_values: PublicCropFieldChange[];
   blocked_reason: CropSpeciesReviewBlockedReason | null;
+  /**
+   * For a general crop: reviewed varieties of its current species that stay
+   * behind unless decided too, with the effective values they lose.
+   */
+  left_behind_varieties: CropSpeciesReviewLeftVariety[];
+}
+
+export interface CropSpeciesReviewLeftVariety {
+  crop_id: number;
+  display_name: string;
+  changed_values: PublicCropFieldChange[];
 }
 
 export interface CropSpeciesReviewItem {
@@ -4737,7 +4748,8 @@ export interface CropSpeciesReviewItem {
   kind: CropSpeciesReviewKind;
   change_id: number | null;
   change_type: CropSpeciesChangeType | null;
-  library_entry: { id: number; display_name: string };
+  /** The linked entry; its crop species is sent back with the decision. */
+  library_entry: { id: number; display_name: string; crop_species_id: number | null };
   /** The library's mapping for the crop's entry; null when the crop has to be decided by hand. */
   suggested_species_id: number | null;
   options: CropSpeciesReviewOption[];
@@ -4752,6 +4764,8 @@ export interface CropSpeciesReview {
 export interface CropSpeciesReviewDecision {
   crop_id: number;
   action: 'apply' | 'keep';
+  /** The entry's crop species as the review showed it; the server refuses a stale one. */
+  expected_entry_species_id: number | null;
   species_id?: number;
   rename?: boolean;
   variety_ids?: number[];

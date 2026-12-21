@@ -3577,7 +3577,11 @@
       "stale": "De controle is intussen gewijzigd en opnieuw geladen.",
       "identity": "‘{{name}}’ botst met een ander gewas van het project.",
       "properties": "De gewasspecifieke eigenschappen van ‘{{name}}’ zijn niet van toepassing op de gekozen gewassoort.",
-      "generic": "De beslissingen konden niet worden toegepast."
-    }
+      "generic": "De beslissingen konden niet worden toegepast.",
+      "groupUndecided": "Beslis ook over de rassen van ‘{{name}}’, anders blijven ze zonder gewas achter."
+    },
+    "leftBehind": "Deze rassen blijven bij {{species}} en erven dan niet meer van dit gewas: {{names}}",
+    "leftBehindValues": "{{name}}: {{changes}}",
+    "decideLeftBehind": "Beslis ook over deze rassen: behouden, wijzigen of een andere gewassoort kiezen."
   }
 }

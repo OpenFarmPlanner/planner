@@ -3577,7 +3577,11 @@
       "stale": "Die Prüfung hat sich inzwischen geändert und wurde neu geladen.",
       "identity": "„{{name}}“ kollidiert mit einer anderen Kultur des Projekts.",
       "properties": "Die kulturspezifischen Eigenschaften von „{{name}}“ passen nicht zur gewählten Kulturart.",
-      "generic": "Die Entscheidungen konnten nicht angewendet werden."
-    }
+      "generic": "Die Entscheidungen konnten nicht angewendet werden.",
+      "groupUndecided": "Entscheide auch über die Sorten von „{{name}}“, die sonst ohne Kultur zurückbleiben."
+    },
+    "leftBehind": "Diese Sorten bleiben bei {{species}} und erben dann nicht mehr von dieser Kultur: {{names}}",
+    "leftBehindValues": "{{name}}: {{changes}}",
+    "decideLeftBehind": "Entscheide auch über diese Sorten: beibehalten, wechseln oder eine andere Kulturart wählen."
   }
 }

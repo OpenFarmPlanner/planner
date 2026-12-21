@@ -26,6 +26,11 @@ class SpeciesReviewDecisionSerializer(serializers.Serializer):
     action = serializers.ChoiceField(choices=ACTIONS)
     species_id = serializers.IntegerField(min_value=1, required=False, allow_null=True)
     rename = serializers.BooleanField(required=False, default=False)
+    expected_entry_species_id = serializers.IntegerField(
+        min_value=1, allow_null=True,
+        help_text="The library entry's crop species as the review showed it (`library_entry."
+                  "crop_species_id`); a different current species answers `species_review_stale`.",
+    )
     variety_ids = serializers.ListField(
         child=serializers.IntegerField(min_value=1), required=False, default=list,
         max_length=MAX_SPECIES_REVIEW_DECISIONS,

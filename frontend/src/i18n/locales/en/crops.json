@@ -3577,7 +3577,11 @@
       "stale": "The review changed in the meantime and was reloaded.",
       "identity": "“{{name}}” clashes with another crop of the project.",
       "properties": "The crop-specific properties of “{{name}}” do not apply to the chosen crop species.",
-      "generic": "The decisions could not be applied."
-    }
+      "generic": "The decisions could not be applied.",
+      "groupUndecided": "Decide on the varieties of “{{name}}” too; otherwise they are left without a crop."
+    },
+    "leftBehind": "These varieties stay under {{species}} and then no longer inherit from this crop: {{names}}",
+    "leftBehindValues": "{{name}}: {{changes}}",
+    "decideLeftBehind": "Decide on these varieties too: keep them, change them or choose another crop species."
   }
 }

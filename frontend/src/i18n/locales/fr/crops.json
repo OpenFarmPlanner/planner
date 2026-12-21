@@ -3692,7 +3692,11 @@
       "stale": "La vérification a changé entre-temps et a été rechargée.",
       "identity": "« {{name}} » entre en conflit avec une autre culture du projet.",
       "properties": "Les propriétés propres à la culture de « {{name}} » ne conviennent pas à l’espèce cultivée choisie.",
-      "generic": "Les décisions n’ont pas pu être appliquées."
-    }
+      "generic": "Les décisions n’ont pas pu être appliquées.",
+      "groupUndecided": "Décidez aussi pour les variétés de « {{name}} » ; sinon elles restent sans culture."
+    },
+    "leftBehind": "Ces variétés restent sous {{species}} et n’héritent alors plus de cette culture : {{names}}",
+    "leftBehindValues": "{{name}} : {{changes}}",
+    "decideLeftBehind": "Décidez aussi pour ces variétés : les conserver, les changer ou choisir une autre espèce cultivée."
   }
 }

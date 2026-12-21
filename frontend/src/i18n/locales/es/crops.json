@@ -3692,7 +3692,11 @@
       "stale": "La revisión ha cambiado mientras tanto y se ha vuelto a cargar.",
       "identity": "«{{name}}» coincide con otro cultivo del proyecto.",
       "properties": "Las propiedades específicas del cultivo de «{{name}}» no corresponden a la especie de cultivo elegida.",
-      "generic": "No se han podido aplicar las decisiones."
-    }
+      "generic": "No se han podido aplicar las decisiones.",
+      "groupUndecided": "Decide también sobre las variedades de «{{name}}»; si no, se quedan sin cultivo."
+    },
+    "leftBehind": "Estas variedades se quedan en {{species}} y entonces ya no heredan de este cultivo: {{names}}",
+    "leftBehindValues": "{{name}}: {{changes}}",
+    "decideLeftBehind": "Decide también sobre estas variedades: mantenerlas, cambiarlas o elegir otra especie de cultivo."
   }
 }

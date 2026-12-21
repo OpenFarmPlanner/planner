@@ -3047,7 +3047,10 @@ its own crops under "Project review" below.
     library general entry that would be imported, or none), the effective
     values that change, and blockers: a general crop onto a species that
     already has one in the project (`general_crop_exists`) and crop-specific
-    properties the target's profile does not allow. `GET …/option/?crop_id=&species_id=`
+    properties the target's profile does not allow. A general crop's options
+    also list the reviewed varieties of its species it would leave behind
+    (`left_behind_varieties`, with the effective values each one loses,
+    because it then has no general crop to inherit from). `GET …/option/?crop_id=&species_id=`
     previews any other published species the user picks.
   - **Decisions.** Per crop: apply an offered or another published species,
     keep, or leave it undecided (it stays in the review). "Keep" stores the
@@ -3055,7 +3058,14 @@ its own crops under "Project review" below.
     review only when its entry moves to yet another species. A general crop
     takes the project's not-reviewed varieties of its species along when the
     request lists them (the dialog lists and preselects them), so a crop group
-    is not split by accident; reviewed varieties are decided one by one.
+    is not split by accident; reviewed varieties are decided one by one. A
+    general crop is applied only when every reviewed variety it leaves behind
+    has a decision of its own in the same request (keep or a species; "decide
+    later" is none), otherwise `species_review_group_undecided`. Each decision
+    sends the entry's crop species the review showed
+    (`expected_entry_species_id`, from `library_entry.crop_species_id`); a
+    library change since then answers `species_review_stale`, so "keep" stores
+    the species the user actually saw.
   - **Apply.** `POST …/apply/` (`expected_project_id`, `request_id`, at most
     500 decisions) runs as one `crop_import` history group with
     `source: library_species_review`: project checkpoints before and after
@@ -3064,7 +3074,8 @@ its own crops under "Project review" below.
     species' library general entry. The whole request rolls back on any
     conflict (`species_review_stale` when the review changed meanwhile,
     `species_review_identity_conflict`,
-    `species_review_invalid_specific_properties`); an exact retry with the same
+    `species_review_invalid_specific_properties`,
+    `species_review_group_undecided`); an exact retry with the same
     `request_id` returns the first receipt. A crop that now matches its entry
     again counts as unmodified from its source.
   - **Undo.** The crops page offers Undo right after applying, also to a

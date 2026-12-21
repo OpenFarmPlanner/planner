@@ -295,10 +295,17 @@ def _virtual_general(project_id: int, entry: PublicCrop) -> Crop:
 
 def _changed_values(crop: Crop, target_id: int, index: dict[int, Crop]) -> list[dict[str, Any]]:
     """Effective values of ``crop`` that differ once it sits on ``target_id``."""
-    before = build_effective_crop_values(crop, index)
     moved = copy.copy(crop)
     moved.crop_species_id = target_id
-    after = build_effective_crop_values(moved, index)
+    return _value_changes(crop, index, moved, index)
+
+
+def _value_changes(
+    before_crop: Crop, before_index: dict[int, Crop],
+    after_crop: Crop, after_index: dict[int, Crop],
+) -> list[dict[str, Any]]:
+    before = build_effective_crop_values(before_crop, before_index)
+    after = build_effective_crop_values(after_crop, after_index)
     return [
         {
             'field': field,
@@ -346,8 +353,48 @@ def _rename_conflict(view: _ProjectView, crop: Crop, new_name: str) -> bool:
     return (name, crop.variety_normalized or '') in view.identities
 
 
+def _left_behind_ids(crops: Iterable[Crop], general: Crop, review_crop_ids: set[int]) -> list[int]:
+    """Reviewed varieties of ``general``'s species that stay behind when it moves alone."""
+    if general.variety_normalized:
+        return []
+    return [
+        crop.pk for crop in crops
+        if crop.pk != general.pk
+        and crop.pk in review_crop_ids
+        and crop.variety_normalized
+        and crop.crop_species_id == general.crop_species_id
+    ]
+
+
+def _left_behind_varieties(
+    view: _ProjectView, general: Crop, review_crop_ids: set[int],
+) -> list[dict[str, Any]]:
+    """What the reviewed varieties left on the old species lose when the general crop moves.
+
+    They keep inheriting only from a general crop of their own species, so
+    each one is listed with the effective values that change; applying the
+    general crop is refused until each of them has a decision of its own.
+    """
+    ids = set(_left_behind_ids(view.crops, general, review_crop_ids))
+    if not ids:
+        return []
+    after_index = {
+        species_id: crop for species_id, crop in view.general_index.items()
+        if crop.pk != general.pk
+    }
+    return [
+        {
+            'crop_id': crop.pk,
+            'display_name': format_crop_display_name(crop.name, crop.variety),
+            'changed_values': _value_changes(crop, view.general_index, crop, after_index),
+        }
+        for crop in view.crops if crop.pk in ids
+    ]
+
+
 def _option_payload(
     view: _ProjectView, crop: Crop, target_id: int, language_code: str,
+    review_crop_ids: set[int],
 ) -> dict[str, Any] | None:
     species = view.species.get(target_id)
     if species is None:
@@ -372,6 +419,7 @@ def _option_payload(
         ),
         'changed_values': changed,
         'blocked_reason': _option_blocked_reason(view, crop, target_id),
+        'left_behind_varieties': _left_behind_varieties(view, crop, review_crop_ids),
     }
 
 
@@ -401,7 +449,7 @@ def _item_payload(
     crop = item.crop
     options = [
         option for option in (
-            _option_payload(view, crop, species_id, language_code)
+            _option_payload(view, crop, species_id, language_code, review_crop_ids)
             for species_id in item.option_species_ids
         )
         if option is not None
@@ -419,6 +467,8 @@ def _item_payload(
         'library_entry': {
             'id': item.entry.pk,
             'display_name': format_crop_display_name(item.entry.name, item.entry.variety),
+            # Sent back with the decision, so a library change made meanwhile is noticed.
+            'crop_species_id': item.entry.crop_species_id,
         },
         'suggested_species_id': item.suggested_species_id,
         'options': options,
@@ -444,7 +494,8 @@ def species_review_option(
     project: Project, crop_id: int, species_id: int, *, language_code: str,
 ) -> dict[str, Any]:
     """What choosing any other ``species_id`` would change for one review crop."""
-    item = next((row for row in review_items(project.pk) if row.crop.pk == crop_id), None)
+    items = review_items(project.pk)
+    item = next((row for row in items if row.crop.pk == crop_id), None)
     if item is None:
         raise SpeciesReviewConflict(
             'species_review_stale', 'This crop no longer waits for a review.', crop_id=crop_id,
@@ -458,7 +509,9 @@ def species_review_option(
         )
     view.species[species_id] = chosen
     view.library_generals.update(_library_generals([chosen]))
-    option = _option_payload(view, item.crop, species_id, language_code)
+    option = _option_payload(
+        view, item.crop, species_id, language_code, {row.crop.pk for row in items},
+    )
     if option is None:
         raise SpeciesReviewConflict(
             'species_review_species_unavailable', 'This crop species cannot be chosen.',
@@ -477,6 +530,8 @@ class ReviewDecision:
     species_id: int | None = None
     rename: bool = False
     variety_ids: tuple[int, ...] = ()
+    # The library entry's crop species the user decided on (staleness check).
+    expected_entry_species_id: int | None = None
 
 
 def _normalized_decisions(decisions: Sequence[Mapping[str, Any]]) -> list[ReviewDecision]:
@@ -504,6 +559,7 @@ def _normalized_decisions(decisions: Sequence[Mapping[str, Any]]) -> list[Review
             rename=bool(raw.get('rename')) if action == ACTION_APPLY else False,
             variety_ids=tuple(sorted({int(pk) for pk in raw.get('variety_ids') or ()}))
             if action == ACTION_APPLY else (),
+            expected_entry_species_id=raw.get('expected_entry_species_id'),
         ))
     if not normalized:
         raise SpeciesReviewConflict(
@@ -522,7 +578,10 @@ def _fingerprint(project_id: int, decisions: Sequence[ReviewDecision], language:
     payload = [
         project_id, language,
         [
-            [d.crop_id, d.action, d.species_id, d.rename, list(d.variety_ids)]
+            [
+                d.crop_id, d.action, d.species_id, d.rename, list(d.variety_ids),
+                d.expected_entry_species_id,
+            ]
             for d in sorted(decisions, key=lambda decision: decision.crop_id)
         ],
     ]
@@ -630,10 +689,40 @@ def _apply_general(
     return len(varieties)
 
 
-def _keep(crop: Crop) -> None:
-    kept = crop.source_public_crop.crop_species_id
+def _keep(crop: Crop, kept: int | None) -> None:
     Crop.objects.filter(pk=crop.pk).update(library_species_kept_id=kept, updated_at=timezone.now())
     crop.library_species_kept_id = kept
+
+
+def _check_decisions(items: Mapping[int, ReviewItem], decisions: Sequence[ReviewDecision]) -> None:
+    """Refuse decisions on what the user did not see, and general crops leaving varieties behind."""
+    for decision in decisions:
+        item = items.get(decision.crop_id)
+        if (
+            item is None
+            or item.entry.crop_species_id != decision.expected_entry_species_id
+            or not items.keys().isdisjoint(decision.variety_ids)
+        ):
+            raise SpeciesReviewConflict(
+                'species_review_stale', 'This crop no longer waits for this review.',
+                crop_id=decision.crop_id,
+            )
+    decided = {decision.crop_id for decision in decisions}
+    crops = [item.crop for item in items.values()]
+    for decision in decisions:
+        if decision.action != ACTION_APPLY:
+            continue
+        undecided = [
+            pk for pk in _left_behind_ids(crops, items[decision.crop_id].crop, set(items))
+            if pk not in decided
+        ]
+        if undecided:
+            raise SpeciesReviewConflict(
+                'species_review_group_undecided',
+                'Decide on the reviewed varieties of this crop as well; they would no longer '
+                'inherit from it.',
+                crop_id=decision.crop_id,
+            )
 
 
 def _run_decisions(
@@ -641,12 +730,7 @@ def _run_decisions(
 ) -> dict[str, Any]:
     lock_crop_project(project.pk)
     items = {item.crop.pk: item for item in review_items(project.pk)}
-    for decision in decisions:
-        if decision.crop_id not in items:
-            raise SpeciesReviewConflict(
-                'species_review_stale', 'This crop no longer waits for a review.',
-                crop_id=decision.crop_id,
-            )
+    _check_decisions(items, decisions)
     species = _chosen_species(decisions)
     review_crop_ids = set(items)
     counts = {'applied_count': 0, 'kept_count': 0, 'moved_variety_count': 0,
@@ -656,7 +740,7 @@ def _run_decisions(
     for decision in ordered:
         item = items[decision.crop_id]
         if decision.action == ACTION_KEEP:
-            _keep(item.crop)
+            _keep(item.crop, decision.expected_entry_species_id)
             counts['kept_count'] += 1
             continue
         target = species[decision.species_id]

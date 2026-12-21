@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   Alert,
   Box,
@@ -15,9 +15,9 @@ import { formatPublicCropFieldChanges } from '../../crop-library/components/publ
 import { useTranslation } from '../../i18n';
 import { CropSpeciesPicker } from '../CropSpeciesPicker';
 import {
-  rowError,
   selectedOption,
   type SpeciesReviewChoiceValue,
+  type SpeciesReviewRowError,
   type SpeciesReviewRowState,
 } from './speciesReviewModel';
 
@@ -27,13 +27,46 @@ interface CropSpeciesReviewRowProps {
   item: CropSpeciesReviewItem;
   row: SpeciesReviewRowState;
   busy: boolean;
-  /** Field errors are shown once a submit was attempted. */
-  showErrors: boolean;
+  /** The row's field error, set once a submit was attempted. */
+  error: SpeciesReviewRowError | null;
   species: CropSpecies[];
   speciesLoading: boolean;
-  onChange: (row: SpeciesReviewRowState) => void;
+  /** Updates the row from its latest state, so late responses never overwrite newer input. */
+  onChange: (update: (row: SpeciesReviewRowState) => SpeciesReviewRowState) => void;
   /** Loads what moving the crop to any other species would change. */
   onPickOther: (species: CropSpecies) => Promise<CropSpeciesReviewOption | null>;
+}
+
+function LeftBehindWarning({ item, option, error }: {
+  item: CropSpeciesReviewItem;
+  option: CropSpeciesReviewOption;
+  error: boolean;
+}) {
+  const { t } = useTranslation(['crops', 'common']);
+  if (option.left_behind_varieties.length === 0) return null;
+  return (
+    <Alert severity={error ? 'error' : 'warning'} data-testid={`species-review-left-behind-${item.crop_id}`}>
+      <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>
+        {t(`${PREFIX}.leftBehind`, {
+          species: item.crop_species?.display_name ?? '',
+          names: option.left_behind_varieties.map((variety) => variety.display_name).join(', '),
+        })}
+      </Typography>
+      {option.left_behind_varieties
+        .filter((variety) => variety.changed_values.length > 0)
+        .map((variety) => (
+          <Typography key={variety.crop_id} variant="body2" sx={{ overflowWrap: 'anywhere' }}>
+            {t(`${PREFIX}.leftBehindValues`, {
+              name: variety.display_name,
+              changes: formatPublicCropFieldChanges(variety.changed_values, t),
+            })}
+          </Typography>
+        ))}
+      {error ? (
+        <Typography variant="body2" sx={{ fontWeight: 500 }}>{t(`${PREFIX}.decideLeftBehind`)}</Typography>
+      ) : null}
+    </Alert>
+  );
 }
 
 function OptionDetails({ item, option }: { item: CropSpeciesReviewItem; option: CropSpeciesReviewOption }) {
@@ -72,14 +105,14 @@ function OptionDetails({ item, option }: { item: CropSpeciesReviewItem; option: 
  * values that change.
  */
 export function CropSpeciesReviewRow({
-  item, row, busy, showErrors, species, speciesLoading, onChange, onPickOther,
+  item, row, busy, error, species, speciesLoading, onChange, onPickOther,
 }: CropSpeciesReviewRowProps) {
   const { t } = useTranslation(['crops', 'common']);
   const [otherInput, setOtherInput] = useState('');
   const [otherSpecies, setOtherSpecies] = useState<CropSpecies | null>(null);
+  const latestPick = useRef<number | null>(null);
   const currentSpecies = item.crop_species?.display_name ?? '';
   const option = selectedOption(item, row);
-  const error = showErrors ? rowError(item, row) : null;
   const choices: { value: SpeciesReviewChoiceValue; label: string }[] = [
     { value: '', label: t(`${PREFIX}.choices.undecided`) },
     ...item.options.map((offered) => ({
@@ -101,11 +134,13 @@ export function CropSpeciesReviewRow({
 
   const pickOther = async (picked: CropSpecies | null): Promise<void> => {
     setOtherSpecies(picked);
-    if (!picked) {
-      onChange({ ...row, otherOption: null });
-      return;
-    }
-    onChange({ ...row, otherOption: await onPickOther(picked) });
+    latestPick.current = picked?.id ?? null;
+    onChange((current) => ({ ...current, otherOption: null }));
+    if (!picked) return;
+    const loaded = await onPickOther(picked);
+    // A slower answer for an earlier pick must not replace the species shown now.
+    if (latestPick.current !== picked.id) return;
+    onChange((current) => ({ ...current, otherOption: loaded }));
   };
 
   return (
@@ -139,7 +174,10 @@ export function CropSpeciesReviewRow({
           label={t(`${PREFIX}.decision`)}
           value={row.choice}
           disabled={busy}
-          onChange={(event) => onChange({ ...row, choice: event.target.value as SpeciesReviewChoiceValue })}
+          onChange={(event) => {
+            const choice = event.target.value as SpeciesReviewChoiceValue;
+            onChange((current) => ({ ...current, choice }));
+          }}
           sx={{ width: { xs: '100%', md: 360 }, flexShrink: 0 }}
           slotProps={{
             select: { displayEmpty: true },
@@ -174,13 +212,19 @@ export function CropSpeciesReviewRow({
         <Stack spacing={0.5} sx={{ mt: 1 }}>
           <OptionDetails item={item} option={option} />
           {!option.blocked_reason ? (
+            <LeftBehindWarning item={item} option={option} error={error === 'groupUndecided'} />
+          ) : null}
+          {!option.blocked_reason ? (
             <FormControlLabel
               control={(
                 <Checkbox
                   size="small"
                   checked={row.rename && !option.rename_conflict}
                   disabled={busy || option.rename_conflict}
-                  onChange={(event) => onChange({ ...row, rename: event.target.checked })}
+                  onChange={(event) => {
+                    const rename = event.target.checked;
+                    onChange((current) => ({ ...current, rename }));
+                  }}
                 />
               )}
               label={(
@@ -198,10 +242,10 @@ export function CropSpeciesReviewRow({
                   size="small"
                   checked={row.varietyIds.length > 0}
                   disabled={busy}
-                  onChange={(event) => onChange({
-                    ...row,
-                    varietyIds: event.target.checked ? item.group_varieties.map((variety) => variety.crop_id) : [],
-                  })}
+                  onChange={(event) => {
+                    const varietyIds = event.target.checked ? item.group_varieties.map((variety) => variety.crop_id) : [];
+                    onChange((current) => ({ ...current, varietyIds }));
+                  }}
                 />
               )}
               label={(
