@@ -861,11 +861,11 @@ def automatic_decisions(project_id: int, change: CropSpeciesChange) -> list[dict
     A group is every crop of the project on one crop species. It is applied
     only when each of its crops is linked to an entry the change moved to the
     same species, no other crop of the project sits on that species (it would
-    start or stop inheriting from the group), none of them is blocked, no variety would need a general
-    crop imported from the library and none would inherit different values;
-    otherwise the whole group stays in the review, so the
-    automatic path never tears a crop group apart or decides anything the
-    review dialog would ask about. Crops keep their names.
+    start or stop inheriting from the group), none of them is blocked, no
+    variety would need a general crop imported from the library and none would
+    inherit different values; otherwise the whole group stays in the review,
+    so the automatic path never tears a crop group apart or decides anything
+    the review dialog would ask about. Crops keep their names.
     """
     items = [
         item for item in review_items(project_id)
