@@ -70,6 +70,8 @@ Em **Culturas → Importar/Exportar** exporta a cultura atual ou todas as cultur
 
 As linhas repetidas com o mesmo nome e variedade são ignoradas; conta apenas a primeira linha.
 
+Se uma nova linha indicar uma espécie cultivada juntada ou substituída, a importação cria a cultura com a espécie cultivada que a substituiu; a pré-visualização mostra um aviso sobre isso.
+
 ## Transferir todos os dados
 
 Em **Definições da conta → Privacidade e exportação de dados**, **Transferir os meus dados** transfere uma cópia dos dados da conta, dos projetos e da biblioteca de culturas como ficheiro JSON.

@@ -15,6 +15,7 @@ from django.db import transaction
 from django.test import override_settings
 from rest_framework import status
 
+from crops.models import CropSpecies
 from farm.models import (
     BatchOperation,
     Crop,
@@ -252,15 +253,16 @@ class SpeciesReviewApplyTests(SpeciesReviewFixture):
             user=self.moderator, change_type='swap',
             input_species_ids=[self.salat.pk], output_species_ids=[self.roemersalat.pk],
         )
+        # A swap retires its input, so nothing may be kept on it (#2762).
         set_species_change_entries(change=swap, user=self.moderator, mappings=[
-            {
-                'public_crop': self.bijella.pk, 'action': 'move',
-                'target_species': self.roemersalat.pk,
-            },
             *(
-                {'public_crop': entry.pk, 'action': 'keep'}
-                for entry in (self.general, self.grazer, self.little_gem, self.draft)
+                {
+                    'public_crop': entry.pk, 'action': 'move',
+                    'target_species': self.roemersalat.pk,
+                }
+                for entry in (self.bijella, self.grazer, self.little_gem, self.draft)
             ),
+            {'public_crop': self.general.pk, 'action': 'withdraw'},
         ])
         commit_species_change(change=swap, user=self.moderator)
 
@@ -613,6 +615,72 @@ class SpeciesReviewAfterRevertTests(SpeciesReviewFixture):
         self.assertCountEqual(
             [item.crop.pk for item in review_items(self.farm.pk)], self.review(),
         )
+
+
+
+class SpeciesReviewRetiredSpeciesTests(SpeciesReviewFixture):
+    """A species a later merge or swap retired is no review choice any more (#2762, part 2d)."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        Project.objects.update(confirm_crop_library_changes=True)
+        self.butter = self.species('QaButter', '')
+        swap = create_species_change(
+            user=self.moderator, change_type='swap',
+            input_species_ids=[self.kopfsalat.pk], output_species_ids=[self.butter.pk],
+        )
+        commit_species_change(change=swap, user=self.moderator)
+
+    def test_the_review_offers_the_successor_of_an_output_a_later_swap_retired(self) -> None:
+        # The split offered QaKopf; the swap QaKopf -> QaButter retired it since.
+        options = [
+            option['species']['id'] for option in self.review()[self.bijella_crop.pk]['options']
+        ]
+
+        self.assertNotIn(self.kopfsalat.pk, options)
+        self.assertCountEqual(options, [
+            self.pfluecksalat.pk, self.eisbergsalat.pk, self.roemersalat.pk, self.butter.pk,
+        ])
+
+    def test_the_review_follows_a_chain_and_drops_a_successor_that_is_not_selectable(
+        self,
+    ) -> None:
+        garten = self.species('QaGarten', '')
+        swap = create_species_change(
+            user=self.moderator, change_type='swap',
+            input_species_ids=[self.butter.pk], output_species_ids=[garten.pk],
+        )
+        commit_species_change(change=swap, user=self.moderator)
+
+        options = [
+            option['species']['id'] for option in self.review()[self.bijella_crop.pk]['options']
+        ]
+        self.assertIn(garten.pk, options)
+        self.assertNotIn(self.butter.pk, options)
+
+        CropSpecies.objects.filter(pk=garten.pk).update(status=CropSpecies.STATUS_REJECTED)
+        options = [
+            option['species']['id'] for option in self.review()[self.bijella_crop.pk]['options']
+        ]
+        self.assertCountEqual(
+            options, [self.pfluecksalat.pk, self.eisbergsalat.pk, self.roemersalat.pk],
+        )
+
+    def test_a_retired_species_cannot_be_previewed_or_applied(self) -> None:
+        option = self.client.get(
+            f'{REVIEW}option/',
+            {'crop_id': self.bijella_crop.pk, 'species_id': self.kopfsalat.pk},
+            **self.headers(),
+        )
+        applied = self.apply([
+            {'crop_id': self.bijella_crop.pk, 'action': 'apply', 'species_id': self.kopfsalat.pk},
+        ])
+
+        for response in (option, applied):
+            self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST, response.data)
+            self.assertEqual(response.data['code'], 'species_review_species_unavailable')
+        self.bijella_crop.refresh_from_db()
+        self.assertEqual(self.bijella_crop.crop_species_id, self.salat.pk)
 
 
 class SpeciesSwapAutomaticTests(SpeciesChangeFixture):

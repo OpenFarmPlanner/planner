@@ -158,27 +158,36 @@ class SpeciesGroupIndex:
         self._groups_by_binomial: dict[str, CropSpecies] = {}
         self._member_ids_by_group: dict[int, set[int]] | None = None
         self._groups_by_name: dict[str, CropSpecies] | None = None
+        self._retired_group_ids: set[int] = set()
+        self._selectable_groups_by_binomial: dict[str, CropSpecies] = {}
 
     def _load_groups(self) -> None:
         if self._groups_by_id is not None:
             return
         from crops.models import CropSpecies
+        from farm.services.crop_species_retirement import retired_species_expression
 
         groups = list(
             CropSpecies.objects
             .filter(status=CropSpecies.STATUS_PUBLISHED, is_species_group=True)
+            .annotate(is_retired=retired_species_expression())
             .prefetch_related('translations')
             .order_by('id'),
         )
         by_id: dict[int, CropSpecies] = {}
         by_binomial: dict[str, CropSpecies] = {}
+        selectable_by_binomial: dict[str, CropSpecies] = {}
         for group in groups:
             by_id[group.pk] = group
             key = binomial_key(group.scientific_name)
-            if key and key not in by_binomial:
-                by_binomial[key] = group
+            if key:
+                by_binomial.setdefault(key, group)
+                if not group.is_retired:
+                    selectable_by_binomial.setdefault(key, group)
         self._groups_by_id = by_id
         self._groups_by_binomial = by_binomial
+        self._selectable_groups_by_binomial = selectable_by_binomial
+        self._retired_group_ids = {group.pk for group in groups if group.is_retired}
 
     def _load_members(self) -> None:
         self._load_groups()
@@ -276,6 +285,10 @@ class SpeciesGroupIndex:
     ) -> CropSpecies | None:
         """Resolve a neighbour name to a flagged species group across all translations/aliases.
 
+        A group that a committed merge or swap retired (#2762) is no new
+        choice, so a name never resolves to it; links that already point at
+        it keep showing it through the other lookups.
+
         Matches the full name (any translation, synonym or plain binomial).
         With ``strip_suffix`` it matches only the name without a trailing
         parenthetical such as ``Tomate (alle Kulturarten)`` instead; callers
@@ -295,7 +308,7 @@ class SpeciesGroupIndex:
             return groups_by_name[normalized]
         key = binomial_key(name)
         if key and is_plain_binomial(name):
-            return self._groups_by_binomial.get(key)
+            return self._selectable_groups_by_binomial.get(key)
         return None
 
     def _group_name_index(self) -> dict[str, CropSpecies]:
@@ -303,6 +316,8 @@ class SpeciesGroupIndex:
         if self._groups_by_name is None:
             by_name: dict[str, CropSpecies] = {}
             for group in (self._groups_by_id or {}).values():
+                if group.pk in self._retired_group_ids:
+                    continue
                 for candidate in group.search_names():
                     normalized = normalize_text(candidate)
                     if normalized and normalized not in by_name:

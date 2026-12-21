@@ -1799,8 +1799,9 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
         three queries per species, so a regression would show up as roughly
         `3 * PAGE_SIZE` here instead of a constant."""
         # +1: page-wide flagged species-group index.
+        # +1: the species a committed merge or swap retired, once per request (#2762).
         self.assert_list_query_count(
-            '/openfarmplanner/api/crop-species/', 10, expected_rows=PAGE_SIZE,
+            '/openfarmplanner/api/crop-species/', 11, expected_rows=PAGE_SIZE,
         )
 
     def test_crop_species_list_query_count_with_flagged_groups(self):
@@ -1820,7 +1821,7 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
         # +2 over the zero-group path: one query for published binomial members
         # and one prefetch of group translations, still O(1) across PAGE_SIZE.
         self.assert_list_query_count(
-            '/openfarmplanner/api/crop-species/', 12, expected_rows=PAGE_SIZE,
+            '/openfarmplanner/api/crop-species/', 13, expected_rows=PAGE_SIZE,
         )
 
     def test_crop_species_list_query_count_includes_proposals(self):
@@ -1835,9 +1836,62 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
         self.user.save(update_fields=['is_staff'])
 
         # +1: page-wide flagged species-group index.
+        # +1: the retired species, once per request (#2762).
         self.assert_list_query_count(
-            '/openfarmplanner/api/crop-species/?include_proposed=1', 8,
+            '/openfarmplanner/api/crop-species/?include_proposed=1', 9,
             expected_rows=PAGE_SIZE,
+        )
+
+    def _retire_species(self, count: int) -> list[CropSpecies]:
+        """Species a committed swap retired (#2762), each into a fresh output."""
+        from farm.models import CropSpeciesChange
+
+        offset = CropSpecies.objects.filter(name__startswith='Retired source').count()
+        retired = []
+        for index in range(offset, offset + count):
+            source = CropSpecies.objects.create(name=f'Retired source {index}')
+            target = CropSpecies.objects.create(name=f'Retired target {index}')
+            change = CropSpeciesChange.objects.create(
+                change_type=CropSpeciesChange.TYPE_SWAP,
+                status=CropSpeciesChange.STATUS_COMMITTED,
+                committed_at=timezone.now(),
+            )
+            change.input_species.set([source])
+            change.output_species.set([target])
+            retired.append(source)
+        return retired
+
+    def test_crop_species_list_hides_retired_species_at_a_constant_cost(self):
+        """Retired species (#2762) are left out with one query per request, however
+        many committed merges and swaps exist; a full page stays a full page."""
+        url = '/openfarmplanner/api/crop-species/?page_size=1000'
+        retired = self._retire_species(ROW_COUNT)
+        self.client.get(url)  # Warm the connection's one-off JSON support probe.
+        with CaptureQueriesContext(connection) as baseline:
+            self.client.get(url)
+        retired += self._retire_species(ROW_COUNT)
+        with self.assertNumQueries(len(baseline)):
+            response = self.client.get(url)
+        listed = {row['id'] for row in response.data['results']}
+        self.assertTrue(listed)
+        self.assertFalse(listed & {species.pk for species in retired})
+        self.assertFalse(any(row['is_retired'] for row in response.data['results']))
+
+    def test_crop_species_list_flags_retired_species_for_moderators(self):
+        """A moderator's `include_retired` list flags each retired row from the same
+        per-request set: the count does not grow with the retired rows on the page."""
+        grant_public_library_moderator_access(self.user)
+        url = '/openfarmplanner/api/crop-species/?include_retired=1&q=Retired source'
+        self._retire_species(ROW_COUNT)
+        self.client.get(url)  # Warm the connection's one-off JSON support probe.
+        with CaptureQueriesContext(connection) as baseline:
+            first = self.client.get(url)
+        self.assertEqual(sum(row['is_retired'] for row in first.data['results']), ROW_COUNT)
+        self._retire_species(ROW_COUNT)
+        with self.assertNumQueries(len(baseline)):
+            response = self.client.get(url)
+        self.assertEqual(
+            sum(row['is_retired'] for row in response.data['results']), 2 * ROW_COUNT,
         )
 
     def test_crop_library_list_query_count(self):
@@ -2135,8 +2189,12 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
         self._add_species_review_crops(ROW_COUNT)
         self.assert_list_query_count(url, 20, expected_rows=rows + ROW_COUNT)
 
-    def _add_withdrawn_entries(self, offset: int) -> None:
-        """Entries a committed split withdrew (#2762), each linked from a project crop."""
+    def _add_withdrawn_entries(self, offset: int, *, retire_outputs: bool = False) -> None:
+        """Entries a committed split withdrew (#2762), each linked from a project crop.
+
+        With ``retire_outputs`` a later committed swap retired each output into a
+        species of its own, so every pointer follows a chain.
+        """
         from farm.models import CropSpeciesChange, CropSpeciesChangeEntry
 
         for index in range(offset, offset + ROW_COUNT):
@@ -2168,20 +2226,31 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
                 change=change, public_crop=entry,
                 action=CropSpeciesChangeEntry.ACTION_WITHDRAW, before_species=source,
             )
+            for species in outputs if retire_outputs else ():
+                successor = CropSpecies.objects.create(name=f'{species.name} successor')
+                swap = CropSpeciesChange.objects.create(
+                    change_type=CropSpeciesChange.TYPE_SWAP,
+                    status=CropSpeciesChange.STATUS_COMMITTED,
+                    committed_at=timezone.now(),
+                )
+                swap.input_species.set([species])
+                swap.output_species.set([successor])
             Crop.objects.create(
                 project=self.project, name=source.name, crop_species=source,
                 source_public_crop=entry, source_public_version=1,
             )
 
-    def _assert_flat_with_withdrawn_entries(self, url: str, field: str) -> None:
-        self._add_withdrawn_entries(0)
+    def _assert_flat_with_withdrawn_entries(
+        self, url: str, field: str, *, retire_outputs: bool = False,
+    ) -> None:
+        self._add_withdrawn_entries(0, retire_outputs=retire_outputs)
         self.client.get(url)  # Warm the connection's one-off JSON support probe.
         with CaptureQueriesContext(connection) as baseline:
             first = self.client.get(url)
         pointers = [row[field] for row in first.data['results'] if row[field]]
         self.assertEqual(len(pointers), ROW_COUNT)
         self.assertTrue(all(len(pointer['successors']) == 2 for pointer in pointers))
-        self._add_withdrawn_entries(ROW_COUNT)
+        self._add_withdrawn_entries(ROW_COUNT, retire_outputs=retire_outputs)
         with self.assertNumQueries(len(baseline)):
             response = self.client.get(url)
         self.assertEqual(
@@ -2190,11 +2259,21 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
 
     def test_removed_public_crops_list_resolves_successor_pointers_once(self):
         """`replaced_by` (#2762) costs the same few queries per page (withdrawing change
-        rows with their changes, the output species and their translations, and the
-        outputs' general entries), however many removed entries the page holds."""
+        rows with their changes and outputs, the committed merges and swaps that may
+        have retired an output, the successor species with their translations, and
+        their general entries), however many removed entries the page holds."""
         grant_public_library_moderator_access(self.user)
         self._assert_flat_with_withdrawn_entries(
             '/openfarmplanner/api/public-crops/?status=removed', 'replaced_by',
+        )
+
+    def test_successor_pointers_follow_retired_outputs_at_a_constant_cost(self):
+        """Following outputs a later swap retired (#2762) reads every committed merge
+        and swap once per page, not per pointer or per chain link."""
+        grant_public_library_moderator_access(self.user)
+        self._assert_flat_with_withdrawn_entries(
+            '/openfarmplanner/api/public-crops/?status=removed', 'replaced_by',
+            retire_outputs=True,
         )
 
     def test_crops_list_resolves_successor_pointers_once(self):

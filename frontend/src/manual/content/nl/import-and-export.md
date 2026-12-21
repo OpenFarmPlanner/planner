@@ -70,6 +70,8 @@ Onder **Gewassen → Importeren/exporteren** exporteer je het huidige gewas of a
 
 Dubbele rijen met dezelfde naam en hetzelfde ras worden overgeslagen; alleen de eerste rij telt.
 
+Noemt een nieuwe rij een samengevoegde of vervangen gewassoort, dan maakt de import het gewas aan met de gewassoort waarin die is opgegaan; het voorbeeld toont daarover een melding.
+
 ## Al je gegevens downloaden
 
 Onder **Accountinstellingen → Privacy en gegevensexport** downloadt **Mijn gegevens downloaden** een kopie van je account-, project- en gewassenbibliotheekgegevens als JSON-bestand.

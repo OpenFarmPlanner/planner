@@ -87,6 +87,10 @@ MESSAGES: dict[str, str] = {
     'whole_number_required': 'This seed-rate unit requires a whole-number value.',
     'below_unit_minimum': 'Value is below the minimum for this seed-rate unit.',
     'duplicate_in_payload': 'Another row in this import refers to the same crop.',
+    'crop_species_successor': (
+        'The crop species this name stands for was merged or replaced; the crop '
+        'is created with the species it went to:'
+    ),
 }
 
 
@@ -678,6 +682,7 @@ def analyze_item(
             'action': ACTION_BLOCKED,
             'identity': {'name': '', 'variety': '', 'supplier_name': ''},
             'matched_crop_id': None,
+            'species_successor': None,
             'fields': [],
             'ignored_fields': [],
             'warnings': [],
@@ -745,7 +750,7 @@ def analyze_item(
         if not analysis.errors and analysis.api_value is not None
     }
     try:
-        apply_specific_property_cells(property_payload, existing)
+        apply_specific_property_cells(property_payload, existing, project_id=project.pk)
     except SpecificPropertyImportError as error:
         row_errors.append(_issue('specific_properties_invalid', str(error)))
     if existing is not None:
@@ -757,15 +762,17 @@ def analyze_item(
     ))
 
     action = _decide_action(analyses, existing, row_errors)
+    successor = _species_successor(identity, existing, project=project)
     return {
         'index': index,
         'action': action,
         'identity': identity,
         'matched_crop_id': existing.id if existing else None,
         'matched_by': 'name_variety_supplier' if existing else None,
+        'species_successor': successor,
         'fields': [analyses[name].to_dict() for name in sorted(analyses)],
         'ignored_fields': ignored,
-        'warnings': [
+        'warnings': _species_successor_warnings(successor) + [
             {**warning, 'field': name}
             for name in sorted(analyses)
             for warning in analyses[name].warnings
@@ -776,6 +783,29 @@ def analyze_item(
             for error in analyses[name].errors
         ],
     }
+
+
+def _species_successor(
+    identity: dict[str, str], existing: Crop | None, *, project,
+) -> dict[str, Any] | None:
+    """The successor a new row's name resolves to instead of a retired species (#2762)."""
+    if existing is not None or not identity['name']:
+        return None
+    from .spreadsheet import species_successor_hint
+
+    return species_successor_hint(
+        {'name': identity['name']}, project_id=project.pk, language='en',
+    )
+
+
+def _species_successor_warnings(successor: dict[str, Any] | None) -> list[dict[str, str]]:
+    """The non-blocking row warning that names the successor, if any."""
+    if successor is None:
+        return []
+    return [{
+        **_issue('crop_species_successor', f"{successor['display_name']}."),
+        'field': 'name',
+    }]
 
 
 def analyze_import_payload(items: Any, *, project) -> dict[str, Any]:

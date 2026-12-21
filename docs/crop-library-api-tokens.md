@@ -77,12 +77,13 @@ Reachable (`write` scope required for anything but GET):
 
 | Endpoint | Notes |
 |---|---|
-| `GET /api/crop-species/`, `GET /api/crop-species/{id}/` | Same visibility rules as a session request — a non-moderator only sees published, mapping-eligible species; pass `?include_proposed=true` to see pending proposals as a moderator. |
-| `POST /api/crop-species/` | Propose a new species. Any authenticated user may propose; not moderator-gated. |
+| `GET /api/crop-species/`, `GET /api/crop-species/{id}/` | Same visibility rules as a session request — a non-moderator only sees published, mapping-eligible species; pass `?include_proposed=true` to see pending proposals as a moderator. The list and search leave out a species a committed merge or swap retired (#2762); a moderator passes `?include_retired=1` to include them. Every species carries `is_retired`, and retrieve and update still find a retired species. |
+| `POST /api/crop-species/` | Propose a new species. Any authenticated user may propose; not moderator-gated. A name whose every match is a retired species is answered `400 crop_species_name_retired` with the selectable `successor` (`id`, `name`, `display_name`). |
 | `PATCH`/`PUT /api/crop-species/{id}/` | Edit a species, including its nested `translations` — `common_name`, **`synonyms`**, and **`regional_names`** — and setting `is_species_group: true` on a published plain-binomial species. Requires the bound user to be a moderator. Removing `is_species_group` is rejected (`403`) on API tokens and stays web-UI-only. Changing the Latin name of a published species to one that other species carry and with a similar common name or synonym is answered `409 shared_scientific_name` until the request repeats with `confirm_shared_scientific_name: true` (#2791). |
 
 The plant-health surface also allows list/retrieve, proposal creation and
-moderator-bound entry/host updates under `/api/plant-health/`. The same read/write
+moderator-bound entry/host updates under `/api/plant-health/`. A new host link
+cannot use a retired crop species (`400`, `crop_species_retired` on `species`). The same read/write
 scope and bound-user role checks apply. Entry approval, rejection, archival,
 reopening and history, plus host archival, remain session-only. Neither token
 can bypass the seven-language/source checks. Project tokens cannot reach these

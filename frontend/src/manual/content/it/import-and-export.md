@@ -70,6 +70,8 @@ In **Colture → Importa/Esporta** esporti la coltura corrente o tutte le coltur
 
 Le righe doppie con lo stesso nome e la stessa varietà vengono saltate; conta solo la prima.
 
+Se una nuova riga nomina una specie coltivata unita o sostituita, l’importazione crea la coltura con la specie coltivata che l’ha ripresa; l’anteprima lo segnala con un avviso.
+
 ## Scaricare tutti i tuoi dati
 
 In **Impostazioni account → Privacy ed esportazione dati**, **Scarica i miei dati** scarica una copia dei dati del tuo account, dei progetti e della biblioteca delle colture come file JSON.

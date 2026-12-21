@@ -183,6 +183,16 @@ describe('ExistingCropLinkDialog', () => {
     expect(link).toHaveBeenCalledTimes(1);
   });
 
+  it('names an entry on a merged or replaced crop species when linking is refused (#2762)', async () => {
+    link.mockRejectedValueOnce({ isAxiosError: true, response: { status: 409, data: { code: 'crop_species_retired' } } });
+    const { onLinked } = setup();
+    await waitFor(() => expect(button()).toBeEnabled());
+    fireEvent.click(button());
+    expect(await screen.findByText(t('library.importSpeciesRetired', { name: 'Tomato' }))).toBeVisible();
+    expect(screen.queryByText(t('library.importDecision.failed'))).toBeNull();
+    expect(onLinked).not.toHaveBeenCalled();
+  });
+
   it('cancels without changing either record', () => {
     const { onClose } = setup();
     fireEvent.click(screen.getByRole('button', { name: 'Abbrechen' }));

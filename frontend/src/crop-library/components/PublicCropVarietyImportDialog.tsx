@@ -60,6 +60,11 @@ export function PublicCropVarietyImportDialog({ parent, onClose, onComplete, onW
     if (code === 'public_crop_variety_import_limit') {
       return t('library.varietyImport.selectionLimit', { limit: MAX_SELECTED_VARIETIES });
     }
+    if (code === 'crop_species_retired') {
+      return t('library.importSpeciesRetired', {
+        name: getPublicCropTitle(parent, i18n.resolvedLanguage ?? i18n.language, t('library.translation.missingName')),
+      });
+    }
     return dataCeilingMessage(failure, t) ?? t(code === 'public_crop_import_project_changed' ? 'library.importProjectChanged'
       : code === 'crop_name_conflict' ? 'form.cropNameConflict'
         : 'library.varietyImport.failed');
