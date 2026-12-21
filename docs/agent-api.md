@@ -859,6 +859,8 @@ Warned about (accepted, but shown in the preview and requiring
   carries the warning `crop_species_successor` (on `name`) and
   `species_successor` (`retired_species_id`, `crop_species_id`,
   `display_name`); `species_successor` is `null` on every other row.
+  A merge or swap committed between preview and apply still maps such a row
+  to the successor at apply time, without a warning in the stored draft.
 
 Ignored and reported, never guessed:
 
