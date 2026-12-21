@@ -927,7 +927,7 @@ class ImportOperationHistoryTests(TestCase):
         self.assertEqual(self.crop.notes, '')
 
     def test_selective_undo_accepts_crop_snapshots_from_before_species_review(self) -> None:
-        """Crop images recorded before farm 0218 lack ``library_species_kept_id`` (#2762)."""
+        """Crop images recorded before farm 0219 lack ``library_species_kept_id`` (#2762)."""
         result = self.apply([
             {'name': self.crop.name, 'variety': self.crop.variety, 'notes': 'Imported'},
         ])

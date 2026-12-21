@@ -8,7 +8,7 @@ class Migration(migrations.Migration):
 
     dependencies = [
         ("crops", "0024_crop_species_group_and_revisions"),
-        ("farm", "0217_crop_species_changes"),
+        ("farm", "0218_moderation_suggestions"),
     ]
 
     operations = [
