@@ -1245,6 +1245,36 @@ class SpeciesChangeTokenTests(SpeciesChangeFixture):
         self.assertNotIn('display_name', source)
         self.assertNotIn('Private notes', response.content.decode())
 
+    def test_a_token_changes_only_the_drafts_of_its_owner(self) -> None:
+        colleague = User.objects.create_user(
+            username='change-colleague', email='change-colleague@example.com', password='pw',
+            is_active=True,
+        )
+        grant_public_library_moderator_access(colleague)
+        session = APIClient()
+        session.force_authenticate(colleague)
+        theirs = session.post(API, self.split_payload(), format='json').data
+        _, client = self.token()
+
+        patched = client.patch(f'{API}{theirs["id"]}/', {'reason': 'Rewritten'}, format='json')
+        mapped = client.put(f'{API}{theirs["id"]}/entries/', {'entries': [
+            {'public_crop': self.general.pk, 'action': 'withdraw'},
+        ]}, format='json')
+
+        for response in (patched, mapped):
+            self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN, response.data)
+            self.assertEqual(response.data['code'], 'species_change_not_own_draft')
+        change = CropSpeciesChange.objects.get(pk=theirs['id'])
+        self.assertEqual(change.reason, 'Drafted by an agent.')
+        self.assertFalse(change.entries.filter(action='withdraw').exists())
+        preview = client.get(f'{API}{theirs["id"]}/preview/')
+        self.assertEqual(preview.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            self.client.patch(f'{API}{theirs["id"]}/', {'reason': 'Moderators edit in the app'},
+                              format='json').status_code,
+            status.HTTP_200_OK,
+        )
+
     def test_commit_revert_and_cancel_stay_in_the_app(self) -> None:
         change = self.create_split()
         self.map_entries(change['id'], self.full_split_mapping())

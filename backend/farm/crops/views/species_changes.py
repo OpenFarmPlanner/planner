@@ -2,9 +2,9 @@
 
 Library moderators in the browser reach every action. A project API token
 whose owner opted it into direct library edits and is still an active
-moderator (``edits_library_entries_directly``, #2761) reads and writes drafts
-and reads the preview, with the same rules; commit, revert and cancel stay in
-the app (403 for every token).
+moderator (``edits_library_entries_directly``, #2761) reads drafts, creates
+them, changes the drafts its owner created and reads the preview, with the same
+rules; commit, revert and cancel stay in the app (403 for every token).
 """
 
 from __future__ import annotations
@@ -80,6 +80,21 @@ def _redacted_for_token(preview: dict[str, Any]) -> dict[str, Any]:
             {'field': item['field']} for item in source_crop.get('changed_fields', [])
         ]
     return preview
+
+
+def _not_own_draft_response(request: Request, change: CropSpeciesChange) -> Response | None:
+    """A token changes only drafts its owner created; others' drafts stay in the app.
+
+    Draft edits record no editor, so a token editing a colleague's draft would
+    leave no trace of who changed it.
+    """
+    if get_request_api_token(request) is None or change.created_by_id == request.user.pk:
+        return None
+    return api_error_response(
+        code='species_change_not_own_draft',
+        detail='An API token can only change crop species change drafts its owner created.',
+        status_code=status.HTTP_403_FORBIDDEN,
+    )
 
 
 class CropSpeciesChangeViewSet(viewsets.GenericViewSet):
@@ -166,6 +181,8 @@ class CropSpeciesChangeViewSet(viewsets.GenericViewSet):
 
     def partial_update(self, request: Request, pk: str | None = None) -> Response:
         change = get_object_or_404(self.get_queryset(), pk=pk)
+        if (refused := _not_own_draft_response(request, change)) is not None:
+            return refused
         serializer = CropSpeciesChangeUpdateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
@@ -185,6 +202,8 @@ class CropSpeciesChangeViewSet(viewsets.GenericViewSet):
     def entries(self, request: Request, pk: str | None = None) -> Response:
         """Replace the mapping of the listed entries; the rest keep theirs."""
         change = get_object_or_404(self.get_queryset(), pk=pk)
+        if (refused := _not_own_draft_response(request, change)) is not None:
+            return refused
         serializer = CropSpeciesChangeEntriesSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         try:

@@ -772,8 +772,8 @@ the crop species changes of the library
 request (`edits_library_entries_directly()` in the token permission, the
 moderator permission of the view, and the moderator check of the service):
 
-- It may list, read, create and update drafts, map their entries
-  (`entries`) and read the preview, with the rules and error codes of the
+- It may list and read drafts, create them, change (`PATCH`) and map
+  (`entries`) the drafts its owner created, and read the preview, with the rules and error codes of the
   app (`api_token_library_editor_actions`; MCP tools
   `list_/get_/create_/update_crop_species_change`,
   `map_crop_species_change_entries`, `preview_crop_species_change`, all
@@ -789,8 +789,11 @@ moderator permission of the view, and the moderator check of the service):
   the project name, the crop's local name (`display_name`) and every old and
   new value stay out, because the token has no read access to other projects'
   planning data. Member emails are never part of it. Drafts
-  record the owner as `created_by`, without the token prefix: a draft changes
-  nothing, and the commit is attributed to the moderator who commits it.
+  record the owner as `created_by`, without the token prefix, and draft edits
+  record no editor. A token therefore changes only drafts its owner created;
+  another moderator's draft answers `403 species_change_not_own_draft` and is
+  edited in the app. A draft changes nothing, and the commit is attributed to
+  the moderator who commits it.
 
 Successor pointers of withdrawn entries (`replaced_by`) are added to the
 structured 404 of `GET /api/public-crops/<id>/` for every signed-in browser
@@ -802,8 +805,8 @@ contributor/moderator rule, and ordinary API tokens keep the plain 404.
 
 Accepted residual risks:
 
-- A stolen moderator token can create and edit drafts, and map the entries of
-  existing drafts, until it expires or is revoked or the owner loses the role.
+- A stolen moderator token can create drafts and edit and map its owner's
+  drafts, until it expires or is revoked or the owner loses the role.
   A draft has no effect until a moderator commits it in the app, and the
   preview then shows exactly what the commit would do.
 - Through the preview the token learns which crops of other projects are

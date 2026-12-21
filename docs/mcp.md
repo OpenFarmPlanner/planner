@@ -375,7 +375,8 @@ idempotency, or moderation code.
     also work for an active crop-library moderator's token that expires by the end
     of the seventh day after its creation (#2761). The crop species change tools
     (#2762) draft a split, merge or swap, map its entries and read its preview with the
-    same rules as the moderation page; for other projects'
+    same rules as the moderation page; they change only drafts the token's owner
+    created; for other projects'
     crops the preview carries only ids and the names of changed fields, never names or
     values.
     Committing, reverting and cancelling a change have no tool and answer 403 to every

@@ -3137,7 +3137,8 @@ its own crops under "Project review" below.
 - **Access.** `/api/public-crops/species-changes/` (list, create, update,
   `entries`, `preview`, `commit`, `revert`, `cancel`) is for library
   moderators. In a browser session they reach every action. A project API
-  token reaches the drafts (list, retrieve, create, update, `entries`) and the
+  token reaches the drafts (list, retrieve, create; update and `entries` only
+  on drafts its owner created, `403 species_change_not_own_draft` otherwise) and the
   preview when its owner opted it into direct library edits and is still an
   active moderator with a bounded token (`edits_library_entries_directly()`,
   #2761, view attribute `api_token_library_editor_actions`), with the same
