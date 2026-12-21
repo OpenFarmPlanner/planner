@@ -23,21 +23,12 @@ import { SettingsSubsection } from '../components/settings/SettingsSection';
 import { settingsFlatAlertSx } from '../components/settings/settingsStyles';
 import { useTranslation } from '../i18n';
 import { useManualChapterHref } from '../manual/useManualChapterHref';
-import { getActiveFormattingLocale } from '../utils/numberLocalization';
 import { SectionAlerts } from './accountSettingsCards';
+import MomentCell from './AccountSettingsMomentCell';
+import { settingsAccessTableSx } from './accountSettingsTable';
 import McpConnectionEditDialog from './accountSettingsMcpConnectionEditDialog';
 
 const CONNECTION_SORT_MODEL: GridSortModel = [{ field: 'created_at', sort: 'desc' }];
-
-function formatMoment(value: string | null, fallback: string): string {
-  if (!value) {
-    return fallback;
-  }
-  const parsed = new Date(value);
-  return Number.isNaN(parsed.getTime())
-    ? fallback
-    : parsed.toLocaleString(getActiveFormattingLocale());
-}
 
 function getTimestamp(value: string | null): number {
   if (!value) {
@@ -131,17 +122,19 @@ function McpConnectionsTable({ connections, onEdit, onRevoke }: McpConnectionsTa
         field: 'created_at',
         headerName: t('mcpOAuth.connections.columns.connected'),
         flex: 1,
-        minWidth: 110,
+        minWidth: 140,
         sortComparator: (a, b) => getTimestamp(a) - getTimestamp(b),
-        valueFormatter: (value) => formatMoment(value, '—'),
+        renderCell: (params) => <MomentCell value={params.row.created_at} fallback="—" />,
       },
       {
         field: 'last_used_at',
         headerName: t('apiTokens.columns.lastUsed'),
         flex: 1,
-        minWidth: 110,
+        minWidth: 175,
         sortComparator: (a, b) => getTimestamp(a) - getTimestamp(b),
-        valueFormatter: (value) => formatMoment(value, t('apiTokens.meta.neverUsed')),
+        renderCell: (params) => (
+          <MomentCell value={params.row.last_used_at} fallback={t('apiTokens.meta.neverUsed')} />
+        ),
       },
     ];
 
@@ -187,10 +180,7 @@ function McpConnectionsTable({ connections, onEdit, onRevoke }: McpConnectionsTa
         hideFooter={connections.length <= 25}
         initialState={{ sorting: { sortModel: CONNECTION_SORT_MODEL } }}
         localeText={getDataGridLocaleText()}
-        sx={{
-          borderColor: 'divider',
-          '& .MuiDataGrid-cell': { display: 'flex', alignItems: 'center' },
-        }}
+        sx={settingsAccessTableSx}
       />
     </Box>
   );

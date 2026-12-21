@@ -1,0 +1,174 @@
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import de from '../src/i18n/locales/de/account.json' with { type: 'json' };
+import fr from '../src/i18n/locales/fr/account.json' with { type: 'json' };
+import { apiRequest, expectNoHorizontalPageOverflow, loginWithDeterministicProject } from './utils';
+
+const LONG_NAME = 'Gemüsegarten Planungsassistent mit sehr langem Namen für Wochenmarkt-Auswertung';
+const NOW = Date.now();
+const day = (offset: number): string => new Date(NOW + offset * 86_400_000).toISOString();
+
+function projectToken(id: number, overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    id,
+    name: `Token ${id}`,
+    project: 1,
+    project_name: 'Hofgarten Süd mit langem Projektnamen',
+    scope: 'write',
+    library_direct_edit: false,
+    library_moderation_read: false,
+    library_moderation_suggest: false,
+    token_prefix: `ofp_${id}`,
+    status: 'active',
+    created_at: day(-30),
+    expires_at: day(30),
+    last_used_at: day(-1),
+    revoked_at: null,
+    ...overrides,
+  };
+}
+
+function libraryToken(id: number, overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    id,
+    name: `Bibliothek ${id}`,
+    scope: 'write',
+    token_prefix: `ofl_${id}`,
+    status: 'active',
+    created_at: day(-20),
+    expires_at: null,
+    last_used_at: null,
+    revoked_at: null,
+    ...overrides,
+  };
+}
+
+function mcpConnection(id: number, overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    id,
+    client_id: `client-${id}`,
+    client_name: `Claude Desktop ${id}`,
+    client_uri: '',
+    projects: [
+      { id: 1, name: 'Hofgarten Süd', scope: 'write' },
+      { id: 2, name: 'Gewächshaus Nord', scope: 'read' },
+    ],
+    auto_add_new_projects: false,
+    library_moderation_read: true,
+    library_moderation_suggest: true,
+    status: 'active',
+    created_at: day(-10),
+    last_used_at: day(-2),
+    revoked_at: null,
+    ...overrides,
+  };
+}
+
+async function mockAccessLists(page: Page): Promise<void> {
+  // The crop-library token card is shown to platform admins only.
+  await page.route(/\/api\/auth\/me\/$/, async route => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...await response.json(), is_superuser: true } });
+  });
+  const json = (body: unknown) => (route: { fulfill: (options: { json: unknown }) => Promise<void> }) => route.fulfill({ json: body });
+  await page.route(/\/api\/api-tokens\/$/, json([
+    projectToken(1, { name: LONG_NAME, library_direct_edit: true, library_moderation_read: true, library_moderation_suggest: true }),
+    projectToken(2),
+    projectToken(3, { name: 'Abgelaufen', status: 'expired', expires_at: day(-3) }),
+    projectToken(4, { name: 'Widerrufen', status: 'revoked', revoked_at: day(-5) }),
+  ]));
+  await page.route(/\/api\/crop-library-tokens\/$/, json([
+    libraryToken(1, { name: LONG_NAME }),
+    libraryToken(2, { scope: 'read', expires_at: day(60), last_used_at: day(-1) }),
+    libraryToken(3, { name: 'Widerrufen', status: 'revoked', revoked_at: day(-5) }),
+  ]));
+  await page.route(/\/api\/mcp\/oauth\/connections\/$/, json([
+    mcpConnection(1, { client_name: LONG_NAME }),
+    mcpConnection(2, { projects: [], library_moderation_read: false, library_moderation_suggest: false }),
+    mcpConnection(3, { status: 'revoked', revoked_at: day(-4) }),
+  ]));
+}
+
+async function expectGridFits(grid: Locator, label: string): Promise<void> {
+  const scroller = grid.locator('.MuiDataGrid-virtualScroller');
+  await expect.poll(
+    () => scroller.evaluate(node => node.scrollWidth - node.clientWidth),
+    { message: `${label} scrolls horizontally` },
+  ).toBeLessThanOrEqual(1);
+  const headers = grid.locator('.MuiDataGrid-columnHeaderTitle');
+  for (let index = 0; index < await headers.count(); index += 1) {
+    const clipped = await headers.nth(index).evaluate(node => node.scrollWidth > node.clientWidth + 1);
+    expect(clipped, `${label}: header ${index} is cut off`).toBe(false);
+  }
+  const gridBox = await grid.boundingBox();
+  for (const button of await grid.getByRole('button').all()) {
+    const box = await button.boundingBox();
+    expect(box && gridBox && box.x >= gridBox.x - 1 && box.x + box.width <= gridBox.x + gridBox.width + 1,
+      `${label}: an action button is outside the table`).toBe(true);
+  }
+}
+
+async function expectRowCellsCentred(grid: Locator, label: string): Promise<void> {
+  const offsets = await grid.locator('.MuiDataGrid-row').first().evaluate(row => {
+    const bounds = row.getBoundingClientRect();
+    return [...row.querySelectorAll('.MuiDataGrid-cell')].map(cell => {
+      const content = cell.firstElementChild ?? cell;
+      const box = content.getBoundingClientRect();
+      return box.height === 0 ? 0 : Math.abs(box.top + box.height / 2 - (bounds.top + bounds.height / 2));
+    });
+  });
+  for (const offset of offsets) expect(offset, `${label}: a cell is not vertically centred`).toBeLessThanOrEqual(2);
+}
+
+// The service worker would answer API requests itself, past the route mocks below.
+test.use({ serviceWorkers: 'block' });
+
+const widths = [[1440, 900], [1920, 1080]] as const;
+const languages = [['de', de], ['fr', fr]] as const;
+
+test('the API-access tables fit without horizontal scrolling and keep every column visible', async ({ page, request }, info) => {
+  test.setTimeout(120_000);
+  await loginWithDeterministicProject(page, request, 'account-api-tables', { loginAsAdmin: true });
+  await mockAccessLists(page);
+
+  for (const [language, text] of languages) {
+    await apiRequest(page, 'PUT', '/auth/account/language/', { ui_language: language });
+    for (const [width, height] of widths) {
+      await page.setViewportSize({ width, height });
+      await page.goto('/app/account-settings#api-access');
+      await page.reload();
+      await expect(page.locator('html')).toHaveAttribute('lang', language);
+      const titles = [text.apiTokens.title, text.cropLibraryToken.title, text.mcpOAuth.connections.title];
+      for (const title of titles) {
+        const section = page.locator('section').filter({
+          has: page.getByRole('heading', { level: 3, name: title, exact: true }),
+        }).last();
+        const grid = section.getByRole('grid').first();
+        await expect(grid).toBeVisible();
+        await grid.scrollIntoViewIfNeeded();
+        const label = `${language} ${width}px ${title}`;
+        await expectGridFits(grid, label);
+        await expectRowCellsCentred(grid, label);
+        await section.getByRole('button', { name: /\(\d+\)/ }).click({ timeout: 10_000 });
+        const inactiveGrid = section.getByRole('grid').nth(1);
+        await expect(inactiveGrid).toBeVisible();
+        await expectGridFits(inactiveGrid, `${label} (inactive)`);
+        await expectRowCellsCentred(inactiveGrid, `${label} (inactive)`);
+      }
+      await expectNoHorizontalPageOverflow(page);
+      await page.screenshot({ path: info.outputPath(`api-tables-${language}-${width}.png`), fullPage: true, animations: 'disabled' });
+    }
+  }
+});
+
+test('the settings pages never scroll horizontally on tablet and phone', async ({ page, request }) => {
+  await loginWithDeterministicProject(page, request, 'account-api-tables-narrow', { loginAsAdmin: true });
+  await mockAccessLists(page);
+  for (const [width, height] of [[375, 800], [768, 900], [1024, 900]] as const) {
+    await page.setViewportSize({ width, height });
+    for (const route of ['/app/account-settings#api-access', '/app/project-settings']) {
+      await page.goto(route);
+      await expect(page.getByRole('main')).toBeVisible();
+      await expectNoHorizontalPageOverflow(page);
+    }
+  }
+});

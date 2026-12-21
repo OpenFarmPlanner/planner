@@ -2,6 +2,7 @@ import { Card, CardContent, Stack, Typography } from '@mui/material';
 import type { ReactNode } from 'react';
 import {
   settingsReadableDisabledButtonsSx,
+  settingsReadableTextSx,
   settingsSectionScrollMarginSx,
 } from './settingsStyles';
 import { settingsSectionHeadingId } from './settingsSectionHeading';
@@ -33,6 +34,7 @@ export function SettingsSection({ id, title, description, actions, tone, childre
       sx={{
         ...settingsSectionScrollMarginSx,
         ...settingsReadableDisabledButtonsSx,
+        ...settingsReadableTextSx,
         ...(isDanger ? { borderColor: 'error.main' } : {}),
       }}
     >
