@@ -70,6 +70,8 @@ Unter **Kulturen → Import/Export** exportierst du die aktuelle Kultur oder all
 
 Doppelte Zeilen mit gleichem Namen und gleicher Sorte werden übersprungen; nur die erste Zeile zählt.
 
+Nennt eine neue Zeile eine zusammengeführte oder ersetzte Kulturart, legt der Import die Kultur mit der Kulturart an, in die sie aufgegangen ist; die Vorschau zeigt dazu einen Hinweis.
+
 ## Alle deine Daten herunterladen
 
 Unter **Kontoeinstellungen → Datenschutz & Datenexport** lädst du mit **Meine Daten herunterladen** eine Kopie deiner Konto-, Projekt- und Kulturbibliotheksdaten als JSON-Datei herunter.
