@@ -131,6 +131,16 @@ describe('PublicCropSyncPanel', () => {
     );
   });
 
+  it('wraps a plain value at word boundaries and hyphenates instead of splitting it mid-word (#2865)', () => {
+    const change = { field: 'name', local_value: 'Sonnig', public_value: 'Halbschattig', pushable: false };
+    render(<PublicCropSyncPanel changes={[change]} choices={{}} onChoicesChange={vi.fn()}
+      requiresModeration={false} allowLocal libraryOrOwn />);
+
+    const style = getComputedStyle(screen.getByText('Halbschattig'));
+    expect(style.overflowWrap).toBe('break-word');
+    expect(style.hyphens).toBe('auto');
+  });
+
   it('updates the summary when a single choice changes', () => {
     render(<Harness />);
 

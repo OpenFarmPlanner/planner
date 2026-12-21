@@ -217,6 +217,12 @@ pointer at all. See
 for the component's API, its two deliberate limits, and the case that still
 wraps `OverflowTooltip` by hand.
 
+Text that wraps inside a narrow card or table cell uses `wholeWordWrapSx`
+(`components/text/wholeWordWrapStyles.ts`): word-boundary wrapping, language-aware
+`hyphens: 'auto'` and `overflowWrap: 'break-word'` as the last resort for URLs.
+Do not use `overflowWrap: 'anywhere'` there: it shrinks the container's
+min-content width and splits a single word at an arbitrary character.
+
 ## 5. The two remaining stylesheets
 
 Only two `.css` files are left in the app, and both are deliberate:
