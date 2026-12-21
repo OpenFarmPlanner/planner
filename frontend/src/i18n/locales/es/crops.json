@@ -1127,7 +1127,8 @@
         "generic": "Esta ficha ya no está en la biblioteca de cultivos.",
         "withdrawn": "Esta ficha fue retirada y ya no está en la biblioteca de cultivos.",
         "removed": "Esta ficha fue eliminada y ya no está en la biblioteca de cultivos.",
-        "openCropToRepublish": "Abrir cultivo para volver a publicar"
+        "openCropToRepublish": "Abrir cultivo para volver a publicar",
+        "openSuccessor": "Abrir {{name}}"
       },
       "sections": {
         "general": "Información general",
@@ -1389,8 +1390,10 @@
       "proposalPending": "Propuesta en revisión",
       "proposalPendingTooltip": "Tus cambios en la biblioteca de cultivos están pendientes de aprobación.",
       "entryRemoved": "Ficha eliminada",
+      "entryReplaced": "Ficha sustituida",
       "entryWithdrawn": "Ficha retirada",
       "entryUnavailableTooltip": "La ficha vinculada ya no está en la biblioteca de cultivos. Puedes quitar el vínculo o esperar a que se restaure.",
+      "entryReplacedTooltip": "Ya no está en la biblioteca de cultivos; puedes quitar el vínculo.",
       "republish": "Volver a publicar",
       "republishTooltip": "Volver a publicar la ficha retirada en la biblioteca de cultivos.",
       "updateProposal": "Actualizar propuesta",
@@ -3033,6 +3036,11 @@
       "unflagConfirmSplit": "Dividir y quitar marca",
       "unflagSuccess": "Se ha quitado la marca de grupo de especies.",
       "unflagError": "No se pudo quitar la marca de grupo de especies."
+    },
+    "replacedBy": {
+      "split": "La ficha se dividió en {{species}}.",
+      "merge": "La ficha se fusionó en {{species}}.",
+      "swap": "La ficha se sustituyó por {{species}}."
     }
   },
   "commands": {

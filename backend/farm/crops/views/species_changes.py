@@ -1,8 +1,10 @@
 """Moderator endpoints for crop species changes: split, merge, swap (#2762).
 
-Browser sessions of library moderators only for now. Token access to drafts
-and the preview waits for the moderator direct-edit token (#2761); commit,
-revert and cancel stay in the app even then.
+Library moderators in the browser reach every action. A project API token
+whose owner opted it into direct library edits and is still an active
+moderator (``edits_library_entries_directly``, #2761) reads and writes drafts
+and reads the preview, with the same rules; commit, revert and cancel stay in
+the app (403 for every token).
 """
 
 from __future__ import annotations
@@ -18,7 +20,7 @@ from rest_framework.response import Response
 
 from config.languages import resolve_request_language
 from config.responses import api_error_response
-from farm.agent_api.permissions import ApiTokenAccessPermission
+from farm.agent_api.permissions import ApiTokenAccessPermission, get_request_api_token
 from farm.crops.serializers.species_changes import (
     CropSpeciesChangeCreateSerializer,
     CropSpeciesChangeEntriesSerializer,
@@ -59,10 +61,28 @@ def _identity_conflict_response(error: PublicCropIdentityConflictError) -> Respo
     )
 
 
+def _without_project_names(preview: dict[str, Any]) -> dict[str, Any]:
+    """The preview for an API token: publishing projects by id only, never by name.
+
+    A token is bound to one project; the names of other projects stay in the
+    app, where the moderator reads them.
+    """
+    for row in preview.get('entries', []):
+        source_crop = row.get('source_crop')
+        if source_crop is not None:
+            source_crop.pop('project_name', None)
+    return preview
+
+
 class CropSpeciesChangeViewSet(viewsets.GenericViewSet):
     """Draft, map, preview, commit and revert a crop species change."""
 
-    # No `api_token_*actions`: every token request is refused (see module docstring).
+    # A moderator's (or superuser's) direct-edit token reaches drafts and the
+    # preview; `commit`, `revert` and `cancel` are on no token allowlist. Every
+    # request also passes the live moderator check below and in the services.
+    api_token_library_editor_actions = {
+        'list', 'retrieve', 'create', 'partial_update', 'entries', 'preview',
+    }
     http_method_names = ['get', 'post', 'patch', 'put', 'head', 'options']
     permission_classes = [
         permissions.IsAuthenticated,
@@ -168,9 +188,12 @@ class CropSpeciesChangeViewSet(viewsets.GenericViewSet):
         return Response(self._preview(request, change))
 
     def _preview(self, request: Request, change: CropSpeciesChange) -> dict[str, Any]:
-        return changes.build_species_change_preview(
+        preview = changes.build_species_change_preview(
             change, language_code=resolve_request_language(request),
         )
+        if get_request_api_token(request) is not None:
+            return _without_project_names(preview)
+        return preview
 
     @action(detail=True, methods=['get'], url_path='preview')
     def preview(self, request: Request, pk: str | None = None) -> Response:

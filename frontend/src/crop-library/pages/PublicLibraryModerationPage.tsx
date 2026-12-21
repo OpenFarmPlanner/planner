@@ -77,6 +77,7 @@ import {
   SharedScientificNameWarning,
 } from '../components/SharedScientificNameNotice';
 import { getSharedScientificNameConflict } from '../sharedScientificName';
+import { formatSpeciesChangePointer } from '../speciesChangePointer';
 import { SpeciesTranslationCell } from '../components/SpeciesTranslationPreview';
 import { deriveEppoSourceUrl, isInvalidEppoCodeInput, normalizeEppoCode } from '../../crops/eppoCode';
 import {
@@ -1294,6 +1295,15 @@ export default function PublicLibraryModerationPage() {
                           </TableCell>
                           <TableCell>
                             {crop.removal_reason ? t(`library.removeReasons.${crop.removal_reason}`) : t('library.moderation.none')}
+                            {crop.replaced_by ? (
+                              <Typography
+                                variant="body2"
+                                color="text.secondary"
+                                data-testid="removed-entry-successors"
+                              >
+                                {formatSpeciesChangePointer(crop.replaced_by, t)}
+                              </Typography>
+                            ) : null}
                           </TableCell>
                           <TableCell>{formatDate(crop.updated_at)}</TableCell>
                           <TableCell align="right">

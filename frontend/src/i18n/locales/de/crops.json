@@ -1089,7 +1089,8 @@
         "generic": "Dieser Eintrag ist nicht mehr in der Kulturbibliothek.",
         "withdrawn": "Dieser Eintrag wurde zurückgezogen und ist nicht mehr in der Kulturbibliothek.",
         "removed": "Dieser Eintrag wurde entfernt und ist nicht mehr in der Kulturbibliothek.",
-        "openCropToRepublish": "Kultur zum Wiederveröffentlichen öffnen"
+        "openCropToRepublish": "Kultur zum Wiederveröffentlichen öffnen",
+        "openSuccessor": "{{name}} öffnen"
       },
       "sections": {
         "general": "Allgemeine Informationen",
@@ -1348,8 +1349,10 @@
       "proposalPending": "Vorschlag in Prüfung",
       "proposalPendingTooltip": "Deine Änderungen an der Kulturbibliothek warten auf Freigabe.",
       "entryRemoved": "Eintrag entfernt",
+      "entryReplaced": "Eintrag ersetzt",
       "entryWithdrawn": "Eintrag zurückgezogen",
       "entryUnavailableTooltip": "Der verknüpfte Eintrag ist nicht mehr in der Kulturbibliothek. Du kannst die Verknüpfung aufheben oder warten, bis er wiederhergestellt wird.",
+      "entryReplacedTooltip": "Er ist nicht mehr in der Kulturbibliothek; du kannst die Verknüpfung aufheben.",
       "republish": "Wieder veröffentlichen",
       "republishTooltip": "Den zurückgezogenen Eintrag wieder in der Kulturbibliothek veröffentlichen.",
       "updateProposal": "Vorschlag aktualisieren",
@@ -2938,6 +2941,11 @@
       "unflagConfirmSplit": "Aufteilen und Markierung entfernen",
       "unflagSuccess": "Die Sammelart-Markierung wurde entfernt.",
       "unflagError": "Die Sammelart-Markierung konnte nicht entfernt werden."
+    },
+    "replacedBy": {
+      "split": "Der Eintrag wurde in {{species}} aufgeteilt.",
+      "merge": "Der Eintrag wurde in {{species}} zusammengeführt.",
+      "swap": "Der Eintrag wurde durch {{species}} ersetzt."
     }
   },
   "commands": {

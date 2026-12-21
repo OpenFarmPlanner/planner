@@ -1127,7 +1127,8 @@
         "generic": "Questa voce non è più nella biblioteca delle colture.",
         "withdrawn": "Questa voce è stata ritirata e non è più nella biblioteca delle colture.",
         "removed": "Questa voce è stata rimossa e non è più nella biblioteca delle colture.",
-        "openCropToRepublish": "Apri coltura per pubblicare di nuovo"
+        "openCropToRepublish": "Apri coltura per pubblicare di nuovo",
+        "openSuccessor": "Apri {{name}}"
       },
       "sections": {
         "general": "Informazioni generali",
@@ -1389,8 +1390,10 @@
       "proposalPending": "Proposta in esame",
       "proposalPendingTooltip": "Le tue modifiche alla biblioteca sono in attesa di approvazione.",
       "entryRemoved": "Voce rimossa",
+      "entryReplaced": "Voce sostituita",
       "entryWithdrawn": "Voce ritirata",
       "entryUnavailableTooltip": "La voce collegata non è più nella biblioteca. Puoi rimuovere il collegamento o attendere il ripristino.",
+      "entryReplacedTooltip": "Non è più nella biblioteca delle colture; puoi rimuovere il collegamento.",
       "republish": "Pubblica di nuovo",
       "republishTooltip": "Pubblica di nuovo nella biblioteca la voce ritirata.",
       "updateProposal": "Aggiorna proposta",
@@ -3033,6 +3036,11 @@
       "unflagConfirmSplit": "Suddividi e rimuovi contrassegno",
       "unflagSuccess": "Il contrassegno di gruppo di specie è stato rimosso.",
       "unflagError": "Impossibile rimuovere il contrassegno di gruppo di specie."
+    },
+    "replacedBy": {
+      "split": "La voce è stata divisa in {{species}}.",
+      "merge": "La voce è stata unita in {{species}}.",
+      "swap": "La voce è stata sostituita da {{species}}."
     }
   },
   "commands": {

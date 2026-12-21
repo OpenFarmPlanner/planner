@@ -13,6 +13,7 @@ import { AppTooltip } from '../components/AppTooltip';
 import type { Crop } from '../api/types';
 import {
   resolveCropLibraryAction,
+  resolveCropLibraryTooltip,
   resolveCropLibraryStatusVisual,
   type CropLibraryStatusVisual,
   type CropLibraryTrigger,
@@ -111,7 +112,7 @@ export function CropLibraryStatusIcon({ crop, onActivate, tabIndex }: CropLibrar
   const action = resolveCropLibraryAction(crop);
   const visual = resolveCropLibraryStatusVisual(action);
   const label = t(`library.${action.labelKey}`);
-  const tooltip = action.tooltipKey ? t(`library.${action.tooltipKey}`) : label;
+  const tooltip = resolveCropLibraryTooltip(action, crop, t) || label;
   const circle = <CropLibraryStatusCircle visual={visual} />;
   const dataProps = {
     'data-testid': 'crop-list-library-status',

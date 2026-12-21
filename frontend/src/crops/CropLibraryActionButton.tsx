@@ -9,12 +9,18 @@ import { useTranslation } from '../i18n';
 import { AppTooltip } from '../components/AppTooltip';
 import type { Crop } from '../api/types';
 import type { PublicCropUpdateController } from './usePublicCropUpdate';
-import { resolveCropLibraryAction, type CropLibraryActionKind } from './cropLibraryAction';
+import {
+  resolveCropLibraryAction,
+  resolveCropLibraryTooltip,
+  type CropLibraryActionKind,
+} from './cropLibraryAction';
 import { getPinnedFieldLabels } from './libraryFieldPin';
 
 function chipIcon(kind: CropLibraryActionKind) {
   if (kind === 'updateRejected') return <SyncDisabledOutlinedIcon fontSize="small" />;
-  if (kind === 'entryWithdrawn' || kind === 'entryRemoved') return <LinkOffOutlinedIcon fontSize="small" />;
+  if (kind === 'entryWithdrawn' || kind === 'entryRemoved' || kind === 'entryReplaced') {
+    return <LinkOffOutlinedIcon fontSize="small" />;
+  }
   if (kind === 'proposalPending') return <ScheduleOutlinedIcon fontSize="small" />;
   return <SyncOutlinedIcon fontSize="small" />;
 }
@@ -51,7 +57,7 @@ export function CropLibraryActionButton({
   const { t } = useTranslation('crops');
   const action = resolveCropLibraryAction(crop, controller);
   const label = t(`library.${action.labelKey}`);
-  const baseTooltip = action.tooltipKey ? t(`library.${action.tooltipKey}`) : '';
+  const baseTooltip = resolveCropLibraryTooltip(action, crop, t);
   const pinnedLabels = getPinnedFieldLabels(crop, t);
   // "Aktuell" with pins: the pinned differences are deliberate, so say which.
   const tooltip = action.kind === 'upToDate' && pinnedLabels.length > 0

@@ -764,6 +764,49 @@ node --test tests/test_codex_security_request.cjs tests/test_security_review_com
 
 ## Security decisions
 
+### 2026-12-21 — Crop species change drafts through moderator direct-edit tokens (#2762)
+
+A moderator's direct-edit token (see the #2761 decision below) also reaches
+the crop species changes of the library
+(`/api/public-crops/species-changes/`), with the same live checks on every
+request (`edits_library_entries_directly()` in the token permission, the
+moderator permission of the view, and the moderator check of the service):
+
+- It may list, read, create and update drafts, map their entries
+  (`entries`) and read the preview, with the rules and error codes of the
+  app (`api_token_library_editor_actions`; MCP tools
+  `list_/get_/create_/update_crop_species_change`,
+  `map_crop_species_change_entries`, `preview_crop_species_change`, all
+  `library_direct_edit`).
+- `commit`, `revert` and `cancel` answer 403 to every token and have no MCP
+  tool. Only a commit changes the library and the projects, so a stolen token
+  can at most prepare a draft that a moderator then commits in the app after
+  seeing the preview there.
+- The preview shows, as in the app, draft and unpublished entries' labels and
+  the ids and changed inherited values of the crops in other projects that a
+  commit would touch. The token response leaves out the project names
+  (`source_crop.project_name`); member emails are never part of it. Drafts
+  record the owner as `created_by`, without the token prefix: a draft changes
+  nothing, and the commit is attributed to the moderator who commits it.
+
+Successor pointers of withdrawn entries (`replaced_by`) are added to the
+structured 404 of `GET /api/public-crops/<id>/` for every signed-in browser
+user, not only the entry's contributor and moderators. The pointer names only
+the change type and date, the output crop species and their published general
+entries, all of which are public; it reveals only that the id was a library
+entry a committed change withdrew. Other unavailable entries keep the
+contributor/moderator rule, and ordinary API tokens keep the plain 404.
+
+Accepted residual risks:
+
+- A stolen moderator token can create and edit drafts, and map the entries of
+  existing drafts, until it expires or is revoked or the owner loses the role.
+  A draft has no effect until a moderator commits it in the app, and the
+  preview then shows exactly what the commit would do.
+- Through the preview the token learns which crops of other projects are
+  linked to the affected entries (by id), as the owner can in the app; project
+  names stay out of the token response.
+
 ### 2026-12-21 — Direct-edit API tokens for crop-library moderators (#2761)
 
 `library_direct_edit` on a project API token, until now superuser-only (#1650),

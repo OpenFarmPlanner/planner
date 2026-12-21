@@ -261,7 +261,11 @@ instead of creating duplicates with `POST /api/crops/`:
   token's owner is a library moderator and sends `status=removed`: the
   moderator view needs a browser session or a direct-edit token. The publisher's
   `source_project` and `source_project_crop` IDs are `null` for these tokens;
-  the authorship label follows the same opt-in rule as in the browser.
+  the authorship label follows the same opt-in rule as in the browser. Where a
+  linked entry went after a crop species change withdrew it shows on the
+  project crop instead: `source_public_crop_replaced_by` on
+  `GET /api/crops/` and `GET /api/crops/{id}/` (#2762, see
+  [crop-library-architecture.md §10](./crop-library-architecture.md#10-crop-species-changes-split-merge-swap-2762)).
 - `POST /api/public-crops/{id}/import/` (scope `write`) imports one entry into
   the bound project as a crop linked to the entry and records it in the project
   history. It reuses the browser's import and its conflict answers; the project
@@ -323,6 +327,15 @@ owner's browser rights:
 - `POST /api/public-crops/{id}/relink-species/` corrects the crop species; a
   `variety` change answers `403 public_crop_identity_admin_required`.
 - `GET /api/public-crops/{id}/versions/` reads the entry history.
+- Crop species change drafts (#2762): `GET`/`POST /api/public-crops/species-changes/`,
+  `GET`/`PATCH /api/public-crops/species-changes/{id}/`,
+  `PUT /api/public-crops/species-changes/{id}/entries/` and
+  `GET /api/public-crops/species-changes/{id}/preview/`, with the same rules and
+  error codes as the moderation page
+  ([crop-library-architecture.md §10](./crop-library-architecture.md#10-crop-species-changes-split-merge-swap-2762)).
+  The preview names the publishing project of an entry's crop by `project_id` only
+  (no `project_name`). `commit`, `revert` and `cancel` answer `403` to every token:
+  they stay in the app.
 
 Everything else stays as for an ordinary token: project-crop sync and publishing
 (`public-sync`, `public-update`, `publish-public` still queues), removed

@@ -23,7 +23,7 @@ from farm.agent_api.schema import _is_legacy_alias, _public_api_prefix
 from farm.models import McpOAuthAccessToken, ProjectApiToken
 from farm.services.mcp_connections import SCOPE_RANK, connected_projects, highest_scope
 
-MCP_INVENTORY_VERSION = '2026-12-21.2'
+MCP_INVENTORY_VERSION = '2026-12-21.3'
 HTTP_METHODS = frozenset({'get', 'post', 'put', 'patch', 'delete'})
 MAX_SCHEMA_DEPTH = 12
 SEASON_HEADER_ARG = 'season_id'
@@ -57,6 +57,7 @@ PAGING_NOTE = (
 # confirmation. test_mcp_api_parity.py enforces the rule for every tool.
 MCP_ADDITIVE_WRITE_TOOLS: frozenset[str] = frozenset({
     'create_crop',
+    'create_crop_species_change',
     'preview_crop_import',
     'import_public_crop',
     'create_planting_plans',
@@ -1192,6 +1193,187 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
                 'base_version': {'type': 'integer', 'description': 'Expected public crop version.'},
             },
             required=('id', 'crop_species', 'base_version'),
+        ),
+    ),
+    # --- Crop species change drafts (moderator direct-edit token, #2762) ---
+    # Commit, revert and cancel stay in the app: no tool maps them.
+    McpToolSpec(
+        name='list_crop_species_changes',
+        title='List Crop Species Changes',
+        description=(
+            'library_direct_edit token of a superuser or crop-library moderator only: list the '
+            'crop library\'s crop species changes (split, merge or swap of crop species), newest '
+            'first, optionally filtered by status (draft, committed, reverted, cancelled). '
+            'Committing, reverting and cancelling a change stay in the app.'
+        ),
+        path='/api/public-crops/species-changes/',
+        method='get',
+        required_scope=_WRITE,
+        read_only=True,
+        destructive=False,
+        idempotent=True,
+        open_world=True,
+        requires_library_direct_edit=True,
+        includes_moderator_direct_edit=True,
+        query_params=('page', 'page_size', 'status'),
+        fallback_schema=_list_schema({
+            'status': {
+                'type': 'string',
+                'enum': ['draft', 'committed', 'reverted', 'cancelled'],
+                'description': 'Only changes with this status.',
+            },
+        }),
+    ),
+    McpToolSpec(
+        name='get_crop_species_change',
+        title='Get Crop Species Change',
+        description=(
+            'library_direct_edit token of a superuser or crop-library moderator only: retrieve '
+            'one crop species change with its input and output species, entry counts per '
+            'action and, once committed, what blocks a revert.'
+        ),
+        path='/api/public-crops/species-changes/{id}/',
+        method='get',
+        required_scope=_WRITE,
+        read_only=True,
+        destructive=False,
+        idempotent=True,
+        open_world=True,
+        requires_library_direct_edit=True,
+        includes_moderator_direct_edit=True,
+        path_params=('id',),
+        fallback_schema=_id_path_schema(),
+    ),
+    McpToolSpec(
+        name='preview_crop_species_change',
+        title='Preview Crop Species Change',
+        description=(
+            'library_direct_edit token of a superuser or crop-library moderator only: the '
+            'read-only impact of committing a crop species change. Per library entry: its '
+            'mapping, new name, the general entry a variety inherits from afterwards, imported '
+            'crops and projects, the publishing project\'s crop (by id) with the inherited values '
+            'that would change, pending proposals; plus totals and the blockers '
+            '(can_commit). The commit itself stays in the app.'
+        ),
+        path='/api/public-crops/species-changes/{id}/preview/',
+        method='get',
+        required_scope=_WRITE,
+        read_only=True,
+        destructive=False,
+        idempotent=True,
+        open_world=True,
+        requires_library_direct_edit=True,
+        includes_moderator_direct_edit=True,
+        path_params=('id',),
+        fallback_schema=_id_path_schema(),
+    ),
+    McpToolSpec(
+        name='create_crop_species_change',
+        title='Create Crop Species Change Draft',
+        description=(
+            'library_direct_edit token of a superuser or crop-library moderator only: draft a '
+            'crop species change. A split has one input and at least two outputs, a merge at '
+            'least two inputs and one output, a swap one and one; inputs must be published '
+            'species. Every active library entry of the inputs is listed for mapping (a merge or '
+            'swap maps everything to its output, a split suggests where it can). Nothing in the '
+            'library changes until a moderator commits the draft in the app.'
+        ),
+        path='/api/public-crops/species-changes/',
+        method='post',
+        required_scope=_WRITE,
+        read_only=False,
+        destructive=False,
+        idempotent=False,
+        open_world=True,
+        requires_library_direct_edit=True,
+        includes_moderator_direct_edit=True,
+        supports_language_param=False,
+        fallback_schema={
+            'type': 'object',
+            'properties': {
+                'change_type': {'type': 'string', 'enum': ['split', 'merge', 'swap']},
+                'input_species': {
+                    'type': 'array', 'items': {'type': 'integer'}, 'minItems': 1,
+                    'description': 'Canonical CropSpecies IDs that are split, merged or swapped.',
+                },
+                'output_species': {
+                    'type': 'array', 'items': {'type': 'integer'}, 'minItems': 1,
+                    'description': 'Canonical CropSpecies IDs the entries move to.',
+                },
+                'reason': {'type': 'string', 'description': 'Why the change is needed.'},
+            },
+            'required': ['change_type', 'input_species', 'output_species'],
+        },
+    ),
+    McpToolSpec(
+        name='update_crop_species_change',
+        title='Update Crop Species Change Draft',
+        description=(
+            'library_direct_edit token of a superuser or crop-library moderator only: change the '
+            'reason, input or output species of a draft crop species change. Changing the '
+            'species lists the inputs\' entries again; mappings that no longer fit are dropped.'
+        ),
+        path='/api/public-crops/species-changes/{id}/',
+        method='patch',
+        required_scope=_WRITE,
+        read_only=False,
+        destructive=True,
+        idempotent=True,
+        open_world=True,
+        requires_library_direct_edit=True,
+        includes_moderator_direct_edit=True,
+        path_params=('id',),
+        supports_language_param=False,
+        fallback_schema=_id_path_schema(
+            extra_props={
+                'input_species': {'type': 'array', 'items': {'type': 'integer'}},
+                'output_species': {'type': 'array', 'items': {'type': 'integer'}},
+                'reason': {'type': 'string'},
+            },
+        ),
+    ),
+    McpToolSpec(
+        name='map_crop_species_change_entries',
+        title='Map Crop Species Change Entries',
+        description=(
+            'library_direct_edit token of a superuser or crop-library moderator only: set where '
+            'the listed library entries of a draft crop species change go (action move with a '
+            'target_species among the outputs, keep, withdraw for published entries, or empty '
+            'to unmap); entries not listed keep their mapping. Returns the updated preview.'
+        ),
+        path='/api/public-crops/species-changes/{id}/entries/',
+        method='put',
+        required_scope=_WRITE,
+        read_only=False,
+        destructive=True,
+        idempotent=True,
+        open_world=True,
+        requires_library_direct_edit=True,
+        includes_moderator_direct_edit=True,
+        path_params=('id',),
+        supports_language_param=False,
+        fallback_schema=_id_path_schema(
+            extra_props={
+                'entries': {
+                    'type': 'array',
+                    'maxItems': 1000,
+                    'items': {
+                        'type': 'object',
+                        'properties': {
+                            'public_crop': {'type': 'integer', 'description': 'Library entry ID.'},
+                            'action': {
+                                'type': 'string', 'enum': ['', 'move', 'keep', 'withdraw'],
+                            },
+                            'target_species': {
+                                'type': ['integer', 'null'],
+                                'description': 'Output species ID; required for move.',
+                            },
+                        },
+                        'required': ['public_crop', 'action'],
+                    },
+                },
+            },
+            required=('id', 'entries'),
         ),
     ),
     # --- Crop-library moderation queue (moderator opt-in, read-only, #2503, #2750) ---

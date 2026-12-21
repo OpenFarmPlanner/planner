@@ -87,7 +87,8 @@ class McpApiParityContractTests(APITestCase):
         )
 
     def test_library_editor_operations_have_exact_mcp_parity(self) -> None:
-        """Entry history and species correction for moderators' direct-edit tokens (#2761)."""
+        """Entry history, species correction (#2761) and crop species change drafts (#2762)
+        for moderators' direct-edit tokens."""
         editor_specs = [spec for spec in MCP_TOOL_SPECS if spec.includes_moderator_direct_edit]
         self.assertEqual(
             {spec.operation_key for spec in editor_specs},
@@ -96,7 +97,16 @@ class McpApiParityContractTests(APITestCase):
         )
         self.assertEqual(
             sorted(spec.name for spec in editor_specs),
-            ['list_public_crop_versions', 'relink_public_crop_species'],
+            [
+                'create_crop_species_change',
+                'get_crop_species_change',
+                'list_crop_species_changes',
+                'list_public_crop_versions',
+                'map_crop_species_change_entries',
+                'preview_crop_species_change',
+                'relink_public_crop_species',
+                'update_crop_species_change',
+            ],
         )
         for spec in editor_specs:
             self.assertTrue(spec.requires_library_direct_edit, spec.name)
@@ -143,6 +153,20 @@ class McpApiParityContractTests(APITestCase):
             with self.subTest(tool=spec.name):
                 for verb in ('approve', 'reject', 'merge', 'reopen', 'undo-reject'):
                     self.assertNotIn(f'/{verb}', spec.path)
+
+    def test_no_tool_commits_reverts_or_cancels_a_crop_species_change(self) -> None:
+        """A crop species change is committed, reverted or cancelled in the app only (#2762)."""
+        for spec in MCP_TOOL_SPECS:
+            with self.subTest(tool=spec.name):
+                if '/species-changes/' not in spec.path:
+                    continue
+                for verb in ('commit', 'revert', 'cancel'):
+                    self.assertNotIn(f'/{verb}', spec.path)
+        for operation in self.live_library_editor | self.live_ordinary | self.live_library_admin:
+            with self.subTest(operation=operation):
+                path = operation[0]
+                if '/species-changes/' in path:
+                    self.assertFalse(path.endswith(('/commit/', '/revert/', '/cancel/')), path)
 
     def test_tool_names_and_operation_keys_are_unique(self) -> None:
         names = [spec.name for spec in MCP_TOOL_SPECS]

@@ -1338,6 +1338,36 @@ describe('PublicLibraryModerationPage', () => {
     expect(screen.queryByText('library.removeReasons.proposal_withdrawn')).not.toBeInTheDocument();
   });
 
+  it('names the successors of an entry a crop species change withdrew (#2762)', async () => {
+    apiMocks.publicCropList.mockResolvedValue({
+      data: {
+        results: [
+          {
+            id: 11,
+            name: 'Salat',
+            variety: '',
+            status: 'removed',
+            removal_reason: 'species_change',
+            replaced_by: {
+              change_id: 4,
+              change_type: 'merge',
+              committed_at: '2026-12-21T10:00:00Z',
+              successors: [{ crop_species_id: 7, display_name: 'Gartensalat', public_crop_id: 12 }],
+            },
+            updated_at: '2026-12-21T10:00:00Z',
+          },
+        ],
+      },
+    });
+    renderPage();
+
+    expect(await screen.findByText('Entfernte Kulturen')).toBeInTheDocument();
+    expect(screen.getByText('Durch Kulturart-Änderung ersetzt')).toBeInTheDocument();
+    expect(screen.getByTestId('removed-entry-successors')).toHaveTextContent(
+      'Der Eintrag wurde in Gartensalat zusammengeführt.',
+    );
+  });
+
   it('shows localized display_name in removed crops table while keeping variety untranslated', async () => {
     apiMocks.publicCropList.mockResolvedValue({
       data: {
