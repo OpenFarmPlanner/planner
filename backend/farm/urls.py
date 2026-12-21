@@ -60,7 +60,10 @@ from .crops.views.library_contribution_moderation import (
     ContributorTrustListView,
     LiveContributionViewSet,
 )
-from .crops.views.moderation_queue import PublicCropModerationQueueViewSet
+from .crops.views.moderation_queue import (
+    PublicCropModerationQueueViewSet,
+    PublicCropModerationSuggestionView,
+)
 from .crops.views.species_changes import CropSpeciesChangeViewSet
 from .crops.views.species_review import (
     CropSpeciesReviewApplyView,
@@ -216,6 +219,12 @@ urlpatterns = [
         'public-crops/moderation-queue/<int:pk>/',
         PublicCropModerationQueueViewSet.as_view({'get': 'retrieve'}),
         name='public-crop-moderation-queue-detail',
+    ),
+    # AI clients' suggested decisions, with the second moderator opt-in (#2751).
+    path(
+        'public-crops/moderation-queue/<int:pk>/suggestion/',
+        PublicCropModerationSuggestionView.as_view(),
+        name='public-crop-moderation-suggestion',
     ),
     # Moderator-only, session-only (#2419).
     path(

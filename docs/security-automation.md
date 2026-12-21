@@ -764,6 +764,40 @@ node --test tests/test_codex_security_request.cjs tests/test_security_review_com
 
 ## Security decisions
 
+### 2026-12-21 — Suggested moderation decisions with read scope (#2751)
+
+The suggestion write `PUT /api/public-crops/moderation-queue/<id>/suggestion/`
+(MCP tool `suggest_moderation_decision`) is a deliberate exception to "a
+`read`-scope token or connection writes nothing": project API tokens and MCP
+OAuth connections may call it with `read` scope. It is gated on every request
+by three conditions together, not by the project scope:
+
+- the `library_moderation_suggest` opt-in of the token or connection,
+- the `library_moderation_read` opt-in it depends on (consent, the connection
+  edit and token creation refuse the second without the first), and
+- a live check that the user behind it is still an active moderator.
+
+The write only stores or replaces the one suggestion of a pending contribution.
+It changes no proposal, library entry, status, notification or bulk-approval
+eligibility, and decisions (approve, reject, merge) stay session-only.
+Browser sessions cannot store suggestions. Every write is audit-logged
+(`moderation_suggestion_stored`) and counts against the per-user write limits.
+Details: [mcp.md](mcp.md#suggested-moderation-decisions-2751).
+
+Accepted residual risks:
+
+- AI text is untrusted. It is stored and rendered as plain text within length
+  limits. Source links are kept only as http(s) URLs without credentials and
+  with a public host (no loopback, private-network or `localhost` names; no DNS
+  lookup), checked in both `is_http_url` and the frontend's `isPublicHttpUrl`.
+  They open with `rel="nofollow ugc noopener noreferrer"`. A public host can
+  still serve misleading content; the moderator decides.
+- A compromised connection with both opt-ins can replace suggestions on any
+  pending contribution until the moderator revokes it. Each replacement is
+  audited. "Use suggestion" only fills the form after re-checking the current
+  state, and the evaluation compares a decision only with the suggestion the
+  moderator saw.
+
 ### 2026-12-18 — Client ID metadata documents for MCP OAuth (#2748)
 
 For the Claude connector directory, the MCP authorization server accepts an

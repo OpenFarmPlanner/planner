@@ -1375,6 +1375,63 @@ label such as `contributor_1`, notes replaced by flags, see
 [agent-api.md](./agent-api.md#moderation-queue-read-access-moderator-opt-in)).
 Decisions remain web-UI-only.
 
+### Suggested moderation decisions (#2751)
+
+With a second opt-in (`library_moderation_suggest` on the token or connection,
+only together with the queue access) a moderator's AI client can prepare a
+decision that the moderator confirms in the app
+(`PUT /api/public-crops/moderation-queue/{id}/suggestion/`, MCP
+`suggest_moderation_decision`; contract in
+[agent-api.md](./agent-api.md#suggested-moderation-decisions-second-moderator-opt-in)).
+The rules live in `farm/services/moderation_suggestions.py`:
+
+- **Data.** `PublicCropModerationSuggestion` (one per proposal, `OneToOne`,
+  deleted with it) stores the recommendation (`approve`, `reject`, `unclear`), a
+  plain-text reason, optional field-group decisions, http(s) sources and a note
+  draft, the `proposal_revision` and `entry_version` it was made for, the kind
+  and name of the connection (the OAuth client name or the token name, no
+  account) and the time. A new suggestion replaces the earlier one. It never
+  changes the proposal, the entry, its status, notifications or bulk-approval
+  eligibility.
+- **Outdated.** A suggestion is outdated once the proposal is no longer pending
+  or its revision or the entry version differs from the stored one; the queue
+  marks it, and the review dialog says *Veraltet, der Beitrag wurde seither
+  geändert* and refuses to take it over.
+- **Moderation view.** Pending rows carry a marker (`ai_suggestion:
+  {recommendation, outdated}` on `pending-change-proposals`, sessions only) and
+  the queue filter *KI-Vorschlag* (*Annehmen*, *Ablehnen*, *Unklar*, *Ohne
+  KI-Vorschlag*). The review (`.../change-proposals/{id}/review/`, sessions
+  only) returns the full suggestion; the dialog shows it next to the comparison
+  with reason, sources (only public http/https URLs without credentials become
+  links, everything else is plain text), connection name and date. The panel
+  appears only for pending contributions in the *Offen* view. **Vorschlag übernehmen** reloads the review
+  first: if the contribution changed meanwhile, the suggestion is marked
+  outdated; otherwise it fills the field-group decisions (only those each group
+  allows) and the feedback note. Nothing is saved until the moderator chooses
+  the existing *Annehmen* or *Ablehnen*. The bulk approval lists each
+  contribution's suggestion; its rules are unchanged. The moderation page loads
+  the evaluation totals alongside the queue, never holding it up.
+- **Contributors never see it.** My contributions, project contributions, the
+  data export and the minimized queue responses of tokens and connections leave
+  it out.
+- **Evaluation.** A decision is compared only with the suggestion the moderator
+  saw: approve and reject send its `submitted_at` as
+  `ai_suggestion_submitted_at`, and an outcome is recorded only when that is
+  still the stored, current suggestion. A decision without it (bulk approval,
+  no suggestion shown) or after the AI client replaced the suggestion records
+  nothing. Each counted approval or rejection records one
+  `PublicCropModerationSuggestionOutcome` (no person):
+  `matched` (same direction and, for an approval, the same rejected groups),
+  `changed` (approved with other groups), `opposite` or, for an `unclear`
+  suggestion, `unclear`. Undoing a rejection or reopening a contribution drops
+  it; outdated suggestions and merges are not counted. Moderators see only the
+  totals of the last 90 days
+  (`GET /api/public-crops/pending-change-proposals/ai-suggestion-evaluation/`,
+  sessions only), never per moderator.
+- **Retention.** The daily `cleanup_history` deletes a suggestion 30 days after
+  its contribution was decided, withdrawn or merged (by the proposal's
+  `updated_at`) and outcomes after 90 days.
+
 Contributors follow up on their own submissions via the **"My contributions"**
 topbar action of the crop library (`/app/crop-library?view=contributions`, #2502,
 #2571; the view has a back link to the library), linked directly from
@@ -2354,12 +2411,32 @@ Latin name (`scientific_name`) above the language fields; `approve()` stores
 it when the request sends one and leaves it untouched when it does not (bulk
 approval). A Latin name is deliberately **not** a species identity — cabbage,
 kale and kohlrabi are all *Brassica oleracea* — so the duplicate check above
-still runs on the common names only. Instead, an edited Latin name that a
-published species already carries is answered once with a 409
-`shared_scientific_name` listing those species; the dialog shows them in a
-warning, the button turns into "Trotzdem annehmen", and the repeated request
-carries `confirm_shared_scientific_name`. Editing the name again drops the
-confirmation.
+still runs on the common names only. A Latin name that published species
+already carry is therefore **information**, not a blocker (#2791): the approval
+dialog shows "Gleiche botanische Art wie: …" with a link per species (or the
+flagged species group instead of the list) and approves in one click. The
+information comes from `GET /api/crop-species/{id}/shared-scientific-name/?scientific_name=…`
+(moderators only, read-only, proposals included).
+
+Only a **real duplicate signal** asks for a confirmation: besides the shared
+Latin name, a common name, synonym or regional name of the species (as
+approved) is similar to one of those of a sharing species. The similarity is
+the one of the proposal hint `similar_species` (`crops/species_similarity.py`:
+the sharing species' name contains the proposed one, or a typo-sized edit
+distance), in any language and directional on purpose, so "Snackgurke" is not
+similar to "Gurke". The check lives in `crops/shared_scientific_name.py`. In
+that case `approve()` answers 409 `shared_scientific_name` with `species`,
+`species_total`, `species_group` and `duplicate_signals` (the own name, the
+resembling name and the species), the dialog names species and names, the
+button turns into "Trotzdem annehmen", and the repeated request carries
+`confirm_shared_scientific_name`. Editing the name again drops the
+confirmation. Before #2791 every shared Latin name answered 409; an agent client
+that sends `confirm_shared_scientific_name` keeps working unchanged.
+`PATCH /api/crop-species/{id}/` applies the same rule when it changes the
+Latin name of a published species (409 `shared_scientific_name` with the same
+payload, repeated with `confirm_shared_scientific_name: true`; the species
+editor shows the same warning with "Trotzdem speichern"). Bulk approval sends
+no Latin name and is never asked.
 
 Both approval forms (the moderation queue's dialog and the relink dialog
 below) use the shared `SpeciesApprovalFields`: per language the common name and

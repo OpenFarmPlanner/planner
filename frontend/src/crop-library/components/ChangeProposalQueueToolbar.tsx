@@ -4,6 +4,7 @@ import { DisabledActionTooltip } from '../../components/DisabledActionTooltip';
 import { useTranslation } from '../../i18n';
 import {
   BULK_APPROVAL_LIMIT,
+  type QueueAiSuggestionFilter,
   type QueueCropOption,
   type QueueFilters,
   type QueueSubmittedFilter,
@@ -14,6 +15,7 @@ const ALL = '__all__';
 const CONTRIBUTOR_PREFIX = 'contributor:';
 const SUBMITTED_OPTIONS: QueueSubmittedFilter[] = ['last7', 'last30', 'older30'];
 const KIND_OPTIONS = ['edit', 'new_publish'] as const;
+const AI_SUGGESTION_OPTIONS: QueueAiSuggestionFilter[] = ['approve', 'reject', 'unclear', 'none'];
 
 export interface ChangeProposalQueueToolbarProps {
   filters: QueueFilters;
@@ -22,6 +24,8 @@ export interface ChangeProposalQueueToolbarProps {
   selectedCount: number;
   busy: boolean;
   showBulkActions?: boolean;
+  /** Offers the AI suggestion filter, in the pending view (#2751). */
+  showAiSuggestionFilter?: boolean;
   onFiltersChange: (filters: QueueFilters) => void;
   onBulkApprove: () => void;
 }
@@ -34,6 +38,7 @@ export default function ChangeProposalQueueToolbar({
   selectedCount,
   busy,
   showBulkActions = true,
+  showAiSuggestionFilter = false,
   onFiltersChange,
   onBulkApprove,
 }: ChangeProposalQueueToolbarProps) {
@@ -54,7 +59,10 @@ export default function ChangeProposalQueueToolbar({
         sx={{
           display: 'grid',
           gap: 1,
-          gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', md: 'repeat(4, minmax(0, 220px))' },
+          gridTemplateColumns: {
+            xs: 'repeat(2, minmax(0, 1fr))',
+            md: `repeat(${showAiSuggestionFilter ? 5 : 4}, minmax(0, 220px))`,
+          },
         }}
       >
         <TextField
@@ -117,6 +125,23 @@ export default function ChangeProposalQueueToolbar({
             <MenuItem key={option} value={option}>{t(`${prefix}.filters.submittedOptions.${option}`)}</MenuItem>
           ))}
         </TextField>
+        {showAiSuggestionFilter ? (
+          <TextField
+            select
+            size="small"
+            label={t(`${prefix}.filters.aiSuggestion`)}
+            value={filters.aiSuggestion || ALL}
+            onChange={(event) => onFiltersChange({
+              ...filters,
+              aiSuggestion: event.target.value === ALL ? '' : event.target.value as QueueAiSuggestionFilter,
+            })}
+          >
+            <MenuItem value={ALL}>{allLabel}</MenuItem>
+            {AI_SUGGESTION_OPTIONS.map((option) => (
+              <MenuItem key={option} value={option}>{t(`${prefix}.aiSuggestion.filter.${option}`)}</MenuItem>
+            ))}
+          </TextField>
+        ) : null}
       </Box>
       {showBulkActions ? (
         <Stack

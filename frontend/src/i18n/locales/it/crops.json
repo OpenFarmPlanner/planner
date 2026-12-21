@@ -1494,7 +1494,6 @@
         "approveDialogIntro": "Verifica i nomi pubblici di «{{name}}». Prima della pubblicazione è richiesto un nome in ogni lingua obbligatoria.",
         "scientificNameLabel": "Nome latino",
         "scientificNameFamily": "Famiglia botanica: {{family}}",
-        "sharedScientificName": "Questo nome latino è già usato da: {{names}}. Più specie coltivate possono appartenere alla stessa specie botanica (come cavolo rapa e cavolo riccio). Verifica il nome e poi approva la specie coltivata.",
         "approveAnyway": "Approva comunque",
         "eppoCodeLabel": "Codice EPPO (facoltativo)",
         "eppoCodeHint": "5 o 6 caratteri (lettere maiuscole o cifre). Viene controllato solo il formato.",
@@ -1649,6 +1648,7 @@
             "last30": "Ultimi 30 giorni",
             "older30": "Più di 30 giorni fa"
           },
+          "aiSuggestion": "Suggerimento dell'IA",
           "empty": "Nessun contributo aperto corrisponde ai filtri."
         },
         "bulk": {
@@ -1739,7 +1739,29 @@
           "reply_received": "Risposta ricevuta"
         },
         "newRepliesIntro": "Contributi a cui chi li ha inviati ha risposto alla moderazione.",
-        "newRepliesEmpty": "Nessuna nuova risposta."
+        "newRepliesEmpty": "Nessuna nuova risposta.",
+        "aiSuggestion": {
+          "filter": {
+            "approve": "Suggerimento dell'IA: Approva",
+            "reject": "Suggerimento dell'IA: Rifiuta",
+            "unclear": "Suggerimento dell'IA: Incerto",
+            "none": "Senza suggerimento dell'IA"
+          },
+          "markerOutdated": "{{label}} (obsoleto)",
+          "meta": "Aggiunto tramite {{name}} il {{date}}",
+          "use": "Usa suggerimento",
+          "outdated": "Obsoleto, il contributo è stato modificato nel frattempo",
+          "groups": "Suggerimento per gruppo di campi",
+          "groupDecision": {
+            "accept": "{{group}}: applica",
+            "reject": "{{group}}: non applicare"
+          },
+          "sources": "Fonti",
+          "noteDraft": "Bozza del feedback",
+          "applied": "Suggerimento applicato. Non viene salvato nulla finché non scegli «Approva» o «Rifiuta».",
+          "checkError": "Non è stato possibile verificare il suggerimento. Riprova.",
+          "evaluation": "Suggerimenti dell'IA degli ultimi {{days}} giorni: {{matched}} decisi come suggerito, {{changed}} modificati, {{opposite}} decisi in senso opposto, {{unclear}} senza raccomandazione"
+        }
       },
       "speciesList": {
         "title": "Specie coltivate",
@@ -2951,6 +2973,12 @@
         "tooLong": "Al massimo {{max}} caratteri.",
         "invalid": "Il messaggio deve essere testo semplice."
       }
+    },
+    "sharedScientificName": {
+      "infoSpecies": "Stessa specie botanica di:",
+      "infoGroup": "Appartiene al gruppo di specie:",
+      "warningIntro": "Questo nome latino è già in uso e un nome somiglia a quello di una specie coltivata esistente. Verifica se si tratta di un duplicato.",
+      "signal": "«{{ownName}}» somiglia a «{{matchingName}}» di <speciesLink>{{species}}</speciesLink>."
     },
     "speciesGroup": {
       "badge": "Gruppo di specie",

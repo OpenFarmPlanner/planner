@@ -28,6 +28,7 @@ import type {
 } from '../../api/types';
 import { DisabledActionTooltip } from '../../components/DisabledActionTooltip';
 import LoadRetryButton from '../../components/LoadRetryButton';
+import { ModerationSuggestionChip } from './ModerationSuggestionPanel';
 import { useTranslation } from '../../i18n';
 import { bulkApprovalItems, bulkReasonKey } from '../changeProposalBulk';
 import ChangeProposalGroupReview from './ChangeProposalGroupReview';
@@ -99,6 +100,10 @@ function ProposalHeader({
               color="info"
               label={t('library.moderation.contributions.revisionChip', { revision })}
             />
+          ) : null}
+          {/* Context only: a suggestion never changes which proposals a bulk approval takes (#2751). */}
+          {proposal.ai_suggestion ? (
+            <ModerationSuggestionChip marker={proposal.ai_suggestion} proposalId={proposal.id} />
           ) : null}
         </Stack>
         {status}

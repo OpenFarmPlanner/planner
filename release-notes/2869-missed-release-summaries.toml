@@ -1,0 +1,31 @@
+id = "2869-missed-release-summaries"
+category = "improved"
+highlight = false
+
+[text.de]
+title = "Zusammenfassungen verpasster Updates"
+summary = "Nach mehreren Updates zeigt die Übersicht die Zusammenfassung jedes Updates, das du noch nicht gesehen hast."
+
+[text.en]
+title = "Summaries of missed updates"
+summary = "After several updates, the overview shows the summary of every update you have not seen yet."
+
+[text.fr]
+title = "Résumés des mises à jour manquées"
+summary = "Après plusieurs mises à jour, l'aperçu affiche le résumé de chaque mise à jour que vous n'avez pas encore vue."
+
+[text.es]
+title = "Resúmenes de las actualizaciones perdidas"
+summary = "Tras varias actualizaciones, el resumen muestra la síntesis de cada actualización que aún no has visto."
+
+[text.it]
+title = "Riepiloghi degli aggiornamenti persi"
+summary = "Dopo più aggiornamenti, il riepilogo mostra la sintesi di ogni aggiornamento che non hai ancora visto."
+
+[text.pt]
+title = "Resumos das atualizações perdidas"
+summary = "Após várias atualizações, a vista geral mostra o resumo de cada atualização ainda não vista."
+
+[text.nl]
+title = "Samenvattingen van gemiste updates"
+summary = "Na meerdere updates toont het overzicht de samenvatting van elke update die je nog niet hebt gezien."

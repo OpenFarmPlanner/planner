@@ -160,7 +160,9 @@
       "libraryDirectEdit": "Modifier directement la bibliothèque de cultures",
       "libraryDirectEditHelper": "Les modifications de la bibliothèque de cultures faites avec ce jeton sont publiées immédiatement, sans modération.",
       "libraryModerationRead": "Lire la file de modération",
-      "libraryModerationReadHelper": "Ce jeton peut consulter la file de modération de la bibliothèque de cultures en lecture seule (sans décision)."
+      "libraryModerationReadHelper": "Ce jeton peut consulter la file de modération de la bibliothèque de cultures en lecture seule (sans décision).",
+      "libraryModerationSuggest": "Ajouter des suggestions de décision",
+      "libraryModerationSuggestHelper": "Ce jeton peut joindre une suggestion aux contributions en attente. Vous seul pouvez les approuver ou les refuser dans l'application."
     },
     "created": {
       "title": "Votre nouveau jeton d'API",
@@ -171,7 +173,8 @@
       "confirm": "J'ai conservé le jeton"
     },
     "libraryDirectEdit": "Bibliothèque directe",
-    "libraryModerationRead": "Modération (lecture)"
+    "libraryModerationRead": "Modération (lecture)",
+    "libraryModerationSuggest": "Modération (suggestions)"
   },
   "cropLibraryToken": {
     "title": "Jeton d'API de la bibliothèque de cultures",
@@ -251,6 +254,8 @@
       "autoAddHelper": "Les nouveaux projets reçoivent uniquement l’accès en lecture. Les projets auxquels vous êtes invité ne sont pas ajoutés automatiquement.",
       "moderationRead": "Lire la file de modération",
       "moderationReadHelper": "Cette connexion peut lire les contributions en attente à la bibliothèque de cultures, mais ne peut pas statuer sur elles. Les noms et les niveaux de confiance ne sont pas transmis.",
+      "moderationSuggest": "Ajouter des suggestions de décision",
+      "moderationSuggestHelper": "Cette connexion peut joindre une suggestion aux contributions en attente. Vous seul pouvez les approuver ou les refuser dans l'application.",
       "emptyError": "Sélectionnez au moins un projet. Pour mettre fin complètement à l’accès, révoquez la connexion."
     },
     "connections": {

@@ -1453,7 +1453,6 @@
         "approveDialogIntro": "Prüfe die öffentlichen Namen für „{{name}}“. Ein Name ist in jeder erforderlichen Sprache Pflicht, bevor die Kulturart veröffentlicht wird.",
         "scientificNameLabel": "Lateinischer Name",
         "scientificNameFamily": "Pflanzenfamilie: {{family}}",
-        "sharedScientificName": "Diesen lateinischen Namen tragen bereits: {{names}}. Mehrere Kulturarten können zur selben Art gehören (etwa Kohlrabi und Grünkohl). Prüfe die Angabe und nimm die Kulturart dann an.",
         "approveAnyway": "Trotzdem annehmen",
         "eppoCodeLabel": "EPPO-Code (optional)",
         "eppoCodeHint": "5–6 Zeichen (Großbuchstaben oder Ziffern). Das System prüft nur das Format.",
@@ -1604,6 +1603,7 @@
             "last30": "Letzte 30 Tage",
             "older30": "Vor mehr als 30 Tagen"
           },
+          "aiSuggestion": "KI-Vorschlag",
           "empty": "Keine offenen Beiträge passen zu den Filtern."
         },
         "bulk": {
@@ -1692,7 +1692,29 @@
           "reply_received": "Antwort erhalten"
         },
         "newRepliesIntro": "Beiträge, deren einreichende Person der Moderation geantwortet hat.",
-        "newRepliesEmpty": "Keine neuen Antworten."
+        "newRepliesEmpty": "Keine neuen Antworten.",
+        "aiSuggestion": {
+          "filter": {
+            "approve": "KI-Vorschlag: Annehmen",
+            "reject": "KI-Vorschlag: Ablehnen",
+            "unclear": "KI-Vorschlag: Unklar",
+            "none": "Ohne KI-Vorschlag"
+          },
+          "markerOutdated": "{{label}} (veraltet)",
+          "meta": "Eingetragen über {{name}} am {{date}}",
+          "use": "Vorschlag übernehmen",
+          "outdated": "Veraltet, der Beitrag wurde seither geändert",
+          "groups": "Vorschlag je Feldgruppe",
+          "groupDecision": {
+            "accept": "{{group}}: übernehmen",
+            "reject": "{{group}}: nicht übernehmen"
+          },
+          "sources": "Quellen",
+          "noteDraft": "Entwurf der Rückmeldung",
+          "applied": "Vorschlag übernommen. Gespeichert wird erst mit „Annehmen“ oder „Ablehnen“.",
+          "checkError": "Der Vorschlag konnte nicht geprüft werden. Versuche es erneut.",
+          "evaluation": "KI-Vorschläge der letzten {{days}} Tage: {{matched}} wie vorgeschlagen entschieden, {{changed}} geändert, {{opposite}} gegenteilig entschieden, {{unclear}} ohne Empfehlung"
+        }
       },
       "speciesList": {
         "title": "Kulturarten",
@@ -2865,6 +2887,12 @@
         "tooLong": "Höchstens {{max}} Zeichen.",
         "invalid": "Die Nachricht muss reiner Text sein."
       }
+    },
+    "sharedScientificName": {
+      "infoSpecies": "Gleiche botanische Art wie:",
+      "infoGroup": "Gehört zur Sammelart:",
+      "warningIntro": "Dieser lateinische Name wird bereits geführt, und ein Name ähnelt einer bestehenden Kulturart. Prüfe, ob es ein Doppeleintrag ist.",
+      "signal": "„{{ownName}}“ ähnelt „{{matchingName}}“ bei <speciesLink>{{species}}</speciesLink>."
     },
     "speciesGroup": {
       "badge": "Sammelart",

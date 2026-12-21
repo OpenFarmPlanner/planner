@@ -1,4 +1,4 @@
-"""Read-only API views for the crop-library moderation queue (#2503, #2750).
+"""API views for the crop-library moderation queue (#2503, #2750, #2751).
 
 Access is restricted to active public-library moderators:
 - Browser sessions of moderators pass through directly.
@@ -6,7 +6,10 @@ Access is restricted to active public-library moderators:
   ``library_moderation_read=True`` opt-in AND a user who still holds moderator
   privileges at request time.
 - Normal users and tokens or connections without the opt-in receive 403.
-- Every write HTTP method is rejected; decisions stay in the web UI.
+- Decisions (approve, reject, merge) stay in the web UI. The only write is a
+  suggested decision (``PUT .../suggestion/``, #2751): only for a token or
+  connection with the second opt-in ``library_moderation_suggest``, and it
+  changes nothing but the suggestion a moderator sees in the app.
 
 Tokens and connections pass responses on to an external AI provider, so they
 get the minimized serializers without any personal data about contributors or
@@ -22,6 +25,7 @@ from django.shortcuts import get_object_or_404
 from rest_framework import permissions, status, viewsets
 from rest_framework.request import Request
 from rest_framework.response import Response
+from rest_framework.views import APIView
 
 from config.responses import api_error_response
 from crops.permissions import is_public_library_moderator
@@ -31,9 +35,14 @@ from farm.crops.serializers.moderation_queue import (
     MinimalModerationQueueListSerializer,
     ModerationQueueDetailSerializer,
     ModerationQueueListSerializer,
+    ModerationSuggestionWriteSerializer,
 )
-from farm.models import McpOAuthAccessToken
-from farm.services import moderation_queue, public_crop_proposals
+from farm.models import (
+    McpOAuthAccessToken,
+    PublicCropChangeProposal,
+    PublicCropModerationSuggestion,
+)
+from farm.services import moderation_queue, moderation_suggestions, public_crop_proposals
 
 logger = logging.getLogger(__name__)
 
@@ -140,23 +149,30 @@ def _log_token_moderation_read(
     *,
     action: str,
     proposal_id: int | None = None,
+    event: str = 'moderation_queue_token_read',
 ) -> None:
-    """Audit reads performed with a moderator-opted-in credential (never logs secrets or PII)."""
+    """Audit queue access with a moderator-opted-in credential (never logs secrets or PII).
+
+    ``event`` is ``moderation_queue_token_read`` for reads and
+    ``moderation_suggestion_stored`` for a stored suggestion (#2751).
+    """
     token = get_request_api_token(request)
     if token is None:
         return
+    verb = 'read' if event == 'moderation_queue_token_read' else 'suggestion'
     if isinstance(token, McpOAuthAccessToken):
         project = token.selected_project
         logger.info(
-            'Moderation queue read via MCP connection action=%s user_id=%s grant_id=%s '
+            'Moderation queue %s via MCP connection action=%s user_id=%s grant_id=%s '
             'token_prefix=%s proposal_id=%s',
+            verb,
             action,
             request.user.pk,
             token.grant_id,
             token.token_prefix,
             proposal_id if proposal_id is not None else '-',
             extra={
-                'event': 'moderation_queue_token_read',
+                'event': event,
                 'action': action,
                 'user_id': request.user.pk,
                 'grant_id': token.grant_id,
@@ -167,15 +183,16 @@ def _log_token_moderation_read(
         )
         return
     logger.info(
-        'Moderation queue read via API token action=%s user_id=%s token_id=%s '
+        'Moderation queue %s via API token action=%s user_id=%s token_id=%s '
         'token_prefix=%s proposal_id=%s',
+        verb,
         action,
         request.user.pk,
         token.pk,
         token.token_prefix,
         proposal_id if proposal_id is not None else '-',
         extra={
-            'event': 'moderation_queue_token_read',
+            'event': event,
             'action': action,
             'user_id': request.user.pk,
             'token_id': token.pk,
@@ -250,3 +267,67 @@ class PublicCropModerationQueueViewSet(viewsets.GenericViewSet):
             context={'request': request, 'review': review},
         )
         return Response(serializer.data)
+
+
+def _credential_label(credential: Any) -> tuple[str, str]:
+    """``(connection_kind, connection_name)`` stored with a suggestion."""
+    if isinstance(credential, McpOAuthAccessToken):
+        return PublicCropModerationSuggestion.CONNECTION_MCP, credential.connection_label
+    return PublicCropModerationSuggestion.CONNECTION_API_TOKEN, credential.connection_label
+
+
+class PublicCropModerationSuggestionView(APIView):
+    """Store an AI client's suggested decision on one pending contribution (#2751).
+
+    Only an API token or MCP connection reaches it, and only with both
+    moderator opt-ins (``ApiTokenAccessPermission``); moderator status is
+    checked on every request. The suggestion never approves, rejects or merges
+    anything: a moderator takes it over, changes it or ignores it in the app.
+    """
+
+    api_token_moderation_suggest_actions = {'put'}
+    http_method_names = ['put', 'options']
+    permission_classes = [
+        permissions.IsAuthenticated,
+        ApiTokenAccessPermission,
+        IsPublicLibraryModeratorPermission,
+    ]
+
+    def put(self, request: Request, pk: int) -> Response:
+        """Store or replace the suggestion of contribution ``pk``."""
+        credential = get_request_api_token(request)
+        if credential is None:
+            return api_error_response(
+                code='credential_required',
+                detail='Suggestions are stored by AI clients through an API token or MCP '
+                'connection; moderators decide in the moderation view.',
+                status_code=status.HTTP_403_FORBIDDEN,
+            )
+        serializer = ModerationSuggestionWriteSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        connection_kind, connection_name = _credential_label(credential)
+        try:
+            suggestion, proposal = moderation_suggestions.store_suggestion(
+                proposal_id=pk,
+                data=serializer.validated_data,
+                connection_kind=connection_kind,
+                connection_name=connection_name,
+            )
+        except PublicCropChangeProposal.DoesNotExist:
+            return api_error_response(
+                code='not_found',
+                detail='No contribution with this ID.',
+                status_code=status.HTTP_404_NOT_FOUND,
+            )
+        except moderation_suggestions.SuggestionError as error:
+            return api_error_response(
+                code=error.code,
+                detail=error.detail,
+                status_code=error.status_code,
+                **error.context,
+            )
+        _log_token_moderation_read(
+            request, action='suggest', proposal_id=proposal.pk,
+            event='moderation_suggestion_stored',
+        )
+        return Response(moderation_suggestions.credential_response(suggestion, proposal))

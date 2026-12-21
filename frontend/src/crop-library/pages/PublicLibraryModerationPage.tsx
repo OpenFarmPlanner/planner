@@ -40,9 +40,11 @@ import type {
   PublicCropBulkApprovalPreview,
   PublicCropBulkApprovalResult,
   PublicCropChangeProposal,
+  PublicCropModerationSuggestionEvaluation,
   PublicCropChangeProposalReviewedState,
   PublicCropProposalReview,
   PublicLibraryModeratorRequest,
+  SharedScientificNameReview,
 } from '../../api/types';
 import { useAuth } from '../../auth/useAuth';
 import PageContainer from '../../components/layout/PageContainer';
@@ -70,6 +72,11 @@ import { EppoCodeLink } from '../components/EppoCodeLink';
 import { SpeciesApprovalFields } from '../components/SpeciesApprovalFields';
 import { CropSpeciesEditDialog } from '../components/CropSpeciesEditDialog';
 import { SpeciesEppoFields } from '../components/SpeciesEppoFields';
+import {
+  SharedScientificNameInfo,
+  SharedScientificNameWarning,
+} from '../components/SharedScientificNameNotice';
+import { getSharedScientificNameConflict } from '../sharedScientificName';
 import { SpeciesTranslationCell } from '../components/SpeciesTranslationPreview';
 import { deriveEppoSourceUrl, isInvalidEppoCodeInput, normalizeEppoCode } from '../../crops/eppoCode';
 import {
@@ -85,6 +92,7 @@ import {
 } from '../../crops/cropSpeciesMatching';
 
 const ALIAS_SEARCH_DEBOUNCE_MS = 250;
+const SHARED_NAME_LOOKUP_DEBOUNCE_MS = 300;
 // Browser-storage key of the "show all languages" toggle; keep the spelling stable.
 const SPECIES_ALL_LANGUAGES_STORAGE_KEY = 'moderationSpeciesAllLanguages';
 const ALIAS_SPECIES_PAGE_SIZE = 20;
@@ -171,15 +179,6 @@ const isSpeciesProposalComplete = (species: CropSpecies): boolean => REQUIRED_SP
   ),
 );
 
-type SharedScientificNameSpecies = { id: number; name: string; display_name?: string };
-
-/** Published species that already carry the Latin name a moderator entered (409 `shared_scientific_name`). */
-const getSharedScientificNameSpecies = (error: unknown): SharedScientificNameSpecies[] | null => {
-  if (extractApiErrorCode(error) !== 'shared_scientific_name') return null;
-  const data = (error as { response?: { data?: { species?: SharedScientificNameSpecies[] } } }).response?.data;
-  return data?.species ?? [];
-};
-
 const getSpeciesAliases = (species: CropSpecies, languageCode: string): string[] => (
   species.translations?.find((translation) => translation.language_code === languageCode)?.synonyms ?? []
 );
@@ -200,6 +199,9 @@ export default function PublicLibraryModerationPage() {
   const [moderatorRequests, setModeratorRequests] = useState<PublicLibraryModeratorRequest[]>([]);
   const [removedCrops, setRemovedCrops] = useState<PublicCrop[]>([]);
   const [changeProposals, setChangeProposals] = useState<PublicCropChangeProposal[]>([]);
+  const [aiSuggestionEvaluation, setAiSuggestionEvaluation] = useState<
+    PublicCropModerationSuggestionEvaluation | null
+  >(null);
   const [proposalStatusView, setProposalStatusView] = useState<ChangeProposalQueueStatusView>('pending');
   const [proposalsLoading, setProposalsLoading] = useState(false);
   const proposalStatusRef = useRef<ChangeProposalQueueStatusView>('pending');
@@ -214,8 +216,10 @@ export default function PublicLibraryModerationPage() {
   const [approvalScientificName, setApprovalScientificName] = useState('');
   const [approvalEppoCode, setApprovalEppoCode] = useState('');
   const [approvalEppoInvalid, setApprovalEppoInvalid] = useState(false);
-  // Published species sharing the entered Latin name; set, the next approval confirms it.
-  const [sharedScientificNameSpecies, setSharedScientificNameSpecies] = useState<SharedScientificNameSpecies[] | null>(null);
+  // Information about published species sharing the entered Latin name (never blocks the approval).
+  const [sharedScientificNameReview, setSharedScientificNameReview] = useState<SharedScientificNameReview | null>(null);
+  // Set after a real duplicate signal (409); the next approval then carries the confirmation.
+  const [sharedScientificNameConflict, setSharedScientificNameConflict] = useState<SharedScientificNameReview | null>(null);
   const sharedScientificNameAlertRef = useRef<HTMLDivElement | null>(null);
   const [aliasSearch, setAliasSearch] = useState('');
   const [aliasSpecies, setAliasSpecies] = useState<CropSpecies[]>([]);
@@ -304,6 +308,18 @@ export default function PublicLibraryModerationPage() {
     return () => { cancelled = true; };
   }, [canModerate, requestedContributionId, setSearchParams, t]);
 
+  // A link in the shared Latin name notice opens that species' editor (new tab).
+  const requestedSpeciesId = Number(searchParams.get('speciesId'));
+  useEffect(() => {
+    if (!canModerate || !searchParams.has('speciesId')) return;
+    if (Number.isInteger(requestedSpeciesId) && requestedSpeciesId > 0) setEditedSpeciesId(requestedSpeciesId);
+    setSearchParams((previous) => {
+      const next = new URLSearchParams(previous);
+      next.delete('speciesId');
+      return next;
+    }, { replace: true });
+  }, [canModerate, requestedSpeciesId, searchParams, setSearchParams]);
+
   const handleReviewDialogOpenChange = useCallback((open: boolean) => {
     setReviewDialogOpen(open);
     if (open) setRequestedReview(null);
@@ -316,6 +332,11 @@ export default function PublicLibraryModerationPage() {
     }
     setLoading(true);
     setError('');
+    // Optional context (#2751): loaded alongside, never holding up the queue,
+    // which works the same without these totals.
+    publicCropAPI.moderationSuggestionEvaluation()
+      .then(({ data }) => setAiSuggestionEvaluation(data))
+      .catch(() => setAiSuggestionEvaluation(null));
     try {
       const speciesResponse = await cropSpeciesAPI.list({ status: 'proposed', include_proposed: true });
       setSpeciesProposals(speciesResponse.data.results);
@@ -373,15 +394,33 @@ export default function PublicLibraryModerationPage() {
 
   useEffect(() => {
     // On a phone the dialog is scrolled to its buttons; bring the reason for the changed button into view.
-    if (sharedScientificNameSpecies) sharedScientificNameAlertRef.current?.scrollIntoView?.({ block: 'nearest' });
-  }, [sharedScientificNameSpecies]);
+    if (sharedScientificNameConflict) sharedScientificNameAlertRef.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [sharedScientificNameConflict]);
+
+  const approvalProposalId = approvalProposal?.id ?? null;
+  useEffect(() => {
+    const scientificName = approvalScientificName.trim();
+    if (approvalProposalId === null || !scientificName) return undefined;
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => {
+      void Promise.resolve()
+        .then(() => cropSpeciesAPI.sharedScientificName(approvalProposalId, scientificName, controller.signal))
+        .then(({ data }) => setSharedScientificNameReview(data))
+        .catch(() => undefined); // The information is optional; the approval answers the real conflicts itself.
+    }, SHARED_NAME_LOOKUP_DEBOUNCE_MS);
+    return () => {
+      window.clearTimeout(timeoutId);
+      controller.abort();
+    };
+  }, [approvalProposalId, approvalScientificName]);
 
   const openSpeciesApproval = (proposal: CropSpecies): void => {
     setApprovalProposal(proposal);
     setApprovalScientificName(proposal.scientific_name ?? '');
     setApprovalEppoCode(proposal.eppo_code ?? '');
     setApprovalEppoInvalid(false);
-    setSharedScientificNameSpecies(null);
+    setSharedScientificNameConflict(null);
+    setSharedScientificNameReview(null);
     setApprovalTranslations(getInitialSpeciesApprovalTranslations(
       proposal, proposal.name, i18n.resolvedLanguage ?? i18n.language,
     ));
@@ -409,7 +448,7 @@ export default function PublicLibraryModerationPage() {
         buildSpeciesApprovalPayload(approvalTranslations),
         {
           scientificName: approvalScientificName.trim(),
-          confirmSharedScientificName: sharedScientificNameSpecies !== null,
+          confirmSharedScientificName: sharedScientificNameConflict !== null,
           ...(eppoChanged ? { eppoCode: normalizedEppoCode, eppoSourceUrl: deriveEppoSourceUrl(normalizedEppoCode) } : {}),
         },
       );
@@ -417,8 +456,8 @@ export default function PublicLibraryModerationPage() {
       setApprovalProposal(null);
       await loadQueues();
     } catch (approvalError) {
-      const sharing = getSharedScientificNameSpecies(approvalError);
-      if (sharing) setSharedScientificNameSpecies(sharing);
+      const conflict = getSharedScientificNameConflict(approvalError);
+      if (conflict) setSharedScientificNameConflict(conflict);
       else showGlobalSnackbar({ message: t('library.moderation.actionError'), severity: 'error' });
     } finally {
       setBusyAction(null);
@@ -546,7 +585,12 @@ export default function PublicLibraryModerationPage() {
   ): Promise<void> => {
     setBusyAction(`proposal-${proposal.id}-${action}`);
     try {
-      const reviewed = reviewedProposalState(proposal, details.review);
+      // Only the AI suggestion shown in the dialog is compared with the decision (#2751).
+      const reviewed = {
+        ...reviewedProposalState(proposal, details.review),
+        ...(details.aiSuggestionSubmittedAt
+          ? { ai_suggestion_submitted_at: details.aiSuggestionSubmittedAt } : {}),
+      };
       if (action === 'approve') {
         if (details.groupProvenance) {
           await publicCropAPI.approveChangeProposal(
@@ -873,6 +917,7 @@ export default function PublicLibraryModerationPage() {
               onReviewDialogOpenChange={handleReviewDialogOpenChange}
               onMessagesChanged={() => { void refreshProposalsQuietly(); }}
               requestedReview={requestedReview}
+              aiSuggestionEvaluation={aiSuggestionEvaluation}
             />
 
             {/* Placed above the late-loading panels below so their loading never moves its controls. */}
@@ -1312,7 +1357,8 @@ export default function PublicLibraryModerationPage() {
               value={approvalScientificName}
               onChange={(event) => {
                 setApprovalScientificName(event.target.value);
-                setSharedScientificNameSpecies(null);
+                setSharedScientificNameConflict(null);
+                setSharedScientificNameReview(null);
               }}
               disabled={busyAction !== null}
               helperText={approvalProposal?.family
@@ -1321,15 +1367,14 @@ export default function PublicLibraryModerationPage() {
               slotProps={{ htmlInput: { maxLength: 200, lang: 'la' } }}
               fullWidth
             />
-            {sharedScientificNameSpecies ? (
-              <Alert
-                severity="warning"
-                ref={sharedScientificNameAlertRef}
-              >
-                {t('library.moderation.species.sharedScientificName', {
-                  names: sharedScientificNameSpecies.map((species) => species.display_name || species.name).join(', '),
-                })}
-              </Alert>
+            {sharedScientificNameConflict ? (
+              <SharedScientificNameWarning
+                signals={sharedScientificNameConflict.duplicate_signals}
+                species={sharedScientificNameConflict.species}
+                alertRef={sharedScientificNameAlertRef}
+              />
+            ) : sharedScientificNameReview ? (
+              <SharedScientificNameInfo review={sharedScientificNameReview} />
             ) : null}
             <SpeciesEppoFields
               eppoCode={approvalEppoCode}
@@ -1363,7 +1408,7 @@ export default function PublicLibraryModerationPage() {
             >
               {busyAction === `species-${approvalProposal?.id}-approve`
                 ? t('library.moderation.saving')
-                : sharedScientificNameSpecies
+                : sharedScientificNameConflict
                   ? t('library.moderation.species.approveAnyway')
                   : t('library.moderation.approve')}
             </Button>

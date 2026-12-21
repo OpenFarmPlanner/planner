@@ -57,6 +57,7 @@ from farm.models import (
     PublicCrop,
     PublicCropChangeProposal,
     PublicCropChangeProposalMessage,
+    PublicCropModerationSuggestion,
     PublicCropReport,
     PublicCropRevision,
     PublicCropTradeName,
@@ -1895,6 +1896,17 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
                 PublicCropChangeProposalMessage.objects.create(
                     proposal=proposal, author=author, author_role=role, body=f'{role} {index}',
                 )
+            # The AI suggestion marker (#2751) is joined into the list query.
+            PublicCropModerationSuggestion.objects.create(
+                proposal=proposal,
+                recommendation='approve',
+                reason=f'Reason {index}',
+                proposal_revision=proposal.revision,
+                entry_version=entry.version,
+                connection_kind=PublicCropModerationSuggestion.CONNECTION_MCP,
+                connection_name='Claude',
+                submitted_at=timezone.now(),
+            )
             proposals.append(proposal)
         return proposals
 
@@ -1909,12 +1921,18 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
         status a moderator reviews (#2414) read only the selected row. The
         localized names (#2757) add the moderator's language setting
         (per-request) and one species-translations prefetch. The message
-        thread state (#2753) is annotated on the list query itself.
+        thread state (#2753) is annotated on the list query itself, and the
+        AI suggestion marker (#2751) is joined into it.
         """
         self._create_queued_proposals()
         self.assert_list_query_count(
             '/openfarmplanner/api/public-crops/pending-change-proposals/', 8,
         )
+        response = self.client.get('/openfarmplanner/api/public-crops/pending-change-proposals/')
+        self.assertTrue(all(
+            item['ai_suggestion'] == {'recommendation': 'approve', 'outdated': False}
+            for item in response.data['results']
+        ))
 
     def test_new_replies_queue_list_query_count(self):
         """The "New replies" view (#2753) lists contributions of any status
@@ -2498,6 +2516,8 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
                 user=self.user, project=self.project,
                 name=f'Token {index}', scope=ProjectApiToken.SCOPE_READ,
                 expires_at=None,
+                library_moderation_read=True,
+                library_moderation_suggest=index % 2 == 0,
             )
 
         with self.assertNumQueries(3):
@@ -2526,6 +2546,8 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
             create_mcp_grant(
                 user=self.user, projects=projects, client=client_app,
                 library_moderation_read=index % 2 == 0,
+                # The suggestion switch (#2751) is a column of the grant row.
+                library_moderation_suggest=index % 2 == 0,
             )
 
         with self.assertNumQueries(6):

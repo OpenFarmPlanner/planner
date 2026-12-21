@@ -76,9 +76,11 @@ return `413`.
    the projects it adds get `read`, so `delete` is never granted to every project in
    one step. The optional **Automatically add new projects I create** is off by default
    (#2752, [details](#several-projects-per-connection-2752)). Moderators also see
-   **Read moderation queue**, off by default (#2750). The decision posts
-   `projects: [{"project_id", "scope"}]`, `auto_add_new_projects` and, from moderators,
-   `library_moderation_read`. Deprecated shim: a
+   **Read moderation queue**, off by default (#2750), and below it **Add suggested
+   decisions**, off by default and only switchable together with the queue access
+   (#2751). The decision posts `projects: [{"project_id", "scope"}]`,
+   `auto_add_new_projects` and, from moderators, `library_moderation_read` and
+   `library_moderation_suggest`. Deprecated shim: a
    consent page loaded before #2752 still posts `project_id` with an optional
    `granted_scope` (default `read`, #2748); it can be removed once no such page can be
    open.
@@ -89,7 +91,9 @@ return `413`.
 OAuth 2.1 tokens are strictly audience-bound to `/api/mcp` and rejected on direct REST
 endpoints. OAuth grants **never** enable `library_direct_edit`. A crop-library moderator
 may switch on **Read moderation queue** (`library_moderation_read`) for the whole
-connection ([moderation queue](#moderation-queue-for-moderators-2750)).
+connection ([moderation queue](#moderation-queue-for-moderators-2750)) and, with it,
+**Add suggested decisions** (`library_moderation_suggest`,
+[suggested decisions](#suggested-moderation-decisions-2751)).
 
 ### Client identification: metadata documents and registration (#2748)
 
@@ -160,7 +164,8 @@ Existing project-bound API tokens created under **Account settings → API acces
 `Authorization: Bearer ofp_pat_…` for MCP clients that support static bearer headers.
 They preserve their exact project binding, scope (`read`/`write`/`delete`),
 superuser-only `library_direct_edit` opt-in (#1650, #2404), and moderator-only
-`library_moderation_read` opt-in (#2503).
+`library_moderation_read` opt-in (#2503) with its second opt-in
+`library_moderation_suggest` (#2751).
 
 The retired browser `agent-login` flow is not used and never exposed via MCP.
 
@@ -274,6 +279,46 @@ project.
   instead), and no `contributor` name filter. Details:
   [agent-api.md](./agent-api.md#moderation-queue-read-access-moderator-opt-in).
 
+## Suggested moderation decisions (#2751)
+
+With a second switch a moderator lets a connection add a **suggested decision** to a
+pending contribution; the moderator confirms, changes or ignores it in the moderation
+view. `McpOAuthGrant.library_moderation_suggest` (and
+`ProjectApiToken.library_moderation_suggest`) is off by default and works only together
+with `library_moderation_read`.
+
+- **Consent and editing.** The consent page shows **Add suggested decisions** below
+  **Read moderation queue** to moderators only, off and disabled until the queue access
+  is on. The decision and `PATCH /api/mcp/oauth/connections/<id>/` take
+  `library_moderation_suggest`; `true` without `library_moderation_read` is refused
+  (`invalid_request` on the consent decision, 400 in the edit), and from a user who is
+  not a moderator with `access_denied` / 400. Switching the queue access off in the
+  edit switches suggestions off as well. The change applies to access tokens already
+  issued, without reconnecting. The connection list returns the access in effect as
+  `library_moderation_suggest`, shown as a second chip.
+- **Live check.** `McpOAuthAccessToken.writes_moderation_suggestions()` requires the
+  switch and `reads_library_moderation()` (active user, live moderator status) on every
+  request; without it `suggest_moderation_decision` is missing from `tools/list` and a
+  call is refused with 403.
+- **Tool.** `suggest_moderation_decision` (`PUT
+  /api/public-crops/moderation-queue/{id}/suggestion/`) takes `proposal_revision` and
+  `entry_version` from `get_moderation_queue_item` (`review.proposal_revision`,
+  `review.current_version`), `recommendation` (`approve`, `reject`, `unclear`), a
+  plain-text `reason` (at most 1000 characters), optional `group_decisions`
+  (`{group, decision, note}` per open field group, not with `reject`), at most 10 public
+  http(s) `sources` (no credentials, loopback or private-network hosts) and an optional `review_note_draft` (at most 2000 characters). A stale
+  revision or version answers 409 `proposal_review_stale` with the current values; a
+  decided contribution answers 409 `proposal_not_pending`. A new suggestion replaces the
+  earlier one. It needs no project permission beyond `read` and no `project_id`
+  (`project_scoped=False`), and it counts against the per-user write limits.
+  `destructiveHint` is `true` because it replaces an earlier suggestion.
+- **No effect.** A suggestion never changes the contribution, the library entry, its
+  status, notifications or bulk-approval eligibility; approving, rejecting and merging
+  stay session-only in the app. The response returns the stored suggestion without the
+  connection name. Contributors never see suggestions, and the minimized queue responses
+  of connections and tokens do not contain them. Moderation view, staleness and
+  evaluation: [crop-library-architecture.md](./crop-library-architecture.md#suggested-moderation-decisions-2751).
+
 ## Supported tools and API parity
 
 MCP tools dispatch directly through Django's URL resolver and the real DRF views
@@ -327,6 +372,10 @@ idempotency, or moderation code.
     (#2503) or OAuth connection with **Read moderation queue** switched on (#2750); they
     work with `read` scope, never permit approvals, rejections, or other writes, and
     return no personal data of contributors or moderators.
+  - **1 moderator `library_moderation_suggest` tool** (`suggest_moderation_decision`,
+    #2751), visible and callable **only** with both moderator opt-ins on a token or
+    connection; it stores a suggestion a moderator confirms in the app and decides
+    nothing ([details](#suggested-moderation-decisions-2751)).
 - **Explicit documented exclusions (`MCP_EXCLUDED_OPERATIONS`):**
   - `GET /api/agent/openapi.json` — REST OpenAPI discovery is replaced by native MCP
     `tools/list`.
@@ -408,8 +457,8 @@ a new field is needed to identify, filter or choose an entry.
 `farm/tests/test_mcp_api_parity.py` runs in standard backend CI and compares
 `farm/mcp/registry.py` against the live OpenAPI schema and Django URLconf
 (`collect_live_api_operations()`). Whenever a PR adds, renames, or removes any
-`api_token_actions`, `api_token_library_admin_actions`, or
-`api_token_moderation_read_actions` endpoint:
+`api_token_actions`, `api_token_library_admin_actions`,
+`api_token_moderation_read_actions` or `api_token_moderation_suggest_actions` endpoint:
 
 1. Update `farm/mcp/registry.py` (add/update/remove the corresponding `McpToolSpec`, or
    document a protocol-only exclusion in `MCP_EXCLUDED_OPERATIONS`) and bump
@@ -429,7 +478,7 @@ a new field is needed to identify, filter or choose an entry.
 - **Live authorization re-checks:** every MCP request and refresh re-checks user
   `is_active`, audience (`resource`), active `is_superuser` (for `library_direct_edit`
   PATs), and live public-library moderator permission (for `library_moderation_read`
-  PATs and connections, #2750). Every tool call re-checks, for the project it acts on, project active/not-deleted
+  PATs and connections, #2750, and `library_moderation_suggest`, #2751). Every tool call re-checks, for the project it acts on, project active/not-deleted
   status, live `ProjectMembership` and the permission granted for that project (#2752).
 - **Transport & origin protection:** incoming `Origin` headers are validated against the
   server origin and `MCP_ALLOWED_ORIGINS` / `CORS_ALLOWED_ORIGINS` (DNS-rebinding

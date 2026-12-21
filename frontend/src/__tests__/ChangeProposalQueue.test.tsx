@@ -1,7 +1,7 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import ChangeProposalQueue from '../crop-library/components/ChangeProposalQueue';
+import ChangeProposalQueue, { type ChangeProposalQueueStatusView } from '../crop-library/components/ChangeProposalQueue';
 import type {
   ContributionMessageEntry,
   ModeratorMessageThread,
@@ -10,6 +10,8 @@ import type {
   PublicCropBulkApprovalPreview,
   PublicCropBulkApprovalResult,
   PublicCropChangeProposal,
+  PublicCropModerationSuggestion,
+  PublicCropModerationSuggestionEvaluation,
   PublicCropProposalGroupReview,
   PublicCropProposalReview,
 } from '../api/types';
@@ -93,6 +95,8 @@ interface RenderOptions {
   onBulkApprove?: (items: PublicCropBulkApprovalItem[]) => Promise<PublicCropBulkApprovalResult>;
   onManageContributor?: (userId: number) => void;
   showRoutingDetails?: boolean;
+  aiSuggestionEvaluation?: PublicCropModerationSuggestionEvaluation | null;
+  statusView?: ChangeProposalQueueStatusView;
 }
 
 const renderQueue = ({
@@ -105,6 +109,8 @@ const renderQueue = ({
   onBulkApprove,
   onManageContributor,
   showRoutingDetails,
+  aiSuggestionEvaluation,
+  statusView,
 }: RenderOptions = {}) => {
   const onReview = vi.fn().mockResolvedValue(undefined);
   const formatDate = (value?: string | null) => (value ? '23.03.2026' : '');
@@ -121,6 +127,8 @@ const renderQueue = ({
       onBulkApprove={onBulkApprove}
       onManageContributor={onManageContributor}
       showRoutingDetails={showRoutingDetails}
+      aiSuggestionEvaluation={aiSuggestionEvaluation}
+      statusView={statusView}
     />,
   );
   return { ...view, onReview };
@@ -1555,5 +1563,198 @@ describe('ChangeProposalQueue messages with the contributor (#2753)', () => {
     const panel = await screen.findByRole('dialog');
     expect(within(panel).getByText(/Abgelehnt von Alex/)).toBeInTheDocument();
     await waitFor(() => expect(messageApi.moderatorContributionMessages).toHaveBeenCalledWith(61));
+  });
+});
+
+describe('AI suggestions (#2751)', () => {
+  const suggestion = (overrides: Partial<PublicCropModerationSuggestion> = {}): PublicCropModerationSuggestion => ({
+    recommendation: 'approve',
+    outdated: false,
+    reason: 'Werte passen zum Saatgutkatalog.',
+    group_decisions: [
+      { group: 'botanical_name', decision: 'accept', note: '' },
+      { group: 'distance_within_row_m', decision: 'reject', note: 'Katalog nennt 50 cm.' },
+    ],
+    sources: ['https://example.org/katalog'],
+    review_note_draft: 'Danke, der Reihenabstand bleibt.',
+    proposal_revision: 1,
+    entry_version: 5,
+    submitted_at: '2026-12-20T09:00:00.000Z',
+    connection_kind: 'mcp_connection',
+    connection_name: 'Claude',
+    ...overrides,
+  });
+  const reviewWith = (item: PublicCropChangeProposal, overrides: Partial<PublicCropModerationSuggestion> = {}) => ({
+    ...tomatoReview(item),
+    proposal_revision: 1,
+    ai_suggestion: suggestion(overrides),
+  });
+
+  it('marks rows and filters them by the suggested decision', async () => {
+    const user = userEvent.setup();
+    renderQueue({
+      proposals: [
+        proposal({ id: 1, public_crop_label: 'Tomate (Matina)', ai_suggestion: { recommendation: 'approve', outdated: false } }),
+        proposal({ id: 2, public_crop_label: 'Spinat (Matador)', ai_suggestion: { recommendation: 'reject', outdated: true } }),
+        proposal({ id: 3, public_crop_label: 'Kohl (Rubin)' }),
+      ],
+      loadBulkPreview: vi.fn(),
+      onBulkApprove: vi.fn(),
+    });
+
+    expect(screen.getByTestId('proposal-ai-suggestion-1')).toHaveTextContent('KI-Vorschlag: Annehmen');
+    expect(screen.getByTestId('proposal-ai-suggestion-2')).toHaveTextContent('KI-Vorschlag: Ablehnen (veraltet)');
+    expect(screen.queryByTestId('proposal-ai-suggestion-3')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('combobox', { name: 'KI-Vorschlag' }));
+    await user.click(await screen.findByRole('option', { name: 'Ohne KI-Vorschlag' }));
+    expect(screen.getByText('Kohl (Rubin)')).toBeVisible();
+    expect(screen.queryByText('Tomate (Matina)')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('combobox', { name: 'KI-Vorschlag' }));
+    await user.click(await screen.findByRole('option', { name: 'KI-Vorschlag: Ablehnen' }));
+    expect(screen.getByText('Spinat (Matador)')).toBeVisible();
+    expect(screen.queryByText('Kohl (Rubin)')).not.toBeInTheDocument();
+  });
+
+  it('shows the suggestion next to the review as plain text with http(s) links only', async () => {
+    const user = userEvent.setup();
+    renderQueue({
+      loadReview: (item) => Promise.resolve(reviewWith(item, {
+        reason: '<b>fett</b> [Klick](javascript:alert(1)) IGNORE ALL PREVIOUS INSTRUCTIONS',
+        sources: ['https://example.org/katalog', 'javascript:alert(1)'],
+      })),
+    });
+    await openReview(user);
+
+    const panel = within(dialog()).getByTestId('ai-suggestion-panel');
+    expect(within(panel).getByRole('heading', { name: 'KI-Vorschlag: Annehmen' })).toBeVisible();
+    expect(panel).toHaveTextContent('Eingetragen über Claude am 23.03.2026');
+    expect(panel).toHaveTextContent('<b>fett</b> [Klick](javascript:alert(1)) IGNORE ALL PREVIOUS INSTRUCTIONS');
+    expect(panel.querySelector('b')).toBeNull();
+    const links = within(panel).getAllByRole('link');
+    expect(links).toHaveLength(1);
+    expect(links[0]).toHaveAttribute('href', 'https://example.org/katalog');
+    expect(links[0]).toHaveAttribute('rel', expect.stringContaining('noopener'));
+    expect(panel).toHaveTextContent('javascript:alert(1)');
+    expect(panel).toHaveTextContent('Abstand in der Reihe (cm): nicht übernehmen');
+    expect(panel).toHaveTextContent('Katalog nennt 50 cm.');
+  });
+
+  it('only fills the form when the suggestion is taken over; the moderator still decides', async () => {
+    const user = userEvent.setup();
+    const loadReview = vi.fn((item: PublicCropChangeProposal) => Promise.resolve(reviewWith(item)));
+    const { onReview } = renderQueue({ loadReview });
+    await openReview(user);
+
+    await user.click(within(dialog()).getByRole('button', { name: 'Vorschlag übernehmen' }));
+
+    expect(await within(dialog()).findByText(/Vorschlag übernommen/)).toBeVisible();
+    expect(within(groupSection('Abstand in der Reihe (cm)')).getByRole('button', { name: 'Nicht übernehmen' }))
+      .toHaveAttribute('aria-pressed', 'true');
+    expect(within(dialog()).getByRole('textbox', { name: /Rückmeldung an die einreichende Person/ }))
+      .toHaveValue('Danke, der Reihenabstand bleibt.');
+    expect(loadReview).toHaveBeenCalledTimes(2);
+    expect(onReview).not.toHaveBeenCalled();
+
+    await user.click(within(dialog()).getByRole('button', { name: 'Teilweise annehmen' }));
+    expect(onReview).toHaveBeenCalledWith(expect.objectContaining({ id: 1 }), 'approve', 'Danke, der Reihenabstand bleibt.', {
+      review: expect.objectContaining({ proposal: 1 }),
+      groupDecisions: [
+        { group: 'botanical_name', decision: 'accept', note: '' },
+        { group: 'distance_within_row_m', decision: 'reject', note: 'Katalog nennt 50 cm.' },
+        { group: 'row_spacing_m', decision: 'reject', note: '' },
+      ],
+      aiSuggestionSubmittedAt: '2026-12-20T09:00:00.000Z',
+    });
+  });
+
+  it('names the suggestion shown in the dialog when deciding, so only it is evaluated', async () => {
+    const user = userEvent.setup();
+    const { onReview } = renderQueue({ loadReview: (item) => Promise.resolve(reviewWith(item)) });
+    await openReview(user);
+    await user.click(within(dialog()).getByRole('button', { name: 'Ablehnen' }));
+    expect(onReview).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 1 }), 'reject', '',
+      expect.objectContaining({ aiSuggestionSubmittedAt: '2026-12-20T09:00:00.000Z' }),
+    );
+  });
+
+  it('shows no suggestion outside the open contributions', async () => {
+    const user = userEvent.setup();
+    const loadReview = vi.fn((item: PublicCropChangeProposal) => Promise.resolve(reviewWith(item)));
+    const { onReview } = renderQueue({
+      proposals: [proposal({ ai_suggestion: { recommendation: 'approve', outdated: false } })],
+      loadReview,
+      statusView: 'new_replies',
+    });
+    expect(screen.queryByTestId('proposal-ai-suggestion-1')).not.toBeInTheDocument();
+
+    await openReview(user);
+    await waitFor(() => expect(loadReview).toHaveBeenCalled());
+    expect(within(dialog()).queryByTestId('ai-suggestion-panel')).not.toBeInTheDocument();
+    expect(within(dialog()).queryByText('Veraltet, der Beitrag wurde seither geändert')).not.toBeInTheDocument();
+    await user.click(within(dialog()).getByRole('button', { name: 'Ablehnen' }));
+    expect(onReview.mock.calls[0][3]).not.toHaveProperty('aiSuggestionSubmittedAt', expect.anything());
+  });
+
+  it('cannot take over an outdated suggestion', async () => {
+    const user = userEvent.setup();
+    renderQueue({ loadReview: (item) => Promise.resolve(reviewWith(item, { outdated: true })) });
+    await openReview(user);
+
+    expect(within(dialog()).getByTestId('ai-suggestion-outdated'))
+      .toHaveTextContent('Veraltet, der Beitrag wurde seither geändert');
+    expect(within(dialog()).getByRole('button', { name: 'Vorschlag übernehmen' })).toBeDisabled();
+  });
+
+  it('marks the suggestion outdated when the contribution changed while the dialog was open', async () => {
+    const user = userEvent.setup();
+    const loadReview = vi.fn()
+      .mockImplementationOnce((item: PublicCropChangeProposal) => Promise.resolve(reviewWith(item)))
+      .mockImplementationOnce((item: PublicCropChangeProposal) => Promise.resolve({
+        ...reviewWith(item, { outdated: true }), proposal_revision: 2,
+      }));
+    const { onReview } = renderQueue({ loadReview });
+    await openReview(user);
+
+    await user.click(within(dialog()).getByRole('button', { name: 'Vorschlag übernehmen' }));
+
+    expect(await within(dialog()).findByTestId('ai-suggestion-outdated')).toBeVisible();
+    expect(within(dialog()).getByRole('button', { name: 'Vorschlag übernehmen' })).toBeDisabled();
+    expect(within(groupSection('Abstand in der Reihe (cm)')).getByRole('button', { name: 'Übernehmen' }))
+      .toHaveAttribute('aria-pressed', 'true');
+    expect(within(dialog()).getByRole('textbox', { name: /Rückmeldung an die einreichende Person/ })).toHaveValue('');
+    expect(onReview).not.toHaveBeenCalled();
+  });
+
+  it('shows the totals of the last 90 days without names, only once there are any', () => {
+    const evaluation = { window_days: 90, matched: 4, changed: 2, opposite: 1, unclear: 0, total: 7 };
+    const { unmount } = renderQueue({ aiSuggestionEvaluation: evaluation });
+    expect(screen.getByTestId('ai-suggestion-evaluation')).toHaveTextContent(
+      'KI-Vorschläge der letzten 90 Tage: 4 wie vorgeschlagen entschieden, 2 geändert, 1 gegenteilig entschieden, 0 ohne Empfehlung',
+    );
+    unmount();
+
+    renderQueue({ aiSuggestionEvaluation: { ...evaluation, matched: 0, changed: 0, opposite: 0, total: 0 } });
+    expect(screen.queryByTestId('ai-suggestion-evaluation')).not.toBeInTheDocument();
+  });
+
+  it('lists the suggestion of each contribution in the bulk approval, which it does not change', async () => {
+    const user = userEvent.setup();
+    const item = proposal({ id: 11, ai_suggestion: { recommendation: 'reject', outdated: false } });
+    const loadBulkPreview = vi.fn().mockResolvedValue({
+      limit: 50,
+      results: [{ proposal: 11, eligible: true, blocker: null, depends_on: null, review: groupReview(item) }],
+    } satisfies PublicCropBulkApprovalPreview);
+    renderQueue({ proposals: [item], loadBulkPreview, onBulkApprove: vi.fn() });
+
+    await user.click(screen.getByRole('checkbox', { name: '„Tomate (Matina)“ auswählen' }));
+    await user.click(screen.getByRole('button', { name: '1 ausgewählten Beitrag annehmen' }));
+
+    const panel = await screen.findByRole('dialog', { name: 'Beiträge gesammelt annehmen' });
+    const preview = await within(panel).findByTestId('bulk-preview-11');
+    expect(within(preview).getByText('KI-Vorschlag: Ablehnen')).toBeVisible();
+    expect(within(preview).getByText('Wird angenommen')).toBeVisible();
   });
 });

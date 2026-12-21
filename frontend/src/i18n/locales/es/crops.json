@@ -1496,7 +1496,6 @@
         "approveDialogIntro": "Comprueba los nombres públicos de «{{name}}». Se requiere un nombre en cada idioma obligatorio antes de publicar la especie de cultivo.",
         "scientificNameLabel": "Nombre latino",
         "scientificNameFamily": "Familia botánica: {{family}}",
-        "sharedScientificName": "Este nombre latino ya lo usan: {{names}}. Varias especies de cultivo pueden pertenecer a la misma especie botánica (por ejemplo, el colinabo y la col rizada). Revisa el nombre y después aprueba la especie de cultivo.",
         "approveAnyway": "Aprobar de todos modos",
         "eppoCodeLabel": "Código EPPO (opcional)",
         "eppoCodeHint": "5 o 6 caracteres (letras mayúsculas o dígitos). Solo se comprueba el formato.",
@@ -1651,6 +1650,7 @@
             "last30": "Últimos 30 días",
             "older30": "Hace más de 30 días"
           },
+          "aiSuggestion": "Sugerencia de la IA",
           "empty": "Ninguna contribución abierta coincide con los filtros."
         },
         "bulk": {
@@ -1741,7 +1741,29 @@
           "reply_received": "Respuesta recibida"
         },
         "newRepliesIntro": "Contribuciones cuya persona remitente ha respondido a la moderación.",
-        "newRepliesEmpty": "No hay respuestas nuevas."
+        "newRepliesEmpty": "No hay respuestas nuevas.",
+        "aiSuggestion": {
+          "filter": {
+            "approve": "Sugerencia de la IA: Aprobar",
+            "reject": "Sugerencia de la IA: Rechazar",
+            "unclear": "Sugerencia de la IA: Dudosa",
+            "none": "Sin sugerencia de la IA"
+          },
+          "markerOutdated": "{{label}} (obsoleta)",
+          "meta": "Añadida a través de {{name}} el {{date}}",
+          "use": "Usar sugerencia",
+          "outdated": "Obsoleta, la contribución ha cambiado desde entonces",
+          "groups": "Sugerencia por grupo de campos",
+          "groupDecision": {
+            "accept": "{{group}}: aplicar",
+            "reject": "{{group}}: no aplicar"
+          },
+          "sources": "Fuentes",
+          "noteDraft": "Borrador de los comentarios",
+          "applied": "Sugerencia aplicada. No se guarda nada hasta que elijas «Aprobar» o «Rechazar».",
+          "checkError": "No se ha podido comprobar la sugerencia. Inténtalo de nuevo.",
+          "evaluation": "Sugerencias de la IA de los últimos {{days}} días: {{matched}} decididas como se sugirió, {{changed}} modificadas, {{opposite}} decididas en sentido contrario, {{unclear}} sin recomendación"
+        }
       },
       "speciesList": {
         "title": "Especies de cultivo",
@@ -2951,6 +2973,12 @@
         "tooLong": "Como máximo {{max}} caracteres.",
         "invalid": "El mensaje debe ser texto sin formato."
       }
+    },
+    "sharedScientificName": {
+      "infoSpecies": "La misma especie botánica que:",
+      "infoGroup": "Pertenece al grupo de especies:",
+      "warningIntro": "Este nombre latino ya se usa y un nombre se parece al de una especie de cultivo existente. Revisa si es un duplicado.",
+      "signal": "«{{ownName}}» se parece a «{{matchingName}}» de <speciesLink>{{species}}</speciesLink>."
     },
     "speciesGroup": {
       "badge": "Grupo de especies",

@@ -2,6 +2,7 @@ from django.contrib.auth import get_user_model
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from rest_framework import status
+from rest_framework.response import Response
 from rest_framework.test import APITestCase as DRFAPITestCase
 
 from accounts.guest_demo import create_guest_demo_session
@@ -846,46 +847,182 @@ class CropViewSetTest(DRFAPITestCase):
         proposal.refresh_from_db()
         self.assertEqual(proposal.status, CropSpecies.STATUS_PROPOSED)
 
-    def test_species_approval_asks_before_reusing_a_published_scientific_name(self):
-        self._approval_moderator('species-scientific-shared-moderator')
-        kale = CropSpecies.objects.create(
-            name='Test leaf cole', scientific_name='Brassica testacea',
-            status=CropSpecies.STATUS_PUBLISHED,
-        )
-        proposal = CropSpecies.objects.create(
-            name='Test stem cole', status=CropSpecies.STATUS_PROPOSED, proposed_by=self.user,
+    def _published_cucumbers(self) -> list[CropSpecies]:
+        cucumbers = []
+        for english, german in (
+            ('Pickling cucumber', 'Einlegegurke'),
+            ('Snake cucumber', 'Schlangengurke'),
+        ):
+            species = CropSpecies.objects.create(
+                name=english, scientific_name='Cucumis sativus',
+                status=CropSpecies.STATUS_PUBLISHED,
+            )
+            CropSpeciesTranslation.objects.create(
+                species=species, language_code='en', common_name=english,
+            )
+            CropSpeciesTranslation.objects.create(
+                species=species, language_code='de', common_name=german,
+                synonyms=['Eissalat'] if english == 'Snake cucumber' else [],
+            )
+            cucumbers.append(species)
+        return cucumbers
+
+    def _approve_cucumber_proposal(
+        self, german: str, english: str, **extra: object,
+    ) -> tuple[Response, CropSpecies]:
+        proposal, _ = CropSpecies.objects.get_or_create(
+            name=english,
+            defaults={'status': CropSpecies.STATUS_PROPOSED, 'proposed_by': self.user},
         )
         payload = {
-            **self.species_approval_payload(
-                german_name='Teststängelkohl', english_name='Test stem cole',
-            ),
-            'scientific_name': 'brassica testacea',
+            **self.species_approval_payload(german_name=german, english_name=english),
+            'scientific_name': 'cucumis sativus',
+            **extra,
         }
-
         response = self.client.post(
             f'/openfarmplanner/api/crop-species/{proposal.id}/approve/', payload, format='json',
         )
+        proposal.refresh_from_db()
+        return response, proposal
+
+    def test_species_approval_with_a_shared_scientific_name_needs_no_confirmation(self):
+        self._approval_moderator('species-scientific-shared-moderator')
+        self._published_cucumbers()
+
+        response, proposal = self._approve_cucumber_proposal('Snackgurke', 'Snack mini')
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(proposal.status, CropSpecies.STATUS_PUBLISHED)
+        self.assertEqual(proposal.scientific_name, 'cucumis sativus')
+
+    def test_species_approval_asks_when_a_shared_scientific_name_comes_with_a_similar_name(self):
+        self._approval_moderator('species-scientific-similar-moderator')
+        _, snake = self._published_cucumbers()
+
+        response, proposal = self._approve_cucumber_proposal('Eissalate', 'Ice lettuce')
 
         self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
         self.assertEqual(response.data['code'], 'shared_scientific_name')
+        self.assertEqual(response.data['species_total'], 2)
         self.assertEqual(
-            response.data['species'],
-            [{'id': kale.id, 'name': 'Test leaf cole', 'display_name': 'Test leaf cole'}],
+            {item['id'] for item in response.data['species']},
+            set(
+                CropSpecies.objects
+                .filter(scientific_name='Cucumis sativus')
+                .values_list('id', flat=True),
+            ),
         )
-        proposal.refresh_from_db()
+        self.assertEqual(response.data['species_group'], None)
+        self.assertEqual(response.data['duplicate_signals'], [{
+            'species_id': snake.id,
+            'species_name': 'Snake cucumber',
+            'species_display_name': 'Snake cucumber',
+            'own_name': 'Eissalate',
+            'matching_name': 'Eissalat',
+        }])
         self.assertEqual(proposal.status, CropSpecies.STATUS_PROPOSED)
         self.assertEqual(proposal.scientific_name, '')
 
-        response = self.client.post(
-            f'/openfarmplanner/api/crop-species/{proposal.id}/approve/',
-            {**payload, 'confirm_shared_scientific_name': True},
-            format='json',
+        response, proposal = self._approve_cucumber_proposal(
+            'Eissalate', 'Ice lettuce', confirm_shared_scientific_name=True,
         )
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        proposal.refresh_from_db()
         self.assertEqual(proposal.status, CropSpecies.STATUS_PUBLISHED)
-        self.assertEqual(proposal.scientific_name, 'brassica testacea')
+
+    def test_species_approval_matches_a_similar_name_in_another_language(self):
+        self._approval_moderator('species-scientific-language-moderator')
+        self._published_cucumbers()
+
+        response, _ = self._approve_cucumber_proposal('Gurkenpflanze', 'Pickling cucumbers')
+
+        self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
+        self.assertEqual(
+            response.data['duplicate_signals'][0]['matching_name'], 'Pickling cucumber',
+        )
+
+    def test_species_approval_names_the_flagged_group_of_a_shared_scientific_name(self):
+        self._approval_moderator('species-scientific-group-moderator')
+        self._published_cucumbers()
+        group = CropSpecies.objects.create(
+            name='Cucumber', scientific_name='Cucumis sativus', is_species_group=True,
+            status=CropSpecies.STATUS_PUBLISHED,
+        )
+
+        response, _ = self._approve_cucumber_proposal('Eissalate', 'Ice lettuce')
+
+        self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
+        self.assertEqual(response.data['species_group'], {
+            'id': group.id, 'name': 'Cucumber', 'display_name': 'Cucumber',
+        })
+
+    def test_shared_scientific_name_preview_lists_species_without_signals_for_moderators(self):
+        moderator = self._approval_moderator('species-scientific-preview-moderator')
+        pickling, snake = self._published_cucumbers()
+        proposal = CropSpecies.objects.create(
+            name='Snack mini', status=CropSpecies.STATUS_PROPOSED, proposed_by=self.user,
+        )
+        url = f'/openfarmplanner/api/crop-species/{proposal.id}/shared-scientific-name/'
+
+        response = self.client.get(url, {'scientific_name': 'CUCUMIS SATIVUS'})
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            [item['id'] for item in response.data['species']], [pickling.id, snake.id],
+        )
+        self.assertEqual(response.data['duplicate_signals'], [])
+        self.assertEqual(
+            self.client.get(url, {'scientific_name': 'Unused name'}).data['species'], [],
+        )
+        self.client.force_authenticate(user=self.user)
+        self.assertEqual(self.client.get(url).status_code, status.HTTP_403_FORBIDDEN)
+        self.assertIsNotNone(moderator)
+
+    def _species_patch(self, species: CropSpecies, payload: dict):
+        return self.client.patch(
+            f'/openfarmplanner/api/crop-species/{species.id}/', payload, format='json',
+        )
+
+    def test_editing_a_published_scientific_name_follows_the_same_rule(self):
+        self._approval_moderator('species-scientific-edit-moderator')
+        self._published_cucumbers()
+        plain = CropSpecies.objects.create(
+            name='Snack mini', status=CropSpecies.STATUS_PUBLISHED,
+        )
+        CropSpeciesTranslation.objects.create(
+            species=plain, language_code='en', common_name='Snack mini',
+        )
+        similar = CropSpecies.objects.create(
+            name='Ice lettuce', status=CropSpecies.STATUS_PUBLISHED,
+        )
+        CropSpeciesTranslation.objects.create(
+            species=similar, language_code='en', common_name='Ice lettuce',
+        )
+        CropSpeciesTranslation.objects.create(
+            species=similar, language_code='de', common_name='Eisgurke', synonyms=['Eissalate'],
+        )
+
+        response = self._species_patch(plain, {'scientific_name': 'Cucumis sativus'})
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        plain.refresh_from_db()
+        self.assertEqual(plain.scientific_name, 'Cucumis sativus')
+
+        response = self._species_patch(similar, {'scientific_name': 'Cucumis sativus'})
+        self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
+        self.assertEqual(response.data['code'], 'shared_scientific_name')
+        self.assertEqual(response.data['duplicate_signals'][0]['own_name'], 'Eissalate')
+        similar.refresh_from_db()
+        self.assertEqual(similar.scientific_name, '')
+
+        response = self._species_patch(
+            similar, {'scientific_name': 'Cucumis sativus', 'confirm_shared_scientific_name': True},
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        similar.refresh_from_db()
+        self.assertEqual(similar.scientific_name, 'Cucumis sativus')
+
+        response = self._species_patch(similar, {'scientific_name': 'cucumis  sativus'})
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
 
     def test_species_approval_still_blocks_a_duplicate_name_with_an_edited_scientific_name(self):
         self._approval_moderator('species-scientific-duplicate-moderator')

@@ -1034,6 +1034,8 @@ export interface PublicCropChangeProposalReviewedState {
   expected_proposal_revision?: number;
   /** Explicit confirmation for a proposal without a recorded base. */
   review_against_current?: boolean;
+  /** `submitted_at` of the AI suggestion shown in the review; only that one is evaluated (#2751). */
+  ai_suggestion_submitted_at?: string;
 }
 
 export type PublicCropProposalGroupDecisionValue = 'accept' | 'reject';
@@ -1139,6 +1141,45 @@ export interface PublicCropProposalReview {
   type_name_species?: PublicCropTypeNameSpecies | null;
   /** The contributor's own explanation submitted with a new publication. */
   contributor_note?: string;
+  /** An AI client's suggested decision, in a moderator's own session only (#2751). */
+  ai_suggestion?: PublicCropModerationSuggestion | null;
+}
+
+/** What an AI client recommends for a pending contribution (#2751). */
+export type ModerationSuggestionRecommendation = 'approve' | 'reject' | 'unclear';
+
+/** A queue row's mark of an AI suggestion (#2751). */
+export interface PublicCropModerationSuggestionMarker {
+  recommendation: ModerationSuggestionRecommendation;
+  /** The contribution or its entry changed since the suggestion; it cannot be taken over. */
+  outdated: boolean;
+}
+
+/**
+ * An AI client's suggested decision as the moderation view shows it (#2751).
+ * Every text is untrusted plain text; `sources` may hold only http(s) links.
+ */
+export interface PublicCropModerationSuggestion extends PublicCropModerationSuggestionMarker {
+  reason: string;
+  group_decisions: PublicCropProposalGroupDecision[];
+  sources: string[];
+  review_note_draft: string;
+  proposal_revision: number;
+  entry_version: number;
+  submitted_at: string;
+  connection_kind: 'mcp_connection' | 'api_token';
+  /** The OAuth client or API token name the suggestion came through. */
+  connection_name: string;
+}
+
+/** How moderators decided on AI suggestions in the last `window_days` days, without names (#2751). */
+export interface PublicCropModerationSuggestionEvaluation {
+  window_days: number;
+  matched: number;
+  changed: number;
+  opposite: number;
+  unclear: number;
+  total: number;
 }
 
 /** Why a bulk approval leaves a proposal to single review (#2394). */
@@ -1247,6 +1288,8 @@ export interface PublicCropChangeProposal {
   message_state?: ContributionMessageState | null;
   /** When the oldest reply still waiting for a moderator was sent, in the "New replies" view. */
   reply_waiting_since?: string | null;
+  /** An AI client's suggestion, in a moderator's own session queue only (#2751). */
+  ai_suggestion?: PublicCropModerationSuggestionMarker | null;
 }
 
 /** Where a contribution's conversation stands for the moderators (#2753). */
@@ -1843,6 +1886,34 @@ export interface CropSpecies {
     name: string;
     match_type: 'exact' | 'similar';
   }>;
+}
+
+/** A published species that shares a Latin name (or a species group) with the reviewed one. */
+export interface SharedScientificNameSpeciesRef {
+  id: number;
+  name: string;
+  display_name?: string;
+}
+
+/** A name of the reviewed species that resembles a name of a species sharing its Latin name. */
+export interface SharedScientificNameDuplicateSignal {
+  species_id: number;
+  species_name: string;
+  species_display_name?: string;
+  own_name: string;
+  matching_name: string;
+}
+
+/**
+ * Published species that carry the same Latin name, from the preview and the
+ * 409 `shared_scientific_name` payload. Only a non-empty `duplicate_signals`
+ * asks the moderator for a confirmation.
+ */
+export interface SharedScientificNameReview {
+  species: SharedScientificNameSpeciesRef[];
+  species_total: number;
+  species_group: SharedScientificNameSpeciesRef | null;
+  duplicate_signals: SharedScientificNameDuplicateSignal[];
 }
 
 export type PublicLibraryModeratorRequestStatus = 'pending' | 'approved' | 'rejected';
@@ -4321,6 +4392,8 @@ export interface ApiToken {
   library_direct_edit: boolean;
   /** Moderator opt-in: grants read-only access to the crop-library moderation queue (#2503). */
   library_moderation_read: boolean;
+  /** Second moderator opt-in: may add suggested decisions to pending contributions (#2751). */
+  library_moderation_suggest: boolean;
   token_prefix: string;
   status: ApiTokenStatus;
   created_at: string;
@@ -4343,6 +4416,8 @@ export interface ApiTokenCreatePayload {
   library_direct_edit?: boolean;
   /** Accepted only for a crop-library moderator's token (read-only moderation queue access). */
   library_moderation_read?: boolean;
+  /** Accepted only together with `library_moderation_read` (#2751). */
+  library_moderation_suggest?: boolean;
 }
 
 export type McpOAuthConnectionStatus = 'active' | 'revoked';
@@ -4370,6 +4445,8 @@ export interface McpOAuthConnection {
   auto_add_new_projects: boolean;
   /** Moderation queue read access in effect: the switch is on and the user is a moderator (#2750). */
   library_moderation_read: boolean;
+  /** Suggested decisions in effect: needs `library_moderation_read` (#2751). */
+  library_moderation_suggest: boolean;
   status: McpOAuthConnectionStatus;
   created_at: string;
   last_used_at: string | null;
@@ -4412,6 +4489,8 @@ export interface McpOAuthAuthorizeDecisionPayload {
   auto_add_new_projects?: boolean;
   /** Accepted only from a crop-library moderator (read-only queue access, #2750). */
   library_moderation_read?: boolean;
+  /** Accepted only from a moderator and together with `library_moderation_read` (#2751). */
+  library_moderation_suggest?: boolean;
 }
 
 export interface McpOAuthConnectionUpdatePayload {
@@ -4419,6 +4498,8 @@ export interface McpOAuthConnectionUpdatePayload {
   auto_add_new_projects: boolean;
   /** Sent only by moderators; left unchanged when omitted (#2750). */
   library_moderation_read?: boolean;
+  /** Sent only by moderators; needs queue access, which switching off also ends (#2751). */
+  library_moderation_suggest?: boolean;
 }
 
 export interface McpOAuthAuthorizeDecisionResponse {

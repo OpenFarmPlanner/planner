@@ -29,6 +29,7 @@ class ProjectApiTokenSerializer(serializers.ModelSerializer):
             'scope',
             'library_direct_edit',
             'library_moderation_read',
+            'library_moderation_suggest',
             'token_prefix',
             'status',
             'created_at',
@@ -51,6 +52,7 @@ class ProjectApiTokenCreateSerializer(serializers.Serializer):
     expires_at = serializers.DateTimeField(required=False, allow_null=True)
     library_direct_edit = serializers.BooleanField(default=False)
     library_moderation_read = serializers.BooleanField(default=False)
+    library_moderation_suggest = serializers.BooleanField(default=False)
 
     def validate_name(self, value: str) -> str:
         """Require a non-empty label so tokens stay distinguishable in the UI."""
@@ -88,7 +90,7 @@ class ProjectApiTokenCreateSerializer(serializers.Serializer):
         return value
 
     def validate(self, attrs: dict) -> dict:
-        """Validate superuser direct-edit (#1650) and moderator queue read (#2503) opt-ins."""
+        """Validate the superuser direct-edit (#1650) and moderator queue opt-ins (#2503, #2751)."""
         user = self.context['request'].user
         if attrs.get('library_direct_edit'):
             if not user.is_superuser:
@@ -106,6 +108,19 @@ class ProjectApiTokenCreateSerializer(serializers.Serializer):
                 raise serializers.ValidationError({
                     'library_moderation_read': (
                         'Only crop-library moderators can enable moderation queue read access.'
+                    ),
+                })
+        if attrs.get('library_moderation_suggest'):
+            if not is_public_library_moderator(user):
+                raise serializers.ValidationError({
+                    'library_moderation_suggest': (
+                        'Only crop-library moderators can enable suggested decisions.'
+                    ),
+                })
+            if not attrs.get('library_moderation_read'):
+                raise serializers.ValidationError({
+                    'library_moderation_suggest': (
+                        'Suggested decisions need moderation queue read access.'
                     ),
                 })
         return attrs

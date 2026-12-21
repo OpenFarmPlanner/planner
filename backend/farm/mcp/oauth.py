@@ -430,18 +430,27 @@ def issue_authorization_code(
     raw_projects: Any,
     auto_add_new_projects: bool = False,
     library_moderation_read: bool = False,
+    library_moderation_suggest: bool = False,
 ) -> str:
     """Create an approved grant for the selected projects and return its auth code.
 
     ``raw_projects`` is the consent page's ``[{"project_id": …, "scope": …}]``;
     every scope is capped to the requested scope and every project must be an
     active project the user is a member of (#2752). ``library_moderation_read``
-    is refused unless the user is a public-library moderator (#2750).
+    is refused unless the user is a public-library moderator (#2750), and
+    ``library_moderation_suggest`` also needs ``library_moderation_read`` (#2751).
     """
-    if library_moderation_read and not is_public_library_moderator(user):
+    if (library_moderation_read or library_moderation_suggest) and not (
+        is_public_library_moderator(user)
+    ):
         raise OAuthError(
             'access_denied',
-            'Only crop-library moderators can allow moderation queue read access.',
+            'Only crop-library moderators can allow moderation queue access.',
+        )
+    if library_moderation_suggest and not library_moderation_read:
+        raise OAuthError(
+            'invalid_request',
+            'Suggested decisions need moderation queue read access.',
         )
     try:
         selection = parse_project_selection(
@@ -461,6 +470,7 @@ def issue_authorization_code(
             user=user,
             auto_add_new_projects=auto_add_new_projects,
             library_moderation_read=library_moderation_read,
+            library_moderation_suggest=library_moderation_suggest,
             resource=validated.resource,
         )
         set_grant_projects(grant, selection)
