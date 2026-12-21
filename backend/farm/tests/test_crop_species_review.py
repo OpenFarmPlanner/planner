@@ -839,6 +839,73 @@ class SpeciesSwapAutomaticTests(SpeciesChangeFixture):
             context__source='library_species_review',
         ).exists())
 
+    def test_reverting_the_swap_undoes_its_automatic_applications(self) -> None:
+        change = self.commit()
+        Notification.objects.all().delete()
+
+        revert_species_change(change=change, user=self.moderator)
+
+        self.assertEqual(
+            self.species_of(*self.farm_crops(), self.imported_general, self.imported_bijella),
+            {self.salat.pk},
+        )
+        self.assertEqual(review_items(self.farm.pk), [])
+        self.assertEqual(review_items(self.other_farm.pk), [])
+        for project in (self.farm, self.other_farm):
+            self.assertIsNotNone(self.automatic_batch(project).reverted_at)
+            revert = BatchOperation.objects.get(
+                project=project, operation_type=BatchOperation.TYPE_REVERTED,
+            )
+            self.assertTrue(revert.context['automatic'])
+            self.assertEqual(revert.user_name, '')
+            self.assertFalse(revert.revisions.exclude(user_name='').exists())
+        owner = self.notification(self.owner)
+        self.assertEqual(owner.context['status'], 'undone')
+        self.assertEqual(owner.context['undone_count'], 4)
+        self.assertIn('switched back automatically', owner.message)
+        self.assertEqual(self.notification(self.importer).context['status'], 'undone')
+
+    def test_a_reverted_swap_leaves_crops_edited_since_to_the_review(self) -> None:
+        change = self.commit()
+        self.imported_bijella.refresh_from_db()
+        self.imported_bijella.notes = 'Edited after the swap'
+        self.imported_bijella.save()
+        Notification.objects.all().delete()
+
+        revert_species_change(change=change, user=self.moderator)
+
+        self.assertEqual(
+            self.species_of(self.imported_general, self.imported_bijella), {self.garten.pk},
+        )
+        self.assertIsNone(self.automatic_batch(self.other_farm).reverted_at)
+        self.assertCountEqual(
+            [item.crop.pk for item in review_items(self.other_farm.pk)],
+            [self.imported_general.pk, self.imported_bijella.pk],
+        )
+        importer = self.notification(self.importer)
+        self.assertEqual(importer.context['status'], 'reverted')
+        self.assertNotIn('undone_count', importer.context)
+        self.assertEqual(self.species_of(*self.farm_crops()), {self.salat.pk})
+        self.assertEqual(self.notification(self.owner).context['status'], 'undone')
+
+    def test_a_failing_undo_does_not_abort_the_library_revert(self) -> None:
+        from unittest import mock
+
+        from django.db import OperationalError
+
+        change = self.commit()
+
+        with mock.patch(
+            'farm.history.import_operations.undo_crop_import',
+            side_effect=OperationalError('deadlock detected'),
+        ):
+            reverted = revert_species_change(change=change, user=self.moderator)
+
+        self.assertEqual(reverted.status, CropSpeciesChange.STATUS_REVERTED)
+        self.assertEqual(self.species_of(*self.farm_crops()), {self.garten.pk})
+        self.bijella.refresh_from_db()
+        self.assertEqual(self.bijella.crop_species_id, self.salat.pk)
+
     def test_a_project_admin_can_undo_the_automatic_application(self) -> None:
         self.commit()
         batch = self.automatic_batch(self.other_farm)

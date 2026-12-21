@@ -5,7 +5,8 @@ changes the library only. Project crops keep their own crop species until
 somebody in the project changes it, so every project linked to a moved entry
 gets one bundled notification per member instead of a silent move. A swap the
 project took over automatically is announced the same way, with what was
-applied (``applied`` / ``applied_partly``).
+applied (``applied`` / ``applied_partly``), and so is undoing it again when
+the swap is reverted (``undone``).
 """
 
 from __future__ import annotations
@@ -29,6 +30,8 @@ STATUS_REVERTED = 'reverted'
 # nothing of the change left to review, or with crops still waiting in it.
 STATUS_APPLIED = 'applied'
 STATUS_APPLIED_PARTLY = 'applied_partly'
+# Per project, for a reverted swap whose automatic application was undone too.
+STATUS_UNDONE = 'undone'
 
 
 @dataclass(frozen=True)
@@ -97,6 +100,12 @@ def _english_message(
             f'"{project_name}" moved along automatically; you can undo this in the project '
             f'history.{remainder}'
         )
+    if status == STATUS_UNDONE:
+        return (
+            f'The crop library reverted its change of {source}. {applied_count} of '
+            f'{crop_count} linked crop(s) in project "{project_name}" were switched back '
+            'automatically to their previous crop species.'
+        )
     if status == STATUS_REVERTED:
         summary = f'The crop library reverted its change of {source}.'
     elif change_kind == CHANGE_KIND_RELINK:
@@ -156,8 +165,9 @@ def notify_projects_of_library_species_change(
         recipients = members_by_project.get(project_id, [])
         crop_ids = [crop.pk for crop in project_crops]
         outcome = (automatic or {}).get(project_id)
-        applied = sorted(set(outcome.crop_ids)) if outcome is not None else []
+        automatic_ids = sorted(set(outcome.crop_ids)) if outcome is not None else []
         project_status = outcome.status if outcome is not None else status
+        prefix = 'undone' if project_status == STATUS_UNDONE else 'applied'
         context = {
             'change_kind': change_kind,
             'status': project_status,
@@ -172,8 +182,8 @@ def notify_projects_of_library_species_change(
             'to_names': ', '.join(to_names),
             **({'change_id': change_id} if change_id is not None else {}),
             **(
-                {'applied_count': len(applied), 'applied_crop_ids': applied}
-                if applied else {}
+                {f'{prefix}_count': len(automatic_ids), f'{prefix}_crop_ids': automatic_ids}
+                if outcome is not None else {}
             ),
         }
         single_crop = len(crop_ids) == 1
@@ -184,7 +194,7 @@ def notify_projects_of_library_species_change(
                 message=_english_message(
                     change_kind=change_kind, status=project_status, from_names=from_names,
                     to_names=to_names, crop_count=len(crop_ids), project_name=project.name,
-                    applied_count=len(applied),
+                    applied_count=len(automatic_ids),
                 ),
                 context=context,
                 target_type=Notification.TARGET_CROP if single_crop else '',

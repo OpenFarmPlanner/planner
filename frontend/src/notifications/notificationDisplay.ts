@@ -202,7 +202,9 @@ export function getNotificationLink(notification: AppNotification): string | nul
   // change linked to a single crop also selects that crop. A swap the project
   // already took over in full has nothing left to review: it opens the crops.
   if (notification.notification_type === 'crop_library_species_changed') {
-    const review = notification.context?.status === 'applied' ? '' : `${SPECIES_REVIEW_PARAM}=1`;
+    // Nothing of the change is left to review once it was applied, or undone again, automatically.
+    const settled = ['applied', 'undone'].includes(String(notification.context?.status));
+    const review = settled ? '' : `${SPECIES_REVIEW_PARAM}=1`;
     const params = [
       notification.target_id === null ? '' : `cropId=${notification.target_id}`,
       review,

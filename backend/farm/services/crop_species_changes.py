@@ -38,7 +38,9 @@ from rest_framework.exceptions import APIException
 from crops.models import CropSpecies
 from crops.permissions import is_public_library_moderator
 from crops.specific_properties import specific_property_errors
+from farm.history.records import system_revision_actor
 from farm.models import (
+    BatchOperation,
     Crop,
     CropSpeciesChange,
     CropSpeciesChangeEntry,
@@ -60,6 +62,7 @@ from farm.services.crop_species_change_notifications import (
     STATUS_APPLIED_PARTLY,
     STATUS_COMMITTED,
     STATUS_REVERTED,
+    STATUS_UNDONE,
     AutomaticOutcome,
     LibrarySpeciesMove,
     linked_project_crops,
@@ -1149,8 +1152,77 @@ def revert_species_change(*, change: CropSpeciesChange, user: Any) -> CropSpecie
     change.save(update_fields=['status', 'reverted_by', 'reverted_at', 'updated_at'])
     notify_projects_of_library_species_change(
         moves=moves, change_kind=change.change_type, status=STATUS_REVERTED, change_id=change.pk,
+        automatic=_undo_automatic_applications(change, moves),
     )
     return change
+
+
+def _undo_automatic_applications(
+    change: CropSpeciesChange, moves: Sequence[LibrarySpeciesMove],
+) -> dict[int, AutomaticOutcome]:
+    """Undo what the commit of ``change`` applied to projects automatically.
+
+    Each automatic history group of the change is undone through the
+    project's own selective undo, in a savepoint per project and attributed
+    to nobody in the project. A group that cannot be undone cleanly (a crop
+    edited since, a busy project, any other error) is kept; its crops then
+    show up in the review with the way back. Returns, per project, the crops
+    switched back when nothing of the revert is left for its review.
+    """
+    from farm.history import import_operations
+    from farm.services.crop_species_review import (
+        SPECIES_REVIEW_SOURCE,
+        entries_review_pending,
+    )
+
+    batches = (
+        BatchOperation.objects
+        .filter(
+            operation_type=BatchOperation.TYPE_CROP_IMPORT,
+            completed_at__isnull=False,
+            reverted_at__isnull=True,
+            context__source=SPECIES_REVIEW_SOURCE,
+            context__automatic=True,
+            context__change_id=change.pk,
+            project__is_active=True,
+            project__deleted_at__isnull=True,
+        )
+        .select_related('project')
+        .order_by('project_id', 'pk')
+    )
+    entry_ids = {move.public_crop.pk for move in moves}
+    undone: dict[int, AutomaticOutcome] = {}
+    for batch in batches:
+        project = batch.project
+        try:
+            with transaction.atomic(), system_revision_actor():
+                result = import_operations.undo_crop_import(project, batch, user_name='')
+                if result['conflicts']:
+                    logger.info(
+                        'Automatic application of crop species change %s kept in project %s: %s',
+                        change.pk, project.pk, result['conflicts'],
+                    )
+                    continue
+                crop_ids = tuple(sorted(
+                    batch.revisions.filter(entity_type='crop').values_list('object_id', flat=True),
+                ))
+                pending = entries_review_pending(project.pk, entry_ids)
+        except (import_operations.ImportOperationConflict, GeneralCropIdentityConflict):
+            logger.info(
+                'Automatic application of crop species change %s kept in project %s.',
+                change.pk, project.pk, exc_info=True,
+            )
+            continue
+        except (DatabaseError, APIException, DjangoValidationError):
+            logger.warning(
+                'Automatic application of crop species change %s could not be undone in '
+                'project %s; left for its review.',
+                change.pk, project.pk, exc_info=True,
+            )
+            continue
+        if not pending:
+            undone[project.pk] = AutomaticOutcome(status=STATUS_UNDONE, crop_ids=crop_ids)
+    return undone
 
 
 def species_change_entry_counts(changes: Sequence[CropSpeciesChange]) -> dict[int, dict[str, int]]:

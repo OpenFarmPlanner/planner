@@ -3098,9 +3098,11 @@ its own crops under "Project review" below.
   species, a moved or withdrawn variety by the identity rule) blocks the revert
   (`revert_blockers` on the detail). Entries move back and get their earlier
   status, reason and note; an entry deleted since is skipped; projects are
-  told again (a revert is never applied automatically, also not of a swap:
-  the crops it moved back wait in the review). Variety-only fields a move
-  cleared on an entry that became general are not restored.
+  told again. A revert is never applied to project crops on its own, with one
+  exception: what the commit of a swap applied automatically is undone again
+  (see "Automatic application" below); every other crop the revert concerns
+  waits in the review. Variety-only fields a move cleared on an entry that
+  became general are not restored.
 - **Access.** `/api/public-crops/species-changes/` (list, create, update,
   `entries`, `preview`, `commit`, `revert`, `cancel`) is for library moderators
   in a browser session only; project API tokens are refused until the token
@@ -3176,13 +3178,28 @@ its own crops under "Project review" below.
     therefore undone by a project admin only. It decides per crop group (every
     crop of the project on one crop species): a group is applied only when
     each of its crops is linked to an entry this change moved to the same
-    species, none is blocked, and a group without its general crop would not
+    species, none is blocked, and a group without its general crop would
+    neither need the target's general crop imported from the library nor
     inherit other values; otherwise the whole group stays in the review, so a
     group with a local, unlinked crop, a blocked crop
-    (`general_crop_exists`, crop-specific properties) or a value change asks
-    first. Crops keep their names. A project that is busy or changed meanwhile
-    (lock held, stale review, identity conflict) is left to the review; the
-    library commit and the other projects are not affected.
+    (`general_crop_exists`, crop-specific properties), a general import or a
+    value change asks first. The automatic path only changes crop species: it
+    never imports or creates a crop, and crops keep their names (renames stay
+    a review decision). The setting is read again under the project lock. A
+    project that is busy, changed meanwhile or fails for any other reason
+    (lock held, stale review, identity conflict, a database or validation
+    error, a data ceiling) is left to the review; the library commit and the
+    other projects are not affected. The notification reports `applied` when
+    nothing of the change is left in the project's review, otherwise
+    `applied_partly`.
+  - **Revert of an automatic application.** Reverting the swap undoes each
+    project's automatic group of that change (`change_id`, not yet undone)
+    with the project's own selective undo (`undo_crop_import`), in a savepoint
+    per project and attributed to nobody, so the crops return to their
+    previous species. A group the undo refuses (a crop edited since, a
+    dependency) or that fails is kept; its crops then wait in the review with
+    the way back. A project whose group was undone and that has nothing left
+    to review gets the `undone` notification instead of `reverted`.
 - **Not yet (rest of #2762).** Retiring the input species of a merge or swap,
   a pointer from a removed entry to its successors, and API-token/MCP access.
 

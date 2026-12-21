@@ -393,4 +393,23 @@ describe('crop library species change notification (#2762)', () => {
       .toBeInTheDocument();
     expect(getNotificationLink(partly)).toBe('/app/crops?speciesReview=1');
   });
+
+  it('announces that reverting a swap switched the crops back and opens the crops', () => {
+    const undone = {
+      ...CHANGED,
+      id: 24,
+      context: {
+        ...CHANGED.context, change_kind: 'swap', status: 'undone', to_names: 'Gartensalat',
+        undone_count: 2, undone_crop_ids: [41, 42],
+      },
+    } as unknown as AppNotification;
+
+    render(<NotificationItemContent notification={undone} />);
+
+    expect(screen.getByText(
+      'Die Kulturbibliothek hat ihre Änderung der Kulturart „Salat“ rückgängig gemacht. 2 von 2 verknüpften '
+      + 'Kulturen in „Hof am Bach“ wurden automatisch auf ihre vorherige Kulturart zurückgesetzt.',
+    )).toBeInTheDocument();
+    expect(getNotificationLink(undone)).toBe('/app/crops');
+  });
 });

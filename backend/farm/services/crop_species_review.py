@@ -906,6 +906,12 @@ def change_review_pending(project_id: int, change_id: int) -> bool:
     )
 
 
+def entries_review_pending(project_id: int, entry_ids: Iterable[int]) -> bool:
+    """Whether any crop of the project linked to ``entry_ids`` waits in the review."""
+    ids = set(entry_ids)
+    return any(item.entry.pk in ids for item in review_items(project_id))
+
+
 def apply_species_change_automatically(
     project: Project, change: CropSpeciesChange,
 ) -> list[int]:
