@@ -190,11 +190,11 @@ def _without_timestamps(row: dict[str, Any] | None) -> dict[str, Any] | None:
 
 
 def _restored_crop_action(old: dict[str, Any] | None, new: dict[str, Any]) -> str:
+    was_live = old is not None and old.get("deleted_at") is None
     if new.get("deleted_at") is not None:
-        return EntityRevision.ACTION_DELETED
-    if old is None or old.get("deleted_at") is not None:
-        return EntityRevision.ACTION_RESTORED
-    return EntityRevision.ACTION_UPDATED
+        # A crop that stays deleted but changed is an update, not a second deletion.
+        return EntityRevision.ACTION_DELETED if was_live else EntityRevision.ACTION_UPDATED
+    return EntityRevision.ACTION_UPDATED if was_live else EntityRevision.ACTION_RESTORED
 
 
 def record_restored_crops(
@@ -223,7 +223,8 @@ def record_restored_crops(
             "action": _restored_crop_action(old, new),
             "snapshot": snapshots[pk],
             "display_name": format_crop_display_name(new.get("name"), new.get("variety")) or "",
-            "changed_fields": _diff_changed_fields(old or {}, new),
+            # A row recreated with its old id has no before-image to compare with.
+            "changed_fields": [] if old is None else _diff_changed_fields(old, new),
         })
     with internal_project_versions():
         record_entity_revisions_bulk(
@@ -930,6 +931,15 @@ def project_restore_revisions(project: Project) -> models.QuerySet[EntityRevisio
     )
 
 
+def _is_internal_revision(revision: EntityRevision) -> bool:
+    """Whether an intermediate revision is selected; ``project_restore_revisions`` annotates it."""
+    if hasattr(revision, "is_internal"):
+        return bool(revision.is_internal)
+    return EntityRevision.objects.filter(
+        pk=revision.pk, snapshot__has_key="_project_version_internal",
+    ).exists()
+
+
 def _locked_preview_revision(project: Project, revision_id: int) -> EntityRevision:
     selected = project_restore_revisions(project).select_for_update().filter(pk=revision_id).first()
     if (
@@ -1038,6 +1048,8 @@ def restore_project_version(
         preview_token, project.pk, revision.pk,
     ):
         raise ProjectRestorePreviewChanged("preview does not match the selected version")
+    if preview_token is None and _is_internal_revision(revision):
+        raise ProjectRestoreConflict("internal revisions are not project versions")
     try:
         with transaction.atomic():
             lock_crop_project(project.pk)

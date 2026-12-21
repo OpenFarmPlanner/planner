@@ -907,6 +907,61 @@ class ProjectRestoreCropHistoryTests(TestCase):
         listed = {entry['history_id'] for entry in project_history}
         self.assertFalse(listed & set(new_crop_revisions.values_list('id', flat=True)))
 
+    def test_a_crop_recreated_by_the_restore_lists_no_no_op_changes(self) -> None:
+        recreated = self.write('post', '/crops/', {'name': 'Kale', 'notes': 'Target'})['id']
+        target = self.latest_version_id()
+        self.write('patch', f'/crops/{self.crop.pk}/', {'notes': 'later'})
+        Crop.all_objects.filter(pk=recreated).delete()
+
+        self.assertEqual(self.restore(target).status_code, 200)
+
+        revision = self.assert_newest_revision_is_live_row(recreated)
+        self.assertEqual(revision.action, EntityRevision.ACTION_RESTORED)
+        self.assertEqual(revision.changed_fields, [])
+        self.assertEqual(revision.snapshot['notes'], 'Target')
+        newest = self.newest_crop_entry(recreated)
+        self.assertTrue(newest['is_current_version'])
+        self.assertEqual(newest['changes'], [])
+
+    def test_a_crop_that_stays_deleted_but_changes_is_recorded_as_updated(self) -> None:
+        self.write('patch', f'/crops/{self.crop.pk}/', {'notes': 'first'})
+        self.write('delete', f'/crops/{self.crop.pk}/')
+        target = self.latest_version_id()
+        self.write('post', f'/crops/{self.crop.pk}/undelete/')
+        self.write('patch', f'/crops/{self.crop.pk}/', {'notes': 'second'})
+        self.write('delete', f'/crops/{self.crop.pk}/')
+
+        self.assertEqual(self.restore(target).status_code, 200)
+
+        revision = self.assert_newest_revision_is_live_row(self.crop.pk)
+        self.assertEqual(revision.action, EntityRevision.ACTION_UPDATED)
+        self.assertIn('notes', revision.changed_fields)
+        self.assertEqual(revision.snapshot['notes'], 'first')
+        self.assertIsNotNone(revision.snapshot['deleted_at'])
+
+    def test_an_internal_crop_revision_is_never_a_restore_target(self) -> None:
+        from farm.history.project_restore import ProjectRestoreConflict, restore_project_version
+        from farm.history.restore import _restore_project_state_at
+
+        self.write('patch', f'/crops/{self.crop.pk}/', {'notes': 'first'})
+        target = self.latest_version_id()
+        self.write('patch', f'/crops/{self.crop.pk}/', {'notes': 'second'})
+        self.assertEqual(self.restore(target).status_code, 200)
+        internal = EntityRevision.objects.filter(
+            entity_type='crop', object_id=self.crop.pk,
+        ).latest('created_at', 'id')
+        self.assertTrue(internal.snapshot['_project_version_internal'])
+        revisions = EntityRevision.objects.count()
+
+        with self.assertRaises(ProjectRestoreConflict):
+            restore_project_version(self.project, internal)
+        self.assertEqual(EntityRevision.objects.count(), revisions)
+
+        # The timestamp helper lands on the version before it: the restore's backup.
+        _restore_project_state_at(self.project, internal.created_at)
+        self.crop.refresh_from_db()
+        self.assertEqual(self.crop.notes, 'second')
+
     def test_restore_crop_revisions_are_not_selectable_project_versions(self) -> None:
         self.write('patch', f'/crops/{self.crop.pk}/', {'notes': 'first'})
         target = self.latest_version_id()

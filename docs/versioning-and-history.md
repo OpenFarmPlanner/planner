@@ -411,9 +411,15 @@ consume the budget. A reconstruction beyond these limits returns
    Just before it, each crop the restore changed (including crops it removes,
    brings back or recreates) gets a revision in its own history, attributed
    like the restore, so the crop's history ends in its restored state (#2911).
-   These crop revisions are internal: the project history does not list them
-   and they cannot be selected as project versions. Import undos write theirs
-   the same way (`record_restored_crops` in `history/project_restore.py`).
+   These crop revisions are internal: they cannot be selected as project
+   versions, and since a restore has no group, the project history does not
+   list them. A recreated crop's revision lists no changed fields, and a crop
+   that stays deleted but changed is recorded as updated. The selection
+   compatibility helper and the restore itself also refuse an internal
+   revision. Import undos write their crop revisions with the same function
+   (`record_restored_crops` in `history/project_restore.py`), into the undo
+   group, so the project history lists them as children of that
+   `batch_reverted` group.
    Full restores, legacy batch reverts and import undos mark their before-state
    entries as automatic backups. History displays the label in the list and in
    the confirmation dialog using that marker. Older import-undo groups expose
