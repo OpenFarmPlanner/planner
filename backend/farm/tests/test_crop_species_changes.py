@@ -581,6 +581,36 @@ class SpeciesChangeCommitTests(SpeciesChangeFixture):
             self.assertEqual(PublicCrop.objects.get(pk=public_crop_id).crop_species_id, species_id)
         self.assertFalse(PublicCropRevision.objects.filter(species_change_id=second['id']).exists())
 
+    def approve_moved_draft(self, general_action: str) -> None:
+        from farm.services.public_crops import approve_new_publish_proposal
+
+        maikoenig_crop = self.crop(self.farm, 'Maikönig')
+        PublicCrop.objects.filter(pk=self.draft.pk).update(
+            source_project_crop=maikoenig_crop, source_project=self.farm,
+        )
+        change = self.create_split()
+        self.map_entries(change['id'], {**self.full_split_mapping(), self.general: general_action})
+        committed = self.client.post(f'{API}{change["id"]}/commit/')
+        self.assertEqual(committed.status_code, status.HTTP_200_OK, committed.data)
+        self.draft.refresh_from_db()
+
+        approved = approve_new_publish_proposal(
+            public_crop=self.draft, source_crop=maikoenig_crop,
+            publish_as_general=False, user=self.moderator,
+        )
+
+        self.assertEqual(approved.status, PublicCrop.STATUS_PUBLISHED)
+        self.assertEqual(approved.crop_species_id, self.kopfsalat.pk)
+        maikoenig_crop.refresh_from_db()
+        self.assertEqual(maikoenig_crop.crop_species_id, self.salat.pk)
+        self.assertEqual(maikoenig_crop.source_public_crop_id, self.draft.pk)
+
+    def test_a_moved_draft_can_be_approved_after_its_general_entry_was_withdrawn(self) -> None:
+        self.approve_moved_draft('withdraw')
+
+    def test_a_moved_draft_can_be_approved_while_its_general_entry_stays(self) -> None:
+        self.approve_moved_draft('keep')
+
     def test_a_parked_single_correction_is_superseded_by_the_commit(self) -> None:
         parked = PublicCropSpeciesRelinkRequest.objects.create(
             public_crop=self.grazer, from_crop_species=self.salat,
@@ -684,6 +714,61 @@ class SpeciesChangeCommitTests(SpeciesChangeFixture):
             self.assertEqual(self.grazer.crop_species_id, self.salat.pk)
             self.grazer_crop.refresh_from_db()
             self.assertEqual(self.grazer_crop.crop_species_id, self.salat.pk)
+        self.general_crop.refresh_from_db()
+        self.assertEqual(self.general_crop.crop_species_id, self.salat.pk)
+
+    def test_a_republish_after_two_library_moves_keeps_the_last_species(self) -> None:
+        from farm.services.public_crops import (
+            publish_crop_to_public_library,
+            relink_public_crop_species,
+        )
+
+        self.relink_grazer()
+        relink_public_crop_species(
+            public_crop=self.grazer, user=self.moderator, crop_species=self.kopfsalat,
+        )
+
+        publish_crop_to_public_library(
+            crop=self.grazer_crop, user=self.owner, original_language_code='de',
+        )
+
+        self.grazer.refresh_from_db()
+        self.assertEqual(self.grazer.crop_species_id, self.kopfsalat.pk)
+        self.grazer_crop.refresh_from_db()
+        self.assertEqual(self.grazer_crop.crop_species_id, self.salat.pk)
+
+    def test_a_new_variety_follows_a_relinked_general_entry_in_the_library_only(self) -> None:
+        from farm.services.public_crops import (
+            publish_crop_to_public_library,
+            relink_public_crop_species,
+        )
+
+        runner = self.species('QaRunner', '')
+        relink_public_crop_species(
+            public_crop=self.general, user=self.moderator, crop_species=runner,
+        )
+
+        for variety, crop_species_id in (('Tokio', None), ('Kyoto', self.salat.pk)):
+            crop = self.crop(self.farm, variety)
+            Crop.objects.filter(pk=crop.pk).update(growth_duration_days=60)
+            crop.refresh_from_db()
+
+            entry, _duplicates, outcome = publish_crop_to_public_library(
+                crop=crop, user=self.owner, crop_species_id=crop_species_id,
+                original_language_code='de',
+            )
+
+            self.assertEqual(outcome, 'created')
+            self.assertEqual(entry.crop_species_id, runner.pk)
+            crop.refresh_from_db()
+            self.assertEqual(crop.crop_species_id, self.salat.pk)
+            self.assertEqual(crop.source_public_crop_id, entry.pk)
+            # A republish keeps the entry with its parent entry.
+            publish_crop_to_public_library(
+                crop=crop, user=self.owner, original_language_code='de',
+            )
+            entry.refresh_from_db()
+            self.assertEqual(entry.crop_species_id, runner.pk)
         self.general_crop.refresh_from_db()
         self.assertEqual(self.general_crop.crop_species_id, self.salat.pk)
 

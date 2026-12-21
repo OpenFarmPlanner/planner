@@ -2877,12 +2877,17 @@ and stale-name reconciliation use one dedicated action:
   is a `species_relinked` revision leaving that species), unless the user picks
   a third species (`library_species_for_update()`; the publish dialogs
   preselect the crop's species, so that counts as no choice). The project crop
-  keeps its species. Without such a library move the crop's species is
-  published, so a species the project corrected itself still reaches its
-  entry. Likewise a variety's republish does not follow a parent general entry
-  the library moved off the crop's species (`parent_entry_moved_by_library()`):
-  neither the entry nor the project variety moves, and there is no
-  `linked_parent_species_mismatch`. Repairing only a stale public name never
+  keeps its species. "Last moved" looks through the run of relinks since the
+  entry's last species change of another kind, so two moves in a row still
+  count. Without such a library move the crop's species is published, so a
+  species the project corrected itself still reaches its entry. A parent
+  general entry the library moved off the crop's species
+  (`parent_entry_moved_by_library()`) is handled the same way: a republish of
+  an existing variety entry neither follows nor fights it (the entry stays on
+  its species, or on the parent's if it already is there, and there is no
+  `linked_parent_species_mismatch`), while a first publish of a new variety
+  goes onto the parent entry's species, the crop's own species counting as no
+  choice. In both cases the project variety keeps its species. Repairing only a stale public name never
   notifies.
 - **The old species is left alone.** It stays published and usable by whatever
   else maps to it correctly. Taking it out of circulation is the separate
@@ -2986,7 +2991,11 @@ follows (see "Not yet" below).
   each entry with the relink service (`species_relinked` revision) or removes
   it (`removed`, reason `species_change`, so a contributor cannot simply
   republish it), records what it did per entry and notifies the linked
-  projects once. No project crop changes.
+  projects once. No project crop changes. A moved draft stays approvable: its
+  approval is handled like an update of an own entry (the source crop's parent
+  link, which describes the old species, neither blocks nor creates a general
+  entry, and the project crop keeps its species), and it gets a version of its
+  own because the move already wrote revisions.
 - **Revert.** A committed change can be reverted while nothing was built on
   it: an entry with a newer version, another species or status, a withdrawn
   entry no longer removed for `species_change` with the status timestamp the

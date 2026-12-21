@@ -1785,10 +1785,11 @@ def resolve_publishing_crop_species(*, crop: Crop, crop_species_id: int | None) 
 
 
 def library_moved_entry_from(entry: PublicCrop, species_id: int | None) -> bool:
-    """Whether the library itself last moved ``entry`` away from ``species_id``.
+    """Whether the library itself moved ``entry`` away from ``species_id``.
 
-    The entry's latest species change is a relink (a single correction or a
-    reviewed crop species change) that left ``species_id``. A species the
+    Among the relinks (single corrections or reviewed crop species changes)
+    since the entry's last species change of any other kind, one left
+    ``species_id``; later relinks may have moved it further. A species the
     entry got from a publish, or a project crop whose species was changed
     locally since, is no such evidence.
     """
@@ -1809,10 +1810,10 @@ def library_moved_entry_from(entry: PublicCrop, species_id: int | None) -> bool:
         )
         if change is None:
             continue
-        return (
-            action == PublicCropRevision.ACTION_SPECIES_RELINKED
-            and change.get('old_value') == species_id
-        )
+        if action != PublicCropRevision.ACTION_SPECIES_RELINKED:
+            return False
+        if change.get('old_value') == species_id:
+            return True
     return False
 
 
@@ -1853,6 +1854,31 @@ def parent_entry_moved_by_library(parent: Crop | None, crop: Crop) -> bool:
         return False
     entry_species_id = parent.source_public_crop.crop_species_id
     return entry_species_id is not None and entry_species_id != crop.crop_species_id
+
+
+def species_requested_under_parent(
+    crop: Crop, parent: Crop | None, crop_species_id: int | None,
+) -> int | None:
+    """The species choice of a variety publish, with the crop's own species as no choice
+    while the library has moved the parent's general entry off it.
+
+    The publish dialogs preselect the crop's species; under such a parent the
+    variety goes to the parent entry's species instead (the project crop
+    keeps its own, see :func:`_prepare_variety_publication`).
+    """
+    if crop_species_id == crop.crop_species_id and parent_entry_moved_by_library(parent, crop):
+        return None
+    return crop_species_id
+
+
+def _species_kept_under_moved_parent(
+    parent: Crop | None, update_target: PublicCrop,
+) -> CropSpecies | None:
+    """An own variety entry already on the species the library moved its parent entry to."""
+    parent_species_id = parent.source_public_crop.crop_species_id if parent else None
+    if parent_species_id and update_target.crop_species_id == parent_species_id:
+        return update_target.crop_species
+    return None
 
 
 def build_project_crop_payload(public_crop: PublicCrop) -> dict[str, Any]:
@@ -3392,12 +3418,19 @@ def _linked_parent_publication_species(
 
 
 def _lock_variety_publication_parent(
-    crop: Crop, requested_species_id: int | None, *, updates_existing_entry: bool = False,
+    crop: Crop,
+    requested_species_id: int | None,
+    *,
+    updates_existing_entry: bool = False,
+    from_project: bool = False,
 ) -> Crop | None:
     """Lock the variety's parent Kultur's library entry and check it can carry the publish.
 
     A renewed publish of an existing entry does not follow a parent entry the
     library moved to another species (see :func:`parent_entry_moved_by_library`).
+    A publish from the project (``from_project``) treats the crop's own,
+    preselected species as no choice under such a parent; a queued draft's
+    species is a choice already made.
     """
     parent = find_variety_publication_parent(crop)
     if parent is not None and parent.source_public_crop_id:
@@ -3419,8 +3452,13 @@ def _lock_variety_publication_parent(
                 "The parent's linked library entry is unavailable.",
             )
         parent.source_public_crop = entry
-        if updates_existing_entry and parent_entry_moved_by_library(parent, crop):
-            return parent
+        if parent_entry_moved_by_library(parent, crop):
+            if updates_existing_entry:
+                return parent
+            if from_project:
+                requested_species_id = species_requested_under_parent(
+                    crop, parent, requested_species_id,
+                )
     _species, blocker = _linked_parent_publication_species(parent, requested_species_id)
     if blocker:
         detail = (
@@ -3792,6 +3830,10 @@ def _prepare_variety_publication(
                     _record_library_crop_revision(sibling, before)
         crop.refresh_from_db()
         crop.__dict__.pop('_resolved_general_crop', None)
+    elif target is not None and parent_entry_moved_by_library(target.crop, crop):
+        # The variety follows its parent entry in the library; the project
+        # keeps its crops until it changes them itself (#2762).
+        return
     _link_crop_to_crop_species(crop=crop, crop_species=species)
 
 
@@ -3820,15 +3862,21 @@ def build_publishing_check_result(
 ) -> PublishingCheckResult:
     parent = find_variety_publication_parent(crop)
     update_target = find_owned_public_crop_for_update(crop=crop, user=user)
+    requested_species_id = species_requested_under_parent(crop, parent, crop_species_id)
+    kept_species = None
     if update_target is not None and parent_entry_moved_by_library(parent, crop):
         parent_species, parent_blocker = None, None
+        if requested_species_id in (None, update_target.crop_species_id):
+            kept_species = _species_kept_under_moved_parent(parent, update_target)
     else:
-        parent_species, parent_blocker = _linked_parent_publication_species(parent, crop_species_id)
+        parent_species, parent_blocker = _linked_parent_publication_species(
+            parent, requested_species_id,
+        )
     if parent_species and publish_as_general:
         parent_blocker = PUBLISH_BLOCKER_LINKED_PARENT_REQUIRES_VARIETY
     crop_species = library_species_for_update(
         crop=crop, crop_species_id=crop_species_id, update_target=update_target,
-    ) or parent_species or resolve_publishing_crop_species(
+    ) or kept_species or parent_species or resolve_publishing_crop_species(
         crop=crop, crop_species_id=crop_species_id,
     )
     language_code = normalize_language_code(original_language_code)
@@ -5059,7 +5107,8 @@ def publish_crop_to_public_library(
     crop = Crop.objects.get(pk=crop.pk, project_id=crop.project_id)
     update_target = find_owned_public_crop_for_update(crop=crop, user=user)
     parent = _lock_variety_publication_parent(
-        crop, crop_species_id, updates_existing_entry=update_target is not None,
+        crop, crop_species_id,
+        updates_existing_entry=update_target is not None, from_project=True,
     )
     if publish_as_general and parent is not None and parent.source_public_crop_id:
         raise VarietyPublicationParentConflict(
@@ -5998,8 +6047,14 @@ def approve_new_publish_proposal(
         raise VarietyPublicationParentConflict(
             'variety_parent_changed', 'The project variety changed before it was reviewed.',
         )
+    # A draft a crop species change moved is approved like an update of an own
+    # entry: its source crop's parent link describes the old species, so it
+    # neither blocks nor decides anything, and the project crop is not moved.
+    moved_by_library = source_crop is not None and library_moved_entry_from(
+        public_crop, source_crop.crop_species_id,
+    )
     parent = None
-    if source_crop is not None:
+    if source_crop is not None and not moved_by_library:
         parent = _lock_variety_publication_parent(source_crop, public_crop.crop_species_id)
     elif public_crop.crop_species_id:
         CropSpecies.objects.select_for_update().filter(pk=public_crop.crop_species_id).first()
@@ -6009,7 +6064,10 @@ def approve_new_publish_proposal(
         )
     created_general_entry: PublicCrop | None = None
     before = _serialize_instance(source_crop) if source_crop is not None else {}
-    if not publish_as_general and source_crop is not None and public_crop.crop_species is not None:
+    if (
+        not publish_as_general and not moved_by_library
+        and source_crop is not None and public_crop.crop_species is not None
+    ):
         if parent_decision is not None:
             target, parent_decision = _confirmed_variety_parent(
                 _variety_publication_parent(parent, public_crop.crop_species),
@@ -6041,11 +6099,7 @@ def approve_new_publish_proposal(
         public_crop.save(update_fields=['field_provenance', 'updated_at'])
     _set_public_crop_status(public_crop=public_crop, status=PublicCrop.STATUS_PUBLISHED, user=user)
     sync_original_language_translation(public_crop)
-    create_public_crop_revision(
-        public_crop=public_crop,
-        user=user,
-        action=PublicCropRevision.ACTION_CREATED,
-    )
+    _record_draft_publication_revision(public_crop, user)
     if source_crop is not None and public_crop.crop_species is not None:
         from farm.history.project_restore import ensure_project_checkpoint
 
@@ -6060,6 +6114,22 @@ def approve_new_publish_proposal(
             created_general_entry=created_general_entry,
         )
     return public_crop
+
+
+def _record_draft_publication_revision(public_crop: PublicCrop, user: User | None) -> None:
+    """The ``created`` revision of an approved draft, on a version of its own.
+
+    A draft a crop species change moved already has revisions (#2762), so the
+    publication must not reuse their version.
+    """
+    if public_crop.revisions.filter(version=public_crop.version).exists():
+        public_crop.version += 1
+        public_crop.save(update_fields=['version', 'updated_at'])
+    create_public_crop_revision(
+        public_crop=public_crop,
+        user=user,
+        action=PublicCropRevision.ACTION_CREATED,
+    )
 
 
 def _publication_identity_is_taken(public_crop: PublicCrop) -> bool:
