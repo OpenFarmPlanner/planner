@@ -54,6 +54,8 @@ from farm.services.public_crops import (
     is_project_crop_up_to_date,
     link_project_crop_to_public_reference,
     public_crop_update_changes,
+    reinstate_removed_public_crop,
+    relink_public_crop_species,
     restore_public_crop_version,
     update_public_crop_directly,
 )
@@ -7789,6 +7791,53 @@ class PublicCropSpeciesRelinkApiTest(DRFAPITestCase):
         self.entry.refresh_from_db()
         self.assertEqual(self.entry.crop_species_id, self.correct_species.id)
         self.assertEqual(response.data['crop']['id'], self.entry.id)
+
+    def _record_row_locks(self, action):
+        """Return `(lock_of, has_select_related)` of every locking query the action runs.
+
+        SQLite ignores row locks, so the PostgreSQL-only "FOR UPDATE on the
+        nullable side of an outer join" failure is guarded by asserting that
+        a lock combined with a nullable `select_related` is limited to the
+        entry row.
+        """
+        from unittest.mock import patch
+
+        from django.db.models.sql.compiler import SQLCompiler
+
+        original = SQLCompiler.as_sql
+        locks = []
+
+        def recording(compiler, *args, **kwargs):
+            query = compiler.query
+            if query.select_for_update:
+                locks.append((query.select_for_update_of, bool(query.select_related)))
+            return original(compiler, *args, **kwargs)
+
+        with patch.object(SQLCompiler, 'as_sql', recording):
+            action()
+        return locks
+
+    def test_relink_locks_only_the_entry_row_despite_the_nullable_species_join(self):
+        locks = self._record_row_locks(lambda: relink_public_crop_species(
+            public_crop=self.entry, user=self.moderator, crop_species=self.correct_species,
+        ))
+
+        joined = [of for of, has_join in locks if has_join]
+        self.assertTrue(joined)
+        self.assertTrue(all(of == ('self',) for of in joined), locks)
+
+    def test_reinstating_a_removed_entry_locks_only_the_entry_row(self):
+        PublicCrop.objects.filter(pk=self.entry.pk).update(status=PublicCrop.STATUS_REMOVED)
+
+        locks = self._record_row_locks(lambda: reinstate_removed_public_crop(
+            public_crop=self.entry, user=self.moderator,
+        ))
+
+        joined = [of for of, has_join in locks if has_join]
+        self.assertTrue(joined)
+        self.assertTrue(all(of == ('self',) for of in joined), locks)
+        self.entry.refresh_from_db()
+        self.assertEqual(self.entry.status, PublicCrop.STATUS_PUBLISHED)
 
     def test_relink_derives_the_name_from_the_target_species_and_keeps_variety(self):
         self.authenticate(self.moderator)
