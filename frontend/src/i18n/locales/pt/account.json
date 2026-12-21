@@ -160,7 +160,9 @@
       "libraryDirectEdit": "Editar diretamente a biblioteca de culturas",
       "libraryDirectEditHelper": "As alterações à biblioteca de culturas feitas com este token são publicadas de imediato, sem moderação.",
       "libraryModerationRead": "Ler a fila de moderação",
-      "libraryModerationReadHelper": "Este token pode consultar a fila de moderação da biblioteca de culturas apenas em leitura (sem decisões)."
+      "libraryModerationReadHelper": "Este token pode consultar a fila de moderação da biblioteca de culturas apenas em leitura (sem decisões).",
+      "libraryModerationSuggest": "Adicionar sugestões de decisão",
+      "libraryModerationSuggestHelper": "Este token pode adicionar uma sugestão às contribuições pendentes. Só o próprio utilizador pode aprová-las ou rejeitá-las na aplicação."
     },
     "created": {
       "title": "Novo token de API",
@@ -171,7 +173,8 @@
       "confirm": "Já guardei o token"
     },
     "libraryDirectEdit": "Biblioteca direta",
-    "libraryModerationRead": "Moderação (leitura)"
+    "libraryModerationRead": "Moderação (leitura)",
+    "libraryModerationSuggest": "Moderação (sugestões)"
   },
   "cropLibraryToken": {
     "title": "Token da API da biblioteca de culturas",
@@ -251,6 +254,8 @@
       "autoAddHelper": "Os novos projetos recebem apenas acesso de leitura. Os projetos para os quais receber um convite não são adicionados automaticamente.",
       "moderationRead": "Ler a fila de moderação",
       "moderationReadHelper": "Esta ligação pode ler as contribuições pendentes para a biblioteca de culturas, mas não pode decidir sobre elas. Os nomes e os níveis de confiança não são transmitidos.",
+      "moderationSuggest": "Adicionar sugestões de decisão",
+      "moderationSuggestHelper": "Esta ligação pode adicionar uma sugestão às contribuições pendentes. Só o próprio utilizador pode aprová-las ou rejeitá-las na aplicação.",
       "emptyError": "Selecione pelo menos um projeto. Para terminar o acesso por completo, revogue a ligação."
     },
     "connections": {

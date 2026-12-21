@@ -1598,6 +1598,7 @@
             "last30": "Last 30 days",
             "older30": "More than 30 days ago"
           },
+          "aiSuggestion": "AI suggestion",
           "empty": "No open contributions match the filters."
         },
         "bulk": {
@@ -1686,7 +1687,29 @@
           "reply_received": "Reply received"
         },
         "newRepliesIntro": "Contributions whose contributor replied to the moderators.",
-        "newRepliesEmpty": "No new replies."
+        "newRepliesEmpty": "No new replies.",
+        "aiSuggestion": {
+          "filter": {
+            "approve": "AI suggestion: Approve",
+            "reject": "AI suggestion: Reject",
+            "unclear": "AI suggestion: Unclear",
+            "none": "No AI suggestion"
+          },
+          "markerOutdated": "{{label}} (outdated)",
+          "meta": "Added through {{name}} on {{date}}",
+          "use": "Use suggestion",
+          "outdated": "Outdated, the contribution has changed since",
+          "groups": "Suggested per field group",
+          "groupDecision": {
+            "accept": "{{group}}: apply",
+            "reject": "{{group}}: don't apply"
+          },
+          "sources": "Sources",
+          "noteDraft": "Draft feedback",
+          "applied": "Suggestion applied. Nothing is saved until you choose “Approve” or “Reject”.",
+          "checkError": "The suggestion could not be checked. Try again.",
+          "evaluation": "AI suggestions in the last {{days}} days: {{matched}} decided as suggested, {{changed}} changed, {{opposite}} decided the other way, {{unclear}} without a recommendation"
+        }
       },
       "speciesList": {
         "title": "Crop species",

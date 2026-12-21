@@ -15,7 +15,12 @@ from rest_framework import serializers
 
 from config.languages import DEFAULT_LANGUAGE_CODE, resolve_request_language
 from farm.models import PublicCropChangeProposal
-from farm.services import moderation_queue, moderation_queue_privacy, public_crop_proposals
+from farm.services import (
+    moderation_queue,
+    moderation_queue_privacy,
+    moderation_suggestions,
+    public_crop_proposals,
+)
 from farm.services.crop_display import format_public_crop_label
 from farm.services.public_crops import public_crop_proposed_restore_version
 
@@ -177,7 +182,11 @@ class ModerationQueueDetailSerializer(ModerationQueueListSerializer):
         return moderation_queue.strip_internal_proposed_data(obj.proposed_data)
 
     def get_review(self, obj: PublicCropChangeProposal) -> dict[str, Any]:
-        return self._review_object(obj).as_dict()
+        # The browser's review equals the moderation UI's, suggestion included (#2751).
+        return {
+            **self._review_object(obj).as_dict(),
+            'ai_suggestion': moderation_suggestions.moderator_detail(obj),
+        }
 
     def get_decision_history(self, obj: PublicCropChangeProposal) -> list[dict[str, Any]]:
         return moderation_queue.decision_history_for_proposal(obj)
@@ -314,7 +323,7 @@ class MinimalModerationQueueDetailSerializer(
 
     def get_review(self, obj: PublicCropChangeProposal) -> dict[str, Any]:
         return moderation_queue_privacy.minimal_review(
-            super().get_review(obj), self._minimal_merge_candidates(obj),
+            self._review_object(obj).as_dict(), self._minimal_merge_candidates(obj),
         )
 
     def get_decision_history(self, obj: PublicCropChangeProposal) -> list[dict[str, Any]]:
@@ -327,3 +336,54 @@ class MinimalModerationQueueDetailSerializer(
 
     def get_merge_candidates(self, obj: PublicCropChangeProposal) -> list[dict[str, Any]]:
         return self._minimal_merge_candidates(obj)
+
+
+class ModerationSuggestionGroupDecisionSerializer(serializers.Serializer):
+    """One suggested field-group decision (#2751)."""
+
+    group = serializers.CharField(max_length=60)
+    decision = serializers.ChoiceField(choices=['accept', 'reject'])
+    note = serializers.CharField(
+        max_length=moderation_suggestions.NOTE_MAX_LENGTH,
+        required=False,
+        allow_blank=True,
+        default='',
+    )
+
+
+class ModerationSuggestionWriteSerializer(serializers.Serializer):
+    """A suggested decision on one pending contribution, from an AI client (#2751).
+
+    ``proposal_revision`` and ``entry_version`` are the ``revision`` and
+    ``public_crop.version`` of the contribution as read; the suggestion is
+    refused when either changed since. Every text is stored as plain text and
+    shown to moderators as such; DRF trims outer whitespace and rejects NUL
+    characters.
+    """
+
+    proposal_revision = serializers.IntegerField(min_value=1)
+    entry_version = serializers.IntegerField(min_value=1)
+    recommendation = serializers.ChoiceField(choices=list(moderation_suggestions.RECOMMENDATIONS))
+    reason = serializers.CharField(max_length=moderation_suggestions.REASON_MAX_LENGTH)
+    group_decisions = ModerationSuggestionGroupDecisionSerializer(
+        many=True,
+        required=False,
+        max_length=moderation_suggestions.GROUP_DECISION_MAX_COUNT,
+    )
+    sources = serializers.ListField(
+        child=serializers.CharField(max_length=moderation_suggestions.SOURCE_MAX_LENGTH),
+        required=False,
+        max_length=moderation_suggestions.SOURCE_MAX_COUNT,
+    )
+    review_note_draft = serializers.CharField(
+        max_length=moderation_suggestions.NOTE_MAX_LENGTH,
+        required=False,
+        allow_blank=True,
+        default='',
+    )
+
+    def validate_sources(self, value: list[str]) -> list[str]:
+        invalid = [item for item in value if not moderation_suggestions.is_http_url(item)]
+        if invalid:
+            raise serializers.ValidationError('Each source must be an absolute http or https URL.')
+        return list(dict.fromkeys(value))

@@ -160,7 +160,9 @@
       "libraryDirectEdit": "Edit the crop library directly",
       "libraryDirectEditHelper": "Crop library changes through this token go live immediately, without moderation.",
       "libraryModerationRead": "Read moderation queue",
-      "libraryModerationReadHelper": "This token may read the crop library moderation queue (read-only, no decisions)."
+      "libraryModerationReadHelper": "This token may read the crop library moderation queue (read-only, no decisions).",
+      "libraryModerationSuggest": "Add suggested decisions",
+      "libraryModerationSuggestHelper": "This token may add a suggestion to pending contributions. Only you can approve or reject them in the app."
     },
     "created": {
       "title": "Your new API token",
@@ -171,7 +173,8 @@
       "confirm": "I have stored the token"
     },
     "libraryDirectEdit": "Library direct",
-    "libraryModerationRead": "Moderation (read)"
+    "libraryModerationRead": "Moderation (read)",
+    "libraryModerationSuggest": "Moderation (suggestions)"
   },
   "cropLibraryToken": {
     "title": "Crop library API token",
@@ -251,6 +254,8 @@
       "autoAddHelper": "New projects only get read access. Projects you are invited to are not added automatically.",
       "moderationRead": "Read moderation queue",
       "moderationReadHelper": "This connection may read pending crop library contributions but cannot decide on them. Names and trust levels are not transferred.",
+      "moderationSuggest": "Add suggested decisions",
+      "moderationSuggestHelper": "This connection may add a suggestion to pending contributions. Only you can approve or reject them in the app.",
       "emptyError": "Select at least one project. To end access completely, revoke the connection."
     },
     "connections": {

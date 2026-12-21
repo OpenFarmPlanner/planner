@@ -1644,6 +1644,7 @@
             "last30": "30 derniers jours",
             "older30": "Il y a plus de 30 jours"
           },
+          "aiSuggestion": "Suggestion de l'IA",
           "empty": "Aucune contribution ouverte ne correspond aux filtres."
         },
         "bulk": {
@@ -1734,7 +1735,29 @@
           "reply_received": "Réponse reçue"
         },
         "newRepliesIntro": "Contributions dont l’auteur a répondu à la modération.",
-        "newRepliesEmpty": "Aucune nouvelle réponse."
+        "newRepliesEmpty": "Aucune nouvelle réponse.",
+        "aiSuggestion": {
+          "filter": {
+            "approve": "Suggestion de l'IA : Approuver",
+            "reject": "Suggestion de l'IA : Refuser",
+            "unclear": "Suggestion de l'IA : Incertain",
+            "none": "Sans suggestion de l'IA"
+          },
+          "markerOutdated": "{{label}} (obsolète)",
+          "meta": "Ajoutée via {{name}} le {{date}}",
+          "use": "Reprendre la suggestion",
+          "outdated": "Obsolète, la contribution a été modifiée depuis",
+          "groups": "Suggestion par groupe de champs",
+          "groupDecision": {
+            "accept": "{{group}} : appliquer",
+            "reject": "{{group}} : ne pas appliquer"
+          },
+          "sources": "Sources",
+          "noteDraft": "Brouillon du retour",
+          "applied": "Suggestion reprise. Rien n'est enregistré avant que vous choisissiez « Approuver » ou « Refuser ».",
+          "checkError": "La suggestion n'a pas pu être vérifiée. Réessayez.",
+          "evaluation": "Suggestions de l'IA des {{days}} derniers jours : {{matched}} décidées comme suggéré, {{changed}} modifiées, {{opposite}} décidées dans le sens contraire, {{unclear}} sans recommandation"
+        }
       },
       "speciesList": {
         "title": "Espèces cultivées",

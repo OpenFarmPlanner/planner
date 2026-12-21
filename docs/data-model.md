@@ -81,7 +81,11 @@ erDiagram
   (migration `0199_projectapitoken_library_moderation_read`) lets a
   public-library moderator opt a token (of any scope, including `read`) into
   strictly read-only access to the crop-library moderation queue over REST
-  and MCP while they remain an active moderator (#2503). **`CropImportDraft`**
+  and MCP while they remain an active moderator (#2503).
+  `library_moderation_suggest` (migration `0218_moderation_suggestions`,
+  default off, #2751) additionally lets such a token add suggested decisions
+  to pending contributions; it is honoured only together with
+  `library_moderation_read`. **`CropImportDraft`**
   stores a validated import awaiting confirmation, which is what makes the
   preview/apply split tamper-evident. See [agent-api.md](./agent-api.md).
 - **`McpOAuthClient`**, **`McpOAuthGrant`**, **`McpOAuthAuthorizationCode`**,
@@ -109,7 +113,9 @@ erDiagram
   `0216_mcp_oauth_grant_library_moderation_read`, default off, #2750) lets a
   public-library moderator allow a connection to read the crop-library
   moderation queue without personal data, honoured only while the user is a
-  moderator.
+  moderator. `McpOAuthGrant.library_moderation_suggest` (migration
+  `0218_moderation_suggestions`, default off, #2751) adds suggested decisions
+  and is honoured only together with `library_moderation_read`.
 - Every API request that touches project-scoped data must send an
   `X-Project-Id` header (token-authenticated requests are the exception —
   their project comes from the token row); `ProjectScopedMixin` (`backend/farm/common/mixins.py`)
@@ -799,6 +805,8 @@ erDiagram
     PublicCropRevision ||--o{ PublicCropDiscussionTopic : "optionally discusses a version"
     PublicCrop ||--o{ PublicCropChangeProposal : "moderation queue for new/API-token writes"
     PublicCropChangeProposal ||--o{ PublicCropChangeProposalMessage : "messages with the contributor"
+    PublicCropChangeProposal ||--o| PublicCropModerationSuggestion : "AI client's suggested decision"
+    PublicCropChangeProposal ||--o| PublicCropModerationSuggestionOutcome : "how it was decided vs. the suggestion"
     CropSpeciesChange ||--o{ CropSpeciesChangeEntry : "one mapped entry each"
     CropSpeciesChangeEntry }o--|| PublicCrop : "moves, keeps or removes"
     CropSpeciesChange ||--o{ PublicCropRevision : "revisions it wrote (nullable)"
@@ -902,6 +910,20 @@ erDiagram
   account deletion first erases the account's contributor-role messages, so
   only moderator messages stay without their author. See
   [account-trust-levels.md](./account-trust-levels.md#messages-on-a-contribution-2753).
+- **`PublicCropModerationSuggestion`** (#2751, migration
+  `0218_moderation_suggestions`) is the one suggested decision an AI client
+  stored for a contribution (`OneToOne`, cascades with it): `recommendation`
+  (`approve`/`reject`/`unclear`), plain-text `reason`, `group_decisions`,
+  `sources` (http/https only), `review_note_draft`, the `proposal_revision` and
+  `entry_version` it was made for, `connection_kind` and `connection_name` (the
+  OAuth client or token name, no account reference) and `submitted_at`. It
+  never changes the contribution and is never shown to contributors.
+  **`PublicCropModerationSuggestionOutcome`** (`OneToOne`, cascades) records for
+  each decided contribution with a current suggestion whether the decision
+  `matched`, `changed` or went `opposite` to it (`unclear` for an unclear
+  suggestion), with `decided_at` and no person. `cleanup_history` deletes
+  suggestions 30 days after the decision and outcomes after 90 days. See
+  [crop-library-architecture.md](./crop-library-architecture.md#suggested-moderation-decisions-2751).
 - **`AccountTrustTransition`** (accounts app, #2419) is the audit trail of a
   moderator's contributor-trust decisions: subject (`CASCADE` since #2531),
   actor (`SET_NULL`, so deleting a moderator keeps the decisions about others

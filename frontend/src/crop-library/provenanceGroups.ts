@@ -109,6 +109,53 @@ export function isSafeHttpUrl(url: string | null | undefined): boolean {
   }
 }
 
+const NON_PUBLIC_IPV4 = [
+  /^0\./,
+  /^10\./,
+  /^127\./,
+  /^169\.254\./,
+  /^172\.(1[6-9]|2\d|3[01])\./,
+  /^192\.168\./,
+  /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./,
+];
+
+const isNonPublicIpv4 = (address: string): boolean => (
+  NON_PUBLIC_IPV4.some((range) => range.test(address))
+);
+
+/** `[::ffff:808:808]` (the parser's form of `::ffff:8.8.8.8`) as `8.8.8.8`. */
+function mappedIpv4(address: string): string | null {
+  const match = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(address);
+  if (!match) return null;
+  const [high, low] = [parseInt(match[1], 16), parseInt(match[2], 16)];
+  return [high >> 8, high & 255, low >> 8, low & 255].join('.');
+}
+
+function isLocalHost(hostname: string): boolean {
+  const host = hostname.toLowerCase().replace(/\.$/, '');
+  if (host === 'localhost' || host.endsWith('.localhost')) return true;
+  if (host.startsWith('[')) {
+    const address = host.slice(1, -1);
+    const mapped = mappedIpv4(address);
+    if (mapped !== null) return isNonPublicIpv4(mapped);
+    return address === '::' || address === '::1' || address.startsWith('::ffff:')
+      || /^f[cd]/.test(address) || /^fe[89ab]/.test(address);
+  }
+  // The URL parser already normalizes numeric hosts such as `2130706433`.
+  return /^\d+\.\d+\.\d+\.\d+$/.test(host) && isNonPublicIpv4(host);
+}
+
+/**
+ * A public http(s) link for AI suggestion sources (#2751): no credentials
+ * (`https://trusted@evil.example` disguises its target) and no loopback,
+ * private-network or `localhost` host, like the backend's `is_http_url`.
+ */
+export function isPublicHttpUrl(url: string | null | undefined): boolean {
+  if (!url || !isSafeHttpUrl(url)) return false;
+  const parsed = new URL(url);
+  return !parsed.username && !parsed.password && !isLocalHost(parsed.hostname);
+}
+
 export function hasVisibleProvenance(entry: PublicCropFieldProvenance | null | undefined): boolean {
   if (!entry) return false;
   return Boolean(

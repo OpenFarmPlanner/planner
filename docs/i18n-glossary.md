@@ -304,6 +304,7 @@ and Portuguese agricultural guidance *diâmetro da copa*.
 | veröffentlichen | publish | publier | publicar | pubblicare | publicar | publiceren |
 | Vorschlag / Änderungsvorschlag | Proposal / change proposal | Proposition / proposition de modification | Propuesta / propuesta de cambio | proposta / proposta di modifica | proposta / proposta de alteração | voorstel / wijzigingsvoorstel |
 | Änderung vorschlagen | Suggest change | Proposer une modification | Proponer un cambio | proporre una modifica | sugerir alteração | wijziging voorstellen |
+| KI-Vorschlag (Entscheidungsvorschlag eines KI-Assistenten, #2751) | AI suggestion (suggested decision) | suggestion de l'IA (suggestion de décision) | sugerencia de la IA (sugerencia de decisión) | suggerimento dell'IA (suggerimento di decisione) | sugestão da IA (sugestão de decisão) | AI-suggestie (beslissingssuggestie) |
 | Einladung | Invitation | Invitation | Invitación | invito | convite | uitnodiging |
 | Rückmeldung (Feedback) | Feedback | Retour | Comentarios | feedback | comentários | feedback |
 | GeLaWi / SoLaWi (Gemeinschaftsgetragene / Solidarische Landwirtschaft) | CSA (community-supported agriculture) | agriculture soutenue par la communauté (ASC); in France: AMAP | agricultura sostenida por la comunidad (ASC) | agricoltura sostenuta dalla comunità (CSA) | agricultura apoiada pela comunidade (CSA) | gemeenschapslandbouw (CSA) |

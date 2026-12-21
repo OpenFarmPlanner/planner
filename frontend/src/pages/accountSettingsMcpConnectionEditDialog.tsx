@@ -1,5 +1,6 @@
 // Edit dialog for the projects and permissions of one active MCP connection (#2752)
-// and, for moderators, its moderation queue read access (#2750).
+// and, for moderators, its moderation queue read access (#2750) and suggested
+// decisions (#2751).
 
 import {
   Alert,
@@ -55,6 +56,9 @@ export default function McpConnectionEditDialog({
   const [libraryModerationRead, setLibraryModerationRead] = useState(
     connection.library_moderation_read,
   );
+  const [libraryModerationSuggest, setLibraryModerationSuggest] = useState(
+    connection.library_moderation_suggest,
+  );
   // Only a crop-library moderator may let a connection read the moderation queue (#2750).
   const canReadLibraryModeration = Boolean(
     user?.is_public_library_moderator || user?.is_staff || user?.is_superuser,
@@ -97,7 +101,12 @@ export default function McpConnectionEditDialog({
       const response = await mcpOAuthAPI.updateConnection(connection.id, {
         projects: mcpSelectionToPayload(selection),
         auto_add_new_projects: autoAddNewProjects,
-        ...(canReadLibraryModeration ? { library_moderation_read: libraryModerationRead } : {}),
+        ...(canReadLibraryModeration
+          ? {
+            library_moderation_read: libraryModerationRead,
+            library_moderation_suggest: libraryModerationRead && libraryModerationSuggest,
+          }
+          : {}),
       });
       onSaved(response.data);
     } catch (error) {
@@ -134,6 +143,11 @@ export default function McpConnectionEditDialog({
             moderationRead={
               canReadLibraryModeration
                 ? { checked: libraryModerationRead, onChange: setLibraryModerationRead }
+                : undefined
+            }
+            moderationSuggest={
+              canReadLibraryModeration
+                ? { checked: libraryModerationSuggest, onChange: setLibraryModerationSuggest }
                 : undefined
             }
             error={selectionError}

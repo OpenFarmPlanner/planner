@@ -24,6 +24,7 @@ export default function McpOAuthAuthorizePage() {
   const [selection, setSelection] = useState<McpProjectSelection>({});
   const [autoAddNewProjects, setAutoAddNewProjects] = useState(false);
   const [libraryModerationRead, setLibraryModerationRead] = useState(false);
+  const [libraryModerationSuggest, setLibraryModerationSuggest] = useState(false);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -47,6 +48,7 @@ export default function McpOAuthAuthorizePage() {
         setSelection(initialMcpProjectSelection(data.projects));
         setAutoAddNewProjects(false);
         setLibraryModerationRead(false);
+        setLibraryModerationSuggest(false);
       })
       .catch((err) => {
         if (!cancelled) {
@@ -85,6 +87,10 @@ export default function McpOAuthAuthorizePage() {
         library_moderation_read:
           decision === 'approve' && context.can_read_library_moderation
             ? libraryModerationRead
+            : undefined,
+        library_moderation_suggest:
+          decision === 'approve' && context.can_read_library_moderation
+            ? libraryModerationRead && libraryModerationSuggest
             : undefined,
       });
       window.location.assign(res.data.redirect_url);
@@ -140,6 +146,11 @@ export default function McpOAuthAuthorizePage() {
                   moderationRead={
                     context.can_read_library_moderation
                       ? { checked: libraryModerationRead, onChange: setLibraryModerationRead }
+                      : undefined
+                  }
+                  moderationSuggest={
+                    context.can_read_library_moderation
+                      ? { checked: libraryModerationSuggest, onChange: setLibraryModerationSuggest }
                       : undefined
                   }
                   disabled={submitting}

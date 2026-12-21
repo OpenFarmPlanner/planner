@@ -60,6 +60,7 @@ from farm.models import (
 from farm.project_context import get_active_project_optional, get_active_project_or_400
 from farm.services import (
     contribution_messages,
+    moderation_suggestions,
     public_crop_proposal_bulk,
     public_crop_proposals,
 )
@@ -1592,8 +1593,16 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
                 status_code=status.HTTP_400_BAD_REQUEST,
             )
 
-        # The thread state is shown to session moderators only, never to a token.
-        context = {'request': request, 'include_message_state': request.auth is None}
+        # The thread state and the AI suggestion marker (#2751) are shown to
+        # session moderators only, never to a token.
+        is_session = request.auth is None
+        if is_session:
+            proposals = proposals.select_related('ai_suggestion')
+        context = {
+            'request': request,
+            'include_message_state': is_session,
+            'include_ai_suggestion': is_session,
+        }
         page = self.paginate_queryset(proposals)
         if page is not None:
             response = self.get_paginated_response(
@@ -1767,17 +1776,41 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
             return forbidden
         public_crop = self.get_object()
         proposal = get_object_or_404(
-            public_crop.change_proposals.select_related('public_crop', 'public_crop__crop_species')
+            public_crop.change_proposals.select_related(
+                'public_crop', 'public_crop__crop_species', 'ai_suggestion',
+            )
             .prefetch_related('public_crop__crop_species__translations'),
             pk=proposal_id,
         )
-        return Response(
-            public_crop_proposals.review_change_proposal(
-                proposal,
-                include_merge_candidates=True,
-                language_code=resolve_request_language(request),
-            ).as_dict(),
-        )
+        data = public_crop_proposals.review_change_proposal(
+            proposal,
+            include_merge_candidates=True,
+            language_code=resolve_request_language(request),
+        ).as_dict()
+        if request.auth is None:
+            # The AI client's suggested decision, for the moderator's session only (#2751).
+            data['ai_suggestion'] = moderation_suggestions.moderator_detail(proposal)
+        return Response(data)
+
+    @extend_schema(exclude=True)
+    @action(
+        detail=False, methods=['get'],
+        url_path='pending-change-proposals/ai-suggestion-evaluation',
+    )
+    def ai_suggestion_evaluation(self, request: Request) -> Response:
+        """Session moderators: how decisions related to AI suggestions, last 90 days (#2751).
+
+        Totals only, without names and without figures per moderator.
+        """
+        if (forbidden := self._moderator_required_response(request)) is not None:
+            return forbidden
+        if request.auth is not None:
+            return api_error_response(
+                code='session_required',
+                detail='This view is only available in the web app.',
+                status_code=status.HTTP_403_FORBIDDEN,
+            )
+        return Response(moderation_suggestions.evaluation_totals())
 
     @action(detail=True, methods=['post'], url_path=r'change-proposals/(?P<proposal_id>[^/.]+)/approve')
     def approve_change_proposal(self, request: Request, pk: int | None = None, proposal_id: str | None = None) -> Response:
@@ -1790,6 +1823,8 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
         or rejects each open field group with an optional note (#2415); without
         it the whole proposal is approved. ``group_provenance`` optionally sets
         review status, protection and sources for accepted groups (#2418).
+        ``ai_suggestion_submitted_at`` names the AI suggestion shown in the
+        review; only that one counts for the evaluation (#2751).
         """
         if (forbidden := self._guest_demo_write_forbidden(request)) is not None:
             return forbidden
@@ -1811,6 +1846,7 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
                 review_against_current=request.data.get('review_against_current') is True,
                 group_decisions=request.data.get('group_decisions'),
                 group_provenance=request.data.get('group_provenance'),
+                ai_suggestion_submitted_at=request.data.get('ai_suggestion_submitted_at'),
             )
         except PublicCropChangeProposal.DoesNotExist:
             raise Http404('No PublicCropChangeProposal matches the given query.') from None
@@ -1849,6 +1885,7 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
                 expected_proposal_revision=_optional_int(
                     request.data.get('expected_proposal_revision'),
                 ),
+                ai_suggestion_submitted_at=request.data.get('ai_suggestion_submitted_at'),
             )
         except PublicCropChangeProposal.DoesNotExist:
             raise Http404('No PublicCropChangeProposal matches the given query.') from None

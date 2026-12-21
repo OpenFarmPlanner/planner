@@ -1424,6 +1424,12 @@ class PublicCropChangeProposalSerializer(serializers.ModelSerializer):
             data['message_state'] = annotated_summary(instance).state(instance.status)
             waiting_since = getattr(instance, 'thread_reply_waiting_since', None)
             data['reply_waiting_since'] = waiting_since.isoformat() if waiting_since else None
+        # The AI suggestion marker of the session moderation queue (#2751); a
+        # contributor's or a token's response never carries it.
+        if self.context.get('include_ai_suggestion'):
+            from farm.services.moderation_suggestions import queue_marker
+
+            data['ai_suggestion'] = queue_marker(instance)
         return data
 
 

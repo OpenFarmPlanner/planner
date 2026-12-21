@@ -44,6 +44,7 @@ function token(overrides: Partial<ApiToken> = {}): ApiToken {
     scope: 'read',
     library_direct_edit: false,
     library_moderation_read: false,
+    library_moderation_suggest: false,
     token_prefix: 'abcd1234',
     status: 'active',
     created_at: '2026-07-01T10:00:00Z',
@@ -327,6 +328,57 @@ describe('AccountSettingsApiTokensCard', () => {
       expires_at: null,
       library_moderation_read: true,
     });
+  });
+
+  it('offers suggested decisions only together with queue access (#2751)', async () => {
+    const user = userEvent.setup();
+    authUser.is_public_library_moderator = true;
+    listMock.mockResolvedValue({ data: [] });
+    createMock.mockResolvedValue({
+      data: createdToken({ scope: 'read', library_moderation_read: true, library_moderation_suggest: true }),
+    });
+
+    render(<AccountSettingsApiTokensCard />);
+    await screen.findByText('Du hast noch keine API-Tokens erstellt.');
+    await user.click(screen.getByRole('button', { name: 'Token erstellen' }));
+    await user.type(screen.getByLabelText('Name'), 'Moderation triage');
+    const suggest = screen.getByRole('switch', { name: 'Entscheidungsvorschläge eintragen' });
+    expect(suggest).toBeDisabled();
+    expect(suggest).toHaveAccessibleDescription(
+      'Dieses Token darf zu offenen Beiträgen einen Vorschlag hinterlegen. Annehmen und ablehnen kannst nur du in der App.',
+    );
+
+    const modRead = screen.getByRole('switch', { name: 'Moderationswarteschlange lesen' });
+    await user.click(modRead);
+    await user.click(suggest);
+    expect(suggest).toBeChecked();
+    // Switching the queue access off switches suggestions off too.
+    await user.click(modRead);
+    expect(suggest).not.toBeChecked();
+    expect(suggest).toBeDisabled();
+    await user.click(modRead);
+    await user.click(suggest);
+    await user.click(screen.getAllByRole('button', { name: 'Token erstellen' })[0]);
+
+    await waitFor(() => expect(createMock).toHaveBeenCalledTimes(1));
+    expect(createMock).toHaveBeenCalledWith({
+      name: 'Moderation triage',
+      project: 1,
+      scope: 'read',
+      expires_at: null,
+      library_moderation_read: true,
+      library_moderation_suggest: true,
+    });
+  });
+
+  it('marks a token that may add suggested decisions (#2751)', async () => {
+    listMock.mockResolvedValue({
+      data: [token({ scope: 'read', library_moderation_read: true, library_moderation_suggest: true })],
+    });
+
+    render(<AccountSettingsApiTokensCard />);
+
+    expect(await screen.findByText('Moderation (Vorschläge)')).toBeInTheDocument();
   });
 
   it('marks a token with moderation queue read access', async () => {

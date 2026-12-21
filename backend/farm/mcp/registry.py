@@ -1,9 +1,10 @@
 """Versioned API-to-MCP tool registry, schema derivation, and parity audit (#952).
 
-Every externally accessible OpenFarmPlanner API operation (both ordinary
-``api_token_actions`` and superuser opt-in ``api_token_library_admin_actions``)
-is mapped here to a typed MCP tool or listed in ``MCP_EXCLUDED_OPERATIONS``
-with an explicit reason. Automated contract tests in
+Every externally accessible OpenFarmPlanner API operation (ordinary
+``api_token_actions``, superuser opt-in ``api_token_library_admin_actions`` and
+the moderator opt-ins ``api_token_moderation_read_actions`` and
+``api_token_moderation_suggest_actions``) is mapped here to a typed MCP tool or
+listed in ``MCP_EXCLUDED_OPERATIONS`` with an explicit reason. Automated contract tests in
 ``farm/tests/test_mcp_api_parity.py`` fail CI whenever the live API surface
 diverges from this registry.
 """
@@ -21,7 +22,7 @@ from farm.agent_api.schema import _is_legacy_alias, _public_api_prefix
 from farm.models import McpOAuthAccessToken, ProjectApiToken
 from farm.services.mcp_connections import SCOPE_RANK, connected_projects, highest_scope
 
-MCP_INVENTORY_VERSION = '2026-12-20.1'
+MCP_INVENTORY_VERSION = '2026-12-21.1'
 HTTP_METHODS = frozenset({'get', 'post', 'put', 'patch', 'delete'})
 MAX_SCHEMA_DEPTH = 12
 SEASON_HEADER_ARG = 'season_id'
@@ -85,6 +86,8 @@ class McpToolSpec:
     open_world: bool = False
     requires_library_direct_edit: bool = False
     requires_library_moderation_read: bool = False
+    # The second moderator opt-in: store a suggested decision (#2751).
+    requires_library_moderation_suggest: bool = False
     path_params: tuple[str, ...] = ()
     query_params: tuple[str, ...] = ()
     supports_season_header: bool = False
@@ -1270,6 +1273,96 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
         fallback_schema=_id_path_schema(),
         project_scoped=False,
     ),
+    # --- Suggested moderation decisions (second moderator opt-in, #2751) ---
+    McpToolSpec(
+        name='suggest_moderation_decision',
+        title='Suggest a Crop-Library Moderation Decision',
+        description=(
+            'Moderators only, with moderation queue read access and suggested decisions '
+            'enabled for this connection or token: store a suggested decision on one pending '
+            'crop-library contribution for a moderator to confirm in the app. The suggestion '
+            'decides nothing: it does not approve, reject or merge, change the contribution '
+            'or the library, notify anyone or make the contribution eligible for bulk '
+            'approval, and the contributor never sees it. A new suggestion replaces the '
+            'earlier one. Send proposal_revision and entry_version as read with '
+            'get_moderation_queue_item (revision and public_crop.version); the suggestion is '
+            'refused when either changed and is shown as outdated once the contribution or '
+            'entry changes. recommendation is approve, reject or unclear; reason is a short '
+            'plain-text explanation; group_decisions optionally accepts or rejects open field '
+            'groups (review.groups with decidable true, not for a rejection); sources are '
+            'http(s) URLs; review_note_draft drafts the note to the contributor. All text is '
+            'shown to moderators as plain text.'
+        ),
+        path='/api/public-crops/moderation-queue/{id}/suggestion/',
+        method='put',
+        required_scope=_READ,
+        read_only=False,
+        destructive=True,
+        idempotent=True,
+        open_world=True,
+        requires_library_moderation_suggest=True,
+        path_params=('id',),
+        supports_language_param=False,
+        fallback_schema=_id_path_schema(
+            extra_props={
+                'proposal_revision': {
+                    'type': 'integer',
+                    'minimum': 1,
+                    'description': 'The contribution revision that was reviewed.',
+                },
+                'entry_version': {
+                    'type': 'integer',
+                    'minimum': 1,
+                    'description': 'The library entry version (public_crop.version) reviewed.',
+                },
+                'recommendation': {
+                    'type': 'string',
+                    'enum': ['approve', 'reject', 'unclear'],
+                    'description': 'The suggested decision.',
+                },
+                'reason': {
+                    'type': 'string',
+                    'minLength': 1,
+                    'maxLength': 1000,
+                    'description': 'Short plain-text reason for the moderator.',
+                },
+                'group_decisions': {
+                    'type': 'array',
+                    'maxItems': 50,
+                    'description': (
+                        'Optional decision per open field group; omitted groups keep the '
+                        'default (accept, a conflict reject). Not allowed with reject.'
+                    ),
+                    'items': {
+                        'type': 'object',
+                        'properties': {
+                            'group': {'type': 'string', 'description': 'review.groups[].key'},
+                            'decision': {'type': 'string', 'enum': ['accept', 'reject']},
+                            'note': {
+                                'type': 'string',
+                                'maxLength': 2000,
+                                'description': 'Optional plain-text note on this group.',
+                            },
+                        },
+                        'required': ['group', 'decision'],
+                    },
+                },
+                'sources': {
+                    'type': 'array',
+                    'maxItems': 10,
+                    'items': {'type': 'string', 'format': 'uri', 'maxLength': 500},
+                    'description': 'Optional http(s) source links.',
+                },
+                'review_note_draft': {
+                    'type': 'string',
+                    'maxLength': 2000,
+                    'description': 'Optional plain-text draft of the note to the contributor.',
+                },
+            },
+            required=('id', 'proposal_revision', 'entry_version', 'recommendation', 'reason'),
+        ),
+        project_scoped=False,
+    ),
     # --- Crop-library contributor views (read-only, #2502) ---
     McpToolSpec(
         name='list_my_contributions',
@@ -1550,6 +1643,9 @@ def credential_allows_tool(
         return False
     if spec.requires_library_moderation_read and not credential.reads_library_moderation():
         return False
+    if spec.requires_library_moderation_suggest:
+        # The opt-in is the permission: no project scope applies (#2751).
+        return credential.writes_moderation_suggestions()
     effective_scope = scope or credential.scope
     return SCOPE_RANK[effective_scope] >= SCOPE_RANK[spec.required_scope]
 
@@ -1610,8 +1706,9 @@ def collect_live_api_operations() -> tuple[
     set[tuple[str, str]],
     set[tuple[str, str]],
     set[tuple[str, str]],
+    set[tuple[str, str]],
 ]:
-    """Return ``(ordinary, library_admin, moderation_read)`` operations from live URLconf/OpenAPI.
+    """Return ``(ordinary, library_admin, moderation_read, moderation_suggest)`` operations.
 
     Used by automated CI parity tests to detect any added, renamed, or removed
     externally accessible API operation.
@@ -1626,4 +1723,5 @@ def collect_live_api_operations() -> tuple[
     }
     library_admin = _collect_opt_in_operations('api_token_library_admin_actions')
     moderation_read = _collect_opt_in_operations('api_token_moderation_read_actions')
-    return ordinary, library_admin, moderation_read
+    moderation_suggest = _collect_opt_in_operations('api_token_moderation_suggest_actions')
+    return ordinary, library_admin, moderation_read, moderation_suggest

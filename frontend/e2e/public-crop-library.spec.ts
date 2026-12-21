@@ -1155,6 +1155,132 @@ test('a moderator approves several reviewed contributions at once and keeps a st
   }
 });
 
+test('a moderator filters by an AI suggestion, takes it over into the form and still decides (#2751)', async ({ page, browser, request }) => {
+  test.setTimeout(150_000);
+  const scenarioId = `ai-suggestion-${Date.now()}`;
+  const memberContext = await browser.newContext({ locale: 'de-DE' });
+  const memberPage = await memberContext.newPage();
+
+  try {
+    await invokeE2EAction(request, 'reset', { scenario_id: scenarioId });
+    const fixture = await invokeE2EAction(request, 'setup', {
+      scenario_id: scenarioId,
+      invitation_state: 'pending',
+      library_moderator: true,
+      invitee_new_trust: true,
+    }) as {
+      inviteUrl: string;
+      admin: { email: string; password: string };
+      invitee: { email: string; password: string };
+    };
+
+    // 1. A contributor proposes a change to an entry the moderator published.
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/login');
+    await fillLoginForm(page, fixture.admin);
+    await submitLoginFormAndAwaitApp(page, fixture.admin);
+    const entry = await publishUniquePublicCrop(page, `E2E KI-Vorschlag ${Date.now()}`);
+    await memberPage.goto(fixture.inviteUrl);
+    await fillLoginForm(memberPage, fixture.invitee);
+    await submitLoginFormAndAwaitApp(memberPage, fixture.invitee);
+    const imported = await apiRequest<{ crop: Crop }>(
+      memberPage, 'POST', `/public-crops/${entry.id}/import/`, { mode: 'new' },
+    );
+    await apiRequest(memberPage, 'PATCH', `/crops/${imported.crop.id}/`, { growth_duration_days: 58 });
+    await apiRequest(memberPage, 'POST', `/crops/${imported.crop.id}/public-sync/`, {
+      public_crop_id: entry.id,
+      base_version: 1,
+      pull_fields: [],
+      push_fields: ['growth_duration_days'],
+      accepted_public_library_terms: true,
+    });
+    const pending = await apiRequest<{ results: Array<{ id: number; public_crop: number }> }>(
+      page, 'GET', '/public-crops/pending-change-proposals/',
+    );
+    const proposalId = pending.results.find((row) => row.public_crop === entry.id)?.id;
+    expect(proposalId).toBeTruthy();
+
+    // 2. The moderator's AI client, allowed to suggest, stores a suggestion with a read token.
+    const projectId = Number(await page.evaluate(() => window.localStorage.getItem('activeProjectId')));
+    const token = await apiRequest<{ token: string }>(page, 'POST', '/api-tokens/', {
+      name: `E2E Triage ${scenarioId}`,
+      project: projectId,
+      scope: 'read',
+      library_moderation_read: true,
+      library_moderation_suggest: true,
+    });
+    const review = await apiRequest<{
+      proposal_revision: number;
+      current_version: number;
+      groups: Array<{ key: string }>;
+    }>(page, 'GET', `/public-crops/${entry.id}/change-proposals/${proposalId}/review/`);
+    const stored = await page.evaluate(async ({ id, bearer, body }) => {
+      const response = await fetch(`/api/public-crops/moderation-queue/${id}/suggestion/`, {
+        method: 'PUT',
+        credentials: 'omit',
+        headers: { Authorization: `Bearer ${bearer}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      return response.status;
+    }, {
+      id: proposalId,
+      bearer: token.token,
+      body: {
+        proposal_revision: review.proposal_revision,
+        entry_version: review.current_version,
+        recommendation: 'approve',
+        reason: 'Die 58 Tage decken sich mit dem Katalog.',
+        group_decisions: review.groups.map((group) => ({ group: group.key, decision: 'accept' })),
+        sources: ['https://example.org/katalog'],
+        review_note_draft: 'Danke, passt zum Katalog.',
+      },
+    });
+    expect(stored).toBe(200);
+
+    // 3. The queue marks and filters the contribution by the suggestion.
+    await page.goto('/app/public-library-moderation');
+    await waitForPageStable(page);
+    const label = `${entry.name} (${entry.variety})`;
+    const row = page.locator('tr', { hasText: label });
+    await expect(row.getByTestId(`proposal-ai-suggestion-${proposalId}`)).toHaveText('KI-Vorschlag: Annehmen');
+    await page.getByRole('combobox', { name: 'KI-Vorschlag' }).click();
+    await page.getByRole('option', { name: 'Ohne KI-Vorschlag' }).click();
+    await expect(row).toHaveCount(0);
+    await page.getByRole('combobox', { name: 'KI-Vorschlag' }).click();
+    await page.getByRole('option', { name: 'KI-Vorschlag: Annehmen' }).click();
+    await expect(row).toHaveCount(1);
+
+    // 4. The panel shows the suggestion; taking it over only fills the form.
+    await row.getByRole('button', { name: 'Prüfen' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Beitrag prüfen' });
+    const panel = dialog.getByTestId('ai-suggestion-panel');
+    await expect(panel).toContainText('Die 58 Tage decken sich mit dem Katalog.');
+    await expect(panel.getByRole('link')).toHaveCount(1);
+    await expect(panel.getByRole('link')).toHaveAttribute('href', 'https://example.org/katalog');
+    const note = dialog.getByRole('textbox', { name: /Rückmeldung an die einreichende Person/ });
+    await expect(note).toHaveValue('');
+    await panel.getByRole('button', { name: 'Vorschlag übernehmen' }).click();
+    await expect(dialog.getByText(/Vorschlag übernommen/)).toBeVisible();
+    await expect(note).toHaveValue('Danke, passt zum Katalog.');
+    const stillPending = await apiRequest<{ results: Array<{ id: number }> }>(
+      page, 'GET', '/public-crops/pending-change-proposals/',
+    );
+    expect(stillPending.results.map((item) => item.id)).toContain(proposalId);
+
+    // 5. The moderator decides; the decision counts for the evaluation.
+    await dialog.getByRole('button', { name: 'Annehmen', exact: true }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.locator('tr', { hasText: label })).toHaveCount(0);
+    await expect(page.getByTestId('ai-suggestion-evaluation'))
+      .toContainText(/KI-Vorschläge der letzten 90 Tage: [1-9]\d* wie vorgeschlagen entschieden/);
+    const decided = await apiRequest<{ growth_duration_days: number }>(page, 'GET', `/public-crops/${entry.id}/`);
+    expect(decided.growth_duration_days).toBe(58);
+  } finally {
+    await memberContext.close();
+    await resetE2EScenario(request, scenarioId);
+  }
+});
+
 test('a fresh account publishes a new variety directly, its override waits, and a moderator grants trust (#2419)', async ({ page, browser, request }, testInfo) => {
   test.setTimeout(150_000);
   const scenarioId = `live-contributions-${Date.now()}`;

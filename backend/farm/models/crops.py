@@ -2527,6 +2527,119 @@ class PublicCropChangeProposalMessage(models.Model):
         return f'{self.author_role} message on proposal {self.proposal_id}'
 
 
+class PublicCropModerationSuggestion(models.Model):
+    """An AI client's suggested decision on one pending contribution (#2751).
+
+    Written only through a moderator's API token or MCP connection with the
+    ``library_moderation_suggest`` opt-in; one per proposal, a new one replaces
+    it. It has no effect of its own: it never changes the proposal, the entry
+    or a notification, and only moderators see it in the app. It belongs to the
+    reviewed state (proposal revision and entry version) and is outdated once
+    either changes. Deleted with its proposal, and by ``cleanup_history``
+    30 days after the proposal was decided. See
+    farm/services/moderation_suggestions.py and docs/crop-library-architecture.md.
+    """
+
+    RECOMMENDATION_APPROVE = 'approve'
+    RECOMMENDATION_REJECT = 'reject'
+    RECOMMENDATION_UNCLEAR = 'unclear'
+    RECOMMENDATION_CHOICES = [
+        (RECOMMENDATION_APPROVE, 'Approve'),
+        (RECOMMENDATION_REJECT, 'Reject'),
+        (RECOMMENDATION_UNCLEAR, 'Unclear'),
+    ]
+
+    CONNECTION_MCP = 'mcp_connection'
+    CONNECTION_API_TOKEN = 'api_token'
+    CONNECTION_CHOICES = [
+        (CONNECTION_MCP, 'MCP connection'),
+        (CONNECTION_API_TOKEN, 'API token'),
+    ]
+
+    proposal = models.OneToOneField(
+        PublicCropChangeProposal, on_delete=models.CASCADE, related_name='ai_suggestion',
+    )
+    recommendation = models.CharField(max_length=10, choices=RECOMMENDATION_CHOICES)
+    reason = models.TextField(help_text='Plain text, at most 1000 characters.')
+    group_decisions = models.JSONField(
+        default=list,
+        blank=True,
+        encoder=DjangoJSONEncoder,
+        help_text=(
+            'Suggested decision per open field group: [{group, decision: accept or reject, '
+            'note}], covering every open group when given; empty for a whole decision.'
+        ),
+    )
+    sources = models.JSONField(
+        default=list,
+        blank=True,
+        help_text='Up to 10 http(s) source URLs, each at most 500 characters.',
+    )
+    review_note_draft = models.TextField(
+        blank=True,
+        help_text='Draft of the note to the contributor; plain text, at most 2000 characters.',
+    )
+    proposal_revision = models.PositiveIntegerField(
+        help_text='Proposal revision the suggestion was made for.',
+    )
+    entry_version = models.PositiveIntegerField(
+        help_text='Version of the library entry the suggestion was made for.',
+    )
+    connection_kind = models.CharField(max_length=20, choices=CONNECTION_CHOICES)
+    connection_name = models.CharField(
+        max_length=200,
+        help_text='Name of the MCP client or API token that wrote the suggestion, shown to '
+        'moderators. No account reference is stored.',
+    )
+    submitted_at = models.DateTimeField(help_text='When this suggestion was stored.')
+
+    class Meta:
+        ordering = ['-submitted_at', '-id']
+
+    def __str__(self) -> str:
+        return f'{self.recommendation} suggestion on proposal {self.proposal_id}'
+
+
+class PublicCropModerationSuggestionOutcome(models.Model):
+    """How a moderator's decision related to the AI suggestion it had (#2751).
+
+    One row per decided proposal that had a current suggestion, replaced when
+    the proposal is decided again and removed when a rejection is undone or
+    reopened. Holds no person and no text, so moderators see only totals.
+    ``cleanup_history`` keeps 90 days for the evaluation in the moderation view.
+    """
+
+    OUTCOME_MATCHED = 'matched'
+    OUTCOME_CHANGED = 'changed'
+    OUTCOME_OPPOSITE = 'opposite'
+    # The suggestion recommended neither approving nor rejecting.
+    OUTCOME_UNCLEAR = 'unclear'
+    OUTCOME_CHOICES = [
+        (OUTCOME_MATCHED, 'Matched the suggestion'),
+        (OUTCOME_CHANGED, 'Changed the suggestion'),
+        (OUTCOME_OPPOSITE, 'Went against the suggestion'),
+        (OUTCOME_UNCLEAR, 'Suggestion was unclear'),
+    ]
+
+    proposal = models.OneToOneField(
+        PublicCropChangeProposal,
+        on_delete=models.CASCADE,
+        related_name='ai_suggestion_outcome',
+    )
+    recommendation = models.CharField(
+        max_length=10, choices=PublicCropModerationSuggestion.RECOMMENDATION_CHOICES,
+    )
+    decision = models.CharField(
+        max_length=20,
+        help_text='The proposal status the decision set: approved, partially_approved or rejected.',
+    )
+    outcome = models.CharField(max_length=10, choices=OUTCOME_CHOICES)
+    decided_at = models.DateTimeField(db_index=True)
+
+    def __str__(self) -> str:
+        return f'{self.outcome} decision on proposal {self.proposal_id}'
+
+
 class PublicCropRevision(models.Model):
     """Immutable version snapshot for a shared public-library crop."""
 

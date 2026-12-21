@@ -160,7 +160,9 @@
       "libraryDirectEdit": "Kulturbibliothek direkt bearbeiten",
       "libraryDirectEditHelper": "Änderungen an der Kulturbibliothek über dieses Token gehen ohne Moderation sofort live.",
       "libraryModerationRead": "Moderationswarteschlange lesen",
-      "libraryModerationReadHelper": "Dieses Token darf die Moderationswarteschlange der Kulturbibliothek nur lesend abrufen (ohne Entscheidungen)."
+      "libraryModerationReadHelper": "Dieses Token darf die Moderationswarteschlange der Kulturbibliothek nur lesend abrufen (ohne Entscheidungen).",
+      "libraryModerationSuggest": "Entscheidungsvorschläge eintragen",
+      "libraryModerationSuggestHelper": "Dieses Token darf zu offenen Beiträgen einen Vorschlag hinterlegen. Annehmen und ablehnen kannst nur du in der App."
     },
     "created": {
       "title": "Dein neues API-Token",
@@ -171,7 +173,8 @@
       "confirm": "Ich habe das Token gespeichert"
     },
     "libraryDirectEdit": "Bibliothek direkt",
-    "libraryModerationRead": "Moderation (lesen)"
+    "libraryModerationRead": "Moderation (lesen)",
+    "libraryModerationSuggest": "Moderation (Vorschläge)"
   },
   "cropLibraryToken": {
     "title": "API-Token für die Kulturbibliothek",
@@ -251,6 +254,8 @@
       "autoAddHelper": "Neue Projekte erhalten nur Leserecht. Projekte, zu denen du eingeladen wirst, kommen nicht automatisch dazu.",
       "moderationRead": "Moderationswarteschlange lesen",
       "moderationReadHelper": "Diese Verbindung darf offene Beiträge zur Kulturbibliothek lesen, aber nicht darüber entscheiden. Namen und Vertrauensstufen werden nicht übertragen.",
+      "moderationSuggest": "Entscheidungsvorschläge eintragen",
+      "moderationSuggestHelper": "Diese Verbindung darf zu offenen Beiträgen einen Vorschlag hinterlegen. Annehmen und ablehnen kannst nur du in der App.",
       "emptyError": "Wähle mindestens ein Projekt aus. Um den Zugriff ganz zu beenden, widerrufe die Verbindung."
     },
     "connections": {

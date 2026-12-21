@@ -17,7 +17,12 @@ reads and syncs reachable only by a token whose superuser owner opted it into
 direct library edits (``ProjectApiToken.edits_library_directly``, #1650), or
 ``api_token_moderation_read_actions``: strictly read-only moderation-queue
 endpoints reachable only by a token whose moderator owner opted it into
-moderation queue reads (``ProjectApiToken.reads_library_moderation``, #2503).
+moderation queue reads (``ProjectApiToken.reads_library_moderation``, #2503),
+or ``api_token_moderation_suggest_actions``: the write that stores a suggested
+moderation decision, reachable only by a token or connection with the second
+moderator opt-in (``writes_moderation_suggestions``, #2751). That write needs
+no project write scope, because it changes no project data and decides
+nothing; the opt-in is its permission.
 """
 
 from __future__ import annotations
@@ -30,6 +35,8 @@ from farm.models import McpOAuthAccessToken, ProjectApiToken
 # token; DELETE and marked restorative actions additionally require the
 # dedicated delete scope.
 SAFE_METHODS = frozenset(permissions.SAFE_METHODS)
+# The only verbs a suggestion action may use without a write scope (#2751).
+SUGGESTION_METHODS = frozenset({'PUT'})
 
 ProjectScopedCredential = ProjectApiToken | McpOAuthAccessToken
 
@@ -110,6 +117,10 @@ class ApiTokenAccessPermission(permissions.BasePermission):
             allowed_actions |= set(getattr(view, 'api_token_library_admin_actions', ()))
         if token.reads_library_moderation():
             allowed_actions |= set(getattr(view, 'api_token_moderation_read_actions', ()))
+        suggest_actions: set[str] = set()
+        if token.writes_moderation_suggestions():
+            suggest_actions = set(getattr(view, 'api_token_moderation_suggest_actions', ()))
+        allowed_actions |= suggest_actions
         if not allowed_actions:
             self.message = 'This endpoint is not available for API tokens.'
             return False
@@ -118,6 +129,9 @@ class ApiTokenAccessPermission(permissions.BasePermission):
         if action not in allowed_actions:
             self.message = f"The action '{action}' is not available for API tokens."
             return False
+        if action in suggest_actions and request.method in SUGGESTION_METHODS:
+            # The suggestion opt-in is the permission; no project scope applies (#2751).
+            return True
 
         delete_actions = getattr(view, 'api_token_delete_actions', set())
         if (request.method == 'DELETE' or action in delete_actions) and not token.can_delete():

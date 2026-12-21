@@ -96,6 +96,15 @@ class ProjectApiToken(TimestampedModel):
             'the owner is an active public-library moderator; never permits writes.'
         ),
     )
+    library_moderation_suggest = models.BooleanField(
+        default=False,
+        db_default=False,
+        help_text=(
+            'Moderator-only opt-in on top of library_moderation_read: the token may store a '
+            'suggested decision on a pending crop-library contribution (#2751). Only honored '
+            'together with an honored library_moderation_read; never decides anything.'
+        ),
+    )
 
     class Meta:
         ordering = ['-created_at']
@@ -132,6 +141,7 @@ class ProjectApiToken(TimestampedModel):
         expires_at=None,
         library_direct_edit: bool = False,
         library_moderation_read: bool = False,
+        library_moderation_suggest: bool = False,
     ) -> tuple[ProjectApiToken, str]:
         """Create a token and return it together with its one-time plaintext.
 
@@ -148,6 +158,9 @@ class ProjectApiToken(TimestampedModel):
         :param library_moderation_read: Moderator-only opt-in for read-only
             access to the crop-library moderation queue; the caller validates
             who may set it.
+        :param library_moderation_suggest: Moderator-only opt-in, on top of
+            ``library_moderation_read``, for storing suggested moderation
+            decisions (#2751); the caller validates who may set it.
         :return: Tuple of persisted token and its plaintext value.
         """
         if scope not in cls.SCOPE_VALUES:
@@ -165,6 +178,7 @@ class ProjectApiToken(TimestampedModel):
             expires_at=expires_at,
             library_direct_edit=library_direct_edit,
             library_moderation_read=library_moderation_read,
+            library_moderation_suggest=library_moderation_suggest,
         )
         return token, raw_token
 
@@ -231,6 +245,20 @@ class ProjectApiToken(TimestampedModel):
             and user.is_active
             and is_public_library_moderator(user)
         )
+
+    def writes_moderation_suggestions(self) -> bool:
+        """Whether this token may store suggested moderation decisions (#2751).
+
+        Needs its own opt-in on top of the queue read access, re-checked live
+        on every request like it. Works with any scope: a suggestion changes
+        no project data and decides nothing.
+        """
+        return bool(self.library_moderation_suggest and self.reads_library_moderation())
+
+    @property
+    def connection_label(self) -> str:
+        """The name moderators see on a suggestion: the token's own label."""
+        return self.name
 
     def revoke(self) -> None:
         """Mark the token as revoked; a revoked token is never reactivated."""

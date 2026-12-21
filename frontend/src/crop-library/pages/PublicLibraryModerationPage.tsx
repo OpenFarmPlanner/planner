@@ -40,6 +40,7 @@ import type {
   PublicCropBulkApprovalPreview,
   PublicCropBulkApprovalResult,
   PublicCropChangeProposal,
+  PublicCropModerationSuggestionEvaluation,
   PublicCropChangeProposalReviewedState,
   PublicCropProposalReview,
   PublicLibraryModeratorRequest,
@@ -198,6 +199,9 @@ export default function PublicLibraryModerationPage() {
   const [moderatorRequests, setModeratorRequests] = useState<PublicLibraryModeratorRequest[]>([]);
   const [removedCrops, setRemovedCrops] = useState<PublicCrop[]>([]);
   const [changeProposals, setChangeProposals] = useState<PublicCropChangeProposal[]>([]);
+  const [aiSuggestionEvaluation, setAiSuggestionEvaluation] = useState<
+    PublicCropModerationSuggestionEvaluation | null
+  >(null);
   const [proposalStatusView, setProposalStatusView] = useState<ChangeProposalQueueStatusView>('pending');
   const [proposalsLoading, setProposalsLoading] = useState(false);
   const proposalStatusRef = useRef<ChangeProposalQueueStatusView>('pending');
@@ -328,6 +332,11 @@ export default function PublicLibraryModerationPage() {
     }
     setLoading(true);
     setError('');
+    // Optional context (#2751): loaded alongside, never holding up the queue,
+    // which works the same without these totals.
+    publicCropAPI.moderationSuggestionEvaluation()
+      .then(({ data }) => setAiSuggestionEvaluation(data))
+      .catch(() => setAiSuggestionEvaluation(null));
     try {
       const speciesResponse = await cropSpeciesAPI.list({ status: 'proposed', include_proposed: true });
       setSpeciesProposals(speciesResponse.data.results);
@@ -576,7 +585,12 @@ export default function PublicLibraryModerationPage() {
   ): Promise<void> => {
     setBusyAction(`proposal-${proposal.id}-${action}`);
     try {
-      const reviewed = reviewedProposalState(proposal, details.review);
+      // Only the AI suggestion shown in the dialog is compared with the decision (#2751).
+      const reviewed = {
+        ...reviewedProposalState(proposal, details.review),
+        ...(details.aiSuggestionSubmittedAt
+          ? { ai_suggestion_submitted_at: details.aiSuggestionSubmittedAt } : {}),
+      };
       if (action === 'approve') {
         if (details.groupProvenance) {
           await publicCropAPI.approveChangeProposal(
@@ -903,6 +917,7 @@ export default function PublicLibraryModerationPage() {
               onReviewDialogOpenChange={handleReviewDialogOpenChange}
               onMessagesChanged={() => { void refreshProposalsQuietly(); }}
               requestedReview={requestedReview}
+              aiSuggestionEvaluation={aiSuggestionEvaluation}
             />
 
             {/* Placed above the late-loading panels below so their loading never moves its controls. */}

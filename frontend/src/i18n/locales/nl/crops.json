@@ -1598,6 +1598,7 @@
             "last30": "Afgelopen 30 dagen",
             "older30": "Meer dan 30 dagen geleden"
           },
+          "aiSuggestion": "AI-suggestie",
           "empty": "Geen openstaande bijdragen komen overeen met de filters."
         },
         "bulk": {
@@ -1686,7 +1687,29 @@
           "reply_received": "Antwoord ontvangen"
         },
         "newRepliesIntro": "Bijdragen waarvan de indiener op de moderatie heeft gereageerd.",
-        "newRepliesEmpty": "Geen nieuwe antwoorden."
+        "newRepliesEmpty": "Geen nieuwe antwoorden.",
+        "aiSuggestion": {
+          "filter": {
+            "approve": "AI-suggestie: Goedkeuren",
+            "reject": "AI-suggestie: Afwijzen",
+            "unclear": "AI-suggestie: Onduidelijk",
+            "none": "Zonder AI-suggestie"
+          },
+          "markerOutdated": "{{label}} (verouderd)",
+          "meta": "Toegevoegd via {{name}} op {{date}}",
+          "use": "Suggestie overnemen",
+          "outdated": "Verouderd, de bijdrage is sindsdien gewijzigd",
+          "groups": "Suggestie per veldgroep",
+          "groupDecision": {
+            "accept": "{{group}}: toepassen",
+            "reject": "{{group}}: niet toepassen"
+          },
+          "sources": "Bronnen",
+          "noteDraft": "Concept van de feedback",
+          "applied": "Suggestie overgenomen. Er wordt pas iets opgeslagen als je ‘Goedkeuren’ of ‘Afwijzen’ kiest.",
+          "checkError": "De suggestie kon niet worden gecontroleerd. Probeer het opnieuw.",
+          "evaluation": "AI-suggesties van de afgelopen {{days}} dagen: {{matched}} beslist zoals voorgesteld, {{changed}} gewijzigd, {{opposite}} andersom beslist, {{unclear}} zonder aanbeveling"
+        }
       },
       "speciesList": {
         "title": "Gewassoorten",

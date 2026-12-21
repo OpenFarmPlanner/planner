@@ -172,10 +172,13 @@ def minimal_review(
     review: Mapping[str, Any],
     merge_candidates: list[dict[str, Any]],
 ) -> dict[str, Any]:
-    """The field-level review without the contributor's note and the decision notes."""
+    """The field-level review without the contributor's note, decision notes and suggestion.
+
+    A suggested decision (#2751) is for the moderator in the app only.
+    """
     data = without_people({
         key: value for key, value in review.items()
-        if key not in {'contributor_note', 'decisions', 'merge_candidates'}
+        if key not in {'contributor_note', 'decisions', 'merge_candidates', 'ai_suggestion'}
     })
     data['has_contributor_note'] = _has_text(review.get('contributor_note'))
     data['decisions'] = minimal_group_decisions(review.get('decisions'))
