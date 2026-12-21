@@ -1,0 +1,328 @@
+{
+  "showTooltip": "Visa hjälp",
+  "title": "Hjälp",
+  "globalTitle": "Översikt över hur OpenFarmPlanner fungerar",
+  "heading": "Så fungerar OpenFarmPlanner",
+  "intro": "OpenFarmPlanner består av flera sidor som hänger ihop.",
+  "sections": [
+    {
+      "title": "Översikt",
+      "points": [
+        "Få en överblick över kommande uppgifter för sådd, plantering, förkultivering och skörd."
+      ]
+    },
+    {
+      "title": "Odlingsytor",
+      "points": [
+        "Skapa skiften och bäddar här. Lägg till fler odlingsplatser vid behov."
+      ]
+    },
+    {
+      "title": "Mina grödor",
+      "points": [
+        "Ange uppgifter om dina grödor här eller hämta dem från grödbiblioteket."
+      ]
+    },
+    {
+      "title": "Odlingsplaner",
+      "points": [
+        "Planera vilken gröda du ska odla på vilken bädd och när."
+      ]
+    },
+    {
+      "title": "Odlingskalender",
+      "points": [
+        "Se dina odlingsplaner på en tidslinje."
+      ]
+    },
+    {
+      "title": "Avkastningsöversikt",
+      "points": [
+        "Se hur stor skörd du kan förvänta dig utifrån odlingsplanerna."
+      ]
+    },
+    {
+      "title": "Utsädesbehov",
+      "points": [
+        "Se hur mycket utsäde du behöver för dina odlingsplaner."
+      ]
+    },
+    {
+      "title": "Plantbehov",
+      "points": [
+        "Se hur många plantor du behöver beställa för utplantering med inköpta plantor."
+      ]
+    },
+    {
+      "title": "Leverantörer",
+      "points": [
+        "Registrera dina leverantörer här så att du kan koppla dem till grödor."
+      ]
+    },
+    {
+      "title": "Säsonger",
+      "points": [
+        "En odlingsplan hör alltid till en säsong. I säsongsväljaren kan du byta aktiv säsong eller skapa en ny."
+      ]
+    }
+  ],
+  "workflowTitle": "Arbetsgång",
+  "workflow": "Odlingsytor → Mina grödor → Odlingsplaner → Odlingskalender → Utsädesbehov och plantbehov",
+  "pages": {
+    "dashboard": {
+      "title": "Hjälp med översikten",
+      "intro": "Checklistan hjälper dig att komma i gång med skiften, bäddar, grödor och odlingsplaner. I uppgiftsöversikten visas sparade uppgifter för den aktiva säsongen under Öppna, Pågående och Slutförda. Filtrera efter period, gröda, skifte eller ansvarig. Nyckeltalen visar hur många uppgifter som återstår. På stora skärmar kan du dra korten. På en pekskärm håller du först ned fingret en kort stund. Tryck på grödan eller skiftet på kortet för att se detaljer. Via kortmenyn kan du också ändra status med tangentbordet. På små skärmar visas en kompakt lista."
+    },
+    "locations": {
+      "title": "Hjälp med odlingsplatser",
+      "intro": "Här hanterar du projektets odlingsplatser. De utgör den översta nivån när du delar in odlingsytorna.",
+      "sections": [
+        {
+          "title": "Så här gör du",
+          "points": [
+            "Skapa odlingsplatser och lägg till koordinater, adress, jordart eller anteckningar.",
+            "Redigera befintliga odlingsplatser med åtgärderna i listan."
+          ]
+        },
+        {
+          "title": "Koppling till andra sidor",
+          "points": [
+            "På sidan Odlingsytor lägger du till skiften och bäddar för varje odlingsplats.",
+            "Uppgifterna skapas utifrån odlingsplanerna."
+          ]
+        }
+      ],
+      "symbolsTitle": "Ikoner och reglage",
+      "symbols": {
+        "add": "Lägg till en odlingsplats",
+        "edit": "Redigera odlingsplats",
+        "delete": "Ta bort odlingsplats"
+      }
+    },
+    "fields": {
+      "title": "Hjälp med skiften",
+      "intro": "Här hanterar du skiften på en odlingsplats. Ett skifte samlar flera bäddar.",
+      "sections": [
+        {
+          "title": "Så här gör du",
+          "points": [
+            "Välj ”Nytt” för att skapa ett skifte.",
+            "Dubbelklicka i en cell, tryck på Enter eller börja skriva för att ändra en post. På en pekskärm räcker det att trycka en gång."
+          ]
+        }
+      ]
+    },
+    "beds": {
+      "title": "Hjälp med bäddar",
+      "intro": "Här hanterar du dina bäddar. Varje bädd hör till ett skifte och kan användas i odlingsplaner.",
+      "sections": [
+        {
+          "title": "Så här gör du",
+          "points": [
+            "Välj ”Ny” för att skapa en bädd.",
+            "Dubbelklicka i en cell, tryck på Enter eller börja skriva för att ändra en post. På en pekskärm räcker det att trycka en gång."
+          ]
+        },
+        {
+          "title": "Koppling till andra sidor",
+          "points": [
+            "I odlingsplanerna anger du vilka grödor som ska odlas på vilka bäddar."
+          ]
+        }
+      ]
+    },
+    "areas": {
+      "title": "Hjälp med listvyn för odlingsytor",
+      "intro": "Här hanterar du gårdens odlingsytor, från odlingsplatser och skiften till enskilda bäddar.\n\nLägg till odlingsplatser, skiften och bäddar med {{addIcon}} som visas när du håller pekaren över en post.\n\nDu kan ändra poster direkt i tabellen. Med {{createPlanIcon}} på en bädd skapar du en odlingsplan för den direkt. Högerklicka för att visa fler åtgärder, till exempel för att byta namn på en yta eller ta bort den. Om du tar bort en yta kan du välja om du vill behålla eller ta bort posterna. Om du behåller dem tas kopplingarna till ytan bort för sådant som bara planerats. För registrerat arbete finns ytan kvar.\n\nI skiftets snabbmeny kan du välja ”Lägg till flera bäddar” för att skapa flera lika stora bäddar samtidigt eller ”Duplicera skifte” för att kopiera skiftet med alla bäddar.\n\nVisa den valfria kolumnen ”Odlingsmiljö” via ”Kolumner” för att välja Friland, Plasttunnel eller Växthus direkt på skiftet. På bäddarna visas skiftets värde och kan inte ändras. I detaljerna för skiftet eller bädden finns uppgiften under ”Förhållanden på växtplatsen”.",
+      "symbolsTitle": "Ikoner och reglage",
+      "symbols": {
+        "expandToggle": "Fäll ut eller fäll ihop avsnittet",
+        "add": "Skapa en ny post",
+        "delete": "Ta bort post",
+        "createPlan": "Skapa en odlingsplan för den här bädden",
+        "dimensions": "Ange riktningen för längd och bredd i grafikvyn"
+      }
+    },
+    "crops": {
+      "title": "Hjälp med Mina grödor",
+      "intro": "Här hanterar du grödorna och deras viktigaste egenskaper. Uppgifterna används i odlingsplanerna och kalendern och när utsädesbehovet beräknas.",
+      "sections": [
+        {
+          "title": "Så här gör du",
+          "points": [
+            "Välj en gröda för att visa eller redigera detaljer eller skapa odlingsplaner för den.",
+            "Lägg till sorter för en gröda. För uppgifter som du inte anger för sorten används grödans värden.",
+            "Med {{moreIcon}} kan du bland annat visa tidigare versioner, exportera den valda grödan eller ta bort den.",
+            "Med ”Import/export” kan du utbyta uppgifter om grödor via ett kalkylblad. Du kan hämta en mall i importrutan.",
+            "Dela dina grödor genom att välja ”Dela i biblioteket” på grödan eller använda symbolen bredvid grödan i listan. I grödbiblioteket hittar du andras grödor och kan importera dem till ditt projekt.",
+            "Skördens längd är antalet dagar från skördestart till skördeslut för en odlingsplan. Perioderna under odlingssäsongen visar vilka månader eller kalenderveckor som är vanliga för olika moment.",
+            "Du kan begränsa en period till en viss odlingsmiljö, till exempel friland, plasttunnel eller växthus. Då används perioden i odlingsplaner för skiften med den miljön. I övriga fall används de allmänna perioderna."
+          ]
+        },
+        {
+          "title": "Koppling till andra sidor",
+          "points": [
+            "I odlingsplanerna anger du på vilka bäddar och under vilka perioder du ska odla grödorna.",
+            "När växtföljden kontrolleras i odlingsplanerna används växtfamiljen och odlingsuppehållet under ”Uppgifter för växtföljden”.",
+            "Uppgifterna används för att planera tider och mängder i odlingskalendern och i vyerna för utsädesbehov och plantbehov."
+          ]
+        },
+        {
+          "title": "Fleråriga grödor",
+          "points": [
+            "Om slutdatumet infaller tidigare på året än startdatumet fortsätter skördeperioden in på nästa år. År som inte är skottår används den 28 februari i stället för den 29 februari.",
+            "Tiden till första skörd räknas från planteringen. Om du anger noll eller lämnar fältet tomt kan skörden börja redan på planteringsdagen. Om fältet är tomt för en sort ärver sorten grödans värde."
+          ]
+        }
+      ],
+      "symbolsTitle": "Ikoner och reglage",
+      "symbols": {
+        "add": "Lägg till en gröda eller sort",
+        "createPlan": "Skapa en odlingsplan för den här grödan",
+        "edit": "Redigera uppgifter om grödan",
+        "more": "Visa fler åtgärder",
+        "libraryNotLinked": "Finns ännu inte i grödbiblioteket. Klicka för att dela.",
+        "libraryUpToDate": "Stämmer överens med den aktuella versionen i grödbiblioteket",
+        "libraryPull": "Det finns en nyare version i grödbiblioteket. Granska och tillämpa ändringarna.",
+        "libraryPush": "Din gröda skiljer sig från posten i grödbiblioteket. Dela värdena eller behåll dem lokalt.",
+        "libraryPending": "Dina ändringar i grödbiblioteket väntar på godkännande",
+        "pinned": "Värdet är låst lokalt och skrivs inte över vid uppdateringar från grödbiblioteket"
+      }
+    },
+    "cropLibrary": {
+      "title": "Hjälp med grödbiblioteket",
+      "intro": "Grödbiblioteket innehåller grödor som användarna har publicerat och som kan användas i flera projekt.",
+      "sections": [
+        {
+          "title": "Samarbete",
+          "points": [
+            "Inloggade användare kan hjälpas åt att redigera offentliga grödor.",
+            "Varje ändring sparas som en version med tidpunkt och uppgift om vem som gjorde ändringen.",
+            "Du kan återställa äldre versioner utan att ta bort versionshistoriken.",
+            "Under ”Diskussioner” kan du prata med andra om en post."
+          ]
+        },
+        {
+          "title": "Använda grödor",
+          "points": [
+            "Importera de grödor du behöver som egna kopior i det aktuella projektet.",
+            "När en importerad gröda ändras i grödbiblioteket ser du det på din gröda och väljer vilka värden du vill hämta.",
+            "Du kan låsa egna värden lokalt. Då skrivs de inte över vid uppdateringar från grödbiblioteket."
+          ]
+        },
+        {
+          "title": "Fleråriga grödor",
+          "points": [
+            "Om slutdatumet infaller tidigare på året än startdatumet fortsätter skördeperioden in på nästa år. År som inte är skottår används den 28 februari i stället för den 29 februari.",
+            "Tiden till första skörd räknas från planteringen. Om du anger noll eller lämnar fältet tomt kan skörden börja redan på planteringsdagen. Om fältet är tomt för en sort ärver sorten grödans värde."
+          ]
+        }
+      ]
+    },
+    "plantingPlans": {
+      "title": "Hjälp med odlingsplaner",
+      "intro": "Planera vilken gröda som ska växa i vilken bädd och när.\n\nDu kan lägga till och redigera poster direkt i tabellen. Den visar den aktiva säsongens odlingsplaner. Använd sökfältet och ”Filter” för att snabbt hitta poster. Högerklicka för att duplicera en odlingsplan.\n\nSådatum och planteringsdatum hör ihop. Ändrar du det ena följer det andra med. Om du köper in plantor väljer du odlingsmetoden ”Utplantering av inköpta plantor”. De räknas då in i plantbehovet i stället för i utsädesbehovet.\n\nNär du väljer en bädd kontrolleras växtföljden. Du får ett meddelande om samma växtfamilj återkommer för tidigt i bädden. ”Visa lämpliga bäddar” listar bäddar som är lediga under perioden och passar in i växtföljden.\n\n”Planerade” är standardvyn. Tabellen kommer ihåg vilken vy du senast använde i den här webbläsaren. I ”Planerade” kan du se och ändra planerade datum. ”Faktiska” visar registrerade datum. Fält där datum saknas är tomma. ”Faktiska eller planerade” visar det faktiska datumet om det finns, annars det planerade. I de båda senare vyerna ändrar du faktiska datum. För skördar visar ”Faktiska eller planerade” förväntad skördetid. Där kan du också spara en ny rad med bara det faktiska så- eller utplanteringsdatumet, utan något planerat datum. Byt till ”Planerade” om du vill ändra ett planerat datum. Dubbelklicka eller tryck på Enter för att börja redigera. Beräknade skördeprognoser kan inte ändras i tabellen. Redigera odlingsplaner som fortsätter från tidigare säsonger i den säsong då de skapades. För vissa planer kan du även registrera faktiska skördedatum under den aktuella säsongen. På telefonen öppnar du odlingsplanen för att registrera faktiska datum. Datum på importerade historikrader visas i ”Faktiska” och ”Faktiska eller planerade”. I ”Planerade” visar en markering i den tomma cellen att det finns sådana datum. Om ett planerat datum ligger före säsongen och redan har infallit kan du välja ”Använd som faktiskt datum” i felmeddelandet.\n\nFör plantor du drar upp själv gäller i första hand det startdatum du angett för förkultiveringen. Annars beräknas sådatumet utifrån utplanteringsdatumet och förkultiveringstiden. Vid direktsådd är planteringsdatumet också sådatumet. Planteringsdatum ska ligga inom den aktiva säsongen. Om ett så- eller planteringsdatum ligger utanför grödans odlingsperioder visas en orange varning med den rekommenderade perioden. I första hand används perioderna för skiftets odlingsmiljö, annars de allmänna perioderna. Du kan ändå spara utan extra bekräftelse.\n\nNär du ändrar den använda ytan eller antalet plantor räknas det andra värdet om utifrån avstånden. Lämna ytan tom eller ange ”max” för att använda bäddens återstående yta. Den valfria kolumnen ”Bäddmeter” visar ytan delad med bäddens bredd. Anger du ett värde där ändras ytan. I den valfria kolumnen ”Planeringstyp” ser du om planen gäller omgångsodling eller flerårig odling. Du kan också ändra typen där.\n\nHur antalet plantor beräknas beror på hur du planerar. Utan angivna rader uppskattas antalet utifrån ytan och avstånden (≈). Om du anger rader i uppgifterna om odlingsplanen blir antalet plantor lika med antalet rader × antalet plantor per rad. Bara hela plantor räknas (radlängden delad med plantavståndet, avrundat nedåt). Till exempel ger 3 rader på 5 m med 25 cm mellan plantorna en sammanlagd radlängd på 15 m och 3 × 20 = 60 plantor. Enskilda plantor räknas exakt. Då kan du inte ändra antalet i tabellen. Ytan anger fortfarande hur stor del av bädden odlingsplanen tar i anspråk.",
+      "symbolsTitle": "Ikoner och reglage",
+      "symbols": {
+        "add": "Skapa en ny odlingsplan",
+        "mobileAdd": "Lägg snabbt till en post på mobilen",
+        "notes": "Öppna anteckningar och bilagor för en post",
+        "edit": "Ändra värden direkt i tabellen"
+      }
+    },
+    "calendar": {
+      "title": "Hjälp om odlingskalendern",
+      "intro": "Odlingskalendern visar dina odlingsplaner på en tidslinje. Där får du en överblick över beläggning, förkultivering, skördeperioder och eventuella överlappningar.\n\nHåll pekaren över en post för att se fler uppgifter.\n\nMed ”Flytta period” kan du dra en odlingsplan åt vänster eller höger. Alla faser i planen flyttas tillsammans. Om den lediga ytan i bädden är för liten får stapeln en röd ram och kalendern visar hur mycket yta som saknas. När du släpper stapeln kan du använda den återstående ytan eller avbryta.",
+      "symbolsTitle": "Ikoner och reglage",
+      "symbols": {
+        "tabs": "Växla mellan vyerna för beläggning och förkultivering",
+        "tooltip": "Visa fler uppgifter"
+      }
+    },
+    "seedDemand": {
+      "title": "Hjälp om utsädesbehovet",
+      "intro": "Här ser du hur mycket utsäde som behövs för den aktiva säsongens odlingsplaner, både för direktsådd och för plantor som du drar upp själv. Mängden beräknas utifrån grödans utsädesmängd och den planerade ytan. För planer med rader används den planerade radlängden om utsädesmängden anges per meter.\n\nInköpta plantor ingår inte här. Du hittar dem under plantbehov. När du ska så ser du i odlingskalenderns vy för förkultivering.",
+      "symbolsTitle": "Ikoner och reglage",
+      "symbols": {
+        "supplierSelect": "Välj leverantör för varje gröda",
+        "packageInfo": "Granska rekommenderade förpackningskombinationer"
+      }
+    },
+    "youngPlantDemand": {
+      "title": "Hjälp om plantbehovet",
+      "intro": "Här ser du hur många plantor du behöver köpa in för utplantering under den aktiva säsongen. Antalet visas per gröda, sort och planteringsvecka. För plantor som du drar upp själv behöver du i stället utsäde. Se utsädesbehovet.\n\nAntalet beräknas utifrån odlingsplanens yta och grödans plant- och radavstånd. Reserven för bortfall avrundas uppåt till hela plantor.",
+      "symbolsTitle": "Symboler och reglage",
+      "symbols": {
+        "expand": "Visa eller dölj de underliggande odlingsplanerna"
+      }
+    },
+    "suppliers": {
+      "title": "Hjälp om leverantörer",
+      "intro": "Här hanterar du utsädesleverantörer och uppgifter om deras förpackningar.",
+      "symbolsTitle": "Ikoner och reglage",
+      "symbols": {
+        "add": "Lägg till leverantör",
+        "edit": "Redigera leverantörsuppgifter",
+        "delete": "Ta bort leverantör"
+      }
+    },
+    "graphical": {
+      "title": "Grafisk odlingsplanering",
+      "intro": "Välj en odlingsplats i verktygsfältet ovanför grafiken. När du byter odlingsplats anpassas vyn så att hela den nya odlingsplatsen syns. Välj ”Planering” för att placera ut plantor och ändra ytornas placering i ”Redigera ytor”.",
+      "sections": [
+        {
+          "title": "Så här gör du",
+          "points": [
+            "Klicka på en bädd, ett skifte eller en plantering för att visa detaljer och uppgifter i sidopanelen. Slutförda uppgifter ligger kvar längst ned i en grupp som du kan fälla ihop. Avmarkera en uppgift där för att öppna den igen.",
+            "Dra en sparad planta för att rätta dess placering. På pekskärm trycker du först på plantan. Om den hamnar på en annan odlingsyta delas odlingsplanen eller så förs plantan till en passande odlingsplan. Tilldelad skörd fördelas efter antalet plantor.",
+            "”Lägg till plantor” gäller den markerade ytan. Med ”Enstaka” placerar du en planta per klick. För ”Rad” och ”Yta” anger du två punkter genom att dra, klicka två gånger eller trycka två gånger. Med ”Fyll hela ytan” planterar du på hela ytan. Om inget är markerat ritar du med ”Rad” och ”Yta” på den odlingsyta där du börjar. Den markeras i grafiken. Grönsaker som du ritar in som en yta i en bädd bildar ett planteringsmönster. Varje planta, rad eller yta sparas när du placerar den eller släpper. Avsluta med ”Avbryt” (innan du har ritat något), ”Klar” eller Esc. Vill du fortsätta på en sparad plan markerar du den och väljer ”Rita en rad till”.",
+            "Markera ett sparat planteringsmönster för att ändra det direkt. Dra i mönstret för att flytta det, dra i handtagen för att ändra storlek eller ange exakta värden i sidopanelen. Grafiken sparar när du släpper, trycker på Enter eller lämnar fälten. Med Esc förkastar du inskrivna värden. Med Ctrl/⌘+Z ångrar du en sparad ändring. ”Odlingsuppgifter” ligger kvar överst i sidopanelen och visar hur yta, rader, total radlängd och antal plantor ändras (sparat → nytt). Du behöver bara bekräfta i förväg om arbete redan har registrerats. Under ”Fler åtgärder” kan du vid behov välja ”Omvandla till enskilda plantor” för att ge varje planta i raderna en egen position.",
+            "En plantering märkt ”Automatiskt placerad” markerar du på samma sätt. Inget sparas när du markerar den. När du slutför den första ändringen sparas en fast position i samma odlingsplan. Ctrl/⌘+Z återställer den automatiska placeringen.",
+            "I ett radmönster ligger det senast angivna värdet fast och det andra anpassas. Anger du antalet rader fördelas raderna jämnt över mönstret och radavståndet beräknas. Anger du i stället radavståndet behålls det exakt och antalet rader beräknas. Det beräknade fältet märks med ”auto”.",
+            "Byt till ”Redigera ytor” för att lägga till och flytta skiften och bäddar eller ändra måtten. Ange längd och bredd när du skapar en yta så placeras den automatiskt där det finns plats på den överordnade ytan. Du kan också dra en rektangel direkt på en ledig yta. På pekskärm trycker du på två hörn. Med Delete kontrollerar du om markeringen kan tas bort.",
+            "Panorera genom att dra med mittenknappen på musen, hålla ned mellanslag och dra eller använda handverktyget (H) bland ritverktygen. Det fungerar även över objekt och medan du redigerar. På pekskärm drar du med ett finger.",
+            "När grafiken har fokus flyttar piltangenterna en flyttbar markering, till exempel en planta eller ett planteringsmönster som du redigerar. Annars flyttas vyn. Om förflyttning är tillfälligt låst ligger även vyn stilla. Ctrl + piltangent (⌘ + piltangent på Mac) flyttar alltid vyn.",
+            "Zooma med mushjulet eller genom att föra ihop eller isär två fingrar.",
+            "Håll ned Skift eller Ctrl/⌘ och klicka för att lägga till eller ta bort objekt i markeringen. På pekskärmar håller du ned ett objekt, väljer ”Välj flera” och trycker sedan på andra objekt.",
+            "Dra en markeringsruta från en tom yta. I ”Redigera ytor” kan du också börja i ett omarkerat skifte. Håll ned Skift för att lägga till i markeringen. Flytta ett skifte genom att dra i kanten eller, när det är markerat, inifrån skiftet. På pekskärm använder du ”Markera med en ruta” bland ritverktygen. Dra i valfritt markerat objekt för att flytta hela gruppen.",
+            "Om en ändring i grafiken inte kan sparas visar meddelandet vad som berörs, orsaken och hur du kan gå vidare. Det kan till exempel saknas anslutning eller behörighet, tidsgränsen kan ha överskridits, ett serverfel kan ha inträffat, underhåll kan pågå, sessionen kan ha gått ut eller posten kan ha tagits bort. ”Försök igen” visas bara om ett nytt försök kan lyckas. Om tidsgränsen överskrids när du ritar det första mönstret skapar ett nytt försök aldrig en dubblett av odlingsplanen."
+          ]
+        },
+        {
+          "title": "Koppling till andra sidor",
+          "points": [
+            "Grafikvyn visar samma ytor som listvyn.",
+            "Grafisk planering är valfri. Du kan planera hela odlingen i tabellerna. Båda vyerna använder samma uppgifter och positioner läggs aldrig till automatiskt. Grödvyerna visar utplacerade plantor för det valda datumet. Zooma in för att se planerade rader och plantornas mittpunkter."
+          ]
+        }
+      ],
+      "symbolsTitle": "Ikoner och reglage",
+      "symbols": {
+        "moreTools": "Öppna fler ritverktyg. Om ritytan är smal hittar du även panorering och rotation här.",
+        "panArrows": "Flytta vyn uppåt, åt vänster, åt höger eller nedåt",
+        "zoomIn": "Zooma in",
+        "zoomOut": "Zooma ut",
+        "fit": "Visa allt",
+        "fullscreen": "Visa i helskärm",
+        "editToggle": "I läget ”Redigera ytor” kan du lägga till, flytta och ändra ytor",
+        "saveStatus": "Sparstatus visar om allt har sparats, om något sparas eller inte har sparats, om ett utkast är öppet eller om en bekräftelse krävs",
+        "layoutWarnings": "Varning om placering (för smal gång) eller placeringsproblem (överlappning eller utanför gränsen). Öppnar de berörda ytorna.",
+        "freeSite": "Ljusblått visar ledig yta utanför skiftena.",
+        "freeParcel": "Ljusgrönt visar ledig yta inom skiftena men utanför bäddarna.",
+        "individualPlant": "Punkten visar stammens position. Den halvgenomskinliga cirkeln visar plantans diameter."
+      }
+    },
+    "yieldOverview": {
+      "title": "Hjälp om avkastningsöversikten",
+      "intro": "För varje odlingsplan i den aktiva säsongen multipliceras den förväntade avkastningen per m² med den planerade ytan eller den förväntade avkastningen per planta med det beräknade antalet plantor. Prognosen fördelar sedan mängden över skördeperiodens dagar. Varningen visar vilka planer som saknar uppgifter eller har ogiltiga värden.\n\nFiltrera efter grödor, sorter, taggar, odlingsyta eller skördeperiod. Under ”Visning” kan du växla mellan veckor och månader. Om du väljer en skördeperiod räknas bara skördedagarna under den perioden. Planens avkastning räknas inte om. Håll pekaren över en stapel eller tryck på mellanslag när stapeln har fokus för att se period, gröda och förväntad skördemängd. Registrerade skördar finns under ”Jämför säsonger”.",
+      "points": [
+        "”Planerad odlingsyta” summerar ytorna i de filtrerade odlingsplanerna för de valda säsongerna. En plan som fortsätter under flera säsonger räknas en gång. Om flera planer använder samma bädd räknas varje plans yta med.",
+        "Registrerade skördar summeras utifrån skördedatumet. Vägda mängder, stycken och knippen redovisas var för sig. Filtrerar du efter odlingsplats, skifte eller bädd räknas bara tilldelade mängder med och du ser om det saknas tilldelningar.",
+        "”Andel grödor med registrerad skörd” räknar grödor med minst en registrerad skörd. I det totala antalet ingår alla grödor som har en odlingsplan eller en registrerad skörd inom urvalet. Andra skördar kan fortfarande saknas.",
+        "Staplarna visar prognoser i kg och registrerade mängder per enhet. Skraffering markerar ett ofullständigt värde. Ett streck betyder att värdet saknas. En registrerad nolla visas som 0. Uppskattade vikter visas separat i detaljvyn och ingår inte i de uppmätta vikterna.",
+        "”Avkastning per m² och gröda” utgår från tilldelade skördar och motsvarande odlingsplaners ytor. ”Förändring” jämför den första och den sista säsongen med jämförbara uppmätta vikter. Ofullständiga värden och uppskattningar ingår inte i jämförelsen."
+      ]
+    }
+  },
+  "manualLink": "Läs mer i användarhandboken"
+}

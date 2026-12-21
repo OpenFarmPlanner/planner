@@ -546,7 +546,7 @@ class WhatsNewApiTest(WhatsNewApiBase):
             first = self.claim()
             self.assertTrue(first['shown'])
             self.assertEqual([item['id'] for item in first['entries']], ['a', 'b', 'c'])
-            self.assertEqual(set(first['entries'][0]['text']), set(LANGUAGES))
+            self.assertEqual(set(first['entries'][0]['text']), {*LANGUAGES, 'sv'})
             self.assertFalse(self.claim()['shown'])
             self.assertEqual(first['status']['unread'], 2)
         self.publish(
@@ -655,6 +655,14 @@ class WhatsNewApiTest(WhatsNewApiBase):
         with self.at(START + timedelta(days=10)):
             self.assertEqual(self.status()['unread'], 0)
             self.assertFalse(self.claim()['shown'])
+
+    def test_swedish_feed_shows_translations_and_falls_back_to_english_for_older_entries(self):
+        item = entry('translated')
+        item['text']['sv'] = {'summary': 'Svenska', 'details': None}
+        self.publish([item, entry('old')], 'r1', at=START)
+        feed = self.feed('sv')
+        labels = {row['id']: row['text']['sv']['summary'] for row in feed['releases'][0]['entries']}
+        self.assertEqual(labels, {'translated': 'Svenska', 'old': 'old en'})
 
     def test_feed_is_localized_dated_and_plain(self):
         self.publish([entry('a', details=True), entry('fix', 'fixed', False)], 'r1', at=START)
@@ -972,7 +980,7 @@ class WhatsNewSummaryApiTest(WhatsNewApiBase):
         self.assertEqual(
             self.overview_areas(claimed, 'pt'), ['Area 3 pt', 'Area 2 pt', 'Area 1 pt']
         )
-        self.assertEqual(set(claimed['summary']['areas'][0]), set(LANGUAGES))
+        self.assertEqual(set(claimed['summary']['areas'][0]), {*LANGUAGES, 'sv'})
         self.assertEqual(claimed['summary']['id'], 'release')
         self.assertTrue(claimed['summary']['more'])  # the fix is not covered
         self.assertEqual(claimed['releases'], [self.release('r1')])
@@ -1038,6 +1046,23 @@ class WhatsNewSummaryApiTest(WhatsNewApiBase):
                 entries, f'r{index}', COMMIT_B if index % 2 else COMMIT_A,
                 at=START + timedelta(days=index), version=f'1.{index}.0', summaries=summaries,
             )
+
+    def test_swedish_overview_falls_back_to_english_per_summary(self):
+        older = summary('old', ['a'], areas=1)
+        newer = summary('new', ['b'], areas=1)
+        newer['areas'][0]['sv'] = {'label': 'Odling', 'text': 'Nya grödor.'}
+        self.publish([entry('a')], 'r1', at=START, summaries=[older])
+        self.publish(
+            [entry('a'), entry('b')], 'r2', COMMIT_B, at=START + timedelta(days=1),
+            summaries=[older, newer],
+        )
+        with self.at(START + timedelta(days=2)):
+            claimed = self.claim()
+        self.assertEqual(
+            [item['areas'][0]['sv']['label'] for item in claimed['summaries']],
+            ['Odling', 'Area 1 en'],
+        )
+        self.assertEqual(self.overview_areas(claimed, 'sv'), ['Odling'])
 
     def test_two_missed_summaries_are_shown_newest_first_and_recorded(self):
         self.publish_releases(2)
@@ -1379,7 +1404,7 @@ class WhatsNewLegalNoticeApiTest(WhatsNewApiBase):
         self.assertEqual(claimed['entries'], [])
         notice = claimed['legal'][0]
         self.assertEqual((notice['legal'], notice['highlight']), ('privacy', True))
-        self.assertEqual(set(notice['text']), set(LANGUAGES))
+        self.assertEqual(set(notice['text']), {*LANGUAGES, 'sv'})
         self.assertFalse(claimed['status']['summary_due'])
         self.assertFalse(self.claim()['shown'])
 

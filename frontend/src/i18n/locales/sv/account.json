@@ -1,0 +1,287 @@
+{
+  "title": "Kontoinställningar",
+  "email": "E-post",
+  "displayName": "Visningsnamn",
+  "profileSaved": "Din profil har sparats.",
+  "sections": {
+    "profile": "Profil",
+    "publicProfile": "Grödbibliotek",
+    "security": "Inloggning och säkerhet",
+    "privacy": "Integritet och dataexport",
+    "language": "Språk",
+    "apiAccess": "API-åtkomst",
+    "deleteAccount": "Ta bort konto"
+  },
+  "dataExport": {
+    "description": "Hämta en strukturerad kopia av dina uppgifter från kontot, projekten och grödbiblioteket som en JSON-fil.",
+    "downloadButton": "Hämta mina uppgifter",
+    "success": "Dataexporten har skapats."
+  },
+  "publicProfile": {
+    "description": "Namnet hör till ditt konto och visas som upphovsperson för alla grödor som du har publicerat eller kommer att publicera i grödbiblioteket.",
+    "publicDisplayName": "Namn vid publicering",
+    "noPublicDisplayName": "Anonym",
+    "helperText": "Om du inte anger ett namn visas dina publikationer anonymt. Anger du ett namn senare visas det automatiskt även för alla grödor du redan har publicerat. Tar du bort namnet visas de åter anonymt. Välj ett unikt namn som ingen annan använder.",
+    "actions": {
+      "setPublicDisplayName": "Ange namn",
+      "editPublicDisplayName": "Ändra namn"
+    },
+    "transparencyHint": "Namnet visas offentligt vid dina bidrag till grödbiblioteket, även de du redan har gjort."
+  },
+  "moderatorRequest": {
+    "title": "Hjälp till som moderator",
+    "description": "Hjälp till att granska förslag på nya växtarter och hålla grödbiblioteket enhetligt.",
+    "alreadyModerator": "Du har redan moderatorbehörighet för grödbiblioteket.",
+    "pending": "Din ansökan granskas.",
+    "rejectedHint": "Du kan skicka en ny ansökan om du fortfarande vill hjälpa till.",
+    "motivationLabel": "Varför vill du bli moderator?",
+    "submit": "Skicka ansökan",
+    "sending": "Skickar…",
+    "success": "Din ansökan har skickats."
+  },
+  "actions": {
+    "saveProfile": "Spara profil",
+    "requestEmailChange": "Begär byte av e-postadress",
+    "changePassword": "Byt lösenord",
+    "editDisplayName": "Ändra visningsnamn",
+    "save": "Spara",
+    "sendConfirmationLink": "Skicka bekräftelselänk",
+    "savePassword": "Spara lösenord"
+  },
+  "security": {
+    "changeEmailTitle": "Byt e-postadress",
+    "credentials": "Inloggningsuppgifter",
+    "newEmail": "Ny e-postadress",
+    "changePasswordTitle": "Byt lösenord",
+    "newPassword": "Nytt lösenord",
+    "repeatNewPassword": "Upprepa det nya lösenordet",
+    "noPasswordHint": "Kontot använder Google eller Microsoft för inloggning och har inget lösenord. Du kan ange ett via ”Glömt lösenordet?” på inloggningssidan.",
+    "emailConfirmationSent": "Vi har skickat en bekräftelselänk till din nya e-postadress. Logga in med din nuvarande adress tills du har bekräftat bytet.",
+    "passwordChanged": "Ditt lösenord har ändrats."
+  },
+  "loginMethods": {
+    "title": "Inloggningsmetoder",
+    "description": "Följande inloggningsmetoder är kopplade till ditt konto.",
+    "emailPasswordActive": "E-post och lösenord · Aktiv",
+    "connect": "Anslut {{provider}}",
+    "connected": "Inloggningsmetoden har kopplats till kontot.",
+    "connectedSince": "{{provider}} · ansluten sedan {{date}}",
+    "connectedSinceWithEmail": "{{provider}} · {{email}} · ansluten sedan {{date}}"
+  },
+  "deleteDescription": "Ditt konto inaktiveras omedelbart. Du kan ångra borttagningen inom 14 dagar. Därefter raderas kontot och dina personliga kontouppgifter permanent. Projekt utan andra medlemmar raderas tillsammans med alla projektuppgifter. Delade projekt och publicerade poster i grödbiblioteket finns kvar.",
+  "deleteButton": "Ta bort konto…",
+  "dialogTitle": "Schemalägg borttagning av konto",
+  "currentPassword": "Nuvarande lösenord",
+  "deletePhrase": "TA BORT",
+  "deletePhraseLabel": "Bekräftelsetext",
+  "deletePhraseHelper": "Skriv exakt ”{{phrase}}” för att bekräfta.",
+  "cancel": "Avbryt",
+  "confirmDelete": "Schemalägg borttagning av konto",
+  "deletionScheduled": "Borttagningen av ditt konto har schemalagts. Kontot raderas permanent den {{date}}.",
+  "noDisplayName": "—",
+  "errors": {
+    "generic": "Det gick inte att utföra åtgärden.",
+    "delete": "Det gick inte att schemalägga borttagningen."
+  },
+  "unsavedChangesWarning": "Du har osparade ändringar. De går förlorade om du lämnar sidan.",
+  "emailConfirm": {
+    "title": "Bekräfta byte av e-postadress",
+    "loading": "Kontrollerar bekräftelsen…",
+    "invalid": "Bekräftelselänken är ogiltig eller har gått ut.",
+    "success": "Din e-postadress har ändrats."
+  },
+  "hints": {
+    "title": "Tips",
+    "description": "Visa tips om tabeller, grafik, uppgifter och kortkommandon igen på alla dina enheter.",
+    "resetAction": "Visa tips igen",
+    "resetDone": "Tipsen har återställts.",
+    "saveFailed": "Det gick inte att spara tipsen. Försök igen."
+  },
+  "developer": {
+    "title": "Utvecklare",
+    "showOnboardingAction": "Visa introduktionen igen"
+  },
+  "language": {
+    "description": "Språkvalet för gränssnittet hör till kontot och gäller för alla dina projekt. Andra medlemmar i samma projekt kan samtidigt använda OpenFarmPlanner på ett annat språk. Det du skriver själv, till exempel namn på projekt, odlingsplatser och bäddar, översätts aldrig."
+  },
+  "apiTokens": {
+    "title": "API-token för externa verktyg",
+    "description": "Varje token gäller bara för ett projekt och kan aldrig användas för att ändra medlemmar, inbjudningar eller kontoinställningar.",
+    "docsLink": "Öppna API-dokumentationen",
+    "loading": "Läser in token…",
+    "empty": "Du har inte skapat några API-token ännu.",
+    "noProjects": "Du måste vara medlem i ett projekt för att kunna skapa en API-token.",
+    "revoked": "Din token ”{{name}}” har återkallats och fungerar inte längre.",
+    "inactiveToggle": "Visa utgångna och återkallade token ({{count}})",
+    "status": {
+      "active": "Aktiv",
+      "expired": "Utgången",
+      "revoked": "Återkallad"
+    },
+    "scopes": {
+      "read": "Läsa",
+      "write": "Läsa och skriva",
+      "delete": "Läsa, skriva och ta bort"
+    },
+    "scopeHelp": {
+      "read": "Ger läsåtkomst till projektets uppgifter. Inga ändringar tillåts.",
+      "write": "Ger rätt att läsa projektets uppgifter samt skapa och uppdatera grödor. Borttagning tillåts inte.",
+      "delete": "Ger även rätt att ta bort och återställa grödor. Åtkomst till projektmedlemmar, inbjudningar, kontoinställningar och andra administrativa delar är fortfarande spärrad."
+    },
+    "columns": {
+      "name": "Namn",
+      "scope": "Behörigheter",
+      "project": "Projekt",
+      "created": "Skapad",
+      "expires": "Går ut",
+      "lastUsed": "Senast använd",
+      "action": "Åtgärd"
+    },
+    "meta": {
+      "project": "Projekt",
+      "prefix": "Token",
+      "created": "Skapad",
+      "expires": "Går ut",
+      "lastUsed": "Senast använd",
+      "never": "utan slutdatum",
+      "neverUsed": "aldrig"
+    },
+    "actions": {
+      "create": "Skapa token",
+      "revoke": "Återkalla"
+    },
+    "form": {
+      "name": "Namn",
+      "project": "Projekt",
+      "projectHelper": "Denna token ger bara åtkomst till det här projektet. Det går inte att ändra senare.",
+      "scope": "Behörigheter",
+      "expiresAt": "Slutdatum (valfritt)",
+      "expiresAtHelper": "Lämna tomt om din token ska gälla tills vidare. Du kan välja ett datum högst ett år framåt.",
+      "expiresAtRequired": "Slutdatum",
+      "expiresAtDirectEditHelper": "Obligatoriskt vid direktredigering. Senaste möjliga slutdatum är {{date}}.",
+      "expiresAtDirectEditRequired": "Ange ett slutdatum för direktredigering. Välj {{date}} eller ett tidigare datum.",
+      "expiresAtDirectEditTooLate": "Välj {{date}} eller ett tidigare datum.",
+      "libraryDirectEdit": "Redigera grödbiblioteket direkt",
+      "libraryDirectEditHelper": "Ändringar i grödbiblioteket som görs med denna token publiceras direkt utan moderering. Använd den bara med verktyg du litar på. Du måste ange ett slutdatum.",
+      "libraryModerationRead": "Läs modereringskön",
+      "libraryModerationReadHelper": "Denna token ger bara läsåtkomst till grödbibliotekets modereringskö. Den ger ingen rätt att fatta beslut.",
+      "libraryModerationSuggest": "Lägg till beslutsförslag",
+      "libraryModerationSuggestHelper": "Med denna token kan en klient lägga till beslutsförslag för bidrag som väntar på granskning. Bara du kan godkänna eller avvisa bidragen i appen."
+    },
+    "created": {
+      "title": "Din nya API-token",
+      "warning": "Kopiera din token nu. Den visas bara den här gången och går inte att hämta igen.",
+      "description": "Förvara din token som ett lösenord, till exempel i agentens lagring för hemligheter. Lägg aldrig in den i ett kodarkiv. Om du tappar bort den ska du återkalla den här och skapa en ny.",
+      "tokenLabel": "Token",
+      "usageHint": "Använd den i ett HTTP-huvud: Authorization: Bearer <token>",
+      "confirm": "Jag har sparat min token"
+    },
+    "libraryDirectEdit": "Direktåtkomst till biblioteket",
+    "libraryModerationRead": "Moderering (läsning)",
+    "libraryModerationSuggest": "Moderering (förslag)"
+  },
+  "cropLibraryToken": {
+    "title": "API-token för grödbiblioteket",
+    "description": "Endast för superanvändare. Denna token gäller på hela plattformen och ger skrivrättigheter för officiella växtarter, synonymer och regionala namn. Den är fristående från projekten och övriga API-token ovan.",
+    "docsLink": "Öppna dokumentationen",
+    "loading": "Läser in token…",
+    "empty": "Ingen token har skapats för grödbiblioteket ännu.",
+    "revoked": "Din token ”{{name}}” har återkallats och fungerar inte längre.",
+    "inactiveToggle": "Visa utgångna och återkallade token ({{count}})",
+    "scopes": {
+      "read": "Läsa",
+      "write": "Läsa och skriva"
+    },
+    "scopeHelp": {
+      "read": "Ger rätt att läsa officiella växtarter, inklusive förslag som väntar på granskning.",
+      "write": "Ger även rätt att föreslå och redigera växtarter, inklusive synonymer och regionala namn. Det går fortfarande inte att godkänna, avslå eller ta bort dem."
+    },
+    "columns": {
+      "name": "Namn",
+      "scope": "Rättigheter",
+      "created": "Skapad",
+      "expires": "Går ut",
+      "lastUsed": "Senast använd",
+      "action": "Åtgärd"
+    },
+    "meta": {
+      "prefix": "Token",
+      "never": "utan slutdatum",
+      "neverUsed": "aldrig"
+    },
+    "actions": {
+      "create": "Skapa token",
+      "revoke": "Återkalla"
+    },
+    "form": {
+      "name": "Namn",
+      "scope": "Rättigheter",
+      "expiresAt": "Slutdatum (valfritt)",
+      "expiresAtHelper": "Lämna tomt om din token ska gälla tills vidare. Du kan välja ett datum högst ett år framåt."
+    },
+    "created": {
+      "title": "Din nya token för grödbiblioteket",
+      "warning": "Kopiera din token nu. Den visas bara den här gången och går inte att hämta igen.",
+      "description": "Förvara din token som ett lösenord. Lägg aldrig in den i ett kodarkiv. Om du tappar bort den ska du återkalla den här och skapa en ny.",
+      "tokenLabel": "Token",
+      "usageHint": "Använd den i ett HTTP-huvud: Authorization: Bearer <token>",
+      "confirm": "Jag har sparat min token"
+    }
+  },
+  "whatsNew": {
+    "title": "Nyheter",
+    "description": "En kort översikt efter större uppdateringar. Ändringar i integritetspolicyn och användarvillkoren visas alltid. Historiken finns kvar i menyn.",
+    "autoShow": "Visa uppdateringar automatiskt",
+    "openHistory": "Visa alla nyheter",
+    "saved": "Sparat.",
+    "saveFailed": "Det gick inte att spara inställningen. Försök igen."
+  },
+  "mcpOAuth": {
+    "authorize": {
+      "title": "Godkänn MCP-anslutning",
+      "subtitle": "{{clientName}} ({{host}}) vill komma åt projekt i OpenFarmPlanner via MCP.",
+      "redirectNotice": "Efter inloggningen återgår du till {{host}} på den här enheten.",
+      "loading": "Kontrollerar behörighetsbegäran…",
+      "invalidRequest": "Begäran om OAuth-behörighet är ogiltig eller har gått ut.",
+      "submitFailed": "Det gick inte att skicka ditt beslut.",
+      "dataTransferNotice": "Om du godkänner överförs uppgifter från de valda projekten till den externa AI-klienten inom ramen för de behörigheter du valt. Du kan när som helst återkalla åtkomsten i kontoinställningarna.",
+      "noProjects": "Du är inte medlem i något aktivt projekt just nu.",
+      "deny": "Neka",
+      "approve": "Tillåt åtkomst"
+    },
+    "selection": {
+      "title": "Välj projekt",
+      "selectAll": "Markera alla",
+      "helper": "Anslutningen har bara åtkomst till valda projekt. Du kan ändra urvalet senare i kontoinställningarna.",
+      "permissionFor": "Behörigheter för {{projectName}}",
+      "autoAdd": "Lägg automatiskt till nya projekt som jag skapar",
+      "autoAddHelper": "Nya projekt läggs till med enbart läsbehörighet. Projekt som du bjuds in till läggs inte till automatiskt.",
+      "moderationRead": "Läs modereringskön",
+      "moderationReadHelper": "Anslutningen får läsa bidrag som väntar på granskning i grödbiblioteket men inte fatta beslut om dem. Namn och förtroendenivåer överförs inte.",
+      "moderationSuggest": "Lägg till beslutsförslag",
+      "moderationSuggestHelper": "Via anslutningen kan en klient lägga till beslutsförslag för bidrag som väntar på granskning. Bara du kan godkänna eller avvisa bidragen i appen.",
+      "emptyError": "Välj minst ett projekt. Återkalla anslutningen om du vill avsluta åtkomsten helt."
+    },
+    "connections": {
+      "title": "MCP-anslutningar (OAuth)",
+      "description": "Anslut kompatibla externa AI-klienter som ChatGPT eller Claude till valda projekt via OAuth 2.1. Kompatibla klienter kan också använda projektens API-token ovan.",
+      "docsLink": "Guide i handboken",
+      "endpointLabel": "MCP-serverns webbadress:",
+      "loading": "Läser in MCP-anslutningar…",
+      "loadFailed": "Det gick inte att läsa in MCP-anslutningarna.",
+      "empty": "Det finns inga aktiva MCP-anslutningar ännu.",
+      "revoked": "Anslutningen för ”{{clientName}}” har återkallats.",
+      "revokeFailed": "Det gick inte att återkalla anslutningen.",
+      "editTitle": "Redigera anslutning",
+      "saved": "Anslutningen för ”{{clientName}}” har sparats.",
+      "saveFailed": "Det gick inte att spara anslutningen.",
+      "inactiveToggle": "Visa återkallade anslutningar ({{count}})",
+      "columns": {
+        "client": "Klient",
+        "connected": "Ansluten",
+        "projects": "Projekt"
+      },
+      "noProjects": "Inga projekt"
+    }
+  }
+}

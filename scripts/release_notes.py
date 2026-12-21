@@ -27,6 +27,8 @@ FRAGMENT_DIR = 'release-notes'
 SUMMARY_DIR = 'release-summaries'
 FILE_KINDS = {FRAGMENT_DIR: 'fragment', SUMMARY_DIR: 'summary'}
 LANGUAGES = ('de', 'en', 'fr', 'es', 'it', 'pt', 'nl')
+# Older publications have no Swedish text. Preserve their content and validation rules.
+TRANSLATION_LANGUAGES = (*LANGUAGES, 'sv')
 CATEGORIES = ('new', 'improved', 'fixed')
 MANIFEST_FORMAT = 'openfarmplanner.user-release-notes'
 SCHEMA_VERSION = 1
@@ -108,7 +110,7 @@ class Entry:
             'highlight': self.highlight or self.legal_document is not None,
             'link': self.link,
             'replaces': list(self.replaces),
-            'text': {language: dict(self.text[language]) for language in LANGUAGES},
+            'text': {language: dict(self.text[language]) for language in self.text},
         }
         if self.audience is not None:
             # Only present when set, so manifests and digests without audiences stay unchanged.
@@ -135,7 +137,7 @@ class Summary:
             'id': self.id,
             'covers': list(self.covers),
             'replaces': list(self.replaces),
-            'areas': [{language: dict(area[language]) for language in LANGUAGES} for area in self.areas],
+            'areas': [{language: dict(area[language]) for language in area} for area in self.areas],
         }
 
 
@@ -212,9 +214,11 @@ def check_language_text(data: object, path: str) -> tuple[dict[str, dict[str, st
     if not isinstance(data, dict):
         return {}, [f'{path}: [text] must contain a table per language']
     problems = [f'{path}: text.{language} is not a supported language'
-                for language in sorted(set(data) - set(LANGUAGES))]
+                for language in sorted(set(data) - set(TRANSLATION_LANGUAGES))]
     text: dict[str, dict[str, str | None]] = {}
-    for language in LANGUAGES:
+    for language in TRANSLATION_LANGUAGES:
+        if language not in LANGUAGES and language not in data:
+            continue
         values = data.get(language)
         where = f'{path}: text.{language}'
         if not isinstance(values, dict):
@@ -310,9 +314,11 @@ def check_id_list(value: object, where: str, own_id: object, *, required: bool) 
 def check_area(data: object, where: str) -> tuple[dict[str, dict[str, str]], list[str]]:
     if not isinstance(data, dict):
         return {}, [f'{where} must contain a table per language']
-    problems = [f'{where}.{language} is not a supported language' for language in sorted(set(data) - set(LANGUAGES))]
+    problems = [f'{where}.{language} is not a supported language' for language in sorted(set(data) - set(TRANSLATION_LANGUAGES))]
     area: dict[str, dict[str, str]] = {}
-    for language in LANGUAGES:
+    for language in TRANSLATION_LANGUAGES:
+        if language not in LANGUAGES and language not in data:
+            continue
         values = data.get(language)
         place = f'{where}.{language}'
         if not isinstance(values, dict):
@@ -525,11 +531,17 @@ def assemble(source: Source) -> dict[str, Any]:
         # Optional (schema version 1 stays valid): omitted when there is no summary, so older
         # manifests and their content hashes are unchanged.
         content['summaries'] = summaries
+    languages = set(LANGUAGES)
+    for entry in shipped:
+        languages.update(entry['text'])
+    for summary in summaries:
+        for area in summary['areas']:
+            languages.update(area)
     return {
         'format': MANIFEST_FORMAT,
         'schema_version': SCHEMA_VERSION,
         'source': {'commit': source.commit, 'tree': source.tree, 'app_version': source.app_version},
-        'languages': list(LANGUAGES),
+        'languages': [code for code in TRANSLATION_LANGUAGES if code in languages],
         'content_sha256': hashlib.sha256(canonical_json(content)).hexdigest(),
         **content,
     }

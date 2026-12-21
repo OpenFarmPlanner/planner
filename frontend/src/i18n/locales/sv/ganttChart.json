@@ -1,0 +1,244 @@
+{
+  "title": "Odlingskalender",
+  "zoomIn": "Zooma in",
+  "zoomOut": "Zooma ut",
+  "viewModes": {
+    "month": "Månadsvy",
+    "week": "Veckovy"
+  },
+  "months": {
+    "jan": "januari",
+    "feb": "februari",
+    "mar": "mars",
+    "apr": "april",
+    "may": "maj",
+    "jun": "juni",
+    "jul": "juli",
+    "aug": "augusti",
+    "sep": "september",
+    "oct": "oktober",
+    "nov": "november",
+    "dec": "december"
+  },
+  "weekShort": "v.",
+  "field": "Skifte",
+  "bed": "Bädd",
+  "area": "Yta",
+  "year": "År",
+  "today": "I dag",
+  "previousYear": "Föregående år",
+  "nextYear": "Nästa år",
+  "loading": "Läser in …",
+  "errors": {
+    "load": "Det gick inte att läsa in uppgifterna",
+    "updatePlan": "Det gick inte att uppdatera odlingsplanen",
+    "render": "Det gick inte att läsa in kalendervyn."
+  },
+  "tooltip": {
+    "crop": "Gröda",
+    "plantingDate": "Planteringsdatum",
+    "plannedStart": "Planerad start",
+    "harvestDate": "Skördedatum",
+    "firstHarvest": "Första skörd",
+    "lastHarvest": "Sista skörd",
+    "areaUsage": "Yta",
+    "propagationStart": "Förkultiveringsstart",
+    "transplantDate": "Utplantering",
+    "propagationDuration": "Förkultiveringstid",
+    "bed": "Bädd",
+    "location": "Odlingsplats",
+    "plantsCount": "Antal plantor",
+    "totalPlantsCount": "Totalt antal plantor",
+    "plantingPlanCount": "Antal odlingsplaner",
+    "involvedLocations": "Berörda odlingsplatser",
+    "seedRequirement": "Utsädesbehov",
+    "notes": "Anteckning",
+    "phase": {
+      "growth": "Tillväxtfas",
+      "harvest": "Skördefas",
+      "occupancy": "Bäddbeläggning"
+    },
+    "seasonalHarvest": "Planerad skörd under säsongen",
+    "noSeasonalHarvest": "Ingen skörd är planerad under den period som visas.",
+    "recordedPlantingEdit": "Sådd eller plantering har registrerats. Redigera planerade datum i odlingsplanen.",
+    "actualHarvestEnd": "Skörden slutar senast",
+    "clearingDate": "Röjningsdatum"
+  },
+  "noData": "Inga odlingsplaner tillgängliga",
+  "modeLabel": "Läge",
+  "modeAriaLabel": "Välj läge",
+  "modeViewOption": "Visa",
+  "moveModeOption": "Flytta period",
+  "moveModeActiveOption": "Flytta period är aktivt",
+  "moveModeCommandActivate": "Aktivera flytt av period",
+  "moveModeCommandDeactivate": "Inaktivera flytt av period",
+  "modeViewTooltip": "Visningsläge: Visa kalendern och navigera i den. Du kan inte göra ändringar genom att dra och släppa.",
+  "moveModeTooltipDescription": "Aktivera flyttläget för att flytta planteringsperioder genom att dra och släppa.",
+  "moveModeActiveTooltipDescription": "Dra en period åt vänster eller höger för att flytta hela odlingsplanen i tiden.",
+  "viewMode": "Visningsläge",
+  "viewSelectorAriaLabel": "Välj kalendervy",
+  "chartLocaleText": {
+    "titleOccupancy": "Skiftesplanering",
+    "titleSeedlings": "Planering av förkultivering",
+    "resources": "Ytor",
+    "resourcesSeedlings": "Grödor",
+    "today": "I dag",
+    "actions": "Åtgärder",
+    "adjustProgress": "Dra för att justera hur långt arbetet har kommit",
+    "viewModes": {
+      "minute": "Minut",
+      "hour": "Timme",
+      "day": "Dag",
+      "week": "Vecka",
+      "month": "Månad",
+      "quarter": "Kvartal",
+      "year": "År"
+    }
+  },
+  "days": "dagar",
+  "yieldDistributionTitle": "Fördelning av avkastningen",
+  "noYieldData": "Ingen förväntad avkastning finns för året.",
+  "modes": {
+    "occupancy": "Skiftesbeläggning",
+    "seedlings": "Förkultivering"
+  },
+  "modesShort": {
+    "occupancy": "Skiftesbeläggning",
+    "seedlings": "Förkultivering"
+  },
+  "modeTooltips": {
+    "occupancy": "Visar hur bäddarna används under året. Perioderna beräknas utifrån odlingsplanerna och grödornas tidsuppgifter, till exempel för sådd, plantering och skörd.",
+    "seedlings": "Visar grödornas förkultivering före utplanteringen. Perioderna beräknas utifrån odlingsplanerna och grödornas förkultiveringstider."
+  },
+  "shortcuts": {
+    "today": "Gå till aktuell period",
+    "previousPeriod": "Föregående kalenderperiod",
+    "nextPeriod": "Nästa kalenderperiod",
+    "previousLargePeriod": "Gå ett längre steg bakåt",
+    "nextLargePeriod": "Gå ett längre steg framåt",
+    "dayView": "Visa dagsvy",
+    "weekView": "Visa veckovy",
+    "monthView": "Visa månadsvy",
+    "quarterView": "Visa kvartalsvy",
+    "yearView": "Visa årsvy",
+    "showOccupancy": "Visa skiftesbeläggning",
+    "showSeedlings": "Visa förkultivering",
+    "focusSearch": "Gå till sökfältet (/)"
+  },
+  "modeDescriptions": {
+    "occupancy": "Beläggning av skiften och bäddar under året. I den här vyn kan du fortfarande flytta befintliga odlingsplaner.",
+    "seedlings": "Förkultiveringsperioder per gröda. Vyn är skrivskyddad och visar bara aktuella förkultiveringar för året."
+  },
+  "seedlings": {
+    "emptyState": "Inga förkultiveringsperioder finns för året.",
+    "plantsUnit": "plantor"
+  },
+  "requirements": {
+    "field": {
+      "label": "Skifte",
+      "missing": "Skifte saknas",
+      "done": "Skifte finns"
+    },
+    "crop": {
+      "label": "Gröda",
+      "missing": "Gröda saknas",
+      "done": "Gröda finns"
+    },
+    "bed": {
+      "label": "Bädd",
+      "missing": "Bädd saknas",
+      "done": "Bädd finns"
+    },
+    "plan": {
+      "label": "Odlingsplan",
+      "missing": "Odlingsplan saknas",
+      "done": "Odlingsplan finns"
+    }
+  },
+  "capacity": {
+    "show": "Visa hur ytan används",
+    "details": "Bäddkapacitet för {{bed}}",
+    "estimate": "Uppskattning utifrån bäddens yta och planerade beläggningsdatum.",
+    "available": "{{free}} m² ledigt av {{total}} m² · {{used}} m² används",
+    "overallocated": "Den planerade användningen överskrider bäddens yta. {{used}} m² används i en bädd på {{total}} m².",
+    "minimumOverallocated": "Den planerade användningen överskrider bäddens yta. Minst {{used}} m² används i en bädd på {{total}} m².",
+    "successionOverlap": "Om du tillåter efterföljande grödor under skörden kan planerade grödor överlappa varandra då.",
+    "used": "{{used}} m² används",
+    "minimumUsed": "Minst {{used}} m² används",
+    "total": "Bäddyta {{total}} m²",
+    "unknownBed": "Okänd bäddyta",
+    "incomplete": "Okänd ledig yta · {{total}} · {{used}}",
+    "moveShortage": "Det saknas {{area}}",
+    "status": {
+      "free": "Helt ledig",
+      "partial": "Delvis upptagen",
+      "occupied": "Helt upptagen"
+    }
+  },
+  "emptyStates": {
+    "requirementsTitle": "Det går inte att planera odlingen än",
+    "requirementsDescription": "Öppna Odlingsytor och lägg till ett skifte på rätt odlingsplats. Sedan kan du registrera bäddar, grödor och odlingsplaner.",
+    "states": {
+      "crops": {
+        "title": "Inga grödor än",
+        "description": "Skapa din första gröda eller importera en från grödbiblioteket. Sedan kan du skapa odlingsplaner."
+      },
+      "plans": {
+        "title": "Inga odlingsplaner för säsongen än",
+        "description": "Lägg till en odlingsplan för att se grödor och datum i odlingskalendern."
+      },
+      "selectSeason": {
+        "title": "Ingen säsong vald",
+        "description": "Välj en säsong för att se dess odlingsplaner i kalendern."
+      }
+    },
+    "actions": {
+      "selectSeason": "Välj säsong",
+      "createCrop": "Lägg till gröda",
+      "createField": "Lägg till skifte",
+      "createAreas": "Gå till Odlingsytor",
+      "createPlan": "Lägg till odlingsplan"
+    }
+  },
+  "sidebar": {
+    "resizeHandle": "Gör sidopanelen bredare eller smalare"
+  },
+  "structureSummary": {
+    "fields_one": "{{count}} skifte",
+    "fields_other": "{{count}} skiften",
+    "beds_one": "{{count}} bädd",
+    "beds_other": "{{count}} bäddar",
+    "occupiedBeds_one": "{{count}} upptagna",
+    "occupiedBeds_other": "{{count}} upptagna"
+  },
+  "treeFilters": {
+    "searchPlaceholder": "Sök efter gröda, bädd, skifte eller odlingsplats …",
+    "searchPlaceholderSeedlings": "Sök efter gröda …",
+    "allLocations": "Alla odlingsplatser",
+    "allFields": "Alla skiften",
+    "onlyOccupiedBeds": "Dölj tomma bäddar",
+    "filterButton": "Filtrera",
+    "filterButtonWithCount": "Filter ({{count}})",
+    "locationLabel": "Odlingsplats",
+    "fieldLabel": "Skifte",
+    "resetFilters": "Återställ filter",
+    "clearSearch": "Rensa sökning"
+  },
+  "contextMenu": {
+    "openPlan": "Öppna odlingsplan",
+    "openCrop": "Öppna gröda",
+    "openBed": "Öppna bädd",
+    "openField": "Friland",
+    "openLocation": "Öppna odlingsplats",
+    "editBed": "Redigera bädd",
+    "editField": "Redigera skifte",
+    "editLocation": "Redigera odlingsplats",
+    "addPlan": "Lägg till odlingsplan",
+    "confirmDeletePlan": "Vill du ta bort odlingsplanen?"
+  },
+  "taskNames": {
+    "harvest": "{{crop}} (skörd)",
+    "unknownCrop": "Gröda {{id}}"
+  },
+  "plannedStartMarker": "Planerad start: {{date}}"
+}

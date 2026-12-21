@@ -139,6 +139,7 @@ test.describe('public page prerendering', () => {
   for (const { locale, from, to, lang, heading } of [
     { locale: 'fr-CA', from: '/ueber', to: /\/fr\/a-propos$/, lang: 'fr', heading: 'Comment OpenFarmPlanner est né' },
     { locale: 'es-419', from: '/en/about', to: /\/es\/acerca-de$/, lang: 'es', heading: 'Cómo nació OpenFarmPlanner' },
+    { locale: 'sv-FI', from: '/en/about', to: /\/sv\/om$/, lang: 'sv', heading: 'Så kom OpenFarmPlanner till' },
     { locale: 'it-IT', from: '/ueber', to: /\/it\/chi-siamo$/, lang: 'it', heading: 'Come è nato OpenFarmPlanner' },
   ]) {
     test(`a ${locale} browser is sent to the ${lang} version before first paint`, async ({ browser }) => {

@@ -19,12 +19,12 @@ Ernte. Wherever a label stands on its own (crop spreadsheet headers, history
 and import-preview labels, the editor's accessible group and action names,
 planting-plan hints) it is the full window name (`crops:timingWindows.kinds`):
 
-| Kind (code) | DE | EN | FR | ES | IT | PT | NL |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| `pre_cultivation` | Anzuchtfenster | Propagation window | Période de semis en pépinière | Periodo de siembra en semillero | Periodo di semina in vivaio | Período de sementeira em viveiro | Opkweekperiode |
-| `direct_sowing` | Direktsaatfenster | Direct sowing window | Période de semis direct | Periodo de siembra directa | Periodo di semina diretta | Período de sementeira direta | Periode voor directe zaai |
-| `planting` | Pflanzfenster | Transplanting window | Période de plantation | Periodo de trasplante | Periodo di trapianto | Período de transplantação | Periode voor uitplanten |
-| `harvest` | Erntefenster | Harvest window | Période de récolte | Periodo de cosecha | Periodo di raccolta | Período de colheita | Oogstperiode |
+| Kind (code) | DE | EN | FR | ES | IT | PT | NL | SV |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `pre_cultivation` | Anzuchtfenster | Propagation window | Période de semis en pépinière | Periodo de siembra en semillero | Periodo di semina in vivaio | Período de sementeira em viveiro | Opkweekperiode | Period för förkultivering |
+| `direct_sowing` | Direktsaatfenster | Direct sowing window | Période de semis direct | Periodo de siembra directa | Periodo di semina diretta | Período de sementeira direta | Periode voor directe zaai | Period för direktsådd |
+| `planting` | Pflanzfenster | Transplanting window | Période de plantation | Periodo de trasplante | Periodo di trapianto | Período de transplantação | Periode voor uitplanten | Period för utplantering |
+| `harvest` | Erntefenster | Harvest window | Période de récolte | Periodo de cosecha | Periodo di raccolta | Período de colheita | Oogstperiode | Skördeperiod |
 
 Each language keeps one concept word for all four (German *-fenster*, English
 *window*, the others their word for period); the German compound pattern is
@@ -99,7 +99,7 @@ Only a check resolves a window to real dates, always for a concrete year
 The frontend keeps a small equivalent (`frontend/src/crops/timingWindows.ts`)
 for the form's "Über den Jahreswechsel" note, the canonical text and the
 detail view's year bar. `tests/fixtures/timing_windows.json` holds shared
-cases (text in all seven languages, ranges, containment, months) that both
+cases (text in all eight languages, ranges, containment, months) that both
 `backend/farm/tests/test_timing_windows.py` and
 `frontend/src/__tests__/timingWindows.test.ts` run, so the two cannot drift.
 
@@ -143,14 +143,14 @@ Used for display, the planting hints and the spreadsheet export, in the UI
 language (frontend: `crops:timingWindows.text.*` with `common:months`;
 backend: the same forms in `timing_windows.py`):
 
-| Window | DE | EN | FR | ES | IT | PT | NL |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| whole month | März | March | mars | marzo | marzo | março | maart |
-| whole months | März bis Mai | March to May | mars à mai | marzo a mayo | marzo a maggio | de março a maio | maart tot mei |
-| one third | Mitte März | mid March | mi-mars | mediados de marzo | metà marzo | meados de março | midden maart |
-| otherwise | Anfang März bis Mitte Mai | early March to mid May | début mars à mi-mai | principios de marzo a mediados de mayo | inizio marzo a metà maggio | de início de março a meados de maio | begin maart tot midden mei |
-| one week | KW 10 | week 10 | semaine 10 | semana 10 | settimana 10 | semana 10 | week 10 |
-| weeks | KW 10 bis 14 | week 10 to 14 | semaines 10 à 14 | semanas 10 a 14 | settimana 10 a 14 | semana 10 a 14 | week 10 tot 14 |
+| Window | DE | EN | FR | ES | IT | PT | NL | SV |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| whole month | März | March | mars | marzo | marzo | março | maart | mars |
+| whole months | März bis Mai | March to May | mars à mai | marzo a mayo | marzo a maggio | de março a maio | maart tot mei | mars till maj |
+| one third | Mitte März | mid March | mi-mars | mediados de marzo | metà marzo | meados de março | midden maart | mitten av mars |
+| otherwise | Anfang März bis Mitte Mai | early March to mid May | début mars à mi-mai | principios de marzo a mediados de mayo | inizio marzo a metà maggio | de início de março a meados de maio | begin maart tot midden mei | början av mars till mitten av maj |
+| one week | KW 10 | week 10 | semaine 10 | semana 10 | settimana 10 | semana 10 | week 10 | vecka 10 |
+| weeks | KW 10 bis 14 | week 10 to 14 | semaines 10 à 14 | semanas 10 a 14 | settimana 10 a 14 | semana 10 a 14 | week 10 tot 14 | vecka 10 till 14 |
 
 A window limited to an environment starts with its label and a colon
 (`crops:timingWindows.text.withEnvironment`; French puts a narrow no-break space,
@@ -312,13 +312,13 @@ on import: a line break or the word "or": "oder", "o.", "or", "ou", "oppure", "o
 also be read as one range ("Mitte März und April"); a bare Spanish "o" is
 left out as too easy to misread. The
 export writes the canonical text in the UI language; importing it again gives
-the same windows (tested in all seven languages and in CSV, XLSX and ODS,
+the same windows (tested in all eight languages and in CSV, XLSX and ODS,
 backend and frontend). The import help explains that the harvest duration
 counts days of one planting while the usual harvest months belong in the
 harvest window column.
 
 The parser (`farm/services/crop_import/timing_windows.py`) accepts the
-vocabulary of all seven app languages whatever the UI language, case- and
+vocabulary of all eight app languages whatever the UI language, case- and
 space-insensitively:
 
 - Separators "–", "—", "-", "bis", "to", "à", "a", "hasta", "jusqu'à".
@@ -338,7 +338,7 @@ space-insensitively:
   as are mixed formats in one column or file. No format selector or new unit.
   The preview displays parsed windows in the UI language, including new crops.
   Export always writes the canonical long form in the export language;
-  shorthand is for import only. All seven languages import back identically.
+  shorthand is for import only. All eight languages import back identically.
 - Weeks: `KW10-14`, `W10-14`, `KW10–14`, `W10–14`, "KW 10", "KW10", "KW 10 bis 14", "KW 10 bis KW 14", "CW 10",
   "week 10 to 14", "semaine(s) 10 à 14", "semana(s) 10 a 14".
 
@@ -348,7 +348,7 @@ cell is dropped, the rest of the row is imported. A cell replaces the windows
 of its kind, in every environment; kinds without a cell keep their windows.
 
 A window limited to an environment starts with its label and a colon, in any
-of the seven languages and with common aliases ("Folientunnel: März bis
+of the eight languages and with common aliases ("Folientunnel: März bis
 April; Mai", "Tunnel: 02a-03c", "Gewächshaus: KW 10-14"). The prefix belongs
 to that window only; "Allgemein:", "General:" etc. mark a general window
 explicitly. An unknown label before the colon rejects the cell. The export

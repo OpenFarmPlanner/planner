@@ -2306,7 +2306,8 @@
           "es": "espanhol",
           "it": "italiano",
           "pt": "português",
-          "nl": "neerlandês"
+          "nl": "neerlandês",
+          "sv": "sueco"
         }
       },
       "reasonLabel": "Porque é uma variedade distinta? (opcional)",
@@ -3614,7 +3615,7 @@
     "removeRegion": "Remover nome regional",
     "scientificFallback": "Usar o nome científico para este idioma",
     "fallbackReason": "Motivo para usar o nome científico",
-    "approvalHint": "A aprovação exige nomes nos sete idiomas e fontes sobre a identidade. Se não existir um nome vernáculo estabelecido, use o nome científico e documente o motivo; não invente uma tradução.",
+    "approvalHint": "A aprovação exige nomes nos oito idiomas e fontes sobre a identidade. Se não existir um nome vernáculo estabelecido, use o nome científico e documente o motivo; não invente uma tradução.",
     "proposalHint": "Um idioma é suficiente para propor uma entrada. Os restantes nomes podem ser completados durante a revisão.",
     "saveError": "Não foi possível guardar a alteração. Verifique os nomes, as fontes e a identidade; poderá já existir um duplicado.",
     "confirmArchive": "Arquivar «{{name}}»? A identidade e o histórico mantêm-se disponíveis; a entrada deixará de ser apresentada para novas seleções.",

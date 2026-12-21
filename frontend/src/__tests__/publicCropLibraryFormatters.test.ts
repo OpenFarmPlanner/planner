@@ -684,7 +684,7 @@ describe('arePublicValuesEqual', () => {
 });
 
 describe('plant-health comparison labels and portable identities', () => {
-  it.each(['de', 'en', 'fr', 'es', 'it', 'pt', 'nl'])('uses localized labels and readable snapshot identities in %s', async language => {
+  it.each(SUPPORTED_LANGUAGES.map(({ code }) => code))('uses localized labels and readable snapshot identities in %s', async language => {
     await loadLanguages([language]);
     const translate = i18n.getFixedT(language, 'crops') as TFunction;
     const id = '00000000-0000-4000-8000-000000000001';

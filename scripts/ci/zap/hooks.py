@@ -7,8 +7,8 @@ from urllib.parse import urlsplit
 
 TARGET = 'http://127.0.0.1:4173/'
 # The pinned baseline caps passive alerts per rule; observe the control before page alerts.
-SEEDS = ['/__zap_fixture__/', '/', '/en', '/fr', '/es', '/it', '/pt', '/nl', '/api/schema/', '/api/crops/']
-PUBLIC_PAGES = {'/': 'de', '/en': 'en', '/fr': 'fr', '/es': 'es', '/it': 'it', '/pt': 'pt', '/nl': 'nl'}
+SEEDS = ['/__zap_fixture__/', '/', '/en', '/fr', '/es', '/it', '/pt', '/nl', '/sv', '/api/schema/', '/api/crops/']
+PUBLIC_PAGES = {'/': 'de', '/en': 'en', '/fr': 'fr', '/es': 'es', '/it': 'it', '/pt': 'pt', '/nl': 'nl', '/sv': 'sv'}
 
 
 class PageLanguageParser(HTMLParser):

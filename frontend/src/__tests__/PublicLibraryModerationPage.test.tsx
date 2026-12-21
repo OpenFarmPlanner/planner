@@ -1204,7 +1204,7 @@ describe('PublicLibraryModerationPage', () => {
     expect(within(speciesTable).getByText('Synonyme: Tigernuss, Chufa')).toBeInTheDocument();
     expect(within(speciesTable).getByText('Name in der Schweiz: Erdmandeli')).toBeInTheDocument();
     expect(within(speciesTable).queryByText('Souchet comestible')).not.toBeInTheDocument();
-    expect(within(speciesTable).getByLabelText('Übersetzungen: 3/7')).toBeInTheDocument();
+    expect(within(speciesTable).getByLabelText('Übersetzungen: 3/8')).toBeInTheDocument();
   });
 
   it('switches the proposal table to one column per language and remembers the choice', async () => {
@@ -1219,14 +1219,14 @@ describe('PublicLibraryModerationPage', () => {
     expect(within(speciesTable).getByRole('columnheader', { name: 'Deutsch' })).toBeInTheDocument();
     await user.click(screen.getByRole('switch', { name: 'Alle Sprachen anzeigen' }));
 
-    for (const language of ['Deutsch', 'Englisch', 'Französisch', 'Spanisch', 'Italienisch', 'Portugiesisch', 'Niederländisch']) {
+    for (const language of ['Deutsch', 'Englisch', 'Französisch', 'Spanisch', 'Italienisch', 'Portugiesisch', 'Niederländisch', 'Schwedisch']) {
       expect(within(speciesTable).getByRole('columnheader', { name: language })).toBeInTheDocument();
     }
     expect(within(speciesTable).queryByRole('columnheader', { name: 'Sprachen' })).not.toBeInTheDocument();
     expect(within(speciesTable).getByText('Souchet comestible')).toBeInTheDocument();
     expect(within(speciesTable).getByText('Synonyme: Tigernuss, Chufa')).toBeInTheDocument();
     expect(within(speciesTable).getByText('Name in der Schweiz: Erdmandeli')).toBeInTheDocument();
-    expect(within(speciesTable).getAllByText('fehlt')).toHaveLength(4);
+    expect(within(speciesTable).getAllByText('fehlt')).toHaveLength(5);
     expect(window.localStorage.getItem('moderationSpeciesAllLanguages')).toBe('true');
 
     unmount();
@@ -1236,14 +1236,14 @@ describe('PublicLibraryModerationPage', () => {
     window.localStorage.removeItem('moderationSpeciesAllLanguages');
   });
 
-  it('counts seven nonblank names and preserves selection across columns and UI language', async () => {
+  it('counts nonblank names in all supported languages and preserves selection across columns and UI language', async () => {
     const user = userEvent.setup();
     window.localStorage.removeItem('moderationSpeciesAllLanguages');
     const translations = SUPPORTED_LANGUAGES.map(({ code }) => ({
       language_code: code, common_name: `${code} name`, synonyms: [`${code} synonym`],
     }));
     const proposals = [
-      { id: 71, name: 'All seven', translations },
+      { id: 71, name: 'All languages', translations },
       { id: 72, name: 'Required only', translations: translations.map((item) => ({
         ...item, common_name: ['de', 'en', 'fr', 'es'].includes(item.language_code) ? item.common_name : '   ',
       })) },
@@ -1255,28 +1255,28 @@ describe('PublicLibraryModerationPage', () => {
       data: { results: params?.status === 'proposed' ? proposals : [] },
     }));
     renderPage();
-    const full = await screen.findByRole('row', { name: /All seven/ });
-    expect(within(full).getByLabelText('Übersetzungen: 7/7')).toBeInTheDocument();
+    const full = await screen.findByRole('row', { name: /All languages/ });
+    expect(within(full).getByLabelText('Übersetzungen: 8/8')).toBeInTheDocument();
     const required = screen.getByRole('row', { name: /Required only/ });
-    expect(within(required).getByLabelText('Übersetzungen: 4/7')).toBeInTheDocument();
+    expect(within(required).getByLabelText('Übersetzungen: 4/8')).toBeInTheDocument();
     expect(within(required).getByRole('checkbox')).toBeEnabled();
     const missing = screen.getByRole('row', { name: /Missing required/ });
-    expect(within(missing).getByLabelText('Übersetzungen: 6/7')).toBeInTheDocument();
+    expect(within(missing).getByLabelText('Übersetzungen: 7/8')).toBeInTheDocument();
     expect(within(missing).getByRole('checkbox')).toBeDisabled();
     await user.click(within(full).getByRole('checkbox'));
     await user.click(screen.getByRole('switch', { name: 'Alle Sprachen anzeigen' }));
-    for (const code of ['it', 'pt', 'nl']) {
+    for (const code of ['it', 'pt', 'nl', 'sv']) {
       expect(within(full).getByText(`${code} name`)).toBeInTheDocument();
       expect(within(full).getByText(`Synonyme: ${code} synonym`)).toBeInTheDocument();
     }
-    expect(full.querySelectorAll('[lang]')).toHaveLength(7);
+    expect(full.querySelectorAll('[lang]')).toHaveLength(SUPPORTED_LANGUAGES.length);
     expect(within(full).getByRole('checkbox')).toBeChecked();
     try {
       await act(async () => { await loadLanguages(['it']); await i18n.changeLanguage('it'); });
-      const translated = await screen.findByRole('row', { name: /All seven/ });
+      const translated = await screen.findByRole('row', { name: /All languages/ });
       expect(within(translated).getByRole('checkbox')).toBeChecked();
       await user.click(screen.getByRole('switch', { name: 'Mostra tutte le lingue' }));
-      const current = screen.getByRole('row', { name: /All seven/ });
+      const current = screen.getByRole('row', { name: /All languages/ });
       expect(current.querySelectorAll('[lang]')).toHaveLength(1);
       expect(within(current).getByText('it name')).toBeInTheDocument();
       expect(within(current).queryByText('de name')).not.toBeInTheDocument();

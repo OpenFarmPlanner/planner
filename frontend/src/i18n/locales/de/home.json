@@ -214,7 +214,7 @@
       },
       "mobileLanguages": {
         "title": "Mobil und mehrsprachig",
-        "description": "Läuft im Browser, lässt sich als App installieren und spricht sieben Sprachen."
+        "description": "Läuft im Browser, lässt sich als App installieren und spricht acht Sprachen."
       }
     }
   },
@@ -454,7 +454,7 @@
         },
         "languageVersions": {
           "title": "Sprachfassungen",
-          "content": "Dieses Dokument wird in deutscher, englischer, französischer, spanischer, italienischer, portugiesischer und niederländischer Sprache bereitgestellt. Bei Widersprüchen oder Unklarheiten zwischen den Sprachfassungen ist die englische Fassung maßgeblich."
+          "content": "Dieses Dokument wird in deutscher, englischer, französischer, spanischer, italienischer, portugiesischer, niederländischer und schwedischer Sprache bereitgestellt. Bei Widersprüchen oder Unklarheiten zwischen den Sprachfassungen ist die englische Fassung maßgeblich."
         }
       }
     },
@@ -531,7 +531,7 @@
         },
         "languageVersions": {
           "title": "Sprachfassungen",
-          "content": "Dieses Dokument wird in deutscher, englischer, französischer, spanischer, italienischer, portugiesischer und niederländischer Sprache bereitgestellt. Bei Widersprüchen oder Unklarheiten zwischen den Sprachfassungen ist die englische Fassung maßgeblich."
+          "content": "Dieses Dokument wird in deutscher, englischer, französischer, spanischer, italienischer, portugiesischer, niederländischer und schwedischer Sprache bereitgestellt. Bei Widersprüchen oder Unklarheiten zwischen den Sprachfassungen ist die englische Fassung maßgeblich."
         }
       }
     }

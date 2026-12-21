@@ -3040,7 +3040,7 @@ including case/whitespace variants; use Direktsaatfenster. The underlying
 `direct_sowing_windows` and `CropTimingWindow.kind = direct_sowing` are unchanged.
 Tests require a nonempty example for every current column (including registry
 columns), localized collision-free headers, identical ODS/XLSX logical data,
-and accepted imports in all seven languages, so schema growth exposes missing
+and accepted imports in all supported languages, so schema growth exposes missing
 examples rather than silently leaving blank columns.
 
 ## 10. Crop species changes: split, merge, swap (#2762)
@@ -3453,7 +3453,7 @@ normalization cannot overwrite a confirmed share or leak a private pinned value.
 The global, moderated plant-health catalogue uses separate entry, translation,
 host-evidence and revision models in `crops/plant_health_models.py`. It reuses
 the crop-library moderator role and platform token surface, with session-only
-approval. Its seven-language editor is below the existing moderation queue.
+approval. Its multilingual editor is below the existing moderation queue.
 Private structured crop selections preserve free names and explicit catalogue
 UUIDs. Public selections contain only UUID references; publication offers
 explicit private mapping and one-language proposals while unresolved names stay
@@ -3600,15 +3600,15 @@ confirm. Check the existing crop IDs, plan reference and private values in
 Cultures. Use the command's `--include-name-conflicts` fixture to verify a
 name-only match waits for review. [Local fixture command](work-execution-queue.md#local-test-data-handoff)
 
-### Seven-language species moderation table
+### Multilingual species moderation table
 
-The proposal table derives its display languages from the shared seven-language
-UI configuration. With “Show all languages” off, only the current UI language
-is displayed; changing the language or toggle preserves selection. Each fixed
-identity cell shows the number of nonblank common names out of seven, independent
-of synonyms. This availability indicator does not change the four required
-approval languages above. Optional Italian, Portuguese and Dutch names remain
-visible when present and are preserved by approval's existing upsert behavior.
+The proposal table uses the languages in the shared UI configuration.
+With “Show all languages” off, only the current UI language is displayed.
+Changing the language or toggle preserves selection. Each fixed
+identity cell shows how many supported languages have a nonblank common name.
+Synonyms do not count. Approval still requires names in the four languages
+listed above. Optional Italian, Portuguese, Dutch and Swedish names remain
+visible when present and are preserved on approval.
 
 The table scrolls horizontally within a focusable region. Selection and identity
 stay fixed on the left; approve/reject stay fixed on the right. Narrow screens
@@ -3620,7 +3620,8 @@ Local acceptance: preview `seed_species_moderation_acceptance --username
 `DJANGO_ENV=development` and `OFP_LOCAL_TEST_DATA=1`; inspect the target, then
 repeat with `--apply`. The inherited database guard requires local data and
 current migrations. It creates a private marker project and three synthetic
-pending proposals: 7/7, 5/7 with all required names, and 5/7 missing English.
+pending proposals with 8/8 names, 6/8 including all required names, and 6/8
+missing English.
 Existing library rows and user roles are unchanged; repeats preserve manual
 edits and approval/rejection decisions. In local moderation, toggle languages,
 scroll both ways on phone/desktop and check pinned identity/actions, synonyms,

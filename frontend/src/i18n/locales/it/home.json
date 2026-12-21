@@ -218,7 +218,7 @@
       },
       "mobileLanguages": {
         "title": "Mobile e multilingue",
-        "description": "Funziona nel browser, si installa come app e parla sette lingue."
+        "description": "Funziona nel browser, si installa come app e parla otto lingue."
       }
     }
   },
@@ -458,7 +458,7 @@
         },
         "languageVersions": {
           "title": "Versioni linguistiche",
-          "content": "Il presente documento è fornito in tedesco, inglese, francese, spagnolo, italiano, portoghese e olandese. In caso di discrepanze o ambiguità tra le versioni linguistiche, prevale la versione inglese."
+          "content": "Il presente documento è fornito in tedesco, inglese, francese, spagnolo, italiano, portoghese, olandese e svedese. In caso di discrepanze o ambiguità tra le versioni linguistiche, prevale la versione inglese."
         }
       }
     },
@@ -535,7 +535,7 @@
         },
         "languageVersions": {
           "title": "Versioni linguistiche",
-          "content": "Il presente documento è fornito in tedesco, inglese, francese, spagnolo, italiano, portoghese e olandese. In caso di discrepanze o ambiguità tra le versioni linguistiche, prevale la versione inglese."
+          "content": "Il presente documento è fornito in tedesco, inglese, francese, spagnolo, italiano, portoghese, olandese e svedese. In caso di discrepanze o ambiguità tra le versioni linguistiche, prevale la versione inglese."
         }
       }
     }

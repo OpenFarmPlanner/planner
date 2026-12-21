@@ -1,0 +1,71 @@
+En odlingsplan anger vilken gröda som växer i vilken bädd och när. Under **Odlingsplanering** finns tre vyer som visar den aktiva säsongens odlingsplaner. Du kan arbeta i **Tabell**, **Kalender** och [Grafik](manual:graphic).
+
+## Skapa en odlingsplan
+
+1. Öppna **Odlingsplanering → Tabell** och lägg till en rad med plustecknet.
+2. Välj gröda och sort.
+3. Välj **odlingsmetod**. Alternativen är **Direktsådd**, **Utplantering av egna plantor** och **Utplantering av inköpta plantor**.
+4. Ange planteringsdatum och välj bädd.
+5. Ange hur stor yta du använder eller hur många plantor du har. Det andra värdet beräknas utifrån avstånden.
+
+Högerklicka för att kopiera en odlingsplan, till exempel för att så en ny omgång. Använd sökfältet och **Filter** för att hitta enskilda poster.
+
+Varje odlingsplan har en egen **planeringstyp**, från början samma som grödans. Visa kolumnen **Planeringstyp** via **Kolumner** för att ändra typen eller filtrera efter den. På telefonen väljer du den i odlingsplanens formulär. Du kan bara ändra planeringstypen under den säsong då planen skapades och så länge ingen skörd har registrerats.
+
+## Datum
+
+- Sådatum och planteringsdatum hör ihop. Ändrar du det ena följer det andra med.
+- Om du själv drar upp plantor och har angett ett startdatum för förkultiveringen gäller det i första hand. Annars beräknas sådatumet utifrån planteringsdatumet och förkultiveringstiden.
+- Vid direktsådd är planteringsdatumet också sådatumet.
+- Planteringsdatum ska ligga inom den aktiva säsongen.
+- Om ett så- eller planteringsdatum ligger utanför grödans rekommenderade perioder visar en orange varning vilken period som gäller. I första hand används perioderna för skiftets odlingsmiljö, annars de allmänna perioderna. Du kan ändå spara utan extra bekräftelse.
+
+## Yta och antal plantor
+
+Lämna ytan tom eller ange **max** för att använda bäddens återstående yta.
+
+Utan angivna rader uppskattas antalet plantor utifrån ytan och avstånden (≈). Om du anger rader i detaljvyn blir antalet plantor lika med antalet rader × antalet plantor per rad.
+
+> Tre rader på 5 m med 25 cm mellan plantorna i raden ger till exempel 3 × 20 = 60 plantor.
+
+Visa kolumnen **Bäddmeter** via **Kolumner**. Den visar ytan delad med bäddens bredd, alltså hur lång en helt utnyttjad bädd med den ytan skulle vara. Måttet anger varken den upptagna längden i en delvis utnyttjad bädd eller den sammanlagda radlängden. När du anger bäddmeter ändras ytan och antalet plantor. Beräkningen använder bäddens bredd på planteringsdagen. Om du inte har valt någon bädd används standardbredden i projektinställningarna (≈). Om den valda bädden saknar uppgift om bredd lämnas fältet tomt.
+
+## Planerade och faktiska datum
+
+Tabellen har tre datumvyer.
+
+- **Planerade** visar de planerade datumen och låter dig ändra dem. Det är standardvyn.
+- **Faktiska** visar registrerade datum. Fält där datum saknas är tomma.
+- **Faktiska eller planerade** visar det faktiska datumet eller, om det saknas, det planerade datumet. För skördar visas den förväntade skördetiden utifrån de faktiska datumen.
+
+Du kan ändra faktiska datum i vyerna **Faktiska** och **Faktiska eller planerade**. Tabellen kommer ihåg vilken vy du senast använde i den här webbläsaren. På telefonen öppnar du odlingsplanen för att registrera faktiska datum. I vyn **Planerade** är datumcellerna för importerade historikrader tomma men markerade. De har bara faktiska datum som visas i **Faktiska** och **Faktiska eller planerade**.
+
+Om grödan redan är i jorden lägger du till en rad i **Faktiska** eller **Faktiska eller planerade** och anger det faktiska så- eller utplanteringsdatumet. Raden sparas utan planerat datum. Du kan lägga till fler faktiska datum senare. Om datumet ligger i en annan säsong får du välja säsong. Faktiska datum påverkar kalendern, beläggningen och avkastningsprognosen. De planerade datumen förblir oförändrade. Om datumen visar att det finns en konflikt med andra odlingsplaner sparas raden ändå och ett meddelande visas. Enbart förkultivering tar ännu ingen yta i anspråk.
+
+Om du i **Planerade** anger ett datum före säsongen som redan har infallit får du ett felmeddelande med frågan om grödan redan finns i bädden. **Använd som faktiskt datum** gör om datumet till ett faktiskt datum och tar bort det planerade. Raden är kvar i redigeringsläge tills du sparar den. Om odlingsplanen redan är sparad kan du ångra ändringen i ett steg. På telefonen finns samma knapp i formuläret.
+
+Du kan också ange det faktiska planteringsdatumet för grödor som planterades före din första säsong, till exempel en björnbärshäck från 2006. Odlingsplanen hör då till den första säsongen och behåller sitt datum. Du behöver inte skapa en tidigare säsong. Om du lägger till planen under en senare säsong föreslås den första säsongen. Kalendern och grafikvyn visar planen från början av den valda säsongen. Den ger inte upphov till några uppgifter eller behov av utsäde eller plantor.
+
+För fleråriga grödor föreslås ett röjningsdatum genom att **Produktiv livslängd** läggs till det faktiska planteringsdatumet. Åldern vid första skörd räknas från planteringen. Om det föreslagna röjningsdatumet ligger före säsongen visas en varningsikon bredvid grödan och planen tar ännu ingen yta i anspråk. Om grödan står kvar öppnar du **Uppgifter om odlingsplanen** och anger förväntat datum med **Redigera röjningsdatum**. Därefter fortsätter odlingen under senare säsonger som andra fleråriga odlingar.
+
+## Växtföljd och lämpliga bäddar
+
+När du väljer en bädd kontrolleras växtföljden. Du får ett meddelande om samma växtfamilj återkommer för tidigt i bädden. **Visa lämpliga bäddar** listar bäddar som är lediga under perioden och passar in i växtföljden. Även fleråriga odlingar kontrolleras en gång, vid planteringen. För en senare gröda i samma familj räknas odlingsuppehållet från det år då den fleråriga odlingen ska röjas.
+
+## Odlingskalender
+
+Under **Odlingsplanering → Kalender** ser du dina odlingsplaner på en tidslinje. Där får du en överblick över beläggning, förkultivering, skördeperioder och överlappningar.
+
+- Växla mellan vyerna för beläggning och förkultivering.
+- Håll pekaren över en post för att se detaljer.
+- Med **Flytta period** kan du dra en odlingsplan åt vänster eller höger. Alla faser flyttas tillsammans.
+- Om den lediga ytan i bädden är för liten under den nya perioden får stapeln en röd ram och kalendern visar hur mycket yta som saknas. När du släpper stapeln kan du välja **Använd återstående yta** för att spara den nya perioden och den minskade ytan samtidigt. Välj **Avbryt** för att lämna odlingsplanen oförändrad. Du kan bara avbryta om ingen yta är ledig, om ytan bestäms av rader, grafikvyn eller enskilda plantor eller om datum, skördar eller bortfall redan har registrerats.
+- Om en stapel börjar med ett faktiskt datum visar en streckad linje om det planerade startdatumet skiljer sig från det faktiska. En sådan stapel kan du inte flytta i kalendern. Ändra det faktiska datumet i tabellen i stället.
+
+## Anteckningar och foton
+
+Med anteckningsikonen på raden sparar du observationer, foton och bilagor direkt i odlingsplanen.
+
+## Registrera skördar och bortfall direkt
+
+Välj **Registrera skörd** eller **Registrera bortfall** i snabbmenyn för en sparad odlingsplan. Öppna menyn genom att högerklicka på raden eller välja de tre punkterna. På mobilen använder du kortets meny. Då öppnas dialogrutan för registrering direkt. Gröda, tilldelning och ett datum anpassat till säsongen är redan ifyllda. Du kan fortfarande ändra befintliga poster i uppgifterna om odlingsplanen eller under **Skördar**.

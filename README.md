@@ -33,7 +33,7 @@ you enter. The service is ad-free and does not sell farm data.
   notes and photos to planting plans.
 - **Work together.** Invite teammates into shared projects, restore supported
   records from history or trash, and import and export crop data with
-  spreadsheets. Use the app on desktop or mobile in seven languages, and see
+  spreadsheets. Use the app on desktop or mobile in eight languages, and see
   what changed after each update under "What's new?" in the app menu.
 
 ## Getting Started
@@ -117,7 +117,7 @@ against `main`. [Playwright setup](frontend/e2e/README.md) · [Testing and CI](d
 
 ## Documentation
 
-- [User manual](https://openfarmplanner.org/en/manual) for growers, in all seven languages; its source and maintenance rules are in [docs/user-manual.md](docs/user-manual.md)
+- [User manual](https://openfarmplanner.org/en/manual) for growers, in all eight languages; its source and maintenance rules are in [docs/user-manual.md](docs/user-manual.md)
 - [Technical documentation index](docs/index.md)
 - [Backend guide](backend/README.md) and [frontend guide](frontend/README.md)
 - [Contribution guide](CONTRIBUTING.md), [changelog](CHANGELOG.md), and [GitHub releases](https://github.com/OpenFarmPlanner/planner/releases)

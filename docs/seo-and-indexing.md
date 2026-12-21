@@ -8,18 +8,18 @@ produced by the **frontend build**.
 
 ## What is indexable
 
-Every public page exists in German, English, French, Spanish, Italian, Portuguese and Dutch. German is
+Every public page exists in German, English, French, Spanish, Italian, Portuguese, Dutch and Swedish. German is
 the default language and lives at the root without a prefix; every other
 language lives under its own prefix with slugs in that language:
 
-| Page             | German (`x-default`)   | English            | French                      | Spanish           | Italian | Portuguese | Dutch |
-| ---------------- | ---------------------- | ------------------ | --------------------------- | ----------------- | --- | --- | --- |
-| Landing page     | `/`                    | `/en`              | `/fr`                       | `/es`             | `/it` | `/pt` | `/nl` |
-| About            | `/ueber`               | `/en/about`        | `/fr/a-propos`              | `/es/acerca-de`   | `/it/chi-siamo` | `/pt/sobre` | `/nl/over` |
-| Imprint (legal)  | `/impressum`           | `/en/legal-notice` | `/fr/mentions-legales`      | `/es/aviso-legal` | `/it/note-legali` | `/pt/aviso-legal` | `/nl/juridische-informatie` |
-| Privacy (legal)  | `/datenschutz`         | `/en/privacy`      | `/fr/confidentialite`       | `/es/privacidad`  | `/it/privacy` | `/pt/privacidade` | `/nl/privacy` |
-| Terms (legal)    | `/nutzungsbedingungen` | `/en/terms`        | `/fr/conditions-utilisation` | `/es/terminos`   | `/it/termini` | `/pt/termos` | `/nl/voorwaarden` |
-| User manual      | `/handbuch`            | `/en/manual`       | `/fr/manuel`                | `/es/manual`      | `/it/manuale` | `/pt/manual` | `/nl/handleiding` |
+| Page             | German (`x-default`)   | English            | French                      | Spanish           | Italian | Portuguese | Dutch | Swedish |
+| ---------------- | ---------------------- | ------------------ | --------------------------- | ----------------- | --- | --- | --- | --- |
+| Landing page     | `/`                    | `/en`              | `/fr`                       | `/es`             | `/it` | `/pt` | `/nl` | `/sv` |
+| About            | `/ueber`               | `/en/about`        | `/fr/a-propos`              | `/es/acerca-de`   | `/it/chi-siamo` | `/pt/sobre` | `/nl/over` | `/sv/om` |
+| Imprint (legal)  | `/impressum`           | `/en/legal-notice` | `/fr/mentions-legales`      | `/es/aviso-legal` | `/it/note-legali` | `/pt/aviso-legal` | `/nl/juridische-informatie` | `/sv/juridisk-information` |
+| Privacy (legal)  | `/datenschutz`         | `/en/privacy`      | `/fr/confidentialite`       | `/es/privacidad`  | `/it/privacy` | `/pt/privacidade` | `/nl/privacy` | `/sv/integritetspolicy` |
+| Terms (legal)    | `/nutzungsbedingungen` | `/en/terms`        | `/fr/conditions-utilisation` | `/es/terminos`   | `/it/termini` | `/pt/termos` | `/nl/voorwaarden` | `/sv/anvandarvillkor` |
+| User manual      | `/handbuch`            | `/en/manual`       | `/fr/manuel`                | `/es/manual`      | `/it/manuale` | `/pt/manual` | `/nl/handleiding` | `/sv/handbok` |
 
 Each manual chapter is a public page of its own below the manual's start page
 (`/handbuch/anbauflaechen`, `/en/manual/growing-areas`, …); the chapters and
@@ -86,7 +86,7 @@ else is derived from it, so no public path is listed anywhere else:
   first load of a public page, a visitor whose language differs from the
   page's is sent to the counterpart URL with `location.replace` (query and
   hash kept): their stored choice from the switcher if any, otherwise the
-  browser language — German, French, Spanish, Italian, Portuguese and Dutch browsers (any regional
+  browser language — German, French, Spanish, Italian, Portuguese, Dutch and Swedish browsers (any regional
   variant, e.g. `fr-CA`, `es-419`, `es-MX`) get their language, every other
   language gets English.
   The `index.html` preboot does this before first paint on prerendered pages

@@ -199,6 +199,7 @@ describe('manual search', () => {
         it: 'Livello di contributo',
         pt: 'Nível de contribuição',
         nl: 'Bijdrageniveau',
+        sv: 'Bidragsnivå',
       };
       const queries = [
         cropsLocale.library.contributions.status.live,
