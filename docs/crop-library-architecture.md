@@ -3206,7 +3206,8 @@ its own crops under "Project review" below.
     selective undo checks only the group's own rows), and when the undo
     refuses it (a crop edited since, a dependency) or fails; its crops then wait in the review with
     the way back. A project whose group was undone and that has nothing left
-    to review gets the `undone` notification instead of `reverted`.
+    to review gets the `undone` notification, one with crops still waiting in the
+    review `undone_partly`, instead of `reverted`.
 - **Not yet (rest of #2762).** Retiring the input species of a merge or swap,
   a pointer from a removed entry to its successors, and API-token/MCP access.
 

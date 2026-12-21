@@ -53,7 +53,9 @@
     "crop_library_species_changed_applied_partly_one": "De gewassenbibliotheek heeft de gewassoort ‘{{from_names}}’ vervangen door ‘{{to_names}}’. {{applied_count}} van {{count}} gekoppelde gewassen in ‘{{project_name}}’ zijn automatisch omgezet; de overige wachten op je controle.",
     "crop_library_species_changed_applied_partly_other": "De gewassenbibliotheek heeft de gewassoort ‘{{from_names}}’ vervangen door ‘{{to_names}}’. {{applied_count}} van {{count}} gekoppelde gewassen in ‘{{project_name}}’ zijn automatisch omgezet; de overige wachten op je controle.",
     "crop_library_species_changed_undone_one": "De gewassenbibliotheek heeft haar wijziging van de gewassoort ‘{{from_names}}’ ongedaan gemaakt. {{undone_count}} van {{count}} gekoppeld gewas in ‘{{project_name}}’ is automatisch teruggezet naar zijn vorige gewassoort.",
-    "crop_library_species_changed_undone_other": "De gewassenbibliotheek heeft haar wijziging van de gewassoort ‘{{from_names}}’ ongedaan gemaakt. {{undone_count}} van {{count}} gekoppelde gewassen in ‘{{project_name}}’ zijn automatisch teruggezet naar hun vorige gewassoort."
+    "crop_library_species_changed_undone_other": "De gewassenbibliotheek heeft haar wijziging van de gewassoort ‘{{from_names}}’ ongedaan gemaakt. {{undone_count}} van {{count}} gekoppelde gewassen in ‘{{project_name}}’ zijn automatisch teruggezet naar hun vorige gewassoort.",
+    "crop_library_species_changed_undone_partly_one": "De gewassenbibliotheek heeft haar wijziging van de gewassoort ‘{{from_names}}’ ongedaan gemaakt. {{undone_count}} van {{count}} gekoppeld gewas in ‘{{project_name}}’ is automatisch teruggezet naar zijn vorige gewassoort; de overige wachten op je controle.",
+    "crop_library_species_changed_undone_partly_other": "De gewassenbibliotheek heeft haar wijziging van de gewassoort ‘{{from_names}}’ ongedaan gemaakt. {{undone_count}} van {{count}} gekoppelde gewassen in ‘{{project_name}}’ zijn automatisch teruggezet naar hun vorige gewassoort; de overige wachten op je controle."
   },
   "reviewFeedback": {
     "label": "Feedback van de moderatie",

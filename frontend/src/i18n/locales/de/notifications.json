@@ -53,7 +53,9 @@
     "crop_library_species_changed_applied_partly_one": "Die Kulturbibliothek hat die Kulturart „{{from_names}}“ durch „{{to_names}}“ ersetzt. {{applied_count}} von {{count}} verknüpften Kulturen in „{{project_name}}“ wurden automatisch umgestellt; die übrigen warten auf deine Prüfung.",
     "crop_library_species_changed_applied_partly_other": "Die Kulturbibliothek hat die Kulturart „{{from_names}}“ durch „{{to_names}}“ ersetzt. {{applied_count}} von {{count}} verknüpften Kulturen in „{{project_name}}“ wurden automatisch umgestellt; die übrigen warten auf deine Prüfung.",
     "crop_library_species_changed_undone_one": "Die Kulturbibliothek hat ihre Änderung der Kulturart „{{from_names}}“ rückgängig gemacht. {{undone_count}} von {{count}} verknüpften Kultur in „{{project_name}}“ wurde automatisch auf ihre vorherige Kulturart zurückgesetzt.",
-    "crop_library_species_changed_undone_other": "Die Kulturbibliothek hat ihre Änderung der Kulturart „{{from_names}}“ rückgängig gemacht. {{undone_count}} von {{count}} verknüpften Kulturen in „{{project_name}}“ wurden automatisch auf ihre vorherige Kulturart zurückgesetzt."
+    "crop_library_species_changed_undone_other": "Die Kulturbibliothek hat ihre Änderung der Kulturart „{{from_names}}“ rückgängig gemacht. {{undone_count}} von {{count}} verknüpften Kulturen in „{{project_name}}“ wurden automatisch auf ihre vorherige Kulturart zurückgesetzt.",
+    "crop_library_species_changed_undone_partly_one": "Die Kulturbibliothek hat ihre Änderung der Kulturart „{{from_names}}“ rückgängig gemacht. {{undone_count}} von {{count}} verknüpften Kultur in „{{project_name}}“ wurde automatisch auf ihre vorherige Kulturart zurückgesetzt; die übrigen warten auf deine Prüfung.",
+    "crop_library_species_changed_undone_partly_other": "Die Kulturbibliothek hat ihre Änderung der Kulturart „{{from_names}}“ rückgängig gemacht. {{undone_count}} von {{count}} verknüpften Kulturen in „{{project_name}}“ wurden automatisch auf ihre vorherige Kulturart zurückgesetzt; die übrigen warten auf deine Prüfung."
   },
   "reviewFeedback": {
     "label": "Rückmeldung der Moderation",

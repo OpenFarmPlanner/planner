@@ -118,8 +118,9 @@ the situation rather than in `crops.services`:
   already moved itself is no review item, so it does not make an
   application partial. Reverting such a swap undoes the automatic
   application again where the project's undo allows it; that project then
-  gets `status` `undone` with `undone_count`/`undone_crop_ids` (when nothing
-  is left to review) instead of `reverted`. It
+  gets `status` `undone` (nothing left to review) or `undone_partly` (crops
+  linked to the change's entries still wait in the review) with
+  `undone_count`/`undone_crop_ids` instead of `reverted`. It
   opens the project's crop species review (`/app/crops?speciesReview=1`, with
   `cropId` when a single crop is affected), where the project decides per
   crop; an `applied` or `undone` notification has nothing left to review and
@@ -134,7 +135,7 @@ the situation rather than in `crops.services`:
   read, `notification_localization.py` replaces the names with the species
   names in the reader's language (the stored names stay when a species no
   longer exists); the frontend picks the committed, reverted, applied,
-  partly applied or undone wording from `status` and the plural from `count`. With exactly one linked
+  partly applied, undone or partly undone wording from `status` and the plural from `count`. With exactly one linked
   crop the target is that crop (`target_type` `crop`), otherwise the link opens
   the project's crop list. A name-only repair notifies nobody.
 

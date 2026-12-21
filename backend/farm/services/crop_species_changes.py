@@ -64,6 +64,7 @@ from farm.services.crop_species_change_notifications import (
     STATUS_COMMITTED,
     STATUS_REVERTED,
     STATUS_UNDONE,
+    STATUS_UNDONE_PARTLY,
     AutomaticOutcome,
     LibrarySpeciesMove,
     linked_project_crops,
@@ -1196,7 +1197,7 @@ def _undo_automatic_applications(
     edited since, a crop added since on one of its crop species, a busy
     project, any other error) is kept; its crops then
     show up in the review with the way back. Returns, per project, the crops
-    switched back when nothing of the revert is left for its review.
+    switched back and whether anything of the revert is left for its review.
     """
     from farm.history import import_operations
     from farm.services.crop_species_review import (
@@ -1262,8 +1263,9 @@ def _undo_automatic_applications(
                 change.pk, project.pk, exc_info=True,
             )
             continue
-        if not pending:
-            undone[project.pk] = AutomaticOutcome(status=STATUS_UNDONE, crop_ids=crop_ids)
+        undone[project.pk] = AutomaticOutcome(
+            status=STATUS_UNDONE_PARTLY if pending else STATUS_UNDONE, crop_ids=crop_ids,
+        )
     return undone
 
 

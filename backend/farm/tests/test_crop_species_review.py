@@ -925,6 +925,34 @@ class SpeciesSwapAutomaticTests(SpeciesChangeFixture):
             self.species_of(self.imported_general, self.imported_bijella), {self.salat.pk},
         )
 
+    def test_a_revert_says_what_it_undid_while_other_crops_wait_in_the_review(self) -> None:
+        from farm.services.public_crops import _apply_public_crop_species_relink
+
+        PublicCrop.objects.filter(pk=self.little_gem.pk).update(crop_species=self.kopfsalat)
+        Crop.objects.filter(pk=self.little_gem_crop.pk).update(crop_species=self.kopfsalat)
+        self.little_gem.refresh_from_db()
+        _apply_public_crop_species_relink(
+            public_crop=self.little_gem, user=self.moderator, crop_species=self.salat,
+        )
+        self.assertIn(
+            self.little_gem_crop.pk, [item.crop.pk for item in review_items(self.farm.pk)],
+        )
+        change = self.commit()
+        Notification.objects.all().delete()
+
+        revert_species_change(change=change, user=self.moderator)
+
+        moved = [self.general_crop, self.bijella_crop, self.grazer_crop]
+        self.assertEqual(self.species_of(*moved), {self.salat.pk})
+        self.assertIsNotNone(self.automatic_batch(self.farm).reverted_at)
+        self.assertEqual(
+            [item.crop.pk for item in review_items(self.farm.pk)], [self.little_gem_crop.pk],
+        )
+        owner = self.notification(self.owner)
+        self.assertEqual(owner.context['status'], 'undone_partly')
+        self.assertEqual(owner.context['undone_count'], 3)
+        self.assertIn('The other crops wait for your review.', owner.message)
+
     def test_a_failing_undo_does_not_abort_the_library_revert(self) -> None:
         from unittest import mock
 

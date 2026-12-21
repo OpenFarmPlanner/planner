@@ -6,7 +6,7 @@ somebody in the project changes it, so every project linked to a moved entry
 gets one bundled notification per member instead of a silent move. A swap the
 project took over automatically is announced the same way, with what was
 applied (``applied`` / ``applied_partly``), and so is undoing it again when
-the swap is reverted (``undone``).
+the swap is reverted (``undone`` / ``undone_partly``).
 """
 
 from __future__ import annotations
@@ -30,8 +30,10 @@ STATUS_REVERTED = 'reverted'
 # nothing of the change left to review, or with crops still waiting in it.
 STATUS_APPLIED = 'applied'
 STATUS_APPLIED_PARTLY = 'applied_partly'
-# Per project, for a reverted swap whose automatic application was undone too.
+# Per project, for a reverted swap whose automatic application was undone too:
+# with nothing left to review, or with crops still waiting in the review.
 STATUS_UNDONE = 'undone'
+STATUS_UNDONE_PARTLY = 'undone_partly'
 
 
 @dataclass(frozen=True)
@@ -100,11 +102,14 @@ def _english_message(
             f'"{project_name}" moved along automatically; you can undo this in the project '
             f'history.{remainder}'
         )
-    if status == STATUS_UNDONE:
+    if status in (STATUS_UNDONE, STATUS_UNDONE_PARTLY):
+        remainder = (
+            '' if status == STATUS_UNDONE else ' The other crops wait for your review.'
+        )
         return (
             f'The crop library reverted its change of {source}. {applied_count} of '
             f'{crop_count} linked crop(s) in project "{project_name}" were switched back '
-            'automatically to their previous crop species.'
+            f'automatically to their previous crop species.{remainder}'
         )
     if status == STATUS_REVERTED:
         summary = f'The crop library reverted its change of {source}.'
@@ -167,7 +172,9 @@ def notify_projects_of_library_species_change(
         outcome = (automatic or {}).get(project_id)
         automatic_ids = sorted(set(outcome.crop_ids)) if outcome is not None else []
         project_status = outcome.status if outcome is not None else status
-        prefix = 'undone' if project_status == STATUS_UNDONE else 'applied'
+        prefix = (
+            'undone' if project_status in (STATUS_UNDONE, STATUS_UNDONE_PARTLY) else 'applied'
+        )
         context = {
             'change_kind': change_kind,
             'status': project_status,

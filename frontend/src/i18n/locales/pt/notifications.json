@@ -59,7 +59,10 @@
     "crop_library_species_changed_applied_partly_other": "A biblioteca de culturas substituiu a espécie cultivada «{{from_names}}» por «{{to_names}}». {{applied_count}} de {{count}} culturas associadas em «{{project_name}}» foram alteradas automaticamente; as restantes aguardam revisão.",
     "crop_library_species_changed_undone_one": "A biblioteca de culturas anulou a alteração da espécie cultivada «{{from_names}}». {{undone_count}} de {{count}} cultura associada em «{{project_name}}» voltou automaticamente à espécie cultivada anterior.",
     "crop_library_species_changed_undone_many": "A biblioteca de culturas anulou a alteração da espécie cultivada «{{from_names}}». {{undone_count}} de {{count}} culturas associadas em «{{project_name}}» voltaram automaticamente à espécie cultivada anterior.",
-    "crop_library_species_changed_undone_other": "A biblioteca de culturas anulou a alteração da espécie cultivada «{{from_names}}». {{undone_count}} de {{count}} culturas associadas em «{{project_name}}» voltaram automaticamente à espécie cultivada anterior."
+    "crop_library_species_changed_undone_other": "A biblioteca de culturas anulou a alteração da espécie cultivada «{{from_names}}». {{undone_count}} de {{count}} culturas associadas em «{{project_name}}» voltaram automaticamente à espécie cultivada anterior.",
+    "crop_library_species_changed_undone_partly_one": "A biblioteca de culturas anulou a alteração da espécie cultivada «{{from_names}}». {{undone_count}} de {{count}} cultura associada em «{{project_name}}» voltou automaticamente à espécie cultivada anterior; as restantes aguardam revisão.",
+    "crop_library_species_changed_undone_partly_many": "A biblioteca de culturas anulou a alteração da espécie cultivada «{{from_names}}». {{undone_count}} de {{count}} culturas associadas em «{{project_name}}» voltaram automaticamente à espécie cultivada anterior; as restantes aguardam revisão.",
+    "crop_library_species_changed_undone_partly_other": "A biblioteca de culturas anulou a alteração da espécie cultivada «{{from_names}}». {{undone_count}} de {{count}} culturas associadas em «{{project_name}}» voltaram automaticamente à espécie cultivada anterior; as restantes aguardam revisão."
   },
   "reviewFeedback": {
     "label": "Comentários da moderação",
