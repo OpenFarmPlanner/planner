@@ -2093,3 +2093,33 @@ class SpeciesRetirementTests(SpeciesChangeFixture):
         self.assertNotIn('species_successor', fresh_rows[1])
         self.assertEqual(own_rows[0]['status'], 'create')
         self.assertNotIn('species_successor', own_rows[0])
+
+    def test_proposing_the_name_of_a_retired_species_names_its_successor(self) -> None:
+        self.commit_swap()
+        client = APIClient()
+        client.force_authenticate(self.owner)
+
+        response = client.post(SPECIES, {
+            'name': 'qasalat',
+            'translations': [{'language_code': 'de', 'common_name': 'qasalat'}],
+        }, format='json', HTTP_ACCEPT_LANGUAGE='de')
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST, response.data)
+        self.assertEqual(response.data['code'], 'crop_species_name_retired')
+        self.assertEqual(response.data['successor'], {
+            'id': self.garten.pk, 'name': 'QaGarten', 'display_name': 'QaGarten',
+        })
+        self.assertFalse(CropSpecies.objects.filter(name='qasalat').exists())
+
+    def test_proposing_a_name_that_still_names_a_selectable_species_is_refused_as_before(
+        self,
+    ) -> None:
+        self.commit_swap()
+        client = APIClient()
+        client.force_authenticate(self.owner)
+
+        response = client.post(SPECIES, {'name': 'QaGarten'}, format='json')
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST, response.data)
+        self.assertIn('name', response.data)
+        self.assertNotEqual(response.data.get('code'), 'crop_species_name_retired')

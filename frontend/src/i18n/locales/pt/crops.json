@@ -2375,7 +2375,8 @@
       "proposingHelp": "Será proposta uma nova espécie cultivada: {{name}}",
       "matchSynonym": "Sinónimo: <synonym>{{synonym}}</synonym>",
       "matchFuzzy": "Nome semelhante",
-      "publishAsHelp": "A cultura «{{localName}}» será publicada como «{{officialName}}»."
+      "publishAsHelp": "A cultura «{{localName}}» será publicada como «{{officialName}}».",
+      "nameRetired": "Esta espécie cultivada foi juntada ou substituída. A espécie a escolher é agora «{{species}}»."
     },
     "relinkSpecies": {
       "action": "Atribuir outra espécie cultivada",

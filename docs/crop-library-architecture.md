@@ -3297,9 +3297,13 @@ its own crops under "Project review" below.
     with `species_successor` (the retired and the successor species, with
     its display name), which the import dialog shows as a non-blocking
     warning naming the species the crop is created with.
-  - **Library entries:** a new entry, a species proposal (the name already
-    exists) and a moderator relink (`crop_species_retired`) cannot use a
-    retired species; an own entry already on it keeps it on a renewed publish.
+  - **Library entries:** a new entry, a species proposal and a moderator
+    relink (`crop_species_retired`) cannot use a retired species; an own
+    entry already on it keeps it on a renewed publish. Proposing a name whose
+    every match is a retired species answers `crop_species_name_retired`
+    (400) with the selectable `successor` (`id`, `name`, `display_name`), so
+    the dialogs say which species to choose instead; search itself does not
+    map old names to successors.
     A merge or swap cannot keep an entry on the input it retires
     (`keep_on_retired_species`; a draft mapped earlier shows the preview
     blocker `kept_on_retired_species`), so every entry moves or is withdrawn.

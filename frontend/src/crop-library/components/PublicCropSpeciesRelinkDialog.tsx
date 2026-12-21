@@ -16,6 +16,7 @@ import { cropSpeciesAPI, publicCropAPI } from '../../api/api';
 import { extractApiErrorCode } from '../../api/errors';
 import type { CropSpecies, PublicCrop, PublicCropSpeciesRelinkResponse } from '../../api/types';
 import { CropSpeciesPicker } from '../../crops/CropSpeciesPicker';
+import { retiredSpeciesNameMessage } from '../../crops/speciesProposalErrors';
 import {
   getCropSpeciesOptionLabel,
   buildSpeciesApprovalPayload,
@@ -230,7 +231,7 @@ export function PublicCropSpeciesRelinkDialog({
       await onRelinked(response.data, getCropSpeciesOptionLabel(target));
     } catch (error) {
       const inlineKey = INLINE_ERROR_KEYS[extractApiErrorCode(error) ?? ''];
-      setErrorText(t(
+      setErrorText(retiredSpeciesNameMessage(error, t) ?? t(
         inlineKey
         ?? (approvalAttempted ? 'library.relinkSpecies.approvalFailedError' : 'library.relinkSpecies.error'),
       ));

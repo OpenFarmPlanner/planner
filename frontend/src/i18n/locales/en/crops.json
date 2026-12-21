@@ -2318,7 +2318,8 @@
       "proposingHelp": "New crop species will be proposed: {{name}}",
       "matchSynonym": "Synonym: <synonym>{{synonym}}</synonym>",
       "matchFuzzy": "Similar name",
-      "publishAsHelp": "Your crop \"{{localName}}\" will be published as \"{{officialName}}\"."
+      "publishAsHelp": "Your crop \"{{localName}}\" will be published as \"{{officialName}}\".",
+      "nameRetired": "This crop species was merged or replaced. Choose \"{{species}}\" instead."
     },
     "relinkSpecies": {
       "action": "Assign a different crop species",

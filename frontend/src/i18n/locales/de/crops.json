@@ -2318,7 +2318,8 @@
       "proposingHelp": "Neue Kulturart wird vorgeschlagen: {{name}}",
       "matchSynonym": "Synonym: <synonym>{{synonym}}</synonym>",
       "matchFuzzy": "Ähnlicher Name",
-      "publishAsHelp": "Deine Kultur „{{localName}}“ wird als „{{officialName}}“ veröffentlicht."
+      "publishAsHelp": "Deine Kultur „{{localName}}“ wird als „{{officialName}}“ veröffentlicht.",
+      "nameRetired": "Diese Kulturart wurde zusammengeführt oder ersetzt. Wähle stattdessen „{{species}}“."
     },
     "relinkSpecies": {
       "action": "Andere Kulturart zuordnen",

@@ -2377,7 +2377,8 @@
       "proposingHelp": "Une nouvelle espèce cultivée sera proposée : {{name}}",
       "matchSynonym": "Synonyme : <synonym>{{synonym}}</synonym>",
       "matchFuzzy": "Nom similaire",
-      "publishAsHelp": "Votre culture « {{localName}} » sera publiée sous le nom « {{officialName}} »."
+      "publishAsHelp": "Votre culture « {{localName}} » sera publiée sous le nom « {{officialName}} ».",
+      "nameRetired": "Cette espèce cultivée a été fusionnée ou remplacée. Choisissez plutôt « {{species}} »."
     },
     "relinkSpecies": {
       "action": "Associer une autre espèce cultivée",

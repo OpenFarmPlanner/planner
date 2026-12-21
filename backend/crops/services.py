@@ -597,6 +597,21 @@ def find_published_species_by_name(name: str | None) -> CropSpecies | None:
     )
 
 
+def species_with_name(normalized: str) -> QuerySet[CropSpecies]:
+    """Every species, of any status, whose name, common name or synonym is ``normalized``.
+
+    The species-name uniqueness check: a name that already exists in any
+    language names the same species.
+    """
+    from .models import CropSpecies
+
+    return CropSpecies.objects.filter(
+        Q(name_normalized=normalized)
+        | Q(translations__common_name_normalized=normalized)
+        | Q(translations__search_text_normalized__icontains=f'\n{normalized}\n'),
+    ).distinct()
+
+
 @dataclass(frozen=True)
 class SpeciesNameMatch:
     """What a crop name resolves to; ``replaces`` is the retired species it stood for (#2762)."""

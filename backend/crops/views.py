@@ -27,7 +27,7 @@ from accounts.demo_access import guest_demo_forbidden_response, is_active_guest_
 from config.languages import REQUIRED_PUBLIC_CROP_SPECIES_LANGUAGE_CODES
 from config.responses import api_error_response
 from farm.agent_api.permissions import ApiTokenAccessPermission, client_declared_as_agent
-from farm.services.crop_species_retirement import retired_species_ids
+from farm.services.crop_species_retirement import retired_species_ids, selectable_successor
 from farm.services.public_crop_trade_names import matched_trade_name
 
 from . import services
@@ -204,6 +204,8 @@ class CropSpeciesViewSet(viewsets.ModelViewSet):
             or bool(str(request.data.get('eppo_source_url') or '').strip())
         ):
             return self._moderator_required_response()
+        if (retired := self._retired_name_response(request.data.get('name'))) is not None:
+            return retired
         revivable = self._revivable_rejected_species(request.data.get('name'))
         serializer = (
             self.get_serializer(revivable, data=request.data)
@@ -224,6 +226,44 @@ class CropSpeciesViewSet(viewsets.ModelViewSet):
         services.notify_moderators_of_species_proposal(species)
         response_status = status.HTTP_200_OK if revivable is not None else status.HTTP_201_CREATED
         return Response(self.get_serializer(species).data, status=response_status)
+
+    def _retired_name_response(self, raw_name: object) -> Response | None:
+        """Name the successor when a proposal repeats the name of a retired species (#2762).
+
+        A merge or swap leaves the old name on its input, so proposing it again
+        would only say that the species already exists, while no picker offers
+        it any more. Only a name whose every match is retired and leads to one
+        selectable species gets this answer; anything else keeps the ordinary
+        validation.
+        """
+        from farm.utils import normalize_text
+
+        trimmed = ' '.join(raw_name.split()) if isinstance(raw_name, str) else ''
+        normalized = normalize_text(trimmed) if trimmed else ''
+        if not normalized:
+            return None
+        clashes = list(services.species_with_name(normalized))
+        clash_ids = {species.pk for species in clashes}
+        if not clash_ids or clash_ids - retired_species_ids(clash_ids):
+            return None
+        successor = next(
+            (found for found in map(selectable_successor, clashes) if found is not None), None,
+        )
+        if successor is None:
+            return None
+        context = self.get_serializer_context()
+        display_name = successor.localized_name(
+            get_request_language(context), get_request_region(context),
+        )[0]
+        return api_error_response(
+            code='crop_species_name_retired',
+            detail=(
+                f'This crop species was merged into or replaced by "{display_name}"; '
+                'choose that one instead.'
+            ),
+            status_code=status.HTTP_400_BAD_REQUEST,
+            successor={'id': successor.pk, 'name': successor.name, 'display_name': display_name},
+        )
 
     @staticmethod
     def _revivable_rejected_species(raw_name: object) -> CropSpecies | None:

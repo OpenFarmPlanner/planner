@@ -329,4 +329,28 @@ describe('PublicCropSpeciesRelinkDialog', () => {
     ).toBeInTheDocument();
     expect(onRelinked).not.toHaveBeenCalled();
   });
+
+  it('names the species to choose when the proposed name belongs to a merged or replaced one (#2762)', async () => {
+    cropSpeciesProposeMock.mockRejectedValue({
+      isAxiosError: true,
+      response: {
+        status: 400,
+        data: {
+          code: 'crop_species_name_retired',
+          successor: { id: 12, name: 'Gartenbohne', display_name: 'Gartenbohne' },
+        },
+      },
+    });
+    const onRelinked = renderDialog();
+
+    const user = await pickSpecies('Stangenbohne', /als neue Kulturart vorschlagen/);
+    await fillApprovalTranslations(user, 'Stangenbohne', 'Pole bean', 'Haricot à rames', 'Judía de enrame');
+    await user.click(screen.getByRole('button', { name: /Kulturart anlegen, freigeben und übernehmen/ }));
+
+    expect(await screen.findByText(
+      'Diese Kulturart wurde zusammengeführt oder ersetzt. Wähle stattdessen „Gartenbohne“.',
+    )).toBeInTheDocument();
+    expect(cropSpeciesApproveMock).not.toHaveBeenCalled();
+    expect(onRelinked).not.toHaveBeenCalled();
+  });
 });

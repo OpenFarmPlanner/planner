@@ -426,11 +426,7 @@ class CropSpeciesSerializer(serializers.ModelSerializer):
         normalized = normalize_text(trimmed)
         # A name that already exists as *any* language's common name is the
         # same species — reject it rather than creating a parallel record.
-        clashes = CropSpecies.objects.filter(
-            Q(name_normalized=normalized)
-            | Q(translations__common_name_normalized=normalized)
-            | Q(translations__search_text_normalized__icontains=f'\n{normalized}\n'),
-        )
+        clashes = services.species_with_name(normalized)
         if self.instance is not None:
             clashes = clashes.exclude(pk=self.instance.pk)
         if clashes.exists():
