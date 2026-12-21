@@ -283,6 +283,9 @@ The library endpoints:
   `409 duplicate_general_crop`, a linked crop with local changes `409
   import_requires_confirmation`, and several crops linked to the same entry
   without `target_crop_id` `409 multiple_linked_crops` (`linked_crop_ids`).
+  An entry left on a crop species a committed merge or swap retired answers
+  `409 crop_species_retired` unless the project already grows that species
+  (#2762).
   `GET /api/public-crops/{id}/import-preview/` (scope `read`) lists the
   colliding project crops and classifies each candidate's `match_type`:
   `species` (same crop species), `official_name` (unclassified crop matching an
