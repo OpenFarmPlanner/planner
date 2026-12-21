@@ -1799,7 +1799,8 @@ def library_species_for_update(
         return None
     if update_target.crop_species_id == crop.crop_species_id:
         return None
-    if crop_species_id and crop_species_id not in (crop.crop_species_id, update_target.crop_species_id):
+    explicit_other = crop_species_id not in (crop.crop_species_id, update_target.crop_species_id)
+    if crop_species_id and explicit_other:
         return None
     return update_target.crop_species
 
