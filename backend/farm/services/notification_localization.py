@@ -91,7 +91,21 @@ def _collect_target_ids(notifications: Sequence[Notification]) -> _TargetIds:
             _collect_species_proposal_ids(notification, ids)
         elif ntype == Notification.TYPE_CROP_SPECIES_REASSIGNED:
             _collect_reassigned_ids(notification, ctx, ids)
+        elif ntype == Notification.TYPE_CROP_LIBRARY_SPECIES_CHANGED:
+            for key in _LIBRARY_SPECIES_CHANGED_KEYS:
+                ids.species.update(_species_id_list(ctx.get(key)))
     return ids
+
+
+# Context keys of ``crop_library_species_changed``: species ids -> joined names.
+_LIBRARY_SPECIES_CHANGED_KEYS = {'from_species_ids': 'from_names', 'to_species_ids': 'to_names'}
+
+
+def _species_id_list(value: Any) -> list[int]:
+    if not isinstance(value, list):
+        return []
+    parsed = [_parse_positive_int(item) for item in value]
+    return [species_id for species_id in parsed if species_id is not None]
 
 
 def _collect_proposal_ids(notification: Notification, ids: _TargetIds) -> None:
@@ -276,6 +290,29 @@ def _resolve_reassigned_override(
     return updates
 
 
+def _resolve_library_species_changed_override(
+    notification: Notification,
+    targets: _LoadedTargets,
+    language_code: str,
+) -> dict[str, Any]:
+    """The moved-from and moved-to species names in the reader's language.
+
+    A list is only replaced when every species still resolves; otherwise the
+    stored names stay, so a deleted species never drops out of the message.
+    """
+    ctx = notification.context if isinstance(notification.context, dict) else {}
+    updates: dict[str, Any] = {}
+    for id_key, name_key in _LIBRARY_SPECIES_CHANGED_KEYS.items():
+        species_ids = _species_id_list(ctx.get(id_key))
+        species = [targets.species.get(species_id) for species_id in species_ids]
+        if not species or any(item is None for item in species):
+            continue
+        labels = [item.localized_name(language_code)[0] for item in species if item is not None]
+        if all(labels):
+            updates[name_key] = ', '.join(labels)
+    return updates
+
+
 def _resolve_one(
     notification: Notification,
     targets: _LoadedTargets,
@@ -290,6 +327,8 @@ def _resolve_one(
         return _resolve_species_proposal_override(notification, targets, language_code)
     if ntype == Notification.TYPE_CROP_SPECIES_REASSIGNED:
         return _resolve_reassigned_override(notification, targets, language_code)
+    if ntype == Notification.TYPE_CROP_LIBRARY_SPECIES_CHANGED:
+        return _resolve_library_species_changed_override(notification, targets, language_code)
     return {}
 
 

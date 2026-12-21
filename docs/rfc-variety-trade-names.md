@@ -123,7 +123,7 @@ is the general entry of a crop species ("Kultur").
 | The 4-case update model | `resolveCropLibraryAction` and `public_publish_blocked_reason` (crop-library-architecture.md §0): case 1 not linked → share; case 2 library ahead → pull ("Kultur aktualisieren"), 2b rejected update, 2c own proposal pending; case 3/4 local changes → push ("Bibliothek aktualisieren"); case 5 aligned → "Aktuell" | Baseline = `source_public_version`. `has_pending_public_crop_update()` ignores version bumps that change no compared field. |
 | History and revert | `PublicCropRevision` snapshots of `PUBLIC_CROP_EDITABLE_FIELDS`; `restore_public_crop_version()`; `POST …/revert/` | Renaming or restoring `variety` is admin- or publisher-only. **Description translations are unversioned.** |
 | Report | — | No reporting before #806. |
-| Merge | — | **None.** A duplicate can only be *removed* (`REMOVAL_REASON_DUPLICATE`); its linked private crops, discussions and history stay on the removed entry. The closest precedent is the moderator species relink (`relink_public_crop_species()`, `PublicCropSpeciesRelinkRequest`), which notifies the members of every affected project (`TYPE_CROP_SPECIES_REASSIGNED`). |
+| Merge | — | **None.** A duplicate can only be *removed* (`REMOVAL_REASON_DUPLICATE`); its linked private crops, discussions and history stay on the removed entry. The closest precedent is the moderator species relink (`relink_public_crop_species()`, `PublicCropSpeciesRelinkRequest`), which notifies the members of every linked project (`TYPE_CROP_LIBRARY_SPECIES_CHANGED` since #2762; `TYPE_CROP_SPECIES_REASSIGNED` before). |
 | Moderation routing | `farm/crops/moderation.py` → `requires_moderation_queue()`: API tokens and `new`-trust session users are queued as `PublicCropChangeProposal` | The description `translations` action does not route through it. |
 | Tokens | `ProjectApiToken` may call `publish_public` on `CropViewSet` (always queued); `link-public-crop` and `public-sync` are session-only. `CropLibraryApiToken` (`ofp_clt_`) reaches only `CropSpeciesViewSet` / `PlantFamilyViewSet`. | |
 
@@ -746,7 +746,7 @@ proposer, like `PUBLIC_CROP_MAX_PENDING_PROPOSALS_PER_USER`).
    - proposer, confirmer, status (`pending` / `applied` / `reverted` /
      `rejected`) and timestamps.
 8. **Notifications** go to the members of every project with a moved link
-   (as `TYPE_CROP_SPECIES_REASSIGNED` does for relinks), and to both
+   (as `TYPE_CROP_LIBRARY_SPECIES_CHANGED` does for relinks since #2762), and to both
    publishers.
 
 ### 11.2 Safeguard: comparing (a) and (b)

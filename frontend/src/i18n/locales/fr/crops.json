@@ -1438,7 +1438,8 @@
       "proposal_rejected": "Proposition de nouvelle publication refusée",
       "proposal_withdrawn": "Proposition de nouvelle publication retirée",
       "other": "Autre",
-      "contribution_reverted": "Publication directe annulée"
+      "contribution_reverted": "Publication directe annulée",
+      "species_change": "Remplacée par une modification d'espèce cultivée"
     },
     "loadError": "La bibliothèque de cultures n'a pas pu être chargée.",
     "versionLabel": "Version",
@@ -1915,6 +1916,135 @@
         "resumed": "Publication directe reprise.",
         "switchChanged": "Un autre modérateur a modifié le réglage entre-temps.",
         "switchError": "Le réglage n'a pas pu être enregistré."
+      },
+      "speciesChanges": {
+        "title": "Modifications d'espèces cultivées",
+        "intro": "Scindez une espèce cultivée, fusionnez-en plusieurs ou remplacez-en une par une autre. Les fiches changent en une seule étape ; les projets liés sont avertis.",
+        "new": "Nouvelle modification d'espèce cultivée",
+        "empty": "Aucune modification d'espèce cultivée pour l'instant.",
+        "loadError": "Les modifications d'espèces cultivées n'ont pas pu être chargées.",
+        "open": "Ouvrir",
+        "meta_one": "{{date}} · {{count}} fiche",
+        "meta_many": "{{date}} · {{count}} fiches",
+        "meta_other": "{{date}} · {{count}} fiches",
+        "types": {
+          "split": "Scinder",
+          "merge": "Fusionner",
+          "swap": "Remplacer"
+        },
+        "statuses": {
+          "draft": "Brouillon",
+          "committed": "Appliquée",
+          "reverted": "Annulée",
+          "cancelled": "Abandonnée"
+        },
+        "create": {
+          "title": "Nouvelle modification d'espèce cultivée",
+          "type": "Type de modification",
+          "typeHelp": {
+            "split": "Une espèce cultivée est scindée en plusieurs.",
+            "merge": "Plusieurs espèces cultivées sont fusionnées en une seule.",
+            "swap": "Les fiches d'une espèce cultivée passent à une autre."
+          },
+          "inputSingle": "Espèce cultivée actuelle",
+          "inputMultiple": "Espèces cultivées actuelles",
+          "outputSingle": "Nouvelle espèce cultivée",
+          "outputMultiple": "Nouvelles espèces cultivées",
+          "reason": "Motif",
+          "submit": "Créer le brouillon",
+          "error": "La modification d'espèce cultivée n'a pas pu être créée.",
+          "errors": {
+            "inputSingle": "Choisissez une espèce cultivée actuelle.",
+            "inputMultiple": "Choisissez au moins deux espèces cultivées actuelles.",
+            "outputSingle": "Choisissez une nouvelle espèce cultivée.",
+            "outputMultiple": "Choisissez au moins deux nouvelles espèces cultivées.",
+            "overlap": "Une nouvelle espèce cultivée ne peut pas être aussi une espèce actuelle.",
+            "invalid_species_sets": "Les espèces cultivées ne correspondent pas à ce type de modification.",
+            "input_species_not_published": "Seules les espèces cultivées approuvées peuvent être modifiées.",
+            "output_species_rejected": "Une espèce cultivée refusée ne peut pas être une nouvelle espèce cultivée.",
+            "unknown_crop_species": "L'une des espèces cultivées n'existe plus."
+          }
+        },
+        "dialog": {
+          "title": "{{type}} : {{summary}}",
+          "loadError": "La modification d'espèce cultivée n'a pas pu être chargée.",
+          "createdBy": "Créée le {{date}} par {{user}}",
+          "committedBy": "Appliquée le {{date}} par {{user}}",
+          "totals": "Déplacer : {{moved}} · Retirer : {{withdrawn}} · Conserver : {{kept}} · À traiter : {{unmapped}}.",
+          "projects": "Projets concernés : {{projects}} · cultures importées : {{crops}}.",
+          "projectsKeepCrops": "Les projets liés sont avertis. Leurs cultures conservent leur espèce cultivée jusqu'à ce que les projets la modifient.",
+          "blockersTitle": "À régler avant d'appliquer :",
+          "revertBlockersTitle": "Cette modification ne peut plus être annulée :",
+          "blockers": {
+            "unmapped_entry": "« {{name}} » n'est pas encore associée.",
+            "unlisted_entry": "De nouvelles fiches ont été ajoutées entre-temps. Enregistrez l'association pour les inclure.",
+            "stale_entry": "« {{name}} » n'appartient plus à une espèce cultivée actuelle ou n'est plus active.",
+            "output_species_proposed": "L'espèce cultivée « {{species}} » n'est pas encore approuvée.",
+            "output_species_rejected": "L'espèce cultivée « {{species}} » a été refusée.",
+            "missing_general_entry": "« {{name}} » n'aurait pas de fiche générale sous « {{species}} ».",
+            "identity_conflict": "« {{name}} » : une fiche avec la même variété y existe déjà.",
+            "identity_conflict_general": "« {{name}} » : une fiche générale y existe déjà.",
+            "invalid_specific_properties": "« {{name}} » a des propriétés propres à la culture qui ne conviennent pas à la nouvelle espèce cultivée.",
+            "nothing_to_change": "Aucune fiche n'est déplacée ni retirée.",
+            "entry_edited_since": "« {{name}} » a été modifiée depuis l'application.",
+            "unknown": "Une fiche ne peut pas être reprise ainsi."
+          },
+          "noEntries": "Il n'y a aucune fiche sous les espèces cultivées actuelles.",
+          "general": "Fiche générale",
+          "draftEntry": "Brouillon",
+          "action": "Association",
+          "actions": {
+            "unmapped": "Pas encore associée",
+            "move": "Déplacer vers « {{species}} »",
+            "keep": "Conserver sous « {{species}} »",
+            "withdraw": "Retirer de la bibliothèque"
+          },
+          "suggested": "Suggestion : {{species}}",
+          "newName": "Nouveau nom : {{name}}",
+          "generalAfter": "Hérite ensuite de la fiche générale « {{name}} ».",
+          "imported_one": "Importée {{count}} fois dans des projets.",
+          "imported_many": "Importée {{count}} fois dans des projets.",
+          "imported_other": "Importée {{count}} fois dans des projets.",
+          "sourceCrop": "Publiée depuis « {{project}} » : {{crop}}.",
+          "sourceCropChanges": "Si le projet adopte la nouvelle espèce cultivée, ces valeurs héritées y changent : {{changes}}",
+          "pendingProposals_one": "{{count}} contribution en attente pour cette fiche.",
+          "pendingProposals_many": "{{count}} contributions en attente pour cette fiche.",
+          "pendingProposals_other": "{{count}} contributions en attente pour cette fiche.",
+          "parkedCorrection": "Une correction d'espèce cultivée en attente est abandonnée.",
+          "saveMapping": "Enregistrer l'association",
+          "mappingSaved": "Association enregistrée.",
+          "saveError": "L'association n'a pas pu être enregistrée.",
+          "saveFirst": "Enregistrez d'abord l'association.",
+          "blocked": "Réglez d'abord les points en suspens.",
+          "notRevertible": "Des fiches ont été modifiées depuis l'application.",
+          "stale": "La bibliothèque a changé entre-temps. Vérifiez l'aperçu mis à jour.",
+          "commit": "Appliquer",
+          "cancelDraft": "Abandonner le brouillon",
+          "revert": "Annuler la modification",
+          "commitSuccess": "Modification d'espèce cultivée appliquée.",
+          "commitError": "La modification d'espèce cultivée n'a pas pu être appliquée.",
+          "cancelSuccess": "Brouillon abandonné.",
+          "cancelError": "Le brouillon n'a pas pu être abandonné.",
+          "revertSuccess": "Modification d'espèce cultivée annulée.",
+          "revertError": "La modification d'espèce cultivée n'a pas pu être annulée.",
+          "confirm": {
+            "commit": {
+              "title": "Appliquer la modification d'espèce cultivée ?",
+              "message": "Déplacer : {{moved}} · Retirer : {{withdrawn}}. Les projets concernés ({{projects}}) sont avertis ; leurs cultures restent inchangées.",
+              "confirm": "Appliquer"
+            },
+            "cancel": {
+              "title": "Abandonner le brouillon ?",
+              "message": "Le brouillon est abandonné. Rien ne change dans la bibliothèque.",
+              "confirm": "Abandonner"
+            },
+            "revert": {
+              "title": "Annuler la modification d'espèce cultivée ?",
+              "message": "Les fiches retrouvent leur espèce cultivée et leur statut précédents. Les projets concernés sont avertis.",
+              "confirm": "Annuler la modification"
+            }
+          }
+        }
       }
     },
     "publishConfirm": {

@@ -41,7 +41,16 @@
     "public_crop_change_proposal_closed": "A proposta para «{{name}}» foi encerrada porque a entrada foi retirada da biblioteca de culturas.",
     "public_crop_contribution_question": "Pergunta sobre a contribuição para «{{name}}»",
     "public_crop_contribution_message": "Nova mensagem da moderação sobre a contribuição para «{{name}}»",
-    "public_crop_contribution_reply": "Nova resposta na contribuição para «{{name}}»"
+    "public_crop_contribution_reply": "Nova resposta na contribuição para «{{name}}»",
+    "crop_library_species_changed_committed_one": "A biblioteca de culturas reatribuiu registos da espécie cultivada «{{from_names}}». {{count}} cultura em «{{project_name}}» está associada e mantém a sua espécie cultivada até ser alterada.",
+    "crop_library_species_changed_one": "A biblioteca de culturas reatribuiu registos da espécie cultivada «{{from_names}}». {{count}} cultura em «{{project_name}}» está associada e mantém a sua espécie cultivada até ser alterada.",
+    "crop_library_species_changed_committed_many": "A biblioteca de culturas reatribuiu registos da espécie cultivada «{{from_names}}». {{count}} culturas em «{{project_name}}» estão associadas e mantêm a sua espécie cultivada até serem alteradas.",
+    "crop_library_species_changed_many": "A biblioteca de culturas reatribuiu registos da espécie cultivada «{{from_names}}». {{count}} culturas em «{{project_name}}» estão associadas e mantêm a sua espécie cultivada até serem alteradas.",
+    "crop_library_species_changed_committed_other": "A biblioteca de culturas reatribuiu registos da espécie cultivada «{{from_names}}». {{count}} culturas em «{{project_name}}» estão associadas e mantêm a sua espécie cultivada até serem alteradas.",
+    "crop_library_species_changed_other": "A biblioteca de culturas reatribuiu registos da espécie cultivada «{{from_names}}». {{count}} culturas em «{{project_name}}» estão associadas e mantêm a sua espécie cultivada até serem alteradas.",
+    "crop_library_species_changed_reverted_one": "A biblioteca de culturas anulou a alteração da espécie cultivada «{{from_names}}». {{count}} cultura em «{{project_name}}» está associada e mantém-se inalterada.",
+    "crop_library_species_changed_reverted_many": "A biblioteca de culturas anulou a alteração da espécie cultivada «{{from_names}}». {{count}} culturas em «{{project_name}}» estão associadas e mantêm-se inalteradas.",
+    "crop_library_species_changed_reverted_other": "A biblioteca de culturas anulou a alteração da espécie cultivada «{{from_names}}». {{count}} culturas em «{{project_name}}» estão associadas e mantêm-se inalteradas."
   },
   "reviewFeedback": {
     "label": "Comentários da moderação",

@@ -1396,7 +1396,8 @@
       "proposal_rejected": "New-publish proposal rejected",
       "proposal_withdrawn": "New-publish proposal withdrawn",
       "other": "Other",
-      "contribution_reverted": "Direct publication reverted"
+      "contribution_reverted": "Direct publication reverted",
+      "species_change": "Replaced by a crop species change"
     },
     "loadError": "The crop library could not be loaded.",
     "versionLabel": "Version",
@@ -1862,6 +1863,132 @@
         "resumed": "Direct publication resumed.",
         "switchChanged": "Another moderator changed the setting in the meantime.",
         "switchError": "The setting could not be saved."
+      },
+      "speciesChanges": {
+        "title": "Crop species changes",
+        "intro": "Split a crop species, merge several into one or replace one with another. The entries move in one step; linked projects are notified.",
+        "new": "New crop species change",
+        "empty": "No crop species changes yet.",
+        "loadError": "The crop species changes could not be loaded.",
+        "open": "Open",
+        "meta_one": "{{date}} · {{count}} entry",
+        "meta_other": "{{date}} · {{count}} entries",
+        "types": {
+          "split": "Split",
+          "merge": "Merge",
+          "swap": "Replace"
+        },
+        "statuses": {
+          "draft": "Draft",
+          "committed": "Applied",
+          "reverted": "Reverted",
+          "cancelled": "Discarded"
+        },
+        "create": {
+          "title": "New crop species change",
+          "type": "Kind of change",
+          "typeHelp": {
+            "split": "One crop species is split into several.",
+            "merge": "Several crop species are merged into one.",
+            "swap": "The entries of one crop species move to another."
+          },
+          "inputSingle": "Current crop species",
+          "inputMultiple": "Current crop species (two or more)",
+          "outputSingle": "New crop species",
+          "outputMultiple": "New crop species (two or more)",
+          "reason": "Reason",
+          "submit": "Create draft",
+          "error": "The crop species change could not be created.",
+          "errors": {
+            "inputSingle": "Choose a current crop species.",
+            "inputMultiple": "Choose at least two current crop species.",
+            "outputSingle": "Choose a new crop species.",
+            "outputMultiple": "Choose at least two new crop species.",
+            "overlap": "A new crop species cannot also be a current one.",
+            "invalid_species_sets": "The crop species do not fit this kind of change.",
+            "input_species_not_published": "Only approved crop species can be changed.",
+            "output_species_rejected": "A rejected crop species cannot be a new crop species.",
+            "unknown_crop_species": "One of the crop species no longer exists."
+          }
+        },
+        "dialog": {
+          "title": "{{type}}: {{summary}}",
+          "loadError": "The crop species change could not be loaded.",
+          "createdBy": "Created on {{date}} by {{user}}",
+          "committedBy": "Applied on {{date}} by {{user}}",
+          "totals": "Move: {{moved}} · Remove: {{withdrawn}} · Keep: {{kept}} · Open: {{unmapped}}.",
+          "projects": "Affected projects: {{projects}} · imported crops: {{crops}}.",
+          "projectsKeepCrops": "Linked projects are notified. Their crops keep their crop species until the projects change them.",
+          "blockersTitle": "To resolve before applying:",
+          "revertBlockersTitle": "This change can no longer be reverted:",
+          "blockers": {
+            "unmapped_entry": "\"{{name}}\" is not mapped yet.",
+            "unlisted_entry": "New entries have been added since. Save the mapping to include them.",
+            "stale_entry": "\"{{name}}\" no longer belongs to a current crop species or is no longer active.",
+            "output_species_proposed": "The crop species \"{{species}}\" is not approved yet.",
+            "output_species_rejected": "The crop species \"{{species}}\" was rejected.",
+            "missing_general_entry": "\"{{name}}\" would have no general entry under \"{{species}}\".",
+            "identity_conflict": "\"{{name}}\": an entry with the same variety already exists there.",
+            "identity_conflict_general": "\"{{name}}\": a general entry already exists there.",
+            "invalid_specific_properties": "\"{{name}}\" has crop-specific properties that do not fit the new crop species.",
+            "nothing_to_change": "No entry is moved or removed.",
+            "entry_edited_since": "\"{{name}}\" has been changed since the change was applied.",
+            "unknown": "An entry cannot be taken over like this."
+          },
+          "noEntries": "There are no entries under the current crop species.",
+          "general": "General entry",
+          "draftEntry": "Draft",
+          "action": "Mapping",
+          "actions": {
+            "unmapped": "Not mapped yet",
+            "move": "Move to \"{{species}}\"",
+            "keep": "Keep under \"{{species}}\"",
+            "withdraw": "Remove from the library"
+          },
+          "suggested": "Suggestion: {{species}}",
+          "newName": "New name: {{name}}",
+          "generalAfter": "Then inherits from the general entry \"{{name}}\".",
+          "imported_one": "Imported into projects {{count}} time.",
+          "imported_other": "Imported into projects {{count}} times.",
+          "sourceCrop": "Published from \"{{project}}\": {{crop}}.",
+          "sourceCropChanges": "If the project adopts the new crop species, these inherited values change there: {{changes}}",
+          "pendingProposals_one": "{{count}} open contribution to this entry.",
+          "pendingProposals_other": "{{count}} open contributions to this entry.",
+          "parkedCorrection": "A parked crop species correction is discarded.",
+          "saveMapping": "Save mapping",
+          "mappingSaved": "Mapping saved.",
+          "saveError": "The mapping could not be saved.",
+          "saveFirst": "Save the mapping first.",
+          "blocked": "Resolve the open points first.",
+          "notRevertible": "Entries have been changed since the change was applied.",
+          "stale": "The library has changed in the meantime. Check the updated preview.",
+          "commit": "Apply",
+          "cancelDraft": "Discard draft",
+          "revert": "Revert",
+          "commitSuccess": "Crop species change applied.",
+          "commitError": "The crop species change could not be applied.",
+          "cancelSuccess": "Draft discarded.",
+          "cancelError": "The draft could not be discarded.",
+          "revertSuccess": "Crop species change reverted.",
+          "revertError": "The crop species change could not be reverted.",
+          "confirm": {
+            "commit": {
+              "title": "Apply crop species change?",
+              "message": "Move: {{moved}} · Remove: {{withdrawn}}. Affected projects ({{projects}}) are notified; their crops stay unchanged.",
+              "confirm": "Apply"
+            },
+            "cancel": {
+              "title": "Discard draft?",
+              "message": "The draft is discarded. Nothing changes in the library.",
+              "confirm": "Discard"
+            },
+            "revert": {
+              "title": "Revert crop species change?",
+              "message": "The entries return to their previous crop species and status. Affected projects are notified.",
+              "confirm": "Revert"
+            }
+          }
+        }
       }
     },
     "publishConfirm": {

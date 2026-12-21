@@ -1,0 +1,32 @@
+id = "2762-crop-species-changes"
+category = "improved"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+summary = "Ordnet die Kulturbibliothek Einträge einer anderen Kulturart zu, bleiben deine Kulturen unverändert und du bekommst eine Benachrichtigung."
+details = "Das gilt für importierte und selbst veröffentlichte Kulturen. Moderatoren können Kulturarten jetzt in einem geprüften Schritt aufteilen, zusammenführen oder ersetzen und das rückgängig machen."
+
+[text.en]
+summary = "When the crop library moves entries to another crop species, your crops stay unchanged and you get a notification."
+details = "This applies to imported crops and to crops you published. Moderators can now split, merge or replace crop species in one reviewed step and revert it."
+
+[text.fr]
+summary = "Quand la bibliothèque de cultures réaffecte des fiches à une autre espèce cultivée, vos cultures restent inchangées et vous recevez une notification."
+details = "Cela vaut pour les cultures importées et pour celles que vous avez publiées. Les modérateurs peuvent désormais scinder, fusionner ou remplacer des espèces cultivées en une étape vérifiée et l'annuler."
+
+[text.es]
+summary = "Cuando la biblioteca de cultivos pasa fichas a otra especie de cultivo, tus cultivos no cambian y recibes una notificación."
+details = "Esto vale para los cultivos importados y para los que has publicado. Los moderadores pueden ahora dividir, fusionar o sustituir especies de cultivo en un paso revisado y deshacerlo."
+
+[text.it]
+summary = "Quando la biblioteca delle colture sposta voci in un'altra specie coltivata, le tue colture restano invariate e ricevi una notifica."
+details = "Vale per le colture importate e per quelle che hai pubblicato. I moderatori possono ora dividere, unire o sostituire specie coltivate in un passaggio verificato e annullarlo."
+
+[text.pt]
+summary = "Quando a biblioteca de culturas passa registos para outra espécie cultivada, as culturas do projeto mantêm-se inalteradas e é enviada uma notificação."
+details = "Aplica-se às culturas importadas e às culturas publicadas pelo projeto. Os moderadores podem agora dividir, juntar ou substituir espécies cultivadas num passo revisto e anulá-lo."
+
+[text.nl]
+summary = "Als de gewassenbibliotheek items aan een andere gewassoort toewijst, blijven je gewassen ongewijzigd en krijg je een melding."
+details = "Dat geldt voor geïmporteerde gewassen en voor gewassen die je zelf hebt gepubliceerd. Moderators kunnen gewassoorten nu in één gecontroleerde stap splitsen, samenvoegen of vervangen en dat ongedaan maken."

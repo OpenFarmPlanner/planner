@@ -1438,7 +1438,8 @@
       "proposal_rejected": "Propuesta de nueva publicación rechazada",
       "proposal_withdrawn": "Propuesta de nueva publicación retirada",
       "other": "Otro",
-      "contribution_reverted": "Publicación directa revertida"
+      "contribution_reverted": "Publicación directa revertida",
+      "species_change": "Sustituida por un cambio de especie de cultivo"
     },
     "loadError": "No se ha podido cargar la biblioteca de cultivos.",
     "versionLabel": "Versión",
@@ -1915,6 +1916,135 @@
         "resumed": "Publicación directa reanudada.",
         "switchChanged": "Otro moderador ha cambiado el ajuste mientras tanto.",
         "switchError": "No se ha podido guardar el ajuste."
+      },
+      "speciesChanges": {
+        "title": "Cambios de especie de cultivo",
+        "intro": "Divide una especie de cultivo, fusiona varias en una o sustituye una por otra. Las fichas cambian en un solo paso; los proyectos vinculados reciben un aviso.",
+        "new": "Nuevo cambio de especie de cultivo",
+        "empty": "Todavía no hay cambios de especie de cultivo.",
+        "loadError": "No se han podido cargar los cambios de especie de cultivo.",
+        "open": "Abrir",
+        "meta_one": "{{date}} · {{count}} ficha",
+        "meta_many": "{{date}} · {{count}} fichas",
+        "meta_other": "{{date}} · {{count}} fichas",
+        "types": {
+          "split": "Dividir",
+          "merge": "Fusionar",
+          "swap": "Sustituir"
+        },
+        "statuses": {
+          "draft": "Borrador",
+          "committed": "Aplicado",
+          "reverted": "Deshecho",
+          "cancelled": "Descartado"
+        },
+        "create": {
+          "title": "Nuevo cambio de especie de cultivo",
+          "type": "Tipo de cambio",
+          "typeHelp": {
+            "split": "Una especie de cultivo se divide en varias.",
+            "merge": "Varias especies de cultivo se fusionan en una.",
+            "swap": "Las fichas de una especie de cultivo pasan a otra."
+          },
+          "inputSingle": "Especie de cultivo actual",
+          "inputMultiple": "Especies de cultivo actuales",
+          "outputSingle": "Nueva especie de cultivo",
+          "outputMultiple": "Nuevas especies de cultivo",
+          "reason": "Motivo",
+          "submit": "Crear borrador",
+          "error": "No se ha podido crear el cambio de especie de cultivo.",
+          "errors": {
+            "inputSingle": "Elige una especie de cultivo actual.",
+            "inputMultiple": "Elige al menos dos especies de cultivo actuales.",
+            "outputSingle": "Elige una nueva especie de cultivo.",
+            "outputMultiple": "Elige al menos dos nuevas especies de cultivo.",
+            "overlap": "Una nueva especie de cultivo no puede ser también una actual.",
+            "invalid_species_sets": "Las especies de cultivo no encajan con este tipo de cambio.",
+            "input_species_not_published": "Solo se pueden cambiar especies de cultivo aprobadas.",
+            "output_species_rejected": "Una especie de cultivo rechazada no puede ser una nueva especie de cultivo.",
+            "unknown_crop_species": "Una de las especies de cultivo ya no existe."
+          }
+        },
+        "dialog": {
+          "title": "{{type}}: {{summary}}",
+          "loadError": "No se ha podido cargar el cambio de especie de cultivo.",
+          "createdBy": "Creado el {{date}} por {{user}}",
+          "committedBy": "Aplicado el {{date}} por {{user}}",
+          "totals": "Mover: {{moved}} · Quitar: {{withdrawn}} · Mantener: {{kept}} · Pendientes: {{unmapped}}.",
+          "projects": "Proyectos afectados: {{projects}} · cultivos importados: {{crops}}.",
+          "projectsKeepCrops": "Los proyectos vinculados reciben un aviso. Sus cultivos conservan su especie de cultivo hasta que los proyectos la cambien.",
+          "blockersTitle": "Por resolver antes de aplicar:",
+          "revertBlockersTitle": "Este cambio ya no se puede deshacer:",
+          "blockers": {
+            "unmapped_entry": "«{{name}}» todavía no está asignada.",
+            "unlisted_entry": "Se han añadido fichas nuevas mientras tanto. Guarda la asignación para incluirlas.",
+            "stale_entry": "«{{name}}» ya no pertenece a una especie de cultivo actual o ya no está activa.",
+            "output_species_proposed": "La especie de cultivo «{{species}}» todavía no está aprobada.",
+            "output_species_rejected": "La especie de cultivo «{{species}}» fue rechazada.",
+            "missing_general_entry": "«{{name}}» no tendría ficha general en «{{species}}».",
+            "identity_conflict": "«{{name}}»: allí ya existe una ficha con la misma variedad.",
+            "identity_conflict_general": "«{{name}}»: allí ya existe una ficha general.",
+            "invalid_specific_properties": "«{{name}}» tiene propiedades específicas del cultivo que no encajan con la nueva especie de cultivo.",
+            "nothing_to_change": "No se mueve ni se quita ninguna ficha.",
+            "entry_edited_since": "«{{name}}» se ha modificado desde que se aplicó el cambio.",
+            "unknown": "Una ficha no se puede pasar así."
+          },
+          "noEntries": "No hay fichas en las especies de cultivo actuales.",
+          "general": "Ficha general",
+          "draftEntry": "Borrador",
+          "action": "Asignación",
+          "actions": {
+            "unmapped": "Todavía sin asignar",
+            "move": "Mover a «{{species}}»",
+            "keep": "Mantener en «{{species}}»",
+            "withdraw": "Quitar de la biblioteca"
+          },
+          "suggested": "Sugerencia: {{species}}",
+          "newName": "Nuevo nombre: {{name}}",
+          "generalAfter": "Después hereda de la ficha general «{{name}}».",
+          "imported_one": "Importada {{count}} vez en proyectos.",
+          "imported_many": "Importada {{count}} veces en proyectos.",
+          "imported_other": "Importada {{count}} veces en proyectos.",
+          "sourceCrop": "Publicada desde «{{project}}»: {{crop}}.",
+          "sourceCropChanges": "Si el proyecto adopta la nueva especie de cultivo, allí cambian estos valores heredados: {{changes}}",
+          "pendingProposals_one": "{{count}} contribución pendiente para esta ficha.",
+          "pendingProposals_many": "{{count}} contribuciones pendientes para esta ficha.",
+          "pendingProposals_other": "{{count}} contribuciones pendientes para esta ficha.",
+          "parkedCorrection": "Se descarta una corrección de especie de cultivo pendiente.",
+          "saveMapping": "Guardar asignación",
+          "mappingSaved": "Asignación guardada.",
+          "saveError": "No se ha podido guardar la asignación.",
+          "saveFirst": "Guarda primero la asignación.",
+          "blocked": "Resuelve primero los puntos pendientes.",
+          "notRevertible": "Se han modificado fichas desde que se aplicó el cambio.",
+          "stale": "La biblioteca ha cambiado mientras tanto. Revisa la vista previa actualizada.",
+          "commit": "Aplicar",
+          "cancelDraft": "Descartar borrador",
+          "revert": "Deshacer",
+          "commitSuccess": "Cambio de especie de cultivo aplicado.",
+          "commitError": "No se ha podido aplicar el cambio de especie de cultivo.",
+          "cancelSuccess": "Borrador descartado.",
+          "cancelError": "No se ha podido descartar el borrador.",
+          "revertSuccess": "Cambio de especie de cultivo deshecho.",
+          "revertError": "No se ha podido deshacer el cambio de especie de cultivo.",
+          "confirm": {
+            "commit": {
+              "title": "¿Aplicar el cambio de especie de cultivo?",
+              "message": "Mover: {{moved}} · Quitar: {{withdrawn}}. Los proyectos afectados ({{projects}}) reciben un aviso; sus cultivos no cambian.",
+              "confirm": "Aplicar"
+            },
+            "cancel": {
+              "title": "¿Descartar el borrador?",
+              "message": "El borrador se descarta. No cambia nada en la biblioteca.",
+              "confirm": "Descartar"
+            },
+            "revert": {
+              "title": "¿Deshacer el cambio de especie de cultivo?",
+              "message": "Las fichas vuelven a su especie de cultivo y a su estado anteriores. Los proyectos afectados reciben un aviso.",
+              "confirm": "Deshacer"
+            }
+          }
+        }
       }
     },
     "publishConfirm": {
