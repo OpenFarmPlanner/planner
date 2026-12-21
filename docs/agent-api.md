@@ -302,9 +302,11 @@ queues its edits unless it has the direct-edit opt-in below.
 
 A superuser or crop-library moderator can create a `write` or `delete` token
 for themselves with `library_direct_edit: true` (the account settings offer the
-switch only to them). A new token with this flag needs `expires_at` within seven
-days (`400` on `expires_at` otherwise, for superusers too; tokens created before
-#2761 keep working as created). The token's rights are the intersection of the
+switch only to them). A new token with this flag needs an `expires_at` that
+lies at most seven whole days ahead (the check counts whole days, so up to
+7 days 23:59; the account settings offer today + 7 as the latest date and send
+the end of that day). Otherwise `400` on `expires_at`, for superusers too;
+tokens created before #2761 keep working as created. The token's rights are the intersection of the
 flag and the owner's live role, re-checked on every request.
 
 **A moderator's token** (#2761) reaches only the library entry editor, with the
@@ -313,9 +315,10 @@ owner's browser rights:
 - `PATCH`/`PUT /api/public-crops/{id}/` write live instead of queuing, once the
   owner's own browser edit would (an account that is not established still
   queues). Changing the `variety` answers `403
-  public_crop_identity_admin_required`, as in the browser. Protected or curated
-  field groups (`403 public_crop_protected_field_requires_review` with
-  `protected_groups`) and `field_provenance` curation changes (`403
+  public_crop_identity_admin_required`, as in the browser. Field groups that
+  are protected, reviewed or curated, directly or inherited from the species
+  entry (`403 public_crop_protected_field_requires_review` with
+  `protected_groups`), and `field_provenance` curation changes (`403
   moderator_required`) stay in the app.
 - `POST /api/public-crops/{id}/relink-species/` corrects the crop species; a
   `variety` change answers `403 public_crop_identity_admin_required`.
@@ -326,8 +329,8 @@ Everything else stays as for an ordinary token: project-crop sync and publishing
 entries, the `library_write` rate limit, approving or rejecting proposals,
 removing or restoring entries and approving crop species. A token stops working
 this way on the next request once the owner is no longer an active moderator; a
-token without an expiry, or with one more than seven days after its creation,
-never does.
+token without an expiry, or with one 8 days or more after its creation, never
+does.
 
 **A superuser's token** keeps every rule above and additionally (#1650, #2404):
 

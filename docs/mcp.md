@@ -369,10 +369,10 @@ idempotency, or moderation code.
     `ProjectApiToken(library_direct_edit=True)`. The first five need an active
     superuser; `list_public_crop_versions` and `relink_public_crop_species`
     (`includes_moderator_direct_edit`, view attribute `api_token_library_editor_actions`)
-    also work for an active crop-library moderator's token with an expiry of at most
-    seven days (#2761). Such a token also makes `update_public_crop` and
+    also work for an active crop-library moderator's token that expires by the end
+    of the seventh day after its creation (#2761). Such a token also makes `update_public_crop` and
     `replace_public_crop` write live, with the owner's browser rights: the variety and
-    protected or curated values stay in the app, and `base_version` is required.
+    protected, reviewed or curated values stay in the app, and `base_version` is required.
   - **2 moderator `library_moderation_read` read-only tools** (`list_moderation_queue`,
     `get_moderation_queue_item`), visible and callable **only** for an active
     public-library moderator's opted-in `ProjectApiToken(library_moderation_read=True)`

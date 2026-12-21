@@ -292,7 +292,8 @@ decision point. It returns true for:
   it never comes from trust, and losing the superuser role ends it on the
   next request. In the library entry editor (`PUT`/`PATCH` on an entry,
   `entry_editor_requires_moderation_queue`), a moderator's opted-in token with
-  an expiry of at most seven days (`edits_library_entries_directly()`, #2761)
+  an expiry less than 8 days after its creation, i.e. by the end of the
+  seventh day (`edits_library_entries_directly()`, #2761)
   applies live exactly when its owner's established browser session would;
   losing the moderator role ends it on the next request.
 - any session-authenticated user still at the `new` trust level, however
@@ -307,7 +308,7 @@ behavior; trust alone never opens the editor (#2417).
 | Session, `new` (including revoked automatic promotions) | Queued as a `PublicCropChangeProposal` |
 | API token, any trust level | Queued as a `PublicCropChangeProposal` |
 | Superuser's token with `library_direct_edit` | Applies live; `base_version` required, origin recorded in the version |
-| Moderator's token with `library_direct_edit` (#2761), owner `established` | Entry edits apply live like the owner's browser edits, except protected and curated groups (`403`); `base_version` required, token prefix recorded in the version; restores are not reachable |
+| Moderator's token with `library_direct_edit` (#2761), owner `established` | Entry edits apply live like the owner's browser edits, except protected, reviewed and curated groups, also inherited ones (`403`); `base_version` required, token prefix recorded in the version; restores are not reachable |
 | Anonymous | Rejected earlier by authentication, never reaches this check |
 
 Since #2419 this decision only covers the moderator-only editor and

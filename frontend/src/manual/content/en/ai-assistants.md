@@ -46,7 +46,7 @@ With queue access on, you can also switch on **Add suggested decisions** (also i
 
 ### Edit the crop library directly (API token)
 
-If you moderate the crop library, you can switch on **Edit the crop library directly** when you create an API token with **Read and write** or more. Such a token needs an expiry date at most seven days ahead. A tool can then edit library entries as you can in the browser: changes go live immediately, without moderation, and it can correct an entry's crop species and read its **Versions**. Changing protected or curated values, approving or rejecting contributions and removing entries remain in the app; renaming a variety stays reserved to administrators, as in the browser. **Versions** shows which token a change came through, and the other moderators find it under **Published directly**. Give the token only to tools you trust; it stops working as soon as you no longer moderate.
+If you moderate the crop library, you can switch on **Edit the crop library directly** when you create an API token with **Read and write** or more. Such a token needs an expiry date at most seven days ahead; it works until the end of that day. A tool can then edit library entries as you can in the browser: changes go live immediately, without moderation, and it can correct an entry's crop species and read its **Versions**. Changing protected, reviewed or curated values, approving or rejecting contributions and removing entries remain in the app; renaming a variety stays reserved to administrators, as in the browser. **Versions** shows which token a change came through, and the other moderators find it under **Published directly**. Give the token only to tools you trust; it stops working as soon as you no longer moderate.
 
 ## Disconnect
 

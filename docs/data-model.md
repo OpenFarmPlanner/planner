@@ -79,10 +79,10 @@ erDiagram
   token write the public crop library live, as their session could, while
   they remain an active superuser (#1650). A crop-library moderator may set it
   too (#2761): their token then reaches only the library entry editor (live
-  field edits without protected or curated groups, the crop species
+  field edits without protected, reviewed or curated groups, the crop species
   correction and entry history), with their browser rights, while they remain
-  an active moderator and only if the token expires within seven days of its
-  creation; every new token with the flag needs that expiry. `library_moderation_read`
+  an active moderator and only if the token expires by the end of the seventh
+  day after its creation; every new token with the flag needs that expiry. `library_moderation_read`
   (migration `0199_projectapitoken_library_moderation_read`) lets a
   public-library moderator opt a token (of any scope, including `read`) into
   strictly read-only access to the crop-library moderation queue over REST

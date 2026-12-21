@@ -144,8 +144,8 @@ class ProjectApiTokenCreateSerializer(serializers.Serializer):
         if (expires_at - timezone.now()).days > LIBRARY_DIRECT_EDIT_MAX_LIFETIME_DAYS:
             raise serializers.ValidationError({
                 'expires_at': (
-                    'Tokens that edit the crop library directly must expire within '
-                    f'{LIBRARY_DIRECT_EDIT_MAX_LIFETIME_DAYS} days.'
+                    'Tokens that edit the crop library directly must expire by the end '
+                    f'of day {LIBRARY_DIRECT_EDIT_MAX_LIFETIME_DAYS} from now.'
                 ),
             })
 
