@@ -845,20 +845,24 @@ def build_public_crop_changed_fields(
     return changes
 
 
-_revision_origin: ContextVar[tuple[bool, bool]] = ContextVar(
-    'public_crop_revision_origin', default=(False, False),
+_revision_origin: ContextVar[tuple[bool, bool, str]] = ContextVar(
+    'public_crop_revision_origin', default=(False, False, ''),
 )
 
 
 @contextmanager
-def public_crop_revision_origin(*, origin_api: bool, origin_declared_agent: bool) -> Iterator[None]:
+def public_crop_revision_origin(
+    *, origin_api: bool, origin_declared_agent: bool, api_token_prefix: str = '',
+) -> Iterator[None]:
     """Record the request's origin on every public-crop revision created inside the block.
 
     Views set it once per request (`ContributionOriginMixin`) so every
     service path that writes a revision carries the provenance without
-    threading it through each call (#1650).
+    threading it through each call (#1650). ``api_token_prefix`` names the
+    project API token behind it, so moderators can tell scripted edits apart
+    (#2761).
     """
-    token = _revision_origin.set((origin_api, origin_declared_agent))
+    token = _revision_origin.set((origin_api, origin_declared_agent, api_token_prefix))
     try:
         yield
     finally:
@@ -874,7 +878,7 @@ def create_public_crop_revision(
     restored_from_version: int | None = None,
     species_change: CropSpeciesChange | None = None,
 ) -> PublicCropRevision:
-    origin_api, origin_declared_agent = _revision_origin.get()
+    origin_api, origin_declared_agent, api_token_prefix = _revision_origin.get()
     current_snapshot = build_public_crop_snapshot(public_crop)
     changed_fields = build_public_crop_changed_fields(
         previous_snapshot=previous_snapshot or {},
@@ -895,6 +899,7 @@ def create_public_crop_revision(
         created_by=user,
         origin_api=origin_api,
         origin_declared_agent=origin_declared_agent,
+        origin_api_token_prefix=api_token_prefix if origin_api else '',
     )
 
 
@@ -992,19 +997,27 @@ def _enforce_direct_edit_protection(
     provenance_updates: Mapping[str, Any] | None,
     user: User | None,
     species_entry: PublicCrop | None,
+    may_write_protected: bool | None = None,
 ) -> None:
     from farm.services.public_crop_provenance import (
         can_write_protected_public_crop,
         protected_groups_touched,
+        reviewed_or_protected_groups_touched,
     )
 
-    if provenance_updates and not can_write_protected_public_crop(user):
+    # An explicit False (a moderator's direct-edit token, #2761) also keeps
+    # reviewed and curated groups in the app; the browser path is unchanged.
+    refuse_reviewed = may_write_protected is False
+    if may_write_protected is None:
+        may_write_protected = can_write_protected_public_crop(user)
+    if provenance_updates and not may_write_protected:
         raise PublicCropPermissionError(
             'Moderator privileges are required to update provenance or protection.',
             code='moderator_required',
         )
-    protected = protected_groups_touched(locked, changed_field_names, species_entry=species_entry)
-    if protected and not can_write_protected_public_crop(user):
+    touched = reviewed_or_protected_groups_touched if refuse_reviewed else protected_groups_touched
+    protected = touched(locked, changed_field_names, species_entry=species_entry)
+    if protected and not may_write_protected:
         raise PublicCropProtectedFieldError(protected)
 
 
@@ -1018,6 +1031,7 @@ def update_public_crop_directly(
     provenance_updates: Mapping[str, dict[str, Any] | None] | None = None,
     proposal_author: User | None = None,
     proposed_provenance: Mapping[str, Any] | None = None,
+    may_write_protected: bool | None = None,
 ) -> PublicCrop:
     """Apply a wiki-style edit to a public entry as a new version.
 
@@ -1025,7 +1039,9 @@ def update_public_crop_directly(
     the entry's own publisher do it too, which the full publish path has
     always allowed them. Changing any effectively protected field group
     (including inherited species protection) or updating curation provenance
-    requires moderator/admin privileges (#2418).
+    requires moderator/admin privileges (#2418); ``may_write_protected=False``
+    refuses both even then and also refuses reviewed or curated groups (a
+    moderator's direct-edit token, #2761).
     """
     from farm.services.public_crop_provenance import (
         apply_provenance_for_edit,
@@ -1073,6 +1089,7 @@ def update_public_crop_directly(
             provenance_updates=validated_prov_updates,
             user=user,
             species_entry=species_entry,
+            may_write_protected=may_write_protected,
         )
 
         next_version = max(locked.version, 1) + 1

@@ -42,6 +42,7 @@ from farm.crops.moderation import (
     ContributionOriginMixin,
     base_version_required_response,
     describe_contribution_origin,
+    entry_editor_requires_moderation_queue,
     library_contributions_disabled_for_request,
     requires_moderation_queue,
 )
@@ -66,6 +67,7 @@ from farm.services import (
 )
 from farm.services.crop_display import format_crop_label, resolve_crop_display_name
 from farm.services.crop_library_usage import record_crop_library_outcome
+from farm.services.live_contributions import edit_public_crop_through_token
 from farm.services.public_crop_import_selection import (
     import_public_crop_batch,
     import_public_crop_selection,
@@ -281,10 +283,11 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
     # removed entries stay invisible to them (see `get_queryset` and
     # `_unavailable_entry_response`). `update`/`partial_update` are limited by
     # `_library_editor_forbidden` to library moderators, whose token writes
-    # `requires_moderation_queue()` (farm/crops/moderation.py) still routes into
-    # the change-proposal queue. A token whose superuser owner opted it into
-    # direct library edits (#1650) also reads entry history, relinks species and
-    # applies its edits live.
+    # `entry_editor_requires_moderation_queue()` (farm/crops/moderation.py) still
+    # routes into the change-proposal queue. A token whose superuser (#1650) or
+    # moderator (#2761) owner opted it into direct library edits also reads entry
+    # history, corrects the crop species and applies its edits live, each with
+    # the owner's browser rights.
     api_token_actions = {
         'list',
         'retrieve',
@@ -293,7 +296,7 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
         'update',
         'partial_update',
     }
-    api_token_library_admin_actions = {'versions', 'relink_species'}
+    api_token_library_editor_actions = {'versions', 'relink_species'}
     history_actor_actions = frozenset({'import_to_project', 'import_selection', 'import_batch'})
 
     queryset = (
@@ -719,23 +722,36 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
             return forbidden
         partial = kwargs.pop('partial', False)
         public_crop = self.get_object()
-        if requires_moderation_queue(request):
+        if entry_editor_requires_moderation_queue(request):
             return self._queue_edit_proposal(request, public_crop)
         serializer = PublicCropUpdateSerializer(public_crop, data=request.data, partial=partial, context=self.get_serializer_context())
         serializer.is_valid(raise_exception=True)
         validated_data = dict(serializer.validated_data)
         base_version = validated_data.pop('base_version', None)
         provenance_updates = validated_data.pop('field_provenance', None)
-        if base_version is None and get_request_api_token(request) is not None:
+        token = get_request_api_token(request)
+        if base_version is None and token is not None:
             return base_version_required_response()
         try:
-            updated = update_public_crop_directly(
-                public_crop=public_crop,
-                user=request.user,
-                data=validated_data,
-                base_version=base_version,
-                provenance_updates=provenance_updates,
-            )
+            if token is not None:
+                updated = edit_public_crop_through_token(
+                    public_crop=public_crop,
+                    user=request.user,
+                    data=validated_data,
+                    base_version=base_version,
+                    provenance_updates=provenance_updates,
+                    origin_declared_agent=describe_contribution_origin(request)[1],
+                    # Curated values stay in the app for a moderator's token (#2761).
+                    may_write_protected=token.edits_library_directly(),
+                )
+            else:
+                updated = update_public_crop_directly(
+                    public_crop=public_crop,
+                    user=request.user,
+                    data=validated_data,
+                    base_version=base_version,
+                    provenance_updates=provenance_updates,
+                )
         except PublicCropPermissionError as error:
             return self._transition_error_response(error, status.HTTP_403_FORBIDDEN)
         except PublicCropEditConflictError as error:
@@ -1466,7 +1482,16 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
         serializer = PublicCropRevisionSerializer(
             revisions,
             many=True,
-            context={'anonymous_numbers': number_anonymous_authors(revision.created_by for revision in oldest_first)},
+            context={
+                'anonymous_numbers': number_anonymous_authors(
+                    revision.created_by for revision in oldest_first
+                ),
+                # A token prefix links edits across entries, so only moderators see it (#2761).
+                'show_api_token_prefix': (
+                    any(revision.origin_api_token_prefix for revision in revisions)
+                    and self._is_moderator(request.user)
+                ),
+            },
         )
         return Response(serializer.data)
 
@@ -2028,8 +2053,8 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
     def relink_species(self, request: Request, pk: str | None = None) -> Response:
         """Moderator/admin: correct a published entry's species mapping or repair a stale name.
 
-        Moderator-gated for browser sessions and reachable via a superuser's
-        ``library_direct_edit`` API token (#1650, #2404). The entry's ``name``
+        Moderator-gated for browser sessions and reachable via a superuser's or
+        moderator's ``library_direct_edit`` API token (#1650, #2404, #2761). The entry's ``name``
         is always derived from ``crop_species`` — never taken from free text —
         and calling this with the entry's current species repairs a stale
         stored name. ``variety`` may move alongside the species when the caller

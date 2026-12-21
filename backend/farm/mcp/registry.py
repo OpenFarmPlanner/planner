@@ -1,7 +1,8 @@
 """Versioned API-to-MCP tool registry, schema derivation, and parity audit (#952).
 
 Every externally accessible OpenFarmPlanner API operation (ordinary
-``api_token_actions``, superuser opt-in ``api_token_library_admin_actions`` and
+``api_token_actions``, superuser opt-in ``api_token_library_admin_actions``,
+the direct-edit entry editor ``api_token_library_editor_actions`` and
 the moderator opt-ins ``api_token_moderation_read_actions`` and
 ``api_token_moderation_suggest_actions``) is mapped here to a typed MCP tool or
 listed in ``MCP_EXCLUDED_OPERATIONS`` with an explicit reason. Automated contract tests in
@@ -22,7 +23,7 @@ from farm.agent_api.schema import _is_legacy_alias, _public_api_prefix
 from farm.models import McpOAuthAccessToken, ProjectApiToken
 from farm.services.mcp_connections import SCOPE_RANK, connected_projects, highest_scope
 
-MCP_INVENTORY_VERSION = '2026-12-21.1'
+MCP_INVENTORY_VERSION = '2026-12-21.2'
 HTTP_METHODS = frozenset({'get', 'post', 'put', 'patch', 'delete'})
 MAX_SCHEMA_DEPTH = 12
 SEASON_HEADER_ARG = 'season_id'
@@ -85,6 +86,9 @@ class McpToolSpec:
     idempotent: bool
     open_world: bool = False
     requires_library_direct_edit: bool = False
+    # With requires_library_direct_edit: a moderator's direct-edit token qualifies too,
+    # not only a superuser's (entry editor actions, #2761).
+    includes_moderator_direct_edit: bool = False
     requires_library_moderation_read: bool = False
     # The second moderator opt-in: store a suggested decision (#2751).
     requires_library_moderation_suggest: bool = False
@@ -442,8 +446,8 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
         title='Replace Public Crop Entry',
         description=(
             'Replace a public crop library entry (HTTP PUT). Restricted to library moderators '
-            '(ordinary tokens queue a moderated proposal; superuser direct-edit tokens write live '
-            'with base_version).'
+            '(ordinary tokens queue a moderated proposal; direct-edit tokens of superusers and '
+            'moderators write live with base_version, with the owner\'s browser rights).'
         ),
         path='/api/public-crops/{id}/',
         method='put',
@@ -460,8 +464,9 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
         title='Update Public Crop Entry',
         description=(
             'Partially update a public crop library entry (HTTP PATCH). Restricted to library '
-            'moderators (ordinary tokens queue a moderated proposal; superuser direct-edit tokens '
-            'require base_version and write live).'
+            'moderators (ordinary tokens queue a moderated proposal; direct-edit tokens of '
+            'superusers and moderators require base_version and write live, with the owner\'s '
+            'browser rights).'
         ),
         path='/api/public-crops/{id}/',
         method='patch',
@@ -1034,7 +1039,7 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
         path_params=('id',),
         project_scoped=False,
     ),
-    # --- Superuser opted-in direct library edit tools (#1650 / #2404) ---
+    # --- Opted-in direct library edit tools (#1650, #2404; editor tools for moderators: #2761) ---
     McpToolSpec(
         name='preview_crop_public_sync',
         title='Preview Crop Public Library Sync',
@@ -1145,8 +1150,9 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
         name='list_public_crop_versions',
         title='List Public Crop Versions',
         description=(
-            'Superuser library_direct_edit token only: retrieve revision history for a public '
-            'crop library entry.'
+            'library_direct_edit token of a superuser or crop-library moderator only: retrieve '
+            'the revision history of a public crop library entry. Moderators see which API '
+            'token wrote a version (origin_api_token_prefix).'
         ),
         path='/api/public-crops/{id}/versions/',
         method='get',
@@ -1156,6 +1162,7 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
         idempotent=True,
         open_world=True,
         requires_library_direct_edit=True,
+        includes_moderator_direct_edit=True,
         path_params=('id',),
         fallback_schema=_id_path_schema(),
     ),
@@ -1163,8 +1170,10 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
         name='relink_public_crop_species',
         title='Relink Public Crop Species',
         description=(
-            'Superuser library_direct_edit token only: relink a public crop entry to a canonical '
-            'CropSpecies or repair a stale stored name from its species. Requires base_version.'
+            'library_direct_edit token of a superuser or crop-library moderator only: relink a '
+            'public crop entry to a canonical CropSpecies or repair a stale stored name from its '
+            'species. Requires base_version. Changing the variety needs a platform administrator '
+            '(403 public_crop_identity_admin_required otherwise).'
         ),
         path='/api/public-crops/{id}/relink-species/',
         method='post',
@@ -1174,6 +1183,7 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
         idempotent=True,
         open_world=True,
         requires_library_direct_edit=True,
+        includes_moderator_direct_edit=True,
         path_params=('id',),
         supports_language_param=False,
         fallback_schema=_id_path_schema(
@@ -1639,8 +1649,14 @@ def credential_allows_tool(
     ``scope`` overrides the credential's own scope, for a connection whose
     projects carry different scopes.
     """
-    if spec.requires_library_direct_edit and not credential.edits_library_directly():
-        return False
+    if spec.requires_library_direct_edit:
+        allowed = (
+            credential.edits_library_entries_directly()
+            if spec.includes_moderator_direct_edit
+            else credential.edits_library_directly()
+        )
+        if not allowed:
+            return False
     if spec.requires_library_moderation_read and not credential.reads_library_moderation():
         return False
     if spec.requires_library_moderation_suggest:
@@ -1707,8 +1723,9 @@ def collect_live_api_operations() -> tuple[
     set[tuple[str, str]],
     set[tuple[str, str]],
     set[tuple[str, str]],
+    set[tuple[str, str]],
 ]:
-    """Return ``(ordinary, library_admin, moderation_read, moderation_suggest)`` operations.
+    """Return ``(ordinary, library_admin, library_editor, moderation_read, moderation_suggest)``.
 
     Used by automated CI parity tests to detect any added, renamed, or removed
     externally accessible API operation.
@@ -1722,6 +1739,7 @@ def collect_live_api_operations() -> tuple[
         if method in HTTP_METHODS
     }
     library_admin = _collect_opt_in_operations('api_token_library_admin_actions')
+    library_editor = _collect_opt_in_operations('api_token_library_editor_actions')
     moderation_read = _collect_opt_in_operations('api_token_moderation_read_actions')
     moderation_suggest = _collect_opt_in_operations('api_token_moderation_suggest_actions')
-    return ordinary, library_admin, moderation_read, moderation_suggest
+    return ordinary, library_admin, library_editor, moderation_read, moderation_suggest

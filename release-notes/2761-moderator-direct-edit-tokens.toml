@@ -1,0 +1,33 @@
+id = "2761-moderator-direct-edit-tokens"
+category = "new"
+highlight = false
+audience = "moderators"
+link = "/app/account-settings"
+
+[text.de]
+summary = "Als Moderator kannst du einem API-Token „Kulturbibliothek direkt bearbeiten“ erlauben, damit ein Werkzeug Einträge wie im Browser bearbeitet."
+details = "Der Token braucht ein Ablaufdatum von höchstens sieben Tagen. Änderungen werden sofort veröffentlicht, die Kulturart eines Eintrags lässt sich korrigieren, und unter „Versionen“ siehst du, über welchen Token eine Änderung kam. Geschützte, geprüfte oder kuratierte Werte, Annehmen und Ablehnen bleiben in der App."
+
+[text.en]
+summary = "As a moderator, you can allow an API token to “Edit the crop library directly”, so a tool edits entries as you would in the browser."
+details = "The token needs an expiry date at most seven days ahead. Changes are published immediately, an entry's crop species can be corrected, and “Versions” shows which token a change came through. Protected, reviewed or curated values, approving and rejecting stay in the app."
+
+[text.fr]
+summary = "Les modérateurs peuvent activer « Modifier directement la bibliothèque de cultures » sur un jeton d'API : un outil modifie alors les entrées."
+details = "Le jeton exige une date d'expiration de sept jours au plus. Les modifications sont publiées immédiatement, l'espèce cultivée d'une entrée peut être corrigée et « Versions » indique par quel jeton une modification est arrivée. Les valeurs protégées, vérifiées ou consolidées, l'approbation et le refus restent dans l'application."
+
+[text.es]
+summary = "Como moderador, puedes activar «Editar directamente la biblioteca de cultivos» en un token de API para que una herramienta edite entradas."
+details = "El token necesita una fecha de caducidad de siete días como máximo. Los cambios se publican al instante, se puede corregir la especie de cultivo de una entrada y en «Versiones» ves a través de qué token llegó un cambio. Los valores protegidos, revisados o curados, aprobar y rechazar siguen en la aplicación."
+
+[text.it]
+summary = "Come moderatore puoi attivare «Modificare direttamente la biblioteca delle colture» su un token API, così uno strumento modifica le voci."
+details = "Il token richiede una data di scadenza di al massimo sette giorni. Le modifiche vengono pubblicate subito, la specie coltivata di una voce si può correggere e in «Versioni» vedi tramite quale token è arrivata una modifica. Valori protetti, verificati o curati, approvazione e rifiuto restano nell'app."
+
+[text.pt]
+summary = "Quem modera pode ativar «Editar diretamente a biblioteca de culturas» num token de API, para que uma ferramenta edite entradas."
+details = "O token precisa de uma data de validade de, no máximo, sete dias. As alterações são publicadas de imediato, a espécie cultivada de uma entrada pode ser corrigida e em «Versões» vê-se através de que token chegou uma alteração. Valores protegidos, revistos ou curados, aceitar e rejeitar continuam na aplicação."
+
+[text.nl]
+summary = "Als moderator kun je ‘Gewassenbibliotheek direct bewerken’ inschakelen voor een API-token, zodat een tool items bewerkt zoals in de browser."
+details = "Het token heeft een vervaldatum van hoogstens zeven dagen nodig. Wijzigingen worden direct gepubliceerd, de gewassoort van een item kan worden gecorrigeerd en onder ‘Versies’ zie je via welk token een wijziging binnenkwam. Beschermde, gecontroleerde of gecureerde waarden, goedkeuren en afwijzen blijven in de app."

@@ -1544,6 +1544,7 @@
         },
         "origin": {
           "api": "Token API",
+          "apiWithPrefix": "Token API {{prefix}}…",
           "agent": "Client automatico",
           "agentTooltip": "Autodichiarato dal client: non verificabile."
         },

@@ -1546,6 +1546,7 @@
         },
         "origin": {
           "api": "Jeton d'API",
+          "apiWithPrefix": "Jeton d'API {{prefix}}…",
           "agent": "Client automatisé",
           "agentTooltip": "Déclaré par le client lui-même — non vérifiable."
         },

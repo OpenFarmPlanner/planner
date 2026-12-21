@@ -7,6 +7,7 @@ from rest_framework import serializers
 
 from crops.permissions import is_public_library_moderator
 from farm.models import ProjectApiToken, ProjectMembership
+from farm.models.agent_api import LIBRARY_DIRECT_EDIT_MAX_LIFETIME_DAYS
 
 # Upper bound on how far into the future a token may be valid. An unbounded
 # credential is a credential nobody ever rotates.
@@ -90,19 +91,10 @@ class ProjectApiTokenCreateSerializer(serializers.Serializer):
         return value
 
     def validate(self, attrs: dict) -> dict:
-        """Validate the superuser direct-edit (#1650) and moderator queue opt-ins (#2503, #2751)."""
+        """Validate the direct-edit (#1650, #2761) and moderator queue opt-ins (#2503, #2751)."""
         user = self.context['request'].user
         if attrs.get('library_direct_edit'):
-            if not user.is_superuser:
-                raise serializers.ValidationError({
-                    'library_direct_edit': (
-                        'Only platform administrators can enable direct library edits.'
-                    ),
-                })
-            if attrs.get('scope') == ProjectApiToken.SCOPE_READ:
-                raise serializers.ValidationError({
-                    'library_direct_edit': 'Direct library edits need a token that can write.',
-                })
+            self._validate_library_direct_edit(user, attrs)
         if attrs.get('library_moderation_read'):
             if not is_public_library_moderator(user):
                 raise serializers.ValidationError({
@@ -124,6 +116,38 @@ class ProjectApiTokenCreateSerializer(serializers.Serializer):
                     ),
                 })
         return attrs
+
+    @staticmethod
+    def _validate_library_direct_edit(user, attrs: dict) -> None:
+        """Moderators and superusers only, on a writing token with a short expiry (#2761).
+
+        Every new direct-edit token needs an expiry within
+        ``LIBRARY_DIRECT_EDIT_MAX_LIFETIME_DAYS``, a superuser's too; existing
+        superuser tokens keep working as created (#1650).
+        """
+        if not is_public_library_moderator(user):
+            raise serializers.ValidationError({
+                'library_direct_edit': (
+                    'Only crop-library moderators and platform administrators can enable '
+                    'direct library edits.'
+                ),
+            })
+        if attrs.get('scope') == ProjectApiToken.SCOPE_READ:
+            raise serializers.ValidationError({
+                'library_direct_edit': 'Direct library edits need a token that can write.',
+            })
+        expires_at = attrs.get('expires_at')
+        if expires_at is None:
+            raise serializers.ValidationError({
+                'expires_at': 'Tokens that edit the crop library directly need an expiry date.',
+            })
+        if (expires_at - timezone.now()).days > LIBRARY_DIRECT_EDIT_MAX_LIFETIME_DAYS:
+            raise serializers.ValidationError({
+                'expires_at': (
+                    'Tokens that edit the crop library directly must expire by the end '
+                    f'of day {LIBRARY_DIRECT_EDIT_MAX_LIFETIME_DAYS} from now.'
+                ),
+            })
 
 
 class CropImportPreviewRequestSerializer(serializers.Serializer):

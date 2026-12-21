@@ -50,7 +50,13 @@ export function VersionCard({
         </Box>
         <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexWrap: 'wrap', rowGap: 1 }} >
           {revision.origin_api ? (
-            <Chip size="small" variant="outlined" label={t('library.moderation.contributions.origin.api')} />
+            <Chip
+              size="small"
+              variant="outlined"
+              label={revision.origin_api_token_prefix
+                ? t('library.moderation.contributions.origin.apiWithPrefix', { prefix: revision.origin_api_token_prefix })
+                : t('library.moderation.contributions.origin.api')}
+            />
           ) : null}
           {revision.origin_declared_agent ? (
             <AppTooltip title={t('library.moderation.contributions.origin.agentTooltip')}>

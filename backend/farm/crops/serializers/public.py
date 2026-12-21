@@ -972,11 +972,16 @@ def _anonymous_number(numbers: dict[int, int], user_id: int | None) -> int | Non
 
 
 class PublicCropRevisionSerializer(serializers.ModelSerializer):
-    """Expects ``anonymous_numbers`` (see ``public_pseudonyms``) in the context."""
+    """Expects ``anonymous_numbers`` (see ``public_pseudonyms``) in the context.
+
+    ``show_api_token_prefix`` in the context reveals which API token wrote a
+    version (#2761); without it the prefix is ``None``.
+    """
 
     created_by_label = serializers.SerializerMethodField()
     created_by_anonymous_number = serializers.SerializerMethodField()
     field_provenance = serializers.SerializerMethodField()
+    origin_api_token_prefix = serializers.SerializerMethodField()
 
     class Meta:
         model = PublicCropRevision
@@ -993,12 +998,18 @@ class PublicCropRevisionSerializer(serializers.ModelSerializer):
             'created_by_anonymous_number',
             'origin_api',
             'origin_declared_agent',
+            'origin_api_token_prefix',
             'created_at',
         ]
         read_only_fields = fields
 
     def get_created_by_label(self, obj: PublicCropRevision) -> str:
         return get_public_user_label(obj.created_by)
+
+    def get_origin_api_token_prefix(self, obj: PublicCropRevision) -> str | None:
+        if not self.context.get('show_api_token_prefix'):
+            return None
+        return obj.origin_api_token_prefix or None
 
     def get_created_by_anonymous_number(self, obj: PublicCropRevision) -> int | None:
         return _anonymous_number(self.context.get('anonymous_numbers', {}), obj.created_by_id)
