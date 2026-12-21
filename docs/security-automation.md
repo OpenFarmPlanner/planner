@@ -764,6 +764,54 @@ node --test tests/test_codex_security_request.cjs tests/test_security_review_com
 
 ## Security decisions
 
+### 2026-12-21 — Direct-edit API tokens for crop-library moderators (#2761)
+
+`library_direct_edit` on a project API token, until now superuser-only (#1650),
+may also be set by a crop-library moderator. The token's library rights are the
+intersection of the opt-in and the owner's live role, checked on every request
+(`ProjectApiToken.edits_library_entries_directly()`): an active owner who is
+still a moderator, a `write` or `delete` scope, and an expiry less than 8 days
+after the token's creation (creation accepts at most seven whole days ahead,
+i.e. up to 7 days 23:59). Token creation refuses the flag without such an
+expiry for everyone, superusers included; superuser tokens created before keep
+their behaviour (`edits_library_directly()`, unchanged).
+
+A moderator's token reaches only the library entry editor
+(`api_token_library_editor_actions`), with the owner's browser rights:
+
+- `PUT`/`PATCH` on an entry write live once the owner's own browser edit would
+  (established trust); `base_version` is required. Variety changes stay
+  admin-only (`public_crop_identity_admin_required`). Field groups that are
+  protected, reviewed or curated (directly or inherited from the species
+  entry) and `field_provenance` curation changes are refused through the
+  token, stricter than the browser, so reviewed and curated values change only
+  in the app.
+- `relink-species` corrects the crop species only, `versions` reads history.
+- Project-crop sync and publishing, removed entries, the moderator view of
+  unpublished entries, decisions on proposals, removing or restoring entries
+  and species approval stay unavailable, as for an ordinary token. The writes
+  count against the per-user `library_write` limit.
+
+Every revision written through a project API token records the token's
+non-secret display prefix (`origin_api_token_prefix`), shown only to
+moderators because it would otherwise link anonymous edits across entries.
+Every live entry edit through a direct-edit token is also recorded as an
+unseen live contribution, so another moderator sees it in the
+live-contributions feed and can revert it.
+
+Accepted residual risks:
+
+- A stolen moderator token can change unreviewed, unprotected values of
+  published entries and their crop species until the end of the seventh day
+  after its creation, or until it is revoked or the owner loses the role. Each
+  change is versioned with the token prefix, listed for a second look and
+  revertible; the variety and protected, reviewed or curated values are out of
+  its reach.
+- Species corrections, and a superuser token's provenance-only changes, are
+  not listed in the live-contributions feed; they appear in the entry's
+  version history with the token prefix (and the correction note in its relink
+  record).
+
 ### 2026-12-21 — Suggested moderation decisions with read scope (#2751)
 
 The suggestion write `PUT /api/public-crops/moderation-queue/<id>/suggestion/`

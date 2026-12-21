@@ -1503,6 +1503,7 @@
         },
         "origin": {
           "api": "API token",
+          "apiWithPrefix": "API token {{prefix}}…",
           "agent": "Automated client",
           "agentTooltip": "Self-declared by the client — not verifiable."
         },

@@ -15,6 +15,9 @@ Three independent checks apply to every token-authenticated request:
 A view may additionally list ``api_token_library_admin_actions``: crop-library
 reads and syncs reachable only by a token whose superuser owner opted it into
 direct library edits (``ProjectApiToken.edits_library_directly``, #1650), or
+``api_token_library_editor_actions``: library entry editor actions (history,
+crop species correction) that a moderator's direct-edit token reaches as well
+(``ProjectApiToken.edits_library_entries_directly``, #2761), or
 ``api_token_moderation_read_actions``: strictly read-only moderation-queue
 endpoints reachable only by a token whose moderator owner opted it into
 moderation queue reads (``ProjectApiToken.reads_library_moderation``, #2503),
@@ -99,6 +102,18 @@ def _resolve_action(request, view) -> str:
     return request.method.lower()
 
 
+def _opted_in_actions(token: ProjectScopedCredential, view) -> set[str]:
+    """The view's actions this credential reaches, apart from the suggestion write."""
+    allowed_actions = set(getattr(view, 'api_token_actions', None) or ())
+    if token.edits_library_directly():
+        allowed_actions |= set(getattr(view, 'api_token_library_admin_actions', ()))
+    if token.edits_library_entries_directly():
+        allowed_actions |= set(getattr(view, 'api_token_library_editor_actions', ()))
+    if token.reads_library_moderation():
+        allowed_actions |= set(getattr(view, 'api_token_moderation_read_actions', ()))
+    return allowed_actions
+
+
 class ApiTokenAccessPermission(permissions.BasePermission):
     """Restrict token-authenticated requests to explicitly allowlisted surfaces.
 
@@ -112,11 +127,7 @@ class ApiTokenAccessPermission(permissions.BasePermission):
         if token is None:
             return True
 
-        allowed_actions = set(getattr(view, 'api_token_actions', None) or ())
-        if token.edits_library_directly():
-            allowed_actions |= set(getattr(view, 'api_token_library_admin_actions', ()))
-        if token.reads_library_moderation():
-            allowed_actions |= set(getattr(view, 'api_token_moderation_read_actions', ()))
+        allowed_actions = _opted_in_actions(token, view)
         suggest_actions: set[str] = set()
         if token.writes_moderation_suggestions():
             suggest_actions = set(getattr(view, 'api_token_moderation_suggest_actions', ()))

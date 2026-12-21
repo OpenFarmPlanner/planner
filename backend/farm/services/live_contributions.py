@@ -127,6 +127,62 @@ def record_live_new_publish(
     return contribution
 
 
+def edit_public_crop_through_token(
+    *,
+    public_crop: PublicCrop,
+    user: Any,
+    data: Mapping[str, Any],
+    base_version: int | None,
+    provenance_updates: Mapping[str, Any] | None,
+    origin_declared_agent: bool,
+    may_write_protected: bool,
+) -> PublicCrop:
+    """Apply a direct-edit token's entry edit live and list it in the moderators' feed (#2761).
+
+    The edit itself is the browser's direct edit with the token owner's
+    rights, so the variety stays admin-only. ``may_write_protected=False``
+    (a moderator's token) additionally refuses protected, reviewed and
+    curated field groups and curation changes, which stay in the app. The
+    changed fields are recorded as a live contribution, so another moderator
+    can take a second look at a scripted edit and revert it. A change of
+    provenance alone stays in the entry's history only.
+    """
+    from farm.services.public_crop_contribution_policy import REASON_LIBRARY_EDITOR
+    from farm.services.public_crop_proposals import edit_proposal_base
+    from farm.services.public_crops import update_public_crop_directly
+
+    with transaction.atomic():
+        locked = PublicCrop.objects.select_for_update().get(pk=public_crop.pk)
+        base_info = edit_proposal_base(locked, data.keys())
+        previous_version = locked.version
+        updated = update_public_crop_directly(
+            public_crop=locked,
+            user=user,
+            data=dict(data),
+            base_version=base_version,
+            provenance_updates=provenance_updates,
+            may_write_protected=may_write_protected,
+        )
+        if updated.version == previous_version:
+            return updated
+        revision = updated.revisions.get(version=updated.version)
+        changed = [
+            change['field'] for change in revision.changed_fields if change['field'] in data
+        ]
+        if changed:
+            record_live_edit(
+                public_crop=updated,
+                user=user,
+                data={field: revision.snapshot.get(field) for field in changed},
+                base_info=base_info,
+                routing=ContributionRouting.build((), whole_live_reason=REASON_LIBRARY_EDITOR),
+                source_crop=None,
+                origin_api=True,
+                origin_declared_agent=origin_declared_agent,
+            )
+    return updated
+
+
 def record_contribution_routing(
     proposal: PublicCropChangeProposal,
     routing: ContributionRouting,

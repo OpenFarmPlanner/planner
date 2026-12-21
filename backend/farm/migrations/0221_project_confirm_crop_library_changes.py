@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ("farm", "0219_crop_library_species_kept"),
+        ("farm", "0220_library_direct_edit_moderator_tokens"),
     ]
 
     operations = [

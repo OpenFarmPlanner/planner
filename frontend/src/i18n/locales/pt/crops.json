@@ -1549,6 +1549,7 @@
         },
         "origin": {
           "api": "Token de API",
+          "apiWithPrefix": "Token de API {{prefix}}…",
           "agent": "Cliente automatizado",
           "agentTooltip": "Autodeclarado pelo cliente; não verificável."
         },

@@ -2318,6 +2318,41 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
             '/openfarmplanner/api/public-crops/live-contributions/', 8,
         )
 
+    def test_public_crop_versions_with_token_prefixes_query_count(self):
+        """Entry history (#2761): authors and the moderator-only token prefix of
+        each version cost no query per revision."""
+        grant_public_library_moderator_access(self.user)
+        species = CropSpecies.objects.create(
+            name='Versions species', status=CropSpecies.STATUS_PUBLISHED,
+        )
+        entry = PublicCrop.objects.create(
+            name='Versions crop', status='published', crop_species=species, created_by=self.user,
+        )
+        url = f'/openfarmplanner/api/public-crops/{entry.id}/versions/'
+
+        def add_revisions(start: int, count: int) -> None:
+            for version in range(start, start + count):
+                author = User.objects.create_user(
+                    username=f'versions-author-{version}',
+                    email=f'versions-{version}@example.com', password='pw',
+                )
+                PublicProfile.objects.create(user=author, public_display_name=f'Author {version}')
+                PublicCropRevision.objects.create(
+                    public_crop=entry, version=version, action='updated', snapshot={},
+                    created_by=author, origin_api=True, origin_api_token_prefix=f'pfx{version}',
+                )
+
+        add_revisions(1, ROW_COUNT)
+        self.client.get(url)  # Warm the moderator permission cache of the session user.
+        with self.assertNumQueries(8):
+            response = self.client.get(url)
+        self.assertEqual(len(response.data), ROW_COUNT)
+        self.assertEqual(response.data[0]['origin_api_token_prefix'], f'pfx{ROW_COUNT}')
+        add_revisions(ROW_COUNT + 1, ROW_COUNT)
+        with self.assertNumQueries(8):
+            response = self.client.get(url)
+        self.assertEqual(len(response.data), 2 * ROW_COUNT)
+
     def test_my_contributions_list_query_count(self):
         """Own contributions list (#2502) resolves entry, species, profiles,
         source project, merged target, and header status_counts in constant queries."""

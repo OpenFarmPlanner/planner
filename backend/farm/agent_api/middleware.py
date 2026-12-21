@@ -62,6 +62,7 @@ def _view_opted_in(view_func) -> bool:
     return bool(
         getattr(view_class, 'api_token_actions', None)
         or getattr(view_class, 'api_token_library_admin_actions', None)
+        or getattr(view_class, 'api_token_library_editor_actions', None)
         or getattr(view_class, 'api_token_moderation_read_actions', None)
         or getattr(view_class, 'api_token_moderation_suggest_actions', None)
         or getattr(view_class, 'mcp_endpoint', False)

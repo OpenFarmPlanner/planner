@@ -1503,6 +1503,7 @@
         },
         "origin": {
           "api": "API-token",
+          "apiWithPrefix": "API-token {{prefix}}…",
           "agent": "Geautomatiseerde client",
           "agentTooltip": "Zelf opgegeven door de client, niet verifieerbaar."
         },

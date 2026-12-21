@@ -33,6 +33,7 @@ import {
   Typography,
 } from '@mui/material';
 import { useTranslation } from '../i18n';
+import { wholeWordWrapSx } from '../components/text/wholeWordWrapStyles';
 import { DisabledActionTooltip } from '../components/DisabledActionTooltip';
 import type { Crop } from '../api/types';
 import { formatPublicCropValue } from '../crop-library/components/publicCropLibrary/formatters';
@@ -103,7 +104,7 @@ export function PublicCropUpdateDialog({ crop, controller }: PublicCropUpdateDia
       <DialogTitle>{t('library.publicUpdate.dialogTitle')}</DialogTitle>
       <DialogContent dividers>
         <Stack spacing={2.25} sx={{ pt: 0.5 }}>
-          <Typography variant="body1" color="text.secondary">
+          <Typography variant="body1" color="text.secondary" sx={wholeWordWrapSx}>
             {t('library.publicUpdate.dialogDescription', {
               name: update?.public_crop_name ?? getCropDisplayName(crop),
             })}

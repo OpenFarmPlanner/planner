@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
 from unittest.mock import patch
 
 from django.core.cache import cache
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APIClient, APITestCase
 
@@ -83,7 +85,10 @@ class LibraryAdminTokenCreationTests(LibraryAdminTokenTestCase):
         return client.post('/openfarmplanner/api/api-tokens/', payload, format='json')
 
     def test_only_a_superuser_opts_their_own_write_token_in(self) -> None:
-        response = self._create(self.admin, library_direct_edit=True)
+        response = self._create(
+            self.admin, library_direct_edit=True,
+            expires_at=(timezone.now() + timedelta(days=7)).isoformat(),
+        )
 
         self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
         self.assertTrue(response.data['library_direct_edit'])
@@ -92,14 +97,14 @@ class LibraryAdminTokenCreationTests(LibraryAdminTokenTestCase):
         self.assertTrue(token.edits_library_directly())
 
     def test_other_accounts_and_read_tokens_cannot_opt_in(self) -> None:
-        staff = User.objects.create_user(
-            username='staff', email='staff@example.com', password='pw',
-            is_active=True, is_staff=True,
+        member = User.objects.create_user(
+            username='member', email='member@example.com', password='pw', is_active=True,
         )
-        ProjectMembership.objects.create(user=staff, project=self.project, role='admin')
+        ProjectMembership.objects.create(user=member, project=self.project, role='admin')
+        expires_at = (timezone.now() + timedelta(days=3)).isoformat()
         cases = [
-            (staff, {'library_direct_edit': True}),
-            (self.admin, {'library_direct_edit': True, 'scope': 'read'}),
+            (member, {'library_direct_edit': True, 'expires_at': expires_at}),
+            (self.admin, {'library_direct_edit': True, 'scope': 'read', 'expires_at': expires_at}),
         ]
         for user, data in cases:
             with self.subTest(user=user.username, scope=data.get('scope', 'write')):
@@ -161,7 +166,9 @@ class LibraryAdminTokenLibraryTests(LibraryAdminTokenTestCase):
         self.entry.refresh_from_db()
         self.assertEqual(self.entry.notes, 'Researched notes')
         self.assertEqual(self.entry.version, previous_version + 1)
-        self.assertFalse(PublicCropChangeProposal.objects.exists())
+        # Listed in the moderators' live feed, never queued (#2761).
+        contribution = PublicCropChangeProposal.objects.get()
+        self.assertEqual(contribution.status, PublicCropChangeProposal.STATUS_LIVE)
         revision = self.entry.revisions.get(version=self.entry.version)
         self.assertEqual(revision.created_by, self.admin)
         self.assertTrue(revision.origin_api)

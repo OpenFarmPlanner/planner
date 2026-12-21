@@ -1382,6 +1382,8 @@ export interface PublicCropRevision {
   origin_api?: boolean;
   /** Self-declared automated client — context only, never trusted. */
   origin_declared_agent?: boolean;
+  /** Display prefix of the API token that wrote the version; moderators only, else null (#2761). */
+  origin_api_token_prefix?: string | null;
   created_at?: string;
 }
 
@@ -4390,7 +4392,7 @@ export interface ApiToken {
   project: number;
   project_name: string;
   scope: ApiTokenScope;
-  /** Superuser opt-in: crop-library writes through this token apply live (#1650). */
+  /** Superuser or moderator opt-in: crop-library writes through this token apply live (#1650, #2761). */
   library_direct_edit: boolean;
   /** Moderator opt-in: grants read-only access to the crop-library moderation queue (#2503). */
   library_moderation_read: boolean;
