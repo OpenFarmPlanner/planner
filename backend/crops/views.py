@@ -11,10 +11,11 @@ at `/api/crop-library/` that can later be made genuinely public (e.g. by
 swapping the permission class) without touching anything that already
 works. See docs/crop-library-architecture.md.
 """
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from typing import Any
 
 from django.db import transaction
+from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from drf_spectacular.utils import extend_schema
 from rest_framework import permissions, serializers, status, viewsets
@@ -55,7 +56,16 @@ from .serializers import (
     get_request_language,
     get_request_region,
 )
-from .species_groups import record_species_revision, species_snapshot
+from .shared_scientific_name import (
+    review_shared_scientific_name,
+    serialize_shared_scientific_name_review,
+)
+from .species_groups import (
+    get_request_species_group_index,
+    record_species_revision,
+    species_snapshot,
+)
+from .species_similarity import labeled_species_terms
 
 
 def _translation_payload_by_language(data) -> dict[str, dict]:
@@ -321,10 +331,46 @@ class CropSpeciesViewSet(viewsets.ModelViewSet):
                         for conflict in conflicts
                     ],
                 )
+        shared_name_error = self._shared_scientific_name_conflict_on_update(
+            instance, serializer.validated_data, request.data,
+        )
+        if shared_name_error is not None:
+            return shared_name_error
         self.perform_update(serializer)
         if getattr(instance, '_prefetched_objects_cache', None):
             instance._prefetched_objects_cache = {}
         return Response(serializer.data)
+
+    def _shared_scientific_name_conflict_on_update(
+        self, instance: CropSpecies, validated_data: Mapping[str, Any], data: Any,
+    ) -> Response | None:
+        """Applies the approval's shared-name rule to a changed Latin name when editing."""
+        new_name = validated_data.get('scientific_name')
+        if (
+            instance.status != CropSpecies.STATUS_PUBLISHED
+            or new_name is None
+            or ' '.join(new_name.split()).casefold()
+            == ' '.join(instance.scientific_name.split()).casefold()
+        ):
+            return None
+        stored = {
+            translation.language_code: {
+                'common_name': translation.common_name,
+                'synonyms': translation.synonyms,
+                'regional_names': translation.regional_names,
+            }
+            for translation in instance.translations.all()
+        }
+        for item in validated_data.get('translations') or []:
+            code = item['language_code']
+            stored[code] = {**stored.get(code, {}), **item}
+        return self._shared_scientific_name_conflict(
+            instance,
+            new_name,
+            data.get('confirm_shared_scientific_name') is True,
+            stored.values(),
+            validated_data.get('name') or instance.name,
+        )
 
     def partial_update(self, request, *args, **kwargs):
         if not is_public_library_moderator(request.user):
@@ -435,50 +481,95 @@ class CropSpeciesViewSet(viewsets.ModelViewSet):
         species.eppo_source_url = url
         return None
 
+    def _shared_scientific_name_review(
+        self,
+        species: CropSpecies,
+        scientific_name: str,
+        translations: Iterable[Mapping[str, Any]],
+        name: str,
+    ) -> dict[str, Any] | None:
+        """Serialized review of a Latin name other published species already carry.
+
+        ``None`` when no other published species carries it. ``name`` and
+        ``translations`` are the names the species will have after the request.
+        """
+        context = self.get_serializer_context()
+        review = review_shared_scientific_name(
+            species,
+            scientific_name,
+            labeled_species_terms(name, translations),
+            get_request_species_group_index(context),
+        )
+        if not review.species:
+            return None
+        return serialize_shared_scientific_name_review(
+            review, get_request_language(context), get_request_region(context),
+        )
+
     def _shared_scientific_name_conflict(
-        self, species: CropSpecies, data: Any,
+        self,
+        species: CropSpecies,
+        scientific_name: str,
+        confirmed: bool,
+        translations: Iterable[Mapping[str, Any]],
+        name: str,
     ) -> Response | None:
-        """Asks for confirmation when an edited scientific name is already in use.
+        """Asks for confirmation when a scientific name is shared *and* a name resembles.
 
         A scientific name is not a species identity here (cabbage, kale and
-        kohlrabi are all *Brassica oleracea*), so a shared one does not block
-        the approval the way a duplicate common name does. It is reported
-        once, and the dialog repeats the request with
+        kohlrabi are all *Brassica oleracea*), so a shared one alone is only
+        information (see ``shared_scientific_name_preview``). The request is
+        answered with 409 ``shared_scientific_name`` only when a common name,
+        synonym or regional name of the species is also similar to one of the
+        sharing species, and the caller repeats it with
         ``confirm_shared_scientific_name`` after the moderator confirmed.
-        Bulk approval sends no scientific name and is never asked.
         """
-        from config.languages import resolve_request_language
-
-        if 'scientific_name' not in data or not species.scientific_name:
+        if confirmed or not scientific_name:
             return None
-        if data.get('confirm_shared_scientific_name') is True:
-            return None
-        language = resolve_request_language(self.request)
-        sharing = [
-            {
-                'id': other.pk,
-                'name': other.name,
-                'display_name': other.localized_name(language)[0],
-            }
-            for other in (
-                CropSpecies.objects
-                .filter(
-                    status=CropSpecies.STATUS_PUBLISHED,
-                    scientific_name__iexact=species.scientific_name,
-                )
-                .exclude(pk=species.pk)
-                .prefetch_related('translations')
-                .order_by('name')[:5]
-            )
-        ]
-        if not sharing:
+        review = self._shared_scientific_name_review(
+            species, scientific_name, translations, name,
+        )
+        if review is None or not review['duplicate_signals']:
             return None
         return api_error_response(
             code='shared_scientific_name',
-            detail='Published crop species with this scientific name already exist.',
+            detail=(
+                'A published crop species with this scientific name also has a similar name.'
+            ),
             status_code=status.HTTP_409_CONFLICT,
-            species=sharing,
+            **review,
         )
+
+    @action(detail=True, methods=['get'], url_path='shared-scientific-name')
+    def shared_scientific_name_preview(self, request: Request, pk: str | None = None) -> Response:
+        """Published species that carry ``scientific_name`` (read-only, moderators only).
+
+        Feeds the inline information of the approval and edit dialogs; the
+        duplicate signals use the stored names of the species.
+        """
+        if not is_public_library_moderator(request.user):
+            return self._moderator_required_response()
+        species = get_object_or_404(CropSpecies.objects.prefetch_related('translations'), pk=pk)
+        scientific_name = request.query_params.get('scientific_name', species.scientific_name)
+        review = self._shared_scientific_name_review(
+            species,
+            scientific_name,
+            [
+                {
+                    'common_name': translation.common_name,
+                    'synonyms': translation.synonyms,
+                    'regional_names': translation.regional_names,
+                }
+                for translation in species.translations.all()
+            ],
+            species.name,
+        )
+        return Response(review or {
+            'species': [],
+            'species_total': 0,
+            'species_group': None,
+            'duplicate_signals': [],
+        })
 
     @action(detail=True, methods=['post'], url_path='approve')
     def approve(self, request, pk=None):
@@ -558,7 +649,16 @@ class CropSpeciesViewSet(viewsets.ModelViewSet):
                     status_code=status.HTTP_409_CONFLICT,
                     duplicate={'id': duplicate.id, 'name': duplicate.name},
                 )
-            shared_name_error = self._shared_scientific_name_conflict(species, request.data)
+            # Bulk approval sends no scientific name and is never asked.
+            shared_name_error = None if 'scientific_name' not in request.data else (
+                self._shared_scientific_name_conflict(
+                    species,
+                    species.scientific_name,
+                    request.data.get('confirm_shared_scientific_name') is True,
+                    approved_translations.values(),
+                    approved_translations['en']['common_name'],
+                )
+            )
             if shared_name_error is not None:
                 return shared_name_error
             CropSpeciesSerializer._write_translations(species, list(approved_translations.values()))

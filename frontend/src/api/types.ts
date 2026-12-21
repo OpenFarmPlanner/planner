@@ -1841,6 +1841,34 @@ export interface CropSpecies {
   }>;
 }
 
+/** A published species that shares a Latin name (or a species group) with the reviewed one. */
+export interface SharedScientificNameSpeciesRef {
+  id: number;
+  name: string;
+  display_name?: string;
+}
+
+/** A name of the reviewed species that resembles a name of a species sharing its Latin name. */
+export interface SharedScientificNameDuplicateSignal {
+  species_id: number;
+  species_name: string;
+  species_display_name?: string;
+  own_name: string;
+  matching_name: string;
+}
+
+/**
+ * Published species that carry the same Latin name, from the preview and the
+ * 409 `shared_scientific_name` payload. Only a non-empty `duplicate_signals`
+ * asks the moderator for a confirmation.
+ */
+export interface SharedScientificNameReview {
+  species: SharedScientificNameSpeciesRef[];
+  species_total: number;
+  species_group: SharedScientificNameSpeciesRef | null;
+  duplicate_signals: SharedScientificNameDuplicateSignal[];
+}
+
 export type PublicLibraryModeratorRequestStatus = 'pending' | 'approved' | 'rejected';
 
 export interface PublicLibraryModeratorRequest {

@@ -1448,7 +1448,6 @@
         "approveDialogIntro": "Check the public names for \"{{name}}\". A name is required in every required language before the crop species is published.",
         "scientificNameLabel": "Latin name",
         "scientificNameFamily": "Crop family: {{family}}",
-        "sharedScientificName": "This Latin name is already used by: {{names}}. Several crop species can belong to the same botanical species (such as kohlrabi and kale). Check the name, then approve the crop species.",
         "approveAnyway": "Approve anyway",
         "eppoCodeLabel": "EPPO code (optional)",
         "eppoCodeHint": "5–6 characters (uppercase letters or digits). Only the format is checked.",
@@ -2860,6 +2859,12 @@
         "tooLong": "At most {{max}} characters.",
         "invalid": "The message must be plain text."
       }
+    },
+    "sharedScientificName": {
+      "infoSpecies": "Same botanical species as:",
+      "infoGroup": "Belongs to species group:",
+      "warningIntro": "This Latin name is already in use, and a name is similar to an existing crop species. Check whether this is a duplicate.",
+      "signal": "“{{ownName}}” is similar to “{{matchingName}}” of <speciesLink>{{species}}</speciesLink>."
     },
     "speciesGroup": {
       "badge": "Species group",
