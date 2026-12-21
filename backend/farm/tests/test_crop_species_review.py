@@ -708,6 +708,37 @@ class SpeciesSwapAutomaticTests(SpeciesChangeFixture):
         self.assertEqual(self.species_of(self.imported_bijella), {self.salat.pk})
         self.assertEqual(self.species_of(*self.farm_crops()), {self.garten.pk})
 
+    def test_a_variety_that_would_need_a_library_general_crop_stays_in_the_review(self) -> None:
+        self.imported_general.delete()
+
+        self.commit()
+
+        self.assertEqual(self.species_of(self.imported_bijella), {self.salat.pk})
+        self.assertEqual(Crop.objects.filter(project=self.other_farm).count(), 1)
+        self.assertEqual(
+            [item.crop.pk for item in review_items(self.other_farm.pk)],
+            [self.imported_bijella.pk],
+        )
+        self.assertFalse(BatchOperation.objects.filter(
+            project=self.other_farm, context__source='library_species_review',
+        ).exists())
+
+    def test_the_automatic_path_refuses_to_import_a_general_crop(self) -> None:
+        from farm.services.crop_species_review import (
+            SpeciesReviewConflict,
+            _ensure_general_crop,
+        )
+
+        Project.objects.update(confirm_crop_library_changes=True)
+        self.imported_general.delete()
+        self.commit()
+
+        with self.assertRaises(SpeciesReviewConflict):
+            _ensure_general_crop(
+                self.other_farm, self.imported_bijella, self.garten, import_generals=False,
+            )
+        self.assertEqual(Crop.objects.filter(project=self.other_farm).count(), 1)
+
     def test_a_project_changed_meanwhile_is_left_to_the_review(self) -> None:
         from unittest import mock
 
