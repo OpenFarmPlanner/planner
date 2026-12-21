@@ -1038,6 +1038,7 @@
     },
     "timingWindowIssue": "Linha {{row}}, {{column}}: {{message}} O valor não é importado.",
     "timingWindowIssueWithValue": "Linha {{row}}, {{column}}, «{{value}}»: {{message}} O valor não é importado.",
+    "speciesSuccessor": "Linha {{row}}: «{{name}}» é uma espécie cultivada juntada ou substituída. A cultura é criada com a espécie cultivada «{{species}}».",
     "numberCellIgnored": "Linha {{row}}, {{column}}: «{{value}}» não é um número. O valor não é importado.",
     "cellErrors": {
       "range_not_recognized": "Introduza um número ou um intervalo, por exemplo «18–25»."

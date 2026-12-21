@@ -1008,6 +1008,7 @@
     },
     "timingWindowIssue": "Row {{row}}, {{column}}: {{message}} The value is not imported.",
     "timingWindowIssueWithValue": "Row {{row}}, {{column}}, “{{value}}”: {{message}} The value is not imported.",
+    "speciesSuccessor": "Row {{row}}: \"{{name}}\" is a crop species that was merged or replaced. The crop is created with the crop species \"{{species}}\".",
     "numberCellIgnored": "Row {{row}}, {{column}}: “{{value}}” is not a number. The value is not imported.",
     "cellErrors": {
       "range_not_recognized": "Please enter a number or a range such as “18–25”."

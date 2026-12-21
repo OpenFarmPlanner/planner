@@ -1046,6 +1046,7 @@
     },
     "timingWindowIssue": "Fila {{row}}, {{column}}: {{message}} El valor no se importa.",
     "timingWindowIssueWithValue": "Fila {{row}}, {{column}}, «{{value}}»: {{message}} El valor no se importa.",
+    "speciesSuccessor": "Fila {{row}}: «{{name}}» es una especie de cultivo fusionada o sustituida. El cultivo se crea con la especie de cultivo «{{species}}».",
     "numberCellIgnored": "Fila {{row}}, {{column}}: «{{value}}» no es un número. El valor no se importa.",
     "cellErrors": {
       "range_not_recognized": "Indica un número o un rango como «18–25»."

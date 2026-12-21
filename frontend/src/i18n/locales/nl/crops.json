@@ -1008,6 +1008,7 @@
     },
     "timingWindowIssue": "Rij {{row}}, {{column}}: {{message}} De waarde wordt niet geïmporteerd.",
     "timingWindowIssueWithValue": "Rij {{row}}, {{column}}, ‘{{value}}’: {{message}} De waarde wordt niet geïmporteerd.",
+    "speciesSuccessor": "Rij {{row}}: ‘{{name}}’ is een samengevoegde of vervangen gewassoort. Het gewas wordt aangemaakt met de gewassoort ‘{{species}}’.",
     "numberCellIgnored": "Rij {{row}}, {{column}}: ‘{{value}}’ is geen getal. De waarde wordt niet geïmporteerd.",
     "cellErrors": {
       "range_not_recognized": "Voer een getal of bereik in, zoals ‘18–25’."

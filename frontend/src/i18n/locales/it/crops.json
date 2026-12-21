@@ -1038,6 +1038,7 @@
     },
     "timingWindowIssue": "Riga {{row}}, {{column}}: {{message}} Il valore non viene importato.",
     "timingWindowIssueWithValue": "Riga {{row}}, {{column}}, «{{value}}»: {{message}} Il valore non viene importato.",
+    "speciesSuccessor": "Riga {{row}}: «{{name}}» è una specie coltivata unita o sostituita. La coltura viene creata con la specie coltivata «{{species}}».",
     "numberCellIgnored": "Riga {{row}}, {{column}}: «{{value}}» non è un numero. Il valore non viene importato.",
     "cellErrors": {
       "range_not_recognized": "Inserisci un numero o un intervallo come «18–25»."

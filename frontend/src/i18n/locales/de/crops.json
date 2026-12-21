@@ -1008,6 +1008,7 @@
     },
     "timingWindowIssue": "Zeile {{row}}, {{column}}: {{message}} Der Wert wird nicht übernommen.",
     "timingWindowIssueWithValue": "Zeile {{row}}, {{column}}, „{{value}}“: {{message}} Der Wert wird nicht übernommen.",
+    "speciesSuccessor": "Zeile {{row}}: „{{name}}“ ist eine zusammengeführte oder ersetzte Kulturart. Die Kultur wird mit der Kulturart „{{species}}“ angelegt.",
     "numberCellIgnored": "Zeile {{row}}, {{column}}: „{{value}}“ ist keine Zahl. Der Wert wird nicht übernommen.",
     "cellErrors": {
       "range_not_recognized": "Bitte eine Zahl oder einen Bereich wie „18–25“ angeben."

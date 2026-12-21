@@ -15,7 +15,7 @@ from django.db import transaction
 from rest_framework.exceptions import ValidationError
 
 from crops.plant_families import coerce_plant_family_key
-from crops.services import find_species_by_common_name
+from crops.services import find_species_by_common_name, match_species_by_common_name
 from farm.crops.serializers import CropSerializer
 from farm.crops.serializers.crops import SKIP_SPECIES_REVIEW_CONTEXT
 from farm.models import Crop, Project, Supplier
@@ -223,6 +223,26 @@ def resolve_import_crop_species(crop_data: dict, *, project_id: int | None = Non
     species = find_species_by_common_name(crop_data.get('name'), project_id=project_id)
     if species is not None:
         crop_data['crop_species'] = species.pk
+
+
+def species_successor_hint(
+    crop_data: dict, *, project_id: int, language: str,
+) -> dict[str, Any] | None:
+    """The successor a new row's name resolves to instead of a retired species (#2762).
+
+    A non-blocking preview hint: the row is still imported, on the species
+    the merge or swap went to, and the grower sees which one.
+    """
+    if crop_data.get('crop_species'):
+        return None
+    match = match_species_by_common_name(crop_data.get('name'), project_id=project_id)
+    if match.replaces is None or match.species is None:
+        return None
+    return {
+        'retired_species_id': match.replaces.pk,
+        'crop_species_id': match.species.pk,
+        'display_name': match.species.localized_name(language)[0],
+    }
 
 
 def resolve_supplier(project: Project, crop_data: dict) -> Supplier | None:
@@ -643,6 +663,11 @@ def preview_crop_import(
                     'status': 'create',
                     'import_data': crop_data,
                 }
+                successor = species_successor_hint(
+                    crop_data, project_id=project.pk, language=companion_note_language,
+                )
+                if successor is not None:
+                    result['species_successor'] = successor
             if companions is not None:
                 result['companions'] = companions
             if timing_window_issues:

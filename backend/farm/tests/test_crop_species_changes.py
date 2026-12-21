@@ -2070,3 +2070,26 @@ class SpeciesRetirementTests(SpeciesChangeFixture):
 
         self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
         self.assertEqual(response.data['crop']['crop_species'], self.salat.pk)
+
+    def test_the_sheet_import_preview_names_the_successor_of_a_retired_name(self) -> None:
+        self.commit_swap()
+        fresh = self.fresh_project('fresh-sheet')
+        url = f'{CROPS}import/preview/?companion_note_language=de'
+
+        fresh_rows = self.crop_client(self.outsider, fresh).post(
+            url, [{'name': 'QaSalat'}, {'name': 'QaGarten'}], format='json',
+        ).data['results']
+        own_rows = self.crop_client(self.owner, self.farm).post(
+            url, [{'name': 'QaSalat', 'variety': 'Neu'}], format='json',
+        ).data['results']
+
+        self.assertEqual(fresh_rows[0]['status'], 'create')
+        self.assertEqual(fresh_rows[0]['species_successor'], {
+            'retired_species_id': self.salat.pk,
+            'crop_species_id': self.garten.pk,
+            'display_name': 'QaGarten',
+        })
+        # Not a hint for a name of a selectable species, nor where the project grows it.
+        self.assertNotIn('species_successor', fresh_rows[1])
+        self.assertEqual(own_rows[0]['status'], 'create')
+        self.assertNotIn('species_successor', own_rows[0])

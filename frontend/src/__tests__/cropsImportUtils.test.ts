@@ -329,6 +329,20 @@ describe('preview partition (#2109)', () => {
     ]);
   });
 
+  it('names the successor a merged or replaced crop species name is created with, without rejecting the row (#2762)', () => {
+    const renamed: ImportPreviewResult = {
+      index: 2, status: 'create', import_data: { name: 'Salat' },
+      species_successor: { retired_species_id: 4, crop_species_id: 9, display_name: 'Gartensalat' },
+    };
+    const messages = buildImportPreviewMessages([renamed], index => index + 2, tCrops);
+    expect(messages.warnings).toEqual([
+      'Zeile 4: „Salat“ ist eine zusammengeführte oder ersetzte Kulturart. '
+      + 'Die Kultur wird mit der Kulturart „Gartensalat“ angelegt.',
+    ]);
+    expect(messages.invalidEntries).toEqual([]);
+    expect(groupImportPreview([renamed]).created).toEqual([renamed]);
+  });
+
   it('keeps a row with additional writable fields actionable without an exact diff', () => {
     const row = { ...results[2], diff: [], has_uncompared_fields: true };
     const groups = groupImportPreview([row]);
