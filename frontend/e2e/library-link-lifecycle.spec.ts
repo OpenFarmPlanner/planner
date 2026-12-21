@@ -898,8 +898,15 @@ for (const width of [375, 1440]) {
       await expect(dialog).not.toBeVisible();
       // An explicit local correction, representing a separate deliberate edit.
       await apiRequest(page, 'PATCH', `/crops/${manual.id}/`, { name: `Synthetic corrected manual ${scenario}` });
+      // A long unbreakable value (#2865) must stay inside its value card.
+      await apiRequest(page, 'PATCH', `/crops/${copy.id}/`, { name: `https://example.org/${'a'.repeat(90)}` });
       await page.goto(`/app/crops?cropId=${copy.id}`);
       await page.getByTestId('crop-detail-publish-action').click();
+      const nameRow = dialog.getByTestId('public-crop-sync-row-name');
+      await expect(nameRow).toBeVisible();
+      expect(await nameRow.evaluate(row =>
+        [row, ...row.querySelectorAll('*')].filter(el => el.scrollWidth > el.clientWidth + 1).length)).toBe(0);
+      await page.screenshot({ path: testInfo.outputPath(`library-sync-long-value-${width}.png`), animations: 'disabled' });
       await dialog.getByRole('button', { name: 'Alle aus Bibliothek', exact: true }).click();
       await dialog.getByRole('button', { name: 'Abgleichen', exact: true }).click();
       await expect(dialog).not.toBeVisible();

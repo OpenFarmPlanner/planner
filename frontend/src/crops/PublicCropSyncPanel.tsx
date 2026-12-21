@@ -36,6 +36,7 @@ import {
   type PublicCropSyncChoices,
 } from './publicCropSync';
 import { getActiveFormattingLocale } from '../utils/numberLocalization';
+import { wholeWordWrapSx } from '../components/text/wholeWordWrapStyles';
 import { syncColumnAccent, syncColumnTextColor, syncColumnTint } from './publicCropSyncStyles';
 import { useContributorTrustEnabled } from '../crop-library/contributorTrust';
 
@@ -97,7 +98,7 @@ const ROW_SX = {
 
 const VALUE_COLUMNS_SX = {
   display: 'grid',
-  gridTemplateColumns: '1fr 1fr',
+  gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
   columnGap: 1.5,
   rowGap: 0.5,
 } as const;
@@ -167,7 +168,7 @@ function SyncValueColumn({ field, side, value, isRichText, expanded, onTruncated
 
   if (!isRichText && field !== 'plant_health') {
     return (
-      <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>
+      <Typography variant="body2" sx={wholeWordWrapSx}>
         {formatPublicCropValueInFormUnits(field, value, t, locale)}
       </Typography>
     );
@@ -183,7 +184,7 @@ function SyncValueColumn({ field, side, value, isRichText, expanded, onTruncated
         sx={expanded ? undefined : { ...CLAMPED_VALUE_SX, ...(isTruncated ? FADED_VALUE_SX : {}) }}
       >
         {isRichText ? <RichTextViewer value={text} emptyLabel={t('library.publishWizard.comparison.empty')} /> : (
-          <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>
+          <Typography variant="body2" sx={wholeWordWrapSx}>
             {formatPublicCropValueInFormUnits(field, value, t, locale)}
           </Typography>
         )}

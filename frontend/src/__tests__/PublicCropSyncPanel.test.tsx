@@ -131,6 +131,16 @@ describe('PublicCropSyncPanel', () => {
     );
   });
 
+  it('wraps a plain value at word boundaries and hyphenates instead of splitting it mid-word (#2865)', () => {
+    const change = { field: 'name', local_value: 'Sonnig', public_value: 'Halbschattig', pushable: false };
+    render(<PublicCropSyncPanel changes={[change]} choices={{}} onChoicesChange={vi.fn()}
+      requiresModeration={false} allowLocal libraryOrOwn />);
+
+    const style = getComputedStyle(screen.getByText('Halbschattig'));
+    expect(style.overflowWrap).toBe('break-word');
+    expect(style.hyphens).toBe('auto');
+  });
+
   it('updates the summary when a single choice changes', () => {
     render(<Harness />);
 
@@ -434,7 +444,7 @@ describe('PublicCropSyncPanel', () => {
       render(<ReviewHarness />);
 
       const group = within(screen.getByTestId('public-crop-sync-row-growth_duration_days')).getByRole('radiogroup');
-      expect(getComputedStyle(group).gridTemplateColumns).toBe('1fr 1fr');
+      expect(getComputedStyle(group).gridTemplateColumns).toBe('repeat(2, minmax(0px, 1fr))');
     });
 
     it('moves every row with the column shortcuts and leaves a field that cannot be kept on the library side', () => {
