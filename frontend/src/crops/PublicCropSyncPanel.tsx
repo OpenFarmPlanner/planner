@@ -98,7 +98,7 @@ const ROW_SX = {
 
 const VALUE_COLUMNS_SX = {
   display: 'grid',
-  gridTemplateColumns: '1fr 1fr',
+  gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
   columnGap: 1.5,
   rowGap: 0.5,
 } as const;

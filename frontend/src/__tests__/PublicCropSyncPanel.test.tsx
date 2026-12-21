@@ -444,7 +444,7 @@ describe('PublicCropSyncPanel', () => {
       render(<ReviewHarness />);
 
       const group = within(screen.getByTestId('public-crop-sync-row-growth_duration_days')).getByRole('radiogroup');
-      expect(getComputedStyle(group).gridTemplateColumns).toBe('1fr 1fr');
+      expect(getComputedStyle(group).gridTemplateColumns).toBe('repeat(2, minmax(0px, 1fr))');
     });
 
     it('moves every row with the column shortcuts and leaves a field that cannot be kept on the library side', () => {
