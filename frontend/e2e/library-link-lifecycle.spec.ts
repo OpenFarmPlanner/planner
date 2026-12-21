@@ -918,6 +918,23 @@ for (const width of [375, 1440]) {
       expect(retained.id).toBe(manual.id);
       expect(retained.notes).toBe(original.notes);
       expect(retained.source_public_crop).toBeNull();
+      // A long unbreakable entry name in the intro sentence must wrap (#2897).
+      const [species] = await listSpecies(page, 1);
+      const longVariety = `https://example.org/${'b'.repeat(90)}-${Date.now()}`;
+      const longEntry = await publishVariety(page, species, longVariety);
+      const longCopy = await apiRequest<{ crop: CropRow }>(page, 'POST', `/public-crops/${longEntry.publicCropId}/import/`, {
+        mode: 'new', link_to_library: true, expected_project_id: projectId,
+      });
+      await apiRequest(page, 'PATCH', `/crops/${longCopy.crop.id}/`, { growth_duration_days: 50 });
+      await page.goto(`/app/crops?cropId=${longCopy.crop.id}`);
+      await page.getByTestId('crop-detail-publish-action').click();
+      const introDialog = page.getByRole('dialog', { name: germanCrops.library.sync.dialogTitle });
+      const intro = introDialog.getByText(longVariety, { exact: false }).first();
+      await expect(intro).toBeVisible();
+      expect(await intro.evaluate(el =>
+        [el, ...el.querySelectorAll('*')].filter(node => node.scrollWidth > node.clientWidth + 1).length)).toBe(0);
+      await expectNoHorizontalPageOverflow(page);
+      await page.screenshot({ path: testInfo.outputPath(`library-sync-long-intro-${width}.png`), animations: 'disabled' });
     } finally {
       await resetE2EScenario(request, scenario);
       await resetE2EScenario(request, `${scenario}-source`);
