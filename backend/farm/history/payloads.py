@@ -36,6 +36,20 @@ def _member_safe_actor_labels(rows: list[EntityRevision]) -> dict[int, str | Non
     return labels
 
 
+CROP_LIBRARY_BATCH_SOURCE = 'library_species_review'
+
+
+def is_crop_library_batch(batch: BatchOperation) -> bool:
+    """A group no member made: a crop library change applied, or undone, automatically."""
+    context = batch.context or {}
+    return (
+        not batch.user_name
+        and batch.initiated_by_id is None
+        and context.get('source') == CROP_LIBRARY_BATCH_SOURCE
+        and context.get('automatic') is True
+    )
+
+
 def _crop_library_batch_ids(rows: list[EntityRevision]) -> set[int]:
     """Batches among ``rows`` that applied (or undid) a crop library change automatically."""
     batch_ids = {
@@ -48,7 +62,7 @@ def _crop_library_batch_ids(rows: list[EntityRevision]) -> set[int]:
         BatchOperation.objects
         .filter(
             pk__in=batch_ids,
-            context__source='library_species_review',
+            context__source=CROP_LIBRARY_BATCH_SOURCE,
             context__automatic=True,
         )
         .values_list('pk', flat=True)

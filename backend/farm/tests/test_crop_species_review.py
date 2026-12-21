@@ -1021,6 +1021,30 @@ class SpeciesSwapAutomaticTests(SpeciesChangeFixture):
         ).data[0]
         self.assertNotIn('actor_kind', latest)
 
+    def test_the_project_history_names_the_crop_library_for_the_application_and_its_undo(
+        self,
+    ) -> None:
+        change = self.commit()
+        revert_species_change(change=change, user=self.moderator)
+        self.client.force_authenticate(self.importer)
+
+        response = self.client.get(
+            '/openfarmplanner/api/history/project/', HTTP_X_PROJECT_ID=str(self.other_farm.pk),
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        groups = {
+            entry['batch_operation_type']: entry for entry in response.data if entry.get('is_batch')
+        }
+        for operation_type in (BatchOperation.TYPE_CROP_IMPORT, BatchOperation.TYPE_REVERTED):
+            group = groups[operation_type]
+            self.assertIsNone(group['actor_label'])
+            self.assertEqual(group.get('actor_kind'), 'crop_library', operation_type)
+        # The selective undo writes no crop revisions, so only the application has children.
+        children = groups[BatchOperation.TYPE_CROP_IMPORT]['children']
+        self.assertTrue(children)
+        self.assertEqual({child.get('actor_kind') for child in children}, {'crop_library'})
+
     def test_a_member_cannot_undo_the_automatic_application(self) -> None:
         self.commit()
         batch = self.automatic_batch(self.farm)
