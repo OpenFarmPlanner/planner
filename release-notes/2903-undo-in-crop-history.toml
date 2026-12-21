@@ -1,0 +1,32 @@
+id = "2903-undo-in-crop-history"
+category = "fixed"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+title = "Rückgängig gemachte Importe im Verlauf der Kultur"
+summary = "Wird ein Import oder eine Kulturart-Änderung in einem Projekt rückgängig gemacht, zeigt der Verlauf jeder betroffenen Kultur das als neuesten Eintrag."
+
+[text.en]
+title = "Undone imports in a crop's history"
+summary = "When an import or a crop species change is undone in a project, each affected crop's history now shows the undo as its newest entry."
+
+[text.fr]
+title = "Imports annulés dans l'historique d'une culture"
+summary = "Quand un import ou une modification d'espèce cultivée est annulé, l'historique de chaque culture concernée l'affiche comme entrée la plus récente."
+
+[text.es]
+title = "Importaciones deshechas en el historial de un cultivo"
+summary = "Al deshacer una importación o un cambio de especie de cultivo, el historial de cada cultivo afectado lo muestra como entrada más reciente."
+
+[text.it]
+title = "Importazioni annullate nella cronologia di una coltura"
+summary = "Se si annulla un'importazione o una modifica della specie coltivata, la cronologia di ogni coltura interessata la mostra come voce più recente."
+
+[text.pt]
+title = "Importações anuladas no histórico de uma cultura"
+summary = "Ao anular uma importação ou uma alteração de espécie cultivada, o histórico de cada cultura afetada mostra-o como entrada mais recente."
+
+[text.nl]
+title = "Ongedaan gemaakte imports in de geschiedenis van een gewas"
+summary = "Wordt een import of gewassoortwijziging ongedaan gemaakt, dan toont de geschiedenis van elk betrokken gewas dat als nieuwste item."

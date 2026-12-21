@@ -1113,6 +1113,110 @@ class ImportOperationHistoryTests(TestCase):
         self.assertEqual(self.crop.notes, "Before import")
         self.assertFalse(Crop.objects.filter(name="Created by import").exists())
 
+    def test_undo_writes_the_restored_crop_to_its_own_history(self) -> None:
+        """The crop's newest revision is the undo, by the admin who undid it (#2903)."""
+        self.crop.notes = "Before import"
+        self.crop.save()
+        response = self.apply([
+            {"name": self.crop.name, "variety": self.crop.variety, "notes": "Imported notes"},
+            {"name": "Created by import"},
+        ])
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(self.apply([], phase="finalize").status_code, 200)
+        created = Crop.objects.get(project=self.project, name="Created by import")
+        before_undo = set(EntityRevision.objects.values_list("id", flat=True))
+
+        self.assertEqual(self.undo().status_code, 200)
+
+        revert = BatchOperation.objects.get(
+            project=self.project, operation_type=BatchOperation.TYPE_REVERTED,
+        )
+        new_crop_revisions = EntityRevision.objects.filter(entity_type="crop").exclude(
+            id__in=before_undo,
+        )
+        self.assertCountEqual(
+            new_crop_revisions.values_list("object_id", "action"),
+            [(self.crop.pk, "updated"), (created.pk, "deleted")],
+        )
+        self.assertEqual(set(new_crop_revisions.values_list("batch_operation", flat=True)), {
+            revert.pk,
+        })
+        self.assertEqual(
+            set(new_crop_revisions.values_list("actor_account_id", flat=True)), {self.user.pk},
+        )
+        history = self.client.get(f"/openfarmplanner/api/crops/{self.crop.pk}/history/")
+        self.assertEqual(history.status_code, 200)
+        newest = history.json()[0]
+        self.assertTrue(newest["is_current_version"])
+        self.assertEqual(newest["actor_label"], "hist@example.com")
+        self.assertNotIn("actor_kind", newest)
+        self.assertIn(
+            {"field": "notes", "old_value": "Imported notes", "new_value": "Before import"},
+            newest["changes"],
+        )
+        revision = EntityRevision.objects.get(pk=newest["history_id"])
+        self.crop.refresh_from_db()
+        self.assertEqual(revision.snapshot["notes"], self.crop.notes)
+        self.assertEqual(
+            {key: value for key, value in revision.snapshot.items() if not key.startswith("_")},
+            _serialize_instance(self.crop),
+        )
+        removed = EntityRevision.objects.filter(entity_type="crop", object_id=created.pk)
+        self.assertIsNotNone(removed.latest("created_at", "id").snapshot["deleted_at"])
+        project_history = self.client.get("/openfarmplanner/api/history/project/").json()
+        self.assertEqual(project_history[0]["batch_id"], revert.pk)
+        self.assertEqual(project_history[0]["actor_label"], "hist@example.com")
+        self.assertCountEqual(
+            [child["object_id"] for child in project_history[0]["children"]],
+            [self.crop.pk, created.pk],
+        )
+
+    def test_the_undo_crop_revisions_are_not_selectable_project_versions(self) -> None:
+        self.apply([{"name": self.crop.name, "variety": self.crop.variety, "notes": "Imported"}])
+        self.assertEqual(self.undo().status_code, 200)
+        revert = BatchOperation.objects.get(
+            project=self.project, operation_type=BatchOperation.TYPE_REVERTED,
+        )
+        crop_revision = revert.revisions.get(entity_type="crop")
+        self.assertTrue(crop_revision.snapshot["_project_version_internal"])
+        response = self.client.post(
+            "/openfarmplanner/api/history/project/restore/",
+            data={"history_id": crop_revision.pk},
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 409)
+        self.crop.refresh_from_db()
+        self.assertEqual(self.crop.notes, "")
+
+    def test_an_import_undo_cannot_be_reapplied_through_its_crop_revisions(self) -> None:
+        self.apply([{"name": self.crop.name, "variety": self.crop.variety, "notes": "Imported"}])
+        self.assertEqual(self.undo().status_code, 200)
+        revert = BatchOperation.objects.get(
+            project=self.project, operation_type=BatchOperation.TYPE_REVERTED,
+        )
+        before = EntityRevision.objects.count()
+        response = self.client.post(f"/openfarmplanner/api/history/batch/{revert.pk}/revert/")
+        self.assertEqual(response.status_code, 422, response.content)
+        self.assertEqual(response.json()["code"], "batch_not_revertible")
+        self.assertEqual(EntityRevision.objects.count(), before)
+        self.crop.refresh_from_db()
+        self.assertEqual(self.crop.notes, "")
+
+    def test_a_crop_removed_by_the_undo_comes_back_with_the_import_version(self) -> None:
+        self.apply([{"name": "Imported"}])
+        self.apply([], phase="finalize")
+        import_version = self.client.get("/openfarmplanner/api/history/project/").json()[0]
+        self.assertEqual(self.undo().status_code, 200)
+        imported = Crop.all_objects.get(project=self.project, name="Imported")
+        self.assertIsNotNone(imported.deleted_at)
+        response = self.client.post(
+            "/openfarmplanner/api/history/project/restore/",
+            data={"history_id": import_version["history_id"]},
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertTrue(Crop.objects.filter(pk=imported.pk).exists())
+
     def test_later_same_crop_edit_blocks_the_entire_inverse(self) -> None:
         self.apply([{"name": "Import A"}, {"name": "Import B"}])
         crop = Crop.objects.get(project=self.project, name="Import B")

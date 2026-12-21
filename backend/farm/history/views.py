@@ -309,6 +309,11 @@ def _revert_other_batch(project, batch: BatchOperation, *, user_name: str) -> No
     if (batch.operation_type == BatchOperation.TYPE_REVERTED
             and batch.context.get('reverted_operation_type') == BatchOperation.TYPE_AREA_REMOVAL):
         raise BatchRevertError("this checked area undo cannot be reapplied")
+    if (batch.operation_type == BatchOperation.TYPE_REVERTED
+            and batch.context.get('reverted_operation_type') == BatchOperation.TYPE_CROP_IMPORT):
+        # Its crop revisions (#2903) record the undo; replaying them would
+        # reapply only part of the import.
+        raise BatchRevertError("this checked import undo cannot be reapplied")
     if (
         batch.operation_type == BatchOperation.TYPE_REVERTED
         and batch.context.get('reverted_batch_id')

@@ -1,11 +1,13 @@
 """Server-owned import groups and a guarded, atomic inverse of their own writes."""
 
+import json
 from collections.abc import Callable
 from copy import deepcopy
 from datetime import timedelta
 from typing import Any
 from uuid import UUID
 
+from django.core.serializers.json import DjangoJSONEncoder
 from django.db import IntegrityError, transaction
 from django.db.models.deletion import Collector, ProtectedError, RestrictedError
 from django.utils import timezone
@@ -13,6 +15,7 @@ from django.utils import timezone
 from farm.models import BatchOperation, Crop, EntityRevision, Project, format_crop_display_name
 from farm.services.crop_inheritance import GeneralCropIdentityConflict, lock_crop_project
 from farm.services.growing_area_geometry import removable_with_area
+from farm.services.timing_windows import load_timing_window_index
 from farm.services.usage_capture import observe_entity_revision
 
 from .actors import history_origin, verified_revision_account
@@ -27,8 +30,11 @@ from .project_restore import (
 )
 from .records import (
     _canonical_entity_type,
+    _diff_changed_fields,
     _entity_display_name,
     current_revision_batch,
+    internal_project_versions,
+    record_entity_revisions_bulk,
     revision_batch,
     start_batch_operation,
 )
@@ -515,6 +521,59 @@ def _dependency_conflicts(
     return conflicts
 
 
+def _crop_revision_snapshots(project: Project, crop_ids: list[int]) -> dict[int, dict[str, Any]]:
+    """Crop rows in the shape ``Crop.save`` records, so history diffs compare like with like."""
+    rows = list(Crop.all_objects.filter(project=project, pk__in=crop_ids).values())
+    windows = load_timing_window_index(crop_ids)
+    for row in rows:
+        row["timing_windows"] = [window.snapshot_dict() for window in windows.get(row["id"], [])]
+    serialized = json.loads(json.dumps(rows, cls=DjangoJSONEncoder))
+    return {int(row["id"]): row for row in serialized}
+
+
+def _restored_crop_action(old: dict[str, Any] | None, new: dict[str, Any]) -> str:
+    if new.get("deleted_at") is not None:
+        return EntityRevision.ACTION_DELETED
+    if old is None or old.get("deleted_at") is not None:
+        return EntityRevision.ACTION_RESTORED
+    return EntityRevision.ACTION_UPDATED
+
+
+def _record_restored_crops(
+    project: Project, revert: BatchOperation, before: ProjectState, after: ProjectState,
+) -> None:
+    """Give each crop the undo changed a revision of its own history (#2903).
+
+    The rows bypass ``Crop.save``. Without these revisions a crop's history
+    would still end in the undone change. They belong to the undo group and
+    carry its actor; they stay internal because the group's closing
+    checkpoint is the completed version.
+    """
+    changed = sorted(
+        int(pk) for pk in after["crop"]
+        if _content(before["crop"].get(pk)) != _content(after["crop"][pk])
+    )
+    if not changed:
+        return
+    snapshots = _crop_revision_snapshots(project, changed)
+    entries = []
+    for pk in changed:
+        old, new = before["crop"].get(str(pk)), after["crop"][str(pk)]
+        entries.append({
+            "entity_type": "crop",
+            "object_id": pk,
+            "action": _restored_crop_action(old, new),
+            "snapshot": snapshots[pk],
+            "display_name": format_crop_display_name(new.get("name"), new.get("variety")) or "",
+            "changed_fields": _diff_changed_fields(old or {}, new),
+        })
+    with internal_project_versions():
+        record_entity_revisions_bulk(
+            project=project, entries=entries, user_name=revert.user_name,
+            batch_operation=revert, measure_usage=False,
+        )
+
+
 def undo_crop_import(project: Project, batch: BatchOperation, *, user_name: str) -> dict[str, Any]:
     """Undo only captured writes, refusing dependencies and any later same-row edit."""
     with transaction.atomic():
@@ -550,9 +609,9 @@ def undo_crop_import(project: Project, batch: BatchOperation, *, user_name: str)
         )
         with revision_batch(revert):
             apply_project_state(project, target, current)
-            record_project_checkpoint(
-                project, capture_project_state(project), restore_from=current,
-            )
+            result = capture_project_state(project)
+            _record_restored_crops(project, revert, current, result)
+            record_project_checkpoint(project, result, restore_from=current)
         revert.completed_at = timezone.now()
         revert.save(update_fields=["completed_at"])
         batch.reverted_at = revert.completed_at
