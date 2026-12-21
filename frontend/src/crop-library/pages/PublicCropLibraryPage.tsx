@@ -65,6 +65,8 @@ import SyncOutlinedIcon from '@mui/icons-material/SyncOutlined';
 import { cropSpeciesAPI, publicCropAPI, publicLibraryModeratorRequestAPI } from '../../api/api';
 import { formatExpectedYield } from '../../crops/cropDetailFormatters';
 import type {
+  CropSpeciesChangePointer,
+  CropSpeciesChangeSuccessor,
   CultivationType,
   Crop,
   ImportPublicCropConfirmationRequiredError,
@@ -86,6 +88,7 @@ import { findFirstInvalidControl, focusFirstInvalidField } from '../../utils/for
 import { showGlobalSnackbar } from '../../utils/globalSnackbar';
 import { dataCeilingMessage, extractApiErrorCode, LIBRARY_EDITOR_MODERATOR_REQUIRED_CODE } from '../../api/errors';
 import { LocalizedMarkdownNotes } from '../components/LocalizedMarkdownNotes';
+import { formatSpeciesChangePointer } from '../speciesChangePointer';
 import { buildCropHierarchy, findSpeciesCrop, getCropSpeciesKey, type CropHierarchyItemKind } from '../../crops/cropHierarchy';
 import { filterCropGroupsForSearch } from '../../crops/cropGroupSearch';
 import { CropForm } from '../../crops/CropForm';
@@ -185,6 +188,8 @@ interface UnavailablePublicCropNotice {
   entryStatus: 'withdrawn' | 'removed' | null;
   sourceCropId: number | null;
   canRestore: boolean;
+  /** Where a crop species change sent the entry (#2762). */
+  replacedBy: CropSpeciesChangePointer | null;
 }
 
 function isEntryUnavailableError(error: unknown): boolean {
@@ -212,6 +217,9 @@ function parseUnavailablePublicCropNotice(
     entryStatus,
     sourceCropId,
     canRestore: data?.can_restore === true,
+    replacedBy: data?.replaced_by && Array.isArray(data.replaced_by.successors)
+      ? data.replaced_by
+      : null,
   };
 }
 
@@ -353,6 +361,14 @@ export default function PublicCropLibraryPage() {
   const [pendingFocusCommentId, setPendingFocusCommentId] = useState<number | null>(null);
   const isCropLoading = loadStatus === 'loading';
   const hasUnavailableNotice = Boolean(unavailableEntry);
+  const successorEntries = useMemo(
+    () => (unavailableEntry?.replacedBy?.successors ?? []).filter(
+      (successor): successor is CropSpeciesChangeSuccessor & { public_crop_id: number } => (
+        successor.public_crop_id !== null
+      ),
+    ),
+    [unavailableEntry],
+  );
   const isContributionsViewRef = useRef<boolean>(isContributionsView);
   useLayoutEffect(() => {
     activeTabRef.current = activeTab;
@@ -2020,14 +2036,27 @@ export default function PublicCropLibraryPage() {
             >
               <Stack spacing={1}>
                 <Typography variant="body2">
-                  {unavailableEntry.entryStatus === 'withdrawn'
-                    ? t('library.page.entryUnavailable.withdrawn')
-                    : unavailableEntry.entryStatus === 'removed'
-                      ? t('library.page.entryUnavailable.removed')
-                      : t('library.page.entryUnavailable.generic')}
+                  {unavailableEntry.replacedBy
+                    ? formatSpeciesChangePointer(unavailableEntry.replacedBy, t)
+                    : unavailableEntry.entryStatus === 'withdrawn'
+                      ? t('library.page.entryUnavailable.withdrawn')
+                      : unavailableEntry.entryStatus === 'removed'
+                        ? t('library.page.entryUnavailable.removed')
+                        : t('library.page.entryUnavailable.generic')}
                 </Typography>
-                {unavailableEntry.sourceCropId !== null || unavailableEntry.canRestore ? (
+                {unavailableEntry.sourceCropId !== null || unavailableEntry.canRestore || successorEntries.length > 0 ? (
                   <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap' }}>
+                    {successorEntries.map((successor) => (
+                      <Button
+                        key={successor.crop_species_id}
+                        size="small"
+                        variant="outlined"
+                        data-testid="public-crop-successor-link"
+                        onClick={() => updateSelectedCropId(successor.public_crop_id, { replace: false })}
+                      >
+                        {t('library.page.entryUnavailable.openSuccessor', { name: successor.display_name })}
+                      </Button>
+                    ))}
                     {unavailableEntry.sourceCropId !== null ? (
                       <Button
                         component={RouterLink}

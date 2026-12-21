@@ -24,7 +24,7 @@ two disagree about what exists, this file wins.
 | Non-destructive lifecycle (`draft`/`published`/`withdrawn`/`removed`) + status events + staff hard delete | **implemented** |
 | Moderation surfaces: species proposals, moderator-access requests, restoring removed entries (`/app/public-library-moderation`) | **implemented** |
 | Moderator crop-species correction of a published entry ("Andere Kulturart zuordnen", §9) | **implemented** |
-| Crop species changes: reviewed split, merge and swap of crop species with a mapped, previewed, atomic and revertible move of the library entries (§10) | **implemented, parts 1–2** (#2762): library side, project notifications, the per-project crop species review with restore point and the automatic application of swaps; retiring input species and successor pointers follow |
+| Crop species changes: reviewed split, merge and swap of crop species with a mapped, previewed, atomic and revertible move of the library entries (§10) | **implemented, parts 1–2** (#2762): library side, project notifications, the per-project crop species review with restore point, the automatic application of swaps, successor pointers of withdrawn entries and draft/preview access for moderators' direct-edit tokens; hiding the input species of a merge or swap from new choices follows (part 2d) |
 | Locally pinned fields of a linked crop ("Nur lokal", `Crop.library_pinned_fields`) | **implemented** — see "Locally pinned fields" in §0 |
 | Full library workspace at `/app/crop-library` (browse, import, discuss, edit, versions) | **implemented** |
 | Curated global plant-family list (`PlantFamily`) referenced by `crop_family` on project and public crops | **implemented** — see "Plant families" below |
@@ -357,7 +357,14 @@ The public Crop Library follows an open-data model:
      opens the project's crop species review. Ranked before a withdrawn entry
      because a split withdraws entries it replaces, and before every push and
      pull case because an update cannot settle the species.
-  1b. **linked entry withdrawn or removed** (`public_publish_blocked_reason`
+  1b. **linked entry replaced by a crop species change**
+     (`source_public_crop_replaced_by`, §10 "Successor pointer") -> neutral
+     status chip "Eintrag ersetzt" (link-off icon) whose tooltip names the
+     successors ("Der Eintrag wurde in Kopfsalat und Römersalat aufgeteilt.")
+     and that the link can be removed. It takes the place of "Eintrag entfernt"
+     once the project has decided in the review; while the crop still waits
+     there, 1a wins.
+  1c. **linked entry withdrawn or removed** (`public_publish_blocked_reason`
      `entry_withdrawn` / `entry_removed`, with `source_public_crop_status`) ->
      no push/pull button, only a neutral status chip "Eintrag zurückgezogen" /
      "Eintrag entfernt" (link-off icon) whose tooltip says the entry is no longer in the
@@ -3104,11 +3111,44 @@ its own crops under "Project review" below.
   (see "Automatic application" below); every other crop the revert concerns
   waits in the review. Variety-only fields a move cleared on an entry that
   became general are not restored.
+- **Successor pointer.** An entry the commit withdrew stays in the library as
+  `removed` (reason `species_change`) and points to where it went, like a
+  Wikidata redirect: "split into Kopfsalat and Römersalat". Nothing extra is
+  stored; `farm/services/crop_species_change_pointers.py` derives the pointer
+  from the change row of the newest committed change that withdrew the entry
+  (`action` `withdraw`), as long as the entry still has the status timestamp
+  the commit left (`before_state.applied_status_changed_at`) and at least one
+  output species is published. The pointer
+  (`change_id`, `change_type`, `committed_at` and, for the published output
+  species only, each one's localized name and published general entry, or
+  `null`) is served as
+  `replaced_by` on library entries (the moderators' removed list), as
+  `replaced_by` in the structured 404 of `GET /api/public-crops/<id>/`, and as
+  `source_public_crop_replaced_by` on project crops linked to the entry. The
+  404 carries it for every signed-in browser user, not only the contributor
+  and moderators: the entry was published until the change, and the pointer
+  names only published species and entries. Ordinary API tokens keep the
+  plain 404 and read the pointer on their project crops. The library page
+  shows it with a button per successor that has a general entry, the
+  moderators' removed list under the removal reason, and a linked crop as the
+  "Eintrag ersetzt" chip once the review is decided. Because it is derived, a
+  revert (change `reverted`, entry published again) clears it everywhere at
+  once, and so does a moderator restoring the entry; an entry restored and
+  removed again later no longer points anywhere. Lists resolve the pointers
+  of a whole page in a constant number of queries.
 - **Access.** `/api/public-crops/species-changes/` (list, create, update,
-  `entries`, `preview`, `commit`, `revert`, `cancel`) is for library moderators
-  in a browser session only; project API tokens are refused until the token
-  scopes of #2761 exist. The moderation page lists the changes and opens one
-  dialog for mapping, preview, commit and revert.
+  `entries`, `preview`, `commit`, `revert`, `cancel`) is for library
+  moderators. In a browser session they reach every action. A project API
+  token reaches the drafts (list, retrieve, create; update and `entries` only
+  on drafts its owner created, `403 species_change_not_own_draft` otherwise) and the
+  preview when its owner opted it into direct library edits and is still an
+  active moderator with a bounded token (`edits_library_entries_directly()`,
+  #2761, view attribute `api_token_library_editor_actions`), with the same
+  rules and error codes; for other projects' crops its preview carries only
+  ids and the names of the inherited fields that would change, never the
+  project or crop name or any value. `commit`, `revert` and `cancel` answer 403 to every
+  token and have no MCP tool: they stay in the app. The moderation page lists
+  the changes and opens one dialog for mapping, preview, commit and revert.
 - **Project review.** A project's own crops never change with the library by
   themselves; each project decides in its crop species review
   (`farm/services/crop_species_review.py`, `GET /api/crops/library-species-review/`).
@@ -3215,8 +3255,10 @@ its own crops under "Project review" below.
     the way back. A project whose group was undone and that has nothing left
     to review gets the `undone` notification, one with crops still waiting in the
     review `undone_partly`, instead of `reverted`.
-- **Not yet (rest of #2762).** Retiring the input species of a merge or swap,
-  a pointer from a removed entry to its successors, and API-token/MCP access.
+- **Not yet (rest of #2762).** Hiding the input crop species of a committed
+  merge or swap from new choices (existing references stay; a revert makes it
+  selectable again; owner decision, part 2d). Committing a change through the
+  API stays app-only.
 
 ## Explicit linking from publish and import
 

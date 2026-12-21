@@ -1,4 +1,6 @@
+import type { TFunction } from 'i18next';
 import type { Crop } from '../api/types';
+import { formatSpeciesChangePointer } from '../crop-library/speciesChangePointer';
 
 /**
  * The public-library state of a crop, shown as an action in the crop detail
@@ -16,6 +18,7 @@ export type CropLibraryActionKind =
   | 'republish'
   | 'entryWithdrawn'
   | 'entryRemoved'
+  | 'entryReplaced'
   | 'updateRejected'
   | 'proposalPending'
   | 'upToDate';
@@ -89,7 +92,11 @@ export function readCropLibrarySyncFlags(crop: Crop | null | undefined): CropLib
  *    -> a button opening the crop species review. Ranked before every other
  *    linked state: a library update would not change the crop species, and a
  *    split's withdrawn entry is what the review resolves.
- * 1b. The linked entry is withdrawn or removed (`public_publish_blocked_reason`
+ * 1b. A committed crop species change withdrew the linked entry and the
+ *    project decided on the crop (`source_public_crop_replaced_by`, #2762)
+ *    -> an `entryReplaced` status chip whose tooltip names the successors
+ *    ("split into X and Y"). Ranked like the removed chip it replaces.
+ * 1c. The linked entry is withdrawn or removed (`public_publish_blocked_reason`
  *    `entry_withdrawn` / `entry_removed`; the link is kept because both are
  *    restorable) -> a status chip only. Ranked before every push and pull case:
  *    neither is possible against an unpublished entry.
@@ -173,6 +180,18 @@ export function resolveCropLibraryAction(
       disabled: false,
       tooltipKey: 'libraryAction.speciesReviewTooltip',
       trigger: 'speciesReview',
+    };
+  }
+
+  if (crop?.source_public_crop_replaced_by) {
+    return {
+      kind: 'entryReplaced',
+      variant: 'chip',
+      labelKey: 'libraryAction.entryReplaced',
+      color: 'default',
+      disabled: false,
+      tooltipKey: 'libraryAction.entryReplacedTooltip',
+      trigger: null,
     };
   }
 
@@ -274,6 +293,20 @@ export function resolveCropLibraryAction(
   };
 }
 
+/**
+ * The tooltip of a resolved action. A replaced entry leads with where it went
+ * ("The entry was split into X and Y."), the other states use their own text.
+ */
+export function resolveCropLibraryTooltip(
+  action: CropLibraryAction,
+  crop: Crop | null | undefined,
+  t: TFunction<'crops'>,
+): string {
+  const base = action.tooltipKey ? t(`library.${action.tooltipKey}`) : '';
+  const pointer = action.kind === 'entryReplaced' ? crop?.source_public_crop_replaced_by : null;
+  return pointer ? `${formatSpeciesChangePointer(pointer, t)} ${base}` : base;
+}
+
 /** How the crop list's compact status icon presents a resolved action. */
 export type CropLibraryStatusVisual =
   | 'notLinked'
@@ -302,6 +335,7 @@ export function resolveCropLibraryStatusVisual(action: CropLibraryAction): CropL
       return 'rejected';
     case 'entryWithdrawn':
     case 'entryRemoved':
+    case 'entryReplaced':
       return 'unavailable';
     case 'republish':
       return 'push';

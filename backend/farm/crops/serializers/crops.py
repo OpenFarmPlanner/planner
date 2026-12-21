@@ -94,6 +94,7 @@ from farm.services.crop_inheritance import (
     validate_crop_identity,
 )
 from farm.services.crop_plant_health import canonical_plant_health
+from farm.services.crop_species_change_pointers import cached_species_change_pointer
 from farm.services.crop_species_review import species_review_crop_ids
 from farm.services.crop_tags import canonical_tags
 from farm.services.planning_type import (
@@ -137,6 +138,7 @@ from .seed_rates import (
     _normalize_seed_rate_unit_value,
     _seed_rate_entry_error,
 )
+from .species_changes import SpeciesChangePointerSerializer
 from .suppliers import (
     CropSupplierDataSerializer,
     SupplierSerializer,
@@ -212,6 +214,20 @@ def _add_seed_rate_unit_constraint_error(
 # Serializer context flag for callers that never read the review flag (the
 # spreadsheet import diff serializes one crop per row, #2762).
 SKIP_SPECIES_REVIEW_CONTEXT = 'skip_library_species_review'
+
+
+def serialized_siblings(serializer: serializers.BaseSerializer) -> list[Any]:
+    """The rows a list serializer is serializing alongside ``serializer``'s object.
+
+    Empty for a single object; lets a per-row field resolve a lookup for the
+    whole page at once instead of once per row.
+    """
+    parent = serializer.parent
+    if not isinstance(parent, serializers.ListSerializer) or parent.instance is None:
+        return []
+    rows = parent.instance
+    # A Manager is not iterable; ListSerializer.to_representation calls .all() too.
+    return list(rows.all() if isinstance(rows, models.manager.BaseManager) else rows)
 
 
 class CropSerializer(serializers.ModelSerializer):
@@ -550,6 +566,13 @@ class CropSerializer(serializers.ModelSerializer):
     public_change_proposal_pending = serializers.SerializerMethodField()
     public_change_proposal_has_updates = serializers.SerializerMethodField()
     source_public_crop_status = serializers.SerializerMethodField()
+    source_public_crop_replaced_by = serializers.SerializerMethodField(
+        help_text=(
+            'Where the linked library entry went when a committed crop species change '
+            'withdrew it (split, merge or swap, #2762): the change and its output species. '
+            'Null otherwise.'
+        ),
+    )
     source_public_crop_title = serializers.SerializerMethodField()
     source_public_crop_original_language = serializers.SerializerMethodField()
     can_unlink_public_crop = serializers.SerializerMethodField()
@@ -1095,6 +1118,21 @@ class CropSerializer(serializers.ModelSerializer):
         """Lifecycle status of the linked entry, so the client never needs the
         public endpoint (404 for anything but ``published``) to describe the link."""
         return obj.source_public_crop.status if obj.source_public_crop_id else None
+
+    @extend_schema_field(SpeciesChangePointerSerializer(allow_null=True))
+    def get_source_public_crop_replaced_by(self, obj: Crop) -> dict[str, Any] | None:
+        if not obj.source_public_crop_id:
+            return None
+        return cached_species_change_pointer(
+            self.context,
+            obj.source_public_crop,
+            batch=lambda: (
+                sibling.source_public_crop
+                for sibling in serialized_siblings(self)
+                if sibling.source_public_crop_id
+            ),
+            language_code=self._request_language(),
+        )
 
     def get_source_public_crop_title(self, obj: Crop) -> str | None:
         """Localized display name (Kultur, or "Kultur (Sorte)") of the linked entry."""

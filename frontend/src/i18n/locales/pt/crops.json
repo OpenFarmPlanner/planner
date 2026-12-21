@@ -1127,7 +1127,8 @@
         "generic": "Este registo já não está na biblioteca de culturas.",
         "withdrawn": "Este registo foi retirado e já não está na biblioteca de culturas.",
         "removed": "Este registo foi removido e já não está na biblioteca de culturas.",
-        "openCropToRepublish": "Abrir cultura para publicar novamente"
+        "openCropToRepublish": "Abrir cultura para publicar novamente",
+        "openSuccessor": "Abrir {{name}}"
       },
       "sections": {
         "general": "Informações gerais",
@@ -1389,8 +1390,10 @@
       "proposalPending": "Proposta em análise",
       "proposalPendingTooltip": "As alterações à biblioteca aguardam aprovação.",
       "entryRemoved": "Registo removido",
+      "entryReplaced": "Registo substituído",
       "entryWithdrawn": "Registo retirado",
       "entryUnavailableTooltip": "O registo ligado já não está na biblioteca. É possível remover a ligação ou aguardar o respetivo restauro.",
+      "entryReplacedTooltip": "Já não está na biblioteca de culturas; é possível remover a ligação.",
       "republish": "Publicar novamente",
       "republishTooltip": "Voltar a publicar o registo retirado na biblioteca.",
       "updateProposal": "Atualizar proposta",
@@ -3033,6 +3036,11 @@
       "unflagConfirmSplit": "Dividir e remover marcação",
       "unflagSuccess": "A marcação de grupo de espécies foi removida.",
       "unflagError": "Não foi possível remover a marcação de grupo de espécies."
+    },
+    "replacedBy": {
+      "split": "O registo foi dividido em {{species}}.",
+      "merge": "O registo foi integrado em {{species}}.",
+      "swap": "O registo foi substituído por {{species}}."
     }
   },
   "commands": {

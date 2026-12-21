@@ -1089,7 +1089,8 @@
         "generic": "This entry is no longer in the crop library.",
         "withdrawn": "This entry was withdrawn and is no longer in the crop library.",
         "removed": "This entry was removed and is no longer in the crop library.",
-        "openCropToRepublish": "Open crop to publish again"
+        "openCropToRepublish": "Open crop to publish again",
+        "openSuccessor": "Open {{name}}"
       },
       "sections": {
         "general": "General information",
@@ -1348,8 +1349,10 @@
       "proposalPending": "Proposal under review",
       "proposalPendingTooltip": "Your changes to the crop library are awaiting approval.",
       "entryRemoved": "Entry removed",
+      "entryReplaced": "Entry replaced",
       "entryWithdrawn": "Entry withdrawn",
       "entryUnavailableTooltip": "The linked entry is no longer in the crop library. You can remove the link or wait until it is restored.",
+      "entryReplacedTooltip": "It is no longer in the crop library; you can remove the link.",
       "republish": "Publish again",
       "republishTooltip": "Publish the withdrawn entry in the crop library again.",
       "updateProposal": "Update proposal",
@@ -2938,6 +2941,11 @@
       "unflagConfirmSplit": "Split and remove flag",
       "unflagSuccess": "The species group flag has been removed.",
       "unflagError": "Could not remove the species group flag."
+    },
+    "replacedBy": {
+      "split": "The entry was split into {{species}}.",
+      "merge": "The entry was merged into {{species}}.",
+      "swap": "The entry was replaced by {{species}}."
     }
   },
   "commands": {

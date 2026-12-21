@@ -1127,7 +1127,8 @@
         "generic": "Cette fiche ne se trouve plus dans la bibliothèque de cultures.",
         "withdrawn": "Cette fiche a été retirée et ne se trouve plus dans la bibliothèque de cultures.",
         "removed": "Cette fiche a été supprimée et ne se trouve plus dans la bibliothèque de cultures.",
-        "openCropToRepublish": "Ouvrir la culture pour la publier à nouveau"
+        "openCropToRepublish": "Ouvrir la culture pour la publier à nouveau",
+        "openSuccessor": "Ouvrir {{name}}"
       },
       "sections": {
         "general": "Informations générales",
@@ -1389,8 +1390,10 @@
       "proposalPending": "Proposition en cours d'examen",
       "proposalPendingTooltip": "Vos modifications de la bibliothèque de cultures attendent d'être approuvées.",
       "entryRemoved": "Fiche supprimée",
+      "entryReplaced": "Fiche remplacée",
       "entryWithdrawn": "Fiche retirée",
       "entryUnavailableTooltip": "La fiche liée ne se trouve plus dans la bibliothèque de cultures. Vous pouvez supprimer le lien ou attendre qu'elle soit restaurée.",
+      "entryReplacedTooltip": "Elle ne se trouve plus dans la bibliothèque de cultures ; vous pouvez supprimer le lien.",
       "republish": "Publier à nouveau",
       "republishTooltip": "Publier à nouveau la fiche retirée dans la bibliothèque de cultures.",
       "updateProposal": "Mettre à jour la proposition",
@@ -3033,6 +3036,11 @@
       "unflagConfirmSplit": "Répartir et retirer le marquage",
       "unflagSuccess": "Le marquage de groupe d'espèces a été retiré.",
       "unflagError": "Impossible de retirer le marquage de groupe d'espèces."
+    },
+    "replacedBy": {
+      "split": "La fiche a été scindée en {{species}}.",
+      "merge": "La fiche a été fusionnée dans {{species}}.",
+      "swap": "La fiche a été remplacée par {{species}}."
     }
   },
   "commands": {

@@ -1089,7 +1089,8 @@
         "generic": "Dit item staat niet meer in de gewassenbibliotheek.",
         "withdrawn": "Dit item is ingetrokken en staat niet meer in de gewassenbibliotheek.",
         "removed": "Dit item is verwijderd en staat niet meer in de gewassenbibliotheek.",
-        "openCropToRepublish": "Gewas openen om opnieuw te publiceren"
+        "openCropToRepublish": "Gewas openen om opnieuw te publiceren",
+        "openSuccessor": "{{name}} openen"
       },
       "sections": {
         "general": "Algemene informatie",
@@ -1348,8 +1349,10 @@
       "proposalPending": "Voorstel in beoordeling",
       "proposalPendingTooltip": "Je wijzigingen aan de gewassenbibliotheek wachten op goedkeuring.",
       "entryRemoved": "Item verwijderd",
+      "entryReplaced": "Item vervangen",
       "entryWithdrawn": "Item ingetrokken",
       "entryUnavailableTooltip": "Het gekoppelde item staat niet meer in de gewassenbibliotheek. Je kunt de koppeling verwijderen of wachten tot het wordt hersteld.",
+      "entryReplacedTooltip": "Het staat niet meer in de gewassenbibliotheek; je kunt de koppeling verwijderen.",
       "republish": "Opnieuw publiceren",
       "republishTooltip": "Publiceer het ingetrokken item opnieuw in de gewassenbibliotheek.",
       "updateProposal": "Voorstel bijwerken",
@@ -2938,6 +2941,11 @@
       "unflagConfirmSplit": "Opsplitsen en markering verwijderen",
       "unflagSuccess": "De markering als soortengroep is verwijderd.",
       "unflagError": "De markering als soortengroep kon niet worden verwijderd."
+    },
+    "replacedBy": {
+      "split": "Het item is gesplitst in {{species}}.",
+      "merge": "Het item is samengevoegd in {{species}}.",
+      "swap": "Het item is vervangen door {{species}}."
     }
   },
   "commands": {

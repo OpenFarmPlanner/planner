@@ -7,13 +7,28 @@ published from one project and imported into another.
 
 from __future__ import annotations
 
+from datetime import timedelta
 from typing import Any
+from unittest.mock import patch
 
+from django.core.cache import cache
+from django.utils import timezone
 from rest_framework import status
-from rest_framework.test import APITestCase
+from rest_framework.settings import api_settings
+from rest_framework.test import APIClient, APIRequestFactory, APITestCase, force_authenticate
+from rest_framework.throttling import SimpleRateThrottle
+from rest_framework.views import APIView
 
+from accounts.throttling import (
+    LibraryWriteRateThrottle,
+    UserWriteBurstRateThrottle,
+    UserWriteRateThrottle,
+)
 from crops.models import CropSpecies, CropSpeciesTranslation
 from crops.permissions import grant_public_library_moderator_access
+from farm.agent_api.throttling import LibraryAdminTokenWriteRateThrottle
+from farm.crops.serializers.public import PublicCropSerializer
+from farm.mcp.registry import MCP_TOOLS_BY_NAME, credential_allows_tool
 from farm.models import (
     Crop,
     CropSpeciesChange,
@@ -36,6 +51,9 @@ from farm.tests.api_base import User
 from notifications.models import Notification
 
 API = '/openfarmplanner/api/public-crops/species-changes/'
+PUBLIC_CROPS = '/openfarmplanner/api/public-crops/'
+CROPS = '/openfarmplanner/api/crops/'
+MCP_URL = '/openfarmplanner/api/mcp/'
 
 
 class SpeciesChangeFixture(APITestCase):
@@ -219,21 +237,6 @@ class SpeciesChangeDraftTests(SpeciesChangeFixture):
             'input_species': [self.salat.pk],
             'output_species': [self.kopfsalat.pk],
         }, format='json')
-        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
-
-    def test_api_tokens_are_refused_until_the_moderator_token_exists(self) -> None:
-        self.moderator.is_superuser = True
-        self.moderator.save(update_fields=['is_superuser'])
-        ProjectMembership.objects.create(user=self.moderator, project=self.farm, role='admin')
-        _, raw = ProjectApiToken.create_token(
-            project=self.farm, user=self.moderator, name='direct edit',
-            scope=ProjectApiToken.SCOPE_WRITE, library_direct_edit=True,
-        )
-        self.client.force_authenticate(None)
-        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {raw}')
-
-        response = self.client.get(API)
-
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
 
     def test_a_mapping_cannot_target_a_species_outside_the_outputs(self) -> None:
@@ -1099,3 +1102,521 @@ class SpeciesChangeMergeAndSwapTests(SpeciesChangeFixture):
             'public_crop_id': self.general.pk,
             'conflicting_public_crop_id': self.output_generals[self.kopfsalat.pk].pk,
         }, preview['blockers'])
+
+
+class SpeciesChangeTokenTests(SpeciesChangeFixture):
+    """Drafts and the preview through a moderator's direct-edit token (#2762, #2761)."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.desk = Project.objects.create(name='Moderator desk', slug='moderator-desk')
+        ProjectMembership.objects.create(user=self.moderator, project=self.desk, role='admin')
+
+    def token(
+        self, user: Any = None, *, direct: bool = True,
+        scope: str = ProjectApiToken.SCOPE_WRITE, expires_in_days: float | None = 7,
+    ) -> tuple[ProjectApiToken, APIClient]:
+        user = user or self.moderator
+        if not ProjectMembership.objects.filter(user=user, project=self.desk).exists():
+            ProjectMembership.objects.create(user=user, project=self.desk, role='admin')
+        token, raw = ProjectApiToken.create_token(
+            project=self.desk, user=user, name='species changes', scope=scope,
+            library_direct_edit=direct,
+            expires_at=(
+                timezone.now() + timedelta(days=expires_in_days)
+                if expires_in_days is not None else None
+            ),
+        )
+        client = APIClient()
+        client.credentials(HTTP_AUTHORIZATION=f'Bearer {raw}')
+        return token, client
+
+    def split_payload(self) -> dict[str, Any]:
+        return {
+            'change_type': 'split',
+            'input_species': [self.salat.pk],
+            'output_species': [species.pk for species in self.outputs],
+            'reason': 'Drafted by an agent.',
+        }
+
+    def test_a_moderator_token_drafts_maps_and_previews_a_change(self) -> None:
+        _, client = self.token()
+
+        created = client.post(API, self.split_payload(), format='json')
+        self.assertEqual(created.status_code, status.HTTP_201_CREATED, created.data)
+        change_id = created.data['id']
+        change = CropSpeciesChange.objects.get(pk=change_id)
+        self.assertEqual(change.created_by, self.moderator)
+        self.assertEqual(change.status, CropSpeciesChange.STATUS_DRAFT)
+
+        listed = client.get(API)
+        self.assertEqual(listed.status_code, status.HTTP_200_OK, listed.data)
+        self.assertIn(change_id, [row['id'] for row in listed.data['results']])
+        self.assertEqual(client.get(f'{API}{change_id}/').data['id'], change_id)
+
+        patched = client.patch(f'{API}{change_id}/', {'reason': 'Lettuce types'}, format='json')
+        self.assertEqual(patched.status_code, status.HTTP_200_OK, patched.data)
+        self.assertEqual(patched.data['reason'], 'Lettuce types')
+
+        mapped = client.put(f'{API}{change_id}/entries/', {'entries': [
+            {'public_crop': self.general.pk, 'action': 'withdraw'},
+            {'public_crop': self.grazer.pk, 'action': 'move',
+             'target_species': self.eisbergsalat.pk},
+            {'public_crop': self.draft.pk, 'action': 'move',
+             'target_species': self.kopfsalat.pk},
+        ]}, format='json')
+        self.assertEqual(mapped.status_code, status.HTTP_200_OK, mapped.data)
+        self.assertTrue(mapped.data['can_commit'], mapped.data['blockers'])
+
+        preview = client.get(f'{API}{change_id}/preview/')
+        self.assertEqual(preview.status_code, status.HTTP_200_OK, preview.data)
+        self.assertTrue(preview.data['can_commit'])
+        self.assert_project_crops_unchanged()
+        self.general.refresh_from_db()
+        self.assertEqual(self.general.status, PublicCrop.STATUS_PUBLISHED)
+
+    def test_the_token_preview_names_no_other_project(self) -> None:
+        change = self.create_split()
+        _, client = self.token()
+
+        token_rows = client.get(f'{API}{change["id"]}/preview/').data['entries']
+        session_rows = self.client.get(f'{API}{change["id"]}/preview/').data['entries']
+
+        token_source = next(
+            row['source_crop'] for row in token_rows if row['public_crop_id'] == self.bijella.pk
+        )
+        session_source = next(
+            row['source_crop'] for row in session_rows
+            if row['public_crop_id'] == self.bijella.pk
+        )
+        self.assertEqual(session_source['project_name'], 'Owner farm')
+        self.assertNotIn('project_name', token_source)
+        self.assertEqual(token_source['project_id'], self.farm.pk)
+        self.assertEqual(token_source['crop_id'], self.bijella_crop.pk)
+
+    def map_bijella_with_private_values(self) -> int:
+        """A draft whose preview shows the publishing project's private values for Bijella."""
+        Crop.objects.filter(pk=self.general_crop.pk).update(
+            row_spacing_m=0.3, pests_diseases='Private notes of the owner farm',
+        )
+        change = self.create_split()
+        self.map_entries(change['id'], {self.bijella: self.pfluecksalat})
+        return change['id']
+
+    def source_crop_of(self, preview: dict[str, Any], entry: PublicCrop) -> dict[str, Any]:
+        return next(
+            row['source_crop'] for row in preview['entries'] if row['public_crop_id'] == entry.pk
+        )
+
+    def test_the_token_preview_names_changed_fields_without_values_or_crop_names(self) -> None:
+        change_id = self.map_bijella_with_private_values()
+        _, client = self.token()
+
+        session_preview = self.client.get(f'{API}{change_id}/preview/').data
+        session = self.source_crop_of(session_preview, self.bijella)
+        changed = [item['field'] for item in session['changed_fields']]
+        self.assertIn('row_spacing_m', changed)
+        self.assertIn('pests_diseases', changed)
+        self.assertEqual(session['display_name'], 'Salat (Bijella)')
+        self.assertIn('old_value', session['changed_fields'][0])
+
+        mapped = client.put(f'{API}{change_id}/entries/', {'entries': [
+            {'public_crop': self.bijella.pk, 'action': 'move',
+             'target_species': self.pfluecksalat.pk},
+        ]}, format='json')
+        self.assertEqual(mapped.status_code, status.HTTP_200_OK, mapped.data)
+        responses = {
+            'preview': client.get(f'{API}{change_id}/preview/').data,
+            'entries': mapped.data,
+        }
+        for label, preview in responses.items():
+            with self.subTest(label):
+                source = self.source_crop_of(preview, self.bijella)
+                self.assertEqual(source['changed_fields'], [{'field': name} for name in changed])
+                self.assertNotIn('display_name', source)
+                self.assertNotIn('project_name', source)
+                self.assertEqual(source['crop_id'], self.bijella_crop.pk)
+                self.assertEqual(source['project_id'], self.farm.pk)
+                self.assertNotIn('Private notes', str(preview))
+        self.assertNotIn('Private notes', str(client.get(f'{API}{change_id}/').data))
+
+    def test_the_mcp_preview_carries_no_private_values(self) -> None:
+        change_id = self.map_bijella_with_private_values()
+        _, client = self.token()
+
+        response = client.post(MCP_URL, {
+            'jsonrpc': '2.0', 'id': 1, 'method': 'tools/call',
+            'params': {'name': 'preview_crop_species_change', 'arguments': {'id': change_id}},
+        }, format='json')
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        result = response.json()['result']
+        self.assertFalse(result['isError'], result)
+        source = self.source_crop_of(result['structuredContent'], self.bijella)
+        self.assertIn({'field': 'pests_diseases'}, source['changed_fields'])
+        self.assertNotIn('display_name', source)
+        self.assertNotIn('Private notes', response.content.decode())
+
+    def test_a_token_changes_only_the_drafts_of_its_owner(self) -> None:
+        colleague = User.objects.create_user(
+            username='change-colleague', email='change-colleague@example.com', password='pw',
+            is_active=True,
+        )
+        grant_public_library_moderator_access(colleague)
+        session = APIClient()
+        session.force_authenticate(colleague)
+        theirs = session.post(API, self.split_payload(), format='json').data
+        _, client = self.token()
+
+        patched = client.patch(f'{API}{theirs["id"]}/', {'reason': 'Rewritten'}, format='json')
+        mapped = client.put(f'{API}{theirs["id"]}/entries/', {'entries': [
+            {'public_crop': self.general.pk, 'action': 'withdraw'},
+        ]}, format='json')
+
+        for response in (patched, mapped):
+            self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN, response.data)
+            self.assertEqual(response.data['code'], 'species_change_not_own_draft')
+        change = CropSpeciesChange.objects.get(pk=theirs['id'])
+        self.assertEqual(change.reason, 'Drafted by an agent.')
+        self.assertFalse(change.entries.filter(action='withdraw').exists())
+        preview = client.get(f'{API}{theirs["id"]}/preview/')
+        self.assertEqual(preview.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            self.client.patch(f'{API}{theirs["id"]}/', {'reason': 'Moderators edit in the app'},
+                              format='json').status_code,
+            status.HTTP_200_OK,
+        )
+
+    def test_token_draft_writes_count_as_library_writes(self) -> None:
+        _, client = self.token()
+        throttles = [
+            UserWriteBurstRateThrottle, UserWriteRateThrottle, LibraryWriteRateThrottle,
+            LibraryAdminTokenWriteRateThrottle,
+        ]
+        rates = {**api_settings.DEFAULT_THROTTLE_RATES, 'library_write': '3/hour'}
+        cache.clear()
+        with patch.object(APIView, 'throttle_classes', throttles), \
+                patch.object(SimpleRateThrottle, 'THROTTLE_RATES', rates):
+            created = client.post(API, self.split_payload(), format='json')
+            change_id = created.data['id']
+            patched = client.patch(f'{API}{change_id}/', {'reason': 'Again'}, format='json')
+            mapped = client.put(f'{API}{change_id}/entries/', {'entries': [
+                {'public_crop': self.general.pk, 'action': 'withdraw'},
+            ]}, format='json')
+            refused = client.post(API, self.split_payload(), format='json')
+            read = client.get(f'{API}{change_id}/preview/')
+            in_the_app = self.client.post(API, self.split_payload(), format='json')
+        cache.clear()
+
+        for response in (created, patched, mapped):
+            self.assertLess(response.status_code, 300, response.data)
+            self.assertIn('"library_write";q=3;w=3600', response['RateLimit-Policy'])
+        self.assertEqual(refused.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+        self.assertEqual(read.status_code, status.HTTP_200_OK)
+        self.assertEqual(in_the_app.status_code, status.HTTP_201_CREATED)
+        self.assertNotIn('library_write', in_the_app.get('RateLimit-Policy', ''))
+
+    def test_commit_revert_and_cancel_stay_in_the_app(self) -> None:
+        change = self.create_split()
+        self.map_entries(change['id'], self.full_split_mapping())
+        _, client = self.token()
+
+        for action in ('commit', 'cancel', 'revert'):
+            with self.subTest(action=action):
+                response = client.post(f'{API}{change["id"]}/{action}/')
+                self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(
+            CropSpeciesChange.objects.get(pk=change['id']).status,
+            CropSpeciesChange.STATUS_DRAFT,
+        )
+
+        committed = self.client.post(f'{API}{change["id"]}/commit/')
+        self.assertEqual(committed.status_code, status.HTTP_200_OK, committed.data)
+        self.assertEqual(
+            client.post(f'{API}{change["id"]}/revert/').status_code, status.HTTP_403_FORBIDDEN,
+        )
+        self.assertEqual(
+            CropSpeciesChange.objects.get(pk=change['id']).status,
+            CropSpeciesChange.STATUS_COMMITTED,
+        )
+
+    def test_the_rules_of_the_app_apply_to_tokens(self) -> None:
+        _, client = self.token()
+
+        one_output = client.post(API, {
+            'change_type': 'split', 'input_species': [self.salat.pk],
+            'output_species': [self.kopfsalat.pk],
+        }, format='json')
+        self.assertEqual(one_output.status_code, status.HTTP_400_BAD_REQUEST)
+        session = self.client.post(API, {
+            'change_type': 'split', 'input_species': [self.salat.pk],
+            'output_species': [self.kopfsalat.pk],
+        }, format='json')
+        self.assertEqual(one_output.data['code'], session.data['code'])
+
+        change = client.post(API, self.split_payload(), format='json').data
+        withdraw_draft = client.put(f'{API}{change["id"]}/entries/', {'entries': [
+            {'public_crop': self.draft.pk, 'action': 'withdraw'},
+        ]}, format='json')
+        self.assertEqual(withdraw_draft.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(withdraw_draft.data['code'], 'withdraw_requires_published_entry')
+
+        self.client.post(f'{API}{change["id"]}/cancel/')
+        stale = client.patch(f'{API}{change["id"]}/', {'reason': 'late'}, format='json')
+        self.assertEqual(stale.status_code, status.HTTP_409_CONFLICT)
+        self.assertEqual(stale.data['code'], 'species_change_not_draft')
+
+    def test_only_a_live_moderators_bounded_direct_edit_token_gets_in(self) -> None:
+        refused = {
+            'ordinary write token': self.token(direct=False)[1],
+            'read token': self.token(direct=True, scope=ProjectApiToken.SCOPE_READ)[1],
+            'token without expiry': self.token(expires_in_days=None)[1],
+            'token of a member': self.token(self.owner)[1],
+        }
+        for label, client in refused.items():
+            with self.subTest(label):
+                self.assertEqual(client.get(API).status_code, status.HTTP_403_FORBIDDEN)
+                response = client.post(API, self.split_payload(), format='json')
+                self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertFalse(CropSpeciesChange.objects.exists())
+
+        superuser = User.objects.create_user(
+            username='change-admin', email='change-admin@example.com', password='pw',
+            is_superuser=True,
+        )
+        self.assertEqual(
+            self.token(superuser, expires_in_days=None)[1].get(API).status_code,
+            status.HTTP_200_OK,
+        )
+
+    def test_losing_the_moderator_role_ends_access_on_the_next_request(self) -> None:
+        _, client = self.token()
+        self.assertEqual(client.get(API).status_code, status.HTTP_200_OK)
+
+        self.moderator.groups.clear()
+        self.moderator = User.objects.get(pk=self.moderator.pk)
+
+        self.assertEqual(client.get(API).status_code, status.HTTP_403_FORBIDDEN)
+        response = client.post(API, self.split_payload(), format='json')
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_mcp_lists_the_draft_tools_for_moderator_tokens_only(self) -> None:
+        moderator_token, _ = self.token()
+        ordinary_token, _ = self.token(direct=False)
+        tools = (
+            'list_crop_species_changes', 'get_crop_species_change', 'preview_crop_species_change',
+            'create_crop_species_change', 'update_crop_species_change',
+            'map_crop_species_change_entries',
+        )
+        for name in tools:
+            with self.subTest(tool=name):
+                spec = MCP_TOOLS_BY_NAME[name]
+                self.assertTrue(credential_allows_tool(moderator_token, spec))
+                self.assertFalse(credential_allows_tool(ordinary_token, spec))
+
+    def test_mcp_drafts_and_previews_through_the_tools(self) -> None:
+        _, client = self.token()
+
+        def call(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
+            response = client.post(MCP_URL, {
+                'jsonrpc': '2.0', 'id': 1, 'method': 'tools/call',
+                'params': {'name': name, 'arguments': arguments},
+            }, format='json')
+            self.assertEqual(response.status_code, status.HTTP_200_OK)
+            result = response.json()['result']
+            self.assertFalse(result['isError'], result)
+            return result['structuredContent']
+
+        created = call('create_crop_species_change', self.split_payload())
+        preview = call('preview_crop_species_change', {'id': created['id']})
+
+        self.assertEqual(preview['change_id'], created['id'])
+        self.assertEqual(len(preview['entries']), 5)
+        self.assertFalse(preview['can_commit'])
+        self.assertEqual(
+            CropSpeciesChange.objects.get(pk=created['id']).status,
+            CropSpeciesChange.STATUS_DRAFT,
+        )
+
+
+class SpeciesChangePointerTests(SpeciesChangeFixture):
+    """A withdrawn entry points to the change's outputs until the change is reverted."""
+
+    def commit_split(self) -> int:
+        change = self.create_split()
+        self.map_entries(change['id'], self.full_split_mapping())
+        response = self.client.post(f'{API}{change["id"]}/commit/')
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        return change['id']
+
+    def expected_successors(self) -> list[dict[str, Any]]:
+        return sorted(
+            (
+                {
+                    'crop_species_id': species.pk,
+                    'display_name': species.name,
+                    'public_crop_id': self.output_generals[species.pk].pk,
+                }
+                for species in self.outputs
+            ),
+            key=lambda item: item['display_name'].casefold(),
+        )
+
+    def removed_list(self) -> dict[int, dict[str, Any]]:
+        response = self.client.get(PUBLIC_CROPS, {'status': 'removed'})
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        return {row['id']: row for row in response.data['results']}
+
+    def project_crop(self, crop: Crop, user: Any = None) -> dict[str, Any]:
+        client = APIClient()
+        client.force_authenticate(user or self.owner)
+        response = client.get(
+            f'{CROPS}{crop.pk}/', HTTP_X_PROJECT_ID=str(crop.project_id),
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        return response.data
+
+    def test_the_withdrawn_general_entry_points_to_the_split_outputs(self) -> None:
+        change_id = self.commit_split()
+
+        pointer = self.removed_list()[self.general.pk]['replaced_by']
+
+        self.assertEqual(pointer['change_id'], change_id)
+        self.assertEqual(pointer['change_type'], 'split')
+        self.assertIsNotNone(pointer['committed_at'])
+        self.assertEqual(pointer['successors'], self.expected_successors())
+
+    def test_every_signed_in_reader_of_the_removed_entry_sees_where_it_went(self) -> None:
+        self.commit_split()
+        self.client.force_authenticate(self.outsider)
+
+        response = self.client.get(f'{PUBLIC_CROPS}{self.general.pk}/')
+
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(response.data['code'], 'public_crop_removed')
+        self.assertFalse(response.data['can_restore'])
+        self.assertIsNone(response.data['source_crop_id'])
+        self.assertEqual(response.data['replaced_by']['successors'], self.expected_successors())
+
+    def test_other_removed_entries_stay_a_plain_404_for_outsiders(self) -> None:
+        PublicCrop.objects.filter(pk=self.grazer.pk).update(
+            status=PublicCrop.STATUS_REMOVED,
+            removal_reason=PublicCrop.REMOVAL_REASON_DUPLICATE,
+        )
+        self.client.force_authenticate(self.outsider)
+
+        response = self.client.get(f'{PUBLIC_CROPS}{self.grazer.pk}/')
+
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertNotIn('code', response.data)
+        self.assertNotIn('replaced_by', response.data)
+
+    def test_api_tokens_keep_the_plain_404(self) -> None:
+        self.commit_split()
+        ProjectMembership.objects.create(user=self.outsider, project=self.other_farm, role='admin')
+        _, raw = ProjectApiToken.create_token(
+            project=self.other_farm, user=self.outsider, name='agent',
+            scope=ProjectApiToken.SCOPE_READ,
+        )
+        client = APIClient()
+        client.credentials(HTTP_AUTHORIZATION=f'Bearer {raw}')
+
+        response = client.get(f'{PUBLIC_CROPS}{self.general.pk}/')
+
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertNotIn('replaced_by', response.data)
+
+    def test_linked_project_crops_show_the_pointer_of_their_entry(self) -> None:
+        self.commit_split()
+
+        for crop, user in ((self.general_crop, self.owner), (self.imported_general, self.importer)):
+            with self.subTest(crop=crop.pk):
+                data = self.project_crop(crop, user)
+                self.assertEqual(
+                    data['source_public_crop_replaced_by']['successors'],
+                    self.expected_successors(),
+                )
+                self.assertEqual(data['source_public_crop_status'], PublicCrop.STATUS_REMOVED)
+        self.assertIsNone(self.project_crop(self.bijella_crop)['source_public_crop_replaced_by'])
+
+    def test_a_revert_clears_the_pointer_everywhere(self) -> None:
+        change_id = self.commit_split()
+        response = self.client.post(f'{API}{change_id}/revert/')
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+
+        self.assertNotIn(self.general.pk, self.removed_list())
+        retrieved = self.client.get(f'{PUBLIC_CROPS}{self.general.pk}/')
+        self.assertEqual(retrieved.status_code, status.HTTP_200_OK)
+        self.assertIsNone(retrieved.data['replaced_by'])
+        self.assertIsNone(self.project_crop(self.general_crop)['source_public_crop_replaced_by'])
+
+    def test_an_entry_restored_and_removed_again_points_nowhere(self) -> None:
+        from farm.services.public_crops import _set_public_crop_status
+
+        self.commit_split()
+        self.general.refresh_from_db()
+        restored = _set_public_crop_status(
+            public_crop=self.general, status=PublicCrop.STATUS_PUBLISHED, user=self.moderator,
+        )
+        _set_public_crop_status(
+            public_crop=restored, status=PublicCrop.STATUS_REMOVED, user=self.moderator,
+            reason=PublicCrop.REMOVAL_REASON_SPECIES_CHANGE, note='',
+        )
+
+        self.assertIsNone(self.removed_list()[self.general.pk]['replaced_by'])
+        self.assertIsNone(self.project_crop(self.general_crop)['source_public_crop_replaced_by'])
+
+    def test_a_list_serializer_given_a_manager_resolves_the_pointers(self) -> None:
+        self.commit_split()
+        request = APIRequestFactory().get(PUBLIC_CROPS)
+        request.session = {}
+        force_authenticate(request, user=self.moderator)
+        context = {'request': APIView().initialize_request(request)}
+
+        rows = PublicCropSerializer(PublicCrop.objects, many=True, context=context).data
+
+        pointer = next(row for row in rows if row['id'] == self.general.pk)['replaced_by']
+        self.assertEqual(pointer['change_type'], 'split')
+
+    def test_pointer_never_names_an_output_species_that_is_not_published(self) -> None:
+        self.commit_split()
+        CropSpecies.objects.filter(pk=self.kopfsalat.pk).update(
+            status=CropSpecies.STATUS_PROPOSED,
+        )
+        self.client.force_authenticate(self.outsider)
+
+        response = self.client.get(f'{PUBLIC_CROPS}{self.general.pk}/')
+
+        ids = [item['crop_species_id'] for item in response.data['replaced_by']['successors']]
+        self.assertNotIn(self.kopfsalat.pk, ids)
+        self.assertIn(self.roemersalat.pk, ids)
+
+    def test_no_pointer_remains_when_no_output_species_is_published(self) -> None:
+        self.commit_split()
+        CropSpecies.objects.filter(pk__in=[species.pk for species in self.outputs]).update(
+            status=CropSpecies.STATUS_PROPOSED,
+        )
+        self.client.force_authenticate(self.outsider)
+
+        response = self.client.get(f'{PUBLIC_CROPS}{self.general.pk}/')
+
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertNotIn('replaced_by', response.data)
+        self.assertIsNone(self.project_crop(self.general_crop)['source_public_crop_replaced_by'])
+
+    def test_successors_link_only_published_general_entries(self) -> None:
+        self.commit_split()
+        PublicCrop.objects.filter(pk=self.output_generals[self.kopfsalat.pk].pk).update(
+            status=PublicCrop.STATUS_WITHDRAWN,
+        )
+
+        successors = {
+            item['crop_species_id']: item
+            for item in self.removed_list()[self.general.pk]['replaced_by']['successors']
+        }
+
+        self.assertIsNone(successors[self.kopfsalat.pk]['public_crop_id'])
+        self.assertEqual(
+            successors[self.roemersalat.pk]['public_crop_id'],
+            self.output_generals[self.roemersalat.pk].pk,
+        )

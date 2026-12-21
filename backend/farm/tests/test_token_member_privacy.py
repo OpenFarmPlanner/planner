@@ -32,6 +32,7 @@ from farm.models import (
     Crop,
     CropCompanion,
     CropImportDraft,
+    CropSpeciesChange,
     CropSupplierData,
     CropTaskTemplate,
     EntityRevision,
@@ -51,6 +52,7 @@ from farm.models import (
     Task,
 )
 from farm.services import public_crop_proposals
+from farm.services.crop_species_changes import sync_change_entries
 from farm.tests.mcp_helpers import create_mcp_client, create_mcp_grant
 
 User = get_user_model()
@@ -182,6 +184,16 @@ class TokenMemberPrivacyCase(APITestCase):
             proposed_data={'notes': 'More detail'}, proposed_by=cls.quiet,
             **public_crop_proposals.edit_proposal_base(cls.public_crop, ['notes']),
         )
+        # A crop species change drafted by a member without a public name (#2762).
+        swap_target, _ = CropSpecies.objects.get_or_create(
+            name='Möhre', defaults={'status': CropSpecies.STATUS_PUBLISHED},
+        )
+        cls.species_change = CropSpeciesChange.objects.create(
+            change_type=CropSpeciesChange.TYPE_SWAP, created_by=cls.quiet,
+        )
+        cls.species_change.input_species.set([species])
+        cls.species_change.output_species.set([swap_target])
+        sync_change_entries(cls.species_change)
         cls.decided_proposal = PublicCropChangeProposal.objects.create(
             public_crop=cls.public_crop, source_project=cls.project,
             kind=PublicCropChangeProposal.KIND_EDIT, summary='Older update',
@@ -267,6 +279,8 @@ class TokenMemberPrivacyCase(APITestCase):
             'preview_crop_public_update': {'id': self.linked_crop.pk},
             'preview_crop_publish_public': {'id': self.linked_crop.pk},
             'list_public_crop_versions': {'id': self.public_crop.pk},
+            'get_crop_species_change': {'id': self.species_change.pk},
+            'preview_crop_species_change': {'id': self.species_change.pk},
             'get_moderation_queue_item': {'id': self.proposal.pk},
             'get_my_contribution': {'id': self.proposal.pk},
             'get_project_contribution': {'id': self.proposal.pk},

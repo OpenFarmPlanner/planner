@@ -166,6 +166,8 @@ export interface Crop {
   public_change_proposal_has_updates?: boolean;
   /** Lifecycle status of the linked library entry; the link outlives a withdrawal or removal. */
   source_public_crop_status?: PublicCropStatus | null;
+  /** Where the linked entry went when a crop species change withdrew it (#2762). */
+  source_public_crop_replaced_by?: CropSpeciesChangePointer | null;
   /** Display name of the linked library entry, so the crop never needs the public endpoint for it. */
   source_public_crop_title?: string | null;
   /** The linked entry's own original language — read by a republish so it doesn't retag the entry. */
@@ -492,6 +494,8 @@ export interface PublicCrop {
   id: number;
   status: PublicCropStatus;
   removal_reason?: PublicCropRemovalReason | '';
+  /** Set while a committed crop species change has withdrawn this entry (#2762). */
+  replaced_by?: CropSpeciesChangePointer | null;
   name: string;
   variety?: string;
   notes?: string;
@@ -661,6 +665,8 @@ export interface PublicCropUnavailableError {
   entry_status?: 'withdrawn' | 'removed';
   can_restore?: boolean;
   source_crop_id?: number | null;
+  /** Where the entry went when a crop species change withdrew it (#2762). */
+  replaced_by?: CropSpeciesChangePointer | null;
 }
 
 export interface PublicCropUpdateFieldChange {
@@ -4696,6 +4702,23 @@ export type CropSpeciesChangeType = 'split' | 'merge' | 'swap';
 export type CropSpeciesChangeStatus = 'draft' | 'committed' | 'reverted' | 'cancelled';
 /** `''` is an entry the moderator has not mapped yet. */
 export type CropSpeciesChangeAction = 'move' | 'keep' | 'withdraw' | '';
+
+/** One output species a withdrawn library entry points to. */
+export interface CropSpeciesChangeSuccessor {
+  crop_species_id: number;
+  /** Species name in the request language. */
+  display_name: string;
+  /** The species' published general library entry, or null when it has none. */
+  public_crop_id: number | null;
+}
+
+/** Where a library entry withdrawn by a committed crop species change went ("split into X and Y"). */
+export interface CropSpeciesChangePointer {
+  change_id: number;
+  change_type: CropSpeciesChangeType;
+  committed_at: string | null;
+  successors: CropSpeciesChangeSuccessor[];
+}
 
 export interface CropSpeciesChangeSpecies {
   id: number;

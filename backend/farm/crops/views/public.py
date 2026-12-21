@@ -67,6 +67,7 @@ from farm.services import (
 )
 from farm.services.crop_display import format_crop_label, resolve_crop_display_name
 from farm.services.crop_library_usage import record_crop_library_outcome
+from farm.services.crop_species_change_pointers import species_change_pointers
 from farm.services.live_contributions import edit_public_crop_through_token
 from farm.services.public_crop_import_selection import (
     import_public_crop_batch,
@@ -456,8 +457,12 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
     def _unavailable_entry_response(self, request: Request) -> Response | None:
         """Give the entry's contributor or a moderator structured 404 context.
 
-        Everyone else — and requests for drafts or unknown ids — still receive
-        the plain 404 so unpublished entries cannot be probed across users.
+        An entry a committed crop species change withdrew points every signed-in
+        browser user to its successors (``replaced_by``, #2762): it was published
+        until the change, and the pointer names only published species and
+        entries. Everyone else — and requests for drafts or unknown ids — still
+        receive the plain 404 so unpublished entries cannot be probed across
+        users.
         """
         pk = _optional_int(self.kwargs.get(self.lookup_url_kwarg or self.lookup_field))
         if pk is None or is_ordinary_api_credential(request):
@@ -465,14 +470,20 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
         unpublished = (
             PublicCrop.objects
             .filter(pk=pk, status__in=(PublicCrop.STATUS_WITHDRAWN, PublicCrop.STATUS_REMOVED))
-            .only('id', 'status', 'created_by_id', 'source_project_crop_id')
+            .only(
+                'id', 'status', 'removal_reason', 'status_changed_at', 'created_by_id',
+                'source_project_crop_id',
+            )
             .first()
         )
         if unpublished is None:
             return None
+        replaced_by = species_change_pointers(
+            [unpublished], language_code=resolve_request_language(request),
+        ).get(unpublished.pk)
         is_contributor = is_public_crop_contributor(public_crop=unpublished, user=request.user)
         is_moderator = self._is_moderator(request.user)
-        if not is_contributor and not is_moderator:
+        if not is_contributor and not is_moderator and replaced_by is None:
             return None
         source_crop_id: int | None = None
         if is_contributor and unpublished.status == PublicCrop.STATUS_WITHDRAWN:
@@ -501,6 +512,7 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
             entry_status=unpublished.status,
             can_restore=is_moderator and not is_active_guest_demo_user(request.user),
             source_crop_id=source_crop_id,
+            replaced_by=replaced_by,
         )
 
     def _get_public_crop_for_status_action(self) -> PublicCrop:

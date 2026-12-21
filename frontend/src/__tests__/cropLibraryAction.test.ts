@@ -1,10 +1,13 @@
+import type { TFunction } from 'i18next';
 import { describe, expect, it } from 'vitest';
-import type { Crop } from '../api/types';
+import type { Crop, CropSpeciesChangePointer } from '../api/types';
 import {
   canUnlinkPublicCrop,
   resolveCropLibraryAction,
   resolveCropLibraryStatusVisual,
+  resolveCropLibraryTooltip,
 } from '../crops/cropLibraryAction';
+import i18n from '../i18n';
 
 const openUpdate = { hasOpenUpdate: true, isRejected: false };
 const rejectedUpdate = { hasOpenUpdate: false, isRejected: true };
@@ -353,6 +356,59 @@ describe('unpublished linked entry', () => {
       disabled: false,
     });
     expect(resolveCropLibraryStatusVisual(action)).toBe('unavailable');
+  });
+});
+
+describe('entry replaced by a crop species change (#2762)', () => {
+  const pointer: CropSpeciesChangePointer = {
+    change_id: 4,
+    change_type: 'split',
+    committed_at: '2026-12-21T10:00:00Z',
+    successors: [
+      { crop_species_id: 1, display_name: 'Kopfsalat', public_crop_id: 11 },
+      { crop_species_id: 2, display_name: 'Römersalat', public_crop_id: null },
+    ],
+  };
+  const replaced = crop({
+    source_public_crop: 9,
+    public_publish_blocked_reason: 'entry_removed',
+    source_public_crop_replaced_by: pointer,
+    is_modified_from_source: true,
+  });
+
+  it('shows a replaced chip instead of the removed one', () => {
+    const action = resolveCropLibraryAction(replaced, openUpdate);
+    expect(action).toMatchObject({
+      kind: 'entryReplaced',
+      variant: 'chip',
+      labelKey: 'libraryAction.entryReplaced',
+      tooltipKey: 'libraryAction.entryReplacedTooltip',
+      trigger: null,
+      disabled: false,
+    });
+    expect(resolveCropLibraryStatusVisual(action)).toBe('unavailable');
+  });
+
+  it('still opens the review while the project has not decided', () => {
+    const action = resolveCropLibraryAction({ ...replaced, library_species_review: true }, openUpdate);
+    expect(action.kind).toBe('speciesReview');
+  });
+
+  it('names the successors in the tooltip', async () => {
+    await i18n.changeLanguage('de');
+    const t = i18n.getFixedT('de', 'crops') as TFunction<'crops'>;
+    const action = resolveCropLibraryAction(replaced, openUpdate);
+    expect(resolveCropLibraryTooltip(action, replaced, t)).toBe(
+      'Der Eintrag wurde in Kopfsalat und Römersalat aufgeteilt. '
+        + 'Er ist nicht mehr in der Kulturbibliothek; du kannst die Verknüpfung aufheben.',
+    );
+    const removed = resolveCropLibraryAction(
+      crop({ source_public_crop: 9, public_publish_blocked_reason: 'entry_removed' }),
+      openUpdate,
+    );
+    expect(resolveCropLibraryTooltip(removed, replaced, t)).toBe(
+      t('library.libraryAction.entryUnavailableTooltip'),
+    );
   });
 });
 

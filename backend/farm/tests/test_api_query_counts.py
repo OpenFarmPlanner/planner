@@ -2131,6 +2131,120 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
         self._add_species_review_crops(ROW_COUNT)
         self.assert_list_query_count(url, 20, expected_rows=rows + ROW_COUNT)
 
+    def _add_withdrawn_entries(self, offset: int) -> None:
+        """Entries a committed split withdrew (#2762), each linked from a project crop."""
+        from farm.models import CropSpeciesChange, CropSpeciesChangeEntry
+
+        for index in range(offset, offset + ROW_COUNT):
+            source = CropSpecies.objects.create(name=f'Pointer source {index}')
+            outputs = [
+                CropSpecies.objects.create(name=f'Pointer output {index}-{part}')
+                for part in range(2)
+            ]
+            for species in outputs:
+                CropSpeciesTranslation.objects.create(
+                    species=species, language_code='en', common_name=species.name,
+                )
+                PublicCrop.objects.create(
+                    name=species.name, variety='', status='published', crop_species=species,
+                )
+            entry = PublicCrop.objects.create(
+                name=source.name, variety='', crop_species=source,
+                status=PublicCrop.STATUS_REMOVED,
+                removal_reason=PublicCrop.REMOVAL_REASON_SPECIES_CHANGE,
+            )
+            change = CropSpeciesChange.objects.create(
+                change_type=CropSpeciesChange.TYPE_SPLIT,
+                status=CropSpeciesChange.STATUS_COMMITTED,
+                committed_at=timezone.now(),
+            )
+            change.input_species.set([source])
+            change.output_species.set(outputs)
+            CropSpeciesChangeEntry.objects.create(
+                change=change, public_crop=entry,
+                action=CropSpeciesChangeEntry.ACTION_WITHDRAW, before_species=source,
+            )
+            Crop.objects.create(
+                project=self.project, name=source.name, crop_species=source,
+                source_public_crop=entry, source_public_version=1,
+            )
+
+    def _assert_flat_with_withdrawn_entries(self, url: str, field: str) -> None:
+        self._add_withdrawn_entries(0)
+        self.client.get(url)  # Warm the connection's one-off JSON support probe.
+        with CaptureQueriesContext(connection) as baseline:
+            first = self.client.get(url)
+        pointers = [row[field] for row in first.data['results'] if row[field]]
+        self.assertEqual(len(pointers), ROW_COUNT)
+        self.assertTrue(all(len(pointer['successors']) == 2 for pointer in pointers))
+        self._add_withdrawn_entries(ROW_COUNT)
+        with self.assertNumQueries(len(baseline)):
+            response = self.client.get(url)
+        self.assertEqual(
+            len([row for row in response.data['results'] if row[field]]), 2 * ROW_COUNT,
+        )
+
+    def test_removed_public_crops_list_resolves_successor_pointers_once(self):
+        """`replaced_by` (#2762) costs the same few queries per page (withdrawing change
+        rows with their changes, the output species and their translations, and the
+        outputs' general entries), however many removed entries the page holds."""
+        grant_public_library_moderator_access(self.user)
+        self._assert_flat_with_withdrawn_entries(
+            '/openfarmplanner/api/public-crops/?status=removed', 'replaced_by',
+        )
+
+    def test_crops_list_resolves_successor_pointers_once(self):
+        """`source_public_crop_replaced_by` (#2762) resolves every linked withdrawn
+        entry of the page in one go: the count does not grow with the rows."""
+        self._assert_flat_with_withdrawn_entries(
+            '/openfarmplanner/api/crops/', 'source_public_crop_replaced_by',
+        )
+
+    def test_crop_species_change_token_list_query_count_is_constant(self):
+        """A moderator's direct-edit token lists crop species changes (#2762) at the
+        session list's per-page cost: nothing grows with the number of changes."""
+        from farm.services.crop_species_changes import create_species_change
+
+        grant_public_library_moderator_access(self.user)
+        _token, raw = ProjectApiToken.create_token(
+            user=self.user, project=self.project, name='Species change token',
+            scope=ProjectApiToken.SCOPE_WRITE, library_direct_edit=True,
+            expires_at=timezone.now() + timedelta(days=7),
+        )
+        client = APIClient()
+        client.credentials(HTTP_AUTHORIZATION=f'Bearer {raw}')
+        url = '/openfarmplanner/api/public-crops/species-changes/'
+
+        def add_changes(offset: int) -> None:
+            for index in range(offset, offset + ROW_COUNT):
+                source = CropSpecies.objects.create(name=f'Token change source {index}')
+                targets = [
+                    CropSpecies.objects.create(name=f'Token change target {index}-{part}')
+                    for part in range(2)
+                ]
+                PublicCrop.objects.create(
+                    name=source.name, variety='', status='published', crop_species=source,
+                )
+                create_species_change(
+                    user=self.user, change_type='split',
+                    input_species_ids=[source.pk], output_species_ids=[t.pk for t in targets],
+                )
+
+        def count() -> tuple[int, int]:
+            with CaptureQueriesContext(connection) as queries:
+                response = client.get(url)
+            self.assertEqual(response.status_code, 200)
+            return len(queries), len(response.data['results'])
+
+        add_changes(0)
+        client.get(url)  # the first request of a token also records its last use
+        before, rows = count()
+        add_changes(ROW_COUNT)
+        after, more_rows = count()
+
+        self.assertEqual((rows, more_rows), (ROW_COUNT, 2 * ROW_COUNT))
+        self.assertEqual(after, before)
+
     def test_bulk_approval_preview_loads_species_translations_once(self):
         """Type-name matches (#2714) read the species translations of all
         proposals from one prefetch, however many proposals match."""

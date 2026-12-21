@@ -1,8 +1,10 @@
 """Moderator endpoints for crop species changes: split, merge, swap (#2762).
 
-Browser sessions of library moderators only for now. Token access to drafts
-and the preview waits for the moderator direct-edit token (#2761); commit,
-revert and cancel stay in the app even then.
+Library moderators in the browser reach every action. A project API token
+whose owner opted it into direct library edits and is still an active
+moderator (``edits_library_entries_directly``, #2761) reads drafts, creates
+them, changes the drafts its owner created and reads the preview, with the same
+rules; commit, revert and cancel stay in the app (403 for every token).
 """
 
 from __future__ import annotations
@@ -18,7 +20,7 @@ from rest_framework.response import Response
 
 from config.languages import resolve_request_language
 from config.responses import api_error_response
-from farm.agent_api.permissions import ApiTokenAccessPermission
+from farm.agent_api.permissions import ApiTokenAccessPermission, get_request_api_token
 from farm.crops.serializers.species_changes import (
     CropSpeciesChangeCreateSerializer,
     CropSpeciesChangeEntriesSerializer,
@@ -59,10 +61,56 @@ def _identity_conflict_response(error: PublicCropIdentityConflictError) -> Respo
     )
 
 
+def _redacted_for_token(preview: dict[str, Any]) -> dict[str, Any]:
+    """The preview for an API token: other projects' crops by id and field name only.
+
+    A token is bound to one project and has no read access to other projects'
+    planning data. It learns which crop of which project an entry was
+    published from and which inherited fields would change, but not the
+    crop's local name, the project's name or any value; the moderator reads
+    those in the app.
+    """
+    for row in preview.get('entries', []):
+        source_crop = row.get('source_crop')
+        if source_crop is None:
+            continue
+        source_crop.pop('project_name', None)
+        source_crop.pop('display_name', None)
+        source_crop['changed_fields'] = [
+            {'field': item['field']} for item in source_crop.get('changed_fields', [])
+        ]
+    return preview
+
+
+def _not_own_draft_response(request: Request, change: CropSpeciesChange) -> Response | None:
+    """A token changes only drafts its owner created; others' drafts stay in the app.
+
+    Draft edits record no editor, so a token editing a colleague's draft would
+    leave no trace of who changed it.
+    """
+    if get_request_api_token(request) is None or change.created_by_id == request.user.pk:
+        return None
+    return api_error_response(
+        code='species_change_not_own_draft',
+        detail='An API token can only change crop species change drafts its owner created.',
+        status_code=status.HTTP_403_FORBIDDEN,
+    )
+
+
 class CropSpeciesChangeViewSet(viewsets.GenericViewSet):
     """Draft, map, preview, commit and revert a crop species change."""
 
-    # No `api_token_*actions`: every token request is refused (see module docstring).
+    # A moderator's (or superuser's) direct-edit token reaches drafts and the
+    # preview; `commit`, `revert` and `cancel` are on no token allowlist. Every
+    # request also passes the live moderator check below and in the services.
+    api_token_library_editor_actions = {
+        'list', 'retrieve', 'create', 'partial_update', 'entries', 'preview',
+    }
+    # Token draft writes count against the per-user `library_write` scope like
+    # the token's entry edits (#2376, #2761), a superuser's direct-edit token
+    # against its per-token `library_admin_token_write` scope instead (#1650);
+    # browser moderation does not count.
+    _TOKEN_LIBRARY_WRITE_ACTIONS = frozenset({'create', 'partial_update', 'entries'})
     http_method_names = ['get', 'post', 'patch', 'put', 'head', 'options']
     permission_classes = [
         permissions.IsAuthenticated,
@@ -70,6 +118,12 @@ class CropSpeciesChangeViewSet(viewsets.GenericViewSet):
         IsPublicLibraryModeratorPermission,
     ]
     serializer_class = CropSpeciesChangeSerializer
+
+    def is_library_write(self, request: Request) -> bool:
+        return (
+            self.action in self._TOKEN_LIBRARY_WRITE_ACTIONS
+            and get_request_api_token(request) is not None
+        )
 
     def get_queryset(self) -> QuerySet[CropSpeciesChange]:
         queryset = (
@@ -138,6 +192,8 @@ class CropSpeciesChangeViewSet(viewsets.GenericViewSet):
 
     def partial_update(self, request: Request, pk: str | None = None) -> Response:
         change = get_object_or_404(self.get_queryset(), pk=pk)
+        if (refused := _not_own_draft_response(request, change)) is not None:
+            return refused
         serializer = CropSpeciesChangeUpdateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
@@ -157,6 +213,8 @@ class CropSpeciesChangeViewSet(viewsets.GenericViewSet):
     def entries(self, request: Request, pk: str | None = None) -> Response:
         """Replace the mapping of the listed entries; the rest keep theirs."""
         change = get_object_or_404(self.get_queryset(), pk=pk)
+        if (refused := _not_own_draft_response(request, change)) is not None:
+            return refused
         serializer = CropSpeciesChangeEntriesSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         try:
@@ -168,9 +226,12 @@ class CropSpeciesChangeViewSet(viewsets.GenericViewSet):
         return Response(self._preview(request, change))
 
     def _preview(self, request: Request, change: CropSpeciesChange) -> dict[str, Any]:
-        return changes.build_species_change_preview(
+        preview = changes.build_species_change_preview(
             change, language_code=resolve_request_language(request),
         )
+        if get_request_api_token(request) is not None:
+            return _redacted_for_token(preview)
+        return preview
 
     @action(detail=True, methods=['get'], url_path='preview')
     def preview(self, request: Request, pk: str | None = None) -> Response:

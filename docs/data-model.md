@@ -80,7 +80,9 @@ erDiagram
   they remain an active superuser (#1650). A crop-library moderator may set it
   too (#2761): their token then reaches only the library entry editor (live
   field edits without protected, reviewed or curated groups, the crop species
-  correction and entry history), with their browser rights, while they remain
+  correction and entry history, and the drafts and preview of crop species
+  changes but not their commit, revert or cancel, #2762), with their browser
+  rights, while they remain
   an active moderator and only if the token expires by the end of the seventh
   day after its creation; every new token with the flag needs that expiry. `library_moderation_read`
   (migration `0199_projectapitoken_library_moderation_read`) lets a
@@ -866,7 +868,9 @@ erDiagram
   hard-deleted entry clears the row's `public_crop` and the row stays. Project
   crops are written only when a committed swap is applied automatically,
   through the project's crop species review (see
-  `Project.confirm_crop_library_changes`). See
+  `Project.confirm_crop_library_changes`). The successor pointer of a withdrawn
+  entry ("split into …") is derived from the newest committed withdrawing row
+  and is not stored. See
   [crop-library-architecture.md §10](./crop-library-architecture.md#10-crop-species-changes-split-merge-swap-2762).
 - **`PublicCropChangeProposal`** is the moderation queue for crop-library
   contributions that may not apply live, and since #2419 (once
