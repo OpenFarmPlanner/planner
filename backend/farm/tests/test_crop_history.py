@@ -792,6 +792,157 @@ class CropHistoryTests(TestCase):
         self.assertEqual(response.status_code, 403)
 
 
+def decade_window(kind: str, start_month: int, end_month: int) -> dict:
+    return {
+        'kind': kind, 'unit': 'decade', 'environment': None,
+        'start_month': start_month, 'start_decade': 'early',
+        'end_month': end_month, 'end_decade': 'late', 'start_week': None, 'end_week': None,
+    }
+
+
+class ProjectRestoreCropHistoryTests(TestCase):
+    """A project restore ends each crop's own history in its restored state (#2911)."""
+
+    API = '/openfarmplanner/api'
+
+    def setUp(self) -> None:
+        CropHistoryTests.setUp(self)
+
+    def write(self, method: str, path: str, data: dict | None = None) -> dict:
+        response = getattr(self.client, method)(
+            f'{self.API}{path}', data=data, content_type='application/json',
+        )
+        self.assertLess(response.status_code, 300, response.content)
+        return response.json() if response.content else {}
+
+    def restore(self, history_id: int):
+        return self.client.post(
+            f'{self.API}/history/project/restore/', data={'history_id': history_id},
+            content_type='application/json',
+        )
+
+    def latest_version_id(self) -> int:
+        return self.client.get(f'{self.API}/history/project/').json()[0]['history_id']
+
+    def newest_crop_entry(self, crop_id: int) -> dict:
+        response = self.client.get(f'{self.API}/crops/{crop_id}/history/')
+        self.assertEqual(response.status_code, 200)
+        return response.json()[0]
+
+    def assert_newest_revision_is_live_row(self, crop_id: int) -> EntityRevision:
+        revision = EntityRevision.objects.filter(
+            entity_type='crop', object_id=crop_id,
+        ).latest('created_at', 'id')
+        self.assertEqual(
+            {key: value for key, value in revision.snapshot.items() if not key.startswith('_')},
+            _serialize_instance(Crop.all_objects.get(pk=crop_id)),
+        )
+        return revision
+
+    def test_restore_writes_each_changed_crop_to_its_own_history(self) -> None:
+        sowing, planting = decade_window('direct_sowing', 3, 5), decade_window('planting', 5, 6)
+        removed = self.write('post', '/crops/', {'name': 'Leek'})['id']
+        recreated = self.write('post', '/crops/', {'name': 'Kale'})['id']
+        unchanged = self.write('post', '/crops/', {'name': 'Onion'})['id']
+        self.write(
+            'patch', f'/crops/{self.crop.pk}/', {'notes': 'first', 'timing_windows': [sowing]},
+        )
+        target = self.latest_version_id()
+        self.write(
+            'patch', f'/crops/{self.crop.pk}/', {'notes': 'second', 'timing_windows': [planting]},
+        )
+        self.write('delete', f'/crops/{removed}/')
+        later = self.write('post', '/crops/', {'name': 'Radish'})['id']
+        # A crop row that no longer exists comes back with its identity.
+        Crop.all_objects.filter(pk=recreated).delete()
+        before = set(EntityRevision.objects.values_list('id', flat=True))
+
+        self.assertEqual(self.restore(target).status_code, 200)
+
+        new_crop_revisions = EntityRevision.objects.filter(entity_type='crop').exclude(
+            id__in=before,
+        )
+        self.assertCountEqual(new_crop_revisions.values_list('object_id', 'action'), [
+            (self.crop.pk, EntityRevision.ACTION_UPDATED),
+            (removed, EntityRevision.ACTION_RESTORED),
+            (recreated, EntityRevision.ACTION_RESTORED),
+            (later, EntityRevision.ACTION_DELETED),
+        ])
+        self.assertNotIn(unchanged, new_crop_revisions.values_list('object_id', flat=True))
+        for revision in new_crop_revisions:
+            self.assertTrue(revision.snapshot['_project_version_internal'])
+            self.assertIsNone(revision.batch_operation_id)
+            self.assertEqual(revision.actor_account_id, self.user.pk)
+            self.assertEqual(revision.user_name, 'hist@example.com')
+        for crop_id in (self.crop.pk, removed, recreated, later):
+            self.assert_newest_revision_is_live_row(crop_id)
+        self.assertIsNotNone(
+            self.assert_newest_revision_is_live_row(later).snapshot['deleted_at'],
+        )
+
+        newest = self.newest_crop_entry(self.crop.pk)
+        self.assertTrue(newest['is_current_version'])
+        self.assertEqual(newest['actor_label'], 'hist@example.com')
+        self.assertNotIn('actor_kind', newest)
+        self.assertIn(
+            {'field': 'notes', 'old_value': 'second', 'new_value': 'first'}, newest['changes'],
+        )
+        windows = next(
+            change for change in newest['changes'] if change['field'] == 'timing_windows'
+        )
+        self.assertEqual(
+            [(window['kind'], window['start_month']) for window in windows['new_value']],
+            [('direct_sowing', 3)],
+        )
+        self.crop.refresh_from_db()
+        self.assertEqual(self.crop.notes, 'first')
+
+        # The restore's result checkpoint stays the current, selectable version.
+        project_history = self.client.get(f'{self.API}/history/project/').json()
+        self.assertEqual(
+            (project_history[0]['object_type'], project_history[0]['action']),
+            ('project', EntityRevision.ACTION_RESTORED),
+        )
+        self.assertTrue(project_history[0]['is_current_version'])
+        listed = {entry['history_id'] for entry in project_history}
+        self.assertFalse(listed & set(new_crop_revisions.values_list('id', flat=True)))
+
+    def test_restore_crop_revisions_are_not_selectable_project_versions(self) -> None:
+        self.write('patch', f'/crops/{self.crop.pk}/', {'notes': 'first'})
+        target = self.latest_version_id()
+        self.write('patch', f'/crops/{self.crop.pk}/', {'notes': 'second'})
+        self.assertEqual(self.restore(target).status_code, 200)
+        internal = EntityRevision.objects.filter(
+            entity_type='crop', object_id=self.crop.pk,
+        ).latest('created_at', 'id')
+        self.write('patch', f'/crops/{self.crop.pk}/', {'notes': 'third'})
+
+        response = self.restore(internal.pk)
+
+        self.assertEqual(response.status_code, 409)
+        self.crop.refresh_from_db()
+        self.assertEqual(self.crop.notes, 'third')
+
+    def test_restoring_the_automatic_backup_records_the_crop_again(self) -> None:
+        self.write('patch', f'/crops/{self.crop.pk}/', {'notes': 'first'})
+        target = self.latest_version_id()
+        self.write('patch', f'/crops/{self.crop.pk}/', {'notes': 'second'})
+        self.assertEqual(self.restore(target).status_code, 200)
+        backup = next(
+            entry for entry in self.client.get(f'{self.API}/history/project/').json()
+            if entry.get('is_automatic_backup')
+        )
+
+        self.assertEqual(self.restore(backup['history_id']).status_code, 200)
+
+        newest = self.newest_crop_entry(self.crop.pk)
+        self.assertIn(
+            {'field': 'notes', 'old_value': 'first', 'new_value': 'second'}, newest['changes'],
+        )
+        self.assertEqual(self.assert_newest_revision_is_live_row(self.crop.pk).snapshot['notes'],
+                         'second')
+
+
 class MediaCleanupTests(TestCase):
     def test_cleanup_orphaned_media_command(self):
         media = MediaFile.objects.create(

@@ -428,6 +428,60 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
                     )
             self.assertEqual(response.status_code, 200, response.data)
 
+    def test_project_restore_crop_revisions_do_not_add_per_crop_queries(self):
+        """A project restore records each changed crop in its own history in bulk (#2911),
+        and the crop history lists read those revisions without per-row queries."""
+        from farm.history.project_restore import (
+            capture_project_state,
+            record_project_checkpoint,
+            record_restored_crops,
+        )
+
+        urls = (
+            f"/openfarmplanner/api/crops/{self.crop.pk}/history/",
+            "/openfarmplanner/api/history/global/",
+        )
+        write_counts: list[int] = []
+        list_counts: list[int] = []
+        for size in (3, 12):
+            crops = [
+                Crop.objects.create(project=self.project, name=f"Restored crop {size}-{index}")
+                for index in range(size)
+            ]
+            changed = [self.crop.pk, *(crop.pk for crop in crops)]
+            before = capture_project_state(self.project)
+            Crop.objects.filter(pk__in=changed).update(notes=f"Overwritten {size}")
+            after = capture_project_state(self.project)
+            with CaptureQueriesContext(connection) as queries:
+                record_restored_crops(self.project, before, after, user_name="testuser")
+            write_counts.append(len(queries))
+            self.assertEqual(
+                EntityRevision.objects.filter(
+                    entity_type="crop", object_id__in=changed,
+                    snapshot__notes=f"Overwritten {size}",
+                ).count(),
+                len(changed),
+            )
+
+            record_project_checkpoint(self.project, capture_project_state(self.project))
+            target = EntityRevision.objects.filter(project=self.project).latest("id")
+            Crop.objects.filter(pk__in=changed).update(notes="Later")
+            record_project_checkpoint(self.project, capture_project_state(self.project))
+            response = self.client.post(
+                "/openfarmplanner/api/history/project/restore/", {"history_id": target.pk}
+            )
+            self.assertEqual(response.status_code, 200, response.data)
+            for position, url in enumerate(urls):
+                if size == 3:
+                    with CaptureQueriesContext(connection) as queries:
+                        response = self.client.get(url)
+                    list_counts.append(len(queries))
+                else:
+                    with self.assertNumQueries(list_counts[position]):
+                        response = self.client.get(url)
+                self.assertEqual(response.status_code, 200)
+        self.assertEqual(write_counts[0], write_counts[1])
+
     def test_plant_health_history_actor_queries_do_not_grow_with_rows(self):
         self.user.is_staff = True
         self.user.save(update_fields=["is_staff"])

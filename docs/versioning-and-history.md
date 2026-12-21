@@ -408,6 +408,12 @@ consume the budget. A reconstruction beyond these limits returns
    backup entries.
 5. Record the resulting state as a new complete checkpoint. Both this result and
    the preceding backup can be selected later; old historical entries remain.
+   Just before it, each crop the restore changed (including crops it removes,
+   brings back or recreates) gets a revision in its own history, attributed
+   like the restore, so the crop's history ends in its restored state (#2911).
+   These crop revisions are internal: the project history does not list them
+   and they cannot be selected as project versions. Import undos write theirs
+   the same way (`record_restored_crops` in `history/project_restore.py`).
    Full restores, legacy batch reverts and import undos mark their before-state
    entries as automatic backups. History displays the label in the list and in
    the confirmation dialog using that marker. Older import-undo groups expose
