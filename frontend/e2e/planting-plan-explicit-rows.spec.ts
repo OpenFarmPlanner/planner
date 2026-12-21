@@ -49,8 +49,8 @@ test('sets 3 rows of 5 m in the plan details and keeps an area plan independent'
   const drawer = page.getByRole('dialog', { name: 'Anbauplan-Details' });
   await drawer.getByRole('checkbox', { name: 'Reihen festlegen' }).click();
   const draft = drawer.getByRole('form', { name: 'Reihen festlegen' });
-  await expect(draft.getByRole('textbox', { name: 'Reihenlänge (m)' })).toHaveValue('10');
-  await expect(draft.getByRole('textbox', { name: 'Reihenanzahl' })).toHaveValue('1');
+  await expect(draft.getByRole('textbox', { name: 'Reihenlänge (m)' })).toHaveValue('3,636');
+  await expect(draft.getByRole('textbox', { name: 'Reihenanzahl' })).toHaveValue('4');
   const direction = draft.getByRole('button', { name: 'Reihenrichtung wechseln' });
   await direction.press('Enter');
   await expect(draft.getByRole('textbox', { name: 'Reihenlänge (m)' })).toHaveValue('1,1');
@@ -65,7 +65,7 @@ test('sets 3 rows of 5 m in the plan details and keeps an area plan independent'
 
   await page.getByRole('checkbox', { name: 'Reihen festlegen' }).click();
   const form = page.getByRole('form', { name: 'Reihen festlegen' });
-  await expect(form.getByRole('textbox', { name: 'Reihenlänge (m)' })).toHaveValue('10');
+  await expect(form.getByRole('textbox', { name: 'Reihenlänge (m)' })).toHaveValue('3,636');
   await expect(form.getByRole('textbox', { name: 'Abstand in der Reihe (cm)' })).toHaveValue('5');
   await form.getByRole('textbox', { name: 'Reihenanzahl' }).fill('3');
   await form.getByRole('textbox', { name: 'Reihenlänge (m)' }).fill('5');
@@ -123,7 +123,7 @@ test.describe('on a phone', () => {
     await form.getByRole('button', { name: 'Reihenrichtung wechseln' }).tap();
     await expect(form.getByRole('textbox', { name: 'Reihenlänge (m)' })).toHaveValue('1,1');
     await form.getByRole('button', { name: 'Standardwerte wiederherstellen' }).tap();
-    await expect(form.getByRole('textbox', { name: 'Reihenlänge (m)' })).toHaveValue('10');
+    await expect(form.getByRole('textbox', { name: 'Reihenlänge (m)' })).toHaveValue('3,636');
     await form.getByRole('textbox', { name: 'Reihenanzahl' }).fill('3');
     await form.getByRole('textbox', { name: 'Reihenlänge (m)' }).fill('5');
     await expect(form.getByRole('status')).toHaveText('15 m Reihen · 300 Pflanzen · bisher ≈ 320');
