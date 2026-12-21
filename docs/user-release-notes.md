@@ -142,11 +142,18 @@ legal_document = "privacy"   # or "terms"
   Prefer the fragment: it costs one file and tells every account.
 - **Whether renewed consent is needed stays a separate decision** per change
   (`REQUIRED_DOCUMENTS`, see [`account-trust-levels.md`](./account-trust-levels.md#version-stamp-and-consent)).
-  The overview only informs; say in the entry's `details` whether the user has
-  to accept again.
-- Do not edit a legal entry that already reached production: write a new one.
-  The overview shows an entry once per account, so a corrected text under the
-  old ID would never reach the accounts that saw it.
+  The overview only informs. Mention consent in the entry or a release summary
+  **only when renewed consent is required**; otherwise leave it out (no "you do
+  not need to accept again"). Record the consent decision in the PR or issue,
+  not in the user-facing text. When consent is required, the app's consent flow
+  asks for it anyway.
+- Do not edit a legal entry that already reached production to change its
+  content: write a new one. The overview shows an entry once per account, so a
+  corrected text under the old ID would never reach the accounts that saw it.
+  The one exception is a pure wording correction without any change of meaning
+  (for example removing a consent remark that should not have been there): it
+  may edit the shipped entry in place, under the same ID and without
+  `replaces`, so accounts that already saw it are not shown it again.
 
 ## Release summaries
 
