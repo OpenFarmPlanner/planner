@@ -141,11 +141,11 @@ def edit_public_crop_through_token(
 
     The edit itself is the browser's direct edit with the token owner's
     rights, so the variety stays admin-only. ``may_write_protected=False``
-    (a moderator's token) additionally refuses protected field groups and
-    curation changes, which stay in the app. The changed fields are recorded
-    as a live contribution, so another moderator can take a second look at a
-    scripted edit and revert it. A change of provenance alone stays in the
-    entry's history only.
+    (a moderator's token) additionally refuses protected, reviewed and
+    curated field groups and curation changes, which stay in the app. The
+    changed fields are recorded as a live contribution, so another moderator
+    can take a second look at a scripted edit and revert it. A change of
+    provenance alone stays in the entry's history only.
     """
     from farm.services.public_crop_contribution_policy import REASON_LIBRARY_EDITOR
     from farm.services.public_crop_proposals import edit_proposal_base

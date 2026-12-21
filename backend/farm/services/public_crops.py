@@ -1002,8 +1002,12 @@ def _enforce_direct_edit_protection(
     from farm.services.public_crop_provenance import (
         can_write_protected_public_crop,
         protected_groups_touched,
+        reviewed_or_protected_groups_touched,
     )
 
+    # An explicit False (a moderator's direct-edit token, #2761) also keeps
+    # reviewed and curated groups in the app; the browser path is unchanged.
+    refuse_reviewed = may_write_protected is False
     if may_write_protected is None:
         may_write_protected = can_write_protected_public_crop(user)
     if provenance_updates and not may_write_protected:
@@ -1011,7 +1015,8 @@ def _enforce_direct_edit_protection(
             'Moderator privileges are required to update provenance or protection.',
             code='moderator_required',
         )
-    protected = protected_groups_touched(locked, changed_field_names, species_entry=species_entry)
+    touched = reviewed_or_protected_groups_touched if refuse_reviewed else protected_groups_touched
+    protected = touched(locked, changed_field_names, species_entry=species_entry)
     if protected and not may_write_protected:
         raise PublicCropProtectedFieldError(protected)
 
@@ -1035,7 +1040,8 @@ def update_public_crop_directly(
     always allowed them. Changing any effectively protected field group
     (including inherited species protection) or updating curation provenance
     requires moderator/admin privileges (#2418); ``may_write_protected=False``
-    refuses both even then (a moderator's direct-edit token, #2761).
+    refuses both even then and also refuses reviewed or curated groups (a
+    moderator's direct-edit token, #2761).
     """
     from farm.services.public_crop_provenance import (
         apply_provenance_for_edit,

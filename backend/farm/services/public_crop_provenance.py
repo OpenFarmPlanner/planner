@@ -530,6 +530,54 @@ def protected_groups_touched(
     )
 
 
+def is_group_status_on_entry_reviewed(entry: PublicCrop | None, group_key: str) -> bool:
+    """Whether ``entry`` directly records a reviewed or curated status for ``group_key``."""
+    if entry is None:
+        return False
+    raw = entry.field_provenance if isinstance(entry.field_provenance, Mapping) else {}
+    meta = raw.get(group_key)
+    return isinstance(meta, Mapping) and meta.get('status') in PROVENANCE_REVIEWED_STATUSES
+
+
+def is_group_effectively_reviewed(
+    public_crop: PublicCrop,
+    group_key: str,
+    *,
+    species_entry: PublicCrop | None = None,
+) -> bool:
+    """Whether ``group_key`` is reviewed or curated, directly or inherited from the species.
+
+    Mirrors :func:`is_group_effectively_protected`: an inheritable group of a
+    variety also counts when its published species-level entry marks it.
+    """
+    if is_group_status_on_entry_reviewed(public_crop, group_key):
+        return True
+    return bool(
+        species_entry is not None
+        and (public_crop.variety or '').strip()
+        and is_group_inheritable(group_key)
+        and is_group_status_on_entry_reviewed(species_entry, group_key)
+    )
+
+
+def reviewed_or_protected_groups_touched(
+    public_crop: PublicCrop,
+    changed_fields: Iterable[str],
+    *,
+    species_entry: PublicCrop | None = None,
+) -> list[str]:
+    """Return sorted group keys touched by ``changed_fields`` that are protected,
+    reviewed or curated, including what a variety inherits from its species entry.
+    """
+    groups = {field_group_key(field) for field in changed_fields}
+    return sorted(
+        group_key
+        for group_key in groups
+        if is_group_effectively_protected(public_crop, group_key, species_entry=species_entry)[0]
+        or is_group_effectively_reviewed(public_crop, group_key, species_entry=species_entry)
+    )
+
+
 def new_variety_overrides_protected_general_groups(
     crop_species: Any,
     draft_payload: Mapping[str, Any],

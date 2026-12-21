@@ -3,7 +3,7 @@
 A token's library rights are the intersection of its ``library_direct_edit``
 opt-in and its owner's live role: a moderator's token edits entries live,
 reads their history and corrects the crop species, each with the owner's
-browser rights, and needs an expiry within seven days.
+browser rights, and needs an expiry by the end of the seventh day.
 """
 
 from __future__ import annotations
@@ -357,6 +357,93 @@ class ModeratorDirectEditTokenEditTests(ModeratorDirectEditTokenTestCase):
         self.general.refresh_from_db()
         self.assertEqual(self.general.germination_temperature_optimal_min_c, 10.0)
         self.assertEqual(self.general.version, general_version)
+
+    def _mark_group(
+        self, entry: PublicCrop, group: str, provenance_status: str, **extra: Any,
+    ) -> PublicCrop:
+        meta: dict[str, Any] = {'status': provenance_status, 'protected': False}
+        if provenance_status != 'community':
+            meta |= {'sources': [SOURCE], 'scope': 'Field'}
+        return update_public_crop_directly(
+            public_crop=entry, user=self.moderator, data={},
+            provenance_updates={group: meta | extra},
+        )
+
+    def _assert_refused(self, response: Any, groups: list[str]) -> None:
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN, response.data)
+        self.assertEqual(response.data['code'], 'public_crop_protected_field_requires_review')
+        self.assertEqual(response.data['protected_groups'], groups)
+
+    def test_curated_unprotected_group_stays_in_the_app(self) -> None:
+        self.entry = self._mark_group(self.entry, 'growth_duration_days', 'curated')
+        _token, client = self._token(self.moderator)
+
+        response = self._patch(
+            client, {'growth_duration_days': 60, 'base_version': self.entry.version},
+        )
+
+        self._assert_refused(response, ['growth_duration_days'])
+        self.entry.refresh_from_db()
+        self.assertEqual(self.entry.growth_duration_days, 55)
+        self.assertEqual(
+            self.entry.field_provenance['growth_duration_days']['status'], 'curated',
+        )
+        self.assertFalse(PublicCropChangeProposal.objects.exists())
+
+    def test_reviewed_unprotected_group_stays_in_the_app(self) -> None:
+        self.entry = self._mark_group(self.entry, 'notes', 'reviewed')
+        _token, client = self._token(self.moderator)
+
+        response = self._patch(client, {'notes': 'Overwritten', 'base_version': self.entry.version})
+
+        self._assert_refused(response, ['notes'])
+        self.entry.refresh_from_db()
+        self.assertEqual(self.entry.notes, 'Compact heads')
+
+    def test_status_inherited_from_the_species_entry_stays_in_the_app(self) -> None:
+        self.general.growth_duration_days = 50
+        self.general.save(update_fields=['growth_duration_days'])
+        self.general = self._mark_group(self.general, 'growth_duration_days', 'reviewed')
+        _token, client = self._token(self.moderator)
+
+        response = self._patch(
+            client, {'growth_duration_days': 60, 'base_version': self.entry.version},
+        )
+
+        self._assert_refused(response, ['growth_duration_days'])
+        self.entry.refresh_from_db()
+        self.assertEqual(self.entry.growth_duration_days, 55)
+
+    def test_unreviewed_group_still_goes_live(self) -> None:
+        self.entry = self._mark_group(self.entry, 'growth_duration_days', 'community')
+        _token, client = self._token(self.moderator)
+
+        response = self._patch(
+            client, {'growth_duration_days': 60, 'base_version': self.entry.version},
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.entry.refresh_from_db()
+        self.assertEqual(self.entry.growth_duration_days, 60)
+
+    def test_superuser_token_and_browser_may_still_edit_a_curated_group(self) -> None:
+        self.entry = self._mark_group(self.entry, 'growth_duration_days', 'curated')
+        _token, client = self._token(self.superuser)
+
+        by_token = self._patch(
+            client, {'growth_duration_days': 60, 'base_version': self.entry.version},
+        )
+        self.assertEqual(by_token.status_code, status.HTTP_200_OK, by_token.data)
+
+        self.entry.refresh_from_db()
+        self.entry = self._mark_group(self.entry, 'growth_duration_days', 'curated')
+        in_browser = self._patch(
+            self._session(self.moderator),
+            {'growth_duration_days': 65, 'base_version': self.entry.version},
+        )
+        self.assertEqual(in_browser.status_code, status.HTTP_200_OK, in_browser.data)
+        self.entry.refresh_from_db()
+        self.assertEqual(self.entry.growth_duration_days, 65)
 
     def test_variety_change_is_admin_only_as_in_the_browser(self) -> None:
         _token, client = self._token(self.moderator)
