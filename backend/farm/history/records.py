@@ -38,6 +38,7 @@ from farm.models import (
     Task,
     format_crop_display_name,
 )
+from farm.services.growing_methods import load_growing_method_snapshots
 from farm.services.timing_windows import load_timing_window_index
 from farm.services.usage_capture import observe_entity_revision
 
@@ -165,8 +166,10 @@ def _serialize_instance(instance) -> dict[str, Any]:
         # to its still-populated in-memory field values.
         row = {field.attname: getattr(instance, field.attname) for field in instance._meta.concrete_fields}
     if isinstance(instance, Crop):
-        # The crop's own timing windows are part of its revision (see Crop.save).
+        # The crop's own timing windows and growing methods are part of its
+        # revision (see Crop.save).
         row['timing_windows'] = instance.timing_window_snapshot()
+        row['growing_methods'] = instance.growing_method_snapshot()
     return json.loads(json.dumps(row, cls=DjangoJSONEncoder))
 
 
@@ -175,7 +178,8 @@ def _serialize_instances_bulk(
 ) -> dict[int, dict[str, Any]]:
     """Serialize a batch of model rows to snapshot dicts shaped like ``_serialize_instance``.
 
-    One query for the rows, plus one for the timing windows of crops.
+    One query for the rows, plus for crops one for their timing windows, one
+    for their growing methods and, if there are any, one for the methods' windows.
     """
     if not pks:
         return {}
@@ -185,13 +189,19 @@ def _serialize_instances_bulk(
         queryset = queryset.filter(project=project)
     rows = list(queryset.values())
     if model is Crop:
-        windows = load_timing_window_index([row['id'] for row in rows])
-        for row in rows:
-            row['timing_windows'] = [
-                window.snapshot_dict() for window in windows.get(row['id'], [])
-            ]
+        _add_crop_children(rows)
     serialized = json.loads(json.dumps(rows, cls=DjangoJSONEncoder))
     return {int(row['id']): row for row in serialized}
+
+
+def _add_crop_children(rows: list[dict[str, Any]]) -> None:
+    """Add each crop row's own timing windows and growing methods, as ``Crop.save`` records them."""
+    crop_ids = [row['id'] for row in rows]
+    windows = load_timing_window_index(crop_ids)
+    methods = load_growing_method_snapshots(crop_ids)
+    for row in rows:
+        row['timing_windows'] = [window.snapshot_dict() for window in windows.get(row['id'], [])]
+        row['growing_methods'] = methods.get(row['id'], [])
 
 
 _DECIMAL_REVISION_FIELDS = frozenset({'expected_yield'})

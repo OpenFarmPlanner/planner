@@ -622,7 +622,9 @@
       "supplier": "Lieferant",
       "image": "Bild",
       "selectedSeedDemandSupplier": "Lieferant für Saatgutbedarf",
-      "timingWindows": "Saisonale Zeiträume"
+      "timingWindows": "Saisonale Zeiträume",
+      "growingMethod": "Anbauverfahren",
+      "growingMethods": "Anbauverfahren"
     },
     "objectTypes": {
       "crop": "Kultur",

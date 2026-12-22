@@ -47,6 +47,8 @@ PLANTING_PLAN_COPY_FIELDS = (
     'individual_count',
     'estimated_canopy_diameter_m',
     'cultivation_type',
+    # A copy keeps its source's growing method and with it the method's values (#2912).
+    'growing_method_id',
     # A copy keeps its source's stored planning type, never the crop default (#2395).
     'planning_type',
     'planting_date',

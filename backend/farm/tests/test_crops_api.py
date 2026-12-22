@@ -159,8 +159,9 @@ class CropApiTest(ProjectApiTestCase):
         # the plant-family list with its translations once for the page
         # (crop_family_display_name, effective_rotation_break_years); one
         # loads the project's timing windows (timing_windows,
-        # effective_timing_windows, sowing_months).
-        with self.assertNumQueries(12):
+        # effective_timing_windows, sowing_months) and one its growing methods
+        # (growing_methods, effective_growing_methods; #2912).
+        with self.assertNumQueries(13):
             response = self.client.get('/openfarmplanner/api/crops/')
             self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(len(response.data['results']), 6)
@@ -2413,8 +2414,9 @@ class CropInheritanceApiTest(ProjectApiTestCase):
             CropTimingWindow.objects.create(
                 crop=crop, kind='direct_sowing', unit='iso_week', start_week=10, end_week=14,
             )
-        # +2 for the plant-family list, +1 for the timing windows, each loaded once per page.
-        with self.assertNumQueries(14):
+        # +2 for the plant-family list, +1 for the timing windows and +1 for the growing
+        # methods (#2912), each loaded once per page.
+        with self.assertNumQueries(15):
             response = self.client.get('/openfarmplanner/api/crops/')
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         inherited_rows = [

@@ -19,9 +19,9 @@ from decimal import ROUND_HALF_UP, Decimal
 from farm.models import PlantingPlan
 from farm.services.crop_inheritance import (
     GeneralCropIndex,
-    resolve_crop_field,
     resolve_plants_per_m2,
 )
+from farm.services.growing_methods import resolve_plan_crop_field
 
 PLANT_COUNT_BLOCKER_MISSING_AREA = 'missing_area'
 PLANT_COUNT_BLOCKER_MISSING_PLANT_SPACING = 'missing_plant_spacing'
@@ -50,20 +50,20 @@ def plant_count_method(plan: PlantingPlan) -> str:
 def effective_in_row_spacing_m(
     plan: PlantingPlan, general_crop_index: GeneralCropIndex | None = None,
 ) -> Decimal | None:
-    """The plan's own in-row spacing, otherwise the crop's effective one."""
+    """The plan's own in-row spacing, else its growing method's, else the crop's effective one."""
     if plan.in_row_spacing_m:
         return Decimal(str(plan.in_row_spacing_m))
-    value = resolve_crop_field(plan.crop, 'distance_within_row_m', general_crop_index)
+    value = resolve_plan_crop_field(plan, 'distance_within_row_m', general_crop_index)
     return Decimal(str(value)) if value else None
 
 
 def effective_row_spacing_m(
     plan: PlantingPlan, general_crop_index: GeneralCropIndex | None = None,
 ) -> Decimal | None:
-    """The plan's own distance between rows, otherwise the crop's effective one."""
+    """The plan's own distance between rows, else its growing method's, else the crop's."""
     if plan.row_spacing_m:
         return Decimal(str(plan.row_spacing_m))
-    value = resolve_crop_field(plan.crop, 'row_spacing_m', general_crop_index)
+    value = resolve_plan_crop_field(plan, 'row_spacing_m', general_crop_index)
     return Decimal(str(value)) if value else None
 
 

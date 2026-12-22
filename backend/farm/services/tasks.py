@@ -14,8 +14,8 @@ from farm.models import EntityRevision, PlantingPlan, Project, Season, Task
 from farm.services.crop_inheritance import (
     build_general_crop_index,
     plan_cultivation_type,
-    resolve_crop_field,
 )
+from farm.services.growing_methods import resolve_plan_crop_field
 from farm.services.seasonal_harvest import RecurringHarvestSchedule, recurring_harvest_schedule
 
 AUTOMATIC_TASK_TITLES = {
@@ -70,7 +70,6 @@ def plan_event_dates(
     plan: PlantingPlan, crop_index: dict[int, Any] | None = None,
 ) -> dict[str, date]:
     """Resolve known events from the same effective timing values as the plan."""
-    crop = plan.crop
     cultivation_type = plan_cultivation_type(plan, crop_index)
     events = {}
     if cultivation_type == 'pre_cultivation':
@@ -83,7 +82,7 @@ def plan_event_dates(
             events['sowing'] = plan.planting_date
         elif cultivation_type in ('pre_cultivation', 'purchased_transplant'):
             events['planting'] = plan.planting_date
-        propagation = resolve_crop_field(crop, 'propagation_duration_days', crop_index)
+        propagation = resolve_plan_crop_field(plan, 'propagation_duration_days', crop_index)
         if (
             cultivation_type == 'pre_cultivation' and 'propagation_start' not in events
             and propagation is not None and propagation > 0

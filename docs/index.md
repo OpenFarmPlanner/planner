@@ -177,6 +177,10 @@ for step-by-step procedures of recurring tasks, see the skills in
   day-based durations, resolution per year and across New Year, the canonical
   text, inheritance by Sorten, the spreadsheet parser, the sowing-month
   filter, the planting hints, and why they stay out of the crop library.
+- **[Growing methods (Anbauverfahren)](./growing-methods.md)** — several named
+  methods per crop, each with its own windows, durations and spacing: who
+  offers them, the plan > method > Sorte > Kultur value order, the plan's
+  cultivation type, history, restore and exports.
 - **[Crop Detail](./crop-detail.md)** — the read views of a crop on the
   crops page and in the crop library: section order (the crop form's) and
   which values and sections are hidden while empty.

@@ -154,6 +154,9 @@ export function buildCropSavePayload(crop: Crop): CropSavePayload {
   const payload: CropSavePayload = {
     ...crop,
     seed_packages: undefined,
+    // The crop form does not edit growing methods yet (#2912); omitting them keeps the stored ones.
+    growing_methods: undefined,
+    effective_growing_methods: undefined,
     seed_rate_unit: seedRateFallbackFields.seed_rate_unit,
     seed_rate_direct_unit: seedRateDirectUnit,
     seed_rate_pre_cultivation_unit: seedRatePreCultivationUnit,

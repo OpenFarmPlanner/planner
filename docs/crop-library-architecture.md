@@ -2068,6 +2068,9 @@ update diff and the sync dialogs.
   `public_crop_update_changes()`) ever lists them; keep it that way. Windows
   relative to the last frost date, which the library could carry, are
   planned in #872. Rules: [timing-windows.md](./timing-windows.md).
+- **Growing methods** (`CropGrowingMethod`, with their own windows), for the
+  same reason and also a related model. Rules:
+  [growing-methods.md](./growing-methods.md).
 - **Tags** and **display colour**, see [crop-tags.md](./crop-tags.md) and the
   compared set above.
 - **Planning type** (`Crop.planning_type`) after the first import: the

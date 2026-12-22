@@ -21,6 +21,7 @@ from django.utils.dateparse import parse_datetime
 from farm.models import (
     BatchOperation,
     Crop,
+    CropGrowingMethod,
     CropSupplierData,
     CropTaskTemplate,
     EntityRevision,
@@ -51,7 +52,6 @@ from farm.services.growing_area_geometry import (
 )
 from farm.services.timing_windows import (
     TimingWindow,
-    load_timing_window_index,
     sort_windows,
     validate_timing_window,
 )
@@ -66,6 +66,7 @@ from .project_restore_impact import (
 from .records import (
     _ENTITY_TYPE_LABELS,
     _RESTORABLE_ENTITY_TYPES,
+    _add_crop_children,
     _canonical_entity_type,
     _diff_changed_fields,
     _serialize_instances_bulk,
@@ -144,11 +145,7 @@ def capture_project_state(project: Project, *, lock: bool = False) -> ProjectSta
             queryset = queryset.select_for_update()
         rows = list(queryset.values())
         if model is Crop:
-            windows = load_timing_window_index([row["id"] for row in rows])
-            for row in rows:
-                row["timing_windows"] = [
-                    window.snapshot_dict() for window in windows.get(row["id"], [])
-                ]
+            _add_crop_children(rows)
         state[label] = {str(row["id"]): row for row in rows}
     return json.loads(json.dumps(state, cls=ProjectStateEncoder))
 
@@ -511,16 +508,24 @@ def _validated_rows(project: Project, state: ProjectState) -> dict[type, dict[in
                 row["name_normalized"] = normalize_text(row["name"]) or ""
                 row["variety_normalized"] = normalize_text(row.get("variety"))
             result[model][int(key)] = row
-    _validate_relations(result)
+    _validate_relations(result, _snapshot_growing_method_ids(state))
     return result
 
 
-def _validate_relations(result: dict[type, dict[int, dict[str, Any]]]) -> None:
+def _validate_relations(
+    result: dict[type, dict[int, dict[str, Any]]], restored_method_ids: set[int],
+) -> None:
     external, media = _external_reference_indexes(result)
     for model, rows in result.items():
         for row in rows.values():
             for field in model._meta.concrete_fields:
                 if field.remote_field is None or row.get(field.attname) is None:
+                    continue
+                # A plan's growing method comes back with its crop's snapshot.
+                if (
+                    field.remote_field.model is CropGrowingMethod
+                    and row[field.attname] in restored_method_ids
+                ):
                     continue
                 _validate_reference(field, row, result, external, media)
 
@@ -907,8 +912,40 @@ def _effective_target(
                 if any(validate_timing_window(window) for window in windows):
                     raise ProjectRestoreConflict("invalid historical crop timing window")
                 row["timing_windows"] = [window.snapshot_dict() for window in sort_windows(windows)]
+            if model is Crop and "growing_methods" in state[label][key]:
+                row["growing_methods"] = _validated_growing_methods(
+                    state[label][key]["growing_methods"] or [],
+                )
             effective[label][key] = row
     return effective
+
+
+def _validated_growing_methods(methods: list[Any]) -> list[dict[str, Any]]:
+    """A crop snapshot's growing methods with canonical windows, or a conflict."""
+    validated = []
+    for method in methods:
+        if not isinstance(method, dict) or not method.get("name") or method.get(
+            "cultivation_type",
+        ) not in Crop.CULTIVATION_TYPE_VALUES:
+            raise ProjectRestoreConflict("invalid historical crop growing method")
+        windows = [TimingWindow.from_dict(window) for window in method.get("timing_windows") or []]
+        if any(validate_timing_window(window) for window in windows):
+            raise ProjectRestoreConflict("invalid historical crop timing window")
+        validated.append({
+            **method,
+            "timing_windows": [window.snapshot_dict() for window in sort_windows(windows)],
+        })
+    return validated
+
+
+def _snapshot_growing_method_ids(state: ProjectState) -> set[int]:
+    """Ids of the growing methods the crop snapshots of ``state`` hold."""
+    return {
+        method["id"]
+        for row in state.get("crop", {}).values() if isinstance(row, dict)
+        for method in row.get("growing_methods") or []
+        if isinstance(method, dict) and isinstance(method.get("id"), int)
+    }
 
 
 def _validate_preview_removals_and_identities(

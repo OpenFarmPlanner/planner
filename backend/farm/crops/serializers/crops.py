@@ -41,6 +41,7 @@ from farm.history.records import (
 )
 from farm.models import (
     Crop,
+    CropGrowingMethod,
     CropSupplierData,
     MediaFile,
     PublicCrop,
@@ -80,6 +81,7 @@ from farm.services.crop_inheritance import (
     find_general_crop,
     get_general_crop,
     has_variety_identity_conflict,
+    inherits_from_general_crop,
     is_unset_crop_value,
     is_variety_crop,
     lock_crop_project,
@@ -98,6 +100,11 @@ from farm.services.crop_species_change_pointers import cached_species_change_poi
 from farm.services.crop_species_retirement import retired_choice_allowed
 from farm.services.crop_species_review import species_review_crop_ids
 from farm.services.crop_tags import canonical_tags
+from farm.services.growing_methods import (
+    GrowingMethodIndex,
+    load_growing_method_index,
+    offering_crop,
+)
 from farm.services.planning_type import (
     PERENNIAL,
     apply_legacy_planning_type,
@@ -120,15 +127,23 @@ from farm.services.public_crops import (
 from farm.services.timing_windows import (
     SOWING_KINDS,
     TIMING_WINDOW_ENVIRONMENTS,
+    MethodTimingWindowIndex,
     TimingWindow,
     TimingWindowIndex,
     applicable_windows,
+    load_method_timing_window_index,
     load_timing_window_index,
+    method_timing_windows,
     months_covered,
 )
 from farm.sowing_depth import complete_single_depth_write
 
 from .crop_read_names import apply_crop_read_names, rename_supplier_data_errors
+from .growing_methods import (
+    EffectiveGrowingMethodSerializer,
+    GrowingMethodListField,
+    growing_method_representation,
+)
 from .seed_packages import SeedPackageSerializer
 from .seed_rates import (
     EMPTY_SEED_RATE_UNIT_VALUES,
@@ -456,12 +471,32 @@ class CropSerializer(serializers.ModelSerializer):
             "its general Kultur's, flagged inherited."
         ),
     )
+    growing_methods = GrowingMethodListField(
+        source='pending_growing_methods',
+        required=False,
+        help_text=(
+            "The crop's own named growing methods (#2912), each with a cultivation type, its "
+            'own windows and optional durations and spacing that replace the crop values for '
+            'plans that choose it. A write replaces the whole list; an item with the id of an '
+            'existing method updates it. A linked Sorte has none and offers its Kultur\'s '
+            '(see effective_growing_methods). Project data only: never published to or synced '
+            'with the crop library.'
+        ),
+    )
+    effective_growing_methods = serializers.SerializerMethodField(
+        read_only=True,
+        help_text=(
+            'The growing methods a plan of this crop can choose: its own, or for a linked '
+            "Sorte its general Kultur's, flagged inherited."
+        ),
+    )
     sowing_months = serializers.SerializerMethodField(
         read_only=True,
         help_text=(
             'Months (1-12) of the current year that one of the effective Anzucht or '
-            'Direktsaat windows overlaps, whatever its growing environment; week windows '
-            'are resolved in the current year.'
+            'Direktsaat windows overlaps, whatever its growing environment, including the '
+            'windows of the growing methods it offers; week windows are resolved in the '
+            'current year.'
         ),
     )
     sowing_months_by_environment = serializers.SerializerMethodField(
@@ -754,6 +789,44 @@ class CropSerializer(serializers.ModelSerializer):
     def own_timing_windows(self, obj: Crop) -> list[dict[str, Any]]:
         return [window.as_dict() for window in self._timing_window_index(obj).get(obj.pk, [])]
 
+    def _growing_method_index(
+        self, obj: Crop,
+    ) -> tuple[GrowingMethodIndex, MethodTimingWindowIndex]:
+        """Every growing method of the crop's project and their windows, loaded once per request."""
+        cache = self.context.setdefault('_growing_method_index_by_project', {})
+        if obj.project_id not in cache:
+            methods = load_growing_method_index(project_id=obj.project_id)
+            windows = load_method_timing_window_index(
+                method.pk for crop_methods in methods.values() for method in crop_methods
+            )
+            cache[obj.project_id] = (methods, windows)
+        return cache[obj.project_id]
+
+    def _offered_growing_methods(self, obj: Crop) -> list[tuple[CropGrowingMethod, bool]]:
+        owner = offering_crop(obj, self._general_crop_index(obj))
+        if owner is None:
+            return []
+        methods, _windows = self._growing_method_index(obj)
+        return [(method, owner.pk != obj.pk) for method in methods.get(owner.pk, [])]
+
+    def own_growing_methods(self, obj: Crop) -> list[dict[str, Any]]:
+        methods, windows = self._growing_method_index(obj)
+        return [
+            growing_method_representation(method, windows.get(method.pk, []))
+            for method in methods.get(obj.pk, [])
+        ]
+
+    @extend_schema_field(EffectiveGrowingMethodSerializer(many=True))
+    def get_effective_growing_methods(self, obj: Crop) -> list[dict[str, Any]]:
+        _methods, windows = self._growing_method_index(obj)
+        return [
+            {
+                **growing_method_representation(method, windows.get(method.pk, [])),
+                'inherited': inherited,
+            }
+            for method, inherited in self._offered_growing_methods(obj)
+        ]
+
     def _effective_timing_windows(self, obj: Crop):
         return resolve_effective_timing_windows(
             obj, self._timing_window_index(obj), self._general_crop_index(obj),
@@ -768,23 +841,41 @@ class CropSerializer(serializers.ModelSerializer):
 
     @extend_schema_field(serializers.ListField(child=serializers.IntegerField(min_value=1, max_value=12)))
     def get_sowing_months(self, obj: Crop) -> list[int]:
-        return months_covered(self._sowing_windows(obj), timezone.localdate().year)
+        year = timezone.localdate().year
+        return sorted({
+            month for windows in self._sowing_window_sets(obj)
+            for month in months_covered(windows, year)
+        })
 
     @extend_schema_field(serializers.DictField(
         child=serializers.ListField(child=serializers.IntegerField(min_value=1, max_value=12)),
     ))
     def get_sowing_months_by_environment(self, obj: Crop) -> dict[str, list[int]]:
-        sowing_windows = self._sowing_windows(obj)
+        window_sets = self._sowing_window_sets(obj)
         year = timezone.localdate().year
         return {
-            environment: months_covered(applicable_windows(sowing_windows, environment), year)
+            environment: sorted({
+                month for windows in window_sets
+                for month in months_covered(applicable_windows(windows, environment), year)
+            })
             for environment in TIMING_WINDOW_ENVIRONMENTS
         }
 
-    def _sowing_windows(self, obj: Crop) -> list[TimingWindow]:
+    def _sowing_window_sets(self, obj: Crop) -> list[list[TimingWindow]]:
+        """The sowing windows of the crop itself and of each growing method it offers.
+
+        Each set resolves applicability on its own, as a plan with or without
+        that method would.
+        """
+        crop_windows = [window for window, _inherited in self._effective_timing_windows(obj)]
+        _methods, method_windows = self._growing_method_index(obj)
+        window_sets = [crop_windows] + [
+            method_timing_windows(crop_windows, method_windows.get(method.pk, []))
+            for method, _inherited in self._offered_growing_methods(obj)
+        ]
         return [
-            window for window, _inherited in self._effective_timing_windows(obj)
-            if window.kind in SOWING_KINDS
+            [window for window in windows if window.kind in SOWING_KINDS]
+            for windows in window_sets
         ]
 
     def get_crop_family_display_name(self, obj: Crop) -> str | None:
@@ -1607,6 +1698,7 @@ class CropSerializer(serializers.ModelSerializer):
         self._validate_crop_species_selectable(attrs, errors)
         general_name_conflict = self._validate_name_and_duplicates(attrs, errors)
         cultivation_types = self._validate_cultivation_types(attrs, errors)
+        self._validate_growing_methods(attrs, errors, cultivation_types)
         self._apply_seed_requirements_alias(attrs, errors, cultivation_types)
         self._validate_seed_rate_by_cultivation(attrs, errors, cultivation_types)
         self._validate_seed_rate_fields(attrs, errors, cultivation_types)
@@ -1943,6 +2035,57 @@ class CropSerializer(serializers.ModelSerializer):
         if raw_types is None:
             raw_types = [legacy] if legacy else []
         return raw_types, str(legacy or '').strip(), has_types or has_legacy
+
+    def _validate_growing_methods(
+        self, attrs: dict[str, Any], errors: dict, cultivation_types: list[str] | None,
+    ) -> None:
+        """Methods belong to a crop that is not a linked Sorte, with unique names (#2912).
+
+        Each method's cultivation type must be one of the crop's, also when a
+        write changes only the crop's cultivation types.
+        """
+        writes_methods = 'pending_growing_methods' in attrs
+        linked = self._is_linked_variety(attrs)
+        becomes_linked = linked and not inherits_from_general_crop(self.instance)
+        if not (writes_methods or becomes_linked or 'cultivation_types' in attrs):
+            return
+        if writes_methods:
+            methods = attrs['pending_growing_methods'] or []
+        elif self.instance is not None:
+            methods = list(self.instance.growing_methods.values('id', 'name', 'cultivation_type'))
+        else:
+            methods = []
+        if not methods:
+            return
+        if linked and (writes_methods or becomes_linked):
+            errors['growing_methods'] = ErrorDetail(
+                'A variety offers the growing methods of its general crop and has none of its own.',
+                code='growing_methods_on_variety',
+            )
+            return
+        own_ids = set(
+            self.instance.growing_methods.values_list('id', flat=True)
+        ) if self.instance is not None and writes_methods else set()
+        names: set[str] = set()
+        for method in methods:
+            name_key = method['name'].strip().casefold()
+            if method.get('id') is not None and writes_methods and method['id'] not in own_ids:
+                errors['growing_methods'] = ErrorDetail(
+                    'Unknown growing method of this crop.', code='growing_method_unknown',
+                )
+            elif name_key in names:
+                errors['growing_methods'] = ErrorDetail(
+                    'Growing method names must be unique within a crop.',
+                    code='growing_method_name_duplicate',
+                )
+            elif isinstance(cultivation_types, list) and cultivation_types and (
+                method['cultivation_type'] not in cultivation_types
+            ):
+                errors['growing_methods'] = ErrorDetail(
+                    "A growing method's cultivation type must be one of the crop's.",
+                    code='growing_method_cultivation_type_not_offered',
+                )
+            names.add(name_key)
 
     def _validate_cultivation_types(self, attrs, errors):
         """Normalize cultivation_types; returns the resolved own value."""

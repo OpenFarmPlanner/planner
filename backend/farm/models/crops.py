@@ -1086,12 +1086,15 @@ class Crop(TimestampedModel):
         )
         previous_starts = crop_recorded_bed_starts(self, previous) if check_recorded_starts else {}
         previous_windows = self.timing_window_snapshot() if previous else []
+        previous_methods = self.growing_method_snapshot() if previous else []
         super().save(*args, **kwargs)
 
         current = Crop.all_objects.filter(pk=self.pk).values().first() or {}
         current['timing_windows'] = self._save_pending_timing_windows(previous_windows)
+        current['growing_methods'] = self._save_pending_growing_methods(previous_methods)
         if previous:
             previous['timing_windows'] = previous_windows
+            previous['growing_methods'] = previous_methods
         return previous, current, previous_starts
 
     def _lock_crop_allocation_inputs(
@@ -1190,6 +1193,46 @@ class Crop(TimestampedModel):
         replace_crop_timing_windows(self, windows)
         return [window.snapshot_dict() for window in windows]
 
+    @property
+    def pending_growing_methods(self) -> list[Any] | None:
+        """Growing methods the next ``save()`` writes (``None``: keep them), as for windows."""
+        return getattr(self, '_pending_growing_methods', None)
+
+    @pending_growing_methods.setter
+    def pending_growing_methods(self, methods: list[Any] | None) -> None:
+        self._pending_growing_methods = methods
+
+    def growing_method_snapshot(self) -> list[dict[str, Any]]:
+        """The crop's growing methods, with their windows, as stored in a history snapshot."""
+        from farm.services.growing_methods import growing_method_snapshot
+
+        return growing_method_snapshot(self)
+
+    def _save_pending_growing_methods(
+        self, previous_methods: list[dict[str, Any]],
+    ) -> list[dict[str, Any]]:
+        """Replace the methods when a write set ``_pending_growing_methods``; return the current.
+
+        Plans whose method went away or whose method's growth or harvest
+        duration changed get their calculated harvest dates again.
+        """
+        from farm.services.growing_methods import replace_crop_growing_methods
+
+        from .planning import PlantingPlan
+
+        pending = getattr(self, '_pending_growing_methods', None)
+        if pending is None:
+            return previous_methods
+        del self._pending_growing_methods
+        result = replace_crop_growing_methods(self, pending)
+        if result.affected_plan_ids:
+            self._recalculate_plan_dates(
+                PlantingPlan.objects.filter(
+                    project_id=self.project_id, pk__in=result.affected_plan_ids,
+                ).select_related('crop', 'growing_method'),
+            )
+        return result.snapshot
+
     def _normalize_library_pinned_fields(self) -> None:
         """Drop pins that no longer hold: without a sync link, or on a cleared field."""
         # Local import: the pin rules live with the library sync service.
@@ -1263,6 +1306,12 @@ class Crop(TimestampedModel):
 
     def _recalculate_related_planting_plan_dates(self, changed_timing_fields: list[str]) -> None:
         """Update stored planting-plan harvest dates after crop timing changes."""
+        self._recalculate_plan_dates(
+            self._planting_plans_affected_by_timing_change(changed_timing_fields),
+        )
+
+    def _recalculate_plan_dates(self, plans: Iterable[Any]) -> None:
+        """Store recalculated harvest dates of ``plans`` (this crop's or its Sorten's)."""
         from farm.services.bed_capacity import (
             SuccessionRule,
             check_crop_layout_allocations,
@@ -1276,7 +1325,6 @@ class Crop(TimestampedModel):
         date_changes: dict[int, list[str]] = {}
         now = timezone.now()
         rule = SuccessionRule.for_project(self.project)
-        plans = self._planting_plans_affected_by_timing_change(changed_timing_fields)
         for plan in plans:
             # These plans are this crop's by definition. Handing them the
             # already-loaded instance saves a crop fetch per plan and lets
@@ -1368,7 +1416,7 @@ class Crop(TimestampedModel):
 
         return PlantingPlan.objects.filter(
             direct_plans | inherited_plans, project_id=self.project_id
-        ).select_related("crop")
+        ).select_related("crop", "growing_method")
 
     def _generate_display_color(self) -> str:
         """Generate a display color using a Golden Angle HSL strategy."""
@@ -3225,6 +3273,78 @@ class CropCompanion(TimestampedModel):
         return f"{self.crop} {self.kind} {target}"
 
 
+class CropGrowingMethod(models.Model):
+    """A named way of growing one crop, e.g. "Seed onion" or "Winter onion" (#2912).
+
+    Optional. Each method has a cultivation type and its own timing windows
+    (``CropTimingWindow.method``) and may override the crop's durations and
+    spacing; an empty value uses the crop's. A plan that chooses a method
+    resolves those values in this order: the plan's own value, the method's,
+    the Sorte's, the general Kultur's (``farm/services/growing_methods.py``).
+    Methods belong to a general Kultur or a crop without one; a linked Sorte
+    offers the methods of its general Kultur. Project data only: never
+    published to, synced with or compared against the crop library. Details:
+    ``docs/growing-methods.md``.
+    """
+
+    MAX_NAME_LENGTH = 100
+
+    crop = models.ForeignKey(Crop, on_delete=models.CASCADE, related_name='growing_methods')
+    name = models.CharField(max_length=MAX_NAME_LENGTH)
+    cultivation_type = models.CharField(
+        max_length=30, choices=Crop.CULTIVATION_TYPE_CHOICES,
+        help_text=(
+            'pre_cultivation (transplanted; plans may also use bought-in young plants) '
+            'or direct_sowing.'
+        ),
+    )
+    growth_duration_days = models.PositiveIntegerField(
+        null=True, blank=True,
+        help_text=(
+            'Days from planting to first harvest with this method; empty uses the crop value.'
+        ),
+    )
+    harvest_duration_days = models.PositiveIntegerField(
+        null=True, blank=True,
+        help_text='Days from first to last harvest with this method; empty uses the crop value.',
+    )
+    propagation_duration_days = models.PositiveIntegerField(
+        null=True, blank=True,
+        help_text='Propagation days with this method; empty uses the crop value.',
+    )
+    row_spacing_m = models.FloatField(
+        null=True, blank=True,
+        help_text='Row spacing in meters with this method (SI); empty uses the crop value.',
+    )
+    distance_within_row_m = models.FloatField(
+        null=True, blank=True,
+        help_text=(
+            'Distance within the row in meters with this method (SI); empty uses the crop value.'
+        ),
+    )
+    position = models.PositiveSmallIntegerField(default=0, help_text='Order within the crop.')
+
+    class Meta:
+        ordering = ['crop_id', 'position', 'id']
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(cultivation_type__in=['pre_cultivation', 'direct_sowing']),
+                name='crop_growing_method_cultivation_type_valid',
+            ),
+            models.CheckConstraint(
+                condition=~Q(name=''), name='crop_growing_method_name_not_blank',
+            ),
+            models.CheckConstraint(
+                condition=(Q(row_spacing_m__isnull=True) | Q(row_spacing_m__gte=0))
+                & (Q(distance_within_row_m__isnull=True) | Q(distance_within_row_m__gte=0)),
+                name='crop_growing_method_spacing_not_negative',
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f'{self.crop_id} {self.name}'
+
+
 class CropTimingWindow(models.Model):
     """One propagation, sowing, transplanting or harvest window of a project crop.
 
@@ -3235,6 +3355,9 @@ class CropTimingWindow(models.Model):
     final growing environment (the parcel values of #1075); empty means general,
     without restriction. Project data only: never published to, synced with or
     compared against the crop library. Details: ``docs/timing-windows.md``.
+
+    A window with a ``method`` belongs to that growing method of the crop
+    (#2912) and never counts among the crop's own windows.
     """
 
     KIND_PRE_CULTIVATION = 'pre_cultivation'
@@ -3255,6 +3378,11 @@ class CropTimingWindow(models.Model):
     ]
 
     crop = models.ForeignKey(Crop, on_delete=models.CASCADE, related_name='timing_windows')
+    method = models.ForeignKey(
+        CropGrowingMethod, on_delete=models.CASCADE, null=True, blank=True,
+        related_name='timing_windows',
+        help_text="Growing method of the same crop the window belongs to; empty = the crop's own.",
+    )
     kind = models.CharField(max_length=20, choices=KIND_CHOICES)
     unit = models.CharField(max_length=10, choices=UNIT_CHOICES)
     start_month = models.PositiveSmallIntegerField(null=True, blank=True, help_text='Month 1-12 (unit decade).')

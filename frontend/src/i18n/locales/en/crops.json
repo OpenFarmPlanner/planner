@@ -622,7 +622,9 @@
       "supplier": "Supplier",
       "image": "Image",
       "selectedSeedDemandSupplier": "Seed demand supplier",
-      "timingWindows": "Seasonal time windows"
+      "timingWindows": "Seasonal time windows",
+      "growingMethod": "Growing method",
+      "growingMethods": "Growing methods"
     },
     "objectTypes": {
       "crop": "Crop",
