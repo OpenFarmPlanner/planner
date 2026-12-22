@@ -188,9 +188,11 @@ export default function LiveContributionsPanel({
     if (remaining.length === 0 && page > 1) {
       setLoading(true);
       setPage(page - 1);
-      return;
+    } else if (!onChanged) {
+      void loadRef.current(undefined, true);
     }
-    void loadRef.current(undefined, true);
+    // The page answers with a new refresh token, which reloads the feed.
+    onChanged?.();
   };
 
   const markSeen = async (ids: number[]): Promise<void> => {
@@ -201,7 +203,6 @@ export default function LiveContributionsPanel({
       await publicCropAPI.markLiveContributionsSeen(ids);
       showGlobalSnackbar({ message: t(`${prefix}.markSeenSuccess`, { count: ids.length }), severity: 'success' });
       applyDecision(ids, { moderator_seen_at: new Date().toISOString() }, filters.seen === 'unseen');
-      onChanged?.();
     } catch {
       showGlobalSnackbar({ message: t(`${prefix}.markSeenError`), severity: 'error' });
     } finally {
@@ -376,7 +377,6 @@ export default function LiveContributionsPanel({
           onReverted={() => {
             setReverting(null);
             applyDecision([reverting.id], { status: 'reverted' }, filters.status === 'live');
-            onChanged?.();
             restoreRevertFocusRef.current();
           }}
         />
@@ -414,6 +414,8 @@ function LiveContributionRow({
       component="li"
       data-testid={`live-contribution-row-${row.id}`}
       data-decision-row={`live:${row.id}`}
+      aria-label={row.public_crop.label}
+      tabIndex={-1}
       sx={{ border: 1, borderColor: 'divider', borderRadius: 1, p: 1.5 }}
     >
       <Stack
@@ -526,7 +528,6 @@ function LiveContributionRow({
                 size="small"
                 startIcon={<VisibilityOutlinedIcon />}
                 disabled={busy}
-                data-decision-action
                 onClick={onMarkSeen}
               >
                 {t(`${prefix}.markSeen`)}

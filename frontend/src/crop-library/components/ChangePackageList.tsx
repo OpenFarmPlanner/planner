@@ -51,6 +51,7 @@ function PackageRow({
       aria-label={t(`${PREFIX}.ariaLabel`, { name })}
       data-testid={`change-package-${changePackage.id}`}
       data-decision-row={`package:${changePackage.id}`}
+      tabIndex={-1}
     >
       {/* Side by side only from md: narrower rows squeeze the package name. */}
       <Stack
@@ -108,7 +109,6 @@ function PackageRow({
               variant="contained"
               startIcon={<RateReviewOutlinedIcon />}
               disabled={busy}
-              data-decision-action
               onClick={() => onReviewAll(changePackage)}
             >
               {t(`${PREFIX}.reviewAll`)}
@@ -123,6 +123,8 @@ function PackageRow({
               component="li"
               key={proposal.id}
               data-decision-row={`proposal:${proposal.id}`}
+              aria-label={changeLabel(proposal)}
+              tabIndex={-1}
               direction="row"
               spacing={1}
               useFlexGap
@@ -142,7 +144,6 @@ function PackageRow({
                   size="small"
                   variant="outlined"
                   disabled={busy}
-                  data-decision-action
                   onClick={() => onReviewChange(proposal)}
                 >
                   {t('library.moderation.contributions.review')}

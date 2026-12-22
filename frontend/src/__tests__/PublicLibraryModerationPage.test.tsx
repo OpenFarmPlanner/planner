@@ -2321,7 +2321,7 @@ describe('PublicLibraryModerationPage', () => {
       apiMocks.moderatorRequestList.mockResolvedValue(requests(request(3, 'Jonas'), request(4, 'Kim')));
     });
 
-    it('keeps the lists shown while refreshing and focuses the row that moved up', async () => {
+    it('keeps the lists shown while refreshing and focuses the row that moved up, not an action', async () => {
       const user = userEvent.setup();
       renderPage(tabPath('contributors'));
       await screen.findByText('Jonas');
@@ -2332,7 +2332,47 @@ describe('PublicLibraryModerationPage', () => {
       await waitFor(() => expect(screen.queryByText('Jonas')).not.toBeInTheDocument());
       // The other lists stay mounted while the refresh is still running.
       expect(screen.getByText('Tomate (Roma)')).toBeInTheDocument();
-      await waitFor(() => expect(approveRequest('Kim')).toHaveFocus());
+      await waitFor(() => expect(row('Kim')).toHaveFocus());
+      expect(row('Kim')).toHaveAccessibleName('Kim');
+    });
+
+    it('does nothing to the next entry on a second Enter', async () => {
+      const user = userEvent.setup();
+      renderPage(tabPath('contributors'));
+      await screen.findByText('Jonas');
+      apiMocks.moderatorRequestList.mockReturnValue(new Promise(() => undefined));
+      within(row('Jonas')).getByRole('button', { name: 'Ablehnen' }).focus();
+
+      await user.keyboard('{Enter}');
+      await waitFor(() => expect(row('Kim')).toHaveFocus());
+      await user.keyboard('{Enter}');
+      await user.keyboard(' ');
+
+      expect(apiMocks.moderatorRequestReject).toHaveBeenCalledTimes(1);
+      expect(apiMocks.moderatorRequestApprove).not.toHaveBeenCalled();
+    });
+
+    it('leaves the focus where the moderator moved it in the meantime', async () => {
+      let finishApproval: () => void = () => undefined;
+      apiMocks.moderatorRequestApprove.mockReturnValue(new Promise((resolve) => {
+        finishApproval = () => resolve({ data: {} });
+      }));
+      const user = userEvent.setup();
+      renderPage(tabPath('contributors'));
+      await screen.findByText('Jonas');
+      apiMocks.moderatorRequestList.mockReturnValue(new Promise(() => undefined));
+      await user.click(approveRequest('Jonas'));
+      const elsewhere = screen.getByRole('tab', { name: /Mitwirkende/ });
+      elsewhere.focus();
+
+      await act(async () => {
+        finishApproval();
+        // Longer than the hook waits for the lists to settle.
+        await new Promise((resolve) => setTimeout(resolve, 300));
+      });
+
+      expect(screen.queryByText('Jonas')).not.toBeInTheDocument();
+      expect(elsewhere).toHaveFocus();
     });
 
     it('focuses the section heading once the list is empty', async () => {
@@ -2376,7 +2416,8 @@ describe('PublicLibraryModerationPage', () => {
 
       await user.click(approveRequest('Jonas'));
 
-      await waitFor(() => expect(approveRequest('Jonas')).toHaveFocus());
+      // The row, or still the button the moderator used: never anything about another entry.
+      await waitFor(() => expect(row('Jonas')).toContainElement(document.activeElement as HTMLElement));
       expect(screen.getByText('Kim')).toBeInTheDocument();
     });
 
@@ -2428,9 +2469,59 @@ describe('PublicLibraryModerationPage', () => {
       expect(screen.getByRole('combobox', { name: 'Eingereicht von' })).toHaveTextContent('Mara');
       expect(screen.queryByText('Kohl')).not.toBeInTheDocument();
       expect(screen.getByRole('checkbox', { name: '„Salat (Bijou)“ auswählen' })).toBeChecked();
-      await waitFor(() => expect(
-        within(row('Salat (Bijou)')).getByRole('button', { name: 'Prüfen' }),
-      ).toHaveFocus());
+      await waitFor(() => expect(row('Salat (Bijou)')).toHaveFocus());
+    });
+  });
+
+  describe('what a decision updates before the refresh answers (#2935)', () => {
+    const approveFirst = async (user: ReturnType<typeof userEvent.setup>) => {
+      await user.click(await screen.findByRole('button', { name: 'Prüfen' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Beitrag prüfen' });
+      await within(dialog).findByRole('region');
+      apiMocks.pendingChangeProposals.mockReturnValue(new Promise(() => undefined));
+      await user.click(within(dialog).getByRole('button', { name: 'Annehmen' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    };
+
+    it('takes the decided contribution off the tab count', async () => {
+      const user = userEvent.setup();
+      renderPage();
+      expect(await screen.findByRole('tab', { name: 'Beiträge (1)' })).toBeInTheDocument();
+
+      await approveFirst(user);
+
+      expect(screen.getByRole('tab', { name: 'Beiträge' })).toBeInTheDocument();
+    });
+
+    it('keeps a decided contribution in the view of new replies', async () => {
+      const user = userEvent.setup();
+      renderPage();
+      await user.click(await screen.findByRole('button', { name: 'Neue Antworten' }));
+      await waitFor(() => expect(apiMocks.pendingChangeProposals).toHaveBeenCalledWith({ status: 'new_replies' }));
+
+      await approveFirst(user);
+
+      expect(screen.getByText('Tomate (Roma)')).toBeInTheDocument();
+    });
+
+    it('keeps a chosen filter value after its last row is decided', async () => {
+      const proposal = (await apiMocks.pendingChangeProposals()).data.results[0];
+      apiMocks.pendingChangeProposals.mockResolvedValue({
+        data: {
+          count: 2,
+          results: [proposal, { ...proposal, id: 12, public_crop: 43, public_crop_label: 'Kohl', proposed_by_label: 'Kim' }],
+        },
+      });
+      const user = userEvent.setup();
+      renderPage();
+      await screen.findByText('Kohl');
+      await user.click(screen.getByRole('combobox', { name: 'Eingereicht von' }));
+      await user.click(await screen.findByRole('option', { name: 'Kim' }));
+
+      await approveFirst(user);
+
+      expect(screen.queryByText('Kohl')).not.toBeInTheDocument();
+      expect(screen.getByRole('combobox', { name: 'Eingereicht von' })).toHaveTextContent('Kim');
     });
   });
 
@@ -2459,7 +2550,7 @@ describe('PublicLibraryModerationPage', () => {
       expect(screen.queryByRole('heading', { name: 'Moderator-Anfragen' })).not.toBeInTheDocument();
     });
 
-    it('takes the tab from the URL, writes it there and shows the default for an unknown value', async () => {
+    it('takes the tab from the URL and writes a switch there', async () => {
       const user = userEvent.setup();
       renderWithLocation('/app/public-library-moderation?tab=species');
       expect(await screen.findByRole('tab', { name: /Kulturarten/ })).toHaveAttribute('aria-selected', 'true');

@@ -2146,7 +2146,7 @@
         "species": "Specie coltivate",
         "plantHealth": "Malattie e parassiti",
         "published": "Pubblicati e rimossi",
-        "removed": "Rimossi",
+        "removed": "Rimosse",
         "contributors": "Collaboratori",
         "withCount": "{{label}} ({{total}})"
       }

@@ -2147,7 +2147,7 @@
         "contributions": "Contribuciones",
         "species": "Especies de cultivo",
         "plantHealth": "Enfermedades y plagas",
-        "published": "Publicadas y eliminados",
+        "published": "Publicado y eliminado",
         "removed": "Eliminados",
         "contributors": "Colaboradores",
         "withCount": "{{label}} ({{total}})"

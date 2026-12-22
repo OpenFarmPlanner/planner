@@ -616,6 +616,8 @@ export default function ChangeProposalQueue({
                   key={proposal.id}
                   selected={bulkEnabled && selectedIds.has(proposal.id)}
                   data-decision-row={`proposal:${proposal.id}`}
+                  aria-label={entryLabel(proposal)}
+                  tabIndex={-1}
                 >
                   {bulkEnabled ? (
                     <TableCell padding="checkbox">
@@ -710,7 +712,6 @@ export default function ChangeProposalQueue({
                             size="small"
                             variant="text"
                             disabled={busyAction !== null}
-                            data-decision-action
                             onClick={() => openReview(proposal)}
                           >
                             {t('library.moderation.contributions.viewDetails')}
@@ -737,7 +738,6 @@ export default function ChangeProposalQueue({
                           variant="outlined"
                           startIcon={<RateReviewOutlinedIcon />}
                           disabled={busyAction !== null}
-                          data-decision-action
                           onClick={() => openReview(proposal)}
                         >
                           {t('library.moderation.contributions.review')}

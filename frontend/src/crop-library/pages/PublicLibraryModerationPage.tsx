@@ -1269,7 +1269,8 @@ export default function PublicLibraryModerationPage() {
                             available, total: SUPPORTED_LANGUAGES.length,
                           });
                           return <TableRow key={proposal.id} selected={selectedSpeciesIds.has(proposal.id)}
-                            data-decision-row={`species:${proposal.id}`}>
+                            data-decision-row={`species:${proposal.id}`}
+                            aria-label={proposal.name} tabIndex={-1}>
                             <TableCell padding="checkbox" sx={speciesSelectionCellSx}>
                               <DisabledActionTooltip title={isSpeciesProposalComplete(proposal)
                                 ? '' : t('library.moderation.species.bulkIncomplete')}>
@@ -1313,7 +1314,6 @@ export default function PublicLibraryModerationPage() {
                               <Stack direction={{ xs: 'column', lg: 'row' }} spacing={0.5} sx={{ alignItems: 'center', justifyContent: 'flex-end' }}>
                                 <DisabledActionTooltip title={busyAction !== null ? t('common:disabledReasons.busy') : t('library.moderation.approve')}>
                                   <Button size="small" variant="contained" sx={speciesActionButtonSx}
-                                    data-decision-action
                                     startIcon={<CheckOutlinedIcon />} disabled={busyAction !== null}
                                     aria-label={t('library.moderation.approve')}
                                     onClick={() => openSpeciesApproval(proposal)}>
@@ -1490,7 +1490,8 @@ export default function PublicLibraryModerationPage() {
                         </TableHead>
                         <TableBody>
                           {removedCrops.map((crop) => (
-                            <TableRow key={crop.id} data-decision-row={`crop:${crop.id}`}>
+                            <TableRow key={crop.id} data-decision-row={`crop:${crop.id}`} tabIndex={-1}
+                              aria-label={[crop.display_name || crop.name, crop.variety].filter(Boolean).join(' · ')}>
                               <TableCell>
                                 {crop.display_name || crop.name}
                                 {crop.variety ? ` · ${crop.variety}` : ''}
@@ -1516,7 +1517,6 @@ export default function PublicLibraryModerationPage() {
                                       variant="contained"
                                       startIcon={<RestoreOutlinedIcon />}
                                       disabled={busyAction !== null}
-                                      data-decision-action
                                       onClick={() => void restoreCrop(crop)}
                                     >
                                       {busyAction === `removed-${crop.id}-restore` ? t('library.moderation.saving') : t('library.moderation.removed.restore')}
@@ -1556,7 +1556,8 @@ export default function PublicLibraryModerationPage() {
                           </TableHead>
                           <TableBody>
                             {moderatorRequests.map((request) => (
-                              <TableRow key={request.id} data-decision-row={`request:${request.id}`}>
+                              <TableRow key={request.id} data-decision-row={`request:${request.id}`}
+                                aria-label={request.user_label} tabIndex={-1}>
                                 <TableCell>{request.user_label}</TableCell>
                                 <TableCell sx={{ maxWidth: 420, whiteSpace: 'pre-wrap' }}>{request.motivation}</TableCell>
                                 <TableCell>{formatDate(request.created_at)}</TableCell>
@@ -1568,7 +1569,6 @@ export default function PublicLibraryModerationPage() {
                                         variant="contained"
                                         startIcon={<CheckOutlinedIcon />}
                                         disabled={busyAction !== null}
-                                        data-decision-action
                                         onClick={() => void reviewModeratorRequest(request, 'approve')}
                                       >
                                         {busyAction === `request-${request.id}-approve` ? t('library.moderation.saving') : t('library.moderation.approve')}

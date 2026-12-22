@@ -37,6 +37,8 @@ export function ModerationTabBar({ tabs, value, onChange }: {
             value={tab.value}
             id={tabId(tab.value)}
             aria-controls={panelId(tab.value)}
+            // A long label wraps on phones, so the chosen tab fits between the scroll arrows.
+            sx={{ maxWidth: { xs: 220, sm: 360 } }}
             label={tab.count ? t(`${prefix}.withCount`, { label: tab.label, total: tab.count }) : tab.label}
           />
         ))}

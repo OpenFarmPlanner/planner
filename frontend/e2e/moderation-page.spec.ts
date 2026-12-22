@@ -32,10 +32,16 @@ for (const { width, height } of [{ width: 375, height: 800 }, { width: 800, heig
       await decided.evaluate((row) => row.scrollIntoView({ block: 'center' }));
       await page.screenshot({ path: testInfo.outputPath(`moderation-before-decision-${width}.png`), animations: 'disabled' });
       const before = (await decided.boundingBox())!;
-      await decided.getByRole('button', { name: 'Ablehnen' }).click();
+      await decided.getByRole('button', { name: 'Ablehnen' }).focus();
+      await page.keyboard.press('Enter');
 
       await expect(rows).toHaveCount(13);
-      await expect(next.getByRole('button', { name: 'Annehmen' })).toBeFocused();
+      // Focus goes to the next entry, never onto an action, so a second Enter does nothing.
+      await expect(next).toBeFocused();
+      // The row shows the keyboard focus on its cells.
+      await expect(next.locator('td').first()).not.toHaveCSS('box-shadow', 'none');
+      await page.keyboard.press('Enter');
+      await expect(rows).toHaveCount(13);
       await expect(next).toBeInViewport();
       expect(Math.abs((await next.boundingBox())!.y - before.y)).toBeLessThanOrEqual(2);
       await page.screenshot({ path: testInfo.outputPath(`moderation-after-decision-${width}.png`), animations: 'disabled' });
@@ -44,20 +50,28 @@ for (const { width, height } of [{ width: 375, height: 800 }, { width: 800, heig
       await page.reload();
       await expect(page.getByRole('tab', { name: /^Kulturarten/ })).toHaveAttribute('aria-selected', 'true');
       await page.getByRole('tab', { name: /^Mitwirkende/ }).click();
+      await expect(page.getByRole('tab', { name: /^Mitwirkende/ })).toHaveAttribute('aria-selected', 'true');
       await waitForPageStable(page);
       await expectNoHorizontalPageOverflow(page);
       await expect(page.getByRole('tab', { name: /^Mitwirkende/ })).toBeInViewport();
       await page.screenshot({ path: testInfo.outputPath(`moderation-tabs-contributors-${width}.png`), animations: 'disabled' });
       await page.goBack();
       await expect(page.getByRole('tab', { name: /^Kulturarten/ })).toHaveAttribute('aria-selected', 'true');
-      for (const name of [/^Krankheiten & Schädlinge/, /^Veröffentlicht & entfernt/]) {
-        await page.getByRole('tab', { name }).click();
+      const tabs = [
+        ['contributions', /^Beiträge/], ['species', /^Kulturarten/], ['plant-health', /^Krankheiten & Schädlinge/],
+        ['published', /^Veröffentlicht & entfernt/], ['contributors', /^Mitwirkende/],
+      ] as const;
+      for (const [id, name] of tabs) {
+        const tab = page.getByRole('tab', { name });
+        await tab.click();
+        // The switch paints after the click; without this the previous tab gets checked.
+        await expect(tab).toHaveAttribute('aria-selected', 'true');
+        await expect(page.getByRole('tabpanel', { name })).toBeVisible();
+        // The tab bar scrolls the chosen tab into view with a short animation.
+        await expect(tab).toBeInViewport({ ratio: 0.99 });
         await waitForPageStable(page);
         await expectNoHorizontalPageOverflow(page);
-        await page.screenshot({
-          path: testInfo.outputPath(`moderation-tab-${name.source.slice(1, 6)}-${width}.png`),
-          animations: 'disabled',
-        });
+        await page.screenshot({ path: testInfo.outputPath(`moderation-tab-${id}-${width}.png`), animations: 'disabled' });
       }
     } finally {
       // Species proposals are global, so they must not stay behind for other specs.

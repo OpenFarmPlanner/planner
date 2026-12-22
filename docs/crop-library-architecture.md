@@ -3574,10 +3574,12 @@ contributions, contribution rules). Three rules keep this safe:
   refresh failed; the failure is reported in a snackbar with a retry action.
 - Every list keeps a request sequence; a response overtaken by a newer one is
   dropped.
-- Keyboard focus moves to the main action of the row that took the decided
-  row's place, or to the section heading, through `useDecisionFocus`
-  (`data-decision-list`, `-row`, `-action` and `-heading` mark the elements).
-  A new list with decisions uses the same hook.
+- Keyboard focus moves only when it was lost: to the row that took the
+  decided row's place, or to the section heading, **never onto an action**, so
+  a second Enter cannot approve, reject or grant anything unseen.
+  `useDecisionFocus` does this; `data-decision-list`, `-row` and `-heading`
+  mark the elements, and rows and headings are focusable (`tabIndex={-1}`,
+  rows named after their entry). A new list with decisions uses the same hook.
 
 The "new replies" view keeps a decided contribution with its new status, as
 it still waits for the reply to be handled.

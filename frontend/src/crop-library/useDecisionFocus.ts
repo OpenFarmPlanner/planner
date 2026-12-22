@@ -4,8 +4,10 @@ import { useCallback, useEffect, useRef } from 'react';
  * Keeps keyboard focus in place after a decision on a moderation list (#2935).
  *
  * A list marks its container with `data-decision-list`, its heading with
- * `data-decision-heading`, each row with `data-decision-row="<group>:<id>"`
- * and a row's main action with `data-decision-action`.
+ * `data-decision-heading` and each row with `data-decision-row="<group>:<id>"`.
+ * Heading and rows are focusable (`tabIndex={-1}`) and a row is named after its
+ * entry. Focus never goes to an action: a second Enter would otherwise decide
+ * the next entry unseen, up to granting moderator rights.
  */
 
 const SETTLE_MS = 100;
@@ -17,11 +19,6 @@ type CaptureDecisionFocus = (list: string, rowKey: string) => () => void;
 function isFocusLost(): boolean {
   const active = document.activeElement;
   return !active || active === document.body || !active.isConnected || active.matches(':disabled');
-}
-
-function rowAction(row: HTMLElement): HTMLElement | null {
-  return row.querySelector<HTMLElement>('[data-decision-action]:not(:disabled)')
-    ?? row.querySelector<HTMLElement>('button:not(:disabled)');
 }
 
 /**
@@ -64,8 +61,8 @@ export function useDecisionFocus(): CaptureDecisionFocus {
         const rows = findRows(current);
         const row = rows.find((item) => item.dataset.decisionRow === rowKey)
           ?? rows[Math.min(index, rows.length - 1)];
-        const target = row ? rowAction(row) : current.querySelector<HTMLElement>('[data-decision-heading]');
-        // Still disabled: the next change tries again.
+        const target = row ?? current.querySelector<HTMLElement>('[data-decision-heading]');
+        // Not rendered yet: the next change tries again.
         if (!target) return;
         target.focus({ preventScroll: true });
         stop();

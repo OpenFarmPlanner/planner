@@ -587,6 +587,24 @@ const theme = createTheme({
         style,
       })),
     },
+    // MUI removes the outline of table rows, and cells with their own background
+    // paint over one. A moderation row that receives the focus after a decision
+    // must show where it is, so its cells draw the ring.
+    MuiTableRow: {
+      styleOverrides: {
+        root: ({ theme }) => {
+          const ring = theme.palette.primary.main;
+          const edges = `inset 0 2px 0 ${ring}, inset 0 -2px 0 ${ring}`;
+          return {
+            '&[data-decision-row]:focus-visible': {
+              '& > *': { boxShadow: edges },
+              '& > :first-of-type': { boxShadow: `${edges}, inset 2px 0 0 ${ring}` },
+              '& > :last-of-type': { boxShadow: `${edges}, inset -2px 0 0 ${ring}` },
+            },
+          };
+        },
+      },
+    },
     MuiTableCell: {
       styleOverrides: {
         head: {
