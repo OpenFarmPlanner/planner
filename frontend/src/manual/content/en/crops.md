@@ -91,6 +91,8 @@ Contributions from your own crops are routed per coherent field group. A single 
 
 **For moderators:**
 
+The page is split into the tabs **Contributions**, **Crop species**, **Diseases & pests**, **Published & removed** and **Contributors**; the number on a tab is the open work there. After a decision you stay where you were, and filters and search are kept.
+
 On the moderation page (**Moderate crop library**, browser session only — never through API tokens), moderators manage directly published contributions and contribution levels:
 
 - **Published directly (recent-live feed):** lists contributions published without prior review, filterable by status, seen state, kind, crop or variety, contributor, date range and open reports. Marking rows as **Seen** only records that a moderator looked at them — it is not an approval or curation review.

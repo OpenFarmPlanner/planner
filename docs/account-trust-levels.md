@@ -608,10 +608,10 @@ replies (*Antworten*).
 
 ### Where a moderator actually reviews them
 
-`/app/public-library-moderation` opens with the contributions queue
-(`crop-library/components/ChangeProposalQueue.tsx`), above the crop-species
-and moderator-request queues, because that is where the submission
-notification links. Each row names the entry, its kind and provenance, and
+`/app/public-library-moderation` opens on its contributions tab with the queue
+(`crop-library/components/ChangeProposalQueue.tsx`), because that is where the
+submission notification links (tabs:
+[Moderation page behaviour](crop-library-architecture.md#moderation-page-behaviour-2935)). Each row names the entry, its kind and provenance, and
 opens a review dialog. The dialog loads the field-group review and shows each
 open group with its current, submitted and proposed values, a conflict
 marker, an *Übernehmen / Nicht übernehmen* choice and an optional reason;

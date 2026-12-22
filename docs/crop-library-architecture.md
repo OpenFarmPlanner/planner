@@ -3542,6 +3542,27 @@ normalization cannot overwrite a confirmed share or leak a private pinned value.
 
 ## Moderation page behaviour (#2935)
 
+The page is split into tabs (MUI `Tabs`, `crop-library/moderationTabs.ts`):
+
+| `?tab=` | Label | Sections | Count |
+| --- | --- | --- | --- |
+| `contributions` (default) | Contributions | contributions queue | open contributions |
+| `species` | Crop species | species proposals, species list, species changes | open proposals |
+| `plant-health` | Diseases & pests | pest and disease catalogue | open proposals |
+| `published` | Published & removed (*Removed* while contributor trust is off) | direct publications, removed crops | none |
+| `contributors` | Contributors | moderator requests, contribution rules | open requests |
+
+An unknown or unavailable value shows the default tab; `contributors` exists
+only for platform admins or with contributor trust on. The deep links
+`contributionId` and `speciesId` pick their tab themselves and keep it in the
+URL once handled. All panels of the available tabs stay mounted and the
+inactive ones are hidden, so filters and search text survive a switch; nothing
+is stored in the browser. Counts are server counts (`page_size=1` or the
+list's `count`), so they also cover rows beyond the shown page; the open
+contributions count is shared with the crop library's topbar badge
+(`moderationCounts.ts`). Removed crops appear after the live feed above them
+has loaded, so it cannot push them away (#2730).
+
 `/app/public-library-moderation` (`PublicLibraryModerationPage.tsx`) shows
 its spinner on the first load only. A decision removes its row from the shown
 list at once, and the refresh runs behind it, so scroll position, filters,
@@ -3566,7 +3587,7 @@ it still waits for the reply to be handled.
 The global, moderated plant-health catalogue uses separate entry, translation,
 host-evidence and revision models in `crops/plant_health_models.py`. It reuses
 the crop-library moderator role and platform token surface, with session-only
-approval. Its seven-language editor is below the existing moderation queue.
+approval. Its seven-language editor is in the moderation page's *Diseases & pests* tab.
 Private structured crop selections preserve free names and explicit catalogue
 UUIDs. Public selections contain only UUID references; publication offers
 explicit private mapping and one-language proposals while unresolved names stay

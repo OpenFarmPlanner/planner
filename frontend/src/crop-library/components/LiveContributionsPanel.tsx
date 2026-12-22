@@ -76,6 +76,8 @@ export interface LiveContributionsPanelProps {
   onChanged?: () => void;
   /** Bumped by the page after a decision elsewhere; the list refreshes in place. */
   refreshToken?: number;
+  /** Called once the first load has settled, successfully or not. */
+  onFirstLoad?: () => void;
 }
 
 /**
@@ -88,6 +90,7 @@ export default function LiveContributionsPanel({
   onManageContributor,
   onChanged,
   refreshToken = 0,
+  onFirstLoad,
 }: LiveContributionsPanelProps) {
   const { t } = useTranslation(['crops', 'common']);
   const titleId = useId();
@@ -104,6 +107,11 @@ export default function LiveContributionsPanel({
   const loadRef = useRef<(signal?: AbortSignal, background?: boolean) => Promise<void>>(async () => undefined);
   const captureDecisionFocus = useDecisionFocus();
   const restoreRevertFocusRef = useRef<() => void>(() => undefined);
+
+  const onFirstLoadRef = useRef(onFirstLoad);
+  useEffect(() => {
+    onFirstLoadRef.current = onFirstLoad;
+  }, [onFirstLoad]);
 
   // A background load keeps the shown rows; only a new query shows the spinner.
   const load = useCallback(async (signal?: AbortSignal, background = false): Promise<void> => {
@@ -138,7 +146,10 @@ export default function LiveContributionsPanel({
         onAction: () => { void loadRef.current(undefined, true); },
       });
     } finally {
-      if (current === sequence.current && !signal?.aborted) setLoading(false);
+      if (current === sequence.current && !signal?.aborted) {
+        setLoading(false);
+        onFirstLoadRef.current?.();
+      }
     }
   }, [filters, page, t]);
 

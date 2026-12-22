@@ -2139,6 +2139,16 @@
             }
           }
         }
+      },
+      "tabs": {
+        "ariaLabel": "Aree di moderazione",
+        "contributions": "Contributi",
+        "species": "Specie coltivate",
+        "plantHealth": "Malattie e parassiti",
+        "published": "Pubblicati e rimossi",
+        "removed": "Rimossi",
+        "contributors": "Collaboratori",
+        "withCount": "{{label}} ({{total}})"
       }
     },
     "publishConfirm": {

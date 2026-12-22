@@ -91,6 +91,8 @@ Beiträge aus eigenen Kulturen werden pro zusammengehöriger Feldgruppe bewertet
 
 **Für Moderatoren:**
 
+Die Seite ist in die Reiter **Beiträge**, **Kulturarten**, **Krankheiten & Schädlinge**, **Veröffentlicht & entfernt** und **Mitwirkende** gegliedert; die Zahl an einem Reiter nennt, was dort offen ist. Nach einer Entscheidung bleibst du an derselben Stelle, Filter und Suche bleiben erhalten.
+
 Auf der Moderationsseite (**Kulturbibliothek moderieren**, nur im Browser – nicht über API-Tokens) steuern Moderatoren direkt veröffentlichte Beiträge und Beitragsstufen:
 
 - **Direkt veröffentlicht (Übersicht):** zeigt Beiträge, die ohne vorherige Prüfung erschienen sind, filterbar nach Status, Sichtungsstand, Art, Kultur oder Sorte, beitragender Person, Zeitraum und offenen Meldungen. Mit **Gesehen** hältst du nur fest, dass ein Beitrag gesichtet wurde – das ist keine Freigabe und keine fachliche Prüfung.

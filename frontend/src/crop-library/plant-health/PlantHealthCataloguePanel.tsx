@@ -14,7 +14,10 @@ import type { PlantHealthEntry, PlantHealthHost, PlantHealthRevision, PlantHealt
 
 const PAGE_SIZE = 20;
 type ReviewTarget = { entry: PlantHealthEntry; action: 'reject' | 'archive' } | { entry: PlantHealthEntry; action: 'archiveHost'; host: PlantHealthHost };
-export function PlantHealthCataloguePanel() {
+export function PlantHealthCataloguePanel({ onChanged }: {
+  /** A save or decision changed what the catalogue counts report. */
+  onChanged?: () => void;
+}) {
   const { t, i18n } = useTranslation(['crops', 'common']);
   const titleId = useId();
   const [query, setQuery] = useState('');
@@ -76,7 +79,10 @@ export function PlantHealthCataloguePanel() {
   const applyEntry = (entry: PlantHealthEntry) => applyRows(status && entry.status !== status
     ? rows.filter(row => row.id !== entry.id)
     : rows.map(row => row.id === entry.id ? entry : row));
-  const showSaved = () => showGlobalSnackbar({ message: t('crops:plantHealthCatalogue.saved'), severity: 'success' });
+  const showSaved = () => {
+    showGlobalSnackbar({ message: t('crops:plantHealthCatalogue.saved'), severity: 'success' });
+    onChanged?.();
+  };
   const saved = (entry?: PlantHealthEntry) => {
     showSaved();
     if (editor?.mode === 'create' && page !== 1) { setLoading(true); setPage(1); }

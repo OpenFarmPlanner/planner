@@ -2079,6 +2079,16 @@
             }
           }
         }
+      },
+      "tabs": {
+        "ariaLabel": "Moderation areas",
+        "contributions": "Contributions",
+        "species": "Crop species",
+        "plantHealth": "Diseases & pests",
+        "published": "Published & removed",
+        "removed": "Removed",
+        "contributors": "Contributors",
+        "withCount": "{{label}} ({{total}})"
       }
     },
     "publishConfirm": {

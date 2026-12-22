@@ -1,0 +1,26 @@
+id = "2935-moderation-tabs"
+category = "improved"
+highlight = false
+audience = "moderators"
+link = "/app/public-library-moderation"
+
+[text.de]
+summary = "Die Moderationsseite ist in Reiter mit der Zahl offener Aufgaben gegliedert; Benachrichtigungen öffnen direkt den passenden."
+
+[text.en]
+summary = "The moderation page is split into tabs with the number of open items; notifications open the matching one."
+
+[text.fr]
+summary = "La page de modération est divisée en onglets avec le nombre à traiter ; les notifications ouvrent le bon."
+
+[text.es]
+summary = "La página de moderación se divide en pestañas con lo pendiente; las notificaciones abren la que corresponde."
+
+[text.it]
+summary = "La pagina di moderazione è divisa in schede con il lavoro aperto; le notifiche aprono quella giusta."
+
+[text.pt]
+summary = "A página de moderação tem agora separadores com o que está por tratar; as notificações abrem o certo."
+
+[text.nl]
+summary = "De moderatiepagina heeft tabbladen met het aantal openstaande zaken; meldingen openen het juiste tabblad."
