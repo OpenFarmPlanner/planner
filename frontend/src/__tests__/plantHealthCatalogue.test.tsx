@@ -242,3 +242,26 @@ describe('catalogue moderation pagination', () => {
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
   });
 });
+
+describe('catalogue moderation in place (#2935)', () => {
+  const page = (...results: PlantHealthEntry[]) => ({ data: { count: results.length, results, next: null, previous: null } }) as never;
+  const second = entry({ id: 15, name: 'Second reference', display_name: 'Second reference' });
+
+  it('drops a reopened entry at once, keeps the rows while refreshing and focuses the next one', async () => {
+    const user = userEvent.setup();
+    vi.mocked(plantHealthAPI.list).mockResolvedValueOnce(page(entry({ status: 'proposed' }), second))
+      .mockReturnValue(new Promise(() => undefined) as never);
+    vi.mocked(plantHealthAPI.review).mockResolvedValue({ data: entry({ status: 'rejected' }) } as never);
+    render(<PlantHealthCataloguePanel />);
+    const first = await screen.findByRole('article', { name: 'Synthetic reference' });
+
+    await user.click(within(first).getByRole('button', { name: 'Reject' }));
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Reject' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(screen.queryByRole('article', { name: 'Synthetic reference' })).not.toBeInTheDocument();
+    const next = screen.getByRole('article', { name: 'Second reference' });
+    await waitFor(() => expect(within(next).getByRole('button', { name: 'Review proposal' })).toHaveFocus());
+    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
+  });
+});

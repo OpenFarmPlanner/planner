@@ -2287,4 +2287,136 @@ describe('PublicLibraryModerationPage', () => {
       }
     });
   });
+
+  describe('staying in place after a decision (#2935)', () => {
+    const request = (id: number, name: string) => ({
+      id, user: id, user_label: name, motivation: 'Ich möchte helfen.', status: 'pending',
+      created_at: '2026-07-27T08:00:00Z',
+    });
+    const requests = (...rows: ReturnType<typeof request>[]) => ({ data: { count: rows.length, results: rows } });
+    const row = (name: string) => screen.getByText(name).closest('tr') as HTMLElement;
+    const approveRequest = (name: string) => within(row(name)).getByRole('button', { name: 'Annehmen' });
+    const recordSnackbars = () => {
+      const snackbars: GlobalSnackbarDetail[] = [];
+      const record = (event: Event) => snackbars.push((event as CustomEvent<GlobalSnackbarDetail>).detail);
+      window.addEventListener(GLOBAL_SNACKBAR_EVENT, record);
+      return { snackbars, stop: () => window.removeEventListener(GLOBAL_SNACKBAR_EVENT, record) };
+    };
+
+    beforeEach(() => {
+      apiMocks.moderatorRequestList.mockResolvedValue(requests(request(3, 'Jonas'), request(4, 'Kim')));
+    });
+
+    it('keeps the lists shown while refreshing and focuses the row that moved up', async () => {
+      const user = userEvent.setup();
+      renderPage();
+      await screen.findByText('Jonas');
+      apiMocks.moderatorRequestList.mockReturnValue(new Promise(() => undefined));
+
+      await user.click(approveRequest('Jonas'));
+
+      await waitFor(() => expect(screen.queryByText('Jonas')).not.toBeInTheDocument());
+      // The other lists stay mounted while the refresh is still running.
+      expect(screen.getByText('Tomate (Roma)')).toBeInTheDocument();
+      await waitFor(() => expect(approveRequest('Kim')).toHaveFocus());
+    });
+
+    it('focuses the section heading once the list is empty', async () => {
+      apiMocks.moderatorRequestList.mockResolvedValueOnce(requests(request(3, 'Jonas')))
+        .mockResolvedValue(requests());
+      const user = userEvent.setup();
+      renderPage();
+      await screen.findByText('Jonas');
+
+      await user.click(approveRequest('Jonas'));
+
+      await waitFor(() => expect(screen.getByRole('heading', { name: 'Moderator-Anfragen' })).toHaveFocus());
+    });
+
+    it('keeps the decided row away and offers a retry when the refresh fails', async () => {
+      const { snackbars, stop } = recordSnackbars();
+      const user = userEvent.setup();
+      try {
+        renderPage();
+        await screen.findByText('Jonas');
+        apiMocks.moderatorRequestList.mockRejectedValue(new Error('offline'));
+
+        await user.click(approveRequest('Jonas'));
+
+        await waitFor(() => expect(snackbars).toContainEqual(expect.objectContaining({
+          severity: 'error', message: 'Die Moderationsdaten konnten nicht geladen werden.', actionLabel: expect.any(String),
+        })));
+        expect(screen.queryByText('Jonas')).not.toBeInTheDocument();
+        expect(screen.getByText('Kim')).toBeInTheDocument();
+        expect(screen.getByText('Tomate (Roma)')).toBeInTheDocument();
+      } finally {
+        stop();
+      }
+    });
+
+    it('keeps the row and returns focus to it when the decision fails', async () => {
+      apiMocks.moderatorRequestApprove.mockRejectedValue(new Error('offline'));
+      const user = userEvent.setup();
+      renderPage();
+      await screen.findByText('Jonas');
+
+      await user.click(approveRequest('Jonas'));
+
+      await waitFor(() => expect(approveRequest('Jonas')).toHaveFocus());
+      expect(screen.getByText('Kim')).toBeInTheDocument();
+    });
+
+    it('never lets an overtaken refresh bring a decided row back', async () => {
+      const user = userEvent.setup();
+      renderPage();
+      await screen.findByText('Jonas');
+      let resolveFirst: (value: unknown) => void = () => undefined;
+      apiMocks.moderatorRequestList
+        .mockReturnValueOnce(new Promise((resolve) => { resolveFirst = resolve; }))
+        .mockResolvedValue(requests());
+
+      await user.click(approveRequest('Jonas'));
+      await waitFor(() => expect(approveRequest('Kim')).toBeEnabled());
+      await user.click(approveRequest('Kim'));
+      await screen.findByText('Keine offenen Moderator-Anfragen.');
+      await act(async () => { resolveFirst(requests(request(4, 'Kim'))); });
+
+      expect(screen.queryByText('Kim')).not.toBeInTheDocument();
+    });
+
+    it('keeps queue filters and the remaining selection after a decision', async () => {
+      const proposal = (await apiMocks.pendingChangeProposals()).data.results[0];
+      apiMocks.pendingChangeProposals.mockResolvedValue({
+        data: {
+          count: 3,
+          results: [
+            proposal,
+            { ...proposal, id: 12, public_crop: 43, public_crop_label: 'Salat (Bijou)' },
+            { ...proposal, id: 13, public_crop: 44, public_crop_label: 'Kohl', proposed_by_label: 'Kim' },
+          ],
+        },
+      });
+      const user = userEvent.setup();
+      renderPage();
+      await screen.findByText('Salat (Bijou)');
+      await user.click(screen.getByRole('combobox', { name: 'Eingereicht von' }));
+      await user.click(await screen.findByRole('option', { name: 'Mara' }));
+      await user.click(screen.getByRole('checkbox', { name: '„Salat (Bijou)“ auswählen' }));
+      apiMocks.pendingChangeProposals.mockReturnValue(new Promise(() => undefined));
+
+      await user.click(within(row('Tomate (Roma)')).getByRole('button', { name: 'Prüfen' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Beitrag prüfen' });
+      await within(dialog).findByRole('region');
+      await user.click(within(dialog).getByRole('button', { name: 'Annehmen' }));
+
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      expect(screen.queryByText('Tomate (Roma)')).not.toBeInTheDocument();
+      expect(screen.getByRole('combobox', { name: 'Eingereicht von' })).toHaveTextContent('Mara');
+      expect(screen.queryByText('Kohl')).not.toBeInTheDocument();
+      expect(screen.getByRole('checkbox', { name: '„Salat (Bijou)“ auswählen' })).toBeChecked();
+      await waitFor(() => expect(
+        within(row('Salat (Bijou)')).getByRole('button', { name: 'Prüfen' }),
+      ).toHaveFocus());
+    });
+  });
 });

@@ -74,6 +74,7 @@ import { contributionStatusColor } from './contributionStatus';
 import {
   EMPTY_QUEUE_FILTERS,
   filterQueue,
+  keepChosenOptions,
   queueFilterOptions,
   type QueueFilters,
 } from '../changeProposalBulk';
@@ -269,10 +270,16 @@ export default function ChangeProposalQueue({
   const shownPackages = statusView === 'pending' && loadBulkPreview && onConfirmPackage ? packages : [];
   const showFilterToolbar = Boolean(loadBulkPreview && onBulkApprove) || (isRejectedView && Boolean(onReopen));
   const shown = useMemo(() => filterQueue(proposals, filters), [proposals, filters]);
+  // The chosen crop's label, kept while no loaded row carries it anymore.
+  const [chosenCropLabel, setChosenCropLabel] = useState('');
   const filterOptions = useMemo(
-    () => queueFilterOptions(proposals, i18n.resolvedLanguage),
-    [proposals, i18n.resolvedLanguage],
+    () => keepChosenOptions(queueFilterOptions(proposals, i18n.resolvedLanguage), filters, chosenCropLabel),
+    [proposals, i18n.resolvedLanguage, filters, chosenCropLabel],
   );
+  const changeFilters = (next: QueueFilters): void => {
+    setChosenCropLabel(filterOptions.crops.find((crop) => crop.key === next.crop)?.label ?? '');
+    setFilters(next);
+  };
   // Only shown rows count as selected, so nothing hidden by a filter is approved.
   const selectedShown = shown.filter((proposal) => selectedIds.has(proposal.id));
   const allShownSelected = shown.length > 0 && selectedShown.length === shown.length;
@@ -473,14 +480,20 @@ export default function ChangeProposalQueue({
   };
 
   return (
-    <Paper component="section" aria-labelledby={titleId} variant="outlined" sx={{ p: { xs: 1.5, sm: 2 }, borderRadius: 1 }}>
+    <Paper
+      component="section"
+      aria-labelledby={titleId}
+      variant="outlined"
+      sx={{ p: { xs: 1.5, sm: 2 }, borderRadius: 1 }}
+      data-decision-list="contributions"
+    >
       <Stack
         direction={{ xs: 'column', sm: 'row' }}
         spacing={1}
         useFlexGap
         sx={{ mb: 0.5, alignItems: { xs: 'flex-start', sm: 'center' }, justifyContent: 'space-between' }}
       >
-        <Typography component="h2" id={titleId} variant="h6">
+        <Typography component="h2" id={titleId} variant="h6" tabIndex={-1} data-decision-heading>
           {t('library.moderation.contributions.title')}
         </Typography>
         {onStatusViewChange ? (
@@ -555,7 +568,7 @@ export default function ChangeProposalQueue({
             busy={busyAction !== null}
             showBulkActions={bulkEnabled}
             showAiSuggestionFilter={statusView === 'pending'}
-            onFiltersChange={setFilters}
+            onFiltersChange={changeFilters}
             onBulkApprove={() => setBulkProposals(selectedShown)}
           />
         ) : null}
@@ -599,7 +612,11 @@ export default function ChangeProposalQueue({
             </TableHead>
             <TableBody>
               {shown.map((proposal) => (
-                <TableRow key={proposal.id} selected={bulkEnabled && selectedIds.has(proposal.id)}>
+                <TableRow
+                  key={proposal.id}
+                  selected={bulkEnabled && selectedIds.has(proposal.id)}
+                  data-decision-row={`proposal:${proposal.id}`}
+                >
                   {bulkEnabled ? (
                     <TableCell padding="checkbox">
                       <Checkbox
@@ -693,6 +710,7 @@ export default function ChangeProposalQueue({
                             size="small"
                             variant="text"
                             disabled={busyAction !== null}
+                            data-decision-action
                             onClick={() => openReview(proposal)}
                           >
                             {t('library.moderation.contributions.viewDetails')}
@@ -719,6 +737,7 @@ export default function ChangeProposalQueue({
                           variant="outlined"
                           startIcon={<RateReviewOutlinedIcon />}
                           disabled={busyAction !== null}
+                          data-decision-action
                           onClick={() => openReview(proposal)}
                         >
                           {t('library.moderation.contributions.review')}

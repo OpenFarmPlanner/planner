@@ -8,7 +8,8 @@ export function EntryCard({ entry, disabled, onEdit, onReview, onReject, onArchi
   onArchive: () => void; onReopen: () => void; onHistory: () => void; onHost: (host?: PlantHealthHost) => void; onArchiveHost: (host: PlantHealthHost) => void;
 }) {
   const { t } = useTranslation(['crops', 'common']);
-  return <Paper component="article" aria-label={entry.display_name} variant="outlined" sx={{ p: { xs: 1.5, sm: 2 }, minWidth: 0 }}>
+  return <Paper component="article" aria-label={entry.display_name} variant="outlined" sx={{ p: { xs: 1.5, sm: 2 }, minWidth: 0 }}
+    data-decision-row={`entry:${entry.id}`}>
     <Stack spacing={1.5}>
       <Typography component="h3" variant="h6" sx={{ overflowWrap: 'anywhere' }}>{entry.display_name}</Typography>
       {entry.scientific_name ? <Typography sx={{ fontStyle: 'italic', overflowWrap: 'anywhere' }}>{entry.scientific_name}</Typography> : null}
@@ -20,7 +21,7 @@ export function EntryCard({ entry, disabled, onEdit, onReview, onReject, onArchi
       <Stack direction="row" useFlexGap sx={{ flexWrap: 'wrap', gap: 1 }}>
         {entry.status !== 'archived' ? <Button size="small" disabled={disabled} onClick={onEdit}>{t('common:actions.edit')}</Button> : null}
         {entry.status === 'proposed' ? <>
-          <Button size="small" variant="contained" disabled={disabled} onClick={onReview}>{t('crops:plantHealthCatalogue.review')}</Button>
+          <Button size="small" variant="contained" disabled={disabled} onClick={onReview} data-decision-action>{t('crops:plantHealthCatalogue.review')}</Button>
           <Button size="small" disabled={disabled} onClick={onReject}>{t('crops:plantHealthCatalogue.reject')}</Button>
         </> : null}
         {entry.status !== 'archived' ? <Button size="small" disabled={disabled} onClick={onArchive}>{t('crops:plantHealthCatalogue.archive')}</Button> : null}

@@ -3540,6 +3540,27 @@ Explicit new pins survive compatibility pulls. Opposite pull/share decisions
 through overlapping legacy and canonical fields are rejected atomically, so
 normalization cannot overwrite a confirmed share or leak a private pinned value.
 
+## Moderation page behaviour (#2935)
+
+`/app/public-library-moderation` (`PublicLibraryModerationPage.tsx`) shows
+its spinner on the first load only. A decision removes its row from the shown
+list at once, and the refresh runs behind it, so scroll position, filters,
+search text and the remaining selection stay. The same holds for the lists
+inside the page's panels (pest and disease catalogue, directly published
+contributions, contribution rules). Three rules keep this safe:
+
+- A decided row is removed locally and never comes back as open because the
+  refresh failed; the failure is reported in a snackbar with a retry action.
+- Every list keeps a request sequence; a response overtaken by a newer one is
+  dropped.
+- Keyboard focus moves to the main action of the row that took the decided
+  row's place, or to the section heading, through `useDecisionFocus`
+  (`data-decision-list`, `-row`, `-action` and `-heading` mark the elements).
+  A new list with decisions uses the same hook.
+
+The "new replies" view keeps a decided contribution with its new status, as
+it still waits for the reply to be handled.
+
 ## Plant-health catalogue and crop selections (#1011)
 
 The global, moderated plant-health catalogue uses separate entry, translation,

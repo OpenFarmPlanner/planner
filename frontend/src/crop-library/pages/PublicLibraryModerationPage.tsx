@@ -66,6 +66,7 @@ import CropSpeciesChangesPanel from '../components/CropSpeciesChangesPanel';
 import ContributorTrustDialog from '../components/ContributorTrustDialog';
 import { publicCropRestoreErrorKey } from '../publicCropRestoreError';
 import { useTrustDialogFocus } from '../trustDialogFocus';
+import { useDecisionFocus } from '../useDecisionFocus';
 import LiveContributionsPanel from '../components/LiveContributionsPanel';
 import { isContributorTrustEnabled } from '../contributorTrust';
 import { getPublicCropTitle } from '../publicCropDisplay';
@@ -210,6 +211,12 @@ export default function PublicLibraryModerationPage() {
   const [proposalsLoading, setProposalsLoading] = useState(false);
   const proposalStatusRef = useRef<ChangeProposalQueueStatusView>('pending');
   const proposalRequestSeqRef = useRef(0);
+  const packagesRequestSeqRef = useRef(0);
+  const loadRequestSeqRef = useRef(0);
+  const hasLoadedRef = useRef(false);
+  const loadQueuesRef = useRef<() => Promise<void>>(async () => undefined);
+  const captureDecisionFocus = useDecisionFocus();
+  // Only the first load replaces the page with a spinner (#2935).
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [busyAction, setBusyAction] = useState<string | null>(null);
@@ -280,7 +287,9 @@ export default function PublicLibraryModerationPage() {
   }, []);
 
   const loadChangePackages = useCallback(async (): Promise<void> => {
-    setChangePackages((await publicCropAPI.changePackages()).data.results);
+    const seq = ++packagesRequestSeqRef.current;
+    const { data } = await publicCropAPI.changePackages();
+    if (seq === packagesRequestSeqRef.current) setChangePackages(data.results);
   }, []);
 
   /** Refreshes the shown queue view after a message, keeping the review dialog open (#2753). */
@@ -335,48 +344,108 @@ export default function PublicLibraryModerationPage() {
     if (open) setRequestedReview(null);
   }, []);
 
+  /**
+   * Loads every queue of the page. After the first load it runs behind the
+   * shown lists; a response overtaken by a newer request is dropped.
+   */
   const loadQueues = useCallback(async (): Promise<void> => {
     if (!canModerate) {
       setLoading(false);
       return;
     }
-    setLoading(true);
-    setError('');
+    const seq = ++loadRequestSeqRef.current;
+    const isCurrent = (): boolean => seq === loadRequestSeqRef.current;
     // Optional context (#2751): loaded alongside, never holding up the queue,
     // which works the same without these totals.
     publicCropAPI.moderationSuggestionEvaluation()
       .then(({ data }) => setAiSuggestionEvaluation(data))
-      .catch(() => setAiSuggestionEvaluation(null));
-    try {
-      const speciesResponse = await cropSpeciesAPI.list({ status: 'proposed', include_proposed: true });
-      setSpeciesProposals(speciesResponse.data.results);
-      // Drop selections of proposals that are gone (approved, rejected) or
-      // no longer complete, so the bulk action never acts on a stale row.
-      setSelectedSpeciesIds((previous) => new Set(
-        speciesResponse.data.results
-          .filter((proposal) => previous.has(proposal.id) && isSpeciesProposalComplete(proposal))
-          .map((proposal) => proposal.id),
-      ));
-      if (canManageRequests) {
-        const requestsResponse = await publicLibraryModeratorRequestAPI.list({ status: 'pending' });
-        setModeratorRequests(requestsResponse.data.results);
-      } else {
-        setModeratorRequests([]);
-      }
-      const { results: removed } = await publicCropAPI.listAll({ status: 'removed' });
-      setRemovedCrops(removed);
-      const seq = ++proposalRequestSeqRef.current;
-      const results = await fetchProposalsForStatus(proposalStatusRef.current);
-      if (seq === proposalRequestSeqRef.current) {
-        setChangeProposals(results);
-      }
-      await loadChangePackages();
-    } catch {
+      .catch(() => undefined);
+    const proposalSeq = ++proposalRequestSeqRef.current;
+    const outcomes = await Promise.allSettled([
+      cropSpeciesAPI.list({ status: 'proposed', include_proposed: true }).then(({ data }) => {
+        if (!isCurrent()) return;
+        setSpeciesProposals(data.results);
+        // Drop selections of proposals that are gone (approved, rejected) or
+        // no longer complete, so the bulk action never acts on a stale row.
+        setSelectedSpeciesIds((previous) => new Set(
+          data.results
+            .filter((proposal) => previous.has(proposal.id) && isSpeciesProposalComplete(proposal))
+            .map((proposal) => proposal.id),
+        ));
+      }),
+      canManageRequests
+        ? publicLibraryModeratorRequestAPI.list({ status: 'pending' }).then(({ data }) => {
+          if (isCurrent()) setModeratorRequests(data.results);
+        })
+        : Promise.resolve().then(() => setModeratorRequests([])),
+      publicCropAPI.listAll({ status: 'removed' }).then(({ results }) => {
+        if (isCurrent()) setRemovedCrops(results);
+      }),
+      fetchProposalsForStatus(proposalStatusRef.current)
+        .then((results) => {
+          if (proposalSeq === proposalRequestSeqRef.current) setChangeProposals(results);
+        })
+        .finally(() => {
+          // This request may have overtaken a status view switch.
+          if (proposalSeq === proposalRequestSeqRef.current) setProposalsLoading(false);
+        }),
+      loadChangePackages(),
+    ]);
+    if (!isCurrent()) return;
+    if (outcomes.every((outcome) => outcome.status === 'fulfilled')) {
+      setError('');
+    } else if (!hasLoadedRef.current) {
       setError(t('library.moderation.loadError'));
-    } finally {
-      setLoading(false);
+    } else {
+      // Shown where the moderator is, without moving the lists.
+      showGlobalSnackbar({
+        message: t('library.moderation.loadError'),
+        severity: 'error',
+        actionLabel: t('common:runtime.retryAction'),
+        onAction: () => { void loadQueuesRef.current(); },
+      });
     }
+    hasLoadedRef.current = true;
+    setLoading(false);
   }, [canManageRequests, canModerate, fetchProposalsForStatus, loadChangePackages, t]);
+
+  /** Refreshes counts and lists after a decision, behind the rows already updated. */
+  const refreshAfterDecision = (): void => {
+    setContributionRefreshToken((value) => value + 1);
+    void loadQueues();
+  };
+
+  const removeSpeciesProposals = (ids: number[]): void => {
+    setSpeciesProposals((previous) => previous.filter((proposal) => !ids.includes(proposal.id)));
+    setSelectedSpeciesIds((previous) => new Set([...previous].filter((id) => !ids.includes(id))));
+  };
+
+  const removePackagedChanges = (ids: number[]): void => {
+    setChangePackages((previous) => previous.flatMap((changePackage) => {
+      const proposals = changePackage.proposals.filter((proposal) => !ids.includes(proposal.id));
+      const removed = changePackage.proposals.length - proposals.length;
+      if (removed === 0) return [changePackage];
+      return proposals.length > 0
+        ? [{ ...changePackage, proposals, pending_count: changePackage.pending_count - removed }]
+        : [];
+    }));
+  };
+
+  /**
+   * Shows a decision at once, so the decided row is never offered again, even
+   * if the refresh fails. The "new replies" view keeps decided contributions.
+   */
+  const applyContributionDecision = (
+    ids: number[],
+    status: PublicCropChangeProposal['status'],
+  ): void => {
+    setChangeProposals((previous) => (
+      proposalStatusRef.current === 'new_replies'
+        ? previous.map((proposal) => (ids.includes(proposal.id) ? { ...proposal, status } : proposal))
+        : previous.filter((proposal) => !ids.includes(proposal.id))
+    ));
+    removePackagedChanges(ids);
+  };
 
   const handleProposalStatusChange = useCallback(async (nextStatus: ChangeProposalQueueStatusView): Promise<void> => {
     proposalStatusRef.current = nextStatus;
@@ -400,6 +469,7 @@ export default function PublicLibraryModerationPage() {
   }, [fetchProposalsForStatus, t]);
 
   useEffect(() => {
+    loadQueuesRef.current = loadQueues;
     void loadQueues();
   }, [loadQueues]);
 
@@ -451,6 +521,7 @@ export default function PublicLibraryModerationPage() {
     setApprovalEppoInvalid(false);
     const normalizedEppoCode = normalizeEppoCode(approvalEppoCode);
     const eppoChanged = normalizedEppoCode !== normalizeEppoCode(approvalProposal.eppo_code);
+    const restoreFocus = captureDecisionFocus('species', `species:${approvalProposal.id}`);
     setBusyAction(`species-${approvalProposal.id}-approve`);
     try {
       await cropSpeciesAPI.approve(
@@ -465,13 +536,15 @@ export default function PublicLibraryModerationPage() {
       );
       showGlobalSnackbar({ message: t('library.moderation.species.approveSuccess'), severity: 'success' });
       setApprovalProposal(null);
-      await loadQueues();
+      removeSpeciesProposals([approvalProposal.id]);
+      refreshAfterDecision();
     } catch (approvalError) {
       const conflict = getSharedScientificNameConflict(approvalError);
       if (conflict) setSharedScientificNameConflict(conflict);
       else showGlobalSnackbar({ message: t('library.moderation.actionError'), severity: 'error' });
     } finally {
       setBusyAction(null);
+      restoreFocus();
     }
   };
 
@@ -508,9 +581,11 @@ export default function PublicLibraryModerationPage() {
    */
   const approveSelectedSpecies = async (): Promise<void> => {
     setBulkApprovalOpen(false);
+    const restoreFocus = captureDecisionFocus('species', `species:${selectedSpeciesProposals[0]?.id}`);
     setBusyAction('species-bulk-approve');
     const languageCode = i18n.resolvedLanguage ?? i18n.language;
     const failed: string[] = [];
+    const approvedIds: number[] = [];
     for (const proposal of selectedSpeciesProposals) {
       try {
         await cropSpeciesAPI.approve(
@@ -518,6 +593,7 @@ export default function PublicLibraryModerationPage() {
           '',
           buildSpeciesApprovalPayload(getInitialSpeciesApprovalTranslations(proposal, proposal.name, languageCode)),
         );
+        approvedIds.push(proposal.id);
       } catch {
         failed.push(proposal.name);
       }
@@ -536,20 +612,25 @@ export default function PublicLibraryModerationPage() {
         severity: 'error',
       });
     }
-    await loadQueues();
+    removeSpeciesProposals(approvedIds);
+    refreshAfterDecision();
     setBusyAction(null);
+    restoreFocus();
   };
 
   const reviewSpecies = async (proposal: CropSpecies, action: 'reject'): Promise<void> => {
+    const restoreFocus = captureDecisionFocus('species', `species:${proposal.id}`);
     setBusyAction(`species-${proposal.id}-${action}`);
     try {
       await cropSpeciesAPI.reject(proposal.id);
       showGlobalSnackbar({ message: t(`library.moderation.species.${action}Success`), severity: 'success' });
-      await loadQueues();
+      removeSpeciesProposals([proposal.id]);
+      refreshAfterDecision();
     } catch {
       showGlobalSnackbar({ message: t('library.moderation.actionError'), severity: 'error' });
     } finally {
       setBusyAction(null);
+      restoreFocus();
     }
   };
 
@@ -565,6 +646,7 @@ export default function PublicLibraryModerationPage() {
   };
 
   const reviewModeratorRequest = async (request: PublicLibraryModeratorRequest, action: 'approve' | 'reject'): Promise<void> => {
+    const restoreFocus = captureDecisionFocus('requests', `request:${request.id}`);
     setBusyAction(`request-${request.id}-${action}`);
     try {
       if (action === 'approve') {
@@ -573,11 +655,13 @@ export default function PublicLibraryModerationPage() {
         await publicLibraryModeratorRequestAPI.reject(request.id);
       }
       showGlobalSnackbar({ message: t(`library.moderation.requests.${action}Success`), severity: 'success' });
-      await loadQueues();
+      setModeratorRequests((previous) => previous.filter((item) => item.id !== request.id));
+      refreshAfterDecision();
     } catch {
       showGlobalSnackbar({ message: t('library.moderation.actionError'), severity: 'error' });
     } finally {
       setBusyAction(null);
+      restoreFocus();
     }
   };
 
@@ -594,6 +678,7 @@ export default function PublicLibraryModerationPage() {
     reviewNote: string,
     details: ChangeProposalReviewDetails,
   ): Promise<void> => {
+    const restoreFocus = captureDecisionFocus('contributions', `proposal:${proposal.id}`);
     setBusyAction(`proposal-${proposal.id}-${action}`);
     try {
       // Only the AI suggestion shown in the dialog is compared with the decision (#2751).
@@ -654,7 +739,8 @@ export default function PublicLibraryModerationPage() {
           });
         }
       }
-      await loadQueues();
+      applyContributionDecision([proposal.id], action === 'approve' ? 'approved' : 'rejected');
+      refreshAfterDecision();
     } catch (error) {
       const code = (error as { response?: { data?: { code?: string } } }).response?.data?.code;
       const staleRestore = proposal.restore_version != null && code === 'stale_public_crop_version';
@@ -666,6 +752,7 @@ export default function PublicLibraryModerationPage() {
       if (PROPOSAL_REVIEW_RELOAD_CODES.has(code ?? '')) await loadQueues();
     } finally {
       setBusyAction(null);
+      restoreFocus();
     }
   };
 
@@ -684,6 +771,7 @@ export default function PublicLibraryModerationPage() {
     revision?: number;
   }): Promise<void> => {
     if (busyAction !== null) return;
+    const restoreFocus = captureDecisionFocus('contributions', `proposal:${pending.proposalId}`);
     setBusyAction(`proposal-${pending.proposalId}-undo-reject`);
     try {
       await publicCropAPI.undoRejectChangeProposal(
@@ -732,11 +820,13 @@ export default function PublicLibraryModerationPage() {
       }
     } finally {
       setBusyAction(null);
+      restoreFocus();
     }
   };
 
   const reopenRejectedProposal = async (proposal: PublicCropChangeProposal): Promise<boolean> => {
     if (busyAction !== null) return false;
+    const restoreFocus = captureDecisionFocus('contributions', `proposal:${proposal.id}`);
     setBusyAction(`proposal-${proposal.id}-reopen`);
     try {
       await publicCropAPI.reopenChangeProposal(
@@ -752,8 +842,8 @@ export default function PublicLibraryModerationPage() {
         message: t('library.moderation.contributions.reopenSuccess'),
         severity: 'success',
       });
-      setContributionRefreshToken((value) => value + 1);
-      await loadQueues();
+      applyContributionDecision([proposal.id], 'pending');
+      refreshAfterDecision();
       return true;
     } catch (reopenError) {
       const code = extractApiErrorCode(reopenError)
@@ -771,6 +861,7 @@ export default function PublicLibraryModerationPage() {
       return false;
     } finally {
       setBusyAction(null);
+      restoreFocus();
     }
   };
 
@@ -781,37 +872,38 @@ export default function PublicLibraryModerationPage() {
     [],
   );
 
-  /**
-   * Approves the reviewed selection and refreshes only the contributions
-   * queue, so the result dialog stays open above the updated rows.
-   */
+  const approvedProposalIds = (result: PublicCropBulkApprovalResult): number[] => (
+    result.results.filter((item) => item.outcome === 'approved').map((item) => item.proposal)
+  );
+
+  /** Approves the reviewed selection; the result dialog stays open above the updated rows. */
   const bulkApproveChangeProposals = async (
     items: PublicCropBulkApprovalItem[],
   ): Promise<PublicCropBulkApprovalResult> => {
+    const restoreFocus = captureDecisionFocus('contributions', `proposal:${items[0]?.proposal}`);
     setBusyAction('proposal-bulk-approve');
     try {
       const { data } = await publicCropAPI.bulkApproveChangeProposals(items);
-      try {
-        setChangeProposals(await fetchProposalsForStatus('pending'));
-      } catch {
-        setError(t('library.moderation.loadError'));
-      }
+      applyContributionDecision(approvedProposalIds(data), 'approved');
+      refreshAfterDecision();
       return data;
     } finally {
       setBusyAction(null);
+      restoreFocus();
     }
   };
 
   /**
    * One batch of a package's "Confirm all" (#2931). The last batch closes the
-   * package, so the token's next change starts a new one; the rows refresh
-   * only then, keeping the dialog's package intact between batches.
+   * package, so the token's next change starts a new one; the queues refresh
+   * only then. The open dialog keeps its own copy of the package.
    */
   const confirmChangePackage = async (
     changePackage: PublicCropChangePackage,
     items: PublicCropBulkApprovalItem[],
     last: boolean,
   ): Promise<PublicCropBulkApprovalResult> => {
+    const restoreFocus = captureDecisionFocus('contributions', `package:${changePackage.id}`);
     setBusyAction('proposal-bulk-approve');
     try {
       const { data } = await publicCropAPI.bulkApproveChangeProposals(
@@ -821,20 +913,17 @@ export default function PublicLibraryModerationPage() {
         await loadChangePackages().catch(() => undefined);
         throw error;
       });
-      if (last) {
-        try {
-          await loadChangePackages();
-        } catch {
-          setError(t('library.moderation.loadError'));
-        }
-      }
+      removePackagedChanges(approvedProposalIds(data));
+      if (last) refreshAfterDecision();
       return data;
     } finally {
       setBusyAction(null);
+      restoreFocus();
     }
   };
 
   const discardChangePackage = async (changePackage: PublicCropChangePackage): Promise<void> => {
+    const restoreFocus = captureDecisionFocus('contributions', `package:${changePackage.id}`);
     setBusyAction(`package-${changePackage.id}-discard`);
     try {
       const { data } = await publicCropAPI.discardChangePackage(changePackage.id);
@@ -842,7 +931,8 @@ export default function PublicLibraryModerationPage() {
         message: t('library.moderation.contributions.packages.discardSuccess', { count: data.withdrawn }),
         severity: 'success',
       });
-      await loadChangePackages();
+      setChangePackages((previous) => previous.filter((item) => item.id !== changePackage.id));
+      refreshAfterDecision();
     } catch {
       showGlobalSnackbar({
         message: t('library.moderation.contributions.packages.discardError'),
@@ -850,6 +940,7 @@ export default function PublicLibraryModerationPage() {
       });
     } finally {
       setBusyAction(null);
+      restoreFocus();
     }
   };
 
@@ -869,7 +960,12 @@ export default function PublicLibraryModerationPage() {
         message: t('library.moderation.contributions.mergeCandidates.mergeSuccess'),
         severity: 'success',
       });
-      await loadQueues();
+      // The source is gone; the merged contribution takes its new state.
+      setChangeProposals((previous) => previous
+        .filter((item) => item.id !== sourceProposalId)
+        .map((item) => (item.id === proposal.id ? { ...item, ...data } : item)));
+      removePackagedChanges([sourceProposalId]);
+      refreshAfterDecision();
       return data;
     } catch (mergeError) {
       const code = extractApiErrorCode(mergeError)
@@ -897,15 +993,18 @@ export default function PublicLibraryModerationPage() {
 
   const restoreCrop = async (crop: PublicCrop): Promise<void> => {
     const name = getPublicCropTitle(crop, i18n.resolvedLanguage ?? i18n.language, t('library.translation.missingName'));
+    const restoreFocus = captureDecisionFocus('removed', `crop:${crop.id}`);
     setBusyAction(`removed-${crop.id}-restore`);
     try {
       await publicCropAPI.restore(crop.id);
       showGlobalSnackbar({ message: t('library.moderation.removed.restoreSuccess', { name }), severity: 'success' });
-      await loadQueues();
+      setRemovedCrops((previous) => previous.filter((item) => item.id !== crop.id));
+      refreshAfterDecision();
     } catch (error) {
       showGlobalSnackbar({ message: t(publicCropRestoreErrorKey(error)), severity: 'error' });
     } finally {
       setBusyAction(null);
+      restoreFocus();
     }
   };
 
@@ -997,6 +1096,7 @@ export default function PublicLibraryModerationPage() {
                   formatDate={formatDate}
                   onManageContributor={openTrustDialog}
                   onChanged={() => setContributionRefreshToken((value) => value + 1)}
+                  refreshToken={contributionRefreshToken}
                 />
                 <ContributionPolicyPanel
                   formatDate={formatDate}
@@ -1006,11 +1106,11 @@ export default function PublicLibraryModerationPage() {
               </>
             ) : null}
 
-            <Paper variant="outlined" sx={{ p: { xs: 1.5, sm: 2 }, borderRadius: 1 }}>
+            <Paper variant="outlined" sx={{ p: { xs: 1.5, sm: 2 }, borderRadius: 1 }} data-decision-list="species">
               <Stack direction="row" spacing={1} sx={{ mb: 1.5,
                 alignItems: "center", }}  >
                 <GavelOutlinedIcon color="primary" />
-                <Typography component="h2" variant="h6">{t('library.moderation.species.title')}</Typography>
+                <Typography component="h2" variant="h6" tabIndex={-1} data-decision-heading>{t('library.moderation.species.title')}</Typography>
               </Stack>
               {speciesProposals.length > 0 ? (
                 <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} useFlexGap
@@ -1106,7 +1206,8 @@ export default function PublicLibraryModerationPage() {
                         const completeness = t('library.moderation.species.translationCompleteness', {
                           available, total: SUPPORTED_LANGUAGES.length,
                         });
-                        return <TableRow key={proposal.id} selected={selectedSpeciesIds.has(proposal.id)}>
+                        return <TableRow key={proposal.id} selected={selectedSpeciesIds.has(proposal.id)}
+                          data-decision-row={`species:${proposal.id}`}>
                           <TableCell padding="checkbox" sx={speciesSelectionCellSx}>
                             <DisabledActionTooltip title={isSpeciesProposalComplete(proposal)
                               ? '' : t('library.moderation.species.bulkIncomplete')}>
@@ -1150,6 +1251,7 @@ export default function PublicLibraryModerationPage() {
                             <Stack direction={{ xs: 'column', lg: 'row' }} spacing={0.5} sx={{ alignItems: 'center', justifyContent: 'flex-end' }}>
                               <DisabledActionTooltip title={busyAction !== null ? t('common:disabledReasons.busy') : t('library.moderation.approve')}>
                                 <Button size="small" variant="contained" sx={speciesActionButtonSx}
+                                  data-decision-action
                                   startIcon={<CheckOutlinedIcon />} disabled={busyAction !== null}
                                   aria-label={t('library.moderation.approve')}
                                   onClick={() => openSpeciesApproval(proposal)}>
@@ -1286,8 +1388,10 @@ export default function PublicLibraryModerationPage() {
             </Paper>
 
             {canManageRequests ? (
-              <Paper variant="outlined" sx={{ p: { xs: 1.5, sm: 2 }, borderRadius: 1 }}>
-                <Typography component="h2" variant="h6" sx={{ mb: 1.5 }}>{t('library.moderation.requests.title')}</Typography>
+              <Paper variant="outlined" sx={{ p: { xs: 1.5, sm: 2 }, borderRadius: 1 }} data-decision-list="requests">
+                <Typography component="h2" variant="h6" sx={{ mb: 1.5 }} tabIndex={-1} data-decision-heading>
+                  {t('library.moderation.requests.title')}
+                </Typography>
                 {moderatorRequests.length === 0 ? (
                   <Typography color="text.secondary">{t('library.moderation.requests.empty')}</Typography>
                 ) : (
@@ -1303,7 +1407,7 @@ export default function PublicLibraryModerationPage() {
                       </TableHead>
                       <TableBody>
                         {moderatorRequests.map((request) => (
-                          <TableRow key={request.id}>
+                          <TableRow key={request.id} data-decision-row={`request:${request.id}`}>
                             <TableCell>{request.user_label}</TableCell>
                             <TableCell sx={{ maxWidth: 420, whiteSpace: 'pre-wrap' }}>{request.motivation}</TableCell>
                             <TableCell>{formatDate(request.created_at)}</TableCell>
@@ -1315,6 +1419,7 @@ export default function PublicLibraryModerationPage() {
                                     variant="contained"
                                     startIcon={<CheckOutlinedIcon />}
                                     disabled={busyAction !== null}
+                                    data-decision-action
                                     onClick={() => void reviewModeratorRequest(request, 'approve')}
                                   >
                                     {busyAction === `request-${request.id}-approve` ? t('library.moderation.saving') : t('library.moderation.approve')}
@@ -1343,8 +1448,10 @@ export default function PublicLibraryModerationPage() {
               </Paper>
             ) : null}
 
-            <Paper variant="outlined" sx={{ p: { xs: 1.5, sm: 2 }, borderRadius: 1 }}>
-              <Typography component="h2" variant="h6" sx={{ mb: 1.5 }}>{t('library.moderation.removed.title')}</Typography>
+            <Paper variant="outlined" sx={{ p: { xs: 1.5, sm: 2 }, borderRadius: 1 }} data-decision-list="removed">
+              <Typography component="h2" variant="h6" sx={{ mb: 1.5 }} tabIndex={-1} data-decision-heading>
+                {t('library.moderation.removed.title')}
+              </Typography>
               {removedCrops.length === 0 ? (
                 <Typography color="text.secondary">{t('library.moderation.removed.empty')}</Typography>
               ) : (
@@ -1360,7 +1467,7 @@ export default function PublicLibraryModerationPage() {
                     </TableHead>
                     <TableBody>
                       {removedCrops.map((crop) => (
-                        <TableRow key={crop.id}>
+                        <TableRow key={crop.id} data-decision-row={`crop:${crop.id}`}>
                           <TableCell>
                             {crop.display_name || crop.name}
                             {crop.variety ? ` · ${crop.variety}` : ''}
@@ -1386,6 +1493,7 @@ export default function PublicLibraryModerationPage() {
                                   variant="contained"
                                   startIcon={<RestoreOutlinedIcon />}
                                   disabled={busyAction !== null}
+                                  data-decision-action
                                   onClick={() => void restoreCrop(crop)}
                                 >
                                   {busyAction === `removed-${crop.id}-restore` ? t('library.moderation.saving') : t('library.moderation.removed.restore')}
