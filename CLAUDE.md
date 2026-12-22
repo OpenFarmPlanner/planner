@@ -570,6 +570,11 @@ build a throwaway local integration branch; never a shared branch:
   invocation commissions evidence review and issue/queue capture by default.
   Use `report-only` for zero GitHub writes. This skill ends after the report or
   capture; ordinary QA follows its own issue and queue authorization.
+- During commissioned queue execution the coordinator settles open product
+  decisions itself after comparing how other software and domain sources solve
+  them, and records decision and sources in the issue or PR; owner-only steps
+  stay with the owner. See
+  [product decisions](docs/work-execution-queue.md#product-decisions-during-commissioned-execution).
 - Prepare [guarded local test data and handoff](docs/work-execution-queue.md#local-test-data-handoff)
   with implemented user-facing flows when needed.
 - When discussing how to approach a non-trivial task (architecture redesign, risky refactor, planning work), proactively recommend a reasoning-effort/model level (e.g. low/medium/high/xhigh, or a specific model) with a short rationale, before being asked.
