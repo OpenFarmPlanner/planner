@@ -37,6 +37,7 @@ from farm.models import (
     Supplier,
     Task,
 )
+from farm.services.change_packages import exported_change_packages_of_account
 from farm.services.contribution_messages import exported_messages_of_account
 
 User = get_user_model()
@@ -70,6 +71,8 @@ def build_personal_data_export(user: User) -> dict[str, Any]:
         ),
         # Own messages on crop-library contributions (#2753); never other people's.
         'public_library_contribution_messages': exported_messages_of_account(user),
+        # Packages of changes the account's API tokens prepared (#2931).
+        'public_library_change_packages': exported_change_packages_of_account(user),
         'public_library_reports': [
             # Who resolved a report is the moderator's data, not the reporter's.
             {

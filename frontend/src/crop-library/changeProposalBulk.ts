@@ -9,6 +9,7 @@ import type {
   ModerationSuggestionRecommendation,
   PublicCropBulkApprovalItem,
   PublicCropBulkApprovalPreviewItem,
+  PublicCropBulkApprovalResult,
   PublicCropChangeProposal,
   PublicCropChangeProposalKind,
 } from '../api/types';
@@ -107,6 +108,23 @@ export function queueFilterOptions(
   };
 }
 
+/** Splits ids or items into requests of at most `BULK_APPROVAL_LIMIT` (a package may hold more, #2931). */
+export function inBulkBatches<T>(values: T[], size: number = BULK_APPROVAL_LIMIT): T[][] {
+  const batches: T[][] = [];
+  for (let start = 0; start < values.length; start += size) batches.push(values.slice(start, start + size));
+  return batches;
+}
+
+/** One bulk result for several requests, in request order. */
+export function mergeBulkResults(results: PublicCropBulkApprovalResult[]): PublicCropBulkApprovalResult {
+  return {
+    results: results.flatMap((result) => result.results),
+    approved: results.reduce((sum, result) => sum + result.approved, 0),
+    skipped: results.reduce((sum, result) => sum + result.skipped, 0),
+    failed: results.reduce((sum, result) => sum + result.failed, 0),
+  };
+}
+
 /** The approval request: each eligible proposal exactly in the reviewed state shown. */
 export function bulkApprovalItems(previews: PublicCropBulkApprovalPreviewItem[]): PublicCropBulkApprovalItem[] {
   return previews.flatMap((preview) => (preview.eligible && preview.review ? [{
@@ -122,6 +140,9 @@ const KNOWN_REASONS = new Set([
   'dependency_pending', 'parent_changed', 'protected', 'possible_duplicate', 'stale',
   // An open question or an unread reply keeps a contribution in single review (#2753).
   'question_open', 'reply_unread',
+  // A prepared species correction that also renames the variety, or a
+  // change deselected in a package review (#2931).
+  'identity_change', 'deselected',
 ]);
 
 /** The i18n key of why a proposal was left to single review; unknown codes read as a failure. */

@@ -3,6 +3,7 @@ import {
   Alert,
   Box,
   Button,
+  Checkbox,
   Chip,
   CircularProgress,
   Dialog,
@@ -30,16 +31,21 @@ import { DisabledActionTooltip } from '../../components/DisabledActionTooltip';
 import LoadRetryButton from '../../components/LoadRetryButton';
 import { ModerationSuggestionChip } from './ModerationSuggestionPanel';
 import { useTranslation } from '../../i18n';
-import { bulkApprovalItems, bulkReasonKey } from '../changeProposalBulk';
+import { bulkApprovalItems, bulkReasonKey, inBulkBatches, mergeBulkResults } from '../changeProposalBulk';
 import ChangeProposalGroupReview from './ChangeProposalGroupReview';
+import SpeciesCorrectionSummary from './SpeciesCorrectionSummary';
 
 export interface ChangeProposalBulkApprovalDialogProps {
   /** The selected proposals, in queue order. */
   proposals: PublicCropChangeProposal[];
   formatDate: (value?: string | null) => string;
+  /** Called with at most `BULK_APPROVAL_LIMIT` ids; more are loaded in batches (#2931). */
   loadPreview: (proposalIds: number[]) => Promise<PublicCropBulkApprovalPreview>;
-  onApprove: (items: PublicCropBulkApprovalItem[]) => Promise<PublicCropBulkApprovalResult>;
+  /** Called per batch; `last` marks the final request of this approval. */
+  onApprove: (items: PublicCropBulkApprovalItem[], last: boolean) => Promise<PublicCropBulkApprovalResult>;
   onClose: () => void;
+  /** A package's "Review all" (#2931): its own title, and each eligible change can be deselected. */
+  packageName?: string;
 }
 
 interface ItemOutcome {
@@ -63,8 +69,9 @@ function itemOutcomes(
   previews: PublicCropBulkApprovalPreviewItem[],
   result: PublicCropBulkApprovalResult,
 ): Map<number, ItemOutcome> {
+  // An eligible change the moderator deselected in a package review (#2931).
   const outcomes = new Map<number, ItemOutcome>(previews.map((preview) => [
-    preview.proposal, { outcome: 'skipped', reason: preview.blocker },
+    preview.proposal, { outcome: 'skipped', reason: preview.eligible ? 'deselected' : preview.blocker },
   ]));
   result.results.forEach((item) => outcomes.set(item.proposal, { outcome: item.outcome, reason: item.reason }));
   return outcomes;
@@ -130,6 +137,7 @@ export default function ChangeProposalBulkApprovalDialog({
   loadPreview,
   onApprove,
   onClose,
+  packageName,
 }: ChangeProposalBulkApprovalDialogProps) {
   const { t } = useTranslation('crops');
   const theme = useTheme();
@@ -140,13 +148,22 @@ export default function ChangeProposalBulkApprovalDialog({
   const [result, setResult] = useState<PublicCropBulkApprovalResult | null>(null);
   const [approveError, setApproveError] = useState(false);
   const [loadToken, setLoadToken] = useState(0);
+  const [deselected, setDeselected] = useState<Set<number>>(() => new Set());
+  const selectable = packageName !== undefined;
 
   useEffect(() => {
     let cancelled = false;
-    loadPreview(proposals.map((proposal) => proposal.id))
-      .then((preview) => {
+    const load = async (): Promise<PublicCropBulkApprovalPreviewItem[]> => {
+      const results: PublicCropBulkApprovalPreviewItem[] = [];
+      for (const ids of inBulkBatches(proposals.map((proposal) => proposal.id))) {
+        results.push(...(await loadPreview(ids)).results);
+      }
+      return results;
+    };
+    load()
+      .then((results) => {
         if (cancelled) return;
-        setPreviews(preview.results);
+        setPreviews(results);
         setPhase('preview');
       })
       .catch(() => {
@@ -162,8 +179,10 @@ export default function ChangeProposalBulkApprovalDialog({
 
   const byId = new Map(proposals.map((proposal) => [proposal.id, proposal]));
   const previewById = new Map(previews.map((preview) => [preview.proposal, preview]));
-  const items = bulkApprovalItems(previews);
-  const blockedCount = previews.length - items.length;
+  const eligibleItems = bulkApprovalItems(previews);
+  const items = eligibleItems.filter((item) => !deselected.has(item.proposal));
+  const blockedCount = previews.length - eligibleItems.length;
+  const deselectedCount = eligibleItems.length - items.length;
   const outcomes = result ? itemOutcomes(previews, result) : null;
   const busy = phase === 'approving';
 
@@ -171,7 +190,12 @@ export default function ChangeProposalBulkApprovalDialog({
     setPhase('approving');
     setApproveError(false);
     try {
-      setResult(await onApprove(items));
+      const batches = inBulkBatches(items);
+      const results: PublicCropBulkApprovalResult[] = [];
+      for (const [index, batch] of batches.entries()) {
+        results.push(await onApprove(batch, index === batches.length - 1));
+      }
+      setResult(mergeBulkResults(results));
       setPhase('result');
     } catch {
       setApproveError(true);
@@ -181,6 +205,15 @@ export default function ChangeProposalBulkApprovalDialog({
 
   const close = (): void => {
     if (!busy) onClose();
+  };
+
+  const toggleDeselected = (proposalId: number): void => {
+    setDeselected((previous) => {
+      const next = new Set(previous);
+      if (next.has(proposalId)) next.delete(proposalId);
+      else next.add(proposalId);
+      return next;
+    });
   };
 
   const previewStatus = (preview: PublicCropBulkApprovalPreviewItem | undefined) => {
@@ -205,6 +238,8 @@ export default function ChangeProposalBulkApprovalDialog({
 
   const renderPreviewItem = (proposal: PublicCropChangeProposal) => {
     const preview = previewById.get(proposal.id);
+    const correction = preview?.review?.species_correction;
+    const included = !deselected.has(proposal.id);
     return (
       <Paper
         key={proposal.id}
@@ -214,14 +249,37 @@ export default function ChangeProposalBulkApprovalDialog({
         data-testid={`bulk-preview-${proposal.id}`}
       >
         <Stack spacing={1}>
-          <ProposalHeader proposal={proposal} formatDate={formatDate} status={previewStatus(preview)} />
-          {preview?.eligible && preview.review ? (
-            <ChangeProposalGroupReview review={preview.review} readOnly proposalStatus="pending" />
-          ) : (
+          <Stack direction="row" spacing={0.5} sx={{ alignItems: 'flex-start' }}>
+            {selectable && preview?.eligible ? (
+              <Checkbox
+                checked={included}
+                disabled={busy}
+                onChange={() => toggleDeselected(proposal.id)}
+                sx={{ mt: -0.5, ml: -1 }}
+                slotProps={{ input: {
+                  'aria-label': t('library.moderation.contributions.bulk.include', { name: entryLabel(proposal) }),
+                } }}
+              />
+            ) : null}
+            <Box sx={{ flex: 1, minWidth: 0 }}>
+              <ProposalHeader
+                proposal={proposal}
+                formatDate={formatDate}
+                status={selectable && preview?.eligible && !included ? (
+                  <Chip size="small" variant="outlined" label={t('library.moderation.contributions.bulk.excluded')} />
+                ) : previewStatus(preview)}
+              />
+            </Box>
+          </Stack>
+          {preview?.eligible ? null : (
             <Typography variant="body2" color="text.secondary">
               {t(bulkReasonKey(preview?.blocker))}
             </Typography>
           )}
+          {correction ? <SpeciesCorrectionSummary correction={correction} /> : null}
+          {preview?.review && preview.review.groups.length > 0 && (preview.eligible || selectable) ? (
+            <ChangeProposalGroupReview review={preview.review} readOnly proposalStatus="pending" />
+          ) : null}
         </Stack>
       </Paper>
     );
@@ -274,7 +332,9 @@ export default function ChangeProposalBulkApprovalDialog({
       data-testid="bulk-approval-dialog"
     >
       <DialogTitle id={titleId} sx={{ pr: 6 }}>
-        {t('library.moderation.contributions.bulk.dialogTitle')}
+        {packageName !== undefined
+          ? t('library.moderation.contributions.packages.reviewTitle', { name: packageName })
+          : t('library.moderation.contributions.bulk.dialogTitle')}
         <IconButton
           aria-label={t('common:actions.close')}
           onClick={close}
@@ -301,7 +361,7 @@ export default function ChangeProposalBulkApprovalDialog({
             <Alert severity={result.skipped + result.failed === 0 ? 'success' : 'warning'} role="status">
               {t('library.moderation.contributions.bulk.resultSummary', {
                 approved: result.approved,
-                skipped: result.skipped + blockedCount,
+                skipped: result.skipped + blockedCount + deselectedCount,
                 failed: result.failed,
               })}
             </Alert>
@@ -309,7 +369,11 @@ export default function ChangeProposalBulkApprovalDialog({
           </Stack>
         ) : (
           <Stack spacing={1.5}>
-            <Typography variant="body2">{t('library.moderation.contributions.bulk.intro')}</Typography>
+            <Typography variant="body2">
+              {selectable
+                ? t('library.moderation.contributions.packages.reviewIntro')
+                : t('library.moderation.contributions.bulk.intro')}
+            </Typography>
             <Stack direction="row" useFlexGap spacing={0.5} sx={{ flexWrap: 'wrap' }} data-testid="bulk-preview-summary">
               <Chip
                 size="small"
@@ -345,7 +409,9 @@ export default function ChangeProposalBulkApprovalDialog({
                 >
                   {busy
                     ? t('library.moderation.saving')
-                    : t('library.moderation.contributions.bulk.confirm', { count: items.length })}
+                    : selectable
+                      ? t('library.moderation.contributions.packages.confirmAll', { count: items.length })
+                      : t('library.moderation.contributions.bulk.confirm', { count: items.length })}
                 </Button>
               </DisabledActionTooltip>
             ) : null}
