@@ -1,0 +1,24 @@
+id = "2904-undo-names-inheriting-varieties"
+category = "fixed"
+highlight = false
+
+[text.de]
+summary = "Das Rückgängigmachen eines Imports oder einer Kulturart-Prüfung nennt jetzt später angelegte oder bearbeitete Sorten, deren geerbte Werte sich ändern können."
+
+[text.en]
+summary = "Undoing an import or a crop species review now names varieties added or edited since whose inherited values can change, and asks you to confirm."
+
+[text.fr]
+summary = "Annuler un import ou une vérification des espèces cultivées cite désormais les variétés ajoutées ou modifiées depuis dont les valeurs héritées peuvent changer."
+
+[text.es]
+summary = "Deshacer una importación o una revisión de especies de cultivo indica ahora las variedades añadidas o editadas después cuyos valores heredados pueden cambiar."
+
+[text.it]
+summary = "Annullare un’importazione o una verifica delle specie coltivate ora indica le varietà aggiunte o modificate dopo i cui valori ereditati possono cambiare."
+
+[text.pt]
+summary = "Anular uma importação ou uma revisão de espécies cultivadas indica agora as variedades adicionadas ou editadas depois cujos valores herdados podem mudar."
+
+[text.nl]
+summary = "Een import of gewassoortcontrole ongedaan maken noemt nu later toegevoegde of bewerkte rassen waarvan de overgeërfde waarden kunnen veranderen."

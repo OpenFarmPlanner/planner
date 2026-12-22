@@ -179,6 +179,7 @@
     "copyValuesToCropDisabledTooltip": "Alleen van toepassing als er een ras is opgegeven.",
     "cropNameConflict": "Dit gewas bestaat al in dit project. Voeg in plaats daarvan een nieuw ras toe of kies een andere naam.",
     "duplicateNameVariety": "Er bestaat al een gewas met deze naam en dit ras in dit project.",
+    "cropSpeciesRetired": "Deze gewassoort is samengevoegd of vervangen en kan niet meer worden gekozen voor nieuwe gewassen. Kies een andere gewassoort.",
     "existingCropHint": "Het gewas ‘{{name}}’ bestaat al in dit project. Je kunt er in plaats daarvan een nieuw ras aan toevoegen.",
     "existingCropFirstVarietyHint": "‘{{variety}}’ wordt als nieuw ras aan het bestaande gewas ‘{{name}}’ toegevoegd.",
     "existingCropAddVarietyAction": "Ras toevoegen",
@@ -686,6 +687,9 @@
       "restoreUpdated_other": "{{count}} bestaande gewassen keren terug naar de toestand vóór de import.",
       "laterEdit": "Betrokken gegevens zijn later bewerkt. Ongedaan maken is geblokkeerd om die wijzigingen te behouden.",
       "dependentData": "Andere gegevens verwijzen naar deze import. Ongedaan maken is geblokkeerd om verwijzingen en gegevens te beschermen.",
+      "inheritedValues": "Deze rassen zijn later toegevoegd of bewerkt en erven van een gewas dat het ongedaan maken terugzet. Hun overgeërfde waarden veranderen mee. Ongedaan maken blijft mogelijk.",
+      "otherWarning": "Ongedaan maken wijzigt ook deze gegevens. Het blijft mogelijk.",
+      "listChanged": "De lijst is intussen gewijzigd. Controleer hem voordat je opnieuw bevestigt.",
       "undone": "Import ongedaan gemaakt",
       "alreadyUndone": "Deze import is al ongedaan gemaakt. Gebruik ‘Deze versie herstellen’ om een eerdere projecttoestand te kiezen.",
       "unavailableState": "De eerdere toestand is niet meer volledig beschikbaar of conflicteert met andere gegevens. Ongedaan maken is geblokkeerd; er is niets gewijzigd.",
@@ -1007,6 +1011,7 @@
     },
     "timingWindowIssue": "Rij {{row}}, {{column}}: {{message}} De waarde wordt niet geïmporteerd.",
     "timingWindowIssueWithValue": "Rij {{row}}, {{column}}, ‘{{value}}’: {{message}} De waarde wordt niet geïmporteerd.",
+    "speciesSuccessor": "Rij {{row}}: ‘{{name}}’ is een samengevoegde of vervangen gewassoort. Het gewas wordt aangemaakt met de gewassoort ‘{{species}}’.",
     "numberCellIgnored": "Rij {{row}}, {{column}}: ‘{{value}}’ is geen getal. De waarde wordt niet geïmporteerd.",
     "cellErrors": {
       "range_not_recognized": "Voer een getal of bereik in, zoals ‘18–25’."
@@ -1289,6 +1294,7 @@
     "importProjectChanged": "Het actieve project is gewijzigd. Start de import opnieuw in het bedoelde project.",
     "importMatchChanged": "Overeenkomende gewassen in dit project zijn gewijzigd. Importeer opnieuw om het doel en de waarden te beoordelen.",
     "importMultipleLinked": "Meerdere gewassen in dit project zijn gekoppeld aan ‘{{name}}’. Open het gewenste gewas onder Gewassen om het daar vanuit de bibliotheek bij te werken.",
+    "importSpeciesRetired": "‘{{name}}’ hoort bij een samengevoegde of vervangen gewassoort. Het kan alleen worden geïmporteerd in projecten die deze gewassoort al telen.",
     "importUpdateButton": "In project bijwerken",
     "importing": "Importeren…",
     "importSuccess": "‘{{name}}’ is in dit project geïmporteerd.",
@@ -1733,7 +1739,8 @@
         "loadError": "De gewassoorten konden niet worden geladen.",
         "column": "Aliassen",
         "none": "Geen aliassen",
-        "edit": "Gewassoort bewerken"
+        "edit": "Gewassoort bewerken",
+        "retired": "Niet meer selecteerbaar"
       },
       "requests": {
         "title": "Moderatoraanvragen",
@@ -1747,6 +1754,7 @@
         "restore": "Herstellen",
         "restoreSuccess": "‘{{name}}’ is hersteld en opnieuw gepubliceerd.",
         "restoreError": "Het gewas kon niet worden hersteld.",
+        "restoreSpeciesRetired": "Het gewas hoort bij een samengevoegde of vervangen gewassoort en kan niet worden hersteld.",
         "loadError": "De verwijderde gewassen konden niet worden geladen.",
         "reason": "Reden",
         "removedOn": "Verwijderd op {{date}}"
@@ -1943,7 +1951,9 @@
             "invalid_species_sets": "De gewassoorten passen niet bij deze soort wijziging.",
             "input_species_not_published": "Alleen goedgekeurde gewassoorten kunnen worden gewijzigd.",
             "output_species_rejected": "Een afgewezen gewassoort kan geen nieuwe gewassoort zijn.",
-            "unknown_crop_species": "Een van de gewassoorten bestaat niet meer."
+            "unknown_crop_species": "Een van de gewassoorten bestaat niet meer.",
+            "input_species_retired": "Deze gewassoort is al samengevoegd of vervangen en kan niet opnieuw worden gewijzigd.",
+            "output_species_retired": "Een samengevoegde of vervangen gewassoort kan geen nieuwe gewassoort zijn."
           }
         },
         "dialog": {
@@ -1963,6 +1973,9 @@
             "stale_entry": "‘{{name}}’ hoort niet meer bij een huidige gewassoort of is niet meer actief.",
             "output_species_proposed": "De gewassoort ‘{{species}}’ is nog niet goedgekeurd.",
             "output_species_rejected": "De gewassoort ‘{{species}}’ is afgewezen.",
+            "input_species_retired": "De gewassoort \"{{species}}\" is inmiddels samengevoegd of vervangen.",
+            "output_species_retired": "De gewassoort \"{{species}}\" is inmiddels samengevoegd of vervangen en kan niet meer worden geselecteerd.",
+            "kept_on_retired_species": "‘{{name}}’ kan niet bij ‘{{species}}’ blijven, omdat die gewassoort daarna niet meer te selecteren is. Verplaats het item of verwijder het uit de bibliotheek.",
             "missing_general_entry": "‘{{name}}’ zou onder ‘{{species}}’ geen algemeen item hebben.",
             "identity_conflict": "‘{{name}}’: daar bestaat al een item met hetzelfde ras.",
             "identity_conflict_general": "‘{{name}}’: daar bestaat al een algemeen item.",
@@ -1994,6 +2007,7 @@
           "saveMapping": "Toewijzing opslaan",
           "mappingSaved": "Toewijzing opgeslagen.",
           "saveError": "De toewijzing kon niet worden opgeslagen.",
+          "keepOnRetiredSpecies": "Een item kan niet blijven bij een gewassoort die door deze wijziging niet meer te selecteren is. Verplaats het of verwijder het uit de bibliotheek.",
           "saveFirst": "Sla eerst de toewijzing op.",
           "blocked": "Los eerst de openstaande punten op.",
           "notRevertible": "Er zijn sinds het uitvoeren items gewijzigd.",
@@ -2308,7 +2322,8 @@
       "proposingHelp": "Er wordt een nieuwe gewassoort voorgesteld: {{name}}",
       "matchSynonym": "Synoniem: <synonym>{{synonym}}</synonym>",
       "matchFuzzy": "Vergelijkbare naam",
-      "publishAsHelp": "Je gewas ‘{{localName}}’ wordt gepubliceerd als ‘{{officialName}}’."
+      "publishAsHelp": "Je gewas ‘{{localName}}’ wordt gepubliceerd als ‘{{officialName}}’.",
+      "nameRetired": "Deze gewassoort is samengevoegd of vervangen. Kies in plaats daarvan ‘{{species}}’."
     },
     "relinkSpecies": {
       "action": "Een andere gewassoort toewijzen",
@@ -2331,7 +2346,8 @@
       "duplicateSpeciesError": "Er bestaat al een gepubliceerde gewassoort met deze naam. Controleer de namen of kies de bestaande gewassoort uit de lijst.",
       "approvalFailedError": "De gewassoort kon niet worden goedgekeurd. Je keuze blijft behouden. Probeer het opnieuw.",
       "varietyAdminOnly": "Alleen beheerders kunnen het ras hernoemen.",
-      "unchangedTooltip": "Kies een andere gewassoort of een ander ras."
+      "unchangedTooltip": "Kies een andere gewassoort of een ander ras.",
+      "retiredError": "Deze gewassoort is samengevoegd of vervangen en kan niet meer worden geselecteerd."
     },
     "sync": {
       "dialogTitle": "Synchroniseren met de gewassenbibliotheek",
@@ -3616,6 +3632,7 @@
     "applied_one": "{{count}} gewas gecontroleerd",
     "applied_other": "{{count}} gewassen gecontroleerd",
     "undone": "Gewassoortcontrole ongedaan gemaakt",
+    "undoConfirm": "Gewassoortcontrole ongedaan maken",
     "undoFailed": "De controle kon niet ongedaan worden gemaakt.",
     "errors": {
       "stale": "De controle is intussen gewijzigd en opnieuw geladen.",

@@ -179,6 +179,7 @@
     "copyValuesToCropDisabledTooltip": "Nur relevant, wenn eine Sorte angegeben ist.",
     "cropNameConflict": "Diese Kultur existiert bereits in diesem Projekt. Füge stattdessen eine neue Sorte hinzu oder wähle einen anderen Namen.",
     "duplicateNameVariety": "Eine Kultur mit diesem Namen und dieser Sorte existiert in diesem Projekt bereits.",
+    "cropSpeciesRetired": "Diese Kulturart wurde zusammengeführt oder ersetzt und ist für neue Kulturen nicht mehr wählbar. Wähle eine andere Kulturart.",
     "existingCropHint": "Die Kultur „{{name}}“ gibt es in diesem Projekt bereits. Du kannst ihr stattdessen eine neue Sorte hinzufügen.",
     "existingCropFirstVarietyHint": "„{{variety}}“ wird als neue Sorte zur bestehenden Kultur „{{name}}“ hinzugefügt.",
     "existingCropAddVarietyAction": "Sorte hinzufügen",
@@ -686,6 +687,9 @@
       "restoreUpdated_other": "{{count}} bestehende Kulturen werden auf ihren Stand vor dem Import zurückgesetzt.",
       "laterEdit": "Betroffene Datensätze wurden später bearbeitet. Die Rücknahme ist gesperrt; deine späteren Änderungen bleiben erhalten.",
       "dependentData": "Andere Datensätze verweisen auf diesen Import. Die Rücknahme ist gesperrt, damit keine Verweise oder Daten verloren gehen.",
+      "inheritedValues": "Diese Sorten wurden später angelegt oder bearbeitet und erben von einer Kultur, die die Rücknahme zurücksetzt. Dabei ändern sich ihre geerbten Werte mit. Die Rücknahme bleibt möglich.",
+      "otherWarning": "Die Rücknahme ändert auch diese Datensätze und bleibt trotzdem möglich.",
+      "listChanged": "Die Liste hat sich inzwischen geändert. Prüfe sie, bevor du erneut bestätigst.",
       "undone": "Import rückgängig gemacht",
       "alreadyUndone": "Dieser Import wurde bereits rückgängig gemacht. Einen früheren Projektstand kannst du über „Version wiederherstellen“ wählen.",
       "unavailableState": "Der frühere Zustand ist nicht mehr vollständig verfügbar oder kollidiert mit anderen Datensätzen. Die Rücknahme ist gesperrt; es wurde nichts geändert.",
@@ -1007,6 +1011,7 @@
     },
     "timingWindowIssue": "Zeile {{row}}, {{column}}: {{message}} Der Wert wird nicht übernommen.",
     "timingWindowIssueWithValue": "Zeile {{row}}, {{column}}, „{{value}}“: {{message}} Der Wert wird nicht übernommen.",
+    "speciesSuccessor": "Zeile {{row}}: „{{name}}“ ist eine zusammengeführte oder ersetzte Kulturart. Die Kultur wird mit der Kulturart „{{species}}“ angelegt.",
     "numberCellIgnored": "Zeile {{row}}, {{column}}: „{{value}}“ ist keine Zahl. Der Wert wird nicht übernommen.",
     "cellErrors": {
       "range_not_recognized": "Bitte eine Zahl oder einen Bereich wie „18–25“ angeben."
@@ -1289,6 +1294,7 @@
     "importProjectChanged": "Das aktive Projekt hat sich geändert. Starte den Import im gewünschten Projekt neu.",
     "importMatchChanged": "Die passenden Kulturen im Projekt haben sich geändert. Starte den Import erneut, um Ziel und Werte zu prüfen.",
     "importMultipleLinked": "Mehrere Kulturen in diesem Projekt sind mit „{{name}}“ verknüpft. Öffne die gewünschte Kultur unter „Kulturen“, um sie dort aus der Bibliothek zu aktualisieren.",
+    "importSpeciesRetired": "„{{name}}“ gehört zu einer zusammengeführten oder ersetzten Kulturart und kann nur in Projekte importiert werden, die diese Kulturart schon anbauen.",
     "importUpdateButton": "Im Projekt aktualisieren",
     "importing": "Importiere…",
     "importSuccess": "„{{name}}“ wurde in dieses Projekt importiert.",
@@ -1733,7 +1739,8 @@
         "loadError": "Die Kulturarten konnten nicht geladen werden.",
         "column": "Synonyme",
         "none": "Keine Synonyme",
-        "edit": "Kulturart bearbeiten"
+        "edit": "Kulturart bearbeiten",
+        "retired": "Nicht mehr wählbar"
       },
       "requests": {
         "title": "Moderator-Anfragen",
@@ -1747,6 +1754,7 @@
         "restore": "Wiederherstellen",
         "restoreSuccess": "„{{name}}“ wurde wiederhergestellt und ist wieder veröffentlicht.",
         "restoreError": "Die Kultur konnte nicht wiederhergestellt werden.",
+        "restoreSpeciesRetired": "Die Kultur gehört zu einer zusammengeführten oder ersetzten Kulturart und kann nicht wiederhergestellt werden.",
         "loadError": "Die entfernten Kulturen konnten nicht geladen werden.",
         "reason": "Grund",
         "removedOn": "Entfernt am {{date}}"
@@ -1943,7 +1951,9 @@
             "invalid_species_sets": "Die Kulturarten passen nicht zur Art der Änderung.",
             "input_species_not_published": "Nur freigegebene Kulturarten können geändert werden.",
             "output_species_rejected": "Eine abgelehnte Kulturart kann keine neue Kulturart sein.",
-            "unknown_crop_species": "Eine der Kulturarten gibt es nicht mehr."
+            "unknown_crop_species": "Eine der Kulturarten gibt es nicht mehr.",
+            "input_species_retired": "Diese Kulturart wurde bereits zusammengeführt oder ersetzt und kann nicht erneut geändert werden.",
+            "output_species_retired": "Eine zusammengeführte oder ersetzte Kulturart kann keine neue Kulturart sein."
           }
         },
         "dialog": {
@@ -1963,6 +1973,9 @@
             "stale_entry": "„{{name}}“ gehört nicht mehr zu einer bisherigen Kulturart oder ist nicht mehr aktiv.",
             "output_species_proposed": "Die Kulturart „{{species}}“ ist noch nicht freigegeben.",
             "output_species_rejected": "Die Kulturart „{{species}}“ wurde abgelehnt.",
+            "input_species_retired": "Die Kulturart „{{species}}“ wurde inzwischen zusammengeführt oder ersetzt.",
+            "output_species_retired": "Die Kulturart „{{species}}“ wurde inzwischen zusammengeführt oder ersetzt und ist nicht mehr wählbar.",
+            "kept_on_retired_species": "„{{name}}“ kann nicht bei „{{species}}“ bleiben, weil diese Kulturart danach nicht mehr wählbar ist. Verschiebe den Eintrag oder entferne ihn aus der Bibliothek.",
             "missing_general_entry": "Für „{{name}}“ gäbe es unter „{{species}}“ keinen allgemeinen Eintrag.",
             "identity_conflict": "„{{name}}“: Dort gibt es bereits einen Eintrag mit derselben Sorte.",
             "identity_conflict_general": "„{{name}}“: Dort gibt es bereits einen allgemeinen Eintrag.",
@@ -1994,6 +2007,7 @@
           "saveMapping": "Zuordnung speichern",
           "mappingSaved": "Zuordnung gespeichert.",
           "saveError": "Die Zuordnung konnte nicht gespeichert werden.",
+          "keepOnRetiredSpecies": "Ein Eintrag kann nicht bei einer Kulturart bleiben, die diese Änderung nicht mehr wählbar macht. Verschiebe ihn oder entferne ihn aus der Bibliothek.",
           "saveFirst": "Speichere zuerst die Zuordnung.",
           "blocked": "Kläre zuerst die offenen Punkte.",
           "notRevertible": "Einträge wurden seit der Ausführung geändert.",
@@ -2308,7 +2322,8 @@
       "proposingHelp": "Neue Kulturart wird vorgeschlagen: {{name}}",
       "matchSynonym": "Synonym: <synonym>{{synonym}}</synonym>",
       "matchFuzzy": "Ähnlicher Name",
-      "publishAsHelp": "Deine Kultur „{{localName}}“ wird als „{{officialName}}“ veröffentlicht."
+      "publishAsHelp": "Deine Kultur „{{localName}}“ wird als „{{officialName}}“ veröffentlicht.",
+      "nameRetired": "Diese Kulturart wurde zusammengeführt oder ersetzt. Wähle stattdessen „{{species}}“."
     },
     "relinkSpecies": {
       "action": "Andere Kulturart zuordnen",
@@ -2331,7 +2346,8 @@
       "duplicateSpeciesError": "Eine veröffentlichte Kulturart mit diesem Namen existiert bereits. Prüfe die Bezeichnungen oder wähle stattdessen die bestehende Kulturart aus der Liste.",
       "approvalFailedError": "Die Kulturart konnte nicht freigegeben werden. Deine Auswahl bleibt erhalten — bitte versuche es erneut.",
       "varietyAdminOnly": "Nur Administratoren können die Sorte umbenennen.",
-      "unchangedTooltip": "Wähle eine andere Kulturart oder Sorte aus."
+      "unchangedTooltip": "Wähle eine andere Kulturart oder Sorte aus.",
+      "retiredError": "Diese Kulturart wurde zusammengeführt oder ersetzt und ist nicht mehr wählbar."
     },
     "sync": {
       "dialogTitle": "Mit Kulturbibliothek abgleichen",
@@ -3616,6 +3632,7 @@
     "applied_one": "{{count}} Kultur geprüft",
     "applied_other": "{{count}} Kulturen geprüft",
     "undone": "Kulturart-Prüfung rückgängig gemacht",
+    "undoConfirm": "Kulturart-Prüfung rückgängig machen",
     "undoFailed": "Die Prüfung konnte nicht rückgängig gemacht werden.",
     "errors": {
       "stale": "Die Prüfung hat sich inzwischen geändert und wurde neu geladen.",

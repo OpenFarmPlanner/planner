@@ -160,9 +160,13 @@ def _restore_project_state_at(project: Project, target_time) -> None:
     """Compatibility entry point for callers holding a historical timestamp."""
     from .project_restore import ProjectRestoreConflict, restore_project_version
 
-    revision = EntityRevision.objects.filter(
-        project=project, created_at__lte=target_time,
-    ).order_by('-created_at', '-id').first()
+    # An internal revision lies inside an action; restoring there would mix states.
+    revision = (
+        EntityRevision.objects.filter(project=project, created_at__lte=target_time)
+        .exclude(snapshot__has_key='_project_version_internal')
+        .order_by('-created_at', '-id')
+        .first()
+    )
     if revision is None:
         raise ProjectRestoreConflict('no historical state')
     restore_project_version(project, revision)

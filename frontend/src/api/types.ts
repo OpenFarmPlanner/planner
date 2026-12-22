@@ -1885,6 +1885,11 @@ export interface CropSpecies {
   /** Only set on `?q=` search results; null on plain list/detail responses. */
   search_match?: CropSpeciesSearchMatch | null;
   status: 'published' | 'proposed' | 'rejected';
+  /**
+   * A committed merge or swap retired the species (#2762): it is no new choice.
+   * Lists leave it out unless a moderator asks with `include_retired`.
+   */
+  is_retired?: boolean;
   proposed_by_label?: string;
   reviewed_by_label?: string;
   review_note?: string;
@@ -4353,6 +4358,23 @@ export interface CropHistoryChange {
   field: string;
   old_value: unknown;
   new_value: unknown;
+}
+
+/** A record the selective import undo names, by a code the dialog localizes. */
+export interface ImportUndoIssue {
+  code: string;
+  object_type: string;
+  object_id: number;
+  object_display_name?: string;
+}
+
+export interface ImportUndoPreview {
+  created_count: number;
+  updated_count: number;
+  /** Block the undo. */
+  conflicts: ImportUndoIssue[];
+  /** Crops outside the import whose inherited values the undo changes; confirming the undo confirms them (#2904). */
+  warnings?: ImportUndoIssue[];
 }
 
 export interface ProjectRestoreImpactCount {

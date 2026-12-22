@@ -32,6 +32,8 @@ vi.mock('../i18n', async () => {
     'crops:form.seedRateUnitUnsupported': crops.form.seedRateUnitUnsupported,
     'crops:form.seedRateValueWholeNumberRequired': crops.form.seedRateValueWholeNumberRequired,
     'crops:form.seedRateValueBelowMinimum': crops.form.seedRateValueBelowMinimum,
+    'crops:form.cropSpeciesRetired': crops.form.cropSpeciesRetired,
+    'crops:history.fieldLabels.cropSpecies': crops.history.fieldLabels.cropSpecies,
   };
   return {
     useTranslation: () => ({
@@ -2619,6 +2621,39 @@ describe('CropForm', () => {
       seed_rate_pre_cultivation_value: null,
       seed_rate_pre_cultivation_unit: null,
     }), undefined));
+  });
+
+  it('explains a crop species merged or replaced meanwhile instead of the generic error (#2762)', async () => {
+    const send = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 204 }));
+    try {
+      const onSave = vi.fn().mockRejectedValueOnce({
+        isAxiosError: true,
+        response: {
+          status: 400,
+          data: {
+            crop_species: ['This crop species was merged into or replaced by another one.'],
+            code: 'validation_error',
+            field_errors: { crop_species: [{ code: 'crop_species_retired' }] },
+          },
+          headers: { 'x-save-validation': 'crop_update crop_species:crop_species_retired' },
+        },
+      });
+
+      render(<CropForm crop={CROP_A} onSave={onSave} onCancel={() => {}} />);
+      fireEvent.change(screen.getByLabelText('seed-rate-direct-value-input'), { target: { value: '2' } });
+      fireEvent.click(screen.getByRole('button', { name: 'form.save' }));
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'Diese Kulturart wurde zusammengeführt oder ersetzt und ist für neue Kulturen nicht mehr wählbar. '
+        + 'Wähle eine andere Kulturart.',
+      );
+      expect(screen.queryByText(
+        "Saving failed. This shouldn't have happened – we've been notified automatically.",
+      )).not.toBeInTheDocument();
+      expect(send).not.toHaveBeenCalled();
+    } finally {
+      send.mockRestore();
+    }
   });
 
   it('shows a localized field error at the affected seed-rate field instead of the generic error and clears it on edit', async () => {

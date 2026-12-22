@@ -7,6 +7,7 @@ import {
   DialogTitle,
   Typography,
 } from '@mui/material';
+import { wholeWordWrapSx } from '../../../components/text/wholeWordWrapStyles';
 import { DisabledActionTooltip } from '../../../components/DisabledActionTooltip';
 
 export interface ImportConflictDialogProps {
@@ -47,7 +48,7 @@ export function ImportConflictDialog({
           {t('library.importConflictDialog.message', { name: cropName })}
         </Typography>
         {varietyChange ? (
-          <Alert severity="info" sx={{ mb: 2 }}>
+          <Alert severity="info" sx={[{ mb: 2 }, wholeWordWrapSx]}>
             {t('library.importConflictDialog.varietyRenamed', {
               from: varietyChange.from || t('library.page.notSpecified'),
               to: varietyChange.to || t('library.page.notSpecified'),

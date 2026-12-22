@@ -70,6 +70,8 @@ Sous **Cultures → Import/Export**, vous exportez la culture actuelle ou toutes
 
 Les lignes en double avec le même nom et la même variété sont ignorées ; seule la première ligne compte.
 
+Si une nouvelle ligne nomme une espèce cultivée fusionnée ou remplacée, l’import crée la culture avec l’espèce cultivée qui l’a reprise ; l’aperçu l’indique par un avertissement.
+
 ## Télécharger toutes vos données
 
 Sous **Paramètres du compte → Confidentialité et export des données**, **Télécharger mes données** télécharge une copie de vos données de compte, de projet et de bibliothèque de cultures dans un fichier JSON.

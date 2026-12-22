@@ -182,6 +182,7 @@
     "copyValuesToCropDisabledTooltip": "Pertinent uniquement lorsqu'une variété est indiquée.",
     "cropNameConflict": "Cette culture existe déjà dans ce projet. Ajoutez plutôt une nouvelle variété ou choisissez un autre nom.",
     "duplicateNameVariety": "Une culture portant ce nom et cette variété existe déjà dans ce projet.",
+    "cropSpeciesRetired": "Cette espèce cultivée a été fusionnée ou remplacée et ne peut plus être choisie pour de nouvelles cultures. Choisissez une autre espèce cultivée.",
     "existingCropHint": "La culture « {{name}} » existe déjà dans ce projet. Vous pouvez plutôt lui ajouter une nouvelle variété.",
     "existingCropFirstVarietyHint": "« {{variety}} » sera ajoutée comme nouvelle variété à la culture existante « {{name}} ».",
     "existingCropAddVarietyAction": "Ajouter une variété",
@@ -702,6 +703,9 @@
       "restoreUpdated_other": "{{count}} cultures existantes retrouveront leur état avant l’import.",
       "laterEdit": "Des enregistrements concernés ont été modifiés ensuite. L’annulation est bloquée pour préserver ces modifications.",
       "dependentData": "D’autres enregistrements font référence à cet import. L’annulation est bloquée pour préserver les liens et les données.",
+      "inheritedValues": "Ces variétés ont été ajoutées ou modifiées ensuite et héritent d’une culture que l’annulation rétablit. Leurs valeurs héritées changent aussi. L’annulation reste possible.",
+      "otherWarning": "L’annulation modifie aussi ces enregistrements. Elle reste possible.",
+      "listChanged": "La liste a changé entre-temps. Vérifie-la avant de confirmer à nouveau.",
       "summary_many": "{{count}} cultures importées",
       "removeCreated_many": "{{count}} cultures nouvellement créées seront supprimées.",
       "restoreUpdated_many": "{{count}} cultures existantes retrouveront leur état avant l’import.",
@@ -1045,6 +1049,7 @@
     },
     "timingWindowIssue": "Ligne {{row}}, {{column}} : {{message}} La valeur n’est pas importée.",
     "timingWindowIssueWithValue": "Ligne {{row}}, {{column}}, « {{value}} » : {{message}} La valeur n’est pas importée.",
+    "speciesSuccessor": "Ligne {{row}} : « {{name}} » est une espèce cultivée fusionnée ou remplacée. La culture est créée avec l'espèce cultivée « {{species}} ».",
     "numberCellIgnored": "Ligne {{row}}, {{column}} : « {{value}} » n’est pas un nombre. La valeur n’est pas importée.",
     "cellErrors": {
       "range_not_recognized": "Indiquez un nombre ou une plage comme « 18–25 »."
@@ -1328,6 +1333,7 @@
     "importProjectChanged": "Le projet actif a changé. Relancez l’importation dans le projet souhaité.",
     "importMatchChanged": "Les cultures correspondantes de ce projet ont changé. Relancez l’importation pour vérifier la cible et les valeurs.",
     "importMultipleLinked": "Plusieurs cultures de ce projet sont liées à « {{name}} ». Ouvrez la culture souhaitée dans Cultures pour la mettre à jour depuis la bibliothèque.",
+    "importSpeciesRetired": "« {{name}} » appartient à une espèce cultivée fusionnée ou remplacée. Elle ne peut être importée que dans les projets qui cultivent déjà cette espèce cultivée.",
     "importUpdateButton": "Mettre à jour dans le projet",
     "importing": "Import…",
     "importSuccess": "« {{name}} » a été importée dans ce projet.",
@@ -1783,7 +1789,8 @@
         "loadError": "Les espèces cultivées n'ont pas pu être chargées.",
         "column": "Alias",
         "none": "Aucun alias",
-        "edit": "Modifier l'espèce cultivée"
+        "edit": "Modifier l'espèce cultivée",
+        "retired": "Plus sélectionnable"
       },
       "requests": {
         "title": "Demandes de modérateur",
@@ -1797,6 +1804,7 @@
         "restore": "Restaurer",
         "restoreSuccess": "« {{name}} » a été restaurée et est de nouveau publiée.",
         "restoreError": "La culture n'a pas pu être restaurée.",
+        "restoreSpeciesRetired": "La culture appartient à une espèce cultivée fusionnée ou remplacée et ne peut pas être restaurée.",
         "loadError": "Les cultures supprimées n'ont pas pu être chargées.",
         "reason": "Motif",
         "removedOn": "Supprimée le {{date}}"
@@ -1999,7 +2007,9 @@
             "invalid_species_sets": "Les espèces cultivées ne correspondent pas à ce type de modification.",
             "input_species_not_published": "Seules les espèces cultivées approuvées peuvent être modifiées.",
             "output_species_rejected": "Une espèce cultivée refusée ne peut pas être une nouvelle espèce cultivée.",
-            "unknown_crop_species": "L'une des espèces cultivées n'existe plus."
+            "unknown_crop_species": "L'une des espèces cultivées n'existe plus.",
+            "input_species_retired": "Cette espèce cultivée a déjà été fusionnée ou remplacée et ne peut plus être modifiée.",
+            "output_species_retired": "Une espèce cultivée fusionnée ou remplacée ne peut pas être une nouvelle espèce cultivée."
           }
         },
         "dialog": {
@@ -2019,6 +2029,9 @@
             "stale_entry": "« {{name}} » n'appartient plus à une espèce cultivée actuelle ou n'est plus active.",
             "output_species_proposed": "L'espèce cultivée « {{species}} » n'est pas encore approuvée.",
             "output_species_rejected": "L'espèce cultivée « {{species}} » a été refusée.",
+            "input_species_retired": "L'espèce cultivée « {{species}} » a entre-temps été fusionnée ou remplacée.",
+            "output_species_retired": "L'espèce cultivée « {{species}} » a entre-temps été fusionnée ou remplacée et n'est plus sélectionnable.",
+            "kept_on_retired_species": "« {{name}} » ne peut pas rester sous « {{species}} », qui ne sera plus sélectionnable. Déplacez la fiche ou retirez-la de la bibliothèque.",
             "missing_general_entry": "« {{name}} » n'aurait pas de fiche générale sous « {{species}} ».",
             "identity_conflict": "« {{name}} » : une fiche avec la même variété y existe déjà.",
             "identity_conflict_general": "« {{name}} » : une fiche générale y existe déjà.",
@@ -2052,6 +2065,7 @@
           "saveMapping": "Enregistrer l'association",
           "mappingSaved": "Association enregistrée.",
           "saveError": "L'association n'a pas pu être enregistrée.",
+          "keepOnRetiredSpecies": "Une fiche ne peut pas rester sous une espèce cultivée que ce changement rend non sélectionnable. Déplacez-la ou retirez-la de la bibliothèque.",
           "saveFirst": "Enregistrez d'abord l'association.",
           "blocked": "Réglez d'abord les points en suspens.",
           "notRevertible": "Des fiches ont été modifiées depuis l'application.",
@@ -2367,7 +2381,8 @@
       "proposingHelp": "Une nouvelle espèce cultivée sera proposée : {{name}}",
       "matchSynonym": "Synonyme : <synonym>{{synonym}}</synonym>",
       "matchFuzzy": "Nom similaire",
-      "publishAsHelp": "Votre culture « {{localName}} » sera publiée sous le nom « {{officialName}} »."
+      "publishAsHelp": "Votre culture « {{localName}} » sera publiée sous le nom « {{officialName}} ».",
+      "nameRetired": "Cette espèce cultivée a été fusionnée ou remplacée. Choisissez plutôt « {{species}} »."
     },
     "relinkSpecies": {
       "action": "Associer une autre espèce cultivée",
@@ -2390,7 +2405,8 @@
       "duplicateSpeciesError": "Une espèce cultivée publiée portant ce nom existe déjà. Vérifiez les noms ou choisissez plutôt l'espèce cultivée existante dans la liste.",
       "approvalFailedError": "L'espèce cultivée n'a pas pu être approuvée. Votre sélection est conservée — veuillez réessayer.",
       "varietyAdminOnly": "Seuls les administrateurs peuvent renommer la variété.",
-      "unchangedTooltip": "Choisissez une autre espèce cultivée ou une autre variété."
+      "unchangedTooltip": "Choisissez une autre espèce cultivée ou une autre variété.",
+      "retiredError": "Cette espèce cultivée a été fusionnée ou remplacée et n'est plus sélectionnable."
     },
     "sync": {
       "dialogTitle": "Synchroniser avec la bibliothèque de cultures",
@@ -3732,6 +3748,7 @@
     "applied_many": "{{count}} cultures vérifiées",
     "applied_other": "{{count}} cultures vérifiées",
     "undone": "Vérification des espèces cultivées annulée",
+    "undoConfirm": "Annuler la vérification des espèces cultivées",
     "undoFailed": "La vérification n’a pas pu être annulée.",
     "errors": {
       "stale": "La vérification a changé entre-temps et a été rechargée.",

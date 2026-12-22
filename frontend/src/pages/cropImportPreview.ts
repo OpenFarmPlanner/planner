@@ -3,6 +3,7 @@ import {
   buildCompanionPreviewErrors,
   buildCompanionPreviewWarning,
   buildSpecificPropertyPreviewErrors,
+  buildSpeciesSuccessorPreviewWarnings,
   buildSupplierNamesPreviewErrors,
   buildTimingWindowPreviewWarnings,
   type ImportPreviewResult,
@@ -101,6 +102,7 @@ export function buildImportPreviewMessages(
       ...file.warnings ?? [],
       ...companionWarning ? [companionWarning] : [],
       ...buildTimingWindowPreviewWarnings(results, rowNumberOf, t),
+      ...buildSpeciesSuccessorPreviewWarnings(results, rowNumberOf, t),
     ],
   };
 }

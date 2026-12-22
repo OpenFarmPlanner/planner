@@ -72,6 +72,7 @@ import type {
   YieldCalendarWeek,
   NoteAttachment,
   CropHistoryEntry,
+  ImportUndoPreview,
   ProjectRestorePreview,
   CropDuplicateCheckResponse,
   CropPublicSyncPreview,
@@ -286,12 +287,13 @@ export const cropAPI = {
     http.get<ProjectRestorePreview>('/history/project/restore-preview/', { params: { history_id }, signal }),
   projectRestore: (history_id: number, preview_token?: string) =>
     http.post<{ detail: string }>('/history/project/restore/', { history_id, preview_token }),
-  revertBatch: (batch_id: number) =>
-    http.post<{ detail: string; batch_id?: number }>(`/history/batch/${batch_id}/revert/`, {}),
-  importUndoPreview: (batchId: number) => http.post<{
-    created_count: number; updated_count: number;
-    conflicts: Array<{ code: string; object_type: string; object_id: number; object_display_name?: string }>;
-  }>(`/history/batch/${batchId}/undo-preview/`, {}),
+  // An import undo also needs the crops of its preview's warnings confirmed (#2904).
+  revertBatch: (batch_id: number, confirmedInheritanceCropIds: number[] = []) =>
+    http.post<{ detail: string; batch_id?: number }>(
+      `/history/batch/${batch_id}/revert/`,
+      confirmedInheritanceCropIds.length ? { confirmed_inheritance_crop_ids: confirmedInheritanceCropIds } : {},
+    ),
+  importUndoPreview: (batchId: number) => http.post<ImportUndoPreview>(`/history/batch/${batchId}/undo-preview/`, {}),
   // Legacy import flow split into preview/apply endpoints.
   importPreview: (
     data: Record<string, unknown>[], companionNoteLanguage?: string, knownCropNames?: string[],
@@ -407,6 +409,8 @@ export const cropSpeciesAPI = {
       page_size?: number;
       is_species_group?: boolean;
       exclude_species_groups?: boolean;
+      /** Moderators only: also list species a committed merge or swap retired. */
+      include_retired?: boolean;
     },
     signal?: AbortSignal,
   ) => http.get<PaginatedResponse<CropSpecies>>('/crop-species/', { params, signal }),

@@ -38,6 +38,7 @@ import { useTranslation } from '../i18n';
 import { FALLBACK_LANGUAGE, normalizeLanguageTag } from '../i18n/languages';
 import { PublicCropSyncPanel } from '../crops/PublicCropSyncPanel';
 import { usePublicCropSyncPreview } from '../crops/usePublicCropSyncPreview';
+import { retiredSpeciesNameMessage } from '../crops/speciesProposalErrors';
 import { DisabledActionTooltip } from '../components/DisabledActionTooltip';
 import {
   buildPublishVarietyCandidates,
@@ -754,7 +755,8 @@ export function CropsPublishingWizardDialog({
       setProposedSpeciesName(getCropSpeciesOptionLabel(created));
       return created;
     } catch (error) {
-      setProposeSpeciesError(extractApiErrorMessage(error, t, t('library.publishWizard.proposeSpeciesError')));
+      setProposeSpeciesError(retiredSpeciesNameMessage(error, t)
+        ?? extractApiErrorMessage(error, t, t('library.publishWizard.proposeSpeciesError')));
       return null;
     } finally {
       setProposingSpecies(false);

@@ -34,6 +34,9 @@ from .plant_family_serializers import PlantFamilyField, plant_family_display_nam
 from .species_groups import get_request_species_group_index, validate_species_group_flag
 from .species_similarity import species_fuzzy_distance, species_search_terms
 
+# Serializer context key: ids of the species a committed merge or swap retired (#2762).
+RETIRED_SPECIES_CONTEXT_KEY = 'retired_species_ids'
+
 
 def get_request_language(context: dict) -> str:
     """Preferred content language for the request behind a serializer context."""
@@ -183,6 +186,7 @@ class CropSpeciesSerializer(serializers.ModelSerializer):
     search_match = serializers.SerializerMethodField()
     species_group = serializers.SerializerMethodField()
     can_be_species_group = serializers.SerializerMethodField()
+    is_retired = serializers.SerializerMethodField()
 
     class Meta:
         model = CropSpecies
@@ -209,6 +213,7 @@ class CropSpeciesSerializer(serializers.ModelSerializer):
             'display_language_code',
             'search_names',
             'search_match',
+            'is_retired',
         ]
         read_only_fields = [
             'specific_property_profile',
@@ -225,6 +230,7 @@ class CropSpeciesSerializer(serializers.ModelSerializer):
             'display_language_code',
             'search_names',
             'search_match',
+            'is_retired',
         ]
 
     def get_display_name(self, obj: CropSpecies) -> str:
@@ -267,6 +273,20 @@ class CropSpeciesSerializer(serializers.ModelSerializer):
     def get_can_be_species_group(self, obj: CropSpecies) -> bool:
         index = get_request_species_group_index(self.context)
         return index.can_be_species_group(obj)
+
+    def get_is_retired(self, obj: CropSpecies) -> bool:
+        """True once a committed merge or swap retired the species from new choices (#2762).
+
+        The ids are resolved once per serializer context, so a list costs one
+        query however many species it holds.
+        """
+        from farm.services.crop_species_retirement import retired_species_ids
+
+        retired = self.context.get(RETIRED_SPECIES_CONTEXT_KEY)
+        if retired is None:
+            retired = retired_species_ids()
+            self.context[RETIRED_SPECIES_CONTEXT_KEY] = retired
+        return obj.pk in retired
 
     def create(self, validated_data: dict) -> CropSpecies:
         translations = validated_data.pop('translations', [])
@@ -406,11 +426,7 @@ class CropSpeciesSerializer(serializers.ModelSerializer):
         normalized = normalize_text(trimmed)
         # A name that already exists as *any* language's common name is the
         # same species — reject it rather than creating a parallel record.
-        clashes = CropSpecies.objects.filter(
-            Q(name_normalized=normalized)
-            | Q(translations__common_name_normalized=normalized)
-            | Q(translations__search_text_normalized__icontains=f'\n{normalized}\n'),
-        )
+        clashes = services.species_with_name(normalized)
         if self.instance is not None:
             clashes = clashes.exclude(pk=self.instance.pk)
         if clashes.exists():

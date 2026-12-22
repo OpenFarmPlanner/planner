@@ -3,7 +3,7 @@ import { formatSpecificProperties, type SpecificProperties } from '../crops/spec
 import { isAxiosError } from 'axios';
 import type { TFunction } from 'i18next';
 import { extractApiErrorMessage } from '../api/errors';
-import type { CropHistoryChange, CropHistoryEntry, CropTimingWindow } from '../api/types';
+import type { CropHistoryChange, CropHistoryEntry, CropTimingWindow, ImportUndoIssue } from '../api/types';
 import { formatSiteHealthValue, normalizeLightRequirements } from '../crops/siteHealth';
 import { HARVEST_UNITS } from '../harvests/harvestDisplay';
 import { getSeedTypeLabel } from '../crops/seedType';
@@ -440,6 +440,17 @@ export function getImportUndoTextKeys(entry: CropHistoryEntry | null | undefined
       done: 'history.import.undone',
       alreadyUndone: 'history.import.alreadyUndone',
     } as const;
+}
+
+/**
+ * The warnings of a selective undo the server refused until they are confirmed
+ * (409 `crop_import_undo_unconfirmed`, #2904), or `null` for any other error.
+ */
+export function getUnconfirmedImportUndoWarnings(error: unknown): ImportUndoIssue[] | null {
+  if (!isAxiosError(error) || error.response?.status !== 409) return null;
+  const data = error.response.data as { code?: unknown; warnings?: unknown } | undefined;
+  if (data?.code !== 'crop_import_undo_unconfirmed' || !Array.isArray(data.warnings)) return null;
+  return data.warnings as ImportUndoIssue[];
 }
 
 /** Localized preview lines naming the records a selective undo will remove or restore (#2724). */

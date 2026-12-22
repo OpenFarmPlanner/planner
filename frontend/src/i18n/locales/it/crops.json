@@ -182,6 +182,7 @@
     "copyValuesToCropDisabledTooltip": "Rilevante solo se è specificata una varietà.",
     "cropNameConflict": "Questa coltura esiste già nel progetto. Aggiungi invece una nuova varietà o scegli un nome diverso.",
     "duplicateNameVariety": "Una coltura con questo nome e questa varietà esiste già nel progetto.",
+    "cropSpeciesRetired": "Questa specie coltivata è stata unita o sostituita e non si può più scegliere per nuove colture. Scegli un'altra specie coltivata.",
     "existingCropHint": "La coltura «{{name}}» esiste già nel progetto. Puoi invece aggiungervi una nuova varietà.",
     "existingCropFirstVarietyHint": "«{{variety}}» verrà aggiunta come nuova varietà alla coltura esistente «{{name}}».",
     "existingCropAddVarietyAction": "Aggiungi varietà",
@@ -702,6 +703,9 @@
       "restoreUpdated_other": "{{count}} colture esistenti torneranno allo stato precedente all’importazione.",
       "laterEdit": "I dati interessati sono stati modificati successivamente. L’annullamento è bloccato per conservare tali modifiche.",
       "dependentData": "Altri dati fanno riferimento a questa importazione. L’annullamento è bloccato per proteggere i collegamenti e i dati.",
+      "inheritedValues": "Queste varietà sono state aggiunte o modificate successivamente ed ereditano da una coltura che l’annullamento ripristina. Anche i loro valori ereditati cambiano. L’annullamento resta possibile.",
+      "otherWarning": "L’annullamento modifica anche questi dati. Resta comunque possibile.",
+      "listChanged": "Nel frattempo l’elenco è cambiato. Controllalo prima di confermare di nuovo.",
       "summary_many": "{{count}} colture importate",
       "removeCreated_many": "Verranno rimosse {{count}} colture create dall’importazione.",
       "restoreUpdated_many": "{{count}} colture esistenti torneranno allo stato precedente all’importazione.",
@@ -1037,6 +1041,7 @@
     },
     "timingWindowIssue": "Riga {{row}}, {{column}}: {{message}} Il valore non viene importato.",
     "timingWindowIssueWithValue": "Riga {{row}}, {{column}}, «{{value}}»: {{message}} Il valore non viene importato.",
+    "speciesSuccessor": "Riga {{row}}: «{{name}}» è una specie coltivata unita o sostituita. La coltura viene creata con la specie coltivata «{{species}}».",
     "numberCellIgnored": "Riga {{row}}, {{column}}: «{{value}}» non è un numero. Il valore non viene importato.",
     "cellErrors": {
       "range_not_recognized": "Inserisci un numero o un intervallo come «18–25»."
@@ -1328,6 +1333,7 @@
     "importProjectChanged": "Il progetto attivo è cambiato. Riavvia l'importazione nel progetto desiderato.",
     "importMatchChanged": "Le colture corrispondenti nel progetto sono cambiate. Importa di nuovo per esaminare destinazione e valori.",
     "importMultipleLinked": "Più colture in questo progetto sono collegate a «{{name}}». Apri la coltura desiderata in Colture per aggiornarla dalla biblioteca lì.",
+    "importSpeciesRetired": "«{{name}}» appartiene a una specie coltivata unita o sostituita. Si può importare solo nei progetti che coltivano già questa specie coltivata.",
     "importUpdateButton": "Aggiorna nel progetto",
     "importing": "Importazione…",
     "importSuccess": "«{{name}}» è stata importata in questo progetto.",
@@ -1781,7 +1787,8 @@
         "loadError": "Impossibile caricare la specie coltivata.",
         "column": "Nomi alternativi",
         "none": "Nessun nome alternativo",
-        "edit": "Modifica specie coltivata"
+        "edit": "Modifica specie coltivata",
+        "retired": "Non più selezionabile"
       },
       "requests": {
         "title": "Richieste di moderazione",
@@ -1795,6 +1802,7 @@
         "restore": "Ripristina",
         "restoreSuccess": "«{{name}}» è stata ripristinata ed è nuovamente pubblicata.",
         "restoreError": "Impossibile ripristinare la coltura.",
+        "restoreSpeciesRetired": "La coltura appartiene a una specie coltivata unita o sostituita e non può essere ripristinata.",
         "loadError": "Impossibile caricare le colture rimosse.",
         "reason": "Motivo",
         "removedOn": "Rimossa il {{date}}"
@@ -1997,7 +2005,9 @@
             "invalid_species_sets": "Le specie coltivate non corrispondono a questo tipo di modifica.",
             "input_species_not_published": "Si possono modificare solo specie coltivate approvate.",
             "output_species_rejected": "Una specie coltivata rifiutata non può essere una nuova specie coltivata.",
-            "unknown_crop_species": "Una delle specie coltivate non esiste più."
+            "unknown_crop_species": "Una delle specie coltivate non esiste più.",
+            "input_species_retired": "Questa specie coltivata è già stata unita o sostituita e non può essere modificata di nuovo.",
+            "output_species_retired": "Una specie coltivata unita o sostituita non può essere una nuova specie coltivata."
           }
         },
         "dialog": {
@@ -2017,6 +2027,9 @@
             "stale_entry": "«{{name}}» non appartiene più a una specie coltivata attuale o non è più attiva.",
             "output_species_proposed": "La specie coltivata «{{species}}» non è ancora approvata.",
             "output_species_rejected": "La specie coltivata «{{species}}» è stata rifiutata.",
+            "input_species_retired": "La specie coltivata «{{species}}» è stata nel frattempo unita o sostituita.",
+            "output_species_retired": "La specie coltivata «{{species}}» è stata nel frattempo unita o sostituita e non è più selezionabile.",
+            "kept_on_retired_species": "«{{name}}» non può restare in «{{species}}», che non sarà più selezionabile. Sposta la voce o rimuovila dalla biblioteca.",
             "missing_general_entry": "«{{name}}» non avrebbe una voce generale sotto «{{species}}».",
             "identity_conflict": "«{{name}}»: lì esiste già una voce con la stessa varietà.",
             "identity_conflict_general": "«{{name}}»: lì esiste già una voce generale.",
@@ -2050,6 +2063,7 @@
           "saveMapping": "Salva assegnazione",
           "mappingSaved": "Assegnazione salvata.",
           "saveError": "Impossibile salvare l'assegnazione.",
+          "keepOnRetiredSpecies": "Una voce non può restare in una specie coltivata che questa modifica rende non più selezionabile. Spostala o rimuovila dalla biblioteca.",
           "saveFirst": "Salva prima l'assegnazione.",
           "blocked": "Risolvi prima i punti aperti.",
           "notRevertible": "Alcune voci sono state modificate dopo l'applicazione.",
@@ -2365,7 +2379,8 @@
       "proposingHelp": "Verrà proposta una nuova specie coltivata: {{name}}",
       "matchSynonym": "Sinonimo: <synonym>{{synonym}}</synonym>",
       "matchFuzzy": "Nome simile",
-      "publishAsHelp": "La tua coltura «{{localName}}» verrà pubblicata come «{{officialName}}»."
+      "publishAsHelp": "La tua coltura «{{localName}}» verrà pubblicata come «{{officialName}}».",
+      "nameRetired": "Questa specie coltivata è stata unita o sostituita. Scegli invece «{{species}}»."
     },
     "relinkSpecies": {
       "action": "Assegna un'altra specie coltivata",
@@ -2388,7 +2403,8 @@
       "duplicateSpeciesError": "Esiste già una specie coltivata pubblicata con questo nome. Verifica i nomi o seleziona dall'elenco la specie esistente.",
       "approvalFailedError": "Impossibile approvare la specie coltivata. La selezione viene mantenuta: riprova.",
       "varietyAdminOnly": "Solo gli amministratori possono rinominare la varietà.",
-      "unchangedTooltip": "Scegli una specie coltivata o una varietà diversa."
+      "unchangedTooltip": "Scegli una specie coltivata o una varietà diversa.",
+      "retiredError": "Questa specie coltivata è stata unita o sostituita e non è più selezionabile."
     },
     "sync": {
       "dialogTitle": "Sincronizza con la biblioteca delle colture",
@@ -3732,6 +3748,7 @@
     "applied_many": "{{count}} colture verificate",
     "applied_other": "{{count}} colture verificate",
     "undone": "Verifica delle specie coltivate annullata",
+    "undoConfirm": "Annulla la verifica delle specie coltivate",
     "undoFailed": "Impossibile annullare la verifica.",
     "errors": {
       "stale": "Nel frattempo la verifica è cambiata ed è stata ricaricata.",
