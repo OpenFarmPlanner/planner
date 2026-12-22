@@ -3282,16 +3282,16 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
                   ? getRowBedMetres(item) : null;
                 return (
                   <>
-                    {dates.planned && <>
+                    {dates.planned && <span>
                       {t(`plantingPlans:actualDates.plannedCardLabels.${dates.activity === 'sowing' ? 'sowing' : 'transplanting'}`)}{' '}
                       <SearchHighlightedText text={formatDateForDisplay(dates.planned)} />
                       {" · "}
-                    </>}
-                    {hasOnlyActualDate(dates) && <>
+                    </span>}
+                    {hasOnlyActualDate(dates) && <span>
                       {t(`plantingPlans:actualDates.actualLabels.${dates.activity}`)}{' '}
                       <SearchHighlightedText text={formatDateForDisplay(dates.actual)} />
                       {" · "}
-                    </>}
+                    </span>}
                     <SearchHighlightedText text={getBedLabelForRow(item)} />
                     {isFlaggedRotationStatus(rotationStatus) && (
                       item.carried_over ? (

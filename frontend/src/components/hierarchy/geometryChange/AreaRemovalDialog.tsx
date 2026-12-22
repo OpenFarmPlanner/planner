@@ -376,7 +376,7 @@ export function AreaRemovalDialog({ request, onDone, onChecked, groupNames, cont
           {shownTargets.map(target => (
             <Typography component="li" variant="body2" key={target.id} sx={{ overflowWrap: 'anywhere' }}>
               <Box component="span" sx={{ fontWeight: 600 }}>{target.name}</Box>
-              {showOutcome && outcome(target) && ` · ${outcome(target)}`}
+              {showOutcome && outcome(target) && <span>{` · ${outcome(target)}`}</span>}
             </Typography>
           ))}
           {hidden > 0 && <Typography component="li" variant="body2">
@@ -386,7 +386,7 @@ export function AreaRemovalDialog({ request, onDone, onChecked, groupNames, cont
                 {targets.slice(LISTED_TARGETS).map(target => (
                   <Box component="li" key={target.id} sx={{ overflowWrap: 'anywhere' }}>
                     <Box component="span" sx={{ fontWeight: 600 }}>{target.name}</Box>
-                    {showOutcome && outcome(target) && ` · ${outcome(target)}`}
+                    {showOutcome && outcome(target) && <span>{` · ${outcome(target)}`}</span>}
                     {planDependencies(target)}
                   </Box>
                 ))}

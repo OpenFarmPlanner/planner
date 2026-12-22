@@ -196,6 +196,28 @@ class OperatorAlertsTest(APITestCase):
         self.assertEqual(self.report(**chunk).status_code, 400)
         self.assertEqual(len(mail.outbox), 2)
 
+    def test_route_failure_samples_only_an_allowlisted_error_class(self) -> None:
+        response = self.report(**ROUTE_REPORT, error_class='NotFoundError')
+        self.assertEqual(response.status_code, 204)
+        self.assertIn('Sampled error class: NotFoundError', mail.outbox[0].body)
+        # Not part of the grouping key: another class stays within the same cooldown.
+        self.assertEqual(self.report(**ROUTE_REPORT, error_class='TypeError').status_code, 204)
+        self.assertEqual(len(mail.outbox), 1)
+        cache.clear()
+        self.assertEqual(self.report(**ROUTE_REPORT, error_class='Error').status_code, 204)
+        self.assertIn('Sampled error class: Error', mail.outbox[1].body)
+        cache.clear()
+        # Old clients send no class.
+        self.assertEqual(self.report(**ROUTE_REPORT).status_code, 204)
+        self.assertIn('Sampled error class: unknown', mail.outbox[2].body)
+        for value in ('private text /app/42', 'CustomError', 'typeerror', ['TypeError']):
+            with self.subTest(value=value):
+                self.assertEqual(self.report(**ROUTE_REPORT, error_class=value).status_code, 400)
+        self.assertEqual(self.report(error_class='TypeError').status_code, 400)
+        chunk = {**ROUTE_REPORT, 'category': 'chunk_recovery', 'error_class': 'TypeError'}
+        self.assertEqual(self.report(**chunk).status_code, 400)
+        self.assertEqual(len(mail.outbox), 3)
+
     def test_session_report_needs_the_site_origin_not_an_opaque_one(self):
         client = APIClient(enforce_csrf_checks=True)
         client.force_login(self.user)

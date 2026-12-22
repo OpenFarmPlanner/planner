@@ -331,7 +331,9 @@ export function GraphicalAreaDraftPanel({
               startIcon={saving ? <CircularProgress size={16} color="inherit" /> : undefined}
               sx={{ minHeight: 44 }}
             >
-              {t('common:actions.save')}
+              <span>
+                {t('common:actions.save')}
+              </span>
             </Button>
           </DisabledActionTooltip>
         </Stack>
@@ -511,7 +513,9 @@ export const GraphicalDimensionToolbar = forwardRef<HTMLElement, {
               startIcon={saving ? <CircularProgress size={16} color="inherit" /> : undefined}
               sx={{ minHeight: 44, px: { xs: 1, sm: 2 } }}
             >
-              {t('common:actions.save')}
+              <span>
+                {t('common:actions.save')}
+              </span>
             </Button>
           </DisabledActionTooltip>
         )}

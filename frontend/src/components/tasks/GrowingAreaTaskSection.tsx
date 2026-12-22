@@ -53,10 +53,10 @@ export function GrowingAreaTaskSection({
     return (
       <Typography variant="caption" color="text.secondary">
         {path}
-        {person && <> · {person}</>}
-        {plan?.id !== undefined && <> · <Link component={RouterLink} to={plantingPlanDetailPath(plan.id)} underline="hover">
+        {person && <span> · {person}</span>}
+        {plan?.id !== undefined && <span> · <Link component={RouterLink} to={plantingPlanDetailPath(plan.id)} underline="hover">
           {t('plantingPlans:details.title')}
-        </Link></>}
+        </Link></span>}
       </Typography>
     );
   };
