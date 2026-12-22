@@ -944,7 +944,9 @@ only a superuser's `library_direct_edit` token (#1650) still writes live.
   base (otherwise `conflict`). The result equals the browser's relink.
 - **Completion.** A package closes as soon as none of its changes waits
   (`change_packages.settle_packages`, run after every bulk batch and after
-  each single approval, rejection, withdrawal, undone or reopened rejection):
+  each single approval, rejection, withdrawal, undone or reopened rejection
+  and the contributor's withdrawal of the entry; a package left unsettled is
+  closed the same way when its token prepares its next change):
   `confirmed` when any of its changes went live, otherwise `empty`, and its
   notifications are marked read. The token's next change then starts a new
   package. While a change waits — one left or deselected in *Confirm all*, or

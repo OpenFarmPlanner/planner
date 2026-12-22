@@ -121,8 +121,9 @@ def open_package_for_token(token: ProjectApiToken) -> PublicCropChangePackage:
     """The token's open package, locked; a new one once the last was completed.
 
     Runs inside the caller's transaction. A package whose changes were all
-    decided one by one counts as completed, so the next change starts a new
-    package instead of reviving a finished one.
+    decided without it being settled is closed now, like a settle would
+    (``confirmed`` or ``empty``, notifications read), so the next change
+    starts a new package instead of reviving a finished one.
     """
     package = (
         PublicCropChangePackage.objects
@@ -132,7 +133,7 @@ def open_package_for_token(token: ProjectApiToken) -> PublicCropChangePackage:
     )
     if package is not None:
         if package.proposals.exists() and not _has_pending(package):
-            _complete(package, reason=PublicCropChangePackage.COMPLETED_EMPTY)
+            _close_package(package, user=None)
         else:
             return package
     try:
@@ -195,29 +196,35 @@ def _settle_all(package_ids: list[int], user: Any) -> None:
 
 
 def _settle_package(package_id: int, user: Any) -> None:
+    # Notifications are written under the package lock, so a concurrent
+    # settle never rewrites them after this one closed the package.
     with transaction.atomic():
         package = (
             PublicCropChangePackage.objects.select_for_update().filter(pk=package_id).first()
         )
         if package is None:
             return
-        waiting = _has_pending(package)
-        if not waiting and package.status == PublicCropChangePackage.STATUS_OPEN:
-            confirmed = package.proposals.filter(status__in=_CONFIRMED_STATUSES).exists()
-            _complete(
-                package,
-                reason=(
-                    PublicCropChangePackage.COMPLETED_CONFIRMED if confirmed
-                    else PublicCropChangePackage.COMPLETED_EMPTY
-                ),
-                user=user if confirmed else None,
+        if _has_pending(package):
+            notify_moderators_of_package(
+                package, signal_again=package.status != PublicCropChangePackage.STATUS_OPEN,
             )
-    if waiting:
-        notify_moderators_of_package(
-            package, signal_again=package.status != PublicCropChangePackage.STATUS_OPEN,
+        else:
+            _close_package(package, user=user)
+
+
+def _close_package(package: PublicCropChangePackage, *, user: Any) -> None:
+    """Complete a locked package without waiting changes and mark its notifications read."""
+    if package.status == PublicCropChangePackage.STATUS_OPEN:
+        confirmed = package.proposals.filter(status__in=_CONFIRMED_STATUSES).exists()
+        _complete(
+            package,
+            reason=(
+                PublicCropChangePackage.COMPLETED_CONFIRMED if confirmed
+                else PublicCropChangePackage.COMPLETED_EMPTY
+            ),
+            user=user if confirmed else None,
         )
-    else:
-        dismiss_package_notifications(package_id)
+    dismiss_package_notifications(package.pk)
 
 
 def discard_package(package_id: int, user: Any) -> int:

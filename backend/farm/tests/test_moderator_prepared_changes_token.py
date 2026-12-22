@@ -72,7 +72,11 @@ class CommittingClient(APIClient):
         self.test_case = test_case
 
     def request(self, **kwargs: Any) -> Any:
-        with self.test_case.captureOnCommitCallbacks(execute=True):
+        # Robust callbacks only log their errors; a failing settle must fail the test.
+        with (
+            self.test_case.assertNoLogs('django.test', 'ERROR'),
+            self.test_case.captureOnCommitCallbacks(execute=True),
+        ):
             return super().request(**kwargs)
 
 
@@ -1056,6 +1060,47 @@ class PackageCompletionTests(PreparedChangesTestCase):
         package.refresh_from_db()
         self.assertEqual(package.status, PublicCropChangePackage.STATUS_OPEN)
         self.assertFalse(package_notifications.exists())
+
+    def test_a_stale_package_with_a_confirmed_change_closes_as_confirmed(self) -> None:
+        token, client = self._token(self.moderator)
+        self._patch(client, {'notes': 'Decided unsettled'})
+        stale = PublicCropChangePackage.objects.get()
+        # A decision whose settle never ran (e.g. it failed after the commit).
+        stale.proposals.update(status=PublicCropChangeProposal.STATUS_APPROVED)
+
+        self._patch(client, {'notes': 'Next'}, entry=self._entry('Next'))
+
+        stale.refresh_from_db()
+        self.assertEqual(stale.status, PublicCropChangePackage.STATUS_COMPLETED)
+        self.assertEqual(stale.completed_reason, PublicCropChangePackage.COMPLETED_CONFIRMED)
+        self.assertFalse(
+            Notification.objects.filter(
+                notification_type=Notification.TYPE_CROP_LIBRARY_CHANGE_PACKAGE,
+                target_id=stale.pk, is_read=False,
+            ).exists(),
+        )
+        fresh = PublicCropChangePackage.objects.get(
+            api_token=token, status=PublicCropChangePackage.STATUS_OPEN,
+        )
+        self.assertNotEqual(fresh.pk, stale.pk)
+
+    def test_withdrawing_the_entry_settles_the_package_of_its_prepared_change(self) -> None:
+        _token, client = self._token(self.moderator)
+        self._patch(client, {'notes': 'On a withdrawn entry'})
+        package = PublicCropChangePackage.objects.get()
+
+        response = self._session(self.member).post(
+            f'{PUBLIC_CROPS}{self.entry.id}/remove/', {}, format='json',
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.assertEqual(
+            package.proposals.get().status, PublicCropChangeProposal.STATUS_CLOSED,
+        )
+        package.refresh_from_db()
+        self.assertEqual(package.status, PublicCropChangePackage.STATUS_COMPLETED)
+        self.assertEqual(package.completed_reason, PublicCropChangePackage.COMPLETED_EMPTY)
+        self.assertTrue(self._notification().is_read)
 
     def test_session_only_check_refuses_every_token(self) -> None:
         from rest_framework.request import Request

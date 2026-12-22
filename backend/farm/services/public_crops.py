@@ -6669,11 +6669,15 @@ def remove_public_crop(
     silently downgrade it to a self-reversible `withdrawn` with no reason.
     """
     if not force_moderator_reason and is_public_crop_contributor(public_crop=public_crop, user=user):
+        from farm.services.change_packages import settle_packages
+
         locked, closed_proposals = _withdraw_public_crop_locked(
             public_crop=public_crop,
             user=user,
         )
         _dismiss_closed_proposal_notifications(closed_proposals)
+        # Prepared changes closed with the entry may leave their package done (#2931).
+        settle_packages([proposal.package_id for proposal in closed_proposals], user)
         return locked
 
     if not _is_public_library_moderator(user):
