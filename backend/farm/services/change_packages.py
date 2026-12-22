@@ -673,7 +673,10 @@ def exported_change_packages_of_account(user: Any) -> list[dict[str, Any]]:
     packages = (
         PublicCropChangePackage.objects
         .filter(prepared_by=user)
-        .annotate(change_count=Count('proposals'))
+        .prefetch_related(Prefetch(
+            'proposals',
+            queryset=PublicCropChangeProposal.objects.only('id', 'package_id').order_by('id'),
+        ))
         .order_by('created_at', 'id')
     )
     return [
@@ -685,8 +688,8 @@ def exported_change_packages_of_account(user: Any) -> list[dict[str, Any]]:
             'completed_reason': package.completed_reason,
             'created_at': package.created_at,
             'completed_at': package.completed_at,
-            'change_count': package.change_count,
-            'change_ids': list(package.proposals.order_by('id').values_list('id', flat=True)),
+            'change_count': len(package.proposals.all()),
+            'change_ids': [proposal.pk for proposal in package.proposals.all()],
         }
         for package in packages
     ]
