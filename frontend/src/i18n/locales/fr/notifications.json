@@ -62,7 +62,10 @@
     "crop_library_species_changed_undone_other": "La bibliothèque de cultures a annulé sa modification de l'espèce cultivée « {{from_names}} ». {{undone_count}} des {{count}} cultures liées de « {{project_name}} » ont été remises automatiquement sur leur espèce cultivée précédente.",
     "crop_library_species_changed_undone_partly_one": "La bibliothèque de cultures a annulé sa modification de l'espèce cultivée « {{from_names}} ». {{undone_count}} culture liée sur {{count}} de « {{project_name}} » a été remise automatiquement sur son espèce cultivée précédente ; les autres attendent votre vérification.",
     "crop_library_species_changed_undone_partly_many": "La bibliothèque de cultures a annulé sa modification de l'espèce cultivée « {{from_names}} ». {{undone_count}} des {{count}} cultures liées de « {{project_name}} » ont été remises automatiquement sur leur espèce cultivée précédente ; les autres attendent votre vérification.",
-    "crop_library_species_changed_undone_partly_other": "La bibliothèque de cultures a annulé sa modification de l'espèce cultivée « {{from_names}} ». {{undone_count}} des {{count}} cultures liées de « {{project_name}} » ont été remises automatiquement sur leur espèce cultivée précédente ; les autres attendent votre vérification."
+    "crop_library_species_changed_undone_partly_other": "La bibliothèque de cultures a annulé sa modification de l'espèce cultivée « {{from_names}} ». {{undone_count}} des {{count}} cultures liées de « {{project_name}} » ont été remises automatiquement sur leur espèce cultivée précédente ; les autres attendent votre vérification.",
+    "crop_library_change_package_one": "{{count}} modification de la bibliothèque de cultures préparée par {{prepared_by}} avec le jeton « {{token_name}} » attend une confirmation.",
+    "crop_library_change_package_many": "{{count}} modifications de la bibliothèque de cultures préparées par {{prepared_by}} avec le jeton « {{token_name}} » attendent une confirmation.",
+    "crop_library_change_package_other": "{{count}} modifications de la bibliothèque de cultures préparées par {{prepared_by}} avec le jeton « {{token_name}} » attendent une confirmation."
   },
   "reviewFeedback": {
     "label": "Retour de la modération",

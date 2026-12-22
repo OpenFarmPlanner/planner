@@ -1,6 +1,6 @@
 import DeleteIcon from '@mui/icons-material/Delete';
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
-import { useState } from 'react';
+import { useState, type MouseEvent } from 'react';
 import SwapVertIcon from '@mui/icons-material/SwapVert';
 import SyncAltIcon from '@mui/icons-material/SyncAlt';
 import {
@@ -28,6 +28,7 @@ import {
   companionReasonLabelKey,
   companionTargetKey,
   emptyCompanionFormRow,
+  findCompanionOptionByName,
   isCompanionInformationText,
   type CompanionFormOption,
   type CompanionFormRow,
@@ -55,6 +56,19 @@ const MOVE_LABEL_KEYS: Record<CompanionKind, string> = {
 };
 
 const OTHER_KIND: Record<CompanionKind, CompanionKind> = { good: 'bad', bad: 'good' };
+
+/**
+ * For buttons below a neighbour field. Leaving the field resolves its typed name,
+ * which can add a line that moves the button away before the click lands, so the
+ * field is only left once the button was clicked.
+ */
+const leaveFieldOnClick = (action: () => void) => ({
+  onMouseDown: (event: MouseEvent<HTMLButtonElement>) => event.preventDefault(),
+  onClick: (event: MouseEvent<HTMLButtonElement>) => {
+    event.currentTarget.focus();
+    action();
+  },
+});
 
 /**
  * Shared row controls for the project companion dialog and library proposals.
@@ -100,22 +114,27 @@ export function CompanionsSection({ state, disabled = false, compact = false, hi
   }
 
   const updateRow = (key: string, patch: Partial<CompanionFormRow>) => {
-    setRows(rows.map((row) => row.key === key ? {
-      ...row, ...patch, ...(patch.note !== undefined && row.noteLanguage ? {
-        notes: { ...row.notes, [row.noteLanguage]: patch.note },
-        noteChanges: { ...row.noteChanges, [row.noteLanguage]: patch.note },
-      } : {}),
-    } : row));
+    setRows((current) => current.map((row) => {
+      if (row.key !== key) return row;
+      const language = row.noteLanguage ?? state.noteLanguage;
+      return {
+        ...row, ...patch, ...(patch.note !== undefined && language ? {
+          notes: { ...row.notes, [language]: patch.note },
+          noteChanges: { ...row.noteChanges, [language]: patch.note },
+        } : {}),
+      };
+    }));
   };
+  const removeRow = (key: string) => setRows((current) => current.filter((row) => row.key !== key));
   const addButton = (kind: CompanionKind) => {
     const { Icon, paletteColor } = COMPANION_KIND_STYLES[kind];
     return <Button key={kind} variant="text" size="small" color={paletteColor} startIcon={<Icon aria-hidden />}
       sx={{ whiteSpace: 'nowrap' }} disabled={disabled || !state.loaded}
-      onClick={() => {
+      {...leaveFieldOnClick(() => {
         const row = { ...emptyCompanionFormRow(kind), noteLanguage: state.noteLanguage };
-        setRows([...rows, row]);
+        setRows((current) => [...current, row]);
         setExpandedKey(row.key);
-      }}>{t(ADD_LABEL_KEYS[kind])}</Button>;
+      })}>{t(ADD_LABEL_KEYS[kind])}</Button>;
   };
 
   return (
@@ -154,9 +173,9 @@ export function CompanionsSection({ state, disabled = false, compact = false, hi
                     {row.note ? <Typography variant="body2" color="text.secondary" sx={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{row.note}</Typography> : null}
                   </Box>
                   <IconButton size="small" disabled={disabled} aria-label={t('companions.editNamed', { name: targetDisplayLabel })}
-                    onClick={() => setExpandedKey(row.key)}><EditOutlinedIcon fontSize="small" /></IconButton>
+                    {...leaveFieldOnClick(() => setExpandedKey(row.key))}><EditOutlinedIcon fontSize="small" /></IconButton>
                   <IconButton size="small" color="error" disabled={disabled} aria-label={t('companions.delete')}
-                    onClick={() => setRows(rows.filter(entry => entry.key !== row.key))}><DeleteIcon fontSize="small" /></IconButton>
+                    {...leaveFieldOnClick(() => removeRow(row.key))}><DeleteIcon fontSize="small" /></IconButton>
                 </Box> : <Box key={row.key}>
                 <CompanionFormRowFields
                   row={row}
@@ -164,12 +183,16 @@ export function CompanionsSection({ state, disabled = false, compact = false, hi
                   options={options}
                   allowFreeText={allowFreeText}
                   error={errors[row.key]}
+                  memberNames={row.target?.type === 'species' && row.target.isSpeciesGroup
+                    ? state.groupMemberNames(row.target.speciesId) : []}
                   disabled={disabled}
                   autoFocus={compact}
                   onChange={(patch) => updateRow(row.key, patch)}
-                  onRemove={() => setRows(rows.filter((entry) => entry.key !== row.key))}
+                  onRemove={() => removeRow(row.key)}
+                  resolveRow={state.resolveRow}
+                  setTypedName={state.setTypedName}
                 />
-                {compact ? <Button size="small" disabled={disabled} onClick={() => setExpandedKey(null)}>{t('common:actions.close')}</Button> : null}
+                {compact ? <Button size="small" disabled={disabled} {...leaveFieldOnClick(() => setExpandedKey(null))}>{t('common:actions.close')}</Button> : null}
                 </Box>
               ); })}
               {compact && kind ? addButton(kind) : null}
@@ -193,10 +216,14 @@ interface CompanionFormRowFieldsProps {
   options: CompanionFormOption[];
   allowFreeText: boolean;
   error?: 'required' | 'duplicate';
+  /** Crop species a chosen species group covers. */
+  memberNames: string[];
   disabled: boolean;
   autoFocus?: boolean;
   onChange: (patch: Partial<CompanionFormRow>) => void;
   onRemove: () => void;
+  resolveRow: CompanionFormRowsState['resolveRow'];
+  setTypedName: CompanionFormRowsState['setTypedName'];
 }
 
 /**
@@ -209,10 +236,13 @@ function CompanionFormRowFields({
   options,
   allowFreeText,
   error,
+  memberNames,
   disabled,
   autoFocus = false,
   onChange,
   onRemove,
+  resolveRow,
+  setTypedName,
 }: CompanionFormRowFieldsProps) {
   const { t } = useTranslation(['crops', 'common']);
   const errorText = error === 'required'
@@ -226,6 +256,18 @@ function CompanionFormRowFields({
       return t('companions.speciesGroupLabel', { name: option.label });
     }
     return option.label;
+  };
+  const groupLabel = (name: string): string => t('companions.speciesGroupLabel', { name });
+  const coversText = memberNames.length > 0 ? t('companions.form.covers', { names: memberNames.join(', ') }) : '';
+  // Typed text is only matched once the user is done with the field: matching
+  // while typing would replace the text with the option's label.
+  const commitTypedText = (): boolean => {
+    const resolved = resolveRow(row);
+    const matched = resolved !== row && resolved.target !== null;
+    if (resolved !== row) onChange({ target: resolved.target });
+    // The library holds no free text: a name that matched nothing is dropped.
+    if (!allowFreeText) setTypedName(row.key, '');
+    return matched;
   };
 
   return (
@@ -272,27 +314,31 @@ function CompanionFormRowFields({
           </li>
         )}
         onChange={(_event, value) => {
+          setTypedName(row.key, '');
           if (typeof value === 'string') {
             const text = value.trim();
-            onChange({ target: text ? { type: 'text', text, label: text } : null });
+            onChange({ target: findCompanionOptionByName(text, options, groupLabel)
+              ?? (text ? { type: 'text', text, label: text, typed: true } : null) });
             return;
           }
           onChange({ target: value });
         }}
         onInputChange={(_event, value, reason) => {
-          // Typed text that matches no option is kept as a free-text neighbour.
-          if (!allowFreeText || reason !== 'input') return;
-          const text = value.trim();
-          const lower = text.toLocaleLowerCase();
-          const matches = options.filter((option) => (
-            option.label.toLocaleLowerCase() === lower
-            || formatOptionLabel(option).toLocaleLowerCase() === lower
-          ));
-          // Flagged species group wins over a crop or family of the same name; crop wins over family.
-          const match = matches.find((option) => option.type === 'species' && option.isSpeciesGroup)
-            ?? matches.find((option) => option.type !== 'family')
-            ?? matches[0];
-          onChange({ target: match ?? (text ? { type: 'text', text, label: text } : null) });
+          if (reason !== 'input') return;
+          if (!allowFreeText) {
+            setTypedName(row.key, value);
+            return;
+          }
+          // The label is the text exactly as typed, so the field never rewrites it.
+          onChange({ target: value ? { type: 'text', text: value.trim(), label: value, typed: true } : null });
+        }}
+        onBlur={commitTypedText}
+        // Runs before the Autocomplete's own handling, so a highlighted option still wins.
+        // Enter that only resolves the name must not also submit the form.
+        onKeyDown={(event) => {
+          if (event.key !== 'Enter') return;
+          const matched = commitTypedText();
+          if (matched && !event.ctrlKey && !event.metaKey) event.preventDefault();
         }}
         renderInput={(params) => (
           <TextField
@@ -303,7 +349,7 @@ function CompanionFormRowFields({
             error={Boolean(errorText)}
             // The shared-pair note is a tooltip on the icon; a phone has no
             // hover, so it is spelled out below the field there.
-            helperText={errorText || (sharedPairText ? (
+            helperText={errorText || coversText || (sharedPairText ? (
               <Box component="span" sx={{ display: { xs: 'inline', sm: 'none' } }}>{sharedPairText}</Box>
             ) : undefined)}
             slotProps={{
@@ -360,13 +406,13 @@ function CompanionFormRowFields({
             size="small"
             disabled={disabled}
             aria-label={t(MOVE_LABEL_KEYS[row.kind])}
-            onClick={() => onChange({ kind: OTHER_KIND[row.kind] })}
+            {...leaveFieldOnClick(() => onChange({ kind: OTHER_KIND[row.kind] }))}
           >
             <SwapVertIcon fontSize="small" />
           </IconButton>
         </AppTooltip> : null}
         <AppTooltip title={t('companions.delete')}>
-          <IconButton size="small" color="error" disabled={disabled} aria-label={t('companions.delete')} onClick={onRemove}>
+          <IconButton size="small" color="error" disabled={disabled} aria-label={t('companions.delete')} {...leaveFieldOnClick(onRemove)}>
             <DeleteIcon fontSize="small" />
           </IconButton>
         </AppTooltip>

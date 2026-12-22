@@ -47,6 +47,12 @@ export function VersionCard({
               date: formatDate(revision.created_at),
             })}
           </Typography>
+          {/* A change a moderator's token prepared and the author above confirmed (#2931). */}
+          {revision.prepared_by_label ? (
+            <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
+              {t('library.page.versions.preparedBy', { name: revision.prepared_by_label })}
+            </Typography>
+          ) : null}
         </Box>
         <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexWrap: 'wrap', rowGap: 1 }} >
           {revision.origin_api ? (

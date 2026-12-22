@@ -1403,3 +1403,81 @@ test('a fresh account publishes a new variety directly, its override waits, and 
     await resetE2EScenario(request, scenarioId);
   }
 });
+
+test('a moderator token prepares changes as a package that a moderator confirms in one step (#2931)', async ({ page, request }, testInfo) => {
+  test.setTimeout(150_000);
+  const scenarioId = `prepared-package-${Date.now()}`;
+  try {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await loginWithDeterministicProject(page, request, scenarioId, {
+      loginAsAdmin: true, languageCode: 'de', libraryModerator: true,
+    });
+    const stamp = Date.now();
+    const first = await publishUniquePublicCrop(page, `E2E Paket A ${stamp}`);
+    const second = await publishUniquePublicCrop(page, `E2E Paket B ${stamp}`);
+
+    // 1. A token with the prepare option changes two entries; nothing goes live.
+    const projectId = Number(await page.evaluate(() => window.localStorage.getItem('activeProjectId')));
+    const expires = new Date(Date.now() + 6 * 86_400_000).toISOString();
+    const token = await apiRequest<{ token: string; library_changes: string }>(page, 'POST', '/api-tokens/', {
+      name: `E2E Paket ${stamp}`,
+      project: projectId,
+      scope: 'write',
+      expires_at: expires,
+      library_prepare_changes: true,
+    });
+    expect(token.library_changes).toBe('prepare');
+    for (const entry of [first, second]) {
+      const answer = await page.evaluate(async ({ id, bearer }) => {
+        const response = await fetch(`/api/public-crops/${id}/`, {
+          method: 'PATCH',
+          credentials: 'omit',
+          headers: { Authorization: `Bearer ${bearer}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ base_version: 1, growth_duration_days: 51 }),
+        });
+        return { status: response.status, body: await response.json() };
+      }, { id: entry.id, bearer: token.token });
+      expect(answer.status).toBe(202);
+      expect(answer.body.prepared_change.status).toBe('awaiting_confirmation');
+      const live = await apiRequest<{ growth_duration_days: number }>(page, 'GET', `/public-crops/${entry.id}/`);
+      expect(live.growth_duration_days).toBe(42);
+    }
+
+    // 2. The queue shows one package row; the moderator reviews and confirms it.
+    await page.goto('/app/public-library-moderation');
+    await waitForPageStable(page);
+    const row = page.getByRole('region', { name: `Paket „E2E Paket ${stamp}“` });
+    await expect(row).toBeVisible();
+    await expect(row).toContainText('2 Änderungen');
+    await row.getByRole('button', { name: 'Änderungen anzeigen' }).click();
+    await expect(row.getByText(`(E2E Paket A ${stamp})`, { exact: false })).toBeVisible();
+    for (const [width, height] of [[1440, 900], [800, 375], [375, 800]] as const) {
+      await page.setViewportSize({ width, height });
+      await expectNoHorizontalPageOverflow(page);
+      await page.screenshot({
+        path: testInfo.outputPath(`prepared-package-row-${width}x${height}.png`),
+        animations: 'disabled',
+      });
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await row.getByRole('button', { name: 'Alle prüfen' }).click();
+    const review = page.getByRole('dialog', { name: `Paket „E2E Paket ${stamp}“ prüfen` });
+    const confirm = review.getByRole('button', { name: 'Alle bestätigen (2)' });
+    await expect(confirm).toBeEnabled();
+    await page.screenshot({
+      path: testInfo.outputPath('prepared-package-review-1440x900.png'),
+      animations: 'disabled',
+    });
+    await confirm.click();
+    await expect(review.getByText('Angenommen: 2 · Übersprungen: 0 · Fehlgeschlagen: 0')).toBeVisible();
+    await review.getByRole('button', { name: 'Schließen' }).last().click();
+    await expect(row).toHaveCount(0);
+
+    for (const entry of [first, second]) {
+      const live = await apiRequest<{ growth_duration_days: number }>(page, 'GET', `/public-crops/${entry.id}/`);
+      expect(live.growth_duration_days).toBe(51);
+    }
+  } finally {
+    await resetE2EScenario(request, scenarioId);
+  }
+});

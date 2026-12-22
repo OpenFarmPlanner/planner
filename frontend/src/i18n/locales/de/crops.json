@@ -1238,7 +1238,8 @@
           "created": "Erstellt",
           "updated": "Bearbeitet",
           "restored": "Wiederhergestellt"
-        }
+        },
+        "preparedBy": "Vorbereitet von {{name}} über ein API-Token"
       },
       "proposals": {
         "intro": "Öffentliche Kulturen werden nicht direkt überschrieben. Schlage Änderungen vor, damit sie geprüft und nachvollziehbar übernommen werden können.",
@@ -1508,7 +1509,8 @@
         "review": "Prüfen",
         "kind": {
           "edit": "Änderung",
-          "new_publish": "Neuer Eintrag"
+          "new_publish": "Neuer Eintrag",
+          "species_correction": "Kulturart-Korrektur"
         },
         "origin": {
           "api": "API-Zugang",
@@ -1662,8 +1664,12 @@
             "stale": "Hat sich seit der Zusammenfassung geändert. Prüfe ihn erneut.",
             "failed": "Konnte nicht angenommen werden. Prüfe ihn einzeln.",
             "question_open": "Rückfrage offen. Warte auf die Antwort oder prüfe ihn einzeln.",
-            "reply_unread": "Neue Antwort der einreichenden Person. Prüfe ihn einzeln."
-          }
+            "reply_unread": "Neue Antwort der einreichenden Person. Prüfe ihn einzeln.",
+            "identity_change": "Ändert auch die Sorte. Entscheide einzeln darüber.",
+            "deselected": "Von dir abgewählt."
+          },
+          "include": "„{{name}}“ übernehmen",
+          "excluded": "Nicht übernommen"
         },
         "reviewReasons": "Zur Prüfung, weil: {{reasons}}",
         "pairedLive": "Der unkritische Teil dieses Beitrags ist bereits direkt veröffentlicht (#{{id}}).",
@@ -1728,6 +1734,38 @@
           "applied": "Vorschlag übernommen. Gespeichert wird erst mit „Annehmen“ oder „Ablehnen“.",
           "checkError": "Der Vorschlag konnte nicht geprüft werden. Versuche es erneut.",
           "evaluation": "KI-Vorschläge der letzten {{days}} Tage: {{matched}} wie vorgeschlagen entschieden, {{changed}} geändert, {{opposite}} gegenteilig entschieden, {{unclear}} ohne Empfehlung"
+        },
+        "speciesCorrection": {
+          "title": "Kulturart-Korrektur",
+          "species": "Kulturart",
+          "variety": "Sorte",
+          "entryName": "Name des Eintrags",
+          "before": "Vorher",
+          "after": "Nachher",
+          "none": "—",
+          "note": "Notiz: {{note}}"
+        },
+        "packages": {
+          "ariaLabel": "Paket „{{name}}“",
+          "chip": "Vorbereitet über API-Token",
+          "meta_one": "Von {{name}} am {{date}} · {{count}} Änderung",
+          "meta_other": "Von {{name}} am {{date}} · {{count}} Änderungen",
+          "showChanges": "Änderungen anzeigen",
+          "hideChanges": "Änderungen ausblenden",
+          "discard": "Verwerfen",
+          "reviewAll": "Alle prüfen",
+          "correctionTo": "→ {{name}}",
+          "discardTitle": "Vorbereitete Änderungen verwerfen?",
+          "discardMessage_one": "Die {{count}} offene Änderung dieses Pakets wird zurückgezogen. Bereits bestätigte Änderungen bleiben erhalten.",
+          "discardMessage_other": "Die {{count}} offenen Änderungen dieses Pakets werden zurückgezogen. Bereits bestätigte Änderungen bleiben erhalten.",
+          "discardConfirm": "Verwerfen",
+          "discardSuccess_one": "{{count}} Änderung verworfen.",
+          "discardSuccess_other": "{{count}} Änderungen verworfen.",
+          "discardError": "Die Änderungen konnten nicht verworfen werden.",
+          "reviewTitle": "Paket „{{name}}“ prüfen",
+          "reviewIntro": "Bestätigt werden alle angehakten Änderungen ohne eigene Entscheidung, jeweils im hier gezeigten Stand. Die übrigen bleiben mit Grund im Paket.",
+          "confirmAll_one": "Alle bestätigen ({{count}})",
+          "confirmAll_other": "Alle bestätigen ({{count}})"
         }
       },
       "speciesList": {
@@ -2721,7 +2759,8 @@
         "new_publish": "Neuer Eintrag",
         "edit": "Änderungsvorschlag",
         "sync_push": "Abgleich",
-        "restore": "Wiederherstellung"
+        "restore": "Wiederherstellung",
+        "species_correction": "Kulturart-Korrektur"
       },
       "cropFilterPlaceholder": "Nach Kultur oder Sorte filtern…",
       "cropFilterLabel": "Beiträge nach Kultur oder Sorte filtern",
@@ -3137,6 +3176,7 @@
       "noFamily": "Ohne Pflanzenfamilie",
       "reason": "Grund",
       "note": "Notiz",
+      "covers": "Umfasst: {{names}}",
       "neighborRequired": "Bitte wähle einen Nachbarn.",
       "description": "Nachbarn können Kulturen, Pflanzenfamilien oder freier Text sein und gelten für alle Sorten.",
       "sharedPair": "Gilt auch für {{name}}.",

@@ -166,7 +166,11 @@
       "libraryModerationRead": "Moderationswarteschlange lesen",
       "libraryModerationReadHelper": "Dieses Token darf die Moderationswarteschlange der Kulturbibliothek nur lesend abrufen (ohne Entscheidungen).",
       "libraryModerationSuggest": "Entscheidungsvorschläge eintragen",
-      "libraryModerationSuggestHelper": "Dieses Token darf zu offenen Beiträgen einen Vorschlag hinterlegen. Annehmen und ablehnen kannst nur du in der App."
+      "libraryModerationSuggestHelper": "Dieses Token darf zu offenen Beiträgen einen Vorschlag hinterlegen. Annehmen und ablehnen kannst nur du in der App.",
+      "libraryPrepareChanges": "Änderungen an der Kulturbibliothek vorbereiten",
+      "libraryPrepareChangesHelper": "Änderungen über dieses Token landen gesammelt in der Moderation. Live gehen sie erst, wenn sie dort bestätigt werden.",
+      "expiresAtPrepareHelper": "Pflicht für vorbereitete Änderungen: spätestens {{date}}.",
+      "expiresAtPrepareRequired": "Vorbereitete Änderungen brauchen ein Ablaufdatum bis spätestens {{date}}."
     },
     "created": {
       "title": "Dein neues API-Token",
@@ -178,7 +182,8 @@
     },
     "libraryDirectEdit": "Bibliothek direkt",
     "libraryModerationRead": "Moderation (lesen)",
-    "libraryModerationSuggest": "Moderation (Vorschläge)"
+    "libraryModerationSuggest": "Moderation (Vorschläge)",
+    "libraryPrepareChanges": "Bibliothek vorbereitet"
   },
   "cropLibraryToken": {
     "title": "API-Token für die Kulturbibliothek",

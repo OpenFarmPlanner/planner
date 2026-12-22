@@ -55,6 +55,7 @@ from farm.models import (
     ProjectApiToken,
     ProjectMembership,
     PublicCrop,
+    PublicCropChangePackage,
     PublicCropChangeProposal,
     PublicCropChangeProposalMessage,
     PublicCropModerationSuggestion,
@@ -1872,11 +1873,37 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
             scientific_name='Solanum testgroupus var. cerasiforme',
             status=CropSpecies.STATUS_PUBLISHED,
         )
-        # +2 over the zero-group path: one query for published binomial members
-        # and one prefetch of group translations, still O(1) across PAGE_SIZE.
+        # +4 over the zero-group path: the published binomial members, the group
+        # translations, and the member species with their translations for the
+        # member names, still O(1) across PAGE_SIZE.
         self.assert_list_query_count(
-            '/openfarmplanner/api/crop-species/', 13, expected_rows=PAGE_SIZE,
+            '/openfarmplanner/api/crop-species/', 15, expected_rows=PAGE_SIZE,
         )
+
+    def test_species_group_member_names_cost_the_same_for_more_groups_and_members(self):
+        def add_group(genus: str) -> None:
+            CropSpecies.objects.create(
+                name=f'A-Group {genus}', scientific_name=f'{genus} testus', is_species_group=True,
+            )
+            for index in range(ROW_COUNT):
+                member = CropSpecies.objects.create(
+                    name=f'A-Member {genus} {index}',
+                    scientific_name=f'{genus} testus var. number{index}',
+                )
+                CropSpeciesTranslation.objects.create(
+                    species=member, language_code='de', common_name=f'{genus} Sorte {index}',
+                )
+
+        url = '/openfarmplanner/api/crop-species/?is_species_group=true'
+        add_group('Alphagenus')
+        self.client.get(url)  # Warm the connection's one-off JSON support probe.
+        with CaptureQueriesContext(connection) as baseline:
+            self.client.get(url)
+        add_group('Betagenus')
+        with self.assertNumQueries(len(baseline)):
+            response = self.client.get(url)
+        counts = [len(row['species_group']['member_names']) for row in response.data['results']]
+        self.assertEqual(counts, [ROW_COUNT, ROW_COUNT])
 
     def test_crop_species_list_query_count_includes_proposals(self):
         """A moderator sees proposed rows too, which additionally resolve
@@ -2079,6 +2106,22 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
             item['ai_suggestion'] == {'recommendation': 'approve', 'outdated': False}
             for item in response.data['results']
         ))
+
+    def test_change_packages_list_query_count(self):
+        """Packages of prepared changes (#2931) carry their pending changes,
+        serialized like the pending list, plus the preparer's label and the
+        pending and confirmed counts: one package query, one prefetch of the
+        changes with their relations and translations; flat in the number of
+        packages and changes."""
+        proposals = self._create_queued_proposals()
+        for index, proposal in enumerate(proposals):
+            package = PublicCropChangePackage.objects.create(
+                prepared_by=proposal.proposed_by, token_name=f'Token {index}',
+                token_prefix=f'ofp_{index}',
+            )
+            proposal.package = package
+            proposal.save(update_fields=['package'])
+        self.assert_list_query_count('/openfarmplanner/api/public-crops/change-packages/', 8)
 
     def test_new_replies_queue_list_query_count(self):
         """The "New replies" view (#2753) lists contributions of any status

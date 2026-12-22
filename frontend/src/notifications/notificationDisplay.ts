@@ -24,7 +24,7 @@ function buildMessageContext(
   notification: AppNotification,
   tCrops: TFunction,
 ): Record<string, unknown> {
-  const context = notification.context ?? {};
+  const context = withAnonymousPreparer(notification, tCrops);
   const changedFields = (context as { changed_fields?: unknown }).changed_fields;
   if (!Array.isArray(changedFields) || changedFields.length === 0) {
     return context;
@@ -33,6 +33,21 @@ function buildMessageContext(
     ...context,
     changes: formatPublicCropFieldChanges(changedFields as PublicCropFieldChange[], tCrops),
   };
+}
+
+/**
+ * A package of prepared changes names its preparer only by a chosen public
+ * name (#2931); without one it reads like the queue row, "Anonym".
+ */
+function withAnonymousPreparer(
+  notification: AppNotification,
+  tCrops: TFunction,
+): Record<string, unknown> {
+  const context = notification.context ?? {};
+  if (notification.notification_type !== 'crop_library_change_package' || context.prepared_by) {
+    return context;
+  }
+  return { ...context, prepared_by: tCrops('library.anonymousAuthor') };
 }
 
 export function getNotificationMessage(

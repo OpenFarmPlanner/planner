@@ -39,6 +39,7 @@ import type {
   PublicCropBulkApprovalItem,
   PublicCropBulkApprovalPreview,
   PublicCropBulkApprovalResult,
+  PublicCropChangePackage,
   PublicCropChangeProposal,
   PublicCropModerationSuggestionEvaluation,
   PublicCropChangeProposalReviewedState,
@@ -201,6 +202,7 @@ export default function PublicLibraryModerationPage() {
   const [moderatorRequests, setModeratorRequests] = useState<PublicLibraryModeratorRequest[]>([]);
   const [removedCrops, setRemovedCrops] = useState<PublicCrop[]>([]);
   const [changeProposals, setChangeProposals] = useState<PublicCropChangeProposal[]>([]);
+  const [changePackages, setChangePackages] = useState<PublicCropChangePackage[]>([]);
   const [aiSuggestionEvaluation, setAiSuggestionEvaluation] = useState<
     PublicCropModerationSuggestionEvaluation | null
   >(null);
@@ -270,10 +272,15 @@ export default function PublicLibraryModerationPage() {
   };
 
   const fetchProposalsForStatus = useCallback(async (statusView: ChangeProposalQueueStatusView): Promise<PublicCropChangeProposal[]> => {
+    // Prepared changes are listed in their package rows instead (#2931).
     const response = statusView === 'pending'
-      ? await publicCropAPI.pendingChangeProposals()
+      ? await publicCropAPI.pendingChangeProposals({ without_packages: 1 })
       : await publicCropAPI.pendingChangeProposals({ status: statusView });
     return response.data.results;
+  }, []);
+
+  const loadChangePackages = useCallback(async (): Promise<void> => {
+    setChangePackages((await publicCropAPI.changePackages()).data.results);
   }, []);
 
   /** Refreshes the shown queue view after a message, keeping the review dialog open (#2753). */
@@ -282,10 +289,11 @@ export default function PublicLibraryModerationPage() {
     try {
       const results = await fetchProposalsForStatus(proposalStatusRef.current);
       if (seq === proposalRequestSeqRef.current) setChangeProposals(results);
+      await loadChangePackages();
     } catch {
       // The dialog already reported the message itself; the list refreshes on the next load.
     }
-  }, [fetchProposalsForStatus]);
+  }, [fetchProposalsForStatus, loadChangePackages]);
 
   // A reply notification links here with the contribution to open (#2753).
   const requestedContributionId = Number(searchParams.get('contributionId'));
@@ -362,12 +370,13 @@ export default function PublicLibraryModerationPage() {
       if (seq === proposalRequestSeqRef.current) {
         setChangeProposals(results);
       }
+      await loadChangePackages();
     } catch {
       setError(t('library.moderation.loadError'));
     } finally {
       setLoading(false);
     }
-  }, [canManageRequests, canModerate, fetchProposalsForStatus, t]);
+  }, [canManageRequests, canModerate, fetchProposalsForStatus, loadChangePackages, t]);
 
   const handleProposalStatusChange = useCallback(async (nextStatus: ChangeProposalQueueStatusView): Promise<void> => {
     proposalStatusRef.current = nextStatus;
@@ -783,11 +792,62 @@ export default function PublicLibraryModerationPage() {
     try {
       const { data } = await publicCropAPI.bulkApproveChangeProposals(items);
       try {
-        setChangeProposals((await publicCropAPI.pendingChangeProposals()).data.results);
+        setChangeProposals(await fetchProposalsForStatus('pending'));
       } catch {
         setError(t('library.moderation.loadError'));
       }
       return data;
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  /**
+   * One batch of a package's "Confirm all" (#2931). The last batch closes the
+   * package, so the token's next change starts a new one; the rows refresh
+   * only then, keeping the dialog's package intact between batches.
+   */
+  const confirmChangePackage = async (
+    changePackage: PublicCropChangePackage,
+    items: PublicCropBulkApprovalItem[],
+    last: boolean,
+  ): Promise<PublicCropBulkApprovalResult> => {
+    setBusyAction('proposal-bulk-approve');
+    try {
+      const { data } = await publicCropAPI.bulkApproveChangeProposals(
+        items, last ? changePackage.id : undefined,
+      ).catch(async (error: unknown) => {
+        // Earlier batches may already be live: show the package as it is now.
+        await loadChangePackages().catch(() => undefined);
+        throw error;
+      });
+      if (last) {
+        try {
+          await loadChangePackages();
+        } catch {
+          setError(t('library.moderation.loadError'));
+        }
+      }
+      return data;
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const discardChangePackage = async (changePackage: PublicCropChangePackage): Promise<void> => {
+    setBusyAction(`package-${changePackage.id}-discard`);
+    try {
+      const { data } = await publicCropAPI.discardChangePackage(changePackage.id);
+      showGlobalSnackbar({
+        message: t('library.moderation.contributions.packages.discardSuccess', { count: data.withdrawn }),
+        severity: 'success',
+      });
+      await loadChangePackages();
+    } catch {
+      showGlobalSnackbar({
+        message: t('library.moderation.contributions.packages.discardError'),
+        severity: 'error',
+      });
     } finally {
       setBusyAction(null);
     }
@@ -921,6 +981,9 @@ export default function PublicLibraryModerationPage() {
               onMessagesChanged={() => { void refreshProposalsQuietly(); }}
               requestedReview={requestedReview}
               aiSuggestionEvaluation={aiSuggestionEvaluation}
+              packages={changePackages}
+              onConfirmPackage={confirmChangePackage}
+              onDiscardPackage={discardChangePackage}
             />
 
             {/* Placed above the late-loading panels below so their loading never moves its controls. */}

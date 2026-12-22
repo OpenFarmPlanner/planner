@@ -51,14 +51,21 @@ from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from rest_framework.exceptions import ValidationError as ApiValidationError
 
+from crops.models import CropSpecies
 from farm.models import (
     Crop,
     PublicCrop,
     PublicCropChangeProposal,
     PublicCropRevision,
+    format_crop_display_name,
 )
 from farm.models.crops import set_crop_field_value
 from farm.services import contribution_messages
+from farm.services.change_packages import (
+    prepared_change_origin,
+    settle_packages,
+    should_notify_contributor,
+)
 from farm.services.crop_display import format_public_crop_label
 from farm.services.crop_inheritance import (
     CROP_INHERITABLE_FIELDS,
@@ -71,12 +78,16 @@ from farm.services.public_crop_provenance import (
 from farm.services.public_crop_provenance import (
     effective_group_provenance,
     is_group_effectively_protected,
+    is_group_effectively_reviewed,
     validate_moderator_provenance_updates,
 )
 from farm.services.public_crop_trade_names import find_variety_identity_conflict
 from farm.services.public_crop_values import json_safe, same_snapshot_value
 from farm.services.public_crops import (
     PUBLIC_CROP_EDITABLE_FIELDS,
+    PublicCropIdentityConflictError,
+    PublicCropSpeciesRelinkError,
+    PublicCropStatusTransitionError,
     VarietyParentReviewContext,
     _publication_identity_is_taken,
     approve_new_publish_proposal,
@@ -156,6 +167,8 @@ BULK_BLOCKER_DEPENDENCY_PENDING = REVIEW_DEPENDENCY_PENDING
 BULK_BLOCKER_PROTECTED = 'protected'
 # Another pending proposal for the same entry or identity (#2416).
 BULK_BLOCKER_POSSIBLE_DUPLICATE = 'possible_duplicate'
+# A prepared crop species correction that also renames the variety (#2931).
+BULK_BLOCKER_IDENTITY_CHANGE = 'identity_change'
 
 # The moderator's feedback to the contributor (#2422): long enough for a
 # reasoned rejection, short enough to read in a notification.
@@ -202,6 +215,9 @@ class FieldGroupReview:
     protected_inherited: bool = False
     current_provenance: dict[str, Any] | None = None
     proposed_provenance: dict[str, Any] | None = None
+    # Reviewed or curated, own or inherited: a prepared change to it needs its
+    # own decision (#2931).
+    reviewed: bool = False
 
     @property
     def decidable(self) -> bool:
@@ -220,6 +236,7 @@ class FieldGroupReview:
             'rejectable': self.rejectable,
             'protected': self.protected,
             'protected_inherited': self.protected_inherited,
+            'reviewed': self.reviewed,
             'current_provenance': self.current_provenance,
             'proposed_provenance': self.proposed_provenance,
         }
@@ -255,6 +272,10 @@ class ProposalReview:
     # the species in the UI language when it describes the type-name match.
     type_name_species: dict[str, Any] | None = None
     contributor_note: str = ''
+    # The package of a change a moderator's token prepared (#2931).
+    package: int | None = None
+    # A prepared crop species correction: the species and names before and after.
+    species_correction: dict[str, Any] | None = None
 
     @property
     def bulk_blocker(self) -> str | None:
@@ -271,8 +292,13 @@ class ProposalReview:
             return self.status
         if self.base_status == BASE_UNKNOWN:
             return BULK_BLOCKER_UNKNOWN_BASE
-        if any(group.protected for group in self.groups if group.decidable):
+        if any(
+            group.protected or (self.package is not None and group.reviewed)
+            for group in self.groups if group.decidable
+        ):
             return BULK_BLOCKER_PROTECTED
+        if self.species_correction is not None and self.species_correction['variety_changed']:
+            return BULK_BLOCKER_IDENTITY_CHANGE
         if self.merge_candidates or self.name_suggestions or self.type_name_match:
             return BULK_BLOCKER_POSSIBLE_DUPLICATE
         if self.status != REVIEW_APPROVABLE:
@@ -307,6 +333,8 @@ class ProposalReview:
             'type_name_match': self.type_name_match,
             'type_name_species': self.type_name_species,
             'contributor_note': self.contributor_note,
+            'package': self.package,
+            'species_correction': self.species_correction,
         }
 
 
@@ -591,6 +619,7 @@ def _review(
         groups=groups,
         errors=errors,
         decisions=list(proposal.group_decisions or []),
+        package=proposal.package_id,
         **details,
     )
 
@@ -642,6 +671,9 @@ def _group_provenance_kwargs(
     return {
         'protected': protected,
         'protected_inherited': protected_inherited,
+        'reviewed': is_group_effectively_reviewed(
+            public_crop, group_key, species_entry=species_entry,
+        ),
         'current_provenance': current_prov,
         'proposed_provenance': dict(proposed_prov) if isinstance(proposed_prov, Mapping) else None,
     }
@@ -810,6 +842,161 @@ def _review_edit(
     return review, to_apply
 
 
+def _species_correction_request(proposal: PublicCropChangeProposal) -> dict[str, Any]:
+    from farm.services.change_packages import SPECIES_CORRECTION_KEY
+
+    request = (proposal.proposed_data or {}).get(SPECIES_CORRECTION_KEY)
+    return request if isinstance(request, Mapping) else {}
+
+
+def species_correction_base_holds(proposal: PublicCropChangeProposal) -> bool:
+    """Whether the entry still has the species, variety and name a prepared correction saw.
+
+    Like a field group of an edit, unrelated edits of the entry since then do
+    not matter; a moved species, renamed variety or changed status does (#2931).
+    """
+    base = proposal.base_state or {}
+    entry = proposal.public_crop
+    return (
+        base.get('crop_species') == entry.crop_species_id
+        and (base.get('variety') or '') == (entry.variety or '')
+        and (base.get('name') or '') == (entry.name or '')
+        and base.get('status') == entry.status
+    )
+
+
+def _species_reference(species: CropSpecies | None, language_code: str | None) -> dict | None:
+    if species is None:
+        return None
+    return {
+        'id': species.pk,
+        'name': species.canonical_name(language_code) if language_code else species.name,
+        'status': species.status,
+    }
+
+
+def _species_correction_details(
+    proposal: PublicCropChangeProposal,
+    public_crop: PublicCrop,
+    *,
+    language_code: str | None = None,
+) -> dict[str, Any]:
+    """Old and new crop species, variety and the entry name the correction results in."""
+    request = _species_correction_request(proposal)
+    base = proposal.base_state or {}
+    target = (
+        CropSpecies.objects.prefetch_related('translations')
+        .filter(pk=request.get('crop_species')).first()
+    )
+    source = (
+        CropSpecies.objects.prefetch_related('translations')
+        .filter(pk=base.get('crop_species')).first()
+    )
+    variety_from = base.get('variety') or ''
+    variety_to = request['variety'] if isinstance(request.get('variety'), str) else variety_from
+    target_name = target.canonical_name(public_crop.original_language_code) if target else ''
+    return {
+        'from_species': _species_reference(source, language_code),
+        'to_species': _species_reference(target, language_code),
+        'variety_from': variety_from,
+        'variety_to': variety_to,
+        'variety_changed': variety_to != variety_from,
+        'name_from': base.get('name') or '',
+        'resulting_name': format_crop_display_name(target_name, variety_to),
+        'note': request.get('note') or '',
+    }
+
+
+def _review_species_correction(
+    proposal: PublicCropChangeProposal,
+    public_crop: PublicCrop,
+    *,
+    language_code: str | None = None,
+) -> ProposalReview:
+    """A prepared crop species correction, checked like the browser's relink would be."""
+    from farm.services.public_crops import check_public_crop_species_relink_target
+
+    details = _species_correction_details(proposal, public_crop, language_code=language_code)
+    if not species_correction_base_holds(proposal):
+        return _review(
+            proposal, public_crop, status=REVIEW_CONFLICT, species_correction=details,
+        )
+    request = _species_correction_request(proposal)
+    target = CropSpecies.objects.filter(pk=request.get('crop_species')).first()
+    errors = None
+    if target is None:
+        errors = {'code': 'crop_species_missing', 'detail': 'The crop species no longer exists.'}
+    else:
+        try:
+            check_public_crop_species_relink_target(
+                public_crop=public_crop,
+                crop_species=target,
+                variety=request.get('variety') if isinstance(request.get('variety'), str) else None,
+            )
+        except PublicCropIdentityConflictError as error:
+            return _review(
+                proposal, public_crop, status=REVIEW_IDENTITY_CONFLICT,
+                species_correction=details,
+                identity_conflict=_entry_reference(error.conflicting_public_crop, language_code),
+            )
+        except (PublicCropSpeciesRelinkError, PublicCropStatusTransitionError) as error:
+            errors = {'code': getattr(error, 'code', 'invalid'), 'detail': str(error)}
+    return _review(
+        proposal, public_crop,
+        status=REVIEW_INVALID if errors else REVIEW_APPROVABLE,
+        errors=errors,
+        species_correction=details,
+    )
+
+
+def _approve_species_correction(
+    proposal: PublicCropChangeProposal, locked: PublicCrop, user: Any,
+) -> None:
+    """Apply a prepared crop species correction with the browser's service and checks."""
+    from farm.services.public_crops import (
+        PublicCropPermissionError,
+        relink_public_crop_species,
+    )
+
+    review = _review_species_correction(proposal, locked)
+    if review.status == REVIEW_CONFLICT:
+        raise ChangeProposalReviewError(
+            'proposal_base_conflict',
+            'The crop species or variety of this entry changed since the correction was '
+            'prepared.',
+            review=review,
+        )
+    request = _species_correction_request(proposal)
+    try:
+        relink_public_crop_species(
+            public_crop=locked,
+            user=user,
+            crop_species=CropSpecies.objects.get(pk=request.get('crop_species')),
+            note=request.get('note') or '',
+            variety=request.get('variety') if isinstance(request.get('variety'), str) else None,
+            base_version=locked.version,
+        )
+    except PublicCropIdentityConflictError as error:
+        raise ChangeProposalReviewError(
+            'duplicate_public_crop', str(error), review=review,
+        ) from error
+    except PublicCropPermissionError as error:
+        raise ChangeProposalReviewError(
+            getattr(error, 'code', None) or 'moderator_required', str(error),
+            status_code=403, review=review,
+        ) from error
+    except (PublicCropSpeciesRelinkError, PublicCropStatusTransitionError) as error:
+        raise ChangeProposalReviewError(
+            'species_correction_invalid', str(error), status_code=400, review=review,
+            reason=REVIEW_INVALID,
+        ) from error
+    except CropSpecies.DoesNotExist as error:
+        raise ChangeProposalReviewError(
+            'species_correction_invalid', 'The crop species no longer exists.',
+            status_code=400, review=review, reason=REVIEW_INVALID,
+        ) from error
+
+
 def review_change_proposal(
     proposal: PublicCropChangeProposal,
     *,
@@ -827,6 +1014,8 @@ def review_change_proposal(
         review = _review_new_publish(
             proposal, public_crop, language_code=language_code, parent_context=parent_context,
         )
+    elif proposal.kind == PublicCropChangeProposal.KIND_SPECIES_CORRECTION:
+        review = _review_species_correction(proposal, public_crop, language_code=language_code)
     elif public_crop_proposed_restore_version(proposal) is not None:
         review = _review_restore(proposal, public_crop)
     else:
@@ -1005,6 +1194,11 @@ def build_contribution_diff(proposal: PublicCropChangeProposal) -> ProposalRevie
     public_crop = proposal.public_crop
     if proposal.kind == PublicCropChangeProposal.KIND_NEW_PUBLISH:
         return _decided_new_publish_diff(proposal, public_crop)
+    if proposal.kind == PublicCropChangeProposal.KIND_SPECIES_CORRECTION:
+        return _review(
+            proposal, public_crop, status=REVIEW_NOT_PENDING,
+            species_correction=_species_correction_details(proposal, public_crop),
+        )
     if public_crop_proposed_restore_version(proposal) is not None:
         restore = _review_restore(proposal, public_crop)
         return _review(proposal, public_crop, status=REVIEW_NOT_PENDING, groups=restore.groups)
@@ -1410,7 +1604,46 @@ def _approve_locked(
     )
     records: list[dict[str, Any]] = []
     save_proposed_data = False
-    if proposal.kind == PublicCropChangeProposal.KIND_NEW_PUBLISH:
+    with prepared_change_origin(proposal):
+        records, save_proposed_data = _apply_approval(
+            proposal, locked, user,
+            decisions=decisions,
+            review_against_current=review_against_current,
+            provenance_updates=provenance_updates,
+        )
+    partial = any(record['decision'] == DECISION_REJECT for record in records)
+    _record_decision(
+        proposal,
+        PublicCropChangeProposal.STATUS_PARTIALLY_APPROVED
+        if partial else PublicCropChangeProposal.STATUS_APPROVED,
+        user, review_note, records,
+        save_proposed_data=save_proposed_data,
+    )
+    moderation_suggestions.record_decision_outcome(proposal, suggestion)
+    return proposal
+
+
+def _apply_approval(
+    proposal: PublicCropChangeProposal,
+    locked: PublicCrop,
+    user: Any,
+    *,
+    decisions: Mapping[str, GroupDecision] | None,
+    review_against_current: bool,
+    provenance_updates: Mapping[str, Any] | None,
+) -> tuple[list[dict[str, Any]], bool]:
+    """Write what an approval changes in the library; return the group decisions."""
+    records: list[dict[str, Any]] = []
+    save_proposed_data = False
+    if proposal.kind == PublicCropChangeProposal.KIND_SPECIES_CORRECTION:
+        if decisions is not None:
+            raise ChangeProposalReviewError(
+                'group_not_rejectable',
+                'A crop species correction can only be decided as a whole.',
+                status_code=400,
+            )
+        _approve_species_correction(proposal, locked, user)
+    elif proposal.kind == PublicCropChangeProposal.KIND_NEW_PUBLISH:
         review = _review_new_publish(proposal, locked)
         if review.status == REVIEW_DEPENDENCY_PENDING:
             raise ChangeProposalReviewError(
@@ -1476,16 +1709,7 @@ def _approve_locked(
             decisions=decisions,
             provenance_updates=provenance_updates,
         )
-    partial = any(record['decision'] == DECISION_REJECT for record in records)
-    _record_decision(
-        proposal,
-        PublicCropChangeProposal.STATUS_PARTIALLY_APPROVED
-        if partial else PublicCropChangeProposal.STATUS_APPROVED,
-        user, review_note, records,
-        save_proposed_data=save_proposed_data,
-    )
-    moderation_suggestions.record_decision_outcome(proposal, suggestion)
-    return proposal
+    return records, save_proposed_data
 
 
 def approve_change_proposal(
@@ -1542,7 +1766,11 @@ def approve_change_proposal(
         ai_suggestion_submitted_at=ai_suggestion_submitted_at,
     )
     dismiss_change_proposal_notifications(proposal)
-    notify_change_proposal_reviewed(proposal)
+    if should_notify_contributor(proposal, user, bulk=require_bulk_eligible):
+        notify_change_proposal_reviewed(proposal)
+    if not require_bulk_eligible:
+        # A bulk approval settles its packages once, after the batch.
+        settle_packages([proposal.package_id], user)
     return proposal
 
 
@@ -1624,7 +1852,10 @@ def _reject_locked(
     proposal.rejection_undo_expires_at = undo_expires_at
     # Hold the rejection notification until the undo window expires so the
     # contributor never sees a misleading rejection that is undone (#2380).
-    notification = notify_change_proposal_reviewed(proposal, visible_at=undo_expires_at)
+    notification = (
+        notify_change_proposal_reviewed(proposal, visible_at=undo_expires_at)
+        if should_notify_contributor(proposal, user, bulk=False) else None
+    )
     proposal.rejection_notification_id = notification.pk if notification is not None else None
     proposal.save(update_fields=[
         'status',
@@ -1671,6 +1902,7 @@ def reject_change_proposal(
         ai_suggestion_submitted_at=ai_suggestion_submitted_at,
     )
     dismiss_change_proposal_notifications(proposal)
+    settle_packages([proposal.package_id], user)
     return proposal
 
 
@@ -1698,7 +1930,15 @@ def _restorable_active_dedupe_key(
         )
     if public_crop_proposed_restore_version(proposal) is not None:
         return restore_dedupe_key(proposal.proposed_by_id, locked.pk)
-    return edit_dedupe_key(proposal.proposed_by_id, locked.pk)
+    if proposal.kind == PublicCropChangeProposal.KIND_SPECIES_CORRECTION:
+        from farm.services.change_packages import species_correction_dedupe_key
+
+        if proposal.package_id is None:
+            return None
+        return species_correction_dedupe_key(
+            proposal.proposed_by_id, locked.pk, proposal.package_id,
+        )
+    return edit_dedupe_key(proposal.proposed_by_id, locked.pk, proposal.package_id)
 
 
 def _rejection_undo_conflict() -> ChangeProposalReviewError:
@@ -1990,6 +2230,7 @@ def undo_reject_change_proposal(
         expected_proposal_revision=expected_proposal_revision,
     )
     refresh_moderation_summary(bump=False)
+    settle_packages([proposal.package_id], user)
     return proposal
 
 
@@ -2050,6 +2291,7 @@ def reopen_rejected_change_proposal(
         expected_proposal_revision=expected_proposal_revision,
     )
     refresh_moderation_summary(bump=False)
+    settle_packages([proposal.package_id], user)
     return proposal
 
 
@@ -2095,4 +2337,5 @@ def withdraw_change_proposal(
         proposal.withdrawn_at = timezone.now()
         proposal.save(update_fields=['status', 'active_dedupe_key', 'withdrawn_at', 'updated_at'])
     dismiss_change_proposal_notifications(proposal)
+    settle_packages([proposal.package_id], user)
     return proposal

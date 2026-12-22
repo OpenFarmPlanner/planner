@@ -40,7 +40,7 @@ export function CropCompanionEditor({ crop, crops, onClose, onSaved }: {
     setBusy(true);
     setFailed(false);
     try {
-      await cropCompanionAPI.replace(crop.id, formRowsToReplaceItems(state.rows));
+      await cropCompanionAPI.replace(crop.id, formRowsToReplaceItems(state.resolvedRows));
       await onSaved();
       onClose();
     } catch {
@@ -66,7 +66,9 @@ export function CropCompanionEditor({ crop, crops, onClose, onSaved }: {
         <CompanionsSection state={state} disabled={busy || !state.loaded || state.failed || !validOwner} compact hideTitle
           onRetry={() => setRetry(value => value + 1)} />
       </DialogContent>
-      <DialogActions>
+      {/* Keeps the focus in a neighbour field: resolving its text on blur can add a
+          line that moves the buttons away from the pointer. Saving resolves it too. */}
+      <DialogActions onMouseDown={(event) => event.preventDefault()}>
         <Button onClick={close} disabled={busy}>{t('common:actions.cancel')}</Button>
         <Button type="submit" variant="contained" disabled={busy || !validOwner || !state.loaded || state.failed || !state.dirty}>
           {t('common:actions.save')}

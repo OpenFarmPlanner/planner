@@ -1277,7 +1277,8 @@
           "created": "Creación",
           "updated": "Edición",
           "restored": "Restauración"
-        }
+        },
+        "preparedBy": "Preparado por {{name}} con un token de API"
       },
       "proposals": {
         "intro": "Los cultivos públicos no se sobrescriben directamente. Propón cambios para que puedan revisarse y adoptarse de forma transparente.",
@@ -1556,7 +1557,8 @@
         "review": "Revisar",
         "kind": {
           "edit": "Edición",
-          "new_publish": "Ficha nueva"
+          "new_publish": "Ficha nueva",
+          "species_correction": "Corrección de la especie de cultivo"
         },
         "origin": {
           "api": "Token de API",
@@ -1712,8 +1714,12 @@
             "stale": "Cambió desde el resumen. Revísala de nuevo.",
             "failed": "No se pudo aprobar. Revísala por separado.",
             "question_open": "Pregunta pendiente. Espera la respuesta o revísala individualmente.",
-            "reply_unread": "Nueva respuesta de quien la envió. Revísala individualmente."
-          }
+            "reply_unread": "Nueva respuesta de quien la envió. Revísala individualmente.",
+            "identity_change": "También cambia la variedad. Decide sobre ella por separado.",
+            "deselected": "La has deseleccionado."
+          },
+          "include": "Incluir «{{name}}»",
+          "excluded": "No incluida"
         },
         "reviewReasons": "En revisión porque: {{reasons}}",
         "pairedLive": "La parte sin riesgo de esta contribución ya está publicada directamente (n.º {{id}}).",
@@ -1778,6 +1784,42 @@
           "applied": "Sugerencia aplicada. No se guarda nada hasta que elijas «Aprobar» o «Rechazar».",
           "checkError": "No se ha podido comprobar la sugerencia. Inténtalo de nuevo.",
           "evaluation": "Sugerencias de la IA de los últimos {{days}} días: {{matched}} decididas como se sugirió, {{changed}} modificadas, {{opposite}} decididas en sentido contrario, {{unclear}} sin recomendación"
+        },
+        "speciesCorrection": {
+          "title": "Corrección de la especie de cultivo",
+          "species": "Especie de cultivo",
+          "variety": "Variedad",
+          "entryName": "Nombre de la ficha",
+          "before": "Antes",
+          "after": "Después",
+          "none": "—",
+          "note": "Nota: {{note}}"
+        },
+        "packages": {
+          "ariaLabel": "Paquete «{{name}}»",
+          "chip": "Preparado con token de API",
+          "meta_one": "De {{name}} el {{date}} · {{count}} cambio",
+          "meta_many": "De {{name}} el {{date}} · {{count}} cambios",
+          "meta_other": "De {{name}} el {{date}} · {{count}} cambios",
+          "showChanges": "Mostrar cambios",
+          "hideChanges": "Ocultar cambios",
+          "discard": "Descartar",
+          "reviewAll": "Revisar todo",
+          "correctionTo": "→ {{name}}",
+          "discardTitle": "¿Descartar los cambios preparados?",
+          "discardMessage_one": "Se retirará {{count}} cambio abierto de este paquete. Los cambios ya confirmados se mantienen.",
+          "discardMessage_many": "Se retirarán los {{count}} cambios abiertos de este paquete. Los cambios ya confirmados se mantienen.",
+          "discardMessage_other": "Se retirarán los {{count}} cambios abiertos de este paquete. Los cambios ya confirmados se mantienen.",
+          "discardConfirm": "Descartar",
+          "discardSuccess_one": "{{count}} cambio descartado.",
+          "discardSuccess_many": "{{count}} cambios descartados.",
+          "discardSuccess_other": "{{count}} cambios descartados.",
+          "discardError": "No se han podido descartar los cambios.",
+          "reviewTitle": "Revisar el paquete «{{name}}»",
+          "reviewIntro": "Se confirman todos los cambios marcados sin decisión pendiente, cada uno en el estado que se muestra aquí. Los demás se quedan en el paquete con su motivo.",
+          "confirmAll_one": "Confirmar todo ({{count}})",
+          "confirmAll_many": "Confirmar todo ({{count}})",
+          "confirmAll_other": "Confirmar todo ({{count}})"
         }
       },
       "speciesList": {
@@ -2806,7 +2848,8 @@
         "new_publish": "Nueva ficha",
         "edit": "Propuesta de cambio",
         "sync_push": "Sincronización",
-        "restore": "Restauración"
+        "restore": "Restauración",
+        "species_correction": "Corrección de la especie de cultivo"
       },
       "cropFilterPlaceholder": "Filtrar por cultivo o variedad…",
       "cropFilterLabel": "Filtrar contribuciones por cultivo o variedad",
@@ -3246,6 +3289,7 @@
       "noFamily": "Sin familia botánica",
       "reason": "Motivo",
       "note": "Nota",
+      "covers": "Incluye: {{names}}",
       "neighborRequired": "Elige un vecino.",
       "description": "Los vecinos pueden ser cultivos, familias botánicas o texto libre y se aplican a todas las variedades.",
       "sharedPair": "También se aplica a {{name}}.",

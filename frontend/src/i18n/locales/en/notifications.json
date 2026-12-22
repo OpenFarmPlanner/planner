@@ -55,7 +55,9 @@
     "crop_library_species_changed_undone_one": "The crop library reverted its change to the crop species \"{{from_names}}\". {{undone_count}} of {{count}} linked crop in \"{{project_name}}\" was switched back automatically to its previous crop species.",
     "crop_library_species_changed_undone_other": "The crop library reverted its change to the crop species \"{{from_names}}\". {{undone_count}} of {{count}} linked crops in \"{{project_name}}\" were switched back automatically to their previous crop species.",
     "crop_library_species_changed_undone_partly_one": "The crop library reverted its change to the crop species \"{{from_names}}\". {{undone_count}} of {{count}} linked crop in \"{{project_name}}\" was switched back automatically to its previous crop species; the others wait for your review.",
-    "crop_library_species_changed_undone_partly_other": "The crop library reverted its change to the crop species \"{{from_names}}\". {{undone_count}} of {{count}} linked crops in \"{{project_name}}\" were switched back automatically to their previous crop species; the others wait for your review."
+    "crop_library_species_changed_undone_partly_other": "The crop library reverted its change to the crop species \"{{from_names}}\". {{undone_count}} of {{count}} linked crops in \"{{project_name}}\" were switched back automatically to their previous crop species; the others wait for your review.",
+    "crop_library_change_package_one": "{{count}} crop library change prepared by {{prepared_by}} with the token “{{token_name}}” is waiting for confirmation.",
+    "crop_library_change_package_other": "{{count}} crop library changes prepared by {{prepared_by}} with the token “{{token_name}}” are waiting for confirmation."
   },
   "reviewFeedback": {
     "label": "Moderator feedback",

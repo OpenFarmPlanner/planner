@@ -2,14 +2,31 @@ import { describe, expect, it } from 'vitest';
 
 import type { Crop, CropCompanion, PublicCrop, PublicCropCompanion } from '../../api/types';
 import {
+  buildCompanionFormOptions,
   buildCompanionItemsByCrop,
   buildLibraryCompanionRows,
+  findCompanionOptionByName,
   findKulturId,
   isCompanionInformationText,
   formatCompanionCell,
   parseCompanionCell,
   relationPartner,
 } from '../companions';
+
+describe('findCompanionOptionByName', () => {
+  it('prefers a species group over a crop listed before it', () => {
+    const options = buildCompanionFormOptions(
+      [
+        { target: { type: 'crop', cropId: 1, label: 'Tomate' }, familyKey: 'Apiaceae' },
+        { target: { type: 'species', speciesId: 90, label: 'Tomate', isSpeciesGroup: true }, familyKey: 'Solanaceae' },
+      ],
+      [], (key) => key, 'none',
+    );
+
+    expect(options.map((option) => option.type)).toEqual(['crop', 'species']);
+    expect(findCompanionOptionByName('tomate', options, (name) => `${name} (all)`)).toMatchObject({ speciesId: 90 });
+  });
+});
 
 describe('informational companion text', () => {
   it.each([

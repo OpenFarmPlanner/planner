@@ -27,6 +27,10 @@ const apiMocks = vi.hoisted(() => ({
   publicCropList: vi.fn(),
   publicCropRestore: vi.fn(),
   pendingChangeProposals: vi.fn(),
+  changePackages: vi.fn(),
+  discardChangePackage: vi.fn(),
+  bulkChangeProposalReview: vi.fn(),
+  bulkApproveChangeProposals: vi.fn(),
   moderationSuggestionEvaluation: vi.fn(),
   changeProposalReview: vi.fn(),
   approveChangeProposal: vi.fn(),
@@ -158,6 +162,10 @@ vi.mock('../api/api', () => ({
     listAll: async (params?: unknown) => (await apiMocks.publicCropList(params)).data,
     restore: apiMocks.publicCropRestore,
     pendingChangeProposals: apiMocks.pendingChangeProposals,
+    changePackages: apiMocks.changePackages,
+    discardChangePackage: apiMocks.discardChangePackage,
+    bulkChangeProposalReview: apiMocks.bulkChangeProposalReview,
+    bulkApproveChangeProposals: apiMocks.bulkApproveChangeProposals,
     moderationSuggestionEvaluation: apiMocks.moderationSuggestionEvaluation,
     changeProposalReview: apiMocks.changeProposalReview,
     approveChangeProposal: apiMocks.approveChangeProposal,
@@ -240,6 +248,7 @@ describe('PublicLibraryModerationPage', () => {
         can_send: true, has_unhandled_reply: false,
       },
     });
+    apiMocks.changePackages.mockResolvedValue({ data: { results: [] } });
     apiMocks.pendingChangeProposals.mockResolvedValue({
       data: {
         count: 1,
@@ -2181,5 +2190,101 @@ describe('PublicLibraryModerationPage', () => {
     } finally {
       window.removeEventListener(GLOBAL_SNACKBAR_EVENT, onSnackbar);
     }
+  });
+
+  describe('packages of prepared changes (#2931)', () => {
+    const packagedChange = (id: number) => ({
+      id,
+      public_crop: 1000 + id,
+      public_crop_label: `Salat ${id}`,
+      kind: 'edit',
+      summary: '',
+      proposed_data: { notes: 'Neu' },
+      status: 'pending',
+      proposed_by_label: 'Ada',
+      created_at: '2026-12-20T10:00:00Z',
+      package: 5,
+    });
+    const changePackage = (count: number, overrides: Record<string, unknown> = {}) => ({
+      id: 5,
+      token_name: 'Library sync',
+      token_prefix: 'abcd1234',
+      status: 'open',
+      prepared_by_label: 'Ada',
+      is_mine: false,
+      pending_count: count,
+      confirmed_count: 0,
+      proposals: Array.from({ length: count }, (_, index) => packagedChange(100 + index)),
+      created_at: '2026-12-20T10:00:00Z',
+      updated_at: '2026-12-20T10:00:00Z',
+      ...overrides,
+    });
+
+    it('lists the queue without packaged changes and confirms a package of 55 in one step', async () => {
+      apiMocks.changePackages.mockResolvedValue({ data: { results: [changePackage(55)] } });
+      apiMocks.bulkChangeProposalReview.mockImplementation((ids: number[]) => Promise.resolve({
+        data: {
+          limit: 50,
+          results: ids.map((id) => ({
+            proposal: id, eligible: true, blocker: null, depends_on: null,
+            review: {
+              proposal: id, proposal_updated_at: '2026-12-20T10:00:00Z', kind: 'edit', status: 'approvable',
+              base_status: 'recorded', base_version: 1, current_version: 2, bulk_eligible: true, groups: [],
+              inherited: {}, inherits_from: null, identity_conflict: null, decisions: [],
+            },
+          })),
+        },
+      }));
+      apiMocks.bulkApproveChangeProposals.mockImplementation((items: { proposal: number }[]) => Promise.resolve({
+        data: {
+          results: items.map((item) => ({ proposal: item.proposal, outcome: 'approved', reason: null, status: 'approved' })),
+          approved: items.length, skipped: 0, failed: 0,
+        },
+      }));
+      const user = userEvent.setup();
+      renderPage();
+
+      const row = await screen.findByRole('region', { name: 'Paket „Library sync“' });
+      expect(apiMocks.pendingChangeProposals).toHaveBeenCalledWith({ without_packages: 1 });
+      await user.click(within(row).getByRole('button', { name: 'Alle prüfen' }));
+      const panel = await screen.findByRole('dialog', { name: 'Paket „Library sync“ prüfen' });
+      await user.click(await within(panel).findByRole('button', { name: 'Alle bestätigen (55)' }));
+
+      expect(await within(panel).findByText('Angenommen: 55 · Übersprungen: 0 · Fehlgeschlagen: 0')).toBeVisible();
+      expect(apiMocks.bulkChangeProposalReview).toHaveBeenCalledTimes(2);
+      expect(apiMocks.bulkApproveChangeProposals).toHaveBeenCalledTimes(2);
+      // Only the last batch completes the package.
+      expect(apiMocks.bulkApproveChangeProposals.mock.calls[0][0]).toHaveLength(50);
+      expect(apiMocks.bulkApproveChangeProposals.mock.calls[0][1]).toBeUndefined();
+      expect(apiMocks.bulkApproveChangeProposals.mock.calls[1][0]).toHaveLength(5);
+      expect(apiMocks.bulkApproveChangeProposals.mock.calls[1][1]).toBe(5);
+    });
+
+    it('discards the preparer\'s package and says how many changes were withdrawn', async () => {
+      const snackbars: GlobalSnackbarDetail[] = [];
+      const recordSnackbar = (event: Event) => snackbars.push((event as CustomEvent<GlobalSnackbarDetail>).detail);
+      window.addEventListener(GLOBAL_SNACKBAR_EVENT, recordSnackbar);
+      apiMocks.changePackages
+        .mockResolvedValueOnce({ data: { results: [changePackage(2, { is_mine: true })] } })
+        .mockResolvedValue({ data: { results: [] } });
+      apiMocks.discardChangePackage.mockResolvedValue({ data: { withdrawn: 2 } });
+      const user = userEvent.setup();
+
+      try {
+        renderPage();
+        const row = await screen.findByRole('region', { name: 'Paket „Library sync“' });
+        await user.click(within(row).getByRole('button', { name: 'Verwerfen' }));
+        const confirm = await screen.findByRole('dialog', { name: 'Vorbereitete Änderungen verwerfen?' });
+        await user.click(within(confirm).getByRole('button', { name: 'Verwerfen' }));
+
+        await waitFor(() => expect(apiMocks.discardChangePackage).toHaveBeenCalledWith(5));
+        await waitFor(() => expect(snackbars).toContainEqual(expect.objectContaining({
+          severity: 'success', message: '2 Änderungen verworfen.',
+        })));
+        await waitFor(() => expect(screen.queryByRole('region', { name: 'Paket „Library sync“' })).not.toBeInTheDocument());
+      } finally {
+        window.removeEventListener(GLOBAL_SNACKBAR_EVENT, recordSnackbar);
+      }
+    });
   });
 });

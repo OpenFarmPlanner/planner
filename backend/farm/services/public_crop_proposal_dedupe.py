@@ -35,6 +35,7 @@ from farm.models import (
     Crop,
     Project,
     PublicCrop,
+    PublicCropChangePackage,
     PublicCropChangeProposal,
     PublicCropRevision,
     format_crop_display_name,
@@ -74,9 +75,14 @@ class ProposalSubmissionResult:
         return self.outcome == OUTCOME_CREATED
 
 
-def edit_dedupe_key(user_id: int, public_crop_id: int) -> str:
-    """Deterministic active dedupe key for an open edit/sync_push proposal."""
-    return f'edit:{user_id}:{public_crop_id}'
+def edit_dedupe_key(user_id: int, public_crop_id: int, package_id: int | None = None) -> str:
+    """Deterministic active dedupe key for an open edit/sync_push proposal.
+
+    A prepared change (#2931) consolidates only within its package, so a
+    package never absorbs or changes a contribution outside it.
+    """
+    key = f'edit:{user_id}:{public_crop_id}'
+    return key if package_id is None else f'{key}:pkg:{package_id}'
 
 
 def restore_dedupe_key(user_id: int, public_crop_id: int) -> str:
@@ -109,13 +115,17 @@ def pending_limit_exceeded_for_user(
     *,
     exclude_proposal_id: int | None = None,
 ) -> bool:
-    """Whether ``user`` already holds the maximum number of active pending proposals."""
+    """Whether ``user`` already holds the maximum number of active pending proposals.
+
+    Changes a moderator's token prepared have their own limit (#2931).
+    """
     if user is None or not getattr(user, 'is_authenticated', False):
         return False
     limit = int(getattr(settings, 'PUBLIC_CROP_MAX_PENDING_PROPOSALS_PER_USER', 20))
     queryset = PublicCropChangeProposal.objects.filter(
         proposed_by=user,
         status=PublicCropChangeProposal.STATUS_PENDING,
+        package__isnull=True,
     )
     if exclude_proposal_id is not None:
         queryset = queryset.exclude(pk=exclude_proposal_id)
@@ -185,6 +195,7 @@ def _find_active_edit_proposal(
     locked: PublicCrop,
     user: Any,
     dedupe_key: str,
+    legacy_fallback: bool = True,
 ) -> PublicCropChangeProposal | None:
     existing = (
         PublicCropChangeProposal.objects
@@ -198,7 +209,7 @@ def _find_active_edit_proposal(
         )
         .first()
     )
-    if existing is not None:
+    if existing is not None or not legacy_fallback:
         return existing
     # Legacy fallback (e.g. proposals created before active_dedupe_key existed):
     # only consolidate into a single unambiguous non-restore edit with a recorded base.
@@ -514,11 +525,16 @@ def _create_new_edit_proposal(
     base_revision: PublicCropRevision | None,
     enforce_pending_limit: bool,
     proposed_provenance: Mapping[str, Any] | None = None,
+    package: PublicCropChangePackage | None = None,
 ) -> ProposalSubmissionResult:
     from farm.crops.moderation import truncate_proposal_summary
+    from farm.services.change_packages import prepared_limit_exceeded_for_user
     from farm.services.public_crop_proposals import edit_proposal_base
 
-    if enforce_pending_limit and pending_limit_exceeded_for_user(user):
+    if package is not None:
+        if prepared_limit_exceeded_for_user(user):
+            raise PendingProposalLimitExceededError()
+    elif enforce_pending_limit and pending_limit_exceeded_for_user(user):
         raise PendingProposalLimitExceededError()
 
     filtered_base = edit_proposal_base(locked, effective.keys(), base_revision=base_revision)
@@ -544,6 +560,7 @@ def _create_new_edit_proposal(
         revision=1,
         active_dedupe_key=dedupe_key,
         consolidation_events=events,
+        package=package,
         **filtered_base,
     )
     return ProposalSubmissionResult(proposal=proposal, outcome=OUTCOME_CREATED)
@@ -563,13 +580,22 @@ def submit_edit_proposal(
     enforce_pending_limit: bool = True,
     notify: bool = True,
     proposed_provenance: Mapping[str, Any] | None = None,
+    package: PublicCropChangePackage | None = None,
 ) -> ProposalSubmissionResult:
-    """Create or consolidate a contributor's pending edit proposal on ``public_crop``."""
+    """Create or consolidate a contributor's pending edit proposal on ``public_crop``.
+
+    With ``package`` the edit is a change a moderator's token prepared
+    (#2931): it consolidates only with the same entry's change in that
+    package and counts against the prepared-change limit instead.
+    """
     from farm.services.public_crop_proposals import _species_entry, edit_proposal_base
     from farm.services.public_crop_provenance import validate_contributor_proposed_provenance
 
     cleaned_provenance = validate_contributor_proposed_provenance(proposed_provenance)
-    dedupe_key = edit_dedupe_key(user.pk, public_crop.pk) if user and user.pk else None
+    dedupe_key = (
+        edit_dedupe_key(user.pk, public_crop.pk, package.pk if package is not None else None)
+        if user and user.pk else None
+    )
 
     def _run_locked() -> ProposalSubmissionResult:
         locked = PublicCrop.objects.select_for_update().get(pk=public_crop.pk)
@@ -582,7 +608,10 @@ def submit_edit_proposal(
         incoming_base_fields = (base_info.get('base_state') or {}).get('fields') or {}
 
         existing = (
-            _find_active_edit_proposal(locked=locked, user=user, dedupe_key=dedupe_key)
+            _find_active_edit_proposal(
+                locked=locked, user=user, dedupe_key=dedupe_key,
+                legacy_fallback=package is None,
+            )
             if dedupe_key is not None else None
         )
         if existing is not None:
@@ -616,6 +645,7 @@ def submit_edit_proposal(
             base_revision=base_revision,
             enforce_pending_limit=enforce_pending_limit,
             proposed_provenance=cleaned_provenance,
+            package=package,
         )
 
     with transaction.atomic():
@@ -1156,6 +1186,17 @@ def _validate_merge_pair(
         raise ChangeProposalReviewError(
             'cannot_merge_different_kinds',
             'Only proposals of the same kind can be merged.',
+            status_code=400,
+        )
+    if (
+        target.package_id is not None
+        or source.package_id is not None
+        or target.kind == PublicCropChangeProposal.KIND_SPECIES_CORRECTION
+    ):
+        # A prepared change stays in its own package (#2931).
+        raise ChangeProposalReviewError(
+            'cannot_merge_prepared_change',
+            'Changes prepared through a moderator token cannot be merged.',
             status_code=400,
         )
     if (
