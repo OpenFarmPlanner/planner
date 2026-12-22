@@ -114,9 +114,11 @@ these files and timestamped copies in its existing `quality-reports` artifact.
 Madge retains the original scan scope and resolver options. Its graph
 includes type imports and tests; it is not a proof of runtime reachability
 or complete TypeScript module resolution. On the pinned source, its API
-reports skipped specifiers `react-router`, `react-router/dom` and
-`@/test-utils/translations`; the CLI's JSON cycle format does not expose
-these resolver warnings. This change does not silently expand or narrow
+reports skipped specifiers `react-router`, `react-router/dom`,
+`@/test-utils/translations`, `@typescript/native/ast` and
+`@typescript/native/sync` (the last two are export-map-only package
+subpaths that the key-usage test imports); the CLI's JSON cycle format does
+not expose these resolver warnings. This change does not silently expand or narrow
 the resolver policy. A separate resolver change needs its own graph
 comparison and tests. A structurally valid scanner result still depends
 on that scanner's documented analysis limits.
