@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from dataclasses import dataclass, fields, replace
+from collections.abc import Iterable
+from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import Decimal
 from typing import Any
@@ -44,8 +45,10 @@ from farm.models import (
     Task,
 )
 from farm.models.crop_losses import CropLossCause, CropLossType, CropLossUnit
+from farm.models.crops import get_crop_field_value, set_crop_field_value
 from farm.models.harvests import HarvestConversionSource, HarvestUnit
 from farm.services.crop_companions import library_companions
+from farm.services.crop_inheritance import CROP_INHERITABLE_FIELDS
 from farm.services.data_ceilings import ensure_project_capacity
 from farm.services.demo_features import (
     FEATURE_TEXT,
@@ -56,6 +59,7 @@ from farm.services.plant_count import effective_in_row_spacing_m, effective_row_
 from farm.services.plant_layouts import LAYOUT_ROWS, generate_rows
 from farm.services.project_users import get_or_create_project_user
 from farm.services.seasons import assign_unassigned_planting_plans, get_or_create_season_for_date
+from farm.services.timing_windows import load_timing_window_index
 
 User = get_user_model()
 
@@ -828,6 +832,7 @@ def populate_demo_project(
         _create_parcel_rotation(project, fields, beds, language)
         crops = _create_crops(project, suppliers, language_code=language)
         populate_demo_crop_features(project, crops, suppliers, language_code=language)
+        _copy_general_values_to_unlinked_varieties(crops.values())
         _create_planting_plans(
             project,
             crops,
@@ -1317,13 +1322,25 @@ def _create_demo_geometry_history(
         )
 
 
-def _with_general_values(variety: CropSpec, general: CropSpec) -> CropSpec:
-    """Fill the values a variety would inherit from ``general`` into its own spec."""
-    return replace(variety, **{
-        field.name: getattr(general, field.name)
-        for field in fields(CropSpec)
-        if field.name != 'is_species' and getattr(variety, field.name) in (None, '', [])
-    })
+def _copy_general_values_to_unlinked_varieties(crops: Iterable[Crop]) -> None:
+    """Give each variety without a species link what it would otherwise inherit.
+
+    Only unlinked varieties: a linked one keeps inheriting from its general crop.
+    Runs after all crop data is seeded, so it covers every inheritable field.
+    """
+    unlinked = [crop for crop in crops if crop.crop_species_id is None]
+    generals = {crop.name: crop for crop in unlinked if not crop.variety}
+    windows = load_timing_window_index([crop.pk for crop in unlinked])
+    for variety in unlinked:
+        general = generals.get(variety.name)
+        if not variety.variety or general is None:
+            continue
+        for field in CROP_INHERITABLE_FIELDS:
+            if get_crop_field_value(variety, field) in (None, '', []):
+                set_crop_field_value(variety, field, get_crop_field_value(general, field))
+        if not windows.get(variety.pk):
+            variety.pending_timing_windows = list(windows.get(general.pk, ()))
+        variety.save()
 
 
 def _create_crops(project: Project, suppliers: dict[str, Supplier], *, language_code: str) -> dict[str, Crop]:
@@ -1527,8 +1544,8 @@ def _create_crops(project: Project, suppliers: dict[str, Supplier], *, language_
             variety='',
             color='#3f6212',
             cultivation_types=['pre_cultivation'],
-            growth_days=40,
-            harvest_days=21,
+            growth_days=35,
+            harvest_days=28,
             propagation_days=24,
             crop_family=crop_text['pfluecksalat'][2],
             nutrient_demand='medium',
@@ -2018,17 +2035,12 @@ def _create_crops(project: Project, suppliers: dict[str, Supplier], *, language_
     ]
 
     crops: dict[str, Crop] = {}
-    general_specs = {spec.name: spec for spec in crop_specs if spec.is_species}
     for spec in crop_specs:
-        species = find_demo_crop_species(spec.name)
-        if species is None and not spec.is_species and spec.name in general_specs:
-            # Without a species link a variety cannot inherit from its general crop.
-            spec = _with_general_values(spec, general_specs[spec.name])
         supplier = None if spec.is_species else suppliers[spec.supplier_key]
         crop = Crop.objects.create(
             name=spec.name,
             variety=spec.variety,
-            crop_species=species,
+            crop_species=find_demo_crop_species(spec.name),
             crop_family_id=spec.crop_family,
             rotation_break_years=spec.rotation_break_years,
             life_cycle='perennial' if spec.standing_time_years else '',

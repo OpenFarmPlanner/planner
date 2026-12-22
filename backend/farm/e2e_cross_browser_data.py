@@ -28,6 +28,8 @@ from farm.services.crop_companions import CompanionTarget, relation_kwargs
 from farm.services.seasons import get_or_create_season_for_date
 
 CROSS_BROWSER_PROJECT_NAME = 'Testgärtnerei Morgentau'
+# Also a synonym of the broad species "Salat", so it is matched by own name only (#2763).
+BUTTERHEAD_NAME = 'Kopfsalat'
 # The season the browser clock falls into, and the one before it (history for
 # the rotation check and the second entry of the season switcher).
 CURRENT_YEAR = 2026
@@ -117,13 +119,13 @@ CROPS: tuple[CropSpec, ...] = (
         values=(('botanical_name', 'Solanum tuberosum'), ('sowing_depth_m', 0.10)),
     ),
     CropSpec(
-        key='salat', name='Kopfsalat', variety='', color='#65a30d',
+        key='salat', name=BUTTERHEAD_NAME, variety='', color='#65a30d',
         cultivation_types=('pre_cultivation',), crop_family='Asteraceae', nutrient_demand='low',
         growth_days=55, harvest_days=21, propagation_days=28,
     ),
     CropSpec(
         # Stores its own values: without a Kopfsalat species it inherits nothing.
-        key='salat-maikoenig', name='Kopfsalat', variety='Maikönig', color='#84cc16',
+        key='salat-maikoenig', name=BUTTERHEAD_NAME, variety='Maikönig', color='#84cc16',
         cultivation_types=('pre_cultivation',), crop_family='Asteraceae', nutrient_demand='low',
         growth_days=55, harvest_days=21, propagation_days=28,
     ),
@@ -234,9 +236,8 @@ def _create_crops(project: Project) -> dict[str, Crop]:
             project=project,
             name=spec.name,
             variety=spec.variety,
-            # "Kopfsalat" is also a synonym of the broad species "Salat" (#2763).
             crop_species=(
-                find_species_by_own_name(spec.name) if spec.name == 'Kopfsalat'
+                find_species_by_own_name(spec.name) if spec.name == BUTTERHEAD_NAME
                 else find_species_by_common_name(spec.name)
             ),
             display_color=spec.color,

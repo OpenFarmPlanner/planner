@@ -216,8 +216,10 @@ lettuce (Kopfsalat, with May King) and a leaf lettuce (Pflücksalat, with Lollo
 Bionda). Each links only to a published species that carries that name itself.
 A synonym does not count, because "Kopfsalat" is also a synonym of "Salat".
 While such a species is missing, the general crop and its variety stay unlinked
-and the variety stores its own copy of the general values, as it cannot inherit
-them. "Reset demo data" applies the current template; other existing projects
+and the variety stores its own copy of the general values (including germination
+data and timing windows), as it cannot inherit them. If the crops are linked to a
+species later, the copied values count as the variety's own, so later edits of the
+general crop no longer reach them. "Reset demo data" applies the current template; other existing projects
 are not changed.
 
 The management command defaults to German for existing screenshot workflows and accepts

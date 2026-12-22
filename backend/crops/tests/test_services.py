@@ -2,7 +2,7 @@ from django.test import TestCase
 
 from crops import services
 from crops.models import CropSpecies, CropSpeciesTranslation
-from farm.models import PublicCrop
+from farm.models import CropSpeciesChange, PublicCrop
 
 
 class ListPublishedCropsTest(TestCase):
@@ -106,3 +106,48 @@ class FindSpeciesByCommonNameTest(TestCase):
 
         self.assertIsNone(services.find_species_by_common_name('Bohne'))
         self.assertIsNone(services.find_species_by_common_name('Bean'))
+
+
+class FindSpeciesByOwnNameTest(TestCase):
+    def species(self, name: str, **kwargs: str) -> CropSpecies:
+        return CropSpecies.objects.create(name=name, **kwargs)
+
+    def test_matches_the_canonical_name_and_a_translation_name(self) -> None:
+        species = self.species('QA butterhead')
+        CropSpeciesTranslation.objects.create(
+            species=species, language_code='de', common_name='QA Buttersalat',
+        )
+
+        self.assertEqual(services.find_species_by_own_name('qa butterhead'), species)
+        self.assertEqual(services.find_species_by_own_name('QA Buttersalat'), species)
+
+    def test_ignores_synonyms_and_regional_names(self) -> None:
+        species = self.species('QA broad')
+        CropSpeciesTranslation.objects.create(
+            species=species, language_code='de', common_name='QA breit',
+            synonyms=['QA synonym'], regional_names={'AT': ['QA regional']},
+        )
+
+        self.assertIsNone(services.find_species_by_own_name('QA synonym'))
+        self.assertIsNone(services.find_species_by_own_name('QA regional'))
+
+    def test_ignores_a_proposed_species(self) -> None:
+        self.species('QA proposed', status=CropSpecies.STATUS_PROPOSED)
+
+        self.assertIsNone(services.find_species_by_own_name('QA proposed'))
+
+    def test_ignores_a_retired_species(self) -> None:
+        retired = self.species('QA retired')
+        change = CropSpeciesChange.objects.create(
+            change_type=CropSpeciesChange.TYPE_MERGE,
+            status=CropSpeciesChange.STATUS_COMMITTED,
+        )
+        change.input_species.add(retired)
+        change.output_species.add(self.species('QA successor'))
+
+        self.assertIsNone(services.find_species_by_own_name('QA retired'))
+
+    def test_ignores_a_discouraged_name(self) -> None:
+        self.species('Bohne')
+
+        self.assertIsNone(services.find_species_by_own_name('Bohne'))

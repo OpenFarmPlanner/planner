@@ -1548,3 +1548,32 @@ class DemoLettuceTests(TestCase):
         )
         self.assertTrue({'Kopfsalat', 'Pflücksalat'} <= names)
         self.assertNotIn('Salat', names)
+
+    def test_lettuce_plans_keep_germination_and_timing_hints_with_and_without_species(self) -> None:
+        for linked in (False, True):
+            if linked:
+                self.create_species('Kopfsalat', 'Butterhead lettuce')
+                self.create_species('Pflücksalat', 'Leaf lettuce')
+            with self.subTest(linked=linked), patch(
+                'farm.services.demo_project.timezone.localdate', return_value=date(2026, 12, 22),
+            ):
+                project = create_or_reset_demo_project().project
+                checker = TimingWindowChecker(project.id)
+                plans = PlantingPlan.objects.filter(
+                    project=project, crop__name__in=['Kopfsalat', 'Pflücksalat'],
+                ).select_related('crop', 'bed')
+
+                findings = set()
+                for plan in plans:
+                    self.assertEqual(len(checker.applicable_windows(plan)), 4)
+                    findings.update(
+                        (plan.crop.name, finding.kind, finding.checked_date)
+                        for finding in checker.check_plan(plan)
+                    )
+                spring = plans.get(bed__name='Salat 1', planting_date=date(2026, 2, 18))
+
+                self.assertEqual(findings, {
+                    ('Pflücksalat', 'planting', date(2026, 2, 18)),
+                    ('Kopfsalat', 'direct_sowing', date(2026, 11, 14)),
+                })
+                self.assertIsNotNone(check_germination(spring, checker)['expected_emergence'])
