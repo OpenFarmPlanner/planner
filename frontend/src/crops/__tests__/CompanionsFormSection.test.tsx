@@ -491,6 +491,41 @@ describe('typing a species group name', () => {
     expect(payload()).toEqual([expect.objectContaining({ companion_species: 90, companion_text: '' })]);
   });
 
+  it('resolves the typed group label to the group', async () => {
+    const input = await addRow([OWNER, { id: 1, name: 'Tomate', variety: '' } as Crop]);
+
+    type(input, LABEL.toLowerCase());
+    fireEvent.blur(input);
+
+    expect(input).toHaveValue(LABEL);
+    expect(payload()).toEqual([expect.objectContaining({ companion_species: 90 })]);
+  });
+
+  it('keeps a stored free-text neighbour named like the group', async () => {
+    api.listForCrop.mockResolvedValue({
+      data: [{ ...PAIR, crop: 2, companion_crop: null, companion_text: 'Tomate' }],
+    });
+    render(<GroupHarness crops={[OWNER]} />);
+    const input = await screen.findByRole('combobox', { name: /^Nachbar$/ });
+    fireEvent.mouseDown(input);
+    await screen.findByRole('option', { name: LABEL });
+    fireEvent.blur(input);
+    expect(fireEvent.keyDown(input, { key: 'Enter' })).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'validate' }));
+
+    expect(input).toHaveValue('Tomate');
+    expect(payload()).toEqual([expect.objectContaining({ companion_crop: null, companion_text: 'Tomate' })]);
+  });
+
+  it('leaves Enter alone when the typed text names nothing', async () => {
+    const input = await addRow();
+
+    type(input, 'Salbei');
+
+    expect(fireEvent.keyDown(input, { key: 'Enter' })).toBe(true);
+    expect(payload()).toEqual([expect.objectContaining({ companion_text: 'Salbei' })]);
+  });
+
   it('saves a typed group name as the group without the field being left first', async () => {
     const input = await addRow();
 

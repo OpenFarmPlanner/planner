@@ -166,9 +166,11 @@ that exactly matches a name is resolved: species group, then project crop,
 then plant family, as in the spreadsheet import; the field then shows the
 resolved label. Unmatched text stays a free-text neighbour in a project (the
 library form holds no free text). Only typed text is resolved: a picked
-target and a stored relation keep their identity. The editor's Cancel and Save
-buttons do not take focus on click, so the line below cannot move them away
-from the pointer.
+target and a stored relation keep their identity. An Enter that resolves a name
+does not also submit the form; the next one does. Resolving can add the line
+described below and shift what follows, so the buttons below a neighbour field
+leave it only once clicked (`leaveFieldOnClick`), and the editor's Cancel and
+Save buttons do not take focus at all.
 
 **Species groups** (see
 [crop-library-architecture.md](./crop-library-architecture.md)). A group is

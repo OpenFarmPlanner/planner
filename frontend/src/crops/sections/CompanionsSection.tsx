@@ -1,6 +1,6 @@
 import DeleteIcon from '@mui/icons-material/Delete';
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
-import { useRef, useState } from 'react';
+import { useState, type MouseEvent } from 'react';
 import SwapVertIcon from '@mui/icons-material/SwapVert';
 import SyncAltIcon from '@mui/icons-material/SyncAlt';
 import {
@@ -30,7 +30,6 @@ import {
   emptyCompanionFormRow,
   findCompanionOptionByName,
   isCompanionInformationText,
-  resolveTypedCompanionRow,
   type CompanionFormOption,
   type CompanionFormRow,
   type CompanionFormTarget,
@@ -57,6 +56,23 @@ const MOVE_LABEL_KEYS: Record<CompanionKind, string> = {
 };
 
 const OTHER_KIND: Record<CompanionKind, CompanionKind> = { good: 'bad', bad: 'good' };
+
+/**
+ * For buttons below a neighbour field. Leaving the field resolves its typed name,
+ * which can add a line that moves the button away before the click lands, so the
+ * field is only left once the button was clicked.
+ */
+const leaveFieldOnClick = (action: () => void) => ({
+  onMouseDown: (event: MouseEvent<HTMLButtonElement>) => event.preventDefault(),
+  onClick: (event: MouseEvent<HTMLButtonElement>) => {
+    const button = event.currentTarget;
+    if (document.activeElement instanceof HTMLElement && document.activeElement !== button) {
+      document.activeElement.blur();
+      button.focus();
+    }
+    action();
+  },
+});
 
 /**
  * Shared row controls for the project companion dialog and library proposals.
@@ -102,22 +118,27 @@ export function CompanionsSection({ state, disabled = false, compact = false, hi
   }
 
   const updateRow = (key: string, patch: Partial<CompanionFormRow>) => {
-    setRows(rows.map((row) => row.key === key ? {
-      ...row, ...patch, ...(patch.note !== undefined && row.noteLanguage ? {
-        notes: { ...row.notes, [row.noteLanguage]: patch.note },
-        noteChanges: { ...row.noteChanges, [row.noteLanguage]: patch.note },
-      } : {}),
-    } : row));
+    setRows((current) => current.map((row) => {
+      if (row.key !== key) return row;
+      const language = row.noteLanguage ?? state.noteLanguage;
+      return {
+        ...row, ...patch, ...(patch.note !== undefined && language ? {
+          notes: { ...row.notes, [language]: patch.note },
+          noteChanges: { ...row.noteChanges, [language]: patch.note },
+        } : {}),
+      };
+    }));
   };
+  const removeRow = (key: string) => setRows((current) => current.filter((row) => row.key !== key));
   const addButton = (kind: CompanionKind) => {
     const { Icon, paletteColor } = COMPANION_KIND_STYLES[kind];
     return <Button key={kind} variant="text" size="small" color={paletteColor} startIcon={<Icon aria-hidden />}
       sx={{ whiteSpace: 'nowrap' }} disabled={disabled || !state.loaded}
-      onClick={() => {
+      {...leaveFieldOnClick(() => {
         const row = { ...emptyCompanionFormRow(kind), noteLanguage: state.noteLanguage };
-        setRows([...rows, row]);
+        setRows((current) => [...current, row]);
         setExpandedKey(row.key);
-      }}>{t(ADD_LABEL_KEYS[kind])}</Button>;
+      })}>{t(ADD_LABEL_KEYS[kind])}</Button>;
   };
 
   return (
@@ -156,9 +177,9 @@ export function CompanionsSection({ state, disabled = false, compact = false, hi
                     {row.note ? <Typography variant="body2" color="text.secondary" sx={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{row.note}</Typography> : null}
                   </Box>
                   <IconButton size="small" disabled={disabled} aria-label={t('companions.editNamed', { name: targetDisplayLabel })}
-                    onClick={() => setExpandedKey(row.key)}><EditOutlinedIcon fontSize="small" /></IconButton>
+                    {...leaveFieldOnClick(() => setExpandedKey(row.key))}><EditOutlinedIcon fontSize="small" /></IconButton>
                   <IconButton size="small" color="error" disabled={disabled} aria-label={t('companions.delete')}
-                    onClick={() => setRows(rows.filter(entry => entry.key !== row.key))}><DeleteIcon fontSize="small" /></IconButton>
+                    {...leaveFieldOnClick(() => removeRow(row.key))}><DeleteIcon fontSize="small" /></IconButton>
                 </Box> : <Box key={row.key}>
                 <CompanionFormRowFields
                   row={row}
@@ -171,9 +192,11 @@ export function CompanionsSection({ state, disabled = false, compact = false, hi
                   disabled={disabled}
                   autoFocus={compact}
                   onChange={(patch) => updateRow(row.key, patch)}
-                  onRemove={() => setRows(rows.filter((entry) => entry.key !== row.key))}
+                  onRemove={() => removeRow(row.key)}
+                  resolveRow={state.resolveRow}
+                  setTypedName={state.setTypedName}
                 />
-                {compact ? <Button size="small" disabled={disabled} onClick={() => setExpandedKey(null)}>{t('common:actions.close')}</Button> : null}
+                {compact ? <Button size="small" disabled={disabled} {...leaveFieldOnClick(() => setExpandedKey(null))}>{t('common:actions.close')}</Button> : null}
                 </Box>
               ); })}
               {compact && kind ? addButton(kind) : null}
@@ -203,6 +226,8 @@ interface CompanionFormRowFieldsProps {
   autoFocus?: boolean;
   onChange: (patch: Partial<CompanionFormRow>) => void;
   onRemove: () => void;
+  resolveRow: CompanionFormRowsState['resolveRow'];
+  setTypedName: CompanionFormRowsState['setTypedName'];
 }
 
 /**
@@ -220,6 +245,8 @@ function CompanionFormRowFields({
   autoFocus = false,
   onChange,
   onRemove,
+  resolveRow,
+  setTypedName,
 }: CompanionFormRowFieldsProps) {
   const { t } = useTranslation(['crops', 'common']);
   const errorText = error === 'required'
@@ -236,19 +263,15 @@ function CompanionFormRowFields({
   };
   const groupLabel = (name: string): string => t('companions.speciesGroupLabel', { name });
   const coversText = memberNames.length > 0 ? t('companions.form.covers', { names: memberNames.join(', ') }) : '';
-  // The library holds no free text, so typed text is kept here instead of in the row.
-  const libraryQuery = useRef('');
   // Typed text is only matched once the user is done with the field: matching
   // while typing would replace the text with the option's label.
-  const commitTypedText = () => {
-    if (allowFreeText) {
-      const resolved = resolveTypedCompanionRow(row, options, groupLabel);
-      if (resolved !== row) onChange({ target: resolved.target });
-      return;
-    }
-    const match = findCompanionOptionByName(libraryQuery.current, options, groupLabel);
-    libraryQuery.current = '';
-    if (match) onChange({ target: match });
+  const commitTypedText = (): boolean => {
+    const resolved = resolveRow(row);
+    const matched = resolved !== row && resolved.target !== null;
+    if (resolved !== row) onChange({ target: resolved.target });
+    // The library holds no free text: a name that matched nothing is dropped.
+    if (!allowFreeText) setTypedName(row.key, '');
+    return matched;
   };
 
   return (
@@ -295,7 +318,7 @@ function CompanionFormRowFields({
           </li>
         )}
         onChange={(_event, value) => {
-          libraryQuery.current = '';
+          setTypedName(row.key, '');
           if (typeof value === 'string') {
             const text = value.trim();
             onChange({ target: findCompanionOptionByName(text, options, groupLabel)
@@ -307,7 +330,7 @@ function CompanionFormRowFields({
         onInputChange={(_event, value, reason) => {
           if (reason !== 'input') return;
           if (!allowFreeText) {
-            libraryQuery.current = value;
+            setTypedName(row.key, value);
             return;
           }
           // The label is the text exactly as typed, so the field never rewrites it.
@@ -315,7 +338,12 @@ function CompanionFormRowFields({
         }}
         onBlur={commitTypedText}
         // Runs before the Autocomplete's own handling, so a highlighted option still wins.
-        onKeyDown={(event) => { if (event.key === 'Enter') commitTypedText(); }}
+        // Enter that only resolves the name must not also submit the form.
+        onKeyDown={(event) => {
+          if (event.key !== 'Enter') return;
+          const matched = commitTypedText();
+          if (matched && !event.ctrlKey && !event.metaKey) event.preventDefault();
+        }}
         renderInput={(params) => (
           <TextField
             {...params}

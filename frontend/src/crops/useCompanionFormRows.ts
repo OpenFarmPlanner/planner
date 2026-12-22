@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type Dispatch, type SetStateAction } from 'react';
 
 import { cropCompanionAPI } from '../api/api';
 import type { Crop, PublicCropCompanion } from '../api/types';
@@ -6,6 +6,7 @@ import { normalizeLanguageTag } from '../i18n/languages';
 import { useTranslation } from '../i18n';
 import {
   buildCompanionFormOptions,
+  findCompanionOptionByName,
   findCompanionRowErrors,
   findKulturId,
   libraryItemToFormRow,
@@ -47,7 +48,11 @@ export interface CompanionFormRowsState {
   rows: CompanionFormRow[];
   /** The rows as they are saved: typed names resolved to the option they name. */
   resolvedRows: CompanionFormRow[];
-  setRows: (rows: CompanionFormRow[]) => void;
+  setRows: Dispatch<SetStateAction<CompanionFormRow[]>>;
+  /** The row with its typed name resolved to the option it names. */
+  resolveRow: (row: CompanionFormRow) => CompanionFormRow;
+  /** A name typed where no free text is stored (library form), until the field is left. */
+  setTypedName: (rowKey: string, name: string) => void;
   /** The covered crop species of a species group, alphabetically; empty when unknown. */
   groupMemberNames: (speciesId: number) => string[];
   /** Neighbours the user can pick, in the order of their plant-family groups. */
@@ -192,9 +197,16 @@ export function useCompanionFormRows({
     }
     return base;
   }), [cropLabel, families, rows, language, speciesGroupById]);
-  const resolve = useCallback((row: CompanionFormRow): CompanionFormRow => (
-    resolveTypedCompanionRow(row, options, (name) => t('companions.speciesGroupLabel', { name }))
-  ), [options, t]);
+  const [typedNames, setTypedNames] = useState<Record<string, string>>({});
+  const setTypedName = useCallback((rowKey: string, name: string) => {
+    setTypedNames((current) => ((current[rowKey] ?? '') === name ? current : { ...current, [rowKey]: name }));
+  }, []);
+  const resolve = useCallback((row: CompanionFormRow): CompanionFormRow => {
+    const groupLabel = (name: string): string => t('companions.speciesGroupLabel', { name });
+    if (!isLibrary) return resolveTypedCompanionRow(row, options, groupLabel);
+    const match = findCompanionOptionByName(typedNames[row.key] ?? '', options, groupLabel);
+    return match ? { ...row, target: match } : row;
+  }, [isLibrary, options, t, typedNames]);
   const resolvedRows = useMemo(() => labelledRows.map(resolve), [labelledRows, resolve]);
   const errors = useMemo(() => findCompanionRowErrors(resolvedRows), [resolvedRows]);
   const validate = useCallback((): boolean => {
@@ -225,6 +237,8 @@ export function useCompanionFormRows({
     rows: labelledRows,
     resolvedRows,
     setRows,
+    resolveRow: resolve,
+    setTypedName,
     groupMemberNames,
     options,
     allowFreeText: !isLibrary,

@@ -117,6 +117,32 @@ for (const width of [375, 1440]) {
     await expect(covers).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath(`companion-group-${width}.png`), animations: 'disabled' });
 
+    // The buttons below the field stay under the pointer although leaving it adds a line.
+    const typeAgain = async () => {
+      await field.fill('');
+      await field.pressSequentially(groupName);
+      await page.keyboard.press('Escape');
+    };
+    const editGroupRow = dialog.getByRole('button', { name: `${groupLabel} bearbeiten`, exact: true });
+    await typeAgain();
+    await dialog.getByRole('button', { name: 'Schließen', exact: true }).click();
+    await expect(editGroupRow).toBeVisible();
+    await expect(field).toHaveCount(0);
+    await editGroupRow.click();
+    await typeAgain();
+    await dialog.getByRole('button', { name: 'Guten Nachbarn hinzufügen' }).click();
+    await expect(editGroupRow).toBeVisible();
+    await expect(field).toHaveValue('');
+    await dialog.getByTestId('crop-companion-form-row').getByRole('button', { name: 'Nachbar entfernen' }).click();
+    await editGroupRow.click();
+
+    // Enter resolves the typed name and leaves the editor open.
+    await typeAgain();
+    await field.press('Enter');
+    await expect(field).toHaveValue(groupLabel);
+    await expect(dialog).toBeVisible();
+    expect(await apiRequest<unknown[]>(page, 'GET', '/crop-companions/')).toEqual([]);
+
     // Saving directly from the field stores the group, not the text.
     await field.fill('');
     await field.pressSequentially(groupName);
