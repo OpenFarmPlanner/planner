@@ -703,6 +703,9 @@
       "restoreUpdated_other": "{{count}} culturas existentes voltarão ao estado anterior à importação.",
       "laterEdit": "Os registos afetados foram editados posteriormente. A anulação está bloqueada para preservar essas alterações.",
       "dependentData": "Outros registos fazem referência a esta importação. A anulação está bloqueada para proteger as ligações e os dados.",
+      "inheritedValues": "Estas variedades foram adicionadas ou editadas posteriormente e herdam de uma cultura que a anulação repõe. Os seus valores herdados também mudam. A anulação continua possível.",
+      "otherWarning": "A anulação também altera estes registos. Continua a ser possível.",
+      "listChanged": "Entretanto, a lista mudou. Verifica-a antes de confirmares novamente.",
       "summary_many": "{{count}} culturas importadas",
       "removeCreated_many": "Serão removidas {{count}} culturas criadas pela importação.",
       "restoreUpdated_many": "{{count}} culturas existentes voltarão ao estado anterior à importação.",
@@ -3745,6 +3748,7 @@
     "applied_many": "{{count}} culturas revistas",
     "applied_other": "{{count}} culturas revistas",
     "undone": "Revisão de espécies cultivadas anulada",
+    "undoConfirm": "Anular a revisão de espécies cultivadas",
     "undoFailed": "Não foi possível anular a revisão.",
     "errors": {
       "stale": "Entretanto, a revisão mudou e foi recarregada.",

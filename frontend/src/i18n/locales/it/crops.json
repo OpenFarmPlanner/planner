@@ -703,6 +703,9 @@
       "restoreUpdated_other": "{{count}} colture esistenti torneranno allo stato precedente all’importazione.",
       "laterEdit": "I dati interessati sono stati modificati successivamente. L’annullamento è bloccato per conservare tali modifiche.",
       "dependentData": "Altri dati fanno riferimento a questa importazione. L’annullamento è bloccato per proteggere i collegamenti e i dati.",
+      "inheritedValues": "Queste varietà sono state aggiunte o modificate successivamente ed ereditano da una coltura che l’annullamento ripristina. Anche i loro valori ereditati cambiano. L’annullamento resta possibile.",
+      "otherWarning": "L’annullamento modifica anche questi dati. Resta comunque possibile.",
+      "listChanged": "Nel frattempo l’elenco è cambiato. Controllalo prima di confermare di nuovo.",
       "summary_many": "{{count}} colture importate",
       "removeCreated_many": "Verranno rimosse {{count}} colture create dall’importazione.",
       "restoreUpdated_many": "{{count}} colture esistenti torneranno allo stato precedente all’importazione.",
@@ -3745,6 +3748,7 @@
     "applied_many": "{{count}} colture verificate",
     "applied_other": "{{count}} colture verificate",
     "undone": "Verifica delle specie coltivate annullata",
+    "undoConfirm": "Annulla la verifica delle specie coltivate",
     "undoFailed": "Impossibile annullare la verifica.",
     "errors": {
       "stale": "Nel frattempo la verifica è cambiata ed è stata ricaricata.",

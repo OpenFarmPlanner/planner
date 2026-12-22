@@ -230,9 +230,34 @@ badge. **Undo only this import** is an additional overflow-menu action, includin
 on the current import group; ordinary revisions do not expose it.
 
 `POST /api/history/batch/{id}/undo-preview/` checks a project-admin's selected
-import and returns created/updated counts and localized-by-code conflicts. The
-execution endpoint `POST /api/history/batch/{id}/revert/` recomputes those checks
-under project/row locks. It refuses changed after-images, interleaved same-row
+import and returns created/updated counts, localized-by-code conflicts and
+warnings. A conflict blocks the undo. A warning (`inherited_values`, #2904) names
+each active variety of the project, outside the group, that
+
+- sits on a crop species whose general crop the group created, deleted, or
+  changed in a field varieties inherit (any `CROP_INHERITABLE_FIELDS` field,
+  the colour, timing windows, its crop species, variety or deletion; a change
+  of notes alone does not count), and
+- was added **or edited in any way** after the group started (its
+  `updated_at`, the only trace of a later edit, so even a variety's own notes
+  edit names it).
+
+Such a variety *can* inherit other values after the undo; one whose own values
+override the changed field keeps them. A variety unchanged since the group
+simply inherits what it did before the group, which is what the undo promises,
+so it is not named. The check is one query
+(`crops_beside_import`, shared with the automatic undo's broader guard). The
+undo still runs, but only once the request names every warned crop in
+`confirmed_inheritance_crop_ids`; otherwise the revert answers 409
+`crop_import_undo_unconfirmed` with the fresh preview, which names only crops
+of the same project. The history dialog shows conflicts and warnings before the
+counts, and confirming the dialog confirms the named varieties; when the server
+refuses because the list changed meanwhile, the dialog reloads it and says so.
+The crops page's Undo right after a crop species review, which a member who
+applied it may use without the admin-only preview, opens a confirmation
+dialog with the varieties from that 409 and sends them on confirmation.
+The execution endpoint `POST /api/history/batch/{id}/revert/`
+recomputes those checks under project/row locks. It refuses changed after-images, interleaved same-row
 edits and dependencies from other records, including nullable references that a
 normal delete would silently clear. It never cascades away later plans/tasks or
 silently overwrites newer work. An accepted inverse applies only recorded

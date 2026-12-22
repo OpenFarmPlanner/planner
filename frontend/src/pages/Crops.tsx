@@ -65,6 +65,8 @@ import { RepublishPublicCropDialog } from '../crops/RepublishPublicCropDialog';
 import { CropsHistoryDialog } from './CropsHistoryDialog';
 import { AlertSnackbar } from '../components/feedback/AlertSnackbar';
 import { ConfirmationDialog } from '../components/feedback/ConfirmationDialog';
+import { SpeciesReviewUndoConfirmDialog } from '../crops/speciesReview/SpeciesReviewUndoConfirmDialog';
+import { useSpeciesReviewUndo } from '../crops/speciesReview/useSpeciesReviewUndo';
 import { useProjectRequirement } from '../hooks/useProjectRequirement';
 import ProjectRequiredState from '../components/project/ProjectRequiredState';
 import { getFirstMissingCultivationPlanRequirement } from './requirementFlow';
@@ -105,8 +107,6 @@ function Crops() {
   } | null>(null);
   const [colorResetUndo, setColorResetUndo] = useState<{ projectId: number; token: string; count: number } | null>(null);
   const [speciesReviewProjectId, setSpeciesReviewProjectId] = useState<number | null>(null);
-  const [speciesReviewUndo, setSpeciesReviewUndo] = useState<{ projectId: number; batchId: number; count: number } | null>(null);
-  const undoingSpeciesReview = useRef(false);
   const [savingColorReset, setSavingColorReset] = useState(false);
   const { selectedCropId, updateSelectedCropId } = useSelectedCropSync();
 
@@ -343,6 +343,12 @@ function Crops() {
     }
   };
 
+  const {
+    speciesReviewUndo, setSpeciesReviewUndo, undoSpeciesReview,
+    confirmation: speciesReviewUndoConfirmation, busy: speciesReviewUndoBusy, confirmUndo: confirmSpeciesReviewUndo,
+    cancelConfirmation: cancelSpeciesReviewUndoConfirmation,
+  } = useSpeciesReviewUndo({ activeProjectId, loadCrops, showSnackbar });
+
   const completeSpeciesReview = (projectId: number, result: CropSpeciesReviewResult) => {
     setSpeciesReviewProjectId(null);
     if (Number(window.localStorage.getItem('activeProjectId')) !== projectId) return;
@@ -353,26 +359,6 @@ function Crops() {
       showSnackbar(t('speciesReview.applied', { count }), 'success');
     }
     void loadCrops(undefined, projectId);
-  };
-
-  const undoSpeciesReview = async () => {
-    if (!speciesReviewUndo || speciesReviewUndo.projectId !== activeProjectId || undoingSpeciesReview.current) return;
-    const { projectId, batchId } = speciesReviewUndo;
-    undoingSpeciesReview.current = true;
-    try {
-      await cropAPI.revertBatch(batchId);
-      if (Number(window.localStorage.getItem('activeProjectId')) !== projectId) return;
-      setSpeciesReviewUndo(null);
-      if (await loadCrops(undefined, projectId)) {
-        showSnackbar(t('speciesReview.undone'), 'success');
-      }
-    } catch {
-      if (Number(window.localStorage.getItem('activeProjectId')) === projectId) {
-        showSnackbar(t('speciesReview.undoFailed'), 'error');
-      }
-    } finally {
-      undoingSpeciesReview.current = false;
-    }
   };
 
   const recoverBulkDeletion = async () => {
@@ -1342,6 +1328,12 @@ function Crops() {
           onUndo={() => void undoSelectedColorReset()}
         />
       ) : null}
+      <SpeciesReviewUndoConfirmDialog
+        confirmation={speciesReviewUndoConfirmation}
+        busy={speciesReviewUndoBusy}
+        onConfirm={() => void confirmSpeciesReviewUndo()}
+        onCancel={cancelSpeciesReviewUndoConfirmation}
+      />
       {speciesReviewUndo && speciesReviewUndo.projectId === activeProjectId ? (
         <DeleteUndoSnackbar
           key={speciesReviewUndo.batchId}

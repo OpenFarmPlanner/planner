@@ -687,6 +687,9 @@
       "restoreUpdated_other": "{{count}} bestehende Kulturen werden auf ihren Stand vor dem Import zurückgesetzt.",
       "laterEdit": "Betroffene Datensätze wurden später bearbeitet. Die Rücknahme ist gesperrt; deine späteren Änderungen bleiben erhalten.",
       "dependentData": "Andere Datensätze verweisen auf diesen Import. Die Rücknahme ist gesperrt, damit keine Verweise oder Daten verloren gehen.",
+      "inheritedValues": "Diese Sorten wurden später angelegt oder bearbeitet und erben von einer Kultur, die die Rücknahme zurücksetzt. Dabei ändern sich ihre geerbten Werte mit. Die Rücknahme bleibt möglich.",
+      "otherWarning": "Die Rücknahme ändert auch diese Datensätze und bleibt trotzdem möglich.",
+      "listChanged": "Die Liste hat sich inzwischen geändert. Prüfe sie, bevor du erneut bestätigst.",
       "undone": "Import rückgängig gemacht",
       "alreadyUndone": "Dieser Import wurde bereits rückgängig gemacht. Einen früheren Projektstand kannst du über „Version wiederherstellen“ wählen.",
       "unavailableState": "Der frühere Zustand ist nicht mehr vollständig verfügbar oder kollidiert mit anderen Datensätzen. Die Rücknahme ist gesperrt; es wurde nichts geändert.",
@@ -3629,6 +3632,7 @@
     "applied_one": "{{count}} Kultur geprüft",
     "applied_other": "{{count}} Kulturen geprüft",
     "undone": "Kulturart-Prüfung rückgängig gemacht",
+    "undoConfirm": "Kulturart-Prüfung rückgängig machen",
     "undoFailed": "Die Prüfung konnte nicht rückgängig gemacht werden.",
     "errors": {
       "stale": "Die Prüfung hat sich inzwischen geändert und wurde neu geladen.",

@@ -703,6 +703,9 @@
       "restoreUpdated_other": "{{count}} cultures existantes retrouveront leur état avant l’import.",
       "laterEdit": "Des enregistrements concernés ont été modifiés ensuite. L’annulation est bloquée pour préserver ces modifications.",
       "dependentData": "D’autres enregistrements font référence à cet import. L’annulation est bloquée pour préserver les liens et les données.",
+      "inheritedValues": "Ces variétés ont été ajoutées ou modifiées ensuite et héritent d’une culture que l’annulation rétablit. Leurs valeurs héritées changent aussi. L’annulation reste possible.",
+      "otherWarning": "L’annulation modifie aussi ces enregistrements. Elle reste possible.",
+      "listChanged": "La liste a changé entre-temps. Vérifie-la avant de confirmer à nouveau.",
       "summary_many": "{{count}} cultures importées",
       "removeCreated_many": "{{count}} cultures nouvellement créées seront supprimées.",
       "restoreUpdated_many": "{{count}} cultures existantes retrouveront leur état avant l’import.",
@@ -3745,6 +3748,7 @@
     "applied_many": "{{count}} cultures vérifiées",
     "applied_other": "{{count}} cultures vérifiées",
     "undone": "Vérification des espèces cultivées annulée",
+    "undoConfirm": "Annuler la vérification des espèces cultivées",
     "undoFailed": "La vérification n’a pas pu être annulée.",
     "errors": {
       "stale": "La vérification a changé entre-temps et a été rechargée.",

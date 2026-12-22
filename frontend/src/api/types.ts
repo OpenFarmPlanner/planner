@@ -4360,6 +4360,23 @@ export interface CropHistoryChange {
   new_value: unknown;
 }
 
+/** A record the selective import undo names, by a code the dialog localizes. */
+export interface ImportUndoIssue {
+  code: string;
+  object_type: string;
+  object_id: number;
+  object_display_name?: string;
+}
+
+export interface ImportUndoPreview {
+  created_count: number;
+  updated_count: number;
+  /** Block the undo. */
+  conflicts: ImportUndoIssue[];
+  /** Crops outside the import whose inherited values the undo changes; confirming the undo confirms them (#2904). */
+  warnings?: ImportUndoIssue[];
+}
+
 export interface ProjectRestoreImpactCount {
   count: number;
   names: string[];
