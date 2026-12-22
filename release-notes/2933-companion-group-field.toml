@@ -1,0 +1,25 @@
+id = "2933-companion-group-field"
+category = "fixed"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+summary = "Das Nachbarfeld ändert eingetippte Namen nicht mehr beim Tippen und zeigt, welche Kulturarten eine Sammelart umfasst."
+
+[text.en]
+summary = "The neighbour field no longer rewrites names while you type and shows which crop species a species group includes."
+
+[text.fr]
+summary = "Le champ du voisin ne réécrit plus les noms pendant la saisie et indique les espèces cultivées d’un groupe d’espèces."
+
+[text.es]
+summary = "El campo de vecino ya no reescribe los nombres mientras escribes y muestra qué especies de cultivo incluye un grupo."
+
+[text.it]
+summary = "Il campo del vicino non riscrive più i nomi mentre digiti e mostra quali specie coltivate include un gruppo di specie."
+
+[text.pt]
+summary = "O campo do vizinho já não reescreve os nomes enquanto escreve e mostra que espécies cultivadas um grupo inclui."
+
+[text.nl]
+summary = "Het buurveld herschrijft namen niet meer tijdens het typen en toont welke gewassoorten een soortengroep omvat."

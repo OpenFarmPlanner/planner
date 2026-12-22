@@ -1,6 +1,6 @@
 import DeleteIcon from '@mui/icons-material/Delete';
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import SwapVertIcon from '@mui/icons-material/SwapVert';
 import SyncAltIcon from '@mui/icons-material/SyncAlt';
 import {
@@ -28,7 +28,9 @@ import {
   companionReasonLabelKey,
   companionTargetKey,
   emptyCompanionFormRow,
+  findCompanionOptionByName,
   isCompanionInformationText,
+  resolveTypedCompanionRow,
   type CompanionFormOption,
   type CompanionFormRow,
   type CompanionFormTarget,
@@ -164,6 +166,8 @@ export function CompanionsSection({ state, disabled = false, compact = false, hi
                   options={options}
                   allowFreeText={allowFreeText}
                   error={errors[row.key]}
+                  memberNames={row.target?.type === 'species' && row.target.isSpeciesGroup
+                    ? state.groupMemberNames(row.target.speciesId) : []}
                   disabled={disabled}
                   autoFocus={compact}
                   onChange={(patch) => updateRow(row.key, patch)}
@@ -193,6 +197,8 @@ interface CompanionFormRowFieldsProps {
   options: CompanionFormOption[];
   allowFreeText: boolean;
   error?: 'required' | 'duplicate';
+  /** Crop species a chosen species group covers. */
+  memberNames: string[];
   disabled: boolean;
   autoFocus?: boolean;
   onChange: (patch: Partial<CompanionFormRow>) => void;
@@ -209,6 +215,7 @@ function CompanionFormRowFields({
   options,
   allowFreeText,
   error,
+  memberNames,
   disabled,
   autoFocus = false,
   onChange,
@@ -226,6 +233,22 @@ function CompanionFormRowFields({
       return t('companions.speciesGroupLabel', { name: option.label });
     }
     return option.label;
+  };
+  const groupLabel = (name: string): string => t('companions.speciesGroupLabel', { name });
+  const coversText = memberNames.length > 0 ? t('companions.form.covers', { names: memberNames.join(', ') }) : '';
+  // The library holds no free text, so typed text is kept here instead of in the row.
+  const libraryQuery = useRef('');
+  // Typed text is only matched once the user is done with the field: matching
+  // while typing would replace the text with the option's label.
+  const commitTypedText = () => {
+    if (allowFreeText) {
+      const resolved = resolveTypedCompanionRow(row, options, groupLabel);
+      if (resolved !== row) onChange({ target: resolved.target });
+      return;
+    }
+    const match = findCompanionOptionByName(libraryQuery.current, options, groupLabel);
+    libraryQuery.current = '';
+    if (match) onChange({ target: match });
   };
 
   return (
@@ -272,28 +295,27 @@ function CompanionFormRowFields({
           </li>
         )}
         onChange={(_event, value) => {
+          libraryQuery.current = '';
           if (typeof value === 'string') {
             const text = value.trim();
-            onChange({ target: text ? { type: 'text', text, label: text } : null });
+            onChange({ target: findCompanionOptionByName(text, options, groupLabel)
+              ?? (text ? { type: 'text', text, label: text, typed: true } : null) });
             return;
           }
           onChange({ target: value });
         }}
         onInputChange={(_event, value, reason) => {
-          // Typed text that matches no option is kept as a free-text neighbour.
-          if (!allowFreeText || reason !== 'input') return;
-          const text = value.trim();
-          const lower = text.toLocaleLowerCase();
-          const matches = options.filter((option) => (
-            option.label.toLocaleLowerCase() === lower
-            || formatOptionLabel(option).toLocaleLowerCase() === lower
-          ));
-          // Flagged species group wins over a crop or family of the same name; crop wins over family.
-          const match = matches.find((option) => option.type === 'species' && option.isSpeciesGroup)
-            ?? matches.find((option) => option.type !== 'family')
-            ?? matches[0];
-          onChange({ target: match ?? (text ? { type: 'text', text, label: text } : null) });
+          if (reason !== 'input') return;
+          if (!allowFreeText) {
+            libraryQuery.current = value;
+            return;
+          }
+          // The label is the text exactly as typed, so the field never rewrites it.
+          onChange({ target: value ? { type: 'text', text: value.trim(), label: value, typed: true } : null });
         }}
+        onBlur={commitTypedText}
+        // Runs before the Autocomplete's own handling, so a highlighted option still wins.
+        onKeyDown={(event) => { if (event.key === 'Enter') commitTypedText(); }}
         renderInput={(params) => (
           <TextField
             {...params}
@@ -303,7 +325,7 @@ function CompanionFormRowFields({
             error={Boolean(errorText)}
             // The shared-pair note is a tooltip on the icon; a phone has no
             // hover, so it is spelled out below the field there.
-            helperText={errorText || (sharedPairText ? (
+            helperText={errorText || coversText || (sharedPairText ? (
               <Box component="span" sx={{ display: { xs: 'inline', sm: 'none' } }}>{sharedPairText}</Box>
             ) : undefined)}
             slotProps={{

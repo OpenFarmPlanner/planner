@@ -518,7 +518,7 @@ export function CropForm({
       }
       : undefined;
     if (companionRows.dirty) {
-      await onSave(dataToSave, firstVariety, companionRows.rows);
+      await onSave(dataToSave, firstVariety, companionRows.resolvedRows);
     } else {
       await onSave(dataToSave, firstVariety);
     }

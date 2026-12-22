@@ -150,13 +150,14 @@ class SpeciesGroupIndex:
 
     Costs one query when no species is flagged, and two queries total when at
     least one species group exists — regardless of how many rows a list
-    serializer renders.
+    serializer renders. Member names add two more, once, when asked for.
     """
 
     def __init__(self) -> None:
         self._groups_by_id: dict[int, CropSpecies] | None = None
         self._groups_by_binomial: dict[str, CropSpecies] = {}
         self._member_ids_by_group: dict[int, set[int]] | None = None
+        self._member_species: dict[int, CropSpecies] | None = None
         self._groups_by_name: dict[str, CropSpecies] | None = None
         self._retired_group_ids: set[int] = set()
         self._selectable_groups_by_binomial: dict[str, CropSpecies] = {}
@@ -210,6 +211,40 @@ class SpeciesGroupIndex:
             if group is not None:
                 members[group.pk].add(species_id)
         self._member_ids_by_group = members
+
+    def member_names(
+        self, group_id: int, language_code: str | None, region: str | None = None,
+    ) -> list[str]:
+        """Display names of the species a group covers, without itself and retired ones."""
+        self._load_member_species()
+        species_by_id = self._member_species or {}
+        return sorted(
+            (
+                species_by_id[species_id].localized_name(language_code, region)[0]
+                for species_id in self.member_species_ids(group_id) - {group_id}
+                if species_id in species_by_id
+            ),
+            key=str.casefold,
+        )
+
+    def _load_member_species(self) -> None:
+        """Load the selectable members of all groups at once."""
+        if self._member_species is not None:
+            return
+        self._load_members()
+        from crops.models import CropSpecies
+        from farm.services.crop_species_retirement import retired_species_expression
+
+        member_ids: set[int] = set()
+        for group_id, ids in (self._member_ids_by_group or {}).items():
+            member_ids |= ids - {group_id}
+        self._member_species = {
+            species.pk: species
+            for species in CropSpecies.objects
+            .filter(pk__in=member_ids)
+            .filter(~retired_species_expression())
+            .prefetch_related('translations')
+        } if member_ids else {}
 
     def has_groups(self) -> bool:
         self._load_groups()
@@ -268,17 +303,22 @@ class SpeciesGroupIndex:
         species: CropSpecies | None,
         language_code: str | None,
         region: str | None = None,
+        *,
+        include_member_names: bool = False,
     ) -> dict[str, Any] | None:
         group = self.group_for_species(species)
         if group is None:
             return None
-        return {
+        summary: dict[str, Any] = {
             'id': group.pk,
             'name': group.name,
             'display_name': group.localized_name(language_code, region)[0],
             'scientific_name': group.scientific_name,
             'member_count': self.member_count(group.pk),
         }
+        if include_member_names:
+            summary['member_names'] = self.member_names(group.pk, language_code, region)
+        return summary
 
     def find_group_by_name(
         self, name: str | None, *, strip_suffix: bool = False,

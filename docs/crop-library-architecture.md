@@ -1010,7 +1010,9 @@ is derived dynamically by matching binomial keys across published species (e.g.
 *Solanum lycopersicum* covers *Solanum lycopersicum var. cerasiforme*);
 unflagged species never form groups. `CropSpeciesSerializer` exposes
 `is_species_group`, `can_be_species_group`, and `species_group` (group ID,
-localized name, member count including the group itself), and
+localized name, member count including the group itself; the flagged group
+itself also carries `member_names`, the covered species in the request
+language without itself and retired species), and
 `PublicCropSerializer` exposes `crop_species_group` read-only. Editing a
 species' `scientific_name` in `CropSpeciesEditDialog` warns before saving when
 the change moves the species into, out of, or between flagged groups. New

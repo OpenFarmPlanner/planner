@@ -11,6 +11,7 @@ import { useCompanionFormRows } from '../useCompanionFormRows';
 const api = vi.hoisted(() => ({
   listForCrop: vi.fn(),
   families: vi.fn(),
+  species: vi.fn(),
 }));
 
 vi.mock('../../api/api', async () => {
@@ -19,6 +20,7 @@ vi.mock('../../api/api', async () => {
     ...actual,
     cropCompanionAPI: { listForCrop: api.listForCrop },
     plantFamilyAPI: { list: api.families },
+    cropSpeciesAPI: { list: api.species },
   };
 });
 
@@ -44,6 +46,10 @@ function Harness({ crop, isKulturForm, crops = CROPS }: { crop: Crop; isKulturFo
     </>
   );
 }
+
+beforeEach(() => {
+  api.species.mockResolvedValue({ data: { results: [] } });
+});
 
 const payload = () => JSON.parse(screen.getByTestId('payload').textContent ?? '[]');
 
@@ -396,5 +402,179 @@ describe('neighbour options grouped by plant family', () => {
         'Basilikum',
       ]));
     });
+  });
+});
+
+describe('typing a species group name', () => {
+  const GROUP = {
+    id: 90, name: 'Tomate', display_name: 'Tomate', family: '', is_species_group: true,
+    species_group: { member_names: ['Soßentomate', 'Fleischtomate', 'Salattomate'] },
+  };
+  const LABEL = 'Tomate (alle Kulturarten)';
+  const OWNER = { id: 2, name: 'Kartoffel', variety: '' } as Crop;
+
+  beforeEach(() => {
+    resetPlantFamiliesCache();
+    api.families.mockResolvedValue({ data: [] });
+    api.listForCrop.mockResolvedValue({ data: [] });
+    api.species.mockResolvedValue({ data: { results: [GROUP] } });
+  });
+
+  function GroupHarness({ crops }: { crops: Crop[] }) {
+    const state = useCompanionFormRows({ variant: 'project', crop: OWNER, crops, isKulturForm: true });
+    return (
+      <>
+        <CompanionsSection state={state} />
+        <output data-testid="payload">{JSON.stringify(formRowsToReplaceItems(state.resolvedRows))}</output>
+        <button type="button" onClick={() => state.validate()}>validate</button>
+      </>
+    );
+  }
+
+  const addRow = async (crops: Crop[] = [OWNER]) => {
+    render(<GroupHarness crops={crops} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Guten Nachbarn hinzufügen' }));
+    const input = screen.getByRole('combobox', { name: /^Nachbar$/ });
+    // The group is loaded once its option is listed.
+    fireEvent.mouseDown(input);
+    await screen.findByRole('option', { name: LABEL });
+    act(() => input.focus());
+    return input;
+  };
+  const type = (input: HTMLElement, text: string) => {
+    for (let length = 1; length <= text.length; length += 1) {
+      fireEvent.change(input, { target: { value: text.slice(0, length) } });
+      expect(input).toHaveValue(text.slice(0, length));
+    }
+  };
+  const deleteAll = (input: HTMLElement) => {
+    for (let text = (input as HTMLInputElement).value.slice(0, -1); ; text = text.slice(0, -1)) {
+      fireEvent.change(input, { target: { value: text } });
+      expect(input).toHaveValue(text);
+      if (!text) return;
+    }
+  };
+
+  it('never rewrites the text while typing or deleting, also after a chosen group', async () => {
+    const input = await addRow();
+
+    type(input, 'Tomate');
+    deleteAll(input);
+    fireEvent.change(input, { target: { value: 'Toma' } });
+    fireEvent.click(await screen.findByRole('option', { name: LABEL }));
+    expect(input).toHaveValue(LABEL);
+    deleteAll(input);
+    expect(payload()).toEqual([]);
+  });
+
+  it('keeps a longer name starting with the group name as free text', async () => {
+    const input = await addRow();
+
+    type(input, 'Tomate gelb');
+    fireEvent.blur(input);
+
+    expect(input).toHaveValue('Tomate gelb');
+    expect(payload()).toEqual([expect.objectContaining({ companion_text: 'Tomate gelb' })]);
+  });
+
+  it.each([
+    ['leaving the field', (input: HTMLElement) => fireEvent.blur(input)],
+    ['pressing Enter', (input: HTMLElement) => fireEvent.keyDown(input, { key: 'Enter' })],
+    ['saving', () => fireEvent.click(screen.getByRole('button', { name: 'validate' }))],
+  ])('resolves an exact name to the species group on %s', async (_action, finish) => {
+    const input = await addRow([OWNER, { id: 1, name: 'Tomate', variety: '' } as Crop]);
+
+    type(input, 'tomate');
+    finish(input);
+
+    await waitFor(() => expect(input).toHaveValue(LABEL));
+    expect(payload()).toEqual([expect.objectContaining({ companion_species: 90, companion_text: '' })]);
+  });
+
+  it('saves a typed group name as the group without the field being left first', async () => {
+    const input = await addRow();
+
+    type(input, 'Tomate');
+
+    expect(payload()).toEqual([expect.objectContaining({ companion_species: 90, companion_text: '' })]);
+  });
+
+  it('keeps an explicitly chosen crop of the same name', async () => {
+    const input = await addRow([OWNER, { id: 1, name: 'Tomate', variety: '' } as Crop]);
+
+    fireEvent.click(screen.getByRole('option', { name: 'Tomate' }));
+    fireEvent.blur(input);
+    fireEvent.keyDown(input, { key: 'Enter' });
+    fireEvent.click(screen.getByRole('button', { name: 'validate' }));
+
+    expect(input).toHaveValue('Tomate');
+    expect(payload()).toEqual([expect.objectContaining({ companion_crop: 1 })]);
+  });
+
+  it('keeps a saved relation to the crop of the same name', async () => {
+    api.listForCrop.mockResolvedValue({
+      data: [{ ...PAIR, crop: 1, companion_crop: 2 }],
+    });
+    render(<GroupHarness crops={[OWNER, { id: 1, name: 'Tomate', variety: '' } as Crop]} />);
+    const input = await screen.findByRole('combobox', { name: /^Nachbar$/ });
+
+    fireEvent.blur(input);
+
+    expect(input).toHaveValue('Tomate');
+    expect(payload()).toEqual([expect.objectContaining({ companion_crop: 1 })]);
+  });
+
+  it('lists the covered crop species below a chosen group, errors first', async () => {
+    const input = await addRow();
+    expect(screen.queryByText(/^Umfasst:/)).toBeNull();
+
+    fireEvent.click(screen.getByRole('option', { name: LABEL }));
+
+    expect(screen.getByText('Umfasst: Fleischtomate, Salattomate, Soßentomate')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Guten Nachbarn hinzufügen' }));
+    const second = screen.getAllByRole('combobox', { name: /^Nachbar$/ })[1];
+    type(second, 'Tomate');
+    fireEvent.click(screen.getByRole('button', { name: 'validate' }));
+    expect(screen.getByText('Dieser Nachbar ist bereits erfasst.')).toBeInTheDocument();
+    expect(screen.getAllByText(/^Umfasst:/)).toHaveLength(1);
+    expect(input).toHaveValue(LABEL);
+  });
+
+  it('asks for a neighbour when only spaces were typed', async () => {
+    const input = await addRow();
+
+    fireEvent.change(input, { target: { value: '  ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'validate' }));
+
+    expect(screen.getByText('Bitte wähle einen Nachbarn.')).toBeInTheDocument();
+    expect(payload()).toEqual([]);
+  });
+
+  it('matches a name typed in the library form when the field is left', async () => {
+    function LibraryHarness() {
+      const state = useCompanionFormRows({
+        variant: 'publicLibrary', crop: { id: 7, name: 'Kartoffel', variety: '', crop_species: 70 } as Crop,
+        isKulturForm: true,
+      });
+      return (
+        <>
+          <CompanionsSection state={state} />
+          <output data-testid="payload">{JSON.stringify(formRowsToLibraryItems(state.resolvedRows))}</output>
+        </>
+      );
+    }
+    render(<LibraryHarness />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Guten Nachbarn hinzufügen' }));
+    const input = screen.getByRole('combobox', { name: /^Nachbar$/ });
+    fireEvent.mouseDown(input);
+    await screen.findByRole('option', { name: LABEL });
+    act(() => input.focus());
+
+    type(input, 'Tomate');
+    fireEvent.blur(input);
+
+    expect(input).toHaveValue(LABEL);
+    expect(payload()).toEqual([expect.objectContaining({ species: 90 })]);
+    expect(screen.getByText(/^Umfasst:/)).toBeInTheDocument();
   });
 });

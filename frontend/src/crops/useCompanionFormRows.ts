@@ -10,6 +10,7 @@ import {
   findKulturId,
   libraryItemToFormRow,
   relationToFormRow,
+  resolveTypedCompanionRow,
   sameCompanionRows,
   type CompanionFormOption,
   type CompanionFormRow,
@@ -44,7 +45,11 @@ export interface CompanionFormRowsState {
   noteLanguage?: string;
   setNoteLanguage?: (language: string) => void;
   rows: CompanionFormRow[];
+  /** The rows as they are saved: typed names resolved to the option they name. */
+  resolvedRows: CompanionFormRow[];
   setRows: (rows: CompanionFormRow[]) => void;
+  /** The covered crop species of a species group, alphabetically; empty when unknown. */
+  groupMemberNames: (speciesId: number) => string[];
   /** Neighbours the user can pick, in the order of their plant-family groups. */
   options: CompanionFormOption[];
   /** Free text is a neighbour only in a project; the library holds species and families. */
@@ -55,7 +60,7 @@ export interface CompanionFormRowsState {
   failed: boolean;
   dirty: boolean;
   errors: Record<string, CompanionFormRowError>;
-  /** Shows the row errors; returns whether the rows can be saved. */
+  /** Shows the row errors and resolves typed names; returns whether the rows can be saved. */
   validate: () => boolean;
 }
 
@@ -187,11 +192,20 @@ export function useCompanionFormRows({
     }
     return base;
   }), [cropLabel, families, rows, language, speciesGroupById]);
-  const errors = useMemo(() => findCompanionRowErrors(rows), [rows]);
+  const resolve = useCallback((row: CompanionFormRow): CompanionFormRow => (
+    resolveTypedCompanionRow(row, options, (name) => t('companions.speciesGroupLabel', { name }))
+  ), [options, t]);
+  const resolvedRows = useMemo(() => labelledRows.map(resolve), [labelledRows, resolve]);
+  const errors = useMemo(() => findCompanionRowErrors(resolvedRows), [resolvedRows]);
   const validate = useCallback((): boolean => {
     setShowErrors(true);
+    setRows((current) => current.map(resolve));
     return Object.keys(errors).length === 0;
-  }, [errors]);
+  }, [errors, resolve]);
+  const groupMemberNames = useCallback((speciesId: number): string[] => (
+    [...(speciesGroupById.get(speciesId)?.species_group?.member_names ?? [])]
+      .sort((first, second) => first.localeCompare(second, i18n?.resolvedLanguage ?? i18n?.language))
+  ), [i18n?.language, i18n?.resolvedLanguage, speciesGroupById]);
 
   const setNoteLanguage = (next: string) => {
     const selected = normalizeLanguageTag(next);
@@ -209,13 +223,15 @@ export function useCompanionFormRows({
     noteLanguage: language,
     setNoteLanguage,
     rows: labelledRows,
+    resolvedRows,
     setRows,
+    groupMemberNames,
     options,
     allowFreeText: !isLibrary,
     kulturName: kulturId !== null ? cropLabel(kulturId) : '',
     loaded,
     failed,
-    dirty: mode === 'edit' && !sameCompanionRows(initialRows, rows),
+    dirty: mode === 'edit' && !sameCompanionRows(initialRows, resolvedRows),
     errors: showErrors ? errors : {},
     validate,
   };

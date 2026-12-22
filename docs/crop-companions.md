@@ -159,6 +159,26 @@ filters on the crop and family names, and a matching crop appears under its
 family's heading. A chosen family shows its plain name in the field; the
 "(ganze Familie)" suffix belongs to the list only.
 
+**Typed text.** Typing and deleting never change the text in the field. An
+option is picked by click, or with the arrow keys and Enter. When the user
+leaves the field, presses Enter without a highlighted option, or saves, text
+that exactly matches a name is resolved: species group, then project crop,
+then plant family, as in the spreadsheet import; the field then shows the
+resolved label. Unmatched text stays a free-text neighbour in a project (the
+library form holds no free text). Only typed text is resolved: a picked
+target and a stored relation keep their identity. The editor's Cancel and Save
+buttons do not take focus on click, so the line below cannot move them away
+from the pointer.
+
+**Species groups** (see
+[crop-library-architecture.md](./crop-library-architecture.md)). A group is
+listed in its family before the crops, as "{name} (all crop species)". While
+one is selected, a line below the field names the crop species it covers, in
+the UI language and alphabetically, without the group species itself and
+retired species (`species_group.member_names` of `/api/crop-species/`). A
+field error replaces the line; it is omitted if there are no other members or
+the group cannot be loaded.
+
 The library's edit form uses the same section on a species-level entry. Its
 neighbours are library crop species (the entries' species, each once, without
 the entry's own) or families, never free text, grouped the same way by the
