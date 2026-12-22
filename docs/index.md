@@ -201,9 +201,10 @@ for step-by-step procedures of recurring tasks, see the skills in
 - **[Large-Dataset Rendering](./large-dataset-rendering.md)** — pagination,
   bulk-read limits, and scroll-driven windowing for large projects.
 - **[Progressive Web App](./pwa.md)** — the build tooling (Vite, npm, Node
-  22), what the service worker caches (build assets only) and what it must
-  never cache (API responses, because of the `X-Project-Id`/`X-Season-Id`
-  multi-tenancy headers), the manifest and icons, how open tabs move to a new
+  22, TypeScript 7 beside the TypeScript 6 API for lint tooling), what the
+  service worker caches (build assets only) and what it must never cache
+  (API responses, because of the `X-Project-Id`/`X-Season-Id` multi-tenancy
+  headers), the manifest and icons, how open tabs move to a new
   version after a deploy, and the topbar connection indicator.
 - **[Deploy maintenance mode and write lock](./maintenance-mode.md)** — the
   503 contract during a deploy (Retry-After, no-store, stable codes, admin

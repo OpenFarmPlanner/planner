@@ -18,8 +18,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { TFunction } from 'i18next';
-import ts from 'typescript';
-import { describe, expect, it } from 'vitest';
+import * as ts from '@typescript/native/ast';
+import { API } from '@typescript/native/sync';
+import { afterAll, describe, expect, it } from 'vitest';
 
 import fieldLabelFixture from '../../../tests/fixtures/i18n_field_labels.json';
 import type { CropLossCause, CropLossType, CropLossUnit } from '../api/types';
@@ -116,6 +117,22 @@ function hasBundleKey(
   }
   const candidates = nsList ?? [...bundle.keys()];
   return candidates.some((ns) => bundle.get(ns)?.has(rawKey) ?? false);
+}
+
+// TypeScript 7 parses in its native compiler process: one API session serves
+// the whole suite, and each parsed tree is released once it has been read.
+const typescriptApi = new API({ cwd: SRC_DIR });
+afterAll(() => typescriptApi.close());
+
+function withSourceFile<T>(fileName: string, code: string, read: (sf: ts.SourceFile) => T): T {
+  const retained = typescriptApi.createSourceFile(path.resolve(SRC_DIR, fileName), code, {
+    scriptKind: fileName.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
+  });
+  try {
+    return read(retained.sourceFile);
+  } finally {
+    retained.dispose();
+  }
 }
 
 function walkSourceFiles(dir: string, out: string[] = []): string[] {
@@ -262,24 +279,18 @@ function collectExportedNamespaceConstants(
 ): Map<string, readonly string[]> {
   const result = new Map<string, readonly string[]>();
   for (const file of files) {
-    const code = fs.readFileSync(file, 'utf8');
-    const sf = ts.createSourceFile(
-      file,
-      code,
-      ts.ScriptTarget.Latest,
-      true,
-      file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
-    );
-    for (const stmt of sf.statements) {
-      if (!ts.isVariableStatement(stmt)) continue;
-      for (const decl of stmt.declarationList.declarations) {
-        if (!ts.isIdentifier(decl.name) || !decl.initializer) continue;
-        const arr = extractStringArrayOrString(decl.initializer);
-        if (arr && arr.every((ns) => bundle.has(ns))) {
-          result.set(decl.name.text, arr);
+    withSourceFile(file, fs.readFileSync(file, 'utf8'), (sf) => {
+      for (const stmt of sf.statements) {
+        if (!ts.isVariableStatement(stmt)) continue;
+        for (const decl of stmt.declarationList.declarations) {
+          if (!ts.isIdentifier(decl.name) || !decl.initializer) continue;
+          const arr = extractStringArrayOrString(decl.initializer);
+          if (arr && arr.every((ns) => bundle.has(ns))) {
+            result.set(decl.name.text, arr);
+          }
         }
       }
-    }
+    });
   }
   return result;
 }
@@ -290,13 +301,15 @@ function scanSourceForMissingTranslationKeys(
   bundle: ReferenceBundle,
   exportedNsConsts: ReadonlyMap<string, readonly string[]>,
 ): MissingKeyFinding[] {
-  const sf = ts.createSourceFile(
-    fileLabel,
-    code,
-    ts.ScriptTarget.Latest,
-    true,
-    fileLabel.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
-  );
+  return withSourceFile(fileLabel, code, (sf) => scanSourceFile(sf, fileLabel, bundle, exportedNsConsts));
+}
+
+function scanSourceFile(
+  sf: ts.SourceFile,
+  fileLabel: string,
+  bundle: ReferenceBundle,
+  exportedNsConsts: ReadonlyMap<string, readonly string[]>,
+): MissingKeyFinding[] {
   const findings: MissingKeyFinding[] = [];
   const nsConsts = new Map<string, readonly string[]>(exportedNsConsts);
   const checkedMaps = new Set<string>();
@@ -334,7 +347,7 @@ function scanSourceForMissingTranslationKeys(
         }
       } else if (ts.isObjectBindingPattern(param.name)) {
         for (const el of param.name.elements) {
-          if (ts.isIdentifier(el.name) && el.name.text === 't') {
+          if (el.name && ts.isIdentifier(el.name) && el.name.text === 't') {
             frame.translators.set('t', null);
           }
         }
@@ -360,10 +373,10 @@ function scanSourceForMissingTranslationKeys(
               for (const el of node.name.elements) {
                 const propName = el.propertyName && ts.isIdentifier(el.propertyName)
                   ? el.propertyName.text
-                  : ts.isIdentifier(el.name)
+                  : el.name && ts.isIdentifier(el.name)
                     ? el.name.text
                     : '';
-                if (propName === 't' && ts.isIdentifier(el.name)) {
+                if (propName === 't' && el.name && ts.isIdentifier(el.name)) {
                   frame.translators.set(el.name.text, ns);
                 }
               }
@@ -400,7 +413,7 @@ function scanSourceForMissingTranslationKeys(
           }
         }
       }
-      ts.forEachChild(node, scan);
+      node.forEachChild(scan);
     };
     scan(container);
   };
@@ -552,7 +565,7 @@ function scanSourceForMissingTranslationKeys(
       }
     }
 
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
     if (pushed) scopes.pop();
   };
 

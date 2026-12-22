@@ -17,8 +17,35 @@ directly rather than discovering it through a failing save.
 | Package manager | **npm** (`package-lock.json`; see [Backend Rules](../CLAUDE.md) for the backend's PDM) |
 | Node.js | **22 LTS** — CI pins `lts/*` (`.github/workflows/ci.yml`) and `'22'` (`frontend-build.yml`); the README's floor is Node 22 with npm 10 (i18next 27 requires Node ≥22) |
 | PWA plugin | `vite-plugin-pwa` in `generateSW` mode, wrapping Workbox |
+| TypeScript | **7** — installed as `@typescript/native` (`npm:typescript@7.x`); its `tsc` is the one on the npm path, so `npm run build` (`tsc -b`) and `npx tsc -b` type-check with TypeScript 7. See [TypeScript 6 side by side](#typescript-6-side-by-side). |
 
 There is no Webpack anywhere in the repository.
+
+### TypeScript 6 side by side
+
+TypeScript 7 no longer ships the classic JavaScript compiler API
+(`ts.createSourceFile`, `ts.ScriptTarget`, …): its `typescript` entry point
+exports only the version, and its API lives in `typescript/ast` and
+`typescript/sync`. typescript-eslint (whose 8.x line declares
+`typescript <6.1.0` and refuses to load on 7), madge and Stryker's
+TypeScript checker still `require('typescript')` for that classic API.
+`frontend/package.json` therefore follows the side-by-side layout
+typescript-eslint documents for TypeScript 7:
+
+- `"@typescript/native": "npm:typescript@~7.x"` — the compiler that builds
+  and type-checks the app (`tsc` on the npm path).
+- `"typescript": "npm:@typescript/typescript6@~6.0.x"` — Microsoft's
+  TypeScript 6 compatibility package. It re-exports the classic TypeScript 6
+  API for the tools above and installs its compiler as `tsc6`, not `tsc`, so
+  it cannot shadow TypeScript 7.
+
+ESLint parses with the TypeScript 6 parser; the configuration enables no
+type-aware rules, so no rule depends on which checker is installed. Code of
+our own that needs the TypeScript AST uses the TypeScript 7 API
+(`@typescript/native/ast` and `@typescript/native/sync`), as the translation
+key scanner in `src/__tests__/i18nKeyUsage.test.ts` does. Once
+typescript-eslint, madge and Stryker support TypeScript 7, `typescript` can
+point at TypeScript 7 again and the alias can go.
 
 ## What is cached
 

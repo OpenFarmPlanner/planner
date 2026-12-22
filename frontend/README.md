@@ -8,7 +8,8 @@ backend, see the [repository quick start](../README.md#quick-start-local-develop
 ## Stack
 
 - React 19
-- TypeScript
+- TypeScript 7 (with the TypeScript 6 API beside it for ESLint; see
+  [Build Tooling](../docs/pwa.md#typescript-6-side-by-side))
 - Vite
 - Material UI
 - React Router
