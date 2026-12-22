@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 import re
-from datetime import timedelta
+from datetime import date, timedelta
 from io import StringIO
 from unittest.mock import patch
 
@@ -29,7 +29,7 @@ from accounts.models import (
 )
 from accounts.throttling import EmailDomainRateThrottle
 from accounts.views import AccountRestoreView, LoginView, RegisterView
-from farm.models import Crop, Location, Project, ProjectMembership, PublicCrop
+from farm.models import Crop, Location, Project, ProjectMembership, PublicCrop, Season
 
 User = get_user_model()
 
@@ -892,6 +892,9 @@ class AuthApiTest(APITestCase):
         ProjectMembership.objects.create(user=self.user, project=project, role=ProjectMembership.ROLE_ADMIN)
         location = Location.objects.create(name='Export Location', project=project)
         crop = Crop.objects.create(name='Export Kale', variety='Winter', project=project)
+        season = Season.objects.create(
+            project=project, start_date=date(2026, 1, 1), end_date=date(2026, 12, 31),
+        )
         PublicCrop.objects.create(
             name='Export Kale',
             variety='Winter',
@@ -918,6 +921,8 @@ class AuthApiTest(APITestCase):
         self.assertEqual(payload['projects'][0]['project']['name'], 'Export Project')
         self.assertEqual(payload['projects'][0]['locations'][0]['id'], location.id)
         self.assertEqual(payload['projects'][0]['crops'][0]['name'], 'Export Kale')
+        self.assertEqual(payload['projects'][0]['seasons'][0]['id'], season.id)
+        self.assertEqual(payload['schema_version'], 1)
         self.assertEqual(payload['public_library_contributions'][0]['name'], 'Export Kale')
 
     def test_email_change_rejects_wrong_password(self) -> None:

@@ -208,7 +208,11 @@ def _validate_references(domains: dict) -> None:
                 raise ValidationError("This project contains an unresolved record reference.")
 
 
-def _domain_rows(model: type[models.Model], project: Project):
+def project_domain_rows(model: type[models.Model], project: Project) -> models.QuerySet:
+    """Return every row of one domain that belongs to ``project``.
+
+    Shared with the account data export (``accounts.data_export``).
+    """
     manager = model._base_manager  # Includes archived crops and seasons referenced by plans.
     if model is Project:
         return manager.filter(pk=project.pk)
@@ -235,7 +239,7 @@ def build_project_dataset(project: Project) -> dict:
              "target": _MODEL_KEYS.get(field.related_model)}
             for field in fields
         ]
-        source = _domain_rows(model, project).order_by("pk")
+        source = project_domain_rows(model, project).order_by("pk")
         if model is Crop:
             source = with_crop_export_relations(source)
             columns.extend(CROP_RELATION_COLUMNS)

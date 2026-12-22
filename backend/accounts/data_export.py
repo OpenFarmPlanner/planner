@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
@@ -12,32 +14,64 @@ from django.utils import timezone
 from accounts.models import (
     AccountDeletionRequest,
     DocumentConsent,
+    GuestDemoSession,
     PublicProfile,
     UserProjectSettings,
 )
+from crops.models import CropSpecies, PlantHealthEntry, PublicLibraryModeratorRequest
 from farm.models import (
+    AgentLoginToken,
+    BatchOperation,
     Bed,
     BedLayout,
     Crop,
     CropCompanion,
+    CropImportDraft,
+    CropLibraryUsageDay,
+    CropLoss,
+    CropRevision,
     CropSupplierData,
+    CropTaskTemplate,
+    CropTimingWindow,
     EntityRevision,
+    Feedback,
     Field,
     FieldLayout,
+    GrowingAreaGeometryVersion,
+    HarvestAllocation,
+    HarvestRecord,
     Location,
+    McpOAuthGrantProject,
+    MediaFile,
     NoteAttachment,
+    ParcelRotationGroup,
+    ParcelRotationMember,
     PlantingPlan,
     Project,
+    ProjectActionDay,
+    ProjectActiveUserDay,
+    ProjectApiToken,
+    ProjectChangeDay,
     ProjectInvitation,
     ProjectMembership,
+    ProjectRevision,
     PublicCrop,
+    PublicCropChangeProposal,
+    PublicCropDiscussionComment,
+    PublicCropDiscussionTopic,
     PublicCropReport,
+    PublicCropSpeciesRelinkRequest,
     PublicCropTradeNameEvent,
+    RetainedUpload,
+    Season,
+    SeasonPattern,
     SeedPackage,
     Supplier,
     Task,
 )
+from farm.projects.tabular_export import project_domain_rows
 from farm.services.contribution_messages import exported_messages_of_account
+from farm.services.moderation_queue import strip_internal_proposed_data
 
 User = get_user_model()
 
@@ -62,6 +96,41 @@ def build_personal_data_export(user: User) -> dict[str, Any]:
             .order_by('project__name', 'id')
         ),
         'projects': _build_projects_export(user=user, project_ids=project_ids),
+        'feedback': _serialize_queryset(
+            Feedback.objects.filter(user=user).order_by('created_at', 'id'),
+            exclude=('user_id',),
+        ),
+        'public_library_change_proposals': _build_change_proposals_export(user),
+        'public_library_species_relink_requests': _serialize_queryset(
+            PublicCropSpeciesRelinkRequest.objects.filter(requested_by=user)
+            .order_by('created_at', 'id'),
+            exclude=('requested_by_id',),
+        ),
+        'public_library_discussion_topics': _serialize_queryset(
+            PublicCropDiscussionTopic.objects.filter(created_by=user).order_by('created_at', 'id'),
+            exclude=('created_by_id',),
+        ),
+        'public_library_discussion_comments': _serialize_queryset(
+            PublicCropDiscussionComment.objects.filter(created_by=user)
+            .order_by('created_at', 'id'),
+            # A moderator may have deleted the comment; their account is not exported.
+            exclude=('created_by_id', 'deleted_by_id'),
+        ),
+        'crop_species_proposals': _serialize_queryset(
+            CropSpecies.objects.filter(proposed_by=user).order_by('id'),
+            exclude=('proposed_by_id', 'reviewed_by_id', 'name_normalized'),
+        ),
+        'plant_health_proposals': _serialize_queryset(
+            PlantHealthEntry.objects.filter(proposed_by=user).order_by('created_at', 'id'),
+            exclude=(
+                'proposed_by_id', 'reviewed_by_id', 'name_normalized',
+                'scientific_name_normalized', 'search_text',
+            ),
+        ),
+        'moderator_requests': _serialize_queryset(
+            PublicLibraryModeratorRequest.objects.filter(user=user).order_by('created_at', 'id'),
+            exclude=('user_id', 'reviewed_by_id'),
+        ),
         'public_library_contributions': _serialize_queryset(
             PublicCrop.objects.filter(created_by=user).order_by('name', 'variety', 'id')
         ),
@@ -70,18 +139,36 @@ def build_personal_data_export(user: User) -> dict[str, Any]:
         ),
         # Own messages on crop-library contributions (#2753); never other people's.
         'public_library_contribution_messages': exported_messages_of_account(user),
-        'public_library_reports': [
-            # Who resolved a report is the moderator's data, not the reporter's.
-            {
-                key: value
-                for key, value in _serialize_instance(report).items()
-                if key != 'resolved_by_id'
-            }
-            for report in (
-                PublicCropReport.objects.filter(reported_by=user).order_by('created_at', 'id')
-            )
-        ],
+        # Who resolved a report is the moderator's data, not the reporter's.
+        'public_library_reports': _serialize_queryset(
+            PublicCropReport.objects.filter(reported_by=user).order_by('created_at', 'id'),
+            exclude=('resolved_by_id',),
+        ),
     }
+
+
+# What the contributor sees of an own contribution ("My contributions"), without
+# the reviewing moderator's account and the internal review bookkeeping.
+_CHANGE_PROPOSAL_EXPORT_FIELDS = (
+    'id', 'public_crop_id', 'source_project_id', 'source_crop_id', 'kind', 'status', 'summary',
+    'proposed_data', 'proposed_provenance', 'base_version', 'revision', 'live_version',
+    'origin_api', 'origin_declared_agent', 'group_decisions', 'review_note', 'routing',
+    'consolidation_events', 'merged_into_id', 'paired_contribution_id', 'reviewed_at',
+    'withdrawn_at', 'reverted_at', 'created_at', 'updated_at',
+)
+
+
+def _build_change_proposals_export(user: User) -> list[dict[str, Any]]:
+    proposals = PublicCropChangeProposal.objects.filter(proposed_by=user).order_by(
+        'created_at', 'id',
+    )
+    return [
+        {
+            **_serialize_instance(proposal, _CHANGE_PROPOSAL_EXPORT_FIELDS),
+            'proposed_data': strip_internal_proposed_data(proposal.proposed_data),
+        }
+        for proposal in proposals
+    ]
 
 
 def _build_account_export(user: User) -> dict[str, Any]:
@@ -124,60 +211,131 @@ def _build_projects_export(
     project_ids: list[int],
 ) -> list[dict[str, Any]]:
     projects = Project.objects.filter(id__in=project_ids).order_by('name', 'id')
-    return [
-        {
-            'project': _serialize_instance(project),
-            'memberships': _serialize_queryset(
-                ProjectMembership.objects.filter(project=project).order_by('user_id', 'id')
-            ),
-            'invitations': _serialize_queryset(
-                _visible_invitations_for_user(user=user, project=project)
-            ),
-            'locations': _serialize_queryset(
-                Location.objects.filter(project=project).order_by('name', 'id')
-            ),
-            'fields': _serialize_queryset(
-                Field.objects.filter(project=project).order_by('location_id', 'name', 'id')
-            ),
-            'beds': _serialize_queryset(
-                Bed.objects.filter(project=project).order_by('field_id', 'name', 'id')
-            ),
-            'field_layouts': _serialize_queryset(
-                FieldLayout.objects.filter(project=project).order_by('field_id')
-            ),
-            'bed_layouts': _serialize_queryset(
-                BedLayout.objects.filter(project=project).order_by('bed_id')
-            ),
-            'suppliers': _serialize_queryset(
-                Supplier.objects.filter(project=project).order_by('name', 'id')
-            ),
-            'crops': _serialize_queryset(
-                Crop.all_objects.filter(project=project).order_by('name', 'variety', 'id')
-            ),
-            'crop_supplier_data': _serialize_queryset(
-                CropSupplierData.objects.filter(project=project).order_by('crop_id', 'supplier_id', 'id')
-            ),
-            'crop_companions': _serialize_queryset(
-                CropCompanion.objects.filter(project=project).order_by('crop_id', 'id')
-            ),
-            'seed_packages': _serialize_queryset(
-                SeedPackage.objects.filter(project=project).order_by('crop_id', 'size_unit', 'size_value', 'id')
-            ),
-            'planting_plans': _serialize_queryset(
-                PlantingPlan.objects.filter(project=project).order_by('-planting_date', 'id')
-            ),
-            'tasks': _serialize_queryset(
-                Task.objects.filter(project=project).order_by('due_date', '-created_at', 'id')
-            ),
-            'note_attachments': _serialize_queryset(
-                NoteAttachment.objects.filter(project=project).order_by('-created_at', 'id')
-            ),
-            'history': _serialize_queryset(
-                EntityRevision.objects.filter(project=project).order_by('-created_at', 'id')
-            ),
-        }
-        for project in projects
-    ]
+    return [_build_project_export(user=user, project=project) for project in projects]
+
+
+def _build_project_export(*, user: User, project: Project) -> dict[str, Any]:
+    export: dict[str, Any] = {'project': _serialize_instance(project)}
+    for domain in PROJECT_EXPORT_DOMAINS:
+        export[domain.key] = [
+            _serialize_instance(instance, domain.fields)
+            for instance in domain.rows(user, project)
+        ]
+    return export
+
+
+@dataclass(frozen=True)
+class ProjectExportDomain:
+    """One list inside each entry of ``projects``: its key, model and rows."""
+
+    key: str
+    model: type[Model]
+    rows: Callable[[User, Project], QuerySet[Any]]
+    # Attribute names to export; all concrete fields when empty.
+    fields: tuple[str, ...] = ()
+
+
+def _project_rows(
+    model: type[Model], *ordering: str, manager: str = 'objects',
+) -> Callable[[User, Project], QuerySet[Any]]:
+    def rows(user: User, project: Project) -> QuerySet[Any]:
+        return getattr(model, manager).filter(project=project).order_by(*ordering)
+
+    return rows
+
+
+def _shared_rows(model: type[Model]) -> Callable[[User, Project], QuerySet[Any]]:
+    """Scope a domain exactly like the whole-project export, archived rows included."""
+
+    def rows(user: User, project: Project) -> QuerySet[Any]:
+        return project_domain_rows(model, project).order_by('pk')
+
+    return rows
+
+
+def _shared_domain(
+    key: str, model: type[Model], fields: tuple[str, ...] = (),
+) -> ProjectExportDomain:
+    return ProjectExportDomain(key, model, _shared_rows(model), fields)
+
+
+def _invitation_rows(user: User, project: Project) -> QuerySet[ProjectInvitation]:
+    return _visible_invitations_for_user(user=user, project=project)
+
+
+PROJECT_EXPORT_DOMAINS: tuple[ProjectExportDomain, ...] = (
+    ProjectExportDomain(
+        'memberships', ProjectMembership, _project_rows(ProjectMembership, 'user_id', 'id'),
+    ),
+    ProjectExportDomain('invitations', ProjectInvitation, _invitation_rows),
+    ProjectExportDomain('locations', Location, _project_rows(Location, 'name', 'id')),
+    ProjectExportDomain('fields', Field, _project_rows(Field, 'location_id', 'name', 'id')),
+    ProjectExportDomain('beds', Bed, _project_rows(Bed, 'field_id', 'name', 'id')),
+    ProjectExportDomain('field_layouts', FieldLayout, _project_rows(FieldLayout, 'field_id')),
+    ProjectExportDomain('bed_layouts', BedLayout, _project_rows(BedLayout, 'bed_id')),
+    ProjectExportDomain('suppliers', Supplier, _project_rows(Supplier, 'name', 'id')),
+    ProjectExportDomain(
+        'crops', Crop, _project_rows(Crop, 'name', 'variety', 'id', manager='all_objects'),
+    ),
+    ProjectExportDomain(
+        'crop_supplier_data', CropSupplierData,
+        _project_rows(CropSupplierData, 'crop_id', 'supplier_id', 'id'),
+    ),
+    ProjectExportDomain(
+        'crop_companions', CropCompanion, _project_rows(CropCompanion, 'crop_id', 'id'),
+    ),
+    ProjectExportDomain(
+        'seed_packages', SeedPackage,
+        _project_rows(SeedPackage, 'crop_id', 'size_unit', 'size_value', 'id'),
+    ),
+    ProjectExportDomain(
+        'planting_plans', PlantingPlan, _project_rows(PlantingPlan, '-planting_date', 'id'),
+    ),
+    ProjectExportDomain('tasks', Task, _project_rows(Task, 'due_date', '-created_at', 'id')),
+    ProjectExportDomain(
+        'note_attachments', NoteAttachment, _project_rows(NoteAttachment, '-created_at', 'id'),
+    ),
+    ProjectExportDomain(
+        'history', EntityRevision, _project_rows(EntityRevision, '-created_at', 'id'),
+    ),
+    _shared_domain('season_patterns', SeasonPattern),
+    _shared_domain('seasons', Season),
+    _shared_domain('parcel_rotation_groups', ParcelRotationGroup),
+    _shared_domain('parcel_rotation_members', ParcelRotationMember),
+    _shared_domain('geometry_versions', GrowingAreaGeometryVersion),
+    _shared_domain('crop_timing_windows', CropTimingWindow),
+    _shared_domain('crop_task_templates', CropTaskTemplate),
+    _shared_domain('crop_losses', CropLoss),
+    _shared_domain('harvest_records', HarvestRecord),
+    _shared_domain('harvest_allocations', HarvestAllocation),
+    # Metadata only; storage paths and content hashes stay internal.
+    _shared_domain('media_files', MediaFile, ('id', 'project_id', 'uploaded_at')),
+)
+
+# Models related to a project or to exported project data that are not part of
+# ``projects``. ``accounts.tests.test_data_export`` fails when a new one is in
+# neither list. See docs/account-data-export.md.
+PROJECT_EXPORT_EXCLUSIONS: dict[type[Model], str] = {
+    AgentLoginToken: 'Login credential for agent sessions.',
+    ProjectApiToken: 'API credential, managed under account settings.',
+    McpOAuthGrantProject: 'Part of an AI connection (credential), managed under account settings.',
+    CropImportDraft: 'Import preview that expires after two hours.',
+    RetainedUpload: 'Internal storage cleanup bookkeeping.',
+    BatchOperation: 'Groups history entries for undo; its label can name another member.',
+    CropRevision: 'Deprecated crop history, only kept until cleanup removes it.',
+    ProjectRevision: 'Deprecated project snapshots, only kept until cleanup removes them.',
+    CropLibraryUsageDay: 'Operator usage statistics.',
+    ProjectChangeDay: 'Operator usage statistics.',
+    ProjectActionDay: 'Operator usage statistics.',
+    ProjectActiveUserDay: 'Operator usage statistics.',
+    PublicCrop: 'Crop library entry; the user\'s own are in public_library_contributions.',
+    PublicCropChangeProposal: (
+        'Account-level: the user\'s own are in public_library_change_proposals.'
+    ),
+    Feedback: 'Account-level: the user\'s own is in feedback.',
+    UserProjectSettings: 'Account-level: in account.project_settings.',
+    GuestDemoSession: 'Guest demo bookkeeping; guest accounts cannot download an export.',
+}
 
 
 def _visible_invitations_for_user(*, user: User, project: Project) -> QuerySet[ProjectInvitation]:
@@ -190,15 +348,22 @@ def _visible_invitations_for_user(*, user: User, project: Project) -> QuerySet[P
     ).order_by('-created_at', 'id')
 
 
-def _serialize_queryset(queryset: QuerySet[Model]) -> list[dict[str, Any]]:
-    return [_serialize_instance(instance) for instance in queryset]
+def _serialize_queryset(
+    queryset: QuerySet[Model], exclude: tuple[str, ...] = (),
+) -> list[dict[str, Any]]:
+    return [
+        {
+            key: value
+            for key, value in _serialize_instance(instance).items()
+            if key not in exclude
+        }
+        for instance in queryset
+    ]
 
 
-def _serialize_instance(instance: Model) -> dict[str, Any]:
-    return {
-        field.attname: _to_json_value(getattr(instance, field.attname))
-        for field in instance._meta.concrete_fields
-    }
+def _serialize_instance(instance: Model, fields: tuple[str, ...] = ()) -> dict[str, Any]:
+    names = fields or tuple(field.attname for field in instance._meta.concrete_fields)
+    return {name: _to_json_value(getattr(instance, name)) for name in names}
 
 
 def _to_json_value(value: Any) -> Any:
