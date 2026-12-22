@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import ProjectSelectionPage from '../pages/ProjectSelectionPage';
 import { DEV_ONBOARDING_PREVIEW_STORAGE_KEY } from '../projects/devOnboardingPreview';
+import { translatePage } from '../test-utils/translatePage';
 
 const projectApiMocks = vi.hoisted(() => ({
   createDemo: vi.fn(async () => ({
@@ -274,6 +275,17 @@ describe('ProjectSelectionPage', () => {
     expect(confirmSpy).toHaveBeenCalled();
     expect(projectApiMocks.delete).not.toHaveBeenCalled();
     confirmSpy.mockRestore();
+  });
+
+  it('shows the demo spinner on a page translated by the browser (#2921)', async () => {
+    projectApiMocks.createDemo.mockImplementationOnce(() => new Promise(() => {}));
+    authState.user = { memberships: [] };
+    render(<MemoryRouter><ProjectSelectionPage /></MemoryRouter>);
+    translatePage();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Demo-Projekt erstellen' }));
+
+    expect(await screen.findByRole('progressbar')).toBeInTheDocument();
   });
 
   it('shows a readable error when demo creation fails', async () => {

@@ -16,6 +16,7 @@ import {
 import { parseGermanDateText, toIsoDateString, formatDateAsGerman } from "../components/data-grid/dateEditCellUtils";
 import { useHarvestOverlapCheck, useTimingWindowCheck } from "../components/planting-plans/rotation/useRotationQueries";
 import { useTranslation } from "../i18n";
+import { translatePage } from "../test-utils/translatePage";
 
 vi.mock("../components/planting-plans/rotation/useRotationQueries", async (importOriginal) => {
   const original = await importOriginal<typeof import("../components/planting-plans/rotation/useRotationQueries")>();
@@ -176,7 +177,12 @@ function renderDialog(
     );
   }
 
-  return { ...render(<Wrapper />), onSubmitSpy };
+  const view = render(<Wrapper />);
+  const setSubmitting = (submitting: boolean): void => {
+    options.submitting = submitting;
+    view.rerender(<Wrapper />);
+  };
+  return { ...view, onSubmitSpy, setSubmitting };
 }
 
 describe("MobilePlanFormDialog", () => {
@@ -420,5 +426,14 @@ describe("MobilePlanFormDialog", () => {
 
     fireEvent.change(nativePicker!, { target: { value: "2026-06-20" } });
     expect(plantingInput).toHaveValue("20.06.2026");
+  });
+
+  it("shows the saving spinner on a page translated by the browser (#2921)", () => {
+    const { setSubmitting } = renderDialog();
+    translatePage();
+
+    setSubmitting(true);
+
+    expect(screen.getByRole("progressbar")).toBeInTheDocument();
   });
 });
