@@ -115,7 +115,7 @@ export default function McpOAuthAuthorizePage() {
                   host: context.client_id_host || context.redirect_host,
                 })}
                 {context.client_id_host && context.client_id_host !== context.redirect_host
-                  ? ` ${t('mcpOAuth.authorize.redirectNotice', { host: context.redirect_host })}`
+                  ? <span>{` ${t('mcpOAuth.authorize.redirectNotice', { host: context.redirect_host })}`}</span>
                   : null}
               </Typography>
             ) : null}

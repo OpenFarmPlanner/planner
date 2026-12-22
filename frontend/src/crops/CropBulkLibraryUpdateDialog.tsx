@@ -931,11 +931,13 @@ export function CropBulkLibraryUpdateDialog({
                 data-testid="bulk-library-confirm-button"
                 onClick={() => void handleApply()}
               >
-                {busy
-                  ? t('library.bulkUpdate.applying')
-                  : unknownOutcome
-                    ? t('library.bulkUpdate.retry')
-                    : t('library.bulkUpdate.confirm')}
+                <span>
+                  {busy
+                    ? t('library.bulkUpdate.applying')
+                    : unknownOutcome
+                      ? t('library.bulkUpdate.retry')
+                      : t('library.bulkUpdate.confirm')}
+                </span>
               </Button>
             </DisabledActionTooltip>
           </>

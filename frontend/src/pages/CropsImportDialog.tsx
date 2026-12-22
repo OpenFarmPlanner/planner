@@ -356,7 +356,9 @@ export function CropsImportDialog({
               disabled={!hasImportableEntries || isImporting}
               startIcon={isImporting ? <CircularProgress color="inherit" size={16} /> : undefined}
             >
-              {isImporting ? t('import.importing') : t('import.start')}
+              <span>
+                {isImporting ? t('import.importing') : t('import.start')}
+              </span>
             </Button>
           </>
         )}

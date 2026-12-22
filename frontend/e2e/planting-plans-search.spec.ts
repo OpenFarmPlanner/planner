@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { translatePage } from '../src/test-utils/translatePage';
 import { loginWithDeterministicProject } from './utils';
 
 // Functional assertions only (no screenshots): the search rules are pinned by
@@ -137,6 +138,20 @@ for (const viewport of VIEWPORTS) {
 
       await page.getByRole('button', { name: 'Filter Erntebeginn entfernen' }).click();
       await expectAllResults(page, total);
+    });
+
+    test('highlights a date on a page translated by the browser (#2921)', async ({ page }) => {
+      const errors: Error[] = [];
+      page.on('pageerror', (error) => errors.push(error));
+      const tomatoPlantingDate = `25.4.${new Date().getFullYear()}`;
+      await page.evaluate(translatePage, { observe: true });
+
+      await searchBox(page).fill(tomatoPlantingDate);
+
+      await expect(results(page)).toHaveCount(1);
+      await expect(results(page).locator('mark').first()).toHaveText(tomatoPlantingDate);
+      await expect(page.getByText('Dieser Bereich konnte nicht angezeigt werden')).toHaveCount(0);
+      expect(errors).toEqual([]);
     });
 
     test('shows the empty state and recovers from it', async ({ page }) => {

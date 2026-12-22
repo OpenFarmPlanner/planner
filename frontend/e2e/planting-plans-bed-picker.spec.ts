@@ -185,7 +185,8 @@ test.describe('inline bed picker', () => {
     const bedCell = cell(page, 'bed');
     const prefix = bedCell.getByText(`${location} › ${field}`, { exact: true });
     await expect(prefix).toBeVisible();
-    expect(await prefix.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
+    // The text has its own inline span; the box around it is what truncates.
+    expect(await prefix.evaluate((element) => element.parentElement!.scrollWidth > element.parentElement!.clientWidth)).toBe(true);
     expect(await bedCell.getByText(name, { exact: true }).evaluate((element) => {
       const cellBox = element.closest('[role="gridcell"]')!.getBoundingClientRect();
       return element.getBoundingClientRect().right <= cellBox.right;
@@ -205,7 +206,7 @@ test.describe('inline bed picker', () => {
     const bedCell = cell(page, 'bed');
     const prefix = bedCell.getByText(`${location} › ${field}`, { exact: true });
     await expect(prefix).toBeVisible();
-    expect(await prefix.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(false);
+    expect(await prefix.evaluate((element) => element.parentElement!.scrollWidth > element.parentElement!.clientWidth)).toBe(false);
     await prefix.hover();
     await page.waitForTimeout(800);
     await expect(page.getByRole('tooltip')).toHaveCount(0);

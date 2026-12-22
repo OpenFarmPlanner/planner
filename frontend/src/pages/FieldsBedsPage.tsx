@@ -1010,7 +1010,9 @@ function FieldsBedsWorkspace({ projectId, effectiveViewMode }: { projectId: numb
                 disabled={creatingLocation}
                 startIcon={creatingLocation ? <CircularProgress size={16} color="inherit" /> : undefined}
               >
-                {t('hierarchy:dialogs.addAdditionalLocation.submit')}
+                <span>
+                  {t('hierarchy:dialogs.addAdditionalLocation.submit')}
+                </span>
               </Button>
             </DisabledActionTooltip>
           </DialogActions>
