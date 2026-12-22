@@ -944,14 +944,20 @@ only a superuser's `library_direct_edit` token (#1650) still writes live.
   base (otherwise `conflict`). The result equals the browser's relink.
 - **Completion.** A package closes as soon as none of its changes waits
   (`change_packages.settle_packages`, run after every bulk batch and after
-  each single approval, rejection or withdrawal): `confirmed` when any of its
-  changes went live, otherwise `empty`, and its notifications are marked read.
-  The token's next change then starts a new package. While a change waits —
-  one left or deselected in *Confirm all*, or one the token sent while a
-  moderator was reviewing — the package stays open: the token's new changes
-  join it and the moderators' notification shows the remaining count. A
-  rejection undone later returns its change to the closed package's row in
-  the queue. The preparer can discard
+  each single approval, rejection, withdrawal, undone or reopened rejection):
+  `confirmed` when any of its changes went live, otherwise `empty`, and its
+  notifications are marked read. The token's next change then starts a new
+  package. While a change waits — one left or deselected in *Confirm all*, or
+  one the token sent while a moderator was reviewing — the package stays
+  open: the token's new changes join it and the moderators' notification
+  shows the remaining count. A rejection undone or reopened after it closed
+  the package puts the change back in the package's queue row and marks the
+  notification unread again with the waiting count; the package itself stays
+  closed. Settling runs after the decision's transaction commits
+  (`transaction.on_commit`), so it never takes the package lock while the
+  request still holds entry and proposal locks; submitting locks the entry
+  before the package. A package whose preparer's account was deleted gets no
+  notification again. The preparer can discard
   the remaining changes in one step (`POST .../change-packages/{id}/discard/`,
   `discarded`); confirmed changes stay.
 - **Notifications.** One `crop_library_change_package` notification per

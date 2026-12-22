@@ -174,8 +174,23 @@ def settle_packages(package_ids: Any, user: Any) -> None:
     being dismissed. Only a package without waiting changes is completed
     (``confirmed`` when anything of it went live, else ``empty``) and its
     notifications are marked read; the token's next change starts a new one.
+    A completed package whose rejected change was undone or reopened is
+    signalled again (unread, with the waiting count).
     """
-    for package_id in sorted({pk for pk in package_ids if pk}):
+    ids = sorted({pk for pk in package_ids if pk})
+    if not ids:
+        return
+    # Settled after the decision commits, never under its locks: with
+    # ATOMIC_REQUESTS the request still holds the entry and proposal locks,
+    # while submitting and discarding lock the package before a proposal.
+    # Locking the package here would invert that order and could deadlock.
+    # After the commit the settle sees every committed decision, and two
+    # concurrent settles serialize on the package lock.
+    transaction.on_commit(lambda: _settle_all(ids, user), robust=True)
+
+
+def _settle_all(package_ids: list[int], user: Any) -> None:
+    for package_id in package_ids:
         _settle_package(package_id, user)
 
 
@@ -198,7 +213,9 @@ def _settle_package(package_id: int, user: Any) -> None:
                 user=user if confirmed else None,
             )
     if waiting:
-        notify_moderators_of_package(package)
+        notify_moderators_of_package(
+            package, signal_again=package.status != PublicCropChangePackage.STATUS_OPEN,
+        )
     else:
         dismiss_package_notifications(package_id)
 
@@ -255,6 +272,9 @@ def submit_prepared_edit(
 ) -> tuple[ProposalSubmissionResult, PublicCropChangePackage]:
     """Add an entry edit to the token's open package instead of applying it."""
     with transaction.atomic():
+        # Entry before package, like the species correction and every
+        # decision path, so the two never wait on each other in reverse order.
+        PublicCrop.objects.select_for_update().only('pk').get(pk=public_crop.pk)
         package = open_package_for_token(token)
         result = submit_edit_proposal(
             public_crop=public_crop,
@@ -504,12 +524,19 @@ def _package_notification_context(package: PublicCropChangePackage, count: int) 
     }
 
 
-def notify_moderators_of_package(package: PublicCropChangePackage) -> None:
+def notify_moderators_of_package(
+    package: PublicCropChangePackage, *, signal_again: bool = False,
+) -> None:
     """One notification per package and moderator, kept up to date; none for the preparer.
 
     A change joining the package updates the count in place without marking
     the notification unread again, so a script's hundred changes notify once.
+    ``signal_again`` marks it unread (a closed package has a waiting change
+    again). A package whose preparer's account was deleted gets none: the
+    deletion removed its notifications, and its token label is gone.
     """
+    if package.prepared_by_id is None:
+        return
     from notifications.models import Notification
     from notifications.realtime import schedule_notification_update
     from notifications.services import create_notification
@@ -533,7 +560,11 @@ def notify_moderators_of_package(package: PublicCropChangePackage) -> None:
         if row is not None:
             row.context = context
             row.message = message
-            row.save(update_fields=['context', 'message'])
+            fields = ['context', 'message']
+            if signal_again:
+                row.is_read = False
+                fields.append('is_read')
+            row.save(update_fields=fields)
             schedule_notification_update(moderator.pk, row.pk)
             continue
         create_notification(

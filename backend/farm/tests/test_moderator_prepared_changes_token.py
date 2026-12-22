@@ -60,6 +60,22 @@ def _in_days(days: float) -> str:
     return (timezone.now() + timedelta(days=days)).isoformat()
 
 
+class CommittingClient(APIClient):
+    """Runs a request's on-commit callbacks, as the committed request transaction does.
+
+    The test case's transaction never commits, so package settling, which
+    runs after the decision commits, would otherwise not run at all.
+    """
+
+    def __init__(self, test_case: APITestCase) -> None:
+        super().__init__()
+        self.test_case = test_case
+
+    def request(self, **kwargs: Any) -> Any:
+        with self.test_case.captureOnCommitCallbacks(execute=True):
+            return super().request(**kwargs)
+
+
 @override_settings(CROP_LIBRARY_CONTRIBUTOR_TRUST_ENABLED=True)
 class PreparedChangesTestCase(APITestCase):
     """A lettuce variety, its general entry with a protected group, and one account per role."""
@@ -136,7 +152,7 @@ class PreparedChangesTestCase(APITestCase):
             expires_at=expires_at, library_direct_edit=direct,
             library_prepare_changes=prepare,
         )
-        client = APIClient()
+        client = CommittingClient(self)
         client.credentials(HTTP_AUTHORIZATION=f'Bearer {raw}')
         return token, client
 
@@ -145,7 +161,7 @@ class PreparedChangesTestCase(APITestCase):
         return self._token(user, prepare=False, direct=True)
 
     def _session(self, user: Any) -> APIClient:
-        client = APIClient()
+        client = CommittingClient(self)
         client.force_authenticate(user=user)
         return client
 
@@ -946,6 +962,100 @@ class PackageCompletionTests(PreparedChangesTestCase):
             1,
         )
         self.assertEqual(PublicCropChangePackage.objects.count(), 2)
+
+    def _reject(self, proposal: PublicCropChangeProposal) -> Any:
+        return self._session(self.second_moderator).post(
+            f'{PUBLIC_CROPS}{proposal.public_crop_id}/change-proposals/{proposal.pk}/reject/',
+            {}, format='json',
+        )
+
+    def _closed_by_rejection(self) -> tuple[PublicCropChangePackage, Any, Any]:
+        _token, client = self._token(self.moderator)
+        self._patch(client, {'notes': 'Rejected'})
+        package = PublicCropChangePackage.objects.get()
+        proposal = package.proposals.get()
+        rejected = self._reject(proposal)
+        self.assertEqual(rejected.status_code, status.HTTP_200_OK, rejected.data)
+        package.refresh_from_db()
+        self.assertEqual(package.status, PublicCropChangePackage.STATUS_COMPLETED)
+        self.assertEqual(package.completed_reason, PublicCropChangePackage.COMPLETED_EMPTY)
+        self.assertTrue(self._notification().is_read)
+        proposal.refresh_from_db()
+        return package, proposal, rejected
+
+    def _assert_signalled_again(self, package: PublicCropChangePackage) -> None:
+        notification = self._notification()
+        self.assertFalse(notification.is_read)
+        self.assertEqual(notification.context['count'], 1)
+        listed = self._session(self.second_moderator).get(PACKAGES).data
+        self.assertEqual([row['id'] for row in listed['results']], [package.pk])
+
+    def test_undoing_the_rejection_that_closed_a_package_signals_it_again(self) -> None:
+        package, proposal, rejected = self._closed_by_rejection()
+
+        undone = self._session(self.second_moderator).post(
+            f'{PUBLIC_CROPS}{proposal.public_crop_id}/change-proposals/{proposal.pk}/undo-reject/',
+            {'undo_token': rejected.data['rejection_undo']['token']}, format='json',
+        )
+
+        self.assertEqual(undone.status_code, status.HTTP_200_OK, undone.data)
+        self._assert_signalled_again(package)
+        # Deciding it again closes the signal again.
+        proposal.refresh_from_db()
+        self._reject(proposal)
+        self.assertTrue(self._notification().is_read)
+
+    def test_reopening_the_rejection_that_closed_a_package_signals_it_again(self) -> None:
+        package, proposal, _rejected = self._closed_by_rejection()
+
+        reopened = self._session(self.second_moderator).post(
+            f'{PUBLIC_CROPS}{proposal.public_crop_id}/change-proposals/{proposal.pk}/reopen/',
+            {}, format='json',
+        )
+
+        self.assertEqual(reopened.status_code, status.HTTP_200_OK, reopened.data)
+        self._assert_signalled_again(package)
+
+    def test_withdrawing_the_last_change_completes_the_package_as_empty(self) -> None:
+        _token, client = self._token(self.moderator)
+        self._patch(client, {'notes': 'Withdrawn'})
+        package = PublicCropChangePackage.objects.get()
+        proposal = package.proposals.get()
+
+        response = self._session(self.moderator).post(
+            f'{API}/public-crops/my-contributions/{proposal.pk}/withdraw/', {}, format='json',
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        package.refresh_from_db()
+        self.assertEqual(package.status, PublicCropChangePackage.STATUS_COMPLETED)
+        self.assertEqual(package.completed_reason, PublicCropChangePackage.COMPLETED_EMPTY)
+        self.assertIsNone(package.completed_by)
+        self.assertTrue(self._notification().is_read)
+
+    def test_no_notification_is_rebuilt_for_a_deleted_preparer(self) -> None:
+        _token, client = self._token(self.moderator)
+        for variety in ('One', 'Two'):
+            self._patch(client, {'notes': 'Batch'}, entry=self._entry(variety))
+        package = PublicCropChangePackage.objects.get()
+        now = timezone.now()
+        User.objects.filter(pk=self.moderator.pk).update(is_active=False)
+        finalize_account_deletion(deletion=AccountDeletionRequest.objects.create(
+            user=self.moderator,
+            deletion_requested_at=now - timedelta(days=15),
+            scheduled_deletion_at=now - timedelta(days=1),
+        ))
+        package_notifications = Notification.objects.filter(
+            notification_type=Notification.TYPE_CROP_LIBRARY_CHANGE_PACKAGE, target_id=package.pk,
+        )
+        self.assertFalse(package_notifications.exists())
+
+        rejected = self._reject(package.proposals.order_by('pk').first())
+
+        self.assertEqual(rejected.status_code, status.HTTP_200_OK, rejected.data)
+        package.refresh_from_db()
+        self.assertEqual(package.status, PublicCropChangePackage.STATUS_OPEN)
+        self.assertFalse(package_notifications.exists())
 
     def test_session_only_check_refuses_every_token(self) -> None:
         from rest_framework.request import Request

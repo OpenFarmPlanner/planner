@@ -789,7 +789,9 @@ live (#1650, unchanged).
   limited to the preparer. `complete_package` is bound to its batch: every
   item must be a change of that package (`400 complete_package_mismatch`),
   and a package closes only once none of its changes waits, so a change the
-  token sent during the review stays open and signalled.
+  token sent during the review stays open and signalled. Closing runs after
+  the decision commits and a re-signal follows an undone or reopened
+  rejection; no lock order between entry, proposal and package can invert.
 - **Nothing a token sends bypasses a decision.** Protected, reviewed and
   curated values are queued instead of refused and are bulk-blocked, so each
   needs a moderator's decision of its own; so does a species correction that

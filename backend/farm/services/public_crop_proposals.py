@@ -2230,6 +2230,7 @@ def undo_reject_change_proposal(
         expected_proposal_revision=expected_proposal_revision,
     )
     refresh_moderation_summary(bump=False)
+    settle_packages([proposal.package_id], user)
     return proposal
 
 
@@ -2290,6 +2291,7 @@ def reopen_rejected_change_proposal(
         expected_proposal_revision=expected_proposal_revision,
     )
     refresh_moderation_summary(bump=False)
+    settle_packages([proposal.package_id], user)
     return proposal
 
 
