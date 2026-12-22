@@ -87,8 +87,8 @@ class McpToolSpec:
     idempotent: bool
     open_world: bool = False
     requires_library_direct_edit: bool = False
-    # With requires_library_direct_edit: a moderator's direct-edit token qualifies too,
-    # not only a superuser's (entry editor actions, #2761).
+    # With requires_library_direct_edit: a token that prepares library changes qualifies
+    # too, not only a superuser's direct-edit token (entry editor actions, #2761, #2931).
     includes_moderator_direct_edit: bool = False
     requires_library_moderation_read: bool = False
     # The second moderator opt-in: store a suggested decision (#2751).
@@ -447,8 +447,10 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
         title='Replace Public Crop Entry',
         description=(
             'Replace a public crop library entry (HTTP PUT). Restricted to library moderators '
-            '(ordinary tokens queue a moderated proposal; direct-edit tokens of superusers and '
-            'moderators write live with base_version, with the owner\'s browser rights).'
+            '(ordinary tokens queue a moderated proposal; a library_prepare_changes token needs '
+            'base_version and adds the change to its package, which goes live only once a '
+            'moderator confirms it in the app (response prepared_change); a superuser\'s '
+            'direct-edit token writes live with base_version).'
         ),
         path='/api/public-crops/{id}/',
         method='put',
@@ -465,9 +467,10 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
         title='Update Public Crop Entry',
         description=(
             'Partially update a public crop library entry (HTTP PATCH). Restricted to library '
-            'moderators (ordinary tokens queue a moderated proposal; direct-edit tokens of '
-            'superusers and moderators require base_version and write live, with the owner\'s '
-            'browser rights).'
+            'moderators (ordinary tokens queue a moderated proposal; a library_prepare_changes '
+            'token needs base_version and adds the change to its package, which goes live only '
+            'once a moderator confirms it in the app (response prepared_change); a superuser\'s '
+            'direct-edit token writes live with base_version).'
         ),
         path='/api/public-crops/{id}/',
         method='patch',
@@ -1151,9 +1154,9 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
         name='list_public_crop_versions',
         title='List Public Crop Versions',
         description=(
-            'library_direct_edit token of a superuser or crop-library moderator only: retrieve '
-            'the revision history of a public crop library entry. Moderators see which API '
-            'token wrote a version (origin_api_token_prefix).'
+            'Superuser library_direct_edit or moderator library_prepare_changes token only: '
+            'retrieve the revision history of a public crop library entry. Moderators see which '
+            'API token wrote a version (origin_api_token_prefix).'
         ),
         path='/api/public-crops/{id}/versions/',
         method='get',
@@ -1171,10 +1174,12 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
         name='relink_public_crop_species',
         title='Relink Public Crop Species',
         description=(
-            'library_direct_edit token of a superuser or crop-library moderator only: relink a '
-            'public crop entry to a canonical CropSpecies or repair a stale stored name from its '
-            'species. Requires base_version. Changing the variety needs a platform administrator '
-            '(403 public_crop_identity_admin_required otherwise).'
+            'Superuser library_direct_edit or moderator library_prepare_changes token only: relink '
+            'a public crop entry to a canonical CropSpecies or repair a stale stored name from its '
+            'species. Requires base_version. Through a library_prepare_changes token the '
+            'correction is only prepared: it joins the token\'s package and applies once a '
+            'moderator confirms it in the app (response prepared_change). Changing the variety '
+            'needs a platform administrator (403 public_crop_identity_admin_required otherwise).'
         ),
         path='/api/public-crops/{id}/relink-species/',
         method='post',
@@ -1201,9 +1206,9 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
         name='list_crop_species_changes',
         title='List Crop Species Changes',
         description=(
-            'library_direct_edit token of a superuser or crop-library moderator only: list the '
-            'crop library\'s crop species changes (split, merge or swap of crop species), newest '
-            'first, optionally filtered by status (draft, committed, reverted, cancelled). '
+            'Superuser library_direct_edit or moderator library_prepare_changes token only: list '
+            'the crop library\'s crop species changes (split, merge or swap of crop species), '
+            'newest first, optionally filtered by status (draft, committed, reverted, cancelled). '
             'Committing, reverting and cancelling a change stay in the app.'
         ),
         path='/api/public-crops/species-changes/',
@@ -1228,8 +1233,8 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
         name='get_crop_species_change',
         title='Get Crop Species Change',
         description=(
-            'library_direct_edit token of a superuser or crop-library moderator only: retrieve '
-            'one crop species change with its input and output species, entry counts per '
+            'Superuser library_direct_edit or moderator library_prepare_changes token only: '
+            'retrieve one crop species change with its input and output species, entry counts per '
             'action and, once committed, what blocks a revert.'
         ),
         path='/api/public-crops/species-changes/{id}/',
@@ -1248,12 +1253,12 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
         name='preview_crop_species_change',
         title='Preview Crop Species Change',
         description=(
-            'library_direct_edit token of a superuser or crop-library moderator only: the '
-            'read-only impact of committing a crop species change. Per library entry: its '
-            'mapping, new name, the general entry a variety inherits from afterwards, imported '
-            'crops and projects, the publishing project\'s crop (by id) with the inherited values '
-            'that would change, pending proposals; plus totals and the blockers '
-            '(can_commit). The commit itself stays in the app.'
+            'Superuser library_direct_edit or moderator library_prepare_changes token only: the '
+            'read-only impact of committing a crop species change. Per library entry: its mapping, '
+            'new name, the general entry a variety inherits from afterwards, imported crops and '
+            'projects, the publishing project\'s crop (by id) with the inherited values that would '
+            'change, pending proposals; plus totals and the blockers (can_commit). The commit '
+            'itself stays in the app.'
         ),
         path='/api/public-crops/species-changes/{id}/preview/',
         method='get',
@@ -1271,8 +1276,8 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
         name='create_crop_species_change',
         title='Create Crop Species Change Draft',
         description=(
-            'library_direct_edit token of a superuser or crop-library moderator only: draft a '
-            'crop species change. A split has one input and at least two outputs, a merge at '
+            'Superuser library_direct_edit or moderator library_prepare_changes token only: draft '
+            'a crop species change. A split has one input and at least two outputs, a merge at '
             'least two inputs and one output, a swap one and one; inputs must be published '
             'species. Every active library entry of the inputs is listed for mapping (a merge or '
             'swap maps everything to its output, a split suggests where it can). Nothing in the '
@@ -1309,8 +1314,8 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
         name='update_crop_species_change',
         title='Update Crop Species Change Draft',
         description=(
-            'library_direct_edit token of a superuser or crop-library moderator only: change the '
-            'reason, input or output species of a draft crop species change. Changing the '
+            'Superuser library_direct_edit or moderator library_prepare_changes token only: change '
+            'the reason, input or output species of a draft crop species change. Changing the '
             'species lists the inputs\' entries again; mappings that no longer fit are dropped. '
             'Only drafts the token\'s owner created; others answer 403 '
             'species_change_not_own_draft.'
@@ -1338,12 +1343,11 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
         name='map_crop_species_change_entries',
         title='Map Crop Species Change Entries',
         description=(
-            'library_direct_edit token of a superuser or crop-library moderator only: set where '
-            'the listed library entries of a draft crop species change go (action move with a '
-            'target_species among the outputs, keep, withdraw for published entries, or empty '
-            'to unmap); entries not listed keep their mapping. Returns the updated preview. '
-            'Only drafts the token\'s owner created; others answer 403 '
-            'species_change_not_own_draft.'
+            'Superuser library_direct_edit or moderator library_prepare_changes token only: set '
+            'where the listed library entries of a draft crop species change go (action move with '
+            'a target_species among the outputs, keep, withdraw for published entries, or empty to '
+            'unmap); entries not listed keep their mapping. Returns the updated preview. Only '
+            'drafts the token\'s owner created; others answer 403 species_change_not_own_draft.'
         ),
         path='/api/public-crops/species-changes/{id}/entries/',
         method='put',
@@ -1837,7 +1841,7 @@ def credential_allows_tool(
     """
     if spec.requires_library_direct_edit:
         allowed = (
-            credential.edits_library_entries_directly()
+            credential.reaches_library_entry_editor()
             if spec.includes_moderator_direct_edit
             else credential.edits_library_directly()
         )

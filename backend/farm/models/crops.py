@@ -2205,6 +2205,88 @@ class PublicCropDiscussionComment(models.Model):
         ordering = ['created_at', 'id']
 
 
+class PublicCropChangePackage(models.Model):
+    """The crop-library changes one API token prepared, for a moderator to confirm (#2931).
+
+    A token that prepares library changes (``ProjectApiToken.prepares_library_changes``)
+    never writes to the library itself: every entry edit and crop species
+    correction it sends becomes a pending ``PublicCropChangeProposal`` in the
+    token's open package. Further changes join that package until a moderator
+    confirms it (or its preparer discards it); the next change then starts a
+    new one. Confirmed and left-over changes keep their package, so the
+    queue and the version history can name it. See
+    docs/crop-library-architecture.md ("Prepared changes from moderator tokens").
+    """
+
+    STATUS_OPEN = 'open'
+    STATUS_COMPLETED = 'completed'
+    STATUS_CHOICES = [
+        (STATUS_OPEN, 'Collecting changes'),
+        (STATUS_COMPLETED, 'Completed'),
+    ]
+
+    COMPLETED_CONFIRMED = 'confirmed'
+    COMPLETED_DISCARDED = 'discarded'
+    COMPLETED_EMPTY = 'empty'
+    COMPLETED_REASON_CHOICES = [
+        (COMPLETED_CONFIRMED, 'Confirmed by a moderator'),
+        (COMPLETED_DISCARDED, 'Discarded by its preparer'),
+        (COMPLETED_EMPTY, 'Every change was decided'),
+    ]
+
+    prepared_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='crop_library_change_packages',
+    )
+    api_token = models.ForeignKey(
+        'ProjectApiToken',
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='crop_library_change_packages',
+    )
+    token_name = models.CharField(
+        max_length=120,
+        blank=True,
+        help_text='The token\'s label when the package was started; cleared with the account.',
+    )
+    token_prefix = models.CharField(
+        max_length=16,
+        blank=True,
+        help_text='Non-secret display prefix of the token that prepared the changes.',
+    )
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default=STATUS_OPEN)
+    completed_reason = models.CharField(
+        max_length=20, choices=COMPLETED_REASON_CHOICES, blank=True,
+    )
+    completed_at = models.DateTimeField(null=True, blank=True)
+    completed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='+',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['created_at', 'id']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['api_token'],
+                condition=Q(status='open', api_token__isnull=False),
+                name='unique_open_change_package_per_token',
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f'Change package {self.pk} ({self.token_prefix or "-"}, {self.status})'
+
+
 class PublicCropChangeProposal(models.Model):
     """Reviewed edit proposal for a shared crop-library entry.
 
@@ -2246,9 +2328,13 @@ class PublicCropChangeProposal(models.Model):
 
     KIND_EDIT = 'edit'
     KIND_NEW_PUBLISH = 'new_publish'
+    # A crop species correction a moderator's token prepared (#2931); applied on
+    # approval through the browser's relink service.
+    KIND_SPECIES_CORRECTION = 'species_correction'
     KIND_CHOICES = [
         (KIND_EDIT, 'Edit'),
         (KIND_NEW_PUBLISH, 'New publish'),
+        (KIND_SPECIES_CORRECTION, 'Crop species correction'),
     ]
 
     public_crop = models.ForeignKey(PublicCrop, on_delete=models.CASCADE, related_name='change_proposals')
@@ -2447,6 +2533,17 @@ class PublicCropChangeProposal(models.Model):
         help_text=(
             'ID of the held rejection notification created for this rejection, so undoing '
             'deletes that exact pending notification before it becomes visible (#2380).'
+        ),
+    )
+    package = models.ForeignKey(
+        PublicCropChangePackage,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='proposals',
+        help_text=(
+            'The package of a change a moderator\'s token prepared (#2931); empty for every '
+            'other contribution.'
         ),
     )
     created_at = models.DateTimeField(auto_now_add=True)
@@ -2712,6 +2809,17 @@ class PublicCropRevision(models.Model):
         help_text=(
             'Non-secret display prefix of the project API token that wrote this version (#2761); '
             'empty for browser sessions and MCP OAuth connections.'
+        ),
+    )
+    prepared_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='+',
+        help_text=(
+            'Who prepared the change through an API token when a moderator confirmed it '
+            '(#2931); ``created_by`` is the confirming moderator then.'
         ),
     )
     created_at = models.DateTimeField(auto_now_add=True)

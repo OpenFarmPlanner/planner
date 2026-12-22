@@ -55,6 +55,7 @@ from farm.models import (
     ProjectApiToken,
     ProjectMembership,
     PublicCrop,
+    PublicCropChangePackage,
     PublicCropChangeProposal,
     PublicCropChangeProposalMessage,
     PublicCropModerationSuggestion,
@@ -2079,6 +2080,22 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
             item['ai_suggestion'] == {'recommendation': 'approve', 'outdated': False}
             for item in response.data['results']
         ))
+
+    def test_change_packages_list_query_count(self):
+        """Packages of prepared changes (#2931) carry their pending changes,
+        serialized like the pending list, plus the preparer's label and the
+        pending and confirmed counts: one package query, one prefetch of the
+        changes with their relations and translations; flat in the number of
+        packages and changes."""
+        proposals = self._create_queued_proposals()
+        for index, proposal in enumerate(proposals):
+            package = PublicCropChangePackage.objects.create(
+                prepared_by=proposal.proposed_by, token_name=f'Token {index}',
+                token_prefix=f'ofp_{index}',
+            )
+            proposal.package = package
+            proposal.save(update_fields=['package'])
+        self.assert_list_query_count('/openfarmplanner/api/public-crops/change-packages/', 8)
 
     def test_new_replies_queue_list_query_count(self):
         """The "New replies" view (#2753) lists contributions of any status
