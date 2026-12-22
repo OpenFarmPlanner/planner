@@ -35,7 +35,7 @@ from farm.history.project_restore import (
     capture_project_state,
     record_project_checkpoint,
 )
-from farm.history.records import revision_batch
+from farm.history.records import _serialize_instance, revision_batch
 from farm.history.throttling import (
     ProjectRestorePreviewIpThrottle,
     ProjectRestorePreviewUserThrottle,
@@ -152,6 +152,22 @@ class HistoryInvariantTestCase(APITestCase):
             RetainedUpload.objects.filter(project=self.project).count(),
         )
 
+    def assert_crop_histories_end_in_live_rows(self, message: str) -> None:
+        """Each crop's newest own revision records its live row (#2911)."""
+        for crop in Crop.all_objects.filter(project=self.project):
+            newest = EntityRevision.objects.filter(
+                project=self.project, entity_type='crop', object_id=crop.pk,
+            ).latest('created_at', 'id')
+            recorded = {
+                key: value for key, value in newest.snapshot.items()
+                if not key.startswith('_') and key != 'updated_at'
+            }
+            live = {
+                key: value for key, value in _serialize_instance(crop).items()
+                if key != 'updated_at'
+            }
+            self.assertEqual(recorded, live, f'{message}: crop {crop.pk}')
+
     def round_trip_every_version(self) -> None:
         """Restore each recorded version, compare, then restore its backup and compare."""
         for version in self.versions[:-1]:
@@ -161,6 +177,7 @@ class HistoryInvariantTestCase(APITestCase):
                     self.restore(version.revision), 200, f'restoring {version.step} was refused'
                 )
                 self.assert_state(version.state, f'restoring {version.step} does not reproduce it')
+                self.assert_crop_histories_end_in_live_rows(f'restoring {version.step}')
                 backup = self.latest_backup()
                 self.assertEqual(
                     self.restore(backup),
@@ -169,6 +186,9 @@ class HistoryInvariantTestCase(APITestCase):
                 )
                 self.assert_state(
                     before, f'the backup of restoring {version.step} does not reproduce it'
+                )
+                self.assert_crop_histories_end_in_live_rows(
+                    f'the backup of restoring {version.step}'
                 )
 
 

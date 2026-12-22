@@ -1,0 +1,32 @@
+id = "2911-project-restore-in-crop-history"
+category = "fixed"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+title = "Wiederhergestellte Projektversionen im Verlauf der Kultur"
+summary = "Wird eine frühere Projektversion wiederhergestellt, zeigt der Verlauf jeder betroffenen Kultur den wiederhergestellten Stand als neuesten Eintrag."
+
+[text.en]
+title = "Restored project versions in a crop's history"
+summary = "When an earlier project version is restored, each affected crop's history now shows the restored state as its newest entry."
+
+[text.fr]
+title = "Versions de projet restaurées dans l'historique d'une culture"
+summary = "Quand une version antérieure du projet est restaurée, l'historique de chaque culture concernée affiche l'état restauré comme entrée la plus récente."
+
+[text.es]
+title = "Versiones de proyecto restauradas en el historial de un cultivo"
+summary = "Al restaurar una versión anterior del proyecto, el historial de cada cultivo afectado muestra el estado restaurado como entrada más reciente."
+
+[text.it]
+title = "Versioni del progetto ripristinate nella cronologia di una coltura"
+summary = "Se si ripristina una versione precedente del progetto, la cronologia di ogni coltura interessata mostra lo stato ripristinato come voce più recente."
+
+[text.pt]
+title = "Versões do projeto restauradas no histórico de uma cultura"
+summary = "Ao restaurar uma versão anterior do projeto, o histórico de cada cultura afetada mostra o estado restaurado como entrada mais recente."
+
+[text.nl]
+title = "Herstelde projectversies in de geschiedenis van een gewas"
+summary = "Wordt een eerdere projectversie hersteld, dan toont de geschiedenis van elk betrokken gewas de herstelde stand als nieuwste item."
