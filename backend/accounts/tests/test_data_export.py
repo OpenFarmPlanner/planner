@@ -40,6 +40,7 @@ from farm.models import (
     PublicCropChangeProposal,
     PublicCropDiscussionComment,
     PublicCropDiscussionTopic,
+    PublicCropReport,
     PublicCropSpeciesRelinkRequest,
     Season,
     SeasonPattern,
@@ -198,7 +199,16 @@ class AccountDataExportTest(TestCase):
             Feedback.objects.create(user=author, message=tag)
             PublicCropChangeProposal.objects.create(
                 public_crop=entry, proposed_by=author, summary=tag, reviewed_by=self.other,
-                proposed_data={'notes': tag, '_internal': 'x'},
+                proposed_data={
+                    'notes': tag,
+                    '_contributor_note': f'note {tag}',
+                    '_rejected_new_entry_values': {'notes': tag},
+                    '_internal': 'x',
+                },
+            )
+            PublicCropReport.objects.create(
+                public_crop=entry, reported_by=author, reason=PublicCropReport.REASON_OTHER,
+                note=tag, resolved_by=self.other,
             )
             topic = PublicCropDiscussionTopic.objects.create(
                 public_crop=entry, title=tag, created_by=author,
@@ -225,15 +235,20 @@ class AccountDataExportTest(TestCase):
             'feedback', 'public_library_change_proposals', 'public_library_discussion_topics',
             'public_library_discussion_comments', 'public_library_species_relink_requests',
             'crop_species_proposals', 'plant_health_proposals', 'moderator_requests',
+            'public_library_reports',
         ):
             with self.subTest(key=key):
                 self.assertEqual(len(export[key]), 1)
                 self.assertIn('mine', json.dumps(export[key]))
-                for account_field in ('user_id', 'reviewed_by_id', 'deleted_by_id'):
+                for account_field in (
+                    'user_id', 'reviewed_by_id', 'deleted_by_id', 'resolved_by_id',
+                ):
                     self.assertNotIn(account_field, export[key][0])
-        self.assertEqual(
-            export['public_library_change_proposals'][0]['proposed_data'], {'notes': 'mine'},
-        )
+        proposal = export['public_library_change_proposals'][0]
+        self.assertEqual(proposal['proposed_data'], {'notes': 'mine'})
+        self.assertEqual(proposal['contributor_note'], 'note mine')
+        self.assertEqual(proposal['rejected_new_entry_values'], {'notes': 'mine'})
+        self.assertNotIn('_internal', json.dumps(proposal))
 
     def test_queries_do_not_grow_with_the_number_of_records(self) -> None:
         _populate(self.project, 'a')

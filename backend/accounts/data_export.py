@@ -72,6 +72,7 @@ from farm.models import (
 from farm.projects.tabular_export import project_domain_rows
 from farm.services.contribution_messages import exported_messages_of_account
 from farm.services.moderation_queue import strip_internal_proposed_data
+from farm.services.public_crop_proposal_dedupe import CONTRIBUTOR_NOTE_KEY
 
 User = get_user_model()
 
@@ -162,13 +163,18 @@ def _build_change_proposals_export(user: User) -> list[dict[str, Any]]:
     proposals = PublicCropChangeProposal.objects.filter(proposed_by=user).order_by(
         'created_at', 'id',
     )
-    return [
-        {
-            **_serialize_instance(proposal, _CHANGE_PROPOSAL_EXPORT_FIELDS),
-            'proposed_data': strip_internal_proposed_data(proposal.proposed_data),
-        }
-        for proposal in proposals
-    ]
+    return [_serialize_change_proposal(proposal) for proposal in proposals]
+
+
+def _serialize_change_proposal(proposal: PublicCropChangeProposal) -> dict[str, Any]:
+    proposed_data = proposal.proposed_data or {}
+    return {
+        **_serialize_instance(proposal, _CHANGE_PROPOSAL_EXPORT_FIELDS),
+        'proposed_data': strip_internal_proposed_data(proposed_data),
+        # The contributor's own words and values, stored under internal keys.
+        'contributor_note': proposed_data.get(CONTRIBUTOR_NOTE_KEY, ''),
+        'rejected_new_entry_values': proposed_data.get('_rejected_new_entry_values', {}),
+    }
 
 
 def _build_account_export(user: User) -> dict[str, Any]:

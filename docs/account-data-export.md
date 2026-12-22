@@ -31,7 +31,8 @@ records.
 
 A reference between project records (`season_id`, `crop_id`,
 `planting_plan_id`, `template_id`, …) points at a row in the same project
-entry. Exceptions:
+entry. Ids are exported as stored, without the reference validation of the
+spreadsheet export, so this holds for consistent data. Exceptions:
 
 - References to shared data that is not part of a project: accounts
   (`created_by_id`, `user_id`, …), crop species, plant families and crop
@@ -48,7 +49,7 @@ entry. Exceptions:
 | `account`, `memberships` | Profile, settings, consents, linked sign-in providers, deletion request, project roles. |
 | `feedback` | Feedback the user sent. |
 | `public_library_contributions`, `public_library_trade_name_changes`, `public_library_reports` | Library entries, trade-name changes and reports by the user. |
-| `public_library_change_proposals` | The user's contributions, with the content "My contributions" shows, including moderator notes, without the moderator's account. |
+| `public_library_change_proposals` | The user's contributions, with the content "My contributions" shows, including moderator notes, without the moderator's account. `contributor_note` and `rejected_new_entry_values` hold the user's own note on a new entry and the submitted values a moderator did not accept. |
 | `public_library_contribution_messages` | Messages the user wrote on contributions. |
 | `public_library_species_relink_requests`, `public_library_discussion_topics`, `public_library_discussion_comments` | The user's requests, topics and comments. |
 | `crop_species_proposals`, `plant_health_proposals`, `moderator_requests` | The user's proposals and moderator requests with their outcome, without the reviewer's account. |
@@ -60,7 +61,10 @@ entry. Exceptions:
   `invitations` (the addresses of invitations the user sent, accepted or
   revoked).
 - Credentials: API tokens, crop-library tokens, agent login tokens and AI
-  connections. They are listed and revoked in account settings.
+  connections. They are listed and revoked in account settings. The one
+  deliberate exception is `token` in `invitations`: the key predates this
+  rule and existing keys stay unchanged, and the token alone does not grant
+  access, because accepting also requires the invited email address.
 - Short-lived or internal records: import drafts, pending activation and email
   change, storage cleanup rows, deprecated revision tables, usage statistics.
 - Notifications: generated messages about data that is exported elsewhere;
