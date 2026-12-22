@@ -136,6 +136,17 @@ for (const width of [375, 1440]) {
     await dialog.getByTestId('crop-companion-form-row').getByRole('button', { name: 'Nachbar entfernen' }).click();
     await editGroupRow.click();
 
+    // The row's own buttons move too: from md up the centred dialog re-centres.
+    const formRow = dialog.getByTestId('crop-companion-form-row');
+    await typeAgain();
+    await formRow.getByRole('button', { name: 'Zu den schlechten Nachbarn verschieben' }).click();
+    await expect(dialog.getByTestId('companion-form-group-bad').getByRole('combobox', { name: 'Nachbar', exact: true }))
+      .toHaveValue(groupLabel);
+    await typeAgain();
+    await formRow.getByRole('button', { name: 'Nachbar entfernen' }).click();
+    await expect(formRow).toHaveCount(0);
+    await dialog.getByRole('button', { name: 'Guten Nachbarn hinzufügen' }).click();
+
     // Enter resolves the typed name and leaves the editor open.
     await typeAgain();
     await field.press('Enter');

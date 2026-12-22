@@ -77,6 +77,16 @@ describe('CropCompanionEditor', () => {
     ])));
   });
 
+  it('keeps the field focused while the move and delete buttons of its row are pressed', async () => {
+    const { input } = await typeGroupName();
+    const row = within(screen.getByTestId('crop-companion-form-row'));
+
+    for (const name of ['Zu den schlechten Nachbarn verschieben', 'Nachbar entfernen']) {
+      expect(fireEvent.mouseDown(row.getByRole('button', { name }))).toBe(false);
+    }
+    expect(input).toHaveFocus();
+  });
+
   it.each([
     ['Schließen'],
     ['Guten Nachbarn hinzufügen'],

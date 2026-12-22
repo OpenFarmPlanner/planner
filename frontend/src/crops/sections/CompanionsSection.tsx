@@ -65,11 +65,7 @@ const OTHER_KIND: Record<CompanionKind, CompanionKind> = { good: 'bad', bad: 'go
 const leaveFieldOnClick = (action: () => void) => ({
   onMouseDown: (event: MouseEvent<HTMLButtonElement>) => event.preventDefault(),
   onClick: (event: MouseEvent<HTMLButtonElement>) => {
-    const button = event.currentTarget;
-    if (document.activeElement instanceof HTMLElement && document.activeElement !== button) {
-      document.activeElement.blur();
-      button.focus();
-    }
+    event.currentTarget.focus();
     action();
   },
 });
@@ -410,13 +406,13 @@ function CompanionFormRowFields({
             size="small"
             disabled={disabled}
             aria-label={t(MOVE_LABEL_KEYS[row.kind])}
-            onClick={() => onChange({ kind: OTHER_KIND[row.kind] })}
+            {...leaveFieldOnClick(() => onChange({ kind: OTHER_KIND[row.kind] }))}
           >
             <SwapVertIcon fontSize="small" />
           </IconButton>
         </AppTooltip> : null}
         <AppTooltip title={t('companions.delete')}>
-          <IconButton size="small" color="error" disabled={disabled} aria-label={t('companions.delete')} onClick={onRemove}>
+          <IconButton size="small" color="error" disabled={disabled} aria-label={t('companions.delete')} {...leaveFieldOnClick(onRemove)}>
             <DeleteIcon fontSize="small" />
           </IconButton>
         </AppTooltip>
