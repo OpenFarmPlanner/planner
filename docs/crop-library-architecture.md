@@ -893,6 +893,75 @@ creation timestamp and record `edited_at`. Existing pre-topic comments are
 grouped per crop by migration 0081 into an `Allgemeine Diskussion` topic
 without changing their authors, timestamps, text, or chronological order.
 
+
+### Prepared changes from moderator tokens (#2931)
+
+Owner decision of 2026-12-22: changes a moderator sends through an API token
+(or MCP with that token) are only **prepared**; they go live once a moderator
+confirms them in the app, ideally all at once. Browser editing stays live, and
+only a superuser's `library_direct_edit` token (#1650) still writes live.
+
+- **Who prepares.** `ProjectApiToken.prepares_library_changes()`: a `write` or
+  `delete` token with `library_prepare_changes` (moderators and superusers)
+  or a moderator's legacy `library_direct_edit` token (#2761), an active
+  owner who is still a moderator, and an expiry within seven days of the
+  token's creation. `farm.crops.moderation.prepared_change_token(request)`
+  routes the entry editor (`PUT`/`PATCH`, `relink-species`) to
+  `farm/services/change_packages.py`. Any other token keeps its own path; the
+  option and the superuser's direct option exclude each other.
+- **Packages.** `PublicCropChangePackage` groups the open changes of one
+  token (one `open` package per token, a unique constraint). Its changes are
+  ordinary `PublicCropChangeProposal` rows with `package` set: an `edit`
+  (submitted through `submit_edit_proposal`, consolidated per entry with a
+  package-scoped dedupe key) or a `species_correction` (kind new in #2931,
+  `proposed_data._species_correction` with the target species, an optional
+  variety and the note). A prepared change never merges with an ordinary
+  contribution. The package keeps the token's name and prefix, so deleting
+  the token (`api_token` → `NULL`) leaves the package readable.
+- **Limits.** Prepared changes count against
+  `PUBLIC_CROP_MAX_PREPARED_CHANGES_PER_USER` (200 open changes per account,
+  `429 prepared_change_limit_exceeded`) instead of the ordinary limit of 20.
+- **Confirming.** The contributions queue lists one row per package above the
+  ordinary contributions (`GET /api/public-crops/change-packages/`, session
+  moderators only; `GET .../change-proposals/?without_packages=1` omits
+  packaged changes from the ordinary list). *Review all* opens the bulk review
+  of #2394 for the package: old and new values with their sources, and for a
+  species correction the old and new crop species and the resulting entry
+  name. Single changes can be deselected; *Confirm all* applies the rest in
+  server batches of 50, the last one with `complete_package`. The #2394 rules
+  stay: each item is reviewed again under row locks in its own savepoint;
+  conflicts, outdated changes, possible duplicates and open questions are left
+  with their reason. For packaged changes, a reviewed or curated group blocks
+  like a protected one (`protected`), and a species correction that also
+  changes the variety is left as `identity_change`. Each needs a decision of
+  its own in the single review.
+- **Species corrections** are validated with the preparer's rights when they
+  are prepared and confirmed through `relink_public_crop_species` with the
+  confirming moderator's rights and the entry's current version, after checking
+  that the entry's species, variety, name and status still equal the prepared
+  base (otherwise `conflict`). The result equals the browser's relink.
+- **Completion.** The last *Confirm all* batch completes the package
+  (`confirmed`), even when changes were left: those stay listed with their
+  package until decided one by one, and the token's next change starts a new
+  package. A package whose changes were all decided individually completes as
+  `empty` when the token prepares its next change. The preparer can discard
+  the remaining changes in one step (`POST .../change-packages/{id}/discard/`,
+  `discarded`); confirmed changes stay.
+- **Notifications.** One `crop_library_change_package` notification per
+  package and moderator, updated in place as the package grows; none for the
+  preparer. Decisions on a packaged change notify the preparer only when
+  another moderator decides it individually, never for *Confirm all* or the
+  preparer's own decision. Confirmed or discarded packages mark their
+  notifications read.
+- **Version history.** The confirmed version is authored by the confirming
+  moderator and records `origin_api`, the token prefix and `prepared_by` (the
+  preparer), shown to moderators only. Confirmed changes are not listed in the
+  live-contributions feed as directly published.
+- **Personal data.** Account deletion clears the preparer from packages and
+  the token name; the data export lists the account's packages; the
+  `cleanup_history` command purges packages left without any change after a
+  day ([account-deletion.md](./account-deletion.md)).
+
 ### Anonymous pseudonyms and author badges
 
 Attribution is opt-in (`PublicProfile.public_display_name`). Authors without a
