@@ -77,6 +77,23 @@ controller or disabled API auto-fix. The historical bounded API authorization of
 2026-11-13 applies only if the owner expressly selects and authorizes that
 optional route in the live queue; it is not permission to switch routes.
 
+### Product decisions during commissioned execution
+
+Owner decision 2026-12-22: during commissioned queue execution the coordinator
+settles a PR's "Decisions to confirm" and the open product or design questions
+of a queued issue itself; it does not ask the owner per PR. Before deciding a
+question that is not plain implementation judgment, look at how comparable
+software and domain sources (growing handbooks, extension services) handle it,
+weighed against [`ux-principles.md`](ux-principles.md) and the existing
+OpenFarmPlanner patterns. Record each decision, its reason and the sources in
+the issue or PR, then remove `needs-decision` from the issue. Choose the more
+conservative option when the evidence is even.
+
+This does not cover owner-only steps: production deploys, staging rehearsals,
+branch-protection, required-check and signing settings, owner approvals that a
+gate demands, renewed legal consent and security-policy decisions. Those stay
+with the owner and keep their item blocked.
+
 ### Assignment ownership and isolation
 
 Keep a single **Active assignments** section in #1058, outside **Ordered work
