@@ -63,11 +63,20 @@ function mcpConnection(id: number, overrides: Record<string, unknown> = {}): Rec
   };
 }
 
+function isAbortedByNavigation(error: unknown): boolean {
+  return error instanceof Error && /has been disposed|Target (page, context or browser )?has been closed|Target closed/.test(error.message);
+}
+
 async function mockAccessLists(page: Page): Promise<void> {
   // The crop-library token card is shown to platform admins only.
   await page.route(/\/api\/auth\/me\/$/, async route => {
-    const response = await route.fetch();
-    await route.fulfill({ response, json: { ...await response.json(), is_superuser: true } });
+    try {
+      const response = await route.fetch();
+      await route.fulfill({ response, json: { ...await response.json(), is_superuser: true } });
+    } catch (error) {
+      // A navigation disposes the in-flight response; that request was abandoned by the page.
+      if (!isAbortedByNavigation(error)) throw error;
+    }
   });
   const json = (body: unknown) => (route: { fulfill: (options: { json: unknown }) => Promise<void> }) => route.fulfill({ json: body });
   await page.route(/\/api\/api-tokens\/$/, json([
