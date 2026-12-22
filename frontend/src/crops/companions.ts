@@ -128,7 +128,8 @@ export type CompanionFormTarget =
   | { type: 'crop'; cropId: number; label: string }
   | { type: 'species'; speciesId: number; label: string; isSpeciesGroup?: boolean }
   | { type: 'family'; familyKey: string; label: string }
-  | { type: 'text'; text: string; label: string };
+  // `typed`: the user typed this text and did not pick it; it may still name an option.
+  | { type: 'text'; text: string; label: string; typed?: boolean };
 
 /** One row of the form's "Mischkultur" section; `target` is null until a neighbour is picked. */
 /** A pickable neighbour with the heading it is listed under. */
@@ -179,6 +180,40 @@ export interface CompanionNeighbor {
 const isSpeciesGroupTarget = (target: CompanionFormTarget): boolean => (
   target.type === 'species' && Boolean(target.isSpeciesGroup)
 );
+
+/**
+ * The option a typed name stands for: a species group wins over a crop or
+ * species of the same name, and these win over a plant family, as in the
+ * spreadsheet import. `groupLabel` is how the list shows a species group.
+ */
+export const findCompanionOptionByName = (
+  name: string,
+  options: readonly CompanionFormOption[],
+  groupLabel: (name: string) => string,
+): CompanionFormOption | null => {
+  const wanted = normalizeName(name);
+  if (!wanted) return null;
+  const matches = options.filter((option) => (
+    normalizeName(option.label) === wanted
+    || (isSpeciesGroupTarget(option) && normalizeName(groupLabel(option.label)) === wanted)
+  ));
+  return matches.find(isSpeciesGroupTarget)
+    ?? matches.find((option) => option.type !== 'family')
+    ?? matches[0]
+    ?? null;
+};
+
+/** The row as it is saved: typed text becomes the option it names; a picked target stays. */
+export const resolveTypedCompanionRow = (
+  row: CompanionFormRow,
+  options: readonly CompanionFormOption[],
+  groupLabel: (name: string) => string,
+): CompanionFormRow => {
+  if (row.target?.type !== 'text' || !row.target.typed) return row;
+  const match = findCompanionOptionByName(row.target.text, options, groupLabel);
+  if (match) return { ...row, target: match };
+  return row.target.text ? row : { ...row, target: null };
+};
 
 /**
  * The neighbour field's options, one group per plant family in alphabetical
@@ -271,7 +306,7 @@ export const findCompanionRowErrors = (
   const errors: Record<string, CompanionFormRowError> = {};
   const seen = new Set<string>();
   for (const row of rows) {
-    if (!row.target) {
+    if (!row.target || (row.target.type === 'text' && !row.target.text)) {
       errors[row.key] = 'required';
       continue;
     }

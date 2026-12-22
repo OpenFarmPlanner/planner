@@ -1880,6 +1880,8 @@ export interface CropSpeciesGroupSummary {
   display_name: string;
   scientific_name: string;
   member_count: number;
+  /** Covered species in the request language; only on the flagged group itself. */
+  member_names?: string[];
 }
 
 export interface SpeciesGroupUnflagLibraryRelation {

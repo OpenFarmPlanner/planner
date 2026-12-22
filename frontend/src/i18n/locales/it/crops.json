@@ -3289,6 +3289,7 @@
       "noFamily": "Nessuna famiglia botanica",
       "reason": "Motivo",
       "note": "Nota",
+      "covers": "Include: {{names}}",
       "neighborRequired": "Scegli un vicino.",
       "description": "I vicini possono essere colture, famiglie botaniche o testo libero e si applicano a tutte le varietà.",
       "sharedPair": "Si applica anche a {{name}}.",

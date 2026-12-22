@@ -5,6 +5,7 @@ from __future__ import annotations
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APIClient
 
@@ -21,6 +22,7 @@ from farm.agent_api.permissions import ApiTokenAccessPermission
 from farm.models import (
     Crop,
     CropCompanion,
+    CropSpeciesChange,
     EntityRevision,
     Project,
     ProjectApiToken,
@@ -182,6 +184,39 @@ class SpeciesGroupModerationAndTokenApiTests(TestCase):
         beta_resp = self.client.get(f'{SPECIES_URL}{self.beta.id}/')
         self.assertIsNone(beta_resp.data['species_group'])
         self.assertFalse(beta_resp.data['can_be_species_group'])
+
+    def test_group_lists_localized_member_names_without_itself_and_retired(self) -> None:
+        self.tomate.is_species_group = True
+        self.tomate.save(update_fields=['is_species_group'])
+        for language_code, common_name in [
+            ('de', 'SG Fleischtomate'), ('en', 'SG Beefsteak tomato'),
+        ]:
+            CropSpeciesTranslation.objects.create(
+                species=self.fleisch, language_code=language_code, common_name=common_name,
+            )
+        change = CropSpeciesChange.objects.create(
+            change_type=CropSpeciesChange.TYPE_SWAP,
+            status=CropSpeciesChange.STATUS_COMMITTED,
+            committed_at=timezone.now(),
+        )
+        change.input_species.set([self.sossen])
+        change.output_species.set([self.beta])
+
+        self.client.force_authenticate(self.regular)
+        url = f'{SPECIES_URL}?is_species_group=true'
+        german = self.client.get(url, HTTP_ACCEPT_LANGUAGE='de').data['results']
+        english = self.client.get(url, HTTP_ACCEPT_LANGUAGE='en').data['results']
+
+        self.assertEqual(
+            german[0]['species_group']['member_names'],
+            ['SG Fleischtomate', 'SG Kirschtomate', 'SG Salattomate'],
+        )
+        self.assertEqual(
+            english[0]['species_group']['member_names'],
+            ['SG Beefsteak tomato', 'SG Kirschtomate', 'SG Salattomate'],
+        )
+        member = self.client.get(f'{SPECIES_URL}{self.kirsch.id}/').data
+        self.assertNotIn('member_names', member['species_group'])
 
     def test_query_filters_for_species_groups_and_publish_exclusion(self) -> None:
         self.tomate.is_species_group = True
