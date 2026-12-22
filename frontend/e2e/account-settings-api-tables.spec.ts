@@ -15,6 +15,8 @@ function projectToken(id: number, overrides: Record<string, unknown> = {}): Reco
     project_name: 'Hofgarten Süd mit langem Projektnamen',
     scope: 'write',
     library_direct_edit: false,
+    library_prepare_changes: false,
+    library_changes: null,
     library_moderation_read: false,
     library_moderation_suggest: false,
     token_prefix: `ofp_${id}`,
@@ -80,7 +82,7 @@ async function mockAccessLists(page: Page): Promise<void> {
   });
   const json = (body: unknown) => (route: { fulfill: (options: { json: unknown }) => Promise<void> }) => route.fulfill({ json: body });
   await page.route(/\/api\/api-tokens\/$/, json([
-    projectToken(1, { name: LONG_NAME, library_direct_edit: true, library_moderation_read: true, library_moderation_suggest: true }),
+    projectToken(1, { name: LONG_NAME, library_direct_edit: true, library_changes: 'prepare', library_moderation_read: true, library_moderation_suggest: true }),
     projectToken(2),
     projectToken(3, { name: 'Abgelaufen', status: 'expired', expires_at: day(-3) }),
     projectToken(4, { name: 'Widerrufen', status: 'revoked', revoked_at: day(-5) }),

@@ -154,9 +154,12 @@ they cover every endpoint without a per-view opt-in.
   `ProjectApiToken` with `library_direct_edit` draws on
   `library_admin_token_write` per token instead of `library_write`, so a
   research batch does not exhaust the browser's contribution budget; the
-  per-user write budget still applies (#1650). A moderator's direct-edit
-  token (#2761) keeps drawing on `library_write`, like the moderator's
-  browser edits.
+  per-user write budget still applies (#1650). A token that prepares
+  changes (#2931, including a moderator's legacy #2761 direct-edit token)
+  keeps drawing on `library_write`, like the moderator's browser edits, and
+  holds at most `PUBLIC_CROP_MAX_PREPARED_CHANGES_PER_USER` (200) open
+  prepared changes per account, apart from the ordinary limit of 20 pending
+  contributions.
 - **The crop-library token is outside the user budget.** The platform
   admin's `CropLibraryApiToken` keeps its own `crop_library_token_read` /
   `crop_library_token_write` ceilings (#1650).
@@ -273,7 +276,8 @@ their own project crop instead: `publish-public` and the push part of
 permission, not a trust level: trust decides whether a contribution applies
 live or waits for review, never who may use the editor. Removing the
 moderator role takes effect on the next request. A moderator's own token or
-new-trust session still queues its editor writes, as before.
+new-trust session still queues its editor writes, as before; a moderator's
+token with the prepare option collects them in a package instead (#2931).
 
 Restoring an older version (`revert/`) stays open to everyone, but only a
 moderator restores live; anyone else's restore is queued for review whatever
@@ -291,12 +295,16 @@ decision point. It returns true for:
   is a token whose owner is an active superuser and opted it into
   `library_direct_edit` (`ProjectApiToken.edits_library_directly()`, #1650);
   it never comes from trust, and losing the superuser role ends it on the
-  next request. In the library entry editor (`PUT`/`PATCH` on an entry,
-  `entry_editor_requires_moderation_queue`), a moderator's opted-in token with
-  an expiry less than 8 days after its creation, i.e. by the end of the
-  seventh day (`edits_library_entries_directly()`, #2761)
-  applies live exactly when its owner's established browser session would;
-  losing the moderator role ends it on the next request.
+  next request. A token with `library_prepare_changes` (moderators and
+  superusers, #2931) or a moderator's legacy `library_direct_edit` token
+  (#2761) never writes live either: in the library entry editor
+  (`PUT`/`PATCH` on an entry and `relink-species`,
+  `farm.crops.moderation.prepared_change_token`), with an expiry less than 8
+  days after its creation, i.e. by the end of the seventh day
+  (`ProjectApiToken.prepares_library_changes()`), it **prepares** the change
+  in the token's package for a moderator to confirm in the app
+  ([Prepared changes from moderator tokens](./crop-library-architecture.md#prepared-changes-from-moderator-tokens-2931)).
+  Losing the moderator role ends it on the next request.
 - any session-authenticated user still at the `new` trust level, however
   old or active the account is.
 
@@ -309,7 +317,7 @@ behavior; trust alone never opens the editor (#2417).
 | Session, `new` (including revoked automatic promotions) | Queued as a `PublicCropChangeProposal` |
 | API token, any trust level | Queued as a `PublicCropChangeProposal` |
 | Superuser's token with `library_direct_edit` | Applies live; `base_version` required, origin recorded in the version |
-| Moderator's token with `library_direct_edit` (#2761), owner `established` | Entry edits apply live like the owner's browser edits, except protected, reviewed and curated groups, also inherited ones (`403`); `base_version` required, token prefix recorded in the version; restores are not reachable |
+| Moderator's or superuser's token with `library_prepare_changes`, or a moderator's legacy `library_direct_edit` token (#2761, #2931) | Entry edits and species corrections are prepared in the token's package and go live once a moderator confirms them in the app; protected, reviewed and curated values are prepared too and each needs its own decision; `base_version` required; restores are not reachable |
 | Anonymous | Rejected earlier by authentication, never reaches this check |
 
 Since #2419 this decision only covers the moderator-only editor and
@@ -694,6 +702,13 @@ notifications are those of a single approval
   every API token is refused, a moderation-read token (#2503) included; the
   #1650 direct-edit token stays a separate path. Bulk rejection is not
   offered.
+- **Packages of prepared changes (#2931).** *Confirm all* on a package of a
+  moderator token's prepared changes uses the same endpoint, batch by batch;
+  the last batch sends `complete_package` so the token's next change starts a
+  new package. Packaged changes are also bulk-blocked as `protected` when a
+  group is reviewed or curated (not only protected), and a species
+  correction that also changes the variety as `identity_change`. Details:
+  [crop-library-architecture.md](./crop-library-architecture.md#prepared-changes-from-moderator-tokens-2931).
 
 ### Why `PublicCropViewSet` lists `ApiTokenAccessPermission` explicitly
 
@@ -775,7 +790,7 @@ request):
 | `ordinary` | Session, `new` | Live: missing values in the low-risk groups (`ORDINARY_LOW_RISK_GROUPS`), a value equal to the inherited one, new non-conflicting entries for official species (both general entries and varieties — including a variety published alongside its new general entry), and changes or removals of own values in low-risk groups on own unused entries (`own_unused_entry`). Reviewed: everything else |
 | `review_required` | Restricted account | Everything reviewed |
 | `contributions_disabled` | Restricted account | Refused (`403 library_contributions_disabled`) |
-| `api_token` | Any other project token, including a moderator's direct-edit token (#2761: it writes live only in the entry editor) | Everything reviewed |
+| `api_token` | Any other project token, including a token that prepares changes (#2931) | Everything reviewed |
 | `declared_agent` | `X-Client-Declared-Type: agent` on a session | Everything reviewed (a declaration only ever makes routing stricter) |
 
 **What is reviewed for an ordinary contributor:** a change to an existing

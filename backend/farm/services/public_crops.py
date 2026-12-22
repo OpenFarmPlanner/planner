@@ -849,6 +849,9 @@ def build_public_crop_changed_fields(
 _revision_origin: ContextVar[tuple[bool, bool, str]] = ContextVar(
     'public_crop_revision_origin', default=(False, False, ''),
 )
+_revision_preparer: ContextVar[User | None] = ContextVar(
+    'public_crop_revision_preparer', default=None,
+)
 
 
 @contextmanager
@@ -868,6 +871,20 @@ def public_crop_revision_origin(
         yield
     finally:
         _revision_origin.reset(token)
+
+
+@contextmanager
+def public_crop_revision_preparer(user: User | None) -> Iterator[None]:
+    """Name who prepared the change on every revision created inside the block (#2931).
+
+    A moderator confirms a change a token prepared; the revision's
+    ``created_by`` is that moderator and ``prepared_by`` the token's owner.
+    """
+    token = _revision_preparer.set(user)
+    try:
+        yield
+    finally:
+        _revision_preparer.reset(token)
 
 
 def create_public_crop_revision(
@@ -901,6 +918,7 @@ def create_public_crop_revision(
         origin_api=origin_api,
         origin_declared_agent=origin_declared_agent,
         origin_api_token_prefix=api_token_prefix if origin_api else '',
+        prepared_by=_revision_preparer.get(),
     )
 
 
@@ -909,7 +927,10 @@ def ensure_public_crop_revision(public_crop: PublicCrop) -> PublicCropRevision:
     if revision is not None:
         return revision
     # A backfilled baseline describes the entry's creation, not this request.
-    with public_crop_revision_origin(origin_api=False, origin_declared_agent=False):
+    with (
+        public_crop_revision_origin(origin_api=False, origin_declared_agent=False),
+        public_crop_revision_preparer(None),
+    ):
         return create_public_crop_revision(
             public_crop=public_crop,
             user=public_crop.created_by,
@@ -4556,13 +4577,58 @@ def _validate_public_crop_species_relink(
     the "nothing actually changed" check — and the permission check above —
     about the species and derived name alone in that case.
     """
-    from farm.utils import normalize_text
-
     if not _is_public_library_moderator(user):
         raise PublicCropPermissionError(
             'Moderator privileges are required to correct a crop species mapping.',
             code='moderator_required',
         )
+    if (
+        variety is not None
+        and variety != public_crop.variety
+        and not is_public_library_admin(user)
+    ):
+        raise PublicCropPermissionError(
+            'Administrator privileges are required to rename a public crop variety.',
+            code='public_crop_identity_admin_required',
+        )
+    check_public_crop_species_relink_target(
+        public_crop=public_crop, crop_species=crop_species, variety=variety,
+    )
+
+
+def validate_public_crop_species_relink(
+    *,
+    public_crop: PublicCrop,
+    user: User | None,
+    crop_species: CropSpecies,
+    variety: str | None = None,
+) -> None:
+    """Refuse a crop species correction ``user`` could not apply now, writing nothing.
+
+    A token that prepares library changes (#2931) is checked with its owner's
+    rights before the correction is queued; the confirming moderator's
+    approval runs :func:`relink_public_crop_species` and its checks again.
+    """
+    _validate_public_crop_species_relink(
+        public_crop=public_crop, user=user, crop_species=crop_species, variety=variety,
+    )
+
+
+def check_public_crop_species_relink_target(
+    *,
+    public_crop: PublicCrop,
+    crop_species: CropSpecies,
+    variety: str | None = None,
+) -> None:
+    """The checks of a crop species correction that do not depend on who applies it.
+
+    Raises the same errors as :func:`relink_public_crop_species` for an entry
+    that is not published, a rejected or retired target, a correction that
+    changes nothing and an identity another entry already has. The review of
+    a prepared correction (#2931) uses it without a moderator at hand.
+    """
+    from farm.utils import normalize_text
+
     if public_crop.status != PublicCrop.STATUS_PUBLISHED:
         raise PublicCropStatusTransitionError(
             'Only published entries can have their crop species corrected.',
@@ -4577,15 +4643,6 @@ def _validate_public_crop_species_relink(
             'A crop species that was merged into or replaced by another one cannot be '
             'used as a mapping target.',
             code='crop_species_retired',
-        )
-    if (
-        variety is not None
-        and variety != public_crop.variety
-        and not is_public_library_admin(user)
-    ):
-        raise PublicCropPermissionError(
-            'Administrator privileges are required to rename a public crop variety.',
-            code='public_crop_identity_admin_required',
         )
     target_variety = variety if variety is not None else public_crop.variety
     target_name = crop_species.canonical_name(public_crop.original_language_code)
@@ -6612,11 +6669,15 @@ def remove_public_crop(
     silently downgrade it to a self-reversible `withdrawn` with no reason.
     """
     if not force_moderator_reason and is_public_crop_contributor(public_crop=public_crop, user=user):
+        from farm.services.change_packages import settle_packages
+
         locked, closed_proposals = _withdraw_public_crop_locked(
             public_crop=public_crop,
             user=user,
         )
         _dismiss_closed_proposal_notifications(closed_proposals)
+        # Prepared changes closed with the entry may leave their package done (#2931).
+        settle_packages([proposal.package_id for proposal in closed_proposals], user)
         return locked
 
     if not _is_public_library_moderator(user):

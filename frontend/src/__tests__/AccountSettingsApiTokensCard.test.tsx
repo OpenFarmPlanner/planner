@@ -35,6 +35,9 @@ vi.mock('../api/api', () => ({
   },
 }));
 
+const PREPARE_LABEL = 'Änderungen an der Kulturbibliothek vorbereiten';
+const DIRECT_LABEL = 'Kulturbibliothek direkt bearbeiten';
+
 function token(overrides: Partial<ApiToken> = {}): ApiToken {
   return {
     id: 10,
@@ -43,6 +46,8 @@ function token(overrides: Partial<ApiToken> = {}): ApiToken {
     project_name: 'Hof Nord',
     scope: 'read',
     library_direct_edit: false,
+    library_prepare_changes: false,
+    library_changes: null,
     library_moderation_read: false,
     library_moderation_suggest: false,
     token_prefix: 'abcd1234',
@@ -255,33 +260,78 @@ describe('AccountSettingsApiTokensCard', () => {
     });
   });
 
-  it('offers direct library edits only to moderators and superusers for a writing token (#1650, #2761)', async () => {
+  it('offers moderators only the prepare option for a writing token (#2931)', async () => {
     const user = userEvent.setup();
     listMock.mockResolvedValue({ data: [] });
-    createMock.mockResolvedValue({ data: createdToken({ scope: 'write', library_direct_edit: true }) });
+    createMock.mockResolvedValue({ data: createdToken({ scope: 'write', library_prepare_changes: true }) });
 
     const { unmount } = render(<AccountSettingsApiTokensCard />);
     await screen.findByText('Du hast noch keine API-Tokens erstellt.');
     await user.click(screen.getByRole('button', { name: 'Token erstellen' }));
     await user.click(screen.getByRole('combobox', { name: 'Berechtigungen' }));
     await user.click(await screen.findByRole('option', { name: 'Lesen und schreiben' }));
-    expect(screen.queryByRole('switch', { name: 'Kulturbibliothek direkt bearbeiten' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('switch', { name: PREPARE_LABEL })).not.toBeInTheDocument();
     unmount();
 
     authUser.is_public_library_moderator = true;
     render(<AccountSettingsApiTokensCard />);
     await screen.findByText('Du hast noch keine API-Tokens erstellt.');
     await user.click(screen.getByRole('button', { name: 'Token erstellen' }));
-    expect(screen.queryByRole('switch', { name: 'Kulturbibliothek direkt bearbeiten' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('switch', { name: PREPARE_LABEL })).not.toBeInTheDocument();
     await user.type(screen.getByLabelText('Name'), 'Library sync');
     await user.click(screen.getByRole('combobox', { name: 'Berechtigungen' }));
     await user.click(await screen.findByRole('option', { name: 'Lesen und schreiben' }));
-    const directEdit = screen.getByRole('switch', { name: 'Kulturbibliothek direkt bearbeiten' });
+    expect(screen.queryByRole('switch', { name: DIRECT_LABEL })).not.toBeInTheDocument();
+    const prepare = screen.getByRole('switch', { name: PREPARE_LABEL });
+    expect(prepare).toHaveAccessibleDescription(
+      'Änderungen über dieses Token landen gesammelt in der Moderation. '
+      + 'Live gehen sie erst, wenn sie dort bestätigt werden.',
+    );
+    await user.click(prepare);
+    const expiry = screen.getByLabelText('Ablaufdatum');
+    expect(expiry).toHaveAttribute('max', dateInDays(7));
+    expect(expiry).toHaveAccessibleDescription(/^Pflicht für vorbereitete Änderungen: spätestens /);
+
+    await user.click(screen.getAllByRole('button', { name: 'Token erstellen' })[0]);
+    expect(createMock).not.toHaveBeenCalled();
+    expect(expiry).toHaveAccessibleDescription(/^Vorbereitete Änderungen brauchen ein Ablaufdatum bis spätestens /);
+
+    const expiresOn = dateInDays(7);
+    fireEvent.change(expiry, { target: { value: expiresOn } });
+    await user.click(screen.getAllByRole('button', { name: 'Token erstellen' })[0]);
+
+    await waitFor(() => expect(createMock).toHaveBeenCalledTimes(1));
+    expect(createMock).toHaveBeenCalledWith({
+      name: 'Library sync',
+      project: 1,
+      scope: 'write',
+      expires_at: new Date(`${expiresOn}T23:59:59`).toISOString(),
+      library_prepare_changes: true,
+    });
+  });
+
+  it('lets a superuser choose either direct edits or prepared changes, not both (#1650, #2931)', async () => {
+    const user = userEvent.setup();
+    authUser.is_superuser = true;
+    listMock.mockResolvedValue({ data: [] });
+    createMock.mockResolvedValue({ data: createdToken({ scope: 'write', library_direct_edit: true }) });
+
+    render(<AccountSettingsApiTokensCard />);
+    await screen.findByText('Du hast noch keine API-Tokens erstellt.');
+    await user.click(screen.getByRole('button', { name: 'Token erstellen' }));
+    await user.type(screen.getByLabelText('Name'), 'Library sync');
+    await user.click(screen.getByRole('combobox', { name: 'Berechtigungen' }));
+    await user.click(await screen.findByRole('option', { name: 'Lesen und schreiben' }));
+    const prepare = screen.getByRole('switch', { name: PREPARE_LABEL });
+    const directEdit = screen.getByRole('switch', { name: DIRECT_LABEL });
+    await user.click(prepare);
+    await user.click(directEdit);
+    expect(directEdit).toBeChecked();
+    expect(prepare).not.toBeChecked();
     expect(directEdit).toHaveAccessibleDescription(
       'Änderungen an der Kulturbibliothek über dieses Token gehen ohne Moderation sofort live. '
       + 'Nur für Werkzeuge, denen du vertraust; das Token braucht ein Ablaufdatum.',
     );
-    await user.click(directEdit);
     const expiry = screen.getByLabelText('Ablaufdatum');
     expect(expiry).toHaveAccessibleDescription(/^Pflicht für direkte Bearbeitung: spätestens /);
 
@@ -339,7 +389,7 @@ describe('AccountSettingsApiTokensCard', () => {
     });
   });
 
-  it('hides the direct-edit expiry error once the token becomes read-only (#2761)', async () => {
+  it('hides the library expiry error once the token becomes read-only (#2761, #2931)', async () => {
     const user = userEvent.setup();
     authUser.is_public_library_moderator = true;
     listMock.mockResolvedValue({ data: [] });
@@ -350,7 +400,7 @@ describe('AccountSettingsApiTokensCard', () => {
     await user.type(screen.getByLabelText('Name'), 'Sync');
     await user.click(screen.getByRole('combobox', { name: 'Berechtigungen' }));
     await user.click(await screen.findByRole('option', { name: 'Lesen und schreiben' }));
-    await user.click(screen.getByRole('switch', { name: 'Kulturbibliothek direkt bearbeiten' }));
+    await user.click(screen.getByRole('switch', { name: PREPARE_LABEL }));
     await user.click(screen.getAllByRole('button', { name: 'Token erstellen' })[0]);
     expect(screen.getByLabelText('Ablaufdatum')).toHaveAttribute('aria-invalid', 'true');
 
@@ -359,16 +409,22 @@ describe('AccountSettingsApiTokensCard', () => {
 
     const expiry = screen.getByLabelText('Ablaufdatum (optional)');
     expect(expiry).not.toHaveAttribute('aria-invalid', 'true');
-    expect(expiry).not.toHaveAccessibleDescription(/Direkte Bearbeitung/);
+    expect(expiry).not.toHaveAccessibleDescription(/Vorbereitete Änderungen/);
     expect(createMock).not.toHaveBeenCalled();
   });
 
-  it('marks a token that edits the crop library directly', async () => {
-    listMock.mockResolvedValue({ data: [token({ scope: 'write', library_direct_edit: true })] });
+  it('marks a token that edits the crop library directly or prepares changes (#2931)', async () => {
+    listMock.mockResolvedValue({
+      data: [
+        token({ scope: 'write', library_direct_edit: true, library_changes: 'direct' }),
+        token({ id: 11, name: 'Prep', scope: 'write', library_prepare_changes: true, library_changes: 'prepare' }),
+      ],
+    });
 
     render(<AccountSettingsApiTokensCard />);
 
     expect(await screen.findByText('Bibliothek direkt')).toBeInTheDocument();
+    expect(screen.getByText('Bibliothek vorbereitet')).toBeInTheDocument();
   });
 
   it('offers moderation queue read access only to moderators, including read tokens (#2503)', async () => {
@@ -559,7 +615,7 @@ describe('AccountSettingsApiTokensCard', () => {
 
     await user.click(screen.getByRole('combobox', { name: 'Berechtigungen' }));
     await user.click(await screen.findByRole('option', { name: 'Lesen und schreiben' }));
-    await user.click(screen.getByRole('switch', { name: 'Kulturbibliothek direkt bearbeiten' }));
+    await user.click(screen.getByRole('switch', { name: PREPARE_LABEL }));
     expect(screen.getByLabelText('Ablaufdatum')).toHaveAttribute('max', dateInDays(7));
   });
 

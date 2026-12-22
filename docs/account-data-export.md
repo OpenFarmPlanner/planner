@@ -49,7 +49,8 @@ spreadsheet export, so this holds for consistent data. Exceptions:
 | `account`, `memberships` | Profile, settings, consents, linked sign-in providers, deletion request, project roles. |
 | `feedback` | Feedback the user sent. |
 | `public_library_contributions`, `public_library_trade_name_changes`, `public_library_reports` | Library entries, trade-name changes and reports by the user. |
-| `public_library_change_proposals` | The user's contributions, with the content "My contributions" shows, including moderator notes, without the moderator's account. `contributor_note` and `rejected_new_entry_values` hold the user's own note on a new entry and the submitted values a moderator did not accept. |
+| `public_library_change_proposals` | The user's contributions, with the content "My contributions" shows, including moderator notes, without the moderator's account. `contributor_note`, `rejected_new_entry_values` and `species_correction` hold the user's own note on a new entry, the submitted values a moderator did not accept and a prepared crop species correction. |
+| `public_library_change_packages` | Packages of changes the user's API tokens prepared, with the token label and non-secret prefix and the ids of their changes; the completing moderator is not named. |
 | `public_library_contribution_messages` | Messages the user wrote on contributions. |
 | `public_library_species_relink_requests`, `public_library_discussion_topics`, `public_library_discussion_comments` | The user's requests, topics and comments. |
 | `crop_species_proposals`, `plant_health_proposals`, `moderator_requests` | The user's proposals and moderator requests with their outcome, without the reviewer's account. |

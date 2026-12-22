@@ -70,6 +70,10 @@ from farm.models import (
     Task,
 )
 from farm.projects.tabular_export import project_domain_rows
+from farm.services.change_packages import (
+    SPECIES_CORRECTION_KEY,
+    exported_change_packages_of_account,
+)
 from farm.services.contribution_messages import exported_messages_of_account
 from farm.services.moderation_queue import strip_internal_proposed_data
 from farm.services.public_crop_proposal_dedupe import CONTRIBUTOR_NOTE_KEY
@@ -140,6 +144,8 @@ def build_personal_data_export(user: User) -> dict[str, Any]:
         ),
         # Own messages on crop-library contributions (#2753); never other people's.
         'public_library_contribution_messages': exported_messages_of_account(user),
+        # Packages of changes the account's API tokens prepared (#2931).
+        'public_library_change_packages': exported_change_packages_of_account(user),
         # Who resolved a report is the moderator's data, not the reporter's.
         'public_library_reports': _serialize_queryset(
             PublicCropReport.objects.filter(reported_by=user).order_by('created_at', 'id'),
@@ -155,7 +161,7 @@ _CHANGE_PROPOSAL_EXPORT_FIELDS = (
     'proposed_data', 'proposed_provenance', 'base_version', 'revision', 'live_version',
     'origin_api', 'origin_declared_agent', 'group_decisions', 'review_note', 'routing',
     'consolidation_events', 'merged_into_id', 'paired_contribution_id', 'reviewed_at',
-    'withdrawn_at', 'reverted_at', 'created_at', 'updated_at',
+    'withdrawn_at', 'reverted_at', 'package_id', 'created_at', 'updated_at',
 )
 
 
@@ -167,13 +173,16 @@ def _build_change_proposals_export(user: User) -> list[dict[str, Any]]:
 
 
 def _serialize_change_proposal(proposal: PublicCropChangeProposal) -> dict[str, Any]:
-    proposed_data = proposal.proposed_data or {}
+    stored = proposal.proposed_data
+    # A malformed old row must not break the whole download.
+    proposed_data = stored if isinstance(stored, dict) else {}
     return {
         **_serialize_instance(proposal, _CHANGE_PROPOSAL_EXPORT_FIELDS),
         'proposed_data': strip_internal_proposed_data(proposed_data),
         # The contributor's own words and values, stored under internal keys.
         'contributor_note': proposed_data.get(CONTRIBUTOR_NOTE_KEY, ''),
         'rejected_new_entry_values': proposed_data.get('_rejected_new_entry_values', {}),
+        'species_correction': proposed_data.get(SPECIES_CORRECTION_KEY, {}),
     }
 
 

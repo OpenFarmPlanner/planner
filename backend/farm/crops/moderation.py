@@ -43,8 +43,9 @@ def requires_moderation_queue(request: Request) -> bool:
     direct-edit/publish behavior. The one token exception is a token whose
     superuser owner opted it into direct library edits
     (`ProjectApiToken.edits_library_directly`, #1650); it never follows from
-    trust. The library entry editor additionally lets a moderator's direct-edit
-    token write live, see ``entry_editor_requires_moderation_queue`` (#2761).
+    trust. A moderator's token never writes live: a token that prepares
+    library changes (``prepared_change_token``, #2931) collects them as a
+    package for a moderator's confirmation instead.
     """
     token = get_request_api_token(request)
     if token is not None:
@@ -60,21 +61,17 @@ def _account_requires_moderation_queue(user: Any) -> bool:
     return resolve_trust_level(user) != AccountTrustProfile.TRUST_ESTABLISHED
 
 
-def entry_editor_requires_moderation_queue(request: Request) -> bool:
-    """``requires_moderation_queue`` for the library entry editor (``PUT``/``PATCH``).
+def prepared_change_token(request: Request) -> Any:
+    """The request's API token when it prepares library changes for confirmation (#2931).
 
-    A crop-library moderator's direct-edit token (#2761) edits live exactly
-    when its owner's own browser edit would: the token's opt-in and the
-    owner's live role and trust level must both allow it. A superuser's
-    direct-edit token keeps the #1650 exception, which never follows from
-    trust; every other token queues.
+    Such a token never writes to the library: its entry edits and crop
+    species corrections join its package in the moderation queue, which a
+    moderator confirms in the app. ``None`` for every other caller.
     """
     token = get_request_api_token(request)
-    if token is not None and token.edits_library_entries_directly():
-        if token.edits_library_directly():
-            return False
-        return _account_requires_moderation_queue(getattr(request, 'user', None))
-    return requires_moderation_queue(request)
+    if token is None or not token.prepares_library_changes():
+        return None
+    return token
 
 
 def library_contributions_disabled_response(policy: ContributionPolicy) -> Response | None:
@@ -183,9 +180,11 @@ def pending_queue_limit_exceeded(request: Request) -> bool:
     if user is None or not user.is_authenticated:
         return False
     limit = int(getattr(settings, 'PUBLIC_CROP_MAX_PENDING_PROPOSALS_PER_USER', 20))
+    # Changes a moderator's token prepared have their own limit (#2931).
     pending_count = PublicCropChangeProposal.objects.filter(
         proposed_by=user,
         status=PublicCropChangeProposal.STATUS_PENDING,
+        package__isnull=True,
     ).count()
     return pending_count >= limit
 

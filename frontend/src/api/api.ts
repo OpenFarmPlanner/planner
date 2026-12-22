@@ -103,6 +103,7 @@ import type {
   CropLibraryContributionStatusFilter,
   ContributorMessageThread,
   ModeratorMessageThread,
+  PublicCropChangePackage,
   PublicCropChangeProposal,
   PublicCropChangeProposalQueuePage,
   PublicCropChangeProposalQueueStatus,
@@ -597,6 +598,8 @@ export const publicCropAPI = {
     page?: number;
     page_size?: number;
     status?: PublicCropChangeProposalQueueStatus;
+    /** Leaves out prepared changes, which the queue lists in their package (#2931). */
+    without_packages?: 1;
   }) =>
     http.get<PublicCropChangeProposalQueuePage>('/public-crops/pending-change-proposals/', { params }),
   // A contribution's conversation between the moderators and its contributor (#2753).
@@ -614,8 +617,16 @@ export const publicCropAPI = {
     http.get<PublicCropBulkApprovalPreview>('/public-crops/pending-change-proposals/bulk-review/', {
       params: { ids: proposalIds.join(',') },
     }),
-  bulkApproveChangeProposals: (items: PublicCropBulkApprovalItem[]) =>
-    http.post<PublicCropBulkApprovalResult>('/public-crops/pending-change-proposals/bulk-approve/', { items }),
+  bulkApproveChangeProposals: (items: PublicCropBulkApprovalItem[], completePackage?: number) =>
+    http.post<PublicCropBulkApprovalResult>('/public-crops/pending-change-proposals/bulk-approve/', {
+      items,
+      ...(completePackage ? { complete_package: completePackage } : {}),
+    }),
+  // Packages of changes moderators' tokens prepared, with their pending changes (#2931).
+  changePackages: () =>
+    http.get<{ results: PublicCropChangePackage[] }>('/public-crops/change-packages/'),
+  discardChangePackage: (packageId: number) =>
+    http.post<{ withdrawn: number }>(`/public-crops/change-packages/${packageId}/discard/`, {}),
   // Totals of the last 90 days of decisions on AI suggestions, without names (#2751).
   moderationSuggestionEvaluation: () =>
     http.get<PublicCropModerationSuggestionEvaluation>(

@@ -43,8 +43,9 @@ API_TOKEN_ENTROPY_BYTES = 32
 # can tell their tokens apart in the UI without revealing anything usable.
 API_TOKEN_DISPLAY_PREFIX_LENGTH = 8
 
-# Longest lifetime of a token that edits the crop library directly (#2761). The
-# token creation checks it in whole days, like the general token lifetime.
+# Longest lifetime of a token that edits the crop library directly or prepares
+# changes to it (#2761, #2931). The token creation checks it in whole days, like
+# the general token lifetime.
 LIBRARY_DIRECT_EDIT_MAX_LIFETIME_DAYS = 7
 
 
@@ -87,10 +88,21 @@ class ProjectApiToken(TimestampedModel):
     library_direct_edit = models.BooleanField(
         default=False,
         help_text=(
-            'Opt-in of a superuser (#1650) or crop-library moderator (#2761): crop-library '
-            'writes through this token apply live instead of entering the moderation queue. '
-            "Only honored while the owner still holds that role and the scope allows writes; "
-            "a moderator's token reaches only the entry editor and needs an expiry."
+            'Superuser opt-in (#1650): crop-library writes through this token apply live '
+            'instead of entering the moderation queue. Only honored while the owner is an '
+            "active superuser and the scope allows writes. A crop-library moderator's token "
+            'with this flag (created under #2761) prepares changes instead (#2931).'
+        ),
+    )
+    library_prepare_changes = models.BooleanField(
+        default=False,
+        db_default=False,
+        help_text=(
+            'Opt-in of a crop-library moderator or superuser (#2931): entry edits and crop '
+            'species corrections through this token are collected as a package in the '
+            'moderation queue and go live only once a moderator confirms them in the app. '
+            'Only honored while the owner is an active moderator, the scope allows writes '
+            'and the token expires within seven days of its creation.'
         ),
     )
     library_moderation_read = models.BooleanField(
@@ -146,6 +158,7 @@ class ProjectApiToken(TimestampedModel):
         scope: str = SCOPE_READ,
         expires_at=None,
         library_direct_edit: bool = False,
+        library_prepare_changes: bool = False,
         library_moderation_read: bool = False,
         library_moderation_suggest: bool = False,
     ) -> tuple[ProjectApiToken, str]:
@@ -159,8 +172,11 @@ class ProjectApiToken(TimestampedModel):
         :param name: Human-readable label.
         :param scope: Either ``read``, ``write``, or ``delete``.
         :param expires_at: Optional expiry timestamp.
-        :param library_direct_edit: Superuser or moderator opt-in for live
-            crop-library writes; the caller validates who may set it.
+        :param library_direct_edit: Superuser opt-in for live crop-library
+            writes; the caller validates who may set it.
+        :param library_prepare_changes: Moderator or superuser opt-in for
+            preparing crop-library changes that a moderator confirms in the
+            app (#2931); the caller validates who may set it.
         :param library_moderation_read: Moderator-only opt-in for read-only
             access to the crop-library moderation queue; the caller validates
             who may set it.
@@ -183,6 +199,7 @@ class ProjectApiToken(TimestampedModel):
             token_prefix=random_part[:API_TOKEN_DISPLAY_PREFIX_LENGTH],
             expires_at=expires_at,
             library_direct_edit=library_direct_edit,
+            library_prepare_changes=library_prepare_changes,
             library_moderation_read=library_moderation_read,
             library_moderation_suggest=library_moderation_suggest,
         )
@@ -227,39 +244,52 @@ class ProjectApiToken(TimestampedModel):
         including project-crop sync and publishing. Re-evaluated on every
         request: the flag alone is not enough, the owner must still be an
         active superuser, so losing the role removes the exception immediately
-        (#1650). A moderator's token is narrower, see
-        :meth:`edits_library_entries_directly`.
+        (#1650). A token that also carries ``library_prepare_changes`` only
+        prepares changes: of two flags the narrower one wins (#2931).
         """
         user = self.user
         return bool(
             self.library_direct_edit
+            and not self.library_prepare_changes
             and self.can_write()
             and user.is_active
             and user.is_superuser
         )
 
-    def edits_library_entries_directly(self) -> bool:
-        """Whether the library entry editor applies this token's writes live (#2761).
+    def prepares_library_changes(self) -> bool:
+        """Whether the library entry editor collects this token's writes as a package (#2931).
 
-        The token's rights are the intersection of its ``library_direct_edit``
-        opt-in and its owner's live role, re-evaluated on every request. A
-        superuser's token (:meth:`edits_library_directly`) qualifies as before.
-        A crop-library moderator's token qualifies while the owner is an active
-        moderator and the token was created with an expiry within
-        ``LIBRARY_DIRECT_EDIT_MAX_LIFETIME_DAYS``. It reaches only the entry
-        editor (field edits, the crop species correction and entry history),
-        with the owner's browser rights there; the wider superuser surface
-        stays with :meth:`edits_library_directly`.
+        Entry edits and crop species corrections through such a token wait in
+        the moderation queue until a moderator confirms them in the app. It
+        holds for a token with ``library_prepare_changes`` and, so that no
+        moderator's token keeps writing live, for a moderator's token created
+        with ``library_direct_edit`` under #2761. Re-evaluated on every request:
+        the owner must still be an active crop-library moderator (superusers
+        included), the scope must allow writes and the token must expire within
+        ``LIBRARY_DIRECT_EDIT_MAX_LIFETIME_DAYS`` of its creation. A superuser's
+        direct-edit token (:meth:`edits_library_directly`) never prepares.
         """
+        if not (self.library_prepare_changes or self.library_direct_edit):
+            return False
         if self.edits_library_directly():
-            return True
-        if not (self.library_direct_edit and self.can_write() and self.user.is_active):
+            return False
+        if not (self.can_write() and self.user.is_active):
             return False
         if not self._has_bounded_direct_edit_lifetime():
             return False
         from crops.permissions import is_public_library_moderator
 
         return is_public_library_moderator(self.user)
+
+    def reaches_library_entry_editor(self) -> bool:
+        """Whether this token reaches the entry editor's extra actions (#2761, #2931).
+
+        Entry history, the crop species correction and crop species change
+        drafts: a superuser's direct-edit token applies them with the owner's
+        browser rights, a token that prepares changes collects its writes for
+        a moderator's confirmation.
+        """
+        return self.edits_library_directly() or self.prepares_library_changes()
 
     def _has_bounded_direct_edit_lifetime(self) -> bool:
         """Whether the token expires within the direct-edit lifetime of its creation."""

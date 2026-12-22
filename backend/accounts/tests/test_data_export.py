@@ -37,6 +37,7 @@ from farm.models import (
     Project,
     ProjectMembership,
     PublicCrop,
+    PublicCropChangePackage,
     PublicCropChangeProposal,
     PublicCropDiscussionComment,
     PublicCropDiscussionTopic,
@@ -250,14 +251,39 @@ class AccountDataExportTest(TestCase):
         self.assertEqual(proposal['rejected_new_entry_values'], {'notes': 'mine'})
         self.assertNotIn('_internal', json.dumps(proposal))
 
+    def test_prepared_changes_are_exported_and_tolerate_malformed_data(self) -> None:
+        package = PublicCropChangePackage.objects.create(prepared_by=self.user)
+        for tag, data in (
+            ('a', {'_species_correction': {'note': 'mine'}}),
+            ('b', ['malformed']),
+        ):
+            entry = PublicCrop.objects.create(name=f'Entry {tag}')
+            PublicCropChangeProposal.objects.create(
+                public_crop=entry, proposed_by=self.user, summary=tag, package=package,
+                proposed_data=data,
+            )
+
+        export = self._export()
+
+        proposals = export['public_library_change_proposals']
+        self.assertEqual(proposals[0]['species_correction'], {'note': 'mine'})
+        self.assertEqual(proposals[1]['species_correction'], {})
+        self.assertEqual(
+            export['public_library_change_packages'][0]['change_ids'],
+            [proposal['id'] for proposal in proposals],
+        )
+        self.assertEqual({proposal['package_id'] for proposal in proposals}, {package.pk})
+
     def test_queries_do_not_grow_with_the_number_of_records(self) -> None:
         _populate(self.project, 'a')
         Feedback.objects.create(user=self.user, message='a')
+        PublicCropChangePackage.objects.create(prepared_by=self.user)
         with CaptureQueriesContext(connection) as baseline:
             build_personal_data_export(self.user)
         for tag in ('b', 'c', 'd'):
             _populate(self.project, tag)
             Feedback.objects.create(user=self.user, message=tag)
+            PublicCropChangePackage.objects.create(prepared_by=self.user)
 
         with self.assertNumQueries(len(baseline)):
             build_personal_data_export(self.user)

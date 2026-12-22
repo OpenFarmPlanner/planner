@@ -40,11 +40,14 @@ QUEUE_KIND_NEW_PUBLISH = 'new_publish'
 QUEUE_KIND_EDIT = 'edit'
 QUEUE_KIND_SYNC_PUSH = 'sync_push'
 QUEUE_KIND_RESTORE = 'restore'
+# A crop species correction a moderator's token prepared (#2931).
+QUEUE_KIND_SPECIES_CORRECTION = PublicCropChangeProposal.KIND_SPECIES_CORRECTION
 QUEUE_KIND_CHOICES = (
     QUEUE_KIND_NEW_PUBLISH,
     QUEUE_KIND_EDIT,
     QUEUE_KIND_SYNC_PUSH,
     QUEUE_KIND_RESTORE,
+    QUEUE_KIND_SPECIES_CORRECTION,
 )
 
 # Status filter choices (`decided` groups every non-pending terminal status).
@@ -96,6 +99,8 @@ def classify_contribution_kind(proposal: PublicCropChangeProposal) -> str:
     """Map a stored ``PublicCropChangeProposal`` to its moderation-queue kind."""
     if proposal.kind == PublicCropChangeProposal.KIND_NEW_PUBLISH:
         return QUEUE_KIND_NEW_PUBLISH
+    if proposal.kind == PublicCropChangeProposal.KIND_SPECIES_CORRECTION:
+        return QUEUE_KIND_SPECIES_CORRECTION
     if public_crop_proposed_restore_version(proposal) is not None:
         return QUEUE_KIND_RESTORE
     if (proposal.summary or '').startswith(_SYNC_PUSH_SUMMARY_PREFIX):
@@ -149,6 +154,8 @@ def apply_kind_filter(
         return queryset
     if kind_filter == QUEUE_KIND_NEW_PUBLISH:
         return queryset.filter(kind=PublicCropChangeProposal.KIND_NEW_PUBLISH)
+    if kind_filter == QUEUE_KIND_SPECIES_CORRECTION:
+        return queryset.filter(kind=PublicCropChangeProposal.KIND_SPECIES_CORRECTION)
     if kind_filter == QUEUE_KIND_RESTORE:
         return queryset.filter(
             kind=PublicCropChangeProposal.KIND_EDIT,
@@ -421,6 +428,12 @@ def available_actions_for_list_page(
             result[proposal.pk] = _list_new_publish_available_actions(
                 proposal, published_parent_ids,
             )
+        elif proposal.kind == PublicCropChangeProposal.KIND_SPECIES_CORRECTION:
+            result[proposal.pk] = (
+                [ACTION_APPROVE, ACTION_REJECT]
+                if public_crop_proposals.species_correction_base_holds(proposal)
+                else [ACTION_REJECT]
+            )
         else:
             result[proposal.pk] = _list_edit_available_actions(proposal, species_entries)
     return result
@@ -542,6 +555,44 @@ def _serialize_merge_candidate(
     }
 
 
+def _species_correction_candidates(
+    proposal: PublicCropChangeProposal,
+    *,
+    language_code: str | None,
+) -> list[dict[str, Any]]:
+    """Other pending crop species corrections of the same entry (#2931); never merged."""
+    others = (
+        PublicCropChangeProposal.objects
+        .filter(
+            public_crop_id=proposal.public_crop_id,
+            status=PublicCropChangeProposal.STATUS_PENDING,
+            kind=PublicCropChangeProposal.KIND_SPECIES_CORRECTION,
+        )
+        .exclude(pk=proposal.pk)
+        .select_related(
+            'public_crop',
+            'public_crop__crop_species',
+            'proposed_by__public_profile',
+            'proposed_by__trust_profile',
+        )
+        .prefetch_related('public_crop__crop_species__translations')
+        .order_by('created_at', 'id')[:10]
+    )
+    return [
+        _serialize_merge_candidate(
+            other,
+            match_reason=(
+                'same_contributor_duplicate'
+                if other.proposed_by_id == proposal.proposed_by_id
+                else 'same_entry_other_contributor'
+            ),
+            can_merge=False,
+            language_code=language_code,
+        )
+        for other in others
+    ]
+
+
 def merge_candidates_for_proposal(
     proposal: PublicCropChangeProposal,
     *,
@@ -560,6 +611,8 @@ def merge_candidates_for_proposal(
         return []
 
     candidates: list[dict[str, Any]] = []
+    if proposal.kind == PublicCropChangeProposal.KIND_SPECIES_CORRECTION:
+        return _species_correction_candidates(proposal, language_code=language_code)
     if proposal.kind == PublicCropChangeProposal.KIND_EDIT:
         others = (
             PublicCropChangeProposal.objects
@@ -590,7 +643,12 @@ def merge_candidates_for_proposal(
                     'same_contributor_duplicate'
                     if same_contributor else 'same_entry_other_contributor'
                 ),
-                can_merge=same_contributor,
+                # A prepared change stays in its own package (#2931).
+                can_merge=(
+                    same_contributor
+                    and proposal.package_id is None
+                    and other.package_id is None
+                ),
                 language_code=language_code,
             ))
         return candidates
