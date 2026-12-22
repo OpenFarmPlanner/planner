@@ -130,8 +130,11 @@ function ApiTokenTable({ tokens, onRevoke, showActions = true }: ApiTokenTablePr
               }}
             >
               <Chip size="small" variant="outlined" label={t(`apiTokens.scopes.${params.value}`)} />
-              {params.row.library_direct_edit ? (
+              {params.row.library_changes === 'direct' ? (
                 <Chip size="small" color="warning" variant="outlined" label={t('apiTokens.libraryDirectEdit')} />
+              ) : null}
+              {params.row.library_changes === 'prepare' ? (
+                <Chip size="small" color="info" variant="outlined" label={t('apiTokens.libraryPrepareChanges')} />
               ) : null}
               {params.row.library_moderation_read ? (
                 <Chip size="small" color="info" variant="outlined" label={t('apiTokens.libraryModerationRead')} />
@@ -253,6 +256,7 @@ export default function AccountSettingsApiTokensCard() {
   const [scope, setScope] = useState<ApiTokenScope>('read');
   const [expiresAt, setExpiresAt] = useState('');
   const [libraryDirectEdit, setLibraryDirectEdit] = useState(false);
+  const [libraryPrepareChanges, setLibraryPrepareChanges] = useState(false);
   const [libraryModerationRead, setLibraryModerationRead] = useState(false);
   const [libraryModerationSuggest, setLibraryModerationSuggest] = useState(false);
   const [expiryError, setExpiryError] = useState<string | null>(null);
@@ -263,12 +267,17 @@ export default function AccountSettingsApiTokensCard() {
   const canReadLibraryModeration = Boolean(
     user?.is_public_library_moderator || user?.is_staff || user?.is_superuser,
   );
-  // Moderators and superusers may opt their own writing token into live library edits (#1650, #2761).
-  const canEditLibraryDirectly = canReadLibraryModeration && scope !== 'read';
+  // Moderators and superusers may let a writing token prepare library changes
+  // for confirmation in moderation (#2931); only a superuser's token may edit
+  // the library live (#1650). The two options exclude each other.
+  const canPrepareLibraryChanges = canReadLibraryModeration && scope !== 'read';
+  const canEditLibraryDirectly = canPrepareLibraryChanges && Boolean(user?.is_superuser);
   const editsLibraryDirectly = canEditLibraryDirectly && libraryDirectEdit;
+  const preparesLibraryChanges = canPrepareLibraryChanges && libraryPrepareChanges;
+  const changesLibrary = editsLibraryDirectly || preparesLibraryChanges;
   const latestDirectEditExpiry = dateInputInDays(LIBRARY_DIRECT_EDIT_MAX_LIFETIME_DAYS);
   const expiryLimits = expiryDateLimits(
-    editsLibraryDirectly ? LIBRARY_DIRECT_EDIT_MAX_LIFETIME_DAYS : TOKEN_MAX_LIFETIME_DAYS,
+    changesLibrary ? LIBRARY_DIRECT_EDIT_MAX_LIFETIME_DAYS : TOKEN_MAX_LIFETIME_DAYS,
   );
 
   const loadTokens = useCallback(async () => {
@@ -314,20 +323,23 @@ export default function AccountSettingsApiTokensCard() {
     setScope('read');
     setExpiresAt('');
     setLibraryDirectEdit(false);
+    setLibraryPrepareChanges(false);
     setLibraryModerationRead(false);
     setLibraryModerationSuggest(false);
     setExpiryError(null);
     setFormError(null);
   };
 
-  /** A direct-edit token needs an expiry within the allowed lifetime (#2761). */
+  /** A token that changes the crop library needs an expiry within the allowed lifetime (#2761, #2931). */
   const directEditExpiryError = (): string | null => {
-    if (!editsLibraryDirectly) {
+    if (!changesLibrary) {
       return null;
     }
     const date = formatDateInput(latestDirectEditExpiry);
     if (!expiresAt) {
-      return t('apiTokens.form.expiresAtDirectEditRequired', { date });
+      return editsLibraryDirectly
+        ? t('apiTokens.form.expiresAtDirectEditRequired', { date })
+        : t('apiTokens.form.expiresAtPrepareRequired', { date });
     }
     if (expiresAt > latestDirectEditExpiry) {
       return t('apiTokens.form.expiresAtDirectEditTooLate', { date });
@@ -362,6 +374,7 @@ export default function AccountSettingsApiTokensCard() {
         // end-of-day keeps the token usable for the whole chosen day.
         expires_at: expiresAt ? new Date(`${expiresAt}T23:59:59`).toISOString() : null,
         ...(editsLibraryDirectly ? { library_direct_edit: true } : {}),
+        ...(preparesLibraryChanges ? { library_prepare_changes: true } : {}),
         ...(canReadLibraryModeration && libraryModerationRead
           ? {
             library_moderation_read: true,
@@ -509,6 +522,27 @@ export default function AccountSettingsApiTokensCard() {
               </MenuItem>
             ))}
           </TextField>
+          {canPrepareLibraryChanges ? (
+            <Box>
+              <FormControlLabel
+                control={(
+                  <Switch
+                    checked={libraryPrepareChanges}
+                    onChange={(_, checked) => {
+                      setLibraryPrepareChanges(checked);
+                      if (checked) setLibraryDirectEdit(false);
+                      setExpiryError(null);
+                    }}
+                    slotProps={{ input: { 'aria-describedby': 'api-token-library-prepare-changes-helper' } }}
+                  />
+                )}
+                label={t('apiTokens.form.libraryPrepareChanges')}
+              />
+              <FormHelperText id="api-token-library-prepare-changes-helper" sx={{ mt: 0 }}>
+                {t('apiTokens.form.libraryPrepareChangesHelper')}
+              </FormHelperText>
+            </Box>
+          ) : null}
           {canEditLibraryDirectly ? (
             <Box>
               <FormControlLabel
@@ -517,6 +551,7 @@ export default function AccountSettingsApiTokensCard() {
                     checked={libraryDirectEdit}
                     onChange={(_, checked) => {
                       setLibraryDirectEdit(checked);
+                      if (checked) setLibraryPrepareChanges(false);
                       setExpiryError(null);
                     }}
                     slotProps={{ input: { 'aria-describedby': 'api-token-library-direct-edit-helper' } }}
@@ -567,7 +602,7 @@ export default function AccountSettingsApiTokensCard() {
           ) : null}
           <TextField
             type="date"
-            label={editsLibraryDirectly ? t('apiTokens.form.expiresAtRequired') : t('apiTokens.form.expiresAt')}
+            label={changesLibrary ? t('apiTokens.form.expiresAtRequired') : t('apiTokens.form.expiresAt')}
             value={expiresAt}
             onChange={(event) => {
               setExpiresAt(event.target.value);
@@ -577,7 +612,9 @@ export default function AccountSettingsApiTokensCard() {
             error={Boolean(expiryError)}
             helperText={expiryError ?? (editsLibraryDirectly
               ? t('apiTokens.form.expiresAtDirectEditHelper', { date: formatDateInput(latestDirectEditExpiry) })
-              : t('apiTokens.form.expiresAtHelper'))}
+              : preparesLibraryChanges
+                ? t('apiTokens.form.expiresAtPrepareHelper', { date: formatDateInput(latestDirectEditExpiry) })
+                : t('apiTokens.form.expiresAtHelper'))}
             inputRef={expiresAtInputRef}
             slotProps={{ inputLabel: { shrink: true }, htmlInput: expiryLimits }}
           />

@@ -1238,7 +1238,8 @@
           "created": "Created",
           "updated": "Edited",
           "restored": "Restored"
-        }
+        },
+        "preparedBy": "Prepared by {{name}} via an API token"
       },
       "proposals": {
         "intro": "Public crops are not overwritten directly. Suggest changes so they can be reviewed and adopted transparently.",
@@ -1508,7 +1509,8 @@
         "review": "Review",
         "kind": {
           "edit": "Edit",
-          "new_publish": "New entry"
+          "new_publish": "New entry",
+          "species_correction": "Crop species correction"
         },
         "origin": {
           "api": "API token",
@@ -1662,8 +1664,12 @@
             "stale": "Changed since the summary. Review it again.",
             "failed": "Could not be approved. Review it individually.",
             "question_open": "Question open. Wait for the reply or review it individually.",
-            "reply_unread": "New reply from the contributor. Review it individually."
-          }
+            "reply_unread": "New reply from the contributor. Review it individually.",
+            "identity_change": "Also changes the variety. Decide on it individually.",
+            "deselected": "Deselected by you."
+          },
+          "include": "Include “{{name}}”",
+          "excluded": "Not included"
         },
         "reviewReasons": "Queued because: {{reasons}}",
         "pairedLive": "The low-risk part of this contribution is already published directly (#{{id}}).",
@@ -1728,6 +1734,38 @@
           "applied": "Suggestion applied. Nothing is saved until you choose “Approve” or “Reject”.",
           "checkError": "The suggestion could not be checked. Try again.",
           "evaluation": "AI suggestions in the last {{days}} days: {{matched}} decided as suggested, {{changed}} changed, {{opposite}} decided the other way, {{unclear}} without a recommendation"
+        },
+        "speciesCorrection": {
+          "title": "Crop species correction",
+          "species": "Crop species",
+          "variety": "Variety",
+          "entryName": "Entry name",
+          "before": "Before",
+          "after": "After",
+          "none": "—",
+          "note": "Note: {{note}}"
+        },
+        "packages": {
+          "ariaLabel": "Package “{{name}}”",
+          "chip": "Prepared via API token",
+          "meta_one": "By {{name}} on {{date}} · {{count}} change",
+          "meta_other": "By {{name}} on {{date}} · {{count}} changes",
+          "showChanges": "Show changes",
+          "hideChanges": "Hide changes",
+          "discard": "Discard",
+          "reviewAll": "Review all",
+          "correctionTo": "→ {{name}}",
+          "discardTitle": "Discard prepared changes?",
+          "discardMessage_one": "The {{count}} open change of this package will be withdrawn. Changes already confirmed stay.",
+          "discardMessage_other": "The {{count}} open changes of this package will be withdrawn. Changes already confirmed stay.",
+          "discardConfirm": "Discard",
+          "discardSuccess_one": "{{count}} change discarded.",
+          "discardSuccess_other": "{{count}} changes discarded.",
+          "discardError": "The changes could not be discarded.",
+          "reviewTitle": "Review package “{{name}}”",
+          "reviewIntro": "All ticked changes without an open decision are confirmed, each in the state shown here. The others stay in the package with their reason.",
+          "confirmAll_one": "Confirm all ({{count}})",
+          "confirmAll_other": "Confirm all ({{count}})"
         }
       },
       "speciesList": {
@@ -2721,7 +2759,8 @@
         "new_publish": "New entry",
         "edit": "Edit proposal",
         "sync_push": "Sync push",
-        "restore": "Version restore"
+        "restore": "Version restore",
+        "species_correction": "Crop species correction"
       },
       "cropFilterPlaceholder": "Filter by crop or variety…",
       "cropFilterLabel": "Filter contributions by crop or variety",

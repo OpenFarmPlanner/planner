@@ -1277,7 +1277,8 @@
           "created": "Création",
           "updated": "Modification",
           "restored": "Restauration"
-        }
+        },
+        "preparedBy": "Préparée par {{name}} via un jeton API"
       },
       "proposals": {
         "intro": "Les cultures publiques ne sont pas écrasées directement. Proposez des modifications afin qu'elles puissent être examinées et reprises de manière transparente.",
@@ -1556,7 +1557,8 @@
         "review": "Examiner",
         "kind": {
           "edit": "Modification",
-          "new_publish": "Nouvelle fiche"
+          "new_publish": "Nouvelle fiche",
+          "species_correction": "Correction de l'espèce cultivée"
         },
         "origin": {
           "api": "Jeton d'API",
@@ -1712,8 +1714,12 @@
             "stale": "A changé depuis le résumé. Examinez-la à nouveau.",
             "failed": "N’a pas pu être approuvée. Examinez-la individuellement.",
             "question_open": "Question en attente. Attendez la réponse ou examinez-la individuellement.",
-            "reply_unread": "Nouvelle réponse de l’auteur. Examinez-la individuellement."
-          }
+            "reply_unread": "Nouvelle réponse de l’auteur. Examinez-la individuellement.",
+            "identity_change": "Modifie aussi la variété. Décidez-en individuellement.",
+            "deselected": "Désélectionnée par vous."
+          },
+          "include": "Inclure « {{name}} »",
+          "excluded": "Non incluse"
         },
         "reviewReasons": "En attente car : {{reasons}}",
         "pairedLive": "La partie sans risque de cette contribution est déjà publiée directement (n° {{id}}).",
@@ -1778,6 +1784,42 @@
           "applied": "Suggestion reprise. Rien n'est enregistré avant que vous choisissiez « Approuver » ou « Refuser ».",
           "checkError": "La suggestion n'a pas pu être vérifiée. Réessayez.",
           "evaluation": "Suggestions de l'IA des {{days}} derniers jours : {{matched}} décidées comme suggéré, {{changed}} modifiées, {{opposite}} décidées dans le sens contraire, {{unclear}} sans recommandation"
+        },
+        "speciesCorrection": {
+          "title": "Correction de l'espèce cultivée",
+          "species": "Espèce cultivée",
+          "variety": "Variété",
+          "entryName": "Nom de la fiche",
+          "before": "Avant",
+          "after": "Après",
+          "none": "—",
+          "note": "Note : {{note}}"
+        },
+        "packages": {
+          "ariaLabel": "Lot « {{name}} »",
+          "chip": "Préparé via un jeton API",
+          "meta_one": "Par {{name}} le {{date}} · {{count}} modification",
+          "meta_many": "Par {{name}} le {{date}} · {{count}} modifications",
+          "meta_other": "Par {{name}} le {{date}} · {{count}} modifications",
+          "showChanges": "Afficher les modifications",
+          "hideChanges": "Masquer les modifications",
+          "discard": "Abandonner",
+          "reviewAll": "Tout examiner",
+          "correctionTo": "→ {{name}}",
+          "discardTitle": "Abandonner les modifications préparées ?",
+          "discardMessage_one": "La {{count}} modification ouverte de ce lot sera retirée. Les modifications déjà confirmées restent.",
+          "discardMessage_many": "Les {{count}} modifications ouvertes de ce lot seront retirées. Les modifications déjà confirmées restent.",
+          "discardMessage_other": "Les {{count}} modifications ouvertes de ce lot seront retirées. Les modifications déjà confirmées restent.",
+          "discardConfirm": "Abandonner",
+          "discardSuccess_one": "{{count}} modification abandonnée.",
+          "discardSuccess_many": "{{count}} modifications abandonnées.",
+          "discardSuccess_other": "{{count}} modifications abandonnées.",
+          "discardError": "Les modifications n'ont pas pu être abandonnées.",
+          "reviewTitle": "Examiner le lot « {{name}} »",
+          "reviewIntro": "Toutes les modifications cochées sans décision en suspens sont confirmées, chacune dans l’état affiché ici. Les autres restent dans le lot avec leur motif.",
+          "confirmAll_one": "Tout confirmer ({{count}})",
+          "confirmAll_many": "Tout confirmer ({{count}})",
+          "confirmAll_other": "Tout confirmer ({{count}})"
         }
       },
       "speciesList": {
@@ -2806,7 +2848,8 @@
         "new_publish": "Nouvelle fiche",
         "edit": "Proposition de modification",
         "sync_push": "Synchronisation",
-        "restore": "Restauration"
+        "restore": "Restauration",
+        "species_correction": "Correction de l'espèce cultivée"
       },
       "cropFilterPlaceholder": "Filtrer par culture ou variété…",
       "cropFilterLabel": "Filtrer les contributions par culture ou variété",

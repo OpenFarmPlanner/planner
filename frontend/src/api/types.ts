@@ -893,9 +893,10 @@ export type PublicCropChangeProposalStatus =
   | 'reverted';
 
 /** An edit to an existing entry, or a brand-new publish awaiting approval. */
-export type PublicCropChangeProposalKind = 'edit' | 'new_publish';
+/** `species_correction`: a crop species correction a moderator's token prepared (#2931). */
+export type PublicCropChangeProposalKind = 'edit' | 'new_publish' | 'species_correction';
 
-export type CropLibraryContributionKind = 'new_publish' | 'edit' | 'sync_push' | 'restore';
+export type CropLibraryContributionKind = 'new_publish' | 'edit' | 'sync_push' | 'restore' | 'species_correction';
 
 export type CropLibraryContributionStatusFilter = 'all' | PublicCropChangeProposalStatus;
 
@@ -1099,6 +1100,8 @@ export interface PublicCropProposalGroupReview {
   protected?: boolean;
   /** Whether effective protection comes from the species entry rather than the variety itself (#2418). */
   protected_inherited?: boolean;
+  /** Reviewed or curated, own or inherited; a prepared change to it needs its own decision (#2931). */
+  reviewed?: boolean;
   /** Effective provenance currently attached to this field group (#2418). */
   current_provenance?: PublicCropFieldProvenance | null;
   /** Unreviewed source/context supplied with this proposal for this field group (#2418). */
@@ -1149,6 +1152,55 @@ export interface PublicCropProposalReview {
   contributor_note?: string;
   /** An AI client's suggested decision, in a moderator's own session only (#2751). */
   ai_suggestion?: PublicCropModerationSuggestion | null;
+  /** The change package of a change a moderator's token prepared (#2931). */
+  package?: number | null;
+  /** A prepared crop species correction, before and after (#2931). */
+  species_correction?: PublicCropSpeciesCorrectionReview | null;
+}
+
+/** A crop species reference in a species correction review (#2931). */
+export interface PublicCropSpeciesReference {
+  id: number;
+  name: string;
+  status: string;
+}
+
+/** What a prepared crop species correction changes (#2931). */
+export interface PublicCropSpeciesCorrectionReview {
+  from_species: PublicCropSpeciesReference | null;
+  to_species: PublicCropSpeciesReference | null;
+  variety_from: string;
+  variety_to: string;
+  variety_changed: boolean;
+  name_from: string;
+  /** The entry's name and variety after the correction. */
+  resulting_name: string;
+  note: string;
+}
+
+/** A queue row's prepared crop species correction (#2931); `variety` is absent when unchanged. */
+export interface PublicCropSpeciesCorrection {
+  crop_species: number;
+  crop_species_name: string;
+  variety?: string;
+  note: string;
+}
+
+/** Crop-library changes one moderator token prepared, waiting for confirmation (#2931). */
+export interface PublicCropChangePackage {
+  id: number;
+  token_name: string;
+  token_prefix: string;
+  status: 'open' | 'completed';
+  prepared_by_label: string;
+  /** Only the preparer may discard the remaining changes. */
+  is_mine: boolean;
+  pending_count: number;
+  confirmed_count: number;
+  /** The pending changes, serialized like the queue rows. */
+  proposals: PublicCropChangeProposal[];
+  created_at: string;
+  updated_at: string;
 }
 
 /** What an AI client recommends for a pending contribution (#2751). */
@@ -1199,6 +1251,8 @@ export type PublicCropBulkApprovalBlocker =
   | 'parent_changed'
   | 'protected'
   | 'possible_duplicate'
+  /** A prepared crop species correction that also renames the variety (#2931). */
+  | 'identity_change'
   /** A moderator question waits for the contributor's reply (#2753). */
   | 'question_open'
   /** The contributor's reply waits for a moderator (#2753). */
@@ -1296,6 +1350,10 @@ export interface PublicCropChangeProposal {
   reply_waiting_since?: string | null;
   /** An AI client's suggestion, in a moderator's own session queue only (#2751). */
   ai_suggestion?: PublicCropModerationSuggestionMarker | null;
+  /** The change package of a change a moderator's token prepared (#2931). */
+  package?: number | null;
+  /** A prepared crop species correction (#2931); `null` for every other kind. */
+  species_correction?: PublicCropSpeciesCorrection | null;
 }
 
 /** Where a contribution's conversation stands for the moderators (#2753). */
@@ -1390,6 +1448,8 @@ export interface PublicCropRevision {
   origin_declared_agent?: boolean;
   /** Display prefix of the API token that wrote the version; moderators only, else null (#2761). */
   origin_api_token_prefix?: string | null;
+  /** Who prepared a change a moderator confirmed (#2931); moderators only, else null. */
+  prepared_by_label?: string | null;
   created_at?: string;
 }
 
@@ -4420,8 +4480,12 @@ export interface ApiToken {
   project: number;
   project_name: string;
   scope: ApiTokenScope;
-  /** Superuser or moderator opt-in: crop-library writes through this token apply live (#1650, #2761). */
+  /** Superuser opt-in: crop-library writes through this token apply live (#1650). */
   library_direct_edit: boolean;
+  /** Moderator or superuser opt-in: crop-library changes wait in moderation as a package (#2931). */
+  library_prepare_changes: boolean;
+  /** How the token changes the crop library; a moderator's #2761 direct-edit token reads `prepare`. */
+  library_changes: ApiTokenLibraryChanges | null;
   /** Moderator opt-in: grants read-only access to the crop-library moderation queue (#2503). */
   library_moderation_read: boolean;
   /** Second moderator opt-in: may add suggested decisions to pending contributions (#2751). */
@@ -4439,6 +4503,9 @@ export interface ApiTokenCreated extends ApiToken {
   token: string;
 }
 
+/** `prepare`: changes wait for a moderator's confirmation; `direct`: they apply live (#2931). */
+export type ApiTokenLibraryChanges = 'prepare' | 'direct';
+
 export interface ApiTokenCreatePayload {
   name: string;
   project: number;
@@ -4446,6 +4513,8 @@ export interface ApiTokenCreatePayload {
   expires_at?: string | null;
   /** Accepted only for a superuser's own write or delete token. */
   library_direct_edit?: boolean;
+  /** Accepted only for a moderator's or superuser's write or delete token; excludes direct edits. */
+  library_prepare_changes?: boolean;
   /** Accepted only for a crop-library moderator's token (read-only moderation queue access). */
   library_moderation_read?: boolean;
   /** Accepted only together with `library_moderation_read` (#2751). */
@@ -4596,7 +4665,9 @@ export type NotificationType =
   /** The contributor replied; one unread row per contribution and moderator (#2753). */
   | 'public_crop_contribution_reply'
   /** The crop library moved entries a project's crops are linked to (#2762). */
-  | 'crop_library_species_changed';
+  | 'crop_library_species_changed'
+  /** One per package of crop-library changes a moderator's token prepared (#2931). */
+  | 'crop_library_change_package';
 
 export type NotificationTargetType =
   | 'crop'

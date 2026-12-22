@@ -1277,7 +1277,8 @@
           "created": "Creazione",
           "updated": "Modificata",
           "restored": "Ripristinata"
-        }
+        },
+        "preparedBy": "Preparata da {{name}} tramite un token API"
       },
       "proposals": {
         "intro": "Le colture pubbliche non vengono sovrascritte direttamente. Proponi modifiche perché possano essere esaminate e adottate in modo trasparente.",
@@ -1554,7 +1555,8 @@
         "review": "Esamina",
         "kind": {
           "edit": "Modifica",
-          "new_publish": "Nuova voce"
+          "new_publish": "Nuova voce",
+          "species_correction": "Correzione della specie coltivata"
         },
         "origin": {
           "api": "Token API",
@@ -1710,8 +1712,12 @@
             "stale": "È cambiato dopo il riepilogo. Esaminalo di nuovo.",
             "failed": "Impossibile approvarlo. Esaminalo singolarmente.",
             "question_open": "Domanda aperta. Attendi la risposta o esaminala singolarmente.",
-            "reply_unread": "Nuova risposta di chi l’ha inviato. Esaminalo singolarmente."
-          }
+            "reply_unread": "Nuova risposta di chi l’ha inviato. Esaminalo singolarmente.",
+            "identity_change": "Cambia anche la varietà. Decidi singolarmente.",
+            "deselected": "Deselezionata da te."
+          },
+          "include": "Includi «{{name}}»",
+          "excluded": "Non inclusa"
         },
         "reviewReasons": "In esame perché: {{reasons}}",
         "pairedLive": "La parte senza rischi di questo contributo è già pubblicata direttamente (n. {{id}}).",
@@ -1776,6 +1782,42 @@
           "applied": "Suggerimento applicato. Non viene salvato nulla finché non scegli «Approva» o «Rifiuta».",
           "checkError": "Non è stato possibile verificare il suggerimento. Riprova.",
           "evaluation": "Suggerimenti dell'IA degli ultimi {{days}} giorni: {{matched}} decisi come suggerito, {{changed}} modificati, {{opposite}} decisi in senso opposto, {{unclear}} senza raccomandazione"
+        },
+        "speciesCorrection": {
+          "title": "Correzione della specie coltivata",
+          "species": "Specie coltivata",
+          "variety": "Varietà",
+          "entryName": "Nome della voce",
+          "before": "Prima",
+          "after": "Dopo",
+          "none": "—",
+          "note": "Nota: {{note}}"
+        },
+        "packages": {
+          "ariaLabel": "Pacchetto «{{name}}»",
+          "chip": "Preparato tramite token API",
+          "meta_one": "Da {{name}} il {{date}} · {{count}} modifica",
+          "meta_many": "Da {{name}} il {{date}} · {{count}} modifiche",
+          "meta_other": "Da {{name}} il {{date}} · {{count}} modifiche",
+          "showChanges": "Mostra modifiche",
+          "hideChanges": "Nascondi modifiche",
+          "discard": "Scarta",
+          "reviewAll": "Esamina tutto",
+          "correctionTo": "→ {{name}}",
+          "discardTitle": "Scartare le modifiche preparate?",
+          "discardMessage_one": "La {{count}} modifica aperta di questo pacchetto verrà ritirata. Le modifiche già confermate restano.",
+          "discardMessage_many": "Le {{count}} modifiche aperte di questo pacchetto verranno ritirate. Le modifiche già confermate restano.",
+          "discardMessage_other": "Le {{count}} modifiche aperte di questo pacchetto verranno ritirate. Le modifiche già confermate restano.",
+          "discardConfirm": "Scarta",
+          "discardSuccess_one": "{{count}} modifica scartata.",
+          "discardSuccess_many": "{{count}} modifiche scartate.",
+          "discardSuccess_other": "{{count}} modifiche scartate.",
+          "discardError": "Non è stato possibile scartare le modifiche.",
+          "reviewTitle": "Esamina il pacchetto «{{name}}»",
+          "reviewIntro": "Vengono confermate tutte le modifiche spuntate senza una decisione in sospeso, ciascuna nello stato mostrato qui. Le altre restano nel pacchetto con il loro motivo.",
+          "confirmAll_one": "Conferma tutto ({{count}})",
+          "confirmAll_many": "Conferma tutto ({{count}})",
+          "confirmAll_other": "Conferma tutto ({{count}})"
         }
       },
       "speciesList": {
@@ -2806,7 +2848,8 @@
         "new_publish": "Nuova voce",
         "edit": "Proposta di modifica",
         "sync_push": "Sincronizzazione",
-        "restore": "Ripristino"
+        "restore": "Ripristino",
+        "species_correction": "Correzione della specie coltivata"
       },
       "cropFilterPlaceholder": "Filtra per coltura o varietà…",
       "cropFilterLabel": "Filtra i contributi per coltura o varietà",

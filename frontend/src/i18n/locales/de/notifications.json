@@ -55,7 +55,9 @@
     "crop_library_species_changed_undone_one": "Die Kulturbibliothek hat ihre Änderung der Kulturart „{{from_names}}“ rückgängig gemacht. {{undone_count}} von {{count}} verknüpften Kultur in „{{project_name}}“ wurde automatisch auf ihre vorherige Kulturart zurückgesetzt.",
     "crop_library_species_changed_undone_other": "Die Kulturbibliothek hat ihre Änderung der Kulturart „{{from_names}}“ rückgängig gemacht. {{undone_count}} von {{count}} verknüpften Kulturen in „{{project_name}}“ wurden automatisch auf ihre vorherige Kulturart zurückgesetzt.",
     "crop_library_species_changed_undone_partly_one": "Die Kulturbibliothek hat ihre Änderung der Kulturart „{{from_names}}“ rückgängig gemacht. {{undone_count}} von {{count}} verknüpften Kultur in „{{project_name}}“ wurde automatisch auf ihre vorherige Kulturart zurückgesetzt; die übrigen warten auf deine Prüfung.",
-    "crop_library_species_changed_undone_partly_other": "Die Kulturbibliothek hat ihre Änderung der Kulturart „{{from_names}}“ rückgängig gemacht. {{undone_count}} von {{count}} verknüpften Kulturen in „{{project_name}}“ wurden automatisch auf ihre vorherige Kulturart zurückgesetzt; die übrigen warten auf deine Prüfung."
+    "crop_library_species_changed_undone_partly_other": "Die Kulturbibliothek hat ihre Änderung der Kulturart „{{from_names}}“ rückgängig gemacht. {{undone_count}} von {{count}} verknüpften Kulturen in „{{project_name}}“ wurden automatisch auf ihre vorherige Kulturart zurückgesetzt; die übrigen warten auf deine Prüfung.",
+    "crop_library_change_package_one": "{{count}} vorbereitete Änderung an der Kulturbibliothek über das Token „{{token_name}}“ von {{prepared_by}} wartet auf Bestätigung.",
+    "crop_library_change_package_other": "{{count}} vorbereitete Änderungen an der Kulturbibliothek über das Token „{{token_name}}“ von {{prepared_by}} warten auf Bestätigung."
   },
   "reviewFeedback": {
     "label": "Rückmeldung der Moderation",
