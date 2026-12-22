@@ -38,6 +38,7 @@ from farm.models import (
     Task,
     format_crop_display_name,
 )
+from farm.services.timing_windows import load_timing_window_index
 from farm.services.usage_capture import observe_entity_revision
 
 from .actors import verified_history_account, verified_revision_account
@@ -169,12 +170,26 @@ def _serialize_instance(instance) -> dict[str, Any]:
     return json.loads(json.dumps(row, cls=DjangoJSONEncoder))
 
 
-def _serialize_instances_bulk(model, pks: list[int]) -> dict[int, dict[str, Any]]:
-    """Serialize a batch of model rows in one query to JSON-safe snapshot dicts."""
+def _serialize_instances_bulk(
+    model, pks: list[int], *, project: Project | None = None,
+) -> dict[int, dict[str, Any]]:
+    """Serialize a batch of model rows to snapshot dicts shaped like ``_serialize_instance``.
+
+    One query for the rows, plus one for the timing windows of crops.
+    """
     if not pks:
         return {}
     manager = getattr(model, 'all_objects', None) or model._base_manager
-    rows = list(manager.filter(pk__in=pks).values())
+    queryset = manager.filter(pk__in=pks)
+    if project is not None:
+        queryset = queryset.filter(project=project)
+    rows = list(queryset.values())
+    if model is Crop:
+        windows = load_timing_window_index([row['id'] for row in rows])
+        for row in rows:
+            row['timing_windows'] = [
+                window.snapshot_dict() for window in windows.get(row['id'], [])
+            ]
     serialized = json.loads(json.dumps(rows, cls=DjangoJSONEncoder))
     return {int(row['id']): row for row in serialized}
 

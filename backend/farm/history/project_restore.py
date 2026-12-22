@@ -19,6 +19,7 @@ from django.utils.crypto import constant_time_compare
 from django.utils.dateparse import parse_datetime
 
 from farm.models import (
+    BatchOperation,
     Crop,
     CropSupplierData,
     CropTaskTemplate,
@@ -35,6 +36,7 @@ from farm.models import (
     SeedPackage,
     Supplier,
     Task,
+    format_crop_display_name,
 )
 from farm.services.crop_inheritance import lock_crop_project
 from farm.services.crop_media import reconcile_media_orphans
@@ -65,8 +67,11 @@ from .records import (
     _ENTITY_TYPE_LABELS,
     _RESTORABLE_ENTITY_TYPES,
     _canonical_entity_type,
+    _diff_changed_fields,
+    _serialize_instances_bulk,
     internal_project_versions,
     record_entity_revision,
+    record_entity_revisions_bulk,
 )
 from .restore import (
     _model_manager,
@@ -176,6 +181,56 @@ def record_project_checkpoint(
     )
     if restore_from is not None:
         observe_restored_state(revision, restore_from, state)
+
+
+def _without_timestamps(row: dict[str, Any] | None) -> dict[str, Any] | None:
+    return None if row is None else {
+        key: value for key, value in row.items() if key not in _TIMESTAMPS
+    }
+
+
+def _restored_crop_action(old: dict[str, Any] | None, new: dict[str, Any]) -> str:
+    was_live = old is not None and old.get("deleted_at") is None
+    if new.get("deleted_at") is not None:
+        # A crop that stays deleted but changed is an update, not a second deletion.
+        return EntityRevision.ACTION_DELETED if was_live else EntityRevision.ACTION_UPDATED
+    return EntityRevision.ACTION_UPDATED if was_live else EntityRevision.ACTION_RESTORED
+
+
+def record_restored_crops(
+    project: Project, before: ProjectState, after: ProjectState, *,
+    user_name: str = "", batch_operation: BatchOperation | None = None,
+) -> None:
+    """Give each crop a state write changed a revision of its own history (#2903, #2911).
+
+    Restores and undos write crop rows without ``Crop.save``. Without these
+    revisions a crop's history would still end in the overwritten state. They
+    are internal: the action's closing checkpoint is the selectable version.
+    """
+    changed = sorted(
+        int(pk) for pk in after["crop"]
+        if _without_timestamps(before["crop"].get(pk)) != _without_timestamps(after["crop"][pk])
+    )
+    if not changed:
+        return
+    snapshots = _serialize_instances_bulk(Crop, changed, project=project)
+    entries = []
+    for pk in changed:
+        old, new = before["crop"].get(str(pk)), after["crop"][str(pk)]
+        entries.append({
+            "entity_type": "crop",
+            "object_id": pk,
+            "action": _restored_crop_action(old, new),
+            "snapshot": snapshots[pk],
+            "display_name": format_crop_display_name(new.get("name"), new.get("variety")) or "",
+            # A row recreated with its old id has no before-image to compare with.
+            "changed_fields": [] if old is None else _diff_changed_fields(old, new),
+        })
+    with internal_project_versions():
+        record_entity_revisions_bulk(
+            project=project, entries=entries, user_name=user_name,
+            batch_operation=batch_operation, measure_usage=False,
+        )
 
 
 def ensure_project_checkpoint(project: Project, *, user_name: str = "") -> None:
@@ -876,6 +931,15 @@ def project_restore_revisions(project: Project) -> models.QuerySet[EntityRevisio
     )
 
 
+def _is_internal_revision(revision: EntityRevision) -> bool:
+    """Whether an intermediate revision is selected; ``project_restore_revisions`` annotates it."""
+    if hasattr(revision, "is_internal"):
+        return bool(revision.is_internal)
+    return EntityRevision.objects.filter(
+        pk=revision.pk, snapshot__has_key="_project_version_internal",
+    ).exists()
+
+
 def _locked_preview_revision(project: Project, revision_id: int) -> EntityRevision:
     selected = project_restore_revisions(project).select_for_update().filter(pk=revision_id).first()
     if (
@@ -984,6 +1048,8 @@ def restore_project_version(
         preview_token, project.pk, revision.pk,
     ):
         raise ProjectRestorePreviewChanged("preview does not match the selected version")
+    if preview_token is None and _is_internal_revision(revision):
+        raise ProjectRestoreConflict("internal revisions are not project versions")
     try:
         with transaction.atomic():
             lock_crop_project(project.pk)
@@ -1003,8 +1069,10 @@ def restore_project_version(
                 action=EntityRevision.ACTION_UPDATED, automatic_backup=True,
             )
             apply_project_state(project, state, current, validated_target=target)
+            result = capture_project_state(project)
+            record_restored_crops(project, current, result, user_name=user_name)
             record_project_checkpoint(
-                project, capture_project_state(project), user_name=user_name, restore_from=current,
+                project, result, user_name=user_name, restore_from=current,
             )
     except (IntegrityError, ValueError, TypeError, KeyError, AttributeError) as exc:
         raise ProjectRestoreConflict("incompatible historical state") from exc
