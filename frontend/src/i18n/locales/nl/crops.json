@@ -3137,6 +3137,7 @@
       "noFamily": "Geen plantenfamilie",
       "reason": "Reden",
       "note": "Notitie",
+      "covers": "Omvat: {{names}}",
       "neighborRequired": "Kies een buur.",
       "description": "Buren kunnen gewassen, plantenfamilies of vrije tekst zijn en gelden voor alle rassen.",
       "sharedPair": "Geldt ook voor {{name}}.",

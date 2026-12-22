@@ -3137,6 +3137,7 @@
       "noFamily": "No crop family",
       "reason": "Reason",
       "note": "Note",
+      "covers": "Includes: {{names}}",
       "neighborRequired": "Choose a neighbor.",
       "description": "Neighbors can be crops, crop families or free text and apply to all varieties.",
       "sharedPair": "Also applies to {{name}}.",

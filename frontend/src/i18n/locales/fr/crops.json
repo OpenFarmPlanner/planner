@@ -3246,6 +3246,7 @@
       "noFamily": "Sans famille botanique",
       "reason": "Raison",
       "note": "Note",
+      "covers": "Comprend : {{names}}",
       "neighborRequired": "Choisissez un voisin.",
       "description": "Les voisins peuvent être des cultures, des familles botaniques ou du texte libre et s'appliquent à toutes les variétés.",
       "sharedPair": "S'applique aussi à {{name}}.",

@@ -144,6 +144,11 @@ class CropSpeciesGroupSummarySerializer(serializers.Serializer):
     display_name = serializers.CharField()
     scientific_name = serializers.CharField(allow_blank=True)
     member_count = serializers.IntegerField()
+    member_names = serializers.ListField(
+        child=serializers.CharField(),
+        required=False,
+        help_text='Covered species in the request language; only on the flagged group itself.',
+    )
 
 
 class CropSpeciesRevisionSerializer(serializers.ModelSerializer):
@@ -268,6 +273,7 @@ class CropSpeciesSerializer(serializers.ModelSerializer):
             obj,
             get_request_language(self.context),
             get_request_region(self.context),
+            include_member_names=obj.is_species_group,
         )
 
     def get_can_be_species_group(self, obj: CropSpecies) -> bool:

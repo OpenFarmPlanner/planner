@@ -3137,6 +3137,7 @@
       "noFamily": "Ohne Pflanzenfamilie",
       "reason": "Grund",
       "note": "Notiz",
+      "covers": "Umfasst: {{names}}",
       "neighborRequired": "Bitte wähle einen Nachbarn.",
       "description": "Nachbarn können Kulturen, Pflanzenfamilien oder freier Text sein und gelten für alle Sorten.",
       "sharedPair": "Gilt auch für {{name}}.",

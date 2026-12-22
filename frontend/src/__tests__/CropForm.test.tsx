@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { createTheme } from '@mui/material/styles';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { cropSpeciesAPI, plantFamilyAPI } from '../api/api';
 import { CropForm } from '../crops/CropForm';
 import type { Crop, PublicCrop } from '../api/types';
 import type { PublicCropSpeciesOption } from '../crops/publicCropNameSuggestions';
@@ -3019,5 +3020,31 @@ describe('CropForm', () => {
         ],
       })],
     }), undefined));
+  });
+
+  it('saves a neighbour name typed in the library form as the species group while the field has focus (#2933)', async () => {
+    const species = vi.spyOn(cropSpeciesAPI, 'list').mockResolvedValue({ data: { results: [{
+      id: 90, name: 'Lauch', display_name: 'Lauch', family: '', is_species_group: true,
+    }] } } as unknown as Awaited<ReturnType<typeof cropSpeciesAPI.list>>);
+    const families = vi.spyOn(plantFamilyAPI, 'list')
+      .mockResolvedValue({ data: [] } as unknown as Awaited<ReturnType<typeof plantFamilyAPI.list>>);
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    render(
+      <CropForm crop={{ ...CROP_A, id: 10, variety: '', crop_species: 7 }} variant="publicLibrary" onSave={onSave} onCancel={vi.fn()} />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'companions.form.addGood' }));
+    const input = screen.getByRole('combobox', { name: /companions\.form\.neighbor/ });
+    fireEvent.mouseDown(input);
+    await screen.findByRole('option', { name: 'companions.speciesGroupLabel' });
+    act(() => input.focus());
+    fireEvent.change(input, { target: { value: 'Lauch' } });
+
+    fireEvent.keyDown(input, { key: 's', ctrlKey: true });
+
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith(expect.anything(), undefined, [
+      expect.objectContaining({ target: expect.objectContaining({ type: 'species', speciesId: 90 }) }),
+    ]));
+    species.mockRestore();
+    families.mockRestore();
   });
 });

@@ -1,14 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import type { Crop, CropCompanion } from '../../api/types';
 import { CropCompanionEditor } from '../CropCompanionEditor';
 import { resetPlantFamiliesCache } from '../plantFamilies';
 
-const api = vi.hoisted(() => ({ listForCrop: vi.fn(), replace: vi.fn(), families: vi.fn() }));
+const api = vi.hoisted(() => ({ listForCrop: vi.fn(), replace: vi.fn(), families: vi.fn(), species: vi.fn() }));
 vi.mock('../../api/api', async () => ({
   ...await vi.importActual<typeof import('../../api/api')>('../../api/api'),
   cropCompanionAPI: { listForCrop: api.listForCrop, replace: api.replace },
   plantFamilyAPI: { list: api.families },
+  cropSpeciesAPI: { list: api.species },
 }));
 
 const crops = [
@@ -39,6 +41,66 @@ describe('CropCompanionEditor', () => {
     api.families.mockResolvedValue({ data: [{ botanical_name: 'Brassicaceae', translations: { de: 'Kreuzblütler' }, default_rotation_break_years: 3 }] });
     api.listForCrop.mockResolvedValue({ data: [pair] });
     api.replace.mockResolvedValue({ data: [] });
+    api.species.mockResolvedValue({ data: { results: [] } });
+  });
+
+  const typeGroupName = async () => {
+    api.species.mockResolvedValue({ data: { results: [{
+      id: 90, name: 'Lauch', display_name: 'Lauch', family: '', is_species_group: true,
+      species_group: { member_names: ['Porree'] },
+    }] } });
+    const handlers = open();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Guten Nachbarn hinzufügen' }));
+    const input = screen.getByRole('combobox', { name: 'Nachbar' });
+    // The group is loaded once its option is listed.
+    await user.click(input);
+    await user.type(input, 'Lau');
+    await screen.findByRole('option', { name: 'Lauch (alle Kulturarten)' });
+    await user.type(input, 'ch');
+    return { ...handlers, user, input };
+  };
+
+  it('resolves a typed name on Enter without saving, and saves on the next Enter', async () => {
+    const { user, input, onClose } = await typeGroupName();
+
+    await user.keyboard('{Enter}');
+
+    expect(input).toHaveValue('Lauch (alle Kulturarten)');
+    expect(api.replace).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+
+    await user.keyboard('{Enter}');
+
+    await waitFor(() => expect(api.replace).toHaveBeenCalledWith(1, expect.arrayContaining([
+      expect.objectContaining({ companion_species: 90, companion_text: '' }),
+    ])));
+  });
+
+  it('keeps the field focused while the move and delete buttons of its row are pressed', async () => {
+    const { input } = await typeGroupName();
+    const row = within(screen.getByTestId('crop-companion-form-row'));
+
+    for (const name of ['Zu den schlechten Nachbarn verschieben', 'Nachbar entfernen']) {
+      expect(fireEvent.mouseDown(row.getByRole('button', { name }))).toBe(false);
+    }
+    expect(input).toHaveFocus();
+  });
+
+  it.each([
+    ['Schließen'],
+    ['Guten Nachbarn hinzufügen'],
+    ['Schlechten Nachbarn hinzufügen'],
+  ])('leaves the field only after the click on "%s" and resolves the typed name', async (name) => {
+    const { user, input } = await typeGroupName();
+    const button = screen.getByRole('button', { name });
+
+    expect(fireEvent.mouseDown(button)).toBe(false);
+    expect(input).toHaveFocus();
+    expect(input).toHaveValue('Lauch');
+    await user.click(button);
+
+    expect(await screen.findByText('Lauch (alle Kulturarten)')).toBeInTheDocument();
   });
 
   it('starts compact, edits the reciprocal pair on its owner and preserves other note languages', async () => {
