@@ -260,7 +260,7 @@ describe('RouteErrorBoundary', () => {
     expect(JSON.parse(String(post.mock.calls[0][1]?.body))).toEqual({
       category: 'route_render', operation: 'app_runtime', field: 'unknown', code: 'unknown',
       status: 0, locale: 'de', area: 'library', client_release: import.meta.env.CLIENT_RELEASE,
-      error_class: 'other',
+      error_class: 'Error',
     });
 
     fireEvent.click(screen.getByRole('link', { name: 'Übersicht' }));
@@ -307,7 +307,7 @@ describe('RouteErrorBoundary', () => {
     expect(JSON.parse(String(post.mock.calls[0][1]?.body))).toEqual({
       category: 'route_render', operation: 'app_runtime', field: 'unknown', code: 'unknown',
       status: 0, locale: 'de', area, client_release: import.meta.env.CLIENT_RELEASE,
-      error_class: 'other',
+      error_class: 'Error',
     });
     expect(reloadPage).not.toHaveBeenCalled();
   });
@@ -328,7 +328,7 @@ describe('RouteErrorBoundary', () => {
     expect(JSON.parse(String(post.mock.calls[0][1]?.body))).toEqual({
       category: 'route_render', operation: 'app_runtime', field: 'unknown', code: 'unknown',
       status: 0, locale: 'de', area, client_release: import.meta.env.CLIENT_RELEASE,
-      error_class: 'other',
+      error_class: 'Error',
     });
   });
 

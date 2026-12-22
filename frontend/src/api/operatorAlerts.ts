@@ -16,7 +16,7 @@ const routeAreas = [
 export type RouteArea = typeof routeAreas[number];
 // Mirrors ERROR_CLASSES in backend/accounts/operator_alerts.py.
 const errorClasses = [
-  'NotFoundError', 'HierarchyRequestError', 'InvalidStateError', 'TypeError', 'RangeError',
+  'Error', 'NotFoundError', 'HierarchyRequestError', 'InvalidStateError', 'TypeError', 'RangeError',
   'ReferenceError', 'SyntaxError', 'SecurityError', 'QuotaExceededError',
 ] as const;
 

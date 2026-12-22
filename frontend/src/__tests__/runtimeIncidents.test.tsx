@@ -50,13 +50,14 @@ describe('global runtime incidents', () => {
     expect(JSON.parse(String(post.mock.calls[0][1]?.body))).toEqual({
       category: 'route_render', operation: 'app_runtime', field: 'unknown', code: 'unknown',
       status: 0, locale: 'de', area: 'unknown', client_release: import.meta.env.CLIENT_RELEASE,
-      error_class: 'other',
+      error_class: 'Error',
     });
   });
 
   it.each([
     [new DOMException('private text', 'NotFoundError'), 'NotFoundError'],
     [new TypeError('private text'), 'TypeError'],
+    [new Error('private text'), 'Error'],
     [Object.assign(new Error('private text'), { name: 'private name' }), 'other'],
     ['private text', 'other'],
   ])('reports only an allowlisted error class with a route failure', (error, errorClass) => {

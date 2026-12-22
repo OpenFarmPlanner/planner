@@ -58,6 +58,7 @@ TRANSLATION_KEY = re.compile(r'\A[A-Za-z0-9_.-]{1,160}\Z')
 ERROR_CLASSES = frozenset({
     'unknown',
     'other',
+    'Error',
     'NotFoundError',
     'HierarchyRequestError',
     'InvalidStateError',
