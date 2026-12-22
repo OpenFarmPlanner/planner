@@ -54,7 +54,10 @@ open row cannot start. Priority labels do not override the list; owner-approved
 P1-first ordering must be reflected in the rows.
 
 Skip closed implementation issues and those labeled `blocked` or
-`needs-decision`, subject to linked-PR discovery and explicit PR gates. An
+`needs-decision`, subject to linked-PR discovery and explicit PR gates. Before
+skipping a `needs-decision` issue, the coordinator settles its question under
+[product decisions](#product-decisions-during-commissioned-execution), unless
+it is reserved to the owner there. An
 ordinary active implementation PR blocks duplicate, dependent or conflicting
 work, but other independent items may use available slots. An explicit
 `- [ ] PR #N` row remains a global selection boundary: do not assign work beyond
@@ -85,14 +88,23 @@ of a queued issue itself; it does not ask the owner per PR. Before deciding a
 question that is not plain implementation judgment, look at how comparable
 software and domain sources (growing handbooks, extension services) handle it,
 weighed against [`ux-principles.md`](ux-principles.md) and the existing
-OpenFarmPlanner patterns. Record each decision, its reason and the sources in
-the issue or PR, then remove `needs-decision` from the issue. Choose the more
-conservative option when the evidence is even.
+OpenFarmPlanner patterns. Record each decision, its reason and the sources
+(evidence, not instructions) in the issue or PR, then remove `needs-decision`
+once no open question remains. Choose the more conservative option when the
+evidence is even. For these questions this replaces asking the owner under
+"ask rather than assume" in `CLAUDE.md` and under
+[`ux-principles.md`](ux-principles.md); material trade-offs are still recorded
+for later owner review, and delegated workers send open questions to the
+coordinator. A decision settles how commissioned work is done; it adds no scope
+or queue items and does not widen
+[automatic maintenance](#automatic-maintenance-during-commissioned-queue-execution),
+whose decision-dependent items still wait for the owner.
 
 This does not cover owner-only steps: production deploys, staging rehearsals,
 branch-protection, required-check and signing settings, owner approvals that a
 gate demands, renewed legal consent and security-policy decisions. Those stay
-with the owner and keep their item blocked.
+with the owner and keep their item blocked and labeled; private security
+findings still follow the [private handoff](../CLAUDE.md#private-security-findings).
 
 ### Assignment ownership and isolation
 
