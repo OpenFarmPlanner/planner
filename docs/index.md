@@ -116,6 +116,7 @@ for step-by-step procedures of recurring tasks, see the skills in
 - **[Crop Library Boundary Audit](./crop-library-boundaries.md)** — current
   import/ownership inventory, shared UI facts, deliberate workflow differences
   and small model-free extractions with compatibility and rollback guidance.
+- **[Account data export](./account-data-export.md)** — what the self-service JSON download contains, what it deliberately leaves out and how new models are covered.
 - **[Tabular exports](./tabular-exports.md)** — project scope, column and sheet order, workbook types and CSV conventions.
 - **[Exporting a table](./table-export-actions.md)** — supported pages, filters, columns and how to add another table.
 - **[Growing-area import and export](./growing-area-import-export.md)** — unified ODS, XLSX, CSV and JSON interchange schema for locations, parcels and beds, order-independent hierarchy resolution, own vs. inherited site conditions, season-effective atomic import and history undo.
