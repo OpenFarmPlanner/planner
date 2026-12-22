@@ -22,7 +22,7 @@ from typing import Any
 from django.db import transaction
 from django.utils import timezone
 
-from crops.services import find_species_by_common_name
+from crops.services import find_species_by_common_name, find_species_by_own_name
 from farm.models import Bed, Crop, CropCompanion, Field, Location, PlantingPlan, Project
 from farm.services.crop_companions import CompanionTarget, relation_kwargs
 from farm.services.seasons import get_or_create_season_for_date
@@ -117,11 +117,16 @@ CROPS: tuple[CropSpec, ...] = (
         values=(('botanical_name', 'Solanum tuberosum'), ('sowing_depth_m', 0.10)),
     ),
     CropSpec(
-        key='salat', name='Salat', variety='', color='#65a30d',
+        key='salat', name='Kopfsalat', variety='', color='#65a30d',
         cultivation_types=('pre_cultivation',), crop_family='Asteraceae', nutrient_demand='low',
         growth_days=55, harvest_days=21, propagation_days=28,
     ),
-    CropSpec(key='salat-maikoenig', name='Salat', variety='Maikönig', color='#84cc16'),
+    CropSpec(
+        # Stores its own values: without a Kopfsalat species it inherits nothing.
+        key='salat-maikoenig', name='Kopfsalat', variety='Maikönig', color='#84cc16',
+        cultivation_types=('pre_cultivation',), crop_family='Asteraceae', nutrient_demand='low',
+        growth_days=55, harvest_days=21, propagation_days=28,
+    ),
     CropSpec(
         key='gurke', name='Gurke', variety='', color='#15803d',
         cultivation_types=('pre_cultivation',), crop_family='Cucurbitaceae', nutrient_demand='high',
@@ -229,7 +234,11 @@ def _create_crops(project: Project) -> dict[str, Crop]:
             project=project,
             name=spec.name,
             variety=spec.variety,
-            crop_species=find_species_by_common_name(spec.name),
+            # "Kopfsalat" is also a synonym of the broad species "Salat" (#2763).
+            crop_species=(
+                find_species_by_own_name(spec.name) if spec.name == 'Kopfsalat'
+                else find_species_by_common_name(spec.name)
+            ),
             display_color=spec.color,
             cultivation_types=list(spec.cultivation_types),
             cultivation_type=spec.cultivation_types[0] if spec.cultivation_types else '',

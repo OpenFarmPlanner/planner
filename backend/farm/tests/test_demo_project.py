@@ -14,6 +14,8 @@ from rest_framework.test import APIClient
 
 from accounts.models import UserProjectSettings
 from config.languages import SUPPORTED_LANGUAGE_CODES, resolve_request_language
+from crops.models import CropSpecies, CropSpeciesTranslation
+from crops.services import find_species_by_common_name
 from farm.models import (
     Bed,
     BedLayout,
@@ -546,21 +548,32 @@ class DemoProjectServiceTests(TestCase):
                 sum(field.length_m * field.width_m for field in location.fields.all()),
             )
         self.assertEqual(Bed.objects.filter(project=result.project).count(), 26)
-        self.assertEqual(Crop.objects.filter(project=result.project).count(), 33)
+        self.assertEqual(Crop.objects.filter(project=result.project).count(), 34)
         self.assertEqual(PlantingPlan.objects.filter(project=result.project).count(), 77)
         self.assertEqual(Supplier.objects.filter(project=result.project).count(), 3)
         self.assertEqual(FieldLayout.objects.filter(project=result.project).count(), 6)
         self.assertEqual(BedLayout.objects.filter(project=result.project).count(), 26)
         linked_crops = Crop.objects.filter(project=result.project, crop_species__isnull=False)
-        self.assertEqual(linked_crops.exclude(variety='Topaz').count(), 32)
+        # The four lettuces stay unlinked: the starter data has no species of their own.
+        self.assertEqual(linked_crops.exclude(variety='Topaz').count(), 29)
         self.assertTrue(Crop.objects.filter(project=result.project, name='Tomate', variety='').exists())
         self.assertTrue(Crop.objects.filter(project=result.project, name='Tomate', variety='Moneymaker', harvest_duration_days=65).exists())
         self.assertTrue(Crop.objects.filter(project=result.project, name='Tomate', variety='San Marzano', row_spacing_m=0.90).exists())
         self.assertTrue(Crop.objects.filter(project=result.project, name='Gurke', variety='').exists())
         self.assertTrue(Crop.objects.filter(project=result.project, name='Gurke', variety='Arola', cultivation_types=['pre_cultivation']).exists())
-        self.assertTrue(Crop.objects.filter(project=result.project, name='Salat', variety='', thousand_kernel_weight_g__isnull=True).exists())
-        self.assertTrue(Crop.objects.filter(project=result.project, name='Salat', variety='Lollo Bionda', thousand_kernel_weight_g=1.10).exists())
-        self.assertTrue(Crop.objects.filter(project=result.project, name='Salat', variety='Maikönig', thousand_kernel_weight_g__isnull=True).exists())
+        lettuces = Crop.objects.filter(
+            project=result.project, name__in=['Kopfsalat', 'Pflücksalat'],
+        )
+        self.assertEqual(
+            sorted(lettuces.values_list('name', 'variety', 'thousand_kernel_weight_g')),
+            [
+                ('Kopfsalat', '', None),
+                ('Kopfsalat', 'Maikönig', None),
+                ('Pflücksalat', '', None),
+                ('Pflücksalat', 'Lollo Bionda', Decimal('1.10')),
+            ],
+        )
+        self.assertFalse(Crop.objects.filter(project=result.project, name='Salat').exists())
         self.assertTrue(
             Crop.objects.filter(
                 project=result.project,
@@ -918,7 +931,7 @@ class DemoProjectServiceTests(TestCase):
         self.assertTrue(ProjectMembership.objects.filter(project=project, user=user, role='admin').exists())
         self.assertEqual(PlantingPlan.objects.filter(project=project).count(), 77)
         public_entries = PublicCrop.objects.filter(source_project=project, seed_packages=[])
-        self.assertEqual(public_entries.count(), 33)
+        self.assertEqual(public_entries.count(), 34)
         self.assertTrue(PublicCrop.objects.filter(source_project=project, name='Tomate', variety='Roma', row_spacing_m=0.70).exists())
         self.assertTrue(PublicCrop.objects.filter(source_project=project, name='Tomate', variety='Moneymaker', row_spacing_m__isnull=True).exists())
         self.assertTrue(PublicCrop.objects.filter(source_project=project, name='Gurke', variety='Arola', cultivation_types=['pre_cultivation']).exists())
@@ -937,7 +950,7 @@ class DemoProjectServiceTests(TestCase):
         self.assertEqual(settings_obj.last_project_id, result.project.id)
         self.assertEqual(Location.objects.filter(project=result.project).count(), 3)
         self.assertEqual(Bed.objects.filter(project=result.project).count(), 26)
-        self.assertEqual(Crop.objects.filter(project=result.project).count(), 33)
+        self.assertEqual(Crop.objects.filter(project=result.project).count(), 34)
         self.assertEqual(PlantingPlan.objects.filter(project=result.project).count(), 77)
 
     def test_seeding_marks_when_it_finished_after_its_own_revisions(self) -> None:
@@ -1306,8 +1319,8 @@ class DemoRotationCasesTests(TestCase):
         self.assertEqual(finding.break_source, BREAK_SOURCE_CROP)
 
     def test_conflict_between_two_plans_in_the_same_year(self) -> None:
-        spring = self.check('Salat', 'Salat 1', month=2)
-        autumn = self.check('Salat', 'Salat 1', month=8)
+        spring = self.check('Pflücksalat', 'Salat 1', month=2)
+        autumn = self.check('Pflücksalat', 'Salat 1', month=8)
 
         for result in (spring, autumn):
             self.assertEqual(result.status, STATUS_CONFLICT)
@@ -1376,7 +1389,7 @@ class DemoRotationCasesTests(TestCase):
 
         self.assertEqual(result.status, STATUS_OK)
         finding = result.findings[0]
-        self.assertEqual(finding.previous_crop_label, 'Salat (Lollo Bionda)')
+        self.assertEqual(finding.previous_crop_label, 'Pflücksalat (Lollo Bionda)')
         self.assertNotEqual(finding.previous_family_key, finding.family_key)
 
     def test_ok_for_the_same_family_outside_the_break(self) -> None:
@@ -1446,3 +1459,92 @@ class DemoRotationCasesTests(TestCase):
                 capacity.has_room_for(plan.area_usage_sqm),
                 f'{plan} needs {plan.area_usage_sqm} m², {capacity.free_area_sqm} free',
             )
+
+
+class DemoLettuceTests(TestCase):
+    """The demo's butterhead and leaf lettuce and their species links (#2763)."""
+
+    def lettuce_names(self, language: str) -> tuple[str, str]:
+        crops = DEMO_TEXT[resolve_demo_language(language)]['crops']
+        return crops['kopfsalat'][0], crops['pfluecksalat'][0]
+
+    def lettuces(self, project: Project, language: str) -> list[Crop]:
+        return list(Crop.objects.filter(
+            project=project, name__in=self.lettuce_names(language),
+        ).order_by('name', 'variety'))
+
+    def create_species(self, name: str, english: str) -> CropSpecies:
+        species = CropSpecies.objects.create(name=name)
+        for language, common_name in (('de', name), ('en', english)):
+            CropSpeciesTranslation.objects.create(
+                species=species, language_code=language, common_name=common_name,
+            )
+        return species
+
+    def test_without_the_specific_species_no_lettuce_links_to_the_broad_one(self) -> None:
+        # The starter data lists "Kopfsalat" only as a synonym of "Salat".
+        self.assertEqual(find_species_by_common_name('Kopfsalat').name, 'Salat')
+        for language in SUPPORTED_LANGUAGE_CODES:
+            with self.subTest(language=language):
+                project = create_or_reset_demo_project(language_code=language).project
+                lettuces = self.lettuces(project, language)
+
+                self.assertEqual(len(lettuces), 4)
+                self.assertEqual({crop.crop_species_id for crop in lettuces}, {None})
+                # Varieties cannot inherit without a species, so they store the values.
+                for crop in lettuces:
+                    self.assertEqual(crop.crop_family_id, 'Asteraceae')
+                    self.assertTrue(crop.row_spacing_m)
+                    self.assertTrue(crop.cultivation_types)
+                    self.assertTrue(crop.harvest_duration_days)
+
+    def test_links_the_butterhead_and_leaf_lettuce_species_when_they_exist(self) -> None:
+        butterhead = self.create_species('Kopfsalat', 'Butterhead lettuce')
+        leaf = self.create_species('Pflücksalat', 'Leaf lettuce')
+        for language in SUPPORTED_LANGUAGE_CODES:
+            with self.subTest(language=language):
+                project = create_or_reset_demo_project(language_code=language).project
+                butterhead_name, leaf_name = self.lettuce_names(language)
+
+                linked = {
+                    (crop.name, crop.crop_species_id)
+                    for crop in self.lettuces(project, language)
+                }
+
+                self.assertEqual(
+                    linked, {(butterhead_name, butterhead.pk), (leaf_name, leaf.pk)},
+                )
+
+    def test_missing_leaf_species_leaves_only_the_leaf_lettuce_unlinked(self) -> None:
+        butterhead = self.create_species('Kopfsalat', 'Butterhead lettuce')
+
+        project = create_or_reset_demo_project().project
+
+        self.assertEqual(
+            {(crop.name, crop.crop_species_id) for crop in self.lettuces(project, 'de')},
+            {('Kopfsalat', butterhead.pk), ('Pflücksalat', None)},
+        )
+
+    def test_reset_keeps_every_lettuce_plan_on_the_new_crops(self) -> None:
+        project = create_or_reset_demo_project().project
+
+        create_or_reset_demo_project()
+
+        plans = PlantingPlan.objects.filter(
+            project=project, crop__name__in=self.lettuce_names('de'),
+        ).values_list('crop__name', 'crop__variety')
+        self.assertEqual(
+            Counter(plans),
+            Counter({('Pflücksalat', 'Lollo Bionda'): 7, ('Kopfsalat', 'Maikönig'): 1}),
+        )
+
+    def test_public_demo_library_has_both_lettuces_and_no_broad_one(self) -> None:
+        project = create_or_reset_demo_project().project
+
+        populate_public_demo_library_from_project(project)
+
+        names = set(
+            PublicCrop.objects.filter(source_project=project).values_list('name', flat=True)
+        )
+        self.assertTrue({'Kopfsalat', 'Pflücksalat'} <= names)
+        self.assertNotIn('Salat', names)

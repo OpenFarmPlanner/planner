@@ -137,7 +137,8 @@ FEATURE_TEXT = {
 BOTANICAL_NAMES = {
     "tomate-art": "Solanum lycopersicum",
     "karotte-art": "Daucus carota",
-    "salat-art": "Lactuca sativa",
+    "kopfsalat-art": "Lactuca sativa var. capitata",
+    "pfluecksalat-art": "Lactuca sativa var. crispa",
     "gurke-art": "Cucumis sativus",
     "mangold-art": "Beta vulgaris",
     "rote-bete-art": "Beta vulgaris",
@@ -188,7 +189,8 @@ def populate_demo_crop_features(
 def _populate_germination_and_windows(crops: dict[str, Crop], text: dict[str, Any]) -> None:
     for key, minimum, maximum, threshold, days_min, days_max, kind in [
         ("tomate-art", 20, 26, 10, 6, 14, "dark"),
-        ("salat-art", 12, 18, 3, 4, 10, "light"),
+        ("kopfsalat-art", 12, 18, 3, 4, 10, "light"),
+        ("pfluecksalat-art", 12, 18, 3, 4, 10, "light"),
         ("karotte-art", 15, 20, 3, 10, 21, "dark"),
         ("gurke-art", 22, 28, 12, 4, 10, "dark"),
     ]:
@@ -201,17 +203,19 @@ def _populate_germination_and_windows(crops: dict[str, Crop], text: dict[str, An
         crop.germination_types = [kind]
         crop.germination_pretreatment = text["pretreatment"]
         crop.save()
+    lettuce_windows = [
+        _decade_window("direct_sowing", 3, 1, 5, 3),
+        _decade_window("direct_sowing", 8, 1, 9, 2),
+        _decade_window("pre_cultivation", 2, 1, 8, 3),
+        {"kind": "planting", "unit": "iso_week", "start_week": 10, "end_week": 40},
+    ]
     windows: dict[str, list[dict[str, Any]]] = {
         "tomate-art": [
             _decade_window("pre_cultivation", 2, 3, 4, 2),
             _decade_window("planting", 4, 3, 6, 1),
         ],
-        "salat-art": [
-            _decade_window("direct_sowing", 3, 1, 5, 3),
-            _decade_window("direct_sowing", 8, 1, 9, 2),
-            _decade_window("pre_cultivation", 2, 1, 8, 3),
-            {"kind": "planting", "unit": "iso_week", "start_week": 10, "end_week": 40},
-        ],
+        "kopfsalat-art": lettuce_windows,
+        "pfluecksalat-art": lettuce_windows,
         "karotte-art": [_decade_window("direct_sowing", 3, 1, 7, 3)],
         "knoblauch": [_decade_window("direct_sowing", 10, 1, 2, 3)],
     }

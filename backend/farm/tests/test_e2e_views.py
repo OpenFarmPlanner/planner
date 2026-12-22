@@ -213,7 +213,7 @@ class E2ECrossBrowserDatasetTest(TestCase):
         kulturen = crops.filter(variety='').values_list('name', flat=True)
         self.assertEqual(sorted(kulturen), [
             'Buschbohne', 'Gurke', 'Karotte', 'Kartoffel',
-            'Phacelia', 'Salat', 'Tomate', 'Zucchini',
+            'Kopfsalat', 'Phacelia', 'Tomate', 'Zucchini',
         ])
         tomato_varieties = crops.filter(name='Tomate').exclude(variety='')
         self.assertEqual(list(tomato_varieties.values_list('variety', flat=True)), ['Roma'])
