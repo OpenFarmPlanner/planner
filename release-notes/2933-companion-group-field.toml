@@ -7,7 +7,7 @@ link = "/app/crops"
 summary = "Das Nachbarfeld ändert eingetippte Namen nicht mehr beim Tippen und zeigt, welche Kulturarten eine Sammelart umfasst."
 
 [text.en]
-summary = "The neighbour field no longer rewrites names while you type and shows which crop species a species group includes."
+summary = "The neighbor field no longer rewrites names while you type and shows which crop species a species group includes."
 
 [text.fr]
 summary = "Le champ du voisin ne réécrit plus les noms pendant la saisie et indique les espèces cultivées d’un groupe d’espèces."

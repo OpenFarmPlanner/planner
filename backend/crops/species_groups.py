@@ -221,7 +221,7 @@ class SpeciesGroupIndex:
         return sorted(
             (
                 species_by_id[species_id].localized_name(language_code, region)[0]
-                for species_id in self.member_species_ids(group_id) - {group_id}
+                for species_id in self.member_species_ids(group_id)
                 if species_id in species_by_id
             ),
             key=str.casefold,
