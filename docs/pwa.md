@@ -17,7 +17,7 @@ directly rather than discovering it through a failing save.
 | Package manager | **npm** (`package-lock.json`; see [Backend Rules](../CLAUDE.md) for the backend's PDM) |
 | Node.js | **22 LTS** — CI pins `lts/*` (`.github/workflows/ci.yml`) and `'22'` (`frontend-build.yml`); the README's floor is Node 22 with npm 10 (i18next 27 requires Node ≥22) |
 | PWA plugin | `vite-plugin-pwa` in `generateSW` mode, wrapping Workbox |
-| TypeScript | **7** — installed as `@typescript/native` (`npm:typescript@7.x`); its `tsc` is the one on the npm path, so `npm run build` (`tsc -b`) and `npx tsc -b` type-check with TypeScript 7. See [TypeScript 6 side by side](#typescript-6-side-by-side). |
+| TypeScript | **7** — installed as `@typescript/native` (`npm:typescript@7.x`); its `tsc` owns `node_modules/.bin/tsc`, so `npm run build` (`tsc -b`) and `npx tsc -b` type-check with TypeScript 7. See [TypeScript 6 side by side](#typescript-6-side-by-side). |
 
 There is no Webpack anywhere in the repository.
 
@@ -33,19 +33,67 @@ TypeScript checker still `require('typescript')` for that classic API.
 typescript-eslint documents for TypeScript 7:
 
 - `"@typescript/native": "npm:typescript@~7.x"` — the compiler that builds
-  and type-checks the app (`tsc` on the npm path).
+  and type-checks the app.
 - `"typescript": "npm:@typescript/typescript6@~6.0.x"` — Microsoft's
   TypeScript 6 compatibility package. It re-exports the classic TypeScript 6
-  API for the tools above and installs its compiler as `tsc6`, not `tsc`, so
-  it cannot shadow TypeScript 7.
+  API (from its own dependency `@typescript/old`, which is `typescript@6`)
+  for the tools above and installs a `tsc6` command.
 
-ESLint parses with the TypeScript 6 parser; the configuration enables no
-type-aware rules, so no rule depends on which checker is installed. Code of
-our own that needs the TypeScript AST uses the TypeScript 7 API
+**Which `tsc` runs.** `@typescript/native` and `@typescript/old` both declare
+a `tsc` bin. npm links bins in a fixed order (shallowest first, then by
+path) and never overwrites a link another package already claimed, so
+`node_modules/@typescript/native` (sorted before `@typescript/old`) owns
+`node_modules/.bin/tsc`. This was deterministic across fresh installs, an
+in-place upgrade from TypeScript 5.9 and a revert. `npx tsc --version` must
+print 7.x; `npx tsc6` runs TypeScript 6 when a comparison is needed.
+
+**Editors.** The only `tsserver` installed is TypeScript 6
+(`node_modules/.bin/tsserver`, from `@typescript/old`), and
+`node_modules/typescript/lib` holds only the compatibility shim, so an
+editor's "workspace TypeScript version" is not TypeScript 7. Editor
+diagnostics can differ from `tsc -b`, which is authoritative.
+
+**Lint.** ESLint parses with the TypeScript 6 parser; the configuration
+enables no type-aware rules, so no rule depends on which checker is
+installed. `@typescript-eslint/typescript-estree` already declares an
+optional `@typescript/native` peer for its experimental TypeScript 7 type
+backend, so this alias name may stay even after typescript-eslint supports
+TypeScript 7.
+
+**Install.** `frontend/.npmrc` sets `legacy-peer-deps=true`, as before. The
+`madge` entry in `overrides` (`"typescript": "^5.9.3 || ^6.0.2"`) widens
+madge's optional `typescript ^5.4.4` peer so that the TypeScript 6 package
+satisfies it; without it, `npm install` without that `.npmrc` stops with
+`ERESOLVE` on madge. madge's own dependencies keep their nested
+`typescript@5.9`.
+
+**Updates.** Dependabot skips manifest entries whose version starts with
+`npm:` (dependabot-core's npm file parser; aliased packages are a known
+gap), so neither alias gets version-update PRs: bump `@typescript/native`
+(and, when needed, `@typescript/typescript6`) by hand with
+`npm install -D "@typescript/native@npm:typescript@~7.x"`. The
+`.github/dependabot.yml` `ignore` entry for `typescript` semver-major keeps
+Dependabot from proposing TypeScript 7 for the `typescript` key again.
+
+Code of our own that needs the TypeScript AST uses the TypeScript 7 API
 (`@typescript/native/ast` and `@typescript/native/sync`), as the translation
-key scanner in `src/__tests__/i18nKeyUsage.test.ts` does. Once
-typescript-eslint, madge and Stryker support TypeScript 7, `typescript` can
-point at TypeScript 7 again and the alias can go.
+key scanner in `src/__tests__/i18nKeyUsage.test.ts` does.
+
+**Undoing the layout** once typescript-eslint, madge and Stryker support
+TypeScript 7:
+
+1. Point `typescript` at TypeScript 7 (`"typescript": "~7.x"`) and drop the
+   `@typescript/native` alias (or keep it only if typescript-eslint's native
+   backend still wants it).
+2. Change the scanner's imports from `@typescript/native/ast` and
+   `@typescript/native/sync` to `typescript/ast` and `typescript/sync`.
+3. Remove the `madge` entry from `overrides` in `frontend/package.json` and
+   the `typescript` `ignore` entry in `.github/dependabot.yml`.
+4. Update the madge skipped specifiers in
+   [quality-baseline.md](./quality-baseline.md) (`typescript/ast` and
+   `typescript/sync` replace the `@typescript/native/*` entries).
+5. Drop the `tsc6` hint and this section, and check that `npx tsc --version`
+   prints 7.x.
 
 ## What is cached
 
