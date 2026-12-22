@@ -93,9 +93,6 @@
     },
     "@stryker-mutator/core": {
       "minimatch": "^11.0.10"
-    },
-    "madge": {
-      "typescript": "^5.9.3 || ^6.0.2"
     }
   }
 }

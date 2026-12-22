@@ -60,12 +60,16 @@ optional `@typescript/native` peer for its experimental TypeScript 7 type
 backend, so this alias name may stay even after typescript-eslint supports
 TypeScript 7.
 
-**Install.** `frontend/.npmrc` sets `legacy-peer-deps=true`, as before. The
-`madge` entry in `overrides` (`"typescript": "^5.9.3 || ^6.0.2"`) widens
-madge's optional `typescript ^5.4.4` peer so that the TypeScript 6 package
-satisfies it; without it, `npm install` without that `.npmrc` stops with
-`ERESOLVE` on madge. madge's own dependencies keep their nested
-`typescript@5.9`.
+**Install.** The committed `frontend/.npmrc` (`legacy-peer-deps=true`) is
+required: install from `frontend/` so npm reads it. madge declares an
+optional `typescript ^5.4.4` peer that the TypeScript 6 package does not
+satisfy, and other dependencies already had conflicting peers (for example
+`@babel/core`); without the `.npmrc`, `npm install` stops with `ERESOLVE`, and
+`npm ci` already failed on `main` before this layout. Do not narrow madge's
+peer with an `overrides` entry: a nested override applies to madge's whole
+subtree, so regenerating the lockfile dedupes the `typescript@5.9` copies of
+madge's own dependencies onto the root package and `npm ci` then fails until a
+second `npm install`.
 
 **Updates.** Dependabot skips manifest entries whose version starts with
 `npm:` (dependabot-core's npm file parser; aliased packages are a known
@@ -87,8 +91,7 @@ TypeScript 7:
    backend still wants it).
 2. Change the scanner's imports from `@typescript/native/ast` and
    `@typescript/native/sync` to `typescript/ast` and `typescript/sync`.
-3. Remove the `madge` entry from `overrides` in `frontend/package.json` and
-   the `typescript` `ignore` entry in `.github/dependabot.yml`.
+3. Remove the `typescript` `ignore` entry in `.github/dependabot.yml`.
 4. Update the madge skipped specifiers in
    [quality-baseline.md](./quality-baseline.md) (`typescript/ast` and
    `typescript/sync` replace the `@typescript/native/*` entries).
