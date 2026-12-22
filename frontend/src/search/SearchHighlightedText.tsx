@@ -42,9 +42,10 @@ export function SearchHighlightedText({ text, terms }: SearchHighlightedTextProp
   }
 
   return (
-    <>
+    // One root element, so a match appearing never inserts next to the caller's text.
+    <span>
       <span aria-hidden="true">{segments}</span>
       <Box component="span" sx={visuallyHiddenSx}>{text}</Box>
-    </>
+    </span>
   );
 }
