@@ -1868,6 +1868,16 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
             return self._bulk_approval_limit_response()
         serializer = PublicCropChangeProposalBulkApprovalSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+        proposal_ids = [item['proposal'] for item in serializer.validated_data['items']]
+        if (package_id := serializer.validated_data.get('complete_package')) is not None:
+            try:
+                change_packages.check_package_batch(package_id, proposal_ids)
+            except change_packages.PackageMismatchError:
+                return api_error_response(
+                    code='complete_package_mismatch',
+                    detail='Every item must be a change of the package named in complete_package.',
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                )
         outcomes = public_crop_proposal_bulk.bulk_approve_change_proposals(
             items=[
                 public_crop_proposal_bulk.BulkApprovalItem(
@@ -1880,8 +1890,12 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
             ],
             user=request.user,
         )
-        if (package_id := serializer.validated_data.get('complete_package')) is not None:
-            change_packages.complete_confirmed_package(package_id, request.user)
+        # A package closes only once none of its changes waits (#2931).
+        change_packages.settle_packages(
+            PublicCropChangeProposal.objects.filter(pk__in=proposal_ids)
+            .exclude(package=None).values_list('package_id', flat=True),
+            request.user,
+        )
         return Response(public_crop_proposal_bulk.bulk_approval_result(outcomes))
 
     @action(detail=True, methods=['get', 'post'], url_path='change-proposals')

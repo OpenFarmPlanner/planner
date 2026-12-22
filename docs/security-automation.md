@@ -786,7 +786,10 @@ live (#1650, unchanged).
   connection (`403 session_required` or the #2394 token refusal) and require
   a live moderator session; any moderator may confirm, the preparer included
   (no second moderator is required, per the owner decision). Discarding is
-  limited to the preparer.
+  limited to the preparer. `complete_package` is bound to its batch: every
+  item must be a change of that package (`400 complete_package_mismatch`),
+  and a package closes only once none of its changes waits, so a change the
+  token sent during the review stays open and signalled.
 - **Nothing a token sends bypasses a decision.** Protected, reviewed and
   curated values are queued instead of refused and are bulk-blocked, so each
   needs a moderator's decision of its own; so does a species correction that
@@ -811,6 +814,14 @@ Accepted residual risks:
 - The preparer may confirm their own package. This is the owner's decision
   of 2026-12-22 (a mandatory second moderator is out of scope); the version
   history names the token, the preparer and the confirmer.
+- A moderator's legacy `library_direct_edit` token without the prepare option
+  writes live again if its owner later becomes a superuser, because it then
+  meets the unchanged superuser rule (#1650). Granting superuser status is a
+  deliberate platform-admin act; the token keeps its 8-day expiry and can be
+  revoked.
+- The 200-change limit is counted without a lock, so concurrent requests of
+  one account can exceed it by a few changes; the per-user `library_write`
+  throttle bounds the overshoot, and nothing goes live without confirmation.
 
 ### 2026-12-21 — Crop species change drafts through moderator direct-edit tokens (#2762)
 

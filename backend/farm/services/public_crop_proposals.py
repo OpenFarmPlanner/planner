@@ -61,7 +61,11 @@ from farm.models import (
 )
 from farm.models.crops import set_crop_field_value
 from farm.services import contribution_messages
-from farm.services.change_packages import prepared_change_origin, should_notify_contributor
+from farm.services.change_packages import (
+    prepared_change_origin,
+    settle_packages,
+    should_notify_contributor,
+)
 from farm.services.crop_display import format_public_crop_label
 from farm.services.crop_inheritance import (
     CROP_INHERITABLE_FIELDS,
@@ -1764,6 +1768,9 @@ def approve_change_proposal(
     dismiss_change_proposal_notifications(proposal)
     if should_notify_contributor(proposal, user, bulk=require_bulk_eligible):
         notify_change_proposal_reviewed(proposal)
+    if not require_bulk_eligible:
+        # A bulk approval settles its packages once, after the batch.
+        settle_packages([proposal.package_id], user)
     return proposal
 
 
@@ -1895,6 +1902,7 @@ def reject_change_proposal(
         ai_suggestion_submitted_at=ai_suggestion_submitted_at,
     )
     dismiss_change_proposal_notifications(proposal)
+    settle_packages([proposal.package_id], user)
     return proposal
 
 
@@ -2327,4 +2335,5 @@ def withdraw_change_proposal(
         proposal.withdrawn_at = timezone.now()
         proposal.save(update_fields=['status', 'active_dedupe_key', 'withdrawn_at', 'updated_at'])
     dismiss_change_proposal_notifications(proposal)
+    settle_packages([proposal.package_id], user)
     return proposal

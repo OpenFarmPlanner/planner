@@ -95,6 +95,12 @@ def species_correction_dedupe_key(user_id: int, public_crop_id: int, package_id:
 
 # --- Package lifecycle ------------------------------------------------------
 
+_CONFIRMED_STATUSES = (
+    PublicCropChangeProposal.STATUS_APPROVED,
+    PublicCropChangeProposal.STATUS_PARTIALLY_APPROVED,
+)
+
+
 def _has_pending(package: PublicCropChangePackage) -> bool:
     return package.proposals.filter(status=PublicCropChangeProposal.STATUS_PENDING).exists()
 
@@ -146,16 +152,55 @@ def open_package_for_token(token: ProjectApiToken) -> PublicCropChangePackage:
         )
 
 
-def complete_confirmed_package(package_id: int, user: Any) -> None:
-    """Close the package a moderator confirmed; the token's next change starts a new one."""
+class PackageMismatchError(Exception):
+    """A bulk approval named a package that not every one of its items belongs to."""
+
+
+def check_package_batch(package_id: int, proposal_ids: list[int]) -> None:
+    """Refuse ``complete_package`` unless every item of the batch is a change of that package."""
+    belonging = PublicCropChangeProposal.objects.filter(
+        pk__in=proposal_ids, package_id=package_id,
+    ).count()
+    if belonging != len(set(proposal_ids)):
+        raise PackageMismatchError
+
+
+def settle_packages(package_ids: Any, user: Any) -> None:
+    """Complete each package once none of its changes waits; keep it open while one does.
+
+    A package with a waiting change stays open, so a change the token sent
+    while a moderator was reviewing joins it and stays signalled: the
+    moderators' notification is refreshed with the remaining count instead of
+    being dismissed. Only a package without waiting changes is completed
+    (``confirmed`` when anything of it went live, else ``empty``) and its
+    notifications are marked read; the token's next change starts a new one.
+    """
+    for package_id in sorted({pk for pk in package_ids if pk}):
+        _settle_package(package_id, user)
+
+
+def _settle_package(package_id: int, user: Any) -> None:
     with transaction.atomic():
         package = (
             PublicCropChangePackage.objects.select_for_update().filter(pk=package_id).first()
         )
-        if package is None or package.status != PublicCropChangePackage.STATUS_OPEN:
+        if package is None:
             return
-        _complete(package, reason=PublicCropChangePackage.COMPLETED_CONFIRMED, user=user)
-    dismiss_package_notifications(package_id)
+        waiting = _has_pending(package)
+        if not waiting and package.status == PublicCropChangePackage.STATUS_OPEN:
+            confirmed = package.proposals.filter(status__in=_CONFIRMED_STATUSES).exists()
+            _complete(
+                package,
+                reason=(
+                    PublicCropChangePackage.COMPLETED_CONFIRMED if confirmed
+                    else PublicCropChangePackage.COMPLETED_EMPTY
+                ),
+                user=user if confirmed else None,
+            )
+    if waiting:
+        notify_moderators_of_package(package)
+    else:
+        dismiss_package_notifications(package_id)
 
 
 def discard_package(package_id: int, user: Any) -> int:

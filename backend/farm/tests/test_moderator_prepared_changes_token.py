@@ -36,6 +36,7 @@ from farm.models import (
     PublicCropRevision,
 )
 from farm.services import change_packages
+from farm.services.public_crop_proposals import edit_proposal_base
 from farm.services.public_crops import ensure_public_crop_revision, update_public_crop_directly
 from notifications.models import Notification
 
@@ -745,6 +746,11 @@ class PackageConfirmationTests(PreparedChangesTestCase):
             package.proposals.get(public_crop=second).status,
             PublicCropChangeProposal.STATUS_PENDING,
         )
+        # The package stays open with the change that was left.
+        package.refresh_from_db()
+        self.assertEqual(package.status, PublicCropChangePackage.STATUS_OPEN)
+        listed = self._session(self.second_moderator).get(PACKAGES).data
+        self.assertEqual([row['id'] for row in listed['results']], [package.pk])
 
     def test_preparer_may_confirm_own_package_and_hears_nothing(self) -> None:
         _token, client = self._token(self.moderator)
@@ -839,6 +845,131 @@ class PackageConfirmationTests(PreparedChangesTestCase):
         self.assertFalse(row['is_mine'])
         self.assertEqual(len(row['proposals']), 1)
         self.assertTrue(self._session(self.moderator).get(PACKAGES).data['results'][0]['is_mine'])
+
+
+class PackageCompletionTests(PreparedChangesTestCase):
+    """``complete_package`` is bound to its batch; a package closes once nothing waits."""
+
+    def _notification(self) -> Notification:
+        return Notification.objects.get(
+            notification_type=Notification.TYPE_CROP_LIBRARY_CHANGE_PACKAGE,
+            recipient=self.second_moderator,
+        )
+
+    def test_complete_package_is_refused_for_items_of_another_package(self) -> None:
+        _token, client = self._token(self.moderator)
+        self._patch(client, {'notes': 'Mine'})
+        package = PublicCropChangePackage.objects.get()
+        _other_token, other_client = self._token(self.second_moderator)
+        self._patch(other_client, {'notes': 'Theirs'}, entry=self._entry('Theirs'))
+        foreign = PublicCropChangeProposal.objects.exclude(package=package).get()
+        ordinary_entry = self._entry('Ordinary')
+        ordinary = PublicCropChangeProposal.objects.create(
+            public_crop=ordinary_entry,
+            kind=PublicCropChangeProposal.KIND_EDIT,
+            proposed_data={'notes': 'Ordinary'},
+            proposed_by=self.member,
+            **edit_proposal_base(ordinary_entry, {'notes': 'Ordinary'}),
+        )
+
+        for proposal in (foreign, ordinary):
+            with self.subTest(proposal=proposal.pk):
+                response = self._session(self.superuser).post(
+                    BULK_APPROVE,
+                    {'items': [self._item(proposal)], 'complete_package': package.pk},
+                    format='json',
+                )
+                self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+                self.assertEqual(response.data['code'], 'complete_package_mismatch')
+                proposal.refresh_from_db()
+                self.assertEqual(proposal.status, PublicCropChangeProposal.STATUS_PENDING)
+        package.refresh_from_db()
+        self.assertEqual(package.status, PublicCropChangePackage.STATUS_OPEN)
+
+    def test_a_change_sent_during_the_review_keeps_the_package_open_and_signalled(self) -> None:
+        _token, client = self._token(self.moderator)
+        reviewed_entry = self._entry('Reviewed')
+        self._patch(client, {'notes': 'Reviewed'}, entry=reviewed_entry)
+        package = PublicCropChangePackage.objects.get()
+        reviewed = package.proposals.get()
+        item = self._item(reviewed)
+        # The token sends another change after the moderator opened "Review all".
+        late_entry = self._entry('Late')
+        self._patch(client, {'notes': 'Late'}, entry=late_entry)
+        late = package.proposals.get(public_crop=late_entry)
+
+        response = self._session(self.second_moderator).post(
+            BULK_APPROVE, {'items': [item], 'complete_package': package.pk}, format='json',
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.assertEqual(response.data['approved'], 1)
+        package.refresh_from_db()
+        self.assertEqual(package.status, PublicCropChangePackage.STATUS_OPEN)
+        notification = self._notification()
+        self.assertFalse(notification.is_read)
+        self.assertEqual(notification.context['count'], 1)
+        # The token's next change joins the same package.
+        self._patch(client, {'notes': 'Later still'}, entry=self._entry('Later'))
+        self.assertEqual(PublicCropChangePackage.objects.count(), 1)
+
+        # Deciding the last waiting changes one by one closes the package.
+        for proposal in package.proposals.filter(status=PublicCropChangeProposal.STATUS_PENDING):
+            proposal.refresh_from_db()
+            self._session(self.second_moderator).post(
+                f'{PUBLIC_CROPS}{proposal.public_crop_id}/change-proposals/{proposal.pk}/reject/',
+                {}, format='json',
+            )
+        late.refresh_from_db()
+        self.assertEqual(late.status, PublicCropChangeProposal.STATUS_REJECTED)
+        package.refresh_from_db()
+        self.assertEqual(package.status, PublicCropChangePackage.STATUS_COMPLETED)
+        self.assertEqual(package.completed_reason, PublicCropChangePackage.COMPLETED_CONFIRMED)
+        self.assertTrue(self._notification().is_read)
+
+    def test_a_fully_confirmed_package_closes_and_its_notification_is_read(self) -> None:
+        token, client = self._token(self.moderator)
+        self._patch(client, {'notes': 'Only'})
+        package = PublicCropChangePackage.objects.get()
+
+        self._confirm_all(self._session(self.second_moderator), package)
+
+        package.refresh_from_db()
+        self.assertEqual(package.status, PublicCropChangePackage.STATUS_COMPLETED)
+        self.assertEqual(package.completed_by, self.second_moderator)
+        self.assertTrue(self._notification().is_read)
+        self._patch(client, {'notes': 'Next'}, entry=self._entry('Next'))
+        self.assertEqual(
+            PublicCropChangePackage.objects.filter(
+                api_token=token, status=PublicCropChangePackage.STATUS_OPEN,
+            ).count(),
+            1,
+        )
+        self.assertEqual(PublicCropChangePackage.objects.count(), 2)
+
+    def test_session_only_check_refuses_every_token(self) -> None:
+        from rest_framework.request import Request
+        from rest_framework.test import APIRequestFactory, force_authenticate
+
+        from farm.crops.views.public import PublicCropViewSet
+
+        token, _client = self._token(self.moderator)
+        request = APIRequestFactory().get(PACKAGES)
+        force_authenticate(request, user=self.moderator, token=token)
+        drf_request = Request(request)
+
+        refused = PublicCropViewSet._session_moderator_required_response(drf_request)
+        session = APIRequestFactory().get(PACKAGES)
+        force_authenticate(session, user=self.moderator)
+        self.assertIsNone(
+            PublicCropViewSet._session_moderator_required_response(
+                Request(session),
+            ),
+        )
+
+        self.assertIsNotNone(refused)
+        self.assertEqual(refused.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(refused.data['code'], 'session_required')
 
 
 class PackageNotificationTests(PreparedChangesTestCase):

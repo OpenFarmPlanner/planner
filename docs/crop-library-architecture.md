@@ -923,12 +923,14 @@ only a superuser's `library_direct_edit` token (#1650) still writes live.
   `429 prepared_change_limit_exceeded`) instead of the ordinary limit of 20.
 - **Confirming.** The contributions queue lists one row per package above the
   ordinary contributions (`GET /api/public-crops/change-packages/`, session
-  moderators only; `GET .../change-proposals/?without_packages=1` omits
+  moderators only; `GET .../pending-change-proposals/?without_packages=1` omits
   packaged changes from the ordinary list). *Review all* opens the bulk review
   of #2394 for the package: old and new values with their sources, and for a
   species correction the old and new crop species and the resulting entry
   name. Single changes can be deselected; *Confirm all* applies the rest in
-  server batches of 50, the last one with `complete_package`. The #2394 rules
+  server batches of 50, the last one with `complete_package`; a batch naming
+  a package whose items are not all changes of that package is refused
+  (`400 complete_package_mismatch`). The #2394 rules
   stay: each item is reviewed again under row locks in its own savepoint;
   conflicts, outdated changes, possible duplicates and open questions are left
   with their reason. For packaged changes, a reviewed or curated group blocks
@@ -940,19 +942,26 @@ only a superuser's `library_direct_edit` token (#1650) still writes live.
   confirming moderator's rights and the entry's current version, after checking
   that the entry's species, variety, name and status still equal the prepared
   base (otherwise `conflict`). The result equals the browser's relink.
-- **Completion.** The last *Confirm all* batch completes the package
-  (`confirmed`), even when changes were left: those stay listed with their
-  package until decided one by one, and the token's next change starts a new
-  package. A package whose changes were all decided individually completes as
-  `empty` when the token prepares its next change. The preparer can discard
+- **Completion.** A package closes as soon as none of its changes waits
+  (`change_packages.settle_packages`, run after every bulk batch and after
+  each single approval, rejection or withdrawal): `confirmed` when any of its
+  changes went live, otherwise `empty`, and its notifications are marked read.
+  The token's next change then starts a new package. While a change waits —
+  one left or deselected in *Confirm all*, or one the token sent while a
+  moderator was reviewing — the package stays open: the token's new changes
+  join it and the moderators' notification shows the remaining count. A
+  rejection undone later returns its change to the closed package's row in
+  the queue. The preparer can discard
   the remaining changes in one step (`POST .../change-packages/{id}/discard/`,
   `discarded`); confirmed changes stay.
 - **Notifications.** One `crop_library_change_package` notification per
   package and moderator, updated in place as the package grows; none for the
   preparer. Decisions on a packaged change notify the preparer only when
   another moderator decides it individually, never for *Confirm all* or the
-  preparer's own decision. Confirmed or discarded packages mark their
-  notifications read.
+  preparer's own decision. A package that closes or is discarded marks its
+  notifications read. Without a public display name the preparer is shown
+  like the queue row's author (`library.anonymousAuthor`), never by account
+  name.
 - **Version history.** The confirmed version is authored by the confirming
   moderator and records `origin_api`, the token prefix and `prepared_by` (the
   preparer), shown to moderators only. Confirmed changes are not listed in the

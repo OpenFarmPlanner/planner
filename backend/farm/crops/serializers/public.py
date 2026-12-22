@@ -1240,8 +1240,9 @@ class PublicCropChangeProposalBulkApprovalSerializer(serializers.Serializer):
     """The explicitly selected proposals of a bulk approval (#2394).
 
     ``complete_package`` names the change package a moderator confirmed
-    (#2931): sent with the last batch, it closes the package once its items
-    are decided, so the token's next change starts a new one.
+    (#2931): every item must be a change of that package. A package closes
+    once none of its changes waits, after this batch or a later decision, so
+    the token's next change starts a new one.
     """
 
     items = serializers.ListField(
