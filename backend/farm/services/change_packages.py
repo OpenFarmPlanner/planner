@@ -653,13 +653,19 @@ def erase_account_from_change_packages(user_id: int) -> None:
     """
     from notifications.models import Notification
 
-    packages = PublicCropChangePackage.objects.filter(prepared_by_id=user_id)
-    Notification.objects.filter(
-        notification_type=Notification.TYPE_CROP_LIBRARY_CHANGE_PACKAGE,
-        target_type=Notification.TARGET_PUBLIC_LIBRARY_MODERATION,
-        target_id__in=list(packages.values_list('pk', flat=True)),
-    ).delete()
-    packages.update(token_name='')
+    with transaction.atomic():
+        # Packages before their notifications, the order a settle locks them
+        # in, so an erasure and a concurrent settle never wait on each other.
+        package_ids = list(
+            PublicCropChangePackage.objects.select_for_update()
+            .filter(prepared_by_id=user_id).order_by('pk').values_list('pk', flat=True)
+        )
+        PublicCropChangePackage.objects.filter(pk__in=package_ids).update(token_name='')
+        Notification.objects.filter(
+            notification_type=Notification.TYPE_CROP_LIBRARY_CHANGE_PACKAGE,
+            target_type=Notification.TARGET_PUBLIC_LIBRARY_MODERATION,
+            target_id__in=package_ids,
+        ).delete()
 
 
 def exported_change_packages_of_account(user: Any) -> list[dict[str, Any]]:
