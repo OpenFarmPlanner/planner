@@ -1,6 +1,7 @@
 import { openPlanningDestination } from './planning-navigation';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import type Konva from 'konva';
+import { translatePage } from '../src/test-utils/translatePage';
 import { VIEWPORTS, apiRequest, loginWithDeterministicProject, setViewportPreset } from './utils';
 
 type IdResponse = { id: number };
@@ -249,6 +250,47 @@ test('previews with the keyboard, retries a failed save and draws the saved orie
     return stage.find('Rect').filter(rect => ids.some(id => rect.getAttr('data-testid') === `bed-rect-${id}`)
       && rect.height() > rect.width()).length;
   }, newLayouts.map(layout => layout.bed))).toBe(3);
+});
+
+test('creating several beds survives a page translated by the browser (#2921)', async ({ page, request }) => {
+  await loginWithDeterministicProject(page, request, 'bed-dialogs-translated', { loginAsAdmin: true });
+  const { fieldId } = await seedField(page, 'Translated');
+  await page.goto('/app/fields-beds');
+  await openFieldMenu(page, fieldId);
+  await page.getByRole('menuitem', { name: 'Mehrere Beete anlegen' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('spinbutton', { name: 'Anzahl Beete' })).toHaveValue('4');
+  await page.evaluate(translatePage, { observe: true });
+
+  await dialog.getByRole('button', { name: /anlegen$/ }).click();
+
+  await expect(dialog).not.toBeVisible();
+  await expect(page.locator('[role="row"][data-id]').filter({ hasText: 'E 1 3' })).toHaveCount(1);
+});
+
+test('adding a location survives a page translated by the browser (#2921)', async ({ page, request }) => {
+  await loginWithDeterministicProject(page, request, 'add-location-translated', { loginAsAdmin: true });
+  await seedField(page, 'Translated location');
+  await page.route('**/api/locations/', async (route) => {
+    // Long enough for the saving spinner to be rendered next to the label.
+    if (route.request().method() === 'POST') await new Promise(resolve => setTimeout(resolve, 1500));
+    await route.continue();
+  });
+  const errors: Error[] = [];
+  page.on('pageerror', (error) => errors.push(error));
+  const fallback = page.getByText('Dieser Bereich konnte nicht angezeigt werden');
+  await page.goto('/app/fields-beds');
+  await page.getByRole('banner').getByRole('button', { name: /^Standort hinzufügen/ }).click();
+  const dialog = page.getByRole('dialog', { name: 'Weiteren Standort hinzufügen' });
+  await dialog.getByRole('textbox', { name: 'Name des Standorts' }).fill('Neuer Acker');
+  await page.evaluate(translatePage, { observe: true });
+
+  await dialog.getByRole('button', { name: 'Standort anlegen' }).click();
+
+  await expect(dialog.getByRole('progressbar')).toBeVisible();
+  await expect(dialog).not.toBeVisible();
+  await expect(fallback).toHaveCount(0);
+  expect(errors).toEqual([]);
 });
 
 for (const viewport of VIEWPORTS.filter((preset) => preset.key !== 'mobile')) {

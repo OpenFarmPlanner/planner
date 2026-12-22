@@ -13,8 +13,20 @@ type AppTooltipProps = TooltipProps & {
   isEligible?: (anchor: HTMLElement) => boolean;
 };
 
-export function AppTooltip({ allowedDuringEdit, isEligible, ...props }: AppTooltipProps) {
+const NoPopper = () => null;
+
+/**
+ * MUI keeps the popup mounted while it fades out, so a title that becomes empty
+ * removes only its text node, which crashes on a translated page
+ * (docs/i18n.md, "Browser translation"). Drop the whole popup instead.
+ */
+function withoutEmptyPopup(props: TooltipProps): TooltipProps['slots'] {
+  return props.title || props.title === 0 ? props.slots : { ...props.slots, popper: NoPopper };
+}
+
+export function AppTooltip({ allowedDuringEdit, isEligible, ...received }: AppTooltipProps) {
   const scope = useGridTooltipScope();
+  const props = { ...received, slots: withoutEmptyPopup(received) };
   return scope
     ? <GridAppTooltip {...props} scope={scope} allowedDuringEdit={allowedDuringEdit} isEligible={isEligible} />
     : <StandaloneAppTooltip {...props} />;

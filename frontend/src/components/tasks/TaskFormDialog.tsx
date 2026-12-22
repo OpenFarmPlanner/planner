@@ -229,7 +229,9 @@ export default function TaskFormDialog(props: Props) {
         <DisabledActionTooltip title={busyTooltip}>
           <Button type="submit" variant="contained" disabled={saving}
             startIcon={saving ? <CircularProgress size={16} color="inherit" /> : undefined}>
-            {t('common:actions.save')}
+            <span>
+              {t('common:actions.save')}
+            </span>
           </Button>
         </DisabledActionTooltip>
       </DialogActions>

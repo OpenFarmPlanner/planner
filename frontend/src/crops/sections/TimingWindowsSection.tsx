@@ -351,7 +351,7 @@ export function TimingWindowsSection({
                   sx={{ minWidth: (theme) => theme.spacing(5), minHeight: (theme) => theme.spacing(5) }}
                 >
                   <AddIcon fontSize="small" />
-                  {kindRows.length === 0 && t('common:actions.add')}
+                  {kindRows.length === 0 && <span>{t('common:actions.add')}</span>}
                 </Button>
               </Box>
               {kindRows.length > 0 ? (

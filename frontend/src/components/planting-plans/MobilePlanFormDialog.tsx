@@ -774,7 +774,9 @@ export function MobilePlanFormDialog({
             variant="contained"
             startIcon={submitting ? <CircularProgress size={16} color="inherit" /> : undefined}
           >
-            {submitLabel ?? (isEdit ? t("common:actions.save") : t("common:actions.add"))}
+            <span>
+              {submitLabel ?? (isEdit ? t("common:actions.save") : t("common:actions.add"))}
+            </span>
           </Button>
         </DisabledActionTooltip>
       </DialogActions>

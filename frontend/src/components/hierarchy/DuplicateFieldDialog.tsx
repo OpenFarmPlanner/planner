@@ -336,7 +336,9 @@ export function DuplicateFieldDialog({
               disabled={isSaving}
               startIcon={isSaving ? <CircularProgress size={16} color="inherit" /> : undefined}
             >
-              {t('dialogs.duplicateField.submit')}
+              <span>
+                {t('dialogs.duplicateField.submit')}
+              </span>
             </Button>
           </DisabledActionTooltip>
         </DialogActions>

@@ -256,7 +256,7 @@ export function SupplierFormDialog({
           </DisabledActionTooltip>
           <DisabledActionTooltip title={isSaving ? t('common:disabledReasons.busy') : ''}>
             <Button type="submit" disabled={isSaving} variant="contained" startIcon={isSaving ? <CircularProgress size={16} color="inherit" /> : undefined}>
-              {submitLabel ?? t('save')}
+              <span>{submitLabel ?? t('save')}</span>
             </Button>
           </DisabledActionTooltip>
         </DialogActions>

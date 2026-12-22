@@ -15,7 +15,7 @@ User = get_user_model()
 # legal.terms.version for DOCUMENT_TERMS).
 CURRENT_VERSIONS: dict[str, str] = {
     DocumentConsent.DOCUMENT_TERMS: '2026-07-15',
-    DocumentConsent.DOCUMENT_PRIVACY: '2026-12-18',
+    DocumentConsent.DOCUMENT_PRIVACY: '2026-12-22',
     DocumentConsent.DOCUMENT_PUBLIC_LIBRARY: '2026-07-15',
 }
 
