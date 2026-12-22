@@ -561,8 +561,22 @@ def prepared_change_origin(proposal: PublicCropChangeProposal) -> Iterator[None]
 # --- Account deletion, export and retention --------------------------------
 
 def erase_account_from_change_packages(user_id: int) -> None:
-    """Drop the token label an account chose; the deletion then clears the references."""
-    PublicCropChangePackage.objects.filter(prepared_by_id=user_id).update(token_name='')
+    """Drop the token label an account chose and the notifications naming it.
+
+    The moderators' package notifications carry the preparer's public name and
+    the token label in their context and message, so they are deleted, as
+    ``_erase_account_references`` does for moderator requests. The packages
+    stay listed in the queue; the deletion then clears their references.
+    """
+    from notifications.models import Notification
+
+    packages = PublicCropChangePackage.objects.filter(prepared_by_id=user_id)
+    Notification.objects.filter(
+        notification_type=Notification.TYPE_CROP_LIBRARY_CHANGE_PACKAGE,
+        target_type=Notification.TARGET_PUBLIC_LIBRARY_MODERATION,
+        target_id__in=list(packages.values_list('pk', flat=True)),
+    ).delete()
+    packages.update(token_name='')
 
 
 def exported_change_packages_of_account(user: Any) -> list[dict[str, Any]]:

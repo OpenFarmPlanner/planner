@@ -20,7 +20,8 @@ from rest_framework.test import APIClient, APITestCase
 
 from accounts.consent import record_acceptance
 from accounts.data_export import build_personal_data_export
-from accounts.models import DocumentConsent, PublicProfile
+from accounts.models import AccountDeletionRequest, DocumentConsent, PublicProfile
+from accounts.services import finalize_account_deletion
 from accounts.trust import grant_established_trust
 from crops.models import CropSpecies
 from crops.permissions import grant_public_library_moderator_access
@@ -895,6 +896,40 @@ class PackagePrivacyTests(PreparedChangesTestCase):
         change_packages.erase_account_from_change_packages(self.moderator.pk)
         package.refresh_from_db()
         self.assertEqual(package.token_name, '')
+
+    def test_account_deletion_removes_the_package_notifications_naming_the_preparer(
+        self,
+    ) -> None:
+        _token, client = self._token(self.moderator)
+        self._patch(client, {'notes': 'Deleted later'})
+        package = PublicCropChangePackage.objects.get()
+        notifications = Notification.objects.filter(
+            notification_type=Notification.TYPE_CROP_LIBRARY_CHANGE_PACKAGE,
+        )
+        self.assertTrue(notifications.exists())
+        # Another preparer's package notification is not touched.
+        _other_token, other_client = self._token(self.second_moderator)
+        self._patch(other_client, {'notes': 'Kept'}, entry=self._entry('Kept'))
+        other_package = PublicCropChangePackage.objects.exclude(pk=package.pk).get()
+
+        now = timezone.now()
+        User.objects.filter(pk=self.moderator.pk).update(is_active=False)
+        deletion = AccountDeletionRequest.objects.create(
+            user=self.moderator,
+            deletion_requested_at=now - timedelta(days=15),
+            scheduled_deletion_at=now - timedelta(days=1),
+        )
+        self.assertIsNotNone(finalize_account_deletion(deletion=deletion))
+
+        package.refresh_from_db()
+        self.assertEqual(package.token_name, '')
+        self.assertIsNone(package.prepared_by_id)
+        self.assertFalse(notifications.filter(target_id=package.pk).exists())
+        self.assertTrue(notifications.filter(target_id=other_package.pk).exists())
+        # The prepared change itself stays in the queue for a decision.
+        self.assertTrue(
+            package.proposals.filter(status=PublicCropChangeProposal.STATUS_PENDING).exists(),
+        )
 
     def test_empty_packages_are_purged(self) -> None:
         token, _client = self._token(self.moderator)
