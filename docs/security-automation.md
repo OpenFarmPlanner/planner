@@ -764,6 +764,67 @@ node --test tests/test_codex_security_request.cjs tests/test_security_review_com
 
 ## Security decisions
 
+### 2026-12-22 — Moderator tokens prepare library changes, confirmed in the app (#2931)
+
+Supersedes the live writes of the #2761 decision below. A moderator's token
+never writes the crop library live. With `library_prepare_changes` (moderators
+and superusers) or a moderator's legacy `library_direct_edit` it only
+**prepares** entry edits and crop species corrections in a package
+(`PublicCropChangePackage`); a moderator confirms them in the app. Only a
+superuser's `library_direct_edit` token without the prepare option still writes
+live (#1650, unchanged).
+
+- **Same gate as before, checked on every request**
+  (`ProjectApiToken.prepares_library_changes()`): an active owner who is still
+  a moderator (or superuser), a `write` or `delete` scope and an expiry less
+  than 8 days after the token's creation. Losing the role stops preparing on
+  the next request; the token then behaves like an ordinary one. The two
+  options exclude each other at creation (`400`), and direct edits are
+  superuser-only.
+- **Confirmation is session-only.** The package list, the discard action and
+  the bulk approval (with `complete_package`) refuse every API token and MCP
+  connection (`403 session_required` or the #2394 token refusal) and require
+  a live moderator session; any moderator may confirm, the preparer included
+  (no second moderator is required, per the owner decision). Discarding is
+  limited to the preparer. `complete_package` is bound to its batch: every
+  item must be a change of that package (`400 complete_package_mismatch`),
+  and a package closes only once none of its changes waits, so a change the
+  token sent during the review stays open and signalled. Closing runs after
+  the decision commits and a re-signal follows an undone or reopened
+  rejection; no lock order between entry, proposal and package can invert.
+- **Nothing a token sends bypasses a decision.** Protected, reviewed and
+  curated values are queued instead of refused and are bulk-blocked, so each
+  needs a moderator's decision of its own; so does a species correction that
+  also changes the variety. Review and protection status cannot be changed
+  through a token. A prepared species correction is validated with the
+  preparer's rights and applied with the confirming moderator's rights through
+  `relink_public_crop_species`, after a base check under row locks.
+- **Records.** The confirmed version names the confirmer as author and keeps
+  the token prefix and the preparer (`prepared_by`), both shown to moderators
+  only. Packages keep the token name and prefix after the token is deleted.
+- **Volume.** 200 open prepared changes per account (separate from the 20
+  ordinary pending contributions) and the per-user `library_write` throttle.
+  One notification per package, none for the preparer.
+
+Accepted residual risks:
+
+- A stolen moderator token can fill a package (up to 200 changes) until it
+  expires, is revoked or the owner loses the role. Nothing goes live until a
+  moderator confirms it in the app, where every change is shown with old and
+  new values; the preparer cannot be notified of their own package, so other
+  moderators learn of it from the package notification.
+- The preparer may confirm their own package. This is the owner's decision
+  of 2026-12-22 (a mandatory second moderator is out of scope); the version
+  history names the token, the preparer and the confirmer.
+- A moderator's legacy `library_direct_edit` token without the prepare option
+  writes live again if its owner later becomes a superuser, because it then
+  meets the unchanged superuser rule (#1650). Granting superuser status is a
+  deliberate platform-admin act; the token keeps its 8-day expiry and can be
+  revoked.
+- The 200-change limit is counted without a lock, so concurrent requests of
+  one account can exceed it by a few changes; the per-user `library_write`
+  throttle bounds the overshoot, and nothing goes live without confirmation.
+
 ### 2026-12-21 — Crop species change drafts through moderator direct-edit tokens (#2762)
 
 A moderator's direct-edit token (see the #2761 decision below) also reaches
@@ -819,6 +880,9 @@ Accepted residual risks:
   would change (ids and field names, no values or names).
 
 ### 2026-12-21 — Direct-edit API tokens for crop-library moderators (#2761)
+
+*Superseded by the #2931 decision above before release: these tokens now
+prepare changes instead of writing live.*
 
 `library_direct_edit` on a project API token, until now superuser-only (#1650),
 may also be set by a crop-library moderator. The token's library rights are the

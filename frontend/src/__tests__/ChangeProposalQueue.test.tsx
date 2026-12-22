@@ -9,6 +9,7 @@ import type {
   PublicCropBulkApprovalItem,
   PublicCropBulkApprovalPreview,
   PublicCropBulkApprovalResult,
+  PublicCropChangePackage,
   PublicCropChangeProposal,
   PublicCropModerationSuggestion,
   PublicCropModerationSuggestionEvaluation,
@@ -1756,5 +1757,147 @@ describe('AI suggestions (#2751)', () => {
     const preview = await within(panel).findByTestId('bulk-preview-11');
     expect(within(preview).getByText('KI-Vorschlag: Ablehnen')).toBeVisible();
     expect(within(preview).getByText('Wird angenommen')).toBeVisible();
+  });
+});
+
+describe('ChangeProposalQueue packages of prepared changes (#2931)', () => {
+  const edit = proposal({
+    id: 31, public_crop: 61, public_crop_label: 'Spinat (Matador)', public_crop_name: 'Spinat', package: 5,
+  });
+  const correction = proposal({
+    id: 32, public_crop: 62, public_crop_label: 'Salat (Hilde)', public_crop_name: 'Salat', package: 5,
+    kind: 'species_correction', proposed_data: {} as Partial<PublicCrop>,
+    species_correction: { crop_species: 9, crop_species_name: 'Kopfsalat', note: '' },
+  });
+  const changePackage = (overrides: Partial<PublicCropChangePackage> = {}): PublicCropChangePackage => ({
+    id: 5,
+    token_name: 'Library sync',
+    token_prefix: 'abcd1234',
+    status: 'open',
+    prepared_by_label: 'Ada',
+    is_mine: false,
+    pending_count: 2,
+    confirmed_count: 0,
+    proposals: [edit, correction],
+    created_at: '2026-12-20T10:00:00Z',
+    updated_at: '2026-12-21T10:00:00Z',
+    ...overrides,
+  });
+  const correctionReview = groupReview(correction, {
+    current_version: 3,
+    proposal_updated_at: '2026-12-21T10:00:00Z',
+    species_correction: {
+      from_species: { id: 4, name: 'Bindesalat' },
+      to_species: { id: 9, name: 'Kopfsalat' },
+      variety_from: 'Hilde',
+      variety_to: 'Hilde',
+      variety_changed: false,
+      name_from: 'Bindesalat (Hilde)',
+      resulting_name: 'Kopfsalat (Hilde)',
+      note: 'Hilde ist ein Kopfsalat.',
+    },
+  });
+  const preview: PublicCropBulkApprovalPreview = {
+    limit: 50,
+    results: [
+      {
+        proposal: 31, eligible: true, blocker: null, depends_on: null,
+        review: groupReview(edit, { current_version: 7, proposal_updated_at: '2026-12-21T09:00:00Z' }),
+      },
+      { proposal: 32, eligible: true, blocker: null, depends_on: null, review: correctionReview },
+    ],
+  };
+
+  const renderPackages = (packages: PublicCropChangePackage[], proposals: PublicCropChangeProposal[] = []) => {
+    const onConfirmPackage = vi.fn().mockResolvedValue({
+      results: [{ proposal: 31, outcome: 'approved', reason: null, status: 'approved' }],
+      approved: 1, skipped: 0, failed: 0,
+    } satisfies PublicCropBulkApprovalResult);
+    const onDiscardPackage = vi.fn().mockResolvedValue(undefined);
+    const loadBulkPreview = vi.fn().mockResolvedValue(preview);
+    render(
+      <ChangeProposalQueue
+        proposals={proposals}
+        loading={false}
+        busyAction={null}
+        formatDate={() => '20.12.2026'}
+        loadReview={emptyReviewLoader}
+        onReview={vi.fn()}
+        loadBulkPreview={loadBulkPreview}
+        onBulkApprove={vi.fn()}
+        packages={packages}
+        onConfirmPackage={onConfirmPackage}
+        onDiscardPackage={onDiscardPackage}
+      />,
+    );
+    return { onConfirmPackage, onDiscardPackage, loadBulkPreview };
+  };
+
+  it('shows one row per package with its token, preparer, date and count, expandable to its changes', async () => {
+    const user = userEvent.setup();
+    renderPackages([changePackage()]);
+
+    const row = screen.getByRole('region', { name: 'Paket „Library sync“' });
+    expect(within(row).getByText('Vorbereitet über API-Token')).toBeVisible();
+    expect(within(row).getByText('Von Ada am 20.12.2026 · 2 Änderungen')).toBeVisible();
+    // The queue's empty text does not contradict the package above it.
+    expect(screen.queryByText('Keine offenen Beiträge.')).not.toBeInTheDocument();
+    // Only the preparer may discard.
+    expect(within(row).queryByRole('button', { name: 'Verwerfen' })).not.toBeInTheDocument();
+
+    const toggle = within(row).getByRole('button', { name: 'Änderungen anzeigen' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await user.click(toggle);
+    expect(within(row).getByRole('button', { name: 'Änderungen ausblenden' })).toHaveAttribute('aria-expanded', 'true');
+    expect(within(row).getByText('Spinat (Matador)')).toBeVisible();
+    expect(within(row).getByText('Kulturart-Korrektur')).toBeVisible();
+    expect(within(row).getByText('→ Kopfsalat')).toBeVisible();
+  });
+
+  it('reviews a package with the species correction and confirms only the ticked changes', async () => {
+    const user = userEvent.setup();
+    const { onConfirmPackage, loadBulkPreview } = renderPackages([changePackage()]);
+
+    await user.click(screen.getByRole('button', { name: 'Alle prüfen' }));
+    const panel = await screen.findByRole('dialog', { name: 'Paket „Library sync“ prüfen' });
+    expect(loadBulkPreview).toHaveBeenCalledWith([31, 32]);
+    const correctionItem = await within(panel).findByTestId('bulk-preview-32');
+    expect(within(correctionItem).getByText('Bindesalat')).toBeVisible();
+    expect(within(correctionItem).getByText('Kopfsalat (Hilde)')).toBeVisible();
+    expect(within(panel).getByRole('button', { name: 'Alle bestätigen (2)' })).toBeEnabled();
+
+    await user.click(within(panel).getByRole('checkbox', { name: '„Salat (Hilde)“ übernehmen' }));
+    expect(within(correctionItem).getByText('Nicht übernommen')).toBeVisible();
+    await user.click(within(panel).getByRole('button', { name: 'Alle bestätigen (1)' }));
+
+    expect(onConfirmPackage).toHaveBeenCalledTimes(1);
+    expect(onConfirmPackage).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 5 }),
+      [{
+        proposal: 31, expected_version: 7,
+        expected_proposal_updated_at: '2026-12-21T09:00:00Z', expected_proposal_revision: 1,
+      }],
+      true,
+    );
+    expect(await within(panel).findByText('Angenommen: 1 · Übersprungen: 1 · Fehlgeschlagen: 0')).toBeVisible();
+    expect(within(within(panel).getByTestId('bulk-result-32')).getByText('Von dir abgewählt.')).toBeVisible();
+  });
+
+  it('lets the preparer discard the remaining changes after a confirmation', async () => {
+    const user = userEvent.setup();
+    const { onDiscardPackage } = renderPackages([changePackage({ is_mine: true })]);
+
+    await user.click(screen.getByRole('button', { name: 'Verwerfen' }));
+    const confirm = await screen.findByRole('dialog', { name: 'Vorbereitete Änderungen verwerfen?' });
+    expect(within(confirm).getByText(
+      'Die 2 offenen Änderungen dieses Pakets werden zurückgezogen. Bereits bestätigte Änderungen bleiben erhalten.',
+    )).toBeVisible();
+    await user.click(within(confirm).getByRole('button', { name: 'Abbrechen' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(onDiscardPackage).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: 'Verwerfen' }));
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Verwerfen' }));
+    expect(onDiscardPackage).toHaveBeenCalledWith(expect.objectContaining({ id: 5 }));
   });
 });

@@ -40,6 +40,7 @@ import type {
   PublicCropBulkApprovalItem,
   PublicCropBulkApprovalPreview,
   PublicCropBulkApprovalResult,
+  PublicCropChangePackage,
   PublicCropChangeProposal,
   PublicCropFieldProvenanceUpdate,
   PublicCropModerationSuggestionEvaluation,
@@ -65,6 +66,8 @@ import {
 import ModerationSuggestionPanel, { ModerationSuggestionChip } from './ModerationSuggestionPanel';
 import ChangeProposalGroupReview from './ChangeProposalGroupReview';
 import ChangeProposalBulkApprovalDialog from './ChangeProposalBulkApprovalDialog';
+import ChangePackageList from './ChangePackageList';
+import SpeciesCorrectionSummary from './SpeciesCorrectionSummary';
 import ChangeProposalQueueToolbar from './ChangeProposalQueueToolbar';
 import ContributionMessageThread from './ContributionMessageThread';
 import { contributionStatusColor } from './contributionStatus';
@@ -146,6 +149,16 @@ export interface ChangeProposalQueueProps {
   requestedReview?: PublicCropChangeProposal | null;
   /** How moderators decided on AI suggestions lately, shown in the pending view (#2751). */
   aiSuggestionEvaluation?: PublicCropModerationSuggestionEvaluation | null;
+  /** Packages of changes moderators' tokens prepared, above the pending rows (#2931). */
+  packages?: PublicCropChangePackage[];
+  /** One batch of a package's "Confirm all"; `last` closes the package. */
+  onConfirmPackage?: (
+    changePackage: PublicCropChangePackage,
+    items: PublicCropBulkApprovalItem[],
+    last: boolean,
+  ) => Promise<PublicCropBulkApprovalResult>;
+  /** The preparer discards the remaining changes of a package. */
+  onDiscardPackage?: (changePackage: PublicCropChangePackage) => Promise<void>;
 }
 
 /** Whether a fresh review still shows exactly the state and suggestion the dialog shows (#2751). */
@@ -228,6 +241,9 @@ export default function ChangeProposalQueue({
   onMessagesChanged,
   requestedReview = null,
   aiSuggestionEvaluation = null,
+  packages = [],
+  onConfirmPackage,
+  onDiscardPackage,
 }: ChangeProposalQueueProps) {
   const { t, i18n } = useTranslation('crops');
   const theme = useTheme();
@@ -246,9 +262,11 @@ export default function ChangeProposalQueue({
   const [filters, setFilters] = useState<QueueFilters>(EMPTY_QUEUE_FILTERS);
   const [selectedIds, setSelectedIds] = useState<Set<number>>(() => new Set());
   const [bulkProposals, setBulkProposals] = useState<PublicCropChangeProposal[] | null>(null);
+  const [bulkPackage, setBulkPackage] = useState<PublicCropChangePackage | null>(null);
   const isRejectedView = statusView === 'rejected';
   const isNewRepliesView = statusView === 'new_replies';
   const bulkEnabled = Boolean(loadBulkPreview && onBulkApprove) && statusView === 'pending';
+  const shownPackages = statusView === 'pending' && loadBulkPreview && onConfirmPackage ? packages : [];
   const showFilterToolbar = Boolean(loadBulkPreview && onBulkApprove) || (isRejectedView && Boolean(onReopen));
   const shown = useMemo(() => filterQueue(proposals, filters), [proposals, filters]);
   const filterOptions = useMemo(
@@ -504,11 +522,21 @@ export default function ChangeProposalQueue({
           })}
         </Typography>
       ) : null}
+      {!loading && onDiscardPackage ? (
+        <ChangePackageList
+          packages={shownPackages}
+          busy={busyAction !== null}
+          formatDate={formatDate}
+          onReviewAll={setBulkPackage}
+          onReviewChange={(proposal) => openReview(proposal)}
+          onDiscard={onDiscardPackage}
+        />
+      ) : null}
       {loading ? (
         <Box sx={{ display: 'flex', justifyContent: 'center', py: 2 }}>
           <CircularProgress size={24} />
         </Box>
-      ) : proposals.length === 0 ? (
+      ) : proposals.length === 0 && shownPackages.length > 0 ? null : proposals.length === 0 ? (
         <Typography color="text.secondary">
           {isRejectedView
             ? t('library.moderation.contributions.rejectedEmpty')
@@ -711,8 +739,18 @@ export default function ChangeProposalQueue({
           proposals={bulkProposals}
           formatDate={formatDate}
           loadPreview={loadBulkPreview}
-          onApprove={onBulkApprove}
+          onApprove={(items) => onBulkApprove(items)}
           onClose={() => setBulkProposals(null)}
+        />
+      ) : null}
+      {bulkPackage && loadBulkPreview && onConfirmPackage ? (
+        <ChangeProposalBulkApprovalDialog
+          proposals={bulkPackage.proposals}
+          formatDate={formatDate}
+          loadPreview={loadBulkPreview}
+          onApprove={(items, last) => onConfirmPackage(bulkPackage, items, last)}
+          onClose={() => setBulkPackage(null)}
+          packageName={bulkPackage.token_name || bulkPackage.token_prefix}
         />
       ) : null}
 
@@ -900,6 +938,9 @@ export default function ChangeProposalQueue({
               {suggestionCheckError ? (
                 <Alert severity="error">{t('library.moderation.contributions.aiSuggestion.checkError')}</Alert>
               ) : null}
+              {groupReview?.species_correction ? (
+                <SpeciesCorrectionSummary correction={groupReview.species_correction} />
+              ) : null}
               {groupReview && groupReview.groups.length > 0 ? (
                 <ChangeProposalGroupReview
                   review={groupReview}
@@ -919,7 +960,7 @@ export default function ChangeProposalQueue({
                   })}
                 />
               ) : reviewLoading ? null : proposedFields.length === 0 ? (
-                isNewPublish ? null : (
+                isNewPublish || reviewing.kind === 'species_correction' ? null : (
                   <Typography color="text.secondary">
                     {t('library.moderation.contributions.noFieldChanges')}
                   </Typography>

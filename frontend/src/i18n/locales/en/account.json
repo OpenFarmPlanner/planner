@@ -166,7 +166,11 @@
       "libraryModerationRead": "Read moderation queue",
       "libraryModerationReadHelper": "This token may read the crop library moderation queue (read-only, no decisions).",
       "libraryModerationSuggest": "Add suggested decisions",
-      "libraryModerationSuggestHelper": "This token may add a suggestion to pending contributions. Only you can approve or reject them in the app."
+      "libraryModerationSuggestHelper": "This token may add a suggestion to pending contributions. Only you can approve or reject them in the app.",
+      "libraryPrepareChanges": "Prepare changes to the crop library",
+      "libraryPrepareChangesHelper": "Changes made with this token are collected in moderation. They only go live once they are confirmed there.",
+      "expiresAtPrepareHelper": "Required for prepared changes: {{date}} at the latest.",
+      "expiresAtPrepareRequired": "Prepared changes need an expiry date no later than {{date}}."
     },
     "created": {
       "title": "Your new API token",
@@ -178,7 +182,8 @@
     },
     "libraryDirectEdit": "Library direct",
     "libraryModerationRead": "Moderation (read)",
-    "libraryModerationSuggest": "Moderation (suggestions)"
+    "libraryModerationSuggest": "Moderation (suggestions)",
+    "libraryPrepareChanges": "Library prepared"
   },
   "cropLibraryToken": {
     "title": "Crop library API token",

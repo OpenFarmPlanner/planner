@@ -166,7 +166,11 @@
       "libraryModerationRead": "Ler a fila de moderação",
       "libraryModerationReadHelper": "Este token pode consultar a fila de moderação da biblioteca de culturas apenas em leitura (sem decisões).",
       "libraryModerationSuggest": "Adicionar sugestões de decisão",
-      "libraryModerationSuggestHelper": "Este token pode adicionar uma sugestão às contribuições pendentes. Só o próprio utilizador pode aprová-las ou rejeitá-las na aplicação."
+      "libraryModerationSuggestHelper": "Este token pode adicionar uma sugestão às contribuições pendentes. Só o próprio utilizador pode aprová-las ou rejeitá-las na aplicação.",
+      "libraryPrepareChanges": "Preparar alterações à biblioteca de culturas",
+      "libraryPrepareChangesHelper": "As alterações feitas com este token são reunidas na moderação. Só são publicadas depois de confirmadas.",
+      "expiresAtPrepareHelper": "Obrigatória para alterações preparadas: o mais tardar a {{date}}.",
+      "expiresAtPrepareRequired": "As alterações preparadas precisam de uma data de validade até {{date}}, no máximo."
     },
     "created": {
       "title": "Novo token de API",
@@ -178,7 +182,8 @@
     },
     "libraryDirectEdit": "Biblioteca direta",
     "libraryModerationRead": "Moderação (leitura)",
-    "libraryModerationSuggest": "Moderação (sugestões)"
+    "libraryModerationSuggest": "Moderação (sugestões)",
+    "libraryPrepareChanges": "Biblioteca preparada"
   },
   "cropLibraryToken": {
     "title": "Token da API da biblioteca de culturas",

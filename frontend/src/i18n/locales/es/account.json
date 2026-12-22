@@ -166,7 +166,11 @@
       "libraryModerationRead": "Leer la cola de moderación",
       "libraryModerationReadHelper": "Este token puede consultar la cola de moderación de la biblioteca de cultivos en modo de solo lectura (sin decisiones).",
       "libraryModerationSuggest": "Añadir sugerencias de decisión",
-      "libraryModerationSuggestHelper": "Este token puede añadir una sugerencia a las contribuciones pendientes. Solo tú puedes aprobarlas o rechazarlas en la aplicación."
+      "libraryModerationSuggestHelper": "Este token puede añadir una sugerencia a las contribuciones pendientes. Solo tú puedes aprobarlas o rechazarlas en la aplicación.",
+      "libraryPrepareChanges": "Preparar cambios en la biblioteca de cultivos",
+      "libraryPrepareChangesHelper": "Los cambios hechos con este token se reúnen en la moderación. Solo se publican cuando se confirman allí.",
+      "expiresAtPrepareHelper": "Obligatoria para cambios preparados: como muy tarde el {{date}}.",
+      "expiresAtPrepareRequired": "Los cambios preparados necesitan una fecha de caducidad no posterior al {{date}}."
     },
     "created": {
       "title": "Tu nuevo token de API",
@@ -178,7 +182,8 @@
     },
     "libraryDirectEdit": "Biblioteca directa",
     "libraryModerationRead": "Moderación (lectura)",
-    "libraryModerationSuggest": "Moderación (sugerencias)"
+    "libraryModerationSuggest": "Moderación (sugerencias)",
+    "libraryPrepareChanges": "Biblioteca preparada"
   },
   "cropLibraryToken": {
     "title": "Token de API de la biblioteca de cultivos",
