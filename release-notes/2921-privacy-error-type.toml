@@ -1,0 +1,26 @@
+id = "2921-privacy-error-type"
+category = "improved"
+highlight = false
+legal = true
+legal_document = "privacy"
+
+[text.de]
+summary = "Die Datenschutzerklärung nennt jetzt auch den Fehlertyp als Teil technischer Fehlerberichte."
+
+[text.en]
+summary = "The privacy policy now lists the error type as part of technical error reports."
+
+[text.fr]
+summary = "La politique de confidentialité mentionne désormais le type d'erreur dans les rapports d'erreur techniques."
+
+[text.es]
+summary = "La política de privacidad menciona ahora el tipo de error en los informes técnicos de errores."
+
+[text.it]
+summary = "L'informativa sulla privacy ora indica anche il tipo di errore nelle segnalazioni tecniche di errore."
+
+[text.pt]
+summary = "A política de privacidade passa a indicar o tipo de erro nos relatórios técnicos de erros."
+
+[text.nl]
+summary = "De privacyverklaring noemt nu ook het fouttype in technische foutrapporten."

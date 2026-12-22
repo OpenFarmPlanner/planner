@@ -1,6 +1,7 @@
 import { openPlanningDestination } from './planning-navigation';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import type Konva from 'konva';
+import { translatePage } from '../src/test-utils/translatePage';
 import { VIEWPORTS, apiRequest, loginWithDeterministicProject, setViewportPreset } from './utils';
 
 type IdResponse = { id: number };
@@ -249,6 +250,22 @@ test('previews with the keyboard, retries a failed save and draws the saved orie
     return stage.find('Rect').filter(rect => ids.some(id => rect.getAttr('data-testid') === `bed-rect-${id}`)
       && rect.height() > rect.width()).length;
   }, newLayouts.map(layout => layout.bed))).toBe(3);
+});
+
+test('creating several beds survives a page translated by the browser (#2921)', async ({ page, request }) => {
+  await loginWithDeterministicProject(page, request, 'bed-dialogs-translated', { loginAsAdmin: true });
+  const { fieldId } = await seedField(page, 'Translated');
+  await page.goto('/app/fields-beds');
+  await openFieldMenu(page, fieldId);
+  await page.getByRole('menuitem', { name: 'Mehrere Beete anlegen' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('spinbutton', { name: 'Anzahl Beete' })).toHaveValue('4');
+  await page.evaluate(translatePage);
+
+  await dialog.getByRole('button', { name: /anlegen$/ }).click();
+
+  await expect(dialog).not.toBeVisible();
+  await expect(page.locator('[role="row"][data-id]').filter({ hasText: 'E 1 3' })).toHaveCount(1);
 });
 
 for (const viewport of VIEWPORTS.filter((preset) => preset.key !== 'mobile')) {

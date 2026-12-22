@@ -296,7 +296,9 @@ export function ParcelRotationGroupsDialog({ groups, fields, beds, parcelId, onC
           <DisabledActionTooltip title={saveDisabledReason}>
             <Button type="submit" variant="contained" disabled={submitDisabled}
               startIcon={saving ? <CircularProgress size={16} color="inherit" /> : undefined}>
-              {t('common:actions.save')}
+              <span>
+                {t('common:actions.save')}
+              </span>
             </Button>
           </DisabledActionTooltip>
         </DialogActions>

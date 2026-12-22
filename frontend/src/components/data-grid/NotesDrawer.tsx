@@ -431,7 +431,7 @@ export function NotesDrawer({ open, title, value, onChange, onSave, onClose, has
             <Button onClick={requestClose} disabled={loading} variant="outlined">{t(readOnly ? 'actions.close' : 'actions.cancel')}</Button>
           </DisabledActionTooltip>
           {!readOnly && <DisabledActionTooltip title={loading ? t('disabledReasons.busy') : ''}>
-            <Button onClick={() => void handleSaveClick()} disabled={loading} variant="contained" color="primary" startIcon={loading ? <CircularProgress size={16} /> : undefined}>{t('actions.save')}</Button>
+            <Button onClick={() => void handleSaveClick()} disabled={loading} variant="contained" color="primary" startIcon={loading ? <CircularProgress size={16} /> : undefined}><span>{t('actions.save')}</span></Button>
           </DisabledActionTooltip>}
         </Box>
       </Box>

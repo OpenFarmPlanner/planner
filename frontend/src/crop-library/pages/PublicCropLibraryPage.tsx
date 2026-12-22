@@ -2384,12 +2384,12 @@ export default function PublicCropLibraryPage() {
                     allowScrollButtonsMobile
                     sx={{ px: { xs: 1, sm: 2 } }}
                   >
-                    <Tab icon={isMobile ? undefined : <SpaOutlinedIcon />} iconPosition="start" label={t('library.page.tabs.details')} />
-                    <Tab icon={isMobile ? undefined : <HistoryOutlinedIcon />} iconPosition="start" label={t('library.page.tabs.versions')} />
+                    <Tab icon={isMobile ? undefined : <SpaOutlinedIcon />} iconPosition="start" label={<span>{t('library.page.tabs.details')}</span>} />
+                    <Tab icon={isMobile ? undefined : <HistoryOutlinedIcon />} iconPosition="start" label={<span>{t('library.page.tabs.versions')}</span>} />
                     <Tab
                       icon={isMobile ? undefined : <ForumOutlinedIcon />}
                       iconPosition="start"
-                      label={t('library.page.tabs.discussion')}
+                      label={<span>{t('library.page.tabs.discussion')}</span>}
                       onClick={() => {
                         if (selectedTopicId !== null) {
                           closeSelectedTopic();

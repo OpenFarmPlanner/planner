@@ -188,7 +188,9 @@ export function PerennialHarvestWindows({ planId, page, season, editable, source
             <DisabledActionTooltip title={saveTooltip}>
               <Button type="submit" variant="contained" disabled={saving || unchanged}
                 startIcon={saving ? <CircularProgress size={16} color="inherit" /> : undefined}>
-                {t('common:actions.save')}
+                <span>
+                  {t('common:actions.save')}
+                </span>
               </Button>
             </DisabledActionTooltip>
           </Stack>

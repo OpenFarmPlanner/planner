@@ -54,6 +54,20 @@ I18N_NAMESPACES = frozenset({
     'feedback',
 })
 TRANSLATION_KEY = re.compile(r'\A[A-Za-z0-9_.-]{1,160}\Z')
+# Mirrors `errorClasses` in frontend/src/api/operatorAlerts.ts.
+ERROR_CLASSES = frozenset({
+    'unknown',
+    'other',
+    'NotFoundError',
+    'HierarchyRequestError',
+    'InvalidStateError',
+    'TypeError',
+    'RangeError',
+    'ReferenceError',
+    'SyntaxError',
+    'SecurityError',
+    'QuotaExceededError',
+})
 ROUTE_AREAS = {
     'unknown',
     'public',
@@ -137,7 +151,7 @@ def _compare_release(value: str) -> str | None:
 
 def _valid_sample(data: dict[str, str | int], extra: set[str]) -> bool:
     if data['category'] == 'route_render':
-        return extra <= {'area', 'client_release'}
+        return extra <= {'area', 'client_release', 'error_class'}
     if data['category'] == 'missing_translation' and data['operation'] == 'app_runtime':
         return (
             extra == {'namespace', 'translation_key'}
@@ -176,6 +190,7 @@ class Incident:
     locale: str = 'unknown'
     area: str = 'unknown'
     build_relation: str = 'unknown'
+    error_class: str = 'unknown'
     action: str = ''
     source_field: str = 'unmapped'
     rule: str = 'unavailable'
@@ -198,6 +213,7 @@ class Incident:
             not _valid_sample(data, set(data) - required)
             or area not in ROUTE_AREAS
             or relation is None
+            or data.get('error_class', 'unknown') not in ERROR_CLASSES
             or data['locale'] not in (*SUPPORTED_LANGUAGE_CODES, 'unknown')
             or data['field'] not in FIELDS
             or data['code'] not in CODES
@@ -262,6 +278,7 @@ def _sample_lines(event: Incident) -> tuple[str, ...]:
         return (
             f'Sampled route area: {event.area}',
             f'Sampled frontend release vs API: {event.build_relation}',
+            f'Sampled error class: {event.error_class}',
         )
     if event.translation_key:
         return (

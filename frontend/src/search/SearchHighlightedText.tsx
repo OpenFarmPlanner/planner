@@ -20,14 +20,15 @@ export function SearchHighlightedText({ text, terms }: SearchHighlightedTextProp
   const contextTerms = useSearchHighlightTerms();
   const ranges = findMatchRanges(text, terms ?? contextTerms);
   if (ranges.length === 0) {
-    return <>{text}</>;
+    // An own element: a bare text node breaks on translated pages (docs/i18n.md).
+    return <span>{text}</span>;
   }
 
   const segments: ReactNode[] = [];
   let cursor = 0;
   for (const range of ranges) {
     if (range.start > cursor) {
-      segments.push(text.slice(cursor, range.start));
+      segments.push(<span key={`text-${cursor}`}>{text.slice(cursor, range.start)}</span>);
     }
     segments.push(
       <Box component="mark" key={range.start} sx={searchMarkSx}>
@@ -37,7 +38,7 @@ export function SearchHighlightedText({ text, terms }: SearchHighlightedTextProp
     cursor = range.end;
   }
   if (cursor < text.length) {
-    segments.push(text.slice(cursor));
+    segments.push(<span key={`text-${cursor}`}>{text.slice(cursor)}</span>);
   }
 
   return (

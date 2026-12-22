@@ -599,7 +599,7 @@ export function GraphicalObjectOverlays({
         {t('plantingPlans:cropLosses.add')}
       </Button>}
       {onOpenCropLayoutPlan && <Button size="small" onClick={() => onOpenCropLayoutPlan(cropLayout.plan.id)}
-        sx={{ minHeight: 44 }}>{t('graphical.objects.openDetails.plan')}</Button>}
+        sx={{ minHeight: 44 }}><span>{t('graphical.objects.openDetails.plan')}</span></Button>}
     </Stack>
   ) : null;
   const inspectorContent = !selection ? null : directLayout && cropLayoutEditor ? (
@@ -655,7 +655,7 @@ export function GraphicalObjectOverlays({
               </Button>
             )}
             <Button size="small" onClick={() => openDetails(selection)} sx={{ minHeight: 44 }}>
-              {t(`graphical.objects.openDetails.${selection.type === 'plant' ? 'plan' : selection.type}`)}
+              <span>{t(`graphical.objects.openDetails.${selection.type === 'plant' ? 'plan' : selection.type}`)}</span>
             </Button>
           </Stack>
         )}
@@ -865,7 +865,7 @@ function PlantCounts({ plant }: { plant: GraphicalIndividualPlant }) {
   return <>
     <Typography variant="body2" color="text.secondary" data-testid="individual-plant-counts">
       {t('individualPlants.positionedOfTotal', { positioned: numberText(positioned), total: numberText(total) })}
-      {pending > 0 && ` · ${t('individualPlants.pendingCount', { count: pending, formatted: numberText(pending) })}`}
+      {pending > 0 && <span>{` · ${t('individualPlants.pendingCount', { count: pending, formatted: numberText(pending) })}`}</span>}
     </Typography>
     <SelectionLines lines={[joinFacts(
       canopy > 0 && t('individualPlants.canopyValue', { distance: numberText(canopy) }),

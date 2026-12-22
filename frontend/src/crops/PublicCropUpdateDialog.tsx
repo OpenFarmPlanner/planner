@@ -160,7 +160,9 @@ export function PublicCropUpdateDialog({ crop, controller }: PublicCropUpdateDia
             disabled={isBusy || update?.is_rejected}
             startIcon={isRejecting ? <CircularProgress size={16} color="inherit" /> : undefined}
           >
-            {isRejecting ? t('library.publicUpdate.rejecting') : t('library.publicUpdate.reject')}
+            <span>
+              {isRejecting ? t('library.publicUpdate.rejecting') : t('library.publicUpdate.reject')}
+            </span>
           </Button>
         </DisabledActionTooltip>
         <DisabledActionTooltip title={isBusy ? t('common:disabledReasons.busy') : ''}>
@@ -170,7 +172,9 @@ export function PublicCropUpdateDialog({ crop, controller }: PublicCropUpdateDia
             disabled={isBusy}
             startIcon={isApplying ? <CircularProgress size={16} color="inherit" /> : undefined}
           >
-            {isApplying ? t('library.publicUpdate.applying') : t('library.publicUpdate.apply')}
+            <span>
+              {isApplying ? t('library.publicUpdate.applying') : t('library.publicUpdate.apply')}
+            </span>
           </Button>
         </DisabledActionTooltip>
       </DialogActions>

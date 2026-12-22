@@ -50,7 +50,21 @@ describe('global runtime incidents', () => {
     expect(JSON.parse(String(post.mock.calls[0][1]?.body))).toEqual({
       category: 'route_render', operation: 'app_runtime', field: 'unknown', code: 'unknown',
       status: 0, locale: 'de', area: 'unknown', client_release: import.meta.env.CLIENT_RELEASE,
+      error_class: 'other',
     });
+  });
+
+  it.each([
+    [new DOMException('private text', 'NotFoundError'), 'NotFoundError'],
+    [new TypeError('private text'), 'TypeError'],
+    [Object.assign(new Error('private text'), { name: 'private name' }), 'other'],
+    ['private text', 'other'],
+  ])('reports only an allowlisted error class with a route failure', (error, errorClass) => {
+    const post = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 204 }));
+    reportRuntimeIncident(error, 'route_render', undefined, 'areas');
+    const body = String(post.mock.calls[0][1]?.body);
+    expect(JSON.parse(body)).toMatchObject({ error_class: errorClass });
+    expect(body).not.toContain('private');
   });
 
   it('ignores external origins, extensions, HTTP failures, offline and canceled requests', () => {

@@ -574,9 +574,11 @@ export function BulkBedCreateDialog({
               disabled={submitDisabled}
               startIcon={isSaving ? <CircularProgress size={16} color="inherit" /> : undefined}
             >
-              {plan.names.length > 0
-                ? t('dialogs.bulkCreateBeds.submitCount', { count: plan.names.length })
-                : t('dialogs.bulkCreateBeds.submit')}
+              <span>
+                {plan.names.length > 0
+                  ? t('dialogs.bulkCreateBeds.submitCount', { count: plan.names.length })
+                  : t('dialogs.bulkCreateBeds.submit')}
+              </span>
             </Button>
           </DisabledActionTooltip>
         </DialogActions>
