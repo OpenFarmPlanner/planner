@@ -52,7 +52,8 @@
       "title": "Moderatorrol neerleggen?",
       "message": "Je verliest meteen de moderatorrechten. Je bijdragen en beslissingen blijven bestaan.",
       "done": "Je hebt de moderatorrol neergelegd."
-    }
+    },
+    "motivationRequired": "Schrijf waarom je wilt modereren."
   },
   "actions": {
     "saveProfile": "Profiel opslaan",
@@ -72,7 +73,13 @@
     "repeatNewPassword": "Nieuw wachtwoord herhalen",
     "noPasswordHint": "Dit account meldt zich aan met Google of Microsoft en heeft geen wachtwoord. Je kunt er een instellen via ‘Wachtwoord vergeten’ op de aanmeldpagina.",
     "emailConfirmationSent": "We hebben een bevestigingslink naar je nieuwe e-mailadres gestuurd. Blijf je huidige adres gebruiken om in te loggen totdat je de wijziging bevestigt.",
-    "passwordChanged": "Je wachtwoord is gewijzigd."
+    "passwordChanged": "Je wachtwoord is gewijzigd.",
+    "errors": {
+      "newEmailRequired": "Vul het nieuwe e-mailadres in.",
+      "currentPasswordRequired": "Vul je huidige wachtwoord in.",
+      "newPasswordRequired": "Vul een nieuw wachtwoord in.",
+      "repeatPasswordRequired": "Herhaal het nieuwe wachtwoord."
+    }
   },
   "loginMethods": {
     "title": "Aanmeldmethoden",
@@ -185,7 +192,8 @@
       "libraryPrepareChanges": "Wijzigingen aan de gewassenbibliotheek voorbereiden",
       "libraryPrepareChangesHelper": "Wijzigingen via dit token worden in de moderatie verzameld. Ze gaan pas live als ze daar worden bevestigd.",
       "expiresAtPrepareHelper": "Verplicht voor voorbereide wijzigingen: uiterlijk {{date}}.",
-      "expiresAtPrepareRequired": "Voorbereide wijzigingen vereisen een vervaldatum van uiterlijk {{date}}."
+      "expiresAtPrepareRequired": "Voorbereide wijzigingen vereisen een vervaldatum van uiterlijk {{date}}.",
+      "nameRequired": "Vul een naam in."
     },
     "created": {
       "title": "Je nieuwe API-token",
@@ -237,7 +245,8 @@
       "name": "Naam",
       "scope": "Rechten",
       "expiresAt": "Vervaldatum (optioneel)",
-      "expiresAtHelper": "Laat dit leeg voor een token zonder vervaldatum. Maximaal één jaar vooruit."
+      "expiresAtHelper": "Laat dit leeg voor een token zonder vervaldatum. Maximaal één jaar vooruit.",
+      "nameRequired": "Vul een naam in."
     },
     "created": {
       "title": "Je nieuwe bibliotheektoken",
@@ -267,7 +276,8 @@
       "dataTransferNotice": "Als je akkoord gaat, worden gegevens van de gekozen projecten binnen de geselecteerde rechten doorgestuurd naar deze externe AI-client. Je kunt de toegang op elk moment intrekken in de accountinstellingen.",
       "noProjects": "Je bent momenteel geen lid van een actief project.",
       "deny": "Weigeren",
-      "approve": "Toegang toestaan"
+      "approve": "Toegang toestaan",
+      "selectionRequired": "Selecteer minstens één project."
     },
     "selection": {
       "title": "Projecten selecteren",

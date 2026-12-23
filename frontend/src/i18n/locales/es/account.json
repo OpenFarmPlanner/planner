@@ -52,7 +52,8 @@
       "title": "¿Renunciar al rol de moderador?",
       "message": "Pierdes de inmediato los derechos de moderador. Tus contribuciones y decisiones se conservan.",
       "done": "Has renunciado al rol de moderador."
-    }
+    },
+    "motivationRequired": "Explica por qué quieres moderar."
   },
   "actions": {
     "saveProfile": "Guardar perfil",
@@ -72,7 +73,13 @@
     "repeatNewPassword": "Repetir contraseña nueva",
     "noPasswordHint": "Esta cuenta inicia sesión con Google o Microsoft y no tiene contraseña. Puedes definir una mediante «¿Has olvidado la contraseña?» en la página de inicio de sesión.",
     "emailConfirmationSent": "Hemos enviado un enlace de confirmación a tu nueva dirección de correo. Puedes iniciar sesión con la dirección actual hasta que confirmes el cambio.",
-    "passwordChanged": "Se ha cambiado tu contraseña."
+    "passwordChanged": "Se ha cambiado tu contraseña.",
+    "errors": {
+      "newEmailRequired": "Introduce la nueva dirección de correo.",
+      "currentPasswordRequired": "Introduce tu contraseña actual.",
+      "newPasswordRequired": "Introduce una nueva contraseña.",
+      "repeatPasswordRequired": "Repite la nueva contraseña."
+    }
   },
   "loginMethods": {
     "title": "Métodos de inicio de sesión",
@@ -185,7 +192,8 @@
       "libraryPrepareChanges": "Preparar cambios en la biblioteca de cultivos",
       "libraryPrepareChangesHelper": "Los cambios hechos con este token se reúnen en la moderación. Solo se publican cuando se confirman allí.",
       "expiresAtPrepareHelper": "Obligatoria para cambios preparados: como muy tarde el {{date}}.",
-      "expiresAtPrepareRequired": "Los cambios preparados necesitan una fecha de caducidad no posterior al {{date}}."
+      "expiresAtPrepareRequired": "Los cambios preparados necesitan una fecha de caducidad no posterior al {{date}}.",
+      "nameRequired": "Introduce un nombre."
     },
     "created": {
       "title": "Tu nuevo token de API",
@@ -237,7 +245,8 @@
       "name": "Nombre",
       "scope": "Derechos",
       "expiresAt": "Fecha de caducidad (opcional)",
-      "expiresAtHelper": "Déjalo vacío para un token sin fecha de caducidad. Como máximo, un año en el futuro."
+      "expiresAtHelper": "Déjalo vacío para un token sin fecha de caducidad. Como máximo, un año en el futuro.",
+      "nameRequired": "Introduce un nombre."
     },
     "created": {
       "title": "Tu nuevo token de la biblioteca de cultivos",
@@ -267,7 +276,8 @@
       "dataTransferNotice": "Si apruebas, los datos de los proyectos seleccionados se transferirán a este cliente de IA externo según los permisos elegidos. Puedes revocar el acceso en cualquier momento en la configuración de la cuenta.",
       "noProjects": "Actualmente no eres miembro de ningún proyecto activo.",
       "deny": "Rechazar",
-      "approve": "Permitir acceso"
+      "approve": "Permitir acceso",
+      "selectionRequired": "Selecciona al menos un proyecto."
     },
     "selection": {
       "title": "Seleccionar proyectos",

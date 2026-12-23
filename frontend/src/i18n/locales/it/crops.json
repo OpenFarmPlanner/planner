@@ -3693,7 +3693,10 @@
     "occurrences_other": "{{count}} attività",
     "repeatUntilEvent": "Fino a {{event}}",
     "repeatEvery_many": "Ogni {{count}} giorni",
-    "occurrences_many": "{{count}} attività"
+    "occurrences_many": "{{count}} attività",
+    "offsetInvalid": "Inserisci un numero intero da −3650 a 3650.",
+    "intervalInvalid": "Inserisci un numero intero da 1 a 3650.",
+    "countInvalid": "Inserisci un numero intero da 1 a 1000."
   },
   "supplierData": {
     "germination": "Germinazione {{rate}} %",

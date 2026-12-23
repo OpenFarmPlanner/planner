@@ -220,3 +220,65 @@ test('the rights chips of a project API token are fully visible on phones, table
     await grid.screenshot({ path: info.outputPath(`api-token-rights-${width}x${height}.png`), animations: 'disabled' });
   }
 });
+
+test('account forms show missing input at the field and keep their buttons enabled', async ({ page, request }, testInfo) => {
+  test.setTimeout(120_000);
+  await loginWithDeterministicProject(page, request, `account-field-errors-${testInfo.workerIndex}`);
+  await mockAccessLists(page);
+  await page.route(/\/api\/mcp\/oauth\/authorize\/context\//, route => route.fulfill({ json: {
+    client_id: 'ofp_mcp_cli_test', client_name: 'Claude', client_id_host: 'claude.ai', client_uri: '',
+    redirect_uri: 'https://claude.ai/api/mcp/auth_callback', redirect_host: 'claude.ai',
+    requested_scope: 'write', allowed_scopes: ['read', 'write'], resource: '', state: 'xyz',
+    projects: [{ id: 7, name: 'Sonnenhof' }, { id: 9, name: 'Bergfeld' }], can_read_library_moderation: false,
+  } }));
+
+  /** Presses the submit button and checks that the first field takes focus and says what is missing. */
+  const submitEmpty = async (button: Locator, field: Locator, error: string, shot: string): Promise<void> => {
+    await button.scrollIntoViewIfNeeded();
+    await expect(button).toBeEnabled();
+    await button.click();
+    await expect(field).toBeFocused();
+    await expect(field).toBeInViewport();
+    // The sticky top bar must not cover the field.
+    // The authorization page has no top bar.
+    const appBar = page.locator('header');
+    const appBarBottom = await appBar.count() ? (await appBar.first().boundingBox())!.height : 0;
+    await expect.poll(async () => (await field.boundingBox())!.y).toBeGreaterThanOrEqual(appBarBottom);
+    await expect(field).toHaveAccessibleDescription(new RegExp(error));
+    await expectNoHorizontalPageOverflow(page);
+    await page.screenshot({ path: testInfo.outputPath(`${shot}.png`), animations: 'disabled' });
+  };
+
+  for (const viewport of [{ width: 375, height: 800 }, { width: 1440, height: 900 }]) {
+    const at = viewport.width;
+    await page.setViewportSize(viewport);
+    await page.goto('/app/account-settings');
+    const card = page.getByRole('region', { name: de.sections.security });
+
+    await card.getByRole('button', { name: de.security.changeEmailTitle }).click();
+    await submitEmpty(card.getByRole('button', { name: de.actions.sendConfirmationLink }),
+      card.getByRole('textbox', { name: de.security.newEmail }), de.security.errors.newEmailRequired, `email-${at}`);
+
+    await card.getByRole('button', { name: de.security.changePasswordTitle }).click();
+    await submitEmpty(card.getByRole('button', { name: de.actions.savePassword }),
+      card.getByLabel(de.currentPassword), de.security.errors.currentPasswordRequired, `password-${at}`);
+
+    const api = page.getByRole('region', { name: de.sections.apiAccess });
+    for (const [texts, shot] of [[de.apiTokens, 'api-token'], [de.cropLibraryToken, 'library-token']] as const) {
+      const create = api.getByRole('button', { name: texts.actions.create }).nth(0);
+      await create.click();
+      await submitEmpty(create, api.getByRole('textbox', { name: texts.form.name }), texts.form.nameRequired, `${shot}-${at}`);
+      await api.getByRole('button', { name: 'Abbrechen' }).click();
+      await expect(api.getByRole('textbox', { name: texts.form.name })).toBeHidden();
+    }
+
+    await submitEmpty(page.getByRole('button', { name: de.moderatorRequest.submit }),
+      page.getByRole('textbox', { name: de.moderatorRequest.motivationLabel }),
+      de.moderatorRequest.motivationRequired, `moderator-${at}`);
+
+    await page.goto('/app/mcp/authorize?client_id=ofp_mcp_cli_test');
+    await submitEmpty(page.getByRole('button', { name: de.mcpOAuth.authorize.approve }),
+      page.getByRole('checkbox', { name: de.mcpOAuth.selection.selectAll }),
+      de.mcpOAuth.authorize.selectionRequired, `mcp-authorize-${at}`);
+  }
+});
