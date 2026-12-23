@@ -1041,7 +1041,9 @@ describe only the manual process: no automatic promotion, no score.
 `legal.privacy.version` (all seven languages) and
 `CURRENT_VERSIONS[DOCUMENT_PRIVACY]` in `accounts/consent.py` carry the same
 date. Privacy stays out of `REQUIRED_DOCUMENTS`: bumping its stamp asks for no
-acceptance, and Terms are not asked again.
+acceptance, and Terms are not asked again. For the terms, a new stamp always
+comes with the same new consent version and a release note the consent page
+shows ([rules](./user-release-notes.md#changes-that-need-renewed-consent)).
 
 ### Informing existing accounts
 
