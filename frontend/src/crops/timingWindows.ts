@@ -433,6 +433,23 @@ export function sortTimingWindows<TWindow extends CropTimingWindow>(windows: rea
   return TIMING_WINDOW_GROUPS.flatMap((group) => windowsOfGroup(windows, group));
 }
 
+/**
+ * The windows a plan with a growing method uses, before environment
+ * applicability (#2912): per kind the method's windows when it has any of that
+ * kind, in every environment, otherwise the crop's effective ones.
+ * Mirrors `method_timing_windows` in backend/farm/services/timing_windows.py.
+ */
+export function methodTimingWindows<TWindow extends CropTimingWindow>(
+  cropWindows: readonly TWindow[],
+  methodWindows: readonly TWindow[],
+): TWindow[] {
+  const methodKinds = new Set(methodWindows.map((window) => window.kind));
+  return sortTimingWindows([
+    ...cropWindows.filter((window) => !methodKinds.has(window.kind)),
+    ...methodWindows,
+  ]);
+}
+
 /** The window fields the API accepts, without read-only extras such as `inherited`. */
 export function toTimingWindowPayload(window: CropTimingWindow): CropTimingWindow {
   return {

@@ -18,6 +18,7 @@ from farm.models import (
     BedLayout,
     Crop,
     CropCompanion,
+    CropGrowingMethod,
     CropLoss,
     CropSupplierData,
     CropTaskTemplate,
@@ -139,7 +140,7 @@ DOMAINS = (
         "actual_propagation_start_date actual_sowing_date actual_transplanting_date "
         "actual_harvest_start_date recorded_harvest_end_date quantity area_usage_sqm row_count "
         "row_length_m row_spacing_m in_row_spacing_m layout parcel_rotation_basis notes "
-        "rotation_conflict_accepted_at project_id season_id copied_from_plan_id"
+        "rotation_conflict_accepted_at project_id season_id copied_from_plan_id growing_method_id"
     ).split()),
     ("crop_loss", CropLoss, (
         "id project_id planting_plan_id date loss_type cause extent_value extent_unit note"
@@ -158,9 +159,13 @@ DOMAINS = (
     ("note_attachment", NoteAttachment, (
         "id planting_plan_id caption width height size_bytes mime_type project_id"
     ).split()),
+    ("growing_method", CropGrowingMethod, (
+        "id crop_id name cultivation_type growth_duration_days harvest_duration_days "
+        "propagation_duration_days row_spacing_m distance_within_row_m position"
+    ).split()),
     ("timing_window", CropTimingWindow, (
-        "id crop_id kind unit start_month start_decade end_month end_decade start_week end_week "
-        "environment position"
+        "id crop_id method_id kind unit start_month start_decade end_month end_decade start_week "
+        "end_week environment position"
     ).split()),
     ("geometry_version", GrowingAreaGeometryVersion, (
         "id project_id location_id field_id bed_id parent_location_id parent_field_id "
@@ -216,7 +221,7 @@ def project_domain_rows(model: type[models.Model], project: Project) -> models.Q
     manager = model._base_manager  # Includes archived crops and seasons referenced by plans.
     if model is Project:
         return manager.filter(pk=project.pk)
-    if model is CropTimingWindow:
+    if model in (CropTimingWindow, CropGrowingMethod):
         return manager.filter(crop__project_id=project.pk)
     if model is MediaFile:
         # Project history can retain pre-tenancy crop images. Include metadata only

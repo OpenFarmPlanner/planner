@@ -36,7 +36,8 @@ OPERATIONAL_DATE_FIELDS = (
 )
 # Writing any of these can change the operational schedule.
 OPERATIONAL_SOURCE_FIELDS = frozenset({
-    'crop', 'crop_id', 'cultivation_type', 'planning_type', 'planting_date', 'harvest_date',
+    'crop', 'crop_id', 'growing_method', 'growing_method_id', 'cultivation_type', 'planning_type',
+    'planting_date', 'harvest_date',
     'harvest_end_date',
     'harvest_date_is_explicit', 'harvest_end_date_is_explicit', 'actual_sowing_date',
     'actual_transplanting_date', 'actual_harvest_start_date', 'recorded_harvest_end_date',
