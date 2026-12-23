@@ -25,6 +25,7 @@ import {
   type RequiredSpeciesLanguage,
   type SpeciesApprovalTranslation,
   type SpeciesApprovalTranslations,
+  mapRequiredSpeciesLanguages,
 } from '../../crops/cropSpeciesMatching';
 import { AppTooltip } from '../../components/AppTooltip';
 import { useCropSpeciesOptions } from '../../crops/useCropSpeciesOptions';
@@ -117,10 +118,7 @@ export function PublicCropSpeciesRelinkDialog({
   // In the order of the fields in the dialog.
   const fields = useSubmitFieldErrors({
     species: selectedSpecies || isProposing ? '' : t('library.relinkSpecies.speciesRequired'),
-    de: missingName('de'),
-    en: missingName('en'),
-    fr: missingName('fr'),
-    es: missingName('es'),
+    ...mapRequiredSpeciesLanguages(missingName),
   });
   const resetFields = fields.reset;
 
@@ -329,12 +327,7 @@ export function PublicCropSpeciesRelinkDialog({
                 onChange={handleApprovalTranslationChange}
                 disabled={submitting}
                 nameInputRefFor={fields.inputRefFor}
-                nameErrors={{
-                  de: fields.messageFor('de'),
-                  en: fields.messageFor('en'),
-                  fr: fields.messageFor('fr'),
-                  es: fields.messageFor('es'),
-                }}
+                nameErrors={mapRequiredSpeciesLanguages(fields.messageFor)}
               />
             </>
           ) : null}

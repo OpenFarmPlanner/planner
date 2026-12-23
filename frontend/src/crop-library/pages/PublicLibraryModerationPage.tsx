@@ -98,6 +98,7 @@ import {
   type RequiredSpeciesLanguage,
   type SpeciesApprovalTranslation,
   type SpeciesApprovalTranslations,
+  mapRequiredSpeciesLanguages,
 } from '../../crops/cropSpeciesMatching';
 
 const ALIAS_SEARCH_DEBOUNCE_MS = 250;
@@ -252,10 +253,7 @@ export default function PublicLibraryModerationPage() {
   // In the order of the fields in the approval dialog.
   const approvalFields = useSubmitFieldErrors({
     eppo: isInvalidEppoCodeInput(approvalEppoCode) ? t('library.moderation.species.eppoErrors.invalidCode') : '',
-    de: missingName('de'),
-    en: missingName('en'),
-    fr: missingName('fr'),
-    es: missingName('es'),
+    ...mapRequiredSpeciesLanguages(missingName),
   });
   const approvingSpeciesRef = useRef(false);
   const [aliasSearch, setAliasSearch] = useState('');
@@ -1708,12 +1706,7 @@ export default function PublicLibraryModerationPage() {
               onChange={changeApprovalTranslation}
               disabled={busyAction !== null}
               nameInputRefFor={approvalFields.inputRefFor}
-              nameErrors={{
-                de: approvalFields.messageFor('de'),
-                en: approvalFields.messageFor('en'),
-                fr: approvalFields.messageFor('fr'),
-                es: approvalFields.messageFor('es'),
-              }}
+              nameErrors={mapRequiredSpeciesLanguages(approvalFields.messageFor)}
             />
           </Stack>
         </DialogContent>
