@@ -21,6 +21,13 @@ vi.mock('../api/api', async () => {
   };
 });
 
+function textFile(name: string, content: string): File {
+  const file = new File([content], name);
+  Object.defineProperty(file, 'arrayBuffer', { value: async () => new TextEncoder().encode(content).buffer });
+  Object.defineProperty(file, 'text', { value: async () => content });
+  return file;
+}
+
 async function uploadTemplateAndOpenPreview(
   user: ReturnType<typeof userEvent.setup>,
   container: HTMLElement,
@@ -195,9 +202,10 @@ describe('PlantingPlanImportDialog', () => {
     expect(screen.getByText(/older seasons first/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument();
 
-    const odsBtn = screen.getByRole('button', { name: /OpenDocument/i });
-    const xlsxBtn = screen.getByRole('button', { name: /Excel/i });
-    expect(odsBtn.compareDocumentPosition(xlsxBtn) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const templates = screen.getAllByRole('button', { name: /Download template with examples$/ });
+    expect(templates.map(button => button.textContent)).toEqual(['ODS', 'Excel', 'CSV', 'JSON']);
+    for (const button of templates) expect(button).toHaveClass('MuiButton-text', 'MuiButton-sizeMedium');
+    expect(screen.getByRole('button', { name: 'ODS: Download template with examples' })).toBe(templates[0]);
 
     await uploadTemplateAndOpenPreview(user, container, 'en');
 
@@ -847,4 +855,45 @@ describe('PlantingPlanImportDialog', () => {
       expect(await screen.findByText(expectedOneTwo, { normalizer: (text) => text })).toBeInTheDocument();
     },
   );
+
+  it.each([
+    [
+      'areas.json',
+      '{"format":"openfarmplanner.growing_areas","schema_version":1,"areas":[]}',
+      'This file contains growing areas, not planting plans.',
+      'Import it on the “Fields” page.',
+    ],
+    [
+      'areas.csv',
+      'Type,Location,Field,Bed\nBed,Farm,A,1\n',
+      'This file contains growing areas, not planting plans.',
+      'Import it on the “Fields” page.',
+    ],
+    [
+      'project.csv',
+      'Sheet,Domain key,Column,Heading,Field key\nx,project,1,ID,id\ny,planting_plan,1,ID,id\n',
+      'This file is a project export and cannot be imported.',
+      'Export fields, crops or planting plans individually instead.',
+    ],
+  ])('explains %s from elsewhere and clears the message for the next file', async (name, content, title, hint) => {
+    const user = userEvent.setup();
+    vi.mocked(plantingPlanImportAPI.preview).mockReturnValue(new Promise(() => {}));
+    const { container } = render(
+      <PlantingPlanImportDialog open projectId={5} onClose={vi.fn()} onImported={vi.fn()} />,
+    );
+
+    await user.upload(container.ownerDocument.querySelector('input[type="file"]') as HTMLInputElement, textFile(name, content));
+    expect(await screen.findByText(title)).toBeInTheDocument();
+    expect(screen.getByText(hint)).toBeInTheDocument();
+    expect(screen.queryByText(/openfarmplanner\./)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Could not read all rows/)).not.toBeInTheDocument();
+    expect(plantingPlanImportAPI.preview).not.toHaveBeenCalled();
+
+    await user.upload(
+      container.ownerDocument.querySelector('input[type="file"]') as HTMLInputElement,
+      textFile('plans.csv', 'Season,Bed,Crop\n2026,Bed 1,Carrot\n'),
+    );
+    await waitFor(() => expect(plantingPlanImportAPI.preview).toHaveBeenCalled());
+    expect(screen.queryByText(title)).not.toBeInTheDocument();
+  });
 });

@@ -17,6 +17,7 @@
     "bedMetres": "Bedmeters",
     "notes": "Notities",
     "cultivationType": "Teeltwijze",
+    "growingMethod": "Teeltmethode",
     "planningType": "Planningstype"
   },
   "planningTypes": {
@@ -131,6 +132,11 @@
     "rowsNotForIndividualPlants": "Losse planten worden één voor één geteld; rijen gelden alleen voor oppervlakteplannen.",
     "growingMethodNotOffered": "Deze teeltmethode hoort niet bij het geselecteerde gewas.",
     "growingMethodCultivationTypeMismatch": "De teeltwijze past niet bij de geselecteerde teeltmethode."
+  },
+  "growingMethod": {
+    "none": "Geen teeltmethode",
+    "noneOffered": "Het gewas heeft geen teeltmethoden.",
+    "cropRequired": "Kies eerst een gewas."
   },
   "confirmDelete": "Wil je deze teelt echt verwijderen?",
   "addButton": "Teelt toevoegen",
@@ -786,6 +792,10 @@
     "capacityFallback": "De ruimte is in deze periode niet voldoende voor alle teelten."
   },
   "import": {
+    "growingAreaFile": {
+      "title": "Dit bestand bevat teeltoppervlakken, geen teeltplannen.",
+      "hint": "Importeer het op de pagina ‘{{page}}’."
+    },
     "action": "Teeltplannen importeren",
     "dialogTitle": "Teeltplannen importeren",
     "exportScopeAllSeasons": "Alle seizoenen van dit project",
@@ -796,7 +806,6 @@
     "dropzoneTitle": "Kies een bestand of sleep het hierheen",
     "dropzoneFormats": "Ondersteunde formaten: OpenDocument (.ods), Excel (.xlsx), CSV (.csv) en JSON (.json)",
     "parseErrorHeading": "Niet alle rijen konden uit het bestand worden gelezen:",
-    "templateHeading": "Sjabloon met voorbeelden downloaden",
     "preparing": "‘{{file}}’ wordt gecontroleerd …",
     "applying": "Teeltplannen worden geïmporteerd …",
     "entryPosition": "Invoer {{index}}",
@@ -897,8 +906,7 @@
     "parseErrors": {
       "unsupported_format": "Bestandsformaat wordt niet ondersteund ({{value}}).",
       "invalid_json": "Het JSON-bestand is ongeldig.",
-      "unsupported_json_format": "Niet-ondersteund JSON-formaat ({{value}}).",
-      "missing_plans_array": "Het JSON-bestand bevat geen lijst ‘plans’.",
+      "unsupported_json_format": "Dit JSON-bestand is geen geldige export van teeltplannen.",
       "unreadable_spreadsheet": "Het spreadsheetbestand kon niet worden gelezen.",
       "no_recognized_columns": "Geen herkende kolomkoppen gevonden.",
       "empty_file": "Het bestand bevat geen gegevensrijen.",
@@ -918,6 +926,8 @@
       "invalid_cultivation_type": "Onbekende teeltwijze ‘{{value}}’.",
       "invalid_planning_type": "Onbekend planningstype ‘{{value}}’.",
       "disallowed_cultivation_type": "Deze teeltwijze is niet ingeschakeld voor dit gewas.",
+      "unknown_growing_method": "Het gewas heeft geen teeltmethode ‘{{value}}’.",
+      "growing_method_cultivation_type_mismatch": "De teeltwijze past niet bij de teeltmethode.",
       "season_required": "Geen seizoen opgegeven en geen actief seizoen gekozen.",
       "invalid_season": "Seizoen ‘{{value}}’ kon niet worden herkend.",
       "season_archived_conflict": "Seizoen ‘{{value}}’ botst met een gearchiveerd seizoen.",

@@ -1594,6 +1594,7 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
             rows = [row for row in response.data['results'] if row['growing_method']]
             self.assertEqual(len(rows), size)
             self.assertTrue(all(row['timing_window_findings'] for row in rows))
+            self.assertEqual({row['growing_method_name'] for row in rows}, {'Seed onion'})
 
     def test_young_plant_demand_query_count_is_flat_with_growing_methods(self) -> None:
         """The method that supplies a plan's spacing is joined with the plan (#2912)."""

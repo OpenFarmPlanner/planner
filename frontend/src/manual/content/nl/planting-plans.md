@@ -12,13 +12,15 @@ Met de rechtermuisknop dupliceer je een teelt, bijvoorbeeld voor een opeenvolgen
 
 Elke teelt heeft een eigen **Planningstype**, eerst dat van het gewas. Toon de kolom **Planningstype** via **Kolommen** om het te wijzigen of erop te filteren; op een telefoon kies je het in het formulier van de teelt. Je kunt het alleen wijzigen in het seizoen waarin de teelt is aangemaakt en zolang er geen oogst is geregistreerd.
 
+Biedt het gewas [teeltmethoden](manual:crops), kies er dan een in de kolom **Teeltmethode** of in het formulier van de teelt. De teelt gebruikt dan de teeltwijze, teeltduren, afstanden en seizoensperioden van die methode; berekende datums worden opnieuw berekend, ingevoerde oogstdatums blijven staan. De kolom wordt getoond zodra een gewas van het project teeltmethoden heeft. Kies je een gewas of teeltwijze die niet bij de methode past, dan wordt ze verwijderd.
+
 ## Datums
 
 - Zaaidatum en plantdatum zijn gekoppeld: wijzig je de ene, dan schuift de andere mee.
 - Bij eigen opkweek gaat een expliciet gepland begin van de opkweek voor. Anders volgt de zaaidatum uit de plantdatum en de opkweekduur.
 - Bij directe zaai is de plantdatum ook de zaaidatum.
 - Plantdatums vallen binnen het actieve seizoen.
-- Valt een zaai- of plantdatum buiten de geldende seizoensperioden van het gewas (voor de teeltomgeving van het perceel, anders de algemene), dan verschijnt een oranje waarschuwing met de aanbevolen periode. Opslaan blijft zonder extra bevestiging mogelijk.
+- Valt een zaai- of plantdatum buiten de geldende seizoensperioden van het gewas (voor de teeltomgeving van het perceel, anders de algemene), dan verschijnt een oranje waarschuwing met de aanbevolen periode. Met een teeltmethode gelden haar perioden. Opslaan blijft zonder extra bevestiging mogelijk.
 
 ## Oppervlakte en aantal planten
 

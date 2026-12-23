@@ -12,6 +12,7 @@ import { getGraphicalBedLayout, getSchematicLocationLayout } from '../pages/grap
 import { createGraphicPlacementContext, createParentLocalPlacement, type PlantGenerationGeometry } from '../pages/graphicalPlantPlacement';
 import { WORKSPACE_MIN_HEIGHT, WORKSPACE_MIN_WIDTH } from '../pages/graphicalFieldsGeometry';
 import type { PlacementParent } from '../pages/individualPlantGeometry';
+import type { PlanGrowingMethodValue } from './planGrowingMethod';
 import { IndividualPlantGenerationDialog } from './IndividualPlantGenerationDialog';
 
 export interface GenerationInput {
@@ -20,6 +21,8 @@ export interface GenerationInput {
   fields: Field[];
   beds: Bed[];
   crop: Crop;
+  /** The plan's growing method, whose durations and spacing take precedence (#2912). */
+  growingMethod?: PlanGrowingMethodValue;
   date: string;
   dimensions: RectSize;
   count: number | 'max' | null;
@@ -36,7 +39,7 @@ export function IndividualPlanGenerationRequest({ input, onComplete }: { input: 
   useEffect(() => {
     const request = new AbortController();
     const { signal } = request;
-    const { location, fields, beds, parent, crop, date } = input;
+    const { location, fields, beds, parent, crop, date, growingMethod } = input;
     void Promise.all([
       layoutAPI.listByLocation(location.id, signal), plantingPlanAPI.listIndividualAtLocation(location.id, signal),
     ]).then(([{ data }, { results: plans }]) => {
@@ -54,7 +57,7 @@ export function IndividualPlanGenerationRequest({ input, onComplete }: { input: 
         ?? createParentLocalPlacement(parent, parcels, 0);
       const geometry = context?.generationGeometry(parent);
       if (!geometry) { setResult({ error: 'geometryUnknown', attempt }); return; }
-      const occupied = collectOccupiedPlantPositions({ parent, plans, period: individualPlacementPeriod(date, crop),
+      const occupied = collectOccupiedPlantPositions({ parent, plans, period: individualPlacementPeriod(date, crop, undefined, growingMethod),
         projectBetweenParents: context?.projectBetweenParents });
       setResult({ occupied, geometry, attempt });
     }).catch(() => {
@@ -66,7 +69,7 @@ export function IndividualPlanGenerationRequest({ input, onComplete }: { input: 
   const current = result?.attempt === attempt ? result : null;
   if (current && 'geometry' in current) {
     return <IndividualPlantGenerationDialog dimensions={input.dimensions}
-      suggestedSpacing={individualCropSpacings(input.crop)}
+      suggestedSpacing={individualCropSpacings(input.crop, input.growingMethod)}
       canopy={Number(input.crop.estimated_canopy_diameter_m) || null} occupied={current.occupied} existingCount={0} geometry={current.geometry}
       initialCount={input.count} confirmLabel={t('common:actions.save')}
       onConfirm={onComplete} onClose={() => onComplete(null)} />;

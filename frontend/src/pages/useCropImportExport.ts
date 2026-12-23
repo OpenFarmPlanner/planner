@@ -103,7 +103,16 @@ export function useCropImportExport({
 
     if (isSpreadsheet) {
       try {
-        const { entries, rowNumbers, skippedRows, warnings, blockingErrors } = await parseSpreadsheetFile(file);
+        const { entries, rowNumbers, skippedRows, warnings, blockingErrors, projectExport } = await parseSpreadsheetFile(file);
+
+        if (projectExport) {
+          setImportErrorState({
+            error: `${t('import.projectExport.title')} ${t('import.projectExport.hint')}`,
+            previewCount: 0, validCount: 0, invalidEntries: [],
+          });
+          setImportDialogOpen(true);
+          return;
+        }
 
         if (blockingErrors?.length) {
           setImportErrorState({

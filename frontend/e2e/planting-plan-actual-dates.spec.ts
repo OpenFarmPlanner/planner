@@ -155,7 +155,8 @@ test('the grid sorts, filters and edits the displayed dates without writing plan
 
   await cell(first.id).click({ button: 'right' });
   await page.getByRole('menuitem', { name: 'Zeile kopieren' }).click();
-  const copiedDates = await page.evaluate(() => sessionStorage.getItem('copiedPlan')?.split('\t').slice(4, 6));
+  // Crop, cultivation type, growing method (#2912), bed, sowing date, then the two dates.
+  const copiedDates = await page.evaluate(() => sessionStorage.getItem('copiedPlan')?.split('\t').slice(5, 7));
   expect(copiedDates).toEqual(['11.7.2026', '7.9.2026']);
 
   await page.getByRole('button', { name: 'Filter', exact: true }).click();

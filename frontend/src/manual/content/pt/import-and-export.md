@@ -15,8 +15,8 @@ Pode exportar, entre outros, séries, áreas de cultivo, explorações, culturas
 Na página **Áreas de cultivo**, pode exportar explorações, parcelas e canteiros em **OpenDocument (.ods)**, **Excel (.xlsx)**, **CSV** ou **JSON**, e voltar a importá-los:
 
 1. Escolha **Importar áreas de cultivo** junto à tabela (ou no menu da área de trabalho no telemóvel).
-2. Se necessário, transfira um modelo com exemplos (**ODS**, **XLSX**, **CSV** ou **JSON**) e edite-o no LibreOffice, Excel ou num editor de texto.
-3. Escolha o ficheiro. Explorações, parcelas e canteiros podem surgir em qualquer ordem; condições de local vazias mantêm-se herdadas.
+2. Se necessário, transfira um modelo com exemplos (**ODS**, **Excel**, **CSV** ou **JSON**) e edite-o no LibreOffice, Excel ou num editor de texto.
+3. Escolha o ficheiro. Explorações, parcelas e canteiros podem surgir em qualquer ordem; condições de local vazias mantêm-se herdadas. Os ficheiros de planos de cultivo e as exportações do projeto são reconhecidos e recusados com uma indicação.
 4. A pré-visualização apresenta o projeto de destino, a época efetiva, as novas áreas, os registos inalterados ignorados e eventuais conflitos ou erros. Confirme com **Importar**.
 
 As áreas existentes inalteradas são ignoradas; diferenças são apresentadas como conflitos e nunca substituídas. Uma importação concluída pode ser anulada num único passo através do **Histórico de versões**.
@@ -28,13 +28,13 @@ Um novo projeto traz uma exploração vazia com o nome do projeto. Se o ficheiro
 Na página **Planos de cultivo** pode exportar a vista atual, a época ativa ou todas as épocas em **OpenDocument (.ods)**, **Excel (.xlsx)**, **CSV** ou **JSON**, e voltar a importá-las:
 
 1. Escolha **Importar planos de cultivo** junto à tabela (ou diretamente no estado vazio).
-2. Se precisar, transfira um modelo com exemplos (**ODS**, **XLSX**, **CSV** ou **JSON**) e edite-o no LibreOffice, Excel ou num editor de texto. Os cabeçalhos são reconhecidos em todos os idiomas suportados.
-3. Escolha o ficheiro. Sem indicação de época, todas as linhas vão para a época ativa. Para importar várias épocas de uma só vez, use uma coluna **Época** ou uma folha por época (ver abaixo). As épocas em falta só são criadas após a sua confirmação explícita. Importe primeiro a **época mais antiga**.
+2. Se precisar, transfira um modelo com exemplos (**ODS**, **Excel**, **CSV** ou **JSON**) e edite-o no LibreOffice, Excel ou num editor de texto. Os cabeçalhos são reconhecidos em todos os idiomas suportados.
+3. Escolha o ficheiro. Sem indicação de época, todas as linhas vão para a época ativa. Para importar várias épocas de uma só vez, use uma coluna **Época** ou uma folha por época (ver abaixo). As épocas em falta só são criadas após a sua confirmação explícita. Importe primeiro a **época mais antiga**. Os ficheiros de áreas de cultivo e as exportações do projeto são reconhecidos e recusados com uma indicação.
 4. Resolva culturas ou canteiros desconhecidos ou ambíguos diretamente na pré-visualização (escolher destino ou ignorar linhas); cada escolha aplica-se a todas as linhas com o mesmo valor de origem. Os erros bloqueiam apenas a respetiva linha.
 
 ### O que o ficheiro precisa
 
-- **Por linha:** um canteiro (ou **ID canteiro**), uma cultura (ou **ID cultura**) e pelo menos uma data de sementeira/transplantação, prevista (**Data prevista de sementeira/transplantação**) ou real (**Data real de sementeira/transplantação**). Exploração, parcela, variedade, tipo de cultivo, área, quota do canteiro, datas de colheita e notas são opcionais.
+- **Por linha:** um canteiro (ou **ID canteiro**), uma cultura (ou **ID cultura**) e pelo menos uma data de sementeira/transplantação, prevista (**Data prevista de sementeira/transplantação**) ou real (**Data real de sementeira/transplantação**). Exploração, parcela, variedade, tipo de cultivo, método de cultivo, área, quota do canteiro, datas de colheita e notas são opcionais.
 - **Várias épocas, opção 1:** uma coluna **Época** com a época em cada linha.
 - **Várias épocas, opção 2:** num livro ODS ou XLSX, uma folha por época, com o nome da época, por exemplo `2025` ou `2025/26`. O nome da folha só conta se o ficheiro não tiver coluna de época; as folhas com outro nome vão para a época ativa.
 - **Formato da época:** o ano (`2025`), a designação de uma época existente ou, para épocas que atravessam a passagem de ano, `2025/26`, `2025-2026` ou `25/26`.
@@ -65,7 +65,7 @@ Em **Culturas → Importar/Exportar** exporta a cultura atual ou todas as cultur
 
 1. Abra **Culturas → Importar/Exportar** e escolha **Importar de ficheiro**.
 2. Se necessário, transfira o modelo, substitua as linhas de exemplo e preencha-o no LibreOffice, no Excel ou noutra folha de cálculo.
-3. Escolha o ficheiro. São suportados OpenDocument (.ods), Excel (.xlsx), CSV (.csv ou .zip) e JSON.
+3. Escolha o ficheiro. São suportados OpenDocument (.ods), Excel (.xlsx), CSV (.csv ou .zip) e JSON. Uma exportação do projeto não pode ser importada.
 4. A pré-visualização mostra como cada valor foi interpretado. Depois, inicie a importação com **Iniciar importação**.
 
 As linhas repetidas com o mesmo nome e variedade são ignoradas; conta apenas a primeira linha.

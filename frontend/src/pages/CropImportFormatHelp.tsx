@@ -1,5 +1,4 @@
 import { Alert, Box, Button, Collapse, List, ListItem, ListItemText, Typography } from '@mui/material';
-import FileDownloadOutlinedIcon from '@mui/icons-material/FileDownloadOutlined';
 import { useState } from 'react';
 import { downloadCropImportTemplate, type CropImportTemplateFormat } from '../crops/importTemplate';
 import { getLocalizedCropColumns, LIST_CELL_SEPARATOR, PLANT_HEALTH_STATE_LABELS } from '../crops/spreadsheetColumns';
@@ -8,11 +7,14 @@ import { emptyTimingWindow, formatTimingWindow } from '../crops/timingWindows';
 import { cropTemplateSupplierExample } from '../crops/cropWorkbook';
 import LoadRetryButton from '../components/LoadRetryButton';
 import { loadRetryAlertSx } from '../components/loadRetryStyles';
+import { ImportTemplateDownloads } from '../components/ImportDialogLayout';
+
+const CROP_TEMPLATE_FORMATS: readonly CropImportTemplateFormat[] = ['ods', 'xlsx'];
 
 type Translator = (key: string, options?: Record<string, unknown>) => string;
 
 // Offset the theme's 24px button padding so the label lines up with the
-// hint above, and keep a wrapped label left-aligned on narrow screens.
+// text above, and keep a wrapped label left-aligned on narrow screens.
 const linkButtonSx = { ml: -3, textAlign: 'left', justifyContent: 'flex-start' } as const;
 
 type HelpSection = { key: string; intro?: string; rules: string[]; outro?: string };
@@ -180,29 +182,12 @@ export function CropImportFormatHelp({ t }: { t: Translator }) {
       <Typography variant="body2" color="text.secondary">
         {t('import.help.templateHint')}
       </Typography>
-      <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 1 }}>
-        <Button
-          type="button"
-          variant="text"
-          startIcon={<FileDownloadOutlinedIcon />}
-          onClick={() => void downloadTemplate('ods')}
-          disabled={templatePending !== null}
-          loading={templatePending === 'ods'}
-          sx={linkButtonSx}
-        >
-          {t('import.help.templateButton')}
-        </Button>
-        <Button
-          type="button"
-          variant="text"
-          size="small"
-          onClick={() => void downloadTemplate('xlsx')}
-          disabled={templatePending !== null}
-          loading={templatePending === 'xlsx'}
-        >
-          {t('import.help.templateButtonXlsx')}
-        </Button>
-      </Box>
+      <ImportTemplateDownloads
+        formats={CROP_TEMPLATE_FORMATS}
+        onDownload={(format) => void downloadTemplate(format)}
+        disabled={templatePending !== null}
+        pendingFormat={templatePending}
+      />
       {templateError ? <Alert severity="error" sx={loadRetryAlertSx} action={<LoadRetryButton onClick={() => void downloadTemplate(templateError)} />}>
         {t('import.help.templateError')}
       </Alert> : null}

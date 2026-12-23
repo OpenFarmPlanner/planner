@@ -17,6 +17,7 @@
     "bedMetres": "Metros de canteiro",
     "notes": "Notas",
     "cultivationType": "Tipo de cultivo",
+    "growingMethod": "Método de cultivo",
     "planningType": "Tipo de planeamento"
   },
   "planningTypes": {
@@ -132,6 +133,11 @@
     "rowsNotForIndividualPlants": "As plantas individuais são contadas uma a uma; as linhas aplicam-se apenas a planos por área.",
     "growingMethodNotOffered": "Este método de cultivo não pertence à cultura selecionada.",
     "growingMethodCultivationTypeMismatch": "O tipo de cultivo não corresponde ao método de cultivo selecionado."
+  },
+  "growingMethod": {
+    "none": "Sem método de cultivo",
+    "noneOffered": "A cultura não tem métodos de cultivo.",
+    "cropRequired": "Escolha primeiro uma cultura."
   },
   "confirmDelete": "Pretende eliminar esta série?",
   "addButton": "Adicionar série",
@@ -805,6 +811,10 @@
     "capacityFallback": "A área não é suficiente para todas as séries neste período."
   },
   "import": {
+    "growingAreaFile": {
+      "title": "Este ficheiro contém áreas de cultivo, não planos de cultivo.",
+      "hint": "Importe-o na página «{{page}}»."
+    },
     "action": "Importar planos de cultivo",
     "dialogTitle": "Importar planos de cultivo",
     "exportScopeAllSeasons": "Todas as épocas deste projeto",
@@ -815,7 +825,6 @@
     "dropzoneTitle": "Escolher um ficheiro ou largá-lo aqui",
     "dropzoneFormats": "Formatos suportados: OpenDocument (.ods), Excel (.xlsx), CSV (.csv) e JSON (.json)",
     "parseErrorHeading": "Não foi possível ler todas as linhas do ficheiro:",
-    "templateHeading": "Descarregar modelo com exemplos",
     "preparing": "A verificar «{{file}}» …",
     "applying": "A importar planos de cultivo …",
     "entryPosition": "Entrada {{index}}",
@@ -931,8 +940,7 @@
     "parseErrors": {
       "unsupported_format": "Formato de ficheiro não suportado ({{value}}).",
       "invalid_json": "O ficheiro JSON é inválido.",
-      "unsupported_json_format": "Formato JSON não suportado ({{value}}).",
-      "missing_plans_array": "O ficheiro JSON não contém a lista «plans».",
+      "unsupported_json_format": "Este ficheiro JSON não é uma exportação válida de planos de cultivo.",
       "unreadable_spreadsheet": "Não foi possível ler a folha de cálculo.",
       "no_recognized_columns": "Não foram encontrados cabeçalhos de coluna reconhecidos.",
       "empty_file": "O ficheiro não contém linhas de dados.",
@@ -952,6 +960,8 @@
       "invalid_cultivation_type": "Tipo de cultivo desconhecido «{{value}}».",
       "invalid_planning_type": "Tipo de planeamento desconhecido «{{value}}».",
       "disallowed_cultivation_type": "Este tipo de cultivo não está ativo para esta cultura.",
+      "unknown_growing_method": "A cultura não tem nenhum método de cultivo «{{value}}».",
+      "growing_method_cultivation_type_mismatch": "O tipo de cultivo não corresponde ao método de cultivo.",
       "season_required": "Nenhuma época indicada e nenhuma época ativa selecionada.",
       "invalid_season": "Não foi possível reconhecer a época «{{value}}».",
       "season_archived_conflict": "A época «{{value}}» coincide com uma época arquivada.",

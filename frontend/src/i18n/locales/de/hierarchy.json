@@ -601,6 +601,10 @@
     "moveFirst": "Zuerst Fläche wählen"
   },
   "import": {
+    "plantingPlanFile": {
+      "title": "Diese Datei enthält Anbaupläne, keine Anbauflächen.",
+      "hint": "Importiere sie auf der Seite „{{page}}“."
+    },
     "action": "Anbauflächen importieren",
     "title": "Anbauflächen importieren",
     "targetContextWithSeason": "Zielprojekt: {{project}} · Wirksame Saison: {{season}}",
@@ -612,13 +616,6 @@
     "chooseAnotherFile": "Andere Datei wählen",
     "chooseAnotherFileShort": "Andere Datei",
     "submit": "Importieren",
-    "templatesHint": "Vorlagen mit Beispielen herunterladen:",
-    "templates": {
-      "ods": "Vorlage (ODS)",
-      "xlsx": "XLSX",
-      "csv": "CSV",
-      "json": "JSON"
-    },
     "templateError": "Die Vorlage konnte nicht erstellt werden.",
     "formatHelpToggle": "Hinweise zum Format",
     "formatHelpBody": "Eine Datei kann Standorte, Parzellen und Beete in beliebiger Reihenfolge enthalten. Leere Standortbedingungen werden vererbt statt überschrieben. Bestehende unveränderte Flächen werden übersprungen; Abweichungen werden als Konflikt gemeldet.",

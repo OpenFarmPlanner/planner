@@ -634,6 +634,10 @@
     "moveFirst": "Scegli prima un’area"
   },
   "import": {
+    "plantingPlanFile": {
+      "title": "Questo file contiene piani colturali, non superfici coltivate.",
+      "hint": "Importalo nella pagina «{{page}}»."
+    },
     "action": "Importa superfici coltivate",
     "title": "Importa superfici coltivate",
     "targetContextWithSeason": "Progetto di destinazione: {{project}} · Stagione attiva: {{season}}",
@@ -645,13 +649,6 @@
     "chooseAnotherFile": "Scegli un altro file",
     "chooseAnotherFileShort": "Altro file",
     "submit": "Importa",
-    "templatesHint": "Scarica modelli con esempi:",
-    "templates": {
-      "ods": "Modello (ODS)",
-      "xlsx": "XLSX",
-      "csv": "CSV",
-      "json": "JSON"
-    },
     "templateError": "Impossibile creare il modello.",
     "formatHelpToggle": "Note sul formato",
     "formatHelpBody": "Un singolo file può contenere siti, appezzamenti e aiuole in qualsiasi ordine. Le condizioni del sito vuote restano ereditate. Le superfici invariate vengono saltate; le differenze vengono segnalate come conflitti.",

@@ -244,6 +244,13 @@ class PlantingPlanImportRowSerializer(serializers.Serializer):
             "years with a yearly harvest); defaults to the crop's default planning type."
         ),
     )
+    growing_method = serializers.CharField(
+        required=False,
+        help_text=(
+            "Name of one of the crop's growing methods (a variety offers its general crop's); "
+            "its durations and windows replace the crop's and it sets the cultivation type."
+        ),
+    )
     planned_planting_date = serializers.DateField(
         help_text='Planned sowing or planting date in the bed (required).',
     )

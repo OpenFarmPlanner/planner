@@ -15,8 +15,8 @@ Exportieren kannst du unter anderem Anbaupläne, Anbauflächen, Standorte, Kultu
 Auf der Seite **Anbauflächen** kannst du Standorte, Parzellen und Beete als **OpenDocument (.ods)**, **Excel (.xlsx)**, **CSV** oder **JSON** exportieren und auch wieder importieren:
 
 1. Wähle neben der Tabelle (oder im mobilen Arbeitsbereichsmenü) **Anbauflächen importieren**.
-2. Lade bei Bedarf eine Vorlage mit Beispielen herunter (**ODS**, **XLSX**, **CSV** oder **JSON**) und passe sie in LibreOffice, Excel oder einem Texteditor an.
-3. Wähle die Datei aus. Standorte, Parzellen und Beete dürfen in beliebiger Reihenfolge stehen; leere Standortbedingungen bleiben vererbt statt überschrieben.
+2. Lade bei Bedarf eine Vorlage mit Beispielen herunter (**ODS**, **Excel**, **CSV** oder **JSON**) und passe sie in LibreOffice, Excel oder einem Texteditor an.
+3. Wähle die Datei aus. Standorte, Parzellen und Beete dürfen in beliebiger Reihenfolge stehen; leere Standortbedingungen bleiben vererbt statt überschrieben. Dateien mit Anbauplänen und Projektexporte werden erkannt und mit einem Hinweis abgelehnt.
 4. Die Vorschau zeigt Zielprojekt, wirksame Saison, neue Flächen, unverändert übersprungene Einträge sowie eventuelle Konflikte oder Fehler. Bestätige anschließend mit **Importieren**.
 
 Bestehende unveränderte Flächen werden übersprungen; abweichende bestehende Flächen werden als Konflikt gemeldet und nicht überschrieben. Ein abgeschlossener Import lässt sich über den **Versionsverlauf** als einzelner Schritt rückgängig machen.
@@ -28,13 +28,13 @@ Ein neues Projekt bringt einen leeren Standort mit, der nach dem Projekt benannt
 Auf der Seite **Anbauplanung** kannst du Anbaupläne der aktuellen Ansicht, der gesamten Saison oder aller Saisonen als **OpenDocument (.ods)**, **Excel (.xlsx)**, **CSV** oder **JSON** exportieren und auch wieder importieren:
 
 1. Wähle neben der Tabelle **Anbaupläne importieren** (oder auf der leeren Seite direkt die Import-Schaltfläche).
-2. Lade bei Bedarf eine Vorlage mit Beispielen herunter (**ODS**, **XLSX**, **CSV** oder **JSON**) und fülle sie in LibreOffice, Excel oder einem Texteditor aus. Spaltenköpfe werden in allen unterstützten Sprachen erkannt.
-3. Wähle die Datei aus. Ohne Saisonangabe landen alle Zeilen in der aktiven Saison. Für mehrere Saisonen auf einmal nutzt du eine **Saison**-Spalte oder ein Tabellenblatt pro Saison (siehe unten). Noch fehlende Saisonen legt OpenFarmPlanner erst nach ausdrücklicher Bestätigung an. Importiere die **älteste Saison zuerst**.
+2. Lade bei Bedarf eine Vorlage mit Beispielen herunter (**ODS**, **Excel**, **CSV** oder **JSON**) und fülle sie in LibreOffice, Excel oder einem Texteditor aus. Spaltenköpfe werden in allen unterstützten Sprachen erkannt.
+3. Wähle die Datei aus. Ohne Saisonangabe landen alle Zeilen in der aktiven Saison. Für mehrere Saisonen auf einmal nutzt du eine **Saison**-Spalte oder ein Tabellenblatt pro Saison (siehe unten). Noch fehlende Saisonen legt OpenFarmPlanner erst nach ausdrücklicher Bestätigung an. Importiere die **älteste Saison zuerst**. Dateien mit Anbauflächen und Projektexporte werden erkannt und mit einem Hinweis abgelehnt.
 4. Unbekannte oder mehrdeutige Kulturen und Beete löst du direkt in der Vorschau auf (Ziel wählen oder Zeilen überspringen); jede Wahl gilt für alle Zeilen mit demselben Quellwert. Fehler blockieren nur die jeweilige Zeile.
 
 ### Was die Datei braucht
 
-- **Pro Zeile:** ein Beet (oder **Beet-ID**), eine Kultur (oder **Kultur-ID**) und mindestens ein Saat-/Pflanzdatum, geplant (**Geplantes Saat-/Pflanzdatum**) oder tatsächlich (**Tatsächliches Saat-/Pflanzdatum**). Standort, Parzelle, Sorte, Anbauart, Fläche, Beetanteil, Erntedaten und Notizen sind optional.
+- **Pro Zeile:** ein Beet (oder **Beet-ID**), eine Kultur (oder **Kultur-ID**) und mindestens ein Saat-/Pflanzdatum, geplant (**Geplantes Saat-/Pflanzdatum**) oder tatsächlich (**Tatsächliches Saat-/Pflanzdatum**). Standort, Parzelle, Sorte, Anbauart, Anbauverfahren, Fläche, Beetanteil, Erntedaten und Notizen sind optional.
 - **Mehrere Saisonen, Variante 1:** eine **Saison**-Spalte mit der Saison in jeder Zeile.
 - **Mehrere Saisonen, Variante 2:** in einer ODS- oder XLSX-Datei ein Tabellenblatt pro Saison, benannt nach der Saison, zum Beispiel `2025` oder `2025/26`. Der Blattname zählt nur, wenn die Datei keine Saisonspalte hat; Blätter mit anderem Namen landen in der aktiven Saison.
 - **Saisonformat:** das Jahr (`2025`), die Bezeichnung einer vorhandenen Saison oder, bei Saisonen über den Jahreswechsel, `2025/26`, `2025-2026` oder `25/26`.
@@ -65,7 +65,7 @@ Unter **Kulturen → Import/Export** exportierst du die aktuelle Kultur oder all
 
 1. Öffne **Kulturen → Import/Export** und wähle **Aus Datei importieren**.
 2. Lade bei Bedarf die Vorlage herunter, ersetze die Beispielzeilen und fülle sie in LibreOffice, Excel oder einer anderen Tabellenkalkulation aus.
-3. Wähle die Datei. Unterstützt werden OpenDocument (.ods), Excel (.xlsx), CSV (.csv oder .zip) und JSON.
+3. Wähle die Datei. Unterstützt werden OpenDocument (.ods), Excel (.xlsx), CSV (.csv oder .zip) und JSON. Ein Projektexport kann nicht importiert werden.
 4. In der Vorschau siehst du, wie jeder Wert erkannt wurde. Starte dann den Import mit **Import starten**.
 
 Doppelte Zeilen mit gleichem Namen und gleicher Sorte werden übersprungen; nur die erste Zeile zählt.

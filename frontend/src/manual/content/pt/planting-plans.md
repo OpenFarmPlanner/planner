@@ -12,13 +12,15 @@ Com o botão direito, duplica uma série, por exemplo para uma sementeira escalo
 
 Cada série tem o seu próprio **Tipo de planeamento**, inicialmente o da sua cultura. A coluna **Tipo de planeamento** é apresentada através de **Colunas** para o alterar ou filtrar; no telemóvel, é escolhido no formulário da série. Só pode ser alterado na época em que a série foi criada e enquanto não houver colheitas registadas.
 
+Se a cultura oferecer [métodos de cultivo](manual:crops), é escolhido um na coluna **Método de cultivo** ou no formulário da série. A série usa então o tipo de cultivo, as durações, os espaçamentos e os períodos sazonais do método; as datas calculadas são recalculadas e as datas de colheita introduzidas mantêm-se. A coluna é apresentada assim que uma cultura do projeto tiver métodos de cultivo. Ao mudar para uma cultura ou um tipo de cultivo que não se adequa ao método, este é removido.
+
 ## Datas
 
 - A data de sementeira e a data de transplantação estão ligadas: ao alterar uma, a outra acompanha.
 - No viveiro próprio, um início de viveiro planeado explicitamente tem prioridade. Caso contrário, a data de sementeira resulta da data de transplantação e da duração do viveiro.
 - Na sementeira direta, a data de transplantação é também a data de sementeira.
 - As datas de transplantação ficam dentro da época ativa.
-- Se uma data de sementeira ou de transplantação ficar fora dos períodos sazonais aplicáveis da cultura (para o ambiente de cultivo da parcela ou, na ausência deste, os gerais), surge um aviso cor de laranja com o período recomendado. Continua a ser possível guardar sem confirmação adicional.
+- Se uma data de sementeira ou de transplantação ficar fora dos períodos sazonais aplicáveis da cultura (para o ambiente de cultivo da parcela ou, na ausência deste, os gerais), surge um aviso cor de laranja com o período recomendado. Com um método de cultivo aplicam-se os seus períodos. Continua a ser possível guardar sem confirmação adicional.
 
 ## Área e número de plantas
 

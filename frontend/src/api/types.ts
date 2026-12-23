@@ -2941,6 +2941,8 @@ export interface PlantingPlanImportRowInput {
   variety?: string | null;
   crop_id?: number | null;
   cultivation_type?: string | null;
+  /** Name of one of the crop's growing methods; blank for none (#2912). */
+  growing_method?: string | null;
   /** Canonical code (`single_cycle`, `perennial`); blank takes the crop's default (#2395). */
   planning_type?: string | null;
   planned_planting_date?: string | null;
@@ -3399,6 +3401,8 @@ export interface PlantingPlan extends PlantingPlanActualDates {
   cultivation_type?: PlanCultivationType | '';
   /** One of the crop's `effective_growing_methods`, or null (#2912). */
   growing_method?: number | null;
+  /** Read-only name of `growing_method`. */
+  growing_method_name?: string | null;
   /** Stored per plan; omitted on create, the crop's default applies (#2395). */
   planning_type?: PlanningType;
   crop_name?: string | null;
@@ -3876,6 +3880,8 @@ export interface RotationQueryParams {
   cultivation_type?: PlantingPlan['cultivation_type'];
   /** The plan's area in m²; beds that cannot hold it are flagged. */
   area_sqm?: number;
+  /** The plan's growing method, blank for none; omitted, an edited plan keeps its own (#2912). */
+  growing_method_id?: number | '';
 }
 
 export type SeasonCopyRotationMode = 'keep' | 'without_bed' | 'skip';

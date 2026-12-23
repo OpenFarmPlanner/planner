@@ -15,8 +15,8 @@ Puoi esportare, tra l’altro, il piano colturale, le superfici coltivate, i sit
 Nella pagina **Superfici coltivate** puoi esportare siti, appezzamenti e aiuole in **OpenDocument (.ods)**, **Excel (.xlsx)**, **CSV** o **JSON**, e reimportarli:
 
 1. Scegli **Importa superfici coltivate** accanto alla tabella (o nel menu dell’area di lavoro su mobile).
-2. Se serve, scarica un modello con esempi (**ODS**, **XLSX**, **CSV** o **JSON**) e modificalo con LibreOffice, Excel o un editor di testo.
-3. Scegli il file. Siti, appezzamenti e aiuole possono comparire in qualsiasi ordine; le condizioni del sito vuote restano ereditate.
+2. Se serve, scarica un modello con esempi (**ODS**, **Excel**, **CSV** o **JSON**) e modificalo con LibreOffice, Excel o un editor di testo.
+3. Scegli il file. Siti, appezzamenti e aiuole possono comparire in qualsiasi ordine; le condizioni del sito vuote restano ereditate. I file di piani colturali e le esportazioni del progetto vengono riconosciuti e rifiutati con un’indicazione.
 4. L’anteprima mostra progetto di destinazione, stagione attiva, nuove superfici, voci invariate saltate ed eventuali conflitti o errori. Conferma con **Importa**.
 
 Le superfici esistenti invariate vengono saltate; eventuali differenze vengono segnalate come conflitti senza sovrascrivere i dati. Un’importazione completata può essere annullata in un solo passaggio dalla **Cronologia delle versioni**.
@@ -28,13 +28,13 @@ Un nuovo progetto include un sito vuoto con il nome del progetto. Se il file por
 Nella pagina **Piani di coltivazione** puoi esportare la vista corrente, la stagione attiva o tutte le stagioni in **OpenDocument (.ods)**, **Excel (.xlsx)**, **CSV** o **JSON**, e reimportarle:
 
 1. Scegli **Importa piani di coltivazione** accanto alla tabella (o direttamente dallo stato vuoto).
-2. Se serve, scarica un modello con esempi (**ODS**, **XLSX**, **CSV** o **JSON**) e modificalo in LibreOffice, Excel o un editor di testo. Le intestazioni sono riconosciute in tutte le lingue supportate.
-3. Scegli il file. Senza indicazione di stagione, tutte le righe vanno nella stagione attiva. Per importare più stagioni insieme usa una colonna **Stagione** o un foglio per stagione (vedi sotto). Le stagioni mancanti vengono create solo dopo la tua conferma esplicita. Importa per prima la **stagione più vecchia**.
+2. Se serve, scarica un modello con esempi (**ODS**, **Excel**, **CSV** o **JSON**) e modificalo in LibreOffice, Excel o un editor di testo. Le intestazioni sono riconosciute in tutte le lingue supportate.
+3. Scegli il file. Senza indicazione di stagione, tutte le righe vanno nella stagione attiva. Per importare più stagioni insieme usa una colonna **Stagione** o un foglio per stagione (vedi sotto). Le stagioni mancanti vengono create solo dopo la tua conferma esplicita. Importa per prima la **stagione più vecchia**. I file di superfici coltivate e le esportazioni del progetto vengono riconosciuti e rifiutati con un’indicazione.
 4. Risolvi colture o aiuole sconosciute o ambigue direttamente nell’anteprima (scegli una destinazione o salta quelle righe); ogni scelta vale per tutte le righe con lo stesso valore di origine. Gli errori bloccano solo la singola riga.
 
 ### Cosa serve nel file
 
-- **Per riga:** un’aiuola (o **ID aiuola**), una coltura (o **ID coltura**) e almeno una data di semina/trapianto, prevista (**Data prevista di semina/trapianto**) o effettiva (**Data effettiva di semina/trapianto**). Sito, appezzamento, varietà, tipo di coltivazione, superficie, quota dell’aiuola, date di raccolta e note sono facoltativi.
+- **Per riga:** un’aiuola (o **ID aiuola**), una coltura (o **ID coltura**) e almeno una data di semina/trapianto, prevista (**Data prevista di semina/trapianto**) o effettiva (**Data effettiva di semina/trapianto**). Sito, appezzamento, varietà, tipo di coltivazione, metodo di coltivazione, superficie, quota dell’aiuola, date di raccolta e note sono facoltativi.
 - **Più stagioni, opzione 1:** una colonna **Stagione** con la stagione in ogni riga.
 - **Più stagioni, opzione 2:** in una cartella di lavoro ODS o XLSX, un foglio per stagione, chiamato come la stagione, per esempio `2025` o `2025/26`. Il nome del foglio conta solo se il file non ha una colonna della stagione; i fogli con un altro nome vanno nella stagione attiva.
 - **Formato della stagione:** l’anno (`2025`), il nome di una stagione esistente oppure, per le stagioni a cavallo del nuovo anno, `2025/26`, `2025-2026` o `25/26`.
@@ -65,7 +65,7 @@ In **Colture → Importa/Esporta** esporti la coltura corrente o tutte le coltur
 
 1. Apri **Colture → Importa/Esporta** e scegli **Importa da file**.
 2. Se serve, scarica il modello, sostituisci le righe di esempio e compilalo con LibreOffice, Excel o un altro foglio di calcolo.
-3. Scegli il file. Sono supportati OpenDocument (.ods), Excel (.xlsx), CSV (.csv o .zip) e JSON.
+3. Scegli il file. Sono supportati OpenDocument (.ods), Excel (.xlsx), CSV (.csv o .zip) e JSON. Un’esportazione del progetto non può essere importata.
 4. L’anteprima mostra come è stato riconosciuto ogni valore. Poi avvia l’importazione con **Avvia importazione**.
 
 Le righe doppie con lo stesso nome e la stessa varietà vengono saltate; conta solo la prima.

@@ -865,6 +865,20 @@
     "createPlantingPlanMissingSeasonTooltip": "Crea prima una stagione."
   },
   "import": {
+    "projectExport": {
+      "title": "Questo file è un’esportazione del progetto e non può essere importato.",
+      "hint": "Esporta invece separatamente le superfici coltivate, le colture o i piani colturali."
+    },
+    "templateDownloads": {
+      "heading": "Scarica un modello con esempi:",
+      "buttonLabel": "{{format}}: Scarica un modello con esempi",
+      "formats": {
+        "ods": "ODS",
+        "xlsx": "Excel",
+        "csv": "CSV",
+        "json": "JSON"
+      }
+    },
     "duplicateRows": "Righe duplicate ({{count}})",
     "duplicateRow": "La riga {{row}} è un duplicato della riga {{firstRow}}.",
     "duplicatePolicy": "Viene considerata solo la prima riga per ogni nome e varietà. Le successive vengono saltate anche se fornitori o altri valori differiscono.",
@@ -972,8 +986,6 @@
     },
     "help": {
       "templateHint": "Il modello include esempi per le colture e per i fogli di dati facoltativi.",
-      "templateButton": "Scarica modello (.ods)",
-      "templateButtonXlsx": "oppure come Excel (.xlsx)",
       "toggle": "Quali valori sono consentiti?",
       "valuesTitle": "Valori consentiti",
       "exportTip": "Usa il modello per i dati nuovi o esporta le colture esistenti per modificarle.",

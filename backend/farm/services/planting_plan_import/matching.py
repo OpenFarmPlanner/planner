@@ -17,6 +17,7 @@ from farm.services.crop_display import format_crop_label, resolve_crop_display_n
 from farm.services.crop_inheritance import GeneralCropIndex, build_general_crop_index
 from farm.services.crop_rotation import RotationService
 from farm.services.growing_area_geometry import AreaTimeline, bed_area_timelines
+from farm.services.growing_methods import GrowingMethodIndex, load_growing_method_index
 from farm.services.seasons import compute_season_period, season_pattern_for_planning
 
 from .limits import (
@@ -82,6 +83,8 @@ class TargetIndex:
     existing_occupancies_by_bed: dict[int, list[BedOccupancy]]
     existing_duplicate_keys: set[tuple[int, int | None, int | None, date]]
     missing_seasons: dict[str, ResolvedSeasonInfo] = field(default_factory=dict)
+    # The project's growing methods by owning crop, loaded once (#2912).
+    growing_methods: GrowingMethodIndex = field(default_factory=dict)
 
 
 def _index_crops(
@@ -272,6 +275,7 @@ def load_target_index(
         bed_timelines=timelines,
         existing_occupancies_by_bed=occupancies,
         existing_duplicate_keys=duplicate_keys,
+        growing_methods=load_growing_method_index(project_id=project.pk),
     )
 
 

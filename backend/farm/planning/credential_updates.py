@@ -1,7 +1,7 @@
 """Narrower planting-plan updates for API tokens and MCP connections (#2695).
 
-A token changes only the bed, dates, cultivation type, area and notes of a
-planned plan, and only from the version it last read (``expected_updated_at``).
+A token changes only the bed, dates, cultivation type, growing method, area and
+notes of a planned plan, and only from the version it last read (``expected_updated_at``).
 Plans whose quantity or history is defined elsewhere (recorded work,
 individual plants, a drawn layout) are left to the app, and every refusal names
 the next step. The bed's free area is always enforced; crop rotation and timing
@@ -35,6 +35,7 @@ CREDENTIAL_UPDATE_FIELDS = frozenset({
     'planned_harvest_start_date',
     'planned_harvest_end_date',
     'cultivation_type',
+    'growing_method',
     'area_usage_sqm',
     'notes',
 })
@@ -84,7 +85,19 @@ class PlantingPlanCredentialUpdateSerializer(serializers.Serializer):
     )
     cultivation_type = serializers.ChoiceField(
         choices=PlantingPlan.CULTIVATION_TYPE_CHOICES, required=False,
-        help_text='How the plan is grown: direct sowing, own propagation or bought-in plants.',
+        help_text=(
+            'How the plan is grown: direct sowing, own propagation or bought-in plants. A '
+            'growing method of another cultivation type is cleared, unless growing_method is '
+            'sent with it.'
+        ),
+    )
+    growing_method = serializers.IntegerField(
+        min_value=1, required=False, allow_null=True,
+        help_text=(
+            "One of the crop's growing methods (an id from effective_growing_methods of "
+            "get_crop), or null for none (#2912). The plan takes the method's cultivation type "
+            'and recalculates its calculated harvest dates.'
+        ),
     )
     area_usage_sqm = serializers.DecimalField(
         max_digits=10, decimal_places=2, min_value=Decimal('0.01'), required=False,

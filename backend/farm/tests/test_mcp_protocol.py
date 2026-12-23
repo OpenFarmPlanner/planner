@@ -36,6 +36,7 @@ from farm.models import (
     BatchOperation,
     Bed,
     Crop,
+    CropGrowingMethod,
     EntityRevision,
     Field,
     Location,
@@ -1097,6 +1098,29 @@ class McpPlantingPlanTests(McpProtocolTestBase):
         plan.refresh_from_db()
         self.assertEqual((plan.planting_date, plan.notes), (date(2031, 4, 15), ''))
 
+    def test_choose_and_clear_a_growing_method_through_the_connection(self) -> None:
+        client = self._oauth_client(scope=ProjectApiToken.SCOPE_WRITE)
+        plan = self._lettuce_plan()
+        method = CropGrowingMethod.objects.create(
+            crop=self.lettuce, name='Schnittsalat', cultivation_type='direct_sowing',
+        )
+        read = self._payload(self._call_tool(client, 'get_planting_plan', {'id': plan.id}))
+
+        chosen = self._payload(self._call_tool(client, 'update_planting_plan', {
+            'id': plan.id, 'expected_updated_at': read['updated_at'],
+            'growing_method': method.id,
+        }))
+        cleared = self._payload(self._call_tool(client, 'update_planting_plan', {
+            'id': plan.id, 'expected_updated_at': chosen['updated_at'], 'growing_method': None,
+        }))
+
+        self.assertEqual(
+            (chosen['growing_method'], chosen['growing_method_name']), (method.id, 'Schnittsalat'),
+        )
+        self.assertIsNone(cleared['growing_method'])
+        plan.refresh_from_db()
+        self.assertIsNone(plan.growing_method_id)
+
     def test_read_connection_cannot_update_a_plan(self) -> None:
         client = self._oauth_client(scope=ProjectApiToken.SCOPE_READ)
         plan = self._lettuce_plan()
@@ -1124,9 +1148,11 @@ class McpPlantingPlanTests(McpProtocolTestBase):
         self.assertEqual(set(update['inputSchema']['properties']), {
             'id', 'season_id', 'expected_updated_at', 'bed', 'planting_date',
             'planned_harvest_start_date', 'planned_harvest_end_date', 'cultivation_type',
-            'area_usage_sqm', 'notes', 'project_id',
+            'growing_method', 'area_usage_sqm', 'notes', 'project_id',
         })
         self.assertIn('expected_updated_at', update['description'])
+        # A cultivation-type change clears a method that does not fit it (#2912).
+        self.assertIn('clears a growing method', update['description'])
         self.assertTrue(update['annotations']['destructiveHint'])
         self.assertFalse(update['annotations']['readOnlyHint'])
 

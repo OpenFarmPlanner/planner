@@ -101,6 +101,7 @@ from farm.services.crop_species_retirement import retired_choice_allowed
 from farm.services.crop_species_review import species_review_crop_ids
 from farm.services.crop_tags import canonical_tags
 from farm.services.growing_methods import (
+    METHOD_WINDOW_KINDS,
     GrowingMethodIndex,
     growing_method_name_key,
     load_growing_method_index,
@@ -866,12 +867,17 @@ class CropSerializer(serializers.ModelSerializer):
         """The sowing windows of the crop itself and of each growing method it offers.
 
         Each set resolves applicability on its own, as a plan with or without
-        that method would.
+        that method would. A method contributes only the window kinds of its
+        cultivation type, so a stale window of another kind never moves the
+        sowing-month filter.
         """
         crop_windows = [window for window, _inherited in self._effective_timing_windows(obj)]
         _methods, method_windows = self._growing_method_index(obj)
         window_sets = [crop_windows] + [
-            method_timing_windows(crop_windows, method_windows.get(method.pk, []))
+            method_timing_windows(crop_windows, [
+                window for window in method_windows.get(method.pk, [])
+                if window.kind in METHOD_WINDOW_KINDS.get(method.cultivation_type, ())
+            ])
             for method, _inherited in self._offered_growing_methods(obj)
         ]
         return [
