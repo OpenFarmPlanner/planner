@@ -119,8 +119,6 @@ export function ExistingCropLinkDialog({ publicCrop, candidates, onClose, onLink
       if (savedDecision.pull_fields?.includes(change.field)) choices[change.field] = 'library';
       else if (mode === 'copy') choices[change.field] = 'mine';
       else if (savedDecision.pin_fields?.includes(change.field)) choices[change.field] = 'local';
-      // Named in neither list: the project value was kept although it cannot be pinned.
-      else choices[change.field] = 'mine';
     }
   }
   if (batchReview && batchChoices?.key === reviewKey) Object.assign(choices, batchChoices.choices);

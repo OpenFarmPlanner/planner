@@ -307,6 +307,35 @@ describe('public library batch defaults', () => {
     expect(rowFor('copy').decision).toMatchObject({ pull_fields: [], pin_fields: [] });
   });
 
+  it('returns a linked row that would keep a value which cannot be pinned to review (#2922)', async () => {
+    const preview = await loadBatchImportPreview([matched], false, vi.fn(), vi.fn());
+    const [entry] = preview.groups[0];
+    const fields = toBatchImportComparedFields([
+      { field: 'name', local_value: 'Chard', pinnable: false, pin_blocked_reason: 'identity' },
+      { field: 'notes', local_value: 'Private', pinnable: true },
+    ]);
+    const copy = withReview({
+      public_crop_id: matched.id, base_version: matched.version, link_to_library: false,
+      target_id: entry.targetSnapshot!.id, expected_updated_at: entry.targetSnapshot!.updatedAt,
+      pull_fields: [], pin_fields: [],
+    }, fields, preview.id);
+    const planFor = (choice: BatchImportChoice, defaultAction: 'link' | 'copy' = 'link') => (
+      buildBatchImportPlan(preview, new Map([[matched.id, choice]]), defaultAction)
+    );
+
+    expect(planFor(copy).rows[0][0]).toMatchObject({ status: 'ready', action: 'copy' });
+    const linkedPlan = planFor(withRowAction(copy, entry, 'link', preview.id));
+    expect(linkedPlan.rows[0][0]).toMatchObject({ status: 'needsReview', decision: null, reviewReason: null });
+    expect(linkedPlan.groups).toEqual([]);
+
+    // The same for values chosen for a one-time import that then follow "Für alle" back to linking.
+    const values = withValueSelection(undefined, {
+      target: entry.targetSnapshot!, publicVersion: matched.version, fields, libraryFields: [],
+    }, 'copy', preview.id);
+    expect(planFor(values, 'copy').rows[0][0]).toMatchObject({ status: 'ready' });
+    expect(planFor(values, 'link').rows[0][0]).toMatchObject({ status: 'needsReview', decision: null });
+  });
+
   it('blocks every not yet linked variety of a skipped or unresolved parent and groups the crops (#2922)', async () => {
     const preview = await loadBatchImportPreview([fresh, linked, ambiguous], true, vi.fn(), vi.fn());
     const [, varietyEntry] = preview.groups[0];

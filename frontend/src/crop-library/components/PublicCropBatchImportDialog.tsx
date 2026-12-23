@@ -401,7 +401,7 @@ export function PublicCropBatchImportDialog({ open, projectId, initialParents, o
     </DialogContent>
     <DialogActions sx={{ flexWrap: 'wrap', rowGap: 1 }}>
       {note && <Typography variant="body2" color="text.secondary" sx={{
-        flex: { xs: '1 1 100%', sm: '1 1 0' }, minWidth: 0, mr: { sm: 1 }, overflowWrap: 'anywhere',
+        flex: { xs: '1 1 100%', sm: '1 1 auto' }, minWidth: 0, mr: { sm: 1 }, overflowWrap: 'anywhere',
       }}>{note}</Typography>}
       <Button disabled={applying} onClick={close}>{t(resultOpen || requestStarted ? 'common:actions.close' : 'common:actions.cancel')}</Button>
       {resultOpen ? (failedParents.length > 0 && <Button variant="contained" onClick={retryFailed}>{t('library.batchImport.retryFailed')}</Button>)

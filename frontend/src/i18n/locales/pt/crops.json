@@ -2685,7 +2685,7 @@
         "receipt": "O resultado não está disponível. Verifique as culturas do projeto antes de iniciar outra importação."
       },
       "chooseValueRequired": "Escolha uma opção.",
-      "linkShort": "Ligar",
+      "linkShort": "Associar",
       "forAll": "Para todas",
       "forAllNamed": "Ação predefinida para todas as culturas",
       "includeVarietiesCount": "Incluir variedades ({{count}})",

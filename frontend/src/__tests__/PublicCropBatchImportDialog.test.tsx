@@ -1015,4 +1015,27 @@ describe('PublicCropBatchImportDialog row actions', () => {
     await userEvent.keyboard(' ');
     expect(rowOf('Lucullus')).toBeDefined();
   });
+
+  it('asks for a review again when a reviewed one-time import is linked and a kept value cannot be pinned (#2922)', async () => {
+    setupNew([reviewParent], [reviewParent]);
+    apiMocks.publicSyncPreview.mockImplementation(async () => syncPreview(21, [
+      { field: 'notes', local_value: 'Private', public_value: 'Shared', pushable: false, pinnable: false },
+    ]));
+    await screen.findByRole('heading', { name: 'Entscheidung nötig (1)' });
+    const review = () => within(rowOf('Kale')).getByRole('button', {
+      name: text.batchImport.reviewNamed.replace('{{name}}', 'Kale'),
+    });
+    await userEvent.click(review());
+    const dialog = await screen.findByRole('dialog', { name: text.importDecision.title });
+    await userEvent.click(within(dialog).getByRole('radio', { name: text.batchImport.copy }));
+    await within(dialog).findByTestId('public-crop-sync-row-notes');
+    await userEvent.click(within(dialog).getByRole('button', { name: text.batchImport.applySelection }));
+    await readyEntries(1);
+
+    await choose('Kale', text.batchImport.linkShort);
+    expect(sectionHeadings()).toEqual(['Entscheidung nötig (1)']);
+    expect(within(rowOf('Kale')).queryByRole('combobox')).toBeNull();
+    expect(review()).toHaveFocus();
+    expect(importButton()).toBeDisabled();
+  });
 });

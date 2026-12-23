@@ -3678,9 +3678,12 @@ separate from the action: the store keeps them independently
 with own values but no own action follows **For all**, including **Skip**, and a
 value selection survives action changes, **Skip** and back, **Include varieties**
 and a preview reload. A library value stays a library value and a kept project
-value stays kept (pinned when linking where the field allows it, otherwise named
-in neither list); only the canonical name alignment of a linked import is never
-carried into a one-time copy. A selection is re-checked against the public
+value stays kept (pinned when linking); only the canonical name alignment of a
+linked import is never carried into a one-time copy. A field that cannot be
+pinned can only be kept by a one-time import: a selection that keeps one while
+the row's action is **Link** puts the row back to review (the same rule as for
+**For all**), and **Review** then offers only the library value for that field
+in link mode. A selection is re-checked against the public
 version and the local snapshot after a reload, and a stale one returns the row to
 review.
 

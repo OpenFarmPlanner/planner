@@ -311,6 +311,14 @@ function decisionForSelection(
   };
 }
 
+/** The batch default's rule: a linked import never keeps a value that cannot be pinned. */
+function keepsUnpinnableValue(selection: BatchImportSelection, action: 'link' | 'copy'): boolean {
+  if (action !== 'link' || selection.mode) return false;
+  return ownDifferences(selection.fields).some(item => (
+    !item.pinnable && !item.localEmpty && !selection.libraryFields.includes(item.field)
+  ));
+}
+
 function describeValueResult(
   fields: readonly BatchImportComparedField[],
   decision: PublicCropImportDecision | null,
@@ -365,10 +373,11 @@ function planEntry(
   const candidateDecision = selection
     ? decisionForSelection(entry.crop.id, selection, mode)
     : mode === 'copy' ? entry.copyDecision : entry.defaultDecision;
+  const unlinkable = Boolean(selection && keepsUnpinnableValue(selection, mode));
   let status: RowStatus;
   if (linked) status = linked.is_up_to_date ? 'alreadyLinked' : 'linkedUpdate';
   else if (ownAction === 'skip' || (!ownAction && action === 'skip' && (selection || entry.defaultDecision))) status = 'skipped';
-  else status = !stale && action !== 'skip' && candidateDecision ? 'ready' : 'needsReview';
+  else status = !stale && !unlinkable && action !== 'skip' && candidateDecision ? 'ready' : 'needsReview';
   const ready = status === 'ready' ? candidateDecision : null;
   const fields = selection
     ? (selection.mode ? [] : selection.fields)
@@ -379,7 +388,8 @@ function planEntry(
     ...entry, status, decision: ready, parentBlocked: false, ownValues, reviewed,
     // The comparison opens with what applies now; a skipped row or default starts with linking.
     reviewDecision: ready ?? candidateDecision ?? entry.defaultDecision,
-    reviewReason: resolveReviewReason(entry.candidates, status),
+    // "Prüfen" already answered which crop is meant; what is left is the value conflict.
+    reviewReason: unlinkable ? null : resolveReviewReason(entry.candidates, status),
     action: ready ? (ready.link_to_library ? 'link' : 'copy') : status === 'skipped' ? 'skip' : null,
     valueResult: describeValueResult(fields, ready),
     valuesSelectable: Boolean(ready?.target_id && !reviewed && (ownValues || ownDifferences(fields).length)),
