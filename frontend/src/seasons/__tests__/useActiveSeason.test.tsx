@@ -267,6 +267,32 @@ describe('useActiveSeason — active season resolution', () => {
     expect(window.localStorage.getItem('activeSeasonId:1')).toBe('4');
   });
 
+  it('repairs a stored id that was cleared while the list was loading', async () => {
+    window.localStorage.setItem('activeSeasonId:1', '2');
+    let answer!: (value: unknown) => void;
+    listMock.mockReturnValueOnce(new Promise((resolve) => { answer = resolve; }));
+    const { result } = renderHook(() => useActiveSeason());
+    window.localStorage.removeItem('activeSeasonId:1');
+
+    await act(async () => answer({ data: { results: seasons } }));
+
+    expect(result.current.loaded).toBe(true);
+    expect(window.localStorage.getItem('activeSeasonId:1')).toBe('3');
+  });
+
+  it('ignores an older load that fails after a newer one succeeded', async () => {
+    let failStale!: (reason: unknown) => void;
+    listMock.mockReturnValueOnce(new Promise((_, reject) => { failStale = reject; }));
+    const { result } = renderHook(() => useActiveSeason());
+    await act(() => result.current.reload());
+
+    await act(async () => failStale(new Error('offline')));
+
+    expect(result.current.error).toBeNull();
+    expect(result.current.seasons.map(({ id }) => id)).toEqual([3, 2, 1]);
+    expect(result.current.loaded).toBe(true);
+  });
+
   it('ignores a season list answered before a newer load', async () => {
     window.localStorage.setItem('activeSeasonId:1', '4');
     let answerStale!: (value: unknown) => void;
@@ -346,6 +372,18 @@ describe('useActiveSeason — holding pages back until the season is known', () 
 
     expect(window.localStorage.getItem('activeSeasonId:2')).toBeNull();
     expect(result.current.isResolvingActiveSeason).toBe(false);
+  });
+
+  it('stops loading when the project goes away during a load', async () => {
+    listMock.mockReturnValueOnce(new Promise(() => {}));
+    const { result, rerender } = renderHook(() => useActiveSeason());
+    expect(result.current.loading).toBe(true);
+
+    activeProjectIdRef.current = null;
+    rerender();
+
+    await waitFor(() => expect(result.current.loaded).toBe(true));
+    expect(result.current.loading).toBe(false);
   });
 
   it('never resolves without an active project', () => {

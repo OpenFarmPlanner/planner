@@ -42,13 +42,14 @@ export interface PendingSeasonDeletion {
  *
  * A season stored while the list was loading (a switch in this or another
  * tab) is newer than the list, which may not contain it yet, so it is kept.
+ * An id cleared meanwhile is repaired like a missing one, so the header stays.
  */
 function persistResolvedActiveSeasonId(
   projectId: number, seasons: readonly Season[], preferredSeasonId: number | null | undefined,
   storedIdAtRequest: number | null,
 ): void {
   const storedId = getStoredActiveSeasonId(projectId);
-  if (storedId !== storedIdAtRequest) {
+  if (storedId !== null && storedId !== storedIdAtRequest) {
     return;
   }
   const fallback = seasons.find(season => season.id === preferredSeasonId) ?? seasons[0];
