@@ -835,16 +835,21 @@ describe('PublicLibraryModerationPage', () => {
     expect(nameField('Deutsch')).toHaveValue('Baumspinat');
     const approveButtons = screen.getAllByRole('button', { name: 'Annehmen' });
     const approveButton = approveButtons[approveButtons.length - 1];
-    expect(approveButton).toBeDisabled();
-    await user.hover(approveButton.parentElement as HTMLElement);
-    expect(await screen.findByRole('tooltip')).toHaveTextContent(
-      'Bitte zuerst in jeder erforderlichen Sprache einen Namen eingeben.',
-    );
+    const message = 'Gib den Namen in dieser Sprache ein.';
+    expect(screen.queryByText(message)).not.toBeInTheDocument();
+    await user.click(approveButton);
+    expect(screen.getAllByText(message)).toHaveLength(3);
+    expect(nameField('Englisch')).toHaveFocus();
+    expect(nameField('Englisch')).toHaveAccessibleDescription(message);
+    await user.click(approveButton);
+    expect(nameField('Englisch')).toHaveFocus();
+    expect(apiMocks.cropSpeciesApprove).not.toHaveBeenCalled();
 
     await user.type(nameField('Englisch'), 'Tree spinach');
+    expect(screen.getAllByText(message)).toHaveLength(2);
     await user.type(nameField('Französisch'), 'Chénopode géant');
-    expect(approveButton).toBeDisabled();
     await user.type(nameField('Spanisch'), 'Cenizo gigante');
+    expect(screen.queryByText(message)).not.toBeInTheDocument();
     await user.click(approveButton);
 
     await waitFor(() => expect(apiMocks.cropSpeciesApprove).toHaveBeenCalledWith(7, '', [
@@ -1023,8 +1028,15 @@ describe('PublicLibraryModerationPage', () => {
     await user.type(within(dialog).getByLabelText(/EPPO-Code/), 'ab');
     await user.click(within(dialog).getByRole('button', { name: 'Annehmen' }));
 
-    expect(within(dialog).getByText('Ein EPPO-Code besteht aus 5 oder 6 Buchstaben oder Ziffern.')).toBeInTheDocument();
+    const message = 'Ein EPPO-Code besteht aus 5 oder 6 Buchstaben oder Ziffern.';
+    expect(within(dialog).getByText(message)).toBeInTheDocument();
+    expect(within(dialog).getByLabelText(/EPPO-Code/)).toHaveFocus();
+    // Enter submits like the button.
+    await user.keyboard('{Enter}');
+    expect(within(dialog).getByLabelText(/EPPO-Code/)).toHaveFocus();
     expect(apiMocks.cropSpeciesApprove).not.toHaveBeenCalled();
+    await user.type(within(dialog).getByLabelText(/EPPO-Code/), 'cde');
+    expect(within(dialog).queryByText(message)).not.toBeInTheDocument();
   });
 
   const sharedNameReview = (overrides: Record<string, unknown> = {}) => ({

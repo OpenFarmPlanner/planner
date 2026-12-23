@@ -1518,7 +1518,8 @@
         "showAllLanguages": "Alle Sprachen anzeigen",
         "previewSynonyms": "Synonyme: {{synonyms}}",
         "previewMissing": "fehlt",
-        "eppoCheckLink": "In der EPPO-Datenbank prüfen"
+        "eppoCheckLink": "In der EPPO-Datenbank prüfen",
+        "commonNameRequired": "Gib den Namen in dieser Sprache ein."
       },
       "contributions": {
         "title": "Beiträge zur Kulturbibliothek",
@@ -2468,7 +2469,8 @@
       "approvalFailedError": "Die Kulturart konnte nicht freigegeben werden. Deine Auswahl bleibt erhalten — bitte versuche es erneut.",
       "varietyAdminOnly": "Nur Administratoren können die Sorte umbenennen.",
       "unchangedTooltip": "Wähle eine andere Kulturart oder Sorte aus.",
-      "retiredError": "Diese Kulturart wurde zusammengeführt oder ersetzt und ist nicht mehr wählbar."
+      "retiredError": "Diese Kulturart wurde zusammengeführt oder ersetzt und ist nicht mehr wählbar.",
+      "speciesRequired": "Wähle eine Kulturart aus."
     },
     "sync": {
       "dialogTitle": "Mit Kulturbibliothek abgleichen",
@@ -2743,7 +2745,8 @@
       "selectAll_one": "Alle auswählbaren Sorten ({{count}})",
       "selectAll_other": "Alle auswählbaren Sorten ({{count}})",
       "continue": "Weiter",
-      "selectionLimit": "Wähle höchstens {{limit}} Sorten pro Import aus. Weitere Sorten kannst du später über „Sorten importieren“ ergänzen."
+      "selectionLimit": "Wähle höchstens {{limit}} Sorten pro Import aus. Weitere Sorten kannst du später über „Sorten importieren“ ergänzen.",
+      "selectionRequired": "Wähle mindestens eine Sorte aus."
     },
     "bulkUpdate": {
       "action": "Aus Bibliothek übernehmen ({{count}})",
@@ -3268,7 +3271,6 @@
     }
   },
   "disabledReasons": {
-    "requiredSpeciesNames": "Bitte zuerst in jeder erforderlichen Sprache einen Namen eingeben.",
     "selectEntry": "Wähle zuerst einen Eintrag aus.",
     "alreadyRejected": "Dieses Update wurde bereits abgelehnt."
   },
