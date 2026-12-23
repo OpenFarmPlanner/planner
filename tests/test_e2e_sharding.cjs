@@ -5,6 +5,7 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { test } = require('node:test');
 const { parseShard, discoverFiles, partition, filePattern, verifyDiscovery, verifyResults } = require('../scripts/ci/run_e2e_shard.cjs');
+const refresh = require('../scripts/ci/refresh_e2e_timings.cjs');
 
 const profile = { schema: 1, files: {
   'e2e/a.spec.ts': { tests: 2, duration_ms: 200 },
@@ -144,4 +145,108 @@ test('the full release aggregate requires four checkout receipts from the same S
   assert.notEqual(verify(), 0, 'wrong SHA');
   fs.unlinkSync(fourth);
   assert.notEqual(verify(), 0, 'missing checkout');
+});
+
+const timingLog = (shard, total, rows, overrides = {}) => {
+  const tests = rows.flatMap(([file, count]) => Array.from({ length: count }, (_, n) => (
+    { id: `${file}-${n}`, file, project: 'chromium', status: 'passed', retry: 0 })));
+  const run = { status: 'passed', partition: `${shard}/${total}`, selected_count: tests.length, retries: 0, ...overrides };
+  const line = (kind, value) => `2026-01-01T00:00:00.0000000Z E2E_TIMING_${kind} ${JSON.stringify(value)}\r`;
+  return ['unrelated output', line('RUN', run),
+    ...tests.map(({ id, file, project }) => line('SELECTED', { id, file, project })),
+    ...tests.map(value => line('TEST', value)),
+    ...rows.map(([file, count, duration_ms]) => line('FILE', { file, duration_ms, attempts: count }))].join('\n');
+};
+const costs = entries => ({ schema: 1, files: Object.fromEntries(entries.map(([file, duration_ms]) => (
+  [file, { tests: 1, duration_ms }]))) });
+
+test('timing logs are measured only from a complete, passing, retry-free run', () => {
+  const reference = costs([['e2e/a.spec.ts', 100], ['e2e/b.spec.ts', 100]]);
+  const first = timingLog(1, 2, [['e2e/a.spec.ts', 2, 200]]);
+  const second = timingLog(2, 2, [['e2e/b.spec.ts', 1, 100]]);
+  const measured = refresh.measure([first, second], reference);
+  assert.equal(measured.tests, 3);
+  assert.deepEqual(measured.files.get('e2e/a.spec.ts'), { tests: 2, duration_ms: 200 });
+  for (const bad of [
+    [first], [second, first], [first, first],
+    [first, timingLog(2, 2, [['e2e/b.spec.ts', 1, 100]], { retries: 1 })],
+    [first, timingLog(2, 2, [['e2e/b.spec.ts', 1, 100]], { status: 'failed' })],
+    [first, timingLog(2, 2, [['e2e/b.spec.ts', 1, 100]], { selected_count: 2 })],
+    [first, timingLog(2, 2, [['e2e/a.spec.ts', 2, 200]])],
+    [first, second.replace('"status":"passed","retry":0', '"status":"skipped","retry":0')],
+    [first, second.split('\n').filter(line => !line.includes('E2E_TIMING_FILE')).join('\n')],
+    [first, ''],
+  ]) assert.throws(() => refresh.measure(bad, reference));
+});
+
+test('a slow runner is not recorded as slow spec files', () => {
+  const reference = costs([['e2e/a.spec.ts', 100], ['e2e/b.spec.ts', 100]]);
+  const measured = refresh.measure([
+    timingLog(1, 2, [['e2e/a.spec.ts', 1, 150]]), timingLog(2, 2, [['e2e/b.spec.ts', 1, 50]]),
+  ], reference);
+  assert.deepEqual(measured.speeds, [1.5, 0.5]);
+  assert.deepEqual([...measured.files.values()].map(row => row.duration_ms), [100, 100]);
+});
+
+test('a refreshed profile follows the current spec inventory and estimates newer files', () => {
+  const measured = { tests: 3, speeds: [1], files: new Map([
+    ['e2e/a.spec.ts', { tests: 2, duration_ms: 300 }], ['e2e/deleted.spec.ts', { tests: 1, duration_ms: 90 }]]) };
+  const discovered = [{ file: 'e2e/b.spec.ts', tests: ['b:chromium-scrollbars'] },
+    { file: 'e2e/a.spec.ts', tests: ['a:chromium'] }];
+  const built = refresh.buildProfile(discovered, measured, { run_url: 'url', head_sha: 'sha' });
+  assert.deepEqual(Object.keys(built.files), ['e2e/a.spec.ts', 'e2e/b.spec.ts']);
+  assert.deepEqual(built.files['e2e/b.spec.ts'], { tests: 1, duration_ms: 130 });
+  assert.deepEqual(built.source, {
+    run_url: 'url', head_sha: 'sha', tests: 3, retries: 0, shard_speeds: [1], estimated: ['e2e/b.spec.ts'],
+  });
+});
+
+test('reports a profile as stale only when its predicted spread passes the threshold', () => {
+  const files = ['a', 'b', 'c', 'd'].map(name => group(name, 1));
+  const profileOf = durations => costs(files.map((file, index) => [file.file, durations[index]]));
+  const measured = profileOf([400_000, 300_000, 200_000, 100_000]);
+  const fresh = refresh.assess(files, measured, measured, 2);
+  assert.equal(fresh.stale, false);
+  const stale = refresh.assess(files, profileOf([400_000, 100_000, 100_000, 400_000]), measured, 2);
+  assert.deepEqual(stale.before, [700, 300]);
+  assert.deepEqual(stale.after, [500, 500]);
+  assert.equal(stale.stale, true);
+  assert.equal(refresh.assess(files, profileOf([400_000, 100_000, 100_000, 400_000]), measured, 2, 400).stale, false);
+  assert.match(refresh.report(stale, { source: { run_url: 'url', head_sha: 'sha', tests: 4, shard_speeds: [1, 1] } }, 120),
+    /is stale \(threshold: 120 s\)/);
+});
+
+test('only a green first-attempt run on main that executed every shard is measured', () => {
+  const run = { id: 7, status: 'completed', conclusion: 'success', run_attempt: 1, head_branch: 'main',
+    event: 'schedule', path: '.github/workflows/release-e2e.yml',
+    head_repository: { full_name: 'OpenFarmPlanner/planner' } };
+  assert.ok(refresh.eligibleRun(run));
+  for (const change of [{ conclusion: 'failure' }, { run_attempt: 2 }, { head_branch: 'fix/x' },
+    { event: 'pull_request' }, { path: '.github/workflows/e2e.yml' }, { head_repository: { full_name: 'a/b' } }]) {
+    assert.ok(!refresh.eligibleRun({ ...run, ...change }));
+  }
+  const job = (shard, conclusion = 'success') => ({ id: shard, name: `Full Chromium (shard ${shard}/2)`, conclusion });
+  assert.deepEqual(refresh.shardJobs([job(2), { name: 'Full release E2E result' }, job(1)]), [job(1), job(2)]);
+  assert.equal(refresh.shardJobs([job(1)]), null);
+  assert.equal(refresh.shardJobs([job(1), job(2, 'failure')]), null);
+
+  const responses = {
+    'actions/workflows/release-e2e.yml/runs?branch=main&status=success&per_page=50':
+      { workflow_runs: [{ ...run, id: 9, run_attempt: 2 }, { ...run, id: 8 }, run] },
+    'actions/runs/8/jobs?per_page=100': { jobs: [{ name: 'Full Chromium (shard ${{ matrix.shard }}/4)' }] },
+    'actions/runs/7/jobs?per_page=100': { jobs: [job(1), job(2)] },
+    'actions/runs/9': { ...run, id: 9, run_attempt: 2 },
+  };
+  const fetch = endpoint => JSON.stringify(responses[endpoint]);
+  assert.equal(refresh.findRun(null, fetch).run.id, 7);
+  assert.throws(() => refresh.findRun('9', fetch), /No green/);
+});
+
+test('reads the shard count from the release workflow and rejects unknown arguments', () => {
+  const workflow = fs.readFileSync(path.join(__dirname, '../.github/workflows/release-e2e.yml'), 'utf8');
+  assert.equal(refresh.shardCount(workflow), 4);
+  assert.throws(() => refresh.shardCount('nothing'));
+  assert.deepEqual(refresh.parseArguments(['--run', '12', '--check']),
+    { run: '12', report: null, check: true, force: false });
+  for (const argv of [['--run', 'x'], ['--report'], ['--write']]) assert.throws(() => refresh.parseArguments(argv));
 });

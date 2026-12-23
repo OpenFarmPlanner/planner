@@ -1,563 +1,569 @@
 {
   "schema": 1,
   "source": {
-    "run_url": "https://github.com/OpenFarmPlanner/planner/actions/runs/48855932566",
-    "head_sha": "9d6d925f2b2fe06e70775a617e8bd81466a957ba",
-    "tests": 854,
-    "retries": 0
+    "run_url": "https://github.com/OpenFarmPlanner/planner/actions/runs/51291027007",
+    "head_sha": "78ca25ddd4436e3ef2acde2f213a82156954f345",
+    "tests": 973,
+    "retries": 0,
+    "shard_speeds": [
+      1.244,
+      0.956,
+      0.846,
+      0.954
+    ]
   },
   "files": {
     "e2e/account-and-page-headings.spec.ts": {
       "tests": 2,
-      "duration_ms": 14902
+      "duration_ms": 14437
     },
     "e2e/account-settings-api-tables.spec.ts": {
-      "tests": 2,
-      "duration_ms": 17000
+      "tests": 3,
+      "duration_ms": 23233
     },
     "e2e/additional-languages.spec.ts": {
       "tests": 16,
-      "duration_ms": 229856
+      "duration_ms": 212225
     },
     "e2e/annual-harvest-reference.spec.ts": {
       "tests": 1,
-      "duration_ms": 10545
+      "duration_ms": 11751
     },
     "e2e/auth-localization.spec.ts": {
       "tests": 2,
-      "duration_ms": 6201
+      "duration_ms": 5781
     },
     "e2e/column-visibility.spec.ts": {
       "tests": 2,
-      "duration_ms": 8743
+      "duration_ms": 8871
     },
     "e2e/context-menu-hint.spec.ts": {
       "tests": 3,
-      "duration_ms": 26615
+      "duration_ms": 25396
     },
     "e2e/crop-bulk-deletion.spec.ts": {
       "tests": 4,
-      "duration_ms": 24135
+      "duration_ms": 24341
     },
     "e2e/crop-companion-display-names.spec.ts": {
       "tests": 8,
-      "duration_ms": 74982
+      "duration_ms": 60451
     },
     "e2e/crop-companion-editor.spec.ts": {
-      "tests": 2,
-      "duration_ms": 12651
+      "tests": 4,
+      "duration_ms": 28149
     },
     "e2e/crop-cultivation-type-switch.spec.ts": {
       "tests": 2,
-      "duration_ms": 19693
+      "duration_ms": 17950
     },
     "e2e/crop-detail-badge-row.spec.ts": {
-      "tests": 2,
-      "duration_ms": 30302
+      "tests": 4,
+      "duration_ms": 49307
     },
     "e2e/crop-detail-empty-fields.spec.ts": {
       "tests": 3,
-      "duration_ms": 25767
+      "duration_ms": 24854
     },
     "e2e/crop-detail-header.spec.ts": {
-      "tests": 1,
-      "duration_ms": 19741
+      "tests": 3,
+      "duration_ms": 38466
     },
     "e2e/crop-form-responsive.spec.ts": {
       "tests": 20,
-      "duration_ms": 142480
+      "duration_ms": 123677
     },
     "e2e/crop-import-batches.spec.ts": {
       "tests": 18,
-      "duration_ms": 124901
+      "duration_ms": 109645
     },
     "e2e/crop-import-templates.spec.ts": {
       "tests": 10,
-      "duration_ms": 98737
+      "duration_ms": 78306
     },
     "e2e/crop-library-contributor-source.spec.ts": {
       "tests": 2,
-      "duration_ms": 25000
+      "duration_ms": 12706
     },
     "e2e/crop-losses.spec.ts": {
       "tests": 2,
-      "duration_ms": 15852
+      "duration_ms": 14365
     },
     "e2e/crop-plant-health-filters.spec.ts": {
       "tests": 5,
-      "duration_ms": 69666
+      "duration_ms": 66646
     },
     "e2e/crop-plant-health-publication.spec.ts": {
       "tests": 7,
-      "duration_ms": 90838
+      "duration_ms": 91072
     },
     "e2e/crop-plant-health.spec.ts": {
       "tests": 2,
-      "duration_ms": 27593
+      "duration_ms": 23941
     },
     "e2e/crop-rename-conflict.spec.ts": {
       "tests": 2,
-      "duration_ms": 12547
+      "duration_ms": 9988
     },
     "e2e/crop-rotation-break-save.spec.ts": {
       "tests": 2,
-      "duration_ms": 29015
+      "duration_ms": 23868
     },
     "e2e/crop-species-autocomplete.spec.ts": {
       "tests": 2,
-      "duration_ms": 17084
+      "duration_ms": 16424
     },
     "e2e/crop-species-popup.spec.ts": {
       "tests": 3,
-      "duration_ms": 13285
+      "duration_ms": 12328
     },
     "e2e/crop-supplier-round-trip.spec.ts": {
       "tests": 4,
-      "duration_ms": 48653
+      "duration_ms": 43331
     },
     "e2e/crop-tag-filter.spec.ts": {
       "tests": 9,
-      "duration_ms": 65030
+      "duration_ms": 66787
     },
     "e2e/crop-version-restore.spec.ts": {
       "tests": 1,
-      "duration_ms": 6521
+      "duration_ms": 6070
     },
     "e2e/data-grid-resize-container.spec.ts": {
       "tests": 2,
-      "duration_ms": 9459
+      "duration_ms": 7337
     },
     "e2e/deploy-announcement.spec.ts": {
       "tests": 5,
-      "duration_ms": 45000
+      "duration_ms": 37969
     },
     "e2e/discussions-discoverability.spec.ts": {
       "tests": 4,
-      "duration_ms": 8909
+      "duration_ms": 8648
     },
     "e2e/environment-timing-windows.spec.ts": {
       "tests": 2,
-      "duration_ms": 22958
+      "duration_ms": 19602
     },
     "e2e/error-snackbar-above-dialogs.spec.ts": {
-      "tests": 2,
-      "duration_ms": 25400
+      "tests": 3,
+      "duration_ms": 20822
     },
     "e2e/fields-beds-bed-dialogs.spec.ts": {
-      "tests": 11,
-      "duration_ms": 62144
+      "tests": 13,
+      "duration_ms": 66248
     },
     "e2e/fields-beds-click-outside.spec.ts": {
       "tests": 6,
-      "duration_ms": 38748
+      "duration_ms": 33422
     },
     "e2e/fields-beds-dated-geometry.spec.ts": {
-      "tests": 10,
-      "duration_ms": 82617
+      "tests": 11,
+      "duration_ms": 77207
     },
     "e2e/fields-beds-default-dimensions.spec.ts": {
       "tests": 3,
-      "duration_ms": 22411
+      "duration_ms": 20713
     },
     "e2e/fields-beds-enter-key.spec.ts": {
-      "tests": 3,
-      "duration_ms": 23914
+      "tests": 6,
+      "duration_ms": 54944
     },
     "e2e/fields-beds-free-areas.spec.ts": {
       "tests": 2,
-      "duration_ms": 19676
+      "duration_ms": 19906
     },
     "e2e/fields-beds-geometry-warnings.spec.ts": {
       "tests": 6,
-      "duration_ms": 49946
+      "duration_ms": 48553
     },
     "e2e/fields-beds-graphic-area-actions.spec.ts": {
       "tests": 26,
-      "duration_ms": 185706
+      "duration_ms": 157078
     },
     "e2e/fields-beds-graphic-area-creation.spec.ts": {
       "tests": 5,
-      "duration_ms": 35326
+      "duration_ms": 30070
     },
     "e2e/fields-beds-graphic-covered-areas.spec.ts": {
       "tests": 5,
-      "duration_ms": 40000
+      "duration_ms": 31738
     },
     "e2e/fields-beds-graphic-crop-layouts.spec.ts": {
-      "tests": 32,
-      "duration_ms": 250323
+      "tests": 41,
+      "duration_ms": 332638
     },
     "e2e/fields-beds-graphic-dimensions.spec.ts": {
       "tests": 4,
-      "duration_ms": 33424
+      "duration_ms": 31578
     },
     "e2e/fields-beds-graphic-history-feedback.spec.ts": {
       "tests": 1,
-      "duration_ms": 7870
+      "duration_ms": 7702
     },
     "e2e/fields-beds-graphic-optional-planning.spec.ts": {
       "tests": 3,
-      "duration_ms": 11869
+      "duration_ms": 10959
     },
     "e2e/fields-beds-graphic-resize.spec.ts": {
       "tests": 8,
-      "duration_ms": 60611
+      "duration_ms": 52265
     },
     "e2e/fields-beds-graphic-selection-order.spec.ts": {
       "tests": 2,
-      "duration_ms": 13408
+      "duration_ms": 12367
     },
     "e2e/fields-beds-graphic-task-details.spec.ts": {
       "tests": 4,
-      "duration_ms": 33919
+      "duration_ms": 35083
     },
     "e2e/fields-beds-graphical-add-field.spec.ts": {
       "tests": 1,
-      "duration_ms": 7109
+      "duration_ms": 7176
     },
     "e2e/fields-beds-graphical-layout.spec.ts": {
       "tests": 27,
-      "duration_ms": 269687
+      "duration_ms": 261755
     },
     "e2e/fields-beds-individual-generation.spec.ts": {
       "tests": 2,
-      "duration_ms": 14254
+      "duration_ms": 12139
     },
     "e2e/fields-beds-individual-plant-display.spec.ts": {
-      "tests": 8,
-      "duration_ms": 80245
+      "tests": 10,
+      "duration_ms": 99724
     },
     "e2e/fields-beds-individual-plants.spec.ts": {
       "tests": 22,
-      "duration_ms": 177059
+      "duration_ms": 180958
     },
     "e2e/fields-beds-keyboard-focus.spec.ts": {
-      "tests": 9,
-      "duration_ms": 37262
+      "tests": 10,
+      "duration_ms": 37792
     },
     "e2e/fields-beds-mobile-create-focus.spec.ts": {
       "tests": 4,
-      "duration_ms": 13299
+      "duration_ms": 13236
     },
     "e2e/fields-beds-mobile-landscape.spec.ts": {
       "tests": 4,
-      "duration_ms": 12025
+      "duration_ms": 12001
     },
     "e2e/fields-beds-mobile-list.spec.ts": {
       "tests": 9,
-      "duration_ms": 36679
+      "duration_ms": 30862
     },
     "e2e/fields-beds-planned-plant-counts.spec.ts": {
       "tests": 2,
-      "duration_ms": 16222
+      "duration_ms": 15865
     },
     "e2e/fields-beds-site-conditions.spec.ts": {
       "tests": 8,
-      "duration_ms": 57458
+      "duration_ms": 52234
     },
     "e2e/fields-beds-unexplained-rejection.spec.ts": {
       "tests": 2,
-      "duration_ms": 15000
+      "duration_ms": 10951
     },
     "e2e/first-season.spec.ts": {
       "tests": 2,
-      "duration_ms": 9854
+      "duration_ms": 9998
     },
     "e2e/focus-region-outline.spec.ts": {
       "tests": 8,
-      "duration_ms": 32994
+      "duration_ms": 31550
     },
     "e2e/gantt-context-menu-smoke.spec.ts": {
       "tests": 1,
-      "duration_ms": 22544
+      "duration_ms": 17644
     },
     "e2e/gantt-layout.spec.ts": {
       "tests": 9,
-      "duration_ms": 60257
+      "duration_ms": 60012
     },
     "e2e/gantt-move-capacity.spec.ts": {
       "tests": 1,
-      "duration_ms": 8696
+      "duration_ms": 7814
     },
     "e2e/gantt-scroll-keyboard.spec.ts": {
       "tests": 3,
-      "duration_ms": 17848
+      "duration_ms": 17348
     },
     "e2e/germination.spec.ts": {
       "tests": 8,
-      "duration_ms": 50728
+      "duration_ms": 52509
     },
     "e2e/global-search.spec.ts": {
       "tests": 2,
-      "duration_ms": 12282
+      "duration_ms": 13464
     },
     "e2e/graphic-draw-on-release.spec.ts": {
-      "tests": 8,
-      "duration_ms": 160000
+      "tests": 14,
+      "duration_ms": 109458
     },
     "e2e/graphic-planting-tools.spec.ts": {
       "tests": 36,
-      "duration_ms": 241482
+      "duration_ms": 237533
     },
     "e2e/grid-column-sizing.spec.ts": {
       "tests": 6,
-      "duration_ms": 54641
+      "duration_ms": 54424
     },
     "e2e/grid-tooltip-lifecycle.spec.ts": {
       "tests": 2,
-      "duration_ms": 16925
+      "duration_ms": 15859
     },
     "e2e/growing-area-import.spec.ts": {
-      "tests": 5,
-      "duration_ms": 58936
+      "tests": 7,
+      "duration_ms": 61046
     },
     "e2e/growing-area-rotation-list.spec.ts": {
       "tests": 2,
-      "duration_ms": 14911
+      "duration_ms": 13697
     },
     "e2e/guest-demo-start.spec.ts": {
-      "tests": 16,
-      "duration_ms": 82473
+      "tests": 28,
+      "duration_ms": 112518
     },
     "e2e/harvest-recording.spec.ts": {
       "tests": 3,
-      "duration_ms": 26038
+      "duration_ms": 21786
     },
     "e2e/hover-icons.spec.ts": {
       "tests": 1,
-      "duration_ms": 8624
+      "duration_ms": 9443
     },
     "e2e/import-history.spec.ts": {
-      "tests": 9,
-      "duration_ms": 79160
+      "tests": 12,
+      "duration_ms": 76003
     },
     "e2e/invitation-flow.spec.ts": {
       "tests": 7,
-      "duration_ms": 26526
+      "duration_ms": 25462
     },
     "e2e/landing-page-navigation.spec.ts": {
       "tests": 10,
-      "duration_ms": 16108
+      "duration_ms": 13580
     },
     "e2e/language-persistence.spec.ts": {
       "tests": 2,
-      "duration_ms": 8498
+      "duration_ms": 6752
     },
     "e2e/library-link-lifecycle.spec.ts": {
-      "tests": 28,
-      "duration_ms": 290213
+      "tests": 29,
+      "duration_ms": 242685
     },
     "e2e/life-cycle-selection.spec.ts": {
       "tests": 8,
-      "duration_ms": 47205
+      "duration_ms": 40636
     },
     "e2e/localized-companion-notes.spec.ts": {
       "tests": 17,
-      "duration_ms": 112850
+      "duration_ms": 104182
     },
     "e2e/main-navigation-groups.spec.ts": {
       "tests": 10,
-      "duration_ms": 40985
+      "duration_ms": 33211
     },
     "e2e/maintenance-write-lock.spec.ts": {
       "tests": 2,
-      "duration_ms": 20000
+      "duration_ms": 10677
     },
     "e2e/moderation-page.spec.ts": {
       "tests": 3,
-      "duration_ms": 60000
+      "duration_ms": 31967
     },
     "e2e/notes-image-crop.spec.ts": {
       "tests": 2,
-      "duration_ms": 14325
+      "duration_ms": 12923
     },
     "e2e/notification-dropdown.spec.ts": {
       "tests": 8,
-      "duration_ms": 48000
+      "duration_ms": 33271
     },
     "e2e/onboarding-demo-project.spec.ts": {
       "tests": 2,
-      "duration_ms": 13892
+      "duration_ms": 12665
     },
     "e2e/planning-navigation.spec.ts": {
       "tests": 7,
-      "duration_ms": 49470
+      "duration_ms": 40392
     },
     "e2e/plant-health-catalogue.spec.ts": {
-      "tests": 23,
-      "duration_ms": 129859
+      "tests": 25,
+      "duration_ms": 126162
     },
     "e2e/planting-plan-actual-dates.spec.ts": {
       "tests": 3,
-      "duration_ms": 43719
+      "duration_ms": 42112
     },
     "e2e/planting-plan-context-records.spec.ts": {
       "tests": 3,
-      "duration_ms": 21200
+      "duration_ms": 20310
     },
     "e2e/planting-plan-details.spec.ts": {
       "tests": 7,
-      "duration_ms": 44108
+      "duration_ms": 38029
     },
     "e2e/planting-plan-explicit-rows.spec.ts": {
       "tests": 3,
-      "duration_ms": 29037
+      "duration_ms": 27127
     },
     "e2e/planting-plan-headings.spec.ts": {
       "tests": 10,
-      "duration_ms": 106533
+      "duration_ms": 109131
     },
     "e2e/planting-plan-import.spec.ts": {
       "tests": 2,
-      "duration_ms": 42445
+      "duration_ms": 33460
     },
     "e2e/planting-plan-sort-shown-value.spec.ts": {
       "tests": 1,
-      "duration_ms": 9000
+      "duration_ms": 4435
     },
     "e2e/planting-plans-actual-only.spec.ts": {
-      "tests": 2,
-      "duration_ms": 16219
+      "tests": 10,
+      "duration_ms": 79164
     },
     "e2e/planting-plans-bed-metres.spec.ts": {
       "tests": 1,
-      "duration_ms": 8787
+      "duration_ms": 8659
     },
     "e2e/planting-plans-bed-picker.spec.ts": {
       "tests": 15,
-      "duration_ms": 84890
+      "duration_ms": 83252
     },
     "e2e/planting-plans-continuous-scroll.spec.ts": {
       "tests": 6,
-      "duration_ms": 91505
+      "duration_ms": 33438
     },
     "e2e/planting-plans-created-on-top.spec.ts": {
       "tests": 1,
-      "duration_ms": 14078
+      "duration_ms": 11513
     },
     "e2e/planting-plans-empty-new-row.spec.ts": {
       "tests": 4,
-      "duration_ms": 28305
+      "duration_ms": 27940
     },
     "e2e/planting-plans-individual-placement.spec.ts": {
       "tests": 6,
-      "duration_ms": 68146
+      "duration_ms": 62541
     },
     "e2e/planting-plans-mobile-date-picker.spec.ts": {
       "tests": 1,
-      "duration_ms": 4548
+      "duration_ms": 4753
     },
     "e2e/planting-plans-perennial.spec.ts": {
       "tests": 3,
-      "duration_ms": 23021
+      "duration_ms": 24482
     },
     "e2e/planting-plans-rotation.spec.ts": {
       "tests": 7,
-      "duration_ms": 46534
+      "duration_ms": 45434
     },
     "e2e/planting-plans-search.spec.ts": {
-      "tests": 14,
-      "duration_ms": 88818
+      "tests": 17,
+      "duration_ms": 109679
     },
     "e2e/planting-plans-season-scope.spec.ts": {
       "tests": 13,
-      "duration_ms": 114000
+      "duration_ms": 106675
     },
     "e2e/planting-plans-sowing-date-edit.spec.ts": {
       "tests": 6,
-      "duration_ms": 35727
+      "duration_ms": 28560
     },
     "e2e/planting-plans-spacing-missing-alert.spec.ts": {
       "tests": 2,
-      "duration_ms": 9844
+      "duration_ms": 9337
     },
     "e2e/planting-plans-tab-navigation.spec.ts": {
-      "tests": 8,
-      "duration_ms": 63332
+      "tests": 9,
+      "duration_ms": 73066
     },
     "e2e/previous-season-reference.spec.ts": {
       "tests": 2,
-      "duration_ms": 13200
+      "duration_ms": 10778
     },
     "e2e/project-tabular-export.spec.ts": {
       "tests": 2,
-      "duration_ms": 16628
+      "duration_ms": 14529
     },
     "e2e/public-crop-library.spec.ts": {
-      "tests": 13,
-      "duration_ms": 125267
+      "tests": 15,
+      "duration_ms": 140117
     },
     "e2e/public-page-prerendering.spec.ts": {
       "tests": 20,
-      "duration_ms": 12646
+      "duration_ms": 9997
     },
     "e2e/pwa.spec.ts": {
       "tests": 3,
-      "duration_ms": 5365
+      "duration_ms": 4557
     },
     "e2e/registration-confirmation.spec.ts": {
       "tests": 5,
-      "duration_ms": 8994
+      "duration_ms": 8526
     },
     "e2e/responsive-layouts.spec.ts": {
       "tests": 7,
-      "duration_ms": 76025
+      "duration_ms": 84122
     },
     "e2e/scrollbar-layout.spec.ts": {
       "tests": 8,
-      "duration_ms": 44006
+      "duration_ms": 39465
     },
     "e2e/season-copy-source.spec.ts": {
       "tests": 7,
-      "duration_ms": 48343
+      "duration_ms": 48496
     },
     "e2e/season-transition-start.spec.ts": {
       "tests": 2,
-      "duration_ms": 6855
+      "duration_ms": 6871
     },
     "e2e/seed-demand-layout.spec.ts": {
       "tests": 8,
-      "duration_ms": 38711
+      "duration_ms": 37752
     },
     "e2e/specific-properties.spec.ts": {
       "tests": 9,
-      "duration_ms": 57204
+      "duration_ms": 55969
     },
     "e2e/spreadsheet-cell-editing.spec.ts": {
       "tests": 8,
-      "duration_ms": 44246
+      "duration_ms": 48106
     },
     "e2e/table-export.spec.ts": {
       "tests": 6,
-      "duration_ms": 35925
+      "duration_ms": 35440
     },
     "e2e/task-dashboard.spec.ts": {
       "tests": 14,
-      "duration_ms": 73360
+      "duration_ms": 69293
     },
     "e2e/task-templates.spec.ts": {
       "tests": 3,
-      "duration_ms": 32893
+      "duration_ms": 34249
     },
     "e2e/topbar-action-row.spec.ts": {
       "tests": 9,
-      "duration_ms": 99496
+      "duration_ms": 94397
     },
     "e2e/user-manual.spec.ts": {
       "tests": 9,
-      "duration_ms": 12879
+      "duration_ms": 11613
     },
     "e2e/variety-parent-publication.spec.ts": {
       "tests": 3,
-      "duration_ms": 36243
+      "duration_ms": 32215
     },
     "e2e/whats-new.spec.ts": {
-      "tests": 3,
-      "duration_ms": 54300
+      "tests": 8,
+      "duration_ms": 129866
     },
     "e2e/yield-season-comparison.spec.ts": {
       "tests": 9,
-      "duration_ms": 68105
+      "duration_ms": 56416
     }
   }
 }
