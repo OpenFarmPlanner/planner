@@ -275,6 +275,11 @@ describe('AccountSettingsMcpConnectionsCard', () => {
       ),
     ).toBeInTheDocument();
     expect(updateConnectionMock).not.toHaveBeenCalled();
+    const firstBox = within(dialog).getAllByRole('checkbox')[0];
+    expect(firstBox).toHaveFocus();
+    within(dialog).getByRole('button', { name: 'Speichern' }).focus();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+    expect(firstBox).toHaveFocus();
 
     await userEvent.click(sonnenhof);
     expect(within(dialog).queryByText(/externen KI-Client übertragen/)).not.toBeInTheDocument();
@@ -411,11 +416,21 @@ describe('McpOAuthAuthorizePage', () => {
     expect(screen.queryByText(/auf diesem Gerät/)).not.toBeInTheDocument();
     expect(screen.getByRole('checkbox', { name: 'Sonnenhof' })).not.toBeChecked();
     expect(screen.getByRole('checkbox', { name: 'Bergfeld' })).not.toBeChecked();
-    expect(screen.getByRole('button', { name: 'Zugriff erlauben' })).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: 'Zugriff erlauben' }));
+    expect(screen.getByText('Wähle mindestens ein Projekt aus.')).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: 'Alle auswählen' })).toHaveFocus();
+    expect(screen.getByRole('checkbox', { name: 'Sonnenhof' })).toHaveAccessibleDescription('Wähle mindestens ein Projekt aus.');
+    expect(submitAuthorizeDecisionMock).not.toHaveBeenCalled();
+
+    // A second empty press takes the user back to the selection, too.
+    screen.getByRole('button', { name: 'Zugriff erlauben' }).focus();
+    await userEvent.click(screen.getByRole('button', { name: 'Zugriff erlauben' }));
+    expect(screen.getByRole('checkbox', { name: 'Alle auswählen' })).toHaveFocus();
 
     await userEvent.click(screen.getByRole('checkbox', { name: 'Alle auswählen' }));
     expect(screen.getByRole('checkbox', { name: 'Sonnenhof' })).toBeChecked();
     expect(screen.getByRole('checkbox', { name: 'Bergfeld' })).toBeChecked();
+    expect(screen.queryByText('Wähle mindestens ein Projekt aus.')).not.toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('combobox', { name: 'Berechtigungen für Bergfeld' }));
     // The client asked for write access only, so delete is not offered.

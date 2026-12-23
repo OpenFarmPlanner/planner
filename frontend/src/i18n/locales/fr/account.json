@@ -52,7 +52,8 @@
       "title": "Renoncer au rôle de modérateur ?",
       "message": "Vous perdez immédiatement les droits de modérateur. Vos contributions et décisions sont conservées.",
       "done": "Vous avez renoncé au rôle de modérateur."
-    }
+    },
+    "motivationRequired": "Indiquez pourquoi vous souhaitez modérer."
   },
   "actions": {
     "saveProfile": "Enregistrer le profil",
@@ -72,7 +73,13 @@
     "repeatNewPassword": "Répéter le nouveau mot de passe",
     "noPasswordHint": "Ce compte se connecte avec Google ou Microsoft et n'a pas de mot de passe. Vous pouvez en définir un via « Mot de passe oublié » sur la page de connexion.",
     "emailConfirmationSent": "Nous avons envoyé un lien de confirmation à votre nouvelle adresse e-mail. Continuez à utiliser votre adresse actuelle pour vous connecter jusqu’à la confirmation.",
-    "passwordChanged": "Votre mot de passe a été modifié."
+    "passwordChanged": "Votre mot de passe a été modifié.",
+    "errors": {
+      "newEmailRequired": "Saisissez la nouvelle adresse e-mail.",
+      "currentPasswordRequired": "Saisissez votre mot de passe actuel.",
+      "newPasswordRequired": "Saisissez un nouveau mot de passe.",
+      "repeatPasswordRequired": "Répétez le nouveau mot de passe."
+    }
   },
   "loginMethods": {
     "title": "Méthodes de connexion",
@@ -185,7 +192,8 @@
       "libraryPrepareChanges": "Préparer des modifications de la bibliothèque de cultures",
       "libraryPrepareChangesHelper": "Les modifications faites avec ce jeton sont regroupées dans la modération. Elles ne sont publiées qu’une fois confirmées.",
       "expiresAtPrepareHelper": "Obligatoire pour les modifications préparées : au plus tard le {{date}}.",
-      "expiresAtPrepareRequired": "Les modifications préparées exigent une date d'expiration au plus tard le {{date}}."
+      "expiresAtPrepareRequired": "Les modifications préparées exigent une date d'expiration au plus tard le {{date}}.",
+      "nameRequired": "Saisissez un nom."
     },
     "created": {
       "title": "Votre nouveau jeton d'API",
@@ -237,7 +245,8 @@
       "name": "Nom",
       "scope": "Droits",
       "expiresAt": "Date d'expiration (facultatif)",
-      "expiresAtHelper": "Laissez vide pour un jeton sans date d'expiration. Au maximum un an dans le futur."
+      "expiresAtHelper": "Laissez vide pour un jeton sans date d'expiration. Au maximum un an dans le futur.",
+      "nameRequired": "Saisissez un nom."
     },
     "created": {
       "title": "Votre nouveau jeton de bibliothèque de cultures",
@@ -267,7 +276,8 @@
       "dataTransferNotice": "Si vous acceptez, les données des projets sélectionnés seront transmises à ce client d’IA externe selon les autorisations choisies. Vous pouvez révoquer l’accès à tout moment dans les paramètres du compte.",
       "noProjects": "Vous n’êtes actuellement membre d’aucun projet actif.",
       "deny": "Refuser",
-      "approve": "Autoriser l’accès"
+      "approve": "Autoriser l’accès",
+      "selectionRequired": "Sélectionnez au moins un projet."
     },
     "selection": {
       "title": "Sélectionner les projets",

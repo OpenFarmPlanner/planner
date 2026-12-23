@@ -17,10 +17,11 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
-import { Fragment, useId } from 'react';
+import { Fragment, useEffect, useId, useRef } from 'react';
 
 import type { ApiTokenScope } from '../../api/types';
 import { useTranslation } from '../../i18n';
+import { findFirstInvalidControl, focusFirstInvalidField } from '../../utils/formValidation';
 import type { McpProjectSelection, McpSelectableProject } from './mcpProjectSelection';
 
 interface McpProjectSelectionFieldsProps {
@@ -49,6 +50,8 @@ interface McpProjectSelectionFieldsProps {
     onChange: (next: boolean) => void;
   };
   error?: string | null;
+  /** Count of rejected submits; each new one moves focus to the selection (#2711). */
+  errorFocusRequest?: number;
   disabled?: boolean;
 }
 
@@ -62,12 +65,20 @@ export default function McpProjectSelectionFields({
   moderationRead,
   moderationSuggest,
   error = null,
+  errorFocusRequest = 0,
   disabled = false,
 }: McpProjectSelectionFieldsProps) {
   const { t } = useTranslation('account');
   const autoAddHelperId = useId();
   const moderationReadHelperId = useId();
   const moderationSuggestHelperId = useId();
+  const errorId = useId();
+  const fieldsetRef = useRef<HTMLFieldSetElement>(null);
+  const invalidInputProps = error ? { 'aria-invalid': true, 'aria-describedby': errorId } : {};
+  // Runs after the render that shows the error, so the focused box already announces it.
+  useEffect(() => {
+    if (errorFocusRequest > 0) focusFirstInvalidField([findFirstInvalidControl(fieldsetRef.current)]);
+  }, [errorFocusRequest]);
   const selectedCount = projects.filter((project) => selection[project.id] !== undefined).length;
   const allSelected = projects.length > 0 && selectedCount === projects.length;
 
@@ -101,7 +112,7 @@ export default function McpProjectSelectionFields({
 
   return (
     <Stack spacing={2}>
-      <FormControl component="fieldset" error={Boolean(error)} disabled={disabled}>
+      <FormControl ref={fieldsetRef} component="fieldset" error={Boolean(error)} disabled={disabled}>
         <FormLabel component="legend" sx={{ mb: 0.5 }}>
           {t('mcpOAuth.selection.title')}
         </FormLabel>
@@ -112,13 +123,14 @@ export default function McpProjectSelectionFields({
                 checked={allSelected}
                 indeterminate={selectedCount > 0 && !allSelected}
                 onChange={(event) => toggleAll(event.target.checked)}
+                slotProps={{ input: invalidInputProps }}
               />
             }
             label={t('mcpOAuth.selection.selectAll')}
           />
         ) : null}
         {error ? (
-          <FormHelperText role="alert" sx={{ mt: 0, mb: 0.75 }}>
+          <FormHelperText id={errorId} role="alert" sx={{ mt: 0, mb: 0.75 }}>
             {error}
           </FormHelperText>
         ) : null}
@@ -146,6 +158,7 @@ export default function McpProjectSelectionFields({
                       <Checkbox
                         checked={selected}
                         onChange={(event) => toggleProject(project.id, event.target.checked)}
+                        slotProps={{ input: invalidInputProps }}
                       />
                     }
                     label={

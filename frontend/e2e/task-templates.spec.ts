@@ -6,6 +6,7 @@ import fr from '../src/i18n/locales/fr/crops.json' with { type: 'json' };
 import it from '../src/i18n/locales/it/crops.json' with { type: 'json' };
 import nl from '../src/i18n/locales/nl/crops.json' with { type: 'json' };
 import pt from '../src/i18n/locales/pt/crops.json' with { type: 'json' };
+import dashboard from '../src/i18n/locales/de/dashboard.json' with { type: 'json' };
 import { apiRequest, expectNoHorizontalPageOverflow, loginWithDeterministicProject, resetE2EScenario } from './utils';
 
 test.use({ hasTouch: true, serviceWorkers: 'block' });
@@ -185,6 +186,16 @@ test('crop details save templates independently and instantiate plan tasks', asy
   await page.goto(`/app/crops?cropId=${crop.id}`);
   await page.getByRole('button', { name: 'Vorlage hinzufügen' }).click();
   const dialog = page.getByRole('dialog', { name: 'Vorlage hinzufügen' });
+  // Saving an incomplete template names what is missing at the field (#2711).
+  await dialog.getByRole('button', { name: 'Speichern' }).click();
+  const title = dialog.getByRole('textbox', { name: 'Titel' });
+  await expect(title).toBeFocused();
+  await expect(title).toHaveAccessibleDescription(dashboard.form.titleRequired);
+  await dialog.getByRole('spinbutton', { name: 'Abstand in Tagen' }).fill('5000');
+  for (const size of [{ width: 375, height: 800 }, { width: 1440, height: 900 }]) {
+    await page.setViewportSize(size);
+    await page.screenshot({ path: testInfo.outputPath(`template-errors-${size.width}.png`) });
+  }
   await dialog.getByRole('textbox', { name: 'Titel' }).fill('Beet abdecken');
   await dialog.getByRole('combobox', { name: 'Referenzereignis' }).click();
   await page.getByRole('option', { name: 'Direktsaat', exact: true }).click();

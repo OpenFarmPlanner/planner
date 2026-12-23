@@ -208,6 +208,12 @@ gh run list --repo OpenFarmPlanner/planner --workflow release-e2e.yml \
 For a failure, inspect the failing job and download its release-results artifact,
 then dispatch a fresh full run for the candidate. Verify all four Chromium jobs
 and the aggregate's four checkout receipts from the same run, attempt and SHA.
+Production evidence stays single-attempt (owner decision 2026-12-23, #2984):
+re-running only the failed jobs of a release run leaves its **Full release E2E
+result** red, because that job accepts receipts from its own attempt only. The
+cross-attempt check for a re-run shard (`scripts/ci/release_e2e_receipts.py`)
+applies to [risky-PR merges](testing-and-ci.md#re-running-a-failed-shard-of-a-risky-pr-run)
+only and is never release or protected-hotfix evidence.
 For an older tag with a reviewed three-shard workflow, the Ops preflight requires
 its original three jobs and three-checkout aggregate. Nightly runs diagnose
 regressions on main. Production evidence requires a successful manual dispatch on the release SHA.

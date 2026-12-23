@@ -3563,7 +3563,10 @@
     "repeatEvery_other": "Every {{count}} days",
     "occurrences_one": "{{count}} task",
     "occurrences_other": "{{count}} tasks",
-    "repeatUntilEvent": "Until {{event}}"
+    "repeatUntilEvent": "Until {{event}}",
+    "offsetInvalid": "Enter a whole number from −3650 to 3650.",
+    "intervalInvalid": "Enter a whole number from 1 to 3650.",
+    "countInvalid": "Enter a whole number from 1 to 1000."
   },
   "supplierData": {
     "germination": "Germination {{rate}}%",
