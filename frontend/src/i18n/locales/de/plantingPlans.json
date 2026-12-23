@@ -822,6 +822,7 @@
     "missingSeasonsTitle_other": "{{count}} Saisons existieren noch nicht",
     "missingSeasonsList": "Folgende Saisons werden nach deinem Projekt-Saisonmuster angelegt: {{seasons}}",
     "confirmCreateSeasons": "Fehlende Saisons beim Import anlegen",
+    "confirmCreateSeasonsRequired": "Bestätige, dass die fehlenden Saisons angelegt werden sollen.",
     "firstSeasonNotice_one": "{{count}} Zeile mit einem Ist-Termin vor der ersten Saison wird der ersten Saison {{season}} zugeordnet; der Ist-Termin bleibt erhalten.",
     "firstSeasonNotice_other": "{{count}} Zeilen mit Ist-Terminen vor der ersten Saison werden der ersten Saison {{season}} zugeordnet; die Ist-Termine bleiben erhalten.",
     "standingTimeExpiredNotice_one": "{{count}} mehrjährige Kultur hat ihre übliche Standzeit überschritten: Steht sie noch, trage nach dem Import ihr Räumungsdatum ein.",

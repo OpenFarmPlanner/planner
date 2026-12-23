@@ -842,6 +842,7 @@
     "missingSeasonsTitle_other": "{{count}} temporadas aún no existen",
     "missingSeasonsList": "Se crearán las siguientes temporadas según el patrón de temporada del proyecto: {{seasons}}",
     "confirmCreateSeasons": "Crear las temporadas faltantes al importar",
+    "confirmCreateSeasonsRequired": "Confirma que se deben crear las temporadas faltantes.",
     "firstSeasonNotice_one": "{{count}} fila con fecha real anterior a la primera temporada se asigna a la primera temporada, {{season}}; su fecha real se conserva.",
     "firstSeasonNotice_many": "{{count}} filas con fechas reales anteriores a la primera temporada se asignan a la primera temporada, {{season}}; sus fechas reales se conservan.",
     "firstSeasonNotice_other": "{{count}} filas con fechas reales anteriores a la primera temporada se asignan a la primera temporada, {{season}}; sus fechas reales se conservan.",

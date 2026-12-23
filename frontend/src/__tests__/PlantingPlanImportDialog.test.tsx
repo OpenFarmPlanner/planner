@@ -214,9 +214,9 @@ describe('PlantingPlanImportDialog', () => {
 
     await uploadTemplateAndOpenPreview(user, container, 'en');
 
-    // Missing season confirmation required -> Import button is disabled
+    // The season confirmation is asked at its checkbox, not by a disabled button (#2711).
     const importButton = screen.getByRole('button', { name: /Import/i });
-    expect(importButton).toBeDisabled();
+    expect(screen.getByRole('checkbox')).toHaveAttribute('aria-invalid', 'false');
 
     // No separate history info notice or history summary chip (#2713); history count lives in the season row.
     expect(screen.queryByText(/will be imported as history/i)).not.toBeInTheDocument();
@@ -244,11 +244,16 @@ describe('PlantingPlanImportDialog', () => {
       + 'its actual date is kept. 1 perennial is past its usual productive lifespan',
     );
 
-    // Still disabled until missing seasons checkbox is confirmed
-    expect(importButton).toBeDisabled();
+    // Without the consent nothing is sent; the checkbox takes the error and the focus.
+    await waitFor(() => expect(importButton).toBeEnabled());
     const confirmCheckbox = screen.getByRole('checkbox');
+    await user.click(importButton);
+    expect(applyMock).not.toHaveBeenCalled();
+    expect(confirmCheckbox).toHaveFocus();
+    expect(confirmCheckbox).toHaveAttribute('aria-invalid', 'true');
+    expect(confirmCheckbox).toHaveAccessibleDescription('Confirm that the missing seasons should be created.');
     await user.click(confirmCheckbox);
-    expect(importButton).toBeEnabled();
+    expect(confirmCheckbox).toHaveAttribute('aria-invalid', 'false');
 
     await user.click(importButton);
     await waitFor(() => {

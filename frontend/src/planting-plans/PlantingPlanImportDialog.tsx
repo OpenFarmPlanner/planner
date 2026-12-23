@@ -12,6 +12,7 @@ import {
   DialogTitle,
   FormControl,
   FormControlLabel,
+  FormHelperText,
   InputLabel,
   List,
   ListItem,
@@ -44,6 +45,7 @@ import {
 } from '../components/ImportDialogLayout';
 import { FOREIGN_FILE_CODES } from '../export/foreignImportFile';
 import { useTranslation } from '../i18n';
+import { useSubmitFieldErrors } from '../hooks/useSubmitFieldErrors';
 import { showGlobalSnackbar } from '../utils/globalSnackbar';
 import { formatLocalizedNumber, resolveLocaleFromLanguage } from '../utils/numberLocalization';
 import {
@@ -333,6 +335,13 @@ export function PlantingPlanImportDialog({
   const [clientErrors, setClientErrors] = useState<string[]>([]);
   const [foreignFile, setForeignFile] = useState<ForeignFile | null>(null);
   const [templateError, setTemplateError] = useState(false);
+  const seasonsErrorId = useId();
+  const fields = useSubmitFieldErrors({
+    confirmSeasons: preview?.missing_seasons.length && !confirmSeasons
+      ? t('plantingPlans:import.confirmCreateSeasonsRequired') : '',
+  });
+  const resetFieldErrors = fields.reset;
+  const seasonsError = fields.messageFor('confirmSeasons');
 
   const reset = useCallback(() => {
     setStage('select');
@@ -342,13 +351,14 @@ export function PlantingPlanImportDialog({
     setPreview(null);
     setResolutions({});
     setConfirmSeasons(false);
+    resetFieldErrors();
     setRefreshingPreview(false);
     setErrorMessage('');
     setClientErrors([]);
     setForeignFile(null);
     setTemplateError(false);
     requestIdRef.current = generateRequestId();
-  }, []);
+  }, [resetFieldErrors]);
 
   const handleClose = useCallback(() => {
     if (stage === 'preparing' || stage === 'applying') return;
@@ -489,12 +499,11 @@ export function PlantingPlanImportDialog({
   const canConfirmImport = Boolean(
     preview?.can_apply
     && !refreshingPreview
-    && stage === 'preview'
-    && (!needsSeasonConfirmation || confirmSeasons),
+    && stage === 'preview',
   );
 
   const handleApply = async () => {
-    if (!parsed || !canConfirmImport || projectId == null) return;
+    if (!parsed || !canConfirmImport || projectId == null || !fields.validate()) return;
     setStage('applying');
     setErrorMessage('');
     try {
@@ -838,15 +847,23 @@ export function PlantingPlanImportDialog({
                       seasons: preview.missing_seasons.map(s => `${s.label} (${s.start_date} – ${s.end_date})`).join(', '),
                     })}
                   </Typography>
-                  <FormControlLabel
-                    control={(
-                      <Checkbox
-                        checked={confirmSeasons}
-                        onChange={(e) => setConfirmSeasons(e.target.checked)}
-                      />
-                    )}
-                    label={t('plantingPlans:import.confirmCreateSeasons')}
-                  />
+                  <FormControl error={Boolean(seasonsError)}>
+                    <FormControlLabel
+                      control={(
+                        <Checkbox
+                          checked={confirmSeasons}
+                          onChange={(e) => setConfirmSeasons(e.target.checked)}
+                          slotProps={{ input: {
+                            ref: fields.inputRefFor('confirmSeasons'),
+                            'aria-invalid': Boolean(seasonsError),
+                            'aria-describedby': seasonsError ? seasonsErrorId : undefined,
+                          } }}
+                        />
+                      )}
+                      label={t('plantingPlans:import.confirmCreateSeasons')}
+                    />
+                    {seasonsError && <FormHelperText id={seasonsErrorId}>{seasonsError}</FormHelperText>}
+                  </FormControl>
                 </Alert>
               )}
 
