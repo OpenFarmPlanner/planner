@@ -10,6 +10,7 @@ import type { TFunction } from 'i18next';
 import type { AppNotification, PublicCropFieldChange } from '../api/types';
 import { formatPublicCropFieldChanges } from '../crop-library/components/publicCropLibrary/formatters';
 import { MODERATION_PAGE_PATH, moderationTabPath } from '../crop-library/moderationTabs';
+import { MODERATOR_ROLE_SETTINGS_PATH } from '../crop-library/moderatorRole';
 import { getCropFieldLabel } from '../pages/cropsHistoryUtils';
 import { SPECIES_REVIEW_PARAM } from '../crops/speciesReview/speciesReviewModel';
 
@@ -218,8 +219,23 @@ export function getNotificationLink(notification: AppNotification): string | nul
   if (notification.notification_type === 'crop_species_proposal_submitted') {
     return moderationTabPath('species');
   }
-  if (notification.notification_type === 'moderator_request_submitted') {
+  if (
+    notification.notification_type === 'moderator_request_submitted'
+    || notification.notification_type === 'moderator_invitation_accepted'
+    || notification.notification_type === 'moderator_invitation_declined'
+  ) {
     return moderationTabPath('contributors');
+  }
+  if (notification.notification_type === 'moderator_request_approved') {
+    return MODERATION_PAGE_PATH;
+  }
+  // The invitation is answered, and the role shown, in the account settings (#2923).
+  if (
+    notification.notification_type === 'moderator_invitation'
+    || notification.notification_type === 'moderator_request_rejected'
+    || notification.notification_type === 'moderator_role_removed'
+  ) {
+    return MODERATOR_ROLE_SETTINGS_PATH;
   }
   // A library species change opens the project's crop species review (#2762); a
   // change linked to a single crop also selects that crop. A swap the project

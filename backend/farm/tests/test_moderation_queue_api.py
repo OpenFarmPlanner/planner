@@ -1337,6 +1337,28 @@ class ModerationQueueOAuthAccessTests(ModerationQueueTestBase):
         listed = self._session_client(self.moderator).get(self.CONNECTIONS_URL).json()
         self.assertEqual([row['library_moderation_read'] for row in listed], [False])
 
+    def test_an_admin_removing_the_role_ends_token_and_connection_access(self) -> None:
+        connection, _token = self._connect(self.moderator, enabled=True)
+        token_client, _, _ = self._token_client(library_moderation_read=True)
+        self._assert_allowed(connection)
+        admin = User.objects.create_user(
+            username='role_admin', email='role-admin@example.com', password='pw',
+            is_active=True, is_staff=True,
+        )
+        # A token reaches none of the role endpoints, whoever owns it (#2923).
+        self.assertEqual(
+            token_client.get('/api/public-library/moderators/').status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+
+        removed = self._session_client(admin).post(
+            f'/api/public-library/moderators/{self.moderator.pk}/remove/',
+        )
+
+        self.assertEqual(removed.status_code, status.HTTP_204_NO_CONTENT)
+        self._assert_refused(connection)
+        self.assertEqual(token_client.get(QUEUE_URL).status_code, status.HTTP_403_FORBIDDEN)
+
     def test_no_approval_rejection_or_merge_through_a_connection(self) -> None:
         client, _token = self._connect(self.moderator, enabled=True)
         self.assertFalse([

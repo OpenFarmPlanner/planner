@@ -254,16 +254,25 @@ def _erase_account_references(user: User) -> None:
 
     Only exact references to this account are used, never a name match.
     """
-    request_ids = list(
-        PublicLibraryModeratorRequest.objects.filter(user=user).values_list('id', flat=True)
-    )
-    if request_ids:
-        # Admins' notifications about the request name the requester.
-        Notification.objects.filter(
-            notification_type=Notification.TYPE_MODERATOR_REQUEST_SUBMITTED,
-            target_type=Notification.TARGET_PUBLIC_LIBRARY_MODERATION,
-            target_id__in=request_ids,
-        ).delete()
+    # Admins' notifications about a request name the requester, but link only to the
+    # request. One whose request no longer exists cannot be attributed to an account
+    # any more, so those go too.
+    own_requests = PublicLibraryModeratorRequest.objects.filter(user=user).values('id')
+    all_requests = PublicLibraryModeratorRequest.objects.values('id')
+    Notification.objects.filter(
+        Q(target_id__in=own_requests) | ~Q(target_id__in=all_requests),
+        notification_type=Notification.TYPE_MODERATOR_REQUEST_SUBMITTED,
+        target_type=Notification.TARGET_PUBLIC_LIBRARY_MODERATION,
+    ).delete()
+    # Admins' notifications about the account's answer to an invitation name it (#2923).
+    Notification.objects.filter(
+        notification_type__in=[
+            Notification.TYPE_MODERATOR_INVITATION_ACCEPTED,
+            Notification.TYPE_MODERATOR_INVITATION_DECLINED,
+        ],
+        target_type=Notification.TARGET_PUBLIC_LIBRARY_MODERATION,
+        target_id=user.pk,
+    ).delete()
     addresses = _known_email_addresses(user)
     # Invitations store the address they were sent to. Ones the account accepted,
     # and never-accepted ones (pending, expired, revoked) to one of its addresses,

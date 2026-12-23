@@ -120,3 +120,7 @@ class Command(BaseCommand):
             f'marked {expiry.marked_superseded} records superseded; '
             f'cleared outdated fields of {expiry.cleared_profiles} trust profiles.'
         )
+        self.stdout.write(
+            f'Moderator role records: {verb} '
+            f'{expiry.deleted_moderator_role_events} superseded records.'
+        )

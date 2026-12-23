@@ -2045,7 +2045,49 @@ export interface PublicLibraryModeratorRequest {
 
 export interface PublicLibraryModeratorRequestMine {
   is_moderator: boolean;
+  /** A moderator whose role can be given up; admins moderate through their account. */
+  can_give_up?: boolean;
+  /** The open invitation to moderate, waiting for this account's answer. */
+  invitation?: { id: number; created_at: string } | null;
   request: PublicLibraryModeratorRequest | null;
+}
+
+export interface PublicLibraryModerator {
+  user_id: number;
+  user_label: string;
+  email: string;
+  is_admin: boolean;
+}
+
+export interface PublicLibraryModeratorInvitation {
+  id: number;
+  user_label: string;
+  email: string;
+  invited_by_label: string;
+  created_at: string;
+}
+
+export interface PublicLibraryModeratorOverview {
+  moderators: PublicLibraryModerator[];
+  invitations: PublicLibraryModeratorInvitation[];
+}
+
+export type PublicLibraryModeratorRoleAction =
+  | 'invited'
+  | 'accepted'
+  | 'declined'
+  | 'withdrawn'
+  | 'approved'
+  | 'removed'
+  | 'given_up';
+
+export interface PublicLibraryModeratorRoleEvent {
+  id: number;
+  action: PublicLibraryModeratorRoleAction;
+  user_label: string;
+  /** Empty once the acting account was deleted. */
+  actor_label: string;
+  created_at: string;
 }
 
 /** Why `PublishPublicCropPreview.can_publish` is false; one entry per blocker. */
@@ -4693,6 +4735,12 @@ export type NotificationType =
   | 'crop_species_proposal_rejected'
   | 'crop_species_proposal_submitted'
   | 'moderator_request_submitted'
+  | 'moderator_request_approved'
+  | 'moderator_request_rejected'
+  | 'moderator_invitation'
+  | 'moderator_invitation_accepted'
+  | 'moderator_invitation_declined'
+  | 'moderator_role_removed'
   | 'public_crop_removed'
   | 'public_crop_change_proposal_submitted'
   | 'public_crop_change_proposal_reviewed'

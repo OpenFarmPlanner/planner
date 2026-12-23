@@ -1,0 +1,26 @@
+id = "2923-privacy-moderator-role"
+category = "improved"
+highlight = false
+legal = true
+legal_document = "privacy"
+
+[text.de]
+summary = "Die Datenschutzerklärung beschreibt jetzt, was zu Bewerbungen, Einladungen und zum Verlauf der Moderatorrolle gespeichert wird."
+
+[text.en]
+summary = "The privacy policy now describes what is stored about moderator applications, invitations and the history of the moderator role."
+
+[text.fr]
+summary = "La politique de confidentialité décrit les données conservées sur les candidatures, les invitations et l’historique du rôle de modérateur."
+
+[text.es]
+summary = "La política de privacidad describe ahora qué se guarda sobre las solicitudes, las invitaciones y el historial del rol de moderador."
+
+[text.it]
+summary = "L’informativa sulla privacy descrive ora cosa viene salvato su candidature, inviti e cronologia del ruolo di moderatore."
+
+[text.pt]
+summary = "A política de privacidade passa a descrever o que é guardado sobre candidaturas, convites e o histórico da função de moderação."
+
+[text.nl]
+summary = "De privacyverklaring beschrijft nu wat er wordt opgeslagen over aanmeldingen, uitnodigingen en de geschiedenis van de moderatorrol."

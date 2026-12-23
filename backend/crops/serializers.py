@@ -7,6 +7,8 @@ docs/crop-library-architecture.md). The small duplication is the
 deliberate cost of keeping that direction correct until `PublicCrop`
 itself moves into this app.
 """
+from typing import Any
+
 from django.db.models import Q
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
@@ -28,7 +30,9 @@ from .models import (
     CropSpecies,
     CropSpeciesRevision,
     CropSpeciesTranslation,
+    PublicLibraryModeratorInvitation,
     PublicLibraryModeratorRequest,
+    PublicLibraryModeratorRoleEvent,
 )
 from .plant_family_serializers import PlantFamilyField, plant_family_display_name
 from .species_groups import get_request_species_group_index, validate_species_group_flag
@@ -544,6 +548,63 @@ class PublicLibraryModeratorRequestSerializer(serializers.ModelSerializer):
 
     def get_reviewed_by_label(self, obj: PublicLibraryModeratorRequest) -> str:
         return get_public_user_label(obj.reviewed_by)
+
+
+def moderator_account_label(user: Any) -> str:
+    """The chosen public name, else what identifies the account to an admin."""
+    if user is None:
+        return ''
+    return get_public_user_label(user) or user.email or user.username
+
+
+class PublicLibraryModeratorSerializer(serializers.Serializer):
+    """One account that can moderate, as the admins' list shows it."""
+
+    user_id = serializers.IntegerField(source='pk')
+    user_label = serializers.SerializerMethodField()
+    email = serializers.EmailField()
+    is_admin = serializers.SerializerMethodField()
+
+    def get_user_label(self, obj: Any) -> str:
+        return moderator_account_label(obj)
+
+    def get_is_admin(self, obj: Any) -> bool:
+        return bool(obj.is_staff or obj.is_superuser)
+
+
+class PublicLibraryModeratorInvitationSerializer(serializers.ModelSerializer):
+    user_label = serializers.SerializerMethodField()
+    email = serializers.EmailField(source='user.email')
+    invited_by_label = serializers.SerializerMethodField()
+
+    class Meta:
+        model = PublicLibraryModeratorInvitation
+        fields = ['id', 'user_label', 'email', 'invited_by_label', 'created_at']
+
+    def get_user_label(self, obj: PublicLibraryModeratorInvitation) -> str:
+        return moderator_account_label(obj.user)
+
+    def get_invited_by_label(self, obj: PublicLibraryModeratorInvitation) -> str:
+        return moderator_account_label(obj.invited_by)
+
+
+class PublicLibraryModeratorInviteSerializer(serializers.Serializer):
+    email = serializers.EmailField()
+
+
+class PublicLibraryModeratorRoleEventSerializer(serializers.ModelSerializer):
+    user_label = serializers.SerializerMethodField()
+    actor_label = serializers.SerializerMethodField()
+
+    class Meta:
+        model = PublicLibraryModeratorRoleEvent
+        fields = ['id', 'action', 'user_label', 'actor_label', 'created_at']
+
+    def get_user_label(self, obj: PublicLibraryModeratorRoleEvent) -> str:
+        return moderator_account_label(obj.user)
+
+    def get_actor_label(self, obj: PublicLibraryModeratorRoleEvent) -> str:
+        return moderator_account_label(obj.actor)
 
 
 class CropSerializer(serializers.ModelSerializer):

@@ -37,7 +37,22 @@
     "motivationLabel": "¿Por qué te gustaría moderar?",
     "submit": "Enviar solicitud",
     "sending": "Enviando…",
-    "success": "Se ha enviado tu solicitud."
+    "success": "Se ha enviado tu solicitud.",
+    "invitation": {
+      "invited": "Te han invitado a moderar la biblioteca de cultivos.",
+      "role": "Como moderador revisas las contribuciones de otros usuarios, ves lo que proponen y recibes avisos de tareas nuevas. El rol solo se aplica si aceptas.",
+      "accept": "Aceptar invitación",
+      "decline": "Rechazar",
+      "accepted": "Ahora moderas la biblioteca de cultivos.",
+      "declined": "Has rechazado la invitación.",
+      "notOpen": "Esta invitación ya no está pendiente."
+    },
+    "giveUp": {
+      "action": "Renunciar al rol de moderador",
+      "title": "¿Renunciar al rol de moderador?",
+      "message": "Pierdes de inmediato los derechos de moderador. Tus contribuciones y decisiones se conservan.",
+      "done": "Has renunciado al rol de moderador."
+    }
   },
   "actions": {
     "saveProfile": "Guardar perfil",

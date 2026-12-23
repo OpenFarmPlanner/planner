@@ -23,6 +23,13 @@ class Notification(models.Model):
     TYPE_CROP_SPECIES_PROPOSAL_REJECTED = 'crop_species_proposal_rejected'
     TYPE_CROP_SPECIES_PROPOSAL_SUBMITTED = 'crop_species_proposal_submitted'
     TYPE_MODERATOR_REQUEST_SUBMITTED = 'moderator_request_submitted'
+    # The public crop-library moderator role (#2923).
+    TYPE_MODERATOR_REQUEST_APPROVED = 'moderator_request_approved'
+    TYPE_MODERATOR_REQUEST_REJECTED = 'moderator_request_rejected'
+    TYPE_MODERATOR_INVITATION = 'moderator_invitation'
+    TYPE_MODERATOR_INVITATION_ACCEPTED = 'moderator_invitation_accepted'
+    TYPE_MODERATOR_INVITATION_DECLINED = 'moderator_invitation_declined'
+    TYPE_MODERATOR_ROLE_REMOVED = 'moderator_role_removed'
     TYPE_PUBLIC_CROP_REMOVED = 'public_crop_removed'
     TYPE_PUBLIC_CROP_SPECIES_RELINK_CANCELLED = 'public_crop_species_relink_cancelled'
     TYPE_CROP_SPECIES_REASSIGNED = 'crop_species_reassigned'
@@ -46,6 +53,12 @@ class Notification(models.Model):
         (TYPE_CROP_SPECIES_PROPOSAL_REJECTED, 'Crop species proposal rejected'),
         (TYPE_CROP_SPECIES_PROPOSAL_SUBMITTED, 'Crop species proposal submitted'),
         (TYPE_MODERATOR_REQUEST_SUBMITTED, 'Moderator request submitted'),
+        (TYPE_MODERATOR_REQUEST_APPROVED, 'Moderator request approved'),
+        (TYPE_MODERATOR_REQUEST_REJECTED, 'Moderator request rejected'),
+        (TYPE_MODERATOR_INVITATION, 'Invitation to moderate'),
+        (TYPE_MODERATOR_INVITATION_ACCEPTED, 'Moderator invitation accepted'),
+        (TYPE_MODERATOR_INVITATION_DECLINED, 'Moderator invitation declined'),
+        (TYPE_MODERATOR_ROLE_REMOVED, 'Moderator role removed'),
         (TYPE_PUBLIC_CROP_REMOVED, 'Public crop removed'),
         (TYPE_PUBLIC_CROP_SPECIES_RELINK_CANCELLED, 'Public crop species correction cancelled'),
         (TYPE_CROP_SPECIES_REASSIGNED, 'Crop species reassigned'),

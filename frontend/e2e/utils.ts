@@ -403,10 +403,16 @@ export async function loginWithDeterministicProject(
     languageCode?: 'de' | 'en';
     /** Grants the admin fixture user crop-library moderator rights. */
     libraryModerator?: boolean;
+    /** Makes the admin fixture user a crop-library admin (platform staff). */
+    libraryAdmin?: boolean;
     /** Seeds the demo project's current season for this year instead of today's. */
     demoYear?: number;
   } = {},
-): Promise<void> {
+): Promise<{
+  /** The second fixture account and the link with which it joins the project. */
+  inviteUrl: string;
+  invitee: { email: string; password: string };
+}> {
   await invokeE2EAction(request, 'reset', { scenario_id: scenarioId });
   const setupAction = options.crossBrowserData ? 'setup_cross_browser' : options.demoProject ? 'setup_demo' : 'setup';
   const fixture = await invokeE2EAction(request, setupAction, {
@@ -414,6 +420,7 @@ export async function loginWithDeterministicProject(
     invitation_state: 'pending',
     ...(options.languageCode ? { language_code: options.languageCode } : {}),
     ...(options.libraryModerator ? { library_moderator: true } : {}),
+    ...(options.libraryAdmin ? { library_admin: true } : {}),
     ...(options.demoYear ? { demo_year: options.demoYear } : {}),
   }) as {
     inviteUrl: string;
@@ -425,6 +432,17 @@ export async function loginWithDeterministicProject(
   await page.goto(options.loginAsAdmin ? '/login' : fixture.inviteUrl);
   await fillLoginForm(page, loginUser);
   await submitLoginFormAndAwaitApp(page, loginUser);
+  return fixture;
+}
+
+/** Signs the second fixture account in, in a page of its own. */
+export async function logInFixtureInvitee(
+  page: Page,
+  fixture: { inviteUrl: string; invitee: { email: string; password: string } },
+): Promise<void> {
+  await page.goto(fixture.inviteUrl);
+  await fillLoginForm(page, fixture.invitee);
+  await submitLoginFormAndAwaitApp(page, fixture.invitee);
 }
 
 // Saves a fields-beds hierarchy row by tabbing through the editable cells, then

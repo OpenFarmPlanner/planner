@@ -2099,6 +2099,57 @@
         "removed": "Removed",
         "contributors": "Contributors",
         "withCount": "{{label}} ({{total}})"
+      },
+      "moderators": {
+        "title": "Moderators",
+        "admin": "Admin",
+        "invitationsTitle": "Open invitations",
+        "invitedOn": "Invited on {{date}} by {{actor}}",
+        "withdraw": "Withdraw invitation",
+        "withdrawFor": "Withdraw the invitation to {{user}}",
+        "withdrawSuccess": "The invitation was withdrawn.",
+        "remove": "Remove role",
+        "removeFor": "Remove the role from {{user}}",
+        "removeTitle": "Remove the moderator role?",
+        "removeMessage": "{{user}} loses moderator rights immediately, including through their own tokens and connected AI assistants. Earlier contributions and decisions stay.",
+        "removeSuccess": "The moderator role was removed.",
+        "loadError": "The moderators could not be loaded.",
+        "invite": {
+          "action": "Invite moderator",
+          "title": "Invite moderator",
+          "email": "Email address",
+          "hint": "Address of an existing account. The role only applies once accepted.",
+          "submit": "Invite",
+          "success": "The invitation was created.",
+          "errors": {
+            "emailRequired": "Enter an email address.",
+            "invalidEmail": "Enter a valid email address.",
+            "unknownEmail": "No account uses this email address.",
+            "inactiveAccount": "This account is not active.",
+            "demoAccount": "Demo accounts cannot be invited.",
+            "alreadyModerator": "This account already has moderator rights.",
+            "alreadyInvited": "This account is already invited.",
+            "requestPending": "This account has a pending request. Decide on it under Moderator requests.",
+            "failed": "The invitation could not be created."
+          }
+        },
+        "record": {
+          "show": "Show history",
+          "hide": "Hide history",
+          "title": "Moderator role history",
+          "more": "Show more",
+          "empty": "No entries yet.",
+          "deletedAccount": "Deleted account",
+          "actions": {
+            "invited": "{{actor}} invited {{user}}.",
+            "accepted": "{{user}} accepted the invitation.",
+            "declined": "{{user}} declined the invitation.",
+            "withdrawn": "{{actor}} withdrew the invitation to {{user}}.",
+            "approved": "{{actor}} approved the request of {{user}}.",
+            "removed": "{{actor}} removed the role from {{user}}.",
+            "given_up": "{{user}} gave up the role."
+          }
+        }
       }
     },
     "publishConfirm": {

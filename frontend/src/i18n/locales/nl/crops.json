@@ -2099,6 +2099,57 @@
         "removed": "Verwijderd",
         "contributors": "Bijdragers",
         "withCount": "{{label}} ({{total}})"
+      },
+      "moderators": {
+        "title": "Moderatoren",
+        "admin": "Beheerder",
+        "invitationsTitle": "Openstaande uitnodigingen",
+        "invitedOn": "Uitgenodigd op {{date}} door {{actor}}",
+        "withdraw": "Uitnodiging intrekken",
+        "withdrawFor": "Uitnodiging aan {{user}} intrekken",
+        "withdrawSuccess": "De uitnodiging is ingetrokken.",
+        "remove": "Rol intrekken",
+        "removeFor": "Rol van {{user}} intrekken",
+        "removeTitle": "Moderatorrol intrekken?",
+        "removeMessage": "{{user}} verliest meteen de moderatorrechten, ook via eigen tokens en gekoppelde AI-assistenten. Eerdere bijdragen en beslissingen blijven bestaan.",
+        "removeSuccess": "De moderatorrol is ingetrokken.",
+        "loadError": "De moderatoren konden niet worden geladen.",
+        "invite": {
+          "action": "Moderator uitnodigen",
+          "title": "Moderator uitnodigen",
+          "email": "E-mailadres",
+          "hint": "Adres van een bestaand account. De rol geldt pas na acceptatie.",
+          "submit": "Uitnodigen",
+          "success": "De uitnodiging is aangemaakt.",
+          "errors": {
+            "emailRequired": "Vul een e-mailadres in.",
+            "invalidEmail": "Vul een geldig e-mailadres in.",
+            "unknownEmail": "Er is geen account met dit e-mailadres.",
+            "inactiveAccount": "Dit account is niet actief.",
+            "demoAccount": "Demo-accounts kunnen niet worden uitgenodigd.",
+            "alreadyModerator": "Dit account heeft al moderatorrechten.",
+            "alreadyInvited": "Dit account is al uitgenodigd.",
+            "requestPending": "Voor dit account staat een aanvraag open. Beslis hierover bij Moderatoraanvragen.",
+            "failed": "De uitnodiging kon niet worden aangemaakt."
+          }
+        },
+        "record": {
+          "show": "Geschiedenis tonen",
+          "hide": "Geschiedenis verbergen",
+          "title": "Geschiedenis van de moderatorrol",
+          "more": "Meer tonen",
+          "empty": "Nog geen vermeldingen.",
+          "deletedAccount": "Verwijderd account",
+          "actions": {
+            "invited": "{{actor}} heeft {{user}} uitgenodigd.",
+            "accepted": "{{user}} heeft de uitnodiging geaccepteerd.",
+            "declined": "{{user}} heeft de uitnodiging afgewezen.",
+            "withdrawn": "{{actor}} heeft de uitnodiging aan {{user}} ingetrokken.",
+            "approved": "{{actor}} heeft de aanvraag van {{user}} goedgekeurd.",
+            "removed": "{{actor}} heeft de rol van {{user}} ingetrokken.",
+            "given_up": "{{user}} heeft de rol neergelegd."
+          }
+        }
       }
     },
     "publishConfirm": {

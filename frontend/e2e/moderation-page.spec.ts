@@ -1,5 +1,8 @@
-import { expect, test, type Locator } from '@playwright/test';
-import { apiRequest, expectNoHorizontalPageOverflow, loginWithDeterministicProject, resetE2EScenario, waitForPageStable } from './utils';
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import {
+  apiRequest, expectNoHorizontalPageOverflow, logInFixtureInvitee, loginWithDeterministicProject, resetE2EScenario,
+  waitForPageStable,
+} from './utils';
 
 /** The whole row checkbox lies in its cell, uncovered and on the axis of "select all". */
 async function expectWholeRowCheckbox(table: Locator, row: Locator): Promise<void> {
@@ -116,3 +119,72 @@ for (const { width, height } of [{ width: 375, height: 800 }, { width: 800, heig
     }
   });
 }
+
+test('an admin invites a moderator, who accepts in the account settings and can be removed', async ({ page, request, browser }, testInfo) => {
+  test.setTimeout(180_000);
+  const scenario = `moderator-role-${Date.now()}`;
+  const sizes = [[375, 800], [768, 900], [1024, 900], [1440, 900], [800, 375]] as const;
+  const invitedContext = await browser.newContext({ locale: 'de-DE' });
+  const invited = await invitedContext.newPage();
+  /** A screenshot and the overflow check at every reviewed size, ending on desktop. */
+  const review = async (target: Page, name: string, focus: Locator): Promise<void> => {
+    for (const [width, height] of sizes) {
+      await target.setViewportSize({ width, height });
+      await waitForPageStable(target);
+      await focus.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+      await expectNoHorizontalPageOverflow(target);
+      await target.screenshot({ path: testInfo.outputPath(`${name}-${width}x${height}.png`), animations: 'disabled' });
+    }
+    await target.setViewportSize({ width: 1440, height: 900 });
+  };
+  try {
+    const fixture = await loginWithDeterministicProject(page, request, scenario, {
+      loginAsAdmin: true, libraryAdmin: true,
+    });
+    await page.goto('/app/public-library-moderation?tab=contributors');
+    await page.getByRole('button', { name: 'Moderator einladen' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Moderator einladen' });
+    await dialog.getByRole('button', { name: 'Einladen' }).click();
+    await expect(dialog.getByRole('textbox', { name: 'E-Mail-Adresse' })).toBeFocused();
+    await expect(dialog.getByText('Bitte gib eine E-Mail-Adresse ein.')).toBeVisible();
+    await page.setViewportSize({ width: 375, height: 800 });
+    await page.screenshot({ path: testInfo.outputPath('invite-dialog-375x800.png'), animations: 'disabled' });
+    await dialog.getByRole('textbox', { name: 'E-Mail-Adresse' }).fill(fixture.invitee.email);
+    await dialog.getByRole('button', { name: 'Einladen' }).click();
+    await expect(dialog).toBeHidden();
+    const invitations = page.getByRole('list', { name: 'Offene Einladungen' });
+    await expect(invitations).toContainText(fixture.invitee.email);
+    await review(page, 'moderators-invited', invitations);
+
+    await logInFixtureInvitee(invited, fixture);
+    await invited.goto('/app/account-settings#moderator-role');
+    const accept = invited.getByRole('button', { name: 'Einladung annehmen' });
+    await expect(accept).toBeInViewport();
+    await review(invited, 'account-invitation', accept);
+    await accept.click();
+    const giveUp = invited.getByRole('button', { name: 'Moderatorrolle abgeben' });
+    await expect(giveUp).toBeVisible();
+    await review(invited, 'account-moderator', giveUp);
+
+    await page.reload();
+    const moderators = page.getByRole('list', { name: 'Moderatoren' });
+    // The list is global, so other specs' moderators may be in it too.
+    const remove = moderators.getByRole('button', { name: `${fixture.invitee.email} die Rolle entziehen` });
+    await expect(remove).toHaveCount(1);
+    await page.getByRole('button', { name: 'Verlauf anzeigen' }).click();
+    await expect(page.getByRole('list', { name: 'Verlauf der Moderatorrolle' })).toContainText('angenommen');
+    await review(page, 'moderators-list', remove);
+    await remove.click();
+    const confirm = page.getByRole('dialog', { name: 'Moderatorrolle entziehen?' });
+    await page.setViewportSize({ width: 375, height: 800 });
+    await page.screenshot({ path: testInfo.outputPath('remove-confirm-375x800.png'), animations: 'disabled' });
+    await confirm.getByRole('button', { name: 'Rolle entziehen' }).click();
+    await expect(remove).toHaveCount(0);
+
+    await invited.reload();
+    await expect(invited.getByRole('textbox', { name: 'Warum möchtest du moderieren?' })).toBeVisible();
+  } finally {
+    await invitedContext.close();
+    await resetE2EScenario(request, scenario);
+  }
+});

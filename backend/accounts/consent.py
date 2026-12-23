@@ -36,7 +36,7 @@ User = get_user_model()
 # older text on publishing crop data (publishing consent is recorded separately).
 CURRENT_VERSIONS: dict[str, str] = {
     DocumentConsent.DOCUMENT_TERMS: '2026-07-15',
-    DocumentConsent.DOCUMENT_PRIVACY: '2026-12-22',
+    DocumentConsent.DOCUMENT_PRIVACY: '2026-12-23',
     DocumentConsent.DOCUMENT_PUBLIC_LIBRARY: '2026-07-15',
 }
 
