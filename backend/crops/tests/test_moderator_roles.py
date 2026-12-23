@@ -316,6 +316,50 @@ class ApplicationDecisionTests(ModeratorRoleTestCase):
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
 
 
+class RequestImmutabilityTests(ModeratorRoleTestCase):
+    def test_a_request_cannot_be_changed_or_deleted(self) -> None:
+        request_row = PublicLibraryModeratorRequest.objects.create(user=self.grower, motivation='Original')
+        url = f'{REQUESTS_URL}{request_row.pk}/'
+
+        for user in (self.grower, self.admin):
+            client = self.as_user(user)
+            for response in (
+                client.put(url, {'motivation': 'Changed'}, format='json'),
+                client.patch(url, {'motivation': 'Changed'}, format='json'),
+                client.delete(url),
+            ):
+                self.assertEqual(response.status_code, status.HTTP_405_METHOD_NOT_ALLOWED)
+
+        request_row.refresh_from_db()
+        self.assertEqual(request_row.motivation, 'Original')
+
+    def test_account_deletion_removes_notifications_naming_the_applicant(self) -> None:
+        def named(target_id: int) -> Notification:
+            return Notification.objects.create(
+                recipient=self.admin,
+                notification_type=Notification.TYPE_MODERATOR_REQUEST_SUBMITTED,
+                target_type=Notification.TARGET_PUBLIC_LIBRARY_MODERATION,
+                target_id=target_id,
+                context={'name': 'grower@example.com'},
+            )
+
+        own = PublicLibraryModeratorRequest.objects.create(user=self.grower, motivation='Mine')
+        other = PublicLibraryModeratorRequest.objects.create(user=_user('other'), motivation='Theirs')
+        kept = named(other.pk)
+        named(own.pk)
+        # Left behind by a request that was deleted while that was still possible.
+        named(other.pk + 1000)
+
+        _erase_account_references(self.grower)
+
+        self.assertEqual(
+            list(Notification.objects.filter(
+                notification_type=Notification.TYPE_MODERATOR_REQUEST_SUBMITTED,
+            )),
+            [kept],
+        )
+
+
 class RecordTests(ModeratorRoleTestCase):
     def test_admins_read_who_did_what(self) -> None:
         invitation_id = self.invite().data['id']

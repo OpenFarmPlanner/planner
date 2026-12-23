@@ -18,7 +18,7 @@ from django.db import transaction
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from drf_spectacular.utils import extend_schema
-from rest_framework import permissions, serializers, status, viewsets
+from rest_framework import mixins, permissions, serializers, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -867,8 +867,16 @@ def _path_id(value: str | None) -> int:
     return int(value) if value and value.isascii() and value.isdigit() else 0
 
 
-class PublicLibraryModeratorRequestViewSet(viewsets.ModelViewSet):
-    """Moderator access requests for the public crop library."""
+class PublicLibraryModeratorRequestViewSet(
+    mixins.CreateModelMixin,
+    mixins.ListModelMixin,
+    mixins.RetrieveModelMixin,
+    viewsets.GenericViewSet,
+):
+    """Moderator access requests for the public crop library.
+
+    A request is what an admin decided on, so nobody can change or delete it.
+    """
 
     serializer_class = PublicLibraryModeratorRequestSerializer
     permission_classes = [permissions.IsAuthenticated]

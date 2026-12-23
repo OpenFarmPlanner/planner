@@ -1462,3 +1462,46 @@ def test_moderator_decision_waits_for_concurrent_entry_withdrawal_and_sees_close
     assert len(notifs) == 1
     assert notifs[0].notification_type == Notification.TYPE_PUBLIC_CROP_CHANGE_PROPOSAL_CLOSED
 
+
+
+@pytest.mark.django_db(transaction=True)
+def test_accepting_a_moderator_invitation_waits_for_its_withdrawal():
+    """Both lock the invited account, so a withdrawn invitation grants nothing (#2923)."""
+    import time
+    from concurrent.futures import ThreadPoolExecutor
+
+    from django.db import close_old_connections, connection, transaction
+
+    from crops.moderator_services import ModeratorRoleError, answer_invitation, withdraw_invitation
+    from crops.models import PublicLibraryModeratorInvitation
+    from crops.permissions import is_public_library_moderator
+    from farm.tests.api_base import User
+
+    if connection.vendor != 'postgresql':
+        pytest.skip('PostgreSQL row-lock regression')
+    admin = User.objects.create_user(username='withdrawing-admin', is_staff=True)
+    invitee = User.objects.create_user(username='accepting-invitee')
+    invitation = PublicLibraryModeratorInvitation.objects.create(user=invitee, invited_by=admin)
+
+    def accept_in_worker():
+        close_old_connections()
+        try:
+            answer_invitation(
+                user=User.objects.get(pk=invitee.pk), invitation_id=invitation.pk, accept=True,
+            )
+            return 'accepted'
+        except ModeratorRoleError as error:
+            return error.code
+        finally:
+            close_old_connections()
+
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        with transaction.atomic():
+            User.objects.select_for_update().get(pk=invitee.pk)
+            future = executor.submit(accept_in_worker)
+            time.sleep(0.5)
+            assert not future.done(), 'accepting must wait for the account lock'
+            withdraw_invitation(admin=admin, invitation_id=invitation.pk)
+        assert future.result(timeout=15) == 'moderator_invitation_not_open'
+
+    assert not is_public_library_moderator(User.objects.get(pk=invitee.pk))
