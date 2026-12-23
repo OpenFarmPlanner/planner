@@ -12,7 +12,7 @@ import {
 // The project's own crop library ("Kulturen", /app/crops). The fixture
 // project has eight Kulturen; Tomate carries one Sorte (Roma).
 const FIXTURE_SPECIES = [
-  'Buschbohne', 'Gurke', 'Karotte', 'Kartoffel', 'Phacelia', 'Salat', 'Tomate', 'Zucchini',
+  'Buschbohne', 'Gurke', 'Karotte', 'Kartoffel', 'Kopfsalat', 'Phacelia', 'Tomate', 'Zucchini',
 ];
 
 test.describe('Kulturen library', () => {

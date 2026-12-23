@@ -1,0 +1,24 @@
+id = "2763-demo-lettuce-types"
+category = "improved"
+highlight = false
+
+[text.de]
+summary = "Neue Demoprojekte bauen Kopfsalat (Maikönig) und Pflücksalat (Lollo Bionda) statt eines allgemeinen Salats an."
+
+[text.en]
+summary = "New demo projects grow butterhead lettuce (May King) and leaf lettuce (Lollo Bionda) instead of one general lettuce."
+
+[text.fr]
+summary = "Les nouveaux projets de démonstration cultivent une laitue beurre (May King) et une laitue à couper (Lollo Bionda)."
+
+[text.es]
+summary = "Los nuevos proyectos de demostración cultivan lechuga mantecosa (May King) y lechuga de hoja (Lollo Bionda)."
+
+[text.it]
+summary = "I nuovi progetti demo coltivano lattuga cappuccio (May King) e lattuga da taglio (Lollo Bionda) al posto di una generica."
+
+[text.pt]
+summary = "Os novos projetos de demonstração cultivam alface repolhuda (May King) e alface de folha (Lollo Bionda)."
+
+[text.nl]
+summary = "Nieuwe demoprojecten telen kropsla (May King) en pluksla (Lollo Bionda) in plaats van één algemene sla."
