@@ -99,7 +99,9 @@ Owner decision (2026-12-16, [#2711](https://github.com/OpenFarmPlanner/planner/i
 | Not correctable in the form: missing permission, missing prerequisite, data still loading or failed to load | disabled | Reason as today (tooltip), visible in the UI where it is essential |
 | Request running | disabled | Loading state on the button |
 
-This refines the standing rule that disabled buttons explain why; buttons that remain disabled (permissions, prerequisites, loading, or deliberate locks such as "nothing has changed" save buttons, confirmation phrases or bulk actions waiting for a list selection) keep their explanation.
+This refines the standing rule that disabled buttons explain why; buttons that remain disabled (permissions, prerequisites, loading, or deliberate locks such as "nothing has changed" save buttons, confirmation phrases, explicit consent checkboxes for a consequential action or bulk actions waiting for a list selection) keep their explanation.
+
+A checkbox that consents to a consequential action is part of a confirmation flow, not an input to correct, so the table's "consent missing" case does not cover it (coordinator decision, 2026-12-23, [#2711](https://github.com/OpenFarmPlanner/planner/issues/2711)). Example: creating missing seasons during a planting-plan import.
 
 After pressing the button with missing or invalid input:
 
