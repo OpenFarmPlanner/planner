@@ -837,6 +837,20 @@
     "createPlantingPlanMissingSeasonTooltip": "Maak eerst een seizoen."
   },
   "import": {
+    "projectExport": {
+      "title": "Dit bestand is een projectexport en kan niet worden geïmporteerd.",
+      "hint": "Exporteer in plaats daarvan teeltoppervlakken, gewassen of teeltplannen afzonderlijk."
+    },
+    "templateDownloads": {
+      "heading": "Sjabloon met voorbeelden downloaden:",
+      "buttonLabel": "{{format}}: Sjabloon met voorbeelden downloaden",
+      "formats": {
+        "ods": "ODS",
+        "xlsx": "Excel",
+        "csv": "CSV",
+        "json": "JSON"
+      }
+    },
     "duplicateRows": "Dubbele rijen ({{count}})",
     "duplicateRow": "Rij {{row}} is een duplicaat van rij {{firstRow}}.",
     "duplicatePolicy": "Alleen de eerste rij voor elke combinatie van naam en ras wordt meegenomen. Latere rijen worden overgeslagen, ook als leveranciers of andere waarden verschillen.",
@@ -942,8 +956,6 @@
     },
     "help": {
       "templateHint": "Het sjabloon bevat voorbeelden voor gewassen en de optionele gegevensbladen.",
-      "templateButton": "Sjabloon downloaden (.ods)",
-      "templateButtonXlsx": "of als Excel (.xlsx)",
       "toggle": "Welke waarden zijn toegestaan?",
       "valuesTitle": "Toegestane waarden",
       "exportTip": "Gebruik het sjabloon voor nieuwe gegevens of exporteer je gewassen om ze te bewerken.",

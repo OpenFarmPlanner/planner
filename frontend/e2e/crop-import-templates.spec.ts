@@ -23,6 +23,9 @@ const languages = {
 };
 
 // The app strips accents from download names; Chromium drops non-ASCII ones (#1185).
+const templateButtonName = (text: typeof de, format: 'ods' | 'xlsx'): string => (
+  text.import.templateDownloads.buttonLabel.replace('{{format}}', text.import.templateDownloads.formats[format])
+);
 const asciiFilename = (value: string): string => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
 for (const [language, { text, navigation, common }] of Object.entries(languages)) {
@@ -54,7 +57,7 @@ for (const [language, { text, navigation, common }] of Object.entries(languages)
           ? { width: 800, height: 375 } : { width: 1440, height: 900 };
       await page.setViewportSize(viewport);
       await page.screenshot({ path: testInfo.outputPath(`import-start-${language}-${format}.png`), animations: 'disabled' });
-      const button = start.getByRole('button', { name: format === 'ods' ? text.import.help.templateButton : text.import.help.templateButtonXlsx, exact: true });
+      const button = start.getByRole('button', { name: templateButtonName(text, format), exact: true });
       await button.scrollIntoViewIfNeeded();
       const [download] = await Promise.all([page.waitForEvent('download'), button.click()]);
       // The browser-suggested name follows the UI language (#1185).
@@ -189,7 +192,7 @@ test('importing edited template rows keeps the selected offer and packages when 
     await page.goto('/app/crops');
     const chooser = await openGermanTemplateChooser(page);
     const [download] = await Promise.all([
-      page.waitForEvent('download'), chooser.getByRole('button', { name: de.import.help.templateButton, exact: true }).click(),
+      page.waitForEvent('download'), chooser.getByRole('button', { name: templateButtonName(de, 'ods'), exact: true }).click(),
     ]);
     const original = testInfo.outputPath('template.ods');
     await download.saveAs(original);
@@ -257,7 +260,7 @@ test('a catalog failure stays readable on a French phone and the download can be
   await page.setViewportSize({ width: 375, height: 800 });
   const endpoint = '**/api/crop-species/?page_size=1000';
   await page.route(endpoint, route => route.fulfill({ status: 503, contentType: 'text/plain', body: 'Unavailable' }));
-  await dialog.getByRole('button', { name: fr.import.help.templateButton, exact: true }).click();
+  await dialog.getByRole('button', { name: templateButtonName(fr, 'ods'), exact: true }).click();
   const error = dialog.getByRole('alert');
   await expect(error).toContainText(fr.import.help.templateError);
   await error.scrollIntoViewIfNeeded();

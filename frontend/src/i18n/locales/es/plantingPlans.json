@@ -811,6 +811,10 @@
     "capacityFallback": "La superficie no basta para todas las series en este periodo."
   },
   "import": {
+    "growingAreaFile": {
+      "title": "Este archivo contiene superficies de cultivo, no planes de cultivo.",
+      "hint": "Impórtalo en la página «{{page}}»."
+    },
     "action": "Importar planes de cultivo",
     "dialogTitle": "Importar planes de cultivo",
     "exportScopeAllSeasons": "Todas las temporadas de este proyecto",
@@ -821,7 +825,6 @@
     "dropzoneTitle": "Selecciona un archivo o arrástralo aquí",
     "dropzoneFormats": "Formatos compatibles: OpenDocument (.ods), Excel (.xlsx), CSV (.csv) y JSON (.json)",
     "parseErrorHeading": "No se pudieron leer todas las filas del archivo:",
-    "templateHeading": "Descargar plantilla con ejemplos",
     "preparing": "Comprobando «{{file}}» …",
     "applying": "Importando planes de cultivo …",
     "entryPosition": "Entrada {{index}}",
@@ -937,8 +940,7 @@
     "parseErrors": {
       "unsupported_format": "Formato de archivo no compatible ({{value}}).",
       "invalid_json": "El archivo JSON no es válido.",
-      "unsupported_json_format": "Formato JSON no compatible ({{value}}).",
-      "missing_plans_array": "El archivo JSON no contiene una lista «plans».",
+      "unsupported_json_format": "Este archivo JSON no es una exportación válida de planes de cultivo.",
       "unreadable_spreadsheet": "No se pudo leer la hoja de cálculo.",
       "no_recognized_columns": "No se encontraron encabezados de columna reconocidos.",
       "empty_file": "El archivo no contiene filas de datos.",

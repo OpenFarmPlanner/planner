@@ -13,6 +13,7 @@ import {
   type SpreadsheetColumnDef,
 } from './spreadsheetColumns';
 import { isFormulaCell, parseSpreadsheetTables, type SpreadsheetCell, type SpreadsheetTable } from './spreadsheetFile';
+import { isProjectExport } from '../export/foreignImportFile';
 import { SafeUnzipError } from '../utils/safeUnzip';
 import { CROP_REF_KEY, WORKBOOK_COLUMN_KEYS, headerStableKey } from './cropExchangeColumns';
 import {
@@ -33,6 +34,8 @@ export type SpreadsheetParseResult = {
   warnings: string[];
   /** Broken links between the tables of a portable export; nothing is imported. */
   blockingErrors?: string[];
+  /** A whole-project export, which no crop import reads. */
+  projectExport?: boolean;
 };
 
 const HARVEST_DURATION_KEY = 'harvest_duration_days';
@@ -271,6 +274,8 @@ export const parseSpreadsheetFile = async (file: File): Promise<SpreadsheetParse
   } catch (error) {
     return emptyResult(archiveError(error));
   }
+
+  if (isProjectExport(tables)) return { entries: [], rowNumbers: [], skippedRows: 0, warnings: [], projectExport: true };
 
   // Headers and values may come in any UI language, and only the active
   // language is loaded up front (i18n/config.ts).
