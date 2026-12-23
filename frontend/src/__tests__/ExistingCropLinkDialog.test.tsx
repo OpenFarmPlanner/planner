@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { ExistingCropLinkDialog, type CropLinkCandidate } from '../crops/ExistingCropLinkDialog';
 import { preselectedImportTarget } from '../crops/importTargetPreselection';
@@ -69,6 +69,32 @@ describe('ExistingCropLinkDialog', () => {
     fireEvent.click(button('link'));
     await waitFor(() => expect(link).toHaveBeenCalledWith(1, 77, ['growth_duration_days'], 4, '2026-11-14T12:00:00Z', ['notes'], contribution));
     expect(copy).not.toHaveBeenCalled();
+  });
+
+  it('offers the modes only once the preview has loaded and keeps a choice made then (#2951)', async () => {
+    const loaded = await preview();
+    let resolvePreview!: (value: unknown) => void;
+    preview.mockReturnValue(new Promise(resolve => { resolvePreview = resolve; }));
+    setup();
+    const linkRadio = screen.getByRole('radio', { name: t('library.importDecision.link') });
+    const copyRadio = screen.getByRole('radio', { name: t('library.importDecision.copy') });
+    expect(screen.getByRole('status')).toHaveTextContent(t('library.sync.loading'));
+    expect(linkRadio).toBeDisabled();
+    expect(copyRadio).toBeDisabled();
+    await act(async () => resolvePreview(loaded));
+    expect(linkRadio).toBeEnabled();
+    expect(copyRadio).toBeEnabled();
+    fireEvent.click(copyRadio);
+    expect(copyRadio).toBeChecked();
+    expect(button('copy')).toBeEnabled();
+  });
+
+  it('offers the modes again when the preview cannot be loaded (#2951)', async () => {
+    preview.mockRejectedValue(new Error('offline'));
+    setup();
+    expect(await screen.findByText(t('library.sync.loadError'))).toBeVisible();
+    expect(screen.getByRole('radio', { name: t('library.importDecision.link') })).toBeEnabled();
+    expect(screen.getByRole('radio', { name: t('library.importDecision.copy') })).toBeEnabled();
   });
 
   it('requires an explicit target for multiple candidates', async () => {
