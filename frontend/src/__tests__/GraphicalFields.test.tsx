@@ -232,7 +232,8 @@ vi.mock("react-konva", async () => {
         y: Number(y ?? 0),
       });
 
-      React.useEffect(() => {
+      // react-konva applies node props during the commit, so the position must not lag behind it (#2932).
+      React.useLayoutEffect(() => {
         positionRef.current = { x: Number(x ?? 0), y: Number(y ?? 0) };
       }, [x, y]);
 
