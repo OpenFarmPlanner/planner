@@ -211,9 +211,14 @@ class E2ECrossBrowserDatasetTest(TestCase):
 
         crops = Crop.objects.filter(project=project)
         kulturen = crops.filter(variety='').values_list('name', flat=True)
+        # "Kopfsalat" is a synonym of the broad species "Salat"; it must not link there.
+        butterhead = crops.filter(name='Kopfsalat')
+        self.assertEqual(
+            list(butterhead.values_list('crop_species', flat=True)), [None, None],
+        )
         self.assertEqual(sorted(kulturen), [
             'Buschbohne', 'Gurke', 'Karotte', 'Kartoffel',
-            'Phacelia', 'Salat', 'Tomate', 'Zucchini',
+            'Kopfsalat', 'Phacelia', 'Tomate', 'Zucchini',
         ])
         tomato_varieties = crops.filter(name='Tomate').exclude(variety='')
         self.assertEqual(list(tomato_varieties.values_list('variety', flat=True)), ['Roma'])
