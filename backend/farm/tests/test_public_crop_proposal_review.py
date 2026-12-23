@@ -839,6 +839,94 @@ class PublicCropFieldGroupReviewTest(ProposalReviewCase):
             (7, 14, 'Sow thinly.'),
         )
 
+    def _take_proposed(self, proposal: PublicCropChangeProposal, review: dict[str, Any]):
+        """Accept every open group as the app does, echoing each conflict's token."""
+        return self._approve(
+            proposal,
+            expected_version=review['current_version'],
+            group_decisions=[
+                {
+                    'group': group['key'], 'decision': 'accept',
+                    'conflict_token': group['conflict_token'],
+                }
+                for group in review['groups'] if group['decidable']
+            ],
+        )
+
+    def test_a_reviewed_conflict_can_take_the_proposed_value(self):
+        entry = self._entry()
+        proposal = self._submit(entry, {'notes': 'Sow thinly.'})
+        entry = self._edit(entry, {'notes': 'Sow densely.'})
+        version = entry.version
+
+        review = self._review(proposal)
+        without_token = self._decide(proposal, {'notes': 'accept'})
+        as_a_whole = self._approve(proposal)
+        response = self._take_proposed(proposal, review)
+
+        self.assertEqual(self._statuses(review), {'notes': GROUP_CONFLICT})
+        for refused in (without_token, as_a_whole):
+            self.assertEqual(refused.status_code, status.HTTP_409_CONFLICT, refused.data)
+            self.assertEqual(refused.data['code'], 'proposal_base_conflict')
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.assertEqual(response.data['status'], 'approved')
+        entry.refresh_from_db()
+        self.assertEqual((entry.notes, entry.version), ('Sow thinly.', version + 1))
+        proposal.refresh_from_db()
+        self.assertEqual(proposal.group_decisions, [{
+            'group': 'notes', 'fields': ['notes'], 'decision': 'accept', 'note': '',
+            'replaced_newer_value': True,
+        }])
+
+    def test_a_reviewed_conflict_is_not_taken_over_after_another_change(self):
+        species_entry = self._entry(germination_days_min=5, germination_days_max=10)
+        variety = self._entry(variety='Matador')
+        proposal = self._submit(variety, {'germination_days_min': 6, 'germination_days_max': 12})
+        self._edit(species_entry, {'germination_days_min': 7, 'germination_days_max': 14})
+        review = self._review(proposal)
+        # The species entry changes again: the variety keeps its version.
+        self._edit(species_entry, {'germination_days_min': 8, 'germination_days_max': 15})
+
+        inherited = self._take_proposed(proposal, review)
+        second = self._review(proposal)
+        self._edit(variety, {'notes': 'Changed while the review is open.'})
+        entry_version = self._take_proposed(proposal, second)
+
+        for refused in (inherited, entry_version):
+            self.assertEqual(refused.status_code, status.HTTP_409_CONFLICT, refused.data)
+            self.assertEqual(refused.data['code'], 'proposal_review_stale')
+        variety.refresh_from_db()
+        proposal.refresh_from_db()
+        self.assertIsNone(variety.germination_days_min)
+        self.assertEqual(proposal.status, PublicCropChangeProposal.STATUS_PENDING)
+
+    def test_a_conflict_from_a_changed_status_has_no_token(self):
+        entry = self._entry()
+        proposal = self._submit(entry, {'notes': 'Sow thinly.'})
+        PublicCrop.objects.filter(pk=entry.pk).update(
+            status=PublicCrop.STATUS_WITHDRAWN, version=F('version') + 1,
+        )
+        proposal.refresh_from_db()
+
+        review = self._review(proposal)
+        response = self._approve(proposal, group_decisions=[
+            {'group': 'notes', 'decision': 'accept', 'conflict_token': 'guessed'},
+        ])
+
+        self.assertIsNone(review['groups'][0]['conflict_token'])
+        self.assertEqual(response.status_code, status.HTTP_409_CONFLICT, response.data)
+        self.assertEqual(response.data['code'], 'proposal_base_conflict')
+
+    def test_a_conflict_token_must_be_text(self):
+        entry = self._entry()
+        proposal = self._submit(entry, {'notes': 'Sow thinly.'})
+
+        response = self._approve(proposal, group_decisions=[
+            {'group': 'notes', 'decision': 'accept', 'conflict_token': True},
+        ])
+
+        self.assertEqual(response.data['code'], 'invalid_group_decisions')
+
     def test_no_op_groups_need_no_decision(self):
         entry = self._entry(notes='Sow thinly.')
         proposal = self._submit(entry, {'notes': 'Sow thinly, thin later.', 'row_spacing_m': 0.2})

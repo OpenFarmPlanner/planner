@@ -482,7 +482,9 @@ gains **read-only** access to the crop-library moderation queue:
   `can_merge: true` and cross-contributor/identity overlaps with
   `can_merge: false`), `curation_status`, `field_provenance`, and
   `available_actions` (the actions the caller could perform in the web UI, e.g.
-  `approve`, `approve_fields`, `reject`). `review.bulk_eligible` and
+  `approve`, `approve_fields`, `reject`; `approve_fields` without `approve` can
+  mean the moderator has to choose between a current and a proposed value,
+  #2936). `review.bulk_eligible` and
   `review.bulk_blocker` say whether the web UI's bulk approval would take the
   proposal (#2394); the API itself never approves.
 
@@ -538,7 +540,8 @@ moderator (400). Such a token may store one suggestion per pending contribution:
   `review.current_version` the client assessed), `recommendation` (`approve`,
   `reject` or `unclear`), `reason` (plain text, at most 1000 characters) and
   optionally `group_decisions` (`[{group, decision, note}]` for open field groups;
-  `accept` is refused for a conflict, `reject` for a group that cannot be rejected
+  `accept` is refused for a conflict (only a moderator in the app can take over a
+  conflicting value, #2936), `reject` for a group that cannot be rejected
   on its own; not allowed with `reject`; omitted groups keep the default),
   `sources` (at most 10 `http`/`https` URLs of at most 500 characters) and
   `review_note_draft` (at most 2000 characters). A new suggestion replaces the

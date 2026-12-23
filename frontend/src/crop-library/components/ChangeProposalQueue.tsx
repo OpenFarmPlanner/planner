@@ -59,7 +59,9 @@ import { formatHistoryChangeValue, getCropFieldLabel } from '../../pages/cropsHi
 import {
   approvalBlocker,
   groupDecisionsPayload,
+  hasRejectedGroup,
   initialGroupDecisions,
+  isResolvableConflict,
   suggestedGroupDecisions,
   type GroupDecisionDrafts,
 } from '../changeProposalReview';
@@ -117,12 +119,13 @@ export interface ChangeProposalQueueProps {
   busyAction: string | null;
   formatDate: (value?: string | null) => string;
   loadReview: (proposal: PublicCropChangeProposal) => Promise<PublicCropProposalReview>;
+  /** Resolves `false` when the state changed: the dialog stays and reloads the review (#2936). */
   onReview: (
     proposal: PublicCropChangeProposal,
     action: 'approve' | 'reject',
     reviewNote: string,
     details: ChangeProposalReviewDetails,
-  ) => Promise<void>;
+  ) => Promise<boolean | void>;
   /** Active queue status tab; defaults to `pending` (#2603). */
   statusView?: ChangeProposalQueueStatusView;
   onStatusViewChange?: (status: ChangeProposalQueueStatusView) => void;
@@ -179,9 +182,9 @@ function proposalReviewReasons(proposal: PublicCropChangeProposal): CropLibraryC
   return extractRoutingReasons(proposal.routing, MODERATOR_REVIEW_REASONS, 'review');
 }
 
-/** Why a review cannot be approved, as the dialog states it. */
+/** Why a review cannot be approved, or what to watch for, as the dialog states it. */
 const REVIEW_STATUS_MESSAGES: Partial<Record<PublicCropProposalReview['status'], string>> = {
-  conflict: 'library.moderation.contributions.groups.conflictIntro',
+  conflict: 'library.moderation.contributions.groups.conflictIntroRejectOnly',
   invalid: 'library.moderation.contributions.groups.invalid',
   dependency_pending: 'library.moderation.contributions.groups.dependencyPending',
   parent_changed: 'library.moderation.contributions.groups.parentChanged',
@@ -382,7 +385,7 @@ export default function ChangeProposalQueue({
 
   const review = async (action: 'approve' | 'reject'): Promise<void> => {
     if (!reviewing) return;
-    await onReview(reviewing, action, reviewNote.trim(), {
+    const done = await onReview(reviewing, action, reviewNote.trim(), {
       review: groupReview,
       groupDecisions: action === 'approve' && groupReview
         ? groupDecisionsPayload(groupReview, decisions)
@@ -392,6 +395,12 @@ export default function ChangeProposalQueue({
         : undefined,
       aiSuggestionSubmittedAt: shownSuggestion?.submitted_at,
     });
+    if (done === false) {
+      setGroupReview(null);
+      setGroupReviewError(false);
+      setReviewReloadToken((value) => value + 1);
+      return;
+    }
     setReviewing(null);
   };
 
@@ -458,7 +467,7 @@ export default function ChangeProposalQueue({
   const restoreVersion = reviewing?.restore_version;
   const reviewLoading = reviewing !== null && !isReviewingDecided && groupReview === null && !groupReviewError;
   const blocker = groupReview ? approvalBlocker(groupReview, decisions) : 'notApprovable';
-  const partial = groupReview ? groupDecisionsPayload(groupReview, decisions) !== undefined : false;
+  const partial = groupReview ? hasRejectedGroup(groupReview, decisions) : false;
   const approveDisabledReason = busyAction !== null
     ? t('common:disabledReasons.busy')
     : reviewLoading
@@ -468,7 +477,11 @@ export default function ChangeProposalQueue({
         : blocker === 'notApprovable'
           ? t('library.moderation.contributions.groups.rejectOnly')
           : '';
-  const reviewStatusMessage = !isReviewingDecided && groupReview ? REVIEW_STATUS_MESSAGES[groupReview.status] : undefined;
+  const reviewStatusMessage = !isReviewingDecided && groupReview
+    ? groupReview.groups.some(isResolvableConflict)
+      ? 'library.moderation.contributions.groups.conflictIntro'
+      : REVIEW_STATUS_MESSAGES[groupReview.status]
+    : undefined;
   const reviewReasons = reviewing && showRoutingDetails ? proposalReviewReasons(reviewing) : [];
 
   const handleReopenFromDialog = async (): Promise<void> => {

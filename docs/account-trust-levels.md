@@ -439,7 +439,9 @@ and the bulk approval (#2394, see "Bulk approval") both use it.
   when the stored and effective values, the inheritance source, the species
   and the status still match the base; otherwise `conflict`. One conflicting
   group refuses the whole approval with `409 proposal_base_conflict` and the
-  group-level `review`; unrelated changes to other groups do not.
+  group-level `review`; unrelated changes to other groups do not. A moderator
+  who saw the values may still take the proposed one, group by group (see
+  "Resolving a conflict").
 - **Reviewed state.** An approval sends `expected_version` (the entry version,
   `public_crop_version` in the proposal listing) and
   `expected_proposal_updated_at`; a missing value is
@@ -484,12 +486,34 @@ its identity (`identity_conflict`, from the existing identity check).
   the meantime; `400 invalid_group_decisions` for a malformed list). A note
   follows the rules of the review note. Without `group_decisions` the
   proposal is approved as a whole, as before.
-- **Rules.** A `conflict` group can only be rejected (`409
-  proposal_base_conflict` when accepted); an `unknown_base` group needs
+- **Rules.** A `conflict` group is accepted only with its `conflict_token`
+  (see "Resolving a conflict"); an `unknown_base` group needs
   `review_against_current`; an edit needs at least one accepted group
   (`400 no_group_accepted`; reject the whole proposal instead). A new entry's
   identity (`variety`) and a version restore are never decided in parts
   (`400 group_not_rejectable`).
+#### Resolving a conflict (#2936)
+
+The current value of a conflicting group stays unless the moderator explicitly
+takes the proposed one, as merge tools that show a conflict do.
+
+- **Which conflicts.** A conflicting group of an edit has a `conflict_token`
+  in the review. A version restore, and every group of an entry whose crop
+  species or status changed since submission, have none and can only be
+  rejected. Bulk approval and AI suggestions never accept a conflicting group.
+- **The statement.** `{group, decision: "accept", conflict_token}` says the
+  conflict was reviewed. Without a token, for a group without one, or for an
+  approval of the whole proposal the answer is `409 proposal_base_conflict`.
+  The token is a digest of the group's current stored and effective values and
+  their inheritance source; if they differ under the row locks, the answer is
+  `409 proposal_review_stale`. This catches a change of the species entry a
+  variety inherits from, which leaves the variety's version unchanged.
+  `expected_version`, `expected_proposal_updated_at` and the revision are
+  checked as before.
+- **Record.** The stored decision of such a group carries
+  `replaced_newer_value: true`. Validation, protection and provenance are
+  those of any accepted group.
+
 - **Validation.** The accepted groups of an edit are validated together as a
   change of the current entry. A new entry's rejected values are cleared
   (the variety then inherits them, or leaves them empty), and the rest is
@@ -615,10 +639,13 @@ submission notification links (tabs:
 opens a review dialog. The dialog loads the field-group review and shows each
 open group with its current, submitted and proposed values, a conflict
 marker, an *Übernehmen / Nicht übernehmen* choice and an optional reason;
-no-op groups and a new entry's inherited values are folded away. A conflict
-starts as *Nicht übernehmen*. When any group is not taken over, *Annehmen*
-becomes *Teilweise annehmen* and sends `group_decisions`; the approval
-confirms the version and revision of the review the dialog showed.
+no-op groups and a new entry's inherited values are folded away. A resolvable
+conflict offers *Aktuellen Wert behalten* (preselected) and *Vorschlag
+übernehmen* instead. When any group is not taken over, *Annehmen* becomes
+*Teilweise annehmen*. `group_decisions` are sent when a group is not taken
+over or a conflict is; the approval confirms the version and revision of the
+review the dialog showed. If it is refused because that state changed, the
+dialog stays open and loads the review again.
 Approve/reject post to the per-entry actions above, with optional feedback
 that reaches the proposer through the reviewed notification (see "Feedback
 to the contributor"). The library page's moderation badge counts this queue too.

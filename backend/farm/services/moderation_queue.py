@@ -279,10 +279,13 @@ def _can_approve_fields_from_review(
         return False
     if proposal.kind == PublicCropChangeProposal.KIND_NEW_PUBLISH:
         return True
-    acceptable_groups = [
-        group for group in open_groups if group.status != public_crop_proposals.GROUP_CONFLICT
-    ]
-    return len(open_groups) >= 2 and bool(acceptable_groups)
+    resolvable = any(group.conflict_token for group in open_groups)
+    acceptable = resolvable or any(
+        group.status != public_crop_proposals.GROUP_CONFLICT for group in open_groups
+    )
+    # One open group is decided with the whole proposal, unless it is a
+    # conflict, which only a field decision can take over (#2936).
+    return (resolvable or len(open_groups) >= 2) and acceptable
 
 
 def _prefetch_published_parent_ids(
@@ -375,12 +378,15 @@ def _list_edit_available_actions(
             decidable_statuses.append(group_status)
 
     has_conflict = public_crop_proposals.GROUP_CONFLICT in decidable_statuses
-    has_acceptable = any(s != public_crop_proposals.GROUP_CONFLICT for s in decidable_statuses)
+    resolvable = has_conflict and not context_changed
+    has_acceptable = resolvable or any(
+        s != public_crop_proposals.GROUP_CONFLICT for s in decidable_statuses
+    )
 
     actions: list[str] = []
     if not has_conflict:
         actions.append(ACTION_APPROVE)
-    if len(decidable_statuses) >= 2 and has_acceptable:
+    if (resolvable or len(decidable_statuses) >= 2) and has_acceptable:
         actions.append(ACTION_APPROVE_FIELDS)
     actions.append(ACTION_REJECT)
     return actions

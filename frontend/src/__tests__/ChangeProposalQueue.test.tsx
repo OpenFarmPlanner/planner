@@ -763,6 +763,60 @@ describe('ChangeProposalQueue field-group review', () => {
       .toHaveTextContent('Keine Gruppe angenommen – lehne den ganzen Beitrag ab.');
   });
 
+  const resolvableReview = (item: PublicCropChangeProposal): PublicCropProposalReview => groupReview(item, {
+    status: 'conflict',
+    groups: [group({
+      key: 'row_spacing_m',
+      status: 'conflict',
+      conflict_token: 'seen-values',
+      protected: true,
+      base: { row_spacing_m: state(0.8) },
+      current: { row_spacing_m: state(0.9) },
+      proposed: { row_spacing_m: 0.7 },
+      changes: { row_spacing_m: 'changed' },
+    })],
+  });
+
+  it('keeps the current value of a conflict until the moderator takes the proposed one (#2936)', async () => {
+    const user = userEvent.setup();
+    const { onReview } = renderQueue({ loadReview: (item) => Promise.resolve(resolvableReview(item)) });
+    await openReview(user);
+
+    const spacing = groupSection('Reihenabstand (cm)');
+    expect(spacing).toHaveTextContent('Seit dem Vorschlag geändert. Wähle, welcher Wert gelten soll.');
+    expect(spacing).toHaveTextContent('Geschützter Wert');
+    expect(within(dialog()).getByRole('alert'))
+      .toHaveTextContent('Vorausgewählt ist jeweils der aktuelle Wert.');
+    expect(within(spacing).getByRole('button', { name: 'Aktuellen Wert behalten' }))
+      .toHaveAttribute('aria-pressed', 'true');
+    expect(within(dialog()).getByRole('button', { name: 'Teilweise annehmen' })).toBeDisabled();
+
+    await user.click(within(spacing).getByRole('button', { name: 'Vorschlag übernehmen' }));
+    await user.click(within(dialog()).getByRole('button', { name: 'Annehmen' }));
+
+    expect(onReview).toHaveBeenCalledWith(expect.objectContaining({ id: 1 }), 'approve', '', {
+      review: expect.objectContaining({ proposal: 1 }),
+      groupDecisions: [
+        { group: 'row_spacing_m', decision: 'accept', note: '', conflict_token: 'seen-values' },
+      ],
+    });
+  });
+
+  it('stays open and reloads the review when the state changed (#2936)', async () => {
+    const user = userEvent.setup();
+    const loadReview = vi.fn((item: PublicCropChangeProposal) => Promise.resolve(resolvableReview(item)));
+    const { onReview } = renderQueue({ loadReview });
+    onReview.mockResolvedValueOnce(false);
+    await openReview(user);
+
+    await user.click(within(dialog()).getByRole('button', { name: 'Vorschlag übernehmen' }));
+    await user.click(within(dialog()).getByRole('button', { name: 'Annehmen' }));
+
+    await waitFor(() => expect(loadReview).toHaveBeenCalledTimes(2));
+    expect(await within(dialog()).findByRole('button', { name: 'Aktuellen Wert behalten' }))
+      .toHaveAttribute('aria-pressed', 'true');
+  });
+
   it('shows a new variety with its inherited values and keeps its identity', async () => {
     const user = userEvent.setup();
     const item = proposal({ kind: 'new_publish', proposed_data: { _source_crop_id: 7 } as unknown as Partial<PublicCrop> });

@@ -38,6 +38,7 @@ import {
   canRejectGroup,
   countGroupDecisions,
   groupLabel,
+  isResolvableConflict,
   openGroups,
   proposedGroupFields,
   type GroupDecisionDraft,
@@ -195,11 +196,24 @@ function GroupDecisionCard({
   const showCurrentProvenance = hasVisibleProvenance(group.current_provenance);
   const showProposedProvenance = hasVisibleProvenance(group.proposed_provenance);
   const canCurateProvenance = !readOnly && value === 'accept' && canAcceptGroup(group) && Boolean(onProvenanceChange);
+  const resolvable = !readOnly && isResolvableConflict(group);
+  // A resolvable conflict asks which value applies, the current one first (#2936).
+  const choices: { value: PublicCropProposalGroupDecisionValue; label: string; allowed: boolean }[] = resolvable
+    ? [
+      { value: 'reject', label: t('library.moderation.contributions.groups.keepCurrent'), allowed: canRejectGroup(group) },
+      { value: 'accept', label: t('library.moderation.contributions.groups.takeProposed'), allowed: true },
+    ]
+    : [
+      { value: 'accept', label: t('library.moderation.contributions.groups.accept'), allowed: canAcceptGroup(group) },
+      { value: 'reject', label: t('library.moderation.contributions.groups.reject'), allowed: canRejectGroup(group) },
+    ];
   const hint = readOnly
     ? null
-    : !canAcceptGroup(group)
+    : resolvable
       ? t('library.moderation.contributions.groups.conflictHint')
-      : !canRejectGroup(group)
+      : !canAcceptGroup(group)
+        ? t('library.moderation.contributions.groups.conflictRejectOnlyHint')
+        : !canRejectGroup(group)
         ? t(isNewEntry
           ? 'library.moderation.contributions.groups.identityHint'
           : 'library.moderation.contributions.groups.wholeHint')
@@ -277,12 +291,16 @@ function GroupDecisionCard({
                   if (next !== null) onChange?.({ decision: next, note: decision?.note ?? '' });
                 }}
               >
-                <ToggleButton value="accept" disabled={disabled || !canAcceptGroup(group)} sx={segmentedToggleButtonSx}>
-                  {t('library.moderation.contributions.groups.accept')}
-                </ToggleButton>
-                <ToggleButton value="reject" disabled={disabled || !canRejectGroup(group)} sx={segmentedToggleButtonSx}>
-                  {t('library.moderation.contributions.groups.reject')}
-                </ToggleButton>
+                {choices.map((choice) => (
+                  <ToggleButton
+                    key={choice.value}
+                    value={choice.value}
+                    disabled={disabled || !choice.allowed}
+                    sx={segmentedToggleButtonSx}
+                  >
+                    {choice.label}
+                  </ToggleButton>
+                ))}
               </ToggleButtonGroup>
             </Box>
           )}
@@ -320,7 +338,7 @@ function GroupDecisionCard({
             ) : null}
           </Stack>
         ) : null}
-        {!readOnly && group.protected && value === 'accept' ? (
+        {!readOnly && group.protected && (value === 'accept' || resolvable) ? (
           <Typography variant="caption" color="text.secondary">
             {t('library.provenance.moderation.protectedChangeHint')}
           </Typography>
