@@ -1148,6 +1148,13 @@ documents were added specifically to survive concurrent e2e load. Whether
 that is enough for two workers on one database is untested — try it on a
 branch and watch for `database is locked`.
 
+The build row predates the public-page prerender growing to 161 pages. With
+those, `npm run build` took a median 220 s across 129 release shard jobs
+(2026-12-20 to 2026-12-23), almost all of it the sequential prerender. Since
+#2983 the pages are prerendered concurrently
+([details](seo-and-indexing.md#build-time-prerendering-of-public-pages)); on a
+shared 4-CPU machine the whole build fell from 204–231 s to 81 s.
+
 ### `npm ci` variance, and why node_modules is cached
 
 `npm ci` takes anywhere from ~18 seconds to ~5 minutes. This is **runner

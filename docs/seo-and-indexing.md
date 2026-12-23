@@ -192,7 +192,8 @@ always runs right after `vite build`):
    browser context and capture the fully client-rendered DOM — the page's
    language comes from its URL, so each file contains the fully translated
    content, not German text translated after load — no backend is required, since none of these pages
-   need to fetch data to render their initial content;
+   need to fetch data to render their initial content. Several pages load at
+   once in the same browser (see "Concurrency" below);
 3. serializes the CSS-in-JS rules that Emotion/MUI inserted through the
    browser CSSOM back into the prerendered `<style data-emotion>` tags, so the
    first paint is styled even before the JavaScript bundle boots;
@@ -222,6 +223,17 @@ always runs right after `vite build`):
    non-prerendered route, so `/app/*` and the auth routes never get the
    landing page's markup and metadata. An e2e assertion
    (`e2e/public-page-prerendering.spec.ts`) guards that it stays empty.
+
+**Concurrency** ([`frontend/build/prerenderPool.ts`](../frontend/build/prerenderPool.ts)):
+pages are captured by one worker per CPU, at most 4. Set
+`PRERENDER_CONCURRENCY` to another positive integer to change that, e.g. `1` on
+a build host that is short of memory. Files are written only after every page
+is captured and the guard has passed, in registry order. The first page that
+fails stops new pages from starting and fails the build with its route. The
+capture contexts block the PWA service worker, which would otherwise precache
+the whole bundle once per page. The React `useId` values (`_r_…_`) in the
+manual pages depend on load timing and can differ between two builds of the
+same commit.
 
 Every other route (`/app/*`, `/login`, `/register`, password reset,
 invitations, ...) has no prerendered content of its own — only the public page
