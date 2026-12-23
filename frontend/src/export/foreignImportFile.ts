@@ -20,28 +20,36 @@ export function isProjectExport(tables: readonly SpreadsheetTable[]): boolean {
 }
 
 /**
- * Columns only a growing-area file has. Kept apart from the growing-area
- * exchange so the planting-plan import can use them without an import cycle.
+ * Label keys and header aliases of the columns only a growing-area file has,
+ * keyed by canonical field. Kept apart from the growing-area exchange so the
+ * planting-plan import can use them without an import cycle.
  */
-const GROWING_AREA_ONLY_COLUMNS = {
+export const GROWING_AREA_ONLY_COLUMNS = {
   type: { labelKey: 'hierarchy:import.columns.type', aliases: ['type', 'area_type', 'kind'] },
-  parentId: { labelKey: 'hierarchy:import.columns.parentId', aliases: ['parent_id'] },
-  length: { labelKey: 'hierarchy:columns.length', aliases: ['length', 'length_m'] },
-  width: { labelKey: 'hierarchy:columns.width', aliases: ['width', 'width_m'] },
+  parent_id: { labelKey: 'hierarchy:import.columns.parentId', aliases: ['parent_id'] },
+  length_m: { labelKey: 'hierarchy:columns.length', aliases: ['length', 'length_m'] },
+  width_m: { labelKey: 'hierarchy:columns.width', aliases: ['width', 'width_m'] },
 } as const;
 
-type GrowingAreaOnlyColumn = keyof typeof GROWING_AREA_ONLY_COLUMNS;
+export type GrowingAreaOnlyColumn = keyof typeof GROWING_AREA_ONLY_COLUMNS;
+
+/** Every alias of the columns above with the field it names. */
+export const growingAreaOnlyAliases = (): [string, GrowingAreaOnlyColumn][] => (
+  (Object.keys(GROWING_AREA_ONLY_COLUMNS) as GrowingAreaOnlyColumn[]).flatMap(
+    column => GROWING_AREA_ONLY_COLUMNS[column].aliases.map(
+      (alias): [string, GrowingAreaOnlyColumn] => [alias, column],
+    ),
+  )
+);
 
 const normalizeHeader = (value: string): string => value.trim().toLowerCase().replace(/\s+/g, ' ');
 
 /** Which growing-area-only column a header names, in any of the given languages. */
 export function growingAreaOnlyColumns(translators: readonly TFunction[]): (header: string) => GrowingAreaOnlyColumn | null {
-  const lookup = new Map<string, GrowingAreaOnlyColumn>();
-  for (const [column, { labelKey, aliases }] of Object.entries(GROWING_AREA_ONLY_COLUMNS) as [
-    GrowingAreaOnlyColumn, (typeof GROWING_AREA_ONLY_COLUMNS)[GrowingAreaOnlyColumn],
-  ][]) {
-    for (const alias of [...aliases, ...translators.map(t => String(t(labelKey)))]) {
-      lookup.set(normalizeHeader(alias), column);
+  const lookup = new Map<string, GrowingAreaOnlyColumn>(growingAreaOnlyAliases());
+  for (const column of Object.keys(GROWING_AREA_ONLY_COLUMNS) as GrowingAreaOnlyColumn[]) {
+    for (const t of translators) {
+      lookup.set(normalizeHeader(String(t(GROWING_AREA_ONLY_COLUMNS[column].labelKey))), column);
     }
   }
   return header => lookup.get(normalizeHeader(header)) ?? null;

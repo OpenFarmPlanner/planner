@@ -18,7 +18,12 @@ import {
   parseSpreadsheetTables,
   type SpreadsheetCell,
 } from '../../crops/spreadsheetFile';
-import { FOREIGN_FILE_CODES, isProjectExport } from '../../export/foreignImportFile';
+import {
+  FOREIGN_FILE_CODES,
+  GROWING_AREA_ONLY_COLUMNS,
+  growingAreaOnlyAliases,
+  isProjectExport,
+} from '../../export/foreignImportFile';
 import {
   buildPlantingPlanLookupTables,
   isPlanOnlyField,
@@ -196,16 +201,16 @@ function toFiniteNumber(value: unknown): number | null {
 
 export function getGrowingAreaColumnHeader(t: TFunction, field: GrowingAreaCanonicalField): string {
   switch (field) {
-    case 'type': return t('hierarchy:import.columns.type');
+    case 'type': return t(GROWING_AREA_ONLY_COLUMNS.type.labelKey);
     case 'id': return t('hierarchy:import.columns.id');
-    case 'parent_id': return t('hierarchy:import.columns.parentId');
+    case 'parent_id': return t(GROWING_AREA_ONLY_COLUMNS.parent_id.labelKey);
     case 'location': return t('hierarchy:columns.location');
     case 'field': return t('hierarchy:columns.field');
     case 'bed': return t('hierarchy:columns.bed');
     case 'crop': return t('plantingPlans:columns.crop');
     case 'area_sqm': return t('hierarchy:columns.area');
-    case 'length_m': return t('hierarchy:columns.length');
-    case 'width_m': return t('hierarchy:columns.width');
+    case 'length_m': return t(GROWING_AREA_ONLY_COLUMNS.length_m.labelKey);
+    case 'width_m': return t(GROWING_AREA_ONLY_COLUMNS.width_m.labelKey);
     case 'planned_plant_count': return t('plantingPlans:columns.plantsCount');
     case 'parcel_rotation_group': return t('hierarchy:parcelRotation.group');
     case 'light_condition':
@@ -734,11 +739,8 @@ interface LookupTables {
 }
 
 const CANONICAL_HEADER_ALIASES: Record<string, GrowingAreaCanonicalField> = {
-  type: 'type',
-  area_type: 'type',
-  kind: 'type',
+  ...Object.fromEntries(growingAreaOnlyAliases()),
   id: 'id',
-  parent_id: 'parent_id',
   location: 'location',
   site: 'location',
   field: 'field',
@@ -750,10 +752,6 @@ const CANONICAL_HEADER_ALIASES: Record<string, GrowingAreaCanonicalField> = {
   area_sqm: 'area_sqm',
   'area (m2)': 'area_sqm',
   'area (m²)': 'area_sqm',
-  length: 'length_m',
-  length_m: 'length_m',
-  width: 'width_m',
-  width_m: 'width_m',
   planned_plant_count: 'planned_plant_count',
   parcel_rotation_group: 'parcel_rotation_group',
   light_condition: 'light_condition',

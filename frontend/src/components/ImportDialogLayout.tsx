@@ -311,7 +311,7 @@ export function ImportTemplateDownloads<Format extends ImportTemplateFormat>({
               disabled={disabled}
               loading={pendingFormat === format}
               onClick={() => onDownload(format)}
-              sx={{ px: 1.5 }}
+              sx={{ px: 1.5, minWidth: 0 }}
             >
               {name}
             </Button>
