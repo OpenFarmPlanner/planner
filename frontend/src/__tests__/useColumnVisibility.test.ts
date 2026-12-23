@@ -119,4 +119,34 @@ describe('useColumnVisibility', () => {
     expect(result.current.columnVisibilityModel.irrigation).toBe(true);
     expect(result.current.columnVisibilityModel.light_condition).toBe(false);
   });
+
+  it('lets an untouched default-hidden column follow a later default (#2912)', () => {
+    const { result, rerender } = renderHook(
+      ({ hidden }: { hidden: readonly string[] }) =>
+        useColumnVisibility({ tableKey: 'plantingPlans', defaultHiddenFields: hidden }),
+      { initialProps: { hidden: ['planning_type', 'growing_method'] as readonly string[] } },
+    );
+
+    act(() => {
+      result.current.setColumnVisibilityModel({ ...result.current.columnVisibilityModel, notes: false });
+    });
+    expect(JSON.parse(window.localStorage.getItem('tableColumns.plantingPlans') ?? '{}'))
+      .toEqual({ notes: false });
+
+    // The project gains growing methods: the column shows, as it was never chosen.
+    rerender({ hidden: ['planning_type'] });
+    expect(result.current.columnVisibilityModel.growing_method).toBeUndefined();
+    expect(result.current.columnVisibilityModel.planning_type).toBe(false);
+
+    // An explicit choice is kept, also when the default hides the column again.
+    act(() => {
+      result.current.setColumnVisibilityModel({ ...result.current.columnVisibilityModel, growing_method: false });
+    });
+    rerender({ hidden: ['planning_type', 'growing_method'] });
+    act(() => {
+      result.current.setColumnVisibilityModel({ ...result.current.columnVisibilityModel, notes: true });
+    });
+    expect(JSON.parse(window.localStorage.getItem('tableColumns.plantingPlans') ?? '{}'))
+      .toMatchObject({ growing_method: false, notes: true });
+  });
 });

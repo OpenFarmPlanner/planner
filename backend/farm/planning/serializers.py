@@ -501,6 +501,9 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
             'cultivation type to one the method does not offer clears it (#2912).'
         ),
     )
+    growing_method_name = serializers.SerializerMethodField(
+        help_text="Name of the plan's growing method, or null for none (#2912).",
+    )
     crop_cultivation_type = serializers.SerializerMethodField(read_only=True)
     crop_cultivation_types = serializers.SerializerMethodField(read_only=True)
     crop_life_cycle = serializers.SerializerMethodField(
@@ -756,6 +759,12 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
         if obj.crop is None:
             return None
         return resolve_crop_display_color(obj.crop, self._general_crop_index(obj))
+
+    def get_growing_method_name(self, obj: PlantingPlan) -> str | None:
+        if obj.growing_method_id is None or obj.crop is None:
+            return None
+        method = plan_growing_method(obj, self._general_crop_index(obj))
+        return method.name if method is not None else None
 
     def get_crop_cultivation_type(self, obj: PlantingPlan) -> str | None:
         return self._effective_crop_value(obj, 'cultivation_type')

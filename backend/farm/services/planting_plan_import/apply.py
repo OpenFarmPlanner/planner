@@ -124,6 +124,7 @@ def _build_history_plan(
         crop_id=item.crop_id,
         bed_id=item.bed_id,
         cultivation_type=cultivation,
+        growing_method=item.growing_method,
         planning_type=item.effective_planning_type or PlantingPlan.PLANNING_TYPE_SINGLE_CYCLE,
         planting_date=None,
         harvest_date=None,
@@ -152,7 +153,9 @@ def _build_prospective_plan(
     parsed = item.parsed
     cultivation = item.effective_cultivation_type
     crop = plan.target.crops_by_id.get(item.crop_id) if item.crop_id else None
-    est_start, est_end = _estimate_harvest_dates(crop, parsed.planned_planting_date, plan.target)
+    est_start, est_end = _estimate_harvest_dates(
+        crop, parsed.planned_planting_date, plan.target, item.growing_method,
+    )
     h_start = (
         parsed.planned_harvest_start if parsed.planned_harvest_start is not None else est_start
     )
@@ -178,6 +181,7 @@ def _build_prospective_plan(
         crop_id=item.crop_id,
         bed_id=item.bed_id,
         cultivation_type=cultivation,
+        growing_method=item.growing_method,
         planning_type=item.effective_planning_type or PlantingPlan.PLANNING_TYPE_SINGLE_CYCLE,
         planting_date=parsed.planned_planting_date,
         harvest_date=h_start,

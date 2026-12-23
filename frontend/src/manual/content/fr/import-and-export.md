@@ -15,8 +15,8 @@ Vous pouvez notamment exporter le plan de culture, les surfaces de culture, les 
 Sur la page **Surfaces de culture**, vous pouvez exporter les sites, parcelles et planches en **OpenDocument (.ods)**, **Excel (.xlsx)**, **CSV** ou **JSON**, puis les réimporter :
 
 1. Choisissez **Importer des surfaces de culture** à côté du tableau (ou dans le menu de l’espace de travail sur mobile).
-2. Si besoin, téléchargez un modèle avec exemples (**ODS**, **XLSX**, **CSV** ou **JSON**) et modifiez-le dans LibreOffice, Excel ou un éditeur de texte.
-3. Choisissez le fichier. Sites, parcelles et planches peuvent apparaître dans n’importe quel ordre ; les conditions de site vides restent héritées.
+2. Si besoin, téléchargez un modèle avec exemples (**ODS**, **Excel**, **CSV** ou **JSON**) et modifiez-le dans LibreOffice, Excel ou un éditeur de texte.
+3. Choisissez le fichier. Sites, parcelles et planches peuvent apparaître dans n’importe quel ordre ; les conditions de site vides restent héritées. Les fichiers de plans de culture et les exports de projet sont reconnus et refusés avec une indication.
 4. L’aperçu indique le projet cible, la saison active, les nouvelles surfaces, les entrées inchangées ignorées ainsi que les conflits ou erreurs éventuels. Confirmez avec **Importer**.
 
 Les surfaces existantes identiques sont ignorées ; les écarts sont signalés comme conflits sans écraser vos données. Un import terminé peut être annulé en une seule étape depuis l’**Historique des versions**.
@@ -28,13 +28,13 @@ Un nouveau projet contient un site vide portant le nom du projet. Si votre fichi
 Sur la page **Plans de culture**, vous pouvez exporter la vue actuelle, la saison active ou toutes les saisons au format **OpenDocument (.ods)**, **Excel (.xlsx)**, **CSV** ou **JSON**, puis les réimporter :
 
 1. Choisissez **Importer des plans de culture** à côté du tableau (ou directement depuis l’état vide).
-2. Si besoin, téléchargez un modèle avec exemples (**ODS**, **XLSX**, **CSV** ou **JSON**) et modifiez-le dans LibreOffice, Excel ou un éditeur de texte. Les en-têtes sont reconnus dans toutes les langues prises en charge.
-3. Choisissez le fichier. Sans indication de saison, toutes les lignes vont dans la saison active. Pour importer plusieurs saisons à la fois, utilisez une colonne **Saison** ou une feuille par saison (voir ci-dessous). Les saisons manquantes ne sont créées qu’après votre confirmation explicite. Importez la **saison la plus ancienne en premier**.
+2. Si besoin, téléchargez un modèle avec exemples (**ODS**, **Excel**, **CSV** ou **JSON**) et modifiez-le dans LibreOffice, Excel ou un éditeur de texte. Les en-têtes sont reconnus dans toutes les langues prises en charge.
+3. Choisissez le fichier. Sans indication de saison, toutes les lignes vont dans la saison active. Pour importer plusieurs saisons à la fois, utilisez une colonne **Saison** ou une feuille par saison (voir ci-dessous). Les saisons manquantes ne sont créées qu’après votre confirmation explicite. Importez la **saison la plus ancienne en premier**. Les fichiers de surfaces de culture et les exports de projet sont reconnus et refusés avec une indication.
 4. Résolvez les cultures ou planches inconnues ou ambiguës directement dans l’aperçu (choisir une cible ou ignorer ces lignes) ; chaque choix s’applique à toutes les lignes ayant la même valeur source. Les erreurs ne bloquent que leur propre ligne.
 
 ### Ce dont le fichier a besoin
 
-- **Par ligne :** une planche (ou **ID planche**), une culture (ou **ID culture**) et au moins une date de semis/plantation, prévue (**Date prévue de semis/plantation**) ou réelle (**Date réelle de semis/plantation**). Site, parcelle, variété, mode de culture, surface, part de planche, dates de récolte et notes sont facultatifs.
+- **Par ligne :** une planche (ou **ID planche**), une culture (ou **ID culture**) et au moins une date de semis/plantation, prévue (**Date prévue de semis/plantation**) ou réelle (**Date réelle de semis/plantation**). Site, parcelle, variété, mode de culture, méthode de culture, surface, part de planche, dates de récolte et notes sont facultatifs.
 - **Plusieurs saisons, option 1 :** une colonne **Saison** avec la saison dans chaque ligne.
 - **Plusieurs saisons, option 2 :** dans un classeur ODS ou XLSX, une feuille par saison, nommée d’après la saison, par exemple `2025` ou `2025/26`. Le nom de la feuille ne compte que si le fichier n’a pas de colonne de saison ; les feuilles portant un autre nom vont dans la saison active.
 - **Format de saison :** l’année (`2025`), le nom d’une saison existante ou, pour les saisons à cheval sur le nouvel an, `2025/26`, `2025-2026` ou `25/26`.
@@ -65,7 +65,7 @@ Sous **Cultures → Import/Export**, vous exportez la culture actuelle ou toutes
 
 1. Ouvrez **Cultures → Import/Export** et choisissez **Importer depuis un fichier**.
 2. Si besoin, téléchargez le modèle, remplacez les lignes d’exemple et complétez-le dans LibreOffice, Excel ou un autre tableur.
-3. Choisissez le fichier. Les formats OpenDocument (.ods), Excel (.xlsx), CSV (.csv ou .zip) et JSON sont pris en charge.
+3. Choisissez le fichier. Les formats OpenDocument (.ods), Excel (.xlsx), CSV (.csv ou .zip) et JSON sont pris en charge. Un export de projet ne peut pas être importé.
 4. L’aperçu montre comment chaque valeur a été reconnue. Lancez ensuite l’import avec **Lancer l’import**.
 
 Les lignes en double avec le même nom et la même variété sont ignorées ; seule la première ligne compte.

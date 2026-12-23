@@ -601,6 +601,10 @@
     "moveFirst": "Choose an area first"
   },
   "import": {
+    "plantingPlanFile": {
+      "title": "This file contains planting plans, not growing areas.",
+      "hint": "Import it on the “{{page}}” page."
+    },
     "action": "Import growing areas",
     "title": "Import growing areas",
     "targetContextWithSeason": "Target project: {{project}} · Effective season: {{season}}",
@@ -612,13 +616,6 @@
     "chooseAnotherFile": "Choose another file",
     "chooseAnotherFileShort": "Another file",
     "submit": "Import",
-    "templatesHint": "Download templates with examples:",
-    "templates": {
-      "ods": "Template (ODS)",
-      "xlsx": "XLSX",
-      "csv": "CSV",
-      "json": "JSON"
-    },
     "templateError": "Could not create the template file.",
     "formatHelpToggle": "Format notes",
     "formatHelpBody": "One file can contain locations, fields and beds in any row order. Empty site conditions stay inherited instead of becoming overrides. Unchanged existing areas are skipped; differences are reported as conflicts.",

@@ -17,6 +17,7 @@
     "bedMetres": "Beetmeter",
     "notes": "Notizen",
     "cultivationType": "Anbauart",
+    "growingMethod": "Anbauverfahren",
     "planningType": "Planungsart"
   },
   "planningTypes": {
@@ -131,6 +132,11 @@
     "rowsNotForIndividualPlants": "Einzelpflanzen werden einzeln gezählt; Reihen gelten nur für Flächenplanungen.",
     "growingMethodNotOffered": "Dieses Anbauverfahren gehört nicht zur gewählten Kultur.",
     "growingMethodCultivationTypeMismatch": "Die Anbauart passt nicht zum gewählten Anbauverfahren."
+  },
+  "growingMethod": {
+    "none": "Kein Anbauverfahren",
+    "noneOffered": "Die Kultur hat keine Anbauverfahren.",
+    "cropRequired": "Wähle zuerst eine Kultur."
   },
   "confirmDelete": "Möchtest du diesen Anbauplan löschen?",
   "addButton": "Anbauplan hinzufügen",
@@ -786,6 +792,10 @@
     "capacityFallback": "Die Fläche reicht in diesem Zeitraum nicht für alle Anbaupläne aus."
   },
   "import": {
+    "growingAreaFile": {
+      "title": "Diese Datei enthält Anbauflächen, keine Anbaupläne.",
+      "hint": "Importiere sie auf der Seite „{{page}}“."
+    },
     "action": "Anbaupläne importieren",
     "dialogTitle": "Anbaupläne importieren",
     "exportScopeAllSeasons": "Alle Saisons dieses Projekts",
@@ -796,7 +806,6 @@
     "dropzoneTitle": "Datei auswählen oder hierher ziehen",
     "dropzoneFormats": "Unterstützte Formate: OpenDocument (.ods), Excel (.xlsx), CSV (.csv) und JSON (.json)",
     "parseErrorHeading": "Datei konnte nicht vollständig gelesen werden:",
-    "templateHeading": "Vorlage mit Beispielen herunterladen",
     "preparing": "Datei „{{file}}“ wird geprüft …",
     "applying": "Anbaupläne werden importiert …",
     "entryPosition": "Eintrag {{index}}",
@@ -897,8 +906,7 @@
     "parseErrors": {
       "unsupported_format": "Dateiformat wird nicht unterstützt ({{value}}).",
       "invalid_json": "Die JSON-Datei ist ungültig.",
-      "unsupported_json_format": "Unbekanntes JSON-Format ({{value}}).",
-      "missing_plans_array": "Die JSON-Datei enthält keine Liste unter „plans“.",
+      "unsupported_json_format": "Diese JSON-Datei ist kein gültiger Anbauplan-Export.",
       "unreadable_spreadsheet": "Die Tabellenkalkulationsdatei konnte nicht gelesen werden.",
       "no_recognized_columns": "Es wurden keine bekannten Spaltenüberschriften gefunden.",
       "empty_file": "Die Datei enthält keine Datenzeilen.",
@@ -918,6 +926,8 @@
       "invalid_cultivation_type": "Unbekannte Anbauart „{{value}}“.",
       "invalid_planning_type": "Unbekannte Planungsart „{{value}}“.",
       "disallowed_cultivation_type": "Die Anbauart ist für diese Kultur nicht aktiviert.",
+      "unknown_growing_method": "Die Kultur hat kein Anbauverfahren „{{value}}“.",
+      "growing_method_cultivation_type_mismatch": "Die Anbauart passt nicht zum Anbauverfahren.",
       "season_required": "Keine Saison angegeben und keine aktive Saison gewählt.",
       "invalid_season": "Saison „{{value}}“ konnte nicht zugeordnet werden.",
       "season_archived_conflict": "Für „{{value}}“ existiert bereits eine archivierte Saison.",

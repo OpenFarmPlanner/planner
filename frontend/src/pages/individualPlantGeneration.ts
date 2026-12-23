@@ -2,6 +2,7 @@ import type { Bed, BedLayoutEntry, Crop, Field, PlantingPlan, StemCoordinates } 
 import { getBulkBedPreviewContext } from '../components/hierarchy/utils/bulkBedPreview';
 import { getEffectiveCropValue } from '../crops/varietyValueSource';
 import { effectiveCropPlanningType } from '../crops/planningType';
+import { planCropDuration, planCropSpacing, type PlanGrowingMethodValue } from '../planting-plans/planGrowingMethod';
 import { addUtcDays, formatIsoDate, parseIsoDate } from '../utils/isoDate';
 import { parcelMeters, planPlacementParent, roundMeters, type PlacementParent } from './individualPlantGeometry';
 import { individualCropDefaults } from './plantingPlansUtils';
@@ -75,14 +76,15 @@ export function getIndividualPlantFrames(
   return result;
 }
 
-export function individualCropSpacings(crop: Crop | undefined) {
+/** Spacings in metres; a chosen growing method's take precedence over the crop's (#2912). */
+export function individualCropSpacings(crop: Crop | undefined, growingMethod?: PlanGrowingMethodValue) {
   const toMeters = (value: unknown) => {
     const cm = Number(value);
     return Number.isFinite(cm) && cm > 0 ? cm / 100 : null;
   };
   return {
-    plantSpacing: toMeters(getEffectiveCropValue(crop, 'distance_within_row_cm')),
-    rowSpacing: toMeters(getEffectiveCropValue(crop, 'row_spacing_cm')),
+    plantSpacing: toMeters(planCropSpacing(crop, growingMethod, 'distance_within_row_cm')),
+    rowSpacing: toMeters(planCropSpacing(crop, growingMethod, 'row_spacing_cm')),
   };
 }
 
@@ -110,7 +112,7 @@ function savedPeriod(plan: PlantingPlan): PlantingPeriod | null {
 }
 
 export function individualPlacementPeriod(
-  date: string, crop: Crop | undefined, existing?: PlantingPlan,
+  date: string, crop: Crop | undefined, existing?: PlantingPlan, growingMethod?: PlanGrowingMethodValue,
 ): PlantingPeriod | null {
   if (existing) return savedPeriod(existing);
   const start = parseIsoDate(date);
@@ -125,8 +127,9 @@ export function individualPlacementPeriod(
       return { start: date, end: formatIsoDate(end) };
     }
   }
-  const growth = Number(getEffectiveCropValue(crop, 'growth_duration_days') ?? 0);
-  const harvest = Number(getEffectiveCropValue(crop, 'harvest_duration_days') ?? 0);
+  // A chosen growing method's durations take precedence over the crop's (#2912).
+  const growth = Number(planCropDuration(crop, growingMethod, 'growth_duration_days') ?? 0);
+  const harvest = Number(planCropDuration(crop, growingMethod, 'harvest_duration_days') ?? 0);
   return { start: date, end: formatIsoDate(addUtcDays(start, growth + harvest)) };
 }
 

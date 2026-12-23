@@ -601,6 +601,10 @@
     "moveFirst": "Kies eerst een gebied"
   },
   "import": {
+    "plantingPlanFile": {
+      "title": "Dit bestand bevat teeltplannen, geen teeltoppervlakken.",
+      "hint": "Importeer het op de pagina ‘{{page}}’."
+    },
     "action": "Teeltoppervlakken importeren",
     "title": "Teeltoppervlakken importeren",
     "targetContextWithSeason": "Doelproject: {{project}} · Actief seizoen: {{season}}",
@@ -612,13 +616,6 @@
     "chooseAnotherFile": "Ander bestand kiezen",
     "chooseAnotherFileShort": "Ander bestand",
     "submit": "Importeren",
-    "templatesHint": "Sjablonen met voorbeelden downloaden:",
-    "templates": {
-      "ods": "Sjabloon (ODS)",
-      "xlsx": "XLSX",
-      "csv": "CSV",
-      "json": "JSON"
-    },
     "templateError": "Het sjabloon kon niet worden aangemaakt.",
     "formatHelpToggle": "Uitleg over het formaat",
     "formatHelpBody": "Eén bestand kan locaties, percelen en bedden in willekeurige volgorde bevatten. Lege standplaatsomstandigheden blijven overgeërfd. Ongewijzigde bestaande oppervlakken worden overgeslagen; afwijkingen worden als conflict gemeld.",

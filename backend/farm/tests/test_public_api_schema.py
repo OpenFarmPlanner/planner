@@ -201,7 +201,8 @@ class PublishedSurfaceTests(APITestCase):
 
         self.assertEqual(set(request['properties']), {
             'expected_updated_at', 'bed', 'planting_date', 'planned_harvest_start_date',
-            'planned_harvest_end_date', 'cultivation_type', 'area_usage_sqm', 'notes',
+            'planned_harvest_end_date', 'cultivation_type', 'growing_method', 'area_usage_sqm',
+            'notes',
         })
         self.assertEqual(request['required'], ['expected_updated_at'])
         self.assertIn('X-Season-Id', _header_names(operation))

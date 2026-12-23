@@ -105,6 +105,7 @@ export function useTimingWindowCheck(
   cultivationType: string,
   nurseryDates: Pick<PlantingPlan, 'planned_propagation_start_date' | 'planned_sowing_date'>,
   target: TimingWindowCheckTarget = {},
+  growingMethodId: number | null = null,
 ): RotationQueryResult<{ timing_window_findings: TimingWindowFinding[] } & Pick<PlantingPlan, 'germination_findings' | 'expected_emergence'>> {
   const { planned_propagation_start_date, planned_sowing_date } = nurseryDates;
   const { bedId, parcelId } = target;
@@ -119,8 +120,9 @@ export function useTimingWindowCheck(
       ...(planned_propagation_start_date ? { planned_propagation_start_date } : {}),
       ...(planned_sowing_date ? { planned_sowing_date } : {}),
       ...(bedId ? { bed_id: bedId } : parcelId ? { parcel_id: parcelId } : {}),
+      ...(growingMethodId ? { growing_method_id: growingMethodId } : {}),
     };
-  }, [bedId, cropId, cultivationType, parcelId, plantingDate, planned_propagation_start_date, planned_sowing_date]);
+  }, [bedId, cropId, cultivationType, growingMethodId, parcelId, plantingDate, planned_propagation_start_date, planned_sowing_date]);
   return useDebouncedRotationQuery(request, fetchTimingWindowCheck);
 }
 
@@ -138,7 +140,16 @@ export interface RotationInput {
   endDate?: string | null;
   /** The plan's area in m²; without it the bed capacity is not checked. */
   areaSqm?: number | null;
+  /**
+   * The plan's growing method (#2912): null for none; omitted, an edited
+   * plan keeps its own. Its durations shape the estimated period.
+   */
+  growingMethodId?: number | null;
 }
+
+const growingMethodParam = (growingMethodId: number | null | undefined): Pick<RotationQueryParams, 'growing_method_id'> => (
+  growingMethodId === undefined ? {} : { growing_method_id: growingMethodId ?? '' }
+);
 
 const buildBaseParams = (
   cropId: number | null,
@@ -146,6 +157,7 @@ const buildBaseParams = (
   planId: number | null,
   endDate: string | null | undefined,
   cultivationType: RotationInput['cultivationType'],
+  growingMethodId?: RotationInput['growingMethodId'],
 ): RotationQueryParams | null => {
   if (!cropId || !plantingDate) {
     return null;
@@ -156,15 +168,16 @@ const buildBaseParams = (
     ...(endDate ? { end_date: endDate } : {}),
     ...(planId ? { exclude_plan_id: planId } : {}),
     ...(planId && cultivationType !== undefined ? { cultivation_type: cultivationType } : {}),
+    ...growingMethodParam(growingMethodId),
   };
 };
 
 export function useRotationCheck(input: RotationInput): RotationQueryResult<RotationCheckResponse> {
-  const { cropId, bedId, plantingDate, planId, endDate, cultivationType } = input;
+  const { cropId, bedId, plantingDate, planId, endDate, cultivationType, growingMethodId } = input;
   const request = useMemo(() => {
-    const base = buildBaseParams(cropId, plantingDate, planId, endDate, cultivationType);
+    const base = buildBaseParams(cropId, plantingDate, planId, endDate, cultivationType, growingMethodId);
     return base && bedId ? { ...base, bed_id: bedId } : null;
-  }, [bedId, cropId, cultivationType, endDate, planId, plantingDate]);
+  }, [bedId, cropId, cultivationType, endDate, growingMethodId, planId, plantingDate]);
   return useDebouncedRotationQuery(request, fetchRotationCheck);
 }
 
@@ -182,11 +195,12 @@ export function useBedSuggestions(
   input: RotationInput,
   enabled: boolean,
 ): RotationQueryResult<BedSuggestionsResponse> {
-  const { cropId, plantingDate, planId, endDate, areaSqm, cultivationType } = input;
+  const { cropId, plantingDate, planId, endDate, areaSqm, cultivationType, growingMethodId } = input;
   const request = useMemo(() => {
-    const base = enabled ? buildBaseParams(cropId, plantingDate, planId, endDate, cultivationType) : null;
+    const base = enabled
+      ? buildBaseParams(cropId, plantingDate, planId, endDate, cultivationType, growingMethodId) : null;
     return base && areaSqm && areaSqm > 0 ? { ...base, area_sqm: areaSqm } : base;
-  }, [areaSqm, cropId, cultivationType, enabled, endDate, planId, plantingDate]);
+  }, [areaSqm, cropId, cultivationType, enabled, endDate, growingMethodId, planId, plantingDate]);
   return useDebouncedRotationQuery(request, fetchBedSuggestions);
 }
 
@@ -196,7 +210,7 @@ export function useBedSuggestions(
  * date and an area; the backend derives the harvest phase from the crop.
  */
 export function useHarvestOverlapCheck(input: RotationInput): RotationQueryResult<RemainingAreaResponse> {
-  const { cropId, bedId, plantingDate, planId, areaSqm, cultivationType } = input;
+  const { cropId, bedId, plantingDate, planId, areaSqm, cultivationType, growingMethodId } = input;
   const request = useMemo(() => {
     if (!cropId || !bedId || !plantingDate || !areaSqm || areaSqm <= 0) {
       return null;
@@ -208,7 +222,8 @@ export function useHarvestOverlapCheck(input: RotationInput): RotationQueryResul
       area_sqm: areaSqm,
       ...(planId ? { exclude_plan_id: planId } : {}),
     ...(planId && cultivationType !== undefined ? { cultivation_type: cultivationType } : {}),
+      ...growingMethodParam(growingMethodId),
     };
-  }, [areaSqm, bedId, cropId, cultivationType, planId, plantingDate]);
+  }, [areaSqm, bedId, cropId, cultivationType, growingMethodId, planId, plantingDate]);
   return useDebouncedRotationQuery(request, fetchRemainingArea);
 }

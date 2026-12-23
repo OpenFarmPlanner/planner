@@ -15,8 +15,8 @@ You can export planting plans, growing areas, locations, crops, harvests, tasks,
 On the **Fields & Beds** page you can export locations, fields and beds as **OpenDocument (.ods)**, **Excel (.xlsx)**, **CSV** or **JSON**, and import them back:
 
 1. Choose **Import growing areas** next to the table (or in the phone workspace menu).
-2. If needed, download a template with examples (**ODS**, **XLSX**, **CSV** or **JSON**) and edit it in LibreOffice, Excel or a text editor.
-3. Choose the file. Locations, fields and beds may appear in any row order; empty site conditions stay inherited instead of becoming overrides.
+2. If needed, download a template with examples (**ODS**, **Excel**, **CSV** or **JSON**) and edit it in LibreOffice, Excel or a text editor.
+3. Choose the file. Locations, fields and beds may appear in any row order; empty site conditions stay inherited instead of becoming overrides. Planting-plan files and project exports are recognized and refused with a hint.
 4. The preview shows the target project, effective season, new areas, unchanged skipped entries and any conflicts or errors. Confirm with **Import**.
 
 Unchanged existing areas are skipped; differing existing areas are reported as conflicts and never overwritten. A completed import can be undone as a single entry from **Version history**.
@@ -28,13 +28,13 @@ A new project comes with one empty location named after the project. If your fil
 On the **Planting Plans** page you can export the current view, the active season or all seasons as **OpenDocument (.ods)**, **Excel (.xlsx)**, **CSV** or **JSON**, and import them back:
 
 1. Choose **Import planting plans** next to the table (or directly from the empty-state view).
-2. If needed, download a template with examples (**ODS**, **XLSX**, **CSV** or **JSON**) and edit it in LibreOffice, Excel or a text editor. Column headers are recognized in any supported UI language.
-3. Choose the file. Without season information, all rows go to the active season. To import several seasons at once, use a **Season** column or one sheet per season (see below). Missing seasons are created only after your explicit confirmation. Import the **oldest season first**.
+2. If needed, download a template with examples (**ODS**, **Excel**, **CSV** or **JSON**) and edit it in LibreOffice, Excel or a text editor. Column headers are recognized in any supported UI language.
+3. Choose the file. Without season information, all rows go to the active season. To import several seasons at once, use a **Season** column or one sheet per season (see below). Missing seasons are created only after your explicit confirmation. Import the **oldest season first**. Growing-area files and project exports are recognized and refused with a hint.
 4. Resolve any unknown or ambiguous crops or beds directly in the preview (pick a target or skip those rows); each choice applies to all rows with the same source value. Row errors block only their own row.
 
 ### What the file needs
 
-- **Per row:** a bed (or **Bed ID**), a crop (or **Crop ID**) and at least one planting date, planned (**Planned sowing/planting date**) or actual (**Actual sowing/planting date**). Location, parcel, variety, cultivation type, area, bed share, harvest dates and notes are optional.
+- **Per row:** a bed (or **Bed ID**), a crop (or **Crop ID**) and at least one planting date, planned (**Planned sowing/planting date**) or actual (**Actual sowing/planting date**). Location, parcel, variety, cultivation type, growing method, area, bed share, harvest dates and notes are optional.
 - **Several seasons, option 1:** a **Season** column with the season in every row.
 - **Several seasons, option 2:** in an ODS or XLSX workbook, one sheet per season, named after the season, for example `2025` or `2025/26`. The sheet name only counts when the file has no season column; sheets with any other name go to the active season.
 - **Season format:** the year (`2025`), the label of an existing season or, for seasons spanning the new year, `2025/26`, `2025-2026` or `25/26`.
@@ -65,7 +65,7 @@ Under **Crops → Import/Export** you export the current crop or all crops:
 
 1. Open **Crops → Import/Export** and choose **Import from file**.
 2. If needed, download the template, replace the sample rows and fill it in with LibreOffice, Excel or another spreadsheet.
-3. Choose the file. OpenDocument (.ods), Excel (.xlsx), CSV (.csv or .zip) and JSON are supported.
+3. Choose the file. OpenDocument (.ods), Excel (.xlsx), CSV (.csv or .zip) and JSON are supported. A project export cannot be imported.
 4. The preview shows how each value was recognized. Then start the import with **Start import**.
 
 Duplicate rows with the same name and variety are skipped; only the first row counts.

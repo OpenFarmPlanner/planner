@@ -209,8 +209,11 @@ plan with a method uses the method's windows when it has any of that kind,
 otherwise the crop's effective ones (`method_timing_windows`, frontend
 `methodTimingWindows`, pinned by the fixture's `method` cases); environment
 applicability follows. `sowing_months` and `sowing_months_by_environment` also
-cover the offered methods' windows. The live check takes `growing_method_id`.
-Details: [growing-methods.md](./growing-methods.md).
+cover the windows of the offered methods, each only of the kinds its
+cultivation type uses (`METHOD_WINDOW_KINDS`). The plan form and the
+planting-plan table send the chosen method to the live check as
+`growing_method_id`, so the hint checks only that method's windows.
+Details: [growing-methods.md](./growing-methods.md#planting-plans).
 
 ## History and undo
 

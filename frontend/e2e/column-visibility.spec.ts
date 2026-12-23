@@ -89,8 +89,12 @@ test.describe('planting plans column management', () => {
     const notesColumnCheckbox = page.getByRole('checkbox', { name: 'Notizen' });
     await expect(notesColumnCheckbox).toBeVisible({ timeout: 5_000 });
     await expect(notesColumnCheckbox).toBeChecked();
-    await expect(page.getByRole('checkbox', { name: 'Ausfälle', exact: true })).not.toBeChecked();
+    const cropLossCheckbox = page.getByRole('checkbox', { name: 'Ausfälle', exact: true });
+    await expect(cropLossCheckbox).not.toBeChecked();
     await notesColumnCheckbox.uncheck();
+    // Shown and hidden again: an explicit choice on a default-hidden column.
+    await cropLossCheckbox.check();
+    await cropLossCheckbox.uncheck();
 
     await page.keyboard.press('Escape');
     await expect(page.getByRole('columnheader', { name: 'Notizen' })).toHaveCount(0, { timeout: 5_000 });
@@ -100,11 +104,13 @@ test.describe('planting plans column management', () => {
     await expect(page.getByText('Testkultur (Sorte A)').first()).toBeVisible({ timeout: 10_000 });
     await expect(page.getByRole('columnheader', { name: 'Notizen' })).toHaveCount(0);
 
+    // Only the user's own choices are stored; columns still hidden only by
+    // default (season status, actual harvest, bed metres, ...) are not, so
+    // they keep following their default (#2912).
     const storedModel = await page.evaluate(() => window.localStorage.getItem('tableColumns.plantingPlans'));
-    expect(JSON.parse(storedModel ?? '{}')).toEqual({
-      notes: false, season_status: false, actual_harvest: false, crop_loss_count: false, planting_pattern: false,
-      bed_metres: false, planning_type: false,
-    });
+    expect(JSON.parse(storedModel ?? '{}')).toEqual({ notes: false, crop_loss_count: false });
+    await expect(page.locator('[role="columnheader"][data-field="season_status"]')).toHaveCount(0);
+    await expect(page.locator('[role="columnheader"][data-field="bed_metres"]')).toHaveCount(0);
 
     // A saved choice must not be overridden by screen-size changes: shrinking
     // the viewport shouldn't re-apply the small-screen default (which never

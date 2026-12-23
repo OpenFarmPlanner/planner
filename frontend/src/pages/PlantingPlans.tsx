@@ -15,6 +15,7 @@ import { useCallback, useState, useEffect, useId, useMemo, useRef, type MouseEve
 import { isTypingInEditableElement } from "../hooks/useKeyboardShortcuts";
 import { useLocation, useNavigate, useOutletContext, useSearchParams } from "react-router";
 import type {
+  GridApi,
   GridCellParams,
   GridColDef,
   GridRenderCellParams,
@@ -176,7 +177,6 @@ import {
   findPlanCrop,
   planFormStartDates,
   plantingDateFromSowingDate,
-  plantsPerSqmOf,
   propagationChange,
   sowingDateDisabledReason,
   sowingDateFromPlantingDate,
@@ -195,6 +195,16 @@ import {
 } from "./useAreaValidationDialog";
 import { AreaValidationDialog } from "../components/planting-plans/AreaValidationDialog";
 import { MobilePlanFormDialog } from "../components/planting-plans/MobilePlanFormDialog";
+import { GrowingMethodEditCell, type GrowingMethodOption } from "./GrowingMethodEditCell";
+import {
+  type PlanGrowingMethodValue,
+  cultivationTypeForMethod,
+  keptGrowingMethodId,
+  planGrowingMethod,
+  planGrowingMethodOptions,
+  planPlantsPerSqm,
+  toGrowingMethodId,
+} from "../planting-plans/planGrowingMethod";
 import { CropSpacingEditAction } from "../components/planting-plans/CropSpacingEditAction";
 import { RecordPlannedStartAction } from "../components/planting-plans/RecordPlannedStartAction";
 import { MobilePlanActionsMenu, type PlanMenuNavigationAction } from "../components/planting-plans/MobilePlanActionsMenu";
@@ -282,6 +292,7 @@ const DEFAULT_HIDDEN_FIELDS_ON_SMALL_SCREEN = ["harvest_date", "harvest_end_date
 const DEFAULT_HIDDEN_FIELDS = [
   "season_status", "actual_harvest", "crop_loss_count", "planting_pattern", "bed_metres", "planning_type",
 ];
+const DEFAULT_HIDDEN_FIELDS_WITHOUT_METHODS = [...DEFAULT_HIDDEN_FIELDS, "growing_method"];
 const FOCUSABLE_SUMMARY_FIELDS = ["actual_harvest", "crop_loss_count"];
 const DEFAULT_PLAN_SORT: GridSortModel = [{ field: "planting_date", sort: "asc" }];
 const PLAN_NOTES = {
@@ -321,7 +332,26 @@ const duplicatePlanRow = (row: PlantingPlanRow): PlantingPlanRow => ({
   __draft: true,
   note_attachment_count: 0,
 });
-const DIRECT_PLAN_EDIT_FIELDS = ["crop", "bed", "cultivation_type", "quantity", "notes", "area_m2", "plants_count", "planning_type"] as const;
+const DIRECT_PLAN_EDIT_FIELDS = [
+  "crop", "bed", "cultivation_type", "growing_method", "quantity", "notes", "area_m2", "plants_count", "planning_type",
+] as const;
+
+/**
+ * Shows in an edited row's cultivation-type or growing-method cell the value
+ * the row will be saved with, after the other of the two changed (#2912).
+ */
+async function showSavedValueInEditCell(
+  api: GridApi,
+  id: GridRowId,
+  field: "cultivation_type" | "growing_method",
+): Promise<void> {
+  if (api.getCellMode(id, field) !== "edit") return;
+  const row = api.getRowWithUpdatedValues(id, field) as PlantingPlanRow;
+  const value = field === "growing_method"
+    ? toGrowingMethodId(row.growing_method) ?? ""
+    : row.cultivation_type ?? "";
+  await api.setEditCellValue({ id, field, value });
+}
 
 function createPlanColumnDateReader(cropById: ReadonlyMap<Crop["id"], Crop>) {
   const byRow = new WeakMap<PlantingPlanRow, Partial<Record<PlantingPlanDateColumn, PlantingPlanDateComparison>>>();
@@ -376,12 +406,6 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
   const isMobile = useMediaQuery(theme.breakpoints.down("md"));
   const isSmallScreen = useMediaQuery(theme.breakpoints.down("lg"));
   const hasCoarsePointer = useMediaQuery('(pointer: coarse)');
-  const { columnVisibilityModel, setColumnVisibilityModel } = useColumnVisibility({
-    tableKey: "plantingPlans",
-    defaultHiddenFieldsOnSmallScreen: DEFAULT_HIDDEN_FIELDS_ON_SMALL_SCREEN,
-    defaultHiddenFields: DEFAULT_HIDDEN_FIELDS,
-    isSmallScreen,
-  });
   const [searchParams] = useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
@@ -405,6 +429,14 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     dynamicWidths,
   } = usePlantingPlanHierarchy(shouldShowProjectRequiredState);
   const cropById = useMemo(() => new Map(crops.map((crop) => [crop.id, crop])), [crops]);
+  const offersGrowingMethods = crops.some((crop) => planGrowingMethodOptions(crop).length > 0);
+  const { columnVisibilityModel, setColumnVisibilityModel } = useColumnVisibility({
+    tableKey: "plantingPlans",
+    defaultHiddenFieldsOnSmallScreen: DEFAULT_HIDDEN_FIELDS_ON_SMALL_SCREEN,
+    // The method column appears once a crop of the project offers methods (#2912).
+    defaultHiddenFields: offersGrowingMethods ? DEFAULT_HIDDEN_FIELDS : DEFAULT_HIDDEN_FIELDS_WITHOUT_METHODS,
+    isSmallScreen,
+  });
   const bedPickerOptions = useMemo(() => buildBedPickerResults(beds, fields, locations, numberLocale), [beds, fields, locations, numberLocale]);
   const bedPickerOptionsById = useMemo(() => new Map(
     bedPickerOptions.filter((option) => option.kind === "bed").map((option) => [option.id, option]),
@@ -814,7 +846,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
   const getRowBedMetres = useCallback((row: PlantingPlanRow): number | null => {
     const width = getBedMetresWidth(row);
     if (width.kind === "unavailable") return null;
-    const area = derivePlanAreaSqm(row, plantsPerSqmOf(findPlanCrop(crops, String(row.crop ?? ""))));
+    const area = derivePlanAreaSqm(row, planPlantsPerSqm(findPlanCrop(crops, String(row.crop ?? "")), row.growing_method));
     return bedMetresFromArea(area, width.widthM);
   }, [crops, getBedMetresWidth]);
 
@@ -898,6 +930,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
 
   const generateIndividualPositions = (
     parent: PlacementParent, crop: Crop, date: string, countValue: unknown,
+    growingMethod: PlanGrowingMethodValue,
   ) => {
     const bed = parent.kind === 'bed' ? bedById.get(parent.id) : undefined;
     const field = parent.kind === 'location' ? undefined : fieldById.get(parent.kind === 'bed' ? bed?.field ?? -1 : parent.id);
@@ -911,7 +944,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     const count = text && (text.toLowerCase() === 'max' || isAutoAreaRequest(text, t('plantingPlans:placeholders.maxKeyword')))
       ? 'max' : toAreaNumericValue(countValue, numberLocale);
     return confirmGeneration({ parent, location: { ...location, id: location.id }, fields: fields.filter(field => field.location === location.id),
-      beds, crop, date, dimensions, count });
+      beds, crop, growingMethod, date, dimensions, count });
   };
 
   const saveRotationAcceptance = useCallback(async (id: number, accepted: boolean): Promise<void> => {
@@ -1228,6 +1261,16 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       ? getSeasonOccupancyStatus(start, end, seasonBounds) : null;
   }, [seasonBounds]);
 
+  const getGrowingMethodLabel = useCallback((row: PlantingPlanRow): string => (
+    planGrowingMethod(cropById.get(Number(row.crop)), row.growing_method)?.name ?? ""
+  ), [cropById]);
+  // Every method the crop offers: choosing one of another cultivation type switches the type (#2912).
+  const getGrowingMethodOptionsForRow = useCallback((row: PlantingPlanRow | undefined): GrowingMethodOption[] => [
+    { value: "", label: t("plantingPlans:growingMethod.none") },
+    ...planGrowingMethodOptions(row ? cropById.get(Number(row.crop)) : undefined)
+      .map((method) => ({ value: method.id, label: method.name })),
+  ], [cropById, t]);
+
   const columns: GridColDef[] = useMemo(() => {
     const formatPlannedGridDate = (params: GridRenderCellParams<PlantingPlanRow>, row: PlantingPlanRow) => {
       const value = row === params.row
@@ -1312,15 +1355,18 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
           const currentCultivationType = normalizeCultivationType(nextRow.cultivation_type);
 
           const cropChanged = numericValue !== nextRow.crop;
+          const cultivationType = currentCultivationType && availableTypes.includes(currentCultivationType)
+            ? currentCultivationType
+            : "";
           return {
             ...nextRow,
             ...(cropChanged ? clearSupplementalPlannedDates : {}),
             // Another crop brings its own default planning type, resolved on save (#2395).
             ...(cropChanged ? { planning_type: undefined } : {}),
             crop: numericValue,
-            cultivation_type: currentCultivationType && availableTypes.includes(currentCultivationType)
-              ? currentCultivationType
-              : "",
+            cultivation_type: cultivationType,
+            // A method the new crop does not offer is cleared, as the API does (#2912).
+            growing_method: keptGrowingMethodId(selectedCrop, nextRow.growing_method, cultivationType),
           } as PlantingPlanRow;
         },
       },
@@ -1357,6 +1403,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
               {...params}
               options={options}
               placeholder={t("plantingPlans:placeholders.selectCultivationType")}
+              onValueChosen={() => showSavedValueInEditCell(params.api, params.id, "growing_method")}
             />
           );
         },
@@ -1374,12 +1421,55 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
             ...row,
             ...(acceptedType !== nextRow.cultivation_type ? clearSupplementalPlannedDates : {}),
             cultivation_type: acceptedType,
+            // A method of another cultivation type is cleared: the last change wins (#2912).
+            growing_method: keptGrowingMethodId(selectedCrop, nextRow.growing_method, acceptedType),
           };
         },
         preProcessEditCellProps: (params) => ({
           ...params.props,
           error: !params.props.value,
         }),
+      },
+      {
+        // Shown by default once a crop of the project offers growing methods (#2912).
+        field: "growing_method",
+        headerName: t("plantingPlans:columns.growingMethod"),
+        width: 160,
+        editable: true,
+        type: "singleSelect",
+        valueOptions: (params: GridValueOptionsParams<PlantingPlanRow>) => (
+          getGrowingMethodOptionsForRow(params.row as PlantingPlanRow | undefined)
+        ),
+        valueGetter: (value: PlantingPlanRow["growing_method"]) => toGrowingMethodId(value) ?? "",
+        valueFormatter: (_value, row: PlantingPlanRow) => getGrowingMethodLabel(row),
+        renderCell: (params) => (
+          <SearchHighlightedText text={typeof params.formattedValue === "string" ? params.formattedValue : ""} />
+        ),
+        renderEditCell: (params) => (
+          <GrowingMethodEditCell
+            {...params}
+            getOptions={getGrowingMethodOptionsForRow}
+            onValueChosen={() => showSavedValueInEditCell(params.api, params.id, "cultivation_type")}
+          />
+        ),
+        valueSetter: (value, row: PlantingPlanRow, _column, apiRef) => {
+          const original = apiRef.current.getRow(row.id) as PlantingPlanRow | null;
+          // An untouched cell leaves the row to the crop and cultivation type
+          // setters, which already clear a method that no longer fits.
+          if (original && toGrowingMethodId(value as PlanGrowingMethodValue) === toGrowingMethodId(original.growing_method)) {
+            return row;
+          }
+          const crop = cropById.get(Number(row.crop));
+          const method = planGrowingMethod(crop, value as PlanGrowingMethodValue);
+          const currentType = normalizeCultivationType(row.cultivation_type) ?? "";
+          const cultivationType = cultivationTypeForMethod(method, currentType);
+          return {
+            ...row,
+            ...(cultivationType !== currentType ? clearSupplementalPlannedDates : {}),
+            cultivation_type: cultivationType,
+            growing_method: method?.id ?? null,
+          };
+        },
       },
       {
         // The plan's own planning type (#2395); a new plan starts with the crop's default.
@@ -1448,6 +1538,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
                 areaSqm: toAreaNumericValue(draft.area_m2 ?? draft.area_usage_sqm, numberLocale),
                 planId: row.isNew ? null : row.id,
                 cultivationType: draft.cultivation_type,
+                growingMethodId: toGrowingMethodId(draft.growing_method),
                 cultureLabel: row.crop_display_name ?? row.crop_name ?? "",
                 status: hasDraft ? null : row.rotation_status ?? null,
                 findings: hasDraft ? null : row.rotation_findings ?? null,
@@ -1825,6 +1916,9 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       bedPickerOptionsById,
       cultivationTypeOptions,
       getCultivationTypeOptionsForRow,
+      getGrowingMethodLabel,
+      getGrowingMethodOptionsForRow,
+      cropById,
       cropOptions,
       crops,
       dynamicWidths,
@@ -1872,7 +1966,10 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     return fallback?.label ?? "—";
   }, [cropOptions, crops]);
 
-  const getPlantsPerSqmForCrop = (cropId: string): number | null => plantsPerSqmOf(findPlanCrop(crops, cropId));
+  // The plan's growing method's spacing wins over the crop's (#2912).
+  const getPlantsPerSqmForCrop = (cropId: string, growingMethod?: PlanGrowingMethodValue): number | null => (
+    planPlantsPerSqm(findPlanCrop(crops, cropId), growingMethod)
+  );
 
   /**
    * Whether the given cell currently shows the "live-carried coupled
@@ -1908,7 +2005,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     if (source === "area_m2" && syncBedMetres && !isMaxAreaKeyword(rawValue)) {
       await setBedMetresFromArea(params, parseLocalizedNumber(rawValue, numberLocale));
     }
-    const plantsPerSqm = getPlantsPerSqmForCrop(String(row.crop ?? ""));
+    const plantsPerSqm = getPlantsPerSqmForCrop(String(row.crop ?? ""), row.growing_method);
     // Explicit rows decide the count; the area stays the plan's allocation only.
     if (!plantsPerSqm || hasExplicitRows(row)) {
       return;
@@ -2005,6 +2102,12 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     setLinkedPartnerHighlight({ rowId: params.id, field: "area_m2" });
   };
 
+  const getGrowingMethodReadOnlyReason = (row: PlantingPlanRow): string | null => {
+    const crop = cropById.get(Number(row.crop));
+    if (!crop) return t("plantingPlans:growingMethod.cropRequired");
+    return planGrowingMethodOptions(crop).length === 0 ? t("plantingPlans:growingMethod.noneOffered") : null;
+  };
+
   const getBedMetresReadOnlyReason = (row: PlantingPlanRow): string | null => {
     const width = getBedMetresWidth(row);
     return width.kind === "unavailable" ? t(`plantingPlans:bedMetres.unavailable.${width.reason}`) : null;
@@ -2080,7 +2183,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       return formatAreaM2(explicitArea, numberLocale);
     }
     if (typeof row.plants_count === "number" && !hasExplicitRows(row)) {
-      const plantsPerSqm = getPlantsPerSqmForCrop(String(row.crop));
+      const plantsPerSqm = getPlantsPerSqmForCrop(String(row.crop), row.growing_method);
       if (plantsPerSqm) {
         return formatAreaM2(row.plants_count / plantsPerSqm, numberLocale);
       }
@@ -2105,13 +2208,14 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       getBedLabel: getGridBedLabel,
       getCropLabel,
       getCultivationTypeLabel,
+      getGrowingMethodLabel,
       getPlanningTypeLabel: (row) => planningTypeOptions.find((option) => option.value === getRowPlanningType(row))?.label ?? "",
       getSeasonStatusLabel: (row) => {
         const status = getRowSeasonStatus(row);
         return status ? t(`plantingPlans:seasonStatus.labels.${status}`) : "";
       },
     }),
-  }), [displayDateMode, getCropLabel, getCultivationTypeLabel, getDisplayedDate, getGridBedLabel, getRowBedMetres, getRowPlanningType, getRowSeasonStatus, planningTypeOptions, t, numberLocale, crops.length, locationById.size, seasonBounds?.minDate, seasonBounds?.maxDate]);
+  }), [displayDateMode, getCropLabel, getCultivationTypeLabel, getGrowingMethodLabel, getDisplayedDate, getGridBedLabel, getRowBedMetres, getRowPlanningType, getRowSeasonStatus, planningTypeOptions, t, numberLocale, crops.length, locationById.size, seasonBounds?.minDate, seasonBounds?.maxDate]);
 
   const toSearchRecordInput = useCallback((row: PlantingPlanRow): PlantingPlanSearchRecordInput => {
     const linkedCrop = typeof row.crop === "number" ? cropById.get(row.crop) : undefined;
@@ -2200,6 +2304,11 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       getValue: getCultivationTypeLabel,
     },
     {
+      field: "growing_method",
+      headerName: t("plantingPlans:columns.growingMethod"),
+      getValue: getGrowingMethodLabel,
+    },
+    {
       field: "bed",
       headerName: bedColumnLabel,
       getValue: getGridBedLabel,
@@ -2246,6 +2355,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     getGridBedLabel,
     getCropLabel,
     getCultivationTypeLabel,
+    getGrowingMethodLabel,
     getDisplayArea,
     getPlantsCountLabel,
     getDisplayedDate,
@@ -2585,13 +2695,13 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
   };
 
   const getDerivedAreaFromRow = (row: PlantingPlanRow): number | null => (
-    derivePlanAreaSqm(row, getPlantsPerSqmForCrop(String(row.crop ?? "")))
+    derivePlanAreaSqm(row, getPlantsPerSqmForCrop(String(row.crop ?? ""), row.growing_method))
   );
 
   const getRequestedAreaForValidation = (row: PlantingPlanRow): number | null => {
     if (lastEditedFieldRef.current === "plants_count") {
       const plantsCount = toAreaNumericValue(row.plants_count, numberLocale);
-      const plantsPerSqm = getPlantsPerSqmForCrop(String(row.crop ?? ""));
+      const plantsPerSqm = getPlantsPerSqmForCrop(String(row.crop ?? ""), row.growing_method);
       if (plantsCount !== null && plantsPerSqm) {
         return Number((plantsCount / plantsPerSqm).toFixed(2));
       }
@@ -2655,6 +2765,9 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
           exclude_plan_id: row.id,
           ...(row.cultivation_type === undefined ? {} : { cultivation_type: row.cultivation_type }),
         } : {}),
+        // A row that knows its method sends it, blank for none (#2912).
+        ...(cropId && row.growing_method !== undefined
+          ? { growing_method_id: toGrowingMethodId(row.growing_method) ?? "" } : {}),
       });
       return areaCapacityFromResponse(data);
     } catch (error) {
@@ -2664,7 +2777,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
   };
 
   const buildAreaAndPlantsDraft = (
-    row: Pick<PlantingPlanRow, "crop" | "plants_count"> | undefined,
+    row: Pick<PlantingPlanRow, "crop" | "plants_count" | "growing_method"> | undefined,
     nextArea: number,
     fallbackCropId?: number,
     fallbackPlantsCount?: number | null,
@@ -2672,7 +2785,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     const normalizedArea = Number(nextArea.toFixed(2));
     const cropId = row?.crop ?? fallbackCropId;
     const crop = crops.find((item) => item.id === cropId);
-    const plantsPerSqm = crop?.plants_per_m2;
+    const plantsPerSqm = planPlantsPerSqm(crop, row?.growing_method);
     return {
       area_m2: normalizedArea,
       plants_count: plantsPerSqm && plantsPerSqm > 0 ? Math.round(normalizedArea * plantsPerSqm) : row?.plants_count ?? fallbackPlantsCount,
@@ -2852,7 +2965,9 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       try {
         const wantsGeneration = isAutoAreaRequest(mobileCreateForm.plants_count, t('plantingPlans:placeholders.maxKeyword'));
         const count = exactIndividualCount(mobileCreateForm.plants_count);
-        const positions = wantsGeneration ? await generateIndividualPositions(parent, crop, date, mobileCreateForm.plants_count) : [];
+        const positions = wantsGeneration ? await generateIndividualPositions(
+          parent, crop, date, mobileCreateForm.plants_count, mobileCreateForm.growing_method,
+        ) : [];
         if (positions === null) return;
         if (!wantsGeneration && count === null) {
           setMobileFieldErrors({ plants_count: t('fields:individualPlants.exactCountRequired') });
@@ -2862,6 +2977,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
         const { data } = await plantingPlanAPI.createIndividual({
           crop: cropId, ...placementParentFields(parent),
           planting_date: date, cultivation_type: mobileCreateForm.cultivation_type, notes: mobileCreateForm.notes,
+          growing_method: toGrowingMethodId(mobileCreateForm.growing_method),
           ...mobilePlanningTypeChange(mobileCreateForm),
           ...getSupplementalPlannedDates(mobileCreateForm), ...getMobilePropagationChange(mobileCreateForm),
           individual_positions: positions, ...(count === null ? {} : { individual_count: count }),
@@ -2897,6 +3013,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
         ...planFormStartDates(mobileCreateForm, findPlanCrop(crops, mobileCreateForm.crop)),
         ...getMobilePlannedSchedule(mobileCreateForm),
         cultivation_type: mobileCreateForm.cultivation_type,
+        growing_method: toGrowingMethodId(mobileCreateForm.growing_method),
         ...mobilePlanningTypeChange(mobileCreateForm),
         notes: mobileCreateForm.notes || "",
         ...areaPayload,
@@ -2938,6 +3055,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       crop: String(row.crop ?? ""),
       bed: String(row.bed ?? ""),
       cultivation_type: (row.cultivation_type as PlanCultivationType) || "",
+      growing_method: String(toGrowingMethodId(row.growing_method) ?? ""),
       planning_type: isPlanningType(row.planning_type) ? row.planning_type : "",
       sowing_date: formatDateAsGerman(getRowSowingSchedule(row)?.sowingDate ?? null),
       ...getSupplementalPlannedDates(row),
@@ -3038,6 +3156,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       crop: String(row.crop ?? ""),
       bed: getHistoricalAreaKind(row) ? "" : String(row.bed ?? ""),
       cultivation_type: (row.cultivation_type as PlanCultivationType) || "",
+      growing_method: String(toGrowingMethodId(row.growing_method) ?? ""),
       planning_type: isPlanningType(row.planning_type) ? row.planning_type : "",
       sowing_date: formatDateAsGerman(getRowSowingSchedule(row)?.sowingDate ?? null),
       ...getSupplementalPlannedDates(row),
@@ -3088,6 +3207,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
         ...planFormStartDates(mobileCreateForm, findPlanCrop(crops, mobileCreateForm.crop)),
         ...(mobileCreateForm.records_actual_start ? {} : getMobilePropagationChange(mobileCreateForm)),
         cultivation_type: mobileCreateForm.cultivation_type,
+        growing_method: toGrowingMethodId(mobileCreateForm.growing_method),
         ...mobilePlanningTypeChange(mobileCreateForm),
         notes: mobileCreateForm.notes || "",
         ...areaPayload,
@@ -3517,7 +3637,8 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
               ? t('fields:individualPlants.editInGraphic')
               : field === 'plants_count' && hasExplicitRows(row)
                 ? t('plantingPlans:rows.countFromRows')
-                : field === 'bed_metres' ? getBedMetresReadOnlyReason(row) : getDateReadOnlyReason(row, field)}
+                : field === 'bed_metres' ? getBedMetresReadOnlyReason(row)
+                  : field === 'growing_method' ? getGrowingMethodReadOnlyReason(row) : getDateReadOnlyReason(row, field)}
             focusableReadOnlyFields={FOCUSABLE_SUMMARY_FIELDS}
             commandApiRef={gridCommandApiRef}
             onSelectedRowChange={setSelectedPlan}
@@ -3636,6 +3757,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
               quantity: isIndividualPlacement(row) ? undefined : row.quantity,
               notes: row.notes || "",
               cultivation_type: row.cultivation_type ?? "",
+              growing_method: toGrowingMethodId(row.growing_method),
               ...(isPlanningType(row.planning_type) ? { planning_type: row.planning_type } : {}),
               // A duplicate keeps the explicit rows of its source plan.
               ...(row.isNew && !isIndividualPlacement(row) ? explicitRowFields(row) : null),
@@ -3733,7 +3855,9 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
                 return false;
               }
               if (isAutoAreaRequest(row.plants_count, t('plantingPlans:placeholders.maxKeyword'))) {
-                const generatedPositions = await generateIndividualPositions(parent, crop, date, row.plants_count);
+                const generatedPositions = await generateIndividualPositions(
+                  parent, crop, date, row.plants_count, row.growing_method,
+                );
                 return generatedPositions ? { generatedPositions, planting_date: date } : false;
               }
               if (exactIndividualCount(row.plants_count) !== null) return { planting_date: date };
@@ -3895,6 +4019,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
         fieldErrors={visibleMobileFieldErrors}
         invalidFocusSeq={mobileInvalidFocusSeq}
         cropOptions={cropOptions}
+        findCrop={(cropId) => findPlanCrop(crops, cropId)}
         bedOptions={mobileEditId ? mobileEditBedOptions : mobileCreateForm.crop ? mobilePlacementOptions : bedOptions}
         hideBed={Boolean(mobileDirectArea)}
         placement={mobileDirectArea && <Typography variant="body2">

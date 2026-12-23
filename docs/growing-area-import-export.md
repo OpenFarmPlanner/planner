@@ -21,6 +21,15 @@ Export and templates use the active UI language (`de`, `en`, `fr`, `es`, `it`,
 English field keys as well as localized headings and choice labels from all
 supported UI languages.
 
+## Templates and files from elsewhere
+
+The import dialog offers a template with examples in all four formats. It refuses
+a **planting-plan file** before the preview (JSON with
+`format: openfarmplanner.planting_plans`, or a spreadsheet with a
+planting-plan-only column and no *Type*, parent ID, length or width column) and a
+**whole-project export**; see
+[files from elsewhere](planting-plan-import-export.md#templates-and-files-from-elsewhere).
+
 ## Interchange schema
 
 ### Supported stored fields

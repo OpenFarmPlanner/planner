@@ -17,6 +17,7 @@
     "bedMetres": "Mètres de planche",
     "notes": "Notes",
     "cultivationType": "Mode de culture",
+    "growingMethod": "Méthode de culture",
     "planningType": "Type de planification"
   },
   "planningTypes": {
@@ -132,6 +133,11 @@
     "rowsNotForIndividualPlants": "Les plantes individuelles sont comptées une à une ; les rangs ne s’appliquent qu’aux plans par surface.",
     "growingMethodNotOffered": "Cette méthode de culture n’appartient pas à la culture sélectionnée.",
     "growingMethodCultivationTypeMismatch": "Le mode de culture ne correspond pas à la méthode de culture sélectionnée."
+  },
+  "growingMethod": {
+    "none": "Aucune méthode de culture",
+    "noneOffered": "La culture n’a pas de méthode de culture.",
+    "cropRequired": "Choisissez d’abord une culture."
   },
   "confirmDelete": "Voulez-vous vraiment supprimer cette série ?",
   "addButton": "Ajouter une série",
@@ -805,6 +811,10 @@
     "capacityFallback": "La surface ne suffit pas pour toutes les séries sur cette période."
   },
   "import": {
+    "growingAreaFile": {
+      "title": "Ce fichier contient des surfaces de culture, pas des plans de culture.",
+      "hint": "Importez-le sur la page « {{page}} »."
+    },
     "action": "Importer des plans de culture",
     "dialogTitle": "Importer des plans de culture",
     "exportScopeAllSeasons": "Toutes les saisons de ce projet",
@@ -815,7 +825,6 @@
     "dropzoneTitle": "Choisissez un fichier ou déposez-le ici",
     "dropzoneFormats": "Formats pris en charge : OpenDocument (.ods), Excel (.xlsx), CSV (.csv) et JSON (.json)",
     "parseErrorHeading": "Impossible de lire toutes les lignes du fichier :",
-    "templateHeading": "Télécharger un modèle avec exemples",
     "preparing": "Vérification de « {{file}} » …",
     "applying": "Importation des plans de culture …",
     "entryPosition": "Entrée {{index}}",
@@ -931,8 +940,7 @@
     "parseErrors": {
       "unsupported_format": "Format de fichier non pris en charge ({{value}}).",
       "invalid_json": "Le fichier JSON est invalide.",
-      "unsupported_json_format": "Format JSON non pris en charge ({{value}}).",
-      "missing_plans_array": "Le fichier JSON ne contient pas de liste « plans ».",
+      "unsupported_json_format": "Ce fichier JSON n’est pas un export de plans de culture valide.",
       "unreadable_spreadsheet": "Impossible de lire le fichier tableur.",
       "no_recognized_columns": "Aucun en-tête de colonne reconnu n’a été trouvé.",
       "empty_file": "Le fichier ne contient aucune ligne de données.",
@@ -952,6 +960,8 @@
       "invalid_cultivation_type": "Mode de culture inconnu « {{value}} ».",
       "invalid_planning_type": "Type de planification inconnu « {{value}} ».",
       "disallowed_cultivation_type": "Ce mode de culture n’est pas activé pour cette culture.",
+      "unknown_growing_method": "La culture n’a pas de méthode de culture « {{value}} ».",
+      "growing_method_cultivation_type_mismatch": "Le mode de culture ne correspond pas à la méthode de culture.",
       "season_required": "Aucune saison indiquée et aucune saison active sélectionnée.",
       "invalid_season": "La saison « {{value}} » n’a pas pu être reconnue.",
       "season_archived_conflict": "La saison « {{value}} » correspond à une saison archivée.",
