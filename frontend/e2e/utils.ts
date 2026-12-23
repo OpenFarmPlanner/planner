@@ -118,11 +118,13 @@ export async function emptyCanvasPoint(page: Page) {
 const DESKTOP_NAVIGATION_MIN_WIDTH = 900;
 
 /**
- * Resizes the viewport of a page showing the Graphic and waits until the app has switched to the
- * layout of the new size (#2778). The CSS layout follows at once, but the navigation and the
- * Graphic's sidebar follow their media queries a few frames later, and the stage is measured
- * after that. Each layout in between can stand still for a frame, so a canvas point taken in it
- * lands elsewhere once the navigation appears beside the drawing.
+ * Resizes the viewport of a page showing the Graphic, then waits until the window has the new size
+ * and the navigation matches its width: the permanent sidebar from 900 px, the mobile menu button
+ * below (#2778). The CSS layout follows at once, but the navigation and the Graphic's sidebar
+ * follow their media queries a few frames later, and the stage is measured after that. Each
+ * layout in between can stand still for a frame, so a canvas point taken in it lands elsewhere
+ * once the navigation appears beside the drawing. The stage width is not checked here:
+ * `canvasInteractionPoint` and `emptyCanvasPoint` wait for it.
  */
 export async function setGraphicViewportSize(page: Page, size: { width: number; height: number }) {
   await page.setViewportSize(size);

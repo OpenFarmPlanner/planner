@@ -51,9 +51,11 @@ layout first, then the navigation and the sidebar, which follow their media
 queries, then the stage measured from its new box. The #2778 trace showed a
 point for an empty spot of the drawing taken in between, which the permanent
 navigation covered by the time of the click. A spec that resizes the viewport
-and then points at the canvas uses `setGraphicViewportSize` from
-`frontend/e2e/utils.ts`; `canvasInteractionPoint` and `emptyCanvasPoint` also
-wait until the stage has the width of its box.
+while the Graphic is open and then points at the canvas uses
+`setGraphicViewportSize` from `frontend/e2e/utils.ts`. It needs the app to be
+mounted: below 900 px it waits for the mobile navigation button, so before the
+first page load it times out. `canvasInteractionPoint` and `emptyCanvasPoint`
+also wait until the stage has the width of its box.
 
 All jobs run concurrently, so the pipeline is as long as its slowest job.
 
