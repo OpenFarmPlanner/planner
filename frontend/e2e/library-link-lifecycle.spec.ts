@@ -1130,10 +1130,12 @@ test.describe('bulk library import', () => {
       await existingRow.getByRole('button', { name: `Werte für ${existing.name} auswählen` }).press('Enter');
       await expect(comparison.getByRole('radio', { name: text.copy, exact: true })).toBeChecked();
       await expect(comparison.getByRole('button', { name: germanCrops.library.varietyImport.continue, exact: true })).toHaveCount(0);
+      await expect(comparison.getByRole('button', { name: text.applySelection, exact: true })).toBeEnabled();
       await comparison.getByRole('radio', { name: text.link, exact: true }).check();
       await comparison.getByRole('button', { name: 'Abbrechen', exact: true }).click();
       await expect(existingRow).toContainText(text.copy);
       await existingRow.getByRole('button', { name: `Werte für ${existing.name} auswählen` }).click();
+      await expect(comparison.getByRole('button', { name: text.applySelection, exact: true })).toBeEnabled();
       await comparison.getByRole('radio', { name: text.link, exact: true }).check();
       await comparison.getByRole('button', { name: text.applySelection, exact: true }).click();
       await expect(existingRow).toContainText(text.link);
@@ -1223,6 +1225,7 @@ test.describe('bulk library import', () => {
       await expect(ambiguousRow).toContainText(text.reviewReason.ambiguousName);
       await ambiguousRow.getByRole('button', { name: text.reviewNamed.replace('{{name}}', ambiguous.name), exact: true }).click();
       await expect(comparison).toContainText(text.reviewReason.ambiguousName);
+      await expect(comparison.getByRole('button', { name: text.applySelection, exact: true })).toBeEnabled();
       await comparison.getByRole('radio', { name: text.copy, exact: true }).check();
       await comparison.getByRole('button', { name: text.applySelection, exact: true }).click();
       await expect(ambiguousRow).toContainText(text.copy);
@@ -1230,6 +1233,7 @@ test.describe('bulk library import', () => {
       await expect(ambiguousRow).toContainText(/eigene[r]? Wert(e)? (bleibt|bleiben)/);
       await expect(ambiguousRow).not.toContainText(text.valueResult.none);
       await ambiguousRow.getByRole('button', { name: text.selectValuesNamed.replace('{{name}}', ambiguous.name), exact: true }).click();
+      await expect(comparison.getByRole('button', { name: text.applySelection, exact: true })).toBeEnabled();
       await comparison.getByRole('radio', { name: text.link, exact: true }).check();
       await comparison.getByRole('button', { name: text.applySelection, exact: true }).click();
       await expect(ambiguousRow).toContainText(text.link);

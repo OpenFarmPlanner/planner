@@ -659,8 +659,8 @@ export function PublicCropSyncPanel({
   }
   if (changes === null) {
     return (
-      <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-        <CircularProgress color="inherit" size={16} />
+      <Stack direction="row" spacing={1} role="status" sx={{ alignItems: 'center' }}>
+        <CircularProgress color="inherit" size={16} aria-hidden />
         <Typography variant="body2" color="text.secondary">{t('library.sync.loading')}</Typography>
       </Stack>
     );
