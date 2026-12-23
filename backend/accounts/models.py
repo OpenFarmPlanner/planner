@@ -549,6 +549,16 @@ class ReleaseNoteEntry(models.Model):
             'account sees in the automatic overview until it was shown there.'
         ),
     )
+    consent_version = models.CharField(
+        max_length=10,
+        blank=True,
+        default='',
+        db_default='',
+        help_text=(
+            'For a legal notice of a change that needs renewed consent: that document version '
+            '(YYYY-MM-DD). The consent page explains it and the overview never announces it.'
+        ),
+    )
 
     class Meta:
         ordering = ['-introduced_by__activated_at', 'entry_id']

@@ -27,6 +27,7 @@ ENTRY_FIELDS = [
     'text',
     'audience',
     'legal_document',
+    'consent_version',
     'available',
     'superseded_by',
 ]
@@ -169,6 +170,7 @@ def _entry_values(item: ManifestEntry) -> dict[str, object]:
         'text': item.text,
         'audience': item.audience,
         'legal_document': item.legal_document,
+        'consent_version': item.consent_version,
         'available': True,
         'superseded_by': '',
     }

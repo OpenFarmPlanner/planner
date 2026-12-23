@@ -1,0 +1,24 @@
+id = "2925-consent-terms-changes"
+category = "improved"
+highlight = false
+
+[text.de]
+summary = "Sollst du neuen Nutzungsbedingungen zustimmen, zeigt die Zustimmungsseite jetzt, was sich geändert hat, und „Was ist neu?“ kündigt es nicht noch einmal an."
+
+[text.en]
+summary = "When you are asked to accept new terms of use, the consent page now shows what changed, and “What’s new” does not announce it a second time."
+
+[text.fr]
+summary = "Pour accepter de nouvelles conditions d’utilisation, la page indique désormais ce qui a changé, et « Quoi de neuf ? » ne l’annonce pas une seconde fois."
+
+[text.es]
+summary = "Al pedirte que aceptes nuevos términos de uso, la página muestra ahora qué ha cambiado, y «¿Qué hay de nuevo?» no lo anuncia otra vez."
+
+[text.it]
+summary = "Quando devi accettare nuove condizioni d’uso, la pagina ora mostra che cosa è cambiato, e «Novità» non lo annuncia una seconda volta."
+
+[text.pt]
+summary = "Ao aceitar novos termos de utilização, a página mostra agora o que mudou, e «O que há de novo?» não volta a anunciá-lo."
+
+[text.nl]
+summary = "Vragen we je nieuwe gebruiksvoorwaarden te accepteren, dan zie je nu wat er is veranderd, en “Wat is er nieuw?” meldt dit niet nog een keer."
