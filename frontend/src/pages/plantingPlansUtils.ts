@@ -158,6 +158,8 @@ export interface MobileCreateFormState extends SupplementalPlannedDates {
   crop: string;
   bed: string;
   cultivation_type: PlanCultivationType | "";
+  /** Id of one of the crop's growing methods, or blank for none (#2912). */
+  growing_method?: string;
   /** Blank follows the crop's default planning type (#2395). */
   planning_type?: PlanningType | "";
   /** German-formatted date, using explicit propagation timing when available. */
@@ -422,6 +424,7 @@ export const areRowsSemanticallyEqual = (
       previousRow.carried_over === nextRow.carried_over &&
       previousRow.origin_season_label === nextRow.origin_season_label &&
       previousRow.cultivation_type === nextRow.cultivation_type &&
+      (previousRow.growing_method ?? null) === (nextRow.growing_method ?? null) &&
       previousRow.planting_date === nextRow.planting_date &&
       previousRow.planned_propagation_start_date === nextRow.planned_propagation_start_date &&
       previousRow.planned_sowing_date === nextRow.planned_sowing_date &&

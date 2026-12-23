@@ -931,7 +931,8 @@ export const plantingPlanAPI = {
     }),
   create: (data: PlantingPlan & { request_id?: string }) => http.post<PlantingPlan>('/planting-plans/', withActiveProject(data)),
   createIndividual: (data: Pick<PlantingPlan, 'crop' | 'parcel' | 'planting_date' | 'cultivation_type' | 'placement_mode'>
-    & Partial<Pick<PlantingPlan, 'bed' | 'site' | 'quantity' | 'notes' | 'planned_propagation_start_date' | 'planned_sowing_date'>>
+    & Partial<Pick<PlantingPlan, 'bed' | 'site' | 'quantity' | 'notes' | 'planned_propagation_start_date' | 'planned_sowing_date'
+      | 'growing_method'>>
     & import('./types').IndividualPlacementInput) =>
     http.post<PlantingPlan>('/planting-plans/', data),
   saveIndividualPlacement: (id: number, placement_updated_at: string, data: import('./types').IndividualPlacementInput) =>
@@ -1037,6 +1038,8 @@ export const plantingPlanAPI = {
     cultivation_type?: PlantingPlan['cultivation_type'];
     exclude_plan_id?: number;
     area_sqm?: number;
+    /** The plan's growing method, blank for none; omitted, an edited plan keeps its own (#2912). */
+    growing_method_id?: number | '';
   }, sourceSeason?: number) =>
     http.get<RemainingAreaResponse>('/planting-plans/remaining-area/', { params, ...seasonRequestConfig(sourceSeason) }),
   rotationCheck: (params: RotationQueryParams & { bed_id: number }) =>
@@ -1054,6 +1057,8 @@ export const plantingPlanAPI = {
     /** The planned bed or parcel: its parcel's growing environment selects the windows. */
     bed_id?: number;
     parcel_id?: number;
+    /** The plan's growing method: its windows and propagation replace the crop's (#2912). */
+    growing_method_id?: number;
   }) =>
     http.get<{ timing_window_findings: TimingWindowFinding[] } & Pick<PlantingPlan, 'germination_findings' | 'expected_emergence'>>('/planting-plans/timing-window-check/', { params }),
 };

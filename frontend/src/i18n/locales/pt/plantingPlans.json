@@ -17,6 +17,7 @@
     "bedMetres": "Metros de canteiro",
     "notes": "Notas",
     "cultivationType": "Tipo de cultivo",
+    "growingMethod": "Método de cultivo",
     "planningType": "Tipo de planeamento"
   },
   "planningTypes": {
@@ -132,6 +133,10 @@
     "rowsNotForIndividualPlants": "As plantas individuais são contadas uma a uma; as linhas aplicam-se apenas a planos por área.",
     "growingMethodNotOffered": "Este método de cultivo não pertence à cultura selecionada.",
     "growingMethodCultivationTypeMismatch": "O tipo de cultivo não corresponde ao método de cultivo selecionado."
+  },
+  "growingMethod": {
+    "none": "Sem método de cultivo",
+    "noneOffered": "A cultura não tem métodos de cultivo."
   },
   "confirmDelete": "Pretende eliminar esta série?",
   "addButton": "Adicionar série",
@@ -952,6 +957,8 @@
       "invalid_cultivation_type": "Tipo de cultivo desconhecido «{{value}}».",
       "invalid_planning_type": "Tipo de planeamento desconhecido «{{value}}».",
       "disallowed_cultivation_type": "Este tipo de cultivo não está ativo para esta cultura.",
+      "unknown_growing_method": "A cultura não tem nenhum método de cultivo «{{value}}».",
+      "growing_method_cultivation_type_mismatch": "O tipo de cultivo não corresponde ao método de cultivo.",
       "season_required": "Nenhuma época indicada e nenhuma época ativa selecionada.",
       "invalid_season": "Não foi possível reconhecer a época «{{value}}».",
       "season_archived_conflict": "A época «{{value}}» coincide com uma época arquivada.",

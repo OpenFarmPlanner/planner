@@ -17,6 +17,7 @@
     "bedMetres": "Bed metres",
     "notes": "Notes",
     "cultivationType": "Cultivation type",
+    "growingMethod": "Growing method",
     "planningType": "Planning type"
   },
   "planningTypes": {
@@ -131,6 +132,10 @@
     "rowsNotForIndividualPlants": "Individual plants are counted one by one; rows apply to area plans only.",
     "growingMethodNotOffered": "This growing method does not belong to the selected crop.",
     "growingMethodCultivationTypeMismatch": "The cultivation type does not match the selected growing method."
+  },
+  "growingMethod": {
+    "none": "No growing method",
+    "noneOffered": "The crop has no growing methods."
   },
   "confirmDelete": "Do you really want to delete this planting plan?",
   "addButton": "Add planting plan",
@@ -918,6 +923,8 @@
       "invalid_cultivation_type": "Unknown cultivation type “{{value}}”.",
       "invalid_planning_type": "Unknown planning type “{{value}}”.",
       "disallowed_cultivation_type": "This cultivation type is not enabled for the crop.",
+      "unknown_growing_method": "The crop has no growing method “{{value}}”.",
+      "growing_method_cultivation_type_mismatch": "The cultivation type does not match the growing method.",
       "season_required": "No season specified and no active season selected.",
       "invalid_season": "Season “{{value}}” could not be matched or parsed.",
       "season_archived_conflict": "Season “{{value}}” conflicts with an archived season.",

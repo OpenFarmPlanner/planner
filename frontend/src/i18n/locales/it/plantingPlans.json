@@ -17,6 +17,7 @@
     "bedMetres": "Metri di aiuola",
     "notes": "Note",
     "cultivationType": "Tipo di coltivazione",
+    "growingMethod": "Metodo di coltivazione",
     "planningType": "Tipo di pianificazione"
   },
   "planningTypes": {
@@ -132,6 +133,10 @@
     "rowsNotForIndividualPlants": "Le piante singole si contano una per una; le file valgono solo per i piani a superficie.",
     "growingMethodNotOffered": "Questo metodo di coltivazione non appartiene alla coltura selezionata.",
     "growingMethodCultivationTypeMismatch": "Il tipo di coltivazione non corrisponde al metodo di coltivazione selezionato."
+  },
+  "growingMethod": {
+    "none": "Nessun metodo di coltivazione",
+    "noneOffered": "La coltura non ha metodi di coltivazione."
   },
   "confirmDelete": "Vuoi davvero eliminare questa serie?",
   "addButton": "Aggiungi serie",
@@ -952,6 +957,8 @@
       "invalid_cultivation_type": "Tipo di coltivazione sconosciuto «{{value}}».",
       "invalid_planning_type": "Tipo di pianificazione sconosciuto «{{value}}».",
       "disallowed_cultivation_type": "Questo tipo di coltivazione non è attivo per la coltura.",
+      "unknown_growing_method": "La coltura non ha un metodo di coltivazione «{{value}}».",
+      "growing_method_cultivation_type_mismatch": "Il tipo di coltivazione non corrisponde al metodo di coltivazione.",
       "season_required": "Nessuna stagione indicata e nessuna stagione attiva.",
       "invalid_season": "Impossibile riconoscere la stagione «{{value}}».",
       "season_archived_conflict": "La stagione «{{value}}» coincide con una stagione archiviata.",

@@ -1,5 +1,6 @@
 import type { Crop, PlantingPlan } from '../api/types';
 import { getEffectiveCropValue } from '../crops/varietyValueSource';
+import { type PlanGrowingMethodValue, planCropDuration } from '../planting-plans/planGrowingMethod';
 import { addUtcDays, formatDateToAPI, formatIsoDate, parseIsoDate } from '../utils/isoDate';
 
 export const PRE_CULTIVATION = 'pre_cultivation';
@@ -12,7 +13,8 @@ type PlanCultivationFields = Pick<
 >;
 
 type PlanPropagationFields = PlanCultivationFields
-  & Pick<PlantingPlan, 'crop_propagation_duration_days'>;
+  & Pick<PlantingPlan, 'crop_propagation_duration_days'>
+  & { growing_method?: PlanGrowingMethodValue };
 
 type PlanPropagationDateFields = PlanPropagationFields & Pick<PlantingPlan, 'planned_propagation_start_date'>;
 
@@ -72,7 +74,9 @@ function resolvePropagationDurationDays(
   plan: PlanPropagationFields,
   crop: Crop | undefined,
 ): number | null {
-  return getEffectiveCropValue(crop, 'propagation_duration_days')
+  // The method's duration wins over the crop's (#2912); the plan's served
+  // value already resolves both and stands in while the crop is not loaded.
+  return planCropDuration(crop, plan.growing_method, 'propagation_duration_days')
     ?? plan.crop_propagation_duration_days
     ?? null;
 }

@@ -17,6 +17,7 @@
     "bedMetres": "Mètres de planche",
     "notes": "Notes",
     "cultivationType": "Mode de culture",
+    "growingMethod": "Méthode de culture",
     "planningType": "Type de planification"
   },
   "planningTypes": {
@@ -132,6 +133,10 @@
     "rowsNotForIndividualPlants": "Les plantes individuelles sont comptées une à une ; les rangs ne s’appliquent qu’aux plans par surface.",
     "growingMethodNotOffered": "Cette méthode de culture n’appartient pas à la culture sélectionnée.",
     "growingMethodCultivationTypeMismatch": "Le mode de culture ne correspond pas à la méthode de culture sélectionnée."
+  },
+  "growingMethod": {
+    "none": "Aucune méthode de culture",
+    "noneOffered": "La culture n’a pas de méthode de culture."
   },
   "confirmDelete": "Voulez-vous vraiment supprimer cette série ?",
   "addButton": "Ajouter une série",
@@ -952,6 +957,8 @@
       "invalid_cultivation_type": "Mode de culture inconnu « {{value}} ».",
       "invalid_planning_type": "Type de planification inconnu « {{value}} ».",
       "disallowed_cultivation_type": "Ce mode de culture n’est pas activé pour cette culture.",
+      "unknown_growing_method": "La culture n’a pas de méthode de culture « {{value}} ».",
+      "growing_method_cultivation_type_mismatch": "Le mode de culture ne correspond pas à la méthode de culture.",
       "season_required": "Aucune saison indiquée et aucune saison active sélectionnée.",
       "invalid_season": "La saison « {{value}} » n’a pas pu être reconnue.",
       "season_archived_conflict": "La saison « {{value}} » correspond à une saison archivée.",
