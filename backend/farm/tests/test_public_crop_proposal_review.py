@@ -1338,6 +1338,20 @@ class PublicCropBulkApprovalTest(ProposalReviewCase):
         self.assertEqual(entry.growth_duration_days, 77)
         self.assertNotEqual(entry.row_spacing_m, 0.3)
 
+    def test_an_item_reviewed_at_an_older_version_does_not_follow_the_batch(self):
+        entry = self._entry('Matador')
+        first = self._submit(entry, {'notes': 'Water early.'})
+        second = self._other_edit(entry, {'row_spacing_m': 0.3})
+        older = self._item(second)
+        self._edit(entry, {'growth_duration_days': 77})
+
+        response = self._bulk_approve([self._item(first), older])
+
+        self.assertEqual(self._outcomes(response), {
+            first.pk: ('approved', None),
+            second.pk: ('skipped', 'stale'),
+        })
+
     def test_a_retried_or_concurrent_batch_decides_nothing_twice(self):
         entry = self._entry('Butterflay')
         proposal = self._submit(entry, {'notes': 'Sow thinly.'})
