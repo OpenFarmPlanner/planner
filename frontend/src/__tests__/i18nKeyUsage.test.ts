@@ -119,20 +119,35 @@ function hasBundleKey(
   return candidates.some((ns) => bundle.get(ns)?.has(rawKey) ?? false);
 }
 
-// TypeScript 7 parses in its native compiler process: one API session serves
-// the whole suite, and each parsed tree is released once it has been read.
+// TypeScript 7 parses in its native compiler process, so every parse is a round
+// trip: one API session serves the whole suite, no file is parsed twice, and
+// every parsed tree is released once it has been read.
 const typescriptApi = new API({ cwd: SRC_DIR });
 afterAll(() => typescriptApi.close());
 
-function withSourceFile<T>(fileName: string, code: string, read: (sf: ts.SourceFile) => T): T {
-  const retained = typescriptApi.createSourceFile(path.resolve(SRC_DIR, fileName), code, {
+function parseSource(fileName: string, code: string) {
+  return typescriptApi.createSourceFile(path.resolve(SRC_DIR, fileName), code, {
     scriptKind: fileName.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
   });
-  try {
-    return read(retained.sourceFile);
-  } finally {
-    retained.dispose();
-  }
+}
+
+// Text pre-filters that spare the parser round trip for files which cannot
+// contribute. They must stay supersets of what the AST passes react to; any
+// `\u` escape could spell one of these names, so such files are always parsed.
+//
+// A finding needs a `t(…)`/`i18n.t(…)` call, a translator obtained through
+// `getFixedT` or a `TFunction` parameter (which may have any name), or an
+// `i18nKey` attribute. `useTranslation` only binds a property called `t`.
+const MAY_USE_TRANSLATIONS = /\bt\b|getFixedT|TFunction|i18nKey|\\u/;
+
+function mayUseTranslations(code: string): boolean {
+  return MAY_USE_TRANSLATIONS.test(code);
+}
+
+// A namespace constant needs a literal equal to a namespace name. Any backslash
+// could be an escape inside that literal.
+function namespaceLiteralPattern(bundle: ReferenceBundle): RegExp {
+  return new RegExp(`(['"\`])(?:${[...bundle.keys()].join('|')})\\1|\\\\`);
 }
 
 function walkSourceFiles(dir: string, out: string[] = []): string[] {
@@ -273,26 +288,21 @@ function resolveStaticStrings(
   return null;
 }
 
-function collectExportedNamespaceConstants(
-  files: readonly string[],
+function collectNamespaceConstants(
+  sf: ts.SourceFile,
   bundle: ReferenceBundle,
-): Map<string, readonly string[]> {
-  const result = new Map<string, readonly string[]>();
-  for (const file of files) {
-    withSourceFile(file, fs.readFileSync(file, 'utf8'), (sf) => {
-      for (const stmt of sf.statements) {
-        if (!ts.isVariableStatement(stmt)) continue;
-        for (const decl of stmt.declarationList.declarations) {
-          if (!ts.isIdentifier(decl.name) || !decl.initializer) continue;
-          const arr = extractStringArrayOrString(decl.initializer);
-          if (arr && arr.every((ns) => bundle.has(ns))) {
-            result.set(decl.name.text, arr);
-          }
-        }
+  result: Map<string, readonly string[]>,
+): void {
+  for (const stmt of sf.statements) {
+    if (!ts.isVariableStatement(stmt)) continue;
+    for (const decl of stmt.declarationList.declarations) {
+      if (!ts.isIdentifier(decl.name) || !decl.initializer) continue;
+      const arr = extractStringArrayOrString(decl.initializer);
+      if (arr && arr.every((ns) => bundle.has(ns))) {
+        result.set(decl.name.text, arr);
       }
-    });
+    }
   }
-  return result;
 }
 
 function scanSourceForMissingTranslationKeys(
@@ -301,7 +311,46 @@ function scanSourceForMissingTranslationKeys(
   bundle: ReferenceBundle,
   exportedNsConsts: ReadonlyMap<string, readonly string[]>,
 ): MissingKeyFinding[] {
-  return withSourceFile(fileLabel, code, (sf) => scanSourceFile(sf, fileLabel, bundle, exportedNsConsts));
+  const retained = parseSource(fileLabel, code);
+  try {
+    return scanSourceFile(retained.sourceFile, fileLabel, bundle, exportedNsConsts);
+  } finally {
+    retained.dispose();
+  }
+}
+
+/**
+ * Parses each relevant file once. Scanning starts only after all files were
+ * read, because it needs the namespace constants of the whole tree.
+ */
+function scanFilesForMissingTranslationKeys(
+  files: readonly string[],
+  bundle: ReferenceBundle,
+): MissingKeyFinding[] {
+  const mayDeclareNamespace = namespaceLiteralPattern(bundle);
+  const exportedNsConsts = new Map<string, readonly string[]>();
+  const toScan: { label: string; retained: ReturnType<typeof parseSource> }[] = [];
+  try {
+    for (const file of files) {
+      const code = fs.readFileSync(file, 'utf8');
+      const declares = mayDeclareNamespace.test(code);
+      const uses = mayUseTranslations(code);
+      if (!declares && !uses) continue;
+
+      const retained = parseSource(file, code);
+      if (declares) collectNamespaceConstants(retained.sourceFile, bundle, exportedNsConsts);
+      if (uses) {
+        toScan.push({ label: path.relative(SRC_DIR, file), retained });
+      } else {
+        retained.dispose();
+      }
+    }
+    return toScan.flatMap(({ label, retained }) => (
+      scanSourceFile(retained.sourceFile, label, bundle, exportedNsConsts)
+    ));
+  } finally {
+    for (const { retained } of toScan) retained.dispose();
+  }
 }
 
 function scanSourceFile(
@@ -600,18 +649,34 @@ describe('static translation key scanner', () => {
     ]);
   });
 
+  it.each([
+    ["const { t } = useTranslation(); t('missing.key');"],
+    ["i18n?.t ('missing.key')"],
+    ["function f(t) { t?.('missing.key'); }"],
+    ["const { t: tx } = useTranslation(); tx('missing.key');"],
+    ["const tx = i18n.getFixedT('de'); tx('missing.key');"],
+    ["function f(tx: TFunction) { tx('missing.key'); }"],
+    ["const x = <Trans i18nKey=\"missing.key\" />;"],
+    ["function f(\\u0074) { \\u0074('missing.key'); }"],
+  ])('does not pre-filter away %s', (sample) => {
+    expect(mayUseTranslations(sample)).toBe(true);
+    expect(
+      scanSourceForMissingTranslationKeys('Sample.tsx', sample, referenceBundle, new Map()),
+    ).toHaveLength(1);
+  });
+
+  it('pre-filters namespace constants by their literal', () => {
+    const pattern = namespaceLiteralPattern(referenceBundle);
+    for (const sample of ["'crops'", '["common"]', '`crops`', "'cro\\x70s'"]) {
+      expect(pattern.test(`export const NS = ${sample};`), sample).toBe(true);
+    }
+  });
+
   it('verifies every statically resolvable key in frontend/src exists in the German reference bundle', () => {
-    const files = walkSourceFiles(SRC_DIR);
-    const exportedNsConsts = collectExportedNamespaceConstants(files, referenceBundle);
-    const allFindings = files.flatMap((file) => {
-      const relative = path.relative(SRC_DIR, file);
-      return scanSourceForMissingTranslationKeys(
-        relative,
-        fs.readFileSync(file, 'utf8'),
-        referenceBundle,
-        exportedNsConsts,
-      );
-    });
+    const allFindings = scanFilesForMissingTranslationKeys(
+      walkSourceFiles(SRC_DIR),
+      referenceBundle,
+    );
 
     const allowlistKeys = new Set(Object.keys(MISSING_KEY_ALLOWLIST));
     const observedAllowlisted = new Set<string>();
