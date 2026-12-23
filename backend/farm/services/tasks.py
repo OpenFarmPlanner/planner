@@ -14,8 +14,8 @@ from farm.models import EntityRevision, PlantingPlan, Project, Season, Task
 from farm.services.crop_inheritance import (
     build_general_crop_index,
     plan_cultivation_type,
-    resolve_crop_field,
 )
+from farm.services.growing_methods import resolve_plan_crop_field
 from farm.services.seasonal_harvest import RecurringHarvestSchedule, recurring_harvest_schedule
 
 AUTOMATIC_TASK_TITLES = {
@@ -70,7 +70,6 @@ def plan_event_dates(
     plan: PlantingPlan, crop_index: dict[int, Any] | None = None,
 ) -> dict[str, date]:
     """Resolve known events from the same effective timing values as the plan."""
-    crop = plan.crop
     cultivation_type = plan_cultivation_type(plan, crop_index)
     events = {}
     if cultivation_type == 'pre_cultivation':
@@ -83,7 +82,7 @@ def plan_event_dates(
             events['sowing'] = plan.planting_date
         elif cultivation_type in ('pre_cultivation', 'purchased_transplant'):
             events['planting'] = plan.planting_date
-        propagation = resolve_crop_field(crop, 'propagation_duration_days', crop_index)
+        propagation = resolve_plan_crop_field(plan, 'propagation_duration_days', crop_index)
         if (
             cultivation_type == 'pre_cultivation' and 'propagation_start' not in events
             and propagation is not None and propagation > 0
@@ -325,7 +324,7 @@ def synchronize_recurring_harvest_tasks(
     plans = plans.filter(
         season__isnull=False, season__deleted_at__isnull=True, season__project_id=F('project_id'),
         crop__project_id=F('project_id'), planting_date__isnull=False,
-    ).select_related('crop').order_by('pk').select_for_update(of=('self',))
+    ).select_related('crop', 'growing_method').order_by('pk').select_for_update(of=('self',))
     for plan in plans.iterator(chunk_size=100):
         if plan.project_id not in indexes:
             indexes[plan.project_id] = build_general_crop_index(plan.project_id)

@@ -12,7 +12,7 @@ from django.db.models import Q
 from django.db.models.functions import Coalesce
 
 from .base import TimestampedModel
-from .crops import Crop
+from .crops import Crop, CropGrowingMethod
 from .projects import Project
 from .seasons import Season
 from .structure import Bed, Field, Location
@@ -141,6 +141,17 @@ class PlantingPlan(TimestampedModel):
         help_text=(
             "Cultivation type used for this plan: direct sowing, transplanting "
             "from own propagation, or transplanting bought-in young plants"
+        ),
+    )
+    growing_method = models.ForeignKey(
+        CropGrowingMethod,
+        on_delete=models.SET_NULL,
+        related_name='planting_plans',
+        null=True,
+        blank=True,
+        help_text=(
+            "Growing method of the plan's crop (or of its general Kultur) whose windows, "
+            "durations and spacing the plan uses (#2912); empty uses the crop's own values."
         ),
     )
     planning_type = models.CharField(
@@ -329,15 +340,15 @@ class PlantingPlan(TimestampedModel):
         field: str,
         general_crop_index: dict[int, Crop] | None = None,
     ) -> int | None:
-        """A crop timing value, resolved through the Sorte -> Kultur fallback.
+        """A crop timing value: the chosen growing method's, else the Sorte -> Kultur fallback.
 
         Imported here rather than at module level: the resolver lives in the
         services layer and imports `farm.models`, so a top-level import would
         close the cycle.
         """
-        from farm.services.crop_inheritance import resolve_crop_field
+        from farm.services.growing_methods import resolve_plan_crop_field
 
-        return resolve_crop_field(self.crop, field, general_crop_index)
+        return resolve_plan_crop_field(self, field, general_crop_index)
 
     def calculate_effective_harvest_dates(
         self,
@@ -535,6 +546,7 @@ class PlantingPlan(TimestampedModel):
                 if (
                     prev.planting_date != self.planting_date or prev.crop_id != self.crop_id
                     or prev.planning_type != self.planning_type
+                    or prev.growing_method_id != self.growing_method_id
                 ):
                     should_recalculate = True
             except PlantingPlan.DoesNotExist:

@@ -20,7 +20,7 @@ PLAN_SETTINGS = (
     'harvest_end_date_is_explicit', 'harvest_window_overrides', 'harvest_occurrence_actuals',
     'quantity', 'area_usage_sqm', 'row_count', 'row_length_m', 'row_spacing_m',
     'in_row_spacing_m', 'layout', 'parcel_rotation_basis', 'rotation_conflict_accepted_at',
-    'rotation_conflict_accepted_by_id', 'copied_from_plan_id', 'notes',
+    'rotation_conflict_accepted_by_id', 'copied_from_plan_id', 'notes', 'growing_method_id',
     *sorted(PlantingPlan.ACTUAL_DATE_FIELDS),
 )
 

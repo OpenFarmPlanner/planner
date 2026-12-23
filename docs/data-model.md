@@ -343,6 +343,8 @@ erDiagram
     Supplier ||--o{ CropSupplierData : supplies
     Crop ||--o{ SeedPackage : "package sizes (supplier-agnostic)"
     Crop ||--o{ CropTimingWindow : "Anzucht/Direktsaat/Pflanzung/Ernte windows"
+    Crop ||--o{ CropGrowingMethod : "named growing methods"
+    CropGrowingMethod ||--o{ CropTimingWindow : "method windows"
     Supplier ||--o{ Crop : "selected supplier of (nullable)"
     Supplier ||--o{ Crop : "retired legacy reference of (nullable)"
     PublicCrop ||--o{ Crop : "import lineage (optional, nullable)"
@@ -440,6 +442,11 @@ erDiagram
   stored or calculated per planting plan.
   Project data only (not in the crop library); a Sorte inherits them per kind
   from its Kultur. See [timing-windows.md](./timing-windows.md).
+- **`CropGrowingMethod`** is a named growing method of a crop (#2912) with a
+  cultivation type, optional durations and spacing (SI) and its own windows
+  (`CropTimingWindow.method`; crop windows have none). A linked Sorte offers its
+  Kultur's methods; `PlantingPlan.growing_method` (nullable, `SET_NULL`) picks
+  one. Project data only. See [growing-methods.md](./growing-methods.md).
 
 ## 4. Planning and operations
 

@@ -35,7 +35,7 @@ test('downloads project workbooks and a multi-file CSV archive from project sett
     }
     if (ext === 'xlsx') expect(strFromU8(files['xl/workbook.xml'])).toContain('Exportübersicht');
     if (ext === 'zip') {
-      expect(Object.keys(files)).toHaveLength(26);
+      expect(Object.keys(files)).toHaveLength(27);
       expect(strFromU8(files['Kultur.csv'])).toContain("'=example");
       const [header, crop] = strFromU8(files['Kultur.csv']).split('\r\n');
       expect(header).not.toContain('[');

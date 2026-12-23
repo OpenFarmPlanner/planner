@@ -90,7 +90,8 @@ def _group_plans(project: Project, language_code: str, season_id: int | None) ->
         # History / actual-only plantings generate no new purchase demand (#1641/#2497).
         .exclude(actual_only_history_q())
         .select_related(
-            'crop', 'crop__crop_species', 'bed__field__location', 'parcel__location', 'site',
+            'crop', 'crop__crop_species', 'growing_method',
+            'bed__field__location', 'parcel__location', 'site',
         )
         .prefetch_related('crop__crop_species__translations')
         .order_by('planting_date', 'id')

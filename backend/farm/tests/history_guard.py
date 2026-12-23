@@ -71,7 +71,7 @@ def _comparable_rows(model: type, rows: dict[str, dict[str, Any]]) -> dict[str, 
     """Active rows by pk with restorable fields only; soft-deleted rows count as absent."""
     fields = {field.attname for field in model._meta.concrete_fields} - IGNORED_FIELDS
     if model._meta.model_name == 'crop':
-        fields.add('timing_windows')
+        fields.update(('timing_windows', 'growing_methods'))
     result: dict[str, dict[str, Any]] = {}
     for pk, snapshot in rows.items():
         row = _with_legacy_snapshot_fields(model, snapshot)

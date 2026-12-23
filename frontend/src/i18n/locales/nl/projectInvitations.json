@@ -183,6 +183,7 @@
       "crop_supplier_data": "Leveranciersaanbiedingen",
       "harvest_record": "Oogsten",
       "harvest_allocation": "Oogstverdelingen",
+      "growing_method": "Teeltmethoden",
       "timing_window": "Seizoensperioden",
       "geometry_version": "Gebiedsgeometrie"
     },
