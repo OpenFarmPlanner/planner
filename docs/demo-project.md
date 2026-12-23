@@ -14,7 +14,7 @@ The service has two persistent-data entry points:
   the `seed_demo_project` management command.
 
 The template currently creates the `Solawi Sonnenacker` / `Sunny Acre CSA`
-project with three locations, six fields, twenty beds, three suppliers, thirty-two
+project with three locations, six fields, twenty beds, three suppliers, thirty-four
 crop-library rows, seed package data for the planned varieties, and
 sixty-nine planting plans across four seasons. The current season contains
 twenty-four plans and the preceding season contains twenty-three, with
@@ -211,6 +211,17 @@ names retain the ordinary API fallback when the shared catalog lacks a translati
 demo creation never seeds or rewrites global species translations. Supplier brands,
 cultivar names, botanical names, identifiers, enum codes and agronomic values
 are not translated. Automatic task event titles use the existing UI translations.
+The demo grows two lettuces instead of the broad species "Salat": a butterhead
+lettuce (Kopfsalat, with May King) and a leaf lettuce (Pflücksalat, with Lollo
+Bionda). Each links only to a published species that carries that name itself.
+A synonym does not count, because "Kopfsalat" is also a synonym of "Salat".
+While such a species is missing, the general crop and its variety stay unlinked
+and the variety stores its own copy of the general values (including germination
+data and timing windows), as it cannot inherit them. If the crops are linked to a
+species later, the copied values count as the variety's own, so later edits of the
+general crop no longer reach them. "Reset demo data" applies the current template; other existing projects
+are not changed.
+
 The management command defaults to German for existing screenshot workflows and accepts
 `--language en`, `--language fr` or `--language es` for localized fixtures.
 

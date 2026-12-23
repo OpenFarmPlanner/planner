@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import Decimal
@@ -16,7 +17,7 @@ from django.utils.text import slugify
 from accounts.models import UserProjectSettings
 from config.languages import normalize_language_tag, resolve_request_language
 from crops.models import CropSpecies
-from crops.services import find_species_by_common_name
+from crops.services import find_species_by_common_name, find_species_by_own_name
 from farm.germination import GERMINATION_FIELDS
 from farm.models import (
     BatchOperation,
@@ -44,8 +45,10 @@ from farm.models import (
     Task,
 )
 from farm.models.crop_losses import CropLossCause, CropLossType, CropLossUnit
+from farm.models.crops import get_crop_field_value, set_crop_field_value
 from farm.models.harvests import HarvestConversionSource, HarvestUnit
 from farm.services.crop_companions import library_companions
+from farm.services.crop_inheritance import CROP_INHERITABLE_FIELDS
 from farm.services.data_ceilings import ensure_project_capacity
 from farm.services.demo_features import (
     FEATURE_TEXT,
@@ -56,6 +59,7 @@ from farm.services.plant_count import effective_in_row_spacing_m, effective_row_
 from farm.services.plant_layouts import LAYOUT_ROWS, generate_rows
 from farm.services.project_users import get_or_create_project_user
 from farm.services.seasons import assign_unassigned_planting_plans, get_or_create_season_for_date
+from farm.services.timing_windows import load_timing_window_index
 
 User = get_user_model()
 
@@ -178,6 +182,11 @@ DEMO_ORCHARD_CROP_NAMES = {
     'nl': 'Appelboom',
 }
 
+# These demo crops link only to a species that carries their name itself.
+# "Kopfsalat" is also a synonym of the broad species "Salat", which the demo
+# must never use (#2763).
+OWN_NAME_SPECIES_CROP_KEYS = ('kopfsalat', 'pfluecksalat')
+
 DEMO_TEXT = {
     'de': {
         'locations': {
@@ -220,7 +229,8 @@ DEMO_TEXT = {
         },
         'crops': {
             'karotte': ('Karotte', 'Nantaise 2', 'Apiaceae'),
-            'salat': ('Salat', 'Lollo Bionda', 'Asteraceae'),
+            'kopfsalat': ('Kopfsalat', 'Maikönig', 'Asteraceae'),
+            'pfluecksalat': ('Pflücksalat', 'Lollo Bionda', 'Asteraceae'),
             'tomate': ('Tomate', 'Ruthje', 'Solanaceae'),
             'gurke': ('Gurke', 'Tanja', 'Cucurbitaceae'),
             'mangold': ('Mangold', 'Bright Lights', 'Amaranthaceae'),
@@ -294,7 +304,8 @@ DEMO_TEXT = {
         },
         'crops': {
             'karotte': ('Carrot', 'Nantaise 2', 'Apiaceae'),
-            'salat': ('Lettuce', 'Lollo Bionda', 'Asteraceae'),
+            'kopfsalat': ('Butterhead lettuce', 'May King', 'Asteraceae'),
+            'pfluecksalat': ('Leaf lettuce', 'Lollo Bionda', 'Asteraceae'),
             'tomate': ('Tomato', 'Ruthje', 'Solanaceae'),
             'gurke': ('Cucumber', 'Tanja', 'Cucurbitaceae'),
             'mangold': ('Chard', 'Bright Lights', 'Amaranthaceae'),
@@ -363,7 +374,8 @@ DEMO_TEXT = {
         },
         'crops': {
             'karotte': ('Carotte', 'Nantaise 2', 'Apiaceae'),
-            'salat': ('Laitue', 'Lollo Bionda', 'Asteraceae'),
+            'kopfsalat': ('Laitue beurre', 'May King', 'Asteraceae'),
+            'pfluecksalat': ('Laitue à couper', 'Lollo Bionda', 'Asteraceae'),
             'tomate': ('Tomate', 'Ruthje', 'Solanaceae'),
             'gurke': ('Concombre', 'Tanja', 'Cucurbitaceae'),
             'mangold': ('Blette', 'Bright Lights', 'Amaranthaceae'),
@@ -433,7 +445,8 @@ DEMO_TEXT = {
         },
         'crops': {
             'karotte': ('Zanahoria', 'Nantaise 2', 'Apiaceae'),
-            'salat': ('Lechuga', 'Lollo Bionda', 'Asteraceae'),
+            'kopfsalat': ('Lechuga mantecosa', 'May King', 'Asteraceae'),
+            'pfluecksalat': ('Lechuga de hoja', 'Lollo Bionda', 'Asteraceae'),
             'tomate': ('Tomate', 'Ruthje', 'Solanaceae'),
             'gurke': ('Pepino', 'Tanja', 'Cucurbitaceae'),
             'mangold': ('Acelga', 'Bright Lights', 'Amaranthaceae'),
@@ -590,6 +603,11 @@ def is_demo_project_description(description: str | None) -> bool:
 
 def find_demo_crop_species(name: str | None) -> CropSpecies | None:
     """Resolve a demo crop name through all language variants in the template."""
+    for crop_key in OWN_NAME_SPECIES_CROP_KEYS:
+        names = [text['crops'][crop_key][0] for text in DEMO_TEXT.values()]
+        if name in names:
+            return next(filter(None, map(find_species_by_own_name, names)), None)
+
     species = find_species_by_common_name(name)
     if species is not None:
         return species
@@ -814,6 +832,7 @@ def populate_demo_project(
         _create_parcel_rotation(project, fields, beds, language)
         crops = _create_crops(project, suppliers, language_code=language)
         populate_demo_crop_features(project, crops, suppliers, language_code=language)
+        _copy_general_values_to_unlinked_varieties(crops.values())
         _create_planting_plans(
             project,
             crops,
@@ -1303,6 +1322,27 @@ def _create_demo_geometry_history(
         )
 
 
+def _copy_general_values_to_unlinked_varieties(crops: Iterable[Crop]) -> None:
+    """Give each variety without a species link what it would otherwise inherit.
+
+    Only unlinked varieties: a linked one keeps inheriting from its general crop.
+    Runs after all crop data is seeded, so it covers every inheritable field.
+    """
+    unlinked = [crop for crop in crops if crop.crop_species_id is None]
+    generals = {crop.name: crop for crop in unlinked if not crop.variety}
+    windows = load_timing_window_index([crop.pk for crop in unlinked])
+    for variety in unlinked:
+        general = generals.get(variety.name)
+        if not variety.variety or general is None:
+            continue
+        for field in CROP_INHERITABLE_FIELDS:
+            if get_crop_field_value(variety, field) in (None, '', []):
+                set_crop_field_value(variety, field, get_crop_field_value(general, field))
+        if not windows.get(variety.pk):
+            variety.pending_timing_windows = list(windows.get(general.pk, ()))
+        variety.save()
+
+
 def _create_crops(project: Project, suppliers: dict[str, Supplier], *, language_code: str) -> dict[str, Crop]:
     crop_text = DEMO_TEXT[language_code]['crops']
     crop_specs = [
@@ -1454,15 +1494,15 @@ def _create_crops(project: Project, suppliers: dict[str, Supplier], *, language_
             germination_rate=80,
         ),
         CropSpec(
-            key='salat-art',
-            name=crop_text['salat'][0],
+            key='kopfsalat-art',
+            name=crop_text['kopfsalat'][0],
             variety='',
             color='#4d7c0f',
             cultivation_types=['pre_cultivation'],
             growth_days=44,
             harvest_days=10,
             propagation_days=24,
-            crop_family=crop_text['salat'][2],
+            crop_family=crop_text['kopfsalat'][2],
             nutrient_demand='medium',
             row_spacing_m=0.30,
             distance_within_row_m=0.30,
@@ -1476,29 +1516,9 @@ def _create_crops(project: Project, suppliers: dict[str, Supplier], *, language_
             is_species=True,
         ),
         CropSpec(
-            key='salat',
-            name=crop_text['salat'][0],
-            variety=crop_text['salat'][1],
-            color='#65a30d',
-            cultivation_types=[],
-            growth_days=42,
-            harvest_days=None,
-            propagation_days=None,
-            crop_family=None,
-            nutrient_demand='',
-            row_spacing_m=None,
-            distance_within_row_m=None,
-            expected_yield=None,
-            harvest_method='',
-            tkg=Decimal('1.10'),
-            supplier_key='sativa',
-            packaging_sizes=[{'size_value': 250, 'size_unit': 'seeds'}, {'size_value': 1000, 'size_unit': 'seeds'}],
-            germination_rate=88,
-        ),
-        CropSpec(
             key='salat-maikoenig',
-            name=crop_text['salat'][0],
-            variety='Maikönig' if language_code == 'de' else 'May King',
+            name=crop_text['kopfsalat'][0],
+            variety=crop_text['kopfsalat'][1],
             color='#84cc16',
             cultivation_types=['direct_sowing'],
             growth_days=50,
@@ -1517,6 +1537,48 @@ def _create_crops(project: Project, suppliers: dict[str, Supplier], *, language_
             supplier_key='bingenheimer',
             packaging_sizes=[{'size_value': 5, 'size_unit': 'g'}],
             germination_rate=84,
+        ),
+        CropSpec(
+            key='pfluecksalat-art',
+            name=crop_text['pfluecksalat'][0],
+            variety='',
+            color='#3f6212',
+            cultivation_types=['pre_cultivation'],
+            growth_days=35,
+            harvest_days=28,
+            propagation_days=24,
+            crop_family=crop_text['pfluecksalat'][2],
+            nutrient_demand='medium',
+            row_spacing_m=0.30,
+            distance_within_row_m=0.25,
+            expected_yield=Decimal('2.00'),
+            harvest_method='per_sqm',
+            sowing_depth_m=None,
+            seed_rate_pre_value=1.0,
+            seed_rate_pre_unit='seeds_per_plant',
+            safety_pre=20,
+            tkg=None,
+            is_species=True,
+        ),
+        CropSpec(
+            key='salat',
+            name=crop_text['pfluecksalat'][0],
+            variety=crop_text['pfluecksalat'][1],
+            color='#65a30d',
+            cultivation_types=[],
+            growth_days=42,
+            harvest_days=None,
+            propagation_days=None,
+            crop_family=None,
+            nutrient_demand='',
+            row_spacing_m=None,
+            distance_within_row_m=None,
+            expected_yield=None,
+            harvest_method='',
+            tkg=Decimal('1.10'),
+            supplier_key='sativa',
+            packaging_sizes=[{'size_value': 250, 'size_unit': 'seeds'}, {'size_value': 1000, 'size_unit': 'seeds'}],
+            germination_rate=88,
         ),
         CropSpec(
             key='gurke-art',
