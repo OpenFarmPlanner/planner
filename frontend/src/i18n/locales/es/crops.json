@@ -633,7 +633,9 @@
       "supplier": "Proveedor",
       "image": "Imagen",
       "selectedSeedDemandSupplier": "Proveedor para la necesidad de semillas",
-      "timingWindows": "Periodos estacionales"
+      "timingWindows": "Periodos estacionales",
+      "growingMethod": "Método de cultivo",
+      "growingMethods": "Métodos de cultivo"
     },
     "objectTypes": {
       "crop": "Cultivo",

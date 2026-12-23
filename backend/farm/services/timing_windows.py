@@ -22,6 +22,11 @@ of #1075: open field, polytunnel, greenhouse); without one it is general.
 environment: per kind the environment's own windows, otherwise the general
 ones; an unknown environment uses only the general windows.
 
+A crop's growing methods (#2912) have windows of their own (rows with
+``method`` set, never part of the crop's windows). :func:`method_timing_windows`
+is the rule for a plan with a method: per kind the method's windows, otherwise
+the crop's; applicability follows.
+
 Every rule lives here, so the import, the planning hints and the sowing-month
 filter resolve windows identically. The frontend keeps a small equivalent
 (``frontend/src/crops/timingWindows.ts``); the shared cases in
@@ -39,7 +44,7 @@ from datetime import date
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
-    from farm.models import Crop, CropTimingWindow
+    from farm.models import Crop, CropGrowingMethod, CropTimingWindow
 
 KIND_PRE_CULTIVATION = 'pre_cultivation'
 KIND_DIRECT_SOWING = 'direct_sowing'
@@ -617,10 +622,16 @@ def load_timing_window_index(
     *,
     project_id: int | None = None,
 ) -> TimingWindowIndex:
-    """Every window of the given crops (or of a whole project), keyed by crop id, in one query."""
+    """The crops' own windows (or a whole project's), keyed by crop id, in one query.
+
+    Windows of a growing method are not the crop's own; see
+    :func:`load_method_timing_window_index`.
+    """
     from farm.models import CropTimingWindow
 
-    queryset = CropTimingWindow.objects.order_by('crop_id', 'position', 'id')
+    queryset = CropTimingWindow.objects.filter(method__isnull=True).order_by(
+        'crop_id', 'position', 'id',
+    )
     if project_id is not None:
         queryset = queryset.filter(crop__project_id=project_id)
     if crop_ids is not None:
@@ -639,12 +650,82 @@ def replace_crop_timing_windows(crop: Crop, windows: Sequence[TimingWindow]) -> 
     """
     from farm.models import CropTimingWindow
 
-    CropTimingWindow.objects.filter(crop=crop).delete()
+    CropTimingWindow.objects.filter(crop=crop, method__isnull=True).delete()
+    _create_window_rows(crop, None, windows)
+
+
+def _create_window_rows(
+    crop: Crop, method: CropGrowingMethod | None, windows: Iterable[TimingWindow],
+) -> None:
+    from farm.models import CropTimingWindow
+
     positions: dict[TimingWindowGroup, int] = defaultdict(int)
     rows = []
     for window in windows:
         group = (window.kind, window.environment)
-        rows.append(CropTimingWindow(crop=crop, position=positions[group], **window.model_kwargs()))
+        rows.append(CropTimingWindow(
+            crop=crop, method=method, position=positions[group], **window.model_kwargs(),
+        ))
         positions[group] += 1
     if rows:
         CropTimingWindow.objects.bulk_create(rows)
+
+
+# --------------------------------------------------------------------------
+# Growing methods (#2912)
+# --------------------------------------------------------------------------
+
+MethodTimingWindowIndex = dict[int, list[TimingWindow]]
+
+
+def load_method_timing_window_index(
+    method_ids: Iterable[int] | None = None, *, project_id: int | None = None,
+) -> MethodTimingWindowIndex:
+    """The windows of the given growing methods (or of a whole project's), keyed by method id.
+
+    One query; none for an empty list of methods.
+    """
+    from farm.models import CropTimingWindow
+
+    rows = CropTimingWindow.objects.filter(method__isnull=False)
+    if method_ids is not None:
+        method_ids = list(method_ids)
+        if not method_ids:
+            return {}
+        rows = rows.filter(method_id__in=method_ids)
+    if project_id is not None:
+        rows = rows.filter(crop__project_id=project_id)
+    index: MethodTimingWindowIndex = defaultdict(list)
+    rows = rows.order_by('method_id', 'position', 'id')
+    for row in rows:
+        index[row.method_id].append(TimingWindow.from_model(row))
+    return {method_id: sort_windows(windows) for method_id, windows in index.items()}
+
+
+def method_timing_windows(
+    crop_windows: Iterable[TimingWindow], method_windows: Iterable[TimingWindow],
+) -> list[TimingWindow]:
+    """The windows a plan with a growing method uses, before environment applicability.
+
+    Per kind: the method's windows when it has any of that kind, in every
+    growing environment; otherwise the crop's effective windows of that kind.
+    A method's general window therefore replaces the crop's polytunnel window
+    of the same kind, because the method's windows describe a different
+    season, not a different place.
+    """
+    method_list = list(method_windows)
+    method_kinds = {window.kind for window in method_list}
+    return sort_windows([
+        *(window for window in crop_windows if window.kind not in method_kinds),
+        *method_list,
+    ])
+
+
+def replace_method_timing_windows(
+    method: CropGrowingMethod, windows: Sequence[TimingWindow],
+) -> None:
+    """Make ``windows`` the method's windows, numbered per kind and environment as given."""
+    from farm.models import CropTimingWindow
+
+    CropTimingWindow.objects.filter(method=method).delete()
+    _create_window_rows(method.crop, method, windows)

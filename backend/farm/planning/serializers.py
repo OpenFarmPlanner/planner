@@ -24,6 +24,7 @@ from farm.common.validation_codes import coded
 from farm.models import (
     Bed,
     Crop,
+    CropGrowingMethod,
     Field,
     GrowingAreaGeometryVersion,
     Location,
@@ -66,7 +67,6 @@ from farm.services.crop_inheritance import (
     plan_cultivation_type,
     resolve_crop_display_color,
     resolve_crop_field,
-    resolve_plants_per_m2,
 )
 from farm.services.crop_rotation import RotationResult, RotationService
 from farm.services.demo_project import find_demo_crop_species, is_demo_project_description
@@ -83,6 +83,13 @@ from farm.services.growing_area_geometry import (
     RemovedAreaIndex,
     attribution_geometry,
     geometry_view_date,
+)
+from farm.services.growing_methods import (
+    method_allows_cultivation,
+    method_offered_by,
+    plan_growing_method,
+    resolve_plan_crop_field,
+    resolve_plan_plants_per_m2,
 )
 from farm.services.harvests import HarvestTotals, plan_harvest_totals
 from farm.services.operational_dates import recorded_field_start
@@ -452,6 +459,25 @@ class CropLayoutPlacementSerializer(serializers.Serializer):
         return attrs
 
 
+class ProjectGrowingMethodField(serializers.PrimaryKeyRelatedField):
+    """A growing method of the active project's crops; others read as nonexistent.
+
+    Reads as ``null`` while the plan's crop does not offer the stored method
+    (it has no effect then); crop changes clear such a method anyway.
+    """
+
+    def get_attribute(self, instance: PlantingPlan) -> Any:
+        if instance.growing_method_id is None or instance.crop is None:
+            return None
+        index = self.parent._general_crop_index(instance)
+        return super().get_attribute(instance) if plan_growing_method(instance, index) else None
+
+    def get_queryset(self):
+        project = _resolve_active_project_from_serializer(self.parent)
+        queryset = CropGrowingMethod.objects.all()
+        return queryset.filter(crop__project=project) if project else queryset.none()
+
+
 class PlantingPlanSerializer(serializers.ModelSerializer):
     # allow_null=True lets DRF's dotted-source lookup gracefully return None
     # instead of raising when `crop` itself is null (draft plans without
@@ -465,6 +491,16 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
     # *effective* values so a Sorte that only overrides some fields still drives
     # the calendar with its general Kultur's remaining values.
     crop_propagation_duration_days = serializers.SerializerMethodField(read_only=True)
+    growing_method = ProjectGrowingMethodField(
+        required=False, allow_null=True,
+        help_text=(
+            "One of the growing methods the crop offers (a Sorte offers its general Kultur's), "
+            "or null for none. Its windows, durations and spacing replace the crop's, below the "
+            "plan's own values. Choosing one sets the cultivation type to the method's (a "
+            "transplanting method also allows bought-in plants); changing the crop or the "
+            'cultivation type to one the method does not offer clears it (#2912).'
+        ),
+    )
     crop_cultivation_type = serializers.SerializerMethodField(read_only=True)
     crop_cultivation_types = serializers.SerializerMethodField(read_only=True)
     crop_life_cycle = serializers.SerializerMethodField(
@@ -708,10 +744,10 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
         return cache[obj.project_id]
 
     def _effective_crop_value(self, obj: PlantingPlan, field: str) -> object:
-        """A crop field with the Sorte -> general Kultur fallback applied."""
+        """A crop field as the plan uses it: its method's, else the Sorte -> Kultur fallback."""
         if obj.crop is None:
             return None
-        return resolve_crop_field(obj.crop, field, self._general_crop_index(obj))
+        return resolve_plan_crop_field(obj, field, self._general_crop_index(obj))
 
     def get_crop_propagation_duration_days(self, obj: PlantingPlan) -> int | None:
         return self._effective_crop_value(obj, 'propagation_duration_days')
@@ -1024,7 +1060,10 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
         supports_spacing = bed_area or obj.row_count or (obj.layout or {}).get('procedural')
         if not obj.crop_id or not supports_spacing:
             return None
-        probe = PlantingPlan(crop=obj.crop, project_id=obj.project_id, row_count=obj.row_count)
+        probe = PlantingPlan(
+            crop=obj.crop, project_id=obj.project_id, row_count=obj.row_count,
+            growing_method=obj.growing_method,
+        )
         index = self._general_crop_index(obj)
         in_row = effective_in_row_spacing_m(probe, index)
         between = effective_row_spacing_m(probe, index)
@@ -1069,6 +1108,7 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
         self._validate_project_scope(attrs)
         if actual_dates_only:
             return attrs
+        self._resolve_growing_method(attrs)
         validate_individual_planting(attrs, self.instance)
         self._validate_explicit_rows(attrs)
         self._validate_create_has_active_season(attrs)
@@ -1493,7 +1533,7 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
         if not requested and not moving_planting:
             return
         proposed = copy(current) if current else PlantingPlan()
-        for field in ('crop', 'planting_date', 'planning_type'):
+        for field in ('crop', 'planting_date', 'planning_type', 'growing_method'):
             if field in attrs:
                 setattr(proposed, field, attrs[field])
         if proposed.crop is None or proposed.planting_date is None:
@@ -1705,6 +1745,40 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
                 ),
             })
 
+    def _resolve_growing_method(self, attrs: dict[str, Any]) -> None:
+        """Keep the plan's growing method, crop and cultivation type consistent (#2912).
+
+        The last change wins: choosing a method sets its cultivation type;
+        choosing a crop or cultivation type the method does not offer clears it.
+        """
+        instance = self.instance
+        crop = attrs['crop'] if 'crop' in attrs else (instance.crop if instance else None)
+        cultivation = attrs.get(
+            'cultivation_type', instance.cultivation_type if instance else '',
+        ) or ''
+        if 'growing_method' not in attrs:
+            method = instance.growing_method if instance and instance.growing_method_id else None
+            if method is not None and not (
+                method_offered_by(method, crop) and method_allows_cultivation(method, cultivation)
+            ):
+                attrs['growing_method'] = None
+            return
+        method = attrs['growing_method']
+        if method is None:
+            return
+        if not method_offered_by(method, crop):
+            raise serializers.ValidationError({'growing_method': coded(
+                "The growing method does not belong to the plan's crop.",
+                'growing_method_not_offered',
+            )})
+        if 'cultivation_type' in attrs and not method_allows_cultivation(method, cultivation):
+            raise serializers.ValidationError({'cultivation_type': coded(
+                'The cultivation type does not match the growing method.',
+                'growing_method_cultivation_type_mismatch',
+            )})
+        if not cultivation or not method_allows_cultivation(method, cultivation):
+            attrs['cultivation_type'] = method.cultivation_type
+
     def _validate_minimal_identity(self, attrs):
         """A plan can be saved as a draft missing bed/planting_date/
         cultivation_type, but it must identify itself by at least a crop
@@ -1780,7 +1854,10 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
                 attrs['quantity'] = None
             attrs['area_usage_sqm'] = area_input_value
         elif area_input_unit == 'PLANTS':
-            attrs['area_usage_sqm'] = self._plants_to_area(area_input_value, crop).quantize(
+            method = attrs['growing_method'] if 'growing_method' in attrs else (
+                self.instance.growing_method if self.instance else None
+            )
+            attrs['area_usage_sqm'] = self._plants_to_area(area_input_value, crop, method).quantize(
                 Decimal('0.01')
             )
             attrs['quantity'] = (
@@ -1788,8 +1865,8 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
                 else None
             )
 
-    def _plants_to_area(self, plant_count, crop):
-        """Convert a plant count into an area in m² using the crop's spacing."""
+    def _plants_to_area(self, plant_count, crop, growing_method=None):
+        """Convert a plant count into an area in m² using the method's, else the crop's spacing."""
         # Validate crop is present
         if not crop:
             raise serializers.ValidationError({
@@ -1800,7 +1877,9 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
             })
 
         # Validate crop has valid spacing
-        plants_per_m2 = resolve_plants_per_m2(crop)
+        plants_per_m2 = resolve_plan_plants_per_m2(
+            PlantingPlan(crop=crop, project_id=crop.project_id, growing_method=growing_method),
+        )
         if plants_per_m2 is None or plants_per_m2 <= 0:
             raise serializers.ValidationError({
                 'area_input_unit': coded(

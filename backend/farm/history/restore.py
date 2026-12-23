@@ -188,6 +188,8 @@ def restore_crop_from_revision(crop: Crop, revision: EntityRevision) -> Crop:
         _apply_crop_snapshot_fields(crop, snapshot)
         if 'timing_windows' in revision.snapshot:
             crop._pending_timing_windows = revision.snapshot['timing_windows'] or []
+        if 'growing_methods' in revision.snapshot:
+            crop._pending_growing_methods = revision.snapshot['growing_methods'] or []
         if 'library_pinned_fields' not in revision.snapshot:
             crop.library_pinned_fields = []
         crop.deleted_at = None
@@ -287,18 +289,26 @@ def _crop_restore_reference(
 def _restore_snapshot_children(model: type, object_id: int, snapshot: dict) -> None:
     """Write back the child rows a snapshot carries next to its own columns.
 
-    A crop snapshot holds its own timing windows under ``timing_windows``;
-    one taken before windows existed has no such key and leaves them alone.
+    A crop snapshot holds its own timing windows under ``timing_windows`` and
+    its growing methods under ``growing_methods``; one taken before either
+    existed has no such key and leaves them alone.
     """
-    if model is not Crop or not isinstance(snapshot, dict) or 'timing_windows' not in snapshot:
+    if model is not Crop or not isinstance(snapshot, dict):
         return
+    if 'timing_windows' not in snapshot and 'growing_methods' not in snapshot:
+        return
+    from farm.services.growing_methods import replace_crop_growing_methods
     from farm.services.timing_windows import TimingWindow, replace_crop_timing_windows
 
     crop = Crop.all_objects.filter(pk=object_id).first()
-    if crop is not None:
+    if crop is None:
+        return
+    if 'timing_windows' in snapshot:
         replace_crop_timing_windows(
             crop, [TimingWindow.from_dict(window) for window in snapshot['timing_windows'] or []],
         )
+    if 'growing_methods' in snapshot:
+        replace_crop_growing_methods(crop, snapshot['growing_methods'] or [])
 
 
 def _legacy_plan_planning_type(snapshot: dict) -> str:
@@ -376,7 +386,8 @@ def _with_legacy_snapshot_fields(model: type, snapshot: dict) -> dict:
             'harvest_occurrence_actuals': {}, 'parcel_id': None,
             'site_id': None, 'individual_bed': False, 'individual_positions': [],
             'individual_count': None,
-            'estimated_canopy_diameter_m': None, **snapshot,
+            # Plan snapshots recorded before farm 0223 (#2912) had no growing method.
+            'estimated_canopy_diameter_m': None, 'growing_method_id': None, **snapshot,
         }
     if model is Task:
         return {'suppressed_by_harvest_configuration': False, **snapshot}

@@ -249,6 +249,9 @@ export function formatHistoryChangeValue(
   if ((field === 'timing_windows' || TIMING_WINDOW_FIELDS.has(field)) && Array.isArray(value)) {
     return formatTimingWindowValue(value, field, t);
   }
+  if (field === 'growing_methods' && Array.isArray(value)) {
+    return formatGrowingMethodNames(value);
+  }
   if (typeof value === 'string') {
     if (field === 'water_requirement' || field === 'life_cycle' || field === 'winter_hardiness') {
       return formatSiteHealthValue(field, value, t);
@@ -322,6 +325,14 @@ export function formatHistoryChangeValue(
     return t('history.complexValue');
   }
   return String(value);
+}
+
+/** A crop revision's growing methods (#2912), by name; their details stay in the detail view. */
+function formatGrowingMethodNames(methods: unknown[]): string {
+  return methods
+    .map((method) => (method && typeof method === 'object' ? (method as { name?: unknown }).name : null))
+    .filter((name): name is string => typeof name === 'string' && name !== '')
+    .join('; ');
 }
 
 function extractObjectIdFromSummary(summary: string): number | null {
