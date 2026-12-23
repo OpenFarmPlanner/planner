@@ -1305,7 +1305,7 @@ describe('ChangeProposalQueue field-group review', () => {
       expect(await within(panel).findByRole('button', { name: '2 annehmen' })).toBeEnabled();
     });
 
-    it('drops a decided row and updates the counts (#2936)', async () => {
+    it('drops a decided row, updates the counts and focuses the remaining row (#2936)', async () => {
       const user = userEvent.setup();
       const { panel, single, onReview } = await openBlockedReview(user, [
         preview.results[0],
@@ -1317,9 +1317,28 @@ describe('ChangeProposalQueue field-group review', () => {
       expect(onReview).toHaveBeenCalledWith(expect.objectContaining({ id: 13 }), 'reject', '', expect.anything());
       await waitFor(() => expect(within(panel).queryByTestId('bulk-preview-13')).not.toBeInTheDocument());
       expect(within(panel).getByTestId('bulk-preview-summary')).toHaveTextContent('0');
-      await waitFor(() => expect(
-        within(panel).getByRole('heading', { name: 'Beiträge gesammelt annehmen' }),
-      ).toHaveFocus());
+      // The row itself, never an action: a second Enter must not open anything (#2935).
+      await waitFor(() => expect(within(panel).getByTestId('bulk-preview-11')).toHaveFocus());
+    });
+
+    it('focuses the next blocked row, not its review button (#2936)', async () => {
+      const user = userEvent.setup();
+      const blocked = (id: number, blocker: string) => ({
+        proposal: id, eligible: false, blocker, depends_on: null, review: null,
+      });
+      const loadBulkPreview = vi.fn()
+        .mockResolvedValueOnce({ limit: 50, results: [blocked(11, 'conflict'), blocked(13, 'conflict')] })
+        .mockResolvedValue({ limit: 50, results: [blocked(11, 'not_pending'), blocked(13, 'conflict')] });
+      renderQueue({ proposals: [spinach, stale], loadBulkPreview, onBulkApprove: vi.fn() });
+      await user.click(screen.getByRole('checkbox', { name: 'Alle angezeigten Beiträge auswählen' }));
+      await user.click(screen.getByRole('button', { name: '2 ausgewählte Beiträge annehmen' }));
+      const panel = await screen.findByRole('dialog', { name: 'Beiträge gesammelt annehmen' });
+      await user.click(await within(panel).findByRole('button', { name: 'Prüfen: Spinat (Matador)' }));
+      const single = await screen.findByRole('dialog', { name: 'Beitrag prüfen' });
+
+      await user.click(await within(single).findByRole('button', { name: 'Ablehnen' }));
+
+      await waitFor(() => expect(within(panel).getByTestId('bulk-preview-13')).toHaveFocus());
     });
 
     it('closes once no selected contribution is left (#2936)', async () => {

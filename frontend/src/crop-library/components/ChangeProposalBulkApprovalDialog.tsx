@@ -216,17 +216,22 @@ export default function ChangeProposalBulkApprovalDialog({
     return () => { cancelled = true; };
   }, [proposals, loadPreview, requestKey, reviewOpen]);
 
-  // Back from a single review: focus stays with the row, or moves to the next one.
+  // Back from a single review: focus stays with the row. Once the row left the
+  // list, the next one takes it, never that row's button (#2935).
   useEffect(() => {
     const origin = returnFocusRef.current;
     if (!origin || reviewOpen || loadedKey !== requestKey) return;
     returnFocusRef.current = null;
-    const findRow = (id: number) => contentRef.current?.querySelector<HTMLElement>(`[data-bulk-row="${id}"]`);
+    const findRow = (id: number) => (
+      contentRef.current?.querySelector<HTMLElement>(`[data-decision-row="proposal:${id}"]`)
+    );
     const row = findRow(origin.id);
-    const next = origin.order.slice(origin.order.indexOf(origin.id) + 1).map(findRow).find(Boolean);
+    const at = origin.order.indexOf(origin.id);
+    // The rows after it in their former order, then those before it, nearest first.
+    const neighbours = [...origin.order.slice(at + 1), ...origin.order.slice(0, at).reverse()];
     const target = row
       ? row.querySelector<HTMLElement>('[data-bulk-review]') ?? row
-      : next?.querySelector<HTMLElement>('[data-bulk-review]') ?? next ?? titleRef.current;
+      : neighbours.map(findRow).find(Boolean) ?? titleRef.current;
     target?.focus({ preventScroll: true });
   }, [loadedKey, requestKey, reviewOpen, previews]);
 
@@ -328,9 +333,10 @@ export default function ChangeProposalBulkApprovalDialog({
         component="section"
         variant="outlined"
         data-testid={`bulk-preview-${proposal.id}`}
-        data-bulk-row={proposal.id}
+        data-decision-row={`proposal:${proposal.id}`}
+        aria-label={entryLabel(proposal)}
         tabIndex={-1}
-        sx={{ p: 1.5, borderRadius: 1, '&:focus-visible': { outline: 2, outlineColor: 'primary.main' } }}
+        sx={{ p: 1.5, borderRadius: 1 }}
       >
         <Stack spacing={1}>
           <Stack direction="row" spacing={0.5} sx={{ alignItems: 'flex-start' }}>
