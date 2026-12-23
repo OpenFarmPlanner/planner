@@ -78,7 +78,7 @@ describe('ExistingCropLinkDialog', () => {
     setup();
     const linkRadio = screen.getByRole('radio', { name: t('library.importDecision.link') });
     const copyRadio = screen.getByRole('radio', { name: t('library.importDecision.copy') });
-    expect(screen.getByText(t('library.sync.loading'))).toBeVisible();
+    expect(screen.getByRole('status')).toHaveTextContent(t('library.sync.loading'));
     expect(linkRadio).toBeDisabled();
     expect(copyRadio).toBeDisabled();
     await act(async () => resolvePreview(loaded));
@@ -87,6 +87,14 @@ describe('ExistingCropLinkDialog', () => {
     fireEvent.click(copyRadio);
     expect(copyRadio).toBeChecked();
     expect(button('copy')).toBeEnabled();
+  });
+
+  it('offers the modes again when the preview cannot be loaded (#2951)', async () => {
+    preview.mockRejectedValue(new Error('offline'));
+    setup();
+    expect(await screen.findByText(t('library.sync.loadError'))).toBeVisible();
+    expect(screen.getByRole('radio', { name: t('library.importDecision.link') })).toBeEnabled();
+    expect(screen.getByRole('radio', { name: t('library.importDecision.copy') })).toBeEnabled();
   });
 
   it('requires an explicit target for multiple candidates', async () => {
