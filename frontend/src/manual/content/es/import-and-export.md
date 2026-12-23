@@ -28,9 +28,9 @@ Un proyecto nuevo trae una ubicación vacía con el nombre del proyecto. Si tu a
 En la página **Planes de cultivo** puedes exportar la vista actual, la temporada activa o todas las temporadas en **OpenDocument (.ods)**, **Excel (.xlsx)**, **CSV** o **JSON**, y volver a importarlas:
 
 1. Elige **Importar planes de cultivo** junto a la tabla (o directamente desde el estado vacío).
-2. Si lo necesitas, descarga una plantilla con ejemplos (**ODS**, **Excel**, **CSV** o **JSON**) y edítala en LibreOffice, Excel o un editor de texto. Los encabezados se reconocen en todos los idiomas compatibles.
+2. Si lo necesitas, descarga una plantilla con ejemplos (**ODS**, **Excel**, **CSV** o **JSON**) y edítala en LibreOffice, Excel o un editor de texto. Los encabezados se reconocen en todos los idiomas compatibles. Los bancales y los cultivos ya deben existir en el proyecto. Las filas de ejemplo usan las superficies y los cultivos de las plantillas de superficies y de cultivos; sustitúyelas por tus propios datos.
 3. Elige el archivo. Sin indicación de temporada, todas las filas van a la temporada activa. Para importar varias temporadas a la vez, usa una columna **Temporada** o una hoja por temporada (véase más abajo). Las temporadas que faltan solo se crean tras tu confirmación explícita. Importa primero la **temporada más antigua**. Los archivos de superficies de cultivo y las exportaciones del proyecto se reconocen y se rechazan con una indicación.
-4. Resuelve los cultivos o bancales desconocidos o ambiguos directamente en la vista previa (elige un destino u omite esas filas); cada elección se reutiliza en todas las filas con el mismo valor de origen. Los errores solo bloquean su propia fila.
+4. Resuelve los cultivos o bancales desconocidos o ambiguos directamente en la vista previa (elige un destino u omite esas filas); cada elección se reutiliza en todas las filas con el mismo valor de origen. Las filas a las que solo les falta esta elección cuentan como **Asignación pendiente**, no como errores, y solo se importan una vez asignadas. Los errores solo bloquean su propia fila.
 
 ### Qué necesita el archivo
 

@@ -28,9 +28,9 @@ Een nieuw project bevat een lege locatie met de naam van het project. Brengt je 
 Op de pagina **Teeltplannen** kun je de huidige weergave, het actieve seizoen of alle seizoenen exporteren als **OpenDocument (.ods)**, **Excel (.xlsx)**, **CSV** of **JSON**, en weer importeren:
 
 1. Kies **Teeltplannen importeren** naast de tabel (of direct op de lege pagina).
-2. Download indien nodig een sjabloon met voorbeelden (**ODS**, **Excel**, **CSV** of **JSON**) en bewerk dit in LibreOffice, Excel of een teksteditor. Kolomkoppen worden in alle ondersteunde talen herkend.
+2. Download indien nodig een sjabloon met voorbeelden (**ODS**, **Excel**, **CSV** of **JSON**) en bewerk dit in LibreOffice, Excel of een teksteditor. Kolomkoppen worden in alle ondersteunde talen herkend. Bedden en gewassen moeten al in het project bestaan. De voorbeeldregels gebruiken de teeltoppervlakken en gewassen uit de sjablonen voor teeltoppervlakken en gewassen; vervang ze door je eigen gegevens.
 3. Kies het bestand. Zonder seizoensaanduiding komen alle rijen in het actieve seizoen. Wil je meerdere seizoenen tegelijk importeren, gebruik dan een kolom **Seizoen** of een tabblad per seizoen (zie hieronder). Ontbrekende seizoenen worden pas aangemaakt na je uitdrukkelijke bevestiging. Importeer het **oudste seizoen eerst**. Bestanden met teeltoppervlakken en projectexports worden herkend en met een aanwijzing geweigerd.
-4. Los onbekende of dubbelzinnige gewassen en bedden direct in het voorbeeld op (doel kiezen of rijen overslaan); elke keuze geldt voor alle rijen met dezelfde bronwaarde. Fouten blokkeren alleen hun eigen rij.
+4. Los onbekende of dubbelzinnige gewassen en bedden direct in het voorbeeld op (doel kiezen of rijen overslaan); elke keuze geldt voor alle rijen met dezelfde bronwaarde. Rijen waaraan alleen deze keuze ontbreekt, tellen als **Toewijzing open**, niet als fout, en worden pas na de toewijzing geïmporteerd. Fouten blokkeren alleen hun eigen rij.
 
 ### Wat het bestand nodig heeft
 

@@ -1,0 +1,39 @@
+id = "2939-import-template-fit"
+category = "improved"
+highlight = false
+link = "/app/planting-plans"
+
+[text.de]
+title = "Klarerer Import von Anbauplänen"
+summary = "Die Vorlage passt zu den Vorlagen für Anbauflächen und Kulturen, und Zeilen ohne Zuordnung gelten als offen statt als Fehler."
+details = "Importierst du nacheinander die Vorlagen für Anbauflächen, Kulturen und Anbaupläne, sind die Beispielpläne direkt importierbar. In der Vorschau zählen Zeilen, denen nur ein Beet oder eine Kultur fehlt, als „Zuordnung offen“ und erscheinen nicht mehr in der roten Fehlerliste."
+
+[text.en]
+title = "Clearer planting-plan import"
+summary = "The template fits the growing-area and crop templates, and rows without an assignment count as open instead of as errors."
+details = "If you import the growing-area, crop and planting-plan templates one after another, the example plans can be imported right away. In the preview, rows that only lack a bed or crop count as “Assignment open” and no longer appear in the red error list."
+
+[text.fr]
+title = "Import des séries plus clair"
+summary = "Le modèle correspond aux modèles de surfaces et de cultures, et les lignes sans affectation sont en attente au lieu d’être en erreur."
+details = "Si vous importez successivement les modèles de surfaces de culture, de cultures et de séries, les séries d’exemple sont directement importables. Dans l’aperçu, les lignes auxquelles il ne manque qu’une planche ou une culture comptent comme « Affectation en attente » et ne figurent plus dans la liste rouge des erreurs."
+
+[text.es]
+title = "Importación de series más clara"
+summary = "La plantilla encaja con las de superficies y cultivos, y las filas sin asignación figuran como pendientes en lugar de como errores."
+details = "Si importas una tras otra las plantillas de superficies de cultivo, cultivos y series, las series de ejemplo se pueden importar directamente. En la vista previa, las filas a las que solo les falta un bancal o un cultivo cuentan como «Asignación pendiente» y ya no aparecen en la lista roja de errores."
+
+[text.it]
+title = "Importazione delle serie più chiara"
+summary = "Il modello si accorda con quelli di superfici e colture, e le righe senza assegnazione risultano in sospeso anziché errate."
+details = "Se importi in sequenza i modelli di superfici coltivate, colture e serie, le serie di esempio sono subito importabili. Nell’anteprima le righe a cui manca solo un’aiuola o una coltura contano come «Assegnazione in sospeso» e non compaiono più nell’elenco rosso degli errori."
+
+[text.pt]
+title = "Importação de séries mais clara"
+summary = "O modelo combina com os de áreas e culturas, e as linhas sem atribuição aparecem como em aberto em vez de erros."
+details = "Ao importar seguidamente os modelos de áreas de cultivo, culturas e séries, as séries de exemplo podem ser importadas de imediato. Na pré-visualização, as linhas a que só falta um canteiro ou uma cultura contam como «Atribuição em aberto» e já não aparecem na lista vermelha de erros."
+
+[text.nl]
+title = "Duidelijkere import van teelten"
+summary = "Het sjabloon past bij die voor teeltoppervlakken en gewassen, en rijen zonder toewijzing gelden als open in plaats van als fout."
+details = "Importeer je na elkaar de sjablonen voor teeltoppervlakken, gewassen en teelten, dan zijn de voorbeeldteelten meteen te importeren. In het voorbeeld tellen rijen waaraan alleen een bed of gewas ontbreekt als „Toewijzing open” en staan ze niet meer in de rode foutenlijst."

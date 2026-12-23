@@ -1071,13 +1071,28 @@ new/changed files, project variants, literal filters and fail-closed inputs.
 `frontend/e2e/*.spec.ts` file has no entry in the profile, or when the profile
 lists a deleted file. A new spec therefore lands with either a refreshed
 profile or an estimated `{ tests, duration_ms }` entry until the next refresh.
-The four-shard profile uses the complete, retry-free three-shard
-[run 48855932566](https://github.com/OpenFarmPlanner/planner/actions/runs/48855932566)
-at `9d6d925f`. Its timing artifacts account for 127 files and 854 distinct
-test/project pairs (846 `chromium`, 8 `chromium-scrollbars`). Discovery of the
-same suite across four partitions produced 211, 211, 232 and 200 tests.
-The measured file durations predict 1,589–1,594 seconds per partition,
-excluding setup, build and finalization.
+The committed profile was measured in the green, retry-free four-shard
+[run 51291027007](https://github.com/OpenFarmPlanner/planner/actions/runs/51291027007)
+on `main` at `78ca25dd` (138 files, 973 tests). With its durations, the profile
+it replaced (854 tests) predicts 1,781 / 1,695 / 1,601 / 1,699 seconds of test
+time per partition, a spread of 180 seconds; the refreshed one predicts 1,692 /
+1,696 / 1,692 / 1,696 (4 seconds).
+
+At the durations measured in four other green runs of the same day, with runner
+speed taken out against the refreshed profile, the predicted spread fell:
+
+| Run | Replaced profile (s) | Refreshed profile (s) |
+| --- | ---: | ---: |
+| [51177260276](https://github.com/OpenFarmPlanner/planner/actions/runs/51177260276) | 194 | 75 |
+| [51363480464](https://github.com/OpenFarmPlanner/planner/actions/runs/51363480464) | 177 | 39 |
+| [51373354828](https://github.com/OpenFarmPlanner/planner/actions/runs/51373354828) | 205 | 34 |
+| [51396831530](https://github.com/OpenFarmPlanner/planner/actions/runs/51396831530) | 174 | 23 |
+
+A measured partition also includes the speed of its runner, which varied from
+0.85 to 1.24 times the average in these runs. So the actual spread of one run can
+be several minutes with any profile, and compare several runs before judging it.
+
+The three-shard baseline below predates the four-shard workflow.
 
 | Three-shard baseline, seconds | Job | npm ci | Chrome install | Production build | Partition step | Playwright reporter | After partition |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -1090,12 +1105,43 @@ discovery, Playwright and result verification. Compare the same intervals and
 the union of passing test/project pairs in the four-shard
 [validation for #1406](https://github.com/OpenFarmPlanner/planner/issues/1406).
 
-To refresh the profile, combine `E2E_TIMING_FILE` durations and counts from
-all full-release shards of one successful, retry-free run. Use the selected
-manifest to confirm every test appears exactly once before replacing weights;
-record that run and head in `source`. Do not mix failed/retried attempts into
-scheduling weights. Compare actual slowest-shard and total runner time after
-refreshing; estimates are scheduling hints rather than performance guarantees.
+#### Refreshing the timing profile
+
+`scripts/ci/refresh_e2e_timings.cjs` writes the profile from the four shard logs
+of one full run on `main`; do not edit durations by hand except to add the
+estimate for a new spec described above.
+
+```bash
+node scripts/ci/refresh_e2e_timings.cjs --check            # compare only, newest green run
+node scripts/ci/refresh_e2e_timings.cjs                    # write when stale
+node scripts/ci/refresh_e2e_timings.cjs --run ID --force   # write from this run
+```
+
+It needs `gh` (authenticated, read access is enough) and `frontend/node_modules`
+for Playwright's test discovery. It accepts only a completed, successful
+first-attempt run of `release-e2e.yml` on `main` whose shards all ran, and whose
+`E2E_TIMING_*` log records show every selected test passing exactly once without
+a retry. The current spec inventory must match, as in `--verify-full`: deleted
+specs are dropped, and specs newer than the run get the average cost per test
+and are listed under `source.estimated`.
+
+Runners differ in speed, so each shard's durations are divided by its runner
+speed (`source.shard_speeds`): the median ratio of its files' cost per test to
+the committed profile's, relative to the average of all shards. Without this a
+slow runner is recorded as slow files; in run 51291027007 the raw durations
+would have balanced other runs no better than the old profile did.
+
+The **Check E2E timing profile** workflow (`refresh-e2e-timings.yml`,
+Wednesdays, or manually with an optional run ID) compares the committed profile
+with the newest green run. The profile is stale when the predicted spread between
+its partitions, at the measured costs, is above 120 seconds. The workflow then
+opens one issue labelled `ci` and `P3` under epic #1049, or comments on the open
+one with the same title, with the spread, the source run and the refresh command. It only checks: it uses
+`GITHUB_TOKEN` with `contents: read`, `actions: read` and `issues: write`,
+changes no file, pushes no branch and opens no PR. Refresh the profile in a
+normal PR; it is on the
+[risky-PR list](#risky-prs-that-still-need-a-full-release-e2e-before-merge), so
+dispatch the full release E2E on the PR's head before merging it.
 
 ### Earlier sharding and setup measurements (historical)
 
