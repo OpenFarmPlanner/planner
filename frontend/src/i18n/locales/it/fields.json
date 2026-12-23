@@ -215,9 +215,7 @@
     "zoomToArea": "Ingrandisci l’area",
     "planBed": "Pianifica l’aiuola",
     "scaleBar": {
-      "label": "Scala metrica",
-      "measuredOnly": "Solo aree con misure",
-      "approximate": "Schema approssimativo"
+      "label": "Scala metrica"
     },
     "rotateLeft": "Ruota la vista di 90° a sinistra",
     "rotateRight": "Ruota la vista di 90° a destra",
