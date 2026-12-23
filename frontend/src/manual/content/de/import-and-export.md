@@ -72,6 +72,8 @@ Doppelte Zeilen mit gleichem Namen und gleicher Sorte werden übersprungen; nur 
 
 Nennt eine neue Zeile eine zusammengeführte oder ersetzte Kulturart, legt der Import die Kultur mit der Kulturart an, in die sie aufgegangen ist; die Vorschau zeigt dazu einen Hinweis.
 
+Die eigenen **Anbauverfahren** einer Kultur stehen in einer eigenen Tabelle der Datei. Der Import ordnet sie über ihren Namen zu: Er ändert gleichnamige Verfahren, legt neue an und lässt Verfahren, die die Datei nicht nennt, unverändert.
+
 ## Alle deine Daten herunterladen
 
 Unter **Kontoeinstellungen → Datenschutz & Datenexport** lädst du mit **Meine Daten herunterladen** eine Kopie deiner Konto-, Projekt- und Kulturbibliotheksdaten als JSON-Datei herunter.

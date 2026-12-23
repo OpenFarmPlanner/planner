@@ -1,6 +1,7 @@
 import type { SpecificProperties } from './specificProperties';
-import type { CompanionImportItem, Crop, CropTimingWindow } from '../api/types';
+import type { CompanionImportItem, Crop, CropGrowingMethod, CropTimingWindow } from '../api/types';
 import { toTimingWindowPayload } from './timingWindows';
+import { toGrowingMethodPayload } from './growingMethods';
 import type { CompanionItemsByKind } from './companions';
 import { formatIsoDate } from '../utils/isoDate';
 import { buildProjectDownloadFilename, downloadFilenameWord } from '../utils/downloadFilename';
@@ -87,6 +88,8 @@ export interface PortableCrop {
   seeding_requirement_type?: Crop['seeding_requirement_type'];
   /** The crop's own windows; a Sorte leaves out the kinds it inherits. */
   timing_windows?: CropTimingWindow[];
+  /** The crop's own growing methods, without ids; the import matches them by name (#2912). */
+  growing_methods?: CropGrowingMethod[];
   /** Only on a Kultur (no variety); see docs/crop-companions.md. */
   good_companions?: CompanionImportItem[];
   bad_companions?: CompanionImportItem[];
@@ -207,6 +210,8 @@ export const toPortableCrop = (crop: Crop, companions?: CompanionItemsByKind): P
     seeding_requirement: crop.seeding_requirement,
     seeding_requirement_type: crop.seeding_requirement_type,
     timing_windows: crop.timing_windows?.length ? crop.timing_windows.map(toTimingWindowPayload) : undefined,
+    growing_methods: crop.growing_methods?.length
+      ? crop.growing_methods.map((method) => toGrowingMethodPayload(method, false)) : undefined,
     good_companions: companions?.good.length ? companions.good : undefined,
     bad_companions: companions?.bad.length ? companions.bad : undefined,
   };

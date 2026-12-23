@@ -72,6 +72,8 @@ Le righe doppie con lo stesso nome e la stessa varietà vengono saltate; conta s
 
 Se una nuova riga nomina una specie coltivata unita o sostituita, l’importazione crea la coltura con la specie coltivata che l’ha ripresa; l’anteprima lo segnala con un avviso.
 
+I **Metodi di coltivazione** propri di una coltura si trovano in una tabella a parte del file. L’importazione li abbina per nome: modifica i metodi con lo stesso nome, aggiunge quelli nuovi e lascia invariati quelli che il file non nomina.
+
 ## Scaricare tutti i tuoi dati
 
 In **Impostazioni account → Privacy ed esportazione dati**, **Scarica i miei dati** scarica una copia dei dati del tuo account, dei progetti e della biblioteca delle colture come file JSON.

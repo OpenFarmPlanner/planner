@@ -72,6 +72,8 @@ Les lignes en double avec le même nom et la même variété sont ignorées ; 
 
 Si une nouvelle ligne nomme une espèce cultivée fusionnée ou remplacée, l’import crée la culture avec l’espèce cultivée qui l’a reprise ; l’aperçu l’indique par un avertissement.
 
+Les **Méthodes de culture** propres à une culture figurent dans un tableau à part du fichier. L’import les associe par leur nom : il modifie les méthodes du même nom, ajoute les nouvelles et laisse inchangées celles que le fichier ne nomme pas.
+
 ## Télécharger toutes vos données
 
 Sous **Paramètres du compte → Confidentialité et export des données**, **Télécharger mes données** télécharge une copie de vos données de compte, de projet et de bibliothèque de cultures dans un fichier JSON.

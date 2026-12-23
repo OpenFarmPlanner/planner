@@ -72,6 +72,8 @@ As linhas repetidas com o mesmo nome e variedade são ignoradas; conta apenas a 
 
 Se uma nova linha indicar uma espécie cultivada juntada ou substituída, a importação cria a cultura com a espécie cultivada que a substituiu; a pré-visualização mostra um aviso sobre isso.
 
+Os **Métodos de cultivo** próprios de uma cultura ficam numa tabela à parte do ficheiro. A importação associa-os pelo nome: altera os métodos com o mesmo nome, adiciona os novos e mantém inalterados os que o ficheiro não menciona.
+
 ## Transferir todos os dados
 
 Em **Definições da conta → Privacidade e exportação de dados**, **Transferir os meus dados** transfere uma cópia dos dados da conta, dos projetos e da biblioteca de culturas como ficheiro JSON.

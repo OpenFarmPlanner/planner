@@ -803,7 +803,8 @@
       "offerLink": "Vai ai dati del fornitore",
       "plantHealthName": "Voce",
       "catalogueIdentity": "Riferimento del catalogo",
-      "plantHealthLinks": "Vai ai riferimenti del catalogo"
+      "plantHealthLinks": "Vai ai riferimenti del catalogo",
+      "growingMethod": "Metodo di coltivazione"
     },
     "formatCsvZip": "CSV (.zip)",
     "tables": {
@@ -811,7 +812,8 @@
       "packageSizes": "Formati delle confezioni",
       "info": "Info sul file",
       "guide": "Guida alla modifica",
-      "plantHealth": "Parassiti e malattie"
+      "plantHealth": "Parassiti e malattie",
+      "growingMethods": "Metodi di coltivazione"
     },
     "links": {
       "offers": "Fornitori ({{number}}) →",
@@ -1084,7 +1086,8 @@
       "cropAmbiguous": "{{table}}, riga {{row}}: «{{value}}» compare più volte in «{{sheet}}» (righe {{rows}}). Assegna varietà diverse alle colture o elimina la riga doppia.",
       "supplierDataNotFound": "{{table}}, riga {{row}}: in «{{sheet}}» mancano i dati di {{supplier}} per «{{value}}». Aggiungi lì una riga o controlla l’ortografia.",
       "duplicatePackage": "{{table}}, riga {{row}}: il formato {{value}} di questi dati del fornitore è già nella riga {{rows}}.",
-      "currencyMismatch": "{{table}}, riga {{row}}: la valuta {{value}} è diversa da {{expected}}. Tutti i prezzi delle confezioni degli stessi dati del fornitore richiedono la stessa valuta."
+      "currencyMismatch": "{{table}}, riga {{row}}: la valuta {{value}} è diversa da {{expected}}. Tutti i prezzi delle confezioni degli stessi dati del fornitore richiedono la stessa valuta.",
+      "duplicateGrowingMethod": "{{table}}, riga {{row}}: la riga {{rows}} contiene già il metodo di coltivazione «{{value}}» per questa coltura. Unisci le righe."
     },
     "offers": {
       "summary": "Dati del fornitore: {{offers}} · Formati delle confezioni: {{packages}}",
@@ -1096,7 +1099,8 @@
       "packageAdded": "Dati di {{supplier}}: nuovo formato {{package}} a {{price}}",
       "packageRepriced": "Dati di {{supplier}}, formato {{package}}: {{current}} → {{new}}",
       "exemptionRecheck": "Lo stato della deroga per le sementi di {{suppliers}} è una nota manuale. Verifica la validità per la tua azienda, l’uso previsto e il periodo."
-    }
+    },
+    "growingMethodColumn": "Metodo di coltivazione «{{method}}», {{column}}"
   },
   "library": {
     "openButton": "Importa dalla biblioteca",
@@ -3867,5 +3871,29 @@
     "leftBehind": "Queste varietà restano in {{species}} e poi non ereditano più da questa coltura: {{names}}",
     "leftBehindValues": "{{name}}: {{changes}}",
     "decideLeftBehind": "Decidi anche per queste varietà: mantenerle, cambiarle o scegliere un’altra specie coltivata."
+  },
+  "growingMethods": {
+    "sectionTitle": "Metodi di coltivazione",
+    "add": "Aggiungi metodo di coltivazione",
+    "namePlaceholder": "ad es. Cipolla da seme",
+    "unnamed": "Metodo di coltivazione {{number}}",
+    "cropValue": "Coltura: {{value}}",
+    "moveUp": "Sposta {{name}} in alto",
+    "moveDown": "Sposta {{name}} in basso",
+    "remove": "Rimuovi {{name}}",
+    "inheritedHint": "I metodi di coltivazione della coltura valgono anche per questa varietà. Puoi modificarli nella coltura.",
+    "errors": {
+      "nameRequired": "Dai un nome al metodo di coltivazione.",
+      "nameDuplicate": "Questa coltura ha già un metodo di coltivazione con questo nome.",
+      "nameTooLong": "Al massimo {{limit}} caratteri.",
+      "cultivationTypeNotOffered": "Scegli un tipo di coltivazione selezionato per la coltura.",
+      "daysRange": "Inserisci giorni interi da 0 a {{max}}.",
+      "notNegative": "Il valore non può essere negativo.",
+      "invalid": "Controlla i dati di questo metodo di coltivazione.",
+      "onVariety": "Una varietà usa i metodi di coltivazione della sua coltura e non ne ha di propri.",
+      "unknown": "Questo metodo di coltivazione non esiste più. Ricarica la coltura.",
+      "idDuplicate": "Un metodo di coltivazione compare due volte. Ricarica la coltura.",
+      "tooMany": "Una coltura può avere al massimo {{limit}} metodi di coltivazione."
+    }
   }
 }

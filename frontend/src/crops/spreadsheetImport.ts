@@ -16,7 +16,7 @@ import { isFormulaCell, parseSpreadsheetTables, type SpreadsheetCell, type Sprea
 import { SafeUnzipError } from '../utils/safeUnzip';
 import { CROP_REF_KEY, WORKBOOK_COLUMN_KEYS, headerStableKey } from './cropExchangeColumns';
 import {
-  attachExchangeOffers, classifyExchangeTables, cultureIndex, formatExchangeIssue, headerFormulaIssue, isWorkbookOnlyKey,
+  attachExchangeOffers, attachGrowingMethods, classifyExchangeTables, cultureIndex, formatExchangeIssue, headerFormulaIssue, isWorkbookOnlyKey,
   navigationHeadings, plantHealthReadColumns, type ExchangeIssue, type ExchangeTables,
 } from './cropExchangeImport';
 import { PLANT_HEALTH_NAMES_KEY, PLANT_HEALTH_STATE_KEY } from './plantHealthExchange';
@@ -297,6 +297,7 @@ export const parseSpreadsheetFile = async (file: File): Promise<SpreadsheetParse
   }, issues);
   if (exchange && cultureIndexOf) {
     issues.push(...attachExchangeOffers(exchange, parsed.entries, cultureIndexOf, { refs, formulaRefRows }, translators));
+    issues.push(...attachGrowingMethods(exchange, parsed.entries, cultureIndexOf, translators));
   }
   const health = applyPlantHealthCells({
     entries: parsed.entries, cells: plantHealth, rowNumbers: parsed.rowNumbers, cultureTable: cultures.name,

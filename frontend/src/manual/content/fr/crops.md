@@ -15,6 +15,15 @@ Les périodes de **pépinière**, de **semis direct** et de **plantation** indiq
 - Vous pouvez limiter une période à un environnement de culture : plein champ, tunnel ou serre. Les séries sur les parcelles de cet environnement utilisent alors ces périodes, sinon les périodes générales.
 - La **durée de récolte** compte les jours entre le début et la fin de récolte d’une série.
 
+## Méthodes de culture
+
+Si vous cultivez une culture de plusieurs façons, par exemple des oignons semés et des oignons en bulbilles, ajoutez une méthode pour chacune dans le formulaire de la culture, sous **Méthodes de culture**, avec **Ajouter une méthode de culture**.
+
+- Chaque méthode a un nom, un **Mode de culture** et ses propres durées, espacements et périodes saisonnières. Un champ vide reprend la valeur de la culture, affichée comme texte indicatif.
+- Les flèches changent l’ordre et la corbeille supprime une méthode. Les séries qui utilisaient une méthode supprimée reprennent ensuite les valeurs de la culture.
+- Les variétés reprennent les méthodes de culture de leur culture ; vous les modifiez dans la culture.
+- Les détails de la culture montrent chaque méthode avec ses valeurs et ses périodes dans l’année.
+
 ## Rotation et association de cultures
 
 Sous **Propriétés de rotation des cultures**, vous définissez la **famille botanique** et le **délai de retour**. Le sélecteur couvre toutes les familles de plantes vasculaires reconnues : les familles courantes apparaissent en premier et vous pouvez rechercher par nom local ou scientifique. Le délai de retour est le nombre d’années sans cette famille botanique sur la même planche. Sans valeur propre, la valeur par défaut de la famille botanique s’applique ; si une famille n’a pas de valeur par défaut, le délai de retour reste non défini tant que vous n’en saisissez pas un.

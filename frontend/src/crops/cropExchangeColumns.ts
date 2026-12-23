@@ -1,10 +1,11 @@
-import type { Crop, PlantHealthSelection } from '../api/types';
+import type { Crop, CropGrowingMethod, PlantHealthSelection } from '../api/types';
 import {
   distinctHeadings, sheetFromRecords, tabularSheetNames, type TabularCell, type TabularColumn, type TabularLayout, type TabularSheet,
 } from '../export/tabularSheet';
 import { formatIsoDate } from '../utils/isoDate';
 import { PORTABLE_OFFER_VALUE_KEYS, toPortableOffers, type PortableOffer } from './supplierOffers';
 import { exportedPlantHealth } from './plantHealthExchange';
+import { formatTimingWindows, TIMING_WINDOW_KINDS, windowsOfKind } from './timingWindows';
 
 /**
  * The tables of the portable crop export (#2000, #2135): one row per culture,
@@ -27,9 +28,10 @@ export const CROP_REF_KEY = 'crop_ref';
 export const OFFER_REF_KEY = 'offer_ref';
 export const PLANT_HEALTH_NAME_KEY = 'plant_health_name';
 export const CATALOGUE_IDENTITY_KEY = 'catalogue_identity';
+export const GROWING_METHOD_NAME_KEY = 'growing_method_name';
 
 /** Canonical table keys of the manifest; `supplier_offers` is the internal name of the supplier data. */
-export type ExchangeTableKey = 'cultures' | 'supplier_offers' | 'package_sizes' | 'plant_health';
+export type ExchangeTableKey = 'cultures' | 'supplier_offers' | 'package_sizes' | 'plant_health' | 'growing_methods';
 
 export interface ExchangeColumn {
   key: string;
@@ -100,8 +102,33 @@ export const PLANT_HEALTH_COLUMNS: ExchangeColumn[] = [
   { key: CATALOGUE_IDENTITY_KEY, headerKey: 'export.columns.catalogueIdentity', type: 'id', hidden: true },
 ];
 
+export const METHOD_CULTIVATION_TYPE_OPTIONS = {
+  pre_cultivation: 'form.cultivationTypePreCultivation', direct_sowing: 'form.cultivationTypeDirectSowing',
+};
+
+/**
+ * One row per growing method of a Kultur or of a crop without one (#2912);
+ * a linked Sorte offers its Kultur's and has no rows. Empty cells keep the
+ * method's value on import; window cells use the culture sheet's text form.
+ */
+export const GROWING_METHOD_COLUMNS: ExchangeColumn[] = [
+  CROP_KEY_COLUMN,
+  ...CROP_COLUMNS,
+  { key: GROWING_METHOD_NAME_KEY, headerKey: 'export.columns.growingMethod', type: 'string' },
+  { key: 'cultivation_type', headerKey: 'form.cultivationType', type: 'enum', options: METHOD_CULTIVATION_TYPE_OPTIONS },
+  { key: 'growth_duration_days', headerKey: 'form.growthDurationDays', type: 'number' },
+  { key: 'harvest_duration_days', headerKey: 'form.harvestDurationDays', type: 'number' },
+  { key: 'propagation_duration_days', headerKey: 'form.propagationDurationDays', type: 'number' },
+  { key: 'row_spacing_cm', headerKey: 'form.rowSpacingCm', type: 'number' },
+  { key: 'distance_within_row_cm', headerKey: 'form.distanceWithinRowCm', type: 'number' },
+  ...TIMING_WINDOW_KINDS.map((kind): ExchangeColumn => ({
+    key: `${kind}_windows`, headerKey: `timingWindows.kinds.${kind}`, type: 'string',
+  })),
+];
+
 export const EXCHANGE_TABLE_COLUMNS: Record<Exclude<ExchangeTableKey, 'cultures'>, ExchangeColumn[]> = {
   supplier_offers: OFFER_COLUMNS, package_sizes: PACKAGE_COLUMNS, plant_health: PLANT_HEALTH_COLUMNS,
+  growing_methods: GROWING_METHOD_COLUMNS,
 };
 
 /**
@@ -214,17 +241,45 @@ export function* plantHealthRows(records: readonly PlantHealthRecord[]): Generat
   }
 }
 
+export interface GrowingMethodRecord { cropRef: string; crop: Crop; method: CropGrowingMethod }
+
+/** The own methods of every culture, in culture order. */
+export const growingMethodRecords = (crops: readonly Crop[], refs: readonly string[]): GrowingMethodRecord[] => (
+  crops.flatMap((crop, index) => (crop.growing_methods ?? []).map(method => ({ cropRef: refs[index], crop, method })))
+);
+
+export function* growingMethodRows(
+  records: readonly GrowingMethodRecord[], t: T,
+): Generator<Partial<Record<string, TabularCell>>> {
+  for (const { cropRef, crop, method } of records) {
+    yield {
+      crop_ref: cropRef, ...cropCells(crop),
+      [GROWING_METHOD_NAME_KEY]: method.name,
+      cultivation_type: t(METHOD_CULTIVATION_TYPE_OPTIONS[method.cultivation_type]),
+      growth_duration_days: method.growth_duration_days,
+      harvest_duration_days: method.harvest_duration_days,
+      propagation_duration_days: method.propagation_duration_days,
+      row_spacing_cm: method.row_spacing_cm,
+      distance_within_row_cm: method.distance_within_row_cm,
+      ...Object.fromEntries(TIMING_WINDOW_KINDS.map(kind => [
+        `${kind}_windows`, formatTimingWindows(windowsOfKind(method.timing_windows, kind), t) || null,
+      ])),
+    };
+  }
+}
+
 export interface ExchangeSheetNames {
   cultures: string; offers: string; packages: string; info: string; guide: string; plantHealth: string;
+  growingMethods: string;
 }
 
 /** Final worksheet names (CSV file names), unique and within the workbook limits. */
 export const exchangeSheetNames = (t: T): ExchangeSheetNames => {
-  const [cultures, offers, packages, info, guide, plantHealth] = tabularSheetNames([
+  const [cultures, offers, packages, info, guide, plantHealth, growingMethods] = tabularSheetNames([
     t('title'), t('export.tables.supplierOffers'), t('export.tables.packageSizes'), t('export.tables.info'),
-    t('export.tables.guide'), t('export.tables.plantHealth'),
+    t('export.tables.guide'), t('export.tables.plantHealth'), t('export.tables.growingMethods'),
   ]);
-  return { cultures, offers, packages, info, guide, plantHealth };
+  return { cultures, offers, packages, info, guide, plantHealth, growingMethods };
 };
 
 /** The column positions of each written sheet, for the manifest. */
@@ -255,7 +310,7 @@ export interface ManifestInput {
 
 const tableNames = (names: ExchangeSheetNames): [string, string][] => [
   ['cultures', names.cultures], ['supplier_offers', names.offers], ['package_sizes', names.packages],
-  ['plant_health', names.plantHealth],
+  ['plant_health', names.plantHealth], ['growing_methods', names.growingMethods],
 ];
 
 /** The coded values of the related tables with their labels, for the manifest. */
@@ -263,6 +318,8 @@ export const relatedTableValues = (t: T): ManifestInput['values'] => [
   ...Object.entries(SEED_STATUS_OPTIONS).map(([code, key]) => ['supplier_offers', 'seed_status', code, t(key)] as const),
   ...Object.entries(SEED_EXEMPTION_OPTIONS).map(([code, key]) => ['supplier_offers', 'seed_exemption_status', code, t(key)] as const),
   ...Object.entries(PACKAGE_UNIT_OPTIONS).map(([code, key]) => ['package_sizes', 'size_unit', code, t(key)] as const),
+  ...Object.entries(METHOD_CULTIVATION_TYPE_OPTIONS)
+    .map(([code, key]) => ['growing_methods', 'cultivation_type', code, t(key)] as const),
 ];
 
 /**
@@ -283,7 +340,10 @@ export const exchangeManifestSheet = (
     yield ['schema_version', String(CROP_SPREADSHEET_SCHEMA_VERSION)];
     if (input.template) yield ['workbook_kind', 'import_template'];
     yield ['exported_at', formatIsoDate(exportedAt)];
-    for (const [key, sheet] of tableNames(names)) yield [`table.${key}`, sheet];
+    for (const [key, sheet] of tableNames(names)) {
+      // Growing methods have a table only in files of crops with methods (#2912).
+      if (key !== 'growing_methods' || input.tables.some(table => table.key === key)) yield [`table.${key}`, sheet];
+    }
     yield heading('columns');
     for (const table of input.tables) {
       for (const [index, column] of table.columns.entries()) yield [table.key, table.sheet, index + 1, column.heading, column.key];
@@ -319,12 +379,18 @@ export function exchangeSheets(
   const offerColumns = columnsFor(OFFER_COLUMNS);
   const packageColumns = columnsFor(PACKAGE_COLUMNS);
   const healthColumns = columnsFor(PLANT_HEALTH_COLUMNS);
+  const methodColumns = columnsFor(GROWING_METHOD_COLUMNS);
+  const methodRecords = templateGuide ? [] : growingMethodRecords(crops, refs);
+  const methodTable: ManifestTable[] = methodRecords.length
+    ? [{ key: 'growing_methods', sheet: names.growingMethods, columns: manifestColumns(methodColumns) }] : [];
   const layout = templateGuide ? { header: true } : undefined;
   return [
     { name: names.cultures, rows: culture.rows, layout },
     sheetFromRecords(names.offers, offerColumns, offerRows(records, t), layout),
     sheetFromRecords(names.packages, packageColumns, packageRows(records, t), layout),
     sheetFromRecords(names.plantHealth, healthColumns, plantHealthRows(plantHealthRecords(crops, refs)), layout),
+    ...methodRecords.length
+      ? [sheetFromRecords(names.growingMethods, methodColumns, growingMethodRows(methodRecords, t), layout)] : [],
     ...templateGuide ? [templateGuide.sheet] : [],
     exchangeManifestSheet(names, {
       tables: [
@@ -332,6 +398,7 @@ export function exchangeSheets(
         { key: 'supplier_offers', sheet: names.offers, columns: manifestColumns(offerColumns) },
         { key: 'package_sizes', sheet: names.packages, columns: manifestColumns(packageColumns) },
         { key: 'plant_health', sheet: names.plantHealth, columns: manifestColumns(healthColumns) },
+        ...methodTable,
         ...templateGuide ? [templateGuide.table] : [],
       ],
       values: [...culture.values, ...relatedTableValues(t)],

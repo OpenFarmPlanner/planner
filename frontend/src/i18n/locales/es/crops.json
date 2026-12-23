@@ -803,7 +803,8 @@
       "offerLink": "Ir a los datos de proveedores",
       "plantHealthName": "Entrada",
       "catalogueIdentity": "Referencia del catálogo",
-      "plantHealthLinks": "Ir a las referencias del catálogo"
+      "plantHealthLinks": "Ir a las referencias del catálogo",
+      "growingMethod": "Método de cultivo"
     },
     "formatCsvZip": "CSV (.zip)",
     "tables": {
@@ -811,7 +812,8 @@
       "packageSizes": "Tamaños de envase",
       "info": "Info del archivo",
       "guide": "Ayuda de edición",
-      "plantHealth": "Plagas y enfermedades"
+      "plantHealth": "Plagas y enfermedades",
+      "growingMethods": "Métodos de cultivo"
     },
     "links": {
       "offers": "Proveedores ({{number}}) →",
@@ -1084,7 +1086,8 @@
       "cropAmbiguous": "{{table}}, fila {{row}}: «{{value}}» aparece varias veces en «{{sheet}}» (filas {{rows}}). Da variedades distintas a los cultivos o elimina la fila duplicada.",
       "supplierDataNotFound": "{{table}}, fila {{row}}: «{{sheet}}» no tiene datos de {{supplier}} para «{{value}}». Añade allí una fila o revisa la ortografía.",
       "duplicatePackage": "{{table}}, fila {{row}}: el tamaño de envase {{value}} de estos datos de proveedor ya está en la fila {{rows}}.",
-      "currencyMismatch": "{{table}}, fila {{row}}: la moneda {{value}} no coincide con {{expected}}. Todos los precios de envase de los mismos datos de proveedor necesitan la misma moneda."
+      "currencyMismatch": "{{table}}, fila {{row}}: la moneda {{value}} no coincide con {{expected}}. Todos los precios de envase de los mismos datos de proveedor necesitan la misma moneda.",
+      "duplicateGrowingMethod": "{{table}}, fila {{row}}: la fila {{rows}} ya contiene el método de cultivo «{{value}}» para este cultivo. Une las filas."
     },
     "offers": {
       "summary": "Datos de proveedores: {{offers}} · Tamaños de envase: {{packages}}",
@@ -1096,7 +1099,8 @@
       "packageAdded": "Datos de {{supplier}}: nuevo tamaño de envase {{package}} a {{price}}",
       "packageRepriced": "Datos de {{supplier}}, tamaño de envase {{package}}: {{current}} → {{new}}",
       "exemptionRecheck": "El estado de la excepción de semillas de {{suppliers}} es una nota manual. Comprueba si se aplica a tu explotación, uso previsto y período."
-    }
+    },
+    "growingMethodColumn": "Método de cultivo «{{method}}», {{column}}"
   },
   "library": {
     "openButton": "Importar desde la biblioteca",
@@ -3867,5 +3871,29 @@
     "leftBehind": "Estas variedades se quedan en {{species}} y entonces ya no heredan de este cultivo: {{names}}",
     "leftBehindValues": "{{name}}: {{changes}}",
     "decideLeftBehind": "Decide también sobre estas variedades: mantenerlas, cambiarlas o elegir otra especie de cultivo."
+  },
+  "growingMethods": {
+    "sectionTitle": "Métodos de cultivo",
+    "add": "Añadir método de cultivo",
+    "namePlaceholder": "p. ej. Cebolla de siembra",
+    "unnamed": "Método de cultivo {{number}}",
+    "cropValue": "Cultivo: {{value}}",
+    "moveUp": "Subir {{name}}",
+    "moveDown": "Bajar {{name}}",
+    "remove": "Eliminar {{name}}",
+    "inheritedHint": "Los métodos de cultivo del cultivo también se aplican a esta variedad. Puedes editarlos en el cultivo.",
+    "errors": {
+      "nameRequired": "Ponle un nombre al método de cultivo.",
+      "nameDuplicate": "Este cultivo ya tiene un método de cultivo con este nombre.",
+      "nameTooLong": "Como máximo {{limit}} caracteres.",
+      "cultivationTypeNotOffered": "Elige un tipo de cultivo que esté seleccionado en el cultivo.",
+      "daysRange": "Indica días enteros de 0 a {{max}}.",
+      "notNegative": "El valor no puede ser negativo.",
+      "invalid": "Revisa los datos de este método de cultivo.",
+      "onVariety": "Una variedad usa los métodos de cultivo de su cultivo y no tiene métodos propios.",
+      "unknown": "Este método de cultivo ya no existe. Vuelve a cargar el cultivo.",
+      "idDuplicate": "Un método de cultivo aparece dos veces. Vuelve a cargar el cultivo.",
+      "tooMany": "Un cultivo puede tener como máximo {{limit}} métodos de cultivo."
+    }
   }
 }

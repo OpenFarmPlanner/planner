@@ -15,6 +15,15 @@ I periodi di **vivaio**, **semina diretta** e **trapianto** indicano le decadi d
 - Puoi limitare un periodo a un ambiente di coltivazione: pieno campo, tunnel o serra. Le serie sugli appezzamenti con quell’ambiente usano allora questi periodi, altrimenti quelli generali.
 - La **durata della raccolta** conta i giorni dall’inizio alla fine della raccolta di una serie.
 
+## Metodi di coltivazione
+
+Se coltivi una coltura in modi diversi, per esempio cipolle da seme e da bulbilli, aggiungi un metodo per ciascuno nel modulo della coltura, in **Metodi di coltivazione**, con **Aggiungi metodo di coltivazione**.
+
+- Ogni metodo ha un nome, un **Tipo di coltivazione** e durate, distanze e periodi stagionali propri. Un campo vuoto usa il valore della coltura, mostrato come segnaposto.
+- Le frecce cambiano l’ordine e il cestino rimuove un metodo. Le serie con un metodo rimosso tornano a usare i valori della coltura.
+- Le varietà usano i metodi di coltivazione della loro coltura; li modifichi nella coltura.
+- I dettagli della coltura mostrano ogni metodo con i suoi valori e i suoi periodi nell’anno.
+
 ## Rotazione colturale e consociazione
 
 In **Proprietà della rotazione colturale** imposti la **famiglia botanica** e l’**intervallo di rotazione**. Il selettore comprende tutte le famiglie accettate di piante vascolari: le famiglie comuni appaiono per prime e puoi cercare per nome locale o scientifico. L’intervallo di rotazione è il numero di anni senza quella famiglia botanica sulla stessa aiuola. Senza un valore proprio vale quello predefinito della famiglia botanica; se una famiglia non ha un valore predefinito, l’intervallo resta non definito finché non inserisci un valore tuo.

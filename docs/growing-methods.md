@@ -7,9 +7,43 @@ then plans with that method's values. A crop without methods works exactly as
 before and shows nothing new.
 
 Status: delivered in parts. Part 1 is the data model, the value resolution,
-the planning hints, the API, history, restore and the project exports. The
-crop form and detail view (part 2) and the method choice in planting plans
-(part 3) follow; until then methods are maintained through the API only.
+the planning hints, the API, history, restore and the project exports. Part 2
+is the crop form and detail view and the crop spreadsheet and JSON exchange.
+The method choice in planting plans (part 3) follows; until then a plan gets a
+method through the API only.
+
+## Crop form and detail
+
+- The crop form of a Kultur (and of a Sorte without a crop species) has a
+  **Growing methods** section after the spacing: an add button, and per method
+  a card with its name, cultivation type, the three durations, the two
+  spacings and the windows of the kinds its cultivation type uses (direct
+  sowing and harvest, or pre-cultivation, planting and harvest). An empty
+  value shows the crop's value as placeholder, since the plan falls back to
+  it. Cards move up and down and are removed with icon buttons that name the
+  method; a new card focuses its name, a removed one hands focus to the add
+  button, and a card moved to the first or last place hands focus to its other
+  arrow (the pressed one is then disabled). The heading shows only once a method exists.
+- Changing a method's cultivation type drops its windows of kinds the new type
+  does not use, and its propagation duration when it is no longer
+  pre-cultivation. Every API and import write applies the same rule
+  (`fit_method_to_cultivation_type`, kinds in `METHOD_WINDOW_KINDS`; the
+  frontend twin `growingMethodWindowKinds` is pinned to it by
+  `tests/fixtures/timing_windows.json`), so a stale window never stays
+  invisible on a method.
+- The form checks names (required on submit, unique ignoring case and spaces,
+  at most 100 characters), cultivation types, day ranges (0–3650), negative
+  spacings and incomplete windows at the method's field; server codes map to
+  the same localized messages (`growingMethodServerErrors.ts`).
+- A save sends `growing_methods` only when the form changed them, so a save
+  never overwrites methods changed elsewhere since the form opened. A new crop
+  sends them without ids; when the first Sorte of a new Kultur is created, the
+  Kultur gets the methods.
+- A linked Sorte shows its Kultur's methods read-only in the form and never
+  sends them.
+- The crop detail lists each offered method (a Sorte's with a hint that they
+  come from its Kultur) with its set values, its windows and its own year bar;
+  a kind without own windows shows the crop's, as a plan would use them.
 
 ## Model
 
@@ -119,6 +153,21 @@ the `id` of one of the crop's methods updates that method in place, so plans
 keep it; other items become new methods. At most 20 methods per crop and 50
 windows per method.
 
+A write is refused with `400` and one code under `growing_methods`:
+
+| Code | Rule |
+| --- | --- |
+| `growing_methods_on_variety` | A linked Sorte has no methods of its own (it offers its Kultur's); linking a crop that has methods is refused too. |
+| `growing_method_id_duplicate` | An `id` appears only once in one write. |
+| `growing_method_unknown` | An `id` must be one of this crop's methods. |
+| `growing_method_name_duplicate` | Names are unique per crop, trimmed, with inner spaces collapsed and ignoring case (`growing_method_name_key`), as the crop form compares them. |
+| `growing_method_cultivation_type_not_offered` | A method's cultivation type is one of the crop's, also when a write changes only the crop's cultivation types. |
+
+Errors of a single method's fields (name, durations, spacing, its windows)
+come under `growing_methods` as an object keyed by the item's index, as DRF
+reports list items (`{"growing_methods": {"1": {"name": [...]}}}`). The crop
+form maps every code to a localized message at the method it belongs to.
+
 - Removing a method clears it on its plans; their calculated harvest dates are
   recalculated from the crop values. Explicit harvest dates stay. Each such
   plan gets a revision naming the cleared method, even when its dates stay.
@@ -144,8 +193,26 @@ windows per method.
 - A season copy or split keeps the plan's method; an individual-plant append
   joins only a plan with the same method.
 
-The crop spreadsheet and JSON exchange do not carry methods yet (part 2) and
-never remove them.
+The crop spreadsheet and JSON exchange carry a crop's own methods (part 2):
+
+- A JSON export lists them under `growing_methods` without ids; a linked Sorte
+  carries none. A spreadsheet export adds a **Growing methods** table (one row
+  per method, window cells as readable text like the cultures table) only when
+  an exported crop has methods.
+- An import matches each item to the crop's methods by name (compared like
+  the uniqueness rule) and updates it in place, so plans keep it; a value it
+  carries replaces the stored one and a missing or empty value keeps it.
+  Unmatched items are added; one without a cultivation type gets the crop's
+  default, as in the crop form. Two items of one row with the same name refuse
+  the row with `growing_method_name_duplicate` instead of merging.
+  Methods the file does not name stay, and the import never reorders or
+  removes them; ids in a file are ignored. A row without `growing_methods`
+  keeps the crop's methods.
+- Window cells are parsed per kind on the server; a rejected cell is a preview
+  issue at the method's column (`growing_methods.<n>.<kind>_windows`).
+- A reimported unchanged export changes nothing; a changed list is one
+  `growing_methods` entry in the preview diff, naming the methods before and
+  after.
 
 ## Crop library
 
