@@ -1518,7 +1518,8 @@
         "showAllLanguages": "Alle talen tonen",
         "previewSynonyms": "Synoniemen: {{synonyms}}",
         "previewMissing": "ontbreekt",
-        "eppoCheckLink": "Controleren in de EPPO-database"
+        "eppoCheckLink": "Controleren in de EPPO-database",
+        "commonNameRequired": "Vul de naam in deze taal in."
       },
       "contributions": {
         "title": "Bijdragen aan de gewassenbibliotheek",
@@ -2468,7 +2469,8 @@
       "approvalFailedError": "De gewassoort kon niet worden goedgekeurd. Je keuze blijft behouden. Probeer het opnieuw.",
       "varietyAdminOnly": "Alleen beheerders kunnen het ras hernoemen.",
       "unchangedTooltip": "Kies een andere gewassoort of een ander ras.",
-      "retiredError": "Deze gewassoort is samengevoegd of vervangen en kan niet meer worden geselecteerd."
+      "retiredError": "Deze gewassoort is samengevoegd of vervangen en kan niet meer worden geselecteerd.",
+      "speciesRequired": "Kies een gewassoort."
     },
     "sync": {
       "dialogTitle": "Synchroniseren met de gewassenbibliotheek",
@@ -2743,7 +2745,8 @@
       "selectAll_one": "Alle beschikbare rassen ({{count}})",
       "selectAll_other": "Alle beschikbare rassen ({{count}})",
       "continue": "Doorgaan",
-      "selectionLimit": "Kies maximaal {{limit}} rassen per import. Je kunt de overige rassen later toevoegen via ‘Rassen importeren’."
+      "selectionLimit": "Kies maximaal {{limit}} rassen per import. Je kunt de overige rassen later toevoegen via ‘Rassen importeren’.",
+      "selectionRequired": "Selecteer minstens één ras."
     },
     "bulkUpdate": {
       "action": "Uit bibliotheek overnemen ({{count}})",
@@ -3268,7 +3271,6 @@
     }
   },
   "disabledReasons": {
-    "requiredSpeciesNames": "Voer eerst een naam in elke verplichte taal in.",
     "selectEntry": "Kies eerst een item.",
     "alreadyRejected": "Deze update is al geweigerd."
   },

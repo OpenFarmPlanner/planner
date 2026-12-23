@@ -39,11 +39,19 @@ export interface PendingSeasonDeletion {
  * that httpClient reads from localStorage is in place before any page fetches
  * planting plans. Written synchronously while loading rather than from an
  * effect: the routed page's effects run before this hook's would.
+ *
+ * A season stored while the list was loading (a switch in this or another
+ * tab) is newer than the list, which may not contain it yet, so it is kept.
+ * An id cleared meanwhile is repaired like a missing one, so the header stays.
  */
 function persistResolvedActiveSeasonId(
-  projectId: number, seasons: readonly Season[], preferredSeasonId?: number | null,
+  projectId: number, seasons: readonly Season[], preferredSeasonId: number | null | undefined,
+  storedIdAtRequest: number | null,
 ): void {
   const storedId = getStoredActiveSeasonId(projectId);
+  if (storedId !== null && storedId !== storedIdAtRequest) {
+    return;
+  }
   const fallback = seasons.find(season => season.id === preferredSeasonId) ?? seasons[0];
   if (fallback && !seasons.some((season) => season.id === storedId)) {
     setStoredActiveSeasonId(projectId, fallback.id);
@@ -65,6 +73,7 @@ export function useActiveSeason() {
     () => readPendingSeasonDeletions().map((entry) => ({ ...entry, visible: true })),
   );
   const pendingDeleteTimersRef = useRef<Map<string, number>>(new Map());
+  const loadRequestIdRef = useRef(0);
 
   const storedSeasonId = activeProjectId ? getStoredActiveSeasonId(activeProjectId) : null;
   const linkedSeasonId = readLinkedSeasonId();
@@ -87,13 +96,18 @@ export function useActiveSeason() {
     && !hasSettledProjectLoad;
 
   const reload = useCallback(async () => {
+    // Only the latest load applies: an earlier, slower response is stale.
+    const requestId = ++loadRequestIdRef.current;
+    const isLatest = () => requestId === loadRequestIdRef.current;
     if (!activeProjectId) {
       setSeasons([]);
       setDueSuggestion(null);
       setSeasonCreationOptions(null);
       setLoaded(true);
+      setLoading(false);
       return;
     }
+    const storedIdAtRequest = getStoredActiveSeasonId(activeProjectId);
     setLoading(true);
     setLoaded(false);
     setError(null);
@@ -103,19 +117,23 @@ export function useActiveSeason() {
         seasonAPI.dueSuggestion(),
         seasonAPI.creationOptions(),
       ]);
+      if (!isLatest()) return;
       const loadedSeasons = seasonsResponse.data.results;
       persistResolvedActiveSeasonId(
-        activeProjectId, loadedSeasons, creationOptionsResponse.data.preferred_active_season_id,
+        activeProjectId, loadedSeasons, creationOptionsResponse.data.preferred_active_season_id, storedIdAtRequest,
       );
       setSeasons(loadedSeasons);
       setDueSuggestion(dueResponse.data);
       setSeasonCreationOptions(creationOptionsResponse.data);
     } catch (loadError) {
+      if (!isLatest()) return;
       setError(extractApiErrorMessage(loadError, t, t('navigation:seasonSwitcher.loadError')));
     } finally {
-      setHasSettledProjectLoad(true);
-      setLoaded(true);
-      setLoading(false);
+      if (isLatest()) {
+        setHasSettledProjectLoad(true);
+        setLoaded(true);
+        setLoading(false);
+      }
     }
   }, [activeProjectId, t]);
 
