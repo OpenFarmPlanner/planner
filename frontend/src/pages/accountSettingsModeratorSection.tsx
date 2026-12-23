@@ -1,19 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router';
-import { Alert, Box, Button, Stack, TextField, Typography } from '@mui/material';
+import { Alert, Box, Button, CircularProgress, Stack, TextField, Typography } from '@mui/material';
 import { publicLibraryModeratorAPI, publicLibraryModeratorRequestAPI } from '../api/api';
 import { extractApiErrorCode } from '../api/errors';
 import type { PublicLibraryModeratorRequestMine } from '../api/types';
 import { getAuthErrorMessage } from '../auth/authApi';
 import { useAuth } from '../auth/useAuth';
 import { ConfirmationDialog } from '../components/feedback/ConfirmationDialog';
-import { settingsFlatAlertSx } from '../components/settings/settingsStyles';
+import { settingsFlatAlertSx, settingsSectionScrollMarginSx } from '../components/settings/settingsStyles';
 import { wideStackedFieldSx } from '../components/forms/formLayout';
 import { MODERATOR_ROLE_ANCHOR } from '../crop-library/moderatorRole';
 import { useGuestDemoGuard } from '../auth/useGuestDemoGuard';
 import { useTranslation } from '../i18n';
 import { showGlobalSnackbar } from '../utils/globalSnackbar';
 import { SectionAlerts } from './accountSettingsCards';
+import { useSubmitFieldErrors } from '../hooks/useSubmitFieldErrors';
 import { actionButtonSx } from './accountSettingsForm';
 import type { ModeratorRole } from './useModeratorRole';
 
@@ -43,6 +44,10 @@ export function AccountSettingsModeratorSection({
   const { hash, key } = useLocation();
   const initialKeyRef = useRef(key);
 
+  const fields = useSubmitFieldErrors({
+    motivation: motivation.trim() ? '' : t('moderatorRequest.motivationRequired'),
+  });
+
   // A notification links here; a later click on it shows the current state.
   useEffect(() => {
     if (hash !== `#${MODERATOR_ROLE_ANCHOR}`) return undefined;
@@ -61,13 +66,14 @@ export function AccountSettingsModeratorSection({
   };
 
   const apply = async (): Promise<void> => {
-    if (blockInGuestDemo()) return;
+    if (blockInGuestDemo() || !fields.validate()) return;
     setBusy('apply');
     setError(null);
     try {
       const response = await publicLibraryModeratorRequestAPI.create(motivation.trim());
       showGlobalSnackbar({ message: t('moderatorRequest.success'), severity: 'success' });
       setMotivation('');
+      fields.reset();
       showApplication(response.data);
     } catch (applyError) {
       showError(applyError);
@@ -168,19 +174,23 @@ export function AccountSettingsModeratorSection({
         ) : null}
         <TextField
           label={t('moderatorRequest.motivationLabel')}
+          inputRef={fields.inputRefFor('motivation')}
+          error={Boolean(fields.messageFor('motivation'))}
+          helperText={fields.messageFor('motivation') || undefined}
           value={motivation}
           onChange={(event) => setMotivation(event.target.value)}
           multiline
           minRows={3}
           maxRows={4}
-          sx={wideStackedFieldSx}
+          sx={[wideStackedFieldSx, settingsSectionScrollMarginSx]}
           slotProps={{ htmlInput: { maxLength: 2000 } }}
         />
         <Box>
           <Button
             variant="outlined"
             onClick={() => void apply()}
-            disabled={!motivation.trim() || busy !== null}
+            disabled={busy !== null}
+            startIcon={busy === 'apply' ? <CircularProgress size={16} color="inherit" /> : undefined}
             sx={actionButtonSx}
           >
             {busy === 'apply' ? t('moderatorRequest.sending') : t('moderatorRequest.submit')}

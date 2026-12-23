@@ -3563,7 +3563,10 @@
     "repeatEvery_other": "Intervall: {{count}} Tage",
     "occurrences_one": "{{count}} Aufgabe",
     "occurrences_other": "{{count}} Aufgaben",
-    "repeatUntilEvent": "Bis {{event}}"
+    "repeatUntilEvent": "Bis {{event}}",
+    "offsetInvalid": "Gib eine ganze Zahl von −3650 bis 3650 ein.",
+    "intervalInvalid": "Gib eine ganze Zahl von 1 bis 3650 ein.",
+    "countInvalid": "Gib eine ganze Zahl von 1 bis 1000 ein."
   },
   "supplierData": {
     "germination": "Keimfähigkeit {{rate}} %",

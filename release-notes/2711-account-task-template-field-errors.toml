@@ -1,0 +1,24 @@
+id = "2711-account-task-template-field-errors"
+category = "improved"
+highlight = false
+
+[text.de]
+summary = "In Kontoeinstellungen, MCP-Freigabe und Aufgabenvorlagen bleiben die Buttons aktiv und zeigen fehlende Angaben direkt am Feld."
+
+[text.en]
+summary = "In account settings, MCP authorisation and task templates, buttons stay enabled and show missing input directly at the field."
+
+[text.fr]
+summary = "Dans les paramètres du compte, l'autorisation MCP et les modèles de tâches, les boutons restent actifs et signalent les oublis au champ."
+
+[text.es]
+summary = "En los ajustes de la cuenta, la autorización MCP y las plantillas de tareas, los botones siguen activos y marcan lo que falta en el campo."
+
+[text.it]
+summary = "Nelle impostazioni dell'account, nell'autorizzazione MCP e nei modelli di attività i pulsanti restano attivi e segnalano sul campo cosa manca."
+
+[text.pt]
+summary = "Nas definições da conta, na autorização MCP e nos modelos de tarefas, os botões ficam ativos e indicam no campo o que falta."
+
+[text.nl]
+summary = "In accountinstellingen, MCP-toestemming en taaksjablonen blijven knoppen actief en verschijnt bij het veld wat ontbreekt."
