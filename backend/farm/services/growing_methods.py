@@ -66,6 +66,43 @@ MAX_GROWING_METHODS_PER_CROP = 20
 
 GrowingMethodIndex = dict[int, list[CropGrowingMethod]]
 PRE_CULTIVATION = 'pre_cultivation'
+DIRECT_SOWING = 'direct_sowing'
+
+# The window kinds a method of each cultivation type plans with; the crop form
+# offers only these. The frontend twin is `growingMethodWindowKinds` in
+# `crops/growingMethods.ts`; `tests/fixtures/timing_windows.json` pins both.
+METHOD_WINDOW_KINDS: dict[str, tuple[str, ...]] = {
+    PRE_CULTIVATION: ('pre_cultivation', 'planting', 'harvest'),
+    DIRECT_SOWING: ('direct_sowing', 'harvest'),
+}
+
+
+def growing_method_name_key(name: object) -> str:
+    """A method name as compared for uniqueness: trimmed, inner spaces collapsed, case folded."""
+    return ' '.join(str(name or '').split()).casefold()
+
+
+def fit_method_to_cultivation_type(values: dict[str, Any]) -> dict[str, Any]:
+    """Drop what the method's cultivation type does not use, in place.
+
+    Windows of kinds the type does not plan with, and the propagation duration
+    of a method that is not pre-cultivated, would stay invisible in the crop
+    form and come back if the type were switched back; the form drops them on
+    a type change, and every API or import write drops them here (#2912).
+    """
+    cultivation_type = values.get('cultivation_type')
+    kinds = METHOD_WINDOW_KINDS.get(cultivation_type, ())
+    values['timing_windows'] = [
+        window for window in values.get('timing_windows') or []
+        if _window_kind(window) in kinds
+    ]
+    if cultivation_type != PRE_CULTIVATION:
+        values['propagation_duration_days'] = None
+    return values
+
+
+def _window_kind(window: Any) -> Any:
+    return window.get('kind') if isinstance(window, Mapping) else getattr(window, 'kind', None)
 
 
 def offering_crop(crop: Crop | None, index: GeneralCropIndex | None = None) -> Crop | None:

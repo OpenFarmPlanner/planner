@@ -15,7 +15,11 @@ export const GROWING_METHODS_FIELD = 'growing_methods';
 export const MAX_GROWING_METHODS = 20;
 export const MAX_GROWING_METHOD_NAME_LENGTH = 100;
 
-/** The window kinds a method of this cultivation type plans with. */
+/**
+ * The window kinds a method of this cultivation type plans with; the backend
+ * twin `METHOD_WINDOW_KINDS` drops the others on every write, and
+ * `tests/fixtures/timing_windows.json` pins both.
+ */
 export const growingMethodWindowKinds = (cultivationType: CultivationType): readonly TimingWindowKind[] => (
   cultivationType === 'direct_sowing'
     ? ['direct_sowing', 'harvest']

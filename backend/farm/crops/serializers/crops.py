@@ -102,6 +102,7 @@ from farm.services.crop_species_review import species_review_crop_ids
 from farm.services.crop_tags import canonical_tags
 from farm.services.growing_methods import (
     GrowingMethodIndex,
+    growing_method_name_key,
     load_growing_method_index,
     offering_crop,
 )
@@ -2082,7 +2083,7 @@ class CropSerializer(serializers.ModelSerializer):
         names: set[str] = set()
         seen_ids: set[int] = set()
         for method in methods:
-            name_key = method['name'].strip().casefold()
+            name_key = growing_method_name_key(method['name'])
             method_id = method.get('id') if own_ids is not None else None
             if method_id is not None and method_id in seen_ids:
                 error = ErrorDetail(

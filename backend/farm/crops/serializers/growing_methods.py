@@ -6,7 +6,10 @@ from rest_framework import serializers
 
 from farm.common.serializer_fields import CentimetersField
 from farm.models import Crop, CropGrowingMethod
-from farm.services.growing_methods import MAX_GROWING_METHODS_PER_CROP
+from farm.services.growing_methods import (
+    MAX_GROWING_METHODS_PER_CROP,
+    fit_method_to_cultivation_type,
+)
 from farm.services.timing_windows import TimingWindow
 
 from .timing_windows import MAX_TIMING_WINDOWS_PER_CROP, TimingWindowSerializer
@@ -63,7 +66,10 @@ class GrowingMethodSerializer(serializers.Serializer):
         child=TimingWindowSerializer(), max_length=MAX_TIMING_WINDOWS_PER_CROP, required=False,
         help_text=(
             "The method's Anzucht, Direktsaat, Pflanzung and Ernte windows. A plan with this "
-            "method uses them per kind instead of the crop's; a kind without any uses the crop's."
+            "method uses them per kind instead of the crop's; a kind without any uses the crop's. "
+            'Windows of kinds the cultivation type does not use (Anzucht and Pflanzung for '
+            'direct_sowing, Direktsaat for pre_cultivation) are dropped, and so is '
+            'propagation_duration_days of a direct_sowing method.'
         ),
     )
 
@@ -81,7 +87,7 @@ class GrowingMethodSerializer(serializers.Serializer):
             'row_spacing_m', 'distance_within_row_m',
         ):
             attrs.setdefault(name, None)
-        return attrs
+        return fit_method_to_cultivation_type(attrs)
 
 
 class EffectiveGrowingMethodSerializer(GrowingMethodSerializer):
