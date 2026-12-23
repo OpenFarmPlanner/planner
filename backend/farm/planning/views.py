@@ -61,6 +61,7 @@ from farm.history.import_operations import execute_import_request
 from farm.models import (
     Bed,
     Crop,
+    CropGrowingMethod,
     CropLoss,
     EntityRevision,
     Field,
@@ -359,6 +360,31 @@ def _capacity_start(
     return recorded_field_start(draft, crop_index) or draft.planting_date
 
 
+def _draft_growing_method(
+    query_params: QueryDict, crop: Crop | None, existing_plan: PlantingPlan | None,
+    crop_index: GeneralCropIndex | None,
+) -> tuple[CropGrowingMethod | None, str | None]:
+    """The growing method an unsaved plan's period is derived from (#2912).
+
+    ``growing_method_id`` names it (empty for none); without the parameter an
+    edited plan of the same crop keeps its own. A method the crop does not
+    offer is ignored, as on a saved plan.
+    """
+    if crop is None:
+        return None, None
+    if 'growing_method_id' in query_params:
+        method_id, error = _parse_optional_int(
+            query_params.get('growing_method_id'), 'growing_method_id',
+        )
+        if error:
+            return None, error
+    elif existing_plan is not None and existing_plan.crop_id == crop.pk:
+        method_id = existing_plan.growing_method_id
+    else:
+        method_id = None
+    return offered_growing_method(crop, method_id, crop_index), None
+
+
 def _timing_window_check_area(
     query_params: QueryDict, project: Project,
 ) -> tuple[dict[str, Bed | Field], str | None]:
@@ -598,6 +624,13 @@ _ROTATION_CHECK_PARAMETERS = [
     OpenApiParameter(
         'exclude_plan_id', int,
         description='A saved plan of the project that does not count against itself.',
+    ),
+    OpenApiParameter(
+        'growing_method_id', int,
+        description=(
+            "Growing method of the plan; its durations replace the crop's in the estimated "
+            "period. Empty for none; omitted, an edited plan of the same crop keeps its own."
+        ),
     ),
 ]
 
@@ -1723,7 +1756,7 @@ class PlantingPlanViewSet(
                 id=params['exclude_plan_id'], project=active_project,
             ).only(
                 'crop_id', 'clearing_date', 'cultivation_type', 'planning_type',
-                'actual_sowing_date', 'actual_transplanting_date',
+                'actual_sowing_date', 'actual_transplanting_date', 'growing_method_id',
             ).first()
             if existing_plan is None:
                 return api_error_response(code='exclude_plan_not_found', detail='exclude_plan_id not found in active project.', status_code=status.HTTP_400_BAD_REQUEST)
@@ -1735,7 +1768,15 @@ class PlantingPlanViewSet(
                 return api_error_response(code='crop_not_found', detail='Crop not found.', status_code=status.HTTP_404_NOT_FOUND)
         start_date = params['start_date']
         crop_index = build_general_crop_index(active_project.pk) if crop is not None else None
-        draft = PlantingPlan(crop=crop, planting_date=start_date)
+        method, method_error = _draft_growing_method(
+            request.query_params, crop, existing_plan, crop_index,
+        )
+        if method_error:
+            return api_error_response(
+                code='invalid_remaining_area_parameters', detail=method_error,
+                status_code=status.HTTP_400_BAD_REQUEST,
+            )
+        draft = PlantingPlan(crop=crop, planting_date=start_date, growing_method=method)
         end_date, harvest_start, perennial = _capacity_interval(
             draft, crop_index,
             existing_plan=existing_plan, end_date=params['end_date'],
@@ -1821,9 +1862,17 @@ class PlantingPlanViewSet(
                 pk=params['exclude_plan_id'], project=active_project,
             ).only(
                 'crop_id', 'clearing_date', 'cultivation_type', 'planning_type',
-                'actual_sowing_date', 'actual_transplanting_date',
+                'actual_sowing_date', 'actual_transplanting_date', 'growing_method_id',
             ).first()
-        draft = PlantingPlan(crop=crop, planting_date=params['planting_date'])
+        method, method_error = _draft_growing_method(
+            request.query_params, crop, existing_plan, service.general_crop_index,
+        )
+        if method_error:
+            return api_error_response(
+                code='invalid_rotation_parameters', detail=method_error,
+                status_code=status.HTTP_400_BAD_REQUEST,
+            )
+        draft = PlantingPlan(crop=crop, planting_date=params['planting_date'], growing_method=method)
         params['end_date'], _, params['perennial'] = _capacity_interval(
             draft, service.general_crop_index, existing_plan=existing_plan,
             end_date=params['end_date'], clearing_date=params['clearing_date'],

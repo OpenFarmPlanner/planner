@@ -319,6 +319,41 @@ class GrowingMethodPlanningTest(GrowingMethodTestCase):
         response = self.client.get(CHECK_URL, {**query, 'growing_method_id': other.pk})
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
 
+    def test_the_live_area_and_rotation_checks_derive_the_period_from_the_method(self):
+        url = f'{PLANS_URL}remaining-area/'
+        query = {'bed_id': self.bed.pk, 'crop_id': self.onion.pk, 'start_date': '2026-03-10'}
+
+        def period(**params) -> tuple[str, str]:
+            response = self.client.get(url, {**query, **params})
+            self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+            return response.data['harvest_start_date'], response.data['end_date']
+
+        self.assertEqual(period(), ('2026-06-18', '2026-06-28'))
+        self.assertEqual(
+            period(growing_method_id=self.pickling_onion.pk), ('2026-05-29', '2026-06-08'),
+        )
+        # An edited plan keeps its own method unless the request names another or none.
+        plan = self.create_plan(growing_method=self.seed_onion.pk)
+        self.assertEqual(period(exclude_plan_id=plan['id']), ('2026-07-28', '2026-08-07'))
+        self.assertEqual(
+            period(exclude_plan_id=plan['id'], growing_method_id=''), ('2026-06-18', '2026-06-28'),
+        )
+        # A method the crop does not offer is ignored, as on a saved plan.
+        other = CropGrowingMethod.objects.create(
+            crop=self.crop, name='Other', cultivation_type='direct_sowing', growth_duration_days=5,
+        )
+        self.assertEqual(period(growing_method_id=other.pk), ('2026-06-18', '2026-06-28'))
+        response = self.client.get(f'{PLANS_URL}rotation-check/', {
+            'crop_id': self.onion.pk, 'bed_id': self.bed.pk, 'planting_date': '2026-03-10',
+            'growing_method_id': 'x',
+        })
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        response = self.client.get(f'{PLANS_URL}rotation-check/', {
+            'crop_id': self.onion.pk, 'bed_id': self.bed.pk, 'planting_date': '2026-03-10',
+            'growing_method_id': self.pickling_onion.pk,
+        })
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+
     def test_a_plan_accepts_only_methods_its_crop_offers(self):
         sorte = Crop.objects.create(
             project=self.project, name='Onion', variety='Stuttgarter', crop_species=self.species,
