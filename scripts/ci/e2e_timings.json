@@ -363,6 +363,10 @@
       "tests": 2,
       "duration_ms": 20000
     },
+    "e2e/moderation-page.spec.ts": {
+      "tests": 3,
+      "duration_ms": 60000
+    },
     "e2e/notes-image-crop.spec.ts": {
       "tests": 2,
       "duration_ms": 14325

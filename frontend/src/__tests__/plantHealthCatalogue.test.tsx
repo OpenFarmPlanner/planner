@@ -242,3 +242,46 @@ describe('catalogue moderation pagination', () => {
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
   });
 });
+
+describe('catalogue moderation in place (#2935)', () => {
+  const page = (...results: PlantHealthEntry[]) => ({ data: { count: results.length, results, next: null, previous: null } }) as never;
+  const second = entry({ id: 15, name: 'Second reference', display_name: 'Second reference' });
+
+  it('drops a rejected entry at once, keeps the rows while refreshing and focuses the next one, not an action', async () => {
+    const user = userEvent.setup();
+    vi.mocked(plantHealthAPI.list).mockResolvedValueOnce(page(entry({ status: 'proposed' }), second))
+      .mockReturnValue(new Promise(() => undefined) as never);
+    vi.mocked(plantHealthAPI.review).mockResolvedValue({ data: entry({ status: 'rejected' }) } as never);
+    render(<PlantHealthCataloguePanel />);
+    const first = await screen.findByRole('article', { name: 'Synthetic reference' });
+
+    await user.click(within(first).getByRole('button', { name: 'Reject' }));
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Reject' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(screen.queryByRole('article', { name: 'Synthetic reference' })).not.toBeInTheDocument();
+    const next = screen.getByRole('article', { name: 'Second reference' });
+    await waitFor(() => expect(next).toHaveFocus());
+    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
+  });
+
+  it('steps back from an emptied page without waiting for the refresh', async () => {
+    const user = userEvent.setup();
+    let decided = false;
+    vi.mocked(plantHealthAPI.list).mockImplementation(params => (decided
+      ? new Promise(() => undefined) as never
+      : Promise.resolve({ data: { count: 21, results: [params.page === 2 ? second : entry({ status: 'proposed' })] } }) as never));
+    vi.mocked(plantHealthAPI.review).mockImplementation(async () => {
+      decided = true; return { data: entry({ id: 15, status: 'rejected' }) } as never;
+    });
+    render(<PlantHealthCataloguePanel />);
+    await user.click(await screen.findByRole('button', { name: 'Go to page 2' }));
+    const card = await screen.findByRole('article', { name: 'Second reference' });
+
+    await user.click(within(card).getByRole('button', { name: 'Reject' }));
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Reject' }));
+
+    await waitFor(() => expect(plantHealthAPI.list).toHaveBeenLastCalledWith(
+      expect.objectContaining({ page: 1 }), expect.any(AbortSignal)));
+  });
+});
