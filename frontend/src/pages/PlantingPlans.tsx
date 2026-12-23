@@ -2191,10 +2191,12 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     return "—";
   };
 
-  const getCultivationTypeLabel = useCallback((row: PlantingPlanRow): string => {
-    const option = cultivationTypeOptions.find((item) => item.value === row.cultivation_type);
-    return option?.label ?? "";
-  }, [cultivationTypeOptions]);
+  const getCultivationTypeOption = useCallback((row: PlantingPlanRow) => (
+    cultivationTypeOptions.find((item) => item.value === row.cultivation_type)
+  ), [cultivationTypeOptions]);
+  const getCultivationTypeLabel = useCallback((row: PlantingPlanRow): string => (
+    getCultivationTypeOption(row)?.label ?? ""
+  ), [getCultivationTypeOption]);
 
   const sortProjection = useMemo(() => ({
     mode: `${displayDateMode}:${numberLocale}:${crops.length}:${locationById.size}:${seasonBounds?.minDate ?? ""}:${seasonBounds?.maxDate ?? ""}`,
@@ -2207,7 +2209,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       getDisplayedDate,
       getBedLabel: getGridBedLabel,
       getCropLabel,
-      getCultivationTypeLabel,
+      getCultivationTypeOption,
       getGrowingMethodLabel,
       getPlanningTypeLabel: (row) => planningTypeOptions.find((option) => option.value === getRowPlanningType(row))?.label ?? "",
       getSeasonStatusLabel: (row) => {
@@ -2215,7 +2217,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
         return status ? t(`plantingPlans:seasonStatus.labels.${status}`) : "";
       },
     }),
-  }), [displayDateMode, getCropLabel, getCultivationTypeLabel, getGrowingMethodLabel, getDisplayedDate, getGridBedLabel, getRowBedMetres, getRowPlanningType, getRowSeasonStatus, planningTypeOptions, t, numberLocale, crops.length, locationById.size, seasonBounds?.minDate, seasonBounds?.maxDate]);
+  }), [displayDateMode, getCropLabel, getCultivationTypeOption, getGrowingMethodLabel, getDisplayedDate, getGridBedLabel, getRowBedMetres, getRowPlanningType, getRowSeasonStatus, planningTypeOptions, t, numberLocale, crops.length, locationById.size, seasonBounds?.minDate, seasonBounds?.maxDate]);
 
   const toSearchRecordInput = useCallback((row: PlantingPlanRow): PlantingPlanSearchRecordInput => {
     const linkedCrop = typeof row.crop === "number" ? cropById.get(row.crop) : undefined;
