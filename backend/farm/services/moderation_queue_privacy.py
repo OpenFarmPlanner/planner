@@ -50,7 +50,8 @@ _MERGE_CANDIDATE_KEYS = (
     'revision',
     'fields',
     'match_reason',
-    'can_merge', 'blocks_bulk_approval',
+    'can_merge',
+    'blocks_bulk_approval',
     'created_at',
     'updated_at',
 )
