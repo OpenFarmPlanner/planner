@@ -1472,8 +1472,8 @@ def test_accepting_a_moderator_invitation_waits_for_its_withdrawal():
 
     from django.db import close_old_connections, connection, transaction
 
-    from crops.moderator_services import ModeratorRoleError, answer_invitation, withdraw_invitation
     from crops.models import PublicLibraryModeratorInvitation
+    from crops.moderator_services import ModeratorRoleError, answer_invitation, withdraw_invitation
     from crops.permissions import is_public_library_moderator
     from farm.tests.api_base import User
 

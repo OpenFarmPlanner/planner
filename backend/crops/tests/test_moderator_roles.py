@@ -318,7 +318,9 @@ class ApplicationDecisionTests(ModeratorRoleTestCase):
 
 class RequestImmutabilityTests(ModeratorRoleTestCase):
     def test_a_request_cannot_be_changed_or_deleted(self) -> None:
-        request_row = PublicLibraryModeratorRequest.objects.create(user=self.grower, motivation='Original')
+        request_row = PublicLibraryModeratorRequest.objects.create(
+            user=self.grower, motivation='Original',
+        )
         url = f'{REQUESTS_URL}{request_row.pk}/'
 
         for user in (self.grower, self.admin):
@@ -344,7 +346,9 @@ class RequestImmutabilityTests(ModeratorRoleTestCase):
             )
 
         own = PublicLibraryModeratorRequest.objects.create(user=self.grower, motivation='Mine')
-        other = PublicLibraryModeratorRequest.objects.create(user=_user('other'), motivation='Theirs')
+        other = PublicLibraryModeratorRequest.objects.create(
+            user=_user('other'), motivation='Theirs',
+        )
         kept = named(other.pk)
         named(own.pk)
         # Left behind by a request that was deleted while that was still possible.
