@@ -2079,6 +2079,16 @@
             }
           }
         }
+      },
+      "tabs": {
+        "ariaLabel": "Moderatieonderdelen",
+        "contributions": "Bijdragen",
+        "species": "Gewassoorten",
+        "plantHealth": "Ziekten en plagen",
+        "published": "Gepubliceerd en verwijderd",
+        "removed": "Verwijderd",
+        "contributors": "Bijdragers",
+        "withCount": "{{label}} ({{total}})"
       }
     },
     "publishConfirm": {

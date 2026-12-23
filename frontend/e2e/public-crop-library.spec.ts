@@ -1358,12 +1358,15 @@ test('a fresh account publishes a new variety directly, its override waits, and 
     await memberPage.screenshot({ path: testInfo.outputPath('live-my-contributions-1440x900.png'), animations: 'disabled' });
 
     // 4. The moderator sees the direct publication outside the queue and grants trust from it.
-    await page.goto('/app/public-library-moderation');
+    await page.goto('/app/public-library-moderation?tab=published');
     await waitForPageStable(page);
     const feed = page.getByTestId('live-contributions-panel');
     const row = feed.locator('li', { hasText: variety });
     await expect(row).toBeVisible();
+    await page.getByRole('tab', { name: /^Mitwirkende/ }).click();
     await expect(page.getByTestId('contribution-stat-partial_submissions')).not.toHaveText('0');
+    await page.goBack();
+    await expect(row).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath('live-moderation-1440x900.png'), animations: 'disabled', fullPage: true });
     await row.getByRole('button', { name: 'Stufe verwalten' }).click();
     const dialog = page.getByRole('dialog', { name: /^Beitragsstufe von / });

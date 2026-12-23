@@ -50,6 +50,8 @@ function PackageRow({
       sx={{ p: 1.5, borderRadius: 1 }}
       aria-label={t(`${PREFIX}.ariaLabel`, { name })}
       data-testid={`change-package-${changePackage.id}`}
+      data-decision-row={`package:${changePackage.id}`}
+      tabIndex={-1}
     >
       {/* Side by side only from md: narrower rows squeeze the package name. */}
       <Stack
@@ -120,6 +122,9 @@ function PackageRow({
             <Stack
               component="li"
               key={proposal.id}
+              data-decision-row={`proposal:${proposal.id}`}
+              aria-label={changeLabel(proposal)}
+              tabIndex={-1}
               direction="row"
               spacing={1}
               useFlexGap
@@ -135,7 +140,12 @@ function PackageRow({
                 ) : null}
               </Stack>
               <DisabledActionTooltip title={busyReason}>
-                <Button size="small" variant="outlined" disabled={busy} onClick={() => onReviewChange(proposal)}>
+                <Button
+                  size="small"
+                  variant="outlined"
+                  disabled={busy}
+                  onClick={() => onReviewChange(proposal)}
+                >
                   {t('library.moderation.contributions.review')}
                 </Button>
               </DisabledActionTooltip>

@@ -91,6 +91,8 @@ Bijdragen vanuit je eigen gewassen worden per samenhangende veldgroep beoordeeld
 
 **Voor moderators:**
 
+De pagina is verdeeld in de tabbladen **Bijdragen**, **Gewassoorten**, **Ziekten en plagen**, **Gepubliceerd en verwijderd** en **Bijdragers**; het getal op een tabblad is wat daar openstaat. Na een beslissing blijf je op dezelfde plek en blijven filters en zoekopdracht behouden.
+
 Op de moderatiepagina (**Gewassenbibliotheek modereren**, alleen in de browser — nooit via API-tokens) beheren moderators direct gepubliceerde bijdragen en bijdrageniveaus:
 
 - **Direct gepubliceerd (recent overzicht):** toont bijdragen die zonder voorafgaande beoordeling zijn gepubliceerd, filterbaar op status, bekeken-status, soort, gewas of ras, bijdrager, periode en openstaande meldingen. Met **Gezien** leg je alleen vast dat een moderator een rij heeft bekeken — dit is geen goedkeuring en geen inhoudelijke controle.

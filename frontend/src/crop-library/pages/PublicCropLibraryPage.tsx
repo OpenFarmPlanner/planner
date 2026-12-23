@@ -3,6 +3,8 @@ import { CropSpeciesEditDialog } from '../components/CropSpeciesEditDialog';
 import { PublicCropVarietyImportDialog } from '../components/PublicCropVarietyImportDialog';
 import { PublicCropLinkStatus, PublicCropVarietySummary } from '../components/PublicCropImportMetadata';
 import { publicCropRestoreErrorKey } from '../publicCropRestoreError';
+import { fetchOpenContributionCount } from '../moderationCounts';
+import { moderationTabPath } from '../moderationTabs';
 import { countPublicCropVarieties, getPublicCropImportAction, PUBLIC_CROP_IMPORT_LABELS } from '../publicCropImportActions';
 import { PublicCropBatchImportDialog } from '../components/PublicCropBatchImportDialog';
 import { PublicCropBatchActions, PublicCropBatchSelectButton } from '../components/PublicCropBatchSelection';
@@ -413,20 +415,15 @@ export default function PublicCropLibraryPage() {
       return undefined;
     }
     let cancelled = false;
-    // Same queues the moderation page itself reads (proposed species, pending
-    // contributions, decided contributions with a new reply (#2753; pending
-    // ones are already counted) and pending moderator requests) — page_size:1
-    // keeps these to cheap count-only calls.
+    // Same queues the moderation page itself reads (proposed species, open
+    // contributions and pending moderator requests); page_size:1 keeps these to
+    // cheap count-only calls.
     const countOf = async (request: Promise<{ data: { count: number } }>): Promise<number> => (
       (await request).data.count
     );
-    const decidedRepliesCount = async (): Promise<number> => (
-      (await publicCropAPI.pendingChangeProposals({ status: 'new_replies', page_size: 1 })).data.decided_count ?? 0
-    );
     const countRequests: Array<Promise<number>> = [
       countOf(cropSpeciesAPI.list({ status: 'proposed', page_size: 1 })),
-      countOf(publicCropAPI.pendingChangeProposals({ page_size: 1 })),
-      decidedRepliesCount(),
+      fetchOpenContributionCount(),
     ];
     if (canManageModeratorRequests) {
       countRequests.push(countOf(publicLibraryModeratorRequestAPI.list({ status: 'pending', page_size: 1 })));
@@ -2088,7 +2085,7 @@ export default function PublicCropLibraryPage() {
                     {unavailableEntry.entryStatus === 'removed' && canModeratePublicLibrary ? (
                       <Button
                         component={RouterLink}
-                        to="/app/public-library-moderation"
+                        to={moderationTabPath('published')}
                         size="small"
                         variant="outlined"
                       >

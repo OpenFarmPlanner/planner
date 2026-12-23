@@ -23,7 +23,7 @@ for (const { width, height } of [
       await apiRequest(page, 'POST', `/plant-health/entries/${entry.id}/approve/`, {});
       const available = await apiRequest<{ results: { id: number; name: string }[] }>(page, 'GET', '/crop-species/?page_size=1');
       const officialName = available.results[0].name;
-      await page.goto('/app/public-library-moderation');
+      await page.goto('/app/public-library-moderation?tab=plant-health');
       const catalog = page.getByRole('region', { name: text.title });
       await catalog.getByRole('combobox', { name: text.status, exact: true }).click();
       await page.getByRole('option', { name: text.statuses.published, exact: true }).click();

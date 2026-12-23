@@ -91,6 +91,8 @@ Les contributions issues de vos propres cultures sont évaluées par groupe de c
 
 **Pour les modérateurs :**
 
+La page est divisée en onglets **Contributions**, **Espèces cultivées**, **Maladies et ravageurs**, **Publiées et supprimées** et **Personnes contributrices** ; le nombre d'un onglet indique ce qui reste à traiter. Après une décision, vous restez au même endroit ; les filtres et la recherche sont conservés.
+
 Sur la page de modération (**Modérer la bibliothèque de cultures**, uniquement dans le navigateur — jamais via un jeton API), les modérateurs gèrent les contributions publiées directement et les niveaux de contribution :
 
 - **Publiées directement (flux récent) :** affiche les contributions publiées sans examen préalable, filtrables par statut, état de lecture, type, culture ou variété, contributeur, période et signalements ouverts. Cliquer sur **Vue** enregistre uniquement qu’un modérateur a consulté la ligne ; ce n’est ni une approbation ni une vérification.
