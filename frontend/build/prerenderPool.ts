@@ -1,16 +1,17 @@
 /** Each page is a browser context of its own, so more than this mostly competes for memory and CPU. */
 export const MAX_DEFAULT_CONCURRENCY = 4;
+export const MAX_CONCURRENCY = 16;
 
 export function resolveConcurrency(override: string | undefined, availableCpus: number): number {
   const value = override?.trim();
   if (!value) {
     return Math.max(1, Math.min(availableCpus, MAX_DEFAULT_CONCURRENCY));
   }
-  const parsed = Number(value);
-  if (!Number.isInteger(parsed) || parsed < 1) {
+  const parsed = /^\d+$/.test(value) ? Number(value) : 0;
+  if (parsed < 1) {
     throw new Error(`prerender: PRERENDER_CONCURRENCY must be a positive integer, got "${value}".`);
   }
-  return parsed;
+  return Math.min(parsed, MAX_CONCURRENCY);
 }
 
 /**

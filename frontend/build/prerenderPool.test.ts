@@ -15,7 +15,12 @@ describe('resolveConcurrency', () => {
     expect(resolveConcurrency(' 12 ', 2)).toBe(12);
   });
 
-  it.each(['0', '-1', '2.5', 'auto'])('rejects the override %s', (value) => {
+  it('clamps a large override', () => {
+    expect(resolveConcurrency('16', 4)).toBe(16);
+    expect(resolveConcurrency('500', 4)).toBe(16);
+  });
+
+  it.each(['0', '-1', '2.5', '1e1', '0x2', 'auto'])('rejects the override %s', (value) => {
     expect(() => resolveConcurrency(value, 4)).toThrow('PRERENDER_CONCURRENCY');
   });
 });

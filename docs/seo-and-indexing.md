@@ -226,14 +226,14 @@ always runs right after `vite build`):
 
 **Concurrency** ([`frontend/build/prerenderPool.ts`](../frontend/build/prerenderPool.ts)):
 pages are captured by one worker per CPU, at most 4. Set
-`PRERENDER_CONCURRENCY` to another positive integer to change that, e.g. `1` on
-a build host that is short of memory. Files are written only after every page
-is captured and the guard has passed, in registry order. The first page that
-fails stops new pages from starting and fails the build with its route. The
-capture contexts block the PWA service worker, which would otherwise precache
-the whole bundle once per page. The React `useId` values (`_r_…_`) in the
-manual pages depend on load timing and can differ between two builds of the
-same commit.
+`PRERENDER_CONCURRENCY` to another positive integer to change that (values above
+16 count as 16), e.g. `1` on a build host that is short of memory. Files are
+written only after every page is captured and the guard has passed, in registry
+order. The first page that fails stops new pages from starting and fails the
+build with its route. The capture contexts block the PWA service worker, which
+would otherwise precache the whole bundle once per page. React `useId` values
+(`_r_…_`) in some prerendered pages depend on load timing and differ between
+builds of the same commit, even with one worker.
 
 Every other route (`/app/*`, `/login`, `/register`, password reset,
 invitations, ...) has no prerendered content of its own — only the public page
