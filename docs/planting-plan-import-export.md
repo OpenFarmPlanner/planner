@@ -276,6 +276,8 @@ session's PATCH is unchanged.
 
 - **Allowlisted fields only:** `bed`, `planting_date`,
   `planned_harvest_start_date`, `planned_harvest_end_date`, `cultivation_type`,
+  `growing_method` (an id of one of the crop's methods, or null; validated as in
+  the app, see [growing methods](growing-methods.md#cultivation-type-of-a-plan)),
   `area_usage_sqm` and `notes`. Any other key is refused with 400, never
   ignored: `rotation_conflict_accepted_not_allowed`, `actual_dates_not_allowed`
   or `field_not_allowed`, each with `fields` and a message naming the next step.

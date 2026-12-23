@@ -833,7 +833,10 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
         title='Update Planting Plan',
         description=(
             'Change a planned planting plan: bed, planting_date, planned harvest dates, '
-            'cultivation_type, area_usage_sqm and notes. Read the plan first (get_planting_plan) '
+            'cultivation_type, growing_method (an id from the crop\'s effective_growing_methods, '
+            'or null), area_usage_sqm and notes. A growing method sets the cultivation type; a '
+            'cultivation_type change alone clears a growing method that does not fit it. Read '
+            'the plan first (get_planting_plan) '
             'and send its updated_at as expected_updated_at; if the plan changed since, nothing '
             'is saved and the error carries the current state to retry from. Any other field '
             'is refused, not ignored. The bed\'s free area is always checked (suggest_beds with '

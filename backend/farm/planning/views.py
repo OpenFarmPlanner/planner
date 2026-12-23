@@ -729,7 +729,8 @@ _ROTATION_CHECK_PARAMETERS = [
     partial_update=extend_schema(
         description=(
             'Change a planned planting plan: bed, planting date, planned harvest dates, '
-            'cultivation type, area and notes. Send expected_updated_at (the plan\'s updated_at '
+            'cultivation type, growing method, area and notes. Send expected_updated_at (the '
+            'plan\'s updated_at '
             'as last read); any other field is refused, not ignored. The bed\'s free area is '
             'always checked; crop rotation, companion and timing-window findings are returned '
             'with the plan and never block. Plans with recorded work, individual plants or a '
