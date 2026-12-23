@@ -1522,7 +1522,7 @@
         },
         "dialogTitle": "Bijdrage beoordelen",
         "restoreStale": "De bibliotheekvermelding is gewijzigd. Wijs dit herstel af en vraag om een nieuw verzoek.",
-        "baseConflict": "De bibliotheekvermelding is tijdens de beoordeling gewijzigd. Beoordeel de bijdrage opnieuw: gewijzigde groepen kunnen alleen worden afgewezen.",
+        "baseConflict": "De bibliotheekvermelding is tijdens de beoordeling gewijzigd. Beoordeel de bijdrage opnieuw.",
         "reviewStale": "De bijdrage of de bibliotheekvermelding is tijdens het beoordelen gewijzigd. Beoordeel de bijdrage opnieuw.",
         "unknownBase": "Dit voorstel is ouder dan de conflictcontrole. Vergelijk het met de huidige vermelding: goedkeuren past de voorgestelde waarden toe.",
         "varietyParentChanged": "Het bovenliggende gewas van de ras of het algemene item is gewijzigd of niet meer beschikbaar. Beoordeel de bijdrage opnieuw.",
@@ -1569,7 +1569,10 @@
             "unchanged": "ongewijzigd",
             "already_applied": "al toegepast"
           },
-          "conflictHint": "Gewijzigd sinds het voorstel – kan alleen worden afgewezen.",
+          "keepCurrent": "Huidige waarde behouden",
+          "takeProposed": "Voorstel overnemen",
+          "conflictHint": "Gewijzigd sinds het voorstel. Kies welke waarde moet gelden.",
+          "conflictRejectOnlyHint": "Gewijzigd sinds het voorstel – kan alleen worden afgewezen.",
           "identityHint": "Identiteit van het nieuwe item – blijft altijd behouden.",
           "wholeHint": "Wordt alleen met de hele bijdrage beslist.",
           "accept": "Toepassen",
@@ -1587,7 +1590,8 @@
           "hideNoOps": "Ongewijzigde groepen verbergen",
           "showInherited": "Overgeërfde waarden tonen ({{number}})",
           "hideInherited": "Overgeërfde waarden verbergen",
-          "conflictIntro": "Sommige waarden zijn sinds het voorstel gewijzigd. Die groepen staan op afwijzen.",
+          "conflictIntro": "Sommige waarden zijn sinds het voorstel gewijzigd. De huidige waarde is vooraf geselecteerd.",
+          "conflictIntroRejectOnly": "Sommige waarden zijn sinds het voorstel gewijzigd. Die groepen staan op afwijzen.",
           "invalid": "Met de huidige vermelding geeft dit voorstel ongeldige waarden en kan het alleen worden afgewezen.",
           "dependencyPending": "Beoordeel eerst de publicatie van het algemene item.",
           "parentChanged": "Het bovenliggende gewas of het algemene item is na het indienen gewijzigd. Goedkeuren koppelt het huidige bovenliggende gewas.",
@@ -1638,7 +1642,7 @@
           "loadError": "De samenvatting kon niet worden geladen.",
           "willApprove": "Wordt goedgekeurd",
           "afterParent": "Na ‘{{name}}’",
-          "singleReview": "Afzonderlijk beoordelen",
+          "reviewEntry": "Beoordelen: {{name}}",
           "summary": {
             "eligible": "Wordt goedgekeurd: {{number}}",
             "blocked": "Afzonderlijk beoordelen: {{number}}"
@@ -1724,7 +1728,7 @@
           },
           "markerOutdated": "{{label}} (verouderd)",
           "meta": "Toegevoegd via {{name}} op {{date}}",
-          "use": "Suggestie overnemen",
+          "use": "AI-suggestie overnemen",
           "outdated": "Verouderd, de bijdrage is sindsdien gewijzigd",
           "groups": "Suggestie per veldgroep",
           "groupDecision": {

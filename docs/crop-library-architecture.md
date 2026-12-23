@@ -1499,7 +1499,7 @@ The rules live in `farm/services/moderation_suggestions.py`:
   only) returns the full suggestion; the dialog shows it next to the comparison
   with reason, sources (only public http/https URLs without credentials become
   links, everything else is plain text), connection name and date. The panel
-  appears only for pending contributions in the *Offen* view. **Vorschlag übernehmen** reloads the review
+  appears only for pending contributions in the *Offen* view. **KI-Vorschlag übernehmen** reloads the review
   first: if the contribution changed meanwhile, the suggestion is marked
   outdated; otherwise it fills the field-group decisions (only those each group
   allows) and the feedback note. Nothing is saved until the moderator chooses

@@ -1141,14 +1141,39 @@ test('a moderator approves several reviewed contributions at once and keeps a st
     await page.screenshot({ path: testInfo.outputPath('bulk-queue-375x800.png'), animations: 'disabled', fullPage: true });
     await page.getByRole('checkbox', { name: `„${staleLabel}“ auswählen` }).check();
     await page.getByRole('button', { name: '1 ausgewählten Beitrag annehmen' }).click();
-    await expect(dialog.getByTestId(`bulk-preview-${staleProposal?.id}`)).toContainText('Einzeln prüfen');
+    const reviewStale = dialog.getByRole('button', { name: `Prüfen: ${staleLabel}` });
+    await expect(reviewStale).toBeInViewport();
     await expect(dialog.getByRole('button', { name: '0 annehmen', exact: true })).toBeDisabled();
     await expectNoHorizontalPageOverflow(page);
     await page.screenshot({ path: testInfo.outputPath('bulk-preview-375x800.png'), animations: 'disabled' });
     await page.setViewportSize({ width: 800, height: 375 });
     await expectNoHorizontalPageOverflow(page);
     await page.screenshot({ path: testInfo.outputPath('bulk-preview-800x375.png'), animations: 'disabled' });
-    await dialog.getByRole('button', { name: 'Abbrechen' }).click();
+
+    // 7. The single review opens above the summary; closing it returns to the row (#2936).
+    await page.setViewportSize({ width: 375, height: 800 });
+    const single = page.getByRole('dialog', { name: 'Beitrag prüfen' });
+    await reviewStale.click();
+    await expect(single.getByRole('button', { name: 'Aktuellen Wert behalten' })).toHaveAttribute('aria-pressed', 'true');
+    await page.screenshot({ path: testInfo.outputPath('conflict-review-375x800.png'), animations: 'disabled' });
+    await page.setViewportSize({ width: 800, height: 375 });
+    await single.getByRole('button', { name: 'Vorschlag übernehmen' }).scrollIntoViewIfNeeded();
+    await page.screenshot({ path: testInfo.outputPath('conflict-review-800x375.png'), animations: 'disabled' });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.screenshot({ path: testInfo.outputPath('conflict-review-1440x900.png'), animations: 'disabled' });
+    await single.getByRole('button', { name: 'Abbrechen' }).click();
+    await expect(single).toBeHidden();
+    await expect(reviewStale).toBeFocused();
+    await page.screenshot({ path: testInfo.outputPath('bulk-preview-back-1440x900.png'), animations: 'disabled' });
+
+    // 8. Taking the proposed value decides the last contribution, so the summary closes.
+    await reviewStale.click();
+    await single.getByRole('button', { name: 'Vorschlag übernehmen' }).click();
+    await single.getByRole('button', { name: 'Annehmen', exact: true }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.locator('tr', { hasText: staleLabel })).toHaveCount(0);
+    const taken = await apiRequest<{ growth_duration_days: number }>(page, 'GET', `/public-crops/${stale.id}/`);
+    expect(taken.growth_duration_days).not.toBe(47);
   } finally {
     await memberContext.close();
     await resetE2EScenario(request, scenarioId);
@@ -1259,7 +1284,7 @@ test('a moderator filters by an AI suggestion, takes it over into the form and s
     await expect(panel.getByRole('link')).toHaveAttribute('href', 'https://example.org/katalog');
     const note = dialog.getByRole('textbox', { name: /Rückmeldung an die einreichende Person/ });
     await expect(note).toHaveValue('');
-    await panel.getByRole('button', { name: 'Vorschlag übernehmen' }).click();
+    await panel.getByRole('button', { name: 'KI-Vorschlag übernehmen' }).click();
     await expect(dialog.getByText(/Vorschlag übernommen/)).toBeVisible();
     await expect(note).toHaveValue('Danke, passt zum Katalog.');
     const stillPending = await apiRequest<{ results: Array<{ id: number }> }>(

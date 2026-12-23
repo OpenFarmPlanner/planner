@@ -1568,7 +1568,7 @@
         },
         "dialogTitle": "Rever contribuição",
         "restoreStale": "A ficha da biblioteca mudou. Rejeita este restauro e pede um novo pedido.",
-        "baseConflict": "A ficha da biblioteca mudou durante a revisão. Revê a contribuição de novo: os grupos alterados só podem ser rejeitados.",
+        "baseConflict": "A ficha da biblioteca mudou durante a revisão. Reveja a contribuição de novo.",
         "reviewStale": "A contribuição ou a ficha da biblioteca mudou durante a revisão. Analisa-a novamente.",
         "unknownBase": "Esta proposta é anterior à verificação de conflitos. Compara-a com a ficha atual: aprová-la aplica os valores propostos.",
         "varietyParentChanged": "A cultura principal da variedade ou o seu registo geral mudou ou já não está disponível. Analisa a contribuição novamente.",
@@ -1615,7 +1615,10 @@
             "unchanged": "sem alterações",
             "already_applied": "já aplicado"
           },
-          "conflictHint": "Alterado desde a proposta – só pode ser rejeitado.",
+          "keepCurrent": "Manter o valor atual",
+          "takeProposed": "Usar a proposta",
+          "conflictHint": "Alterado desde a proposta. Escolha o valor a aplicar.",
+          "conflictRejectOnlyHint": "Alterado desde a proposta – só pode ser rejeitado.",
           "identityHint": "Identidade do novo registo – mantém-se sempre.",
           "wholeHint": "Só é decidido com toda a contribuição.",
           "accept": "Aplicar",
@@ -1633,7 +1636,8 @@
           "hideNoOps": "Ocultar grupos sem alterações",
           "showInherited": "Mostrar valores herdados ({{number}})",
           "hideInherited": "Ocultar valores herdados",
-          "conflictIntro": "Alguns valores mudaram desde a proposta. Esses grupos estão marcados para rejeição.",
+          "conflictIntro": "Alguns valores mudaram desde a proposta. O valor atual está pré-selecionado.",
+          "conflictIntroRejectOnly": "Alguns valores mudaram desde a proposta. Esses grupos estão marcados para rejeição.",
           "invalid": "Com a ficha atual, esta proposta dá valores inválidos e só pode ser rejeitada.",
           "dependencyPending": "Revê primeiro a publicação do registo geral.",
           "parentChanged": "A cultura principal ou o seu registo geral mudou após o envio. Aprovar liga a cultura principal atual.",
@@ -1685,7 +1689,7 @@
           "loadError": "Não foi possível carregar o resumo.",
           "willApprove": "Será aprovada",
           "afterParent": "Depois de «{{name}}»",
-          "singleReview": "Rever individualmente",
+          "reviewEntry": "Rever: {{name}}",
           "summary": {
             "eligible": "Serão aprovadas: {{number}}",
             "blocked": "Rever individualmente: {{number}}"
@@ -1772,7 +1776,7 @@
           },
           "markerOutdated": "{{label}} (desatualizada)",
           "meta": "Adicionada através de {{name}} em {{date}}",
-          "use": "Usar sugestão",
+          "use": "Usar a sugestão da IA",
           "outdated": "Desatualizada, a contribuição foi alterada entretanto",
           "groups": "Sugestão por grupo de campos",
           "groupDecision": {

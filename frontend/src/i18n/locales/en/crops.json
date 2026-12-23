@@ -1522,7 +1522,7 @@
         },
         "dialogTitle": "Review contribution",
         "restoreStale": "The library entry changed. Reject this restore and ask for a new request.",
-        "baseConflict": "The library entry changed during the review. Review the contribution again: changed groups can only be rejected.",
+        "baseConflict": "The library entry changed during the review. Review the contribution again.",
         "reviewStale": "The contribution or the library entry changed during your review. Review it again.",
         "unknownBase": "This proposal predates the conflict check. Compare it with the current entry: approving it applies the proposed values.",
         "varietyParentChanged": "The parent crop of this variety or its general entry changed or is no longer available. Review the contribution again.",
@@ -1569,7 +1569,10 @@
             "unchanged": "unchanged",
             "already_applied": "already applied"
           },
-          "conflictHint": "Changed since the proposal – can only be rejected.",
+          "keepCurrent": "Keep current value",
+          "takeProposed": "Use proposed value",
+          "conflictHint": "Changed since the proposal. Choose which value applies.",
+          "conflictRejectOnlyHint": "Changed since the proposal – can only be rejected.",
           "identityHint": "Identity of the new entry – always kept.",
           "wholeHint": "Decided only with the whole contribution.",
           "accept": "Apply",
@@ -1587,7 +1590,8 @@
           "hideNoOps": "Hide unchanged groups",
           "showInherited": "Show inherited values ({{number}})",
           "hideInherited": "Hide inherited values",
-          "conflictIntro": "Some values changed since the proposal. Those groups are set to be rejected.",
+          "conflictIntro": "Some values changed since the proposal. The current value is preselected.",
+          "conflictIntroRejectOnly": "Some values changed since the proposal. Those groups are set to be rejected.",
           "invalid": "With the current entry, this proposal gives invalid values and can only be rejected.",
           "dependencyPending": "Review the publication of the general entry first.",
           "parentChanged": "The parent crop or its general entry changed after submission. Approving links the current parent crop.",
@@ -1638,7 +1642,7 @@
           "loadError": "The summary could not be loaded.",
           "willApprove": "Will be approved",
           "afterParent": "After “{{name}}”",
-          "singleReview": "Review individually",
+          "reviewEntry": "Review: {{name}}",
           "summary": {
             "eligible": "Will be approved: {{number}}",
             "blocked": "Review individually: {{number}}"
@@ -1724,7 +1728,7 @@
           },
           "markerOutdated": "{{label}} (outdated)",
           "meta": "Added through {{name}} on {{date}}",
-          "use": "Use suggestion",
+          "use": "Use AI suggestion",
           "outdated": "Outdated, the contribution has changed since",
           "groups": "Suggested per field group",
           "groupDecision": {

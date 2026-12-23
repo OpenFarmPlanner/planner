@@ -2262,6 +2262,56 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
                 **edit_proposal_base(entry, ['notes']),
             )
 
+    def test_several_pending_edits_of_one_entry_keep_constant_query_counts(self):
+        """Every other pending edit of the entry is a merge candidate (#2936):
+        the detail and the bulk preview cost the same with 2 and with 14."""
+        grant_public_library_moderator_access(self.user)
+        entry = PublicCrop.objects.create(
+            name='Shared entry', status='published', created_by=self.user, version=1,
+            crop_species=CropSpecies.objects.create(
+                name='Shared species', status=CropSpecies.STATUS_PUBLISHED,
+            ),
+        )
+
+        def add_edits(indexes: range) -> list[int]:
+            return [
+                PublicCropChangeProposal.objects.create(
+                    public_crop=entry,
+                    proposed_by=User.objects.create_user(username=f'shared-{index}', password='pw'),
+                    summary=f'Edit {index}',
+                    proposed_data={'notes': f'note {index}'},
+                    **edit_proposal_base(entry, ['notes']),
+                ).pk
+                for index in indexes
+            ]
+
+        first = add_edits(range(3))[0]
+        detail = f'/openfarmplanner/api/public-crops/moderation-queue/{first}/'
+        preview = (
+            f'/openfarmplanner/api/public-crops/pending-change-proposals/bulk-review/?ids={first}'
+        )
+        self.client.get(detail)  # one-off lookups of the first request
+
+        def counts() -> tuple[int, int, int, int]:
+            with CaptureQueriesContext(connection) as detail_queries:
+                detail_response = self.client.get(detail)
+            with CaptureQueriesContext(connection) as preview_queries:
+                preview_response = self.client.get(preview)
+            self.assertEqual(detail_response.status_code, 200)
+            self.assertEqual(preview_response.status_code, 200)
+            review = preview_response.data['results'][0]['review']
+            return (
+                len(detail_response.data['merge_candidates']), len(review['merge_candidates']),
+                len(detail_queries), len(preview_queries),
+            )
+
+        two = counts()
+        add_edits(range(3, 15))
+        fourteen = counts()
+
+        self.assertEqual((two[:2], fourteen[:2]), ((2, 2), (14, 14)))
+        self.assertEqual(fourteen[2:], two[2:])
+
     def test_public_crop_moderation_queue_token_list_query_count_is_constant(self):
         """The minimized list for a moderator's token (#2750) labels contributors from
         the joined proposal row: no query per contributor however many rows exist."""

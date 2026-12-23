@@ -735,7 +735,7 @@ export default function PublicLibraryModerationPage() {
     action: 'approve' | 'reject',
     reviewNote: string,
     details: ChangeProposalReviewDetails,
-  ): Promise<void> => {
+  ): Promise<boolean> => {
     const restoreFocus = captureDecisionFocus('contributions', `proposal:${proposal.id}`);
     setBusyAction(`proposal-${proposal.id}-${action}`);
     try {
@@ -765,7 +765,7 @@ export default function PublicLibraryModerationPage() {
           );
         }
         showGlobalSnackbar({
-          message: t(details.groupDecisions
+          message: t(details.groupDecisions?.some((item) => item.decision === 'reject')
             ? 'library.moderation.contributions.groups.partialSuccess'
             : 'library.moderation.contributions.approveSuccess'),
           severity: 'success',
@@ -799,6 +799,7 @@ export default function PublicLibraryModerationPage() {
       }
       applyContributionDecision([proposal.id], action === 'approve' ? 'approved' : 'rejected');
       refreshAfterDecision();
+      return true;
     } catch (error) {
       const code = (error as { response?: { data?: { code?: string } } }).response?.data?.code;
       const staleRestore = proposal.restore_version != null && code === 'stale_public_crop_version';
@@ -807,7 +808,11 @@ export default function PublicLibraryModerationPage() {
         : PROPOSAL_REVIEW_ERROR_MESSAGES[code ?? ''] ?? 'library.moderation.actionError';
       showGlobalSnackbar({ message: t(message), severity: 'error' });
       // The queue shows the state the next review has to confirm.
-      if (PROPOSAL_REVIEW_RELOAD_CODES.has(code ?? '')) await loadQueues();
+      if (PROPOSAL_REVIEW_RELOAD_CODES.has(code ?? '')) {
+        await loadQueues();
+        return false;
+      }
+      return true;
     } finally {
       setBusyAction(null);
       restoreFocus();
@@ -1160,6 +1165,7 @@ export default function PublicLibraryModerationPage() {
                   void loadOpenContributionCount();
                 }}
                 requestedReview={requestedReview}
+                refreshToken={contributionRefreshToken}
                 aiSuggestionEvaluation={aiSuggestionEvaluation}
                 packages={changePackages}
                 onConfirmPackage={confirmChangePackage}

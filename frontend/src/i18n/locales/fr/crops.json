@@ -1570,7 +1570,7 @@
         },
         "dialogTitle": "Examiner la contribution",
         "restoreStale": "La fiche a changé. Refusez cette restauration et demandez une nouvelle proposition.",
-        "baseConflict": "La fiche a changé pendant l’examen. Examinez à nouveau la contribution : les groupes modifiés ne peuvent être que refusés.",
+        "baseConflict": "La fiche a changé pendant l’examen. Examinez à nouveau la contribution.",
         "reviewStale": "La contribution ou la fiche a changé pendant votre examen. Examinez-la à nouveau.",
         "unknownBase": "Cette proposition est antérieure au contrôle des conflits. Comparez-la avec la fiche actuelle : l’accepter applique les valeurs proposées.",
         "varietyParentChanged": "La culture parente de la variété ou sa fiche générale a changé ou n’est plus disponible. Examinez à nouveau la contribution.",
@@ -1617,7 +1617,10 @@
             "unchanged": "inchangé",
             "already_applied": "déjà appliqué"
           },
-          "conflictHint": "Modifié depuis la proposition – ne peut être que refusé.",
+          "keepCurrent": "Garder la valeur actuelle",
+          "takeProposed": "Reprendre la proposition",
+          "conflictHint": "Modifié depuis la proposition. Choisissez la valeur à appliquer.",
+          "conflictRejectOnlyHint": "Modifié depuis la proposition – ne peut être que refusé.",
           "identityHint": "Identité de la nouvelle fiche – toujours conservée.",
           "wholeHint": "Décidé uniquement avec l’ensemble de la contribution.",
           "accept": "Appliquer",
@@ -1635,7 +1638,8 @@
           "hideNoOps": "Masquer les groupes inchangés",
           "showInherited": "Afficher les valeurs héritées ({{number}})",
           "hideInherited": "Masquer les valeurs héritées",
-          "conflictIntro": "Certaines valeurs ont changé depuis la proposition. Ces groupes sont marqués pour être refusés.",
+          "conflictIntro": "Certaines valeurs ont changé depuis la proposition. La valeur actuelle est présélectionnée.",
+          "conflictIntroRejectOnly": "Certaines valeurs ont changé depuis la proposition. Ces groupes sont marqués pour être refusés.",
           "invalid": "Avec la fiche actuelle, cette proposition donne des valeurs non valides et ne peut être que refusée.",
           "dependencyPending": "Examinez d’abord la publication de la fiche générale.",
           "parentChanged": "La culture parente ou sa fiche générale a changé depuis l’envoi. L’acceptation lie la culture parente actuelle.",
@@ -1687,7 +1691,7 @@
           "loadError": "Le résumé n’a pas pu être chargé.",
           "willApprove": "Sera approuvée",
           "afterParent": "Après « {{name}} »",
-          "singleReview": "Examiner individuellement",
+          "reviewEntry": "Examiner : {{name}}",
           "summary": {
             "eligible": "Seront approuvées : {{number}}",
             "blocked": "À examiner individuellement : {{number}}"
@@ -1774,7 +1778,7 @@
           },
           "markerOutdated": "{{label}} (obsolète)",
           "meta": "Ajoutée via {{name}} le {{date}}",
-          "use": "Reprendre la suggestion",
+          "use": "Reprendre la suggestion de l'IA",
           "outdated": "Obsolète, la contribution a été modifiée depuis",
           "groups": "Suggestion par groupe de champs",
           "groupDecision": {

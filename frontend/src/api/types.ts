@@ -1014,6 +1014,8 @@ export interface PublicCropProposalMergeCandidate {
   updated_at: string | null;
   match_reason: ProposalMergeCandidateReason;
   can_merge: boolean;
+  /** False for an edit of the same entry that shares no field group (#2936). */
+  blocks_bulk_approval?: boolean;
 }
 
 export interface CropLibraryContribution {
@@ -1083,6 +1085,10 @@ export interface PublicCropProposalGroupDecision {
   note: string;
   /** The proposed fields of the group; set on recorded decisions. */
   fields?: string[];
+  /** Echoes a conflicting group's token when its proposed value is accepted (#2936). */
+  conflict_token?: string;
+  /** Recorded when an accepted conflicting group replaced a newer value (#2936). */
+  replaced_newer_value?: boolean;
 }
 
 /** A field as an entry stores and shows it: a variety shows its species entry's value while unset. */
@@ -1125,6 +1131,8 @@ export interface PublicCropProposalGroupReview {
   decidable: boolean;
   /** Whether the group may be rejected on its own (never a new entry's identity or a restore). */
   rejectable: boolean;
+  /** Set on a conflict whose proposed value may be taken over after review (#2936). */
+  conflict_token?: string | null;
   /** Whether the group is effectively protected directly or via its species entry (#2418). */
   protected?: boolean;
   /** Whether effective protection comes from the species entry rather than the variety itself (#2418). */

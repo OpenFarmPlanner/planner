@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import {
   Alert,
   Box,
@@ -19,6 +19,7 @@ import {
 import { useTheme } from '@mui/material/styles';
 import CheckOutlinedIcon from '@mui/icons-material/CheckOutlined';
 import CloseIcon from '@mui/icons-material/Close';
+import RateReviewOutlinedIcon from '@mui/icons-material/RateReviewOutlined';
 import type {
   PublicCropBulkApprovalItem,
   PublicCropBulkApprovalOutcome,
@@ -31,7 +32,13 @@ import { DisabledActionTooltip } from '../../components/DisabledActionTooltip';
 import LoadRetryButton from '../../components/LoadRetryButton';
 import { ModerationSuggestionChip } from './ModerationSuggestionPanel';
 import { useTranslation } from '../../i18n';
-import { bulkApprovalItems, bulkReasonKey, inBulkBatches, mergeBulkResults } from '../changeProposalBulk';
+import {
+  bulkApprovalBatches,
+  bulkApprovalItems,
+  bulkReasonKey,
+  inBulkBatches,
+  mergeBulkResults,
+} from '../changeProposalBulk';
 import ChangeProposalGroupReview from './ChangeProposalGroupReview';
 import SpeciesCorrectionSummary from './SpeciesCorrectionSummary';
 
@@ -44,6 +51,12 @@ export interface ChangeProposalBulkApprovalDialogProps {
   /** Called per batch; `last` marks the final request of this approval. */
   onApprove: (items: PublicCropBulkApprovalItem[], last: boolean) => Promise<PublicCropBulkApprovalResult>;
   onClose: () => void;
+  /** Opens the single review of a blocked proposal above this dialog (#2936). */
+  onReview: (proposal: PublicCropChangeProposal) => void;
+  /** Whether that single review is open; the preview reloads once it closed. */
+  reviewOpen: boolean;
+  /** Changes whenever a decision made outside this dialog may have changed the preview. */
+  reloadKey: number;
   /** A package's "Review all" (#2931): its own title, and each eligible change can be deselected. */
   packageName?: string;
 }
@@ -137,6 +150,9 @@ export default function ChangeProposalBulkApprovalDialog({
   loadPreview,
   onApprove,
   onClose,
+  onReview,
+  reviewOpen,
+  reloadKey,
   packageName,
 }: ChangeProposalBulkApprovalDialogProps) {
   const { t } = useTranslation('crops');
@@ -150,8 +166,25 @@ export default function ChangeProposalBulkApprovalDialog({
   const [loadToken, setLoadToken] = useState(0);
   const [deselected, setDeselected] = useState<Set<number>>(() => new Set());
   const selectable = packageName !== undefined;
+  // Proposals decided in a single review since the dialog opened.
+  const [gone, setGone] = useState<Set<number>>(() => new Set());
+  const [reviewCount, setReviewCount] = useState(0);
+  const requestKey = `${reviewCount}:${reloadKey}:${loadToken}`;
+  const [loadedKey, setLoadedKey] = useState('');
+  const hasLoadedRef = useRef(false);
+  // Once approving started the preview stays: the outcomes refer to it.
+  const approvalStartedRef = useRef(false);
+  const onCloseRef = useRef(onClose);
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const returnFocusRef = useRef<{ id: number; order: number[] } | null>(null);
 
   useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  useEffect(() => {
+    if (reviewOpen || approvalStartedRef.current) return undefined;
     let cancelled = false;
     const load = async (): Promise<PublicCropBulkApprovalPreviewItem[]> => {
       const results: PublicCropBulkApprovalPreviewItem[] = [];
@@ -163,20 +196,52 @@ export default function ChangeProposalBulkApprovalDialog({
     load()
       .then((results) => {
         if (cancelled) return;
-        setPreviews(results);
+        // Decided since the first load: they leave the list (#2936).
+        const decided = new Set(hasLoadedRef.current
+          ? results.filter((item) => item.blocker === 'not_pending').map((item) => item.proposal)
+          : []);
+        hasLoadedRef.current = true;
+        if (decided.size === proposals.length) {
+          onCloseRef.current();
+          return;
+        }
+        setGone(decided);
+        setPreviews(results.filter((item) => !decided.has(item.proposal)));
+        setLoadedKey(requestKey);
         setPhase('preview');
       })
       .catch(() => {
         if (!cancelled) setPhase('loadError');
       });
     return () => { cancelled = true; };
-  }, [proposals, loadPreview, loadToken]);
+  }, [proposals, loadPreview, requestKey, reviewOpen]);
+
+  // Back from a single review: focus stays with the row. Once the row left the
+  // list, the next one takes it, never that row's button (#2935).
+  useEffect(() => {
+    const origin = returnFocusRef.current;
+    if (!origin || reviewOpen || loadedKey !== requestKey) return;
+    returnFocusRef.current = null;
+    const findRow = (id: number) => (
+      contentRef.current?.querySelector<HTMLElement>(`[data-decision-row="proposal:${id}"]`)
+    );
+    const row = findRow(origin.id);
+    const at = origin.order.indexOf(origin.id);
+    // The rows after it in their former order, then those before it, nearest first.
+    const neighbours = [...origin.order.slice(at + 1), ...origin.order.slice(0, at).reverse()];
+    const target = row
+      ? row.querySelector<HTMLElement>('[data-bulk-review]') ?? row
+      : neighbours.map(findRow).find(Boolean) ?? titleRef.current;
+    target?.focus({ preventScroll: true });
+  }, [loadedKey, requestKey, reviewOpen, previews]);
 
   const retryLoad = (): void => {
     setPhase('loading');
     setLoadToken((token) => token + 1);
   };
 
+  const listed = proposals.filter((proposal) => !gone.has(proposal.id));
+  const reloading = phase === 'preview' && loadedKey !== requestKey;
   const byId = new Map(proposals.map((proposal) => [proposal.id, proposal]));
   const previewById = new Map(previews.map((preview) => [preview.proposal, preview]));
   const eligibleItems = bulkApprovalItems(previews);
@@ -187,10 +252,13 @@ export default function ChangeProposalBulkApprovalDialog({
   const busy = phase === 'approving';
 
   const approve = async (): Promise<void> => {
+    approvalStartedRef.current = true;
     setPhase('approving');
     setApproveError(false);
     try {
-      const batches = inBulkBatches(items);
+      const batches = bulkApprovalBatches(
+        items, (item) => byId.get(item.proposal)?.public_crop ?? -item.proposal,
+      );
       const results: PublicCropBulkApprovalResult[] = [];
       for (const [index, batch] of batches.entries()) {
         results.push(await onApprove(batch, index === batches.length - 1));
@@ -198,6 +266,7 @@ export default function ChangeProposalBulkApprovalDialog({
       setResult(mergeBulkResults(results));
       setPhase('result');
     } catch {
+      approvalStartedRef.current = false;
       setApproveError(true);
       setPhase('preview');
     }
@@ -216,7 +285,13 @@ export default function ChangeProposalBulkApprovalDialog({
     });
   };
 
-  const previewStatus = (preview: PublicCropBulkApprovalPreviewItem | undefined) => {
+  const openReview = (proposal: PublicCropChangeProposal): void => {
+    returnFocusRef.current = { id: proposal.id, order: listed.map((item) => item.id) };
+    setReviewCount((count) => count + 1);
+    onReview(proposal);
+  };
+
+  const previewStatus = (proposal: PublicCropChangeProposal, preview: PublicCropBulkApprovalPreviewItem | undefined) => {
     if (preview?.eligible) {
       const parent = preview.depends_on !== null ? byId.get(preview.depends_on) : undefined;
       return (
@@ -231,8 +306,20 @@ export default function ChangeProposalBulkApprovalDialog({
         />
       );
     }
+    if (preview?.blocker === 'not_pending') return null;
     return (
-      <Chip size="small" color="warning" variant="outlined" label={t('library.moderation.contributions.bulk.singleReview')} />
+      <Button
+        size="small"
+        variant="outlined"
+        startIcon={<RateReviewOutlinedIcon />}
+        disabled={busy}
+        onClick={() => openReview(proposal)}
+        aria-label={t('library.moderation.contributions.bulk.reviewEntry', { name: entryLabel(proposal) })}
+        data-bulk-review
+        sx={{ flexShrink: 0 }}
+      >
+        {t('library.moderation.contributions.review')}
+      </Button>
     );
   };
 
@@ -245,8 +332,11 @@ export default function ChangeProposalBulkApprovalDialog({
         key={proposal.id}
         component="section"
         variant="outlined"
-        sx={{ p: 1.5, borderRadius: 1 }}
         data-testid={`bulk-preview-${proposal.id}`}
+        data-decision-row={`proposal:${proposal.id}`}
+        aria-label={entryLabel(proposal)}
+        tabIndex={-1}
+        sx={{ p: 1.5, borderRadius: 1 }}
       >
         <Stack spacing={1}>
           <Stack direction="row" spacing={0.5} sx={{ alignItems: 'flex-start' }}>
@@ -267,7 +357,7 @@ export default function ChangeProposalBulkApprovalDialog({
                 formatDate={formatDate}
                 status={selectable && preview?.eligible && !included ? (
                   <Chip size="small" variant="outlined" label={t('library.moderation.contributions.bulk.excluded')} />
-                ) : previewStatus(preview)}
+                ) : previewStatus(proposal, preview)}
               />
             </Box>
           </Stack>
@@ -315,7 +405,7 @@ export default function ChangeProposalBulkApprovalDialog({
     );
   };
 
-  const approveDisabledReason = busy
+  const approveDisabledReason = busy || reloading
     ? t('common:disabledReasons.busy')
     : items.length === 0
       ? t('library.moderation.contributions.bulk.noneEligible')
@@ -331,7 +421,7 @@ export default function ChangeProposalBulkApprovalDialog({
       aria-labelledby={titleId}
       data-testid="bulk-approval-dialog"
     >
-      <DialogTitle id={titleId} sx={{ pr: 6 }}>
+      <DialogTitle id={titleId} ref={titleRef} tabIndex={-1} sx={{ pr: 6 }}>
         {packageName !== undefined
           ? t('library.moderation.contributions.packages.reviewTitle', { name: packageName })
           : t('library.moderation.contributions.bulk.dialogTitle')}
@@ -344,7 +434,7 @@ export default function ChangeProposalBulkApprovalDialog({
           <CloseIcon />
         </IconButton>
       </DialogTitle>
-      <DialogContent dividers>
+      <DialogContent dividers ref={contentRef}>
         {phase === 'loading' ? (
           <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
             <CircularProgress size={28} aria-label={t('library.moderation.contributions.bulk.loading')} />
@@ -365,7 +455,7 @@ export default function ChangeProposalBulkApprovalDialog({
                 failed: result.failed,
               })}
             </Alert>
-            {proposals.map(renderResultItem)}
+            {listed.map(renderResultItem)}
           </Stack>
         ) : (
           <Stack spacing={1.5}>
@@ -389,7 +479,7 @@ export default function ChangeProposalBulkApprovalDialog({
             {approveError ? (
               <Alert severity="error">{t('library.moderation.contributions.bulk.approveError')}</Alert>
             ) : null}
-            {proposals.map(renderPreviewItem)}
+            {listed.map(renderPreviewItem)}
           </Stack>
         )}
       </DialogContent>

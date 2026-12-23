@@ -1522,7 +1522,7 @@
         },
         "dialogTitle": "Beitrag prüfen",
         "restoreStale": "Der Bibliothekseintrag wurde geändert. Lehne diese Wiederherstellung ab und lass sie erneut anfragen.",
-        "baseConflict": "Der Bibliothekseintrag wurde während der Prüfung geändert. Prüfe den Beitrag erneut: Geänderte Gruppen können nur abgelehnt werden.",
+        "baseConflict": "Der Bibliothekseintrag wurde während der Prüfung geändert. Prüfe den Beitrag erneut.",
         "reviewStale": "Der Beitrag oder der Bibliothekseintrag hat sich während der Prüfung geändert. Prüfe ihn erneut.",
         "unknownBase": "Dieser Vorschlag ist älter als die Konfliktprüfung. Vergleiche ihn mit dem aktuellen Eintrag: Die Freigabe übernimmt die vorgeschlagenen Werte.",
         "varietyParentChanged": "Die übergeordnete Kultur der Sorte oder ihr allgemeiner Eintrag hat sich geändert oder ist nicht mehr verfügbar. Prüfe den Beitrag erneut.",
@@ -1569,7 +1569,10 @@
             "unchanged": "unverändert",
             "already_applied": "bereits übernommen"
           },
-          "conflictHint": "Seit dem Vorschlag geändert – kann nur abgelehnt werden.",
+          "keepCurrent": "Aktuellen Wert behalten",
+          "takeProposed": "Vorschlag übernehmen",
+          "conflictHint": "Seit dem Vorschlag geändert. Wähle, welcher Wert gelten soll.",
+          "conflictRejectOnlyHint": "Seit dem Vorschlag geändert – kann nur abgelehnt werden.",
           "identityHint": "Identität des neuen Eintrags – wird immer übernommen.",
           "wholeHint": "Wird nur mit dem ganzen Beitrag entschieden.",
           "accept": "Übernehmen",
@@ -1587,7 +1590,8 @@
           "hideNoOps": "Unveränderte Gruppen ausblenden",
           "showInherited": "Geerbte Werte anzeigen ({{number}})",
           "hideInherited": "Geerbte Werte ausblenden",
-          "conflictIntro": "Einige Werte wurden seit dem Vorschlag geändert. Diese Gruppen sind zum Ablehnen vorgemerkt.",
+          "conflictIntro": "Einige Werte wurden seit dem Vorschlag geändert. Vorausgewählt ist jeweils der aktuelle Wert.",
+          "conflictIntroRejectOnly": "Einige Werte wurden seit dem Vorschlag geändert. Diese Gruppen sind zum Ablehnen vorgemerkt.",
           "invalid": "Der Vorschlag ergibt mit dem aktuellen Eintrag ungültige Werte und kann nur abgelehnt werden.",
           "dependencyPending": "Prüfe zuerst die Veröffentlichung des allgemeinen Eintrags.",
           "parentChanged": "Die übergeordnete Kultur oder ihr allgemeiner Eintrag hat sich seit der Einreichung geändert. Die Freigabe verknüpft die aktuelle Kultur.",
@@ -1638,7 +1642,7 @@
           "loadError": "Die Zusammenfassung konnte nicht geladen werden.",
           "willApprove": "Wird angenommen",
           "afterParent": "Nach „{{name}}“",
-          "singleReview": "Einzeln prüfen",
+          "reviewEntry": "Prüfen: {{name}}",
           "summary": {
             "eligible": "Wird angenommen: {{number}}",
             "blocked": "Einzeln prüfen: {{number}}"
@@ -1724,7 +1728,7 @@
           },
           "markerOutdated": "{{label}} (veraltet)",
           "meta": "Eingetragen über {{name}} am {{date}}",
-          "use": "Vorschlag übernehmen",
+          "use": "KI-Vorschlag übernehmen",
           "outdated": "Veraltet, der Beitrag wurde seither geändert",
           "groups": "Vorschlag je Feldgruppe",
           "groupDecision": {
