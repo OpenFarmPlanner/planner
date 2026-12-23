@@ -54,8 +54,10 @@ For a plan, the first value found wins (`resolve_plan_crop_field()`):
 
 Everything that reads a crop duration or spacing for a plan goes through this
 resolver: harvest date calculation (`PlantingPlan._effective_crop_days`), the
-propagation start of hints, tasks and germination, plant counts, the seed
-demand and the yield comparison. A plan whose method its crop no longer
+propagation start of hints, tasks and germination, plant counts (rows and the
+area estimate, `resolve_plan_plants_per_m2`), an area entered as a plant count,
+the recommended layout spacing, the seed and young-plant demand and the yield
+comparison. A plan whose method its crop no longer
 offers (another crop chosen) is treated as without method.
 
 A later seasonal duration (#2776) attaches to the method, or to the crop when

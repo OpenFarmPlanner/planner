@@ -8,7 +8,8 @@ spacing is resolved through the general Kultur, like everywhere else.
 A plan has one representation (#961): individual plants count exactly; a plan
 with explicit rows counts ``rows × floor(row length / in-row spacing)``, each
 plant taking one in-row spacing with half of it at each end of the row; every
-other plan estimates from its area and the crop's plants per m².
+other plan estimates from its area and the crop's plants per m². A plan's
+growing method's spacing comes before the crop's (#2912).
 """
 from __future__ import annotations
 
@@ -17,11 +18,8 @@ from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
 
 from farm.models import PlantingPlan
-from farm.services.crop_inheritance import (
-    GeneralCropIndex,
-    resolve_plants_per_m2,
-)
-from farm.services.growing_methods import resolve_plan_crop_field
+from farm.services.crop_inheritance import GeneralCropIndex
+from farm.services.growing_methods import resolve_plan_crop_field, resolve_plan_plants_per_m2
 
 PLANT_COUNT_BLOCKER_MISSING_AREA = 'missing_area'
 PLANT_COUNT_BLOCKER_MISSING_PLANT_SPACING = 'missing_plant_spacing'
@@ -127,7 +125,7 @@ def _area_plant_count(
     area = Decimal(str(plan.area_usage_sqm)) if plan.area_usage_sqm else Decimal('0')
     if not area.is_finite() or area <= 0:
         blockers.append(PLANT_COUNT_BLOCKER_MISSING_AREA)
-    plants_per_m2 = resolve_plants_per_m2(plan.crop, general_crop_index)
+    plants_per_m2 = resolve_plan_plants_per_m2(plan, general_crop_index)
     if not plants_per_m2 or plants_per_m2 <= 0:
         blockers.append(PLANT_COUNT_BLOCKER_MISSING_PLANT_SPACING)
     if blockers:

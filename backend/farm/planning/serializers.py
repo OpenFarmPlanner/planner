@@ -67,7 +67,6 @@ from farm.services.crop_inheritance import (
     plan_cultivation_type,
     resolve_crop_display_color,
     resolve_crop_field,
-    resolve_plants_per_m2,
 )
 from farm.services.crop_rotation import RotationResult, RotationService
 from farm.services.demo_project import find_demo_crop_species, is_demo_project_description
@@ -89,6 +88,7 @@ from farm.services.growing_methods import (
     method_allows_cultivation,
     method_offered_by,
     resolve_plan_crop_field,
+    resolve_plan_plants_per_m2,
 )
 from farm.services.harvests import HarvestTotals, plan_harvest_totals
 from farm.services.operational_dates import recorded_field_start
@@ -1049,7 +1049,10 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
         supports_spacing = bed_area or obj.row_count or (obj.layout or {}).get('procedural')
         if not obj.crop_id or not supports_spacing:
             return None
-        probe = PlantingPlan(crop=obj.crop, project_id=obj.project_id, row_count=obj.row_count)
+        probe = PlantingPlan(
+            crop=obj.crop, project_id=obj.project_id, row_count=obj.row_count,
+            growing_method=obj.growing_method,
+        )
         index = self._general_crop_index(obj)
         in_row = effective_in_row_spacing_m(probe, index)
         between = effective_row_spacing_m(probe, index)
@@ -1840,7 +1843,10 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
                 attrs['quantity'] = None
             attrs['area_usage_sqm'] = area_input_value
         elif area_input_unit == 'PLANTS':
-            attrs['area_usage_sqm'] = self._plants_to_area(area_input_value, crop).quantize(
+            method = attrs['growing_method'] if 'growing_method' in attrs else (
+                self.instance.growing_method if self.instance else None
+            )
+            attrs['area_usage_sqm'] = self._plants_to_area(area_input_value, crop, method).quantize(
                 Decimal('0.01')
             )
             attrs['quantity'] = (
@@ -1848,8 +1854,8 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
                 else None
             )
 
-    def _plants_to_area(self, plant_count, crop):
-        """Convert a plant count into an area in m² using the crop's spacing."""
+    def _plants_to_area(self, plant_count, crop, growing_method=None):
+        """Convert a plant count into an area in m² using the method's, else the crop's spacing."""
         # Validate crop is present
         if not crop:
             raise serializers.ValidationError({
@@ -1860,7 +1866,9 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
             })
 
         # Validate crop has valid spacing
-        plants_per_m2 = resolve_plants_per_m2(crop)
+        plants_per_m2 = resolve_plan_plants_per_m2(
+            PlantingPlan(crop=crop, project_id=crop.project_id, growing_method=growing_method),
+        )
         if plants_per_m2 is None or plants_per_m2 <= 0:
             raise serializers.ValidationError({
                 'area_input_unit': coded(

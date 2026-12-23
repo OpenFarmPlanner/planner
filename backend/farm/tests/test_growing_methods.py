@@ -1,6 +1,7 @@
 """Growing methods per crop (#2912): resolution, planning, API, history and export."""
 
 from datetime import date, timedelta
+from decimal import Decimal
 
 from rest_framework import status
 
@@ -20,6 +21,7 @@ from farm.services.growing_methods import (
     replace_crop_growing_methods,
     resolve_plan_crop_field,
 )
+from farm.services.seed_demand import compute_plan_requirement
 from farm.tests.api_base import ProjectApiTestCase
 
 CROPS_URL = '/openfarmplanner/api/crops/'
@@ -329,6 +331,43 @@ class GrowingMethodPlanningTest(GrowingMethodTestCase):
         self.assertEqual(seed_plan.harvest_date, planting + timedelta(days=150))
         self.assertIsNone(pickling_plan.growing_method_id)
         self.assertEqual(pickling_plan.harvest_date, planting + timedelta(days=100))
+
+
+class GrowingMethodPlantCountTest(GrowingMethodTestCase):
+    """Area plans count plants with the method's spacing (1 m² at 25 × 5 cm = 80, not 33)."""
+
+    def test_plant_count_and_seed_demand_of_an_area_plan_use_the_method_spacing(self):
+        Crop.objects.filter(pk=self.onion.pk).update(
+            seed_rate_direct_value=2, seed_rate_direct_unit='seeds_per_plant',
+        )
+        plan = self.create_plan(growing_method=self.seed_onion.pk)
+        self.assertEqual(self.client.get(f"{PLANS_URL}{plan['id']}/").data['plants_count'], 80)
+        without = self.create_plan(cultivation_type='direct_sowing')
+        self.assertEqual(self.client.get(f"{PLANS_URL}{without['id']}/").data['plants_count'], 33)
+
+        stored = PlantingPlan.objects.select_related('crop', 'growing_method').get(pk=plan['id'])
+        self.assertEqual(compute_plan_requirement(stored).value, Decimal(160))
+
+    def test_young_plant_demand_counts_with_the_method_spacing(self):
+        transplanted = CropGrowingMethod.objects.create(
+            crop=self.onion, name='Transplanted', cultivation_type='pre_cultivation',
+            row_spacing_m=0.2, distance_within_row_m=0.1, position=2,
+        )
+        self.create_plan(growing_method=transplanted.pk, cultivation_type='purchased_transplant')
+        rows = self.client.get('/openfarmplanner/api/young-plant-demand/').data['results']
+        self.assertEqual([plan['plant_count'] for row in rows for plan in row['plans']], [50])
+
+    def test_an_area_entered_as_plants_uses_the_method_spacing(self):
+        plan = self.create_plan(
+            growing_method=self.seed_onion.pk, area_usage_sqm=None,
+            area_input_value=40, area_input_unit='PLANTS',
+        )
+        self.assertEqual(Decimal(str(plan['area_usage_sqm'])), Decimal('0.50'))
+
+    def test_the_recommended_layout_spacing_is_the_methods(self):
+        plan = self.create_plan(growing_method=self.seed_onion.pk)
+        data = self.client.get(f"{PLANS_URL}{plan['id']}/").data
+        self.assertEqual(data['layout_recommended_spacing'], {'in_row_m': 0.05, 'row_m': 0.25})
 
 
 class GrowingMethodHistoryTest(GrowingMethodTestCase):

@@ -24,11 +24,13 @@ from __future__ import annotations
 from collections import defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
+from decimal import Decimal
 from typing import Any
 
 from farm.models import Crop, CropGrowingMethod, PlantingPlan
 from farm.services.crop_inheritance import (
     GeneralCropIndex,
+    compute_plants_per_m2,
     get_general_crop,
     inherits_from_general_crop,
     resolve_crop_field,
@@ -144,6 +146,22 @@ def resolve_plan_crop_field(
     if value is not None:
         return value
     return resolve_crop_field(plan.crop, field, index)
+
+
+def resolve_plan_plants_per_m2(
+    plan: PlantingPlan, index: GeneralCropIndex | None = None,
+) -> Decimal | None:
+    """Plants per m² from the spacing ``plan`` uses: its method's, else the crop's effective one.
+
+    The plan's own row spacings describe explicit rows, not the area estimate,
+    so they are not read here (as before methods existed).
+    """
+    if plan.crop is None:
+        return None
+    return compute_plants_per_m2(
+        resolve_plan_crop_field(plan, 'row_spacing_m', index),
+        resolve_plan_crop_field(plan, 'distance_within_row_m', index),
+    )
 
 
 def load_growing_method_index(
