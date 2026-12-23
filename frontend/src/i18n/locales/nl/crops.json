@@ -2558,14 +2558,9 @@
       "confirmTitle_other": "{{count}} gewassen importeren",
       "includeVarieties": "Rassen meenemen",
       "checking": "Items controleren ({{count}} gecontroleerd)",
-      "varieties": "Rassen ({{count}})",
       "unavailable": "Gewassen die niet beschikbaar zijn worden overgeslagen ({{names}}).",
-      "batchDefault": "Standaardactie",
       "link": "Importeren en koppelen",
-      "readyCount": "Gereed ({{count}})",
-      "needsReviewCount": "Te beoordelen ({{count}})",
       "differenceCount": "Verschillen ({{count}})",
-      "unresolvedExcluded": "Items die nog beoordeeld moeten worden, blijven buiten deze import.",
       "parentNeedsReview": "Beoordeel eerst het algemene gewas",
       "parentSkipped": "Algemeen gewas overgeslagen",
       "chooseConflicts": "Kies wat er met de overige verschillen moet gebeuren.",
@@ -2577,9 +2572,9 @@
         "linkedUpdate": "Gekoppeld · Update beschikbaar"
       },
       "reviewReason": {
-        "synonym": "Alleen via een synoniem gevonden. Is dit hetzelfde gewas?",
-        "ambiguousName": "De naam is niet eenduidig. Is dit hetzelfde gewas?",
-        "multipleMatches": "Meerdere passende gewassen in het project. Welk gewas bedoel je?"
+        "synonym": "Is dit je gewas ‘{{name}}’? Alleen via een synoniem gevonden.",
+        "ambiguousName": "Is dit je gewas ‘{{name}}’? De naam is niet eenduidig.",
+        "multipleMatches": "Meerdere passende gewassen in het project ({{names}}). Welk gewas bedoel je?"
       },
       "review": "Beoordelen",
       "reviewNamed": "{{name}} beoordelen",
@@ -2593,8 +2588,8 @@
       "linkHelpNew": "Koppelt het nieuwe gewas aan de bibliotheek. Latere bibliotheekwijzigingen kun je beoordelen.",
       "valueResult": {
         "none": "Geen afwijkende waarden",
-        "filled_one": "{{count}} leeg veld wordt aangevuld",
-        "filled_other": "{{count}} lege velden worden aangevuld",
+        "filled_one": "{{count}} veld nieuw",
+        "filled_other": "{{count}} velden nieuw",
         "kept_one": "{{count}} eigen waarde blijft",
         "kept_other": "{{count}} eigen waarden blijven",
         "replaced_one": "{{count}} eigen waarde wordt vervangen",
@@ -2616,7 +2611,48 @@
         "request": "Het resultaat kon niet worden bevestigd. Probeer opnieuw om dezelfde import te controleren.",
         "receipt": "Het resultaat is niet beschikbaar. Controleer je projectgewassen voordat je opnieuw importeert."
       },
-      "chooseValueRequired": "Kies een optie."
+      "chooseValueRequired": "Kies een optie.",
+      "linkShort": "Koppelen",
+      "forAll": "Voor alle",
+      "forAllNamed": "Standaardactie voor alle gewassen",
+      "includeVarietiesCount": "Rassen opnemen ({{count}})",
+      "newInProject": "Nieuw in je project",
+      "fillsCrop": "Vult je gewas aan: {{result}}",
+      "ownValues": "Eigen keuze: {{result}}",
+      "changeValues": "Waarden wijzigen",
+      "changeValuesNamed": "Waarden voor {{name}} wijzigen",
+      "resetSelection": "Terug naar voorselectie",
+      "varietySummary_one": "{{count}} ras: {{names}}",
+      "varietySummary_other": "{{count}} rassen: {{names}}",
+      "moreVarieties_one": "{{names}} en nog {{count}}",
+      "moreVarieties_other": "{{names}} en nog {{count}}",
+      "deviating_one": "{{count}} wijkt af",
+      "deviating_other": "{{count}} wijken af",
+      "updatesAvailable_one": "{{count}} update beschikbaar",
+      "updatesAvailable_other": "{{count}} updates beschikbaar",
+      "varietiesWaiting_one": "{{count}} ras wacht op deze beslissing",
+      "varietiesWaiting_other": "{{count}} rassen wachten op deze beslissing",
+      "varietiesSkippedToo_one": "{{count}} ras wordt ook overgeslagen",
+      "varietiesSkippedToo_other": "{{count}} rassen worden ook overgeslagen",
+      "importEntries_one": "{{count}} item importeren",
+      "importEntries_other": "{{count}} items importeren",
+      "cropCount_one": "{{count}} gewas",
+      "cropCount_other": "{{count}} gewassen",
+      "section": {
+        "needsDecision": "Beslissing nodig ({{count}})",
+        "ready": "Gereed ({{count}})",
+        "alreadyLinked": "Al gekoppeld ({{count}})"
+      },
+      "leftOut": {
+        "name": "{{name}} wordt zonder beslissing weggelaten.",
+        "cropsAndVarieties": "{{crops}} en {{varieties}} worden zonder beslissing weggelaten.",
+        "nameAndVarieties_one": "{{name}} en {{count}} ras worden zonder beslissing weggelaten.",
+        "nameAndVarieties_other": "{{name}} en {{count}} rassen worden zonder beslissing weggelaten.",
+        "crops_one": "{{count}} gewas wordt zonder beslissing weggelaten.",
+        "crops_other": "{{count}} gewassen worden zonder beslissing weggelaten.",
+        "varieties_one": "{{count}} ras wordt zonder beslissing weggelaten.",
+        "varieties_other": "{{count}} rassen worden zonder beslissing weggelaten."
+      }
     },
     "varietyImport": {
       "availableCount_one": "{{count}} ras beschikbaar",
