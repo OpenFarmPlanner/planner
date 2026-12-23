@@ -22,6 +22,7 @@ Baust du eine Kultur auf verschiedene Arten an, etwa Zwiebeln als Saat- und als 
 - Jedes Verfahren hat einen Namen, eine **Anbauart** und eigene Kulturdauern, Abstände und saisonale Zeiträume. Ein leeres Feld übernimmt den Wert der Kultur, der als Platzhalter im Feld steht.
 - Mit den Pfeilen änderst du die Reihenfolge, mit dem Papierkorb entfernst du ein Verfahren. Anbaupläne mit einem entfernten Verfahren rechnen danach wieder mit den Werten der Kultur.
 - Sorten übernehmen die Anbauverfahren ihrer Kultur; du bearbeitest sie in der Kultur.
+- Im [Anbauplan](manual:planting-plans) wählst du das Verfahren, mit dessen Werten er rechnet.
 - Die Details der Kultur zeigen jedes Verfahren mit seinen Werten und seinen Zeiträumen im Jahr.
 
 ## Fruchtfolge und Mischkultur

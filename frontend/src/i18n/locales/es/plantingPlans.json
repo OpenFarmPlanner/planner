@@ -17,6 +17,7 @@
     "bedMetres": "Metros de bancal",
     "notes": "Notas",
     "cultivationType": "Tipo de cultivo",
+    "growingMethod": "Método de cultivo",
     "planningType": "Tipo de planificación"
   },
   "planningTypes": {
@@ -132,6 +133,11 @@
     "rowsNotForIndividualPlants": "Las plantas individuales se cuentan una a una; las filas solo se aplican a planes por superficie.",
     "growingMethodNotOffered": "Este método de cultivo no pertenece al cultivo seleccionado.",
     "growingMethodCultivationTypeMismatch": "El tipo de cultivo no coincide con el método de cultivo seleccionado."
+  },
+  "growingMethod": {
+    "none": "Sin método de cultivo",
+    "noneOffered": "El cultivo no tiene métodos de cultivo.",
+    "cropRequired": "Elige primero un cultivo."
   },
   "confirmDelete": "¿Seguro que quieres eliminar esta serie?",
   "addButton": "Añadir serie",
@@ -954,6 +960,8 @@
       "invalid_cultivation_type": "Tipo de cultivo desconocido «{{value}}».",
       "invalid_planning_type": "Tipo de planificación desconocido «{{value}}».",
       "disallowed_cultivation_type": "Este tipo de cultivo no está activado para este cultivo.",
+      "unknown_growing_method": "El cultivo no tiene ningún método de cultivo «{{value}}».",
+      "growing_method_cultivation_type_mismatch": "El tipo de cultivo no coincide con el método de cultivo.",
       "season_required": "No se indicó ninguna temporada ni hay una temporada activa.",
       "invalid_season": "No se pudo reconocer la temporada «{{value}}».",
       "season_archived_conflict": "La temporada «{{value}}» coincide con una temporada archivada.",

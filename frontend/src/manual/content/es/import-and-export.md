@@ -34,7 +34,7 @@ En la página **Planes de cultivo** puedes exportar la vista actual, la temporad
 
 ### Qué necesita el archivo
 
-- **Por fila:** un bancal (o **ID bancal**), un cultivo (o **ID cultivo**) y al menos una fecha de siembra/trasplante, prevista (**Fecha prevista de siembra/trasplante**) o real (**Fecha real de siembra/trasplante**). Ubicación, parcela, variedad, tipo de cultivo, superficie, porcentaje del bancal, fechas de cosecha y notas son opcionales.
+- **Por fila:** un bancal (o **ID bancal**), un cultivo (o **ID cultivo**) y al menos una fecha de siembra/trasplante, prevista (**Fecha prevista de siembra/trasplante**) o real (**Fecha real de siembra/trasplante**). Ubicación, parcela, variedad, tipo de cultivo, método de cultivo, superficie, porcentaje del bancal, fechas de cosecha y notas son opcionales.
 - **Varias temporadas, opción 1:** una columna **Temporada** con la temporada en cada fila.
 - **Varias temporadas, opción 2:** en un libro ODS o XLSX, una hoja por temporada, con el nombre de la temporada, por ejemplo `2025` o `2025/26`. El nombre de la hoja solo cuenta si el archivo no tiene columna de temporada; las hojas con otro nombre van a la temporada activa.
 - **Formato de temporada:** el año (`2025`), el nombre de una temporada existente o, para temporadas que cruzan el cambio de año, `2025/26`, `2025-2026` o `25/26`.

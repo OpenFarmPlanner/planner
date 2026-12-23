@@ -34,7 +34,7 @@ Op de pagina **Teeltplannen** kun je de huidige weergave, het actieve seizoen of
 
 ### Wat het bestand nodig heeft
 
-- **Per rij:** een bed (of **Bed-ID**), een gewas (of **Gewas-ID**) en minstens één zaai-/plantdatum, gepland (**Geplande zaai-/plantdatum**) of werkelijk (**Werkelijke zaai-/plantdatum**). Locatie, perceel, variëteit, teeltwijze, oppervlakte, bedaandeel, oogstdatums en notities zijn optioneel.
+- **Per rij:** een bed (of **Bed-ID**), een gewas (of **Gewas-ID**) en minstens één zaai-/plantdatum, gepland (**Geplande zaai-/plantdatum**) of werkelijk (**Werkelijke zaai-/plantdatum**). Locatie, perceel, variëteit, teeltwijze, teeltmethode, oppervlakte, bedaandeel, oogstdatums en notities zijn optioneel.
 - **Meerdere seizoenen, optie 1:** een kolom **Seizoen** met het seizoen in elke rij.
 - **Meerdere seizoenen, optie 2:** in een ODS- of XLSX-werkmap één tabblad per seizoen, genoemd naar het seizoen, bijvoorbeeld `2025` of `2025/26`. De tabbladnaam telt alleen mee als het bestand geen seizoenskolom heeft; tabbladen met een andere naam gaan naar het actieve seizoen.
 - **Seizoensnotatie:** het jaar (`2025`), de naam van een bestaand seizoen of, voor seizoenen over de jaarwisseling, `2025/26`, `2025-2026` of `25/26`.

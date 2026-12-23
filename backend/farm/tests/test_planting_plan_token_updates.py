@@ -14,6 +14,8 @@ from rest_framework.views import APIView
 
 from farm.models import (
     BatchOperation,
+    Crop,
+    CropGrowingMethod,
     CropTimingWindow,
     EntityRevision,
     HarvestAllocation,
@@ -291,6 +293,59 @@ class PlantingPlanTokenUpdateTests(PlantingPlanTokenTestBase):
                 self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST, response.data)
                 self.assertIn(next(iter(fields)), response.data)
         self.assertEqual(self._snapshot(self.plan), before)
+
+    def test_a_token_sets_changes_and_clears_the_growing_method_like_the_app(self):
+        onion = Crop.objects.create(
+            project=self.project, name='Zwiebel',
+            cultivation_types=['direct_sowing', 'pre_cultivation'],
+            growth_duration_days=100, harvest_duration_days=10,
+        )
+        seed = CropGrowingMethod.objects.create(
+            crop=onion, name='Saatzwiebel', cultivation_type='direct_sowing',
+            growth_duration_days=140,
+        )
+        sets = CropGrowingMethod.objects.create(
+            crop=onion, name='Steckzwiebel', cultivation_type='pre_cultivation',
+            growth_duration_days=60,
+        )
+        plan = self._plan(crop=onion)
+
+        def state() -> tuple:
+            plan.refresh_from_db()
+            return plan.growing_method_id, plan.cultivation_type, plan.harvest_date
+
+        response = self._patch(plan, growing_method=sets.pk)
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.assertEqual(response.data['growing_method_name'], 'Steckzwiebel')
+        self.assertEqual(state(), (sets.pk, 'pre_cultivation', date(2031, 5, 31)))
+        # A cultivation type the method does not fit clears it: the last change wins.
+        self.assertEqual(self._patch(plan, cultivation_type='direct_sowing').status_code, 200)
+        self.assertEqual(state(), (None, 'direct_sowing', date(2031, 7, 10)))
+        self.assertEqual(self._patch(plan, growing_method=seed.pk).status_code, 200)
+        self.assertEqual(state(), (seed.pk, 'direct_sowing', date(2031, 8, 19)))
+        self.assertEqual(self._patch(plan, growing_method=None).status_code, 200)
+        self.assertEqual(state(), (None, 'direct_sowing', date(2031, 7, 10)))
+
+        other_crop = CropGrowingMethod.objects.create(
+            crop=self.lettuce, name='Schnittsalat', cultivation_type='direct_sowing',
+        )
+        foreign = CropGrowingMethod.objects.create(
+            crop=self.foreign_crop, name='Fremd', cultivation_type='direct_sowing',
+        )
+        for name, fields, key, code in (
+            ('another crop', {'growing_method': other_crop.pk}, 'growing_method',
+             'growing_method_not_offered'),
+            ('another project', {'growing_method': foreign.pk}, 'growing_method', 'does_not_exist'),
+            ('unknown', {'growing_method': 999_999}, 'growing_method', 'does_not_exist'),
+            ('zero', {'growing_method': 0}, 'growing_method', 'min_value'),
+            ('mismatch', {'growing_method': sets.pk, 'cultivation_type': 'direct_sowing'},
+             'cultivation_type', 'growing_method_cultivation_type_mismatch'),
+        ):
+            with self.subTest(name):
+                response = self._patch(plan, **fields)
+                self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST, response.data)
+                self.assertEqual(response.data[key][0].code, code)
+                self.assertEqual(state(), (None, 'direct_sowing', date(2031, 7, 10)))
 
     def test_plans_with_recorded_work_individual_plants_or_a_layout_are_changed_in_the_app(self):
         harvested = self._plan(planting_date=date(2031, 3, 1))

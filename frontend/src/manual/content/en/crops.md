@@ -22,6 +22,7 @@ If you grow a crop in different ways, such as onions from seed and from sets, ad
 - Each method has a name, a **Cultivation type** and its own durations, spacings and seasonal time windows. An empty field takes the crop's value, shown as its placeholder.
 - The arrows change the order and the bin removes a method. Planting plans with a removed method then use the crop's values again.
 - Varieties use the growing methods of their crop; you edit them in the crop.
+- In a [planting plan](manual:planting-plans) you choose the method whose values it uses.
 - The crop details show each method with its values and its time windows in the year.
 
 ## Crop rotation and companion planting

@@ -2,6 +2,7 @@ import type { TFunction } from 'i18next';
 import type { Crop, HarvestActualOccurrence, PlantingPlan, PlantingPlanActualDates, Season } from '../api/types';
 import { toIsoDateString } from '../components/data-grid/dateEditCellUtils';
 import { getEffectiveCropValue } from '../crops/varietyValueSource';
+import { planCropDuration } from './planGrowingMethod';
 import { getExplicitPropagationStart, getPlanPropagationInfo, getPlanSowingSchedule } from '../pages/planSowingDate';
 import { parseIsoDate } from '../utils/isoDate';
 
@@ -54,15 +55,16 @@ export type MissingPlannedHarvestReason =
   | 'missingGrowthAndHarvestDuration';
 
 export function getMissingPlannedHarvestReason(
-  plan: Pick<PlantingPlan, 'planting_date'>,
+  plan: Pick<PlantingPlan, 'planting_date' | 'growing_method'>,
   field: 'harvest_date' | 'harvest_end_date',
   crop?: Crop,
 ): MissingPlannedHarvestReason {
   // A history row has only actual dates: nothing to calculate a planned harvest from (#2698).
   if (!plan.planting_date) return 'noPlannedPlantingDate';
-  // Effective values: a Sorte inheriting timing from the general Kultur has complete timing.
-  const hasGrowthDuration = typeof getEffectiveCropValue(crop, 'growth_duration_days') === 'number';
-  const hasHarvestDuration = typeof getEffectiveCropValue(crop, 'harvest_duration_days') === 'number';
+  // Effective values: a Sorte inheriting timing from the general Kultur has complete timing,
+  // and the plan's growing method can supply what the crop lacks (#2912).
+  const hasGrowthDuration = typeof planCropDuration(crop, plan.growing_method, 'growth_duration_days') === 'number';
+  const hasHarvestDuration = typeof planCropDuration(crop, plan.growing_method, 'harvest_duration_days') === 'number';
   if (field === 'harvest_end_date') {
     if (!hasGrowthDuration && !hasHarvestDuration) return 'missingGrowthAndHarvestDuration';
     if (!hasHarvestDuration) return 'missingHarvestDuration';

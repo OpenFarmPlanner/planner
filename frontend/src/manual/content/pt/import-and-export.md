@@ -34,7 +34,7 @@ Na página **Planos de cultivo** pode exportar a vista atual, a época ativa ou 
 
 ### O que o ficheiro precisa
 
-- **Por linha:** um canteiro (ou **ID canteiro**), uma cultura (ou **ID cultura**) e pelo menos uma data de sementeira/transplantação, prevista (**Data prevista de sementeira/transplantação**) ou real (**Data real de sementeira/transplantação**). Exploração, parcela, variedade, tipo de cultivo, área, quota do canteiro, datas de colheita e notas são opcionais.
+- **Por linha:** um canteiro (ou **ID canteiro**), uma cultura (ou **ID cultura**) e pelo menos uma data de sementeira/transplantação, prevista (**Data prevista de sementeira/transplantação**) ou real (**Data real de sementeira/transplantação**). Exploração, parcela, variedade, tipo de cultivo, método de cultivo, área, quota do canteiro, datas de colheita e notas são opcionais.
 - **Várias épocas, opção 1:** uma coluna **Época** com a época em cada linha.
 - **Várias épocas, opção 2:** num livro ODS ou XLSX, uma folha por época, com o nome da época, por exemplo `2025` ou `2025/26`. O nome da folha só conta se o ficheiro não tiver coluna de época; as folhas com outro nome vão para a época ativa.
 - **Formato da época:** o ano (`2025`), a designação de uma época existente ou, para épocas que atravessam a passagem de ano, `2025/26`, `2025-2026` ou `25/26`.

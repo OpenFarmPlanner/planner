@@ -234,7 +234,8 @@ and rotation check accept an optional `planning_type` (`single_cycle` /
 undoable entry in the project history, marked with the token name.
 
 `write` tokens change a planned plan with `PATCH /api/planting-plans/{id}/`:
-bed, planting date, planned harvest dates, cultivation type, area and notes,
+bed, planting date, planned harvest dates, cultivation type, growing method
+(#2912), area and notes,
 plus the plan's last read `updated_at` as `expected_updated_at`. Other fields,
 including the plan's `planning_type` (#2395), are refused with a message
 naming the next step; an outdated

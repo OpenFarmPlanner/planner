@@ -46,6 +46,7 @@ export type PlantingPlanCanonicalField =
   | 'crop'
   | 'variety'
   | 'cultivation_type'
+  | 'growing_method'
   | 'planning_type'
   | 'planned_planting_date'
   | 'planned_harvest_start'
@@ -67,6 +68,7 @@ export const PLANTING_PLAN_TEMPLATE_COLUMNS: readonly PlantingPlanCanonicalField
   'crop',
   'variety',
   'cultivation_type',
+  'growing_method',
   'planning_type',
   'planned_planting_date',
   'planned_harvest_start',
@@ -164,6 +166,7 @@ export function getPlantingPlanColumnHeader(t: TFunction, field: PlantingPlanCan
     case 'crop': return t('plantingPlans:import.columns.crop');
     case 'variety': return t('plantingPlans:import.columns.variety');
     case 'cultivation_type': return t('plantingPlans:columns.cultivationType');
+    case 'growing_method': return t('plantingPlans:columns.growingMethod');
     case 'planning_type': return t('plantingPlans:columns.planningType');
     case 'planned_planting_date': return t('plantingPlans:import.columns.plannedPlantingDate');
     case 'planned_harvest_start': return t('plantingPlans:import.columns.plannedHarvestStart');
@@ -224,6 +227,7 @@ export function planToExchangeRecord(
     variety: variety || null,
     crop_id: plan.crop ?? null,
     cultivation_type: plan.cultivation_type || null,
+    growing_method: plan.growing_method_name || null,
     planning_type: planPlanningType(plan),
     planned_planting_date: plan.planting_date ?? null,
     planned_harvest_start: plan.harvest_date ?? null,
@@ -251,6 +255,7 @@ function recordToTabularRow(
       case 'crop': return record.crop ?? null;
       case 'variety': return record.variety ?? null;
       case 'cultivation_type': return cultivationTypeLabel(t, record.cultivation_type);
+      case 'growing_method': return record.growing_method ?? null;
       case 'planning_type': return planningTypeLabel(t, record.planning_type);
       case 'planned_planting_date': return parseIsoDate(record.planned_planting_date);
       case 'planned_harvest_start': return parseIsoDate(record.planned_harvest_start);
@@ -413,6 +418,7 @@ const CANONICAL_HEADER_ALIASES: Record<PlantingPlanCanonicalField, readonly stri
   variety: ['variety', 'sorte', 'variété', 'variete', 'variedad', 'varietà', 'variedade', 'ras'],
   cultivation_type: ['cultivation_type', 'cultivation type', 'anbauart', 'mode de culture', 'tipo de cultivo', 'tipo di coltivazione', 'teeltwijze'],
   planning_type: ['planning_type', 'planning type', 'planungsart'],
+  growing_method: ['growing_method', 'growing method', 'method'],
   planned_planting_date: [
     'planned_planting_date', 'planned planting date', 'planned sowing/planting date',
     'planting_date', 'planting date', 'pflanztermin',

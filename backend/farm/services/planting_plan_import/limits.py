@@ -8,7 +8,7 @@ from datetime import date
 from decimal import Decimal
 from typing import Any, Literal
 
-from farm.models import PlantingPlan
+from farm.models import CropGrowingMethod, PlantingPlan
 from farm.services.area_containment import decimal_column_max
 
 ItemStatus = Literal['create', 'duplicate', 'skipped', 'error']
@@ -137,6 +137,8 @@ class ParsedPlanRow:
     source_row: int | None = None
     # Blank uses the crop's default planning type (#2395).
     planning_type: str = ''
+    # Name of one of the crop's growing methods; blank for none (#2912).
+    growing_method: str = ''
     errors: list[ImportIssue] = dataclass_field(default_factory=list)
 
 
@@ -153,6 +155,7 @@ class ResolvedPlanRow:
     bed_label: str = ''
     effective_cultivation_type: str = ''
     effective_planning_type: str = ''
+    growing_method: CropGrowingMethod | None = None
     resolved_area_sqm: Decimal | None = None
     is_history: bool = False
     effective_start_date: date | None = None
@@ -178,6 +181,7 @@ class ResolvedPlanRow:
             'bed': self.bed_label or self.parsed.bed or None,
             'cultivation_type': self.effective_cultivation_type or None,
             'planning_type': self.effective_planning_type or None,
+            'growing_method': self.growing_method.name if self.growing_method else None,
             'area_usage_sqm': (
                 float(self.resolved_area_sqm) if self.resolved_area_sqm is not None else None
             ),

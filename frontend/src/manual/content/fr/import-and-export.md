@@ -34,7 +34,7 @@ Sur la page **Plans de culture**, vous pouvez exporter la vue actuelle, la saiso
 
 ### Ce dont le fichier a besoin
 
-- **Par ligne :** une planche (ou **ID planche**), une culture (ou **ID culture**) et au moins une date de semis/plantation, prévue (**Date prévue de semis/plantation**) ou réelle (**Date réelle de semis/plantation**). Site, parcelle, variété, mode de culture, surface, part de planche, dates de récolte et notes sont facultatifs.
+- **Par ligne :** une planche (ou **ID planche**), une culture (ou **ID culture**) et au moins une date de semis/plantation, prévue (**Date prévue de semis/plantation**) ou réelle (**Date réelle de semis/plantation**). Site, parcelle, variété, mode de culture, méthode de culture, surface, part de planche, dates de récolte et notes sont facultatifs.
 - **Plusieurs saisons, option 1 :** une colonne **Saison** avec la saison dans chaque ligne.
 - **Plusieurs saisons, option 2 :** dans un classeur ODS ou XLSX, une feuille par saison, nommée d’après la saison, par exemple `2025` ou `2025/26`. Le nom de la feuille ne compte que si le fichier n’a pas de colonne de saison ; les feuilles portant un autre nom vont dans la saison active.
 - **Format de saison :** l’année (`2025`), le nom d’une saison existante ou, pour les saisons à cheval sur le nouvel an, `2025/26`, `2025-2026` ou `25/26`.

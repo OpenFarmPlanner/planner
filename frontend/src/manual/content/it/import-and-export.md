@@ -34,7 +34,7 @@ Nella pagina **Piani di coltivazione** puoi esportare la vista corrente, la stag
 
 ### Cosa serve nel file
 
-- **Per riga:** un’aiuola (o **ID aiuola**), una coltura (o **ID coltura**) e almeno una data di semina/trapianto, prevista (**Data prevista di semina/trapianto**) o effettiva (**Data effettiva di semina/trapianto**). Sito, appezzamento, varietà, tipo di coltivazione, superficie, quota dell’aiuola, date di raccolta e note sono facoltativi.
+- **Per riga:** un’aiuola (o **ID aiuola**), una coltura (o **ID coltura**) e almeno una data di semina/trapianto, prevista (**Data prevista di semina/trapianto**) o effettiva (**Data effettiva di semina/trapianto**). Sito, appezzamento, varietà, tipo di coltivazione, metodo di coltivazione, superficie, quota dell’aiuola, date di raccolta e note sono facoltativi.
 - **Più stagioni, opzione 1:** una colonna **Stagione** con la stagione in ogni riga.
 - **Più stagioni, opzione 2:** in una cartella di lavoro ODS o XLSX, un foglio per stagione, chiamato come la stagione, per esempio `2025` o `2025/26`. Il nome del foglio conta solo se il file non ha una colonna della stagione; i fogli con un altro nome vanno nella stagione attiva.
 - **Formato della stagione:** l’anno (`2025`), il nome di una stagione esistente oppure, per le stagioni a cavallo del nuovo anno, `2025/26`, `2025-2026` o `25/26`.

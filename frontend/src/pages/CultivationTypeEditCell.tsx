@@ -9,6 +9,8 @@ import type { CultivationTypeSelectOption } from "./usePlantingPlanHierarchy";
 interface CultivationTypeEditCellProps extends GridRenderEditCellParams {
   options: CultivationTypeSelectOption[];
   placeholder: string;
+  /** Runs after a choice, so dependent cells of the edited row can follow it. */
+  onValueChosen?: () => Promise<void> | void;
 }
 
 export const CultivationTypeEditCell = memo(function CultivationTypeEditCell({
@@ -19,6 +21,7 @@ export const CultivationTypeEditCell = memo(function CultivationTypeEditCell({
   api,
   options,
   placeholder,
+  onValueChosen,
 }: CultivationTypeEditCellProps) {
   const cellError = useGridEditCellError(id, field);
   const selectedValue = normalizeCultivationType(value) ?? "";
@@ -92,6 +95,7 @@ export const CultivationTypeEditCell = memo(function CultivationTypeEditCell({
           field,
           value: event.target.value,
         });
+        await onValueChosen?.();
       }}
     >
       {options.map((option) => (

@@ -172,10 +172,13 @@ response costs a constant number of extra queries (pinned in
 
 Endpoints:
 
-- `GET /planting-plans/rotation-check/?crop_id&bed_id&planting_date[&end_date][&exclude_plan_id]`
-  — the live check of the planting-plan dialog, before saving. Also returns
+- `GET /planting-plans/rotation-check/?crop_id&bed_id&planting_date[&end_date][&exclude_plan_id][&growing_method_id]`
+  — the live check of the planting-plan dialog, before saving. Without
+  `end_date`, the period follows the plan's
+  [growing method](growing-methods.md#planting-plans) (`growing_method_id`;
+  omitted, an edited plan keeps its own). Also returns
   the bed's recorded history for "Belegung von … ansehen".
-- `GET /planting-plans/bed-suggestions/?crop_id&planting_date[&end_date][&exclude_plan_id][&area_sqm]`
+- `GET /planting-plans/bed-suggestions/?crop_id&planting_date[&end_date][&exclude_plan_id][&growing_method_id][&area_sqm]`
   — the batch behind the bed options and the suggestions: every bed of the
   project with its rotation status and findings, its category (`good` "Passt
   gut", `fits` "Passt", `hint`, `no_data` "Keine Daten", `conflict`) and its

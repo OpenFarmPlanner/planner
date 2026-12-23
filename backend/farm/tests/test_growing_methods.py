@@ -122,6 +122,16 @@ class GrowingMethodCropApiTest(GrowingMethodTestCase):
         # The sowing months cover the crop's and every method's windows.
         self.assertEqual(data['sowing_months'], [3, 4, 5, 6])
 
+    def test_a_stale_window_of_another_kind_does_not_move_the_sowing_months(self):
+        # Written past the serializer, as an older version could have left it.
+        CropTimingWindow.objects.create(
+            crop=self.onion, method=self.pickling_onion, kind='pre_cultivation', unit='decade',
+            start_month=9, start_decade=1, end_month=10, end_decade=3,
+        )
+        data = self.client.get(f'{CROPS_URL}{self.onion.pk}/').data
+        self.assertEqual(data['sowing_months'], [3, 4, 5, 6])
+        self.assertEqual(data['sowing_months_by_environment']['open_field'], [3, 4, 5, 6])
+
     def test_a_crop_without_methods_reads_empty_lists(self):
         data = self.client.get(f'{CROPS_URL}{self.crop.pk}/').data
         self.assertEqual((data['growing_methods'], data['effective_growing_methods']), ([], []))
@@ -309,12 +319,48 @@ class GrowingMethodPlanningTest(GrowingMethodTestCase):
         response = self.client.get(CHECK_URL, {**query, 'growing_method_id': other.pk})
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
 
+    def test_the_live_area_and_rotation_checks_derive_the_period_from_the_method(self):
+        url = f'{PLANS_URL}remaining-area/'
+        query = {'bed_id': self.bed.pk, 'crop_id': self.onion.pk, 'start_date': '2026-03-10'}
+
+        def period(**params) -> tuple[str, str]:
+            response = self.client.get(url, {**query, **params})
+            self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+            return response.data['harvest_start_date'], response.data['end_date']
+
+        self.assertEqual(period(), ('2026-06-18', '2026-06-28'))
+        self.assertEqual(
+            period(growing_method_id=self.pickling_onion.pk), ('2026-05-29', '2026-06-08'),
+        )
+        # An edited plan keeps its own method unless the request names another or none.
+        plan = self.create_plan(growing_method=self.seed_onion.pk)
+        self.assertEqual(period(exclude_plan_id=plan['id']), ('2026-07-28', '2026-08-07'))
+        self.assertEqual(
+            period(exclude_plan_id=plan['id'], growing_method_id=''), ('2026-06-18', '2026-06-28'),
+        )
+        # A method the crop does not offer is ignored, as on a saved plan.
+        other = CropGrowingMethod.objects.create(
+            crop=self.crop, name='Other', cultivation_type='direct_sowing', growth_duration_days=5,
+        )
+        self.assertEqual(period(growing_method_id=other.pk), ('2026-06-18', '2026-06-28'))
+        response = self.client.get(f'{PLANS_URL}rotation-check/', {
+            'crop_id': self.onion.pk, 'bed_id': self.bed.pk, 'planting_date': '2026-03-10',
+            'growing_method_id': 'x',
+        })
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        response = self.client.get(f'{PLANS_URL}rotation-check/', {
+            'crop_id': self.onion.pk, 'bed_id': self.bed.pk, 'planting_date': '2026-03-10',
+            'growing_method_id': self.pickling_onion.pk,
+        })
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+
     def test_a_plan_accepts_only_methods_its_crop_offers(self):
         sorte = Crop.objects.create(
             project=self.project, name='Onion', variety='Stuttgarter', crop_species=self.species,
         )
         plan = self.create_plan(crop=sorte.pk, growing_method=self.seed_onion.pk)
         self.assertEqual(plan['growing_method'], self.seed_onion.pk)
+        self.assertEqual(plan['growing_method_name'], 'Seed onion')
         self.assertEqual(str(plan['harvest_date']), str(date(2026, 3, 10) + timedelta(days=140)))
 
         other = CropGrowingMethod.objects.create(
@@ -743,6 +789,64 @@ class GrowingMethodExportTest(GrowingMethodTestCase):
         self.assertEqual(plans[str(plan['id'])]['growing_method_id'], str(self.seed_onion.pk))
 
 
+class GrowingMethodPlanImportTest(GrowingMethodTestCase):
+    """The planting-plan spreadsheet import matches a method by name (#2912)."""
+
+    URL = '/openfarmplanner/api/planting-plan-imports/'
+
+    def setUp(self):
+        super().setUp()
+        Season.objects.create(
+            project=self.project, start_date=date(2027, 1, 1), end_date=date(2027, 12, 31),
+        )
+
+    def row(self, **values) -> dict:
+        return {
+            'season': '2027', 'bed_id': self.bed.pk, 'crop_id': self.onion.pk,
+            'planned_planting_date': '2027-03-10', 'area_usage_sqm': 1, **values,
+        }
+
+    def post(self, step: str, rows: list[dict]):
+        return self.client.post(
+            f'{self.URL}{step}/', {'plans': rows, 'source_project_id': self.project.pk},
+            format='json',
+        )
+
+    def preview_items(self, *rows) -> list[dict]:
+        response = self.post('preview', list(rows))
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        return response.data['items']
+
+    def test_a_named_method_sets_the_type_and_dates_and_is_stored(self):
+        item, = self.preview_items(self.row(growing_method='  pickling ONION '))
+        self.assertEqual(item['status'], 'create', item)
+        self.assertEqual(
+            (item['growing_method'], item['cultivation_type']), ('Pickling onion', 'direct_sowing'),
+        )
+        response = self.post('apply', [self.row(growing_method='Pickling onion')])
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        plan = PlantingPlan.objects.get(project=self.project)
+        self.assertEqual(plan.growing_method_id, self.pickling_onion.pk)
+        # The calculated harvest uses the method's 80 days and the crop's 10.
+        self.assertEqual(
+            (plan.harvest_date, plan.harvest_end_date, plan.harvest_date_is_explicit),
+            (date(2027, 5, 29), date(2027, 6, 8), False),
+        )
+
+    def test_an_unknown_method_or_a_mismatching_type_is_a_row_error(self):
+        unknown, mismatch, without = self.preview_items(
+            self.row(growing_method='Winter onion'),
+            self.row(growing_method='Seed onion', cultivation_type='pre_cultivation'),
+            self.row(),
+        )
+        self.assertEqual([issue['code'] for issue in unknown['errors']], ['unknown_growing_method'])
+        self.assertEqual(
+            [issue['code'] for issue in mismatch['errors']],
+            ['growing_method_cultivation_type_mismatch'],
+        )
+        self.assertEqual((without['status'], without['growing_method']), ('create', None))
+
+
 class GrowingMethodCropImportTest(GrowingMethodTestCase):
     """The crops page's spreadsheet and JSON import adds and updates methods by name."""
 
@@ -889,6 +993,25 @@ class GrowingMethodCropImportTest(GrowingMethodTestCase):
         )
         leek = self.apply([{'name': 'Leek', 'cultivation_types': ['direct_sowing'],
                             'growing_methods': [{'name': 'Summer leek'}]}])
+        self.assertEqual(leek.data['created_count'], 1, leek.data)
+        self.assertEqual(
+            CropGrowingMethod.objects.get(crop__name='Leek').cultivation_type, 'direct_sowing',
+        )
+
+    def test_a_new_method_gets_the_crops_default_even_when_it_is_not_listed_first(self):
+        self.onion.cultivation_types = ['pre_cultivation', 'direct_sowing']
+        self.onion.cultivation_type = 'direct_sowing'
+        self.onion.save()
+        response = self.apply([{'name': 'Onion', 'growing_methods': [{'name': 'Sets'}]}])
+        self.assertEqual(response.data['updated_count'], 1, response.data)
+        self.assertEqual(
+            CropGrowingMethod.objects.get(crop=self.onion, name='Sets').cultivation_type,
+            'direct_sowing',
+        )
+        leek = self.apply([{
+            'name': 'Leek', 'cultivation_types': ['pre_cultivation', 'direct_sowing'],
+            'cultivation_type': 'direct_sowing', 'growing_methods': [{'name': 'Summer leek'}],
+        }])
         self.assertEqual(leek.data['created_count'], 1, leek.data)
         self.assertEqual(
             CropGrowingMethod.objects.get(crop__name='Leek').cultivation_type, 'direct_sowing',

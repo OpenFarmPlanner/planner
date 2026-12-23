@@ -280,6 +280,9 @@ def parse_plan_row(index: int, raw: Any) -> ParsedPlanRow:
         crop_id=_parse_optional_int(raw.get('crop_id'), 'crop_id', errors),
         cultivation_type=_parse_cultivation_type(raw.get('cultivation_type'), errors),
         planning_type=_parse_planning_type(raw.get('planning_type'), errors),
+        growing_method=_parse_text(
+            raw.get('growing_method'), 'growing_method', MAX_NAME_LENGTH, errors,
+        ),
         planned_planting_date=_parse_date(
             raw.get('planned_planting_date'), 'planned_planting_date', errors,
         ),

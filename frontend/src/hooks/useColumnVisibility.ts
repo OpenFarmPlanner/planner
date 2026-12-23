@@ -40,7 +40,9 @@ export interface UseColumnVisibilityOptions {
   /**
    * Optional columns hidden on every screen size until the user shows them.
    * Unlike the small-screen defaults these stay hidden under a saved model
-   * that predates them (it has no entry for them yet).
+   * that predates them (it has no entry for them yet). A column still hidden
+   * by this default is not saved as hidden, so it follows a later change of
+   * the default until the user shows or hides it themselves.
    */
   defaultHiddenFields?: readonly string[];
 }
@@ -65,10 +67,14 @@ export function useColumnVisibility({
 
   const setColumnVisibilityModel = useCallback(
     (model: GridColumnVisibilityModel) => {
-      setSavedModel(model);
-      saveToStorage(storageKey, model);
+      const stored = { ...model };
+      for (const field of defaultHiddenFields) {
+        if (stored[field] === false && savedModel?.[field] === undefined) delete stored[field];
+      }
+      setSavedModel(stored);
+      saveToStorage(storageKey, stored);
     },
-    [storageKey],
+    [defaultHiddenFields, savedModel, storageKey],
   );
 
   const defaultModel = useMemo<GridColumnVisibilityModel>(() => {
