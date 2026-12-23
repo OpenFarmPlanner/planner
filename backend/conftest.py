@@ -1,5 +1,8 @@
 """Suite-wide pytest fixtures."""
 
+import inspect
+from collections import Counter
+
 import pytest
 from django.db import DatabaseError, OperationalError, ProgrammingError, transaction
 
@@ -84,6 +87,48 @@ def _restore_seeded_crop_species(
             pass
 
 
+def _runs_migration_cycle(item: pytest.Item) -> bool:
+    """Whether a test migrates the database, wherever its file is.
+
+    True for the ``test_migrations_*.py`` files (marked below), for subclasses of
+    ``MigrationTestBase``, and for a test class or function whose own code
+    drives ``MigrationExecutor``.
+    """
+    from farm.tests.migration_base import MigrationTestBase
+
+    if item.get_closest_marker('data_migration'):
+        return True
+    cls = getattr(item, 'cls', None)
+    if cls is not None and issubclass(cls, MigrationTestBase):
+        return True
+    members = vars(cls).values() if cls is not None else [getattr(item, 'function', None)]
+    return any(
+        {'MigrationExecutor', 'migrate_to_state'} & set(member.__code__.co_names)
+        for member in members
+        if inspect.isfunction(member)
+    )
+
+
+def dispatch_order(items: list[pytest.Item]) -> list[pytest.Item]:
+    """Order items for xdist: migration scopes first, then the largest scopes.
+
+    A scope is what ``--dist loadscope`` hands to a worker: a test class, or a
+    module's plain functions. xdist's own order is largest first, which leaves
+    the migration classes (few tests, slowest setup) to the end of the run,
+    where most workers sit idle. ``--no-loadscope-reorder`` in pytest.ini makes
+    xdist dispatch in the order returned here. The sort is stable, so ties keep
+    their collection order.
+    """
+    def scope(item: pytest.Item) -> str:
+        return item.nodeid.rsplit('::', 1)[0]
+
+    sizes = Counter(scope(item) for item in items)
+    return sorted(items, key=lambda item: (
+        not _runs_migration_cycle(item),
+        -sizes[scope(item)],
+    ))
+
+
 def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
     """Mark every data-migration test ``postgres`` and ``data_migration``.
 
@@ -99,3 +144,15 @@ def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
         if item.path.name.startswith('test_migrations_'):
             item.add_marker(pytest.mark.postgres)
             item.add_marker(pytest.mark.data_migration)
+
+
+@pytest.hookimpl(specname='pytest_collection_modifyitems', trylast=True)
+def pytest_collection_dispatch_order(config: pytest.Config, items: list[pytest.Item]) -> None:
+    """Apply ``dispatch_order`` in the xdist workers.
+
+    A second hook because it must run last, after ``-m``/``-k`` deselection and
+    pytest-django's own sorting, while the markers above must exist before the
+    deselection. A serial run (``-n0``) keeps the usual order.
+    """
+    if hasattr(config, 'workerinput'):
+        items[:] = dispatch_order(items)

@@ -28,9 +28,9 @@ Un nouveau projet contient un site vide portant le nom du projet. Si votre fichi
 Sur la page **Plans de culture**, vous pouvez exporter la vue actuelle, la saison active ou toutes les saisons au format **OpenDocument (.ods)**, **Excel (.xlsx)**, **CSV** ou **JSON**, puis les réimporter :
 
 1. Choisissez **Importer des plans de culture** à côté du tableau (ou directement depuis l’état vide).
-2. Si besoin, téléchargez un modèle avec exemples (**ODS**, **Excel**, **CSV** ou **JSON**) et modifiez-le dans LibreOffice, Excel ou un éditeur de texte. Les en-têtes sont reconnus dans toutes les langues prises en charge.
+2. Si besoin, téléchargez un modèle avec exemples (**ODS**, **Excel**, **CSV** ou **JSON**) et modifiez-le dans LibreOffice, Excel ou un éditeur de texte. Les en-têtes sont reconnus dans toutes les langues prises en charge. Les planches et les cultures doivent déjà exister dans le projet. Les lignes d’exemple utilisent les surfaces et les cultures des modèles de surfaces et de cultures ; remplacez-les par vos propres données.
 3. Choisissez le fichier. Sans indication de saison, toutes les lignes vont dans la saison active. Pour importer plusieurs saisons à la fois, utilisez une colonne **Saison** ou une feuille par saison (voir ci-dessous). Les saisons manquantes ne sont créées qu’après votre confirmation explicite. Importez la **saison la plus ancienne en premier**. Les fichiers de surfaces de culture et les exports de projet sont reconnus et refusés avec une indication.
-4. Résolvez les cultures ou planches inconnues ou ambiguës directement dans l’aperçu (choisir une cible ou ignorer ces lignes) ; chaque choix s’applique à toutes les lignes ayant la même valeur source. Les erreurs ne bloquent que leur propre ligne.
+4. Résolvez les cultures ou planches inconnues ou ambiguës directement dans l’aperçu (choisir une cible ou ignorer ces lignes) ; chaque choix s’applique à toutes les lignes ayant la même valeur source. Les lignes auxquelles il ne manque que ce choix comptent comme **Affectation en attente**, et non comme erreurs, et ne sont importées qu’une fois affectées. Les erreurs ne bloquent que leur propre ligne.
 
 ### Ce dont le fichier a besoin
 

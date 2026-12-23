@@ -3,8 +3,8 @@ import { apiRequest, loginWithDeterministicProject, resetE2EScenario } from './u
 
 test.use({ serviceWorkers: 'block' });
 
-// #2862: a column sorts by the value it shows, not by the stored ID.
-test('sorts the Location and Crop columns by their shown names', async ({ page, request }) => {
+// #2862, #2926: a column sorts by the value it shows, not by the stored ID or a longer label.
+test('sorts the Location, Crop and Cultivation type columns by their shown names', async ({ page, request }) => {
   const scenario = `plans-sort-shown-${Date.now()}`;
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -20,11 +20,14 @@ test('sorts the Location and Crop columns by their shown names', async ({ page, 
     }
     const crops = [];
     for (const name of ['Zucchini Sortiertest', 'Mangold Sortiertest', 'Aubergine Sortiertest', 'Bohne Sortiertest']) {
-      crops.push(await create('/crops/', { name }));
+      crops.push(await create('/crops/', { name, cultivation_types: ['direct_sowing', 'pre_cultivation'] }));
     }
+    // The long labels would order these differently than the short ones in the cell.
+    const cultivationTypes = ['pre_cultivation', 'direct_sowing', 'purchased_transplant', 'direct_sowing'];
     for (const [index, bed] of beds.entries()) {
       await create('/planting-plans/', {
         crop: crops[index].id, bed: bed.id, season: season.id, planting_date: '2026-05-01', area_usage_sqm: 4,
+        cultivation_type: cultivationTypes[index],
       });
     }
     await page.evaluate(seasonId => {
@@ -50,6 +53,11 @@ test('sorts the Location and Crop columns by their shown names', async ({ page, 
     await expect(rows.locator('[data-field="crop"]')).toHaveText([
       /^Aubergine/, /^Bohne/, /^Mangold/, /^Zucchini/,
     ]);
+    await sortBy('cultivation_type');
+    const cultivationCells = rows.locator('[data-field="cultivation_type"]');
+    await expect(cultivationCells).toHaveText(['Direktsaat', 'Direktsaat', 'Pfl. Zukauf', 'Pflanzung']);
+    await page.locator('[role="columnheader"][data-field="cultivation_type"]').click();
+    await expect(cultivationCells).toHaveText(['Pflanzung', 'Pfl. Zukauf', 'Direktsaat', 'Direktsaat']);
   } finally {
     await resetE2EScenario(request, scenario);
   }
