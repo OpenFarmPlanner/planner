@@ -79,14 +79,22 @@ export function planCropDuration(
   return planGrowingMethod(crop, value)?.[field] ?? getEffectiveCropValue(crop, field);
 }
 
+/** A spacing in cm as the plan uses it: its method's, else the crop's effective one. */
+export function planCropSpacing(
+  crop: Crop | null | undefined, value: PlanGrowingMethodValue,
+  field: 'row_spacing_cm' | 'distance_within_row_cm',
+): number | null | undefined {
+  return planGrowingMethod(crop, value)?.[field] ?? getEffectiveCropValue(crop, field);
+}
+
 /** Plants per m² from the spacing the plan uses: its method's, else the crop's effective one. */
 export function planPlantsPerSqm(crop: Crop | null | undefined, value: PlanGrowingMethodValue): number | null {
   const method = planGrowingMethod(crop, value);
   if (!method || (method.row_spacing_cm == null && method.distance_within_row_cm == null)) {
     return crop?.plants_per_m2 && crop.plants_per_m2 > 0 ? crop.plants_per_m2 : null;
   }
-  const rowCm = method.row_spacing_cm ?? getEffectiveCropValue(crop, 'row_spacing_cm');
-  const plantCm = method.distance_within_row_cm ?? getEffectiveCropValue(crop, 'distance_within_row_cm');
+  const rowCm = planCropSpacing(crop, value, 'row_spacing_cm');
+  const plantCm = planCropSpacing(crop, value, 'distance_within_row_cm');
   if (!rowCm || !plantCm || !(rowCm > 0) || !(plantCm > 0)) return null;
   return 10000 / (rowCm * plantCm);
 }
