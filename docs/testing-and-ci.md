@@ -46,6 +46,15 @@ The test now waits for the exact plan's placement response and the return to
 read mode, then checks persistence through an authenticated API request and
 a fresh browser reload.
 
+For the Graphic, a viewport change reaches the app over several frames: the CSS
+layout first, then the navigation and the sidebar, which follow their media
+queries, then the stage measured from its new box. The #2778 trace showed a
+point for an empty spot of the drawing taken in between, which the permanent
+navigation covered by the time of the click. A spec that resizes the viewport
+and then points at the canvas uses `setGraphicViewportSize` from
+`frontend/e2e/utils.ts`; `canvasInteractionPoint` and `emptyCanvasPoint` also
+wait until the stage has the width of its box.
+
 All jobs run concurrently, so the pipeline is as long as its slowest job.
 
 **Metadata-only pull requests (#1206).** A PR whose changed files are all
