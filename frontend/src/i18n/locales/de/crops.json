@@ -2562,14 +2562,9 @@
       "confirmTitle_other": "{{count}} Kulturen importieren",
       "includeVarieties": "Sorten einbeziehen",
       "checking": "Einträge werden geprüft ({{count}} geprüft)",
-      "varieties": "Sorten ({{count}})",
       "unavailable": "Nicht verfügbare Kulturen werden übersprungen ({{names}}).",
-      "batchDefault": "Standardaktion",
       "link": "Importieren und verknüpfen",
-      "readyCount": "Bereit ({{count}})",
-      "needsReviewCount": "Prüfung nötig ({{count}})",
       "differenceCount": "Unterschiede ({{count}})",
-      "unresolvedExcluded": "Offene Entscheidungen werden ausgelassen.",
       "parentNeedsReview": "Zuerst die allgemeine Kultur prüfen",
       "parentSkipped": "Allgemeine Kultur übersprungen",
       "chooseConflicts": "Für die abweichenden Werte bitte eine Auswahl treffen.",
@@ -2581,9 +2576,9 @@
         "linkedUpdate": "Verknüpft · Aktualisierung verfügbar"
       },
       "reviewReason": {
-        "synonym": "Nur über ein Synonym gefunden. Ist das dieselbe Kultur?",
-        "ambiguousName": "Der Name ist nicht eindeutig. Ist das dieselbe Kultur?",
-        "multipleMatches": "Mehrere passende Kulturen im Projekt. Welche ist gemeint?"
+        "synonym": "Ist das deine Kultur „{{name}}“? Nur über ein Synonym gefunden.",
+        "ambiguousName": "Ist das deine Kultur „{{name}}“? Der Name ist nicht eindeutig.",
+        "multipleMatches": "Mehrere passende Kulturen im Projekt ({{names}}). Welche ist gemeint?"
       },
       "review": "Prüfen",
       "reviewNamed": "{{name}} prüfen",
@@ -2597,8 +2592,8 @@
       "linkHelpNew": "Verknüpft die neue Kultur mit der Bibliothek. Spätere Änderungen werden zur Prüfung angeboten.",
       "valueResult": {
         "none": "Keine abweichenden Werte",
-        "filled_one": "{{count}} leeres Feld wird ergänzt",
-        "filled_other": "{{count}} leere Felder werden ergänzt",
+        "filled_one": "{{count}} Feld neu",
+        "filled_other": "{{count}} Felder neu",
         "kept_one": "{{count}} eigener Wert bleibt",
         "kept_other": "{{count}} eigene Werte bleiben",
         "replaced_one": "{{count}} eigener Wert wird ersetzt",
@@ -2620,7 +2615,48 @@
         "request": "Das Ergebnis konnte nicht bestätigt werden. Versuche es erneut, um denselben Import zu prüfen.",
         "receipt": "Das Ergebnis ist nicht verfügbar. Prüfe deine Projektkulturen vor einem weiteren Import."
       },
-      "chooseValueRequired": "Wähle eine Option aus."
+      "chooseValueRequired": "Wähle eine Option aus.",
+      "linkShort": "Verknüpfen",
+      "forAll": "Für alle",
+      "forAllNamed": "Standardaktion für alle Kulturen",
+      "includeVarietiesCount": "Sorten einbeziehen ({{count}})",
+      "newInProject": "Neu in deinem Projekt",
+      "fillsCrop": "Ergänzt deine Kultur: {{result}}",
+      "ownValues": "Eigene Auswahl: {{result}}",
+      "changeValues": "Werte ändern",
+      "changeValuesNamed": "Werte für {{name}} ändern",
+      "resetSelection": "Auf Vorauswahl zurücksetzen",
+      "varietySummary_one": "{{count}} Sorte: {{names}}",
+      "varietySummary_other": "{{count}} Sorten: {{names}}",
+      "moreVarieties_one": "{{names}} und {{count}} weitere",
+      "moreVarieties_other": "{{names}} und {{count}} weitere",
+      "deviating_one": "{{count}} abweichend",
+      "deviating_other": "{{count}} abweichend",
+      "updatesAvailable_one": "{{count}} Aktualisierung verfügbar",
+      "updatesAvailable_other": "{{count}} Aktualisierungen verfügbar",
+      "varietiesWaiting_one": "{{count}} Sorte wartet auf diese Entscheidung",
+      "varietiesWaiting_other": "{{count}} Sorten warten auf diese Entscheidung",
+      "varietiesSkippedToo_one": "{{count}} Sorte wird ebenfalls übersprungen",
+      "varietiesSkippedToo_other": "{{count}} Sorten werden ebenfalls übersprungen",
+      "importEntries_one": "{{count}} Eintrag importieren",
+      "importEntries_other": "{{count}} Einträge importieren",
+      "cropCount_one": "{{count}} Kultur",
+      "cropCount_other": "{{count}} Kulturen",
+      "section": {
+        "needsDecision": "Entscheidung nötig ({{count}})",
+        "ready": "Bereit ({{count}})",
+        "alreadyLinked": "Bereits verknüpft ({{count}})"
+      },
+      "leftOut": {
+        "name": "{{name}} wird ohne Entscheidung ausgelassen.",
+        "cropsAndVarieties": "{{crops}} und {{varieties}} werden ohne Entscheidung ausgelassen.",
+        "nameAndVarieties_one": "{{name}} und {{count}} Sorte werden ohne Entscheidung ausgelassen.",
+        "nameAndVarieties_other": "{{name}} und {{count}} Sorten werden ohne Entscheidung ausgelassen.",
+        "crops_one": "{{count}} Kultur wird ohne Entscheidung ausgelassen.",
+        "crops_other": "{{count}} Kulturen werden ohne Entscheidung ausgelassen.",
+        "varieties_one": "{{count}} Sorte wird ohne Entscheidung ausgelassen.",
+        "varieties_other": "{{count}} Sorten werden ohne Entscheidung ausgelassen."
+      }
     },
     "varietyImport": {
       "availableCount_one": "{{count}} Sorte verfügbar",

@@ -3639,8 +3639,8 @@ its existing unique-name behavior.
 The library page, mobile selector and compact picker share selection scoped to
 the active project. The toolbar reports the number of eligible parents in the
 current search and filters. The preview expands selected parents to their
-published varieties when **Include varieties** is selected. **Import and link**
-is the default for new entries, unambiguous existing species matches
+published varieties when **Include varieties** is selected. **Link** (import and
+link) is the default for new entries, unambiguous existing species matches
 (`match_type: "species"`), and — as a deliberate exception to the single-import
 rule (#2841) — a single unlinked unclassified candidate whose normalized name
 equals an official name of the entry's published species (canonical name or
@@ -3660,38 +3660,63 @@ parent needs review, its varieties also wait; once a parent is ready (including
 via an unambiguous official-name match), its varieties are selectable. Ready
 entries can be imported immediately.
 
-Each row names its action in the same terms as **Batch default**: **Import and
-link**, **Import once** or **Skip**. An entry without a possible match in the
-project has no comparison: its row holds a compact selection (accessible name
-"Action for <name>") that starts with the batch default, and an individual
-choice takes effect in the counts at once. A ready single preselected existing
-match without differing values (`isIdenticalBatchMatch`) uses the same compact
-per-row selection (without "Import as new crop", which stays in single-crop
-import), keeps the short note "No differing values" below the name, and omits
-**Choose values**. An entry with a possible match that has differing values
-describes what happens to its values ("2 empty fields are filled, 3 own values
-stay", plus "1 own value is replaced" when the user chose library values for a
-filled field) and offers **Choose values**; entries that still need a target or
-conflict decision stay in **Needs review** with **Review**, even when a
-candidate has zero differing values. When review is needed because of a
-synonym/regional-name match, an ambiguous name, or multiple selectable
-candidates, both the row and the opened comparison dialog show that specific
-question instead of the generic "Needs review" / "This crop already exists in
-the project" text; other review causes (such as a non-pinnable value conflict
-or an already-linked candidate) keep the generic label. The comparison opens
-only on click, starts with the action that applies to the row (a batch default
-of one-time import preselects that mode, skip starts with linking), hides the
-value-choice hint (`library.batchImport.linkHelp`) when the chosen target has
-no differing values, and returns to the list with **Apply selection**;
-cancelling keeps the previous choice. The batch default applies to ready rows that have no individual
-decision. One-time import through the batch default is the safe copy: differing
-project values are kept and only empty project fields are filled. Skipping a
-general crop blocks its varieties until an import action is selected again. A
-refreshed preview retains a reviewed target only while it can verify the same
-public version and local snapshot. The preview shows ready, needs-review and
-skipped counts and explains which entries will be excluded. Already linked
-entries stay unchanged and show whether a library update is available. A row
-marked "Linked · update available"
+The dialog lists crops in three groups: **Decision needed** (the general entry or
+one of its varieties needs review; only shown while something does), **Ready**, and
+**Already linked** (a crop and all its varieties are linked, last, with the update
+action). Group counts are numbers of crops; "Ready" counts crops with at least one
+entry to import, so skipping a row lowers the count but never moves it. Varieties
+are collapsed behind one line below their crop (names, shortened after three, plus
+how many differ from **For all**, how many have an update, or that they wait for
+or share the fate of a blocked general crop). A crop is expanded from the start
+when a variety needs its own review, and stays as the user left it across action
+changes and preview reloads. The header holds **Include varieties** and **For
+all** (the default action, accessible name "Default action for all crops"); it
+never overrides a row's own choice. The footer button names the number of entries
+to import, and while decisions are open a note says what is left out.
+
+Every row in which an action is possible shows the action selection (**Link**,
+**Import once**, **Skip**; accessible name "Action for <name>"). Choosing values is
+separate from the action: the store keeps them independently
+(`BatchImportChoice` with `action` and `selection` in `batchImport.ts`), so a row
+with own values but no own action follows **For all**, including **Skip**, and a
+value selection survives action changes, **Skip** and back, **Include varieties**
+and a preview reload. A library value stays a library value and a kept project
+value stays kept (pinned when linking); only the canonical name alignment of a
+linked import is never carried into a one-time copy. A field that cannot be
+pinned can only be kept by a one-time import: a selection that keeps one while
+the row's action is **Link** puts the row back to review (the same rule as for
+**For all**), and **Review** then offers only the library value for that field
+in link mode. A selection is re-checked against the public
+version and the local snapshot after a reload, and a stale one returns the row to
+review.
+
+| Row | Below the name | Link | Selection |
+| --- | --- | --- | --- |
+| Match with differing values | what happens to the values ("Adds to your crop: 8 new fields, 3 own values stay") | **Choose values** | yes |
+| Own value selection | "Your selection: …" | **Change values** | yes |
+| Match without differing values | "No differing values" | none | yes |
+| New general crop / new variety | "New in your project" / nothing | none | yes |
+| Skipped | nothing | none | yes, set to **Skip** |
+| Needs review | the question, or "Needs review" | none (**Review** button instead of the selection) | no |
+| Resolved through **Review** | value result | **Review** | yes |
+| Variety of a skipped or unresolved general crop | why it is blocked | none | no |
+
+**Choose values** opens the comparison in a values-only mode for the row's current
+action (no target, link / one-time choice or skip), with **Apply selection**,
+**Cancel** and **Reset to preselection** (which removes the own selection). The
+**Review** dialog decides target, action and values together, and what was chosen
+there shows up in the row. When review is needed because of a synonym/regional-name
+match, an ambiguous name or several selectable candidates, the row and the
+dialog ask that question and name the project crop or crops; other review causes
+(a non-pinnable value conflict or an already-linked candidate) keep the generic
+label. An entry that needs a target or conflict decision stays in review even when
+a candidate has zero differing values. One-time import through **For all** is the
+safe copy: differing project values are kept and only empty project fields are
+filled. A preview reload keeps a reviewed target only while it can verify the same
+public version and local snapshot.
+
+Already linked entries stay unchanged and show whether a library update is
+available. A row marked "Linked · update available"
 (`project_import_status.is_up_to_date` is false) also offers **Update**
 (`BatchImportUpdateAction`). It opens the single-entry update flow
 (`usePublicCropUpdate` / `PublicCropUpdateDialog`, with version check, local and
