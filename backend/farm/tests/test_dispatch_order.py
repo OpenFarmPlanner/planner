@@ -49,3 +49,10 @@ def test_migration_classes_outside_migration_files_come_first(cls: type) -> None
 def test_xdist_keeps_the_dispatch_order(pytestconfig: pytest.Config) -> None:
     """xdist's own reorder would send the small migration scopes to the end."""
     assert pytestconfig.option.loadscopereorder is False
+
+
+def test_workers_run_the_dispatch_order(request: pytest.FixtureRequest) -> None:
+    if not hasattr(request.config, 'workerinput'):
+        pytest.skip('the dispatch order is applied in xdist workers only')
+    items = request.session.items
+    assert items == dispatch_order(items)
