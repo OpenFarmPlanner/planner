@@ -742,7 +742,7 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
         idempotent=True,
         query_params=(
             'crop_id', 'planting_date', 'end_date', 'clearing_date', 'planning_type', 'area_sqm',
-            'cultivation_type', 'exclude_plan_id',
+            'cultivation_type', 'exclude_plan_id', 'growing_method_id',
         ),
     ),
     McpToolSpec(
@@ -761,7 +761,7 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
         idempotent=True,
         query_params=(
             'bed_id', 'crop_id', 'planting_date', 'end_date', 'clearing_date', 'planning_type',
-            'area_sqm', 'cultivation_type', 'exclude_plan_id',
+            'area_sqm', 'cultivation_type', 'exclude_plan_id', 'growing_method_id',
         ),
     ),
     McpToolSpec(

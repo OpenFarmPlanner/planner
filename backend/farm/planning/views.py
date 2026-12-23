@@ -1872,7 +1872,9 @@ class PlantingPlanViewSet(
                 code='invalid_rotation_parameters', detail=method_error,
                 status_code=status.HTTP_400_BAD_REQUEST,
             )
-        draft = PlantingPlan(crop=crop, planting_date=params['planting_date'], growing_method=method)
+        draft = PlantingPlan(
+            crop=crop, planting_date=params['planting_date'], growing_method=method,
+        )
         params['end_date'], _, params['perennial'] = _capacity_interval(
             draft, service.general_crop_index, existing_plan=existing_plan,
             end_date=params['end_date'], clearing_date=params['clearing_date'],

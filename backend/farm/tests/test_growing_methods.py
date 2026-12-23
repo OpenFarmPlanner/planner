@@ -360,6 +360,7 @@ class GrowingMethodPlanningTest(GrowingMethodTestCase):
         )
         plan = self.create_plan(crop=sorte.pk, growing_method=self.seed_onion.pk)
         self.assertEqual(plan['growing_method'], self.seed_onion.pk)
+        self.assertEqual(plan['growing_method_name'], 'Seed onion')
         self.assertEqual(str(plan['harvest_date']), str(date(2026, 3, 10) + timedelta(days=140)))
 
         other = CropGrowingMethod.objects.create(
@@ -786,6 +787,64 @@ class GrowingMethodExportTest(GrowingMethodTestCase):
         self.assertEqual(len(method_windows), 2)
         plans = {row['id']: row for row in records('planting_plan')}
         self.assertEqual(plans[str(plan['id'])]['growing_method_id'], str(self.seed_onion.pk))
+
+
+class GrowingMethodPlanImportTest(GrowingMethodTestCase):
+    """The planting-plan spreadsheet import matches a method by name (#2912)."""
+
+    URL = '/openfarmplanner/api/planting-plan-imports/'
+
+    def setUp(self):
+        super().setUp()
+        Season.objects.create(
+            project=self.project, start_date=date(2027, 1, 1), end_date=date(2027, 12, 31),
+        )
+
+    def row(self, **values) -> dict:
+        return {
+            'season': '2027', 'bed_id': self.bed.pk, 'crop_id': self.onion.pk,
+            'planned_planting_date': '2027-03-10', 'area_usage_sqm': 1, **values,
+        }
+
+    def post(self, step: str, rows: list[dict]):
+        return self.client.post(
+            f'{self.URL}{step}/', {'plans': rows, 'source_project_id': self.project.pk},
+            format='json',
+        )
+
+    def preview_items(self, *rows) -> list[dict]:
+        response = self.post('preview', list(rows))
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        return response.data['items']
+
+    def test_a_named_method_sets_the_type_and_dates_and_is_stored(self):
+        item, = self.preview_items(self.row(growing_method='  pickling ONION '))
+        self.assertEqual(item['status'], 'create', item)
+        self.assertEqual(
+            (item['growing_method'], item['cultivation_type']), ('Pickling onion', 'direct_sowing'),
+        )
+        response = self.post('apply', [self.row(growing_method='Pickling onion')])
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        plan = PlantingPlan.objects.get(project=self.project)
+        self.assertEqual(plan.growing_method_id, self.pickling_onion.pk)
+        # The calculated harvest uses the method's 80 days and the crop's 10.
+        self.assertEqual(
+            (plan.harvest_date, plan.harvest_end_date, plan.harvest_date_is_explicit),
+            (date(2027, 5, 29), date(2027, 6, 8), False),
+        )
+
+    def test_an_unknown_method_or_a_mismatching_type_is_a_row_error(self):
+        unknown, mismatch, without = self.preview_items(
+            self.row(growing_method='Winter onion'),
+            self.row(growing_method='Seed onion', cultivation_type='pre_cultivation'),
+            self.row(),
+        )
+        self.assertEqual([issue['code'] for issue in unknown['errors']], ['unknown_growing_method'])
+        self.assertEqual(
+            [issue['code'] for issue in mismatch['errors']],
+            ['growing_method_cultivation_type_mismatch'],
+        )
+        self.assertEqual((without['status'], without['growing_method']), ('create', None))
 
 
 class GrowingMethodCropImportTest(GrowingMethodTestCase):
