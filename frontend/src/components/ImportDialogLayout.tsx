@@ -1,7 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Box, Button, DialogActions } from '@mui/material';
+import { Alert, Box, Button, DialogActions, Typography } from '@mui/material';
 import InsertDriveFileOutlinedIcon from '@mui/icons-material/InsertDriveFileOutlined';
 import { TruncatedTextWithTooltip } from './TruncatedTextWithTooltip';
+import { useTranslation } from '../i18n';
+import type { TabularFormat } from '../export/tabularFormats';
 
 export interface ImportPreviewFileRowProps {
   fileName: string;
@@ -268,5 +270,64 @@ export function ImportDialogActions({
         </>
       )}
     </DialogActions>
+  );
+}
+
+/** The file formats a template can be offered in. */
+export type ImportTemplateFormat = TabularFormat | 'json';
+
+export interface ImportTemplateDownloadsProps<Format extends ImportTemplateFormat> {
+  /** In display order; all get the same weight. */
+  formats: readonly Format[];
+  onDownload: (format: Format) => void;
+  disabled?: boolean;
+  /** The format whose template is being generated. */
+  pendingFormat?: Format | null;
+}
+
+/** One label followed by equally weighted template downloads, shared by the file import dialogs. */
+export function ImportTemplateDownloads<Format extends ImportTemplateFormat>({
+  formats,
+  onDownload,
+  disabled = false,
+  pendingFormat = null,
+}: ImportTemplateDownloadsProps<Format>) {
+  const { t } = useTranslation('crops');
+  return (
+    <Box>
+      <Typography variant="body2" color="text.secondary">
+        {t('import.templateDownloads.heading')}
+      </Typography>
+      {/* The negative margin offsets the button padding, so the first format lines up with the label. */}
+      <Box sx={{ display: 'flex', flexWrap: 'wrap', columnGap: 0.5, ml: -1.5 }}>
+        {formats.map(format => {
+          const name = t(`import.templateDownloads.formats.${format}`);
+          return (
+            <Button
+              key={format}
+              type="button"
+              variant="text"
+              aria-label={t('import.templateDownloads.buttonLabel', { format: name })}
+              disabled={disabled}
+              loading={pendingFormat === format}
+              onClick={() => onDownload(format)}
+              sx={{ px: 1.5, minWidth: 0 }}
+            >
+              {name}
+            </Button>
+          );
+        })}
+      </Box>
+    </Box>
+  );
+}
+
+/** A file that belongs elsewhere: what it holds and where to go instead. */
+export function ForeignImportFileAlert({ title, hint }: { title: string; hint: string }) {
+  return (
+    <Alert severity="error">
+      <Typography variant="subtitle2">{title}</Typography>
+      <Typography variant="body2">{hint}</Typography>
+    </Alert>
   );
 }

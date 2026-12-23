@@ -3,7 +3,6 @@ import { isAxiosError } from 'axios';
 import {
   Alert,
   Box,
-  Button,
   Checkbox,
   Chip,
   CircularProgress,
@@ -22,7 +21,6 @@ import {
   Stack,
   Typography,
 } from '@mui/material';
-import FileDownloadOutlinedIcon from '@mui/icons-material/FileDownloadOutlined';
 import UploadFileOutlinedIcon from '@mui/icons-material/UploadFileOutlined';
 import type { TFunction } from 'i18next';
 import { Trans } from 'react-i18next';
@@ -38,7 +36,13 @@ import type {
 import { AppTooltip } from '../components/AppTooltip';
 import { cellHintUnderlineSx } from '../components/data-grid/styles';
 import { Disclosure } from '../components/Disclosure';
-import { ImportDialogActions, ImportPreviewFileRow } from '../components/ImportDialogLayout';
+import {
+  ForeignImportFileAlert,
+  ImportDialogActions,
+  ImportPreviewFileRow,
+  ImportTemplateDownloads,
+} from '../components/ImportDialogLayout';
+import { FOREIGN_FILE_CODES } from '../export/foreignImportFile';
 import { useTranslation } from '../i18n';
 import { showGlobalSnackbar } from '../utils/globalSnackbar';
 import { formatLocalizedNumber, resolveLocaleFromLanguage } from '../utils/numberLocalization';
@@ -287,6 +291,13 @@ function SeasonHistoryTerm({
   );
 }
 
+type ForeignFile = 'growingAreas' | 'projectExport';
+
+function foreignFileOf(code: string | undefined): ForeignFile | null {
+  if (code === FOREIGN_FILE_CODES.growingAreas) return 'growingAreas';
+  return code === FOREIGN_FILE_CODES.projectExport ? 'projectExport' : null;
+}
+
 export function PlantingPlanImportDialog({
   open,
   projectId,
@@ -295,7 +306,7 @@ export function PlantingPlanImportDialog({
   onClose,
   onImported,
 }: PlantingPlanImportDialogProps) {
-  const { t, i18n } = useTranslation(['plantingPlans', 'crops', 'common']);
+  const { t, i18n } = useTranslation(['plantingPlans', 'crops', 'navigation', 'common']);
   const maxPlansLabel = formatLocalizedNumber(
     MAX_PLANTING_PLAN_IMPORT_COUNT,
     resolveLocaleFromLanguage(i18n.resolvedLanguage ?? i18n.language),
@@ -315,6 +326,7 @@ export function PlantingPlanImportDialog({
   const [refreshingPreview, setRefreshingPreview] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [clientErrors, setClientErrors] = useState<string[]>([]);
+  const [foreignFile, setForeignFile] = useState<ForeignFile | null>(null);
   const [templateError, setTemplateError] = useState(false);
 
   const reset = useCallback(() => {
@@ -328,6 +340,7 @@ export function PlantingPlanImportDialog({
     setRefreshingPreview(false);
     setErrorMessage('');
     setClientErrors([]);
+    setForeignFile(null);
     setTemplateError(false);
     requestIdRef.current = generateRequestId();
   }, []);
@@ -393,6 +406,7 @@ export function PlantingPlanImportDialog({
     setFileName(file.name);
     setErrorMessage('');
     setClientErrors([]);
+    setForeignFile(null);
     setPreview(null);
     setResolutions({});
     setConfirmSeasons(false);
@@ -400,6 +414,13 @@ export function PlantingPlanImportDialog({
 
     const parsedFile = await parsePlantingPlanImportFile(file);
     setParsed(parsedFile);
+
+    const foreign = foreignFileOf(parsedFile.parseErrors[0]?.code);
+    if (foreign) {
+      setForeignFile(foreign);
+      setStage('select');
+      return;
+    }
 
     if (parsedFile.parseErrors.length > 0) {
       setClientErrors(parsedFile.parseErrors.map(err => formatClientParseError(t, err, parsedFile.format)));
@@ -598,6 +619,19 @@ export function PlantingPlanImportDialog({
                 />
               </Box>
 
+              {foreignFile === 'growingAreas' && (
+                <ForeignImportFileAlert
+                  title={t('plantingPlans:import.growingAreaFile.title')}
+                  hint={t('plantingPlans:import.growingAreaFile.hint', { page: t('navigation:fieldsAndBeds') })}
+                />
+              )}
+              {foreignFile === 'projectExport' && (
+                <ForeignImportFileAlert
+                  title={t('crops:import.projectExport.title')}
+                  hint={t('crops:import.projectExport.hint')}
+                />
+              )}
+
               {clientErrors.length > 0 && (
                 <Alert severity="error">
                   <Typography variant="subtitle2" gutterBottom>
@@ -614,22 +648,10 @@ export function PlantingPlanImportDialog({
               )}
 
               <Box>
-                <Typography variant="subtitle2" gutterBottom>
-                  {t('plantingPlans:import.templateHeading')}
-                </Typography>
-                <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap' }}>
-                  {PLANTING_PLAN_EXPORT_FORMATS.map((fmt, index) => (
-                    <Button
-                      key={fmt}
-                      size="small"
-                      variant={index === 0 ? 'contained' : 'outlined'}
-                      startIcon={<FileDownloadOutlinedIcon fontSize="small" />}
-                      onClick={() => handleTemplateDownload(fmt)}
-                    >
-                      {t(`crops:export.format${fmt.charAt(0).toUpperCase()}${fmt.slice(1)}`)}
-                    </Button>
-                  ))}
-                </Stack>
+                <ImportTemplateDownloads
+                  formats={PLANTING_PLAN_EXPORT_FORMATS}
+                  onDownload={handleTemplateDownload}
+                />
                 {templateError && (
                   <Alert severity="error" sx={{ mt: 1 }}>
                     {t('plantingPlans:import.errors.templateFailed')}

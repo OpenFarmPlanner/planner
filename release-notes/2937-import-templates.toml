@@ -1,0 +1,25 @@
+id = "2937-import-templates"
+category = "improved"
+highlight = false
+link = "/app/planting-plans"
+
+[text.de]
+summary = "Beim Import sind alle Vorlagenformate gleich gestaltet, und eine Datei am falschen Ort erklärt jetzt, was sie enthält und wohin sie gehört."
+
+[text.en]
+summary = "Import dialogs show all template formats alike, and a file in the wrong import now says what it contains and where it belongs."
+
+[text.fr]
+summary = "À l’import, tous les formats de modèle se présentent de la même façon, et un fichier mal placé indique désormais son contenu et sa destination."
+
+[text.es]
+summary = "Al importar, todos los formatos de plantilla se muestran igual, y un archivo en el lugar equivocado indica ahora qué contiene y adónde va."
+
+[text.it]
+summary = "Nell’importazione tutti i formati dei modelli hanno lo stesso aspetto e un file nel posto sbagliato indica ora cosa contiene e dove va."
+
+[text.pt]
+summary = "Na importação, todos os formatos de modelo têm o mesmo aspeto, e um ficheiro no sítio errado indica agora o que contém e onde pertence."
+
+[text.nl]
+summary = "Bij het importeren zien alle sjabloonformaten er gelijk uit, en een bestand op de verkeerde plek meldt nu wat het bevat en waar het hoort."

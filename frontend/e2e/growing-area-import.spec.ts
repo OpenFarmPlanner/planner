@@ -418,12 +418,10 @@ test('all four downloadable templates (ODS, XLSX, CSV, JSON) import cleanly into
   await apiRequest(page, 'POST', '/seasons/', { start_date: '2026-01-01', end_date: '2026-12-31' });
   await page.goto('/app/fields-beds');
 
-  const templateButtons: ReadonlyArray<[FormatKey, string]> = [
-    ['ods', hierarchy.import.templates.ods],
-    ['xlsx', hierarchy.import.templates.xlsx],
-    ['csv', hierarchy.import.templates.csv],
-    ['json', hierarchy.import.templates.json],
-  ];
+  const templateButtons = (['ods', 'xlsx', 'csv', 'json'] as const).map(format => [
+    format,
+    crops.import.templateDownloads.buttonLabel.replace('{{format}}', crops.import.templateDownloads.formats[format]),
+  ] as const);
 
   for (const [format, buttonLabel] of templateButtons) {
     const target = await createEmptyTargetProject(page, `Template ${format.toUpperCase()}`);

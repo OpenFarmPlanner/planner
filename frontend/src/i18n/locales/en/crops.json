@@ -837,6 +837,20 @@
     "createPlantingPlanMissingSeasonTooltip": "Create a season first."
   },
   "import": {
+    "projectExport": {
+      "title": "This file is a project export and cannot be imported.",
+      "hint": "Export fields, crops or planting plans individually instead."
+    },
+    "templateDownloads": {
+      "heading": "Download template with examples:",
+      "buttonLabel": "{{format}}: Download template with examples",
+      "formats": {
+        "ods": "ODS",
+        "xlsx": "Excel",
+        "csv": "CSV",
+        "json": "JSON"
+      }
+    },
     "duplicateRows": "Duplicate rows ({{count}})",
     "duplicateRow": "Row {{row}} is a duplicate of row {{firstRow}}.",
     "duplicatePolicy": "Only the first row for each name and variety is considered. Later rows are skipped even if suppliers or other values differ.",
@@ -942,8 +956,6 @@
     },
     "help": {
       "templateHint": "The template includes examples for crops and the optional data sheets.",
-      "templateButton": "Download template (.ods)",
-      "templateButtonXlsx": "or as Excel (.xlsx)",
       "toggle": "Which values are allowed?",
       "valuesTitle": "Allowed values",
       "exportTip": "Use the template for new data or export your existing crops to edit them.",

@@ -15,8 +15,8 @@ Je kunt onder meer teelten, teeltoppervlakken, locaties, gewassen, oogsten, take
 Op de pagina **Teeltoppervlakken** kun je locaties, percelen en bedden exporteren als **OpenDocument (.ods)**, **Excel (.xlsx)**, **CSV** of **JSON** en ze ook weer importeren:
 
 1. Kies **Teeltoppervlakken importeren** naast de tabel (of in het werkruimtemenu op mobiel).
-2. Download zo nodig een sjabloon met voorbeelden (**ODS**, **XLSX**, **CSV** of **JSON**) en bewerk dit in LibreOffice, Excel of een teksteditor.
-3. Kies het bestand. Locaties, percelen en bedden mogen in willekeurige volgorde staan; lege standplaatsomstandigheden blijven overgeërfd.
+2. Download zo nodig een sjabloon met voorbeelden (**ODS**, **Excel**, **CSV** of **JSON**) en bewerk dit in LibreOffice, Excel of een teksteditor.
+3. Kies het bestand. Locaties, percelen en bedden mogen in willekeurige volgorde staan; lege standplaatsomstandigheden blijven overgeërfd. Bestanden met teeltplannen en projectexports worden herkend en met een aanwijzing geweigerd.
 4. Het voorbeeld toont het doelproject, het actieve seizoen, nieuwe oppervlakken, ongewijzigd overgeslagen items en eventuele conflicten of fouten. Bevestig daarna met **Importeren**.
 
 Ongewijzigde bestaande oppervlakken worden overgeslagen; afwijkingen worden als conflict gemeld en niet overschreven. Een voltooide import kan als één stap ongedaan worden gemaakt via de **Versiegeschiedenis**.
@@ -28,8 +28,8 @@ Een nieuw project bevat een lege locatie met de naam van het project. Brengt je 
 Op de pagina **Teeltplannen** kun je de huidige weergave, het actieve seizoen of alle seizoenen exporteren als **OpenDocument (.ods)**, **Excel (.xlsx)**, **CSV** of **JSON**, en weer importeren:
 
 1. Kies **Teeltplannen importeren** naast de tabel (of direct op de lege pagina).
-2. Download indien nodig een sjabloon met voorbeelden (**ODS**, **XLSX**, **CSV** of **JSON**) en bewerk dit in LibreOffice, Excel of een teksteditor. Kolomkoppen worden in alle ondersteunde talen herkend.
-3. Kies het bestand. Zonder seizoensaanduiding komen alle rijen in het actieve seizoen. Wil je meerdere seizoenen tegelijk importeren, gebruik dan een kolom **Seizoen** of een tabblad per seizoen (zie hieronder). Ontbrekende seizoenen worden pas aangemaakt na je uitdrukkelijke bevestiging. Importeer het **oudste seizoen eerst**.
+2. Download indien nodig een sjabloon met voorbeelden (**ODS**, **Excel**, **CSV** of **JSON**) en bewerk dit in LibreOffice, Excel of een teksteditor. Kolomkoppen worden in alle ondersteunde talen herkend.
+3. Kies het bestand. Zonder seizoensaanduiding komen alle rijen in het actieve seizoen. Wil je meerdere seizoenen tegelijk importeren, gebruik dan een kolom **Seizoen** of een tabblad per seizoen (zie hieronder). Ontbrekende seizoenen worden pas aangemaakt na je uitdrukkelijke bevestiging. Importeer het **oudste seizoen eerst**. Bestanden met teeltoppervlakken en projectexports worden herkend en met een aanwijzing geweigerd.
 4. Los onbekende of dubbelzinnige gewassen en bedden direct in het voorbeeld op (doel kiezen of rijen overslaan); elke keuze geldt voor alle rijen met dezelfde bronwaarde. Fouten blokkeren alleen hun eigen rij.
 
 ### Wat het bestand nodig heeft
@@ -65,7 +65,7 @@ Onder **Gewassen → Importeren/exporteren** exporteer je het huidige gewas of a
 
 1. Open **Gewassen → Importeren/exporteren** en kies **Uit bestand importeren**.
 2. Download zo nodig de sjabloon, vervang de voorbeeldrijen en vul hem in met LibreOffice, Excel of een ander spreadsheetprogramma.
-3. Kies het bestand. OpenDocument (.ods), Excel (.xlsx), CSV (.csv of .zip) en JSON worden ondersteund.
+3. Kies het bestand. OpenDocument (.ods), Excel (.xlsx), CSV (.csv of .zip) en JSON worden ondersteund. Een projectexport kan niet worden geïmporteerd.
 4. Het voorbeeld toont hoe elke waarde is herkend. Start daarna de import met **Import starten**.
 
 Dubbele rijen met dezelfde naam en hetzelfde ras worden overgeslagen; alleen de eerste rij telt.

@@ -27,6 +27,25 @@ Export and templates use the active UI language (`de`, `en`, `fr`, `es`, `it`,
 `pt`, `nl`). Import recognizes canonical English keys as well as localized
 headers and cultivation-type labels from all supported UI languages.
 
+## Templates and files from elsewhere
+
+The import dialog offers a template with examples in all four formats as equally
+styled text buttons (`ImportTemplateDownloads`, shared with the growing-area and
+crop imports). A file that belongs elsewhere is refused before the preview, with
+a message naming its content (`export/foreignImportFile.ts`):
+
+- **Growing-area file:** JSON with `format: openfarmplanner.growing_areas`, or a
+  spreadsheet with no planting-plan-only column (season, variety, cultivation or
+  planning type, dates, bed share, IDs) that has a growing-area column (*Type*,
+  parent ID, length or width) and no crop column. With a crop column, it needs
+  *Type* together with one of the other three, as a growing-area export has: a
+  *Type* column alone does not refuse a list with crops. A file with only shared
+  columns such as location, field and bed stays accepted.
+- **Whole-project export** (ODS, XLSX or a CSV manifest): recognized by the
+  untranslated domain and field keys of its column map, so in any export language.
+- **Any other JSON**, including the account data download: reported as not being
+  a planting-plan export.
+
 ## Interchange schema
 
 ### Supported stored columns

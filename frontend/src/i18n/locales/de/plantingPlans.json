@@ -786,6 +786,10 @@
     "capacityFallback": "Die Fläche reicht in diesem Zeitraum nicht für alle Anbaupläne aus."
   },
   "import": {
+    "growingAreaFile": {
+      "title": "Diese Datei enthält Anbauflächen, keine Anbaupläne.",
+      "hint": "Importiere sie auf der Seite „{{page}}“."
+    },
     "action": "Anbaupläne importieren",
     "dialogTitle": "Anbaupläne importieren",
     "exportScopeAllSeasons": "Alle Saisons dieses Projekts",
@@ -796,7 +800,6 @@
     "dropzoneTitle": "Datei auswählen oder hierher ziehen",
     "dropzoneFormats": "Unterstützte Formate: OpenDocument (.ods), Excel (.xlsx), CSV (.csv) und JSON (.json)",
     "parseErrorHeading": "Datei konnte nicht vollständig gelesen werden:",
-    "templateHeading": "Vorlage mit Beispielen herunterladen",
     "preparing": "Datei „{{file}}“ wird geprüft …",
     "applying": "Anbaupläne werden importiert …",
     "entryPosition": "Eintrag {{index}}",
@@ -897,8 +900,7 @@
     "parseErrors": {
       "unsupported_format": "Dateiformat wird nicht unterstützt ({{value}}).",
       "invalid_json": "Die JSON-Datei ist ungültig.",
-      "unsupported_json_format": "Unbekanntes JSON-Format ({{value}}).",
-      "missing_plans_array": "Die JSON-Datei enthält keine Liste unter „plans“.",
+      "unsupported_json_format": "Diese JSON-Datei ist kein gültiger Anbauplan-Export.",
       "unreadable_spreadsheet": "Die Tabellenkalkulationsdatei konnte nicht gelesen werden.",
       "no_recognized_columns": "Es wurden keine bekannten Spaltenüberschriften gefunden.",
       "empty_file": "Die Datei enthält keine Datenzeilen.",
