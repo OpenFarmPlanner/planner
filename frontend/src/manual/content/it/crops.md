@@ -22,6 +22,7 @@ Se coltivi una coltura in modi diversi, per esempio cipolle da seme e da bulbill
 - Ogni metodo ha un nome, un **Tipo di coltivazione** e durate, distanze e periodi stagionali propri. Un campo vuoto usa il valore della coltura, mostrato come segnaposto.
 - Le frecce cambiano l’ordine e il cestino rimuove un metodo. Le serie con un metodo rimosso tornano a usare i valori della coltura.
 - Le varietà usano i metodi di coltivazione della loro coltura; li modifichi nella coltura.
+- In una [serie](manual:planting-plans) scegli il metodo di cui usa i valori.
 - I dettagli della coltura mostrano ogni metodo con i suoi valori e i suoi periodi nell’anno.
 
 ## Rotazione colturale e consociazione

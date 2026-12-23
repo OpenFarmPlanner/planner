@@ -12,13 +12,15 @@ Right-click to duplicate a planting plan, for example for a succession sowing. T
 
 Each planting plan has its own **Planning type**, initially that of its crop. Show the **Planning type** column through **Columns** to change it or filter by it; on a phone you choose it in the plan form. You can change it only in the season the plan was created in and as long as no harvest is recorded.
 
+If the crop offers [growing methods](manual:crops), choose one in the **Growing method** column or in the plan form. The plan then uses the method's cultivation type, durations, spacings and seasonal time windows; calculated dates are recalculated, harvest dates you entered stay. The column is shown once a crop of the project has growing methods. Switching to a crop or cultivation type the method does not fit removes it.
+
 ## Dates
 
 - Sowing date and planting date are linked: when you change one, the other follows.
 - For your own transplants, an explicitly planned propagation start takes precedence. Otherwise the sowing date follows from the planting date and propagation duration.
 - For direct sowing, the planting date is also the sowing date.
 - Planting dates fall within the active season.
-- If a sowing or planting date falls outside the crop's applicable seasonal time windows (for the parcel's cultivation environment, otherwise general), an orange warning shows the recommended window. Saving remains possible without extra confirmation.
+- If a sowing or planting date falls outside the crop's applicable seasonal time windows (for the parcel's cultivation environment, otherwise general), an orange warning shows the recommended window. With a growing method, its time windows apply. Saving remains possible without extra confirmation.
 
 ## Area and plant count
 

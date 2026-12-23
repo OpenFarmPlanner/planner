@@ -6,11 +6,10 @@ period, growth duration and spacing. A planting plan chooses one of them and
 then plans with that method's values. A crop without methods works exactly as
 before and shows nothing new.
 
-Status: delivered in parts. Part 1 is the data model, the value resolution,
-the planning hints, the API, history, restore and the project exports. Part 2
-is the crop form and detail view and the crop spreadsheet and JSON exchange.
-The method choice in planting plans (part 3) follows; until then a plan gets a
-method through the API only.
+Delivered in three parts: the data model, the value resolution, the planning
+hints, the API, history, restore and the project exports (part 1); the crop
+form and detail view and the crop spreadsheet and JSON exchange (part 2); the
+method choice in planting plans and the plan spreadsheet exchange (part 3).
 
 ## Crop form and detail
 
@@ -44,6 +43,42 @@ method through the API only.
 - The crop detail lists each offered method (a Sorte's with a hint that they
   come from its Kultur) with its set values, its windows and its own year bar;
   a kind without own windows shows the crop's, as a plan would use them.
+
+## Planting plans
+
+- The plan form (mobile create, edit and duplicate) shows a **Growing method**
+  select before the cultivation type only when the chosen crop offers methods;
+  its first option is "No growing method". A Sorte offers its Kultur's
+  methods (see [Who offers which methods](#who-offers-which-methods)).
+- The planting-plan table has a **Growing method** column after the
+  cultivation type. It is visible by default only when a crop of the project
+  offers methods, otherwise it stays hidden until the user shows it; the
+  column menu keeps it either way. A row whose crop offers no method shows the
+  cell read-only with the usual read-only reason.
+- Both follow the backend rule of [Cultivation type of a
+  plan](#cultivation-type-of-a-plan): choosing a method takes its cultivation
+  type, changing the crop or the cultivation type clears a method that no
+  longer fits (`keptGrowingMethodId()` in
+  `frontend/src/planting-plans/planGrowingMethod.ts`).
+- The frontend resolves durations and plants per m² like the backend, plan
+  over method over Sorte over Kultur (`planCropDuration()`,
+  `planPlantsPerSqm()`): the sowing date of a pre-cultivation plan, the plant
+  count from the area and the area from the plant count use the method's
+  values. Harvest dates are calculated by the backend on save.
+- The live checks carry the method as `growing_method_id`: timing windows,
+  rotation and companion check, bed suggestions, harvest overlap and the
+  remaining-area check. Omitted, an edited plan of the same crop keeps its
+  stored method; blank means none; a method the crop does not offer is
+  ignored.
+- The plan detail shows the method's name under the crop context; the plan
+  API returns it as `growing_method_name`.
+- The plan spreadsheet and JSON exchange has a **Growing method** column after
+  the cultivation type: the export writes the name, the import matches it to
+  the crop's offered methods (ignoring case and spaces) and reports
+  `unknown_growing_method`, or `growing_method_cultivation_type_mismatch` for
+  an explicit cultivation type the method does not fit. A row without a
+  cultivation type takes the method's. See
+  [planting-plan import/export](./planting-plan-import-export.md).
 
 ## Model
 

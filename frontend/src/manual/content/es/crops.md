@@ -22,6 +22,7 @@ Si cultivas un cultivo de varias maneras, por ejemplo cebollas de semilla y de b
 - Cada método tiene un nombre, un **Tipo de cultivo** y sus propias duraciones, distancias y periodos estacionales. Un campo vacío toma el valor del cultivo, que se muestra como texto de ejemplo.
 - Las flechas cambian el orden y la papelera elimina un método. Las series con un método eliminado vuelven a usar los valores del cultivo.
 - Las variedades usan los métodos de cultivo de su cultivo; los editas en el cultivo.
+- En una [serie](manual:planting-plans) eliges el método cuyos valores usa.
 - Los detalles del cultivo muestran cada método con sus valores y sus periodos en el año.
 
 ## Rotación y asociación de cultivos

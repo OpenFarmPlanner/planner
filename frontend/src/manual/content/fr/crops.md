@@ -22,6 +22,7 @@ Si vous cultivez une culture de plusieurs façons, par exemple des oignons semé
 - Chaque méthode a un nom, un **Mode de culture** et ses propres durées, espacements et périodes saisonnières. Un champ vide reprend la valeur de la culture, affichée comme texte indicatif.
 - Les flèches changent l’ordre et la corbeille supprime une méthode. Les séries qui utilisaient une méthode supprimée reprennent ensuite les valeurs de la culture.
 - Les variétés reprennent les méthodes de culture de leur culture ; vous les modifiez dans la culture.
+- Dans une [série](manual:planting-plans), vous choisissez la méthode dont elle utilise les valeurs.
 - Les détails de la culture montrent chaque méthode avec ses valeurs et ses périodes dans l’année.
 
 ## Rotation et association de cultures

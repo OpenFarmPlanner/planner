@@ -34,7 +34,7 @@ Auf der Seite **Anbauplanung** kannst du Anbaupläne der aktuellen Ansicht, der 
 
 ### Was die Datei braucht
 
-- **Pro Zeile:** ein Beet (oder **Beet-ID**), eine Kultur (oder **Kultur-ID**) und mindestens ein Saat-/Pflanzdatum, geplant (**Geplantes Saat-/Pflanzdatum**) oder tatsächlich (**Tatsächliches Saat-/Pflanzdatum**). Standort, Parzelle, Sorte, Anbauart, Fläche, Beetanteil, Erntedaten und Notizen sind optional.
+- **Pro Zeile:** ein Beet (oder **Beet-ID**), eine Kultur (oder **Kultur-ID**) und mindestens ein Saat-/Pflanzdatum, geplant (**Geplantes Saat-/Pflanzdatum**) oder tatsächlich (**Tatsächliches Saat-/Pflanzdatum**). Standort, Parzelle, Sorte, Anbauart, Anbauverfahren, Fläche, Beetanteil, Erntedaten und Notizen sind optional.
 - **Mehrere Saisonen, Variante 1:** eine **Saison**-Spalte mit der Saison in jeder Zeile.
 - **Mehrere Saisonen, Variante 2:** in einer ODS- oder XLSX-Datei ein Tabellenblatt pro Saison, benannt nach der Saison, zum Beispiel `2025` oder `2025/26`. Der Blattname zählt nur, wenn die Datei keine Saisonspalte hat; Blätter mit anderem Namen landen in der aktiven Saison.
 - **Saisonformat:** das Jahr (`2025`), die Bezeichnung einer vorhandenen Saison oder, bei Saisonen über den Jahreswechsel, `2025/26`, `2025-2026` oder `25/26`.

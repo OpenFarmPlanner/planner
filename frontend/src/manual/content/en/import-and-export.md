@@ -34,7 +34,7 @@ On the **Planting Plans** page you can export the current view, the active seaso
 
 ### What the file needs
 
-- **Per row:** a bed (or **Bed ID**), a crop (or **Crop ID**) and at least one planting date, planned (**Planned sowing/planting date**) or actual (**Actual sowing/planting date**). Location, parcel, variety, cultivation type, area, bed share, harvest dates and notes are optional.
+- **Per row:** a bed (or **Bed ID**), a crop (or **Crop ID**) and at least one planting date, planned (**Planned sowing/planting date**) or actual (**Actual sowing/planting date**). Location, parcel, variety, cultivation type, growing method, area, bed share, harvest dates and notes are optional.
 - **Several seasons, option 1:** a **Season** column with the season in every row.
 - **Several seasons, option 2:** in an ODS or XLSX workbook, one sheet per season, named after the season, for example `2025` or `2025/26`. The sheet name only counts when the file has no season column; sheets with any other name go to the active season.
 - **Season format:** the year (`2025`), the label of an existing season or, for seasons spanning the new year, `2025/26`, `2025-2026` or `25/26`.

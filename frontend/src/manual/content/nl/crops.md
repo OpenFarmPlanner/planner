@@ -22,6 +22,7 @@ Teel je een gewas op verschillende manieren, bijvoorbeeld uien uit zaad en uit p
 - Elke methode heeft een naam, een **Teeltwijze** en eigen teeltduren, afstanden en seizoensperioden. Een leeg veld neemt de waarde van het gewas over, die als voorbeeldtekst in het veld staat.
 - Met de pijlen verander je de volgorde, met de prullenbak verwijder je een methode. Teelten met een verwijderde methode rekenen daarna weer met de waarden van het gewas.
 - Rassen gebruiken de teeltmethoden van hun gewas; je bewerkt ze in het gewas.
+- In een [teelt](manual:planting-plans) kies je de methode met welke waarden ze rekent.
 - De details van het gewas tonen elke methode met haar waarden en haar perioden in het jaar.
 
 ## Vruchtwisseling en combinatieteelt
