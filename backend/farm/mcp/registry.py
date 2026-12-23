@@ -793,7 +793,8 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
             'season_id (from list_seasons) or a season label per row; only existing seasons, '
             'planned dates and an area (area_usage_sqm or bed_share) are accepted. Each row '
             'reports errors (exceeded bed capacity blocks it) and warnings (crop rotation, '
-            'timing windows). Recommended before create_planting_plans; create checks '
+            'timing windows). A row with assignment_open only needs a crop or bed from '
+            'unresolved_references. Recommended before create_planting_plans; create checks '
             'everything again.'
         ),
         path='/api/planting-plan-imports/preview/',

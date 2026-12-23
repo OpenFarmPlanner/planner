@@ -225,7 +225,10 @@ the planting-plan import endpoints: preview first, then apply with a
 `request_id` (UUID) so a retry never creates a plan twice. At most 50 rows per
 call; each row names a crop, a bed, a planned planting date and an area. Bed
 capacity blocks a row and rolls the call back; crop-rotation and timing-window
-findings are returned as warnings and never block. Seasons are not created,
+findings are returned as warnings and never block. A row that only lacks a crop
+or bed has `status: "error"` and `assignment_open: true`; pick a candidate from
+`unresolved_references` and send it in `resolutions` (`summary.open_assignment_rows`
+counts these rows and is part of `summary.error`). Seasons are not created,
 actual dates and history rows are refused, and `rotation_conflict_accepted`
 cannot be set. The bed suggestions, rotation check and timing-window check the
 app uses while planning are readable with every scope; the bed suggestions

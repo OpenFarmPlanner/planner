@@ -142,6 +142,12 @@ class ParsedPlanRow:
     errors: list[ImportIssue] = dataclass_field(default_factory=list)
 
 
+# Errors that only say a reference still needs a target; the preview can resolve them.
+ASSIGNMENT_ISSUE_CODES = frozenset({
+    'unknown_crop', 'ambiguous_crop', 'unknown_bed', 'ambiguous_bed',
+})
+
+
 @dataclass
 class ResolvedPlanRow:
     """One planting-plan row after reference matching, validation and planning checks."""
@@ -166,10 +172,20 @@ class ResolvedPlanRow:
     errors: list[ImportIssue] = dataclass_field(default_factory=list)
     warnings: list[ImportIssue] = dataclass_field(default_factory=list)
 
+    @property
+    def assignment_open(self) -> bool:
+        """An ``error`` row whose only problem is a crop or bed still to be assigned."""
+        return (
+            self.status == 'error'
+            and bool(self.errors)
+            and all(issue.code in ASSIGNMENT_ISSUE_CODES for issue in self.errors)
+        )
+
     def as_dict(self) -> dict[str, Any]:
         return {
             'index': self.parsed.index,
             'status': self.status,
+            'assignment_open': self.assignment_open,
             'source_sheet': self.parsed.source_sheet,
             'source_row': self.parsed.source_row,
             'season': self.season_info.label if self.season_info else (self.parsed.season or None),

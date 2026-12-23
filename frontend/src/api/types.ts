@@ -2998,6 +2998,8 @@ export interface PlantingPlanImportSeasonSummary {
   duplicate_count: number;
   skipped_count: number;
   error_count: number;
+  /** Part of `error_count`, like `summary.open_assignment_rows`. */
+  open_assignment_count: number;
   warning_count: number;
   history_count: number;
 }
@@ -3016,6 +3018,7 @@ export interface PlantingPlanImportMissingSeason {
 export interface PlantingPlanImportPreviewItem {
   index: number;
   status: 'create' | 'duplicate' | 'skipped' | 'error';
+  assignment_open: boolean;
   source_sheet: string | null;
   source_row: number | null;
   season: string | null;
@@ -3042,6 +3045,8 @@ export interface PlantingPlanImportPreviewResponse {
     duplicate: number;
     skipped: number;
     error: number;
+    /** Part of `error`: rows that only lack a crop or bed assignment (#2939). */
+    open_assignment_rows: number;
     warning_rows: number;
     history_rows: number;
     missing_seasons: number;

@@ -28,9 +28,9 @@ Un nuovo progetto include un sito vuoto con il nome del progetto. Se il file por
 Nella pagina **Piani di coltivazione** puoi esportare la vista corrente, la stagione attiva o tutte le stagioni in **OpenDocument (.ods)**, **Excel (.xlsx)**, **CSV** o **JSON**, e reimportarle:
 
 1. Scegli **Importa piani di coltivazione** accanto alla tabella (o direttamente dallo stato vuoto).
-2. Se serve, scarica un modello con esempi (**ODS**, **Excel**, **CSV** o **JSON**) e modificalo in LibreOffice, Excel o un editor di testo. Le intestazioni sono riconosciute in tutte le lingue supportate.
+2. Se serve, scarica un modello con esempi (**ODS**, **Excel**, **CSV** o **JSON**) e modificalo in LibreOffice, Excel o un editor di testo. Le intestazioni sono riconosciute in tutte le lingue supportate. Aiuole e colture devono già esistere nel progetto. Le righe di esempio usano le superfici e le colture dei modelli di superfici e colture; sostituiscile con i tuoi dati.
 3. Scegli il file. Senza indicazione di stagione, tutte le righe vanno nella stagione attiva. Per importare più stagioni insieme usa una colonna **Stagione** o un foglio per stagione (vedi sotto). Le stagioni mancanti vengono create solo dopo la tua conferma esplicita. Importa per prima la **stagione più vecchia**. I file di superfici coltivate e le esportazioni del progetto vengono riconosciuti e rifiutati con un’indicazione.
-4. Risolvi colture o aiuole sconosciute o ambigue direttamente nell’anteprima (scegli una destinazione o salta quelle righe); ogni scelta vale per tutte le righe con lo stesso valore di origine. Gli errori bloccano solo la singola riga.
+4. Risolvi colture o aiuole sconosciute o ambigue direttamente nell’anteprima (scegli una destinazione o salta quelle righe); ogni scelta vale per tutte le righe con lo stesso valore di origine. Le righe a cui manca solo questa scelta contano come **Assegnazione in sospeso**, non come errori, e vengono importate solo dopo l’assegnazione. Gli errori bloccano solo la singola riga.
 
 ### Cosa serve nel file
 

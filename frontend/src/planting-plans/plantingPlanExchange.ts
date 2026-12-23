@@ -304,19 +304,23 @@ export function buildPlantingPlanTemplateRows(t: TFunction): PlantingPlanImportR
   const year = new Date().getFullYear();
   const prevYear = String(year - 1);
   const nextYear = String(year + 1);
-  const loc = t('plantingPlans:import.template.locationName');
-  const parcelA = t('plantingPlans:import.template.parcelA');
-  const parcelB = t('plantingPlans:import.template.parcelB');
-  const bed1 = t('plantingPlans:import.template.bed1');
-  const bed2 = t('plantingPlans:import.template.bed2');
+  // Areas and crops of the growing-area and crop import templates, read from
+  // their own keys so the three templates always fit together.
+  const loc = t('hierarchy:import.template.locationName');
+  const parcelA = t('hierarchy:import.template.parcelA');
+  const tunnel = t('hierarchy:import.template.parcelB');
+  const bed1 = t('hierarchy:import.template.bed1');
+  const carrot = t('crops:import.template.directSownName');
+  const carrotVariety = t('crops:import.template.varietyName');
+  const tomato = t('crops:import.template.speciesName');
   return [
     {
       season: prevYear,
       location: loc,
       parcel: parcelA,
       bed: bed1,
-      crop: t('plantingPlans:import.template.cropCarrot'),
-      variety: t('plantingPlans:import.template.varietyCarrot'),
+      crop: carrot,
+      variety: carrotVariety,
       cultivation_type: 'direct_sowing',
       planned_planting_date: null,
       planned_harvest_start: null,
@@ -331,10 +335,10 @@ export function buildPlantingPlanTemplateRows(t: TFunction): PlantingPlanImportR
     {
       season: nextYear,
       location: loc,
-      parcel: parcelA,
-      bed: bed2,
-      crop: t('plantingPlans:import.template.cropTomato'),
-      variety: t('plantingPlans:import.template.varietyTomato'),
+      parcel: tunnel,
+      bed: bed1,
+      crop: tomato,
+      variety: '',
       cultivation_type: 'pre_cultivation',
       planned_planting_date: `${nextYear}-05-15`,
       planned_harvest_start: `${nextYear}-07-25`,
@@ -349,9 +353,9 @@ export function buildPlantingPlanTemplateRows(t: TFunction): PlantingPlanImportR
     {
       season: nextYear,
       location: loc,
-      parcel: parcelB,
+      parcel: parcelA,
       bed: bed1,
-      crop: t('plantingPlans:import.template.cropLettuce'),
+      crop: tomato,
       variety: '',
       cultivation_type: 'purchased_transplant',
       planned_planting_date: `${nextYear}-04-20`,

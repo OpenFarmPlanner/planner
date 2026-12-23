@@ -801,6 +801,7 @@
     "exportScopeAllSeasons": "All seasons in this project",
     "targetProject": "Project: {{project}}",
     "activeSeason": "Active season: {{season}}",
+    "requirementHint": "Beds and crops must already exist in the project. Replace the example rows of the template with your own data.",
     "oldestFirstHint": "Recommendation: import older seasons first (or order oldest to newest) so crop rotation and bed occupancy see earlier years.",
     "dropzoneAria": "Choose or drop a file to import",
     "dropzoneTitle": "Choose a file or drop it here",
@@ -830,6 +831,8 @@
     "partialImportValid_other": "{{count}} valid rows can be imported",
     "partialImportSkipped_one": "{{count}} row with errors will be skipped",
     "partialImportSkipped_other": "{{count}} rows with errors will be skipped",
+    "partialImportOpen_one": "{{count}} row with an open assignment will also be skipped unless assigned.",
+    "partialImportOpen_other": "{{count}} rows with an open assignment will also be skipped unless assigned.",
     "noValidRowsNotice": "There are no valid rows ready to import.",
     "showErrors_one": "Show {{count}} error",
     "showErrors_other": "Show {{count}} errors",
@@ -851,7 +854,8 @@
       "skipped_one": "{{count}} skipped",
       "skipped_other": "{{count}} skipped",
       "error_one": "{{count}} error",
-      "error_other": "{{count}} errors"
+      "error_other": "{{count}} errors",
+      "open": "Assignment open: {{count}}"
     },
     "columns": {
       "season": "Season",
@@ -873,23 +877,13 @@
       "ambiguous": "Ambiguous",
       "unknown": "Unknown",
       "chooseTarget": "Choose target",
-      "unresolvedOption": "Unresolved (error)",
+      "unresolvedOption": "Unresolved",
       "skipRows": "Skip rows",
       "affectedRows_one": "{{count}} row affected",
       "affectedRows_other": "{{count}} rows affected"
     },
     "template": {
       "filenameBase": "Planting_Plans_Template",
-      "locationName": "Main Site",
-      "parcelA": "Field A",
-      "parcelB": "Field B",
-      "bed1": "Bed 1",
-      "bed2": "Bed 2",
-      "cropCarrot": "Carrot",
-      "varietyCarrot": "Nantes",
-      "cropTomato": "Tomato",
-      "varietyTomato": "Harzfeuer",
-      "cropLettuce": "Lettuce",
       "historyNote": "Historical example from the previous year",
       "plannedNote": "Planned example for next season"
     },
