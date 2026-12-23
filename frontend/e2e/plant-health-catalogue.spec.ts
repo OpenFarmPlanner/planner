@@ -9,6 +9,9 @@ import it from '../src/i18n/locales/it/crops.json' with { type: 'json' };
 import pt from '../src/i18n/locales/pt/crops.json' with { type: 'json' };
 import nl from '../src/i18n/locales/nl/crops.json' with { type: 'json' };
 
+// The service worker would answer API requests itself, past the route gates and mocks below.
+test.use({ serviceWorkers: 'block' });
+
 const source = { url: 'https://example.org/synthetic-plant-health', title: 'Synthetic evidence, not production data' };
 const bundles = { de, en, fr, es, it, pt, nl };
 type Entry = { id: number; status: string; identity_key: string; translations: { language_code: string; synonyms: string[] }[] };
@@ -154,11 +157,14 @@ for (const width of [375, 1440]) {
       await loginWithDeterministicProject(page, request, scenario, { loginAsAdmin: true, libraryModerator: true });
       let release: () => void = () => undefined;
       const gate = new Promise<void>(resolve => { release = resolve; });
+      let heldRequests = 0;
       await page.route('**/public-crops/live-contributions/**', async route => {
+        heldRequests++;
         await gate;
         await route.continue();
       });
       await page.goto('/app/public-library-moderation?tab=published');
+      await expect.poll(() => heldRequests, { message: 'the live-contributions request is held at the gate' }).toBeGreaterThan(0);
       const feed = page.getByTestId('live-contributions-panel');
       await expect(feed.getByRole('progressbar')).toBeVisible();
       const removed = page.getByRole('heading', { name: de.library.moderation.removed.title, exact: true });
