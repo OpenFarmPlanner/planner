@@ -154,8 +154,10 @@ then the skill that applies it.
   production-build Chromium regression is not a condition for every merge: it
   runs on `main` on a schedule, before the merge of the risky PRs and manually
   at each release tag; a failed scheduled run on `main` is fixed or reverted
-  before new merges and no release is made from that state. See
-  [testing and CI](docs/testing-and-ci.md#required-pr-smoke-journeys).
+  before new merges and no release is made from that state. Production
+  preflight requires the exact commit's passing manual run. See
+  [testing and CI](docs/testing-and-ci.md#required-pr-smoke-journeys) and
+  [full release regressions](docs/testing-and-ci.md#full-release-and-nightly-browser-regressions).
 - CI uses functional assertions and deterministic responsive/layout checks;
   screenshot pixel comparisons and rebaseline approval are not merge gates.
   Preserve screenshots and traces on failure for debugging. Prefer standard
@@ -295,9 +297,10 @@ every UI component or style change are in
 - Do not interpret a desktop change as an intended mobile change unless the
   task explicitly says so or the mobile impact is functionally necessary.
   Preserve existing mobile behavior and layout, and intentional desktop/mobile
-  differences, by default; redesign mobile only when it is explicitly
-  requested or functionally necessary, otherwise call out the uncertainty in
-  the final summary.
+  differences, by default. If a mobile change is not clearly required, do not
+  redesign mobile silently. Keep the existing mobile version, or explicitly
+  call out the uncertainty in the final summary. Redesign mobile only when it
+  is explicitly requested or functionally necessary.
 - Check changes to shared components, styles, buttons, action menus, headers,
   toolbars, breakpoints, or layout containers for mobile impact before treating
   them as safe; scope them with responsive props, breakpoint-specific styles,
@@ -365,9 +368,10 @@ These invariants hold everywhere; the linked documents hold the full rules.
   `cultivation_types` ([young-plant demand](docs/young-plant-demand.md)).
 - The database is the only source of crop-species names, synonyms, regional
   names and languages: maintain them through the crop-species API only, never
-  via a seed file or a new data migration, and never edit or read
-  `backend/crops/migrations/data/species_bootstrap_v1.json` from application
-  code ([naming rules](docs/crop-taxonomy-guidelines.md)).
+  via a seed file or a new data migration.
+  `backend/crops/migrations/data/species_bootstrap_v1.json` is a frozen starter
+  snapshot read only by historical migrations; never edit it or read it from
+  application code ([naming rules](docs/crop-taxonomy-guidelines.md)).
 
 ## Git and PR Workflow
 - This repository should use the SSH GitHub remote:
@@ -394,7 +398,9 @@ These invariants hold everywhere; the linked documents hold the full rules.
 To try several unmerged PRs at once, follow
 [testing several open PRs together](docs/testing-and-ci.md#testing-several-open-prs-together):
 a throwaway local integration branch in its own worktree, never a shared
-branch, never pushed, opened as a PR or deployed.
+branch, never pushed, opened as a PR or deployed. Run it with `DB_ENGINE=sqlite`
+(a database of the worktree's own); use the local PostgreSQL database only when
+the user asks for their own data, and say which migrations it applies.
 
 ## Release and Production Deploy Workflow
 Procedure: the `release-deploy` skill. Release flow (the batched
@@ -543,7 +549,12 @@ The gate rules:
   certify a required review. First installation needs explicit human
   bootstrap approval.
 - A green Codex delivery job confirms delivery only, not a completed or clean
-  review. Never fabricate a receipt, reuse an authoring session or substitute
+  review. Code-review comments, reactions and request delivery remain
+  insufficient. Claude completion also needs a validated structured terminal
+  report naming the final SHA and changed files. A verified clean native Codex
+  Security Review and validated signed local Codex execution satisfy the gate
+  without per-PR human approval under the documented conditions.
+- Never fabricate a receipt, reuse an authoring session or substitute
   unsigned JSON; unsigned reports need explicit approval, and installing or
   changing the signing trust policy requires one deliberate human approval.
 - The action refuses to run on a PR that changes `claude-pr.yml` itself until
