@@ -2159,6 +2159,57 @@
         "removed": "Rimosse",
         "contributors": "Collaboratori",
         "withCount": "{{label}} ({{total}})"
+      },
+      "moderators": {
+        "title": "Moderatori",
+        "admin": "Admin",
+        "invitationsTitle": "Inviti in sospeso",
+        "invitedOn": "Invitato il {{date}} da {{actor}}",
+        "withdraw": "Ritira invito",
+        "withdrawFor": "Ritira l’invito a {{user}}",
+        "withdrawSuccess": "L’invito è stato ritirato.",
+        "remove": "Rimuovi ruolo",
+        "removeFor": "Rimuovi il ruolo a {{user}}",
+        "removeTitle": "Rimuovere il ruolo di moderatore?",
+        "removeMessage": "{{user}} perde subito i diritti di moderazione, anche tramite i propri token e gli assistenti IA collegati. Contributi e decisioni precedenti restano.",
+        "removeSuccess": "Il ruolo di moderatore è stato rimosso.",
+        "loadError": "Impossibile caricare i moderatori.",
+        "invite": {
+          "action": "Invita moderatore",
+          "title": "Invita moderatore",
+          "email": "Indirizzo e-mail",
+          "hint": "Indirizzo di un account esistente. Il ruolo vale solo dopo l’accettazione.",
+          "submit": "Invita",
+          "success": "L’invito è stato creato.",
+          "errors": {
+            "emailRequired": "Inserisci un indirizzo e-mail.",
+            "invalidEmail": "Inserisci un indirizzo e-mail valido.",
+            "unknownEmail": "Nessun account usa questo indirizzo e-mail.",
+            "inactiveAccount": "Questo account non è attivo.",
+            "demoAccount": "Gli account demo non possono essere invitati.",
+            "alreadyModerator": "Questo account ha già i diritti di moderazione.",
+            "alreadyInvited": "Questo account è già invitato.",
+            "requestPending": "Per questo account c’è una richiesta in sospeso. Decidi in Richieste di moderazione.",
+            "failed": "Impossibile creare l’invito."
+          }
+        },
+        "record": {
+          "show": "Mostra cronologia",
+          "hide": "Nascondi cronologia",
+          "title": "Cronologia del ruolo di moderatore",
+          "more": "Mostra altro",
+          "empty": "Ancora nessuna voce.",
+          "deletedAccount": "Account eliminato",
+          "actions": {
+            "invited": "{{actor}} ha invitato {{user}}.",
+            "accepted": "{{user}} ha accettato l’invito.",
+            "declined": "{{user}} ha rifiutato l’invito.",
+            "withdrawn": "{{actor}} ha ritirato l’invito a {{user}}.",
+            "approved": "{{actor}} ha approvato la richiesta di {{user}}.",
+            "removed": "{{actor}} ha rimosso il ruolo a {{user}}.",
+            "given_up": "{{user}} ha lasciato il ruolo."
+          }
+        }
       }
     },
     "publishConfirm": {

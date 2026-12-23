@@ -37,7 +37,22 @@
     "motivationLabel": "Waarom wil je modereren?",
     "submit": "Aanvraag versturen",
     "sending": "Versturen…",
-    "success": "Je aanvraag is verstuurd."
+    "success": "Je aanvraag is verstuurd.",
+    "invitation": {
+      "invited": "Je bent uitgenodigd om de gewassenbibliotheek te modereren.",
+      "role": "Als moderator beoordeel je bijdragen van anderen, zie je wat zij voorstellen en krijg je meldingen over nieuw werk. De rol geldt pas als je accepteert.",
+      "accept": "Uitnodiging accepteren",
+      "decline": "Afwijzen",
+      "accepted": "Je modereert nu de gewassenbibliotheek.",
+      "declined": "Je hebt de uitnodiging afgewezen.",
+      "notOpen": "Deze uitnodiging staat niet meer open."
+    },
+    "giveUp": {
+      "action": "Moderatorrol neerleggen",
+      "title": "Moderatorrol neerleggen?",
+      "message": "Je verliest meteen de moderatorrechten. Je bijdragen en beslissingen blijven bestaan.",
+      "done": "Je hebt de moderatorrol neergelegd."
+    }
   },
   "actions": {
     "saveProfile": "Profiel opslaan",

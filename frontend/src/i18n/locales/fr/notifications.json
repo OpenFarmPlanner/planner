@@ -65,7 +65,13 @@
     "crop_library_species_changed_undone_partly_other": "La bibliothèque de cultures a annulé sa modification de l'espèce cultivée « {{from_names}} ». {{undone_count}} des {{count}} cultures liées de « {{project_name}} » ont été remises automatiquement sur leur espèce cultivée précédente ; les autres attendent votre vérification.",
     "crop_library_change_package_one": "{{count}} modification de la bibliothèque de cultures préparée par {{prepared_by}} avec le jeton « {{token_name}} » attend une confirmation.",
     "crop_library_change_package_many": "{{count}} modifications de la bibliothèque de cultures préparées par {{prepared_by}} avec le jeton « {{token_name}} » attendent une confirmation.",
-    "crop_library_change_package_other": "{{count}} modifications de la bibliothèque de cultures préparées par {{prepared_by}} avec le jeton « {{token_name}} » attendent une confirmation."
+    "crop_library_change_package_other": "{{count}} modifications de la bibliothèque de cultures préparées par {{prepared_by}} avec le jeton « {{token_name}} » attendent une confirmation.",
+    "moderator_request_approved": "Votre demande de modération a été acceptée.",
+    "moderator_request_rejected": "Votre demande de modération a été refusée.",
+    "moderator_invitation": "Vous avez été invité à modérer la bibliothèque de cultures.",
+    "moderator_invitation_accepted": "{{name}} a accepté l’invitation à modérer.",
+    "moderator_invitation_declined": "{{name}} a refusé l’invitation à modérer.",
+    "moderator_role_removed": "Votre rôle de modérateur de la bibliothèque de cultures a été retiré."
   },
   "reviewFeedback": {
     "label": "Retour de la modération",

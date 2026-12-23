@@ -11,10 +11,9 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import {
-  publicLibraryModeratorRequestAPI,
 } from '../api/api';
 import {
   changePassword,
@@ -35,9 +34,10 @@ import { useAccountHints } from '../auth/accountHintsContext';
 import {
   mediumStackedFieldSx,
   wideSingleColumnFieldSx,
-  wideStackedFieldSx,
 } from '../components/forms/formLayout';
 import { actionButtonSx, useSectionSubmit } from './accountSettingsForm';
+import { AccountSettingsModeratorSection } from './accountSettingsModeratorSection';
+import { useModeratorRole } from './useModeratorRole';
 import { InlineEditor, SectionAlerts } from './accountSettingsCards';
 import { AccountSettingsSocialMethods } from './accountSettingsSocialCard';
 import AccountSettingsApiTokensCard from './accountSettingsApiTokensCard';
@@ -47,7 +47,6 @@ import { AccountLanguageSelect } from '../i18n/LanguageSwitcher';
 import { SettingsLayout, type SettingsLayoutSection } from '../components/settings/SettingsLayout';
 import type { AccountSettingsSectionId } from '../components/settings/settingsSearchEntries';
 import { SettingsSection } from '../components/settings/SettingsSection';
-import { settingsFlatAlertSx } from '../components/settings/settingsStyles';
 import { BackToProjectLink } from '../navigation/BackToProjectLink';
 import { AccountSettingsWhatsNewSection, WHATS_NEW_SECTION_ID } from './accountSettingsWhatsNewSection';
 
@@ -60,8 +59,6 @@ export default function AccountSettingsPage() {
 
   const [displayName, setDisplayName] = useState(user?.display_name ?? '');
   const [publicDisplayName, setPublicDisplayName] = useState(user?.public_display_name ?? '');
-  const [moderatorMotivation, setModeratorMotivation] = useState('');
-  const [moderatorRequestStatus, setModeratorRequestStatus] = useState<'none' | 'pending' | 'approved' | 'rejected' | 'moderator' | 'loading'>('loading');
   const [newEmail, setNewEmail] = useState('');
   const [emailPassword, setEmailPassword] = useState('');
   const [currentPassword, setCurrentPassword] = useState('');
@@ -70,7 +67,7 @@ export default function AccountSettingsPage() {
 
   const profileSection = useSectionSubmit(t('profileSaved'), t('errors.generic'));
   const publicProfileSection = useSectionSubmit(t('profileSaved'), t('errors.generic'));
-  const moderatorRequestSection = useSectionSubmit(t('moderatorRequest.success'), t('errors.generic'));
+  const moderatorRole = useModeratorRole();
   const emailSection = useSectionSubmit(t('security.emailConfirmationSent'), t('errors.generic'));
   const passwordSection = useSectionSubmit(t('security.passwordChanged'), t('errors.generic'));
   const dataExportSection = useSectionSubmit(t('dataExport.success'), t('errors.generic'));
@@ -110,27 +107,6 @@ export default function AccountSettingsPage() {
     user?.display_name,
     user?.public_display_name,
   ]);
-
-  useEffect(() => {
-    let cancelled = false;
-    publicLibraryModeratorRequestAPI.mine()
-      .then((response) => {
-        if (cancelled) return;
-        if (response.data.is_moderator) {
-          setModeratorRequestStatus('moderator');
-          return;
-        }
-        setModeratorRequestStatus(response.data.request?.status ?? 'none');
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setModeratorRequestStatus('none');
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   useNavigationBlocker(hasUnsavedChanges, t('unsavedChangesWarning'));
 
@@ -186,19 +162,6 @@ export default function AccountSettingsPage() {
         setActiveEditor(null);
       },
     );
-
-  const handleModeratorRequestSubmit = async (): Promise<void> => {
-    if (blockInGuestDemo()) {
-      return;
-    }
-    await moderatorRequestSection.submit(
-      () => publicLibraryModeratorRequestAPI.create(moderatorMotivation.trim()),
-      () => {
-        setModeratorMotivation('');
-        setModeratorRequestStatus('pending');
-      },
-    );
-  };
 
   const handleEmailChangeRequest = (): Promise<void> =>
     emailSection.submit(() => requestEmailChange(newEmail, emailPassword), closeEmailEditor);
@@ -269,7 +232,7 @@ export default function AccountSettingsPage() {
         <GuestDemoNotice messageKey="accountSettingsNotice" />
         {/* The sections appear once the moderator status is known, so none of them shifts after a section was
             reached by a link or is about to be tapped (#2375). */}
-        {moderatorRequestStatus === 'loading' ? (
+        {moderatorRole.status === null ? (
           <Typography color="text.secondary">{t('common:messages.loading')}</Typography>
         ) : (
         <SettingsLayout sections={sections} navPlacement="side">
@@ -346,44 +309,11 @@ export default function AccountSettingsPage() {
 
           <Divider />
 
-          <Typography component="h3" variant="subtitle1">
-            {t('moderatorRequest.title')}
-          </Typography>
-          <Typography variant="body2" color="text.secondary">
-            {t('moderatorRequest.description')}
-          </Typography>
-          <SectionAlerts error={moderatorRequestSection.error} />
-          {moderatorRequestStatus === 'moderator' ? (
-            <Alert severity="success" sx={settingsFlatAlertSx}>{t('moderatorRequest.alreadyModerator')}</Alert>
-          ) : moderatorRequestStatus === 'pending' ? (
-            <Alert severity="info" sx={settingsFlatAlertSx}>{t('moderatorRequest.pending')}</Alert>
-          ) : (
-            <Stack spacing={1.5}>
-              {moderatorRequestStatus === 'rejected' ? (
-                <Alert severity="info" sx={settingsFlatAlertSx}>{t('moderatorRequest.rejectedHint')}</Alert>
-              ) : null}
-              <TextField
-                label={t('moderatorRequest.motivationLabel')}
-                value={moderatorMotivation}
-                onChange={(event) => setModeratorMotivation(event.target.value)}
-                multiline
-                minRows={3}
-                maxRows={4}
-                sx={wideStackedFieldSx}
-                slotProps={{ htmlInput: { maxLength: 2000 } }}
-              />
-              <Box>
-                <Button
-                  variant="outlined"
-                  onClick={() => void handleModeratorRequestSubmit()}
-                  disabled={!moderatorMotivation.trim() || moderatorRequestSection.submitting}
-                  sx={actionButtonSx}
-                >
-                  {moderatorRequestSection.submitting ? t('moderatorRequest.sending') : t('moderatorRequest.submit')}
-                </Button>
-              </Box>
-            </Stack>
-          )}
+          <AccountSettingsModeratorSection
+            status={moderatorRole.status}
+            reload={moderatorRole.reload}
+            showApplication={moderatorRole.showApplication}
+          />
         </Stack>
           </SettingsSection>
 

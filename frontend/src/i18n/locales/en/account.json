@@ -37,7 +37,22 @@
     "motivationLabel": "Why would you like to moderate?",
     "submit": "Send request",
     "sending": "Sending…",
-    "success": "Your request has been sent."
+    "success": "Your request has been sent.",
+    "invitation": {
+      "invited": "You have been invited to moderate the crop library.",
+      "role": "As a moderator you review other users’ contributions, see what they propose and are notified about new work. The role only applies once you accept.",
+      "accept": "Accept invitation",
+      "decline": "Decline",
+      "accepted": "You are now a moderator of the crop library.",
+      "declined": "You declined the invitation.",
+      "notOpen": "This invitation is no longer open."
+    },
+    "giveUp": {
+      "action": "Give up moderator role",
+      "title": "Give up the moderator role?",
+      "message": "You lose moderator rights immediately. Your contributions and decisions stay.",
+      "done": "You gave up the moderator role."
+    }
   },
   "actions": {
     "saveProfile": "Save profile",

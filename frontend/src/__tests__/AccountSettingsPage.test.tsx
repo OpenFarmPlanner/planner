@@ -43,6 +43,12 @@ const moderatorRequestApiMocks = vi.hoisted(() => ({
   create: vi.fn(async () => ({ data: { id: 1, user: 1, user_label: 'Demo', motivation: 'I can help.', status: 'pending' } })),
 }));
 
+const moderatorApiMocks = vi.hoisted(() => ({
+  acceptInvitation: vi.fn(async () => ({})),
+  declineInvitation: vi.fn(async () => ({})),
+  giveUp: vi.fn(async () => ({})),
+}));
+
 const socialAuthMocks = vi.hoisted(() => ({
   getSocialProviders: vi.fn(async () => []),
   getSocialConnections: vi.fn(async () => []),
@@ -51,6 +57,7 @@ const socialAuthMocks = vi.hoisted(() => ({
 
 vi.mock('../api/api', () => ({
   publicLibraryModeratorRequestAPI: moderatorRequestApiMocks,
+  publicLibraryModeratorAPI: moderatorApiMocks,
   apiTokenAPI: {
     list: vi.fn(async () => ({ data: [] })),
     create: vi.fn(),
@@ -335,6 +342,38 @@ describe('AccountSettingsPage', () => {
     await userEvent.type(input, 'Martin Stipsitz{Enter}');
 
     expect(updatePublicDisplayName).toHaveBeenCalledWith('Martin Stipsitz');
+  });
+
+  it('grants the role only through accepting an invitation and then offers giving it up (#2923)', async () => {
+    moderatorRequestApiMocks.mine
+      .mockResolvedValueOnce({ data: { is_moderator: false, request: null, invitation: { id: 4, created_at: '' } } } as never)
+      .mockResolvedValue({ data: { is_moderator: true, can_give_up: true, request: null } } as never);
+    render(<MemoryRouter><AccountSettingsPage /></MemoryRouter>);
+    await sectionsShown();
+
+    expect(screen.getByText('Du wurdest eingeladen, die Kulturbibliothek zu moderieren.')).toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: 'Warum möchtest du moderieren?' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Einladung annehmen' }));
+    await waitFor(() => expect(moderatorApiMocks.acceptInvitation).toHaveBeenCalledWith(4));
+    await waitFor(() => expect(authState.refreshUser).toHaveBeenCalled());
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Moderatorrolle abgeben' }));
+    const dialog = screen.getByRole('dialog', { name: 'Moderatorrolle abgeben?' });
+    expect(moderatorApiMocks.giveUp).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Moderatorrolle abgeben' }));
+    await waitFor(() => expect(moderatorApiMocks.giveUp).toHaveBeenCalled());
+  });
+
+  it('declines an invitation and offers the application again (#2923)', async () => {
+    moderatorRequestApiMocks.mine
+      .mockResolvedValueOnce({ data: { is_moderator: false, request: null, invitation: { id: 5, created_at: '' } } } as never);
+    render(<MemoryRouter><AccountSettingsPage /></MemoryRouter>);
+    await sectionsShown();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ablehnen' }));
+
+    await waitFor(() => expect(moderatorApiMocks.declineInvitation).toHaveBeenCalledWith(5));
+    expect(await screen.findByRole('textbox', { name: 'Warum möchtest du moderieren?' })).toBeInTheDocument();
   });
 
   it('describes the moderator role in terms of reviewing proposals, not approving all public crop edits (BUG-M03 copy regression guard)', async () => {

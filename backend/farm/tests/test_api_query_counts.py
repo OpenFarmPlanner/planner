@@ -26,7 +26,9 @@ from accounts.models import AccountTrustProfile, PublicProfile, UserProjectSetti
 from crops.models import (
     CropSpecies,
     CropSpeciesTranslation,
+    PublicLibraryModeratorInvitation,
     PublicLibraryModeratorRequest,
+    PublicLibraryModeratorRoleEvent,
 )
 from crops.permissions import grant_public_library_moderator_access
 from crops.plant_health_models import (
@@ -2116,6 +2118,48 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
         self.assert_list_query_count(
             '/openfarmplanner/api/public-library/moderator-requests/', 4,
         )
+
+    def test_moderator_and_role_record_list_query_counts(self):
+        """Moderators, invitations and records resolve their accounts and public
+        profiles with the page, not row by row (#2923)."""
+        self.user.is_staff = True
+        self.user.save(update_fields=['is_staff'])
+
+        def add_rows(prefix: str) -> None:
+            for index in range(ROW_COUNT):
+                people = [
+                    User.objects.create_user(
+                        username=f'{prefix}-{role}-{index}',
+                        email=f'{prefix}-{role}-{index}@example.com',
+                        password='pw',
+                        is_active=True,
+                    )
+                    for role in ('moderator', 'invitee')
+                ]
+                grant_public_library_moderator_access(people[0])
+                PublicLibraryModeratorInvitation.objects.create(
+                    user=people[1], invited_by=self.user,
+                )
+                PublicLibraryModeratorRoleEvent.objects.create(
+                    user=people[1], actor=self.user,
+                    action=PublicLibraryModeratorRoleEvent.ACTION_INVITED,
+                )
+
+        urls = (
+            '/openfarmplanner/api/public-library/moderators/',
+            '/openfarmplanner/api/public-library/moderator-role-events/',
+        )
+        add_rows('first')
+        baselines = {}
+        for url in urls:
+            self.client.get(url)
+            with CaptureQueriesContext(connection) as captured:
+                self.assertEqual(self.client.get(url).status_code, 200)
+            baselines[url] = len(captured)
+        add_rows('second')
+        for url in urls:
+            with self.subTest(url=url), self.assertNumQueries(baselines[url]):
+                self.client.get(url)
 
     def _create_queued_proposals(self, *, status: str = 'pending') -> list:
         """ROW_COUNT proposals, each on its own species with translations and

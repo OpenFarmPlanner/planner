@@ -18,7 +18,7 @@ from django.db import transaction
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from drf_spectacular.utils import extend_schema
-from rest_framework import permissions, serializers, status, viewsets
+from rest_framework import mixins, permissions, serializers, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -30,7 +30,7 @@ from farm.agent_api.permissions import ApiTokenAccessPermission, client_declared
 from farm.services.crop_species_retirement import retired_species_ids, selectable_successor
 from farm.services.public_crop_trade_names import matched_trade_name
 
-from . import services
+from . import moderator_services, services
 from .agent_api.permissions import (
     CropLibraryTokenAccessPermission,
     get_request_crop_library_token,
@@ -40,10 +40,11 @@ from .models import (
     CropSpeciesRevision,
     PlantFamily,
     PlantFamilyTranslation,
+    PublicLibraryModeratorInvitation,
     PublicLibraryModeratorRequest,
 )
 from .permissions import (
-    grant_public_library_moderator_access,
+    has_public_library_moderator_role,
     is_public_library_admin,
     is_public_library_moderator,
 )
@@ -54,7 +55,11 @@ from .serializers import (
     CropSpeciesRevisionSerializer,
     CropSpeciesSerializer,
     CropSpeciesTranslationSerializer,
+    PublicLibraryModeratorInvitationSerializer,
+    PublicLibraryModeratorInviteSerializer,
     PublicLibraryModeratorRequestSerializer,
+    PublicLibraryModeratorRoleEventSerializer,
+    PublicLibraryModeratorSerializer,
     get_request_language,
     get_request_region,
 )
@@ -845,8 +850,33 @@ class CropSpeciesViewSet(viewsets.ModelViewSet):
         return Response(CropSpeciesRevisionSerializer(rows, many=True).data)
 
 
-class PublicLibraryModeratorRequestViewSet(viewsets.ModelViewSet):
-    """Moderator access requests for the public crop library."""
+def _moderator_role_error_response(error: moderator_services.ModeratorRoleError) -> Response:
+    return api_error_response(code=error.code, detail=error.detail, status_code=error.status_code)
+
+
+def _admin_required_response() -> Response:
+    return api_error_response(
+        code='admin_required',
+        detail='Administrator privileges are required.',
+        status_code=status.HTTP_403_FORBIDDEN,
+    )
+
+
+def _path_id(value: str | None) -> int:
+    """A URL id as int; anything else matches no row."""
+    return int(value) if value and value.isascii() and value.isdigit() else 0
+
+
+class PublicLibraryModeratorRequestViewSet(
+    mixins.CreateModelMixin,
+    mixins.ListModelMixin,
+    mixins.RetrieveModelMixin,
+    viewsets.GenericViewSet,
+):
+    """Moderator access requests for the public crop library.
+
+    A request is what an admin decided on, so nobody can change or delete it.
+    """
 
     serializer_class = PublicLibraryModeratorRequestSerializer
     permission_classes = [permissions.IsAuthenticated]
@@ -863,35 +893,21 @@ class PublicLibraryModeratorRequestViewSet(viewsets.ModelViewSet):
 
     def list(self, request, *args, **kwargs):
         if not is_public_library_admin(request.user):
-            return api_error_response(
-                code='admin_required',
-                detail='Administrator privileges are required.',
-                status_code=status.HTTP_403_FORBIDDEN,
-            )
+            return _admin_required_response()
         return super().list(request, *args, **kwargs)
 
     def create(self, request, *args, **kwargs):
         if is_active_guest_demo_user(request.user):
             return guest_demo_forbidden_response()
-        if is_public_library_moderator(request.user):
-            return api_error_response(
-                code='already_moderator',
-                detail='This account already has moderator privileges.',
-                status_code=status.HTTP_400_BAD_REQUEST,
-            )
-        if PublicLibraryModeratorRequest.objects.filter(
-            user=request.user,
-            status=PublicLibraryModeratorRequest.STATUS_PENDING,
-        ).exists():
-            return api_error_response(
-                code='moderator_request_pending',
-                detail='A moderator request is already pending.',
-                status_code=status.HTTP_400_BAD_REQUEST,
-            )
-        serializer = self.get_serializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        request_row = serializer.save(user=request.user)
-        services.notify_admins_of_moderator_request(request_row)
+        try:
+            with transaction.atomic():
+                moderator_services.ensure_may_apply(request.user)
+                serializer = self.get_serializer(data=request.data)
+                serializer.is_valid(raise_exception=True)
+                request_row = serializer.save(user=request.user)
+                services.notify_admins_of_moderator_request(request_row)
+        except moderator_services.ModeratorRoleError as error:
+            return _moderator_role_error_response(error)
         return Response(self.get_serializer(request_row).data, status=status.HTTP_201_CREATED)
 
     @action(detail=False, methods=['get'], url_path='mine')
@@ -902,8 +918,19 @@ class PublicLibraryModeratorRequestViewSet(viewsets.ModelViewSet):
             .order_by('-created_at')
             .first()
         )
+        invitation = (
+            PublicLibraryModeratorInvitation.objects
+            .filter(user=request.user)
+            .values('id', 'created_at')
+            .first()
+        )
         return Response({
             'is_moderator': is_public_library_moderator(request.user),
+            'can_give_up': (
+                not is_public_library_admin(request.user)
+                and has_public_library_moderator_role(request.user)
+            ),
+            'invitation': invitation,
             'request': (
                 self.get_serializer(latest_request).data
                 if latest_request is not None
@@ -911,69 +938,137 @@ class PublicLibraryModeratorRequestViewSet(viewsets.ModelViewSet):
             ),
         })
 
-    @staticmethod
-    def _admin_required_response() -> Response:
-        return api_error_response(
-            code='admin_required',
-            detail='Administrator privileges are required.',
-            status_code=status.HTTP_403_FORBIDDEN,
-        )
-
-    @staticmethod
-    def _request_status_error() -> Response:
-        return api_error_response(
-            code='moderator_request_not_pending',
-            detail='Only pending moderator requests can be reviewed.',
-            status_code=status.HTTP_400_BAD_REQUEST,
-        )
+    def _review(self, request: Request, pk: str | None, *, approve: bool) -> Response:
+        if not is_public_library_admin(request.user):
+            return _admin_required_response()
+        try:
+            moderator_request = moderator_services.review_request(
+                admin=request.user,
+                request_id=_path_id(pk),
+                approve=approve,
+                review_note=(request.data.get('review_note') or '').strip(),
+            )
+        except moderator_services.ModeratorRoleError as error:
+            return _moderator_role_error_response(error)
+        return Response(self.get_serializer(moderator_request).data)
 
     @action(detail=True, methods=['post'], url_path='approve')
     def approve(self, request, pk=None):
-        if not is_public_library_admin(request.user):
-            return self._admin_required_response()
-        review_note = (request.data.get('review_note') or '').strip()
-        with transaction.atomic():
-            moderator_request = (
-                PublicLibraryModeratorRequest.objects
-                .select_for_update()
-                .select_related('user')
-                .get(pk=pk)
-            )
-            if moderator_request.status != PublicLibraryModeratorRequest.STATUS_PENDING:
-                return self._request_status_error()
-            grant_public_library_moderator_access(moderator_request.user)
-            moderator_request.status = PublicLibraryModeratorRequest.STATUS_APPROVED
-            moderator_request.reviewed_by = request.user
-            moderator_request.reviewed_at = timezone.now()
-            moderator_request.review_note = review_note
-            moderator_request.save(update_fields=[
-                'status',
-                'reviewed_by',
-                'reviewed_at',
-                'review_note',
-                'updated_at',
-            ])
-        return Response(self.get_serializer(moderator_request).data)
+        return self._review(request, pk, approve=True)
 
     @action(detail=True, methods=['post'], url_path='reject')
     def reject(self, request, pk=None):
+        return self._review(request, pk, approve=False)
+
+
+class PublicLibraryModeratorViewSet(viewsets.ViewSet):
+    """Who moderates the public crop library; admins list and remove (#2923)."""
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    @extend_schema(responses=serializers.DictField())
+    def list(self, request: Request) -> Response:
         if not is_public_library_admin(request.user):
-            return self._admin_required_response()
-        moderator_request = self.get_object()
-        if moderator_request.status != PublicLibraryModeratorRequest.STATUS_PENDING:
-            return self._request_status_error()
-        moderator_request.status = PublicLibraryModeratorRequest.STATUS_REJECTED
-        moderator_request.reviewed_by = request.user
-        moderator_request.reviewed_at = timezone.now()
-        moderator_request.review_note = (request.data.get('review_note') or '').strip()
-        moderator_request.save(update_fields=[
-            'status',
-            'reviewed_by',
-            'reviewed_at',
-            'review_note',
-            'updated_at',
-        ])
-        return Response(self.get_serializer(moderator_request).data)
+            return _admin_required_response()
+        return Response({
+            'moderators': PublicLibraryModeratorSerializer(
+                moderator_services.role_holders(), many=True,
+            ).data,
+            'invitations': PublicLibraryModeratorInvitationSerializer(
+                moderator_services.open_invitations(), many=True,
+            ).data,
+        })
+
+    @action(detail=True, methods=['post'], url_path='remove')
+    def remove(self, request: Request, pk: str | None = None) -> Response:
+        if not is_public_library_admin(request.user):
+            return _admin_required_response()
+        try:
+            moderator_services.remove_moderator(admin=request.user, user_id=_path_id(pk))
+        except moderator_services.ModeratorRoleError as error:
+            return _moderator_role_error_response(error)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+    @action(detail=False, methods=['post'], url_path='give-up')
+    def give_up(self, request: Request) -> Response:
+        try:
+            moderator_services.give_up_role(user=request.user)
+        except moderator_services.ModeratorRoleError as error:
+            return _moderator_role_error_response(error)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class PublicLibraryModeratorInvitationViewSet(viewsets.ViewSet):
+    """Admins invite and withdraw; the invited account accepts or declines (#2923)."""
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    @extend_schema(
+        request=PublicLibraryModeratorInviteSerializer,
+        responses=PublicLibraryModeratorInvitationSerializer,
+    )
+    def create(self, request: Request) -> Response:
+        if not is_public_library_admin(request.user):
+            return _admin_required_response()
+        serializer = PublicLibraryModeratorInviteSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            invitation = moderator_services.invite_moderator(
+                admin=request.user, email=serializer.validated_data['email'],
+            )
+        except moderator_services.ModeratorRoleError as error:
+            return _moderator_role_error_response(error)
+        return Response(
+            PublicLibraryModeratorInvitationSerializer(invitation).data,
+            status=status.HTTP_201_CREATED,
+        )
+
+    @action(detail=True, methods=['post'], url_path='withdraw')
+    def withdraw(self, request: Request, pk: str | None = None) -> Response:
+        if not is_public_library_admin(request.user):
+            return _admin_required_response()
+        try:
+            moderator_services.withdraw_invitation(admin=request.user, invitation_id=_path_id(pk))
+        except moderator_services.ModeratorRoleError as error:
+            return _moderator_role_error_response(error)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+    def _answer(self, request: Request, pk: str | None, *, accept: bool) -> Response:
+        try:
+            moderator_services.answer_invitation(
+                user=request.user, invitation_id=_path_id(pk), accept=accept,
+            )
+        except moderator_services.ModeratorRoleError as error:
+            return _moderator_role_error_response(error)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+    @action(detail=True, methods=['post'], url_path='accept')
+    def accept(self, request: Request, pk: str | None = None) -> Response:
+        return self._answer(request, pk, accept=True)
+
+    @action(detail=True, methods=['post'], url_path='decline')
+    def decline(self, request: Request, pk: str | None = None) -> Response:
+        return self._answer(request, pk, accept=False)
+
+
+class PublicLibraryModeratorRoleEventViewSet(viewsets.ReadOnlyModelViewSet):
+    """The record of role changes, for library admins only (#2923)."""
+
+    serializer_class = PublicLibraryModeratorRoleEventSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        return moderator_services.role_events()
+
+    def list(self, request, *args, **kwargs):
+        if not is_public_library_admin(request.user):
+            return _admin_required_response()
+        return super().list(request, *args, **kwargs)
+
+    def retrieve(self, request, *args, **kwargs):
+        if not is_public_library_admin(request.user):
+            return _admin_required_response()
+        return super().retrieve(request, *args, **kwargs)
 
 
 class CropViewSet(viewsets.ReadOnlyModelViewSet):

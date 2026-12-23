@@ -37,7 +37,22 @@
     "motivationLabel": "Warum möchtest du moderieren?",
     "submit": "Anfrage senden",
     "sending": "Sende…",
-    "success": "Deine Anfrage wurde gesendet."
+    "success": "Deine Anfrage wurde gesendet.",
+    "invitation": {
+      "invited": "Du wurdest eingeladen, die Kulturbibliothek zu moderieren.",
+      "role": "Als Moderator prüfst du Beiträge anderer Nutzer, siehst dabei deren Vorschläge und wirst über neue Aufgaben benachrichtigt. Die Rolle gilt erst, wenn du annimmst.",
+      "accept": "Einladung annehmen",
+      "decline": "Ablehnen",
+      "accepted": "Du moderierst jetzt die Kulturbibliothek.",
+      "declined": "Du hast die Einladung abgelehnt.",
+      "notOpen": "Diese Einladung ist nicht mehr offen."
+    },
+    "giveUp": {
+      "action": "Moderatorrolle abgeben",
+      "title": "Moderatorrolle abgeben?",
+      "message": "Du verlierst sofort die Moderationsrechte. Deine Beiträge und Entscheidungen bleiben erhalten.",
+      "done": "Du hast die Moderatorrolle abgegeben."
+    }
   },
   "actions": {
     "saveProfile": "Profil speichern",

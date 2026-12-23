@@ -16,6 +16,7 @@ from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.db.models import Count, Q
 
+from crops.models import PublicLibraryModeratorRoleEvent
 from farm.services.seasons import add_months
 
 from .models import AccountTrustProfile, AccountTrustTransition, CropLibraryPublicationSwitchEvent
@@ -33,7 +34,11 @@ DEFAULT_BATCH_SIZE = 500
 # candidates inside this slack are checked exactly.
 _MONTH_CLAMP_SLACK = timedelta(days=4)
 
-SupersededModel = type[AccountTrustTransition] | type[CropLibraryPublicationSwitchEvent]
+SupersededModel = (
+    type[AccountTrustTransition]
+    | type[CropLibraryPublicationSwitchEvent]
+    | type[PublicLibraryModeratorRoleEvent]
+)
 
 
 @dataclass(frozen=True)
@@ -45,6 +50,7 @@ class TrustHistoryExpiry:
     deleted_switch_changes: int
     deleted_decisions_without_account: int
     cleared_profiles: int
+    deleted_moderator_role_events: int = 0
 
 
 def retention_deadline(superseded_at: datetime) -> datetime:
@@ -103,6 +109,10 @@ def _expire(*, now: datetime, batch_size: int) -> TrustHistoryExpiry:
         deleted_switch_changes=deleted_switch_changes,
         deleted_decisions_without_account=erase_trust_decisions_without_subject(),
         cleared_profiles=_clear_superseded_profile_fields(now=now),
+        # The moderator role record (#2923) follows the same retention.
+        deleted_moderator_role_events=_delete_expired(
+            PublicLibraryModeratorRoleEvent, now=now, batch_size=batch_size,
+        ),
     )
 
 

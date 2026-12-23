@@ -37,7 +37,22 @@
     "motivationLabel": "Por que motivo pretende ajudar na moderação?",
     "submit": "Enviar pedido",
     "sending": "A enviar…",
-    "success": "O pedido foi enviado."
+    "success": "O pedido foi enviado.",
+    "invitation": {
+      "invited": "Há um convite para moderar a biblioteca de culturas.",
+      "role": "A moderação consiste em avaliar contribuições de outros utilizadores, ver o que propõem e receber avisos de novas tarefas. A função só se aplica após aceitação.",
+      "accept": "Aceitar convite",
+      "decline": "Recusar",
+      "accepted": "Agora modera a biblioteca de culturas.",
+      "declined": "O convite foi recusado.",
+      "notOpen": "Este convite já não está pendente."
+    },
+    "giveUp": {
+      "action": "Deixar a função de moderação",
+      "title": "Deixar a função de moderação?",
+      "message": "Perde de imediato as permissões de moderação. As suas contribuições e decisões mantêm-se.",
+      "done": "Deixou a função de moderação."
+    }
   },
   "actions": {
     "saveProfile": "Guardar perfil",

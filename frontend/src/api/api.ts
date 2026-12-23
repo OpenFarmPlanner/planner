@@ -128,8 +128,11 @@ import type {
   SharedScientificNameReview,
   CropSpeciesTranslation,
   PlantFamily,
+  PublicLibraryModeratorInvitation,
+  PublicLibraryModeratorOverview,
   PublicLibraryModeratorRequest,
   PublicLibraryModeratorRequestMine,
+  PublicLibraryModeratorRoleEvent,
   PublishPublicCropPreview,
   PublishPublicCropResponse,
   CoPublishedVariety,
@@ -486,6 +489,19 @@ export const publicLibraryModeratorRequestAPI = {
     http.post<PublicLibraryModeratorRequest>(`/public-library/moderator-requests/${id}/approve/`, { review_note: reviewNote }),
   reject: (id: number, reviewNote = '') =>
     http.post<PublicLibraryModeratorRequest>(`/public-library/moderator-requests/${id}/reject/`, { review_note: reviewNote }),
+};
+
+export const publicLibraryModeratorAPI = {
+  overview: () => http.get<PublicLibraryModeratorOverview>('/public-library/moderators/'),
+  remove: (userId: number) => http.post<void>(`/public-library/moderators/${userId}/remove/`, {}),
+  giveUp: () => http.post<void>('/public-library/moderators/give-up/', {}),
+  invite: (email: string) =>
+    http.post<PublicLibraryModeratorInvitation>('/public-library/moderator-invitations/', { email }),
+  withdrawInvitation: (id: number) => http.post<void>(`/public-library/moderator-invitations/${id}/withdraw/`, {}),
+  acceptInvitation: (id: number) => http.post<void>(`/public-library/moderator-invitations/${id}/accept/`, {}),
+  declineInvitation: (id: number) => http.post<void>(`/public-library/moderator-invitations/${id}/decline/`, {}),
+  roleEvents: (page: number) =>
+    http.get<PaginatedResponse<PublicLibraryModeratorRoleEvent>>('/public-library/moderator-role-events/', { params: { page } }),
 };
 
 

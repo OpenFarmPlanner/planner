@@ -71,6 +71,7 @@ import { plantHealthAPI } from '../plant-health/api';
 import { ModerationTabBar, ModerationTabPanel, type ModerationTabDefinition } from '../components/ModerationTabs';
 import { fetchOpenContributionCount } from '../moderationCounts';
 import { MODERATION_TAB_PARAM, MODERATION_TABS, resolveModerationTab, type ModerationTab } from '../moderationTabs';
+import ModeratorsCard from '../components/ModeratorsCard';
 import LiveContributionsPanel from '../components/LiveContributionsPanel';
 import { isContributorTrustEnabled } from '../contributorTrust';
 import { getPublicCropTitle } from '../publicCropDisplay';
@@ -1603,6 +1604,10 @@ export default function PublicLibraryModerationPage() {
                       </TableContainer>
                     )}
                   </Paper>
+                ) : null}
+
+                {canManageRequests ? (
+                  <ModeratorsCard formatDate={formatDate} refreshToken={contributionRefreshToken} />
                 ) : null}
 
                 {contributorTrustEnabled ? (
