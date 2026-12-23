@@ -15,6 +15,15 @@ De perioden voor **opkweek**, **directe zaai** en **uitplanten** geven de gebrui
 - Je kunt een periode beperken tot één teeltomgeving: vollegrond, foliekas of kas. Teelten op percelen met die omgeving gebruiken dan deze perioden, andere teelten de algemene.
 - De **oogstduur** telt de dagen van begin tot einde van de oogst van één teelt.
 
+## Teeltmethoden
+
+Teel je een gewas op verschillende manieren, bijvoorbeeld uien uit zaad en uit plantuien, voeg dan in het formulier van het gewas onder **Teeltmethoden** met **Teeltmethode toevoegen** voor elke manier een methode toe.
+
+- Elke methode heeft een naam, een **Teeltwijze** en eigen teeltduren, afstanden en seizoensperioden. Een leeg veld neemt de waarde van het gewas over, die als voorbeeldtekst in het veld staat.
+- Met de pijlen verander je de volgorde, met de prullenbak verwijder je een methode. Teelten met een verwijderde methode rekenen daarna weer met de waarden van het gewas.
+- Rassen gebruiken de teeltmethoden van hun gewas; je bewerkt ze in het gewas.
+- De details van het gewas tonen elke methode met haar waarden en haar perioden in het jaar.
+
 ## Vruchtwisseling en combinatieteelt
 
 Onder **Vruchtwisselingseigenschappen** stel je de **plantenfamilie** en de **rotatiepauze** in. De keuzelijst omvat alle erkende vaatplantenfamilies: veelvoorkomende families staan bovenaan en je kunt zoeken op lokale of wetenschappelijke naam. De rotatiepauze is het aantal jaren zonder deze plantenfamilie op hetzelfde bed. Zonder eigen waarde geldt de standaardwaarde van de plantenfamilie; heeft een familie geen standaardwaarde, dan blijft de rotatiepauze leeg tot je zelf een waarde invult.

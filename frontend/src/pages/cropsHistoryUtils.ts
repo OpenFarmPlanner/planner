@@ -327,10 +327,13 @@ export function formatHistoryChangeValue(
   return String(value);
 }
 
-/** A crop revision's growing methods (#2912), by name; their details stay in the detail view. */
+/**
+ * A crop revision's growing methods (#2912), by name; their details stay in
+ * the detail view. An import preview lists the names themselves.
+ */
 function formatGrowingMethodNames(methods: unknown[]): string {
   return methods
-    .map((method) => (method && typeof method === 'object' ? (method as { name?: unknown }).name : null))
+    .map((method) => (method && typeof method === 'object' ? (method as { name?: unknown }).name : method))
     .filter((name): name is string => typeof name === 'string' && name !== '')
     .join('; ');
 }

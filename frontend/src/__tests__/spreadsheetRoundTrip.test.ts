@@ -459,7 +459,9 @@ describe('crop spreadsheet export → import round trip', () => {
     expect(sheets.at(-1)?.layout?.hidden).toBe(true);
     const expectedTabularColumns = [
       ROUND_TRIP_COLUMNS.filter(column => column.key !== 'supplier_names'),
-      ...Object.values(EXCHANGE_TABLE_COLUMNS).map(columns => columns.filter(column => !column.hidden)),
+      // Growing methods get a sheet only in exports of crops that have them (#2912).
+      ...Object.entries(EXCHANGE_TABLE_COLUMNS).filter(([key]) => key !== 'growing_methods')
+        .map(([, columns]) => columns.filter(column => !column.hidden)),
     ];
     const navigation = Object.values(NAVIGATION_HEADER_KEYS).map(key => t(key));
     for (const [index, columns] of expectedTabularColumns.entries()) {
@@ -1692,6 +1694,80 @@ describe('portable crop export with supplier offers (#2000)', () => {
       expect(cell).toContain('Rost; "A; B"; ');
       expect(cell).toContain('; Komma, ok');
       expect(parsePlantHealthNames(cell)).toEqual(names);
+    });
+  });
+
+  describe('growing methods (#2912)', () => {
+    const window = (kind: CropTimingWindow['kind'], start: number, end: number): CropTimingWindow => ({
+      ...emptyTimingWindow(kind, 'decade'), start_month: start, start_decade: 'early', end_month: end, end_decade: 'late',
+    });
+    const ONION = {
+      id: 1, name: 'Zwiebel', cultivation_types: ['direct_sowing', 'pre_cultivation'], growing_methods: [
+        { id: 11, name: 'Saatzwiebel', cultivation_type: 'direct_sowing', growth_duration_days: 140,
+          harvest_duration_days: null, propagation_duration_days: null, row_spacing_cm: 25, distance_within_row_cm: 5,
+          timing_windows: [window('direct_sowing', 3, 4), window('harvest', 8, 9)] },
+        { id: 12, name: 'Steckzwiebel; "Jahr 2"', cultivation_type: 'pre_cultivation', growth_duration_days: null,
+          harvest_duration_days: 20, propagation_duration_days: 30, row_spacing_cm: null, distance_within_row_cm: null,
+          timing_windows: [] },
+      ],
+    } as unknown as Crop;
+    const SORTE = {
+      id: 2, name: 'Zwiebel', variety: 'Rote', general_crop: 1, crop_species: 7, growing_methods: [],
+      effective_growing_methods: [{ ...ONION.growing_methods![0], inherited: true }],
+    } as unknown as Crop;
+    const PHACELIA = { id: 3, name: 'Phacelia' } as unknown as Crop;
+
+    it.each(['csv', 'xlsx', 'ods'] as const)('writes one row per own method and reads it back in %s', async (format) => {
+      await i18n.changeLanguage('de');
+      const t = i18n.getFixedT('de', 'crops');
+      const sheets = materialize(buildCropExchangeSheets([ONION, SORTE, PHACELIA], t, undefined, 'de', new Date(), format !== 'csv'));
+      const methods = sheets.find(sheet => sheet.name === t('export.tables.growingMethods'))!;
+      // Only the Kultur's own methods: the Sorte offers them and has no rows.
+      expect(methods.rows).toHaveLength(3);
+
+      const result = await parseSpreadsheetFile(writeFile(sheets, format));
+
+      expect(result.blockingErrors).toBeUndefined();
+      expect(result.entries[0].growing_methods).toEqual([
+        {
+          name: 'Saatzwiebel', cultivation_type: 'direct_sowing', growth_duration_days: 140,
+          row_spacing_cm: 25, distance_within_row_cm: 5,
+          direct_sowing_windows: formatTimingWindows([window('direct_sowing', 3, 4)], t),
+          harvest_windows: formatTimingWindows([window('harvest', 8, 9)], t),
+        },
+        {
+          name: 'Steckzwiebel; "Jahr 2"', cultivation_type: 'pre_cultivation',
+          harvest_duration_days: 20, propagation_duration_days: 30,
+        },
+      ]);
+      expect(result.entries[1]).not.toHaveProperty('growing_methods');
+      expect(result.entries[2]).not.toHaveProperty('growing_methods');
+    });
+
+    it('writes no method sheet for crops without methods', () => {
+      const t = i18n.getFixedT('en', 'crops');
+      const names = buildCropExchangeSheets([PHACELIA], t, undefined, 'de', new Date(), true).map(sheet => sheet.name);
+      expect(names).not.toContain(t('export.tables.growingMethods'));
+    });
+
+    it('reads method labels of another language and blocks a duplicate method row', async () => {
+      await i18n.changeLanguage('en');
+      const sheets = materialize(buildCropExchangeSheets([ONION], i18n.getFixedT('fr', 'crops'), undefined, 'de', new Date(), false));
+      const index = sheets.findIndex(sheet => sheet.name === i18n.t('crops:export.tables.growingMethods', { lng: 'fr' }));
+      sheets[index].rows.push([...sheets[index].rows[1]]);
+
+      const result = await parseSpreadsheetFile(writeFile(sheets, 'csv'));
+
+      expect(result.entries).toEqual([]);
+      expect(result.blockingErrors).toEqual([expect.stringContaining('Saatzwiebel')]);
+    });
+
+    it('carries own methods without ids in the JSON export', () => {
+      const [onion, sorte] = buildAllCropsExport([ONION, SORTE]).crops;
+      expect(onion.growing_methods?.map(method => [method.id, method.name])).toEqual([
+        [undefined, 'Saatzwiebel'], [undefined, 'Steckzwiebel; "Jahr 2"'],
+      ]);
+      expect(sorte).not.toHaveProperty('growing_methods');
     });
   });
 

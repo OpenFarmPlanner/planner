@@ -129,7 +129,9 @@
     "perennialHarvestSeasonal": "Les dates de récolte des cultures pérennes sont fixées par saison.",
     "activeSeasonRequired": "Créez d’abord une saison.",
     "rowsNeedRowCount": "Saisissez le nombre de rangs pour planifier des rangs.",
-    "rowsNotForIndividualPlants": "Les plantes individuelles sont comptées une à une ; les rangs ne s’appliquent qu’aux plans par surface."
+    "rowsNotForIndividualPlants": "Les plantes individuelles sont comptées une à une ; les rangs ne s’appliquent qu’aux plans par surface.",
+    "growingMethodNotOffered": "Cette méthode de culture n’appartient pas à la culture sélectionnée.",
+    "growingMethodCultivationTypeMismatch": "Le mode de culture ne correspond pas à la méthode de culture sélectionnée."
   },
   "confirmDelete": "Voulez-vous vraiment supprimer cette série ?",
   "addButton": "Ajouter une série",

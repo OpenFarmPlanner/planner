@@ -7,7 +7,7 @@ import {
   getPublicCropDraftName,
 } from '../crops/cropFormDraft';
 import { buildInheritedValueBaseline, stripValuesMatchingBaseline } from '../crops/varietyValueSource';
-import { buildCropSavePayload } from '../pages/cropsSaveUtils';
+import { buildCropSavePayload, buildGeneralCropDraftForFirstVariety } from '../pages/cropsSaveUtils';
 
 describe('crop form draft calculations', () => {
   it('keeps creation defaults and overlays only the supplied initial fields', () => {
@@ -157,5 +157,22 @@ describe('crop form draft calculations', () => {
       cultivation_types: ['pre_cultivation'],
       sowing_calculation_safety_percent: 0,
     });
+  });
+
+  it('writes growing methods only for a crop of its own, and without ids for a new crop (#2912)', () => {
+    const methods = [{
+      id: 7, name: ' Steckzwiebel ', cultivation_type: 'pre_cultivation' as const, growth_duration_days: 90,
+      harvest_duration_days: null, propagation_duration_days: null, row_spacing_cm: null, distance_within_row_cm: null,
+      timing_windows: [],
+    }];
+    expect(buildCropSavePayload({ id: 3, name: 'Zwiebel', growing_methods: methods }).growing_methods)
+      .toEqual([expect.objectContaining({ id: 7, name: 'Steckzwiebel' })]);
+    expect(buildCropSavePayload({ name: 'Zwiebel', growing_methods: methods }).growing_methods?.[0])
+      .not.toHaveProperty('id');
+    expect(buildCropSavePayload({ id: 3, name: 'Zwiebel' }).growing_methods).toBeUndefined();
+    expect(buildCropSavePayload({ id: 4, name: 'Zwiebel', variety: 'Rote', crop_species: 2, growing_methods: methods })
+      .growing_methods).toBeUndefined();
+    expect(buildGeneralCropDraftForFirstVariety({ name: 'Zwiebel', variety: 'Rote', growing_methods: methods })
+      .growing_methods).toBe(methods);
   });
 });

@@ -15,6 +15,15 @@ Los periodos de **semillero**, **siembra directa** y **trasplante** indican las 
 - Puedes limitar un periodo a un entorno de cultivo: campo abierto, túnel o invernadero. Las series en parcelas con ese entorno usan entonces esos periodos; si no, los generales.
 - La **duración de la cosecha** cuenta los días entre el inicio y el fin de la cosecha de una serie.
 
+## Métodos de cultivo
+
+Si cultivas un cultivo de varias maneras, por ejemplo cebollas de semilla y de bulbillo, añade un método para cada una en el formulario del cultivo, en **Métodos de cultivo**, con **Añadir método de cultivo**.
+
+- Cada método tiene un nombre, un **Tipo de cultivo** y sus propias duraciones, distancias y periodos estacionales. Un campo vacío toma el valor del cultivo, que se muestra como texto de ejemplo.
+- Las flechas cambian el orden y la papelera elimina un método. Las series con un método eliminado vuelven a usar los valores del cultivo.
+- Las variedades usan los métodos de cultivo de su cultivo; los editas en el cultivo.
+- Los detalles del cultivo muestran cada método con sus valores y sus periodos en el año.
+
 ## Rotación y asociación de cultivos
 
 En **Propiedades de rotación de cultivos** defines la **familia botánica** y la **pausa de rotación**. El selector incluye todas las familias aceptadas de plantas vasculares: las familias frecuentes aparecen primero y puedes buscar por nombre local o científico. La pausa de rotación es el número de años sin esa familia botánica en el mismo bancal. Sin valor propio, se aplica el valor predeterminado de la familia botánica; si una familia no tiene valor predeterminado, la pausa de rotación queda sin definir hasta que indiques tu propio valor.

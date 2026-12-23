@@ -156,7 +156,8 @@
             "Use “Import/Export” to exchange crops as a spreadsheet. You can download a template in the import dialog.",
             "Share your own crops with “Share to library” in the crop, or with the icon next to the crop in the crop list. In the crop library you find other people's crops and import them into your project.",
             "Harvest duration counts the days from harvest start to harvest end of one planting plan. Seasonal time windows give the usual months or calendar weeks of the year.",
-            "You can limit a time window to one cultivation environment: open field, polytunnel or greenhouse. Planting plans on parcels with that environment then use these windows, otherwise the general ones."
+            "You can limit a time window to one cultivation environment: open field, polytunnel or greenhouse. Planting plans on parcels with that environment then use these windows, otherwise the general ones.",
+            "Under “Growing methods” you describe different ways of growing a crop, each with its own durations, spacings and time windows. Varieties use the methods of their crop."
           ]
         },
         {

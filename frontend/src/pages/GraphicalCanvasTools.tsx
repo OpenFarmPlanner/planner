@@ -21,7 +21,12 @@ import { useContextMenuOpenRegistration } from '../components/contextMenu/contex
 import { useTranslation } from '../i18n';
 import { getGraphicalPortalContainer } from './useGraphicalStageSize';
 
-const touchTarget = { width: 44, height: 44, borderRadius: 0 };
+/** Geometry of the floating column; the scale indicator derives the height it needs from it (#2372). */
+export const CANVAS_TOOL_SIZE = 44;
+export const CANVAS_TOOLS_INSET = 12;
+export const CANVAS_TOOLS_GAP = 8;
+
+const touchTarget = { width: CANVAS_TOOL_SIZE, height: CANVAS_TOOL_SIZE, borderRadius: 0 };
 
 interface CanvasToolsProps {
   width: number;
@@ -87,13 +92,13 @@ function CanvasToolButton({ label, icon, active, disabled, shortcuts, shortcutHi
 
 export function GraphicalCanvasTools({
   width, height, fullscreen, onZoom, atZoomLimit, onFit, onFullscreen, onRotate, onTriggerChange,
-  warnings, layers, bottomInset = 12, individualPlants, selectionBox, handTool, history, wideHistoryTarget,
+  warnings, layers, bottomInset = CANVAS_TOOLS_INSET, individualPlants, selectionBox, handTool, history, wideHistoryTarget,
 }: CanvasToolsProps) {
   const { t } = useTranslation(['fields', 'common']);
   const theme = useTheme();
   const compact = width < theme.breakpoints.values.lg;
   const historyInWorkspace = Boolean(wideHistoryTarget);
-  const availableHeight = height - 12 - bottomInset - (layers ? 52 : 0);
+  const availableHeight = height - CANVAS_TOOLS_INSET - bottomInset - (layers ? CANVAS_TOOL_SIZE + CANVAS_TOOLS_GAP : 0);
   const useHorizontalDisclosure = compact && width >= theme.breakpoints.values.sm && availableHeight < 176;
   const menuId = useId();
   const navigationId = useId();
@@ -225,7 +230,7 @@ export function GraphicalCanvasTools({
           {historyTools.map(toolButton)}
         </Paper>}
       <Stack spacing={1} sx={{ position: 'absolute', top: 12, right: 12, zIndex: 2, alignItems: 'flex-end',
-        maxHeight: `calc(100% - ${12 + bottomInset}px)` }}>
+        maxHeight: `calc(100% - ${CANVAS_TOOLS_INSET + bottomInset}px)` }}>
         {layers}
         <Paper elevation={3} ref={compactToolsRef} data-testid="graphical-canvas-tools"
           data-graphical-annotation-obstacle role="group" aria-label={t('graphical.canvasTools')}

@@ -7,6 +7,7 @@ import {
   formatImportRowRanges,
   formatImportDiffChange,
   formatImportFailure,
+  importErrorCodeKey,
 } from '../pages/cropsImportUtils';
 import {
   buildCompanionPreviewErrors, buildSupplierNamesPreviewErrors, buildTimingWindowPreviewWarnings,
@@ -45,6 +46,16 @@ it.each([
     `${translate('import.invalidEntry')} 4. ${translate(key)}`,
   ]);
   expect(formatImportFailure(row, translate)).toBe(translate(key));
+});
+
+it('localizes a row that names one growing method twice (#2912)', () => {
+  const translate = i18n.getFixedT('de', 'crops');
+  const row = {
+    index: 0, status: 'update_candidate' as const, import_data: { name: 'Zwiebel' },
+    error: 'raw', error_code: 'growing_method_name_duplicate',
+  };
+  expect(formatImportFailure(row, translate)).toBe(translate('growingMethods.errors.nameDuplicate'));
+  expect(importErrorCodeKey('growing_method_name_duplicate')).toBe('growingMethods.errors.nameDuplicate');
 });
 
 it('makes a plant-health import diff reviewable and distinguishes a clear from inheritance', () => {
@@ -258,6 +269,17 @@ describe('buildTimingWindowPreviewWarnings', () => {
       'Zeile 2, Direktsaatfenster, „KW 53“: Kalenderwochen von 1 bis 52 angeben. Der Wert wird nicht übernommen.',
       'Zeile 2, Keimdauer (Tage), „fk“: Bitte eine Zahl oder einen Bereich wie „18–25“ angeben. Der Wert wird nicht übernommen.',
     ]);
+  });
+
+  it('names the growing method of a rejected method window cell (#2912)', () => {
+    const [line] = buildTimingWindowPreviewWarnings([{
+      index: 0, status: 'update_candidate', import_data: { name: 'Zwiebel' },
+      timing_window_issues: [{
+        field: 'growing_methods.1.direct_sowing_windows', method: 'Saatzwiebel', value: 'KW 53', code: 'timing_window_invalid_week',
+      }],
+    }], (index) => index + 2, tCrops);
+    expect(line).toBe(`Zeile 2, ${tCrops('import.growingMethodColumn', { method: 'Saatzwiebel', column: 'Direktsaatfenster' })}, „KW 53“: Kalenderwochen von 1 bis 52 angeben. Der Wert wird nicht übernommen.`);
+    expect(line).toContain('Saatzwiebel');
   });
 });
 

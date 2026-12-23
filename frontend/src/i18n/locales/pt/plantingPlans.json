@@ -129,7 +129,9 @@
     "perennialHarvestSeasonal": "As datas de colheita das culturas perenes são definidas por época.",
     "activeSeasonRequired": "Crie primeiro uma época.",
     "rowsNeedRowCount": "Introduza o número de linhas para planear linhas.",
-    "rowsNotForIndividualPlants": "As plantas individuais são contadas uma a uma; as linhas aplicam-se apenas a planos por área."
+    "rowsNotForIndividualPlants": "As plantas individuais são contadas uma a uma; as linhas aplicam-se apenas a planos por área.",
+    "growingMethodNotOffered": "Este método de cultivo não pertence à cultura selecionada.",
+    "growingMethodCultivationTypeMismatch": "O tipo de cultivo não corresponde ao método de cultivo selecionado."
   },
   "confirmDelete": "Pretende eliminar esta série?",
   "addButton": "Adicionar série",

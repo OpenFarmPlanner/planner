@@ -15,6 +15,15 @@ Die Zeiträume für **Anzucht**, **Direktsaat** und **Pflanzung** geben die übl
 - Einen Zeitraum kannst du auf eine Anbauumgebung beschränken: Freiland, Folientunnel oder Gewächshaus. Anbaupläne auf Parzellen mit dieser Anbauumgebung nutzen dann diese Zeiträume, sonst die allgemeinen.
 - Die **Erntedauer** zählt die Tage vom Erntebeginn bis zum Ernteende eines Anbauplans.
 
+## Anbauverfahren
+
+Baust du eine Kultur auf verschiedene Arten an, etwa Zwiebeln als Saat- und als Steckzwiebeln, legst du im Formular der Kultur unter **Anbauverfahren** mit **Anbauverfahren hinzufügen** je ein Verfahren an.
+
+- Jedes Verfahren hat einen Namen, eine **Anbauart** und eigene Kulturdauern, Abstände und saisonale Zeiträume. Ein leeres Feld übernimmt den Wert der Kultur, der als Platzhalter im Feld steht.
+- Mit den Pfeilen änderst du die Reihenfolge, mit dem Papierkorb entfernst du ein Verfahren. Anbaupläne mit einem entfernten Verfahren rechnen danach wieder mit den Werten der Kultur.
+- Sorten übernehmen die Anbauverfahren ihrer Kultur; du bearbeitest sie in der Kultur.
+- Die Details der Kultur zeigen jedes Verfahren mit seinen Werten und seinen Zeiträumen im Jahr.
+
 ## Fruchtfolge und Mischkultur
 
 Unter **Fruchtfolge-Eigenschaften** legst du die **Pflanzenfamilie** und die **Anbaupause** fest. Die Auswahl umfasst alle anerkannten Gefäßpflanzenfamilien – häufige Familien erscheinen zuerst, und du kannst nach lokalem oder wissenschaftlichem Namen suchen. Die Anbaupause ist die Zahl der Jahre ohne diese Pflanzenfamilie auf demselben Beet. Ohne eigenen Wert gilt der Standardwert der Pflanzenfamilie; hat eine Familie keinen Standardwert, bleibt die Anbaupause offen, bis du bei Bedarf einen eigenen Wert einträgst.

@@ -15,6 +15,15 @@ Os períodos de **viveiro**, **sementeira direta** e **transplantação** indica
 - Um período pode ser limitado a um ambiente de cultivo: ar livre, túnel ou estufa. As séries em parcelas com esse ambiente usam então esses períodos; as restantes, os gerais.
 - A **duração da colheita** conta os dias entre o início e o fim da colheita de uma série.
 
+## Métodos de cultivo
+
+Se cultiva uma cultura de várias formas, por exemplo cebolas de semente e de bolbilho, adicione um método para cada uma no formulário da cultura, em **Métodos de cultivo**, com **Adicionar método de cultivo**.
+
+- Cada método tem um nome, um **Tipo de cultivo** e as suas próprias durações, distâncias e períodos sazonais. Um campo vazio usa o valor da cultura, mostrado como texto de exemplo.
+- As setas mudam a ordem e o caixote do lixo remove um método. As séries com um método removido voltam a usar os valores da cultura.
+- As variedades usam os métodos de cultivo da sua cultura; edita-os na cultura.
+- Os detalhes da cultura mostram cada método com os seus valores e os seus períodos no ano.
+
 ## Rotação de culturas e consociação
 
 Em **Propriedades da rotação de culturas** define a **família botânica** e o **intervalo de rotação**. O seletor abrange todas as famílias aceites de plantas vasculares: as famílias comuns aparecem primeiro e é possível pesquisar pelo nome local ou científico. O intervalo de rotação é o número de anos sem essa família botânica no mesmo canteiro. Sem valor próprio, aplica-se o valor predefinido da família botânica; se uma família não tiver valor predefinido, o intervalo de rotação permanece sem valor até ser indicado um valor próprio.
