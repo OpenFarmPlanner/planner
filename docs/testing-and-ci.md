@@ -1152,8 +1152,9 @@ The build row predates the public-page prerender growing to 161 pages. With
 those, `npm run build` took a median 220 s across 129 release shard jobs
 (2026-12-20 to 2026-12-23), almost all of it the sequential prerender. Since
 #2983 the pages are prerendered concurrently
-([details](seo-and-indexing.md#build-time-prerendering-of-public-pages)); on a
-shared 4-CPU machine the whole build fell from 204–231 s to 81 s.
+([details](seo-and-indexing.md#build-time-prerendering-of-public-pages)). On
+CI runners the build step fell from 203–228 s to 68–92 s (PR #2993's smoke
+shards and `frontend-build`, against the `main` runs just before it).
 
 ### `npm ci` variance, and why node_modules is cached
 
