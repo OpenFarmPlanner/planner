@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   Alert,
   Box,
@@ -22,13 +22,13 @@ import {
   buildSpeciesApprovalPayload,
   createEmptySpeciesApprovalTranslations,
   getInitialSpeciesApprovalTranslations,
-  isSpeciesApprovalComplete,
   type RequiredSpeciesLanguage,
   type SpeciesApprovalTranslation,
   type SpeciesApprovalTranslations,
 } from '../../crops/cropSpeciesMatching';
 import { AppTooltip } from '../../components/AppTooltip';
 import { useCropSpeciesOptions } from '../../crops/useCropSpeciesOptions';
+import { useSubmitFieldErrors } from '../../hooks/useSubmitFieldErrors';
 import { useTranslation } from '../../i18n';
 import { SpeciesApprovalFields } from './SpeciesApprovalFields';
 
@@ -105,10 +105,29 @@ export function PublicCropSpeciesRelinkDialog({
   // session — a later `species` refresh must never clobber what the
   // moderator has since picked.
   const prefilledSpeciesRef = useRef(false);
+  const submittingRef = useRef(false);
+
+  const isProposing = Boolean(proposalName?.trim()) && !selectedSpecies;
+  const needsApproval = isProposing || selectedSpecies?.status === 'proposed';
+  const missingName = (language: RequiredSpeciesLanguage): string => (
+    needsApproval && !approvalTranslations[language].commonName.trim()
+      ? t('library.moderation.species.commonNameRequired')
+      : ''
+  );
+  // In the order of the fields in the dialog.
+  const fields = useSubmitFieldErrors({
+    species: selectedSpecies || isProposing ? '' : t('library.relinkSpecies.speciesRequired'),
+    de: missingName('de'),
+    en: missingName('en'),
+    fr: missingName('fr'),
+    es: missingName('es'),
+  });
+  const resetFields = fields.reset;
 
   useEffect(() => {
     if (open) return;
     /* eslint-disable react-hooks/set-state-in-effect */
+    resetFields();
     setSelectedSpecies(null);
     setSpeciesInputValue('');
     setProposalName(null);
@@ -116,7 +135,7 @@ export function PublicCropSpeciesRelinkDialog({
     setErrorText('');
     /* eslint-enable react-hooks/set-state-in-effect */
     prefilledSpeciesRef.current = false;
-  }, [open]);
+  }, [open, resetFields]);
 
   useEffect(() => {
     if (!open) return;
@@ -186,8 +205,10 @@ export function PublicCropSpeciesRelinkDialog({
     setErrorText('');
   }, []);
 
+  const { validate } = fields;
   const handleSubmit = useCallback(async (): Promise<void> => {
-    if (!crop) return;
+    if (!crop || submittingRef.current || !validate()) return;
+    submittingRef.current = true;
     setSubmitting(true);
     setErrorText('');
     // Approving a still-pending species is the step most likely to fail on
@@ -236,25 +257,39 @@ export function PublicCropSpeciesRelinkDialog({
         ?? (approvalAttempted ? 'library.relinkSpecies.approvalFailedError' : 'library.relinkSpecies.error'),
       ));
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
     }
   }, [
     addSpecies, approvalTranslations, crop, i18n.language, isVarietyEntry, onRelinked, proposalName,
-    selectedSpecies, t, varietyDraft, varietyEditable,
+    selectedSpecies, t, validate, varietyDraft, varietyEditable,
   ]);
 
-  const isProposing = Boolean(proposalName?.trim()) && !selectedSpecies;
-  const needsApproval = isProposing || selectedSpecies?.status === 'proposed';
   // Mirrors the backend's `crop_species_unchanged` rule: the request only carries
   // a variety when it is editable, so only then does the variety count.
   const varietyIsSubmitted = varietyEditable && isVarietyEntry;
   const isUnchanged = Boolean(crop)
     && selectedSpecies?.id === crop?.crop_species
     && (!varietyIsSubmitted || varietyDraft.trim() === (crop?.variety ?? ''));
-  const approvalTranslationsComplete = isSpeciesApprovalComplete(approvalTranslations);
+  // Not correctable in the form, so the button stays disabled and says why.
+  const blockedReason = isUnchanged
+    ? t('library.relinkSpecies.unchangedTooltip')
+    : speciesLoading ? t('common:messages.loading') : '';
+  const submit = (event: FormEvent): void => {
+    event.preventDefault();
+    void handleSubmit();
+  };
+  // noValidate keeps the browser's validation bubble from replacing the field errors.
+  const formProps = { component: 'form' as const, noValidate: true, onSubmit: submit };
 
   return (
-    <Dialog open={open} onClose={submitting ? undefined : onClose} maxWidth={needsApproval ? 'md' : 'sm'} fullWidth>
+    <Dialog
+      open={open}
+      onClose={submitting ? undefined : onClose}
+      maxWidth={needsApproval ? 'md' : 'sm'}
+      fullWidth
+      slotProps={{ paper: formProps }}
+    >
       <DialogTitle>{t('library.relinkSpecies.title')}</DialogTitle>
       <DialogContent>
         <Stack spacing={2} sx={{ mt: 1 }}>
@@ -277,6 +312,8 @@ export function PublicCropSpeciesRelinkDialog({
             onProposalNameChange={handleProposalNameChange}
             proposing={submitting}
             required
+            inputRef={fields.inputRefFor('species')}
+            errorText={fields.messageFor('species') || undefined}
           />
           {needsApproval ? (
             <>
@@ -291,6 +328,13 @@ export function PublicCropSpeciesRelinkDialog({
                 translations={approvalTranslations}
                 onChange={handleApprovalTranslationChange}
                 disabled={submitting}
+                nameInputRefFor={fields.inputRefFor}
+                nameErrors={{
+                  de: fields.messageFor('de'),
+                  en: fields.messageFor('en'),
+                  fr: fields.messageFor('fr'),
+                  es: fields.messageFor('es'),
+                }}
               />
             </>
           ) : null}
@@ -312,7 +356,7 @@ export function PublicCropSpeciesRelinkDialog({
         <Button variant="outlined" onClick={onClose} disabled={submitting}>
           {t('common:actions.cancel')}
         </Button>
-        <AppTooltip title={isUnchanged ? t('library.relinkSpecies.unchangedTooltip') : ''}>
+        <AppTooltip title={blockedReason}>
           {/* A disabled button swallows hover and focus, so the tooltip hangs off a wrapper. */}
           <Box
             component="span"
@@ -321,14 +365,9 @@ export function PublicCropSpeciesRelinkDialog({
             sx={{ display: 'inline-flex' }}
           >
             <Button
+              type="submit"
               variant="contained"
-              onClick={() => void handleSubmit()}
-              disabled={
-                submitting
-                || isUnchanged
-                || (!selectedSpecies && !isProposing)
-                || (needsApproval && !approvalTranslationsComplete)
-              }
+              disabled={submitting || Boolean(blockedReason)}
             >
               {submitting
                 ? t('library.relinkSpecies.saving')

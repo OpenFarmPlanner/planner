@@ -26,7 +26,7 @@ function setup(entry = parent) {
   return { onClose, onComplete, onWithoutVarieties, unmount: rendered.unmount };
 }
 async function submit(count = 3, linked = false) {
-  fireEvent.click(await screen.findByRole('button', { name: t(linked ? 'library.varietyImport.importVarieties' : count ? 'library.varietyImport.importWithVarieties' : 'library.varietyImport.importParent', { count }) }));
+  fireEvent.click(await screen.findByRole('button', { name: t(linked ? (count ? 'library.varietyImport.importVarieties' : 'library.varietyImport.action') : count ? 'library.varietyImport.importWithVarieties' : 'library.varietyImport.importParent', { count }) }));
 }
 describe('selected library variety import', () => {
   beforeEach(() => {
@@ -59,9 +59,12 @@ describe('selected library variety import', () => {
     list.mockResolvedValue({ results: [parent, ...many] });
     setup();
     const submit = await screen.findByRole('button', { name: t('library.varietyImport.importWithVarieties', { count: 501 }) });
-    expect(submit).toBeDisabled();
     expect(screen.getByText(t('library.varietyImport.selectionLimit', { limit: 500 }))).toBeVisible();
+    const selectAll = screen.getByRole('checkbox', { name: t('library.varietyImport.selectAll', { count: 501 }) });
     fireEvent.click(submit);
+    expect(selectAll).toHaveFocus();
+    expect(selectAll).toHaveAccessibleDescription(t('library.varietyImport.selectionLimit', { limit: 500 }));
+    expect(screen.getAllByText(t('library.varietyImport.selectionLimit', { limit: 500 }))).toHaveLength(1);
     expect(preview).not.toHaveBeenCalled(); expect(commit).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('checkbox', { name: 'Selection 501', exact: true }));
     expect(screen.getByRole('button', { name: t('library.varietyImport.importWithVarieties', { count: 500 }) })).toBeEnabled();
@@ -82,6 +85,25 @@ describe('selected library variety import', () => {
     await waitFor(() => expect(commit).toHaveBeenCalledWith(1, expect.objectContaining({ decisions: [parent, ...varieties.slice(1)].map(decision) })));
     expect(preview).not.toHaveBeenCalledWith(parent.id);
   });
+  it('asks for a variety after a submit, on every submit, when the parent is already linked (#2711)', async () => {
+    list.mockResolvedValue({ results: [{ ...parent, project_import_status: { crop_id: 11 } }, ...varieties] });
+    setup();
+    const selectAll = await screen.findByRole('checkbox', { name: t('library.varietyImport.selectAll', { count: 3 }) });
+    fireEvent.click(selectAll);
+    const message = t('library.varietyImport.selectionRequired');
+    expect(screen.queryByText(message)).not.toBeInTheDocument();
+    await submit(0, true);
+    expect(screen.getByText(message)).toBeVisible();
+    expect(selectAll).toHaveFocus();
+    expect(selectAll).toHaveAttribute('aria-invalid', 'true');
+    selectAll.blur();
+    await submit(0, true);
+    expect(selectAll).toHaveFocus();
+    expect(commit).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Rodelika' }));
+    expect(screen.queryByText(message)).not.toBeInTheDocument();
+  });
+
   it('keeps direct import for a culture without varieties', async () => {
     list.mockResolvedValue({ results: [parent] });
     const { onWithoutVarieties } = setup();

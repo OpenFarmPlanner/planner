@@ -1566,7 +1566,8 @@
         "showAllLanguages": "Afficher toutes les langues",
         "previewSynonyms": "Synonymes : {{synonyms}}",
         "previewMissing": "manquant",
-        "eppoCheckLink": "Vérifier dans la base de données de l'OEPP"
+        "eppoCheckLink": "Vérifier dans la base de données de l'OEPP",
+        "commonNameRequired": "Saisissez le nom dans cette langue."
       },
       "contributions": {
         "title": "Contributions à la bibliothèque de cultures",
@@ -2531,7 +2532,8 @@
       "approvalFailedError": "L'espèce cultivée n'a pas pu être approuvée. Votre sélection est conservée — veuillez réessayer.",
       "varietyAdminOnly": "Seuls les administrateurs peuvent renommer la variété.",
       "unchangedTooltip": "Choisissez une autre espèce cultivée ou une autre variété.",
-      "retiredError": "Cette espèce cultivée a été fusionnée ou remplacée et n'est plus sélectionnable."
+      "retiredError": "Cette espèce cultivée a été fusionnée ou remplacée et n'est plus sélectionnable.",
+      "speciesRequired": "Choisissez une espèce cultivée."
     },
     "sync": {
       "dialogTitle": "Synchroniser avec la bibliothèque de cultures",
@@ -2835,7 +2837,8 @@
       "importVarieties_many": "Importer {{count}} variétés",
       "success_many": "{{count}} entrées importées.",
       "continue": "Continuer",
-      "selectionLimit": "Choisissez au maximum {{limit}} variétés par import. Vous pourrez ajouter les autres plus tard avec « Importer des variétés »."
+      "selectionLimit": "Choisissez au maximum {{limit}} variétés par import. Vous pourrez ajouter les autres plus tard avec « Importer des variétés ».",
+      "selectionRequired": "Sélectionnez au moins une variété."
     },
     "bulkUpdate": {
       "action": "Reprendre de la bibliothèque ({{count}})",
@@ -3392,7 +3395,6 @@
     }
   },
   "disabledReasons": {
-    "requiredSpeciesNames": "Saisissez d’abord un nom dans chaque langue requise.",
     "selectEntry": "Sélectionnez d'abord une entrée.",
     "alreadyRejected": "Cette mise à jour a déjà été refusée."
   },

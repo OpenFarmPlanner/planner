@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router';
 import {
   Alert,
@@ -49,6 +49,7 @@ import type {
 } from '../../api/types';
 import { useAuth } from '../../auth/useAuth';
 import PageContainer from '../../components/layout/PageContainer';
+import { useSubmitFieldErrors } from '../../hooks/useSubmitFieldErrors';
 import { useTranslation } from '../../i18n';
 import { getLanguageDisplayName, normalizeLanguageTag, SUPPORTED_LANGUAGES } from '../../i18n/languages';
 import { showGlobalSnackbar } from '../../utils/globalSnackbar';
@@ -93,7 +94,6 @@ import {
   createEmptySpeciesApprovalTranslations,
   getInitialSpeciesApprovalTranslations,
   getSpeciesTranslation,
-  isSpeciesApprovalComplete,
   REQUIRED_SPECIES_LANGUAGES,
   type RequiredSpeciesLanguage,
   type SpeciesApprovalTranslation,
@@ -241,12 +241,23 @@ export default function PublicLibraryModerationPage() {
   );
   const [approvalScientificName, setApprovalScientificName] = useState('');
   const [approvalEppoCode, setApprovalEppoCode] = useState('');
-  const [approvalEppoInvalid, setApprovalEppoInvalid] = useState(false);
   // Information about published species sharing the entered Latin name (never blocks the approval).
   const [sharedScientificNameReview, setSharedScientificNameReview] = useState<SharedScientificNameReview | null>(null);
   // Set after a real duplicate signal (409); the next approval then carries the confirmation.
   const [sharedScientificNameConflict, setSharedScientificNameConflict] = useState<SharedScientificNameReview | null>(null);
   const sharedScientificNameAlertRef = useRef<HTMLDivElement | null>(null);
+  const missingName = (language: RequiredSpeciesLanguage): string => (
+    approvalTranslations[language].commonName.trim() ? '' : t('library.moderation.species.commonNameRequired')
+  );
+  // In the order of the fields in the approval dialog.
+  const approvalFields = useSubmitFieldErrors({
+    eppo: isInvalidEppoCodeInput(approvalEppoCode) ? t('library.moderation.species.eppoErrors.invalidCode') : '',
+    de: missingName('de'),
+    en: missingName('en'),
+    fr: missingName('fr'),
+    es: missingName('es'),
+  });
+  const approvingSpeciesRef = useRef(false);
   const [aliasSearch, setAliasSearch] = useState('');
   const [aliasSpecies, setAliasSpecies] = useState<CropSpecies[]>([]);
   const [aliasLoading, setAliasLoading] = useState(false);
@@ -559,7 +570,7 @@ export default function PublicLibraryModerationPage() {
     setApprovalProposal(proposal);
     setApprovalScientificName(proposal.scientific_name ?? '');
     setApprovalEppoCode(proposal.eppo_code ?? '');
-    setApprovalEppoInvalid(false);
+    approvalFields.reset();
     setSharedScientificNameConflict(null);
     setSharedScientificNameReview(null);
     setApprovalTranslations(getInitialSpeciesApprovalTranslations(
@@ -573,12 +584,8 @@ export default function PublicLibraryModerationPage() {
   };
 
   const approveSpecies = async (): Promise<void> => {
-    if (!approvalProposal) return;
-    if (isInvalidEppoCodeInput(approvalEppoCode)) {
-      setApprovalEppoInvalid(true);
-      return;
-    }
-    setApprovalEppoInvalid(false);
+    if (!approvalProposal || approvingSpeciesRef.current || !approvalFields.validate()) return;
+    approvingSpeciesRef.current = true;
     const normalizedEppoCode = normalizeEppoCode(approvalEppoCode);
     const eppoChanged = normalizedEppoCode !== normalizeEppoCode(approvalProposal.eppo_code);
     const restoreFocus = captureDecisionFocus('species', `species:${approvalProposal.id}`);
@@ -603,6 +610,7 @@ export default function PublicLibraryModerationPage() {
       if (conflict) setSharedScientificNameConflict(conflict);
       else showGlobalSnackbar({ message: t('library.moderation.actionError'), severity: 'error' });
     } finally {
+      approvingSpeciesRef.current = false;
       setBusyAction(null);
       restoreFocus();
     }
@@ -694,7 +702,15 @@ export default function PublicLibraryModerationPage() {
     }
   };
 
-  const canApproveSpecies = isSpeciesApprovalComplete(approvalTranslations);
+  // Enter submits like the button; noValidate keeps the browser's bubble away.
+  const approvalFormProps = {
+    component: 'form' as const,
+    noValidate: true,
+    onSubmit: (event: FormEvent): void => {
+      event.preventDefault();
+      void approveSpecies();
+    },
+  };
 
   const changeApprovalTranslation = (
     languageCode: RequiredSpeciesLanguage, patch: Partial<SpeciesApprovalTranslation>,
@@ -1643,7 +1659,13 @@ export default function PublicLibraryModerationPage() {
         maxWidth="sm"
         fullWidth
       />
-      <Dialog open={Boolean(approvalProposal)} onClose={closeSpeciesApproval} maxWidth="md" fullWidth>
+      <Dialog
+        open={Boolean(approvalProposal)}
+        onClose={closeSpeciesApproval}
+        maxWidth="md"
+        fullWidth
+        slotProps={{ paper: approvalFormProps }}
+      >
         <DialogTitle>{t('library.moderation.species.approveDialogTitle')}</DialogTitle>
         <DialogContent dividers>
           <Stack spacing={2} sx={{ pt: 0.5 }}>
@@ -1676,34 +1698,29 @@ export default function PublicLibraryModerationPage() {
             ) : null}
             <SpeciesEppoFields
               eppoCode={approvalEppoCode}
-              onEppoCodeChange={(value) => {
-                setApprovalEppoCode(value);
-                setApprovalEppoInvalid(false);
-              }}
-              invalid={approvalEppoInvalid}
+              onEppoCodeChange={setApprovalEppoCode}
+              invalid={Boolean(approvalFields.messageFor('eppo'))}
+              inputRef={approvalFields.inputRefFor('eppo')}
               disabled={busyAction !== null}
             />
             <SpeciesApprovalFields
               translations={approvalTranslations}
               onChange={changeApprovalTranslation}
               disabled={busyAction !== null}
+              nameInputRefFor={approvalFields.inputRefFor}
+              nameErrors={{
+                de: approvalFields.messageFor('de'),
+                en: approvalFields.messageFor('en'),
+                fr: approvalFields.messageFor('fr'),
+                es: approvalFields.messageFor('es'),
+              }}
             />
           </Stack>
         </DialogContent>
         <DialogActions sx={{ px: 3, py: 2 }}>
           <Button onClick={closeSpeciesApproval} variant="outlined">{t('library.moderation.cancel')}</Button>
-          <DisabledActionTooltip
-            title={busyAction !== null
-              ? t('common:disabledReasons.busy')
-              : !canApproveSpecies
-                ? t('disabledReasons.requiredSpeciesNames')
-                : ''}
-          >
-            <Button
-              onClick={() => void approveSpecies()}
-              variant="contained"
-              disabled={!canApproveSpecies || busyAction !== null}
-            >
+          <DisabledActionTooltip title={busyAction !== null ? t('common:disabledReasons.busy') : ''}>
+            <Button type="submit" variant="contained" disabled={busyAction !== null}>
               {busyAction === `species-${approvalProposal?.id}-approve`
                 ? t('library.moderation.saving')
                 : sharedScientificNameConflict

@@ -1564,7 +1564,8 @@
         "bulkConfirmMessage_many": "Queste {{count}} specie coltivate vengono pubblicate con i nomi e sinonimi memorizzati:",
         "bulkApproveSuccess_many": "{{count}} specie coltivate approvate.",
         "bulkApprovePartial_many": "{{count}} specie coltivate approvate, {{failed}} non riuscite: {{names}}",
-        "eppoCheckLink": "Verifica nella banca dati EPPO"
+        "eppoCheckLink": "Verifica nella banca dati EPPO",
+        "commonNameRequired": "Inserisci il nome in questa lingua."
       },
       "contributions": {
         "title": "Contributi alla biblioteca delle colture",
@@ -2529,7 +2530,8 @@
       "approvalFailedError": "Impossibile approvare la specie coltivata. La selezione viene mantenuta: riprova.",
       "varietyAdminOnly": "Solo gli amministratori possono rinominare la varietà.",
       "unchangedTooltip": "Scegli una specie coltivata o una varietà diversa.",
-      "retiredError": "Questa specie coltivata è stata unita o sostituita e non è più selezionabile."
+      "retiredError": "Questa specie coltivata è stata unita o sostituita e non è più selezionabile.",
+      "speciesRequired": "Scegli una specie colturale."
     },
     "sync": {
       "dialogTitle": "Sincronizza con la biblioteca delle colture",
@@ -2835,7 +2837,8 @@
       "importVarieties_many": "Importa {{count}} varietà",
       "success_many": "{{count}} voci importate.",
       "continue": "Continua",
-      "selectionLimit": "Seleziona al massimo {{limit}} varietà per importazione. Puoi aggiungere le altre in seguito con “Importa varietà”."
+      "selectionLimit": "Seleziona al massimo {{limit}} varietà per importazione. Puoi aggiungere le altre in seguito con “Importa varietà”.",
+      "selectionRequired": "Seleziona almeno una varietà."
     },
     "bulkUpdate": {
       "action": "Prendi dalla biblioteca ({{count}})",
@@ -3392,7 +3395,6 @@
     }
   },
   "disabledReasons": {
-    "requiredSpeciesNames": "Inserisci prima un nome in ogni lingua obbligatoria.",
     "selectEntry": "Seleziona prima una voce.",
     "alreadyRejected": "Questo aggiornamento è già stato rifiutato."
   },
