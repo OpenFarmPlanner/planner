@@ -706,3 +706,107 @@ class GrowingMethodExportTest(GrowingMethodTestCase):
         self.assertEqual(len(method_windows), 2)
         plans = {row['id']: row for row in records('planting_plan')}
         self.assertEqual(plans[str(plan['id'])]['growing_method_id'], str(self.seed_onion.pk))
+
+
+class GrowingMethodCropImportTest(GrowingMethodTestCase):
+    """The crops page's spreadsheet and JSON import adds and updates methods by name."""
+
+    def preview(self, rows):
+        return self.client.post(f'{CROPS_URL}import/preview/', rows, format='json')
+
+    def apply(self, rows):
+        return self.client.post(
+            f'{CROPS_URL}import/apply/', {'items': rows, 'confirm_updates': True}, format='json',
+        )
+
+    def methods(self, crop: Crop) -> list[tuple]:
+        return [
+            (
+                method.name, method.cultivation_type,
+                method.growth_duration_days, method.row_spacing_m,
+                sorted((window.kind, window.start_month) for window in method.timing_windows.all()),
+            )
+            for method in CropGrowingMethod.objects.filter(crop=crop)
+        ]
+
+    def test_a_reimported_export_changes_nothing(self):
+        exported = self.client.get(f'{CROPS_URL}{self.onion.pk}/').data['growing_methods']
+        row = {'name': 'Onion', 'growing_methods': [
+            {key: value for key, value in method.items() if key != 'id'} for method in exported
+        ]}
+        result = self.preview([row]).data['results'][0]
+        self.assertEqual(result['status'], 'update_candidate')
+        self.assertEqual(result['diff'], [])
+        self.assertEqual(self.apply([row]).data['skipped_count'], 1)
+        self.assertEqual(
+            list(CropGrowingMethod.objects.filter(crop=self.onion).values_list('pk', flat=True)),
+            [self.seed_onion.pk, self.pickling_onion.pk],
+        )
+
+    def test_rows_update_by_name_add_new_methods_and_keep_unnamed_ones(self):
+        plan = self.create_plan(growing_method=self.pickling_onion.pk)
+        row = {'name': 'Onion', 'growing_methods': [
+            {'id': 999999, 'name': ' pickling ONION ', 'growth_duration_days': 70,
+             'direct_sowing_windows': 'Anfang Februar bis Ende März'},
+            {'name': 'Winter onion', 'cultivation_type': 'direct_sowing',
+             'growth_duration_days': 270, 'harvest_windows': 'Juni bis Juli'},
+        ]}
+        preview = self.preview([dict(row)]).data['results'][0]
+        self.assertEqual(preview['diff'], [{
+            'field': 'growing_methods',
+            'current': ['Seed onion', 'Pickling onion'],
+            'new': ['Seed onion', 'pickling ONION', 'Winter onion'],
+        }])
+        response = self.apply([row])
+        self.assertEqual(response.data['updated_count'], 1, response.data)
+        self.assertEqual(self.methods(self.onion), [
+            ('Seed onion', 'direct_sowing', 140, 0.25, [('direct_sowing', 3)]),
+            # Updated in place: the file's name, its duration, the windows of
+            # the kind it gives; the spacing it leaves out stays.
+            ('pickling ONION', 'direct_sowing', 70, 0.15, [('direct_sowing', 2)]),
+            ('Winter onion', 'direct_sowing', 270, None, [('harvest', 6)]),
+        ])
+        self.assertEqual(
+            PlantingPlan.objects.get(pk=plan['id']).growing_method_id, self.pickling_onion.pk,
+        )
+
+    def test_a_new_crop_gets_the_methods_of_its_row(self):
+        response = self.apply([{
+            'name': 'Leek', 'cultivation_types': ['pre_cultivation'],
+            'growing_methods': [{
+                'name': 'Winter leek', 'cultivation_type': 'pre_cultivation',
+                'row_spacing_cm': 40, 'planting_windows': 'KW 26 bis 30',
+            }],
+        }])
+        self.assertEqual(response.data['created_count'], 1, response.data)
+        leek = Crop.objects.get(name='Leek')
+        self.assertEqual(self.methods(leek), [
+            ('Winter leek', 'pre_cultivation', None, 0.4, [('planting', None)]),
+        ])
+
+    def test_a_rejected_method_window_cell_is_reported_under_its_method(self):
+        rows = [{'name': 'Onion', 'growing_methods': [
+            {'name': 'Seed onion', 'harvest_windows': 'nach dem Laubfall'},
+        ]}]
+        issue = self.preview(rows).data['results'][0]['timing_window_issues'][0]
+        self.assertEqual(
+            (issue['field'], issue['method'], issue['value']),
+            ('growing_methods.0.harvest_windows', 'Seed onion', 'nach dem Laubfall'),
+        )
+
+    def test_methods_on_a_linked_sorte_are_refused_by_the_crop_rules(self):
+        Crop.objects.create(
+            project=self.project, name='Onion', variety='Red', crop_species=self.species,
+        )
+        response = self.apply([{'name': 'Onion', 'variety': 'Red', 'growing_methods': [
+            {'name': 'Own', 'cultivation_type': 'direct_sowing'},
+        ]}])
+        self.assertEqual(response.data['updated_count'], 0)
+        self.assertEqual(
+            response.data['errors'][0]['error']['growing_methods'][0].code,
+            'growing_methods_on_variety',
+        )
+
+    def test_a_row_without_methods_keeps_them(self):
+        self.apply([{'name': 'Onion', 'notes': 'Changed', 'growing_methods': None}])
+        self.assertEqual(len(self.methods(self.onion)), 2)
