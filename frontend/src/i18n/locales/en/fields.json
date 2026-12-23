@@ -207,9 +207,7 @@
     "zoomToArea": "Zoom to area",
     "planBed": "Plan bed",
     "scaleBar": {
-      "label": "Metric scale",
-      "measuredOnly": "Measured areas only",
-      "approximate": "Approximate layout"
+      "label": "Metric scale"
     },
     "rotateLeft": "Rotate view 90° left",
     "rotateRight": "Rotate view 90° right",

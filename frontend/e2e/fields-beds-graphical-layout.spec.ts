@@ -2069,8 +2069,12 @@ test('uses one metric zoom range for fitting a large site and working on a small
   await page.screenshot({ path: testInfo.outputPath('metric-bed-fullscreen.png') });
   await activateCanvasTool(page, 'Vollbild schließen');
   await selectLocation(page, approximate.name);
-  await expect(scale).toContainText('Schematische Darstellung');
-  await expect(page.getByTestId('graphical-metric-scale-bar')).toHaveCount(0);
+  // Nothing is measured here: no indicator and the approximate zoom limit (#2372).
+  await expect(scale).toHaveCount(0);
+  await activateCanvasTool(page, 'Alles einpassen');
+  for (let step = 0; step < 20; step += 1) await page.keyboard.press('+');
+  await expect(zoomIn).toBeDisabled();
+  await expect.poll(async () => (await activeCamera(page)).scale).toBeCloseTo(3, 8);
   await selectLocation(page, location.name);
   await expect.poll(async () => {
     const [boundary] = await canvasRects(page, `location-boundary-${location.id}`);
@@ -2084,6 +2088,63 @@ test('uses one metric zoom range for fitting a large site and working on a small
   await page.reload();
   expect(await apiRequest(page, 'GET', layoutURL)).toEqual(layoutBefore);
   expect(await apiRequest(page, 'GET', `/beds/${bed.id}/`)).toMatchObject({ length_m: 0.8, width_m: 0.5 });
+});
+
+test('shows the scale for measured beds and keeps it clear of the canvas tools on a short canvas', async ({ page, request }, testInfo) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginWithDeterministicProject(page, request, 'graphical-scale-beds-only', { loginAsAdmin: true });
+  const { results: [location] } = await apiRequest<{ results: { id: number }[] }>(page, 'GET', '/locations/');
+  const parcel = await apiRequest<{ id: number }>(page, 'POST', '/fields/', { name: 'Parzelle ohne Maße', location: location.id });
+  const bed = await apiRequest<{ id: number }>(page, 'POST', '/beds/', {
+    name: 'Messbeet', field: parcel.id, length_m: 4, width_m: 1.2,
+  });
+  await page.goto('/app/fields-beds');
+  await openPlanningDestination(page, 'graphic-planning');
+  const scale = page.getByTestId('graphical-scale-indicator');
+  // The indicator is one line: the distance above the bar.
+  await expect(scale).toHaveText(/^\d[\d.,]*\s(cm|m)$/);
+  await expect(scale.getByRole('img')).toHaveAccessibleName(/^Maßstab · [\d.,]+\s(cm|m)$/);
+  await activateCanvasTool(page, 'Alles einpassen');
+  for (let step = 0; step < 30; step += 1) await page.keyboard.press('+');
+  expect((await activeCamera(page)).scale).toBeGreaterThan(3);
+  await page.screenshot({ path: testInfo.outputPath('scale-beds-only.png'), animations: 'disabled' });
+
+  // A bed longer than the measured parcel adds the geometry warnings button beside the tools.
+  const measured = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
+    name: 'Messparzelle', location: location.id, length_m: 10, width_m: 8,
+  });
+  await apiRequest(page, 'POST', '/beds/', { name: 'Zu langes Beet', field: measured.id, length_m: 30, width_m: 2 });
+  await page.setViewportSize({ width: 812, height: 375 });
+  await page.reload();
+  const controls = [
+    graphicDisplayButton(page),
+    page.getByTestId('graphical-canvas-tools'),
+    page.getByTestId('graphical-canvas-tools').getByRole('button', { name: 'Weitere Grafikwerkzeuge' }),
+    page.getByTestId('graphical-geometry-warnings'),
+  ];
+  await expect(scale).toBeVisible();
+  await page.locator(`[data-graphical-object-target="bed:${bed.id}"]`).press('Enter');
+  await expect(page.locator('section[data-graphical-sidebar]')).toBeVisible();
+  // The short canvas moves the scale beside the legend button.
+  const legend = graphicLegendButton(page);
+  await expect.poll(async () => (await scale.boundingBox())!.x).toBeLessThan(812 / 2);
+  const canvas = (await page.locator('.konvajs-content').boundingBox())!;
+  const [layers, tools, trigger, warnings, bar, legendBox] = await Promise.all(
+    [...controls, scale, legend].map(async control => (await control.boundingBox())!));
+  expect(legendBox.x + legendBox.width).toBeLessThanOrEqual(bar.x);
+  expect(bar.x + bar.width).toBeLessThan(tools.x);
+  for (const box of [layers, tools, trigger, warnings]) {
+    expect(box.width).toBeGreaterThanOrEqual(44);
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    expect(box.y + box.height).toBeLessThanOrEqual(canvas.y + canvas.height);
+  }
+  expect(layers.y + layers.height).toBeLessThanOrEqual(tools.y);
+  expect(warnings.x + warnings.width).toBeLessThanOrEqual(trigger.x + 1);
+  await page.screenshot({ path: testInfo.outputPath('scale-yields-812x375.png'), animations: 'disabled' });
+
+  // Closing the sheet frees the canvas and the scale returns below the tools.
+  await page.keyboard.press('Escape');
+  await expect.poll(async () => (await scale.boundingBox())!.x).toBeGreaterThan(812 / 2);
 });
 
 test.describe('metric zoom on a touch-capable phone', () => {
