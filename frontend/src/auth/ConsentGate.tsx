@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Alert, Button, Container, Link, Stack, Typography } from '@mui/material';
 import { Link as RouterLink } from 'react-router';
 import { useAuth } from './useAuth';
+import { ConsentChangeSummary } from './ConsentChangeSummary';
 import { getAuthErrorMessage } from './authApi';
 import { useTranslation } from '../i18n';
 import { usePublicPageLanguage } from '../seo/usePublicPagePath';
@@ -64,10 +65,11 @@ export default function ConsentGate() {
   };
 
   return (
-    <Container maxWidth="sm" sx={{ py: 8 }}>
+    <Container component="main" maxWidth="sm" sx={{ py: 8 }}>
       <Stack spacing={2.5}>
         <Typography
           variant="h4"
+          component="h1"
           ref={headingRef}
           tabIndex={-1}
           sx={{ outline: 'none' }}
@@ -78,8 +80,9 @@ export default function ConsentGate() {
           {t(`reconsent.${config.translationKey}.body`)}
         </Typography>
         <Typography variant="body2" color="text.secondary">
-          {t('reconsent.currentVersion', { version: t(`home:${config.versionKey}`) })}
+          {t(`home:${config.versionKey}`)}
         </Typography>
+        <ConsentChangeSummary key={documentKey} document={documentKey} />
         {error ? <Alert severity="error">{error}</Alert> : null}
         <Stack spacing={0.75}>
           <Link component={RouterLink} to={publicPagePath(config.pageId, linkLanguage)} target="_blank" rel="noopener">

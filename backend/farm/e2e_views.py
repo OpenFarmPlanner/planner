@@ -140,6 +140,13 @@ class E2EInvitationFixtureView(APIView):
             return Response(self._remove_member(scenario))
         if action == 'revoke_invitation':
             return Response(self._revoke_invitation(request, scenario))
+        if action == 'outdate_terms_consent':
+            # The next sign-in meets the consent page, as after a new terms version.
+            DocumentConsent.objects.filter(
+                user__email__in=_scenario_user_emails(scenario),
+                document=DocumentConsent.DOCUMENT_TERMS,
+            ).update(version=str(request.data.get('accepted_version', '')))
+            return Response({'ok': True})
         if action == 'whats_new_publish':
             return Response(e2e_whats_new.publish(
                 scenario, _scenario_slug(str(request.data.get('release', ''))),

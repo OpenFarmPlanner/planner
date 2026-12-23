@@ -14,6 +14,7 @@ import re
 import unicodedata
 from collections.abc import Mapping
 from dataclasses import dataclass
+from datetime import date
 from typing import Any
 
 MANIFEST_FORMAT = 'openfarmplanner.user-release-notes'
@@ -33,6 +34,7 @@ ID_MAX_LENGTH = 80
 SHA1_PATTERN = re.compile(r'[0-9a-f]{40}')
 SHA256_PATTERN = re.compile(r'[0-9a-f]{64}')
 VERSION_PATTERN = re.compile(r'\d+\.\d+\.\d+')
+CONSENT_VERSION_PATTERN = re.compile(r'\d{4}-\d{2}-\d{2}')
 TITLE_MAX_LENGTH = 80
 SUMMARY_MAX_LENGTH = 160
 DETAILS_MAX_LENGTH = 1200
@@ -67,6 +69,7 @@ class ManifestEntry:
     text: dict[str, dict[str, str | None]]
     audience: str = ''
     legal_document: str = ''
+    consent_version: str = ''
 
 
 @dataclass(frozen=True)
@@ -161,6 +164,26 @@ def _legal_document(data: Mapping[str, Any], where: str) -> tuple[str, list[str]
     ]
 
 
+def is_consent_version(value: object) -> bool:
+    if not isinstance(value, str) or not CONSENT_VERSION_PATTERN.fullmatch(value):
+        return False
+    try:
+        date.fromisoformat(value)
+    except ValueError:
+        return False
+    return True
+
+
+def _consent_version(data: Mapping[str, Any], where: str) -> tuple[str, list[str]]:
+    """Optional, only on a legal notice: the document version it asks consent for."""
+    version = data.get('consent_version')
+    if version is None:
+        return '', []
+    if data.get('legal') is True and is_consent_version(version):
+        return version, []
+    return '', [f'{where}: consent_version must be a YYYY-MM-DD date on a legal notice']
+
+
 def _entry(data: object, index: int) -> tuple[ManifestEntry | None, list[str]]:
     where = f'entries[{index}]'
     if not isinstance(data, Mapping):
@@ -185,6 +208,8 @@ def _entry(data: object, index: int) -> tuple[ManifestEntry | None, list[str]]:
         problems.append(f'{where}.audience must be one of {", ".join(AUDIENCES)} or absent')
     legal_document, legal_problems = _legal_document(data, where)
     problems += legal_problems
+    consent_version, consent_problems = _consent_version(data, where)
+    problems += consent_problems
     if legal_document and audience:
         problems.append(f'{where}: a legal notice must be visible to everyone')
     text, text_problems = _entry_text(data.get('text'), where)
@@ -193,7 +218,7 @@ def _entry(data: object, index: int) -> tuple[ManifestEntry | None, list[str]]:
         return None, problems
     return ManifestEntry(
         data['id'], data['category'], data['highlight'], link or '', text, audience or '',
-        legal_document,
+        legal_document, consent_version,
     ), []
 
 

@@ -699,3 +699,70 @@ test('announces privacy policy and terms changes in their own overview block, al
     await resetE2EScenario(request, SCENARIO);
   }
 });
+
+test('explains a terms change on the consent page and does not announce it again (#2925)', async ({ browser, request }) => {
+  test.setTimeout(120_000);
+  await resetE2EScenario(request, SCENARIO);
+  const { admin } = await invokeE2EAction(request, 'setup_demo', {
+    scenario_id: SCENARIO, invitation_state: 'accepted',
+  }) as { admin: LoginCredentials };
+  const notice = (key: string, document: 'privacy' | 'terms', consent_version?: string) => ({
+    key, legal: document, consent_version, category: 'improved', link: null,
+  });
+  try {
+    await invokeE2EAction(request, 'outdate_terms_consent', { scenario_id: SCENARIO, accepted_version: '2000-01-01' });
+    await publish(request, 'consent-1', [
+      notice('terms-earlier', 'terms', '2026-01-31'),
+      notice('terms-current', 'terms', '2026-07-15'),
+      notice('privacy-one', 'privacy'),
+    ], '1.8.0');
+
+    const context = await browser.newContext({ locale: 'de-DE', timezoneId: 'UTC' });
+    const page = await context.newPage();
+    await page.goto('/login');
+    await fillLoginForm(page, admin);
+    await page.getByRole('button', { name: 'Anmelden', exact: true }).click();
+    const heading = page.getByRole('heading', { level: 1, name: 'Die Nutzungsbedingungen wurden aktualisiert' });
+    await expect(heading).toBeFocused({ timeout: 15_000 });
+    const changes = page.getByRole('region', { name: 'Was sich geändert hat' });
+    await expect(changes.getByRole('heading', { level: 3 }))
+      .toHaveText(['Fassung vom 15. Juli 2026', 'Fassung vom 31. Januar 2026']);
+    await expect(changes.getByText('Details zu terms-current (de).')).toBeVisible();
+    await expect(changes.getByText('Neuerung privacy-one (de)')).toHaveCount(0);
+
+    const link = page.getByRole('link', { name: 'Nutzungsbedingungen lesen' });
+    const accept = page.getByRole('button', { name: 'Akzeptieren' });
+    for (const viewport of [{ width: 375, height: 800 }, { width: 800, height: 375 }, { width: 1440, height: 900 }]) {
+      await page.setViewportSize(viewport);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+        `overflow at ${viewport.width}x${viewport.height}`).toBe(true);
+      await page.getByRole('button', { name: 'Abmelden' }).scrollIntoViewIfNeeded();
+      await expect(accept).toBeInViewport();
+      await page.screenshot({
+        path: test.info().outputPath(`consent-${viewport.width}x${viewport.height}.png`), fullPage: true,
+      });
+    }
+
+    // Keyboard: the link follows the summary, then "Akzeptieren".
+    await heading.focus();
+    await page.keyboard.press('Tab');
+    await expect(link).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(accept).toBeFocused();
+    await page.keyboard.press('Enter');
+
+    const dialog = overview(page);
+    await expect(dialog).toBeVisible({ timeout: 15_000 });
+    await expect(dialog.getByText('Neuerung privacy-one (de)')).toBeVisible();
+    await expect(dialog.getByText(/Neuerung terms-/)).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await page.reload();
+    await expectNoOverview(page);
+    const timeline = await openHistory(page);
+    await expect(timeline.getByText('Neuerung terms-current (de)')).toBeVisible();
+    await expect(timeline.getByRole('link', { name: 'Nutzungsbedingungen lesen' })).toHaveCount(2);
+    await context.close();
+  } finally {
+    await resetE2EScenario(request, SCENARIO);
+  }
+});

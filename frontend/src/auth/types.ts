@@ -11,6 +11,21 @@ export interface ProjectMembershipInfo {
 
 export type ProjectRegion = 'germany' | 'austria' | 'switzerland';
 
+/** One version's change to a document the user is asked to accept. */
+export interface ConsentChange {
+  id: string;
+  /** Consent version (YYYY-MM-DD). */
+  version: string;
+  title: string | null;
+  summary: string;
+  details: string | null;
+}
+
+/** Keyed by document; a document without a summary is absent. */
+export interface ConsentChangesResponse {
+  changes: Record<string, ConsentChange[]>;
+}
+
 export interface AuthUser {
   id: number;
   email: string;

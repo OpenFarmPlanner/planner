@@ -106,8 +106,8 @@ class ReleaseNotePublicationAdmin(ReadOnlyReleaseNoteAdmin):
 @admin.register(ReleaseNoteEntry)
 class ReleaseNoteEntryAdmin(ReadOnlyReleaseNoteAdmin):
     list_display = [
-        'environment', 'entry_id', 'category', 'highlight', 'audience', 'available',
-        'superseded_by',
+        'environment', 'entry_id', 'category', 'highlight', 'audience', 'legal_document',
+        'consent_version', 'available', 'superseded_by',
     ]
     list_filter = ['environment', 'category', 'highlight', 'audience', 'available']
     search_fields = ['entry_id']

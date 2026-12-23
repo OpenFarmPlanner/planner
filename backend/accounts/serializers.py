@@ -24,6 +24,7 @@ from .account_hints import serialize_account_hints
 from .consent import get_pending_consent_documents, has_accepted_current, record_acceptance
 from .disposable_domains import is_disposable_email_domain
 from .models import AccountDeletionRequest, DocumentConsent, PublicProfile, UserProjectSettings
+from .release_note_manifest import LANGUAGES
 from .table_edit_hint import TABLE_EDIT_HINT_EVENTS, TableEditHintState, serialize_table_edit_hint
 from .trust import contributor_trust_enabled
 
@@ -223,6 +224,10 @@ class UserSerializer(serializers.ModelSerializer):
     def get_crop_library_contributor_trust_enabled(self, obj: User) -> bool:
         """Server-wide: risk-based contributions and contributor trust are active (#2419)."""
         return contributor_trust_enabled()
+
+
+class ConsentChangesQuerySerializer(serializers.Serializer):
+    language = serializers.ChoiceField(choices=LANGUAGES)
 
 
 class ConsentAcceptSerializer(serializers.Serializer):

@@ -88,6 +88,8 @@ def _entry(entry_id: str, key: str, spec: dict[str, Any]) -> dict[str, Any]:
         if spec['legal'] not in LEGAL_DOCUMENTS:
             raise ValidationError({'entries': f'Invalid legal document for {key!r}.'})
         item.update({'highlight': True, 'legal': True, 'legal_document': spec['legal']})
+    if 'consent_version' in spec:
+        item['consent_version'] = spec['consent_version']
     return item
 
 
