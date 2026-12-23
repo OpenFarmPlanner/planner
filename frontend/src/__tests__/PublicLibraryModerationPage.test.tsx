@@ -4,7 +4,7 @@ import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { GLOBAL_SNACKBAR_EVENT, type GlobalSnackbarDetail } from '../utils/globalSnackbar';
 import i18n, { loadLanguages } from '../i18n/config';
 import { SUPPORTED_LANGUAGES } from '../i18n/languages';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, useLocation } from 'react-router';
 import PublicLibraryModerationPage from '../crop-library/pages/PublicLibraryModerationPage';
 
 const authUser = vi.hoisted(() => ({
@@ -52,6 +52,7 @@ const apiMocks = vi.hoisted(() => ({
   moderatorContributionMessages: vi.fn(),
   sendModeratorContributionMessage: vi.fn(),
   markContributionRepliesDone: vi.fn(),
+  plantHealthList: vi.fn(),
 }));
 
 const noSharedScientificName = {
@@ -143,6 +144,11 @@ vi.mock('../auth/useAuth', () => ({
   useAuth: () => ({ user: authUser }),
 }));
 
+vi.mock('../crop-library/plant-health/api', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../crop-library/plant-health/api')>();
+  return { ...actual, plantHealthAPI: { ...actual.plantHealthAPI, list: apiMocks.plantHealthList } };
+});
+
 vi.mock('../api/api', () => ({
   cropSpeciesAPI: {
     list: apiMocks.cropSpeciesList,
@@ -190,9 +196,17 @@ vi.mock('../api/api', () => ({
   },
 }));
 
+const tabPath = (tab: string): string => `/app/public-library-moderation?tab=${tab}`;
+
+/** Loads of the queue itself, without the count-only requests of the tabs. */
+const queueLoadCount = (): number => (
+  apiMocks.pendingChangeProposals.mock.calls.filter(([params]) => !(params as { page_size?: number })?.page_size).length
+);
+
 describe('PublicLibraryModerationPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    apiMocks.plantHealthList.mockResolvedValue({ data: { count: 0, results: [] } });
     authUser.is_public_library_moderator = true;
     authUser.is_staff = true;
     authUser.is_superuser = false;
@@ -456,7 +470,7 @@ describe('PublicLibraryModerationPage', () => {
         message: expect.stringContaining(message),
       })));
       // A stale review reloads the queue so the next review confirms the new state.
-      expect(apiMocks.pendingChangeProposals).toHaveBeenCalledTimes(loads);
+      expect(queueLoadCount()).toBe(loads);
     } finally {
       window.removeEventListener(GLOBAL_SNACKBAR_EVENT, recordSnackbar);
     }
@@ -522,7 +536,7 @@ describe('PublicLibraryModerationPage', () => {
       expected_proposal_updated_at: '2026-07-27T08:00:00.123456Z',
     }));
     // Two calls: the initial load and the reload after the decision.
-    await waitFor(() => expect(apiMocks.pendingChangeProposals).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(queueLoadCount()).toBe(2));
     expect(await screen.findByTestId('contribution-reject-undo-snackbar')).toBeInTheDocument();
   });
 
@@ -551,7 +565,7 @@ describe('PublicLibraryModerationPage', () => {
         expected_proposal_revision: 1,
       }));
       // Initial load + reload after reject + reload after undo.
-      await waitFor(() => expect(apiMocks.pendingChangeProposals).toHaveBeenCalledTimes(3));
+      await waitFor(() => expect(queueLoadCount()).toBe(3));
       expect(snackbars).toContainEqual(expect.objectContaining({
         severity: 'success',
         message: 'Die Ablehnung wurde rückgängig gemacht. Der Beitrag ist wieder offen.',
@@ -586,7 +600,7 @@ describe('PublicLibraryModerationPage', () => {
         severity: 'error',
         message: 'Die Ablehnung kann nicht rückgängig gemacht werden, weil dieser Beitrag inzwischen anderweitig bearbeitet wurde.',
       })));
-      await waitFor(() => expect(apiMocks.pendingChangeProposals).toHaveBeenCalledTimes(3));
+      await waitFor(() => expect(queueLoadCount()).toBe(3));
     } finally {
       window.removeEventListener(GLOBAL_SNACKBAR_EVENT, recordSnackbar);
     }
@@ -790,7 +804,7 @@ describe('PublicLibraryModerationPage', () => {
 
   it('reviews crop species proposals and admin moderator requests', async () => {
     const user = userEvent.setup();
-    renderPage();
+    renderPage(tabPath('species'));
 
     expect(await screen.findByText('Kulturart-Vorschläge')).toBeInTheDocument();
     expect(screen.getAllByText('Baumspinat')).toHaveLength(2);
@@ -844,7 +858,7 @@ describe('PublicLibraryModerationPage', () => {
       },
     });
 
-    renderPage();
+    renderPage(tabPath('species'));
 
     const speciesTable = await screen.findByRole('table', { name: 'Kulturart-Vorschläge' });
     await user.click(within(speciesTable).getByRole('button', { name: 'Annehmen' }));
@@ -893,7 +907,7 @@ describe('PublicLibraryModerationPage', () => {
       },
     });
 
-    renderPage();
+    renderPage(tabPath('species'));
 
     const speciesTable = await screen.findByRole('table', { name: 'Kulturart-Vorschläge' });
     expect(within(speciesTable).getByText('Cyperus esculentus')).toBeInTheDocument();
@@ -944,7 +958,7 @@ describe('PublicLibraryModerationPage', () => {
     const user = userEvent.setup();
     apiMocks.cropSpeciesList.mockResolvedValue({ data: { results: [completeProposal] } });
 
-    renderPage();
+    renderPage(tabPath('species'));
     const speciesTable = await screen.findByRole('table', { name: 'Kulturart-Vorschläge' });
     await user.click(within(speciesTable).getByRole('button', { name: 'Annehmen' }));
 
@@ -965,7 +979,7 @@ describe('PublicLibraryModerationPage', () => {
     const user = userEvent.setup();
     apiMocks.cropSpeciesList.mockResolvedValue({ data: { results: [completeProposal] } });
 
-    renderPage();
+    renderPage(tabPath('species'));
     const speciesTable = await screen.findByRole('table', { name: 'Kulturart-Vorschläge' });
     await user.click(within(speciesTable).getByRole('button', { name: 'Annehmen' }));
     const dialog = screen.getByRole('dialog', { name: 'Kulturart annehmen' });
@@ -988,7 +1002,7 @@ describe('PublicLibraryModerationPage', () => {
     const user = userEvent.setup();
     apiMocks.cropSpeciesList.mockResolvedValue({ data: { results: [completeProposal] } });
 
-    renderPage();
+    renderPage(tabPath('species'));
     const speciesTable = await screen.findByRole('table', { name: 'Kulturart-Vorschläge' });
     await user.click(within(speciesTable).getByRole('button', { name: 'Annehmen' }));
     const dialog = screen.getByRole('dialog', { name: 'Kulturart annehmen' });
@@ -1009,7 +1023,7 @@ describe('PublicLibraryModerationPage', () => {
 
   const openApprovalWithLatinName = async (user: ReturnType<typeof userEvent.setup>) => {
     apiMocks.cropSpeciesList.mockResolvedValue({ data: { results: [{ ...completeProposal, scientific_name: 'Brassica oleracea' }] } });
-    renderPage();
+    renderPage(tabPath('species'));
     const speciesTable = await screen.findByRole('table', { name: 'Kulturart-Vorschläge' });
     await user.click(within(speciesTable).getByRole('button', { name: 'Annehmen' }));
     return screen.getByRole('dialog', { name: 'Kulturart annehmen' });
@@ -1149,7 +1163,7 @@ describe('PublicLibraryModerationPage', () => {
     ));
 
     try {
-      renderPage();
+      renderPage(tabPath('species'));
       const speciesTable = await screen.findByRole('table', { name: 'Kulturart-Vorschläge' });
       expect(within(speciesTable).getByRole('checkbox', { name: '„Baumspinat“ auswählen' })).toBeDisabled();
       expect(screen.getByRole('button', { name: '0 ausgewählte annehmen' })).toBeDisabled();
@@ -1206,7 +1220,7 @@ describe('PublicLibraryModerationPage', () => {
     apiMocks.cropSpeciesList.mockImplementation((params?: { status?: string }) => Promise.resolve({
       data: { results: params?.status === 'proposed' ? [erdmandelProposal] : [] },
     }));
-    renderPage();
+    renderPage(tabPath('species'));
     const speciesTable = await screen.findByRole('table', { name: 'Kulturart-Vorschläge' });
     expect(within(speciesTable).getByRole('columnheader', { name: 'Deutsch' })).toBeInTheDocument();
     expect(within(speciesTable).queryByRole('columnheader', { name: 'Französisch' })).not.toBeInTheDocument();
@@ -1222,7 +1236,7 @@ describe('PublicLibraryModerationPage', () => {
     apiMocks.cropSpeciesList.mockImplementation((params?: { status?: string }) => Promise.resolve({
       data: { results: params?.status === 'proposed' ? [erdmandelProposal] : [] },
     }));
-    const { unmount } = renderPage();
+    const { unmount } = renderPage(tabPath('species'));
 
     const speciesTable = await screen.findByRole('table', { name: 'Kulturart-Vorschläge' });
     expect(within(speciesTable).getByRole('columnheader', { name: 'Deutsch' })).toBeInTheDocument();
@@ -1239,7 +1253,7 @@ describe('PublicLibraryModerationPage', () => {
     expect(window.localStorage.getItem('moderationSpeciesAllLanguages')).toBe('true');
 
     unmount();
-    renderPage();
+    renderPage(tabPath('species'));
     const reloadedTable = await screen.findByRole('table', { name: 'Kulturart-Vorschläge' });
     expect(within(reloadedTable).getByRole('columnheader', { name: 'Spanisch' })).toBeInTheDocument();
     window.localStorage.removeItem('moderationSpeciesAllLanguages');
@@ -1263,7 +1277,7 @@ describe('PublicLibraryModerationPage', () => {
     apiMocks.cropSpeciesList.mockImplementation((params?: { status?: string }) => Promise.resolve({
       data: { results: params?.status === 'proposed' ? proposals : [] },
     }));
-    renderPage();
+    renderPage(tabPath('species'));
     const full = await screen.findByRole('row', { name: /All seven/ });
     expect(within(full).getByLabelText('Übersetzungen: 7/7')).toBeInTheDocument();
     const required = screen.getByRole('row', { name: /Required only/ });
@@ -1312,7 +1326,7 @@ describe('PublicLibraryModerationPage', () => {
         ],
       },
     });
-    renderPage();
+    renderPage(tabPath('published'));
 
     expect(await screen.findByText('Entfernte Kulturen')).toBeInTheDocument();
     expect(apiMocks.publicCropList).toHaveBeenCalledWith({ status: 'removed' });
@@ -1339,7 +1353,7 @@ describe('PublicLibraryModerationPage', () => {
         ],
       },
     });
-    renderPage();
+    renderPage(tabPath('published'));
 
     expect(await screen.findByText('Entfernte Kulturen')).toBeInTheDocument();
     expect(screen.getByText('Mangold · Bright Lights')).toBeInTheDocument();
@@ -1368,7 +1382,7 @@ describe('PublicLibraryModerationPage', () => {
         ],
       },
     });
-    renderPage();
+    renderPage(tabPath('published'));
 
     expect(await screen.findByText('Entfernte Kulturen')).toBeInTheDocument();
     expect(screen.getByText('Durch Kulturart-Änderung ersetzt')).toBeInTheDocument();
@@ -1393,7 +1407,7 @@ describe('PublicLibraryModerationPage', () => {
         ],
       },
     });
-    renderPage();
+    renderPage(tabPath('published'));
 
     expect(await screen.findByText('Entfernte Kulturen')).toBeInTheDocument();
     expect(screen.getByText('Grünkohl · Red Russian')).toBeInTheDocument();
@@ -1401,7 +1415,7 @@ describe('PublicLibraryModerationPage', () => {
   });
 
   it('shows an empty state when there are no removed public crops', async () => {
-    renderPage();
+    renderPage(tabPath('published'));
 
     expect(await screen.findByText('Entfernte Kulturen')).toBeInTheDocument();
     expect(screen.getByText('Keine entfernten Kulturen.')).toBeInTheDocument();
@@ -1425,7 +1439,7 @@ describe('PublicLibraryModerationPage', () => {
         : Promise.resolve({ data: { results: [beefsteakTomato] } })
     ));
 
-    renderPage();
+    renderPage(tabPath('species'));
 
     const speciesSection = await screen.findByRole('table', { name: 'Kulturarten' });
     expect(await within(speciesSection).findByText('Gehört zur Sammelart Tomate (5 Kulturarten)')).toBeInTheDocument();
@@ -1444,7 +1458,7 @@ describe('PublicLibraryModerationPage', () => {
         : Promise.resolve({ data: { results: [salat, gartensalat] } })
     ));
 
-    renderPage();
+    renderPage(tabPath('species'));
 
     const speciesSection = await screen.findByRole('table', { name: 'Kulturarten' });
     const salatRow = (await within(speciesSection).findByText('Salat')).closest('tr') as HTMLElement;
@@ -1480,7 +1494,7 @@ describe('PublicLibraryModerationPage', () => {
       },
     })).mockResolvedValue({ data: { ...potato, scientific_name: 'Solanum lycopersicum' } });
 
-    renderPage();
+    renderPage(tabPath('species'));
     const speciesSection = await screen.findByRole('table', { name: 'Kulturarten' });
     await user.click(within(speciesSection).getByRole('button', { name: 'Kulturart bearbeiten' }));
     const dialog = await screen.findByRole('dialog', { name: 'Kulturart bearbeiten' });
@@ -1528,7 +1542,7 @@ describe('PublicLibraryModerationPage', () => {
       },
     });
 
-    renderPage();
+    renderPage(tabPath('species'));
 
     const speciesSection = await screen.findByRole('table', { name: 'Kulturarten' });
     expect(screen.getByRole('heading', { name: 'Kulturarten' })).toBeInTheDocument();
@@ -1591,7 +1605,7 @@ describe('PublicLibraryModerationPage', () => {
       data: { count: 1, next: null, previous: null, results: [liveContribution()] },
     });
     const user = userEvent.setup();
-    renderPage();
+    renderPage(tabPath('published'));
 
     const feed = await screen.findByTestId('live-contributions-panel');
     const row = await within(feed).findByTestId('live-contribution-row-21');
@@ -1635,7 +1649,7 @@ describe('PublicLibraryModerationPage', () => {
       data: { contribution: liveContribution({ status: 'reverted' }), preview: {} },
     });
     const user = userEvent.setup();
-    renderPage();
+    renderPage(tabPath('published'));
 
     const row = await screen.findByTestId('live-contribution-row-21');
     await user.click(within(row).getByRole('button', { name: 'Zurücknehmen' }));
@@ -1666,7 +1680,7 @@ describe('PublicLibraryModerationPage', () => {
     const user = userEvent.setup();
 
     try {
-      renderPage();
+      renderPage(tabPath('published'));
 
       const row = await screen.findByTestId('live-contribution-row-21');
       await user.click(within(row).getByRole('button', { name: 'Stufe verwalten' }));
@@ -1760,7 +1774,7 @@ describe('PublicLibraryModerationPage', () => {
       }),
     });
     const user = userEvent.setup();
-    renderPage();
+    renderPage(tabPath('published'));
 
     const row = await screen.findByTestId('live-contribution-row-21');
     await user.click(within(row).getByRole('button', { name: 'Stufe verwalten' }));
@@ -1804,7 +1818,7 @@ describe('PublicLibraryModerationPage', () => {
       resolveSave = resolve;
     }));
     const user = userEvent.setup();
-    renderPage();
+    renderPage(tabPath('published'));
 
     const row = await screen.findByTestId('live-contribution-row-21');
     await user.click(within(row).getByRole('button', { name: 'Stufe verwalten' }));
@@ -1842,7 +1856,7 @@ describe('PublicLibraryModerationPage', () => {
       data: trustDetail({ trust_level: 'established' }),
     });
     const user = userEvent.setup();
-    renderPage();
+    renderPage(tabPath('published'));
 
     const row = await screen.findByTestId('live-contribution-row-21');
     await user.click(within(row).getByRole('button', { name: 'Stufe verwalten' }));
@@ -1863,7 +1877,7 @@ describe('PublicLibraryModerationPage', () => {
       .mockResolvedValue({ data: { count: 0, next: null, previous: null, results: [] } });
     apiMocks.setContributorTrust.mockResolvedValue({ data: trustDetail({ trust_level: 'established' }) });
     const user = userEvent.setup();
-    renderPage();
+    renderPage(tabPath('published'));
 
     const row = await screen.findByTestId('live-contribution-row-21');
     await user.click(within(row).getByRole('button', { name: 'Stufe verwalten' }));
@@ -1882,7 +1896,7 @@ describe('PublicLibraryModerationPage', () => {
     });
     apiMocks.setContributorTrust.mockRejectedValueOnce(new Error('boom'));
     const user = userEvent.setup();
-    renderPage();
+    renderPage(tabPath('published'));
 
     const row = await screen.findByTestId('live-contribution-row-21');
     await user.click(within(row).getByRole('button', { name: 'Stufe verwalten' }));
@@ -1909,7 +1923,7 @@ describe('PublicLibraryModerationPage', () => {
       response: { status: 409, data: { code: 'trust_decision_changed' } },
     });
     const user = userEvent.setup();
-    renderPage();
+    renderPage(tabPath('published'));
 
     const row = await screen.findByTestId('live-contribution-row-21');
     await user.click(within(row).getByRole('button', { name: 'Stufe verwalten' }));
@@ -1934,7 +1948,7 @@ describe('PublicLibraryModerationPage', () => {
     });
     apiMocks.contributorTrust.mockResolvedValue({ data: trustDetail({ can_change: false, is_moderator: true }) });
     const user = userEvent.setup();
-    renderPage();
+    renderPage(tabPath('published'));
 
     const row = await screen.findByTestId('live-contribution-row-21');
     await user.click(within(row).getByRole('button', { name: 'Stufe verwalten' }));
@@ -1955,7 +1969,7 @@ describe('PublicLibraryModerationPage', () => {
     const user = userEvent.setup();
 
     try {
-      renderPage();
+      renderPage(tabPath('contributors'));
 
       const panel = await screen.findByTestId('contribution-policy-panel');
       await user.click(await within(panel).findByRole('switch', { name: /Direkte Veröffentlichung für Standardkonten/ }));
@@ -2285,6 +2299,306 @@ describe('PublicLibraryModerationPage', () => {
       } finally {
         window.removeEventListener(GLOBAL_SNACKBAR_EVENT, recordSnackbar);
       }
+    });
+  });
+
+  describe('staying in place after a decision (#2935)', () => {
+    const request = (id: number, name: string) => ({
+      id, user: id, user_label: name, motivation: 'Ich möchte helfen.', status: 'pending',
+      created_at: '2026-07-27T08:00:00Z',
+    });
+    const requests = (...rows: ReturnType<typeof request>[]) => ({ data: { count: rows.length, results: rows } });
+    const row = (name: string) => screen.getByText(name).closest('tr') as HTMLElement;
+    const approveRequest = (name: string) => within(row(name)).getByRole('button', { name: 'Annehmen' });
+    const recordSnackbars = () => {
+      const snackbars: GlobalSnackbarDetail[] = [];
+      const record = (event: Event) => snackbars.push((event as CustomEvent<GlobalSnackbarDetail>).detail);
+      window.addEventListener(GLOBAL_SNACKBAR_EVENT, record);
+      return { snackbars, stop: () => window.removeEventListener(GLOBAL_SNACKBAR_EVENT, record) };
+    };
+
+    beforeEach(() => {
+      apiMocks.moderatorRequestList.mockResolvedValue(requests(request(3, 'Jonas'), request(4, 'Kim')));
+    });
+
+    it('keeps the lists shown while refreshing and focuses the row that moved up, not an action', async () => {
+      const user = userEvent.setup();
+      renderPage(tabPath('contributors'));
+      await screen.findByText('Jonas');
+      apiMocks.moderatorRequestList.mockReturnValue(new Promise(() => undefined));
+
+      await user.click(approveRequest('Jonas'));
+
+      await waitFor(() => expect(screen.queryByText('Jonas')).not.toBeInTheDocument());
+      // The other lists stay mounted while the refresh is still running.
+      expect(screen.getByText('Tomate (Roma)')).toBeInTheDocument();
+      await waitFor(() => expect(row('Kim')).toHaveFocus());
+      expect(row('Kim')).toHaveAccessibleName('Kim');
+    });
+
+    it('does nothing to the next entry on a second Enter', async () => {
+      const user = userEvent.setup();
+      renderPage(tabPath('contributors'));
+      await screen.findByText('Jonas');
+      apiMocks.moderatorRequestList.mockReturnValue(new Promise(() => undefined));
+      within(row('Jonas')).getByRole('button', { name: 'Ablehnen' }).focus();
+
+      await user.keyboard('{Enter}');
+      await waitFor(() => expect(row('Kim')).toHaveFocus());
+      await user.keyboard('{Enter}');
+      await user.keyboard(' ');
+
+      expect(apiMocks.moderatorRequestReject).toHaveBeenCalledTimes(1);
+      expect(apiMocks.moderatorRequestApprove).not.toHaveBeenCalled();
+    });
+
+    it('leaves the focus where the moderator moved it in the meantime', async () => {
+      let finishApproval: () => void = () => undefined;
+      apiMocks.moderatorRequestApprove.mockReturnValue(new Promise((resolve) => {
+        finishApproval = () => resolve({ data: {} });
+      }));
+      const user = userEvent.setup();
+      renderPage(tabPath('contributors'));
+      await screen.findByText('Jonas');
+      apiMocks.moderatorRequestList.mockReturnValue(new Promise(() => undefined));
+      await user.click(approveRequest('Jonas'));
+      const elsewhere = screen.getByRole('tab', { name: /Mitwirkende/ });
+      elsewhere.focus();
+
+      await act(async () => {
+        finishApproval();
+        // Longer than the hook waits for the lists to settle.
+        await new Promise((resolve) => setTimeout(resolve, 300));
+      });
+
+      expect(screen.queryByText('Jonas')).not.toBeInTheDocument();
+      expect(elsewhere).toHaveFocus();
+    });
+
+    it('focuses the section heading once the list is empty', async () => {
+      apiMocks.moderatorRequestList.mockResolvedValueOnce(requests(request(3, 'Jonas')))
+        .mockResolvedValue(requests());
+      const user = userEvent.setup();
+      renderPage(tabPath('contributors'));
+      await screen.findByText('Jonas');
+
+      await user.click(approveRequest('Jonas'));
+
+      await waitFor(() => expect(screen.getByRole('heading', { name: 'Moderator-Anfragen' })).toHaveFocus());
+    });
+
+    it('keeps the decided row away and offers a retry when the refresh fails', async () => {
+      const { snackbars, stop } = recordSnackbars();
+      const user = userEvent.setup();
+      try {
+        renderPage(tabPath('contributors'));
+        await screen.findByText('Jonas');
+        apiMocks.moderatorRequestList.mockRejectedValue(new Error('offline'));
+
+        await user.click(approveRequest('Jonas'));
+
+        await waitFor(() => expect(snackbars).toContainEqual(expect.objectContaining({
+          severity: 'error', message: 'Die Moderationsdaten konnten nicht geladen werden.', actionLabel: expect.any(String),
+        })));
+        expect(screen.queryByText('Jonas')).not.toBeInTheDocument();
+        expect(screen.getByText('Kim')).toBeInTheDocument();
+        expect(screen.getByText('Tomate (Roma)')).toBeInTheDocument();
+      } finally {
+        stop();
+      }
+    });
+
+    it('keeps the row and returns focus to it when the decision fails', async () => {
+      apiMocks.moderatorRequestApprove.mockRejectedValue(new Error('offline'));
+      const user = userEvent.setup();
+      renderPage(tabPath('contributors'));
+      await screen.findByText('Jonas');
+
+      await user.click(approveRequest('Jonas'));
+
+      // The row, or still the button the moderator used: never anything about another entry.
+      await waitFor(() => expect(row('Jonas')).toContainElement(document.activeElement as HTMLElement));
+      expect(screen.getByText('Kim')).toBeInTheDocument();
+    });
+
+    it('never lets an overtaken refresh bring a decided row back', async () => {
+      const user = userEvent.setup();
+      renderPage(tabPath('contributors'));
+      await screen.findByText('Jonas');
+      let resolveFirst: (value: unknown) => void = () => undefined;
+      apiMocks.moderatorRequestList
+        .mockReturnValueOnce(new Promise((resolve) => { resolveFirst = resolve; }))
+        .mockResolvedValue(requests());
+
+      await user.click(approveRequest('Jonas'));
+      await waitFor(() => expect(approveRequest('Kim')).toBeEnabled());
+      await user.click(approveRequest('Kim'));
+      await screen.findByText('Keine offenen Moderator-Anfragen.');
+      await act(async () => { resolveFirst(requests(request(4, 'Kim'))); });
+
+      expect(screen.queryByText('Kim')).not.toBeInTheDocument();
+    });
+
+    it('keeps queue filters and the remaining selection after a decision', async () => {
+      const proposal = (await apiMocks.pendingChangeProposals()).data.results[0];
+      apiMocks.pendingChangeProposals.mockResolvedValue({
+        data: {
+          count: 3,
+          results: [
+            proposal,
+            { ...proposal, id: 12, public_crop: 43, public_crop_label: 'Salat (Bijou)' },
+            { ...proposal, id: 13, public_crop: 44, public_crop_label: 'Kohl', proposed_by_label: 'Kim' },
+          ],
+        },
+      });
+      const user = userEvent.setup();
+      renderPage();
+      await screen.findByText('Salat (Bijou)');
+      await user.click(screen.getByRole('combobox', { name: 'Eingereicht von' }));
+      await user.click(await screen.findByRole('option', { name: 'Mara' }));
+      await user.click(screen.getByRole('checkbox', { name: '„Salat (Bijou)“ auswählen' }));
+      apiMocks.pendingChangeProposals.mockReturnValue(new Promise(() => undefined));
+
+      await user.click(within(row('Tomate (Roma)')).getByRole('button', { name: 'Prüfen' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Beitrag prüfen' });
+      await within(dialog).findByRole('region');
+      await user.click(within(dialog).getByRole('button', { name: 'Annehmen' }));
+
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      expect(screen.queryByText('Tomate (Roma)')).not.toBeInTheDocument();
+      expect(screen.getByRole('combobox', { name: 'Eingereicht von' })).toHaveTextContent('Mara');
+      expect(screen.queryByText('Kohl')).not.toBeInTheDocument();
+      expect(screen.getByRole('checkbox', { name: '„Salat (Bijou)“ auswählen' })).toBeChecked();
+      await waitFor(() => expect(row('Salat (Bijou)')).toHaveFocus());
+    });
+  });
+
+  describe('what a decision updates before the refresh answers (#2935)', () => {
+    const approveFirst = async (user: ReturnType<typeof userEvent.setup>) => {
+      await user.click(await screen.findByRole('button', { name: 'Prüfen' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Beitrag prüfen' });
+      await within(dialog).findByRole('region');
+      apiMocks.pendingChangeProposals.mockReturnValue(new Promise(() => undefined));
+      await user.click(within(dialog).getByRole('button', { name: 'Annehmen' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    };
+
+    it('takes the decided contribution off the tab count', async () => {
+      const user = userEvent.setup();
+      renderPage();
+      expect(await screen.findByRole('tab', { name: 'Beiträge (1)' })).toBeInTheDocument();
+
+      await approveFirst(user);
+
+      expect(screen.getByRole('tab', { name: 'Beiträge' })).toBeInTheDocument();
+    });
+
+    it('keeps a decided contribution in the view of new replies', async () => {
+      const user = userEvent.setup();
+      renderPage();
+      await user.click(await screen.findByRole('button', { name: 'Neue Antworten' }));
+      await waitFor(() => expect(apiMocks.pendingChangeProposals).toHaveBeenCalledWith({ status: 'new_replies' }));
+
+      await approveFirst(user);
+
+      expect(screen.getByText('Tomate (Roma)')).toBeInTheDocument();
+    });
+
+    it('keeps a chosen filter value after its last row is decided', async () => {
+      const proposal = (await apiMocks.pendingChangeProposals()).data.results[0];
+      apiMocks.pendingChangeProposals.mockResolvedValue({
+        data: {
+          count: 2,
+          results: [proposal, { ...proposal, id: 12, public_crop: 43, public_crop_label: 'Kohl', proposed_by_label: 'Kim' }],
+        },
+      });
+      const user = userEvent.setup();
+      renderPage();
+      await screen.findByText('Kohl');
+      await user.click(screen.getByRole('combobox', { name: 'Eingereicht von' }));
+      await user.click(await screen.findByRole('option', { name: 'Kim' }));
+
+      await approveFirst(user);
+
+      expect(screen.queryByText('Kohl')).not.toBeInTheDocument();
+      expect(screen.getByRole('combobox', { name: 'Eingereicht von' })).toHaveTextContent('Kim');
+    });
+  });
+
+  describe('tabs (#2935)', () => {
+    const tab = (name: string | RegExp) => screen.getByRole('tab', { name });
+    const tabNames = () => screen.getAllByRole('tab').map((element) => element.textContent);
+
+    const Location = () => <output data-testid="location">{useLocation().search}</output>;
+    const renderWithLocation = (entry: string) => render(
+      <MemoryRouter initialEntries={[entry]}>
+        <PublicLibraryModerationPage />
+        <Location />
+      </MemoryRouter>,
+    );
+
+    it('opens on the contributions tab and counts open work only', async () => {
+      apiMocks.plantHealthList.mockResolvedValue({ data: { count: 4, results: [] } });
+
+      renderPage();
+
+      await waitFor(() => expect(tabNames()).toEqual([
+        'Beiträge (1)', 'Kulturarten (1)', 'Krankheiten & Schädlinge (4)', 'Veröffentlicht & entfernt', 'Mitwirkende (1)',
+      ]));
+      expect(tab('Beiträge (1)')).toHaveAttribute('aria-selected', 'true');
+      expect(screen.getByRole('tabpanel', { name: 'Beiträge (1)' })).toHaveTextContent('Tomate (Roma)');
+      expect(screen.queryByRole('heading', { name: 'Moderator-Anfragen' })).not.toBeInTheDocument();
+    });
+
+    it('takes the tab from the URL and writes a switch there', async () => {
+      const user = userEvent.setup();
+      renderWithLocation('/app/public-library-moderation?tab=species');
+      expect(await screen.findByRole('tab', { name: /Kulturarten/ })).toHaveAttribute('aria-selected', 'true');
+
+      await user.click(tab(/Mitwirkende/));
+
+      expect(screen.getByTestId('location')).toHaveTextContent('?tab=contributors');
+      expect(screen.getByRole('heading', { name: 'Moderator-Anfragen' })).toBeInTheDocument();
+    });
+
+    it('shows the default tab for an unknown value', async () => {
+      renderPage(tabPath('nonsense'));
+
+      expect(await screen.findByRole('tab', { name: /Beiträge/ })).toHaveAttribute('aria-selected', 'true');
+    });
+
+    it('keeps the filters of another tab while switching', async () => {
+      const user = userEvent.setup();
+      renderPage(tabPath('species'));
+      const search = await screen.findByRole('textbox', { name: /Kulturart/ });
+      await user.type(search, 'Spin');
+
+      await user.click(tab(/Beiträge/));
+      await user.click(tab(/Kulturarten/));
+
+      expect(screen.getByRole('textbox', { name: /Kulturart/ })).toHaveValue('Spin');
+    });
+
+    it.each([
+      ['?contributionId=11', /Beiträge/],
+      ['?speciesId=4', /Kulturarten/],
+    ])('opens the tab of the deep link %s', async (search, name) => {
+      apiMocks.cropSpeciesGet.mockResolvedValue({ data: null });
+      renderWithLocation(`/app/public-library-moderation${search}`);
+
+      await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent(/^\?tab=/));
+      expect(screen.getByRole('tab', { name, hidden: true })).toHaveAttribute('aria-selected', 'true');
+    });
+
+    it('hides the contributors tab without any of its sections', async () => {
+      authUser.is_staff = false;
+      authUser.crop_library_contributor_trust_enabled = false;
+
+      renderPage(tabPath('contributors'));
+
+      expect(await screen.findByRole('tab', { name: /Beiträge/ })).toHaveAttribute('aria-selected', 'true');
+      expect(screen.queryByRole('tab', { name: /Mitwirkende/ })).not.toBeInTheDocument();
+      expect(screen.getByRole('tab', { name: 'Entfernt' })).toBeInTheDocument();
     });
   });
 });

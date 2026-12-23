@@ -94,11 +94,13 @@ export default function CropSpeciesChangesPanel({ formatDate }: CropSpeciesChang
       {failed ? (
         <Alert
           severity="error"
+          sx={{ mb: changes.length > 0 ? 1.5 : 0 }}
           action={<Button color="inherit" size="small" onClick={reload}>{t('common:runtime.retryAction')}</Button>}
         >
           {t(`${prefix}.loadError`)}
         </Alert>
-      ) : loading ? (
+      ) : null}
+      {failed && changes.length === 0 ? null : loading ? (
         <Box sx={{ display: 'flex', justifyContent: 'center', py: 2 }}>
           <CircularProgress size={24} aria-label={t('common:messages.loading')} />
         </Box>

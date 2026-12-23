@@ -2141,6 +2141,16 @@
             }
           }
         }
+      },
+      "tabs": {
+        "ariaLabel": "Domaines de modération",
+        "contributions": "Contributions",
+        "species": "Espèces cultivées",
+        "plantHealth": "Maladies et ravageurs",
+        "published": "Publiées et supprimées",
+        "removed": "Supprimées",
+        "contributors": "Personnes contributrices",
+        "withCount": "{{label}} ({{total}})"
       }
     },
     "publishConfirm": {

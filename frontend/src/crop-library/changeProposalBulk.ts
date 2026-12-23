@@ -108,6 +108,26 @@ export function queueFilterOptions(
   };
 }
 
+/**
+ * The options plus the chosen ones no loaded row has anymore, so a decision
+ * never blanks a filter the moderator set (#2935).
+ */
+export function keepChosenOptions(
+  options: { contributors: string[]; crops: QueueCropOption[] },
+  filters: QueueFilters,
+  cropLabel: string,
+): { contributors: string[]; crops: QueueCropOption[] } {
+  const { contributor, crop } = filters;
+  return {
+    contributors: contributor === null || options.contributors.includes(contributor)
+      ? options.contributors
+      : [...options.contributors, contributor],
+    crops: !crop || options.crops.some((option) => option.key === crop)
+      ? options.crops
+      : [...options.crops, { key: crop, label: cropLabel }],
+  };
+}
+
 /** Splits ids or items into requests of at most `BULK_APPROVAL_LIMIT` (a package may hold more, #2931). */
 export function inBulkBatches<T>(values: T[], size: number = BULK_APPROVAL_LIMIT): T[][] {
   const batches: T[][] = [];

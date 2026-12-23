@@ -91,6 +91,8 @@ Las contribuciones desde tus propios cultivos se evalúan por grupo coherente de
 
 **Para moderadores:**
 
+La página se divide en las pestañas **Contribuciones**, **Especies de cultivo**, **Enfermedades y plagas**, **Publicado y eliminado** y **Colaboradores**; el número de una pestaña indica lo que queda pendiente. Tras una decisión te quedas en el mismo sitio y se conservan los filtros y la búsqueda.
+
 En la página de moderación (**Moderar la biblioteca de cultivos**, solo en el navegador — nunca con tokens de API), los moderadores gestionan las contribuciones publicadas directamente y los niveles de contribución:
 
 - **Publicadas directamente (lista reciente):** muestra las contribuciones publicadas sin revisión previa, filtrables por estado, revisión visual, tipo, cultivo o variedad, persona contribuyente, intervalo de fechas y reportes abiertos. Marcar una entrada como **Vista** solo registra que un moderador la miró; no es una aprobación ni una validación.

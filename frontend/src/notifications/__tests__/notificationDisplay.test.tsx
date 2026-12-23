@@ -472,3 +472,18 @@ describe('crop library species change notification (#2762)', () => {
     expect(getNotificationLink(partly)).toBe('/app/crops?speciesReview=1');
   });
 });
+
+describe('notification targets on the moderation page (#2935)', () => {
+  const moderation = (notificationType: string) => ({
+    ...REASSIGNMENT, notification_type: notificationType, target_type: 'public_library_moderation', payload: {},
+  }) as typeof REASSIGNMENT;
+
+  it.each([
+    ['crop_species_proposal_submitted', '/app/public-library-moderation?tab=species'],
+    ['moderator_request_submitted', '/app/public-library-moderation?tab=contributors'],
+    ['public_crop_change_proposal_submitted', '/app/public-library-moderation'],
+    ['crop_library_moderation_summary', '/app/public-library-moderation'],
+  ])('opens the matching tab for %s', (type, link) => {
+    expect(getNotificationLink(moderation(type))).toBe(link);
+  });
+});

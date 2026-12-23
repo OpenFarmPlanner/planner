@@ -8,7 +8,8 @@ export function EntryCard({ entry, disabled, onEdit, onReview, onReject, onArchi
   onArchive: () => void; onReopen: () => void; onHistory: () => void; onHost: (host?: PlantHealthHost) => void; onArchiveHost: (host: PlantHealthHost) => void;
 }) {
   const { t } = useTranslation(['crops', 'common']);
-  return <Paper component="article" aria-label={entry.display_name} variant="outlined" sx={{ p: { xs: 1.5, sm: 2 }, minWidth: 0 }}>
+  return <Paper component="article" aria-label={entry.display_name} variant="outlined" sx={{ p: { xs: 1.5, sm: 2 }, minWidth: 0 }}
+    data-decision-row={`entry:${entry.id}`} tabIndex={-1}>
     <Stack spacing={1.5}>
       <Typography component="h3" variant="h6" sx={{ overflowWrap: 'anywhere' }}>{entry.display_name}</Typography>
       {entry.scientific_name ? <Typography sx={{ fontStyle: 'italic', overflowWrap: 'anywhere' }}>{entry.scientific_name}</Typography> : null}

@@ -73,19 +73,26 @@ export default function ContributionPolicyPanel({
   const switchReasonInputRef = useRef<HTMLTextAreaElement | null>(null);
 
   const [reloadToken, setReloadToken] = useState(0);
+  const hasDataRef = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
     Promise.all([publicCropAPI.contributionStats(), publicCropAPI.contributionPolicy()])
       .then(([statsResponse, policyResponse]) => {
         if (cancelled) return;
+        hasDataRef.current = true;
         setStats(statsResponse.data);
         setPolicy(policyResponse.data);
         setFailed(false);
       })
-      .catch(() => { if (!cancelled) setFailed(true); });
+      .catch(() => {
+        if (cancelled) return;
+        // Shown figures stay; a failed refresh behind them only says so.
+        if (hasDataRef.current) showGlobalSnackbar({ message: t(`${prefix}.loadError`), severity: 'error' });
+        else setFailed(true);
+      });
     return () => { cancelled = true; };
-  }, [refreshToken, reloadToken]);
+  }, [refreshToken, reloadToken, t]);
 
   useEffect(() => {
     if (switchFocusRequest === 0) return;
@@ -303,11 +310,15 @@ function ContributorTrustList({
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
+  // A new refresh token alone reloads behind the shown accounts.
+  const shownQueryRef = useRef('');
 
   useEffect(() => {
     let cancelled = false;
+    const query = JSON.stringify([level, search, page]);
+    const isRefresh = shownQueryRef.current === query;
     const timeout = window.setTimeout(() => {
-      setLoading(true);
+      if (!isRefresh) setLoading(true);
       setFailed(false);
       publicCropAPI.contributorTrustList({
         page,
@@ -317,17 +328,22 @@ function ContributorTrustList({
       })
         .then((response) => {
           if (cancelled) return;
+          shownQueryRef.current = query;
           setRows(response.data.results);
           setTotal(response.data.count);
         })
-        .catch(() => { if (!cancelled) setFailed(true); })
+        .catch(() => {
+          if (cancelled) return;
+          if (isRefresh) showGlobalSnackbar({ message: t(`${prefix}.listLoadError`), severity: 'error' });
+          else setFailed(true);
+        })
         .finally(() => { if (!cancelled) setLoading(false); });
     }, 250);
     return () => {
       cancelled = true;
       window.clearTimeout(timeout);
     };
-  }, [level, search, page, refreshToken]);
+  }, [level, search, page, refreshToken, t]);
 
   return (
     <Stack spacing={1.5} sx={{ mt: 2 }} component="section" aria-labelledby={headingId}>

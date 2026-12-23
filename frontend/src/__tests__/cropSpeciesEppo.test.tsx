@@ -86,8 +86,8 @@ vi.mock('../crop-library/components/ChangeProposalQueue', () => ({
 import PublicLibraryModerationPage from '../crop-library/pages/PublicLibraryModerationPage';
 import PublicCropLibraryPage from '../crop-library/pages/PublicCropLibraryPage';
 
-const withProviders = (node: React.ReactElement) => (
-  <MemoryRouter>
+const withProviders = (node: React.ReactElement, entry = '/') => (
+  <MemoryRouter initialEntries={[entry]}>
     <I18nextProvider i18n={i18n}>{node}</I18nextProvider>
   </MemoryRouter>
 );
@@ -316,7 +316,7 @@ describe('Crop species EPPO codes (#2467)', () => {
       },
     });
 
-    render(withProviders(<PublicLibraryModerationPage />));
+    render(withProviders(<PublicLibraryModerationPage />, '/app/public-library-moderation?tab=species'));
 
     const speciesTable = await screen.findByRole('table', { name: 'Kulturarten' });
     const eppoLink = within(speciesTable).getByRole('link', { name: /CUMSA/i });

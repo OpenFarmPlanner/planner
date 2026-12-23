@@ -29,6 +29,7 @@ import { getCropFieldLabel } from '../../pages/cropsHistoryUtils';
 import { ContributorTrustChip } from './ContributorTrustChip';
 import LiveContributionRevertDialog from './LiveContributionRevertDialog';
 import { summarizeProposedProvenance } from '../contributorSources';
+import { useDecisionFocus } from '../useDecisionFocus';
 import { isSafeHttpUrl } from '../provenanceGroups';
 import { LIVE_ROUTING_REASONS, extractRoutingReasons } from '../routingReasons';
 
@@ -73,6 +74,10 @@ export interface LiveContributionsPanelProps {
   onManageContributor: (userId: number) => void;
   /** Called after a revert or "seen" changed what the counts report. */
   onChanged?: () => void;
+  /** Bumped by the page after a decision elsewhere; the list refreshes in place. */
+  refreshToken?: number;
+  /** Called once the first load has settled, successfully or not. */
+  onFirstLoad?: () => void;
 }
 
 /**
@@ -84,6 +89,8 @@ export default function LiveContributionsPanel({
   formatDate,
   onManageContributor,
   onChanged,
+  refreshToken = 0,
+  onFirstLoad,
 }: LiveContributionsPanelProps) {
   const { t } = useTranslation(['crops', 'common']);
   const titleId = useId();
@@ -97,22 +104,65 @@ export default function LiveContributionsPanel({
   const [busy, setBusy] = useState(false);
   const [reverting, setReverting] = useState<LiveContribution | null>(null);
   const sequence = useRef(0);
+  const loadRef = useRef<(signal?: AbortSignal, background?: boolean) => Promise<void>>(async () => undefined);
+  const captureDecisionFocus = useDecisionFocus();
+  const restoreRevertFocusRef = useRef<() => void>(() => undefined);
 
-  const load = useCallback(async (signal?: AbortSignal): Promise<void> => {
+  const onFirstLoadRef = useRef(onFirstLoad);
+  useEffect(() => {
+    onFirstLoadRef.current = onFirstLoad;
+  }, [onFirstLoad]);
+
+  // A background load keeps the shown rows; only a new query shows the spinner.
+  const load = useCallback(async (signal?: AbortSignal, background = false): Promise<void> => {
     const current = ++sequence.current;
-    setLoading(true);
+    if (!background) setLoading(true);
     setFailed(false);
     try {
       const response = await publicCropAPI.liveContributions(feedParams(filters, page));
       if (current !== sequence.current || signal?.aborted) return;
+      // Decisions can empty the last page: step back instead of showing an empty one.
+      if (background && page > 1 && response.data.results.length === 0) {
+        setPage(page - 1);
+        return;
+      }
       setRows(response.data.results);
       setTotal(response.data.count);
-    } catch {
-      if (current === sequence.current && !signal?.aborted) setFailed(true);
+    } catch (error) {
+      if (current !== sequence.current || signal?.aborted) return;
+      // The server answers 404 for a page the decisions have emptied.
+      if (background && page > 1 && (error as { response?: { status?: number } }).response?.status === 404) {
+        setPage(page - 1);
+        return;
+      }
+      if (!background) {
+        setFailed(true);
+        return;
+      }
+      showGlobalSnackbar({
+        message: t(`${prefix}.loadError`),
+        severity: 'error',
+        actionLabel: t('common:runtime.retryAction'),
+        onAction: () => { void loadRef.current(undefined, true); },
+      });
     } finally {
-      if (current === sequence.current && !signal?.aborted) setLoading(false);
+      if (current === sequence.current && !signal?.aborted) {
+        setLoading(false);
+        onFirstLoadRef.current?.();
+      }
     }
-  }, [filters, page]);
+  }, [filters, page, t]);
+
+  useEffect(() => {
+    loadRef.current = load;
+  }, [load]);
+
+  const seenRefreshTokenRef = useRef(refreshToken);
+  useEffect(() => {
+    if (seenRefreshTokenRef.current === refreshToken) return;
+    seenRefreshTokenRef.current = refreshToken;
+    void loadRef.current(undefined, true);
+  }, [refreshToken]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -128,18 +178,36 @@ export default function LiveContributionsPanel({
     setPage(1);
   };
 
+  /** Shows a decision at once, dropping rows the filters no longer include. */
+  const applyDecision = (ids: number[], patch: Partial<LiveContribution>, leaves: boolean): void => {
+    const remaining = leaves
+      ? rows.filter((row) => !ids.includes(row.id))
+      : rows.map((row) => (ids.includes(row.id) ? { ...row, ...patch } : row));
+    setRows(remaining);
+    setTotal((previous) => previous - (rows.length - remaining.length));
+    if (remaining.length === 0 && page > 1) {
+      setLoading(true);
+      setPage(page - 1);
+    } else if (!onChanged) {
+      void loadRef.current(undefined, true);
+    }
+    // The page answers with a new refresh token, which reloads the feed.
+    onChanged?.();
+  };
+
   const markSeen = async (ids: number[]): Promise<void> => {
     if (busy || ids.length === 0) return;
+    const restoreFocus = captureDecisionFocus('live', `live:${ids[0]}`);
     setBusy(true);
     try {
       await publicCropAPI.markLiveContributionsSeen(ids);
       showGlobalSnackbar({ message: t(`${prefix}.markSeenSuccess`, { count: ids.length }), severity: 'success' });
-      await load();
-      onChanged?.();
+      applyDecision(ids, { moderator_seen_at: new Date().toISOString() }, filters.seen === 'unseen');
     } catch {
       showGlobalSnackbar({ message: t(`${prefix}.markSeenError`), severity: 'error' });
     } finally {
       setBusy(false);
+      restoreFocus();
     }
   };
 
@@ -154,9 +222,10 @@ export default function LiveContributionsPanel({
       sx={{ p: { xs: 1.5, sm: 2 }, borderRadius: 1 }}
       data-testid="live-contributions-panel"
       data-trust-section
+      data-decision-list="live"
       tabIndex={-1}
     >
-      <Typography component="h2" id={titleId} variant="h6" sx={{ mb: 0.5 }}>
+      <Typography component="h2" id={titleId} variant="h6" sx={{ mb: 0.5 }} tabIndex={-1} data-decision-heading>
         {t(`${prefix}.title`)}
       </Typography>
       <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
@@ -282,7 +351,10 @@ export default function LiveContributionsPanel({
               busy={busy}
               formatDate={formatDate}
               onMarkSeen={() => void markSeen([row.id])}
-              onRevert={() => setReverting(row)}
+              onRevert={() => {
+                restoreRevertFocusRef.current = captureDecisionFocus('live', `live:${row.id}`);
+                setReverting(row);
+              }}
               onManageContributor={onManageContributor}
             />
           ))}
@@ -304,8 +376,8 @@ export default function LiveContributionsPanel({
           onClose={() => setReverting(null)}
           onReverted={() => {
             setReverting(null);
-            void load();
-            onChanged?.();
+            applyDecision([reverting.id], { status: 'reverted' }, filters.status === 'live');
+            restoreRevertFocusRef.current();
           }}
         />
       ) : null}
@@ -341,6 +413,9 @@ function LiveContributionRow({
     <Box
       component="li"
       data-testid={`live-contribution-row-${row.id}`}
+      data-decision-row={`live:${row.id}`}
+      aria-label={row.public_crop.label}
+      tabIndex={-1}
       sx={{ border: 1, borderColor: 'divider', borderRadius: 1, p: 1.5 }}
     >
       <Stack
@@ -449,7 +524,12 @@ function LiveContributionRow({
         >
           {row.moderator_seen_at === null ? (
             <DisabledActionTooltip title={busyReason}>
-              <Button size="small" startIcon={<VisibilityOutlinedIcon />} disabled={busy} onClick={onMarkSeen}>
+              <Button
+                size="small"
+                startIcon={<VisibilityOutlinedIcon />}
+                disabled={busy}
+                onClick={onMarkSeen}
+              >
                 {t(`${prefix}.markSeen`)}
               </Button>
             </DisabledActionTooltip>
