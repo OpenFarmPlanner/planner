@@ -161,8 +161,8 @@ Django deployment check deliberately uses an obvious, non-production value.
 Routine checks are deterministic guardrails, not a replacement for review.
 Authorization boundaries, project scoping, OAuth account linking, token flows,
 and business-logic abuse cases require focused human or AI-assisted security
-review. Read the "Security Review Protocol" section of
-[`CLAUDE.md`](../CLAUDE.md#security-review-protocol) before starting one: each
+review. Read the [security review protocol](#security-review-protocol) below
+before starting one: each
 review is documented in a PR comment with the reviewed commit SHA, unfixed
 findings are tracked as `security` issues, and durable decisions go in
 [Security decisions](#security-decisions) below. The former
@@ -184,14 +184,148 @@ findings commits nothing, so it neither changes the head SHA, re-triggers CI
 nor conflicts with parallel PRs. Unfixed findings get an inline review
 comment and a `security` issue, and the job ends with one PR comment stating
 the reviewed commit SHA, the changed files and the result. Its trigger criteria and fix
-rules are summarized in the "Automated Claude PR Review" section of
-[`CLAUDE.md`](../CLAUDE.md#automated-claude-pr-review); the exact patterns
-live in the workflow's triage step.
+rules are summarized in [Automated Claude PR review](#automated-claude-pr-review)
+below; the exact patterns live in the workflow's triage step.
 
 The `Gemini PR Review` workflow (`.github/workflows/gemini-pr.yml`) adds an
 automatic code and security review by a third model family. It reports
 findings but fixes nothing; see
 [Automatic Gemini review](#automatic-gemini-review).
+
+### Security review protocol
+
+Claude and Codex alternate security reviews of this repository, so each tool
+has to be able to see what the other already covered. This protocol is
+binding; `CLAUDE.md` ("Security Review Protocol") keeps its essentials and the
+[private handoff](../CLAUDE.md#private-security-findings), which overrides the
+public steps below for sensitive, unfixed findings, and the
+`security-review-protocol` skill gives the order of work. Results are recorded
+where they can be acted on, never in a log file committed to the PR branch
+(fix commits for actual findings are fine; a review without findings
+commits nothing):
+
+- **Per-PR reviews** (automated or manual) are documented in a PR comment that
+  states the exact reviewed commit SHA, the scope (changed files) and the
+  result ("No issues" or the findings). Findings go as inline review comments
+  on the affected lines, otherwise in that comment with `path:line`.
+- **Findings not fixed within the PR** are tracked as GitHub issues labeled
+  `security`.
+- **Durable decisions** (accepted risks, deliberate exceptions, recurring
+  patterns) live in the [Security decisions](#security-decisions) section
+  below.
+- **Full sweeps** keep their narrative in a dated `docs/security-review-*.md`.
+- `docs/security-review-log.md` is frozen history: read it, never add to it.
+
+When you are about to perform a security review — a full sweep, a targeted
+review of a boundary, or the security part of a larger change:
+
+1. Read the [Security decisions](#security-decisions) section below,
+   the open `security` issues, and, for older context, the frozen
+   `docs/security-review-log.md` (an OPEN finding there that has no issue yet
+   is still open).
+2. Check who last reviewed your scope (latest security PR comments, issues,
+   dated reviews). If it was the other tool, do a real cross-review:
+   independently re-derive the findings from the code rather than accepting
+   them. If it was the same tool with nothing changed since, verify the prior
+   findings still hold instead of re-flagging them. Never-covered scope gets
+   reviewed and called out as such.
+3. For every open finding in your scope, check whether the code has since
+   fixed it; if so, close its issue naming the fixing commit or PR instead of
+   reporting it again.
+4. Report the result as described above. A review with no findings still
+   states that, with the reviewed SHA: "nothing found here, at this commit, by
+   this tool" is exactly what the other tool needs.
+
+### Automated Claude PR review
+
+`.github/workflows/claude-pr.yml` runs on `opened`, `synchronize`,
+`ready_for_review` and `labeled`. A deterministic triage job decides whether
+Claude runs a code review, a security review, or both; the exact path and
+content patterns live, commented, in the triage step's `env` block. This
+summary is binding; `CLAUDE.md` ("Automated Claude PR Review") keeps its
+essentials.
+
+- **Never runs** for drafts, fork PRs, Dependabot PRs, PRs labeled
+  `skip-claude`, or pushes whose latest commit is one of Claude's own fix
+  commits (detected from the commit's author and `claude-review:`/
+  `claude-security:` message prefix, not the GitHub push actor — those
+  commits are pushed with the default `GITHUB_TOKEN`, so GitHub always
+  reports the actor as `github-actions[bot]`), or pushes that change only
+  Playwright screenshot baselines (`frontend/e2e*/<spec>-snapshots/*.png`).
+- **Code review** when the PR changes ≥ 300 lines or ≥ 15 files (not counting
+  auto-generated migrations, lockfiles, snapshots, locale files, `docs/**`,
+  `*.md`), touches core domain logic (`crop_inheritance.py`,
+  `public_crops.py`, `services/seasons.py`), adds a hand-written migration
+  (`RunPython`/`RunSQL`), changes models, or carries the `claude-review` label.
+- **Security review** when it touches security-relevant paths (tenancy
+  context, views/serializers/permissions/urls, auth and API tokens, settings,
+  moderation/trust levels, personal data, Channels, workflows, Docker), adds a
+  new dependency, adds a line matching a risky pattern (`.raw(`,
+  `csrf_exempt`, `dangerouslySetInnerHTML`, `X-Project-Id`, …), or carries the
+  `claude-security` label. It runs after the code review, never in parallel.
+- **Fix rules:** every finding is fixed on the PR branch, one commit per
+  finding prefixed `claude-review:` or `claude-security:`, with migrations,
+  docs and i18n in the same commit per the rules of `CLAUDE.md`. The affected tests
+  (plus `tsc` and ESLint for frontend changes) run before each push; a fix
+  that cannot be made to pass is dropped and reported as not fixed. A review
+  without findings commits nothing, so it neither moves the head SHA nor
+  re-triggers CI. Each job ends with one summary comment listing fixes by
+  commit SHA and flagging behavior, API, data or migration changes and
+  uncertain fixes.
+- **Security review reporting:** no log file. The summary comment states the
+  reviewed commit SHA, the changed files and the result; unfixed findings get
+  an inline comment and a `security` issue (see the
+  [security review protocol](#security-review-protocol)).
+- **Completion gate:** an isolated job loads review policy from the immutable
+  PR base without running PR code; the required `quality` job explicitly fails
+  unless it passes. It requires validated final-head/scope completion
+  evidence (Claude, Codex or the Gemini review), an owner-reported
+  Antigravity security review, an intentional triage exemption, or an
+  explicitly approved human contingency. Gemini security findings for the head
+  block it. A skipped
+  triage is not a clean scan; authoring-agent self-review is not independent
+  approval. Workflow self-change/own-fix guards do not certify
+  a required review. First installation needs explicit human bootstrap approval.
+  See the [completion gate](#security-review-completion-gate-1045) below for
+  exact commands and recovery.
+- **Gemini reviewer:** `.github/workflows/gemini-pr.yml` reviews the current
+  head only when the coordinator adds the `gemini-review` label because Gemini
+  is next in the review order (the same exemptions, plus `skip-gemini`), with
+  the `GEMINI_API_KEY` secret and `gemini-4-hydrogen` by default
+  (`GEMINI_REVIEW_MODEL` selects another model, such as the paid-only
+  `gemini-4-neon`). It loads its code and prompt from the
+  base, checks out and runs no PR code, gives the model no tools, posts and
+  fixes nothing, and uploads deterministically validated evidence
+  (`gemini_completed`). See [Automatic Gemini review](#automatic-gemini-review).
+- **Subscription fallback:** if Claude's security review reports an exhausted
+  usage allowance, its incomplete job stays failed and a separate job requests
+  native Codex Security Review via
+  `@codex security review`, using the linked user's GitHub token. Other errors
+  still fail the job. The request uses the ChatGPT/Codex allowance, without an
+  OpenAI API key. It runs asynchronously and reports findings; it does not
+  apply Claude's automatic fixes. A green delivery job confirms delivery only,
+  not a completed or clean review. Claude completion also needs a validated
+  structured terminal report naming the final SHA and changed files.
+  Setup and follow-up expectations are described below.
+- **Native completion:** a completed clean native Codex Security Review needs no
+  additional human confirmation when the base-policy reader authenticates the
+  pinned GitHub app/bot, exact PR/full head, matching recent clean receipt,
+  last-editor provenance and trusted event-bound base/scope context. Code-review comments, reactions and request delivery
+  remain insufficient. Accepted evidence is described below.
+- **Local fallback:** when cloud providers cannot complete a review, prepare a
+  signed result with the trusted `scripts/ci/run_codex_review.cjs` launcher.
+  Validated fresh independent Codex execution covering the exact head/base and
+  all changed files with no findings or coverage gaps satisfies the gate
+  automatically, without per-PR human approval. The key and launcher hashes
+  are authenticated against the immutable base policy. Never fabricate a
+  receipt, reuse an authoring session or substitute unsigned JSON. An
+  independent human can still use `scripts/ci/local_security_review.py` when
+  all model budgets are exhausted; unsigned reports need explicit approval.
+  Installing/changing this trust policy requires one deliberate human approval.
+  Setup, key protection and recovery: [Recovery and explicit human
+  contingency](#recovery-and-explicit-human-contingency).
+- The action refuses to run on a PR that changes `claude-pr.yml` itself until
+  that change is on the default branch.
 
 ### Security review completion gate (#1045)
 

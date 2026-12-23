@@ -5,7 +5,8 @@ description: Release a version of OpenFarmPlanner and deploy it to staging and t
 
 # Release and deploy
 
-Binding rules: `CLAUDE.md` ("Release and Production Deploy Workflow").
+Binding rules: `CLAUDE.md` ("Release and Production Deploy Workflow") and
+[`docs/releases.md`](../../../docs/releases.md).
 Deploy scripts live in the sibling `ops` repo; its `README.md` describes every
 step and override. Read it before using an override flag. Skill discovery does
 not require ops, but deployment requires that authorized checkout and host

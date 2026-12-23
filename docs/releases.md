@@ -19,7 +19,8 @@ For a local version bump, `make bump-version TYPE=fix` uses
 patch to zero, `fix` increments the patch, and `breaking` increments the major
 version and resets minor and patch to zero. The script validates the semantic
 version and its single `VERSION` definition before replacing the version file
-atomically. The merge-based release flow below handles repository releases.
+atomically. Do not edit version files by hand when the script applies. The
+merge-based release flow below handles repository releases.
 
 The [automatic label workflow](../.github/workflows/auto-release-label.yml)
 runs when a PR is opened, edited, or updated with commits. It leaves existing
@@ -96,8 +97,9 @@ other merge: with strict up-to-date checks every open application PR then needs
 an update and fresh checks, so merging it after each application PR
 doubled that cost (owner decision, 2026-12-09).
 
-To release the batch, for example before a staging deploy, start **Release**
-on main with `merge=true`:
+Release a batch before a deploy, not after every merge. To release the batch,
+for example before a staging deploy, start **Release** on main with
+`merge=true`:
 
 ```bash
 gh workflow run release.yml --repo OpenFarmPlanner/planner --ref main -f merge=true
@@ -324,6 +326,7 @@ dry-run before reporting the tag, commit, test result and readiness to the
 release owner. The owner runs `./deploy/deploy_all.sh --env production`, or
 dispatches the Ops **Deploy** workflow for the tag (Ops
 `docs/github-actions-deploy.md`), which applies the same gates.
+Protected hotfixes use zero deployment overrides.
 After production verification, run `./deploy/stage_hotfix.sh restore` to bring
 back and verify regular staging. The Ops hotfix runbook covers rollback and
 interrupted deploys. After the release and staging restoration, remove the
