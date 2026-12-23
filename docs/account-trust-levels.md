@@ -492,28 +492,6 @@ its identity (`identity_conflict`, from the existing identity check).
   (`400 no_group_accepted`; reject the whole proposal instead). A new entry's
   identity (`variety`) and a version restore are never decided in parts
   (`400 group_not_rejectable`).
-#### Resolving a conflict (#2936)
-
-The current value of a conflicting group stays unless the moderator explicitly
-takes the proposed one, as merge tools that show a conflict do.
-
-- **Which conflicts.** A conflicting group of an edit has a `conflict_token`
-  in the review. A version restore, and every group of an entry whose crop
-  species or status changed since submission, have none and can only be
-  rejected. Bulk approval and AI suggestions never accept a conflicting group.
-- **The statement.** `{group, decision: "accept", conflict_token}` says the
-  conflict was reviewed. Without a token, for a group without one, or for an
-  approval of the whole proposal the answer is `409 proposal_base_conflict`.
-  The token is a digest of the group's current stored and effective values and
-  their inheritance source; if they differ under the row locks, the answer is
-  `409 proposal_review_stale`. This catches a change of the species entry a
-  variety inherits from, which leaves the variety's version unchanged.
-  `expected_version`, `expected_proposal_updated_at` and the revision are
-  checked as before.
-- **Record.** The stored decision of such a group carries
-  `replaced_newer_value: true`. Validation, protection and provenance are
-  those of any accepted group.
-
 - **Validation.** The accepted groups of an edit are validated together as a
   change of the current entry. A new entry's rejected values are cleared
   (the variety then inherits them, or leaves them empty), and the rest is
@@ -538,6 +516,28 @@ Notifications reuse the existing `Notification`/`create_notification`
 plumbing: `TYPE_PUBLIC_CROP_CHANGE_PROPOSAL_SUBMITTED` to every moderator on
 submission, `TYPE_PUBLIC_CROP_CHANGE_PROPOSAL_REVIEWED` back to the proposer
 on the decision.
+
+#### Resolving a conflict (#2936)
+
+The current value of a conflicting group stays unless the moderator explicitly
+takes the proposed one, as merge tools that show a conflict do.
+
+- **Which conflicts.** A conflicting group of an edit has a `conflict_token`
+  in the review. A version restore, and every group of an entry whose crop
+  species or status changed since submission, have none and can only be
+  rejected. Bulk approval and AI suggestions never accept a conflicting group.
+- **The statement.** `{group, decision: "accept", conflict_token}` says the
+  conflict was reviewed. Without a token, for a group without one, or for an
+  approval of the whole proposal the answer is `409 proposal_base_conflict`.
+  The token is a digest of the group's current stored and effective values and
+  their inheritance source; if they differ under the row locks, the answer is
+  `409 proposal_review_stale`. This catches a change of the species entry a
+  variety inherits from, which leaves the variety's version unchanged.
+  `expected_version`, `expected_proposal_updated_at` and the revision are
+  checked as before.
+- **Record.** The stored decision of such a group carries
+  `replaced_newer_value: true`. Validation, protection and provenance are
+  those of any accepted group.
 
 #### Feedback to the contributor
 

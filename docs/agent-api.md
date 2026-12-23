@@ -487,7 +487,10 @@ gains **read-only** access to the crop-library moderation queue:
   mean the moderator has to choose between a current and a proposed value,
   #2936). `review.bulk_eligible` and
   `review.bulk_blocker` say whether the web UI's bulk approval would take the
-  proposal (#2394); the API itself never approves.
+  proposal (#2394); the API itself never approves. A conflicting group in
+  `review.groups[]` may carry `conflict_token`, a digest of its current values
+  that the web UI echoes to take over the proposed value. It is informational
+  here: no token can approve.
 
 **No personal data (#2750).** A token or connection passes the responses on to
 an external AI provider that neither the contributors nor the other moderators
