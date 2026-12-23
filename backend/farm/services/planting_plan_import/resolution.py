@@ -399,7 +399,8 @@ def _resolve_area(
     if parsed.bed_share is None:
         return parsed.area_usage_sqm
     if bed is None:
-        # A bed still to be assigned is reported on its own; the share is checked once it is.
+        # A bed reference that did not resolve (open, or an invalid choice) is reported
+        # on its own; the share is checked once a bed is chosen.
         if bed_pending:
             return None
         errors.append(ImportIssue(

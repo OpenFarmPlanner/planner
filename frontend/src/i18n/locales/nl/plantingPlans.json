@@ -831,6 +831,8 @@
     "partialImportValid_other": "{{count}} geldige rijen kunnen worden geïmporteerd",
     "partialImportSkipped_one": "{{count}} rij met fouten wordt overgeslagen",
     "partialImportSkipped_other": "{{count}} rijen met fouten worden overgeslagen",
+    "partialImportOpen_one": "{{count}} rij met een open toewijzing wordt zonder toewijzing ook overgeslagen.",
+    "partialImportOpen_other": "{{count}} rijen met een open toewijzing worden zonder toewijzing ook overgeslagen.",
     "noValidRowsNotice": "Geen geldige rijen klaar om te importeren.",
     "showErrors_one": "{{count}} fout tonen",
     "showErrors_other": "{{count}} fouten tonen",

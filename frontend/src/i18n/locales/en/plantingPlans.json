@@ -831,6 +831,8 @@
     "partialImportValid_other": "{{count}} valid rows can be imported",
     "partialImportSkipped_one": "{{count}} row with errors will be skipped",
     "partialImportSkipped_other": "{{count}} rows with errors will be skipped",
+    "partialImportOpen_one": "{{count}} row with an open assignment will also be skipped unless assigned.",
+    "partialImportOpen_other": "{{count}} rows with an open assignment will also be skipped unless assigned.",
     "noValidRowsNotice": "There are no valid rows ready to import.",
     "showErrors_one": "Show {{count}} error",
     "showErrors_other": "Show {{count}} errors",

@@ -885,6 +885,9 @@ export function PlantingPlanImportDialog({
                         skipped: t('plantingPlans:import.partialImportSkipped', { count: errorCount }),
                       })
                       : t('plantingPlans:import.noValidRowsNotice')}
+                    {preview.summary.create > 0 && openCount > 0 && (
+                      <> {t('plantingPlans:import.partialImportOpen', { count: openCount })}</>
+                    )}
                   </Typography>
                   <Disclosure
                     label={t('plantingPlans:import.showErrors', { count: errorItems.length })}

@@ -4,11 +4,8 @@ import { apiRequest, loginWithDeterministicProject } from './utils';
 
 test.use({ serviceWorkers: 'block' });
 
-const LANGUAGES = ['de', 'en', 'fr', 'es', 'it', 'pt', 'nl'] as const;
-const FORMATS = ['ods', 'xlsx', 'csv', 'json'] as const;
-
-type Language = (typeof LANGUAGES)[number];
-type Format = (typeof FORMATS)[number];
+type Language = 'de' | 'fr';
+type Format = 'ods' | 'csv';
 
 interface Locale {
   crops: typeof import('../src/i18n/locales/de/crops.json');
@@ -42,13 +39,10 @@ async function openPlantingPlanImport(page: Page, locale: Locale): Promise<Locat
   return page.getByRole('dialog', { name: locale.plantingPlans.import.dialogTitle, exact: true });
 }
 
-// German covers every file format; each other language runs once.
-const CASES: ReadonlyArray<readonly [Language, Format]> = [
-  ...FORMATS.map(format => ['de', format] as const),
-  ...LANGUAGES.filter(language => language !== 'de').map(
-    (language, index) => [language, FORMATS[index % FORMATS.length]] as const,
-  ),
-];
+// Only what needs a browser and the real endpoints: a spreadsheet in German and a
+// text file in another language. plantingPlanTemplateFit.test.ts covers every
+// language and format of the template statically.
+const CASES = [['de', 'ods'], ['fr', 'csv']] as const;
 
 for (const [language, format] of CASES) {
   test(`${language} ${format}: the three import templates fit together (#2939)`, async ({ page, request }, info) => {
@@ -81,7 +75,7 @@ for (const [language, format] of CASES) {
     await page.getByRole('menuitem', { name: locale.crops.import.menuLabel, exact: true }).click();
     const crops = page.getByRole('dialog', { name: locale.crops.import.selectFileTitle, exact: true });
     // The crop template comes as ODS or Excel only.
-    await chooseTemplate(page, crops, locale, format === 'xlsx' ? 'xlsx' : 'ods', outputPath);
+    await chooseTemplate(page, crops, locale, 'ods', outputPath);
     const applied = page.waitForResponse(response => response.url().includes('/crops/import/apply/'));
     await page.getByRole('dialog').getByRole('button', { name: locale.crops.import.start, exact: true }).click();
     expect(((await (await applied).json()) as { errors: unknown[] }).errors).toEqual([]);

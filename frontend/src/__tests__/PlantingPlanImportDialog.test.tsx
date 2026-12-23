@@ -1016,4 +1016,61 @@ describe('PlantingPlanImportDialog', () => {
     expect(alert).not.toHaveTextContent('nicht gefunden');
     expect(alert).not.toHaveTextContent('Beet 1');
   });
+
+  it('names open rows next to faulty ones in the partial import notice (#2939)', async () => {
+    await i18n.changeLanguage('de');
+    const user = userEvent.setup();
+    const item = (index: number, assignmentOpen: boolean, code: string) => ({
+      index,
+      status: 'error' as const,
+      assignment_open: assignmentOpen,
+      source_sheet: null,
+      source_row: index + 2,
+      season: '2027',
+      season_key: '2027-01-01..2027-12-31',
+      crop_id: null,
+      crop: 'Tomate',
+      variety: null,
+      bed_id: null,
+      bed: 'Beet 1',
+      cultivation_type: null,
+      area_usage_sqm: null,
+      planting_date: null,
+      is_history: false,
+      errors: [{ code, severity: 'error' as const, detail: code }],
+      warnings: [],
+    });
+    vi.mocked(plantingPlanImportAPI.preview).mockResolvedValueOnce({
+      data: {
+        project: { id: 5, name: 'Pilotbetrieb' },
+        active_season: null,
+        can_apply: true,
+        summary: {
+          total: 4,
+          create: 1,
+          duplicate: 0,
+          skipped: 0,
+          error: 3,
+          open_assignment_rows: 2,
+          warning_rows: 0,
+          history_rows: 0,
+          missing_seasons: 0,
+        },
+        seasons: [],
+        missing_seasons: [],
+        unresolved_references: { crops: [], beds: [] },
+        items: [item(0, true, 'unknown_bed'), item(1, true, 'unknown_crop'), item(2, false, 'invalid_date')],
+      } satisfies PlantingPlanImportPreviewResponse,
+    } as never);
+
+    const { container } = render(
+      <PlantingPlanImportDialog open projectId={5} season={null} onClose={vi.fn()} onImported={vi.fn()} />,
+    );
+    await uploadTemplateAndOpenPreview(user, container, 'de');
+
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      '1 gültige Zeile kann importiert werden; 1 fehlerhafte Zeile wird übersprungen. '
+      + '2 Zeilen mit offener Zuordnung werden ohne Zuordnung ebenfalls übersprungen.',
+    );
+  });
 });
