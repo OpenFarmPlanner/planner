@@ -16,7 +16,10 @@ from farm.models import (
     Project,
     Season,
 )
-from farm.services.crop_inheritance import build_general_crop_index
+from farm.services.crop_inheritance import (
+    build_general_crop_index,
+    sync_crop_species_across_crop_group,
+)
 from farm.services.growing_methods import (
     load_growing_method_snapshots,
     plan_growing_method,
@@ -27,7 +30,7 @@ from farm.services.growing_methods import (
 from farm.services.seed_demand import compute_plan_requirement
 from farm.services.tasks import plan_event_dates
 from farm.services.timing_window_check import TimingWindowChecker
-from farm.services.yield_comparison import _plan_timing
+from farm.services.yield_comparison import _activity_dates, _plan_timing
 from farm.tests.api_base import ProjectApiTestCase
 
 CROPS_URL = '/openfarmplanner/api/crops/'
@@ -425,8 +428,15 @@ class GrowingMethodConsumerTest(GrowingMethodTestCase):
         self.assertEqual(events['propagation_start'], date(2026, 1, 9))
 
     def test_the_yield_comparison_reads_the_methods_timing(self):
-        timing = _plan_timing(self.transplanted_plan(), build_general_crop_index(self.project.pk))
+        index = build_general_crop_index(self.project.pk)
+        timing = _plan_timing(self.transplanted_plan(), index)
         self.assertEqual(timing['crop_propagation_duration_days'], 60)
+        plan = self.create_plan(
+            growing_method=self.transplanted.pk, cultivation_type='pre_cultivation',
+        )
+        stored = PlantingPlan.objects.select_related('crop__project').get(pk=plan['id'])
+        activity = _activity_dates(stored, original=True, crop_index=index, language_code='en')
+        self.assertEqual(activity['crop_propagation_duration_days'], 60)
 
     def test_seed_demand_per_row_metre_uses_the_methods_row_spacing(self):
         plan = PlantingPlan(
@@ -525,6 +535,38 @@ class GrowingMethodOfferTest(GrowingMethodTestCase):
             with self.assertNumQueries(3):
                 reconcile_offered_growing_methods(self.project.pk, {self.onion.pk})
         self.assertFalse(PlantingPlan.objects.filter(crop=leek, growing_method__isnull=False))
+
+    def test_a_kultur_moving_alone_clears_the_methods_of_its_sorten_plans(self):
+        # Only the Kultur is saved; its Sorte stays on the old species.
+        self.onion.crop_species = CropSpecies.objects.create(name='Allium fistulosum')
+        self.onion.save()
+        self.assertEqual(self.method_of(self.plan['id']), (None, None))
+
+    def test_the_crop_group_species_sync_relinks_the_sorten_plans(self):
+        previous = self.onion.crop_species_id
+        self.onion.crop_species = CropSpecies.objects.create(name='Allium fistulosum')
+        self.onion.save()
+        self.assertEqual(self.method_of(self.plan['id'])[0], None)
+        # The sync moves the same-named Sorte along, so it offers the method again.
+        sync_crop_species_across_crop_group(self.onion, previous_species_id=previous)
+        self.assertEqual(
+            self.method_of(self.plan['id']), (self.seed_onion.pk, self.seed_onion.pk),
+        )
+
+    def test_a_cleared_plan_is_not_relinked_to_a_method_that_no_longer_fits_it(self):
+        other = CropSpecies.objects.create(name='Allium fistulosum')
+        self.client.patch(f'{CROPS_URL}{self.sorte.pk}/', {'crop_species': other.pk}, format='json')
+        methods = self.client.get(f'{CROPS_URL}{self.onion.pk}/').data['growing_methods']
+        methods[0]['cultivation_type'] = 'pre_cultivation'
+        response = self.client.patch(
+            f'{CROPS_URL}{self.onion.pk}/', {'growing_methods': methods}, format='json',
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.client.patch(
+            f'{CROPS_URL}{self.sorte.pk}/', {'crop_species': self.species.pk}, format='json',
+        )
+        # The direct-sown plan does not take the now transplanting method back.
+        self.assertEqual(self.method_of(self.plan['id']), (None, None))
 
     def test_a_method_the_crop_does_not_offer_reads_as_null(self):
         # A write that bypasses the crop's save (no reconcile) still never reports it.
