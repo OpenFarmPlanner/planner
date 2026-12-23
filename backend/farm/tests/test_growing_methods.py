@@ -370,6 +370,60 @@ class GrowingMethodPlantCountTest(GrowingMethodTestCase):
         self.assertEqual(data['layout_recommended_spacing'], {'in_row_m': 0.05, 'row_m': 0.25})
 
 
+class GrowingMethodOfferTest(GrowingMethodTestCase):
+    """A plan never keeps or reports a method its current crop does not offer."""
+
+    def setUp(self):
+        super().setUp()
+        self.sorte = Crop.objects.create(
+            project=self.project, name='Onion', variety='Stuttgarter', crop_species=self.species,
+        )
+        self.plan = self.create_plan(crop=self.sorte.pk, growing_method=self.seed_onion.pk)
+
+    def method_of(self, plan_id: int) -> tuple[int | None, int | None]:
+        stored = PlantingPlan.objects.get(pk=plan_id).growing_method_id
+        return stored, self.client.get(f'{PLANS_URL}{plan_id}/').data['growing_method']
+
+    def test_deleting_the_general_kultur_clears_the_sorte_plans_method_and_restoring_returns_it(self):
+        # The history guard fails these requests if the method change has no revision.
+        response = self.client.delete(f'{CROPS_URL}{self.onion.pk}/')
+        self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
+        self.assertEqual(self.method_of(self.plan['id']), (None, None))
+        cleared = EntityRevision.objects.filter(
+            entity_type='planting_plan', object_id=self.plan['id'],
+        ).latest('id')
+        self.assertIn('growing_method_id', cleared.changed_fields)
+
+        response = self.client.post(f'{CROPS_URL}{self.onion.pk}/undelete/')
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.assertEqual(
+            self.method_of(self.plan['id']), (self.seed_onion.pk, self.seed_onion.pk),
+        )
+
+    def test_a_plan_the_user_changed_since_keeps_its_choice_when_the_kultur_returns(self):
+        self.client.delete(f'{CROPS_URL}{self.onion.pk}/')
+        response = self.client.patch(
+            f"{PLANS_URL}{self.plan['id']}/", {'notes': 'checked'}, format='json',
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.client.post(f'{CROPS_URL}{self.onion.pk}/undelete/')
+        self.assertEqual(self.method_of(self.plan['id']), (None, None))
+
+    def test_moving_the_sorte_to_another_species_clears_the_method(self):
+        other = CropSpecies.objects.create(name='Allium fistulosum')
+        Crop.objects.create(project=self.project, name='Bunching onion', crop_species=other)
+        response = self.client.patch(
+            f'{CROPS_URL}{self.sorte.pk}/', {'crop_species': other.pk}, format='json',
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.assertEqual(self.method_of(self.plan['id']), (None, None))
+
+    def test_a_method_the_crop_does_not_offer_reads_as_null(self):
+        # A write that bypasses the crop's save (no reconcile) still never reports it.
+        Crop.objects.filter(pk=self.sorte.pk).update(crop_species=None)
+        self.assertEqual(self.method_of(self.plan['id']), (self.seed_onion.pk, None))
+
+
 class GrowingMethodHistoryTest(GrowingMethodTestCase):
     def test_crop_history_records_and_restores_the_methods(self):
         history = self.client.get(f'{CROPS_URL}{self.onion.pk}/history/').json()

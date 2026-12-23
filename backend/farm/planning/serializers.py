@@ -87,6 +87,7 @@ from farm.services.growing_area_geometry import (
 from farm.services.growing_methods import (
     method_allows_cultivation,
     method_offered_by,
+    plan_growing_method,
     resolve_plan_crop_field,
     resolve_plan_plants_per_m2,
 )
@@ -459,7 +460,17 @@ class CropLayoutPlacementSerializer(serializers.Serializer):
 
 
 class ProjectGrowingMethodField(serializers.PrimaryKeyRelatedField):
-    """A growing method of the active project's crops; others read as nonexistent."""
+    """A growing method of the active project's crops; others read as nonexistent.
+
+    Reads as ``null`` while the plan's crop does not offer the stored method
+    (it has no effect then); crop changes clear such a method anyway.
+    """
+
+    def get_attribute(self, instance: PlantingPlan) -> Any:
+        if instance.growing_method_id is None or instance.crop is None:
+            return None
+        index = self.parent._general_crop_index(instance)
+        return super().get_attribute(instance) if plan_growing_method(instance, index) else None
 
     def get_queryset(self):
         project = _resolve_active_project_from_serializer(self.parent)

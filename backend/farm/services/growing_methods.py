@@ -27,9 +27,12 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Any
 
+from django.db.models import Q
+
 from farm.models import Crop, CropGrowingMethod, PlantingPlan
 from farm.services.crop_inheritance import (
     GeneralCropIndex,
+    build_general_crop_index,
     compute_plants_per_m2,
     get_general_crop,
     inherits_from_general_crop,
@@ -211,6 +214,31 @@ def growing_method_snapshot(crop: Crop) -> list[dict[str, Any]]:
     return load_growing_method_snapshots([crop.pk]).get(crop.pk, [])
 
 
+# A plan revision that cleared a method automatically names the method under
+# this key (underscore keys are bookkeeping, never restored or shown), so the
+# plan can get it back once its crop offers it again.
+CLEARED_METHOD_KEY = '_cleared_growing_method_id'
+
+
+@dataclass
+class MethodLinkChanges:
+    """Plans whose method link changed outside a plan save."""
+
+    # Plan id -> the method it lost.
+    cleared: dict[int, int] = field(default_factory=dict)
+    relinked: set[int] = field(default_factory=set)
+
+    @property
+    def plan_ids(self) -> set[int]:
+        return set(self.cleared) | self.relinked
+
+    def snapshot_extras(self) -> dict[int, dict[str, Any]]:
+        return {
+            plan_id: {CLEARED_METHOD_KEY: method_id}
+            for plan_id, method_id in self.cleared.items()
+        }
+
+
 @dataclass
 class GrowingMethodWrite:
     """What replacing a crop's methods changed."""
@@ -219,9 +247,9 @@ class GrowingMethodWrite:
     # Plans whose stored harvest dates may have changed: their method was
     # removed, relinked or its growth or harvest duration changed.
     affected_plan_ids: set[int] = field(default_factory=set)
-    # Plans whose method link itself changed (cleared or relinked); each needs
-    # a revision even when its dates stay the same.
-    relinked_plan_ids: set[int] = field(default_factory=set)
+    # Plans whose method link changed; each needs a revision even when its
+    # dates stay the same.
+    links: MethodLinkChanges = field(default_factory=MethodLinkChanges)
 
 
 def _windows(items: Sequence[Any]) -> list[TimingWindow]:
@@ -271,66 +299,128 @@ def replace_crop_growing_methods(
         PlantingPlan.objects.filter(growing_method_id__in=removed_ids | changed_method_ids)
         .values_list('pk', flat=True)
     )
-    cleared = set(
-        PlantingPlan.objects.filter(growing_method_id__in=removed_ids).values_list('pk', flat=True)
+    cleared = dict(
+        PlantingPlan.objects.filter(growing_method_id__in=removed_ids)
+        .values_list('pk', 'growing_method_id')
     )
     if removed_ids:
         PlantingPlan.objects.filter(pk__in=cleared).update(growing_method=None)
         CropGrowingMethod.objects.filter(pk__in=removed_ids).delete()
     for method, windows in kept:
         replace_method_timing_windows(method, windows)
-    relinked = relink_restored_method_plans(crop, recreated_ids)
+    relinked = (
+        relink_cleared_growing_methods(crop.project_id, method_ids=recreated_ids)
+        if recreated_ids else set()
+    )
     return GrowingMethodWrite(
         snapshot=[method_snapshot(method, windows) for method, windows in kept],
         affected_plan_ids=affected | relinked,
-        relinked_plan_ids=cleared | relinked,
+        links=MethodLinkChanges(cleared=cleared, relinked=relinked),
     )
 
 
-def relink_restored_method_plans(crop: Crop, method_ids: set[int]) -> set[int]:
-    """Give plans back a method that a restore recreated under its old id.
+def clear_unoffered_growing_methods(
+    project_id: int, crop_ids: Iterable[int], index: GeneralCropIndex | None = None,
+) -> dict[int, int]:
+    """Clear the method of plans whose crop no longer offers it; returns plan id -> method.
 
-    A plan is relinked only when its latest revision is the one that cleared
-    exactly that method (the method went away while the plan kept it) and its
-    crop still offers the method. Returns the relinked plan ids.
+    Looks at the plans of ``crop_ids`` and at the plans using a method of
+    ``crop_ids`` (a Sorte's plans using its general Kultur's method).
+    """
+    crop_ids = set(crop_ids)
+    if index is None:
+        index = build_general_crop_index(project_id)
+    plans = (
+        PlantingPlan.objects.filter(project_id=project_id, growing_method__isnull=False)
+        .filter(Q(crop_id__in=crop_ids) | Q(growing_method__crop_id__in=crop_ids))
+        .select_related('crop', 'growing_method')
+    )
+    cleared = {
+        plan.pk: plan.growing_method_id for plan in plans
+        if plan.crop is not None and plan_growing_method(plan, index) is None
+    }
+    if cleared:
+        PlantingPlan.objects.filter(pk__in=cleared).update(growing_method=None)
+    return cleared
+
+
+def relink_cleared_growing_methods(
+    project_id: int,
+    method_ids: Iterable[int] | None = None,
+    index: GeneralCropIndex | None = None,
+) -> set[int]:
+    """Give plans back a method cleared automatically once their crop offers it again.
+
+    Only a plan whose latest revision is that clearing (it names the method
+    under :data:`CLEARED_METHOD_KEY`) qualifies: a plan changed since keeps
+    what it has. ``method_ids`` limits this to those methods. Returns the
+    relinked plan ids.
     """
     from farm.models import EntityRevision
 
-    relinked: set[int] = set()
-    for method_id in method_ids:
-        candidates = EntityRevision.objects.filter(
-            project_id=crop.project_id, entity_type='planting_plan',
-            snapshot__growing_method_id=method_id,
-        ).values_list('object_id', flat=True)
-        plan_ids = {
-            plan.pk
-            for plan in PlantingPlan.objects.filter(
-                project_id=crop.project_id, pk__in=set(candidates), growing_method__isnull=True,
-            ).select_related('crop')
-            if getattr(offering_crop(plan.crop), 'pk', None) == crop.pk
-            and _lost_method_last(plan, method_id)
-        }
+    wanted = set(method_ids) if method_ids is not None else None
+    revisions = EntityRevision.objects.filter(project_id=project_id, entity_type='planting_plan')
+    candidate_ids = set(
+        revisions.filter(snapshot__has_key=CLEARED_METHOD_KEY).values_list('object_id', flat=True)
+    )
+    plans = PlantingPlan.objects.filter(
+        project_id=project_id, pk__in=candidate_ids, growing_method__isnull=True,
+    ).select_related('crop').in_bulk()
+    if not plans:
+        return set()
+    latest: dict[int, dict[str, Any]] = {}
+    for object_id, snapshot in (
+        revisions.filter(object_id__in=plans)
+        .order_by('object_id', '-created_at', '-id').values_list('object_id', 'snapshot')
+    ):
+        latest.setdefault(object_id, snapshot or {})
+    lost = {
+        plan_id: snapshot.get(CLEARED_METHOD_KEY) for plan_id, snapshot in latest.items()
+        if snapshot.get(CLEARED_METHOD_KEY) is not None
+        and (wanted is None or snapshot.get(CLEARED_METHOD_KEY) in wanted)
+    }
+    methods = CropGrowingMethod.objects.in_bulk(set(lost.values()))
+    if index is None:
+        index = build_general_crop_index(project_id)
+    by_method: dict[int, set[int]] = defaultdict(set)
+    for plan_id, method_id in lost.items():
+        method, plan = methods.get(method_id), plans[plan_id]
+        if (method is not None and method_offered_by(method, plan.crop, index)
+                and method_allows_cultivation(method, plan.cultivation_type)):
+            by_method[method_id].add(plan_id)
+    for method_id, plan_ids in by_method.items():
         PlantingPlan.objects.filter(pk__in=plan_ids).update(growing_method_id=method_id)
-        relinked |= plan_ids
-    return relinked
+    return set().union(*by_method.values())
 
 
-def _lost_method_last(plan: PlantingPlan, method_id: int) -> bool:
-    from farm.models import EntityRevision
+def record_method_link_changes(changes: MethodLinkChanges) -> None:
+    """Recalculate the dates of plans whose method link changed and record a revision each."""
+    if not changes.plan_ids:
+        return
+    by_crop: dict[int, list[PlantingPlan]] = defaultdict(list)
+    for plan in PlantingPlan.objects.filter(
+        pk__in=changes.plan_ids, crop__isnull=False,
+    ).select_related('crop', 'growing_method').order_by('pk'):
+        by_crop[plan.crop_id].append(plan)
+    extras = changes.snapshot_extras()
+    for plans in by_crop.values():
+        plans[0].crop._recalculate_plan_dates(
+            plans, record_plan_ids=[plan.pk for plan in plans], snapshot_extras=extras,
+        )
 
-    latest = list(
-        EntityRevision.objects.filter(
-            project_id=plan.project_id, entity_type='planting_plan', object_id=plan.pk,
-        ).order_by('-created_at', '-id').values('snapshot', 'changed_fields')[:2]
-    )
-    if len(latest) < 2:
-        return False
-    newest, previous = latest
-    return (
-        'growing_method_id' in (newest['changed_fields'] or [])
-        and (newest['snapshot'] or {}).get('growing_method_id') is None
-        and (previous['snapshot'] or {}).get('growing_method_id') == method_id
-    )
+
+def reconcile_offered_growing_methods(project_id: int, crop_ids: Iterable[int]) -> None:
+    """Keep plans' methods in line with what their crops offer after a crop identity change.
+
+    A plan whose crop no longer offers its method (its general Kultur deleted,
+    the Sorte or Kultur moved to another species) loses it; a plan that lost
+    a method that way gets it back once its crop offers it again (the Kultur
+    restored, the Sorte moved back). Each change is recorded on the plan.
+    """
+    index = build_general_crop_index(project_id)
+    relinked = relink_cleared_growing_methods(project_id, index=index)
+    cleared = clear_unoffered_growing_methods(project_id, crop_ids, index)
+    record_method_link_changes(MethodLinkChanges(cleared=cleared, relinked=relinked - set(cleared)))
 
 
 def _method_for_item(

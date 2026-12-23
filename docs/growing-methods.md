@@ -57,8 +57,23 @@ resolver: harvest date calculation (`PlantingPlan._effective_crop_days`), the
 propagation start of hints, tasks and germination, plant counts (rows and the
 area estimate, `resolve_plan_plants_per_m2`), an area entered as a plant count,
 the recommended layout spacing, the seed and young-plant demand and the yield
-comparison. A plan whose method its crop no longer
-offers (another crop chosen) is treated as without method.
+comparison.
+
+A plan never keeps or reports a method its crop does not offer:
+
+- Choosing another crop or cultivation type in the plan form clears an
+  incompatible method.
+- A change to which methods a crop offers runs
+  `reconcile_offered_growing_methods`: deleting the general Kultur, moving a
+  Sorte or Kultur to another crop species (species review, library swap, the
+  crop group's species sync) or renaming its variety. It clears the method of
+  every plan whose crop no longer offers it, with a plan revision that names
+  the lost method (`_cleared_growing_method_id`). When the crop offers that
+  method again (the Kultur restored, the Sorte moved back) and the plan has not
+  changed since, the plan gets it back.
+- Value resolution (`plan_growing_method`) and the plan API's `growing_method`
+  ignore a method the crop does not offer, should a stored link still point to
+  one.
 
 A later seasonal duration (#2776) attaches to the method, or to the crop when
 no method is chosen.
@@ -106,7 +121,7 @@ windows per method.
 
 - Removing a method clears it on its plans; their calculated harvest dates are
   recalculated from the crop values. Explicit harvest dates stay. Each such
-  plan gets a revision for the cleared method, even when its dates stay.
+  plan gets a revision naming the cleared method, even when its dates stay.
 - Changing a method's growth or harvest duration recalculates the calculated
   harvest dates of its plans.
 - Changing a plan's method recalculates its calculated dates and keeps explicit
@@ -119,8 +134,8 @@ windows per method.
   restore write them back; a restored method keeps its id, so project restore
   can also restore the plans' references. A crop restore or undo that brings a
   method back relinks the plans whose latest revision is the one that cleared
-  that method (`relink_restored_method_plans`); a plan changed since then keeps
-  what it has now. A snapshot from before methods
+  that method (`relink_cleared_growing_methods`); a plan changed since then
+  keeps what it has now. A snapshot from before methods
   existed has no such key and leaves the current methods alone.
 - The plan snapshot holds `growing_method_id`.
 - The project spreadsheet export has a `growing_method` table, a `method_id`

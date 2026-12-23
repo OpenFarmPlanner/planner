@@ -3,7 +3,7 @@
 import json
 import math
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from datetime import date
 from decimal import Decimal
 from typing import Any
@@ -1003,6 +1003,8 @@ class Crop(TimestampedModel):
         'annual_harvest_window', 'cultivation_type', 'cultivation_types',
         'crop_species_id', 'variety_normalized', 'deleted_at',
     }
+    # What decides which growing methods a crop's (and its Sorten's) plans may use.
+    _GROWING_METHOD_OFFER_FIELDS = {'crop_species_id', 'variety_normalized', 'deleted_at'}
 
     @transaction.atomic
     def save(self, *args: Any, record_history: bool = True, **kwargs: Any) -> None:
@@ -1066,8 +1068,19 @@ class Crop(TimestampedModel):
 
             check_crop_recorded_bed_starts(self, previous_starts)
         self._synchronize_harvest_tasks(previous, current, changed_fields)
+        self._reconcile_growing_method_offers(changed_fields)
         if record_history:
             self._record_save_revision(current, previous, changed_fields)
+
+    def _reconcile_growing_method_offers(self, changed_fields: list[str]) -> None:
+        """Clear or give back plan methods once the crops offering them change (#2912)."""
+        if 'created' in changed_fields or not self._GROWING_METHOD_OFFER_FIELDS.intersection(
+            changed_fields,
+        ):
+            return
+        from farm.services.growing_methods import reconcile_offered_growing_methods
+
+        reconcile_offered_growing_methods(self.project_id, {self.pk})
 
     def _ensure_project_capacity(self) -> None:
         """Refuse a new active crop once the project is at its ceiling (#2379)."""
@@ -1232,7 +1245,8 @@ class Crop(TimestampedModel):
                 PlantingPlan.objects.filter(
                     project_id=self.project_id, pk__in=result.affected_plan_ids,
                 ).select_related('crop', 'growing_method'),
-                record_plan_ids=result.relinked_plan_ids,
+                record_plan_ids=result.links.plan_ids,
+                snapshot_extras=result.links.snapshot_extras(),
             )
         return result.snapshot
 
@@ -1314,12 +1328,16 @@ class Crop(TimestampedModel):
         )
 
     def _recalculate_plan_dates(
-        self, plans: Iterable[Any], record_plan_ids: Iterable[int] = (),
+        self,
+        plans: Iterable[Any],
+        record_plan_ids: Iterable[int] = (),
+        snapshot_extras: Mapping[int, dict[str, Any]] | None = None,
     ) -> None:
         """Store recalculated harvest dates of ``plans`` (this crop's or its Sorten's).
 
         Plans in ``record_plan_ids`` had their growing method changed outside a
-        save; they get a revision for it whether or not their dates change.
+        save; they get a revision for it whether or not their dates change,
+        with their ``snapshot_extras`` bookkeeping keys.
         """
         from farm.services.bed_capacity import (
             SuccessionRule,
@@ -1376,9 +1394,13 @@ class Crop(TimestampedModel):
             )
             check_crop_layout_allocations(extended_allocations, self.project)
         if date_changes:
-            self._record_recalculated_plan_dates(date_changes)
+            self._record_recalculated_plan_dates(date_changes, snapshot_extras or {})
 
-    def _record_recalculated_plan_dates(self, changes: dict[int, list[str]]) -> None:
+    def _record_recalculated_plan_dates(
+        self,
+        changes: dict[int, list[str]],
+        snapshot_extras: Mapping[int, dict[str, Any]] | None = None,
+    ) -> None:
         from farm.history.records import _entity_display_name, record_entity_revision
 
         from .planning import PlantingPlan
@@ -1391,6 +1413,7 @@ class Crop(TimestampedModel):
                 field.attname: getattr(plan, field.attname) for field in plan._meta.concrete_fields
             }
             values["_project_version_internal"] = True
+            values.update((snapshot_extras or {}).get(plan.pk, {}))
             record_entity_revision(
                 project=self.project,
                 entity_type="planting_plan",
