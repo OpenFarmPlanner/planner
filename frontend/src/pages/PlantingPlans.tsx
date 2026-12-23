@@ -15,6 +15,7 @@ import { useCallback, useState, useEffect, useId, useMemo, useRef, type MouseEve
 import { isTypingInEditableElement } from "../hooks/useKeyboardShortcuts";
 import { useLocation, useNavigate, useOutletContext, useSearchParams } from "react-router";
 import type {
+  GridApi,
   GridCellParams,
   GridColDef,
   GridRenderCellParams,
@@ -334,6 +335,23 @@ const duplicatePlanRow = (row: PlantingPlanRow): PlantingPlanRow => ({
 const DIRECT_PLAN_EDIT_FIELDS = [
   "crop", "bed", "cultivation_type", "growing_method", "quantity", "notes", "area_m2", "plants_count", "planning_type",
 ] as const;
+
+/**
+ * Shows in an edited row's cultivation-type or growing-method cell the value
+ * the row will be saved with, after the other of the two changed (#2912).
+ */
+async function showSavedValueInEditCell(
+  api: GridApi,
+  id: GridRowId,
+  field: "cultivation_type" | "growing_method",
+): Promise<void> {
+  if (api.getCellMode(id, field) !== "edit") return;
+  const row = api.getRowWithUpdatedValues(id, field) as PlantingPlanRow;
+  const value = field === "growing_method"
+    ? toGrowingMethodId(row.growing_method) ?? ""
+    : row.cultivation_type ?? "";
+  await api.setEditCellValue({ id, field, value });
+}
 
 function createPlanColumnDateReader(cropById: ReadonlyMap<Crop["id"], Crop>) {
   const byRow = new WeakMap<PlantingPlanRow, Partial<Record<PlantingPlanDateColumn, PlantingPlanDateComparison>>>();
@@ -1384,6 +1402,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
               {...params}
               options={options}
               placeholder={t("plantingPlans:placeholders.selectCultivationType")}
+              onValueChosen={() => showSavedValueInEditCell(params.api, params.id, "growing_method")}
             />
           );
         },
@@ -1426,7 +1445,11 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
           <SearchHighlightedText text={typeof params.formattedValue === "string" ? params.formattedValue : ""} />
         ),
         renderEditCell: (params) => (
-          <GrowingMethodEditCell {...params} getOptions={getGrowingMethodOptionsForRow} />
+          <GrowingMethodEditCell
+            {...params}
+            getOptions={getGrowingMethodOptionsForRow}
+            onValueChosen={() => showSavedValueInEditCell(params.api, params.id, "cultivation_type")}
+          />
         ),
         valueSetter: (value, row: PlantingPlanRow, _column, apiRef) => {
           const original = apiRef.current.getRow(row.id) as PlantingPlanRow | null;
