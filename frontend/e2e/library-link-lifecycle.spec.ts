@@ -1681,8 +1681,11 @@ test('a variety selection over the import limit is explained before any preview 
       await page.getByRole('button', { name: labels.library.varietyImport.importParent, exact: true }).first().click();
       const dialog = page.getByRole('dialog', { name: labels.library.varietyImport.title });
       const confirm = dialog.getByRole('button', { name: labels.library.varietyImport.importWithVarieties_other.replace('{{count}}', '501'), exact: true });
-      await expect(confirm).toBeDisabled();
-      await expect(dialog.getByText(labels.library.varietyImport.selectionLimit.replace('{{limit}}', '500'), { exact: true })).toBeVisible();
+      const limitText = dialog.getByText(labels.library.varietyImport.selectionLimit.replace('{{limit}}', '500'), { exact: true });
+      await expect(limitText).toBeVisible();
+      await confirm.click();
+      await expect(dialog.getByRole('checkbox').first()).toBeFocused();
+      await expect(limitText).toBeInViewport();
       await expectNoHorizontalPageOverflow(page);
       await page.screenshot({ path: testInfo.outputPath(`variety-selection-limit-${language}-375.png`), animations: 'disabled' });
       await dialog.getByRole('checkbox', { name: 'Bounded 501', exact: true }).uncheck();

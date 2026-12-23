@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type Ref } from 'react';
 import {
   Autocomplete,
   type AutocompleteInputChangeReason,
@@ -68,7 +68,7 @@ export interface CropSpeciesPickerProps {
   errorText?: string;
   label?: string;
   required?: boolean;
-  inputRef?: RefObject<HTMLInputElement | null>;
+  inputRef?: Ref<HTMLInputElement>;
   /**
    * True when `species` is already a ranked, server-searched result set
    * (see `useCropSpeciesSearch`) rather than the full catalogue loaded once

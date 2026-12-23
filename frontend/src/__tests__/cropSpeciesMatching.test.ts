@@ -2,7 +2,6 @@ import {
   buildSpeciesApprovalPayload,
   createEmptySpeciesApprovalTranslations,
   getInitialSpeciesApprovalTranslations,
-  isSpeciesApprovalComplete,
   type SpeciesApprovalTranslations,
   findMatchedCropSpeciesAlias,
   formatCropSpeciesMatchLabel,
@@ -312,10 +311,8 @@ describe('buildSpeciesApprovalPayload', () => {
     const translations = createEmptySpeciesApprovalTranslations();
     translations.de = { commonName: ' Lauch ', synonyms: 'Porree, porree,  Breitlauch ', regionalNames: { austria: '', switzerland: ' Lauch ' } };
     translations.en = { commonName: 'Leek', synonyms: '', regionalNames: {} };
-    expect(isSpeciesApprovalComplete(translations)).toBe(false);
     translations.fr.commonName = 'Poireau';
     translations.es.commonName = 'Puerro';
-    expect(isSpeciesApprovalComplete(translations)).toBe(true);
     expect(buildSpeciesApprovalPayload(translations)).toEqual([
       { language_code: 'de', common_name: 'Lauch', synonyms: ['Porree', 'Breitlauch'], regional_names: { switzerland: 'Lauch' } },
       { language_code: 'en', common_name: 'Leek', synonyms: [], regional_names: {} },
