@@ -39,8 +39,8 @@ for step-by-step procedures of recurring tasks, see the skills in
   canonical and hreflang rules, the build-time SEO guard, robots.txt/sitemap
   generation, build-time prerendering of the public pages, the `www`/
   trailing-slash serving rules, and what keeps the landing page's hero image
-  fast (LCP). The checklist for adding a public page is in `CLAUDE.md`
-  ("Public pages and SEO").
+  fast (LCP). It opens with the binding checklist for adding or changing a
+  public page.
 - **[Hint Test Project](./hint-test-project.md)** — reproducible developer
   fixture for hints, warnings, empty states, incomplete calculations, and
   related manual QA paths.
@@ -56,7 +56,8 @@ for step-by-step procedures of recurring tasks, see the skills in
   focus-region model and the shortcut/command system.
 - **[Design System](./design-system.md)** — where a style belongs (theme vs.
   `sx` vs. shared style module), the spacing/colour/breakpoint conventions,
-  the two remaining stylesheets, and the RTL rules.
+  the two remaining stylesheets, the RTL rules, and the responsive/mobile
+  regression rules with the required UI change review.
 - **[Product UX Principles](./ux-principles.md)** — product-level defaults,
   avoiding redundant decisions, progressive disclosure, consistent interactions,
   and a lightweight backlog issue-review procedure.
@@ -261,7 +262,8 @@ table of what is and isn't implemented.
   E2E suites are split across CI jobs, why the frontend is sharded and the
   backend runs under xdist, and where the runtime actually goes, plus the
   Docker-based cross-browser suite (Chromium/Firefox/WebKit, desktop and
-  mobile) with deterministic layout assertions and failure artifacts.
+  mobile) with deterministic layout assertions and failure artifacts, and how
+  to test several open PRs together in a throwaway local integration branch.
 - [`test-coverage-audit-2026-11-23.md`](./test-coverage-audit-2026-11-23.md) —
   revision-pinned assertions for critical write workflows, required CI checks
   and confirmed regression-test gaps.
@@ -269,14 +271,15 @@ table of what is and isn't implemented.
   and coupling of large React components, the pure crop-form draft extraction
   and deliberate state/Compiler boundaries.
 - [`security-automation.md`](./security-automation.md) — automated dependency,
-  SAST, Django deployment, and GitHub-native security coverage, exact-head review
-  completion gates, verified signed local Codex execution, pinned review bundles and
+  SAST, Django deployment, and GitHub-native security coverage, the shared
+  security review protocol, the Claude PR review triggers and fix rules,
+  exact-head review completion gates, verified signed local Codex execution, pinned review bundles and
   explicit human contingencies when cloud providers have no allowance.
 - [`security-review-log.md`](./security-review-log.md) — frozen history of
   security reviews up to 2026-10-17; no new entries. Reviews are now
   documented in PR comments with the reviewed SHA, open findings as
-  `security` issues; see the "Security Review Protocol" section of
-  [`CLAUDE.md`](../CLAUDE.md#security-review-protocol).
+  `security` issues; see the
+  [security review protocol](./security-automation.md#security-review-protocol).
 - [`security-review-2026-09-07-codex.md`](./security-review-2026-09-07-codex.md) — latest
   manual security-review baseline, confirmed findings, reviewed surfaces, and
   the areas that still require a future dedicated assessment.

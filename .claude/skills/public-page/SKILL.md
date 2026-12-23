@@ -5,8 +5,9 @@ description: Add or change a public, indexable marketing page (landing, about, l
 
 # Public page (SEO)
 
-The checklist and its rationale live in `CLAUDE.md` ("Public pages and SEO")
-and `docs/seo-and-indexing.md`. Read both first; this skill is the order of
+The binding checklist and its rationale live in `docs/seo-and-indexing.md`
+("Checklist for adding or changing a public page"); `CLAUDE.md` ("Public pages
+and SEO") keeps its essentials. Read both first; this skill is the order of
 work, not a second copy of the rules.
 
 ## Steps

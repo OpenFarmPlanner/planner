@@ -6,7 +6,9 @@ description: Check a rendered UI change with Playwright screenshots at the proje
 # Visual review
 
 Rules: `CLAUDE.md` ("Playwright Layout Tests and Visual Review",
-"Responsive UI and Mobile Regression Protection").
+"Responsive UI and Mobile Regression Protection") and
+[`docs/design-system.md`](../../../docs/design-system.md#10-responsive-ui-and-mobile-regression-protection)
+(the full responsive rules and the required UI change review).
 
 ## 1. Decide what to capture
 
