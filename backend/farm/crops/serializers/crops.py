@@ -2067,9 +2067,16 @@ class CropSerializer(serializers.ModelSerializer):
             self.instance.growing_methods.values_list('id', flat=True)
         ) if self.instance is not None and writes_methods else set()
         names: set[str] = set()
+        seen_ids: set[int] = set()
         for method in methods:
             name_key = method['name'].strip().casefold()
-            if method.get('id') is not None and writes_methods and method['id'] not in own_ids:
+            method_id = method.get('id')
+            if method_id is not None and writes_methods and method_id in seen_ids:
+                errors['growing_methods'] = ErrorDetail(
+                    'A growing method can be listed only once.',
+                    code='growing_method_id_duplicate',
+                )
+            elif method_id is not None and writes_methods and method_id not in own_ids:
                 errors['growing_methods'] = ErrorDetail(
                     'Unknown growing method of this crop.', code='growing_method_unknown',
                 )
@@ -2086,6 +2093,8 @@ class CropSerializer(serializers.ModelSerializer):
                     code='growing_method_cultivation_type_not_offered',
                 )
             names.add(name_key)
+            if method_id is not None:
+                seen_ids.add(method_id)
 
     def _validate_cultivation_types(self, attrs, errors):
         """Normalize cultivation_types; returns the resolved own value."""
