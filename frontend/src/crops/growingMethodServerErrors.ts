@@ -1,6 +1,6 @@
 import axios from 'axios';
 
-import { GROWING_METHOD_ERROR_KEYS, GROWING_METHODS_FIELD } from './growingMethods';
+import { GROWING_METHOD_ERROR_KEYS, GROWING_METHODS_FIELD, MAX_GROWING_METHODS } from './growingMethods';
 
 type T = (key: string, options?: Record<string, unknown>) => string;
 
@@ -38,7 +38,7 @@ function listMessages(value: unknown, t: T): string | undefined {
   const messages = entries.flatMap((entry) => {
     const code = codeOf(entry);
     if (code && Object.hasOwn(GROWING_METHOD_ERROR_KEYS, code)) return [t(GROWING_METHOD_ERROR_KEYS[code])];
-    if (code === 'max_length') return [t('crops:growingMethods.errors.tooMany', { limit: 20 })];
+    if (code === 'max_length') return [t('crops:growingMethods.errors.tooMany', { limit: MAX_GROWING_METHODS })];
     return code ? [t('crops:growingMethods.errors.invalid')] : [];
   });
   return messages.length ? messages.join(' ') : undefined;
