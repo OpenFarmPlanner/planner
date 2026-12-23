@@ -1,0 +1,31 @@
+id = "1381-chosen-season-stays-active"
+category = "fixed"
+highlight = false
+
+[text.de]
+title = "Gewählte Saison bleibt aktiv"
+summary = "Die Saison, die du gerade gewählt hast, bleibt aktiv, auch wenn ein anderer Tab die Saisonliste noch lädt."
+
+[text.en]
+title = "Your chosen season stays active"
+summary = "The season you just chose stays active, even while another tab is still loading the season list."
+
+[text.fr]
+title = "La saison choisie reste active"
+summary = "La saison que vous venez de choisir reste active, même si un autre onglet charge encore la liste des saisons."
+
+[text.es]
+title = "La temporada elegida sigue activa"
+summary = "La temporada que acabas de elegir sigue activa, aunque otra pestaña todavía esté cargando la lista de temporadas."
+
+[text.it]
+title = "La stagione scelta resta attiva"
+summary = "La stagione che hai appena scelto resta attiva, anche se un'altra scheda sta ancora caricando l'elenco delle stagioni."
+
+[text.pt]
+title = "A época escolhida mantém-se ativa"
+summary = "A época acabada de escolher mantém-se ativa, mesmo que outro separador ainda esteja a carregar a lista de épocas."
+
+[text.nl]
+title = "Het gekozen seizoen blijft actief"
+summary = "Het seizoen dat je net hebt gekozen blijft actief, ook als een ander tabblad de seizoenslijst nog laadt."

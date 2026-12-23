@@ -42,7 +42,7 @@ test = [
     "packaging>=24.0",
     "pygments>=2.18.0",
     # Runs the suite across one worker per core; see the note in pytest.ini
-    # for why the distribution mode is `loadfile` and not the default.
+    # for why the distribution mode is `loadscope` and not the default.
     "pytest-xdist>=3.8.0",
 ]
 quality = [
