@@ -15,6 +15,15 @@ De perioden voor **opkweek**, **directe zaai** en **uitplanten** geven de gebrui
 - Je kunt een periode beperken tot één teeltomgeving: vollegrond, foliekas of kas. Teelten op percelen met die omgeving gebruiken dan deze perioden, andere teelten de algemene.
 - De **oogstduur** telt de dagen van begin tot einde van de oogst van één teelt.
 
+## Teeltmethoden
+
+Teel je een gewas op verschillende manieren, bijvoorbeeld uien uit zaad en uit plantuien, voeg dan in het formulier van het gewas onder **Teeltmethoden** met **Teeltmethode toevoegen** voor elke manier een methode toe.
+
+- Elke methode heeft een naam, een **Teeltwijze** en eigen teeltduren, afstanden en seizoensperioden. Een leeg veld neemt de waarde van het gewas over, die als voorbeeldtekst in het veld staat.
+- Met de pijlen verander je de volgorde, met de prullenbak verwijder je een methode. Teelten met een verwijderde methode rekenen daarna weer met de waarden van het gewas.
+- Rassen gebruiken de teeltmethoden van hun gewas; je bewerkt ze in het gewas.
+- De details van het gewas tonen elke methode met haar waarden en haar perioden in het jaar.
+
 ## Vruchtwisseling en combinatieteelt
 
 Onder **Vruchtwisselingseigenschappen** stel je de **plantenfamilie** en de **rotatiepauze** in. De keuzelijst omvat alle erkende vaatplantenfamilies: veelvoorkomende families staan bovenaan en je kunt zoeken op lokale of wetenschappelijke naam. De rotatiepauze is het aantal jaren zonder deze plantenfamilie op hetzelfde bed. Zonder eigen waarde geldt de standaardwaarde van de plantenfamilie; heeft een familie geen standaardwaarde, dan blijft de rotatiepauze leeg tot je zelf een waarde invult.
@@ -90,6 +99,10 @@ Bijdragen vanuit je eigen gewassen worden per samenhangende veldgroep beoordeeld
 - **Standaard**: de standaardinstelling voor elk account. De bovenstaande regels zijn van toepassing.
 - **Vertrouwd**: wordt uitsluitend handmatig door moderators toegekend; er is geen automatische promotie op basis van accountleeftijd, activiteit of aantal bijdragen. Accounts met het niveau **Vertrouwd** mogen daarnaast onbeschermde waarden direct wijzigen, teeltwijzen toevoegen en eigen waarden verwijderen op eigen ongebruikte items. Beschermde waarden, verwijderingen op gebruikte items, naams- of identiteitswijzigingen, mogelijke duplicaten en voorgestelde gewassoorten blijven ook voor hen in beoordeling. Het niveau **Vertrouwd** geeft nooit moderatierechten en schakelt de directe knop **Bewerken** niet in.
 - **Beperkte niveaus**: moderators kunnen instellen dat elke bijdrage van een account vooraf wordt beoordeeld (**Beoordeling verplicht**) of bijdragen aan de gewassenbibliotheek blokkeren (**Bijdragen geblokkeerd**). Je eigen projecten, imports en privégewassen blijven onaangetast.
+
+**Moderator worden en de rol neerleggen:** Je kunt je aanmelden in de **Accountinstellingen** onder **Help mee als moderator**; je krijgt een melding van de beslissing, met de toelichting als die er is. Een beheerder van de gewassenbibliotheek kan je ook uitnodigen: de melding leidt daarheen, en pas met **Uitnodiging accepteren** krijg je de rol; **Afwijzen** verandert niets. Met **Moderatorrol neerleggen** beëindig je de rol zelf na een bevestiging. Je bijdragen en beslissingen blijven bestaan, en de rol verandert het bijdrageniveau van je account niet.
+
+**Voor beheerders van de gewassenbibliotheek:** Op het tabblad **Bijdragers** toont **Moderatoren** alle moderatoren en openstaande uitnodigingen. **Moderator uitnodigen** vraagt het e-mailadres van een bestaand account. **Uitnodiging intrekken** annuleert een openstaande uitnodiging, **Rol intrekken** beëindigt de rol na een bevestiging; de persoon krijgt een melding, en ook diens tokens en gekoppelde AI-assistenten verliezen de moderatorrechten. Beheerders kun je hier niet verwijderen. **Geschiedenis tonen** laat zien wie wanneer heeft uitgenodigd, geaccepteerd, afgewezen, ingetrokken of neergelegd.
 
 **Voor moderators:**
 

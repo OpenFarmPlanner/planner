@@ -87,6 +87,14 @@ All but one producer live in `crops.services`:
   `PublicLibraryModeratorRequestViewSet.create()`. Tells every *public-library
   admin* (`crops.permissions.public_library_admin_users()`) — not every
   moderator, since only admins can review these requests.
+- `crops.moderator_services` raises the moderator role notifications (#2923):
+  `moderator_request_approved` / `moderator_request_rejected` to the applicant
+  (context `review_note` when the admin wrote one), `moderator_invitation` to
+  the invited user, `moderator_invitation_accepted` / `_declined` to the
+  inviting admin (all library admins if that account no longer administers;
+  `target_id` is the answering user, so account deletion can remove them) and
+  `moderator_role_removed` to a removed moderator, without naming the admin.
+  Withdrawing an invitation and giving up the role notify nobody. No emails.
 
 Further producers are the exception, and live next to the code that raises
 the situation rather than in `crops.services`:
@@ -218,7 +226,9 @@ which the frontend resolves to `/app/public-library-moderation`. There is no
 per-item detail route; the notification type picks the page's tab (#2935):
 crop species proposals open `?tab=species`, moderator requests
 `?tab=contributors`, everything else the default contributions tab
-(`getNotificationLink` in `notifications/notificationDisplay.ts`).
+(`getNotificationLink` in `notifications/notificationDisplay.ts`). Invitation
+answers open `?tab=contributors` too; an invitation, a rejected request and a
+removed role open `/app/account-settings#moderator-role` (#2923).
 
 `create_notification` skips missing and inactive recipients, so producers do
 not each re-implement that check.

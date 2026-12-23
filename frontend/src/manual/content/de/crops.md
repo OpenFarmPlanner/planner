@@ -15,6 +15,15 @@ Die Zeiträume für **Anzucht**, **Direktsaat** und **Pflanzung** geben die übl
 - Einen Zeitraum kannst du auf eine Anbauumgebung beschränken: Freiland, Folientunnel oder Gewächshaus. Anbaupläne auf Parzellen mit dieser Anbauumgebung nutzen dann diese Zeiträume, sonst die allgemeinen.
 - Die **Erntedauer** zählt die Tage vom Erntebeginn bis zum Ernteende eines Anbauplans.
 
+## Anbauverfahren
+
+Baust du eine Kultur auf verschiedene Arten an, etwa Zwiebeln als Saat- und als Steckzwiebeln, legst du im Formular der Kultur unter **Anbauverfahren** mit **Anbauverfahren hinzufügen** je ein Verfahren an.
+
+- Jedes Verfahren hat einen Namen, eine **Anbauart** und eigene Kulturdauern, Abstände und saisonale Zeiträume. Ein leeres Feld übernimmt den Wert der Kultur, der als Platzhalter im Feld steht.
+- Mit den Pfeilen änderst du die Reihenfolge, mit dem Papierkorb entfernst du ein Verfahren. Anbaupläne mit einem entfernten Verfahren rechnen danach wieder mit den Werten der Kultur.
+- Sorten übernehmen die Anbauverfahren ihrer Kultur; du bearbeitest sie in der Kultur.
+- Die Details der Kultur zeigen jedes Verfahren mit seinen Werten und seinen Zeiträumen im Jahr.
+
 ## Fruchtfolge und Mischkultur
 
 Unter **Fruchtfolge-Eigenschaften** legst du die **Pflanzenfamilie** und die **Anbaupause** fest. Die Auswahl umfasst alle anerkannten Gefäßpflanzenfamilien – häufige Familien erscheinen zuerst, und du kannst nach lokalem oder wissenschaftlichem Namen suchen. Die Anbaupause ist die Zahl der Jahre ohne diese Pflanzenfamilie auf demselben Beet. Ohne eigenen Wert gilt der Standardwert der Pflanzenfamilie; hat eine Familie keinen Standardwert, bleibt die Anbaupause offen, bis du bei Bedarf einen eigenen Wert einträgst.
@@ -90,6 +99,10 @@ Beiträge aus eigenen Kulturen werden pro zusammengehöriger Feldgruppe bewertet
 - **Standard**: die Voreinstellung für jedes Konto. Es gelten die oben beschriebenen Regeln.
 - **Vertrauenswürdig**: wird ausschließlich manuell durch Moderatoren vergeben; es gibt keine automatische Hochstufung nach Alter, Aktivität oder Beitragszahl. Vertrauenswürdige Konten dürfen zusätzlich ungeschützte Werte direkt ändern, Anbauarten ergänzen und auf eigenen ungenutzten Einträgen eigene Werte entfernen. Geschützte Werte, Entfernungen auf genutzten Einträgen, Namens- oder Zuordnungsänderungen, mögliche Dubletten sowie vorgeschlagene Kulturarten bleiben auch für sie in Prüfung. Die Stufe **Vertrauenswürdig** verleiht keine Moderationsrechte und schaltet den direkten Knopf **Bearbeiten** nicht frei.
 - **Eingeschränkte Stufen**: Moderatoren können für ein Konto festlegen, dass jeder Beitrag zuerst geprüft wird (**Prüfung erforderlich**), oder Beiträge zur Kulturbibliothek sperren (**Beiträge gesperrt**). Eigene Projekte, Importe und private Kulturen bleiben davon unberührt.
+
+**Moderator werden und die Rolle abgeben:** Unter **Kontoeinstellungen** bei **Als Moderator mithelfen** kannst du dich bewerben; über die Entscheidung wirst du benachrichtigt, mit Begründung, falls es eine gibt. Ein Admin der Kulturbibliothek kann dich auch einladen: Die Benachrichtigung führt dorthin, und erst mit **Einladung annehmen** erhältst du die Rolle; **Ablehnen** ändert nichts. Mit **Moderatorrolle abgeben** beendest du die Rolle nach einer Rückfrage selbst. Deine Beiträge und Entscheidungen bleiben erhalten, und die Beitragsstufe deines Kontos ändert sich durch die Rolle nicht.
+
+**Für Admins der Kulturbibliothek:** Im Reiter **Mitwirkende** nennt **Moderatoren** alle Moderatoren und offenen Einladungen. **Moderator einladen** verlangt die E-Mail-Adresse eines bestehenden Kontos. **Einladung zurückziehen** nimmt eine offene Einladung zurück, **Rolle entziehen** beendet die Rolle nach einer Rückfrage; die Person wird benachrichtigt, und auch ihre Tokens und verbundenen KI-Assistenten verlieren die Moderationsrechte. Admins selbst lassen sich hier nicht entfernen. **Verlauf anzeigen** zeigt, wer wann eingeladen, angenommen, abgelehnt, zurückgezogen, entzogen oder abgegeben hat.
 
 **Für Moderatoren:**
 

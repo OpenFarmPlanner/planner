@@ -1,5 +1,5 @@
 {
-  "_comment": "Shared cases for the timing-window rules. Read by backend/farm/tests/test_timing_windows.py and frontend/src/__tests__/timingWindows.test.ts so both implementations stay equivalent. Windows have no kind here except in 'applicable', which lists the indexes of the windows that apply in a growing environment (null: unknown), and 'method'; a window without 'environment' is general; ranges are inclusive ISO dates. 'method' lists, per case, the windows a plan with a growing method uses before environment applicability, as references to the crop's or the method's windows by index, in order.",
+  "_comment": "Shared cases for the timing-window rules. Read by backend/farm/tests/test_timing_windows.py and frontend/src/__tests__/timingWindows.test.ts so both implementations stay equivalent. Windows have no kind here except in 'applicable', which lists the indexes of the windows that apply in a growing environment (null: unknown), and 'method'; a window without 'environment' is general; ranges are inclusive ISO dates. 'method' lists, per case, the windows a plan with a growing method uses before environment applicability, as references to the crop's or the method's windows by index, in order. 'methodWindowKinds' lists, per cultivation type, the window kinds a growing method of that type keeps (#2912).",
   "format": [
     {
       "window": {
@@ -1370,5 +1370,9 @@
         ]
       ]
     }
-  ]
+  ],
+  "methodWindowKinds": {
+    "pre_cultivation": ["pre_cultivation", "planting", "harvest"],
+    "direct_sowing": ["direct_sowing", "harvest"]
+  }
 }

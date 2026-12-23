@@ -793,9 +793,16 @@ reverse the whole group in one transaction. If a checked member changed or
 its history is incomplete, the reversal saves nothing.
 
 The schematic camera caps measured geometry at 500 CSS pixels per metre and
-allows zooming back to the fitted overview of a large site. The lower canvas
-edge shows a metric scale for areas with reliable dimensions. Schematic areas
-without dimensions keep their approximate navigation and have no metric scale.
+allows zooming back to the fitted overview of a large site. Something is
+measured when the location has a boundary, or at least one parcel or bed has
+length and width (a measured bed is drawn to scale even inside an unmeasured
+parcel). Only then does the lower canvas edge show the scale indicator (the
+distance and the bar, no text) and only then does the camera get the metric
+zoom limit; otherwise the indicator is hidden and navigation stays approximate.
+On a canvas too short to hold it below the layers button and the collapsed
+canvas tools (`SCALE_INDICATOR_MIN_CANVAS_HEIGHT`, e.g. phone landscape with the
+selection sheet open) the indicator gives way: it moves beside the legend button
+and the canvas tools take the freed height.
 The parcel and bed menus offer Zoom to area using the current footprint and
 the same camera limits. Wheel and pinch zoom use the pointer or touch centre.
 The canvas buttons and the `+` and `-` keys zoom around the centre.

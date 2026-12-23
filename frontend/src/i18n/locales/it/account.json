@@ -37,7 +37,22 @@
     "motivationLabel": "Perché vorresti fare da moderatore?",
     "submit": "Invia richiesta",
     "sending": "Invio…",
-    "success": "La tua richiesta è stata inviata."
+    "success": "La tua richiesta è stata inviata.",
+    "invitation": {
+      "invited": "Hai ricevuto un invito a moderare la biblioteca delle colture.",
+      "role": "Come moderatore esamini i contributi di altri utenti, vedi le loro proposte e ricevi notifiche sulle nuove attività. Il ruolo vale solo se accetti.",
+      "accept": "Accetta invito",
+      "decline": "Rifiuta",
+      "accepted": "Ora moderi la biblioteca delle colture.",
+      "declined": "Hai rifiutato l’invito.",
+      "notOpen": "Questo invito non è più in sospeso."
+    },
+    "giveUp": {
+      "action": "Lascia il ruolo di moderatore",
+      "title": "Lasciare il ruolo di moderatore?",
+      "message": "Perdi subito i diritti di moderazione. I tuoi contributi e le tue decisioni restano.",
+      "done": "Hai lasciato il ruolo di moderatore."
+    }
   },
   "actions": {
     "saveProfile": "Salva profilo",

@@ -15,6 +15,15 @@ Les périodes de **pépinière**, de **semis direct** et de **plantation** indiq
 - Vous pouvez limiter une période à un environnement de culture : plein champ, tunnel ou serre. Les séries sur les parcelles de cet environnement utilisent alors ces périodes, sinon les périodes générales.
 - La **durée de récolte** compte les jours entre le début et la fin de récolte d’une série.
 
+## Méthodes de culture
+
+Si vous cultivez une culture de plusieurs façons, par exemple des oignons semés et des oignons en bulbilles, ajoutez une méthode pour chacune dans le formulaire de la culture, sous **Méthodes de culture**, avec **Ajouter une méthode de culture**.
+
+- Chaque méthode a un nom, un **Mode de culture** et ses propres durées, espacements et périodes saisonnières. Un champ vide reprend la valeur de la culture, affichée comme texte indicatif.
+- Les flèches changent l’ordre et la corbeille supprime une méthode. Les séries qui utilisaient une méthode supprimée reprennent ensuite les valeurs de la culture.
+- Les variétés reprennent les méthodes de culture de leur culture ; vous les modifiez dans la culture.
+- Les détails de la culture montrent chaque méthode avec ses valeurs et ses périodes dans l’année.
+
 ## Rotation et association de cultures
 
 Sous **Propriétés de rotation des cultures**, vous définissez la **famille botanique** et le **délai de retour**. Le sélecteur couvre toutes les familles de plantes vasculaires reconnues : les familles courantes apparaissent en premier et vous pouvez rechercher par nom local ou scientifique. Le délai de retour est le nombre d’années sans cette famille botanique sur la même planche. Sans valeur propre, la valeur par défaut de la famille botanique s’applique ; si une famille n’a pas de valeur par défaut, le délai de retour reste non défini tant que vous n’en saisissez pas un.
@@ -90,6 +99,10 @@ Les contributions issues de vos propres cultures sont évaluées par groupe de c
 - **Standard** : niveau par défaut de chaque compte. Les règles ci-dessus s’appliquent.
 - **De confiance** : attribué uniquement à la main par un modérateur ; il n’existe aucune promotion automatique selon l’ancienneté, l’activité ou le nombre de contributions. Un compte **De confiance** peut en plus modifier directement des valeurs non protégées, ajouter des modes de culture et supprimer ses propres valeurs sur ses propres fiches non utilisées. Les valeurs protégées, les suppressions sur des fiches utilisées, les changements de nom ou d’identité, les doublons possibles et les espèces cultivées proposées restent soumis à examen. Le niveau **De confiance** ne donne jamais de droits de modération et n’active pas le bouton **Modifier**.
 - **Niveaux restreints** : les modérateurs peuvent exiger un examen préalable pour chaque contribution d’un compte (**Examen obligatoire**) ou bloquer les contributions à la bibliothèque (**Contributions bloquées**). Vos propres projets, imports et cultures privées ne sont jamais affectés.
+
+**Devenir modérateur et renoncer au rôle :** Vous pouvez postuler dans les **Paramètres du compte**, sous **Aider en tant que modérateur** ; vous êtes averti de la décision, avec la remarque s’il y en a une. Un administrateur de la bibliothèque de cultures peut aussi vous inviter : la notification y mène, et seul **Accepter l’invitation** vous donne le rôle ; **Refuser** ne change rien. **Renoncer au rôle de modérateur** met fin au rôle après confirmation. Vos contributions et décisions sont conservées, et le rôle ne modifie pas le niveau de contribution de votre compte.
+
+**Pour les administrateurs de la bibliothèque de cultures :** Dans l’onglet **Contributeurs**, **Modérateurs** liste tous les modérateurs et les invitations en attente. **Inviter un modérateur** demande l’adresse e-mail d’un compte existant. **Retirer l’invitation** annule une invitation en attente, **Retirer le rôle** y met fin après confirmation ; la personne est avertie, et ses jetons et assistants IA connectés perdent aussi les droits de modérateur. Les administrateurs ne peuvent pas être retirés ici. **Afficher l’historique** indique qui a invité, accepté, refusé, retiré ou renoncé, et quand.
 
 **Pour les modérateurs :**
 

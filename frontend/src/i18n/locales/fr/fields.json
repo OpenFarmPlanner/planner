@@ -215,9 +215,7 @@
     "zoomToArea": "Zoomer sur la sélection",
     "planBed": "Planifier la planche",
     "scaleBar": {
-      "label": "Échelle métrique",
-      "measuredOnly": "Zones avec dimensions",
-      "approximate": "Plan approximatif"
+      "label": "Échelle métrique"
     },
     "rotateLeft": "Tourner la vue de 90° vers la gauche",
     "rotateRight": "Tourner la vue de 90° vers la droite",

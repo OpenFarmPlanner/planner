@@ -15,6 +15,15 @@ I periodi di **vivaio**, **semina diretta** e **trapianto** indicano le decadi d
 - Puoi limitare un periodo a un ambiente di coltivazione: pieno campo, tunnel o serra. Le serie sugli appezzamenti con quell’ambiente usano allora questi periodi, altrimenti quelli generali.
 - La **durata della raccolta** conta i giorni dall’inizio alla fine della raccolta di una serie.
 
+## Metodi di coltivazione
+
+Se coltivi una coltura in modi diversi, per esempio cipolle da seme e da bulbilli, aggiungi un metodo per ciascuno nel modulo della coltura, in **Metodi di coltivazione**, con **Aggiungi metodo di coltivazione**.
+
+- Ogni metodo ha un nome, un **Tipo di coltivazione** e durate, distanze e periodi stagionali propri. Un campo vuoto usa il valore della coltura, mostrato come segnaposto.
+- Le frecce cambiano l’ordine e il cestino rimuove un metodo. Le serie con un metodo rimosso tornano a usare i valori della coltura.
+- Le varietà usano i metodi di coltivazione della loro coltura; li modifichi nella coltura.
+- I dettagli della coltura mostrano ogni metodo con i suoi valori e i suoi periodi nell’anno.
+
 ## Rotazione colturale e consociazione
 
 In **Proprietà della rotazione colturale** imposti la **famiglia botanica** e l’**intervallo di rotazione**. Il selettore comprende tutte le famiglie accettate di piante vascolari: le famiglie comuni appaiono per prime e puoi cercare per nome locale o scientifico. L’intervallo di rotazione è il numero di anni senza quella famiglia botanica sulla stessa aiuola. Senza un valore proprio vale quello predefinito della famiglia botanica; se una famiglia non ha un valore predefinito, l’intervallo resta non definito finché non inserisci un valore tuo.
@@ -90,6 +99,10 @@ I contributi inviati dalle tue colture vengono valutati per gruppo coerente di c
 - **Standard**: il livello predefinito per ogni account. Valgono le regole descritte sopra.
 - **Affidabile**: assegnato solo manualmente dai moderatori; non esiste alcuna promozione automatica in base all’età dell’account, all’attività o al numero di contributi. Gli account **Affidabile** possono inoltre modificare direttamente valori non protetti, aggiungere tipi di coltivazione e rimuovere i propri valori sulle proprie voci non utilizzate. Valori protetti, rimozioni su voci usate, cambi di nome o identità, possibili duplicati e specie coltivate proposte restano in esame. Il livello **Affidabile** non conferisce mai diritti di moderazione e non abilita il pulsante **Modifica**.
 - **Livelli limitati**: i moderatori possono richiedere l’esame preventivo per ogni contributo di un account (**Esame obbligatorio**) oppure bloccare i contributi alla biblioteca (**Contributi bloccati**). I tuoi progetti, le importazioni e le colture private non ne risentono.
+
+**Diventare moderatore e lasciare il ruolo:** Puoi candidarti nelle **Impostazioni account**, sotto **Aiuta come moderatore**; ricevi una notifica della decisione, con la nota se presente. Anche un amministratore della biblioteca delle colture può invitarti: la notifica porta lì, e solo **Accetta invito** ti assegna il ruolo; **Rifiuta** non cambia nulla. Con **Lascia il ruolo di moderatore** lo termini tu stesso dopo una conferma. I tuoi contributi e le tue decisioni restano, e il ruolo non cambia il livello di contribuzione del tuo account.
+
+**Per gli amministratori della biblioteca delle colture:** Nella scheda **Collaboratori**, **Moderatori** elenca tutti i moderatori e gli inviti in sospeso. **Invita moderatore** richiede l’indirizzo e-mail di un account esistente. **Ritira invito** annulla un invito in sospeso, **Rimuovi ruolo** lo termina dopo una conferma; la persona riceve una notifica e anche i suoi token e assistenti IA collegati perdono i diritti di moderazione. Gli amministratori non si possono rimuovere qui. **Mostra cronologia** indica chi ha invitato, accettato, rifiutato, ritirato, rimosso o lasciato il ruolo, e quando.
 
 **Per i moderatori:**
 

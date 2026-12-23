@@ -15,6 +15,15 @@ Os períodos de **viveiro**, **sementeira direta** e **transplantação** indica
 - Um período pode ser limitado a um ambiente de cultivo: ar livre, túnel ou estufa. As séries em parcelas com esse ambiente usam então esses períodos; as restantes, os gerais.
 - A **duração da colheita** conta os dias entre o início e o fim da colheita de uma série.
 
+## Métodos de cultivo
+
+Se cultiva uma cultura de várias formas, por exemplo cebolas de semente e de bolbilho, adicione um método para cada uma no formulário da cultura, em **Métodos de cultivo**, com **Adicionar método de cultivo**.
+
+- Cada método tem um nome, um **Tipo de cultivo** e as suas próprias durações, distâncias e períodos sazonais. Um campo vazio usa o valor da cultura, mostrado como texto de exemplo.
+- As setas mudam a ordem e o caixote do lixo remove um método. As séries com um método removido voltam a usar os valores da cultura.
+- As variedades usam os métodos de cultivo da sua cultura; edita-os na cultura.
+- Os detalhes da cultura mostram cada método com os seus valores e os seus períodos no ano.
+
 ## Rotação de culturas e consociação
 
 Em **Propriedades da rotação de culturas** define a **família botânica** e o **intervalo de rotação**. O seletor abrange todas as famílias aceites de plantas vasculares: as famílias comuns aparecem primeiro e é possível pesquisar pelo nome local ou científico. O intervalo de rotação é o número de anos sem essa família botânica no mesmo canteiro. Sem valor próprio, aplica-se o valor predefinido da família botânica; se uma família não tiver valor predefinido, o intervalo de rotação permanece sem valor até ser indicado um valor próprio.
@@ -90,6 +99,10 @@ As contribuições a partir de culturas próprias são avaliadas por grupo coere
 - **Padrão**: o nível predefinido de todas as contas. Aplicam-se as regras acima.
 - **De confiança**: atribuído apenas manualmente por moderadores; não existe promoção automática com base na antiguidade, atividade ou número de contribuições. As contas **De confiança** podem ainda alterar diretamente valores não protegidos, adicionar tipos de cultivo e remover valores próprios nas suas próprias entradas sem uso. Valores protegidos, remoções em entradas usadas, alterações de nome ou identidade, possíveis duplicados e espécies cultivadas propostas continuam a aguardar análise. O nível **De confiança** nunca concede direitos de moderação nem ativa o botão **Editar**.
 - **Níveis restritos**: os moderadores podem exigir análise prévia para todas as contribuições de uma conta (**Análise obrigatória**) ou bloquear as contribuições para a biblioteca (**Contribuições bloqueadas**). Os projetos próprios, importações e culturas privadas nunca são afetados.
+
+**Passar a moderar e deixar a função:** A candidatura faz-se nas **Definições da conta**, em **Ajudar na moderação**; a decisão chega por notificação, com a nota, se existir. A administração da biblioteca de culturas também pode enviar um convite: a notificação leva a essa secção, e só **Aceitar convite** atribui a função; **Recusar** não altera nada. **Deixar a função de moderação** termina a função após confirmação. As contribuições e decisões mantêm-se, e a função não altera o nível de contribuição da conta.
+
+**Para a administração da biblioteca de culturas:** No separador **Colaboradores**, **Moderadores** lista todos os moderadores e convites pendentes. **Convidar moderador** pede o endereço de e-mail de uma conta existente. **Anular convite** cancela um convite pendente e **Retirar função** termina a função após confirmação; a pessoa recebe uma notificação, e os seus tokens e assistentes de IA ligados também perdem as permissões de moderação. A administração não pode ser retirada aqui. **Mostrar histórico** indica quem convidou, aceitou, recusou, anulou, retirou ou deixou a função, e quando.
 
 **Para moderadores:**
 

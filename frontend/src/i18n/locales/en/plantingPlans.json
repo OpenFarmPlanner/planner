@@ -128,7 +128,9 @@
     "perennialHarvestSeasonal": "Harvest dates of perennial crops are set per season.",
     "activeSeasonRequired": "Create a season first.",
     "rowsNeedRowCount": "Enter the number of rows to plan rows.",
-    "rowsNotForIndividualPlants": "Individual plants are counted one by one; rows apply to area plans only."
+    "rowsNotForIndividualPlants": "Individual plants are counted one by one; rows apply to area plans only.",
+    "growingMethodNotOffered": "This growing method does not belong to the selected crop.",
+    "growingMethodCultivationTypeMismatch": "The cultivation type does not match the selected growing method."
   },
   "confirmDelete": "Do you really want to delete this planting plan?",
   "addButton": "Add planting plan",

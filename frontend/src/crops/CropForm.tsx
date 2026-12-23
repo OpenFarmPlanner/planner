@@ -68,6 +68,9 @@ import { BasicInfoSection } from './sections/BasicInfoSection';
 import { TimingSection, type PlanningTypeFieldMode } from './sections/TimingSection';
 import { YieldSection } from './sections/YieldSection';
 import { SpacingSection } from './sections/SpacingSection';
+import { GrowingMethodsSection, InheritedGrowingMethods } from './sections/GrowingMethodsSection';
+import { GROWING_METHODS_FIELD, growingMethodsChanged, methodCultivationTypes } from './growingMethods';
+import { growingMethodServerErrors } from './growingMethodServerErrors';
 import { SeedingSection } from './sections/SeedingSection';
 import { ColorSection } from './sections/ColorSection';
 import { getCropDisplayColor } from './displayColor';
@@ -966,7 +969,9 @@ export function CropForm({
       setUserInteracted(true);
       setSaveError('');
       setServerFieldErrors((prevErrors) => {
-        const keysToClear = RELATED_SERVER_ERROR_FIELDS[name] ?? [String(name)];
+        const keysToClear = name === GROWING_METHODS_FIELD
+          ? Object.keys(prevErrors).filter((key) => key.split('.')[0] === GROWING_METHODS_FIELD)
+          : RELATED_SERVER_ERROR_FIELDS[name] ?? [String(name)];
         if (!keysToClear.some((key) => key in prevErrors)) return prevErrors;
         const nextErrors = { ...prevErrors };
         for (const key of keysToClear) delete nextErrors[key];
@@ -1475,12 +1480,16 @@ export function CropForm({
       // sync, so harvest windows edited in the single-cycle tab are always kept.
       const timingWindowBaseline = isEdit ? buildInheritedTimingWindows(crop) : initialDraft?.timing_windows ?? [];
       const windows = formData.timing_windows ?? [];
-      const dataToSave = isProjectForm
-        ? {
-          ...strippedData,
-          timing_windows: stripTimingWindowsMatchingBaseline(windows, timingWindowBaseline),
-        }
-        : strippedData;
+      // Methods are written only when edited, so a save never overwrites a
+      // change made elsewhere since the form opened; a linked Sorte has none.
+      const writesMethods = !isSpeciesLinkedVariety
+        && growingMethodsChanged(buildInitialFormData(crop, initialDraft).growing_methods, formData.growing_methods);
+      const { growing_methods: editedMethods, ...withoutMethods } = strippedData;
+      const dataToSave: Partial<Crop> = {
+        ...withoutMethods,
+        ...(isProjectForm ? { timing_windows: stripTimingWindowsMatchingBaseline(windows, timingWindowBaseline) } : {}),
+        ...(writesMethods ? { growing_methods: editedMethods } : {}),
+      };
       if (showSupplierDataSection) {
         await onSave({ ...crop, ...formData } as Crop, undefined);
         setSaveError('');
@@ -1505,10 +1514,14 @@ export function CropForm({
         setServerFieldErrors({});
         setSaveError(libraryPinError);
       } else {
+        const methodErrors = growingMethodServerErrors(error, t);
         let resolvedFields: Record<string, string> = {};
-        const message = extractApiErrorMessage(error, t, t('messages.updateError'), 'crop_save', (fields) => {
-          resolvedFields = fields;
-        });
+        const message = methodErrors.remaining === null
+          ? t('messages.fixErrors')
+          : extractApiErrorMessage(methodErrors.remaining, t, t('messages.updateError'), 'crop_save', (fields) => {
+            resolvedFields = fields;
+          });
+        resolvedFields = { ...resolvedFields, ...methodErrors.fields };
         setServerFieldErrors(resolvedFields);
         setSaveError(message);
         if (Object.keys(resolvedFields).length > 0) {
@@ -1948,6 +1961,22 @@ export function CropForm({
               showEstimatedCanopy={isProjectForm}
               inheritedCanopy={isSpeciesLinkedVariety ? selectedSpeciesCrop?.estimated_canopy_diameter_m : undefined}
             />
+            {isProjectForm && !isSpeciesLinkedVariety ? (
+              <GrowingMethodsSection
+                methods={formData.growing_methods ?? []}
+                onChange={(methods) => handleChange('growing_methods', methods)}
+                errors={mergedErrors}
+                t={t}
+                cultivationTypes={methodCultivationTypes(formData)}
+                cropValues={formData}
+              />
+            ) : null}
+            {isProjectForm && isSpeciesLinkedVariety ? (
+              <InheritedGrowingMethods
+                methods={(crop?.effective_growing_methods ?? selectedSpeciesCrop?.effective_growing_methods ?? [])}
+                t={t}
+              />
+            ) : null}
             <YieldSection {...sectionProps} showDefaultHarvestUnit={isProjectForm} />
             <SeedingSection
               {...sectionProps}

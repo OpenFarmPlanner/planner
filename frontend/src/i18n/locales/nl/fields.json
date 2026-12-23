@@ -207,9 +207,7 @@
     "zoomToArea": "Inzoomen op selectie",
     "planBed": "Bed plannen",
     "scaleBar": {
-      "label": "Metrische schaal",
-      "measuredOnly": "Alleen met maten",
-      "approximate": "Schematische weergave"
+      "label": "Metrische schaal"
     },
     "rotateLeft": "Weergave 90° naar links draaien",
     "rotateRight": "Weergave 90° naar rechts draaien",

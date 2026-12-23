@@ -15,6 +15,15 @@ Los periodos de **semillero**, **siembra directa** y **trasplante** indican las 
 - Puedes limitar un periodo a un entorno de cultivo: campo abierto, túnel o invernadero. Las series en parcelas con ese entorno usan entonces esos periodos; si no, los generales.
 - La **duración de la cosecha** cuenta los días entre el inicio y el fin de la cosecha de una serie.
 
+## Métodos de cultivo
+
+Si cultivas un cultivo de varias maneras, por ejemplo cebollas de semilla y de bulbillo, añade un método para cada una en el formulario del cultivo, en **Métodos de cultivo**, con **Añadir método de cultivo**.
+
+- Cada método tiene un nombre, un **Tipo de cultivo** y sus propias duraciones, distancias y periodos estacionales. Un campo vacío toma el valor del cultivo, que se muestra como texto de ejemplo.
+- Las flechas cambian el orden y la papelera elimina un método. Las series con un método eliminado vuelven a usar los valores del cultivo.
+- Las variedades usan los métodos de cultivo de su cultivo; los editas en el cultivo.
+- Los detalles del cultivo muestran cada método con sus valores y sus periodos en el año.
+
 ## Rotación y asociación de cultivos
 
 En **Propiedades de rotación de cultivos** defines la **familia botánica** y la **pausa de rotación**. El selector incluye todas las familias aceptadas de plantas vasculares: las familias frecuentes aparecen primero y puedes buscar por nombre local o científico. La pausa de rotación es el número de años sin esa familia botánica en el mismo bancal. Sin valor propio, se aplica el valor predeterminado de la familia botánica; si una familia no tiene valor predeterminado, la pausa de rotación queda sin definir hasta que indiques tu propio valor.
@@ -90,6 +99,10 @@ Las contribuciones desde tus propios cultivos se evalúan por grupo coherente de
 - **Estándar**: el valor predeterminado para todas las cuentas. Se aplican las reglas anteriores.
 - **De confianza**: solo la concede manualmente un moderador; no existe promoción automática por antigüedad, actividad ni número de contribuciones. Las cuentas **De confianza** pueden además modificar directamente valores no protegidos, añadir tipos de cultivo y eliminar sus propios valores en fichas propias sin uso. Los valores protegidos, las eliminaciones en fichas usadas, los cambios de nombre o identidad, los posibles duplicados y las especies de cultivo propuestas siguen pasando por revisión. El nivel **De confianza** nunca otorga permisos de moderación ni habilita el botón **Editar**.
 - **Niveles restringidos**: los moderadores pueden exigir revisión previa para todas las contribuciones de una cuenta (**Revisión obligatoria**) o bloquear sus contribuciones a la biblioteca (**Contribuciones bloqueadas**). Tus proyectos, importaciones y cultivos privados nunca se ven afectados.
+
+**Ser moderador y renunciar al rol:** Puedes solicitarlo en **Ajustes de la cuenta**, en **Ayudar como moderador**; recibes un aviso con la decisión, con la nota si la hay. Un administrador de la biblioteca de cultivos también puede invitarte: el aviso lleva allí, y solo **Aceptar invitación** te da el rol; **Rechazar** no cambia nada. Con **Renunciar al rol de moderador** lo dejas tú mismo tras una confirmación. Tus contribuciones y decisiones se conservan, y el rol no cambia el nivel de colaboración de tu cuenta.
+
+**Para administradores de la biblioteca de cultivos:** En la pestaña **Colaboradores**, **Moderadores** muestra todos los moderadores y las invitaciones pendientes. **Invitar moderador** pide el correo de una cuenta existente. **Retirar invitación** anula una invitación pendiente y **Quitar el rol** lo termina tras una confirmación; la persona recibe un aviso, y sus tokens y asistentes de IA conectados pierden también los derechos de moderador. Aquí no se puede quitar el rol a administradores. **Mostrar historial** indica quién invitó, aceptó, rechazó, retiró, quitó o dejó el rol, y cuándo.
 
 **Para moderadores:**
 

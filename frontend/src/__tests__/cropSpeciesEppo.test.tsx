@@ -61,6 +61,10 @@ vi.mock('../api/api', async (importOriginal) => {
       ...actual.publicLibraryModeratorRequestAPI,
       list: moderationMocks.moderatorRequestList,
     },
+    publicLibraryModeratorAPI: {
+      ...actual.publicLibraryModeratorAPI,
+      overview: async () => ({ data: { moderators: [], invitations: [] } }),
+    },
   };
 });
 

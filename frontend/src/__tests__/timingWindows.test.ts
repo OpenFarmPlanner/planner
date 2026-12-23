@@ -1,5 +1,5 @@
 import i18n from '../i18n/config';
-import type { CropTimingWindow, CultivationEnvironment } from '../api/types';
+import type { CropTimingWindow, CultivationEnvironment, CultivationType } from '../api/types';
 import {
   applicableTimingWindows,
   canBeSownInMonth,
@@ -16,6 +16,7 @@ import {
 } from '../crops/timingWindows';
 // The cases the backend's farm/services/timing_windows.py is tested against, too.
 import cases from '../../../tests/fixtures/timing_windows.json';
+import { growingMethodWindowKinds } from '../crops/growingMethods';
 
 type FixtureWindow = Omit<CropTimingWindow, 'kind'>;
 const LANGUAGES = ['de', 'en', 'fr', 'es', 'it', 'pt', 'nl'] as const;
@@ -58,6 +59,12 @@ describe('timing windows (shared fixture)', () => {
       const windows = testCase.windows as CropTimingWindow[];
       expect(applicableTimingWindows(windows, testCase.environment as CultivationEnvironment | null))
         .toEqual(testCase.applicable.map((index) => windows[index]));
+    }
+  });
+
+  it('keeps the window kinds of a growing method cultivation type like the backend', () => {
+    for (const [cultivationType, kinds] of Object.entries(cases.methodWindowKinds)) {
+      expect(growingMethodWindowKinds(cultivationType as CultivationType)).toEqual(kinds);
     }
   });
 

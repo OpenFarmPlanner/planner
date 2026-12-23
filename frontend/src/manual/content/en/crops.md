@@ -15,6 +15,15 @@ The time windows for **propagation**, **direct sowing** and **transplanting** gi
 - You can limit a time window to one cultivation environment: open field, polytunnel or greenhouse. Planting plans on fields with that environment then use these windows, otherwise the general ones.
 - The **harvest duration** counts the days from harvest start to harvest end of one planting plan.
 
+## Growing methods
+
+If you grow a crop in different ways, such as onions from seed and from sets, add one method each in the crop's form under **Growing methods** with **Add growing method**.
+
+- Each method has a name, a **Cultivation type** and its own durations, spacings and seasonal time windows. An empty field takes the crop's value, shown as its placeholder.
+- The arrows change the order and the bin removes a method. Planting plans with a removed method then use the crop's values again.
+- Varieties use the growing methods of their crop; you edit them in the crop.
+- The crop details show each method with its values and its time windows in the year.
+
 ## Crop rotation and companion planting
 
 Under **Crop rotation properties** you set the **crop family** and the **rotation break**. The selector covers all accepted vascular plant families: common families appear first, and you can search by local or scientific name. The rotation break is the number of years without that crop family on the same bed. Without a value of its own, the crop family's default applies; if a family has no default, the rotation break stays unspecified until you enter your own value.
@@ -90,6 +99,10 @@ Contributions from your own crops are routed per coherent field group. A single 
 - **Standard**: the default for every account. The rules above apply.
 - **Trusted**: granted manually by moderators only; there is no automatic promotion based on account age, activity or contribution count. Trusted accounts may additionally change unprotected values directly, add cultivation types and remove their own values on their own unused entries. Protected values, removals on used entries, name or identity changes, possible duplicates and proposed crop species still wait for review. The **Trusted** level never grants moderator rights and never enables the direct **Edit** button.
 - **Restricted levels**: moderators can require prior review for every contribution of an account (**Review required**) or block crop-library contributions (**Contributions blocked**). Your own projects, imports and private crops are unaffected.
+
+**Becoming a moderator and giving up the role:** You can apply in **Account settings** under **Help as a moderator**; you are notified of the decision, with the note if there is one. A crop library admin can also invite you: the notification leads there, and only **Accept invitation** gives you the role; **Decline** changes nothing. **Give up moderator role** ends the role yourself after a confirmation. Your contributions and decisions stay, and the role does not change your account’s contributor level.
+
+**For crop library admins:** On the **Contributors** tab, **Moderators** lists all moderators and open invitations. **Invite moderator** asks for the email address of an existing account. **Withdraw invitation** cancels an open invitation, **Remove role** ends the role after a confirmation; the person is notified, and their tokens and connected AI assistants lose moderator rights too. Admins cannot be removed here. **Show history** shows who invited, accepted, declined, withdrew, removed or gave up the role, and when.
 
 **For moderators:**
 

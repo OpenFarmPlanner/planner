@@ -72,6 +72,8 @@ Las filas duplicadas con el mismo nombre y la misma variedad se omiten; solo cue
 
 Si una fila nueva nombra una especie de cultivo fusionada o sustituida, la importación crea el cultivo con la especie de cultivo que la ha reemplazado; la vista previa lo indica con un aviso.
 
+Los **Métodos de cultivo** propios de un cultivo están en una tabla aparte del archivo. La importación los asocia por su nombre: cambia los métodos con el mismo nombre, añade los nuevos y deja sin cambios los que el archivo no nombra.
+
 ## Descargar todos tus datos
 
 En **Ajustes de la cuenta → Privacidad y exportación de datos**, **Descargar mis datos** descarga una copia de los datos de tu cuenta, tus proyectos y la biblioteca de cultivos como archivo JSON.

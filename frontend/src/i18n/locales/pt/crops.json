@@ -803,7 +803,8 @@
       "offerLink": "Ir para os dados do fornecedor",
       "plantHealthName": "Entrada",
       "catalogueIdentity": "Referência do catálogo",
-      "plantHealthLinks": "Ir para as referências do catálogo"
+      "plantHealthLinks": "Ir para as referências do catálogo",
+      "growingMethod": "Método de cultivo"
     },
     "formatCsvZip": "CSV (.zip)",
     "tables": {
@@ -811,7 +812,8 @@
       "packageSizes": "Tamanhos de embalagem",
       "info": "Info do ficheiro",
       "guide": "Ajuda de edição",
-      "plantHealth": "Pragas e doenças"
+      "plantHealth": "Pragas e doenças",
+      "growingMethods": "Métodos de cultivo"
     },
     "links": {
       "offers": "Fornecedores ({{number}}) →",
@@ -1096,7 +1098,8 @@
       "cropAmbiguous": "{{table}}, linha {{row}}: «{{value}}» aparece várias vezes em «{{sheet}}» (linhas {{rows}}). Dê variedades diferentes às culturas ou elimine a linha duplicada.",
       "supplierDataNotFound": "{{table}}, linha {{row}}: em «{{sheet}}» não há dados de {{supplier}} para «{{value}}». Adicione aí uma linha ou verifique a ortografia.",
       "duplicatePackage": "{{table}}, linha {{row}}: o tamanho de embalagem {{value}} destes dados do fornecedor já está na linha {{rows}}.",
-      "currencyMismatch": "{{table}}, linha {{row}}: a moeda {{value}} difere de {{expected}}. Todos os preços de embalagem dos mesmos dados do fornecedor precisam da mesma moeda."
+      "currencyMismatch": "{{table}}, linha {{row}}: a moeda {{value}} difere de {{expected}}. Todos os preços de embalagem dos mesmos dados do fornecedor precisam da mesma moeda.",
+      "duplicateGrowingMethod": "{{table}}, linha {{row}}: a linha {{rows}} já contém o método de cultivo «{{value}}» para esta cultura. Junte as linhas."
     },
     "offers": {
       "summary": "Dados do fornecedor: {{offers}} · Tamanhos de embalagem: {{packages}}",
@@ -1108,7 +1111,8 @@
       "packageAdded": "Dados de {{supplier}}: novo tamanho de embalagem {{package}} a {{price}}",
       "packageRepriced": "Dados de {{supplier}}, tamanho de embalagem {{package}}: {{current}} → {{new}}",
       "exemptionRecheck": "O estado da autorização de derrogação para sementes de {{suppliers}} é uma nota manual. Verifique se se aplica à exploração, à utilização prevista e ao período."
-    }
+    },
+    "growingMethodColumn": "Método de cultivo «{{method}}», {{column}}"
   },
   "library": {
     "openButton": "Importar da biblioteca",
@@ -2167,6 +2171,57 @@
         "removed": "Removidas",
         "contributors": "Colaboradores",
         "withCount": "{{label}} ({{total}})"
+      },
+      "moderators": {
+        "title": "Moderadores",
+        "admin": "Admin",
+        "invitationsTitle": "Convites pendentes",
+        "invitedOn": "Convite de {{date}} enviado por {{actor}}",
+        "withdraw": "Anular convite",
+        "withdrawFor": "Anular o convite a {{user}}",
+        "withdrawSuccess": "O convite foi anulado.",
+        "remove": "Retirar função",
+        "removeFor": "Retirar a função a {{user}}",
+        "removeTitle": "Retirar a função de moderação?",
+        "removeMessage": "{{user}} perde de imediato as permissões de moderação, também através dos seus tokens e assistentes de IA ligados. As contribuições e decisões anteriores mantêm-se.",
+        "removeSuccess": "A função de moderação foi retirada.",
+        "loadError": "Não foi possível carregar os moderadores.",
+        "invite": {
+          "action": "Convidar moderador",
+          "title": "Convidar moderador",
+          "email": "Endereço de e-mail",
+          "hint": "Endereço de uma conta existente. A função só se aplica após aceitação.",
+          "submit": "Convidar",
+          "success": "O convite foi criado.",
+          "errors": {
+            "emailRequired": "Introduza um endereço de e-mail.",
+            "invalidEmail": "Introduza um endereço de e-mail válido.",
+            "unknownEmail": "Nenhuma conta usa este endereço de e-mail.",
+            "inactiveAccount": "Esta conta não está ativa.",
+            "demoAccount": "Não é possível convidar contas de demonstração.",
+            "alreadyModerator": "Esta conta já tem permissões de moderação.",
+            "alreadyInvited": "Esta conta já foi convidada.",
+            "requestPending": "Esta conta tem um pedido pendente. Decida em Pedidos de moderação.",
+            "failed": "Não foi possível criar o convite."
+          }
+        },
+        "record": {
+          "show": "Mostrar histórico",
+          "hide": "Ocultar histórico",
+          "title": "Histórico da função de moderação",
+          "more": "Mostrar mais",
+          "empty": "Ainda não há registos.",
+          "deletedAccount": "Conta eliminada",
+          "actions": {
+            "invited": "{{actor}} convidou {{user}}.",
+            "accepted": "{{user}} aceitou o convite.",
+            "declined": "{{user}} recusou o convite.",
+            "withdrawn": "{{actor}} anulou o convite a {{user}}.",
+            "approved": "{{actor}} aprovou o pedido de {{user}}.",
+            "removed": "{{actor}} retirou a função a {{user}}.",
+            "given_up": "{{user}} deixou a função."
+          }
+        }
       }
     },
     "publishConfirm": {
@@ -3879,5 +3934,29 @@
     "leftBehind": "Estas variedades ficam em {{species}} e deixam de herdar desta cultura: {{names}}",
     "leftBehindValues": "{{name}}: {{changes}}",
     "decideLeftBehind": "Decida também sobre estas variedades: manter, mudar ou escolher outra espécie cultivada."
+  },
+  "growingMethods": {
+    "sectionTitle": "Métodos de cultivo",
+    "add": "Adicionar método de cultivo",
+    "namePlaceholder": "p. ex. Cebola de semente",
+    "unnamed": "Método de cultivo {{number}}",
+    "cropValue": "Cultura: {{value}}",
+    "moveUp": "Mover {{name}} para cima",
+    "moveDown": "Mover {{name}} para baixo",
+    "remove": "Remover {{name}}",
+    "inheritedHint": "Os métodos de cultivo da cultura também se aplicam a esta variedade. Pode editá-los na cultura.",
+    "errors": {
+      "nameRequired": "Dê um nome ao método de cultivo.",
+      "nameDuplicate": "Esta cultura já tem um método de cultivo com este nome.",
+      "nameTooLong": "No máximo {{limit}} caracteres.",
+      "cultivationTypeNotOffered": "Escolha um tipo de cultivo selecionado na cultura.",
+      "daysRange": "Indique dias inteiros de 0 a {{max}}.",
+      "notNegative": "O valor não pode ser negativo.",
+      "invalid": "Verifique os dados deste método de cultivo.",
+      "onVariety": "Uma variedade usa os métodos de cultivo da sua cultura e não tem métodos próprios.",
+      "unknown": "Este método de cultivo já não existe. Recarregue a cultura.",
+      "idDuplicate": "Um método de cultivo aparece duas vezes. Recarregue a cultura.",
+      "tooMany": "Uma cultura pode ter no máximo {{limit}} métodos de cultivo."
+    }
   }
 }

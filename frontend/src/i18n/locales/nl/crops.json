@@ -775,7 +775,8 @@
       "offerLink": "Naar leveranciersgegevens",
       "plantHealthName": "Vermelding",
       "catalogueIdentity": "Catalogusverwijzing",
-      "plantHealthLinks": "Naar catalogusverwijzingen"
+      "plantHealthLinks": "Naar catalogusverwijzingen",
+      "growingMethod": "Teeltmethode"
     },
     "formatCsvZip": "CSV (.zip)",
     "tables": {
@@ -783,7 +784,8 @@
       "packageSizes": "Verpakkingsgroottes",
       "info": "Bestandsinfo",
       "guide": "Bewerkingshulp",
-      "plantHealth": "Plagen en ziekten"
+      "plantHealth": "Plagen en ziekten",
+      "growingMethods": "Teeltmethoden"
     },
     "links": {
       "offers": "Leveranciers ({{number}}) →",
@@ -1058,7 +1060,8 @@
       "cropAmbiguous": "{{table}}, rij {{row}}: ‘{{value}}’ staat meerdere keren in ‘{{sheet}}’ (rijen {{rows}}). Geef de gewassen verschillende rassen of verwijder de dubbele rij.",
       "supplierDataNotFound": "{{table}}, rij {{row}}: in ‘{{sheet}}’ ontbreken leveranciersgegevens van {{supplier}} voor ‘{{value}}’. Voeg daar een rij toe of controleer de spelling.",
       "duplicatePackage": "{{table}}, rij {{row}}: de verpakkingsgrootte {{value}} van deze leveranciersgegevens staat al in rij {{rows}}.",
-      "currencyMismatch": "{{table}}, rij {{row}}: de valuta {{value}} wijkt af van {{expected}}. Alle verpakkingsprijzen van dezelfde leveranciersgegevens hebben één valuta nodig."
+      "currencyMismatch": "{{table}}, rij {{row}}: de valuta {{value}} wijkt af van {{expected}}. Alle verpakkingsprijzen van dezelfde leveranciersgegevens hebben één valuta nodig.",
+      "duplicateGrowingMethod": "{{table}}, rij {{row}}: rij {{rows}} bevat al de teeltmethode ‘{{value}}’ voor dit gewas. Voeg de rijen samen."
     },
     "offers": {
       "summary": "Leveranciersgegevens: {{offers}} · Verpakkingsgroottes: {{packages}}",
@@ -1070,7 +1073,8 @@
       "packageAdded": "Leveranciersgegevens van {{supplier}}: nieuwe verpakkingsgrootte {{package}} voor {{price}}",
       "packageRepriced": "Leveranciersgegevens van {{supplier}}, verpakkingsgrootte {{package}}: {{current}} → {{new}}",
       "exemptionRecheck": "De status van de zaadontheffing voor {{suppliers}} is een handmatige notitie. Controleer of die geldt voor je bedrijf, het beoogde gebruik en de periode."
-    }
+    },
+    "growingMethodColumn": "Teeltmethode ‘{{method}}’, {{column}}"
   },
   "library": {
     "openButton": "Uit bibliotheek importeren",
@@ -2107,6 +2111,57 @@
         "removed": "Verwijderd",
         "contributors": "Bijdragers",
         "withCount": "{{label}} ({{total}})"
+      },
+      "moderators": {
+        "title": "Moderatoren",
+        "admin": "Beheerder",
+        "invitationsTitle": "Openstaande uitnodigingen",
+        "invitedOn": "Uitgenodigd op {{date}} door {{actor}}",
+        "withdraw": "Uitnodiging intrekken",
+        "withdrawFor": "Uitnodiging aan {{user}} intrekken",
+        "withdrawSuccess": "De uitnodiging is ingetrokken.",
+        "remove": "Rol intrekken",
+        "removeFor": "Rol van {{user}} intrekken",
+        "removeTitle": "Moderatorrol intrekken?",
+        "removeMessage": "{{user}} verliest meteen de moderatorrechten, ook via eigen tokens en gekoppelde AI-assistenten. Eerdere bijdragen en beslissingen blijven bestaan.",
+        "removeSuccess": "De moderatorrol is ingetrokken.",
+        "loadError": "De moderatoren konden niet worden geladen.",
+        "invite": {
+          "action": "Moderator uitnodigen",
+          "title": "Moderator uitnodigen",
+          "email": "E-mailadres",
+          "hint": "Adres van een bestaand account. De rol geldt pas na acceptatie.",
+          "submit": "Uitnodigen",
+          "success": "De uitnodiging is aangemaakt.",
+          "errors": {
+            "emailRequired": "Vul een e-mailadres in.",
+            "invalidEmail": "Vul een geldig e-mailadres in.",
+            "unknownEmail": "Er is geen account met dit e-mailadres.",
+            "inactiveAccount": "Dit account is niet actief.",
+            "demoAccount": "Demo-accounts kunnen niet worden uitgenodigd.",
+            "alreadyModerator": "Dit account heeft al moderatorrechten.",
+            "alreadyInvited": "Dit account is al uitgenodigd.",
+            "requestPending": "Voor dit account staat een aanvraag open. Beslis hierover bij Moderatoraanvragen.",
+            "failed": "De uitnodiging kon niet worden aangemaakt."
+          }
+        },
+        "record": {
+          "show": "Geschiedenis tonen",
+          "hide": "Geschiedenis verbergen",
+          "title": "Geschiedenis van de moderatorrol",
+          "more": "Meer tonen",
+          "empty": "Nog geen vermeldingen.",
+          "deletedAccount": "Verwijderd account",
+          "actions": {
+            "invited": "{{actor}} heeft {{user}} uitgenodigd.",
+            "accepted": "{{user}} heeft de uitnodiging geaccepteerd.",
+            "declined": "{{user}} heeft de uitnodiging afgewezen.",
+            "withdrawn": "{{actor}} heeft de uitnodiging aan {{user}} ingetrokken.",
+            "approved": "{{actor}} heeft de aanvraag van {{user}} goedgekeurd.",
+            "removed": "{{actor}} heeft de rol van {{user}} ingetrokken.",
+            "given_up": "{{user}} heeft de rol neergelegd."
+          }
+        }
       }
     },
     "publishConfirm": {
@@ -3748,5 +3803,29 @@
     "leftBehind": "Deze rassen blijven bij {{species}} en erven dan niet meer van dit gewas: {{names}}",
     "leftBehindValues": "{{name}}: {{changes}}",
     "decideLeftBehind": "Beslis ook over deze rassen: behouden, wijzigen of een andere gewassoort kiezen."
+  },
+  "growingMethods": {
+    "sectionTitle": "Teeltmethoden",
+    "add": "Teeltmethode toevoegen",
+    "namePlaceholder": "bijv. Zaaiui",
+    "unnamed": "Teeltmethode {{number}}",
+    "cropValue": "Gewas: {{value}}",
+    "moveUp": "{{name}} omhoog verplaatsen",
+    "moveDown": "{{name}} omlaag verplaatsen",
+    "remove": "{{name}} verwijderen",
+    "inheritedHint": "De teeltmethoden van het gewas gelden ook voor dit ras. Je kunt ze in het gewas bewerken.",
+    "errors": {
+      "nameRequired": "Geef de teeltmethode een naam.",
+      "nameDuplicate": "Dit gewas heeft al een teeltmethode met deze naam.",
+      "nameTooLong": "Maximaal {{limit}} tekens.",
+      "cultivationTypeNotOffered": "Kies een teeltwijze die bij het gewas is geselecteerd.",
+      "daysRange": "Vul hele dagen in van 0 tot {{max}}.",
+      "notNegative": "De waarde mag niet negatief zijn.",
+      "invalid": "Controleer de gegevens van deze teeltmethode.",
+      "onVariety": "Een ras gebruikt de teeltmethoden van zijn gewas en heeft er zelf geen.",
+      "unknown": "Deze teeltmethode bestaat niet meer. Laad het gewas opnieuw.",
+      "idDuplicate": "Een teeltmethode staat er twee keer in. Laad het gewas opnieuw.",
+      "tooMany": "Een gewas kan maximaal {{limit}} teeltmethoden hebben."
+    }
   }
 }

@@ -128,7 +128,9 @@
     "perennialHarvestSeasonal": "Oogstdata van meerjarige gewassen worden per seizoen vastgelegd.",
     "activeSeasonRequired": "Maak eerst een seizoen aan.",
     "rowsNeedRowCount": "Voer het aantal rijen in om rijen te plannen.",
-    "rowsNotForIndividualPlants": "Losse planten worden één voor één geteld; rijen gelden alleen voor oppervlakteplannen."
+    "rowsNotForIndividualPlants": "Losse planten worden één voor één geteld; rijen gelden alleen voor oppervlakteplannen.",
+    "growingMethodNotOffered": "Deze teeltmethode hoort niet bij het geselecteerde gewas.",
+    "growingMethodCultivationTypeMismatch": "De teeltwijze past niet bij de geselecteerde teeltmethode."
   },
   "confirmDelete": "Wil je deze teelt echt verwijderen?",
   "addButton": "Teelt toevoegen",

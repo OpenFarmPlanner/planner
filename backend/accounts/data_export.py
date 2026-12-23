@@ -18,7 +18,13 @@ from accounts.models import (
     PublicProfile,
     UserProjectSettings,
 )
-from crops.models import CropSpecies, PlantHealthEntry, PublicLibraryModeratorRequest
+from crops.models import (
+    CropSpecies,
+    PlantHealthEntry,
+    PublicLibraryModeratorInvitation,
+    PublicLibraryModeratorRequest,
+    PublicLibraryModeratorRoleEvent,
+)
 from farm.models import (
     AgentLoginToken,
     BatchOperation,
@@ -136,6 +142,14 @@ def build_personal_data_export(user: User) -> dict[str, Any]:
         'moderator_requests': _serialize_queryset(
             PublicLibraryModeratorRequest.objects.filter(user=user).order_by('created_at', 'id'),
             exclude=('user_id', 'reviewed_by_id'),
+        ),
+        'moderator_invitations': _serialize_queryset(
+            PublicLibraryModeratorInvitation.objects.filter(user=user).order_by('created_at', 'id'),
+            exclude=('user_id', 'invited_by_id'),
+        ),
+        'moderator_role_events': _serialize_queryset(
+            PublicLibraryModeratorRoleEvent.objects.filter(user=user).order_by('created_at', 'id'),
+            exclude=('user_id', 'actor_id'),
         ),
         'public_library_contributions': _serialize_queryset(
             PublicCrop.objects.filter(created_by=user).order_by('name', 'variety', 'id')

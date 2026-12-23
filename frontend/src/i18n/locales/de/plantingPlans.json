@@ -128,7 +128,9 @@
     "perennialHarvestSeasonal": "Erntetermine mehrjähriger Kulturen werden je Saison festgelegt.",
     "activeSeasonRequired": "Lege zuerst eine Saison an.",
     "rowsNeedRowCount": "Gib die Reihenanzahl ein, um Reihen zu planen.",
-    "rowsNotForIndividualPlants": "Einzelpflanzen werden einzeln gezählt; Reihen gelten nur für Flächenplanungen."
+    "rowsNotForIndividualPlants": "Einzelpflanzen werden einzeln gezählt; Reihen gelten nur für Flächenplanungen.",
+    "growingMethodNotOffered": "Dieses Anbauverfahren gehört nicht zur gewählten Kultur.",
+    "growingMethodCultivationTypeMismatch": "Die Anbauart passt nicht zum gewählten Anbauverfahren."
   },
   "confirmDelete": "Möchtest du diesen Anbauplan löschen?",
   "addButton": "Anbauplan hinzufügen",

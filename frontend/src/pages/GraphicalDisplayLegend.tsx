@@ -95,8 +95,8 @@ export function GraphicalDisplayLegend({
               </Button>
             </AppTooltip>
           </Paper>
-          {boundaryWarning}
           {scaleIndicator}
+          {boundaryWarning}
         </Box>
         {open && <Paper ref={panel} id={id} role="dialog" aria-labelledby={`${id}-title`} tabIndex={-1} elevation={4} data-graphical-annotation-obstacle
           sx={{ position: 'absolute', left: 0, bottom: 52, width: 340, maxWidth: 'calc(100% - 56px)',

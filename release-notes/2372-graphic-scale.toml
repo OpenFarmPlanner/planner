@@ -1,0 +1,32 @@
+id = "2372-graphic-scale"
+category = "improved"
+highlight = false
+link = "/app/graphic-planning"
+
+[text.de]
+summary = "Die Grafik zeigt den Maßstab jetzt auch dann, wenn nur Beete Maße haben."
+details = "Unter dem Maßstab steht kein Zusatztext mehr. Hat nichts am Standort Maße, erscheint kein Maßstab. Auf sehr niedrigen Zeichenflächen, etwa am Handy im Querformat mit geöffneter Auswahl, rückt er neben die Legende, damit die Werkzeuge frei bleiben."
+
+[text.en]
+summary = "The Graphic now shows the scale even when only beds have dimensions."
+details = "There is no extra text under the scale any more. If nothing at the location has dimensions, no scale is shown. On a very low drawing area, such as a phone in landscape with a selection open, it moves next to the legend so that the tools stay clear."
+
+[text.fr]
+summary = "La vue graphique affiche désormais l’échelle même si seules les planches ont des dimensions."
+details = "Plus aucun texte n’accompagne l’échelle. Si rien sur le site n’a de dimensions, aucune échelle n’apparaît. Sur une zone de dessin très basse, par exemple un téléphone en mode paysage avec une sélection ouverte, elle se place à côté de la légende pour laisser les outils dégagés."
+
+[text.es]
+summary = "La vista gráfica muestra ahora la escala aunque solo los bancales tengan medidas."
+details = "La escala ya no lleva texto adicional. Si nada en la ubicación tiene medidas, no se muestra ninguna escala. En una zona de dibujo muy baja, como un móvil en horizontal con una selección abierta, se coloca junto a la leyenda para dejar libres las herramientas."
+
+[text.it]
+summary = "La vista grafica ora mostra la scala anche quando solo le aiuole hanno le misure."
+details = "Sotto la scala non compare più alcun testo aggiuntivo. Se nel sito nulla ha misure, la scala non viene mostrata. Su un’area di disegno molto bassa, per esempio su un telefono in orizzontale con una selezione aperta, si sposta accanto alla legenda per lasciare liberi gli strumenti."
+
+[text.pt]
+summary = "A vista gráfica mostra agora a escala mesmo quando só os canteiros têm medidas."
+details = "A escala deixou de ter texto adicional. Se nada na exploração tiver medidas, não é apresentada nenhuma escala. Numa área de desenho muito baixa, como num telemóvel na horizontal com uma seleção aberta, passa para junto da legenda para deixar as ferramentas livres."
+
+[text.nl]
+summary = "De grafische weergave toont de schaal nu ook wanneer alleen bedden afmetingen hebben."
+details = "Bij de schaal staat geen extra tekst meer. Heeft niets op de locatie afmetingen, dan verschijnt er geen schaal. Op een heel laag tekenvlak, zoals een telefoon in liggende stand met een geopende selectie, schuift de schaal naast de legenda, zodat het gereedschap vrij blijft."

@@ -803,7 +803,8 @@
       "offerLink": "Vai ai dati del fornitore",
       "plantHealthName": "Voce",
       "catalogueIdentity": "Riferimento del catalogo",
-      "plantHealthLinks": "Vai ai riferimenti del catalogo"
+      "plantHealthLinks": "Vai ai riferimenti del catalogo",
+      "growingMethod": "Metodo di coltivazione"
     },
     "formatCsvZip": "CSV (.zip)",
     "tables": {
@@ -811,7 +812,8 @@
       "packageSizes": "Formati delle confezioni",
       "info": "Info sul file",
       "guide": "Guida alla modifica",
-      "plantHealth": "Parassiti e malattie"
+      "plantHealth": "Parassiti e malattie",
+      "growingMethods": "Metodi di coltivazione"
     },
     "links": {
       "offers": "Fornitori ({{number}}) →",
@@ -1096,7 +1098,8 @@
       "cropAmbiguous": "{{table}}, riga {{row}}: «{{value}}» compare più volte in «{{sheet}}» (righe {{rows}}). Assegna varietà diverse alle colture o elimina la riga doppia.",
       "supplierDataNotFound": "{{table}}, riga {{row}}: in «{{sheet}}» mancano i dati di {{supplier}} per «{{value}}». Aggiungi lì una riga o controlla l’ortografia.",
       "duplicatePackage": "{{table}}, riga {{row}}: il formato {{value}} di questi dati del fornitore è già nella riga {{rows}}.",
-      "currencyMismatch": "{{table}}, riga {{row}}: la valuta {{value}} è diversa da {{expected}}. Tutti i prezzi delle confezioni degli stessi dati del fornitore richiedono la stessa valuta."
+      "currencyMismatch": "{{table}}, riga {{row}}: la valuta {{value}} è diversa da {{expected}}. Tutti i prezzi delle confezioni degli stessi dati del fornitore richiedono la stessa valuta.",
+      "duplicateGrowingMethod": "{{table}}, riga {{row}}: la riga {{rows}} contiene già il metodo di coltivazione «{{value}}» per questa coltura. Unisci le righe."
     },
     "offers": {
       "summary": "Dati del fornitore: {{offers}} · Formati delle confezioni: {{packages}}",
@@ -1108,7 +1111,8 @@
       "packageAdded": "Dati di {{supplier}}: nuovo formato {{package}} a {{price}}",
       "packageRepriced": "Dati di {{supplier}}, formato {{package}}: {{current}} → {{new}}",
       "exemptionRecheck": "Lo stato della deroga per le sementi di {{suppliers}} è una nota manuale. Verifica la validità per la tua azienda, l’uso previsto e il periodo."
-    }
+    },
+    "growingMethodColumn": "Metodo di coltivazione «{{method}}», {{column}}"
   },
   "library": {
     "openButton": "Importa dalla biblioteca",
@@ -2167,6 +2171,57 @@
         "removed": "Rimosse",
         "contributors": "Collaboratori",
         "withCount": "{{label}} ({{total}})"
+      },
+      "moderators": {
+        "title": "Moderatori",
+        "admin": "Admin",
+        "invitationsTitle": "Inviti in sospeso",
+        "invitedOn": "Invitato il {{date}} da {{actor}}",
+        "withdraw": "Ritira invito",
+        "withdrawFor": "Ritira l’invito a {{user}}",
+        "withdrawSuccess": "L’invito è stato ritirato.",
+        "remove": "Rimuovi ruolo",
+        "removeFor": "Rimuovi il ruolo a {{user}}",
+        "removeTitle": "Rimuovere il ruolo di moderatore?",
+        "removeMessage": "{{user}} perde subito i diritti di moderazione, anche tramite i propri token e gli assistenti IA collegati. Contributi e decisioni precedenti restano.",
+        "removeSuccess": "Il ruolo di moderatore è stato rimosso.",
+        "loadError": "Impossibile caricare i moderatori.",
+        "invite": {
+          "action": "Invita moderatore",
+          "title": "Invita moderatore",
+          "email": "Indirizzo e-mail",
+          "hint": "Indirizzo di un account esistente. Il ruolo vale solo dopo l’accettazione.",
+          "submit": "Invita",
+          "success": "L’invito è stato creato.",
+          "errors": {
+            "emailRequired": "Inserisci un indirizzo e-mail.",
+            "invalidEmail": "Inserisci un indirizzo e-mail valido.",
+            "unknownEmail": "Nessun account usa questo indirizzo e-mail.",
+            "inactiveAccount": "Questo account non è attivo.",
+            "demoAccount": "Gli account demo non possono essere invitati.",
+            "alreadyModerator": "Questo account ha già i diritti di moderazione.",
+            "alreadyInvited": "Questo account è già invitato.",
+            "requestPending": "Per questo account c’è una richiesta in sospeso. Decidi in Richieste di moderazione.",
+            "failed": "Impossibile creare l’invito."
+          }
+        },
+        "record": {
+          "show": "Mostra cronologia",
+          "hide": "Nascondi cronologia",
+          "title": "Cronologia del ruolo di moderatore",
+          "more": "Mostra altro",
+          "empty": "Ancora nessuna voce.",
+          "deletedAccount": "Account eliminato",
+          "actions": {
+            "invited": "{{actor}} ha invitato {{user}}.",
+            "accepted": "{{user}} ha accettato l’invito.",
+            "declined": "{{user}} ha rifiutato l’invito.",
+            "withdrawn": "{{actor}} ha ritirato l’invito a {{user}}.",
+            "approved": "{{actor}} ha approvato la richiesta di {{user}}.",
+            "removed": "{{actor}} ha rimosso il ruolo a {{user}}.",
+            "given_up": "{{user}} ha lasciato il ruolo."
+          }
+        }
       }
     },
     "publishConfirm": {
@@ -3879,5 +3934,29 @@
     "leftBehind": "Queste varietà restano in {{species}} e poi non ereditano più da questa coltura: {{names}}",
     "leftBehindValues": "{{name}}: {{changes}}",
     "decideLeftBehind": "Decidi anche per queste varietà: mantenerle, cambiarle o scegliere un’altra specie coltivata."
+  },
+  "growingMethods": {
+    "sectionTitle": "Metodi di coltivazione",
+    "add": "Aggiungi metodo di coltivazione",
+    "namePlaceholder": "ad es. Cipolla da seme",
+    "unnamed": "Metodo di coltivazione {{number}}",
+    "cropValue": "Coltura: {{value}}",
+    "moveUp": "Sposta {{name}} in alto",
+    "moveDown": "Sposta {{name}} in basso",
+    "remove": "Rimuovi {{name}}",
+    "inheritedHint": "I metodi di coltivazione della coltura valgono anche per questa varietà. Puoi modificarli nella coltura.",
+    "errors": {
+      "nameRequired": "Dai un nome al metodo di coltivazione.",
+      "nameDuplicate": "Questa coltura ha già un metodo di coltivazione con questo nome.",
+      "nameTooLong": "Al massimo {{limit}} caratteri.",
+      "cultivationTypeNotOffered": "Scegli un tipo di coltivazione selezionato per la coltura.",
+      "daysRange": "Inserisci giorni interi da 0 a {{max}}.",
+      "notNegative": "Il valore non può essere negativo.",
+      "invalid": "Controlla i dati di questo metodo di coltivazione.",
+      "onVariety": "Una varietà usa i metodi di coltivazione della sua coltura e non ne ha di propri.",
+      "unknown": "Questo metodo di coltivazione non esiste più. Ricarica la coltura.",
+      "idDuplicate": "Un metodo di coltivazione compare due volte. Ricarica la coltura.",
+      "tooMany": "Una coltura può avere al massimo {{limit}} metodi di coltivazione."
+    }
   }
 }

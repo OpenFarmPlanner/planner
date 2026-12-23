@@ -215,9 +215,7 @@
     "zoomToArea": "Acercar a la selección",
     "planBed": "Planificar el bancal",
     "scaleBar": {
-      "label": "Escala métrica",
-      "measuredOnly": "Solo superficies con medidas",
-      "approximate": "Esquema aproximado"
+      "label": "Escala métrica"
     },
     "rotateLeft": "Girar la vista 90° a la izquierda",
     "rotateRight": "Girar la vista 90° a la derecha",

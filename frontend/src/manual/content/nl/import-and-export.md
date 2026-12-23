@@ -72,6 +72,8 @@ Dubbele rijen met dezelfde naam en hetzelfde ras worden overgeslagen; alleen de 
 
 Noemt een nieuwe rij een samengevoegde of vervangen gewassoort, dan maakt de import het gewas aan met de gewassoort waarin die is opgegaan; het voorbeeld toont daarover een melding.
 
+De eigen **Teeltmethoden** van een gewas staan in een aparte tabel van het bestand. De import koppelt ze op naam: hij wijzigt methoden met dezelfde naam, voegt nieuwe toe en laat methoden die het bestand niet noemt ongewijzigd.
+
 ## Al je gegevens downloaden
 
 Onder **Accountinstellingen → Privacy en gegevensexport** downloadt **Mijn gegevens downloaden** een kopie van je account-, project- en gewassenbibliotheekgegevens als JSON-bestand.
