@@ -79,6 +79,8 @@ export function ExistingCropLinkDialog({ publicCrop, candidates, onClose, onLink
   const targetId = typeof target === 'number' ? target : undefined;
   const preview = usePublicCropSyncPreview(targetId, publicCrop.id, Boolean(targetId), true);
   const snapshot = preview.preview ? `${targetId}:${preview.preview.public_version}:${preview.preview.crop_updated_at}` : '';
+  // The dialog re-centres when the preview arrives, so a mode click before that could be lost.
+  const previewPending = targetId !== undefined && !preview.preview && !preview.loadError;
   const directSharingAllowed = allowSharing && !preview.preview?.requires_moderation;
   const changes = preview.preview?.changes.map(change => ({
     ...change, pushable: mode === 'copy' || (change.pushable && directSharingAllowed),
@@ -308,8 +310,8 @@ export function ExistingCropLinkDialog({ publicCrop, candidates, onClose, onLink
               setSourceState(createEmptyContributorSourcesState());
               setShowSourceErrors(false);
             }}>
-              <FormControlLabel disabled={submitting} value="link" control={<Radio />} label={t(batchReview ? 'library.batchImport.link' : 'library.importDecision.link')} />
-              <FormControlLabel disabled={submitting} value="copy" control={<Radio />} label={t(batchReview ? 'library.batchImport.copy' : 'library.importDecision.copy')} />
+              <FormControlLabel disabled={submitting || previewPending} value="link" control={<Radio />} label={t(batchReview ? 'library.batchImport.link' : 'library.importDecision.link')} />
+              <FormControlLabel disabled={submitting || previewPending} value="copy" control={<Radio />} label={t(batchReview ? 'library.batchImport.copy' : 'library.importDecision.copy')} />
             </RadioGroup>
             {modeHelpKey ? <Alert severity="info">{t(modeHelpKey)}</Alert> : null}
             {targetId && mode === 'link' && allowSharing && !directSharingAllowed ? <Alert severity="info">{t('library.importDecision.shareUnavailable')}</Alert> : null}
