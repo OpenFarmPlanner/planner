@@ -275,6 +275,11 @@ describe('AccountSettingsMcpConnectionsCard', () => {
       ),
     ).toBeInTheDocument();
     expect(updateConnectionMock).not.toHaveBeenCalled();
+    const firstBox = within(dialog).getAllByRole('checkbox')[0];
+    expect(firstBox).toHaveFocus();
+    within(dialog).getByRole('button', { name: 'Speichern' }).focus();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+    expect(firstBox).toHaveFocus();
 
     await userEvent.click(sonnenhof);
     expect(within(dialog).queryByText(/externen KI-Client übertragen/)).not.toBeInTheDocument();
@@ -416,6 +421,11 @@ describe('McpOAuthAuthorizePage', () => {
     expect(screen.getByRole('checkbox', { name: 'Alle auswählen' })).toHaveFocus();
     expect(screen.getByRole('checkbox', { name: 'Sonnenhof' })).toHaveAccessibleDescription('Wähle mindestens ein Projekt aus.');
     expect(submitAuthorizeDecisionMock).not.toHaveBeenCalled();
+
+    // A second empty press takes the user back to the selection, too.
+    screen.getByRole('button', { name: 'Zugriff erlauben' }).focus();
+    await userEvent.click(screen.getByRole('button', { name: 'Zugriff erlauben' }));
+    expect(screen.getByRole('checkbox', { name: 'Alle auswählen' })).toHaveFocus();
 
     await userEvent.click(screen.getByRole('checkbox', { name: 'Alle auswählen' }));
     expect(screen.getByRole('checkbox', { name: 'Sonnenhof' })).toBeChecked();

@@ -50,6 +50,8 @@ interface McpProjectSelectionFieldsProps {
     onChange: (next: boolean) => void;
   };
   error?: string | null;
+  /** Count of rejected submits; each new one moves focus to the selection (#2711). */
+  errorFocusRequest?: number;
   disabled?: boolean;
 }
 
@@ -63,6 +65,7 @@ export default function McpProjectSelectionFields({
   moderationRead,
   moderationSuggest,
   error = null,
+  errorFocusRequest = 0,
   disabled = false,
 }: McpProjectSelectionFieldsProps) {
   const { t } = useTranslation('account');
@@ -72,10 +75,10 @@ export default function McpProjectSelectionFields({
   const errorId = useId();
   const fieldsetRef = useRef<HTMLFieldSetElement>(null);
   const invalidInputProps = error ? { 'aria-invalid': true, 'aria-describedby': errorId } : {};
-  // The error appears on submit, so it takes the user to the first project box (#2711).
+  // Runs after the render that shows the error, so the focused box already announces it.
   useEffect(() => {
-    if (error) focusFirstInvalidField([findFirstInvalidControl(fieldsetRef.current)]);
-  }, [error]);
+    if (errorFocusRequest > 0) focusFirstInvalidField([findFirstInvalidControl(fieldsetRef.current)]);
+  }, [errorFocusRequest]);
   const selectedCount = projects.filter((project) => selection[project.id] !== undefined).length;
   const allSelected = projects.length > 0 && selectedCount === projects.length;
 

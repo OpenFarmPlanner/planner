@@ -28,6 +28,7 @@ export default function McpOAuthAuthorizePage() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [selectionMissing, setSelectionMissing] = useState(false);
+  const [rejectedSubmits, setRejectedSubmits] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
   const queryKey = searchParams.toString();
@@ -72,6 +73,7 @@ export default function McpOAuthAuthorizePage() {
     }
     if (decision === 'approve' && isMcpSelectionEmpty(selection)) {
       setSelectionMissing(true);
+      setRejectedSubmits((count) => count + 1);
       return;
     }
     setSubmitting(true);
@@ -150,6 +152,7 @@ export default function McpOAuthAuthorizePage() {
                     if (!isMcpSelectionEmpty(next)) setSelectionMissing(false);
                   }}
                   error={selectionMissing ? t('mcpOAuth.authorize.selectionRequired') : null}
+                  errorFocusRequest={rejectedSubmits}
                   autoAddNewProjects={autoAddNewProjects}
                   onAutoAddNewProjectsChange={setAutoAddNewProjects}
                   moderationRead={

@@ -262,6 +262,11 @@ export default function AccountSettingsApiTokensCard() {
   const [libraryModerationSuggest, setLibraryModerationSuggest] = useState(false);
   const [expiryError, setExpiryError] = useState<string | null>(null);
   const expiresAtInputRef = useRef<HTMLInputElement | null>(null);
+  // The whole field is scrolled into view, so its scroll margin clears the sticky top bar.
+  const focusExpiryField = (): void => {
+    const input = expiresAtInputRef.current;
+    focusFirstInvalidField([input && { focusTarget: input, scrollTarget: input.closest<HTMLElement>('.MuiFormControl-root') }]);
+  };
 
   const memberships = useMemo(() => user?.memberships ?? [], [user?.memberships]);
   // Only a public-library moderator may opt a token into read-only moderation queue access (#2503).
@@ -368,7 +373,7 @@ export default function AccountSettingsApiTokensCard() {
     setExpiryError(nextExpiryError);
     if (!complete) return;
     if (nextExpiryError) {
-      focusFirstInvalidField([expiresAtInputRef.current]);
+      focusExpiryField();
       return;
     }
     setSubmitting(true);
@@ -399,7 +404,7 @@ export default function AccountSettingsApiTokensCard() {
       setFormError(rejection.formError);
       setExpiryError(rejection.expiryError);
       if (rejection.expiryError) {
-        focusFirstInvalidField([expiresAtInputRef.current]);
+        focusExpiryField();
       }
     } finally {
       setSubmitting(false);

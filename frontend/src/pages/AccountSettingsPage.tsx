@@ -112,8 +112,6 @@ export default function AccountSettingsPage() {
 
   useNavigationBlocker(hasUnsavedChanges, t('unsavedChangesWarning'));
 
-  // The guest demo has no real account: every account change is rejected by
-  // the backend, so the explanation comes before the form instead of after it.
   const invalidNewEmail = EMAIL_PATTERN.test(newEmail.trim()) ? '' : t('common:validation.invalidEmail');
   const emailFields = useSubmitFieldErrors({
     newEmail: newEmail.trim() ? invalidNewEmail : t('security.errors.newEmailRequired'),
@@ -125,6 +123,8 @@ export default function AccountSettingsPage() {
     repeat: repeatPassword ? '' : t('security.errors.repeatPasswordRequired'),
   });
 
+  // The guest demo has no real account: every account change is rejected by
+  // the backend, so the explanation comes before the form instead of after it.
   const openEditor = (editor: NonNullable<typeof activeEditor>): void => {
     if (!blockInGuestDemo()) {
       emailFields.reset();
@@ -414,9 +414,9 @@ export default function AccountSettingsPage() {
           >
             <TextField
               label={t('currentPassword')}
-                inputRef={passwordFields.inputRefFor('current')}
-                error={Boolean(passwordFields.messageFor('current'))}
-                helperText={passwordFields.messageFor('current') || undefined}
+              inputRef={passwordFields.inputRefFor('current')}
+              error={Boolean(passwordFields.messageFor('current'))}
+              helperText={passwordFields.messageFor('current') || undefined}
               type="password"
               sx={mediumStackedFieldSx}
               value={currentPassword}
