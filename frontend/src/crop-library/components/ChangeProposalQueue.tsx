@@ -146,6 +146,8 @@ export interface ChangeProposalQueueProps {
   onReviewDialogOpenChange?: (open: boolean) => void;
   /** A message was sent or a reply marked as done in the review dialog (#2753). */
   onMessagesChanged?: (thread: ModeratorMessageThread) => void;
+  /** Changes after a decision; an open bulk preview then reloads (#2936). */
+  refreshToken?: number;
   /**
    * Opens this contribution's dialog, e.g. from a reply notification (#2753);
    * the parent clears it once `onReviewDialogOpenChange` reports the dialog open.
@@ -243,6 +245,7 @@ export default function ChangeProposalQueue({
   showRoutingDetails = false,
   onReviewDialogOpenChange,
   onMessagesChanged,
+  refreshToken = 0,
   requestedReview = null,
   aiSuggestionEvaluation = null,
   packages = [],
@@ -328,12 +331,14 @@ export default function ChangeProposalQueue({
     setSelectedIds(allShownSelected ? new Set() : new Set(shown.map((proposal) => proposal.id)));
   };
 
+  // The bulk dialogs count too: their single reviews leave an undo snackbar.
+  const dialogOpen = reviewing !== null || bulkProposals !== null || bulkPackage !== null;
   useEffect(() => {
-    onReviewDialogOpenChange?.(reviewing !== null);
+    onReviewDialogOpenChange?.(dialogOpen);
     return () => {
-      if (reviewing !== null) onReviewDialogOpenChange?.(false);
+      if (dialogOpen) onReviewDialogOpenChange?.(false);
     };
-  }, [reviewing, onReviewDialogOpenChange]);
+  }, [dialogOpen, onReviewDialogOpenChange]);
 
   useEffect(() => {
     if (!reviewing || isReviewingDecided) return undefined;
@@ -773,6 +778,9 @@ export default function ChangeProposalQueue({
           loadPreview={loadBulkPreview}
           onApprove={(items) => onBulkApprove(items)}
           onClose={() => setBulkProposals(null)}
+          onReview={openReview}
+          reviewOpen={reviewing !== null}
+          reloadKey={refreshToken}
         />
       ) : null}
       {bulkPackage && loadBulkPreview && onConfirmPackage ? (
@@ -782,6 +790,9 @@ export default function ChangeProposalQueue({
           loadPreview={loadBulkPreview}
           onApprove={(items, last) => onConfirmPackage(bulkPackage, items, last)}
           onClose={() => setBulkPackage(null)}
+          onReview={openReview}
+          reviewOpen={reviewing !== null}
+          reloadKey={refreshToken}
           packageName={bulkPackage.token_name || bulkPackage.token_prefix}
         />
       ) : null}

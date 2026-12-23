@@ -732,6 +732,11 @@ notifications are those of a single approval
   the preview); an unexpected error is `failed` and logged. Neither undoes
   another item. A retried or concurrent batch finds decided proposals
   `not_pending` and notifies nobody twice.
+- **Single review from the summary (#2936).** A blocked row has *Prüfen*,
+  which opens the single review above the summary. Once it closes, the preview
+  is loaded again: decided proposals leave the list, newly eligible ones are
+  approved with the rest, and the summary closes when none is left. Focus goes
+  to the same row, else the next one, else the title.
 - **Access.** Session moderators only. The action is in no token surface, so
   every API token is refused, a moderation-read token (#2503) included; the
   #1650 direct-edit token stays a separate path. Bulk rejection is not

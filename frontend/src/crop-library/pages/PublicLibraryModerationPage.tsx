@@ -1165,6 +1165,7 @@ export default function PublicLibraryModerationPage() {
                   void loadOpenContributionCount();
                 }}
                 requestedReview={requestedReview}
+                refreshToken={contributionRefreshToken}
                 aiSuggestionEvaluation={aiSuggestionEvaluation}
                 packages={changePackages}
                 onConfirmPackage={confirmChangePackage}

@@ -1640,7 +1640,7 @@
           "loadError": "Die Zusammenfassung konnte nicht geladen werden.",
           "willApprove": "Wird angenommen",
           "afterParent": "Nach „{{name}}“",
-          "singleReview": "Einzeln prüfen",
+          "reviewEntry": "Prüfen: {{name}}",
           "summary": {
             "eligible": "Wird angenommen: {{number}}",
             "blocked": "Einzeln prüfen: {{number}}"

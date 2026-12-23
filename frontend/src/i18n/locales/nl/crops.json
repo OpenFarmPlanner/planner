@@ -1640,7 +1640,7 @@
           "loadError": "De samenvatting kon niet worden geladen.",
           "willApprove": "Wordt goedgekeurd",
           "afterParent": "Na ‘{{name}}’",
-          "singleReview": "Afzonderlijk beoordelen",
+          "reviewEntry": "Beoordelen: {{name}}",
           "summary": {
             "eligible": "Wordt goedgekeurd: {{number}}",
             "blocked": "Afzonderlijk beoordelen: {{number}}"

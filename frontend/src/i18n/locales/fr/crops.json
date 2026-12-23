@@ -1689,7 +1689,7 @@
           "loadError": "Le résumé n’a pas pu être chargé.",
           "willApprove": "Sera approuvée",
           "afterParent": "Après « {{name}} »",
-          "singleReview": "Examiner individuellement",
+          "reviewEntry": "Examiner : {{name}}",
           "summary": {
             "eligible": "Seront approuvées : {{number}}",
             "blocked": "À examiner individuellement : {{number}}"

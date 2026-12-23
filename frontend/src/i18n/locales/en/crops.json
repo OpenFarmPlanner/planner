@@ -1640,7 +1640,7 @@
           "loadError": "The summary could not be loaded.",
           "willApprove": "Will be approved",
           "afterParent": "After “{{name}}”",
-          "singleReview": "Review individually",
+          "reviewEntry": "Review: {{name}}",
           "summary": {
             "eligible": "Will be approved: {{number}}",
             "blocked": "Review individually: {{number}}"

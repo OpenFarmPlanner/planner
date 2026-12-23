@@ -1272,6 +1272,67 @@ describe('ChangeProposalQueue field-group review', () => {
       expect(within(within(panel).getByTestId('bulk-result-13')).getByText('Übersprungen')).toBeVisible();
     });
 
+    const openBlockedReview = async (
+      user: ReturnType<typeof userEvent.setup>,
+      reloaded: PublicCropBulkApprovalPreview['results'],
+    ) => {
+      const loadBulkPreview = vi.fn()
+        .mockResolvedValueOnce(preview)
+        .mockResolvedValue({ limit: 50, results: reloaded });
+      const view = renderQueue({ proposals: [spinach, stale], loadBulkPreview, onBulkApprove: vi.fn() });
+      await user.click(screen.getByRole('checkbox', { name: 'Alle angezeigten Beiträge auswählen' }));
+      await user.click(screen.getByRole('button', { name: '2 ausgewählte Beiträge annehmen' }));
+      const panel = await screen.findByRole('dialog', { name: 'Beiträge gesammelt annehmen' });
+      await user.click(await within(panel).findByRole('button', { name: 'Prüfen: Spinat (Palco)' }));
+      const single = await screen.findByRole('dialog', { name: 'Beitrag prüfen' });
+      await within(single).findByRole('button', { name: 'Ablehnen' });
+      return { ...view, panel, single, loadBulkPreview };
+    };
+
+    it('returns from a single review to the reloaded list with focus on the row (#2936)', async () => {
+      const user = userEvent.setup();
+      const { panel, single, loadBulkPreview } = await openBlockedReview(user, [
+        preview.results[0],
+        { ...preview.results[0], proposal: 13 },
+      ]);
+
+      await user.click(within(single).getByRole('button', { name: 'Abbrechen' }));
+
+      const row = within(panel).getByTestId('bulk-preview-13');
+      expect(await within(row).findByText('Wird angenommen')).toBeVisible();
+      expect(loadBulkPreview).toHaveBeenCalledTimes(2);
+      await waitFor(() => expect(row).toHaveFocus());
+      expect(await within(panel).findByRole('button', { name: '2 annehmen' })).toBeEnabled();
+    });
+
+    it('drops a decided row and updates the counts (#2936)', async () => {
+      const user = userEvent.setup();
+      const { panel, single, onReview } = await openBlockedReview(user, [
+        preview.results[0],
+        { proposal: 13, eligible: false, blocker: 'not_pending', depends_on: null, review: null },
+      ]);
+
+      await user.click(within(single).getByRole('button', { name: 'Ablehnen' }));
+
+      expect(onReview).toHaveBeenCalledWith(expect.objectContaining({ id: 13 }), 'reject', '', expect.anything());
+      await waitFor(() => expect(within(panel).queryByTestId('bulk-preview-13')).not.toBeInTheDocument());
+      expect(within(panel).getByTestId('bulk-preview-summary')).toHaveTextContent('0');
+      await waitFor(() => expect(
+        within(panel).getByRole('heading', { name: 'Beiträge gesammelt annehmen' }),
+      ).toHaveFocus());
+    });
+
+    it('closes once no selected contribution is left (#2936)', async () => {
+      const user = userEvent.setup();
+      const { single } = await openBlockedReview(user, [11, 13].map((id) => ({
+        proposal: id, eligible: false, blocker: 'not_pending', depends_on: null, review: null,
+      })));
+
+      await user.click(within(single).getByRole('button', { name: 'Ablehnen' }));
+
+      await waitFor(() => expect(screen.queryByTestId('bulk-approval-dialog')).not.toBeInTheDocument());
+    });
+
     it('keeps the approval disabled when nothing selected can be approved together', async () => {
       const user = userEvent.setup();
       const loadBulkPreview = vi.fn().mockResolvedValue({

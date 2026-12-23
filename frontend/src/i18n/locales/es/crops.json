@@ -1689,7 +1689,7 @@
           "loadError": "No se pudo cargar el resumen.",
           "willApprove": "Se aprobará",
           "afterParent": "Después de «{{name}}»",
-          "singleReview": "Revisar por separado",
+          "reviewEntry": "Revisar: {{name}}",
           "summary": {
             "eligible": "Se aprobarán: {{number}}",
             "blocked": "Revisar por separado: {{number}}"

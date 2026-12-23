@@ -1687,7 +1687,7 @@
           "loadError": "Impossibile caricare il riepilogo.",
           "willApprove": "Verrà approvato",
           "afterParent": "Dopo «{{name}}»",
-          "singleReview": "Esamina singolarmente",
+          "reviewEntry": "Esamina: {{name}}",
           "summary": {
             "eligible": "Verranno approvati: {{number}}",
             "blocked": "Da esaminare singolarmente: {{number}}"
