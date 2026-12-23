@@ -97,6 +97,8 @@ describe('files from the other import', () => {
     'Location,Field,Bed\nFarm,A,1\n',
     'Bed,Crop,Width (m)\n1,Carrot,1\n',
     'Season,Bed,Type,Length (m)\n2026,1,x,10\n',
+    'Location,Field,Bed,Crop,Type\nFarm,A,1,Carrot,x\n',
+    'Standort,Parzelle,Beet,Kultur,Typ\nHof,A,1,Karotte,x\n',
   ])('keeps a planting-plan file with only some columns: %s', async (csv) => {
     const parsed = await parsePlantingPlanImportFile(fileOf(csv, 'plans.csv', 'text/csv'));
     expect(parsed.parseErrors).toEqual([]);

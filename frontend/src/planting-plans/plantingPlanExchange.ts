@@ -588,7 +588,11 @@ function rejectedFile(format: PlantingPlanExportFormat, code: string): ParsedPla
   };
 }
 
-/** A growing-area list has a Type column, or area dimensions without crops, and no planting-plan column. */
+/**
+ * A growing-area list has no planting-plan column and, without a crop column, any
+ * growing-area column. A crop column marks a planting plan, unless Type comes with
+ * a parent ID or dimensions, as in a growing-area export.
+ */
 function isGrowingAreaList(
   headers: readonly string[],
   lookups: PlantingPlanLookupTables,
@@ -600,7 +604,8 @@ function isGrowingAreaList(
     languageCodes.map(code => i18n.getFixedT(code, ['hierarchy'])),
   );
   const areaColumns = headers.map(areaColumn).filter(column => column !== null);
-  return areaColumns.includes('type') || (areaColumns.length > 0 && !fields.includes('crop'));
+  if (!fields.includes('crop')) return areaColumns.length > 0;
+  return areaColumns.includes('type') && areaColumns.some(column => column !== 'type');
 }
 
 function parseJsonImportContent(text: string): ParsedPlantingPlanFileResult {
