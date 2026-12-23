@@ -267,9 +267,10 @@ Two things measured and rejected:
 
 ## Backend: one job, parallel workers
 
-`backend/pytest.ini` runs the suite with `-n auto --dist loadscope`
-(pytest-xdist). `settings_test` uses an in-memory SQLite database and
-pytest-django gives each worker its own, so the workers do not share state.
+`backend/pytest.ini` runs the suite with
+`-n auto --dist loadscope --no-loadscope-reorder` (pytest-xdist).
+`settings_test` uses an in-memory SQLite database and pytest-django gives
+each worker its own, so the workers do not share state.
 Each worker runs its tests one after another; two tests never run on one
 database at the same time.
 
@@ -362,6 +363,19 @@ its environment inside `backend/`; without that exclusion Django recursively
 walks and recompiles dependency locale catalogs as well as the repository's
 catalogs, creating very large CI logs and unnecessary work.
 
+**Dispatch order: migration classes first (#2979).** On its own,
+`loadscope` hands out the scopes with the most tests first. A migration
+class holds one to five tests but its setup migrates back and forward
+through the migration graph, so those classes came last: a few workers
+ground through them while the others sat idle, and the last 2% of the tests
+took 3.4 to 5.5 minutes of the CI step (runs of 2026-12-23).
+`--no-loadscope-reorder` turns that order off, and `dispatch_order` in
+`backend/conftest.py` sorts the collected items in each worker instead: every
+`data_migration` scope first, then the others largest first, as before. New
+`test_migrations_*.py` files are picked up without a list. A migration test
+outside such a file is not moved. The order changes nothing about which tests
+run; a serial run (`-n0`) is not reordered.
+
 Pass `-n0` to run serially again — that is what `--pdb` and any debugging
 that needs readable, non-interleaved output want.
 
@@ -412,9 +426,9 @@ touched. New migration tests use the base.
 - **A class leaves the database as it found it.** The flush at its end also
   removes the crop species and plant families the data migrations seed, and
   regular tests such as `test_e2e_views.py` rely on them. Ordering cannot
-  keep those tests away from a flushed database: pytest-xdist's `loadscope`
-  dispatches the largest scopes first, so a migration class can run on a
-  worker before smaller regular classes. That was already true of the old
+  keep those tests away from a flushed database: the migration classes are
+  dispatched first (see "Dispatch order" above), so regular classes run after
+  them on the same worker. That was already possible with the old
   per-test layout on `main` (one xdist worker running
   `TestPublicCropTranslationBackfill` and then `E2ECrossBrowserDatasetTest`
   fails two tests there). The fixture therefore serializes the database

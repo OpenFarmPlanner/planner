@@ -31,9 +31,9 @@ foreign-key checks are on. Put it in its own class marked
 A class leaves the database as it found it: the fixture serializes the
 contents before migrating back and restores them after the final flush, so
 the catalogues the data migrations seed (crop species, plant families) are
-back for whatever test the worker runs next. pytest-xdist's ``loadscope``
-dispatches the largest classes first, so test order cannot be relied on to
-keep other tests away from a flushed database.
+back for whatever test the worker runs next. Test order cannot be relied on
+to keep other tests away from a flushed database: conftest.py dispatches the
+migration classes first, so regular tests run after them on the same worker.
 """
 
 from collections.abc import Iterator
