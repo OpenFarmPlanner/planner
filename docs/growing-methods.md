@@ -105,7 +105,8 @@ keep it; other items become new methods. At most 20 methods per crop and 50
 windows per method.
 
 - Removing a method clears it on its plans; their calculated harvest dates are
-  recalculated from the crop values. Explicit harvest dates stay.
+  recalculated from the crop values. Explicit harvest dates stay. Each such
+  plan gets a revision for the cleared method, even when its dates stay.
 - Changing a method's growth or harvest duration recalculates the calculated
   harvest dates of its plans.
 - Changing a plan's method recalculates its calculated dates and keeps explicit
@@ -116,7 +117,10 @@ windows per method.
 - A crop's revision snapshot holds its methods under `growing_methods`, each
   with its windows (`method_snapshot()`). Crop restore, batch undo and project
   restore write them back; a restored method keeps its id, so project restore
-  can also restore the plans' references. A snapshot from before methods
+  can also restore the plans' references. A crop restore or undo that brings a
+  method back relinks the plans whose latest revision is the one that cleared
+  that method (`relink_restored_method_plans`); a plan changed since then keeps
+  what it has now. A snapshot from before methods
   existed has no such key and leaves the current methods alone.
 - The plan snapshot holds `growing_method_id`.
 - The project spreadsheet export has a `growing_method` table, a `method_id`

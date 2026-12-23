@@ -217,8 +217,11 @@ class GrowingMethodWrite:
 
     snapshot: list[dict[str, Any]]
     # Plans whose stored harvest dates may have changed: their method was
-    # removed or its growth or harvest duration changed.
+    # removed, relinked or its growth or harvest duration changed.
     affected_plan_ids: set[int] = field(default_factory=set)
+    # Plans whose method link itself changed (cleared or relinked); each needs
+    # a revision even when its dates stay the same.
+    relinked_plan_ids: set[int] = field(default_factory=set)
 
 
 def _windows(items: Sequence[Any]) -> list[TimingWindow]:
@@ -245,8 +248,11 @@ def replace_crop_growing_methods(
     previous_values = {item['id']: item for item in previous_snapshot}
     kept: list[tuple[CropGrowingMethod, list[TimingWindow]]] = []
     changed_method_ids: set[int] = set()
+    recreated_ids: set[int] = set()
     for position, item in enumerate(methods):
         method = _method_for_item(crop, item, existing)
+        if method._state.adding and method.pk is not None:
+            recreated_ids.add(method.pk)
         method.name = item['name']
         method.cultivation_type = item['cultivation_type']
         for name in GROWING_METHOD_FIELDS:
@@ -265,14 +271,65 @@ def replace_crop_growing_methods(
         PlantingPlan.objects.filter(growing_method_id__in=removed_ids | changed_method_ids)
         .values_list('pk', flat=True)
     )
+    cleared = set(
+        PlantingPlan.objects.filter(growing_method_id__in=removed_ids).values_list('pk', flat=True)
+    )
     if removed_ids:
-        PlantingPlan.objects.filter(growing_method_id__in=removed_ids).update(growing_method=None)
+        PlantingPlan.objects.filter(pk__in=cleared).update(growing_method=None)
         CropGrowingMethod.objects.filter(pk__in=removed_ids).delete()
     for method, windows in kept:
         replace_method_timing_windows(method, windows)
+    relinked = relink_restored_method_plans(crop, recreated_ids)
     return GrowingMethodWrite(
         snapshot=[method_snapshot(method, windows) for method, windows in kept],
-        affected_plan_ids=affected,
+        affected_plan_ids=affected | relinked,
+        relinked_plan_ids=cleared | relinked,
+    )
+
+
+def relink_restored_method_plans(crop: Crop, method_ids: set[int]) -> set[int]:
+    """Give plans back a method that a restore recreated under its old id.
+
+    A plan is relinked only when its latest revision is the one that cleared
+    exactly that method (the method went away while the plan kept it) and its
+    crop still offers the method. Returns the relinked plan ids.
+    """
+    from farm.models import EntityRevision
+
+    relinked: set[int] = set()
+    for method_id in method_ids:
+        candidates = EntityRevision.objects.filter(
+            project_id=crop.project_id, entity_type='planting_plan',
+            snapshot__growing_method_id=method_id,
+        ).values_list('object_id', flat=True)
+        plan_ids = {
+            plan.pk
+            for plan in PlantingPlan.objects.filter(
+                project_id=crop.project_id, pk__in=set(candidates), growing_method__isnull=True,
+            ).select_related('crop')
+            if getattr(offering_crop(plan.crop), 'pk', None) == crop.pk
+            and _lost_method_last(plan, method_id)
+        }
+        PlantingPlan.objects.filter(pk__in=plan_ids).update(growing_method_id=method_id)
+        relinked |= plan_ids
+    return relinked
+
+
+def _lost_method_last(plan: PlantingPlan, method_id: int) -> bool:
+    from farm.models import EntityRevision
+
+    latest = list(
+        EntityRevision.objects.filter(
+            project_id=plan.project_id, entity_type='planting_plan', object_id=plan.pk,
+        ).order_by('-created_at', '-id').values('snapshot', 'changed_fields')[:2]
+    )
+    if len(latest) < 2:
+        return False
+    newest, previous = latest
+    return (
+        'growing_method_id' in (newest['changed_fields'] or [])
+        and (newest['snapshot'] or {}).get('growing_method_id') is None
+        and (previous['snapshot'] or {}).get('growing_method_id') == method_id
     )
 
 

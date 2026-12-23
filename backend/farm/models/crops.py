@@ -1213,8 +1213,10 @@ class Crop(TimestampedModel):
     ) -> list[dict[str, Any]]:
         """Replace the methods when a write set ``_pending_growing_methods``; return the current.
 
-        Plans whose method went away or whose method's growth or harvest
-        duration changed get their calculated harvest dates again.
+        Plans whose method went away, came back with a restore or whose
+        method's growth or harvest duration changed get their calculated
+        harvest dates again; a plan whose method link changed gets a revision
+        even when its dates stay, so restores and undo can bring it back.
         """
         from farm.services.growing_methods import replace_crop_growing_methods
 
@@ -1230,6 +1232,7 @@ class Crop(TimestampedModel):
                 PlantingPlan.objects.filter(
                     project_id=self.project_id, pk__in=result.affected_plan_ids,
                 ).select_related('crop', 'growing_method'),
+                record_plan_ids=result.relinked_plan_ids,
             )
         return result.snapshot
 
@@ -1310,8 +1313,14 @@ class Crop(TimestampedModel):
             self._planting_plans_affected_by_timing_change(changed_timing_fields),
         )
 
-    def _recalculate_plan_dates(self, plans: Iterable[Any]) -> None:
-        """Store recalculated harvest dates of ``plans`` (this crop's or its Sorten's)."""
+    def _recalculate_plan_dates(
+        self, plans: Iterable[Any], record_plan_ids: Iterable[int] = (),
+    ) -> None:
+        """Store recalculated harvest dates of ``plans`` (this crop's or its Sorten's).
+
+        Plans in ``record_plan_ids`` had their growing method changed outside a
+        save; they get a revision for it whether or not their dates change.
+        """
         from farm.services.bed_capacity import (
             SuccessionRule,
             check_crop_layout_allocations,
@@ -1358,12 +1367,15 @@ class Crop(TimestampedModel):
                     if getattr(plan, field) != before
                 ]
 
+        for plan_id in record_plan_ids:
+            date_changes.setdefault(plan_id, []).append("growing_method_id")
         if plans_to_update:
             PlantingPlan.objects.bulk_update(
                 plans_to_update,
                 ["harvest_date", "harvest_end_date", "updated_at"],
             )
             check_crop_layout_allocations(extended_allocations, self.project)
+        if date_changes:
             self._record_recalculated_plan_dates(date_changes)
 
     def _record_recalculated_plan_dates(self, changes: dict[int, list[str]]) -> None:

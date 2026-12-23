@@ -398,6 +398,42 @@ class GrowingMethodHistoryTest(GrowingMethodTestCase):
             [3],
         )
 
+    def test_removing_a_method_records_the_plans_and_a_crop_restore_relinks_them(self):
+        """Explicit dates keep the plan's dates, so only the cleared method needs the revision."""
+        plan = self.create_plan(
+            growing_method=self.seed_onion.pk,
+            planned_harvest_start_date='2026-07-01', planned_harvest_end_date='2026-07-20',
+        )
+        other = self.create_plan(growing_method=self.pickling_onion.pk)
+        version = self.client.get(f'{CROPS_URL}{self.onion.pk}/history/').json()[0]['history_id']
+
+        # The history guard fails this request if the cleared links have no revision.
+        response = self.client.patch(
+            f'{CROPS_URL}{self.onion.pk}/', {'growing_methods': []}, format='json',
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        revision = EntityRevision.objects.filter(
+            entity_type='planting_plan', object_id=plan['id'],
+        ).latest('id')
+        self.assertIn('growing_method_id', revision.changed_fields)
+        self.assertIsNone(revision.snapshot['growing_method_id'])
+        # The other plan picks a method again before the restore: it stays as chosen.
+        PlantingPlan.objects.filter(pk=other['id']).update(growing_method=None)
+
+        response = self.client.post(
+            f'{CROPS_URL}{self.onion.pk}/restore/', {'history_id': version}, format='json',
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        restored = PlantingPlan.objects.get(pk=plan['id'])
+        self.assertEqual(restored.growing_method_id, self.seed_onion.pk)
+        self.assertEqual(
+            (restored.harvest_date, restored.harvest_end_date), (date(2026, 7, 1), date(2026, 7, 20)),
+        )
+        relinked = EntityRevision.objects.filter(
+            entity_type='planting_plan', object_id=plan['id'],
+        ).latest('id')
+        self.assertEqual(relinked.snapshot['growing_method_id'], self.seed_onion.pk)
+
     def test_project_restore_brings_back_methods_and_plan_references(self):
         plan = self.create_plan(growing_method=self.seed_onion.pk)
         before = load_growing_method_snapshots([self.onion.pk])
