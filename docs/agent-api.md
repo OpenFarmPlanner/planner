@@ -480,11 +480,17 @@ gains **read-only** access to the crop-library moderation queue:
   `review.type_name_match` (advisory name hints of a new variety within its
   species, #2421), `merge_candidates` (same-contributor duplicates with
   `can_merge: true` and cross-contributor/identity overlaps with
-  `can_merge: false`), `curation_status`, `field_provenance`, and
+  `can_merge: false`; `blocks_bulk_approval: false` marks an edit of the same
+  entry that shares no field group, #2936), `curation_status`, `field_provenance`, and
   `available_actions` (the actions the caller could perform in the web UI, e.g.
-  `approve`, `approve_fields`, `reject`). `review.bulk_eligible` and
+  `approve`, `approve_fields`, `reject`; `approve_fields` without `approve` can
+  mean the moderator has to choose between a current and a proposed value,
+  #2936). `review.bulk_eligible` and
   `review.bulk_blocker` say whether the web UI's bulk approval would take the
-  proposal (#2394); the API itself never approves.
+  proposal (#2394); the API itself never approves. A conflicting group in
+  `review.groups[]` may carry `conflict_token`, a digest of its current values
+  that the web UI echoes to take over the proposed value. It is informational
+  here: no token can approve.
 
 **No personal data (#2750).** A token or connection passes the responses on to
 an external AI provider that neither the contributors nor the other moderators
@@ -538,7 +544,8 @@ moderator (400). Such a token may store one suggestion per pending contribution:
   `review.current_version` the client assessed), `recommendation` (`approve`,
   `reject` or `unclear`), `reason` (plain text, at most 1000 characters) and
   optionally `group_decisions` (`[{group, decision, note}]` for open field groups;
-  `accept` is refused for a conflict, `reject` for a group that cannot be rejected
+  `accept` is refused for a conflict (only a moderator in the app can take over a
+  conflicting value, #2936), `reject` for a group that cannot be rejected
   on its own; not allowed with `reject`; omitted groups keep the default),
   `sources` (at most 10 `http`/`https` URLs of at most 500 characters) and
   `review_note_draft` (at most 2000 characters). A new suggestion replaces the

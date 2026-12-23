@@ -610,6 +610,39 @@ class ModerationQueueDetailPrivacyAndActionsTests(ModerationQueueTestBase):
         list_row = next(row for row in listed.data['results'] if row['id'] == conflict_prop.pk)
         self.assertEqual(list_row['available_actions'], ['approve_fields', 'reject'])
 
+        # A single conflicting group can still be taken over field by field (#2936).
+        lone_conflict = self._create_edit_proposal(
+            entry=self.spinach_entry,
+            proposed_by=self.normal_user,
+            data={'growth_duration_days': 48},
+        )
+        update_public_crop_directly(
+            public_crop=self.spinach_entry,
+            user=self.moderator,
+            data={'growth_duration_days': 49},
+        )
+        lone_detail = session.get(f'{QUEUE_URL}{lone_conflict.pk}/')
+        lone_row = next(
+            row for row in session.get(QUEUE_URL).data['results'] if row['id'] == lone_conflict.pk
+        )
+        self.assertEqual(lone_detail.data['available_actions'], ['approve_fields', 'reject'])
+        self.assertEqual(lone_row['available_actions'], ['approve_fields', 'reject'])
+        # A changed status leaves only rejecting.
+        PublicCrop.objects.filter(pk=self.spinach_entry.pk).update(
+            status=PublicCrop.STATUS_WITHDRAWN,
+        )
+        withdrawn_detail = session.get(f'{QUEUE_URL}{lone_conflict.pk}/')
+        withdrawn_row = next(
+            row for row in session.get(QUEUE_URL).data['results'] if row['id'] == lone_conflict.pk
+        )
+        self.assertEqual(withdrawn_detail.data['available_actions'], ['reject'])
+        self.assertEqual(withdrawn_row['available_actions'], ['reject'])
+        PublicCrop.objects.filter(pk=self.spinach_entry.pk).update(
+            status=PublicCrop.STATUS_PUBLISHED,
+        )
+        lone_conflict.delete()
+        self.spinach_entry.refresh_from_db()
+
         # Single-group clean edit -> approve + reject (no approve_fields).
         single_prop = self._create_edit_proposal(
             entry=self.spinach_entry,

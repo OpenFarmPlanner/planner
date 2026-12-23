@@ -279,10 +279,13 @@ def _can_approve_fields_from_review(
         return False
     if proposal.kind == PublicCropChangeProposal.KIND_NEW_PUBLISH:
         return True
-    acceptable_groups = [
-        group for group in open_groups if group.status != public_crop_proposals.GROUP_CONFLICT
-    ]
-    return len(open_groups) >= 2 and bool(acceptable_groups)
+    resolvable = any(group.conflict_token for group in open_groups)
+    acceptable = resolvable or any(
+        group.status != public_crop_proposals.GROUP_CONFLICT for group in open_groups
+    )
+    # One open group is decided with the whole proposal, unless it is a
+    # conflict, which only a field decision can take over (#2936).
+    return (resolvable or len(open_groups) >= 2) and acceptable
 
 
 def _prefetch_published_parent_ids(
@@ -375,12 +378,15 @@ def _list_edit_available_actions(
             decidable_statuses.append(group_status)
 
     has_conflict = public_crop_proposals.GROUP_CONFLICT in decidable_statuses
-    has_acceptable = any(s != public_crop_proposals.GROUP_CONFLICT for s in decidable_statuses)
+    resolvable = has_conflict and not context_changed
+    has_acceptable = resolvable or any(
+        s != public_crop_proposals.GROUP_CONFLICT for s in decidable_statuses
+    )
 
     actions: list[str] = []
     if not has_conflict:
         actions.append(ACTION_APPROVE)
-    if len(decidable_statuses) >= 2 and has_acceptable:
+    if (resolvable or len(decidable_statuses) >= 2) and has_acceptable:
         actions.append(ACTION_APPROVE_FIELDS)
     actions.append(ACTION_REJECT)
     return actions
@@ -536,6 +542,7 @@ def _serialize_merge_candidate(
     *,
     match_reason: str,
     can_merge: bool,
+    blocks_bulk_approval: bool = True,
     language_code: str | None = None,
 ) -> dict[str, Any]:
     """Return strictly privacy-safe candidate metadata (no project, crop, email, or username)."""
@@ -550,6 +557,7 @@ def _serialize_merge_candidate(
         'fields': public_crop_proposals.proposed_fields(other.proposed_data or {}),
         'match_reason': match_reason,
         'can_merge': can_merge,
+        'blocks_bulk_approval': blocks_bulk_approval,
         'created_at': other.created_at.isoformat(),
         'updated_at': other.updated_at.isoformat(),
     }
@@ -593,6 +601,11 @@ def _species_correction_candidates(
     ]
 
 
+def _proposed_group_keys(proposal: PublicCropChangeProposal) -> set[str]:
+    fields = public_crop_proposals.proposed_fields(proposal.proposed_data or {})
+    return {key for key, _ in public_crop_proposals.proposal_field_groups(fields)}
+
+
 def merge_candidates_for_proposal(
     proposal: PublicCropChangeProposal,
     *,
@@ -604,6 +617,8 @@ def merge_candidates_for_proposal(
     - Other-contributor pending edits on the same entry or pending exact-identity drafts
       are surfaced with ``can_merge=False`` so moderators never miss overlapping work
       and never merge across contributors.
+    - ``blocks_bulk_approval`` is false only for another edit of the same entry
+      that touches none of this edit's field groups (#2936).
     """
     if proposal.status != PublicCropChangeProposal.STATUS_PENDING:
         return []
@@ -630,8 +645,10 @@ def merge_candidates_for_proposal(
                 'proposed_by__trust_profile',
             )
             .prefetch_related('public_crop__crop_species__translations')
-            .order_by('created_at', 'id')[:10]
+            # All of them: an overlap left out would not block a bulk approval.
+            .order_by('created_at', 'id')
         )
+        own_groups = _proposed_group_keys(proposal)
         for other in others:
             same_contributor = (
                 proposal.proposed_by_id is not None
@@ -649,6 +666,7 @@ def merge_candidates_for_proposal(
                     and proposal.package_id is None
                     and other.package_id is None
                 ),
+                blocks_bulk_approval=bool(own_groups & _proposed_group_keys(other)),
                 language_code=language_code,
             ))
         return candidates

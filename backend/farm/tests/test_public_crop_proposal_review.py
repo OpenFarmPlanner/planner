@@ -5,6 +5,7 @@ field-group decisions (#2415).
 """
 
 from typing import Any
+from unittest.mock import patch
 
 from django.db.models import F
 from rest_framework import status
@@ -24,6 +25,7 @@ from farm.models import (
     PublicCrop,
     PublicCropChangeProposal,
 )
+from farm.services import public_crop_proposal_bulk
 from farm.services.public_crop_proposals import (
     BASE_RECORDED,
     BASE_UNKNOWN,
@@ -839,6 +841,94 @@ class PublicCropFieldGroupReviewTest(ProposalReviewCase):
             (7, 14, 'Sow thinly.'),
         )
 
+    def _take_proposed(self, proposal: PublicCropChangeProposal, review: dict[str, Any]):
+        """Accept every open group as the app does, echoing each conflict's token."""
+        return self._approve(
+            proposal,
+            expected_version=review['current_version'],
+            group_decisions=[
+                {
+                    'group': group['key'], 'decision': 'accept',
+                    'conflict_token': group['conflict_token'],
+                }
+                for group in review['groups'] if group['decidable']
+            ],
+        )
+
+    def test_a_reviewed_conflict_can_take_the_proposed_value(self):
+        entry = self._entry()
+        proposal = self._submit(entry, {'notes': 'Sow thinly.'})
+        entry = self._edit(entry, {'notes': 'Sow densely.'})
+        version = entry.version
+
+        review = self._review(proposal)
+        without_token = self._decide(proposal, {'notes': 'accept'})
+        as_a_whole = self._approve(proposal)
+        response = self._take_proposed(proposal, review)
+
+        self.assertEqual(self._statuses(review), {'notes': GROUP_CONFLICT})
+        for refused in (without_token, as_a_whole):
+            self.assertEqual(refused.status_code, status.HTTP_409_CONFLICT, refused.data)
+            self.assertEqual(refused.data['code'], 'proposal_base_conflict')
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.assertEqual(response.data['status'], 'approved')
+        entry.refresh_from_db()
+        self.assertEqual((entry.notes, entry.version), ('Sow thinly.', version + 1))
+        proposal.refresh_from_db()
+        self.assertEqual(proposal.group_decisions, [{
+            'group': 'notes', 'fields': ['notes'], 'decision': 'accept', 'note': '',
+            'replaced_newer_value': True,
+        }])
+
+    def test_a_reviewed_conflict_is_not_taken_over_after_another_change(self):
+        species_entry = self._entry(germination_days_min=5, germination_days_max=10)
+        variety = self._entry(variety='Matador')
+        proposal = self._submit(variety, {'germination_days_min': 6, 'germination_days_max': 12})
+        self._edit(species_entry, {'germination_days_min': 7, 'germination_days_max': 14})
+        review = self._review(proposal)
+        # The species entry changes again: the variety keeps its version.
+        self._edit(species_entry, {'germination_days_min': 8, 'germination_days_max': 15})
+
+        inherited = self._take_proposed(proposal, review)
+        second = self._review(proposal)
+        self._edit(variety, {'notes': 'Changed while the review is open.'})
+        entry_version = self._take_proposed(proposal, second)
+
+        for refused in (inherited, entry_version):
+            self.assertEqual(refused.status_code, status.HTTP_409_CONFLICT, refused.data)
+            self.assertEqual(refused.data['code'], 'proposal_review_stale')
+        variety.refresh_from_db()
+        proposal.refresh_from_db()
+        self.assertIsNone(variety.germination_days_min)
+        self.assertEqual(proposal.status, PublicCropChangeProposal.STATUS_PENDING)
+
+    def test_a_conflict_from_a_changed_status_has_no_token(self):
+        entry = self._entry()
+        proposal = self._submit(entry, {'notes': 'Sow thinly.'})
+        PublicCrop.objects.filter(pk=entry.pk).update(
+            status=PublicCrop.STATUS_WITHDRAWN, version=F('version') + 1,
+        )
+        proposal.refresh_from_db()
+
+        review = self._review(proposal)
+        response = self._approve(proposal, group_decisions=[
+            {'group': 'notes', 'decision': 'accept', 'conflict_token': 'guessed'},
+        ])
+
+        self.assertIsNone(review['groups'][0]['conflict_token'])
+        self.assertEqual(response.status_code, status.HTTP_409_CONFLICT, response.data)
+        self.assertEqual(response.data['code'], 'proposal_base_conflict')
+
+    def test_a_conflict_token_must_be_text(self):
+        entry = self._entry()
+        proposal = self._submit(entry, {'notes': 'Sow thinly.'})
+
+        response = self._approve(proposal, group_decisions=[
+            {'group': 'notes', 'decision': 'accept', 'conflict_token': True},
+        ])
+
+        self.assertEqual(response.data['code'], 'invalid_group_decisions')
+
     def test_no_op_groups_need_no_decision(self):
         entry = self._entry(notes='Sow thinly.')
         proposal = self._submit(entry, {'notes': 'Sow thinly, thin later.', 'row_spacing_m': 0.2})
@@ -1158,8 +1248,8 @@ class PublicCropBulkApprovalTest(ProposalReviewCase):
         second = PublicCropChangeProposal.objects.create(
             public_crop=shared, proposed_by=other, summary='Other',
             kind=PublicCropChangeProposal.KIND_EDIT,
-            proposed_data={'row_spacing_m': 0.3},
-            **edit_proposal_base(shared, {'row_spacing_m': 0.3}),
+            proposed_data={'notes': 'Water late.'},
+            **edit_proposal_base(shared, {'notes': 'Water late.'}),
         )
         items = [self._item(raced_proposal), self._item(first), self._item(second)]
         reviews = self._bulk_review(raced_proposal, first, second)
@@ -1176,6 +1266,91 @@ class PublicCropBulkApprovalTest(ProposalReviewCase):
         })
         raced.refresh_from_db()
         self.assertEqual(raced.notes, 'Researched note.')
+
+    def _other_edit(self, entry: PublicCrop, data: dict[str, Any]) -> PublicCropChangeProposal:
+        other, _created = User.objects.get_or_create(username='second-contributor')
+        entry.refresh_from_db()
+        return PublicCropChangeProposal.objects.create(
+            public_crop=entry, proposed_by=other, summary='Other',
+            kind=PublicCropChangeProposal.KIND_EDIT, proposed_data=data,
+            **edit_proposal_base(entry, data),
+        )
+
+    def test_edits_of_different_field_groups_of_one_entry_are_approved_together(self):
+        entry = self._entry('Matador')
+        first = self._submit(entry, {'notes': 'Water early.'})
+        second = self._other_edit(entry, {'row_spacing_m': 0.3})
+        third = self._other_edit(entry, {'germination_days_min': 5, 'germination_days_max': 9})
+        items = [self._item(first), self._item(second), self._item(third)]
+        reviews = self._bulk_review(first, second, third)
+        version = items[0]['expected_version']
+
+        response = self._bulk_approve(items)
+        single = self._review(self._other_edit(entry, {'notes': 'Water late.'}))
+
+        self.assertEqual({row['blocker'] for row in reviews.values()}, {None})
+        self.assertEqual(
+            {outcome for outcome, _reason in self._outcomes(response).values()}, {'approved'},
+        )
+        entry.refresh_from_db()
+        self.assertEqual(
+            (entry.notes, entry.row_spacing_m, entry.germination_days_max, entry.version),
+            ('Water early.', 0.3, 9, version + 3),
+        )
+        self.assertEqual(single['merge_candidates'], [])
+
+    def test_one_end_of_a_range_overlaps_with_the_other(self):
+        entry = self._entry('Matador')
+        first = self._submit(entry, {'germination_days_min': 5})
+        second = self._other_edit(entry, {'germination_days_max': 9})
+
+        reviews = self._bulk_review(first, second)
+        single = self._review(first)
+
+        self.assertEqual({row['blocker'] for row in reviews.values()}, {'possible_duplicate'})
+        candidates = single['merge_candidates']
+        self.assertEqual(
+            [(item['proposal_id'], item['blocks_bulk_approval']) for item in candidates],
+            [(second.pk, True)],
+        )
+
+    def test_a_change_by_someone_else_between_two_items_of_one_entry_is_not_overwritten(self):
+        entry = self._entry('Matador')
+        first = self._submit(entry, {'notes': 'Water early.'})
+        second = self._other_edit(entry, {'row_spacing_m': 0.3})
+        items = [self._item(first), self._item(second)]
+        approve_one = public_crop_proposal_bulk._approve_one
+
+        def edit_after_the_first_item(proposal, item, user):
+            outcome = approve_one(proposal, item, user)
+            if item.proposal_id == first.pk:
+                self._edit(entry, {'growth_duration_days': 77})
+            return outcome
+
+        with patch.object(public_crop_proposal_bulk, '_approve_one', edit_after_the_first_item):
+            response = self._bulk_approve(items)
+
+        self.assertEqual(self._outcomes(response), {
+            first.pk: ('approved', None),
+            second.pk: ('skipped', 'stale'),
+        })
+        entry.refresh_from_db()
+        self.assertEqual(entry.growth_duration_days, 77)
+        self.assertNotEqual(entry.row_spacing_m, 0.3)
+
+    def test_an_item_reviewed_at_an_older_version_does_not_follow_the_batch(self):
+        entry = self._entry('Matador')
+        first = self._submit(entry, {'notes': 'Water early.'})
+        second = self._other_edit(entry, {'row_spacing_m': 0.3})
+        older = self._item(second)
+        self._edit(entry, {'growth_duration_days': 77})
+
+        response = self._bulk_approve([self._item(first), older])
+
+        self.assertEqual(self._outcomes(response), {
+            first.pk: ('approved', None),
+            second.pk: ('skipped', 'stale'),
+        })
 
     def test_a_retried_or_concurrent_batch_decides_nothing_twice(self):
         entry = self._entry('Butterflay')

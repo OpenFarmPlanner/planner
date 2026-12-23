@@ -6,28 +6,28 @@ link = "/app/public-library-moderation"
 
 [text.de]
 summary = "KI-Assistenten können zu offenen Beiträgen einen Entscheidungsvorschlag eintragen, den du in der Moderation prüfst und übernimmst."
-details = "Den Schalter „Entscheidungsvorschläge eintragen“ schaltest du zusätzlich zum Lesen der Warteschlange ein. Der Vorschlag ändert nichts; „Vorschlag übernehmen“ füllt nur das Formular aus, entschieden wird weiter mit „Annehmen“ oder „Ablehnen“."
+details = "Den Schalter „Entscheidungsvorschläge eintragen“ schaltest du zusätzlich zum Lesen der Warteschlange ein. Der Vorschlag ändert nichts; „KI-Vorschlag übernehmen“ füllt nur das Formular aus, entschieden wird weiter mit „Annehmen“ oder „Ablehnen“."
 
 [text.en]
 summary = "AI assistants can add a suggested decision to pending contributions, which you check and use in the moderation view."
-details = "Switch on “Add suggested decisions” in addition to reading the queue. The suggestion changes nothing; “Use suggestion” only fills in the form, and you still decide with “Approve” or “Reject”."
+details = "Switch on “Add suggested decisions” in addition to reading the queue. The suggestion changes nothing; “Use AI suggestion” only fills in the form, and you still decide with “Approve” or “Reject”."
 
 [text.fr]
 summary = "Les assistants IA peuvent joindre une suggestion de décision aux contributions en attente, que vous vérifiez et reprenez dans la modération."
-details = "Activez « Ajouter des suggestions de décision » en plus de la lecture de la file. La suggestion ne modifie rien ; « Reprendre la suggestion » remplit seulement le formulaire, et vous décidez toujours avec « Approuver » ou « Refuser »."
+details = "Activez « Ajouter des suggestions de décision » en plus de la lecture de la file. La suggestion ne modifie rien ; « Reprendre la suggestion de l'IA » remplit seulement le formulaire, et vous décidez toujours avec « Approuver » ou « Refuser »."
 
 [text.es]
 summary = "Los asistentes de IA pueden añadir una sugerencia de decisión a las contribuciones pendientes, que revisas y usas en la moderación."
-details = "Activa «Añadir sugerencias de decisión» además de la lectura de la cola. La sugerencia no cambia nada; «Usar sugerencia» solo rellena el formulario, y sigues decidiendo con «Aprobar» o «Rechazar»."
+details = "Activa «Añadir sugerencias de decisión» además de la lectura de la cola. La sugerencia no cambia nada; «Usar la sugerencia de la IA» solo rellena el formulario, y sigues decidiendo con «Aprobar» o «Rechazar»."
 
 [text.it]
 summary = "Gli assistenti IA possono aggiungere un suggerimento di decisione ai contributi in sospeso, che verifichi e usi nella moderazione."
-details = "Attiva «Aggiungere suggerimenti di decisione» oltre alla lettura della coda. Il suggerimento non modifica nulla; «Usa suggerimento» compila solo il modulo, e decidi sempre con «Approva» o «Rifiuta»."
+details = "Attiva «Aggiungere suggerimenti di decisione» oltre alla lettura della coda. Il suggerimento non modifica nulla; «Usa il suggerimento dell'IA» compila solo il modulo, e decidi sempre con «Approva» o «Rifiuta»."
 
 [text.pt]
 summary = "Os assistentes de IA podem adicionar uma sugestão de decisão às contribuições pendentes, que é verificada e usada na moderação."
-details = "Ative «Adicionar sugestões de decisão» além da leitura da fila. A sugestão não altera nada; «Usar sugestão» apenas preenche o formulário, e a decisão continua a ser tomada com «Aprovar» ou «Rejeitar»."
+details = "Ative «Adicionar sugestões de decisão» além da leitura da fila. A sugestão não altera nada; «Usar a sugestão da IA» apenas preenche o formulário, e a decisão continua a ser tomada com «Aprovar» ou «Rejeitar»."
 
 [text.nl]
 summary = "AI-assistenten kunnen bij openstaande bijdragen een beslissingssuggestie toevoegen, die je in de moderatie controleert en overneemt."
-details = "Schakel ‘Beslissingssuggesties toevoegen’ in naast het lezen van de wachtrij. De suggestie verandert niets; ‘Suggestie overnemen’ vult alleen het formulier in, en je beslist nog steeds met ‘Goedkeuren’ of ‘Afwijzen’."
+details = "Schakel ‘Beslissingssuggesties toevoegen’ in naast het lezen van de wachtrij. De suggestie verandert niets; ‘AI-suggestie overnemen’ vult alleen het formulier in, en je beslist nog steeds met ‘Goedkeuren’ of ‘Afwijzen’."

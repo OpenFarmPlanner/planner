@@ -763,6 +763,60 @@ describe('ChangeProposalQueue field-group review', () => {
       .toHaveTextContent('Keine Gruppe angenommen – lehne den ganzen Beitrag ab.');
   });
 
+  const resolvableReview = (item: PublicCropChangeProposal): PublicCropProposalReview => groupReview(item, {
+    status: 'conflict',
+    groups: [group({
+      key: 'row_spacing_m',
+      status: 'conflict',
+      conflict_token: 'seen-values',
+      protected: true,
+      base: { row_spacing_m: state(0.8) },
+      current: { row_spacing_m: state(0.9) },
+      proposed: { row_spacing_m: 0.7 },
+      changes: { row_spacing_m: 'changed' },
+    })],
+  });
+
+  it('keeps the current value of a conflict until the moderator takes the proposed one (#2936)', async () => {
+    const user = userEvent.setup();
+    const { onReview } = renderQueue({ loadReview: (item) => Promise.resolve(resolvableReview(item)) });
+    await openReview(user);
+
+    const spacing = groupSection('Reihenabstand (cm)');
+    expect(spacing).toHaveTextContent('Seit dem Vorschlag geändert. Wähle, welcher Wert gelten soll.');
+    expect(spacing).toHaveTextContent('Geschützter Wert');
+    expect(within(dialog()).getByRole('alert'))
+      .toHaveTextContent('Vorausgewählt ist jeweils der aktuelle Wert.');
+    expect(within(spacing).getByRole('button', { name: 'Aktuellen Wert behalten' }))
+      .toHaveAttribute('aria-pressed', 'true');
+    expect(within(dialog()).getByRole('button', { name: 'Teilweise annehmen' })).toBeDisabled();
+
+    await user.click(within(spacing).getByRole('button', { name: 'Vorschlag übernehmen' }));
+    await user.click(within(dialog()).getByRole('button', { name: 'Annehmen' }));
+
+    expect(onReview).toHaveBeenCalledWith(expect.objectContaining({ id: 1 }), 'approve', '', {
+      review: expect.objectContaining({ proposal: 1 }),
+      groupDecisions: [
+        { group: 'row_spacing_m', decision: 'accept', note: '', conflict_token: 'seen-values' },
+      ],
+    });
+  });
+
+  it('stays open and reloads the review when the state changed (#2936)', async () => {
+    const user = userEvent.setup();
+    const loadReview = vi.fn((item: PublicCropChangeProposal) => Promise.resolve(resolvableReview(item)));
+    const { onReview } = renderQueue({ loadReview });
+    onReview.mockResolvedValueOnce(false);
+    await openReview(user);
+
+    await user.click(within(dialog()).getByRole('button', { name: 'Vorschlag übernehmen' }));
+    await user.click(within(dialog()).getByRole('button', { name: 'Annehmen' }));
+
+    await waitFor(() => expect(loadReview).toHaveBeenCalledTimes(2));
+    expect(await within(dialog()).findByRole('button', { name: 'Aktuellen Wert behalten' }))
+      .toHaveAttribute('aria-pressed', 'true');
+  });
+
   it('shows a new variety with its inherited values and keeps its identity', async () => {
     const user = userEvent.setup();
     const item = proposal({ kind: 'new_publish', proposed_data: { _source_crop_id: 7 } as unknown as Partial<PublicCrop> });
@@ -1218,6 +1272,86 @@ describe('ChangeProposalQueue field-group review', () => {
       expect(within(within(panel).getByTestId('bulk-result-13')).getByText('Übersprungen')).toBeVisible();
     });
 
+    const openBlockedReview = async (
+      user: ReturnType<typeof userEvent.setup>,
+      reloaded: PublicCropBulkApprovalPreview['results'],
+    ) => {
+      const loadBulkPreview = vi.fn()
+        .mockResolvedValueOnce(preview)
+        .mockResolvedValue({ limit: 50, results: reloaded });
+      const view = renderQueue({ proposals: [spinach, stale], loadBulkPreview, onBulkApprove: vi.fn() });
+      await user.click(screen.getByRole('checkbox', { name: 'Alle angezeigten Beiträge auswählen' }));
+      await user.click(screen.getByRole('button', { name: '2 ausgewählte Beiträge annehmen' }));
+      const panel = await screen.findByRole('dialog', { name: 'Beiträge gesammelt annehmen' });
+      await user.click(await within(panel).findByRole('button', { name: 'Prüfen: Spinat (Palco)' }));
+      const single = await screen.findByRole('dialog', { name: 'Beitrag prüfen' });
+      await within(single).findByRole('button', { name: 'Ablehnen' });
+      return { ...view, panel, single, loadBulkPreview };
+    };
+
+    it('returns from a single review to the reloaded list with focus on the row (#2936)', async () => {
+      const user = userEvent.setup();
+      const { panel, single, loadBulkPreview } = await openBlockedReview(user, [
+        preview.results[0],
+        { ...preview.results[0], proposal: 13 },
+      ]);
+
+      await user.click(within(single).getByRole('button', { name: 'Abbrechen' }));
+
+      const row = within(panel).getByTestId('bulk-preview-13');
+      expect(await within(row).findByText('Wird angenommen')).toBeVisible();
+      expect(loadBulkPreview).toHaveBeenCalledTimes(2);
+      await waitFor(() => expect(row).toHaveFocus());
+      expect(await within(panel).findByRole('button', { name: '2 annehmen' })).toBeEnabled();
+    });
+
+    it('drops a decided row, updates the counts and focuses the remaining row (#2936)', async () => {
+      const user = userEvent.setup();
+      const { panel, single, onReview } = await openBlockedReview(user, [
+        preview.results[0],
+        { proposal: 13, eligible: false, blocker: 'not_pending', depends_on: null, review: null },
+      ]);
+
+      await user.click(within(single).getByRole('button', { name: 'Ablehnen' }));
+
+      expect(onReview).toHaveBeenCalledWith(expect.objectContaining({ id: 13 }), 'reject', '', expect.anything());
+      await waitFor(() => expect(within(panel).queryByTestId('bulk-preview-13')).not.toBeInTheDocument());
+      expect(within(panel).getByTestId('bulk-preview-summary')).toHaveTextContent('0');
+      // The row itself, never an action: a second Enter must not open anything (#2935).
+      await waitFor(() => expect(within(panel).getByTestId('bulk-preview-11')).toHaveFocus());
+    });
+
+    it('focuses the next blocked row, not its review button (#2936)', async () => {
+      const user = userEvent.setup();
+      const blocked = (id: number, blocker: string) => ({
+        proposal: id, eligible: false, blocker, depends_on: null, review: null,
+      });
+      const loadBulkPreview = vi.fn()
+        .mockResolvedValueOnce({ limit: 50, results: [blocked(11, 'conflict'), blocked(13, 'conflict')] })
+        .mockResolvedValue({ limit: 50, results: [blocked(11, 'not_pending'), blocked(13, 'conflict')] });
+      renderQueue({ proposals: [spinach, stale], loadBulkPreview, onBulkApprove: vi.fn() });
+      await user.click(screen.getByRole('checkbox', { name: 'Alle angezeigten Beiträge auswählen' }));
+      await user.click(screen.getByRole('button', { name: '2 ausgewählte Beiträge annehmen' }));
+      const panel = await screen.findByRole('dialog', { name: 'Beiträge gesammelt annehmen' });
+      await user.click(await within(panel).findByRole('button', { name: 'Prüfen: Spinat (Matador)' }));
+      const single = await screen.findByRole('dialog', { name: 'Beitrag prüfen' });
+
+      await user.click(await within(single).findByRole('button', { name: 'Ablehnen' }));
+
+      await waitFor(() => expect(within(panel).getByTestId('bulk-preview-13')).toHaveFocus());
+    });
+
+    it('closes once no selected contribution is left (#2936)', async () => {
+      const user = userEvent.setup();
+      const { single } = await openBlockedReview(user, [11, 13].map((id) => ({
+        proposal: id, eligible: false, blocker: 'not_pending', depends_on: null, review: null,
+      })));
+
+      await user.click(within(single).getByRole('button', { name: 'Ablehnen' }));
+
+      await waitFor(() => expect(screen.queryByTestId('bulk-approval-dialog')).not.toBeInTheDocument());
+    });
+
     it('keeps the approval disabled when nothing selected can be approved together', async () => {
       const user = userEvent.setup();
       const loadBulkPreview = vi.fn().mockResolvedValue({
@@ -1648,7 +1782,7 @@ describe('AI suggestions (#2751)', () => {
     const { onReview } = renderQueue({ loadReview });
     await openReview(user);
 
-    await user.click(within(dialog()).getByRole('button', { name: 'Vorschlag übernehmen' }));
+    await user.click(within(dialog()).getByRole('button', { name: 'KI-Vorschlag übernehmen' }));
 
     expect(await within(dialog()).findByText(/Vorschlag übernommen/)).toBeVisible();
     expect(within(groupSection('Abstand in der Reihe (cm)')).getByRole('button', { name: 'Nicht übernehmen' }))
@@ -1706,7 +1840,7 @@ describe('AI suggestions (#2751)', () => {
 
     expect(within(dialog()).getByTestId('ai-suggestion-outdated'))
       .toHaveTextContent('Veraltet, der Beitrag wurde seither geändert');
-    expect(within(dialog()).getByRole('button', { name: 'Vorschlag übernehmen' })).toBeDisabled();
+    expect(within(dialog()).getByRole('button', { name: 'KI-Vorschlag übernehmen' })).toBeDisabled();
   });
 
   it('marks the suggestion outdated when the contribution changed while the dialog was open', async () => {
@@ -1719,10 +1853,10 @@ describe('AI suggestions (#2751)', () => {
     const { onReview } = renderQueue({ loadReview });
     await openReview(user);
 
-    await user.click(within(dialog()).getByRole('button', { name: 'Vorschlag übernehmen' }));
+    await user.click(within(dialog()).getByRole('button', { name: 'KI-Vorschlag übernehmen' }));
 
     expect(await within(dialog()).findByTestId('ai-suggestion-outdated')).toBeVisible();
-    expect(within(dialog()).getByRole('button', { name: 'Vorschlag übernehmen' })).toBeDisabled();
+    expect(within(dialog()).getByRole('button', { name: 'KI-Vorschlag übernehmen' })).toBeDisabled();
     expect(within(groupSection('Abstand in der Reihe (cm)')).getByRole('button', { name: 'Übernehmen' }))
       .toHaveAttribute('aria-pressed', 'true');
     expect(within(dialog()).getByRole('textbox', { name: /Rückmeldung an die einreichende Person/ })).toHaveValue('');

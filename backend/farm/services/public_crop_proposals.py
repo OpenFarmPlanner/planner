@@ -28,8 +28,9 @@ contributor through the same review notification, with the moderator's note
 
 A moderator may also decide each open field group on its own (#2415):
 accept the useful ones and reject the others, each with an optional note.
-A conflicting group can only be rejected, an edit needs at least one
-accepted group, and a new entry's identity is never rejected. The accepted
+A conflicting group is rejected unless the moderator, having seen the
+current value, explicitly takes the proposed one (#2936); an edit needs at
+least one accepted group, and a new entry's identity is never rejected. The accepted
 groups are validated as the resulting entry before anything is written;
 the rejected values of a new entry are left out, so the entry inherits or
 leaves them empty. The proposal is then ``partially_approved`` and records
@@ -39,6 +40,8 @@ every group decision.
 from __future__ import annotations
 
 import copy
+import hashlib
+import json
 import secrets
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
@@ -165,7 +168,7 @@ BULK_BLOCKER_UNKNOWN_BASE = REVIEW_UNKNOWN_BASE
 BULK_BLOCKER_DEPENDENCY_PENDING = REVIEW_DEPENDENCY_PENDING
 # A protected value only changes through an explicit field decision (#2418).
 BULK_BLOCKER_PROTECTED = 'protected'
-# Another pending proposal for the same entry or identity (#2416).
+# Another pending proposal for the same field groups or identity (#2416, #2936).
 BULK_BLOCKER_POSSIBLE_DUPLICATE = 'possible_duplicate'
 # A prepared crop species correction that also renames the variety (#2931).
 BULK_BLOCKER_IDENTITY_CHANGE = 'identity_change'
@@ -218,6 +221,9 @@ class FieldGroupReview:
     # Reviewed or curated, own or inherited: a prepared change to it needs its
     # own decision (#2931).
     reviewed: bool = False
+    # Set on a conflict a moderator may resolve towards the proposal (#2936):
+    # it identifies the current values the review showed.
+    conflict_token: str | None = None
 
     @property
     def decidable(self) -> bool:
@@ -237,6 +243,7 @@ class FieldGroupReview:
             'protected': self.protected,
             'protected_inherited': self.protected_inherited,
             'reviewed': self.reviewed,
+            'conflict_token': self.conflict_token,
             'current_provenance': self.current_provenance,
             'proposed_provenance': self.proposed_provenance,
         }
@@ -299,7 +306,10 @@ class ProposalReview:
             return BULK_BLOCKER_PROTECTED
         if self.species_correction is not None and self.species_correction['variety_changed']:
             return BULK_BLOCKER_IDENTITY_CHANGE
-        if self.merge_candidates or self.name_suggestions or self.type_name_match:
+        if (
+            any(candidate['blocks_bulk_approval'] for candidate in self.merge_candidates)
+            or self.name_suggestions or self.type_name_match
+        ):
             return BULK_BLOCKER_POSSIBLE_DUPLICATE
         if self.status != REVIEW_APPROVABLE:
             return self.status
@@ -345,6 +355,8 @@ class GroupDecision:
     group: str
     decision: str
     note: str = ''
+    # The reviewed conflict's token: the statement that it was seen (#2936).
+    conflict_token: str = ''
 
 
 def proposal_field_groups(fields: Iterable[str]) -> list[tuple[str, tuple[str, ...]]]:
@@ -520,6 +532,21 @@ def _group_status(
     if not all(_same_state(field, base[field], current[field]) for field in fields):
         return GROUP_CONFLICT
     return GROUP_APPLY
+
+
+def _conflict_token(
+    fields: Iterable[str], current: Mapping[str, Mapping[str, Any]],
+) -> str:
+    """Identifies the current values of a conflicting group, as ``_same_state`` compares them.
+
+    A species entry a variety inherits from can change without a new version
+    of the variety, so the reviewed entry version alone does not show it.
+    """
+    state = [
+        [field, *(current[field].get(key) for key in ('value', 'effective', 'inherited_from'))]
+        for field in fields
+    ]
+    return hashlib.sha256(json.dumps(state, sort_keys=True, default=str).encode()).hexdigest()
 
 
 def _validated_values(
@@ -815,6 +842,11 @@ def _review_edit(
         status = _group_status(fields, proposed, base, current, context_changed=context_changed)
         groups.append(FieldGroupReview(
             key=key, fields=fields, status=status, base=base, current=current, proposed=proposed,
+            # A changed species or status leaves nothing to compare values with.
+            conflict_token=(
+                _conflict_token(fields, current)
+                if status == GROUP_CONFLICT and not context_changed else None
+            ),
             changes={
                 field: _field_change(
                     field, current[field], value,
@@ -1266,13 +1298,7 @@ def _resolve_group_decisions(
         )
     accepted = [group for group in open_groups if decisions[group.key].decision == DECISION_ACCEPT]
     rejected = [group for group in open_groups if decisions[group.key].decision == DECISION_REJECT]
-    if any(group.status == GROUP_CONFLICT for group in accepted):
-        raise ChangeProposalReviewError(
-            'proposal_base_conflict',
-            'A conflicting field group can only be rejected; '
-            'accepting it would overwrite newer values.',
-            review=review,
-        )
+    _check_accepted_conflicts(review, accepted, decisions)
     if any(not group.rejectable for group in rejected):
         raise ChangeProposalReviewError(
             'group_not_rejectable',
@@ -1299,9 +1325,39 @@ def _resolve_group_decisions(
             'fields': list(group.proposed),
             'decision': decisions[group.key].decision,
             'note': decisions[group.key].note,
+            # The moderator knowingly overwrote a newer value (#2936).
+            **(
+                {'replaced_newer_value': True}
+                if group.status == GROUP_CONFLICT and group in accepted else {}
+            ),
         }
         for group in open_groups
     ]
+
+
+def _check_accepted_conflicts(
+    review: ProposalReview,
+    accepted: list[FieldGroupReview],
+    decisions: Mapping[str, GroupDecision],
+) -> None:
+    """Accept a conflicting group only with the token of the values the moderator saw (#2936)."""
+    conflicts = [group for group in accepted if group.status == GROUP_CONFLICT]
+    if any(
+        group.conflict_token is None or not decisions[group.key].conflict_token
+        for group in conflicts
+    ):
+        raise ChangeProposalReviewError(
+            'proposal_base_conflict',
+            'Accepting a conflicting field group overwrites newer values; '
+            'send the conflict_token of the values reviewed.',
+            review=review,
+        )
+    if any(decisions[group.key].conflict_token != group.conflict_token for group in conflicts):
+        raise ChangeProposalReviewError(
+            'proposal_review_stale',
+            'The values of a conflicting field group changed after they were reviewed.',
+            review=review,
+        )
 
 
 def _decided_fields(records: Iterable[Mapping[str, Any]], decision: str) -> list[str]:
@@ -1459,7 +1515,8 @@ def clean_group_decisions(value: Any) -> dict[str, GroupDecision] | None:
         return None
     invalid = ChangeProposalReviewError(
         'invalid_group_decisions',
-        'Group decisions must be a list of {"group", "decision": "accept" or "reject", "note"}.',
+        'Group decisions must be a list of {"group", "decision": "accept" or "reject", "note", '
+        '"conflict_token"}.',
         status_code=400,
     )
     if not isinstance(value, list):
@@ -1471,12 +1528,14 @@ def clean_group_decisions(value: Any) -> dict[str, GroupDecision] | None:
             or not isinstance(item.get('group'), str)
             or item.get('decision') not in (DECISION_ACCEPT, DECISION_REJECT)
             or item['group'] in decisions
+            or not isinstance(item.get('conflict_token') or '', str)
         ):
             raise invalid
         decisions[item['group']] = GroupDecision(
             group=item['group'],
             decision=item['decision'],
             note=clean_review_note(item.get('note')),
+            conflict_token=item.get('conflict_token') or '',
         )
     return decisions
 

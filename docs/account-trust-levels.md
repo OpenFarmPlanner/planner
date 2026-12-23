@@ -439,7 +439,9 @@ and the bulk approval (#2394, see "Bulk approval") both use it.
   when the stored and effective values, the inheritance source, the species
   and the status still match the base; otherwise `conflict`. One conflicting
   group refuses the whole approval with `409 proposal_base_conflict` and the
-  group-level `review`; unrelated changes to other groups do not.
+  group-level `review`; unrelated changes to other groups do not. A moderator
+  who saw the values may still take the proposed one, group by group (see
+  "Resolving a conflict").
 - **Reviewed state.** An approval sends `expected_version` (the entry version,
   `public_crop_version` in the proposal listing) and
   `expected_proposal_updated_at`; a missing value is
@@ -484,8 +486,8 @@ its identity (`identity_conflict`, from the existing identity check).
   the meantime; `400 invalid_group_decisions` for a malformed list). A note
   follows the rules of the review note. Without `group_decisions` the
   proposal is approved as a whole, as before.
-- **Rules.** A `conflict` group can only be rejected (`409
-  proposal_base_conflict` when accepted); an `unknown_base` group needs
+- **Rules.** A `conflict` group is accepted only with its `conflict_token`
+  (see "Resolving a conflict"); an `unknown_base` group needs
   `review_against_current`; an edit needs at least one accepted group
   (`400 no_group_accepted`; reject the whole proposal instead). A new entry's
   identity (`variety`) and a version restore are never decided in parts
@@ -514,6 +516,28 @@ Notifications reuse the existing `Notification`/`create_notification`
 plumbing: `TYPE_PUBLIC_CROP_CHANGE_PROPOSAL_SUBMITTED` to every moderator on
 submission, `TYPE_PUBLIC_CROP_CHANGE_PROPOSAL_REVIEWED` back to the proposer
 on the decision.
+
+#### Resolving a conflict (#2936)
+
+The current value of a conflicting group stays unless the moderator explicitly
+takes the proposed one, as merge tools that show a conflict do.
+
+- **Which conflicts.** A conflicting group of an edit has a `conflict_token`
+  in the review. A version restore, and every group of an entry whose crop
+  species or status changed since submission, have none and can only be
+  rejected. Bulk approval and AI suggestions never accept a conflicting group.
+- **The statement.** `{group, decision: "accept", conflict_token}` says the
+  conflict was reviewed. Without a token, for a group without one, or for an
+  approval of the whole proposal the answer is `409 proposal_base_conflict`.
+  The token is a digest of the group's current stored and effective values and
+  their inheritance source; if they differ under the row locks, the answer is
+  `409 proposal_review_stale`. This catches a change of the species entry a
+  variety inherits from, which leaves the variety's version unchanged.
+  `expected_version`, `expected_proposal_updated_at` and the revision are
+  checked as before.
+- **Record.** The stored decision of such a group carries
+  `replaced_newer_value: true`. Validation, protection and provenance are
+  those of any accepted group.
 
 #### Feedback to the contributor
 
@@ -615,10 +639,13 @@ submission notification links (tabs:
 opens a review dialog. The dialog loads the field-group review and shows each
 open group with its current, submitted and proposed values, a conflict
 marker, an *Übernehmen / Nicht übernehmen* choice and an optional reason;
-no-op groups and a new entry's inherited values are folded away. A conflict
-starts as *Nicht übernehmen*. When any group is not taken over, *Annehmen*
-becomes *Teilweise annehmen* and sends `group_decisions`; the approval
-confirms the version and revision of the review the dialog showed.
+no-op groups and a new entry's inherited values are folded away. A resolvable
+conflict offers *Aktuellen Wert behalten* (preselected) and *Vorschlag
+übernehmen* instead. When any group is not taken over, *Annehmen* becomes
+*Teilweise annehmen*. `group_decisions` are sent when a group is not taken
+over or a conflict is; the approval confirms the version and revision of the
+review the dialog showed. If it is refused because that state changed, the
+dialog stays open and loads the review again.
 Approve/reject post to the per-entry actions above, with optional feedback
 that reaches the proposer through the reviewed notification (see "Feedback
 to the contributor"). The library page's moderation badge counts this queue too.
@@ -674,9 +701,10 @@ notifications are those of a single approval
   has a conflicting group (`conflict`), gives an invalid entry (`invalid`),
   has no recorded base (`unknown_base`), duplicates a published identity
   (`identity_conflict`), changes a protected group (`protected`, #2418), has
-  another pending proposal for the same entry or identity, a similar name
-  within its species or the crop type's own name (`possible_duplicate`,
-  #2416, #2421) or waits for an unpublished general entry
+  another pending edit of the same entry that shares a field group (#2936),
+  another pending proposal for the same new identity, a similar name within
+  its species or the crop type's own name (`possible_duplicate`, #2416,
+  #2421) or waits for an unpublished general entry
   (`dependency_pending`). An open question (`question_open`) or an unhandled
   reply (`reply_unread`, #2753) keeps it in single review too; that check
   lives in `contribution_messages.thread_bulk_blocker`, outside
@@ -684,7 +712,10 @@ notifications are those of a single approval
   A waiting variety is eligible when its general
   entry's proposal is selected and eligible too. Nothing is ever approved in
   part: a bulk approval sends no `group_decisions`, so proposals needing a
-  group decision stay in single review.
+  group decision stay in single review. Edits of one entry that share no
+  field group (`proposal_field_groups`, so both ends of a range are one
+  group) do not block each other; the single review still lists all of them
+  as merge candidates, marked `blocks_bulk_approval: false`.
 - **Approval.** `POST /public-crops/pending-change-proposals/bulk-approve/`
   takes `items` of `{proposal, expected_version,
   expected_proposal_updated_at, expected_proposal_revision}`, all required,
@@ -693,11 +724,19 @@ notifications are those of a single approval
   for them. Each item is its own transaction (a savepoint of the request):
   under the row locks, `require_bulk_eligible` reviews the proposal again
   against everything written so far, earlier items of the same batch
-  included, and refuses it unless it is still eligible. A refused item is
+  included, and refuses it unless it is still eligible. When an earlier item
+  of the batch changed the same entry, the next one is checked against the
+  version that item wrote instead of the previewed one, so a change by anyone
+  else is still refused. The app keeps the items of one entry in one request. A refused item is
   `skipped` with its blocker or `stale` (the entry or proposal changed after
   the preview); an unexpected error is `failed` and logged. Neither undoes
   another item. A retried or concurrent batch finds decided proposals
   `not_pending` and notifies nobody twice.
+- **Single review from the summary (#2936).** A blocked row has *Prüfen*,
+  which opens the single review above the summary. Once it closes, the preview
+  is loaded again: decided proposals leave the list, newly eligible ones are
+  approved with the rest, and the summary closes when none is left. Focus goes
+  to the same row, else the next one, else the title.
 - **Access.** Session moderators only. The action is in no token surface, so
   every API token is refused, a moderation-read token (#2503) included; the
   #1650 direct-edit token stays a separate path. Bulk rejection is not

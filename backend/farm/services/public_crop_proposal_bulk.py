@@ -6,7 +6,9 @@ itself: every item goes through ``approve_change_proposal`` with the entry
 version and proposal revision the moderator saw, and that service rechecks
 the review under its row locks (``require_bulk_eligible``). Each item is its
 own transaction, so a skipped or failed item never undoes another one, and
-the result names the outcome of every item.
+the result names the outcome of every item. Proposals for different field
+groups of one entry can share a batch (#2936): the version an earlier item of
+the batch wrote replaces the reviewed one for the next item.
 
 A batch is bounded by ``BULK_APPROVAL_LIMIT``; there is no background job.
 Rejection stays a single decision.
@@ -16,13 +18,13 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from django.db import transaction
 from rest_framework.exceptions import APIException, ValidationError
 
-from farm.models import PublicCropChangeProposal
+from farm.models import PublicCrop, PublicCropChangeProposal
 from farm.services import contribution_messages
 from farm.services.public_crop_proposals import (
     BULK_BLOCKER_DEPENDENCY_PENDING,
@@ -112,6 +114,8 @@ class BulkApprovalOutcome:
     outcome: str
     reason: str | None = None
     proposal: PublicCropChangeProposal | None = None
+    # The entry version right after an approval.
+    entry_version: int | None = None
 
 
 def _check_limit(count: int) -> None:
@@ -203,6 +207,10 @@ def _approve_one(
                 expected_proposal_revision=item.expected_proposal_revision,
                 require_bulk_eligible=True,
             )
+            # Read while the approval still holds the entry's row lock.
+            entry_version = PublicCrop.objects.values_list('version', flat=True).get(
+                pk=proposal.public_crop_id,
+            )
     except PublicCropChangeProposal.DoesNotExist:
         return BulkApprovalOutcome(item.proposal_id, OUTCOME_SKIPPED, BULK_BLOCKER_NOT_PENDING)
     except ChangeProposalReviewError as error:
@@ -222,7 +230,9 @@ def _approve_one(
         # One broken item must not cost the moderator the outcome of the others.
         logger.exception('Bulk approval of change proposal %s failed', item.proposal_id)
         return BulkApprovalOutcome(item.proposal_id, OUTCOME_FAILED, REASON_UNEXPECTED_ERROR)
-    return BulkApprovalOutcome(item.proposal_id, OUTCOME_APPROVED, proposal=approved)
+    return BulkApprovalOutcome(
+        item.proposal_id, OUTCOME_APPROVED, proposal=approved, entry_version=entry_version,
+    )
 
 
 def bulk_approve_change_proposals(
@@ -245,10 +255,22 @@ def bulk_approve_change_proposals(
             and _parent_entry_id(proposals[item.proposal_id]) is not None
         ),
     )
-    outcomes = {
-        item.proposal_id: _approve_one(proposals.get(item.proposal_id), item, user)
-        for item in ordered
-    }
+    outcomes: dict[int, BulkApprovalOutcome] = {}
+    # entry id -> (version the moderator reviewed, version this batch wrote)
+    advanced: dict[int, tuple[int, int]] = {}
+    for item in ordered:
+        proposal = proposals.get(item.proposal_id)
+        reviewed = item.expected_version
+        if proposal is not None:
+            seen, written = advanced.get(proposal.public_crop_id, (None, None))
+            if reviewed == seen:
+                # Only this batch moved the entry on; a change by anyone else
+                # still differs from the written version and is refused.
+                item = replace(item, expected_version=written)
+        outcome = _approve_one(proposal, item, user)
+        outcomes[item.proposal_id] = outcome
+        if proposal is not None and outcome.entry_version is not None:
+            advanced[proposal.public_crop_id] = (reviewed, outcome.entry_version)
     return [outcomes[item.proposal_id] for item in items]
 
 

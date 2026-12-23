@@ -1568,7 +1568,7 @@
         },
         "dialogTitle": "Revisar contribución",
         "restoreStale": "La ficha de la biblioteca ha cambiado. Rechaza esta restauración y pide una nueva solicitud.",
-        "baseConflict": "La ficha de la biblioteca ha cambiado durante la revisión. Vuelve a revisar la contribución: los grupos cambiados solo se pueden rechazar.",
+        "baseConflict": "La ficha de la biblioteca ha cambiado durante la revisión. Vuelve a revisar la contribución.",
         "reviewStale": "La contribución o la ficha de la biblioteca cambió durante tu revisión. Revísala de nuevo.",
         "unknownBase": "Esta propuesta es anterior a la comprobación de conflictos. Compárala con la ficha actual: aprobarla aplica los valores propuestos.",
         "varietyParentChanged": "El cultivo principal de la variedad o su ficha general ha cambiado o ya no está disponible. Vuelve a revisar la contribución.",
@@ -1615,7 +1615,10 @@
             "unchanged": "sin cambios",
             "already_applied": "ya aplicado"
           },
-          "conflictHint": "Ha cambiado desde la propuesta: solo se puede rechazar.",
+          "keepCurrent": "Conservar el valor actual",
+          "takeProposed": "Usar la propuesta",
+          "conflictHint": "Ha cambiado desde la propuesta. Elige qué valor se aplica.",
+          "conflictRejectOnlyHint": "Ha cambiado desde la propuesta: solo se puede rechazar.",
           "identityHint": "Identidad de la ficha nueva: se mantiene siempre.",
           "wholeHint": "Solo se decide con toda la contribución.",
           "accept": "Aplicar",
@@ -1633,7 +1636,8 @@
           "hideNoOps": "Ocultar grupos sin cambios",
           "showInherited": "Mostrar valores heredados ({{number}})",
           "hideInherited": "Ocultar valores heredados",
-          "conflictIntro": "Algunos valores han cambiado desde la propuesta. Esos grupos están marcados para rechazarse.",
+          "conflictIntro": "Algunos valores han cambiado desde la propuesta. Está preseleccionado el valor actual.",
+          "conflictIntroRejectOnly": "Algunos valores han cambiado desde la propuesta. Esos grupos están marcados para rechazarse.",
           "invalid": "Con la ficha actual, esta propuesta da valores no válidos y solo se puede rechazar.",
           "dependencyPending": "Revisa primero la publicación de la ficha general.",
           "parentChanged": "El cultivo principal o su ficha general cambió tras el envío. Aprobar vincula el cultivo principal actual.",
@@ -1685,7 +1689,7 @@
           "loadError": "No se pudo cargar el resumen.",
           "willApprove": "Se aprobará",
           "afterParent": "Después de «{{name}}»",
-          "singleReview": "Revisar por separado",
+          "reviewEntry": "Revisar: {{name}}",
           "summary": {
             "eligible": "Se aprobarán: {{number}}",
             "blocked": "Revisar por separado: {{number}}"
@@ -1772,7 +1776,7 @@
           },
           "markerOutdated": "{{label}} (obsoleta)",
           "meta": "Añadida a través de {{name}} el {{date}}",
-          "use": "Usar sugerencia",
+          "use": "Usar la sugerencia de la IA",
           "outdated": "Obsoleta, la contribución ha cambiado desde entonces",
           "groups": "Sugerencia por grupo de campos",
           "groupDecision": {
