@@ -5,6 +5,7 @@ field-group decisions (#2415).
 """
 
 from typing import Any
+from unittest.mock import patch
 
 from django.db.models import F
 from rest_framework import status
@@ -24,6 +25,7 @@ from farm.models import (
     PublicCrop,
     PublicCropChangeProposal,
 )
+from farm.services import public_crop_proposal_bulk
 from farm.services.public_crop_proposals import (
     BASE_RECORDED,
     BASE_UNKNOWN,
@@ -1317,14 +1319,24 @@ class PublicCropBulkApprovalTest(ProposalReviewCase):
         first = self._submit(entry, {'notes': 'Water early.'})
         second = self._other_edit(entry, {'row_spacing_m': 0.3})
         items = [self._item(first), self._item(second)]
-        items[1]['expected_version'] -= 1
+        approve_one = public_crop_proposal_bulk._approve_one
 
-        response = self._bulk_approve(items)
+        def edit_after_the_first_item(proposal, item, user):
+            outcome = approve_one(proposal, item, user)
+            if item.proposal_id == first.pk:
+                self._edit(entry, {'growth_duration_days': 77})
+            return outcome
+
+        with patch.object(public_crop_proposal_bulk, '_approve_one', edit_after_the_first_item):
+            response = self._bulk_approve(items)
 
         self.assertEqual(self._outcomes(response), {
             first.pk: ('approved', None),
             second.pk: ('skipped', 'stale'),
         })
+        entry.refresh_from_db()
+        self.assertEqual(entry.growth_duration_days, 77)
+        self.assertNotEqual(entry.row_spacing_m, 0.3)
 
     def test_a_retried_or_concurrent_batch_decides_nothing_twice(self):
         entry = self._entry('Butterflay')
