@@ -826,7 +826,9 @@ and empty partitions fail the run.
 This is the only list. The coordinator does not guess: a PR that changes one of
 these paths is not merged until **Full release E2E result** passed for its exact
 current head (dispatch `release-e2e.yml` on the PR branch; the run starts only the
-browser suite). Any change that lands on the PR afterwards needs a fresh run.
+browser suite), or until every shard of that run passed after a re-run of its
+failed jobs ([below](#re-running-a-failed-shard-of-a-risky-pr-run)). Any change
+that lands on the PR afterwards needs a fresh run.
 
 | Area | Paths (any change) |
 | --- | --- |
@@ -878,11 +880,46 @@ after the first week.
 The four full release jobs each allow 45 minutes for setup, production build,
 tests and artifact upload. Each shard retains timings, failure screenshots and
 traces for seven days. The final job downloads the four checkout records for
-its own run attempt and compares each one with the event SHA. GitHub's workflow, event, run ID,
+its own run attempt and compares each one with the event SHA, so it only passes
+when all four shards passed in one attempt; production evidence stays that strict
+(#2984). When failed jobs are re-run, GitHub lists the shards that did not run
+again in the new attempt too, with their earlier result; their receipts keep the
+attempt that ran them. GitHub's workflow, event, run ID,
 attempt, head SHA, jobs and steps provide the machine-readable evidence.
 See [release instructions](releases.md#full-browser-regression-evidence) for
 tag dispatch and fresh runs. Supplemental cross-browser PR checks use their own
 workflow. The live-site smoke configuration targets a running environment.
+
+#### Re-running a failed shard of a risky-PR run
+
+Owner decision 2026-12-23 (#2984): for a risky-PR merge, the full suite counts
+as passed when each shard passed in some attempt of the same run on the PR's
+exact head. When one shard fails for a reason you can name (normally a tracked
+flake; file or update its issue), use **Re-run failed jobs** on that run
+(`gh run rerun RUN_ID --failed`) instead of dispatching a fresh one. Each re-run
+needs its own named reason; a shard that fails again is diagnosed, not re-run
+until it passes. Playwright retries and raised timeouts stay forbidden.
+
+The run's **Full release E2E result** job is re-run too and stays red: it still
+requires all four receipts from the current attempt, so a mixed-attempt run is
+never production evidence and never lets a scheduled run skip. Check the run with
+
+```sh
+python3 -m scripts.ci.release_e2e_receipts --pr PR_NUMBER
+```
+
+which reads, through the authenticated `gh` CLI, the newest manual dispatch of
+`release-e2e.yml` for the open PR's head SHA. It passes only when the run is
+complete and, for each shard `1..N` of the run's own job names, an unexpired
+`release-shard-<k>-attempt-<a>` receipt of that run and SHA exists, the shard
+job of attempt `a` passed its SHA check, full partition verification and
+receipt upload, and the shard passed in every later attempt. The newest receipt
+of a shard counts, so a later failure of a shard that passed earlier rejects the
+run. It prints which attempt supplied each shard and whether the run is a
+single-attempt pass. Record that output with the merge. A fresh dispatch is
+only needed when the head changed (including the fix for a shard that failed
+again) or the receipts have expired (seven days); a newer dispatch for the same
+head replaces the older run as the one that is checked.
 
 ## E2E: sharded across runners, serial inside one
 
