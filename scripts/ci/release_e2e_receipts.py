@@ -12,11 +12,16 @@ Bindings: the run belongs to this repository and workflow, was dispatched for
 the PR head SHA and is the newest dispatch for it. A receipt is an artifact
 ``release-shard-<k>-attempt-<a>`` of that run and SHA (the shard uploads it only
 after ``run_e2e_shard.cjs k/N --verify-full`` passed); the partition is a pure
-function of the tree at that SHA, and the shard count comes from the run's own
-job names. For each shard the newest receipt counts, and its shard job in that
-attempt and every later attempt must have passed: a later failure of the same
-shard rejects the run. Reads the GitHub API through the authenticated ``gh`` CLI;
-artifact contents are not downloaded (their storage host may be unreachable).
+function of the tree at that SHA, and the shard count of the run's own job
+names must equal the one in the workflow of the trusted ``main`` checkout this
+script runs from. For each shard the newest receipt counts, and its shard job in
+that attempt and every later attempt must have passed: a later failure of the
+same shard rejects the run. A shard may have failed in at most one real
+execution (one re-run, never rerun-until-green); carried-over copies of a job
+keep its start time and runner and are counted once. Reads the GitHub API
+through the authenticated ``gh`` CLI; artifact contents are not downloaded
+(their storage host may be unreachable). Run it from a trusted checkout of
+``main``, never from the PR's tree, which could change this script.
 """
 
 from __future__ import annotations
@@ -29,12 +34,26 @@ import sys
 import urllib.parse
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
-from scripts.ci.release_e2e_gate import PAGE_SIZE, REPOSITORY, RESULT_JOB, SHA, WORKFLOW_FILE, WORKFLOW_PATH
+from scripts.ci.release_e2e_gate import (
+    PAGE_SIZE,
+    REPOSITORY,
+    RESULT_JOB,
+    SHA,
+    WORKFLOW_FILE,
+    WORKFLOW_PATH,
+)
 
 SHARD_JOB = re.compile(r'Full Chromium \(shard ([1-9][0-9]*)/([1-9][0-9]*)\)')
 RECEIPT = re.compile(r'release-shard-([1-9][0-9]*)-attempt-([1-9][0-9]*)')
+# The workflow of the checkout this script runs from: trusted main, never the PR's tree.
+TRUSTED_WORKFLOW = Path(__file__).resolve().parents[2] / WORKFLOW_PATH
+TRUSTED_SHARD_NAME = re.compile(r'name: Full Chromium \(shard \$\{\{ matrix\.shard \}\}/([1-9][0-9]*)\)')
+TRUSTED_SHARD_MATRIX = re.compile(r'^ +shard: \[([0-9, ]+)\]$', re.MULTILINE)
+# Real failed executions a shard may have in one run: one re-run, never rerun-until-green.
+MAX_FAILURES = 1
 # Steps of the shard job that must have passed in the attempt that uploaded the receipt.
 RECEIPT_STEPS = ('Verify checked-out SHA', 'Run and verify full Playwright partition', 'Upload passing checkout')
 
@@ -55,11 +74,42 @@ class Verdict:
     shards: int
     # Shard index -> attempt whose receipt counts.
     sources: dict[int, int] = field(default_factory=dict)
+    # Shard index -> attempts in which the shard really ran and did not pass.
+    failures: dict[int, list[int]] = field(default_factory=dict)
     single_attempt: bool = False
 
 
 def _passed(item: dict[str, Any]) -> bool:
     return (item.get('status'), item.get('conclusion')) == ('completed', 'success')
+
+
+def trusted_shard_count(workflow: Path = TRUSTED_WORKFLOW) -> int:
+    """Return the shard count of the trusted checkout's release E2E workflow."""
+    text = workflow.read_text(encoding='utf-8')
+    names = TRUSTED_SHARD_NAME.findall(text)
+    matrices = TRUSTED_SHARD_MATRIX.findall(text)
+    if len(names) != 1 or len(matrices) != 1:
+        raise ValueError(f'{workflow} has no single shard matrix.')
+    count = int(names[0])
+    if [int(item) for item in matrices[0].split(',')] != list(range(1, count + 1)):
+        raise ValueError(f'{workflow} does not run shards 1 to {count}.')
+    return count
+
+
+def failed_executions(jobs: list[dict[str, Any]]) -> list[int]:
+    """Return the attempts in which a shard really ran and did not pass.
+
+    A carried-over job keeps the start time and runner of the execution it
+    copies, so the same (started_at, runner_id) is counted once.
+    """
+    executions: dict[tuple[Any, ...], int] = {}
+    for job in sorted(jobs, key=lambda job: job['run_attempt']):
+        if job.get('conclusion') in ('success', 'skipped'):
+            continue
+        started, runner = job.get('started_at'), job.get('runner_id')
+        key = (started, runner) if started and runner is not None else ('attempt', job['run_attempt'])
+        executions.setdefault(key, job['run_attempt'])
+    return sorted(executions.values())
 
 
 def check_run(run: dict[str, Any], repository: str, sha: str) -> None:
@@ -128,14 +178,22 @@ def receipts(artifacts: list[dict[str, Any]], run: dict[str, Any], sha: str, cou
 
 
 def evaluate(run: dict[str, Any], jobs: list[dict[str, Any]], artifacts: list[dict[str, Any]],
-             repository: str, sha: str) -> Verdict:
+             repository: str, sha: str, expected_shards: int) -> Verdict:
     """Return the verdict, or raise Rejected when the run is not merge evidence."""
     check_run(run, repository, sha)
     latest = run['run_attempt']
     count, by_attempt = shard_jobs(jobs, run, sha)
+    if count != expected_shards:
+        raise Rejected(f'the run has {count} shards, but trusted main\'s {WORKFLOW_FILE} has {expected_shards}.')
     available = receipts(artifacts, run, sha, count)
     verdict = Verdict(run['id'], latest, sha, count)
     for shard in range(1, count + 1):
+        failures = failed_executions([job for (index, _), job in by_attempt.items() if index == shard])
+        if len(failures) > MAX_FAILURES:
+            attempts = ', '.join(map(str, failures))
+            raise Rejected(f'shard {shard}/{count} failed in attempts {attempts}; at most one re-run per shard '
+                           'counts. Diagnose it; after a fix or a head change, dispatch a fresh run.')
+        verdict.failures[shard] = failures
         if shard not in available:
             raise Rejected(f'shard {shard}/{count} has no unexpired passing receipt.')
         source = max(available[shard])
@@ -185,7 +243,7 @@ def newest_dispatch(repository: str, sha: str, fetch: Fetch) -> dict[str, Any]:
     return max(runs, key=lambda run: run['id'])
 
 
-def check_pull_request(repository: str, number: int, fetch: Fetch) -> Verdict:
+def check_pull_request(repository: str, number: int, fetch: Fetch, expected_shards: int) -> Verdict:
     if not REPOSITORY.fullmatch(repository):
         raise Rejected(f'invalid repository {repository!r}.')
     pull = fetch(f'repos/{repository}/pulls/{number}')
@@ -198,14 +256,16 @@ def check_pull_request(repository: str, number: int, fetch: Fetch) -> Verdict:
     run = newest_dispatch(repository, sha, fetch)
     jobs = paginate(fetch, f'repos/{repository}/actions/runs/{run["id"]}/jobs?filter=all', 'jobs')
     artifacts = paginate(fetch, f'repos/{repository}/actions/runs/{run["id"]}/artifacts', 'artifacts')
-    return evaluate(run, jobs, artifacts, repository, sha)
+    return evaluate(run, jobs, artifacts, repository, sha, expected_shards)
 
 
 def report(verdict: Verdict, repository: str, number: int) -> str:
     url = f'https://github.com/{repository}/actions/runs/{verdict.run_id}'
     lines = [f'PR #{number} head {verdict.sha}: run {url} (latest attempt {verdict.run_attempt})']
-    lines += [f'  shard {shard}/{verdict.shards}: passed in attempt {attempt}'
-              for shard, attempt in sorted(verdict.sources.items())]
+    for shard, attempt in sorted(verdict.sources.items()):
+        failed = verdict.failures.get(shard)
+        note = f' (failed in attempt {", ".join(map(str, failed))})' if failed else ''
+        lines.append(f'  shard {shard}/{verdict.shards}: passed in attempt {attempt}{note}')
     lines.append('Risky-PR merge evidence: PASS')
     if verdict.single_attempt:
         lines.append(f'Single attempt: yes (all shards and {RESULT_JOB} passed in attempt {verdict.run_attempt}).')
@@ -226,10 +286,14 @@ def main(argv: list[str] | None = None, fetch: Fetch = gh_fetch) -> int:
     parser.add_argument('--repo', default='OpenFarmPlanner/planner', help='owner/name')
     args = parser.parse_args(argv)
     try:
-        verdict = check_pull_request(args.repo, args.pr, fetch)
+        verdict = check_pull_request(args.repo, args.pr, fetch, trusted_shard_count())
     except (Rejected, OSError, ValueError, subprocess.CalledProcessError) as error:
         detail = error.stderr.strip() if isinstance(error, subprocess.CalledProcessError) else error
         print(f'Risky-PR merge evidence: FAIL for PR #{args.pr}: {detail}')
+        return 1
+    except (TypeError, AttributeError, KeyError) as error:
+        print(f'Risky-PR merge evidence: FAIL for PR #{args.pr}: GitHub returned a malformed response '
+              f'({type(error).__name__}: {error}).')
         return 1
     print(report(verdict, args.repo, args.pr))
     return 0
