@@ -995,7 +995,7 @@ Successful saves are confirmed through the global snackbar; errors (and the
 ## Notable architecture & UX decisions worth knowing before changing things
 
 These are decisions already made deliberately — see CLAUDE.md's
-"Architecture Safety Rules": don't change established UX behavior without
+"Engineering Safety Rules": don't change established UX behavior without
 an explicit request, and search for the existing pattern before introducing
 a new one.
 
