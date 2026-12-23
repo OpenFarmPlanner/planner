@@ -551,9 +551,16 @@ The gate rules:
 - A green Codex delivery job confirms delivery only, not a completed or clean
   review. Code-review comments, reactions and request delivery remain
   insufficient. Claude completion also needs a validated structured terminal
-  report naming the final SHA and changed files. A verified clean native Codex
-  Security Review and validated signed local Codex execution satisfy the gate
-  without per-PR human approval under the documented conditions.
+  report naming the final SHA and changed files.
+- **Native completion:** a completed clean native Codex Security Review needs
+  no additional human confirmation when the base-policy reader authenticates
+  the pinned GitHub app/bot, exact PR/full head, matching recent clean receipt,
+  last-editor provenance and trusted event-bound base/scope context.
+- **Local fallback:** when cloud providers cannot complete a review, prepare a
+  signed result with the trusted `scripts/ci/run_codex_review.cjs` launcher.
+  Validated fresh independent Codex execution covering the exact head/base and
+  all changed files with no findings or coverage gaps satisfies the gate
+  automatically, without per-PR human approval.
 - Never fabricate a receipt, reuse an authoring session or substitute
   unsigned JSON; unsigned reports need explicit approval, and installing or
   changing the signing trust policy requires one deliberate human approval.
