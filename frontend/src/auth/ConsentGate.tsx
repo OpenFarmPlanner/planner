@@ -80,7 +80,7 @@ export default function ConsentGate() {
           {t(`reconsent.${config.translationKey}.body`)}
         </Typography>
         <Typography variant="body2" color="text.secondary">
-          {t('reconsent.currentVersion', { version: t(`home:${config.versionKey}`) })}
+          {t(`home:${config.versionKey}`)}
         </Typography>
         <ConsentChangeSummary key={documentKey} document={documentKey} />
         {error ? <Alert severity="error">{error}</Alert> : null}

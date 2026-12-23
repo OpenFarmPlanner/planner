@@ -41,12 +41,11 @@ vi.mock('../auth/useAuth', () => ({
 vi.mock('../i18n', () => ({
   useTranslation: () => ({
     i18n: { language: 'de', resolvedLanguage: 'de' },
-    t: (key: string, params?: { version?: string; date?: string }) => {
+    t: (key: string, params?: { date?: string }) => {
       const map: Record<string, string> = {
         'reconsent.accepting': 'Wird bestätigt…',
         'reconsent.logout': 'Abmelden',
         'reconsent.failed': 'Das hat leider nicht funktioniert. Bitte versuche es erneut.',
-        'reconsent.currentVersion': `Aktuelle Fassung: ${params?.version ?? ''}`,
         'reconsent.additionalDocuments': 'Ebenfalls aktualisiert:',
         'reconsent.changes.title': 'Was sich geändert hat',
         'reconsent.changes.version': `Fassung vom ${params?.date ?? ''}`,
@@ -89,7 +88,7 @@ describe('ConsentGate', () => {
 
     expect(screen.getByRole('heading', { name: 'Die Nutzungsbedingungen wurden aktualisiert' })).toBeInTheDocument();
     expect(screen.getByText(/bevor du OpenFarmPlanner weiter nutzt/)).toBeInTheDocument();
-    expect(screen.getByText('Aktuelle Fassung: Stand: 17. Juli 2026')).toBeInTheDocument();
+    expect(screen.getByText('Stand: 17. Juli 2026')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Nutzungsbedingungen lesen' })).toHaveAttribute('href', '/nutzungsbedingungen');
     expect(screen.getByRole('button', { name: 'Akzeptieren' })).toBeInTheDocument();
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
@@ -175,7 +174,7 @@ describe('ConsentGate', () => {
     );
 
     expect(screen.getByRole('heading', { name: 'Die Datenschutzerklärung wurde aktualisiert' })).toBeInTheDocument();
-    expect(screen.getByText('Aktuelle Fassung: Stand: 17. Juli 2026')).toBeInTheDocument();
+    expect(screen.getByText('Stand: 17. Juli 2026')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Datenschutzerklärung lesen' })).toHaveAttribute('href', '/datenschutz');
 
     await user.click(screen.getByRole('button', { name: 'Akzeptieren' }));
