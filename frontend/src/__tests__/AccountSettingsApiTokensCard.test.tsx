@@ -676,4 +676,21 @@ describe('AccountSettingsApiTokensCard', () => {
     fireEvent.change(expiry, { target: { value: dateInDays(31) } });
     expect(expiry).not.toHaveAttribute('aria-invalid', 'true');
   });
+  it('asks for a missing name at the field instead of creating a token', async () => {
+    const user = userEvent.setup();
+    listMock.mockResolvedValue({ data: [] });
+
+    render(<AccountSettingsApiTokensCard />);
+    await user.click(await screen.findByRole('button', { name: /Token erstellen/ }));
+    await user.click(screen.getByRole('button', { name: /Token erstellen/ }));
+
+    const field = screen.getByLabelText('Name');
+    expect(field).toHaveFocus();
+    expect(field).toHaveAccessibleDescription('Gib einen Namen ein.');
+    expect(createMock).not.toHaveBeenCalled();
+
+    await user.type(field, 'Codex');
+    expect(field).not.toHaveAttribute('aria-invalid', 'true');
+  });
+
 });

@@ -52,7 +52,8 @@
       "title": "Give up the moderator role?",
       "message": "You lose moderator rights immediately. Your contributions and decisions stay.",
       "done": "You gave up the moderator role."
-    }
+    },
+    "motivationRequired": "Say why you want to moderate."
   },
   "actions": {
     "saveProfile": "Save profile",
@@ -72,7 +73,13 @@
     "repeatNewPassword": "Repeat new password",
     "noPasswordHint": "This account signs in with Google or Microsoft and has no password. You can set one via \"Forgot password\" on the sign in page.",
     "emailConfirmationSent": "We sent a confirmation link to your new email address. Keep using your current address to sign in until you confirm the change.",
-    "passwordChanged": "Your password was changed."
+    "passwordChanged": "Your password was changed.",
+    "errors": {
+      "newEmailRequired": "Enter the new email address.",
+      "currentPasswordRequired": "Enter your current password.",
+      "newPasswordRequired": "Enter a new password.",
+      "repeatPasswordRequired": "Repeat the new password."
+    }
   },
   "loginMethods": {
     "title": "Login methods",
@@ -185,7 +192,8 @@
       "libraryPrepareChanges": "Prepare changes to the crop library",
       "libraryPrepareChangesHelper": "Changes made with this token are collected in moderation. They only go live once they are confirmed there.",
       "expiresAtPrepareHelper": "Required for prepared changes: {{date}} at the latest.",
-      "expiresAtPrepareRequired": "Prepared changes need an expiry date no later than {{date}}."
+      "expiresAtPrepareRequired": "Prepared changes need an expiry date no later than {{date}}.",
+      "nameRequired": "Enter a name."
     },
     "created": {
       "title": "Your new API token",
@@ -237,7 +245,8 @@
       "name": "Name",
       "scope": "Rights",
       "expiresAt": "Expiry date (optional)",
-      "expiresAtHelper": "Leave empty for a token with no expiry date. At most one year in the future."
+      "expiresAtHelper": "Leave empty for a token with no expiry date. At most one year in the future.",
+      "nameRequired": "Enter a name."
     },
     "created": {
       "title": "Your new crop library token",
@@ -267,7 +276,8 @@
       "dataTransferNotice": "If you approve, data from the selected projects will be transferred to this external AI client within the chosen permissions. You can revoke access at any time in account settings.",
       "noProjects": "You are currently not a member of any active project.",
       "deny": "Deny",
-      "approve": "Allow access"
+      "approve": "Allow access",
+      "selectionRequired": "Select at least one project."
     },
     "selection": {
       "title": "Select projects",

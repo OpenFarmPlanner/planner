@@ -64,6 +64,7 @@ export default function McpConnectionEditDialog({
     user?.is_public_library_moderator || user?.is_staff || user?.is_superuser,
   );
   const [selectionError, setSelectionError] = useState<string | null>(null);
+  const [rejectedSubmits, setRejectedSubmits] = useState(0);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -93,6 +94,7 @@ export default function McpConnectionEditDialog({
   const save = async () => {
     if (isMcpSelectionEmpty(selection)) {
       setSelectionError(t('mcpOAuth.selection.emptyError'));
+      setRejectedSubmits((count) => count + 1);
       return;
     }
     setSaving(true);
@@ -151,6 +153,7 @@ export default function McpConnectionEditDialog({
                 : undefined
             }
             error={selectionError}
+            errorFocusRequest={rejectedSubmits}
             disabled={saving}
           />
         </Stack>
