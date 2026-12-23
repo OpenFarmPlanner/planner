@@ -548,11 +548,18 @@ class GrowingMethodOfferTest(GrowingMethodTestCase):
                 reconcile_offered_growing_methods(self.project.pk, {self.onion.pk})
         self.assertFalse(PlantingPlan.objects.filter(crop=leek, growing_method__isnull=False))
 
-    def test_a_kultur_moving_alone_clears_the_methods_of_its_sorten_plans(self):
+    def test_a_kultur_moving_alone_clears_the_methods_of_its_sorten_plans_and_back(self):
         # Only the Kultur is saved; its Sorte stays on the old species.
         self.onion.crop_species = CropSpecies.objects.create(name='Allium fistulosum')
         self.onion.save()
         self.assertEqual(self.method_of(self.plan['id']), (None, None))
+        # Back on the Sorte's species, the Kultur offers the method again: the
+        # Sorte's plan is found through the shared species, not its crop.
+        self.onion.crop_species = self.species
+        self.onion.save()
+        self.assertEqual(
+            self.method_of(self.plan['id']), (self.seed_onion.pk, self.seed_onion.pk),
+        )
 
     def test_the_crop_group_species_sync_relinks_the_sorten_plans(self):
         previous = self.onion.crop_species_id

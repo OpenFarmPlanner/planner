@@ -119,6 +119,21 @@ the `id` of one of the crop's methods updates that method in place, so plans
 keep it; other items become new methods. At most 20 methods per crop and 50
 windows per method.
 
+A write is refused with `400` and one code under `growing_methods`:
+
+| Code | Rule |
+| --- | --- |
+| `growing_methods_on_variety` | A linked Sorte has no methods of its own (it offers its Kultur's); linking a crop that has methods is refused too. |
+| `growing_method_id_duplicate` | An `id` appears only once in one write. |
+| `growing_method_unknown` | An `id` must be one of this crop's methods. |
+| `growing_method_name_duplicate` | Names are unique per crop, trimmed and ignoring case. |
+| `growing_method_cultivation_type_not_offered` | A method's cultivation type is one of the crop's, also when a write changes only the crop's cultivation types. |
+
+Errors of a single method's fields (name, durations, spacing, its windows)
+come under `growing_methods` as an object keyed by the item's index, as DRF
+reports list items (`{"growing_methods": {"1": {"name": [...]}}}`). The crop
+form maps every code to a localized message at the method it belongs to.
+
 - Removing a method clears it on its plans; their calculated harvest dates are
   recalculated from the crop values. Explicit harvest dates stay. Each such
   plan gets a revision naming the cleared method, even when its dates stay.
