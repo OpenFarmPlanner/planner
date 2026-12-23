@@ -65,6 +65,9 @@ interface GrowingMethodsSectionProps {
   cropValues: GrowingMethodCropValues;
 }
 
+type MoveDirection = 'up' | 'down';
+type FocusTarget = { index: number; control: 'name' | MoveDirection };
+
 interface MethodCardProps {
   method: CropGrowingMethod;
   index: number;
@@ -74,6 +77,7 @@ interface MethodCardProps {
   cultivationTypes: CultivationType[];
   cropValues: GrowingMethodCropValues;
   nameRef: (input: HTMLInputElement | null) => void;
+  arrowRef: (direction: MoveDirection, button: HTMLButtonElement | null) => void;
   onChange: (method: CropGrowingMethod) => void;
   onMove: (to: number) => void;
   onRemove: () => void;
@@ -101,7 +105,7 @@ function MethodNumberField({
 }
 
 function MethodCard({
-  method, index, count, errors, t, cultivationTypes, cropValues, nameRef, onChange, onMove, onRemove,
+  method, index, count, errors, t, cultivationTypes, cropValues, nameRef, arrowRef, onChange, onMove, onRemove,
 }: MethodCardProps) {
   const label = methodLabel(method, index, t);
   const ownErrors = growingMethodErrors(errors, index);
@@ -131,14 +135,14 @@ function MethodCard({
           slotProps={{ htmlInput: { maxLength: 100 } }}
         />
         <IconButton type="button" aria-label={t('growingMethods.moveUp', { name: label })}
-          disabled={index === 0} onClick={() => onMove(index - 1)}>
+          ref={(button) => arrowRef('up', button)} disabled={index === 0} onClick={() => onMove(index - 1)}>
           <ArrowUpwardIcon fontSize="small" />
         </IconButton>
         <IconButton type="button" aria-label={t('growingMethods.moveDown', { name: label })}
-          disabled={index === count - 1} onClick={() => onMove(index + 1)}>
+          ref={(button) => arrowRef('down', button)} disabled={index === count - 1} onClick={() => onMove(index + 1)}>
           <ArrowDownwardIcon fontSize="small" />
         </IconButton>
-        <IconButton type="button" aria-label={t('growingMethods.remove', { name: label })} onClick={onRemove}>
+        <IconButton type="button" color="error" aria-label={t('growingMethods.remove', { name: label })} onClick={onRemove}>
           <DeleteIcon fontSize="small" />
         </IconButton>
       </Box>
@@ -186,8 +190,10 @@ export function GrowingMethodsSection({
 }: GrowingMethodsSectionProps) {
   const addButton = useRef<HTMLButtonElement | null>(null);
   const nameInputs = useRef<(HTMLInputElement | null)[]>([]);
-  // The new method's name field takes the focus once it is rendered.
-  const pendingFocus = useRef<number | null>(null);
+  const arrows = useRef<Partial<Record<MoveDirection, HTMLButtonElement | null>>[]>([]);
+  // A new method's name field, or the other arrow of a method moved to an end
+  // (whose pressed arrow is then disabled), takes the focus once rendered.
+  const pendingFocus = useRef<FocusTarget | null>(null);
   // Keyed rows, so moving a method keeps its window editor state with it.
   const [keys, setKeys] = useState<{ ids: number[]; next: number }>(() => ({
     ids: methods.map((_, index) => index), next: methods.length,
@@ -199,15 +205,19 @@ export function GrowingMethodsSection({
   }
 
   useEffect(() => {
-    if (pendingFocus.current === null) return;
-    nameInputs.current[pendingFocus.current]?.focus();
+    const target = pendingFocus.current;
+    if (target === null) return;
+    const control = target.control === 'name'
+      ? nameInputs.current[target.index]
+      : arrows.current[target.index]?.[target.control];
+    control?.focus();
     pendingFocus.current = null;
   });
 
   const add = (): void => {
     onChange([...methods, emptyGrowingMethod(cultivationTypes[0] ?? 'pre_cultivation')]);
     setKeys({ ids: [...ids, next], next: next + 1 });
-    pendingFocus.current = methods.length;
+    pendingFocus.current = { index: methods.length, control: 'name' };
   };
   const update = (index: number) => (method: CropGrowingMethod): void => {
     onChange(methods.map((current, currentIndex) => (currentIndex === index ? method : current)));
@@ -215,6 +225,8 @@ export function GrowingMethodsSection({
   const move = (from: number) => (to: number): void => {
     onChange(moveGrowingMethod(methods, from, to));
     setKeys({ ids: moveGrowingMethod(ids, from, to), next });
+    if (to === 0) pendingFocus.current = { index: to, control: 'down' };
+    else if (to === methods.length - 1) pendingFocus.current = { index: to, control: 'up' };
   };
   const remove = (index: number) => (): void => {
     onChange(methods.filter((_, currentIndex) => currentIndex !== index));
@@ -243,6 +255,7 @@ export function GrowingMethodsSection({
               cultivationTypes={cultivationTypes}
               cropValues={cropValues}
               nameRef={(input) => { nameInputs.current[index] = input; }}
+              arrowRef={(direction, button) => { arrows.current[index] = { ...arrows.current[index], [direction]: button }; }}
               onChange={update(index)}
               onMove={move(index)}
               onRemove={remove(index)}

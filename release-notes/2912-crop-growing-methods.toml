@@ -1,6 +1,6 @@
 id = "2912-crop-growing-methods"
 category = "new"
-highlight = true
+highlight = false
 link = "/app/crops"
 
 [text.de]

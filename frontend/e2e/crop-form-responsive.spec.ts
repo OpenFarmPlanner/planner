@@ -1116,7 +1116,9 @@ test.describe('crop form growing methods (#2912)', () => {
     await page.keyboard.type('Verworfen');
     await dialog.getByRole('button', { name: 'Verworfen entfernen', exact: true }).click();
     await expect(add).toBeFocused();
-    await second.getByRole('button', { name: 'Schnittsalat nach oben verschieben', exact: true }).click();
+    await second.getByRole('button', { name: 'Schnittsalat nach oben verschieben', exact: true }).press('Enter');
+    // Now first, its up arrow is disabled: the down arrow keeps the keyboard focus.
+    await expect(dialog.getByRole('button', { name: 'Schnittsalat nach unten verschieben', exact: true })).toBeFocused();
     await expect(dialog.getByTestId('growing-method-card')).toHaveCount(2);
     await expect(dialog.getByTestId('growing-method-card').first().getByRole('textbox', { name: 'Name', exact: true })).toHaveValue('Schnittsalat');
 

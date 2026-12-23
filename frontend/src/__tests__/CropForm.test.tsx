@@ -3118,6 +3118,25 @@ describe('CropForm', () => {
       ]);
     });
 
+    it('keeps the keyboard focus on a method moved to the first or last place', () => {
+      const third = { ...ONION.growing_methods![1], id: 53, name: 'Lauchzwiebel' };
+      render(<CropForm crop={{ ...ONION, growing_methods: [...ONION.growing_methods!, third] }} formKind="crop"
+        onSave={vi.fn()} onCancel={vi.fn()} />);
+      const cards = () => screen.getAllByTestId('growing-method-card');
+      const middleDown = within(cards()[1]).getByRole('button', { name: 'growingMethods.moveDown' });
+      middleDown.focus();
+      fireEvent.click(middleDown);
+      // The moved method is last: its down arrow is disabled, so its up arrow takes the focus.
+      expect(within(cards()[2]).getByRole('textbox', { name: 'form.name' })).toHaveValue('Perlzwiebel');
+      expect(within(cards()[2]).getByRole('button', { name: 'growingMethods.moveUp' })).toHaveFocus();
+
+      const middleUp = within(cards()[1]).getByRole('button', { name: 'growingMethods.moveUp' });
+      middleUp.focus();
+      fireEvent.click(middleUp);
+      expect(within(cards()[0]).getByRole('textbox', { name: 'form.name' })).toHaveValue('Lauchzwiebel');
+      expect(within(cards()[0]).getByRole('button', { name: 'growingMethods.moveDown' })).toHaveFocus();
+    });
+
     it('does not write unchanged methods', async () => {
       const onSave = vi.fn().mockResolvedValue(undefined);
       render(<CropForm crop={ONION} formKind="crop" onSave={onSave} onCancel={vi.fn()} />);
