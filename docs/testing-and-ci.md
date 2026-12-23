@@ -371,9 +371,12 @@ ground through them while the others sat idle, and the last 2% of the tests
 took 3.4 to 5.5 minutes of the CI step (runs of 2026-12-23).
 `--no-loadscope-reorder` turns that order off, and `dispatch_order` in
 `backend/conftest.py` sorts the collected items in each worker instead: every
-`data_migration` scope first, then the others largest first, as before. New
-`test_migrations_*.py` files are picked up without a list. A migration test
-outside such a file is not moved. The order changes nothing about which tests
+migration scope first, then the others largest first, as before. A migration
+scope is recognised without a list: the `data_migration` marker (every
+`test_migrations_*.py`), a `MigrationTestBase` subclass, or a test whose own
+code uses `MigrationExecutor` or `migrate_to_state`
+(`HistoryActorMigrationTests`). The last two only affect the order, not the
+markers, so PostgreSQL selections are unchanged. The order changes nothing about which tests
 run; a serial run (`-n0`) is not reordered.
 
 Pass `-n0` to run serially again — that is what `--pdb` and any debugging

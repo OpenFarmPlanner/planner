@@ -1,5 +1,6 @@
 """Suite-wide pytest fixtures."""
 
+import inspect
 from collections import Counter
 
 import pytest
@@ -86,6 +87,28 @@ def _restore_seeded_crop_species(
             pass
 
 
+def _runs_migration_cycle(item: pytest.Item) -> bool:
+    """Whether a test migrates the database, wherever its file is.
+
+    True for the ``test_migrations_*.py`` files (marked below), for subclasses of
+    ``MigrationTestBase``, and for a test class or function whose own code
+    drives ``MigrationExecutor``.
+    """
+    from farm.tests.migration_base import MigrationTestBase
+
+    if item.get_closest_marker('data_migration'):
+        return True
+    cls = getattr(item, 'cls', None)
+    if cls is not None and issubclass(cls, MigrationTestBase):
+        return True
+    members = vars(cls).values() if cls is not None else [getattr(item, 'function', None)]
+    return any(
+        {'MigrationExecutor', 'migrate_to_state'} & set(member.__code__.co_names)
+        for member in members
+        if inspect.isfunction(member)
+    )
+
+
 def dispatch_order(items: list[pytest.Item]) -> list[pytest.Item]:
     """Order items for xdist: migration scopes first, then the largest scopes.
 
@@ -101,7 +124,7 @@ def dispatch_order(items: list[pytest.Item]) -> list[pytest.Item]:
 
     sizes = Counter(scope(item) for item in items)
     return sorted(items, key=lambda item: (
-        item.get_closest_marker('data_migration') is None,
+        not _runs_migration_cycle(item),
         -sizes[scope(item)],
     ))
 
