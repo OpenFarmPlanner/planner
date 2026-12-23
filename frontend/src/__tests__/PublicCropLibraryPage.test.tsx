@@ -3298,7 +3298,7 @@ describe('PublicCropLibraryPage', () => {
       renderPage(['/app/crop-library?cropId=21&tab=discussion']);
 
       expect(await screen.findByText('Dieser Eintrag wurde entfernt und ist nicht mehr in der Kulturbibliothek.')).toBeInTheDocument();
-      expect(screen.getByRole('link', { name: 'Kulturbibliothek moderieren' })).toHaveAttribute('href', '/app/public-library-moderation');
+      expect(screen.getByRole('link', { name: 'Kulturbibliothek moderieren' })).toHaveAttribute('href', '/app/public-library-moderation?tab=published');
 
       await user.click(screen.getByRole('button', { name: 'Wiederherstellen' }));
 

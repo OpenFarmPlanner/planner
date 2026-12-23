@@ -91,6 +91,8 @@ I contributi inviati dalle tue colture vengono valutati per gruppo coerente di c
 
 **Per i moderatori:**
 
+La pagina è divisa nelle schede **Contributi**, **Specie coltivate**, **Malattie e parassiti**, **Pubblicati e rimossi** e **Collaboratori**; il numero su una scheda indica il lavoro ancora aperto. Dopo una decisione resti nello stesso punto e filtri e ricerca rimangono.
+
 Nella pagina di moderazione (**Modera biblioteca delle colture**, solo nel browser — mai tramite token API), i moderatori gestiscono i contributi pubblicati direttamente e i livelli di contributo:
 
 - **Pubblicati direttamente (elenco recente):** mostra i contributi pubblicati senza esame preventivo, filtrabili per stato, stato di lettura, tipo, coltura o varietà, persona che ha contribuito, intervallo di date e segnalazioni aperte. Contrassegnare le righe come **Visto** registra solo che un moderatore le ha guardate; non è un’approvazione né una verifica.

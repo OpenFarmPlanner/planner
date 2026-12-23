@@ -214,9 +214,11 @@ the situation rather than in `crops.services`:
 
 The moderation-queue producers all use
 `target_type = Notification.TARGET_PUBLIC_LIBRARY_MODERATION`,
-which the frontend resolves to `/app/public-library-moderation` — the
-moderation queue has no per-item detail route, so every notification of this
-kind opens the same page.
+which the frontend resolves to `/app/public-library-moderation`. There is no
+per-item detail route; the notification type picks the page's tab (#2935):
+crop species proposals open `?tab=species`, moderator requests
+`?tab=contributors`, everything else the default contributions tab
+(`getNotificationLink` in `notifications/notificationDisplay.ts`).
 
 `create_notification` skips missing and inactive recipients, so producers do
 not each re-implement that check.

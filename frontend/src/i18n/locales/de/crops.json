@@ -2081,6 +2081,16 @@
             }
           }
         }
+      },
+      "tabs": {
+        "ariaLabel": "Moderationsbereiche",
+        "contributions": "Beiträge",
+        "species": "Kulturarten",
+        "plantHealth": "Krankheiten & Schädlinge",
+        "published": "Veröffentlicht & entfernt",
+        "removed": "Entfernt",
+        "contributors": "Mitwirkende",
+        "withCount": "{{label}} ({{total}})"
       }
     },
     "publishConfirm": {

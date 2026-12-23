@@ -11,7 +11,7 @@ import { useDialogSaveFeedback } from './useDialogSaveFeedback';
 import type { PlantHealthEntry, PlantHealthEntryWrite, PlantHealthKind } from './types';
 
 export function EntryDialog({ entry, mode, onClose, onSaved }: {
-  entry?: PlantHealthEntry; mode: 'create' | 'edit' | 'approve'; onClose: () => void; onSaved: () => Promise<void>;
+  entry?: PlantHealthEntry; mode: 'create' | 'edit' | 'approve'; onClose: () => void; onSaved: (entry: PlantHealthEntry) => void;
 }) {
   const { t } = useTranslation(['crops', 'common']);
   const id = useId();
@@ -43,10 +43,10 @@ export function EntryDialog({ entry, mode, onClose, onSaved }: {
       kind, scientific_name: scientificName.trim(), eppo_code: specific ? eppoCode.trim() : '', sources: sourceRows, translations };
     lock.current = true; setBusy(true); clearFailure();
     try {
-      if (mode === 'approve' && entry) await plantHealthAPI.approve(entry.id, payload);
-      else if (entry) await plantHealthAPI.update(entry.id, payload);
-      else await plantHealthAPI.create(payload);
-      await onSaved(); onClose();
+      const response = mode === 'approve' && entry ? await plantHealthAPI.approve(entry.id, payload)
+        : entry ? await plantHealthAPI.update(entry.id, payload)
+          : await plantHealthAPI.create(payload);
+      onSaved(response.data); onClose();
     } catch { showFailure(); }
     finally { lock.current = false; setBusy(false); }
   };

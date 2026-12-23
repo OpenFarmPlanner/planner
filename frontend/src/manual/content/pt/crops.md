@@ -91,6 +91,8 @@ As contribuições a partir de culturas próprias são avaliadas por grupo coere
 
 **Para moderadores:**
 
+A página está dividida nos separadores **Contribuições**, **Espécies cultivadas**, **Doenças e pragas**, **Publicadas e removidas** e **Colaboradores**; o número num separador indica o que está por tratar. Após uma decisão, permanece no mesmo sítio e os filtros e a pesquisa mantêm-se.
+
 Na página de moderação (**Moderar biblioteca de culturas**, apenas no navegador — nunca através de tokens de API), os moderadores gerem as contribuições publicadas diretamente e os níveis de contribuição:
 
 - **Publicadas diretamente (lista recente):** mostra as contribuições publicadas sem análise prévia, filtráveis por estado, estado de leitura, tipo, cultura ou variedade, contribuidor, intervalo de datas e denúncias abertas. Marcar linhas como **Vista** apenas regista que um moderador as consultou; não constitui aprovação nem validação.

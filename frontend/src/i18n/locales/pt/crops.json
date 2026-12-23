@@ -2141,6 +2141,16 @@
             }
           }
         }
+      },
+      "tabs": {
+        "ariaLabel": "Áreas de moderação",
+        "contributions": "Contribuições",
+        "species": "Espécies cultivadas",
+        "plantHealth": "Doenças e pragas",
+        "published": "Publicadas e removidas",
+        "removed": "Removidas",
+        "contributors": "Colaboradores",
+        "withCount": "{{label}} ({{total}})"
       }
     },
     "publishConfirm": {
