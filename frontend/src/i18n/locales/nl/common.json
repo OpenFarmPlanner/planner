@@ -292,7 +292,6 @@
   "disabledReasons": {
     "busy": "De actie wordt momenteel verwerkt.",
     "noChanges": "Er zijn geen niet-opgeslagen wijzigingen.",
-    "requiredFields": "Vul alle verplichte velden in.",
     "selectFile": "Kies eerst een bestand.",
     "cameraNotReady": "De camera is nog niet gereed.",
     "copyRowUnavailable": "Voor deze rij zijn geen kopieerbare gegevens beschikbaar.",
