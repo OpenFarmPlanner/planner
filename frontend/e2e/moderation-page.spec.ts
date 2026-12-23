@@ -1,5 +1,25 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 import { apiRequest, expectNoHorizontalPageOverflow, loginWithDeterministicProject, resetE2EScenario, waitForPageStable } from './utils';
+
+/** The whole row checkbox lies in its cell, uncovered and on the axis of "select all". */
+async function expectWholeRowCheckbox(table: Locator, row: Locator): Promise<void> {
+  const cell = row.locator('td').first();
+  const checkbox = cell.locator('.MuiCheckbox-root');
+  const header = (await table.locator('thead th').first().locator('.MuiCheckbox-root').boundingBox())!;
+  await checkbox.scrollIntoViewIfNeeded();
+  const cellBox = (await cell.boundingBox())!;
+  const box = (await checkbox.boundingBox())!;
+  expect(box.width).toBeGreaterThanOrEqual(44);
+  expect(box.x).toBeGreaterThanOrEqual(cellBox.x - 0.5);
+  expect(box.x + box.width).toBeLessThanOrEqual(cellBox.x + cellBox.width + 0.5);
+  expect(Math.abs(box.x - header.x)).toBeLessThanOrEqual(0.5);
+  // The pinned name column would paint over an overflowing checkbox.
+  expect(await checkbox.evaluate((element) => {
+    const rect = element.getBoundingClientRect();
+    // A disabled checkbox takes no pointer events, so the hit is its wrapper in the cell.
+    return element.closest('td')!.contains(document.elementFromPoint(rect.right - 2, rect.top + rect.height / 2));
+  })).toBe(true);
+}
 
 for (const { width, height } of [{ width: 375, height: 800 }, { width: 800, height: 375 }, { width: 1440, height: 900 }]) {
   test(`a moderation decision keeps the moderator in place in its tab at ${width}px`, async ({ page, request }, testInfo) => {
@@ -11,8 +31,12 @@ for (const { width, height } of [{ width: 375, height: 800 }, { width: 800, heig
     try {
       await loginWithDeterministicProject(page, request, scenario, { loginAsAdmin: true, libraryModerator: true });
       for (let index = 0; index < 14; index++) {
+        const name = `${prefix} ${String(index).padStart(2, '0')}`;
+        // Only the first proposal is complete, so it has the one enabled row checkbox.
         const species = await apiRequest<{ id: number }>(page, 'POST', '/crop-species/', {
-          name: `${prefix} ${String(index).padStart(2, '0')}`,
+          name,
+          translations: index === 0 ? ['de', 'en', 'fr', 'es', 'it', 'pt', 'nl']
+            .map((code) => ({ language_code: code, common_name: `${name} ${code}` })) : [],
         });
         created.push(species.id);
       }
@@ -27,6 +51,16 @@ for (const { width, height } of [{ width: 375, height: 800 }, { width: 800, heig
       const table = page.getByRole('table', { name: 'Kulturart-Vorschläge' });
       const rows = table.locator('tbody tr').filter({ hasText: prefix });
       await expect(rows).toHaveCount(14);
+      await expectWholeRowCheckbox(table, rows.filter({ hasText: `${prefix} 00` }));
+      await expectWholeRowCheckbox(table, rows.filter({ hasText: `${prefix} 01` }));
+      const region = page.getByRole('region', { name: 'Kulturart-Vorschläge' });
+      await region.evaluate((element) => { element.scrollLeft = element.scrollWidth; });
+      await expectWholeRowCheckbox(table, rows.filter({ hasText: `${prefix} 00` }));
+      await region.evaluate((element) => { element.scrollLeft = 0; });
+      if (width === 1440) {
+        await rows.filter({ hasText: `${prefix} 01` }).locator('td .MuiCheckbox-root').hover({ force: true });
+        await expect(page.getByRole('tooltip')).toBeVisible();
+      }
       const decided = rows.filter({ hasText: `${prefix} 07` });
       const next = rows.filter({ hasText: `${prefix} 08` });
       await decided.evaluate((row) => row.scrollIntoView({ block: 'center' }));

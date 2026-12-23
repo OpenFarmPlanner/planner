@@ -1,0 +1,25 @@
+id = "2934-species-row-checkboxes"
+category = "fixed"
+highlight = false
+audience = "moderators"
+
+[text.de]
+summary = "Die Häkchenfelder in den Kulturart-Vorschlägen werden wieder vollständig angezeigt."
+
+[text.en]
+summary = "The checkboxes in the crop species proposals are shown completely again."
+
+[text.fr]
+summary = "Les cases à cocher des propositions d’espèces cultivées s’affichent de nouveau en entier."
+
+[text.es]
+summary = "Las casillas de las propuestas de especies de cultivo vuelven a verse completas."
+
+[text.it]
+summary = "Le caselle nelle proposte di specie colturali sono di nuovo visibili per intero."
+
+[text.pt]
+summary = "As caixas de seleção nas propostas de espécies de cultura voltam a aparecer completas."
+
+[text.nl]
+summary = "De selectievakjes bij de voorstellen voor gewassoorten zijn weer volledig zichtbaar."
