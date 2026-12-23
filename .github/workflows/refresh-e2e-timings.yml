@@ -1,11 +1,11 @@
-name: Refresh E2E timing profile
+name: Check E2E timing profile
 
 # The full release E2E assigns spec files to shards by the durations in
 # scripts/ci/e2e_timings.json (docs/testing-and-ci.md, "Duration-aware file
 # partitions"). Once a week this compares that profile with the newest green,
-# retry-free full run on main and opens one PR when it no longer balances the
-# shards. It never pushes to main and starts no E2E run; a person reviews the
-# PR, dispatches its full release E2E (a risky path) and merges it.
+# retry-free full run on main and opens or comments on one issue when it no
+# longer balances the shards. It changes no file, pushes nothing and starts no
+# E2E run; a person refreshes the profile in a reviewed PR.
 on:
   schedule:
     - cron: '41 4 * * 3'
@@ -17,30 +17,20 @@ on:
 
 permissions:
   contents: read
-  actions: read
 
 concurrency:
   group: refresh-e2e-timings
   cancel-in-progress: false
 
 jobs:
-  refresh:
+  check:
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    env:
-      BRANCH: ci/refresh-e2e-timings
+    permissions:
+      contents: read
+      actions: read
+      issues: write
     steps:
-      # The same fine-grained PAT as retire-migration-tests.yml (contents + pull
-      # requests: write): a PR opened with GITHUB_TOKEN would get no CI.
-      - name: Require the pull request token
-        env:
-          HAS_TOKEN: ${{ secrets.RETIREMENT_PR_TOKEN != '' }}
-        run: |
-          if [ "$HAS_TOKEN" != 'true' ]; then
-            echo '::error::Repository secret RETIREMENT_PR_TOKEN is missing (see docs/testing-and-ci.md, "Retiring migration tests").'
-            exit 1
-          fi
-
       - name: Checkout main
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -57,40 +47,28 @@ jobs:
       - run: npm ci --ignore-scripts
         working-directory: frontend
 
-      - name: Test the refresh script and partitioning
+      - name: Test the timing script and partitioning
         run: node --test tests/test_e2e_sharding.cjs
 
       - name: Compare the profile with a green run on main
-        id: refresh
+        id: compare
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_ID: ${{ inputs.run_id }}
         run: |
-          node scripts/ci/refresh_e2e_timings.cjs ${RUN_ID:+--run "$RUN_ID"} --report "$RUNNER_TEMP/report.md"
+          node scripts/ci/refresh_e2e_timings.cjs --check ${RUN_ID:+--run "$RUN_ID"} --report "$RUNNER_TEMP/report.md"
           cat "$RUNNER_TEMP/report.md" >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Open the pull request
-        if: steps.refresh.outputs.updated == 'true'
+      - name: Open or update the issue
+        if: steps.compare.outputs.stale == 'true'
         env:
-          GH_TOKEN: ${{ secrets.RETIREMENT_PR_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          TITLE: 'Release E2E timing profile is stale: refresh scripts/ci/e2e_timings.json'
         run: |
-          # An open proposal stays as it is: a new push would discard its CI and release E2E.
-          existing=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number // empty')
+          existing=$(gh issue list --state open --search "\"$TITLE\" in:title" --json number,title \
+            --jq 'map(select(.title == env.TITLE))[0].number // empty')
           if [ -n "$existing" ]; then
-            echo "Pull request #$existing is already open." >> "$GITHUB_STEP_SUMMARY"
-            exit 0
+            gh issue comment "$existing" --body-file "$RUNNER_TEMP/report.md"
+          else
+            gh issue create --title "$TITLE" --label ci --body-file "$RUNNER_TEMP/report.md"
           fi
-          title='ci: refresh the release E2E timing profile'
-          {
-            cat "$RUNNER_TEMP/report.md"
-            printf '\n%s\n' 'This is a [risky PR](docs/testing-and-ci.md#risky-prs-that-still-need-a-full-release-e2e-before-merge): dispatch the full release E2E for its exact head before merging.'
-            printf '\n%s\n' 'Release note: none - CI tooling' 'Manual: unchanged - CI tooling'
-          } > "$RUNNER_TEMP/body.md"
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git switch -C "$BRANCH"
-          git add scripts/ci/e2e_timings.json
-          git commit -q -m "$title"
-          gh auth setup-git
-          git push --force origin "$BRANCH"
-          gh pr create --base main --head "$BRANCH" --title "$title" --body-file "$RUNNER_TEMP/body.md"

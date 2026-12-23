@@ -1099,20 +1099,21 @@ a retry. The current spec inventory must match, as in `--verify-full`: deleted
 specs are dropped, and specs newer than the run get the average cost per test
 and are listed under `source.estimated`.
 
-Each shard's durations are divided by its runner speed (`source.shard_speeds`):
-the median ratio of its files' cost per test to the committed profile's,
-relative to the average of all shards. Without this a slow runner is recorded as
-slow files; in run 51291027007 the raw durations would have balanced other runs
-no better than the old profile did.
+Runners differ in speed, so each shard's durations are divided by its runner
+speed (`source.shard_speeds`): the median ratio of its files' cost per test to
+the committed profile's, relative to the average of all shards. Without this a
+slow runner is recorded as slow files; in run 51291027007 the raw durations
+would have balanced other runs no better than the old profile did.
 
-The **Refresh E2E timing profile** workflow (`refresh-e2e-timings.yml`,
-Wednesdays, or manually with an optional run ID) does the same with the newest
-green run. The profile is stale when the predicted spread between its
-partitions, at the measured costs, is above 120 seconds. It then opens one PR
-from `ci/refresh-e2e-timings`; while that PR is open, later runs leave it alone.
-It uses the `RETIREMENT_PR_TOKEN` secret (see
-[Retiring migration tests](#retiring-migration-tests)) so the PR gets its CI,
-never pushes to `main` and dispatches nothing. The profile is on the
+The **Check E2E timing profile** workflow (`refresh-e2e-timings.yml`,
+Wednesdays, or manually with an optional run ID) compares the committed profile
+with the newest green run. The profile is stale when the predicted spread between
+its partitions, at the measured costs, is above 120 seconds. The workflow then
+opens one issue labelled `ci`, or comments on the open one with the same title,
+with the spread, the source run and the refresh command. It only checks: it uses
+`GITHUB_TOKEN` with `contents: read`, `actions: read` and `issues: write`,
+changes no file, pushes no branch and opens no PR. Refresh the profile in a
+normal PR; it is on the
 [risky-PR list](#risky-prs-that-still-need-a-full-release-e2e-before-merge), so
 dispatch the full release E2E on the PR's head before merging it.
 

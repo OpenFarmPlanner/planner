@@ -1,7 +1,7 @@
 /**
- * Regenerate scripts/ci/e2e_timings.json from the shard logs of one green,
- * retry-free full release E2E run on main, when the committed profile no longer
- * balances the shards (docs/testing-and-ci.md, "Duration-aware file partitions").
+ * Check scripts/ci/e2e_timings.json against the shard logs of one green,
+ * retry-free full release E2E run on main, and regenerate it from them when it
+ * no longer balances the shards (docs/testing-and-ci.md, "Duration-aware file partitions").
  * Reads GitHub through the authenticated `gh` CLI; job logs, not artifacts.
  */
 const fs = require('node:fs');
@@ -142,8 +142,19 @@ function report(assessment, profile, threshold) {
     row('Committed', assessment.before),
     row('Refreshed', assessment.after),
     '',
-    `The committed profile is ${assessment.stale ? 'stale' : 'fresh enough'} (threshold: ${threshold} s).`,
+    `The committed profile is ${assessment.stale ? 'stale' : 'fresh enough'}: its predicted spread is `
+      + `${Math.round(spread(assessment.before))} s (threshold: ${threshold} s).`,
     ...(source.estimated ? [`Estimated, not measured: ${source.estimated.join(', ')}.`] : []),
+    ...(assessment.stale ? [
+      '',
+      'To refresh, run this on a branch from `main` and open a PR (a risky path, so it needs a full release E2E):',
+      '',
+      '```bash',
+      `node scripts/ci/refresh_e2e_timings.cjs --force --run ${source.run_url.split('/').pop()}`,
+      '```',
+      '',
+      'Without `--run` it measures the newest green run.',
+    ] : []),
   ].join('\n') + '\n';
 }
 
@@ -211,7 +222,7 @@ function main(argv) {
   if (options.report) fs.writeFileSync(options.report, text);
   const write = !options.check && (options.force || assessment.stale);
   if (write) fs.writeFileSync(PROFILE_PATH, `${JSON.stringify(fresh, null, 2)}\n`);
-  if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `updated=${write}\n`);
+  if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `stale=${assessment.stale}\n`);
 }
 
 if (require.main === module) {

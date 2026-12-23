@@ -179,13 +179,16 @@ test('timing logs are measured only from a complete, passing, retry-free run', (
   ]) assert.throws(() => refresh.measure(bad, reference));
 });
 
-test('a slow runner is not recorded as slow spec files', () => {
-  const reference = costs([['e2e/a.spec.ts', 100], ['e2e/b.spec.ts', 100]]);
+test('a shard on a 1.25x slow runner gets its durations scaled down', () => {
+  const names = ['a', 'b', 'grown', 'c', 'd', 'e'].map(name => `e2e/${name}.spec.ts`);
+  const reference = costs(names.map(file => [file, 100]));
   const measured = refresh.measure([
-    timingLog(1, 2, [['e2e/a.spec.ts', 1, 150]]), timingLog(2, 2, [['e2e/b.spec.ts', 1, 50]]),
+    timingLog(1, 2, [[names[0], 1, 125], [names[1], 1, 125], [names[2], 1, 250]]),
+    timingLog(2, 2, [[names[3], 1, 75], [names[4], 1, 75], [names[5], 1, 75]]),
   ], reference);
-  assert.deepEqual(measured.speeds, [1.5, 0.5]);
-  assert.deepEqual([...measured.files.values()].map(row => row.duration_ms), [100, 100]);
+  assert.deepEqual(measured.speeds, [1.25, 0.75]);
+  // The runner's share disappears; a file that really grew stays twice as expensive.
+  assert.deepEqual(names.map(file => measured.files.get(file).duration_ms), [100, 100, 200, 100, 100, 100]);
 });
 
 test('a refreshed profile follows the current spec inventory and estimates newer files', () => {
@@ -212,8 +215,33 @@ test('reports a profile as stale only when its predicted spread passes the thres
   assert.deepEqual(stale.after, [500, 500]);
   assert.equal(stale.stale, true);
   assert.equal(refresh.assess(files, profileOf([400_000, 100_000, 100_000, 400_000]), measured, 2, 400).stale, false);
-  assert.match(refresh.report(stale, { source: { run_url: 'url', head_sha: 'sha', tests: 4, shard_speeds: [1, 1] } }, 120),
-    /is stale \(threshold: 120 s\)/);
+  const source = { run_url: 'https://github.com/o/r/actions/runs/42', head_sha: 'sha', tests: 4, shard_speeds: [1, 1] };
+  const text = refresh.report(stale, { source }, 120);
+  assert.match(text, /is stale: its predicted spread is 400 s \(threshold: 120 s\)/);
+  assert.match(text, /actions\/runs\/42 at `sha`/);
+  assert.match(text, /node scripts\/ci\/refresh_e2e_timings\.cjs --force --run 42\n/);
+  assert.doesNotMatch(refresh.report(fresh, { source }, 120), /--force/);
+});
+
+test('the weekly check only opens or comments on one issue and cannot change the repository', t => {
+  const workflow = fs.readFileSync(path.join(__dirname, '../.github/workflows/refresh-e2e-timings.yml'), 'utf8');
+  assert.doesNotMatch(workflow, /secrets\.|git push|gh pr |contents: write|pull-requests:/);
+  assert.match(workflow, /refresh_e2e_timings\.cjs --check /);
+  const script = workflow.match(/- name: Open or update the issue\n(?: {8}.*\n)*? {8}run: \|\n((?: {10}.*\n)+)/)[1];
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'timing-issue-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  fs.writeFileSync(path.join(root, 'gh'), '#!/bin/sh\necho "$1 $2 $3 $4 $5" >> "$CALLS"\n'
+    + 'if [ "$2" = list ]; then echo "$EXISTING"; fi\n', { mode: 0o755 });
+  const calls = existing => {
+    const log = path.join(root, `calls-${existing || 'none'}`);
+    const result = spawnSync('bash', ['-e', '-c', script], { env: {
+      PATH: `${root}:${process.env.PATH}`, CALLS: log, EXISTING: existing, TITLE: 'title', RUNNER_TEMP: root,
+    } });
+    assert.equal(result.status, 0);
+    return fs.readFileSync(log, 'utf8').trim().split('\n').slice(1);
+  };
+  assert.deepEqual(calls(''), ['issue create --title title --label']);
+  assert.match(calls('5')[0], /^issue comment 5 /);
 });
 
 test('only a green first-attempt run on main that executed every shard is measured', () => {
