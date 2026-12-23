@@ -2114,6 +2114,8 @@ test('shows the scale for measured beds and keeps it clear of the canvas tools o
     name: 'Messparzelle', location: location.id, length_m: 10, width_m: 8,
   });
   await apiRequest(page, 'POST', '/beds/', { name: 'Zu langes Beet', field: measured.id, length_m: 30, width_m: 2 });
+  // A small site boundary adds the hint that shares the legend row.
+  await apiRequest(page, 'PATCH', `/locations/${location.id}/`, { length_m: 9, width_m: 10 });
   await page.setViewportSize({ width: 812, height: 375 });
   await page.reload();
   const controls = [
@@ -2141,6 +2143,21 @@ test('shows the scale for measured beds and keeps it clear of the canvas tools o
   expect(layers.y + layers.height).toBeLessThanOrEqual(tools.y);
   expect(warnings.x + warnings.width).toBeLessThanOrEqual(trigger.x + 1);
   await page.screenshot({ path: testInfo.outputPath('scale-yields-812x375.png'), animations: 'disabled' });
+
+  // Zooming changes the bar but leaves the boundary hint beside it where it is.
+  const hint = page.getByTestId('location-boundary-overflow-hint');
+  const hintX = (await hint.boundingBox())!.x;
+  const barWidth = async () => (await page.getByTestId('graphical-metric-scale-bar').boundingBox())!.width;
+  const widths = new Set([await barWidth()]);
+  await page.mouse.move(canvas.x + canvas.width / 2, canvas.y + canvas.height / 2);
+  for (let step = 0; step < 4; step += 1) {
+    const { scale: before } = await activeCamera(page);
+    await page.mouse.wheel(0, -120);
+    await expect.poll(async () => (await activeCamera(page)).scale).toBeGreaterThan(before);
+    expect((await hint.boundingBox())!.x).toBe(hintX);
+    widths.add(await barWidth());
+  }
+  expect(widths.size).toBeGreaterThan(1);
 
   // Closing the sheet frees the canvas and the scale returns below the tools.
   await page.keyboard.press('Escape');
