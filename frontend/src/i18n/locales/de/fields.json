@@ -207,9 +207,7 @@
     "zoomToArea": "Auf Auswahl zoomen",
     "planBed": "Beet planen",
     "scaleBar": {
-      "label": "Maßstab",
-      "measuredOnly": "Nur Flächen mit Maßen",
-      "approximate": "Schematische Darstellung"
+      "label": "Maßstab"
     },
     "rotateLeft": "Ansicht um 90° nach links drehen",
     "rotateRight": "Ansicht um 90° nach rechts drehen",

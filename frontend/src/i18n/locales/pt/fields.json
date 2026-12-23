@@ -215,9 +215,7 @@
     "zoomToArea": "Ampliar seleção",
     "planBed": "Planear o canteiro",
     "scaleBar": {
-      "label": "Escala métrica",
-      "measuredOnly": "Só áreas com medidas",
-      "approximate": "Esquema aproximado"
+      "label": "Escala métrica"
     },
     "rotateLeft": "Rodar a vista 90° para a esquerda",
     "rotateRight": "Rodar a vista 90° para a direita",

@@ -188,7 +188,7 @@ import {
 } from './graphicalNameTargets';
 import { createGraphicPlacementContext, createParentLocalPlacement, parcelLayoutScene, type GraphicPlacementContext, type GraphicPlacementResolution } from "./graphicalPlantPlacement";
 import { GraphicalGeometryWarnings } from "./GraphicalGeometryWarnings";
-import { GraphicalScaleIndicator, QUALIFIED_SCALE_INDICATOR_CLEARANCE, SCALE_INDICATOR_CLEARANCE } from './GraphicalScaleIndicator';
+import { GraphicalScaleIndicator, SCALE_INDICATOR_CLEARANCE, SCALE_INDICATOR_MIN_CANVAS_HEIGHT } from './GraphicalScaleIndicator';
 import { GraphicalPlantDistanceGuide, GraphicalSnapGuides } from "./GraphicalSnapGuides";
 import { analyzeGraphicalGeometry, getBedWorldRect, getGeometryOutlines, getGraphicalBedLayout, getGraphicalFreeRects, getParcelPlaceholderState, getSchematicLocationLayout, previewPosition, readParcelPackingSize, type GeometryPreview, type GraphicalParcel, type OutlineKind } from "./graphicalAreaGeometry";
 import ModeToggle from "../components/ModeToggle";
@@ -1378,14 +1378,13 @@ export default function GraphicalFields({
     });
   }, [activeLayout, activeLocationId, activeSeasonId, areaDraft, dimensionPreview, layoutReady, layoutsByBed,
     layoutsByField, loading, layoutFailed, movedArea, moveSaving, moveSelection.moved]);
-  const hasMetricGeometry = Boolean(activeLayout?.boundary || activeScene?.parcels.some(parcel => parcel.layout.pixelsPerMeter));
-  const hasApproximateGeometry = !activeLayout?.boundary || Boolean(activeScene?.parcels.some(({ layout }) =>
-    !layout.pixelsPerMeter || layout.bedRects.some(bed => !bed.supportsMetricSpacing)));
-  const scaleClearance = hasMetricGeometry && hasApproximateGeometry ? QUALIFIED_SCALE_INDICATOR_CLEARANCE : SCALE_INDICATOR_CLEARANCE;
+  // Any measured area is drawn at metric scale, including a bed inside an unmeasured parcel (#2372).
+  const hasMetricGeometry = Boolean(activeLayout?.boundary || activeScene?.parcels.some(({ layout }) =>
+    layout.pixelsPerMeter || layout.bedRects.some(bed => bed.supportsMetricSpacing)));
   const zoomCeiling = hasMetricGeometry ? GRAPHICAL_MAX_SCALE : GRAPHICAL_APPROXIMATE_MAX_SCALE;
   const canvasSize = { width: stageWidth, height: stageHeight };
   const stagePadding = getFitViewportPadding(stageWidth, stageHeight);
-  const fitPadding = { ...stagePadding, bottom: Math.max(stagePadding.bottom, scaleClearance) };
+  const fitPadding = { ...stagePadding, bottom: Math.max(stagePadding.bottom, SCALE_INDICATOR_CLEARANCE) };
   const fitCanvas = (bounds: ContentBounds) => fitBoundsToStage(bounds, canvasSize, fitPadding, zoomCeiling);
   const readViewport = (saved: ViewportState | undefined, overview: ViewportState) =>
     isValidViewport(saved) && saved.scale <= zoomCeiling ? saved : overview;
@@ -4455,6 +4454,7 @@ export default function GraphicalFields({
   // A placement still fits its bed when it opens in the sidebar, as it did when it shortened the drawing.
   const placementSignal = wideSidebar ? (explicitCropEdit || layoutMoveSelection?.group ? 1 : 0) : contextToolbarHeight;
   const drawingHeight = Math.max(1, stageHeight - contextToolbarHeight);
+  const scaleBesideLegend = drawingHeight < SCALE_INDICATOR_MIN_CANVAS_HEIGHT;
   // While the toolbar is open the drawing starts lower. The camera follows, so the picture
   // stays where it was, except that a selected area near the top moves down just enough to
   // stay uncovered. Closing the toolbar undoes the same shift.
@@ -7183,7 +7183,7 @@ export default function GraphicalFields({
                         setBedPlanningScope(null);
                         onDisplayModeChange(mode);
                       }} />}
-                    bottomInset={scaleClearance} atZoomLimit={{ in: viewport.scale >= zoomLimits.max, out: viewport.scale <= zoomLimits.min }}
+                    bottomInset={hasMetricGeometry && !scaleBesideLegend ? SCALE_INDICATOR_CLEARANCE : undefined} atZoomLimit={{ in: viewport.scale >= zoomLimits.max, out: viewport.scale <= zoomLimits.min }}
                     onTriggerChange={button => { canvasToolsRefs.current[locationId] = button; }}
                     onZoom={direction => handleZoom(locationId, direction === 1 ? ZOOM_STEP : 1 / ZOOM_STEP)}
                     onFit={() => resetViewport(locationId)}
@@ -7541,7 +7541,7 @@ export default function GraphicalFields({
                     hasCropLayouts={[...cropLayoutsByParent.values()].some(entries => entries.length > 0)}
                     timeRange={cropTimeRange}
                     scaleIndicator={<GraphicalScaleIndicator scale={viewport.scale} compact={stageWidth < 600}
-                      measured={hasMetricGeometry} approximate={hasApproximateGeometry} />}
+                      visible={hasMetricGeometry} besideLegend={scaleBesideLegend} />}
                     canvasHint={!cropDraftActive && !optionalPlanningHint.show && device && !inspectedKey && (device === 'touch' ? showTouchContextMenuHint : showContextMenuHint) && (
                         <GraphicalObjectHint device={device} onClose={device === 'touch' ? closeTouchContextMenuHint : closeContextMenuHint} />
                       )}
