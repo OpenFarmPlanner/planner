@@ -7,6 +7,7 @@ import {
   formatImportRowRanges,
   formatImportDiffChange,
   formatImportFailure,
+  importErrorCodeKey,
 } from '../pages/cropsImportUtils';
 import {
   buildCompanionPreviewErrors, buildSupplierNamesPreviewErrors, buildTimingWindowPreviewWarnings,
@@ -45,6 +46,16 @@ it.each([
     `${translate('import.invalidEntry')} 4. ${translate(key)}`,
   ]);
   expect(formatImportFailure(row, translate)).toBe(translate(key));
+});
+
+it('localizes a row that names one growing method twice (#2912)', () => {
+  const translate = i18n.getFixedT('de', 'crops');
+  const row = {
+    index: 0, status: 'update_candidate' as const, import_data: { name: 'Zwiebel' },
+    error: 'raw', error_code: 'growing_method_name_duplicate',
+  };
+  expect(formatImportFailure(row, translate)).toBe(translate('growingMethods.errors.nameDuplicate'));
+  expect(importErrorCodeKey('growing_method_name_duplicate')).toBe('growingMethods.errors.nameDuplicate');
 });
 
 it('makes a plant-health import diff reviewable and distinguishes a clear from inheritance', () => {

@@ -22,10 +22,15 @@ method through the API only.
   value shows the crop's value as placeholder, since the plan falls back to
   it. Cards move up and down and are removed with icon buttons that name the
   method; a new card focuses its name, a removed one hands focus to the add
-  button. The heading shows only once a method exists.
+  button, and a card moved to the first or last place hands focus to its other
+  arrow (the pressed one is then disabled). The heading shows only once a method exists.
 - Changing a method's cultivation type drops its windows of kinds the new type
   does not use, and its propagation duration when it is no longer
-  pre-cultivation.
+  pre-cultivation. Every API and import write applies the same rule
+  (`fit_method_to_cultivation_type`, kinds in `METHOD_WINDOW_KINDS`; the
+  frontend twin `growingMethodWindowKinds` is pinned to it by
+  `tests/fixtures/timing_windows.json`), so a stale window never stays
+  invisible on a method.
 - The form checks names (required on submit, unique ignoring case and spaces,
   at most 100 characters), cultivation types, day ranges (0–3650), negative
   spacings and incomplete windows at the method's field; server codes map to
@@ -155,7 +160,7 @@ A write is refused with `400` and one code under `growing_methods`:
 | `growing_methods_on_variety` | A linked Sorte has no methods of its own (it offers its Kultur's); linking a crop that has methods is refused too. |
 | `growing_method_id_duplicate` | An `id` appears only once in one write. |
 | `growing_method_unknown` | An `id` must be one of this crop's methods. |
-| `growing_method_name_duplicate` | Names are unique per crop, trimmed and ignoring case. |
+| `growing_method_name_duplicate` | Names are unique per crop, trimmed, with inner spaces collapsed and ignoring case (`growing_method_name_key`), as the crop form compares them. |
 | `growing_method_cultivation_type_not_offered` | A method's cultivation type is one of the crop's, also when a write changes only the crop's cultivation types. |
 
 Errors of a single method's fields (name, durations, spacing, its windows)
@@ -194,9 +199,12 @@ The crop spreadsheet and JSON exchange carry a crop's own methods (part 2):
   carries none. A spreadsheet export adds a **Growing methods** table (one row
   per method, window cells as readable text like the cultures table) only when
   an exported crop has methods.
-- An import matches each item to the crop's methods by name (trimmed, ignoring
-  case) and updates it in place, so plans keep it; a value it carries replaces
-  the stored one and a missing value keeps it. Unmatched items are added.
+- An import matches each item to the crop's methods by name (compared like
+  the uniqueness rule) and updates it in place, so plans keep it; a value it
+  carries replaces the stored one and a missing or empty value keeps it.
+  Unmatched items are added; one without a cultivation type gets the crop's
+  default, as in the crop form. Two items of one row with the same name refuse
+  the row with `growing_method_name_duplicate` instead of merging.
   Methods the file does not name stay, and the import never reorders or
   removes them; ids in a file are ignored. A row without `growing_methods`
   keeps the crop's methods.

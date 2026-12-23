@@ -3,6 +3,8 @@
 from datetime import date, timedelta
 from decimal import Decimal
 
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from rest_framework import status
 
 from crops.models import CropSpecies
@@ -142,6 +144,10 @@ class GrowingMethodCropApiTest(GrowingMethodTestCase):
     def test_invalid_method_lists_are_rejected(self):
         cases = {
             'duplicate name': [method_item('Seed onion'), method_item(' seed ONION ')],
+            # Inner spaces count like the crop form counts them.
+            'duplicate name with inner spaces': [
+                method_item('Seed  onion'), method_item('seed onion'),
+            ],
             'foreign id': [method_item('Other', id=self.seed_onion.pk + 1000)],
         }
         for label, methods in cases.items():
@@ -167,6 +173,35 @@ class GrowingMethodCropApiTest(GrowingMethodTestCase):
             format='json',
         )
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_a_cultivation_type_change_drops_what_the_new_type_does_not_use(self):
+        response = self.client.patch(f'{CROPS_URL}{self.onion.pk}/', {'growing_methods': [
+            {**method_item(
+                'Seed onion', cultivation_type='pre_cultivation', propagation_duration_days=30,
+                timing_windows=[
+                    decade_window('direct_sowing', 3, 4), decade_window('planting', 4, 5),
+                    decade_window('harvest', 8, 9),
+                ],
+            ), 'id': self.seed_onion.pk},
+            method_item(
+                'Pickling onion', propagation_duration_days=20,
+                timing_windows=[
+                    decade_window('pre_cultivation', 2, 3), decade_window('direct_sowing', 4, 5),
+                ],
+            ),
+        ]}, format='json')
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        stored = {
+            method.name: (
+                method.propagation_duration_days,
+                sorted(window.kind for window in method.timing_windows.all()),
+            )
+            for method in CropGrowingMethod.objects.filter(crop=self.onion)
+        }
+        self.assertEqual(stored, {
+            'Seed onion': (30, ['harvest', 'planting']),
+            'Pickling onion': (None, ['direct_sowing']),
+        })
 
     def test_a_method_id_can_be_listed_only_once(self):
         response = self.client.patch(
@@ -806,6 +841,71 @@ class GrowingMethodCropImportTest(GrowingMethodTestCase):
             response.data['errors'][0]['error']['growing_methods'][0].code,
             'growing_methods_on_variety',
         )
+
+    def test_two_items_of_one_row_with_the_same_name_are_refused(self):
+        for names in (('Seed onion', ' seed  ONION '), ('Brand new', 'brand NEW')):
+            with self.subTest(names):
+                rows = [{'name': 'Onion', 'growing_methods': [
+                    {'name': names[0], 'growth_duration_days': 1},
+                    {'name': names[1], 'growth_duration_days': 2},
+                ]}]
+                preview = self.preview(rows).data['results'][0]
+                self.assertEqual(preview['error_code'], 'growing_method_name_duplicate')
+                response = self.apply(rows)
+                self.assertEqual(response.data['updated_count'], 0)
+                self.assertEqual(
+                    response.data['errors'][0]['error_code'], 'growing_method_name_duplicate',
+                )
+        self.assertEqual(
+            [(name, days) for name, _, days, *_ in self.methods(self.onion)],
+            [('Seed onion', 140), ('Pickling onion', 80)],
+        )
+
+    def test_an_imported_type_change_drops_the_windows_of_the_old_type(self):
+        response = self.apply([{'name': 'Onion', 'growing_methods': [
+            {'name': 'Seed onion', 'cultivation_type': 'pre_cultivation',
+             'planting_windows': 'April bis Mai'},
+        ]}])
+        self.assertEqual(response.data['updated_count'], 1, response.data)
+        self.assertEqual(self.methods(self.onion)[0], (
+            'Seed onion', 'pre_cultivation', 140, 0.25, [('planting', 4)],
+        ))
+
+    def test_a_new_method_without_a_cultivation_type_gets_the_crops_default(self):
+        self.onion.cultivation_types = ['pre_cultivation', 'direct_sowing']
+        self.onion.cultivation_type = 'pre_cultivation'
+        self.onion.save()
+        rows = [{'name': 'Onion', 'growing_methods': [
+            {'name': 'Seed onion', 'cultivation_type': None, 'growth_duration_days': 150},
+            {'name': 'Sets', 'growth_duration_days': 90},
+        ]}]
+        response = self.apply(rows)
+        self.assertEqual(response.data['updated_count'], 1, response.data)
+        self.assertEqual(
+            [(name, kind, days) for name, kind, days, *_ in self.methods(self.onion)],
+            # An empty type keeps the stored one; a new method gets the crop default.
+            [('Seed onion', 'direct_sowing', 150), ('Pickling onion', 'direct_sowing', 80),
+             ('Sets', 'pre_cultivation', 90)],
+        )
+        leek = self.apply([{'name': 'Leek', 'cultivation_types': ['direct_sowing'],
+                            'growing_methods': [{'name': 'Summer leek'}]}])
+        self.assertEqual(leek.data['created_count'], 1, leek.data)
+        self.assertEqual(
+            CropGrowingMethod.objects.get(crop__name='Leek').cultivation_type, 'direct_sowing',
+        )
+
+    def test_the_preview_loads_a_matched_crops_methods_once(self):
+        rows = [{'name': 'Onion', 'growing_methods': [
+            {'name': 'Seed onion', 'growth_duration_days': 1},
+        ]}]
+        with CaptureQueriesContext(connection) as queries:
+            self.preview(rows)
+        method_loads = [
+            query for query in queries.captured_queries
+            if 'FROM "farm_cropgrowingmethod" WHERE "farm_cropgrowingmethod"."crop_id"'
+            in query['sql']
+        ]
+        self.assertEqual(len(method_loads), 1, [query['sql'] for query in method_loads])
 
     def test_a_row_without_methods_keeps_them(self):
         self.apply([{'name': 'Onion', 'notes': 'Changed', 'growing_methods': None}])

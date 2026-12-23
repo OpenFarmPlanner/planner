@@ -6,10 +6,12 @@ of :class:`farm.crops.serializers.growing_methods.GrowingMethodSerializer`
 its windows as text cells under the crop's window column keys
 (``direct_sowing_windows`` …), parsed like the crop's cells.
 
-Items match the crop's methods by name (trimmed, ignoring case). A matching
+Items match the crop's methods by name (trimmed, inner spaces collapsed,
+ignoring case); two items of one row with the same name are refused. A matching
 method is updated in place, so its plans keep it; the item's keys replace its
 values and the others stay, like the crop columns. An item without a match
-becomes a new method after the crop's. A method the row does not name stays:
+becomes a new method after the crop's; without a cultivation type it gets the
+crop's default, like a method added in the crop form. A method the row does not name stays:
 the exchange adds and updates methods, it never removes or reorders them. Ids
 in a file are never used; they belong to another project or an older state.
 
@@ -20,8 +22,15 @@ from __future__ import annotations
 
 from typing import Any
 
+from rest_framework.exceptions import ErrorDetail, ValidationError
+
 from farm.crops.serializers.growing_methods import growing_method_representation
 from farm.models import Crop, CropGrowingMethod
+from farm.services.growing_methods import (
+    METHOD_WINDOW_KINDS,
+    PRE_CULTIVATION,
+    growing_method_name_key,
+)
 from farm.services.timing_windows import (
     TIMING_WINDOW_KINDS,
     TimingWindow,
@@ -39,17 +48,50 @@ _METHOD_VALUE_FIELDS = (
 )
 
 
-def _name_key(name: Any) -> str:
-    return ' '.join(str(name or '').split()).casefold()
+_OWN_METHODS_ATTR = '_import_own_growing_methods'
 
 
 def _own_methods(crop: Crop | None) -> list[dict[str, Any]]:
-    """The crop's own methods in the API form, in their order."""
+    """The crop's own methods in the API form, in their order.
+
+    Loaded once per matched crop instance: a row's merge and its preview diff
+    read the same stored state, and each row matches a fresh instance.
+    """
     if crop is None or crop.pk is None:
         return []
-    methods = list(CropGrowingMethod.objects.filter(crop=crop))
-    windows = load_method_timing_window_index(method_ids=[method.pk for method in methods])
-    return [growing_method_representation(method, windows.get(method.pk, [])) for method in methods]
+    cached = getattr(crop, _OWN_METHODS_ATTR, None)
+    if cached is None:
+        methods = list(CropGrowingMethod.objects.filter(crop=crop))
+        windows = load_method_timing_window_index(method_ids=[method.pk for method in methods])
+        cached = [
+            growing_method_representation(method, windows.get(method.pk, []))
+            for method in methods
+        ]
+        setattr(crop, _OWN_METHODS_ATTR, cached)
+    return [dict(method) for method in cached]
+
+
+def _default_cultivation_type(crop_data: dict, existing_crop: Crop | None) -> str:
+    """The crop's default cultivation type among those a method can use, as the form picks it."""
+    types = crop_data.get('cultivation_types') if 'cultivation_types' in crop_data else (
+        existing_crop.cultivation_types if existing_crop else None
+    )
+    offered = (
+        [kind for kind in types if kind in METHOD_WINDOW_KINDS] if isinstance(types, list) else []
+    )
+    preferred = crop_data.get('cultivation_type') if 'cultivation_type' in crop_data else (
+        existing_crop.cultivation_type if existing_crop else None
+    )
+    if preferred in (offered or METHOD_WINDOW_KINDS):
+        return preferred
+    return offered[0] if offered else PRE_CULTIVATION
+
+
+def _duplicate_name_error(name: str) -> ValidationError:
+    return ValidationError({GROWING_METHODS_KEY: [ErrorDetail(
+        f'The growing method "{name}" is listed twice in this row.',
+        code='growing_method_name_duplicate',
+    )]})
 
 
 def _parse_window_cells(
@@ -98,6 +140,8 @@ def _merged_item(
 ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     """The item laid over the existing method (or alone), with its window cells applied."""
     item = {key: value for key, value in item.items() if key != 'id'}
+    if item.get('cultivation_type') in (None, ''):
+        item.pop('cultivation_type', None)  # An empty cell keeps the value, like the crop's.
     parsed, issues = _parse_window_cells(item, position)
     merged = {**(existing or {}), **item}
     if parsed:
@@ -115,21 +159,30 @@ def apply_growing_method_cells(crop_data: dict, existing_crop: Crop | None) -> l
 
     The crop's methods come first, in their order, updated by the items of the
     same name; new items follow in file order. Anything malformed is left to
-    the serializer, which reports it as the row's validation error.
+    the serializer, which reports it as the row's validation error; two items
+    with the same name raise ``growing_method_name_duplicate`` here, since
+    merging them would silently keep only the last.
     """
     items = crop_data.get(GROWING_METHODS_KEY)
     if not isinstance(items, list):
         crop_data.pop(GROWING_METHODS_KEY, None)
         return []
     current = _own_methods(existing_crop)
-    position_by_name = {_name_key(method['name']): index for index, method in enumerate(current)}
+    position_by_name = {
+        growing_method_name_key(method['name']): index for index, method in enumerate(current)
+    }
     merged_list: list[Any] = list(current)
     issues: list[dict[str, Any]] = []
+    named_in_row: set[str] = set()
     for position, item in enumerate(items):
         if not isinstance(item, dict):
             merged_list.append(item)
             continue
-        name = _name_key(item.get('name'))
+        name = growing_method_name_key(item.get('name'))
+        if name and name in named_in_row:
+            raise _duplicate_name_error(' '.join(str(item.get('name')).split()))
+        if name:
+            named_in_row.add(name)
         index = position_by_name.get(name) if name else None
         existing = merged_list[index] if index is not None else None
         merged, item_issues = _merged_item(item, existing, position)
@@ -137,6 +190,7 @@ def apply_growing_method_cells(crop_data: dict, existing_crop: Crop | None) -> l
         if index is not None:
             merged_list[index] = merged
             continue
+        merged.setdefault('cultivation_type', _default_cultivation_type(crop_data, existing_crop))
         if name:
             position_by_name[name] = len(merged_list)
         merged_list.append(merged)

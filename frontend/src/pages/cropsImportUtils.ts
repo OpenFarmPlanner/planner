@@ -213,6 +213,7 @@ const IMPORT_ERROR_CODE_KEYS: Record<string, string> = {
   specific_properties_invalid: 'specificProperties.importInvalid',
   invalid_color: 'form.displayColorError',
   color_inherit_requires_variety: 'import.colorInheritRequiresVariety',
+  growing_method_name_duplicate: 'growingMethods.errors.nameDuplicate',
 };
 
 /** The message key of an import error code the UI explains, if any. */

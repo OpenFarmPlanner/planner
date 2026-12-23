@@ -539,7 +539,7 @@ def _import_error_details(error: Exception) -> dict[str, Any]:
             'companion_notes_invalid', LEGACY_COMPANION_LIMIT_CODE, 'invalid_color',
             'color_inherit_requires_variety', INVALID_SUPPLIER_NAMES,
             INVALID_SUPPLIER_OFFERS, SUPPLIER_OFFER_CURRENCY_CONFLICT,
-            SELECTED_SUPPLIER_WITHOUT_OFFER,
+            SELECTED_SUPPLIER_WITHOUT_OFFER, 'growing_method_name_duplicate',
         ):
             if code in codes:
                 details['error_code'] = code
