@@ -70,5 +70,6 @@ jobs:
           if [ -n "$existing" ]; then
             gh issue comment "$existing" --body-file "$RUNNER_TEMP/report.md"
           else
-            gh issue create --title "$TITLE" --label ci --body-file "$RUNNER_TEMP/report.md"
+            printf '\nParent epic: #1049\n' >> "$RUNNER_TEMP/report.md"
+            gh issue create --title "$TITLE" --label ci --label P3 --body-file "$RUNNER_TEMP/report.md"
           fi

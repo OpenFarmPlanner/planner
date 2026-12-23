@@ -230,7 +230,7 @@ test('the weekly check only opens or comments on one issue and cannot change the
   const script = workflow.match(/- name: Open or update the issue\n(?: {8}.*\n)*? {8}run: \|\n((?: {10}.*\n)+)/)[1];
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'timing-issue-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
-  fs.writeFileSync(path.join(root, 'gh'), '#!/bin/sh\necho "$1 $2 $3 $4 $5" >> "$CALLS"\n'
+  fs.writeFileSync(path.join(root, 'gh'), '#!/bin/sh\necho "$@" >> "$CALLS"\n'
     + 'if [ "$2" = list ]; then echo "$EXISTING"; fi\n', { mode: 0o755 });
   const calls = existing => {
     const log = path.join(root, `calls-${existing || 'none'}`);
@@ -238,10 +238,15 @@ test('the weekly check only opens or comments on one issue and cannot change the
       PATH: `${root}:${process.env.PATH}`, CALLS: log, EXISTING: existing, TITLE: 'title', RUNNER_TEMP: root,
     } });
     assert.equal(result.status, 0);
-    return fs.readFileSync(log, 'utf8').trim().split('\n').slice(1);
+    // The first call is the search; its quoted --jq filter is on the same line.
+    return fs.readFileSync(log, 'utf8').trim().split('\n').filter(line => !line.startsWith('issue list '));
   };
-  assert.deepEqual(calls(''), ['issue create --title title --label']);
-  assert.match(calls('5')[0], /^issue comment 5 /);
+  const report = path.join(root, 'report.md');
+  fs.writeFileSync(report, 'spread\n');
+  assert.deepEqual(calls('5'), [`issue comment 5 --body-file ${report}`]);
+  assert.equal(fs.readFileSync(report, 'utf8'), 'spread\n');
+  assert.deepEqual(calls(''), [`issue create --title title --label ci --label P3 --body-file ${report}`]);
+  assert.equal(fs.readFileSync(report, 'utf8'), 'spread\n\nParent epic: #1049\n');
 });
 
 test('only a green first-attempt run on main that executed every shard is measured', () => {

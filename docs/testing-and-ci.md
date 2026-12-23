@@ -1059,8 +1059,17 @@ The committed profile was measured in the green, retry-free four-shard
 on `main` at `78ca25dd` (138 files, 973 tests). With its durations, the profile
 it replaced (854 tests) predicts 1,781 / 1,695 / 1,601 / 1,699 seconds of test
 time per partition, a spread of 180 seconds; the refreshed one predicts 1,692 /
-1,696 / 1,692 / 1,696 (4 seconds). Against four other green runs of the same day
-the predicted spread drops from 174–205 to 23–75 seconds.
+1,696 / 1,692 / 1,696 (4 seconds).
+
+At the durations measured in four other green runs of the same day, with runner
+speed taken out against the refreshed profile, the predicted spread fell:
+
+| Run | Replaced profile (s) | Refreshed profile (s) |
+| --- | ---: | ---: |
+| [51177260276](https://github.com/OpenFarmPlanner/planner/actions/runs/51177260276) | 194 | 75 |
+| [51363480464](https://github.com/OpenFarmPlanner/planner/actions/runs/51363480464) | 177 | 39 |
+| [51373354828](https://github.com/OpenFarmPlanner/planner/actions/runs/51373354828) | 205 | 34 |
+| [51396831530](https://github.com/OpenFarmPlanner/planner/actions/runs/51396831530) | 174 | 23 |
 
 A measured partition also includes the speed of its runner, which varied from
 0.85 to 1.24 times the average in these runs. So the actual spread of one run can
@@ -1109,8 +1118,8 @@ The **Check E2E timing profile** workflow (`refresh-e2e-timings.yml`,
 Wednesdays, or manually with an optional run ID) compares the committed profile
 with the newest green run. The profile is stale when the predicted spread between
 its partitions, at the measured costs, is above 120 seconds. The workflow then
-opens one issue labelled `ci`, or comments on the open one with the same title,
-with the spread, the source run and the refresh command. It only checks: it uses
+opens one issue labelled `ci` and `P3` under epic #1049, or comments on the open
+one with the same title, with the spread, the source run and the refresh command. It only checks: it uses
 `GITHUB_TOKEN` with `contents: read`, `actions: read` and `issues: write`,
 changes no file, pushes no branch and opens no PR. Refresh the profile in a
 normal PR; it is on the
