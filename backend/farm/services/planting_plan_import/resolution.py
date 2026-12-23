@@ -681,7 +681,7 @@ def _assign_rows_before_first_season(records: list[RecordRow], target: TargetInd
     first_assigned = _first_season_after_import(records, target, with_open_assignments=True)
     # Picked before any row changes: an outside-season error ends its open state.
     firsts = [first_assigned if rec[0].assignment_open else first_valid for rec in pending]
-    for (item, crop, _bed, _actual_only), first in zip(pending, firsts):
+    for (item, crop, _bed, _actual_only), first in zip(pending, firsts, strict=True):
         assert item.season_info is not None and item.effective_start_date is not None
         start = item.effective_start_date
         if first is None or start >= first.start_date:

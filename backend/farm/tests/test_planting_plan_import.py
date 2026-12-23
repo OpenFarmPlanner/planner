@@ -1334,7 +1334,9 @@ class PlantingPlanImportOpenAssignmentTests(APITestCase):
         }
 
     def test_unassigned_row_is_open_and_counted_separately(self) -> None:
-        data = self._preview(self._row(), self._row(season='2031', planned_planting_date='2031-05-01'))
+        data = self._preview(
+            self._row(), self._row(season='2031', planned_planting_date='2031-05-01'),
+        )
 
         self.assertEqual([item['status'] for item in data['items']], ['error', 'error'])
         self.assertTrue(all(item['assignment_open'] for item in data['items']))
