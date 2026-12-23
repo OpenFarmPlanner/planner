@@ -174,11 +174,14 @@ export default function DemoPage() {
                   boxShadow: (theme) => theme.shadows[3],
                 }}
               >
-                {isStartingDemo
-                  ? t('landing.actions.startingDemo')
-                  : isDemoRetryBlocked
-                    ? t('landing.actions.demoAvailableIn', { time: compactRetryTime })
-                    : t('demoPage.startAction')}
+                {/* An own element, or a translated page keeps showing the old label. */}
+                <span>
+                  {isStartingDemo
+                    ? t('landing.actions.startingDemo')
+                    : isDemoRetryBlocked
+                      ? t('landing.actions.demoAvailableIn', { time: compactRetryTime })
+                      : t('demoPage.startAction')}
+                </span>
               </Button>
 
               {demoStartError ? (
