@@ -324,7 +324,7 @@ def synchronize_recurring_harvest_tasks(
     plans = plans.filter(
         season__isnull=False, season__deleted_at__isnull=True, season__project_id=F('project_id'),
         crop__project_id=F('project_id'), planting_date__isnull=False,
-    ).select_related('crop').order_by('pk').select_for_update(of=('self',))
+    ).select_related('crop', 'growing_method').order_by('pk').select_for_update(of=('self',))
     for plan in plans.iterator(chunk_size=100):
         if plan.project_id not in indexes:
             indexes[plan.project_id] = build_general_crop_index(plan.project_id)

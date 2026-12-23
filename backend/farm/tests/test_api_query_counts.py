@@ -1593,6 +1593,48 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
             self.assertEqual(len(rows), size)
             self.assertTrue(all(row['timing_window_findings'] for row in rows))
 
+    def test_young_plant_demand_query_count_is_flat_with_growing_methods(self) -> None:
+        """The method that supplies a plan's spacing is joined with the plan (#2912)."""
+        url = '/openfarmplanner/api/young-plant-demand/'
+        methods = self._add_growing_methods(self.crops)
+        PlantingPlan.objects.filter(project=self.project).update(
+            cultivation_type=PlantingPlan.CULTIVATION_TYPE_PURCHASED_TRANSPLANT,
+        )
+        for _ in range(2):
+            for index in range(ROW_COUNT):
+                PlantingPlan.objects.create(
+                    crop=self.crops[index], bed=self.beds[index], planting_date=date(2026, 5, 1),
+                    area_usage_sqm=5, project=self.project, season=self.seasons[index],
+                    cultivation_type=PlantingPlan.CULTIVATION_TYPE_PURCHASED_TRANSPLANT,
+                    growing_method=methods[2 * index], row_count=2, row_length_m=5,
+                )
+            # One row per crop and week: the new plans share theirs.
+            self.assert_list_query_count(url, 6, expected_rows=2 * ROW_COUNT)
+
+    def test_yield_calendar_query_count_is_flat_with_growing_methods(self) -> None:
+        """Plant counts read the joined method's spacing for every plan (#2912)."""
+        url = '/openfarmplanner/api/yield-calendar/?year=2026'
+        methods = self._add_growing_methods(self.crops)
+        # Only the methods have a spacing, so every plant count reads one.
+        CropGrowingMethod.objects.update(distance_within_row_m=0.1)
+        Crop.objects.filter(project=self.project).update(
+            expected_yield=2, harvest_method='per_plant',
+        )
+        for _ in range(2):
+            for index in range(ROW_COUNT):
+                PlantingPlan.objects.create(
+                    crop=self.crops[index], bed=self.beds[index], planting_date=date(2026, 4, 1),
+                    area_usage_sqm=1, project=self.project, season=self.seasons[index],
+                    cultivation_type='direct_sowing', growing_method=methods[2 * index],
+                )
+            PlantingPlan.objects.filter(project=self.project).update(
+                harvest_date=date(2026, 6, 1), harvest_end_date=date(2026, 6, 21),
+            )
+            with self.assertNumQueries(6):
+                response = self.client.get(url)
+            self.assertEqual(response.status_code, 200)
+            self.assertGreater(len(response.data), 0)
+
     def test_crops_list_query_count_is_flat_with_growing_methods(self) -> None:
         """Own and offered methods and their windows load once per page (#2912)."""
         url = '/openfarmplanner/api/crops/'
