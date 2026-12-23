@@ -16,12 +16,17 @@ from farm.models import (
     Project,
     Season,
 )
+from farm.services.crop_inheritance import build_general_crop_index
 from farm.services.growing_methods import (
     load_growing_method_snapshots,
+    plan_growing_method,
     replace_crop_growing_methods,
     resolve_plan_crop_field,
 )
 from farm.services.seed_demand import compute_plan_requirement
+from farm.services.tasks import plan_event_dates
+from farm.services.timing_window_check import TimingWindowChecker
+from farm.services.yield_comparison import _plan_timing
 from farm.tests.api_base import ProjectApiTestCase
 
 CROPS_URL = '/openfarmplanner/api/crops/'
@@ -370,6 +375,83 @@ class GrowingMethodPlantCountTest(GrowingMethodTestCase):
         self.assertEqual(data['layout_recommended_spacing'], {'in_row_m': 0.05, 'row_m': 0.25})
 
 
+class GrowingMethodConsumerTest(GrowingMethodTestCase):
+    """Each consumer of the resolver takes the method's value, not the crop's."""
+
+    def setUp(self):
+        super().setUp()
+        Crop.objects.filter(pk=self.onion.pk).update(
+            propagation_duration_days=30, germination_days_max=45,
+            seed_rate_direct_value=1, seed_rate_direct_unit='seeds_per_lfm',
+        )
+        self.onion.refresh_from_db()
+        self.transplanted = CropGrowingMethod.objects.create(
+            crop=self.onion, name='Transplanted', cultivation_type='pre_cultivation',
+            propagation_duration_days=60, position=2,
+        )
+        for kind, month in (('pre_cultivation', 2), ('harvest', 9)):
+            CropTimingWindow.objects.create(
+                crop=self.onion, method=self.transplanted, kind=kind, unit='decade',
+                start_month=month, start_decade=1, end_month=month, end_decade=3,
+            )
+
+    def transplanted_plan(self, **values) -> PlantingPlan:
+        return PlantingPlan(
+            project=self.project, crop=self.onion, growing_method=self.transplanted,
+            cultivation_type='pre_cultivation', planting_date=date(2026, 3, 10),
+            **values,
+        )
+
+    def test_the_nursery_sowing_hint_counts_back_the_methods_propagation(self):
+        plan = self.create_plan(
+            growing_method=self.transplanted.pk, cultivation_type='pre_cultivation',
+        )
+        # 60 days before 10 March, outside the method's February window
+        # (the crop's 30 days would land inside it).
+        self.assertEqual(self.findings(plan['id']), [('pre_cultivation', '2026-01-09')])
+
+    def test_the_germination_check_compares_the_methods_propagation(self):
+        plan = self.create_plan(
+            growing_method=self.transplanted.pk, cultivation_type='pre_cultivation',
+        )
+        # 60 days are not shorter than the 45 germination days; the crop's 30 are.
+        data = self.client.get(f"{PLANS_URL}{plan['id']}/").data
+        self.assertEqual(data['germination_findings'], [])
+
+    def test_task_event_dates_count_back_the_methods_propagation(self):
+        index = build_general_crop_index(self.project.pk)
+        events = plan_event_dates(self.transplanted_plan(), index)
+        self.assertEqual(events['propagation_start'], date(2026, 1, 9))
+
+    def test_the_yield_comparison_reads_the_methods_timing(self):
+        timing = _plan_timing(self.transplanted_plan(), build_general_crop_index(self.project.pk))
+        self.assertEqual(timing['crop_propagation_duration_days'], 60)
+
+    def test_seed_demand_per_row_metre_uses_the_methods_row_spacing(self):
+        plan = PlantingPlan(
+            project=self.project, crop=self.onion, growing_method=self.seed_onion,
+            cultivation_type='direct_sowing', area_usage_sqm=1,
+        )
+        # 1 m² at 25 cm between rows is 4 row metres (the crop's 30 cm: 3.33).
+        self.assertEqual(compute_plan_requirement(plan).value, Decimal(4))
+
+    def test_a_perennial_plan_ignores_the_methods_harvest_windows(self):
+        checker = TimingWindowChecker(self.project.pk)
+        annual = self.transplanted_plan()
+        perennial = self.transplanted_plan(planning_type=PlantingPlan.PLANNING_TYPE_PERENNIAL)
+        self.assertIn('harvest', [window.kind for window in checker.plan_windows(annual)])
+        self.assertNotIn('harvest', [window.kind for window in checker.plan_windows(perennial)])
+
+    def test_a_method_the_plans_crop_does_not_offer_supplies_no_values(self):
+        leek = Crop.objects.create(
+            project=self.project, name='Leek', growth_duration_days=120,
+            cultivation_types=['direct_sowing'],
+        )
+        plan = PlantingPlan(project=self.project, crop=leek, growing_method=self.seed_onion)
+        self.assertIsNone(plan_growing_method(plan))
+        self.assertEqual(resolve_plan_crop_field(plan, 'growth_duration_days'), 120)
+
+
 class GrowingMethodOfferTest(GrowingMethodTestCase):
     """A plan never keeps or reports a method its current crop does not offer."""
 
@@ -384,7 +466,7 @@ class GrowingMethodOfferTest(GrowingMethodTestCase):
         stored = PlantingPlan.objects.get(pk=plan_id).growing_method_id
         return stored, self.client.get(f'{PLANS_URL}{plan_id}/').data['growing_method']
 
-    def test_deleting_the_general_kultur_clears_the_sorte_plans_method_and_restoring_returns_it(self):
+    def test_deleting_the_kultur_clears_the_sorte_plans_method_and_restoring_returns_it(self):
         # The history guard fails these requests if the method change has no revision.
         response = self.client.delete(f'{CROPS_URL}{self.onion.pk}/')
         self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
@@ -481,7 +563,8 @@ class GrowingMethodHistoryTest(GrowingMethodTestCase):
         restored = PlantingPlan.objects.get(pk=plan['id'])
         self.assertEqual(restored.growing_method_id, self.seed_onion.pk)
         self.assertEqual(
-            (restored.harvest_date, restored.harvest_end_date), (date(2026, 7, 1), date(2026, 7, 20)),
+            (restored.harvest_date, restored.harvest_end_date),
+            (date(2026, 7, 1), date(2026, 7, 20)),
         )
         relinked = EntityRevision.objects.filter(
             entity_type='planting_plan', object_id=plan['id'],
