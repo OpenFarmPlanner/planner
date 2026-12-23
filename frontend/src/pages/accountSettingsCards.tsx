@@ -4,6 +4,7 @@
 import {
   Alert,
   Button,
+  CircularProgress,
   Collapse,
   Stack,
   type SxProps,
@@ -12,6 +13,7 @@ import {
 import type { FormEvent, ReactNode } from 'react';
 import { useTranslation } from '../i18n';
 import { DisabledActionTooltip } from '../components/DisabledActionTooltip';
+import { settingsSectionScrollMarginSx } from '../components/settings/settingsStyles';
 import { actionButtonSx, type SectionSubmit } from './accountSettingsForm';
 
 export function SectionAlerts({ message, error }: { message?: string | null } & Pick<SectionSubmit, 'error'>) {
@@ -29,19 +31,16 @@ interface InlineEditorProps {
   onSave: () => void;
   onCancel: () => void;
   submitting: boolean;
-  saveDisabled?: boolean;
-  /** Skip the browser's own constraint check when the form reports invalid fields itself. */
-  noValidate?: boolean;
   sx?: SxProps<Theme>;
   children: ReactNode;
 }
 
-export function InlineEditor({ open, saveLabel, onSave, onCancel, submitting, saveDisabled = false, noValidate = false, sx, children }: InlineEditorProps) {
+export function InlineEditor({ open, saveLabel, onSave, onCancel, submitting, sx, children }: InlineEditorProps) {
   const { t } = useTranslation(['account', 'common']);
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>): void => {
     event.preventDefault();
-    if (submitting || saveDisabled) {
+    if (submitting) {
       return;
     }
     onSave();
@@ -49,17 +48,13 @@ export function InlineEditor({ open, saveLabel, onSave, onCancel, submitting, sa
 
   return (
     <Collapse in={open} unmountOnExit>
-      <Stack component="form" noValidate={noValidate} spacing={2} sx={sx} onSubmit={handleSubmit}>
+      <Stack component="form" noValidate spacing={2} onSubmit={handleSubmit}
+        sx={[{ '& .MuiFormControl-root': settingsSectionScrollMarginSx }, ...(Array.isArray(sx) ? sx : [sx])]}>
         {children}
         <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
-          <DisabledActionTooltip
-            title={submitting
-              ? t('common:disabledReasons.busy')
-              : saveDisabled
-                ? t('common:disabledReasons.requiredFields')
-                : ''}
-          >
-            <Button type="submit" variant="contained" disabled={submitting || saveDisabled} sx={actionButtonSx}>
+          <DisabledActionTooltip title={submitting ? t('common:disabledReasons.busy') : ''}>
+            <Button type="submit" variant="contained" disabled={submitting} sx={actionButtonSx}
+              startIcon={submitting ? <CircularProgress size={16} color="inherit" /> : undefined}>
               {saveLabel}
             </Button>
           </DisabledActionTooltip>

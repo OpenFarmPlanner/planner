@@ -411,11 +411,16 @@ describe('McpOAuthAuthorizePage', () => {
     expect(screen.queryByText(/auf diesem Gerät/)).not.toBeInTheDocument();
     expect(screen.getByRole('checkbox', { name: 'Sonnenhof' })).not.toBeChecked();
     expect(screen.getByRole('checkbox', { name: 'Bergfeld' })).not.toBeChecked();
-    expect(screen.getByRole('button', { name: 'Zugriff erlauben' })).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: 'Zugriff erlauben' }));
+    expect(screen.getByText('Wähle mindestens ein Projekt aus.')).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: 'Alle auswählen' })).toHaveFocus();
+    expect(screen.getByRole('checkbox', { name: 'Sonnenhof' })).toHaveAccessibleDescription('Wähle mindestens ein Projekt aus.');
+    expect(submitAuthorizeDecisionMock).not.toHaveBeenCalled();
 
     await userEvent.click(screen.getByRole('checkbox', { name: 'Alle auswählen' }));
     expect(screen.getByRole('checkbox', { name: 'Sonnenhof' })).toBeChecked();
     expect(screen.getByRole('checkbox', { name: 'Bergfeld' })).toBeChecked();
+    expect(screen.queryByText('Wähle mindestens ein Projekt aus.')).not.toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('combobox', { name: 'Berechtigungen für Bergfeld' }));
     // The client asked for write access only, so delete is not offered.

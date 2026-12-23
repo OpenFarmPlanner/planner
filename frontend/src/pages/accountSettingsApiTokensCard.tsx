@@ -42,6 +42,7 @@ import { getActiveFormattingLocale } from '../utils/numberLocalization';
 import MomentCell from './AccountSettingsMomentCell';
 import { settingsAccessTableSx, useWideSettingsTable } from './accountSettingsTable';
 import { InlineEditor, SectionAlerts } from './accountSettingsCards';
+import { useSubmitFieldErrors } from '../hooks/useSubmitFieldErrors';
 import { SettingsSubsection } from '../components/settings/SettingsSection';
 import { settingsFlatAlertSx } from '../components/settings/settingsStyles';
 import { focusFirstInvalidField } from '../utils/formValidation';
@@ -318,7 +319,12 @@ export default function AccountSettingsApiTokensCard() {
     return { activeTokens: nextActiveTokens, inactiveTokens: nextInactiveTokens };
   }, [tokens]);
 
+  const fields = useSubmitFieldErrors({
+    name: name.trim() ? '' : t('apiTokens.form.nameRequired'),
+  });
+
   const resetForm = () => {
+    fields.reset();
     setName('');
     setScope('read');
     setExpiresAt('');
@@ -353,11 +359,14 @@ export default function AccountSettingsApiTokensCard() {
   };
 
   const handleCreate = async () => {
-    if (!name.trim() || projectId === '') {
+    // A project is preselected as soon as there is one; without any the form cannot be opened.
+    if (projectId === '') {
       return;
     }
+    const complete = fields.validate();
     const nextExpiryError = directEditExpiryError() ?? expiryRangeError(expiresAt, TOKEN_MAX_LIFETIME_DAYS, t);
     setExpiryError(nextExpiryError);
+    if (!complete) return;
     if (nextExpiryError) {
       focusFirstInvalidField([expiresAtInputRef.current]);
       return;
@@ -480,12 +489,13 @@ export default function AccountSettingsApiTokensCard() {
           onSave={() => void handleCreate()}
           onCancel={closeForm}
           submitting={submitting}
-          saveDisabled={!name.trim() || projectId === ''}
-          noValidate
         >
           {formError ? <Alert severity="error">{formError}</Alert> : null}
           <TextField
             label={t('apiTokens.form.name')}
+            inputRef={fields.inputRefFor('name')}
+            error={Boolean(fields.messageFor('name'))}
+            helperText={fields.messageFor('name') || undefined}
             value={name}
             onChange={(event) => setName(event.target.value)}
             sx={wideSingleColumnFieldSx}

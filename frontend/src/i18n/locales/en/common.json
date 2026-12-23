@@ -292,7 +292,6 @@
   "disabledReasons": {
     "busy": "The action is currently being processed.",
     "noChanges": "There are no unsaved changes.",
-    "requiredFields": "Complete all required fields.",
     "selectFile": "Select a file first.",
     "cameraNotReady": "The camera is not ready yet.",
     "copyRowUnavailable": "No copyable data is available for this row.",

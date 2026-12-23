@@ -39,6 +39,8 @@ import { actionButtonSx, useSectionSubmit } from './accountSettingsForm';
 import { AccountSettingsModeratorSection } from './accountSettingsModeratorSection';
 import { useModeratorRole } from './useModeratorRole';
 import { InlineEditor, SectionAlerts } from './accountSettingsCards';
+import { EMAIL_PATTERN } from './projectSettingsMembers';
+import { useSubmitFieldErrors } from '../hooks/useSubmitFieldErrors';
 import { AccountSettingsSocialMethods } from './accountSettingsSocialCard';
 import AccountSettingsApiTokensCard from './accountSettingsApiTokensCard';
 import AccountSettingsCropLibraryTokenCard from './accountSettingsCropLibraryTokenCard';
@@ -112,8 +114,21 @@ export default function AccountSettingsPage() {
 
   // The guest demo has no real account: every account change is rejected by
   // the backend, so the explanation comes before the form instead of after it.
+  const invalidNewEmail = EMAIL_PATTERN.test(newEmail.trim()) ? '' : t('common:validation.invalidEmail');
+  const emailFields = useSubmitFieldErrors({
+    newEmail: newEmail.trim() ? invalidNewEmail : t('security.errors.newEmailRequired'),
+    password: hasPassword && !emailPassword.trim() ? t('security.errors.currentPasswordRequired') : '',
+  });
+  const passwordFields = useSubmitFieldErrors({
+    current: currentPassword ? '' : t('security.errors.currentPasswordRequired'),
+    next: newPassword ? '' : t('security.errors.newPasswordRequired'),
+    repeat: repeatPassword ? '' : t('security.errors.repeatPasswordRequired'),
+  });
+
   const openEditor = (editor: NonNullable<typeof activeEditor>): void => {
     if (!blockInGuestDemo()) {
+      emailFields.reset();
+      passwordFields.reset();
       setActiveEditor(editor);
     }
   };
@@ -163,11 +178,15 @@ export default function AccountSettingsPage() {
       },
     );
 
-  const handleEmailChangeRequest = (): Promise<void> =>
-    emailSection.submit(() => requestEmailChange(newEmail, emailPassword), closeEmailEditor);
+  const handleEmailChangeRequest = async (): Promise<void> => {
+    if (!emailFields.validate()) return;
+    await emailSection.submit(() => requestEmailChange(newEmail, emailPassword), closeEmailEditor);
+  };
 
-  const handlePasswordChange = (): Promise<void> =>
-    passwordSection.submit(() => changePassword(currentPassword, newPassword, repeatPassword), closePasswordEditor);
+  const handlePasswordChange = async (): Promise<void> => {
+    if (!passwordFields.validate()) return;
+    await passwordSection.submit(() => changePassword(currentPassword, newPassword, repeatPassword), closePasswordEditor);
+  };
 
   const handleDataExport = async (): Promise<void> => {
     if (blockInGuestDemo()) {
@@ -361,10 +380,12 @@ export default function AccountSettingsPage() {
             onSave={() => void handleEmailChangeRequest()}
             onCancel={closeEmailEditor}
             submitting={emailSection.submitting}
-            saveDisabled={!newEmail.trim() || (hasPassword && !emailPassword.trim())}
           >
             <TextField
               label={t('security.newEmail')}
+              inputRef={emailFields.inputRefFor('newEmail')}
+              error={Boolean(emailFields.messageFor('newEmail'))}
+              helperText={emailFields.messageFor('newEmail') || undefined}
               type="email"
               sx={wideSingleColumnFieldSx}
               value={newEmail}
@@ -373,6 +394,9 @@ export default function AccountSettingsPage() {
             {hasPassword ? (
               <TextField
                 label={t('currentPassword')}
+                inputRef={emailFields.inputRefFor('password')}
+                error={Boolean(emailFields.messageFor('password'))}
+                helperText={emailFields.messageFor('password') || undefined}
                 type="password"
                 sx={mediumStackedFieldSx}
                 value={emailPassword}
@@ -387,10 +411,12 @@ export default function AccountSettingsPage() {
             onSave={() => void handlePasswordChange()}
             onCancel={closePasswordEditor}
             submitting={passwordSection.submitting}
-            saveDisabled={!currentPassword || !newPassword || !repeatPassword}
           >
             <TextField
               label={t('currentPassword')}
+                inputRef={passwordFields.inputRefFor('current')}
+                error={Boolean(passwordFields.messageFor('current'))}
+                helperText={passwordFields.messageFor('current') || undefined}
               type="password"
               sx={mediumStackedFieldSx}
               value={currentPassword}
@@ -398,6 +424,9 @@ export default function AccountSettingsPage() {
             />
             <TextField
               label={t('security.newPassword')}
+              inputRef={passwordFields.inputRefFor('next')}
+              error={Boolean(passwordFields.messageFor('next'))}
+              helperText={passwordFields.messageFor('next') || undefined}
               type="password"
               sx={mediumStackedFieldSx}
               value={newPassword}
@@ -405,6 +434,9 @@ export default function AccountSettingsPage() {
             />
             <TextField
               label={t('security.repeatNewPassword')}
+              inputRef={passwordFields.inputRefFor('repeat')}
+              error={Boolean(passwordFields.messageFor('repeat'))}
+              helperText={passwordFields.messageFor('repeat') || undefined}
               type="password"
               sx={mediumStackedFieldSx}
               value={repeatPassword}

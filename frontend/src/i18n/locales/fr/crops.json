@@ -3693,7 +3693,10 @@
     "occurrences_one": "{{count}} tâche",
     "occurrences_many": "{{count}} tâches",
     "occurrences_other": "{{count}} tâches",
-    "repeatUntilEvent": "Jusqu’à {{event}}"
+    "repeatUntilEvent": "Jusqu’à {{event}}",
+    "offsetInvalid": "Saisissez un nombre entier de −3650 à 3650.",
+    "intervalInvalid": "Saisissez un nombre entier de 1 à 3650.",
+    "countInvalid": "Saisissez un nombre entier de 1 à 1000."
   },
   "supplierData": {
     "germination": "Germination {{rate}} %",

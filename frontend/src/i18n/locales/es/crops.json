@@ -3693,7 +3693,10 @@
     "occurrences_one": "{{count}} tarea",
     "occurrences_many": "{{count}} tareas",
     "occurrences_other": "{{count}} tareas",
-    "repeatUntilEvent": "Hasta {{event}}"
+    "repeatUntilEvent": "Hasta {{event}}",
+    "offsetInvalid": "Introduce un número entero entre −3650 y 3650.",
+    "intervalInvalid": "Introduce un número entero entre 1 y 3650.",
+    "countInvalid": "Introduce un número entero entre 1 y 1000."
   },
   "supplierData": {
     "germination": "Germinación {{rate}} %",

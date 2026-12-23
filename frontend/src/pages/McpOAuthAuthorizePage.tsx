@@ -27,6 +27,7 @@ export default function McpOAuthAuthorizePage() {
   const [libraryModerationSuggest, setLibraryModerationSuggest] = useState(false);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [selectionMissing, setSelectionMissing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const queryKey = searchParams.toString();
@@ -67,6 +68,10 @@ export default function McpOAuthAuthorizePage() {
 
   const submitDecision = async (decision: 'approve' | 'deny') => {
     if (!context) {
+      return;
+    }
+    if (decision === 'approve' && isMcpSelectionEmpty(selection)) {
+      setSelectionMissing(true);
       return;
     }
     setSubmitting(true);
@@ -140,7 +145,11 @@ export default function McpOAuthAuthorizePage() {
                   projects={context.projects}
                   allowedScopes={context.allowed_scopes}
                   selection={selection}
-                  onSelectionChange={setSelection}
+                  onSelectionChange={(next) => {
+                    setSelection(next);
+                    if (!isMcpSelectionEmpty(next)) setSelectionMissing(false);
+                  }}
+                  error={selectionMissing ? t('mcpOAuth.authorize.selectionRequired') : null}
                   autoAddNewProjects={autoAddNewProjects}
                   onAutoAddNewProjectsChange={setAutoAddNewProjects}
                   moderationRead={
@@ -172,7 +181,7 @@ export default function McpOAuthAuthorizePage() {
                 <Button
                   variant="contained"
                   onClick={() => void submitDecision('approve')}
-                  disabled={submitting || isMcpSelectionEmpty(selection)}
+                  disabled={submitting || context.projects.length === 0}
                 >
                   {t('mcpOAuth.authorize.approve')}
                 </Button>
