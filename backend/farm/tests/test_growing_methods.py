@@ -20,6 +20,7 @@ from farm.services.crop_inheritance import build_general_crop_index
 from farm.services.growing_methods import (
     load_growing_method_snapshots,
     plan_growing_method,
+    reconcile_offered_growing_methods,
     replace_crop_growing_methods,
     resolve_plan_crop_field,
 )
@@ -499,6 +500,31 @@ class GrowingMethodOfferTest(GrowingMethodTestCase):
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
         self.assertEqual(self.method_of(self.plan['id']), (None, None))
+
+    def add_cleared_plans(self, crop: Crop, count: int) -> None:
+        """Plans of ``crop`` that lost a removed method (each with a clearing revision)."""
+        response = self.client.patch(
+            f'{CROPS_URL}{crop.pk}/', {'growing_methods': [method_item('Temporary')]},
+            format='json',
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        method = CropGrowingMethod.objects.get(crop=crop)
+        for _ in range(count):
+            self.create_plan(crop=crop.pk, growing_method=method.pk)
+        self.client.patch(f'{CROPS_URL}{crop.pk}/', {'growing_methods': []}, format='json')
+
+    def test_reconciling_costs_the_same_however_many_other_plans_were_cleared(self):
+        leek = Crop.objects.create(
+            project=self.project, name='Leek', cultivation_types=['direct_sowing'],
+            crop_species=CropSpecies.objects.create(name='Allium porrum'),
+        )
+        for count in (2, 5):
+            self.add_cleared_plans(leek, count)
+            # The general-Kultur index, the relink candidates (each with its
+            # latest revision picked in SQL) and the plans to clear.
+            with self.assertNumQueries(3):
+                reconcile_offered_growing_methods(self.project.pk, {self.onion.pk})
+        self.assertFalse(PlantingPlan.objects.filter(crop=leek, growing_method__isnull=False))
 
     def test_a_method_the_crop_does_not_offer_reads_as_null(self):
         # A write that bypasses the crop's save (no reconcile) still never reports it.
