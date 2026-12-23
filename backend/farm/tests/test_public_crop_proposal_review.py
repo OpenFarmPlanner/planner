@@ -1306,8 +1306,9 @@ class PublicCropBulkApprovalTest(ProposalReviewCase):
         single = self._review(first)
 
         self.assertEqual({row['blocker'] for row in reviews.values()}, {'possible_duplicate'})
+        candidates = single['merge_candidates']
         self.assertEqual(
-            [(item['proposal_id'], item['blocks_bulk_approval']) for item in single['merge_candidates']],
+            [(item['proposal_id'], item['blocks_bulk_approval']) for item in candidates],
             [(second.pk, True)],
         )
 
