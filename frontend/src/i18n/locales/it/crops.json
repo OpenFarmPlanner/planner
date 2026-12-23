@@ -2531,7 +2531,7 @@
       "varietyAdminOnly": "Solo gli amministratori possono rinominare la varietà.",
       "unchangedTooltip": "Scegli una specie coltivata o una varietà diversa.",
       "retiredError": "Questa specie coltivata è stata unita o sostituita e non è più selezionabile.",
-      "speciesRequired": "Scegli una specie colturale."
+      "speciesRequired": "Scegli una specie coltivata."
     },
     "sync": {
       "dialogTitle": "Sincronizza con la biblioteca delle colture",

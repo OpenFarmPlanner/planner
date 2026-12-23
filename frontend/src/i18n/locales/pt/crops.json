@@ -2531,7 +2531,7 @@
       "varietyAdminOnly": "Apenas os administradores podem mudar o nome da variedade.",
       "unchangedTooltip": "Escolha outra espécie cultivada ou variedade.",
       "retiredError": "Esta espécie cultivada foi juntada ou substituída e já não pode ser selecionada.",
-      "speciesRequired": "Escolha uma espécie de cultura."
+      "speciesRequired": "Escolha uma espécie cultivada."
     },
     "sync": {
       "dialogTitle": "Sincronizar com a biblioteca de culturas",
