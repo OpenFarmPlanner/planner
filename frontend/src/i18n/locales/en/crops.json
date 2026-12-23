@@ -1726,7 +1726,7 @@
           },
           "markerOutdated": "{{label}} (outdated)",
           "meta": "Added through {{name}} on {{date}}",
-          "use": "Use suggestion",
+          "use": "Use AI suggestion",
           "outdated": "Outdated, the contribution has changed since",
           "groups": "Suggested per field group",
           "groupDecision": {

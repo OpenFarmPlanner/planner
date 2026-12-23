@@ -1774,7 +1774,7 @@
           },
           "markerOutdated": "{{label}} (obsoleto)",
           "meta": "Aggiunto tramite {{name}} il {{date}}",
-          "use": "Usa suggerimento",
+          "use": "Usa il suggerimento dell'IA",
           "outdated": "Obsoleto, il contributo è stato modificato nel frattempo",
           "groups": "Suggerimento per gruppo di campi",
           "groupDecision": {

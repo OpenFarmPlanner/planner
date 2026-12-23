@@ -1774,7 +1774,7 @@
           },
           "markerOutdated": "{{label}} (desatualizada)",
           "meta": "Adicionada através de {{name}} em {{date}}",
-          "use": "Usar sugestão",
+          "use": "Usar a sugestão da IA",
           "outdated": "Desatualizada, a contribuição foi alterada entretanto",
           "groups": "Sugestão por grupo de campos",
           "groupDecision": {

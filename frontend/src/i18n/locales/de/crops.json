@@ -1726,7 +1726,7 @@
           },
           "markerOutdated": "{{label}} (veraltet)",
           "meta": "Eingetragen über {{name}} am {{date}}",
-          "use": "Vorschlag übernehmen",
+          "use": "KI-Vorschlag übernehmen",
           "outdated": "Veraltet, der Beitrag wurde seither geändert",
           "groups": "Vorschlag je Feldgruppe",
           "groupDecision": {

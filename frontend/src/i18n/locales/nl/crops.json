@@ -1726,7 +1726,7 @@
           },
           "markerOutdated": "{{label}} (verouderd)",
           "meta": "Toegevoegd via {{name}} op {{date}}",
-          "use": "Suggestie overnemen",
+          "use": "AI-suggestie overnemen",
           "outdated": "Verouderd, de bijdrage is sindsdien gewijzigd",
           "groups": "Suggestie per veldgroep",
           "groupDecision": {

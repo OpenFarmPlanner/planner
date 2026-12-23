@@ -1782,7 +1782,7 @@ describe('AI suggestions (#2751)', () => {
     const { onReview } = renderQueue({ loadReview });
     await openReview(user);
 
-    await user.click(within(dialog()).getByRole('button', { name: 'Vorschlag übernehmen' }));
+    await user.click(within(dialog()).getByRole('button', { name: 'KI-Vorschlag übernehmen' }));
 
     expect(await within(dialog()).findByText(/Vorschlag übernommen/)).toBeVisible();
     expect(within(groupSection('Abstand in der Reihe (cm)')).getByRole('button', { name: 'Nicht übernehmen' }))
@@ -1840,7 +1840,7 @@ describe('AI suggestions (#2751)', () => {
 
     expect(within(dialog()).getByTestId('ai-suggestion-outdated'))
       .toHaveTextContent('Veraltet, der Beitrag wurde seither geändert');
-    expect(within(dialog()).getByRole('button', { name: 'Vorschlag übernehmen' })).toBeDisabled();
+    expect(within(dialog()).getByRole('button', { name: 'KI-Vorschlag übernehmen' })).toBeDisabled();
   });
 
   it('marks the suggestion outdated when the contribution changed while the dialog was open', async () => {
@@ -1853,10 +1853,10 @@ describe('AI suggestions (#2751)', () => {
     const { onReview } = renderQueue({ loadReview });
     await openReview(user);
 
-    await user.click(within(dialog()).getByRole('button', { name: 'Vorschlag übernehmen' }));
+    await user.click(within(dialog()).getByRole('button', { name: 'KI-Vorschlag übernehmen' }));
 
     expect(await within(dialog()).findByTestId('ai-suggestion-outdated')).toBeVisible();
-    expect(within(dialog()).getByRole('button', { name: 'Vorschlag übernehmen' })).toBeDisabled();
+    expect(within(dialog()).getByRole('button', { name: 'KI-Vorschlag übernehmen' })).toBeDisabled();
     expect(within(groupSection('Abstand in der Reihe (cm)')).getByRole('button', { name: 'Übernehmen' }))
       .toHaveAttribute('aria-pressed', 'true');
     expect(within(dialog()).getByRole('textbox', { name: /Rückmeldung an die einreichende Person/ })).toHaveValue('');
