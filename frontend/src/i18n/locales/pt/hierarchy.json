@@ -634,6 +634,10 @@
     "moveFirst": "Escolha primeiro uma área"
   },
   "import": {
+    "plantingPlanFile": {
+      "title": "Este ficheiro contém planos de cultivo, não áreas de cultivo.",
+      "hint": "Importe-o na página «{{page}}»."
+    },
     "action": "Importar áreas de cultivo",
     "title": "Importar áreas de cultivo",
     "targetContextWithSeason": "Projeto de destino: {{project}} · Época efetiva: {{season}}",
@@ -645,13 +649,6 @@
     "chooseAnotherFile": "Escolher outro ficheiro",
     "chooseAnotherFileShort": "Outro ficheiro",
     "submit": "Importar",
-    "templatesHint": "Descarregar modelos com exemplos:",
-    "templates": {
-      "ods": "Modelo (ODS)",
-      "xlsx": "XLSX",
-      "csv": "CSV",
-      "json": "JSON"
-    },
     "templateError": "Não foi possível criar o modelo.",
     "formatHelpToggle": "Notas sobre o formato",
     "formatHelpBody": "Um ficheiro pode incluir explorações, parcelas e canteiros em qualquer ordem. Condições vazias mantêm-se herdadas. Áreas existentes sem alterações são ignoradas; diferenças são apresentadas como conflitos.",

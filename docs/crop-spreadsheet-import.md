@@ -47,6 +47,9 @@ selection in a portable export still clears it. Template plant health names
 are private entries. Their source cell can express inheritance or an explicit
 empty selection, as in exports. Single-sheet crop files remain supported.
 
+A whole-project export (project settings) is not a crop file: the import refuses
+it with a message naming the separate exports.
+
 ## Multi-value cells
 
 Inside a CSV, XLSX or ODS culture cell, `;` is the one separator between

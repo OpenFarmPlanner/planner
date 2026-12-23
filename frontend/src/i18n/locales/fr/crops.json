@@ -863,6 +863,20 @@
     "createPlantingPlanMissingSeasonTooltip": "Créez d’abord une saison."
   },
   "import": {
+    "projectExport": {
+      "title": "Ce fichier est un export de projet et ne peut pas être importé.",
+      "hint": "Exportez plutôt les surfaces de culture, les cultures ou les plans de culture séparément."
+    },
+    "templateDownloads": {
+      "heading": "Télécharger un modèle avec des exemples :",
+      "buttonLabel": "{{format}} : Télécharger un modèle avec des exemples",
+      "formats": {
+        "ods": "ODS",
+        "xlsx": "Excel",
+        "csv": "CSV",
+        "json": "JSON"
+      }
+    },
     "duplicateRows": "Lignes en double ({{count}})",
     "duplicateRow": "La ligne {{row}} est un doublon de la ligne {{firstRow}}.",
     "duplicatePolicy": "Seule la première ligne pour chaque nom et variété est prise en compte. Les lignes suivantes sont ignorées même si les fournisseurs ou d’autres valeurs diffèrent.",
@@ -978,8 +992,6 @@
     },
     "help": {
       "templateHint": "Le modèle contient des exemples pour les cultures et les feuilles de données facultatives.",
-      "templateButton": "Télécharger le modèle (.ods)",
-      "templateButtonXlsx": "ou en Excel (.xlsx)",
       "toggle": "Quelles valeurs sont autorisées ?",
       "valuesTitle": "Valeurs autorisées",
       "exportTip": "Utilisez le modèle pour de nouvelles données ou exportez vos cultures pour les modifier.",

@@ -17,7 +17,6 @@ import {
   Stack,
   Typography,
 } from '@mui/material';
-import FileDownloadOutlinedIcon from '@mui/icons-material/FileDownloadOutlined';
 import UploadFileOutlinedIcon from '@mui/icons-material/UploadFileOutlined';
 import type { TFunction } from 'i18next';
 import { growingAreaImportAPI } from '../../api/api';
@@ -29,7 +28,13 @@ import type {
   GrowingAreaImportPreviewResponse,
 } from '../../api/types';
 import { Disclosure } from '../Disclosure';
-import { ImportDialogActions, ImportPreviewFileRow } from '../ImportDialogLayout';
+import {
+  ForeignImportFileAlert,
+  ImportDialogActions,
+  ImportPreviewFileRow,
+  ImportTemplateDownloads,
+} from '../ImportDialogLayout';
+import { FOREIGN_FILE_CODES } from '../../export/foreignImportFile';
 import { useTranslation } from '../../i18n';
 import { showGlobalSnackbar } from '../../utils/globalSnackbar';
 import { formatLocalizedNumber, resolveLocaleFromLanguage } from '../../utils/numberLocalization';
@@ -128,6 +133,13 @@ function formatAreaPath(item: GrowingAreaImportPreviewItem, t: TFunction): strin
   return typeLabel ? `${typeLabel}: ${path}` : path;
 }
 
+type ForeignFile = 'plantingPlans' | 'projectExport';
+
+function foreignFileOf(code: string | undefined): ForeignFile | null {
+  if (code === FOREIGN_FILE_CODES.plantingPlans) return 'plantingPlans';
+  return code === FOREIGN_FILE_CODES.projectExport ? 'projectExport' : null;
+}
+
 export function GrowingAreaImportDialog({
   open,
   projectId,
@@ -136,7 +148,7 @@ export function GrowingAreaImportDialog({
   onClose,
   onImported,
 }: GrowingAreaImportDialogProps) {
-  const { t, i18n } = useTranslation(['hierarchy', 'locations', 'plantingPlans', 'crops', 'common']);
+  const { t, i18n } = useTranslation(['hierarchy', 'locations', 'plantingPlans', 'crops', 'navigation', 'common']);
   const maxAreasLabel = formatLocalizedNumber(
     MAX_GROWING_AREA_IMPORT_COUNT,
     resolveLocaleFromLanguage(i18n.resolvedLanguage ?? i18n.language),
@@ -153,6 +165,7 @@ export function GrowingAreaImportDialog({
   const [preview, setPreview] = useState<GrowingAreaImportPreviewResponse | null>(null);
   const [errorMessage, setErrorMessage] = useState<string>('');
   const [clientErrors, setClientErrors] = useState<string[]>([]);
+  const [foreignFile, setForeignFile] = useState<ForeignFile | null>(null);
   const [templateError, setTemplateError] = useState(false);
   const [replaceDefaultLocation, setReplaceDefaultLocation] = useState(true);
 
@@ -164,6 +177,7 @@ export function GrowingAreaImportDialog({
     setPreview(null);
     setErrorMessage('');
     setClientErrors([]);
+    setForeignFile(null);
     setTemplateError(false);
     setReplaceDefaultLocation(true);
     requestIdRef.current = generateRequestId();
@@ -193,11 +207,19 @@ export function GrowingAreaImportDialog({
     setFileName(file.name);
     setErrorMessage('');
     setClientErrors([]);
+    setForeignFile(null);
     setPreview(null);
     requestIdRef.current = generateRequestId();
 
     const parsedFile = await parseGrowingAreaImportFile(file);
     setParsed(parsedFile);
+
+    const foreign = foreignFileOf(parsedFile.parseErrors[0]?.code);
+    if (foreign) {
+      setForeignFile(foreign);
+      setStage('select');
+      return;
+    }
 
     if (parsedFile.parseErrors.length > 0) {
       setClientErrors(parsedFile.parseErrors.map(err => formatClientParseError(t, err, parsedFile.format)));
@@ -330,6 +352,19 @@ export function GrowingAreaImportDialog({
 
           {errorMessage ? <Alert severity="error">{errorMessage}</Alert> : null}
 
+          {foreignFile === 'plantingPlans' ? (
+            <ForeignImportFileAlert
+              title={t('hierarchy:import.plantingPlanFile.title')}
+              hint={t('hierarchy:import.plantingPlanFile.hint', { page: t('navigation:plantingPlans') })}
+            />
+          ) : null}
+          {foreignFile === 'projectExport' ? (
+            <ForeignImportFileAlert
+              title={t('crops:import.projectExport.title')}
+              hint={t('crops:import.projectExport.hint')}
+            />
+          ) : null}
+
           {clientErrors.length > 0 ? (
             <Alert severity="error">
               <Typography variant="subtitle2" sx={{ mb: 0.5 }}>
@@ -409,25 +444,11 @@ export function GrowingAreaImportDialog({
               </Box>
 
               <Box>
-                <Typography variant="body2" color="text.secondary" sx={{ mb: 0.5 }}>
-                  {t('hierarchy:import.templatesHint')}
-                </Typography>
-                <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap', alignItems: 'center' }}>
-                  {GROWING_AREA_EXPORT_FORMATS.map((format, index) => (
-                    <Button
-                      key={format}
-                      type="button"
-                      variant={index === 0 ? 'outlined' : 'text'}
-                      size="small"
-                      startIcon={index === 0 ? <FileDownloadOutlinedIcon /> : undefined}
-                      disabled={busy}
-                      onClick={() => handleTemplateDownload(format)}
-                      sx={{ minHeight: 36 }}
-                    >
-                      {t(`hierarchy:import.templates.${format}`)}
-                    </Button>
-                  ))}
-                </Stack>
+                <ImportTemplateDownloads
+                  formats={GROWING_AREA_EXPORT_FORMATS}
+                  disabled={busy}
+                  onDownload={handleTemplateDownload}
+                />
                 {templateError ? (
                   <Alert severity="error" sx={{ mt: 1 }}>{t('hierarchy:import.templateError')}</Alert>
                 ) : null}

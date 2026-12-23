@@ -835,6 +835,20 @@
     "createPlantingPlanMissingSeasonTooltip": "Lege zuerst eine Saison an."
   },
   "import": {
+    "projectExport": {
+      "title": "Diese Datei ist ein Projektexport und kann nicht importiert werden.",
+      "hint": "Exportiere stattdessen Anbauflächen, Kulturen oder Anbaupläne einzeln."
+    },
+    "templateDownloads": {
+      "heading": "Vorlage mit Beispielen herunterladen:",
+      "buttonLabel": "{{format}}: Vorlage mit Beispielen herunterladen",
+      "formats": {
+        "ods": "ODS",
+        "xlsx": "Excel",
+        "csv": "CSV",
+        "json": "JSON"
+      }
+    },
     "duplicateRows": "Doppelte Zeilen ({{count}})",
     "duplicateRow": "Zeile {{row}} ist doppelt (wie Zeile {{firstRow}}).",
     "duplicatePolicy": "Nur die erste Zeile pro Name und Sorte wird berücksichtigt. Spätere Zeilen werden auch bei abweichenden Lieferanten oder anderen Werten übersprungen.",
@@ -940,8 +954,6 @@
     },
     "help": {
       "templateHint": "Die Vorlage enthält Beispiele für Kulturen und die optionalen Datenblätter.",
-      "templateButton": "Vorlage herunterladen (.ods)",
-      "templateButtonXlsx": "oder als Excel (.xlsx)",
       "toggle": "Welche Werte sind erlaubt?",
       "valuesTitle": "Erlaubte Werte",
       "exportTip": "Nutze die Importvorlage für neue Daten oder exportiere bestehende Kulturen zum Bearbeiten.",

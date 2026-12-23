@@ -803,6 +803,10 @@
     "capacityFallback": "La surface ne suffit pas pour toutes les séries sur cette période."
   },
   "import": {
+    "growingAreaFile": {
+      "title": "Ce fichier contient des surfaces de culture, pas des plans de culture.",
+      "hint": "Importez-le sur la page « {{page}} »."
+    },
     "action": "Importer des plans de culture",
     "dialogTitle": "Importer des plans de culture",
     "exportScopeAllSeasons": "Toutes les saisons de ce projet",
@@ -813,7 +817,6 @@
     "dropzoneTitle": "Choisissez un fichier ou déposez-le ici",
     "dropzoneFormats": "Formats pris en charge : OpenDocument (.ods), Excel (.xlsx), CSV (.csv) et JSON (.json)",
     "parseErrorHeading": "Impossible de lire toutes les lignes du fichier :",
-    "templateHeading": "Télécharger un modèle avec exemples",
     "preparing": "Vérification de « {{file}} » …",
     "applying": "Importation des plans de culture …",
     "entryPosition": "Entrée {{index}}",
@@ -929,8 +932,7 @@
     "parseErrors": {
       "unsupported_format": "Format de fichier non pris en charge ({{value}}).",
       "invalid_json": "Le fichier JSON est invalide.",
-      "unsupported_json_format": "Format JSON non pris en charge ({{value}}).",
-      "missing_plans_array": "Le fichier JSON ne contient pas de liste « plans ».",
+      "unsupported_json_format": "Ce fichier JSON n’est pas un export de plans de culture valide.",
       "unreadable_spreadsheet": "Impossible de lire le fichier tableur.",
       "no_recognized_columns": "Aucun en-tête de colonne reconnu n’a été trouvé.",
       "empty_file": "Le fichier ne contient aucune ligne de données.",

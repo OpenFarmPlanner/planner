@@ -784,6 +784,10 @@
     "capacityFallback": "The area is not sufficient for all plans in this period."
   },
   "import": {
+    "growingAreaFile": {
+      "title": "This file contains growing areas, not planting plans.",
+      "hint": "Import it on the “{{page}}” page."
+    },
     "action": "Import planting plans",
     "dialogTitle": "Import planting plans",
     "exportScopeAllSeasons": "All seasons in this project",
@@ -794,7 +798,6 @@
     "dropzoneTitle": "Choose a file or drop it here",
     "dropzoneFormats": "Supported formats: OpenDocument (.ods), Excel (.xlsx), CSV (.csv) and JSON (.json)",
     "parseErrorHeading": "Could not read all rows from the file:",
-    "templateHeading": "Download template with examples",
     "preparing": "Checking “{{file}}” …",
     "applying": "Importing planting plans …",
     "entryPosition": "Entry {{index}}",
@@ -895,8 +898,7 @@
     "parseErrors": {
       "unsupported_format": "Unsupported file format ({{value}}).",
       "invalid_json": "The JSON file is invalid.",
-      "unsupported_json_format": "Unsupported JSON format ({{value}}).",
-      "missing_plans_array": "The JSON file does not contain a \"plans\" list.",
+      "unsupported_json_format": "This JSON file is not a valid planting-plan export.",
       "unreadable_spreadsheet": "Could not read the spreadsheet file.",
       "no_recognized_columns": "No recognized column headers were found.",
       "empty_file": "The file contains no data rows.",

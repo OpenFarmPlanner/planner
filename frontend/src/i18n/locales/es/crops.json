@@ -863,6 +863,20 @@
     "createPlantingPlanMissingSeasonTooltip": "Crea primero una temporada."
   },
   "import": {
+    "projectExport": {
+      "title": "Este archivo es una exportación del proyecto y no se puede importar.",
+      "hint": "Exporta por separado las superficies de cultivo, los cultivos o los planes de cultivo."
+    },
+    "templateDownloads": {
+      "heading": "Descargar plantilla con ejemplos:",
+      "buttonLabel": "{{format}}: Descargar plantilla con ejemplos",
+      "formats": {
+        "ods": "ODS",
+        "xlsx": "Excel",
+        "csv": "CSV",
+        "json": "JSON"
+      }
+    },
     "duplicateRows": "Filas duplicadas ({{count}})",
     "duplicateRow": "La fila {{row}} es un duplicado de la fila {{firstRow}}.",
     "duplicatePolicy": "Solo se tiene en cuenta la primera fila de cada nombre y variedad. Las filas posteriores se omiten aunque los proveedores u otros valores sean distintos.",
@@ -978,8 +992,6 @@
     },
     "help": {
       "templateHint": "La plantilla incluye ejemplos de cultivos y de las hojas de datos opcionales.",
-      "templateButton": "Descargar plantilla (.ods)",
-      "templateButtonXlsx": "o como Excel (.xlsx)",
       "toggle": "¿Qué valores se permiten?",
       "valuesTitle": "Valores permitidos",
       "exportTip": "Usa la plantilla para datos nuevos o exporta tus cultivos para editarlos.",

@@ -18,6 +18,12 @@ import {
   parseSpreadsheetTables,
   type SpreadsheetCell,
 } from '../../crops/spreadsheetFile';
+import { FOREIGN_FILE_CODES, isProjectExport } from '../../export/foreignImportFile';
+import {
+  buildPlantingPlanLookupTables,
+  isPlanOnlyField,
+  PLANTING_PLAN_JSON_FORMAT,
+} from '../../planting-plans/plantingPlanExchange';
 import {
   downloadTabularFile,
   restoreCsvFormulaText,
@@ -1036,6 +1042,28 @@ function parseTabularRow(
   return { entry, skippedReadOnly: false };
 }
 
+function rejectedFile(format: GrowingAreaExportFormat, code: string): ParsedGrowingAreaFileResult {
+  return {
+    format,
+    sourceProjectId: null,
+    areas: [],
+    recognizedColumns: [],
+    ignoredColumns: [],
+    skippedReadOnlyRows: 0,
+    parseErrors: [{ code }],
+  };
+}
+
+/** A planting-plan list has a planting-plan column and none that only growing areas have. */
+async function isPlantingPlanList(headers: readonly string[], areaFields: ReadonlySet<GrowingAreaCanonicalField>): Promise<boolean> {
+  if ((['type', 'parent_id', 'length_m', 'width_m'] as const).some(field => areaFields.has(field))) return false;
+  const lookups = await buildPlantingPlanLookupTables();
+  return headers.some(header => {
+    const field = lookups.headers.get(normalizeToken(header));
+    return field !== undefined && isPlanOnlyField(field);
+  });
+}
+
 function parseJsonImportContent(text: string): ParsedGrowingAreaFileResult {
   let parsed: unknown;
   try {
@@ -1058,10 +1086,9 @@ function parseJsonImportContent(text: string): ParsedGrowingAreaFileResult {
   } else if (parsed && typeof parsed === 'object') {
     const obj = parsed as Record<string, unknown>;
     if (obj.format !== undefined && obj.format !== GROWING_AREA_JSON_FORMAT) {
-      return {
-        format: 'json', sourceProjectId: null, areas: [], recognizedColumns: [], ignoredColumns: [],
-        skippedReadOnlyRows: 0, parseErrors: [{ code: 'unsupported_json_format' }],
-      };
+      return rejectedFile('json', obj.format === PLANTING_PLAN_JSON_FORMAT
+        ? FOREIGN_FILE_CODES.plantingPlans
+        : 'unsupported_json_format');
     }
     if (obj.schema_version !== undefined && obj.schema_version !== GROWING_AREA_JSON_SCHEMA_VERSION) {
       return {
@@ -1118,6 +1145,7 @@ export async function parseGrowingAreaImportContent(
       skippedReadOnlyRows: 0, parseErrors: [{ code: 'invalid_spreadsheet' }],
     };
   }
+  if (isProjectExport(tables)) return rejectedFile(format, FOREIGN_FILE_CODES.projectExport);
   const table = tables.find(candidate => candidate.rows.length > 0);
   if (!table || table.rows.length === 0) {
     return {
@@ -1149,6 +1177,9 @@ export async function parseGrowingAreaImportContent(
       ignoredColumns.push(header);
     }
   });
+
+  const headerTexts = headerRow.map(cell => normalizeCellString(cell, isCsv).trim());
+  if (await isPlantingPlanList(headerTexts, seenFields)) return rejectedFile(format, FOREIGN_FILE_CODES.plantingPlans);
 
   if (!seenFields.has('location') && !seenFields.has('field') && !seenFields.has('bed')) {
     return {
