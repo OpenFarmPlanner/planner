@@ -70,6 +70,11 @@ interface PlantingPlanImportDialogProps {
 
 type Stage = 'select' | 'preparing' | 'preview' | 'applying';
 
+// Resolved in the preview's assignment section, so never repeated in the error list.
+const ASSIGNMENT_ISSUE_CODES: ReadonlySet<string> = new Set([
+  'unknown_crop', 'ambiguous_crop', 'unknown_bed', 'ambiguous_bed',
+]);
+
 function generateRequestId(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
     return crypto.randomUUID();
@@ -306,7 +311,7 @@ export function PlantingPlanImportDialog({
   onClose,
   onImported,
 }: PlantingPlanImportDialogProps) {
-  const { t, i18n } = useTranslation(['plantingPlans', 'crops', 'navigation', 'common']);
+  const { t, i18n } = useTranslation(['plantingPlans', 'crops', 'hierarchy', 'navigation', 'common']);
   const maxPlansLabel = formatLocalizedNumber(
     MAX_PLANTING_PLAN_IMPORT_COUNT,
     resolveLocaleFromLanguage(i18n.resolvedLanguage ?? i18n.language),
@@ -530,7 +535,12 @@ export function PlantingPlanImportDialog({
   const unresolvedCrops = preview?.unresolved_references.crops ?? [];
   const unresolvedBeds = preview?.unresolved_references.beds ?? [];
   const allUnresolved = [...unresolvedCrops, ...unresolvedBeds];
-  const errorItems = preview?.items.filter(item => item.status === 'error') ?? [];
+  // Rows that only lack an assignment are resolved above, not listed as errors.
+  const errorItems = preview?.items.filter(
+    item => item.status === 'error' && !item.assignment_open,
+  ) ?? [];
+  const openCount = preview?.summary.open_assignment_rows ?? 0;
+  const errorCount = (preview?.summary.error ?? 0) - openCount;
   const warningItems = preview?.items.filter(item => item.warnings.length > 0 && item.status !== 'error') ?? [];
 
   return (
@@ -567,7 +577,12 @@ export function PlantingPlanImportDialog({
           {stage === 'select' && (
             <>
               <Alert severity="info">
-                {t('plantingPlans:import.oldestFirstHint')}
+                <Typography variant="body2" gutterBottom>
+                  {t('plantingPlans:import.requirementHint')}
+                </Typography>
+                <Typography variant="body2">
+                  {t('plantingPlans:import.oldestFirstHint')}
+                </Typography>
               </Alert>
 
               <Box
@@ -699,10 +714,17 @@ export function PlantingPlanImportDialog({
                     label={t('plantingPlans:import.summary.skipped', { count: preview.summary.skipped })}
                   />
                 )}
-                {preview.summary.error > 0 && (
+                {openCount > 0 && (
+                  <Chip
+                    color="warning"
+                    variant="outlined"
+                    label={t('plantingPlans:import.summary.open', { count: openCount })}
+                  />
+                )}
+                {errorCount > 0 && (
                   <Chip
                     color="error"
-                    label={t('plantingPlans:import.summary.error', { count: preview.summary.error })}
+                    label={t('plantingPlans:import.summary.error', { count: errorCount })}
                   />
                 )}
                 {refreshingPreview && <CircularProgress size={18} />}
@@ -776,7 +798,7 @@ export function PlantingPlanImportDialog({
                                 create: entry.create_count,
                                 history: entry.history_count,
                                 duplicate: entry.duplicate_count,
-                                error: entry.error_count,
+                                error: entry.error_count - entry.open_assignment_count,
                               }}
                               components={{
                                 history: (
@@ -788,8 +810,14 @@ export function PlantingPlanImportDialog({
                             t('plantingPlans:import.seasonRowCounts', {
                               create: entry.create_count,
                               duplicate: entry.duplicate_count,
-                              error: entry.error_count,
+                              error: entry.error_count - entry.open_assignment_count,
                             })
+                          )}
+                          {entry.open_assignment_count > 0 && (
+                            <>
+                              {' · '}
+                              {t('plantingPlans:import.summary.open', { count: entry.open_assignment_count })}
+                            </>
                           )}
                         </Typography>
                       </ListItem>
@@ -854,7 +882,7 @@ export function PlantingPlanImportDialog({
                     {preview.summary.create > 0
                       ? t('plantingPlans:import.partialImportNotice', {
                         valid: t('plantingPlans:import.partialImportValid', { count: preview.summary.create }),
-                        skipped: t('plantingPlans:import.partialImportSkipped', { count: preview.summary.error }),
+                        skipped: t('plantingPlans:import.partialImportSkipped', { count: errorCount }),
                       })
                       : t('plantingPlans:import.noValidRowsNotice')}
                   </Typography>
@@ -866,7 +894,10 @@ export function PlantingPlanImportDialog({
                         <ListItem key={item.index} disableGutters sx={{ py: 0.25 }}>
                           <ListItemText
                             primary={formatItemTitle(item, parsed.format, t)}
-                            secondary={item.errors.map(err => formatIssueMessage(t, err)).join(' · ')}
+                            secondary={item.errors
+                              .filter(err => !ASSIGNMENT_ISSUE_CODES.has(err.code))
+                              .map(err => formatIssueMessage(t, err))
+                              .join(' · ')}
                             slotProps={{
                               primary: { variant: 'body2', sx: { fontWeight: 500 } },
                               secondary: { variant: 'caption', color: 'error.main' },

@@ -28,9 +28,9 @@ Um novo projeto traz uma exploração vazia com o nome do projeto. Se o ficheiro
 Na página **Planos de cultivo** pode exportar a vista atual, a época ativa ou todas as épocas em **OpenDocument (.ods)**, **Excel (.xlsx)**, **CSV** ou **JSON**, e voltar a importá-las:
 
 1. Escolha **Importar planos de cultivo** junto à tabela (ou diretamente no estado vazio).
-2. Se precisar, transfira um modelo com exemplos (**ODS**, **Excel**, **CSV** ou **JSON**) e edite-o no LibreOffice, Excel ou num editor de texto. Os cabeçalhos são reconhecidos em todos os idiomas suportados.
+2. Se precisar, transfira um modelo com exemplos (**ODS**, **Excel**, **CSV** ou **JSON**) e edite-o no LibreOffice, Excel ou num editor de texto. Os cabeçalhos são reconhecidos em todos os idiomas suportados. Os canteiros e as culturas já têm de existir no projeto. As linhas de exemplo usam as áreas e as culturas dos modelos de áreas e de culturas; substitua-as pelos seus próprios dados.
 3. Escolha o ficheiro. Sem indicação de época, todas as linhas vão para a época ativa. Para importar várias épocas de uma só vez, use uma coluna **Época** ou uma folha por época (ver abaixo). As épocas em falta só são criadas após a sua confirmação explícita. Importe primeiro a **época mais antiga**. Os ficheiros de áreas de cultivo e as exportações do projeto são reconhecidos e recusados com uma indicação.
-4. Resolva culturas ou canteiros desconhecidos ou ambíguos diretamente na pré-visualização (escolher destino ou ignorar linhas); cada escolha aplica-se a todas as linhas com o mesmo valor de origem. Os erros bloqueiam apenas a respetiva linha.
+4. Resolva culturas ou canteiros desconhecidos ou ambíguos diretamente na pré-visualização (escolher destino ou ignorar linhas); cada escolha aplica-se a todas as linhas com o mesmo valor de origem. As linhas a que só falta esta escolha contam como **Atribuição em aberto**, e não como erros, e só são importadas depois de atribuídas. Os erros bloqueiam apenas a respetiva linha.
 
 ### O que o ficheiro precisa
 

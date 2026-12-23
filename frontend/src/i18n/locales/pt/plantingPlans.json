@@ -820,6 +820,7 @@
     "exportScopeAllSeasons": "Todas as épocas deste projeto",
     "targetProject": "Projeto: {{project}}",
     "activeSeason": "Época ativa: {{season}}",
+    "requirementHint": "Os canteiros e as culturas já têm de existir no projeto. Substitua as linhas de exemplo do modelo pelos seus próprios dados.",
     "oldestFirstHint": "Recomendação: importar primeiro as épocas mais antigas para que a rotação e a ocupação dos canteiros considerem os anos anteriores.",
     "dropzoneAria": "Escolher ou largar um ficheiro para importar",
     "dropzoneTitle": "Escolher um ficheiro ou largá-lo aqui",
@@ -884,7 +885,8 @@
       "skipped_other": "{{count}} ignorados",
       "error_one": "{{count}} erro",
       "error_many": "{{count}} erros",
-      "error_other": "{{count}} erros"
+      "error_other": "{{count}} erros",
+      "open": "Atribuição em aberto: {{count}}"
     },
     "columns": {
       "season": "Época",
@@ -906,7 +908,7 @@
       "ambiguous": "Ambíguo",
       "unknown": "Desconhecido",
       "chooseTarget": "Escolher destino",
-      "unresolvedOption": "Por resolver (erro)",
+      "unresolvedOption": "Por resolver",
       "skipRows": "Ignorar linhas",
       "affectedRows_one": "{{count}} linha afetada",
       "affectedRows_many": "{{count}} linhas afetadas",
@@ -914,16 +916,6 @@
     },
     "template": {
       "filenameBase": "Plano_de_cultivo_Modelo",
-      "locationName": "Exploração principal",
-      "parcelA": "Parcela A",
-      "parcelB": "Parcela B",
-      "bed1": "Canteiro 1",
-      "bed2": "Canteiro 2",
-      "cropCarrot": "Cenoura",
-      "varietyCarrot": "Nantes",
-      "cropTomato": "Tomate",
-      "varietyTomato": "Coração de Boi",
-      "cropLettuce": "Alface",
       "historyNote": "Exemplo histórico do ano anterior",
       "plannedNote": "Exemplo planeado para a próxima época"
     },

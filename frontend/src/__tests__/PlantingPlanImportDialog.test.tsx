@@ -66,6 +66,7 @@ describe('PlantingPlanImportDialog', () => {
         duplicate: 0,
         skipped: 0,
         error: 2,
+        open_assignment_rows: 0,
         warning_rows: 1,
         history_rows: 1,
         missing_seasons: 1,
@@ -84,6 +85,7 @@ describe('PlantingPlanImportDialog', () => {
           duplicate_count: 0,
           skipped_count: 0,
           error_count: 2,
+          open_assignment_count: 0,
           warning_count: 1,
           history_count: 1,
         },
@@ -121,6 +123,7 @@ describe('PlantingPlanImportDialog', () => {
         {
           index: 0,
           status: 'error',
+          assignment_open: false,
           source_sheet: 'Planting plans',
           source_row: 2,
           season: '2025',
@@ -149,6 +152,7 @@ describe('PlantingPlanImportDialog', () => {
         duplicate: 0,
         skipped: 0,
         error: 0,
+        open_assignment_rows: 0,
         warning_rows: 0,
         history_rows: 3,
         missing_seasons: 1,
@@ -158,6 +162,7 @@ describe('PlantingPlanImportDialog', () => {
           ...firstPreview.seasons[0],
           create_count: 3,
           error_count: 0,
+          open_assignment_count: 0,
           warning_count: 0,
           history_count: 3,
         },
@@ -273,6 +278,7 @@ describe('PlantingPlanImportDialog', () => {
         duplicate: 0,
         skipped: 0,
         error: 0,
+        open_assignment_rows: 0,
         warning_rows: 0,
         history_rows: 4,
         missing_seasons: 0,
@@ -291,6 +297,7 @@ describe('PlantingPlanImportDialog', () => {
           duplicate_count: 0,
           skipped_count: 0,
           error_count: 0,
+          open_assignment_count: 0,
           warning_count: 0,
           history_count: 2,
         },
@@ -307,6 +314,7 @@ describe('PlantingPlanImportDialog', () => {
           duplicate_count: 0,
           skipped_count: 0,
           error_count: 0,
+          open_assignment_count: 0,
           warning_count: 0,
           history_count: 2,
         },
@@ -387,6 +395,7 @@ describe('PlantingPlanImportDialog', () => {
         duplicate: 2,
         skipped: 0,
         error: 1,
+        open_assignment_rows: 0,
         warning_rows: 0,
         history_rows: 0,
         missing_seasons: 0,
@@ -405,6 +414,7 @@ describe('PlantingPlanImportDialog', () => {
           duplicate_count: 2,
           skipped_count: 0,
           error_count: 1,
+          open_assignment_count: 0,
           warning_count: 0,
           history_count: 0,
         },
@@ -421,6 +431,7 @@ describe('PlantingPlanImportDialog', () => {
           duplicate_count: 0,
           skipped_count: 0,
           error_count: 0,
+          open_assignment_count: 0,
           warning_count: 0,
           history_count: 0,
         },
@@ -431,6 +442,7 @@ describe('PlantingPlanImportDialog', () => {
         {
           index: 0,
           status: 'error',
+          assignment_open: false,
           source_sheet: 'Anbaupläne',
           source_row: 2,
           season: '2025',
@@ -497,6 +509,7 @@ describe('PlantingPlanImportDialog', () => {
         duplicate: 0,
         skipped: 0,
         error: 0,
+        open_assignment_rows: 0,
         warning_rows: 0,
         history_rows: 2,
         missing_seasons: 0,
@@ -515,6 +528,7 @@ describe('PlantingPlanImportDialog', () => {
           duplicate_count: 0,
           skipped_count: 0,
           error_count: 0,
+          open_assignment_count: 0,
           warning_count: 0,
           history_count: 2,
         },
@@ -565,6 +579,7 @@ describe('PlantingPlanImportDialog', () => {
         duplicate: 0,
         skipped: 0,
         error: 0,
+        open_assignment_rows: 0,
         warning_rows: 0,
         history_rows: 0,
         missing_seasons: 0,
@@ -648,6 +663,7 @@ describe('PlantingPlanImportDialog', () => {
         can_apply: true,
         summary: {
           total: 5, create: 5, duplicate: 0, skipped: 0, error: 0,
+          open_assignment_rows: 0,
           warning_rows: 0, history_rows: 0, missing_seasons: 0,
         },
         seasons: [],
@@ -699,6 +715,7 @@ describe('PlantingPlanImportDialog', () => {
             duplicate: 0,
             skipped: 0,
             error: errorCount,
+            open_assignment_rows: 0,
             warning_rows: 0,
             history_rows: 0,
             missing_seasons: 0,
@@ -799,6 +816,7 @@ describe('PlantingPlanImportDialog', () => {
           duplicate: 0,
           skipped: 0,
           error: errorCount,
+          open_assignment_rows: 0,
           warning_rows: 0,
           history_rows: 0,
           missing_seasons: 0,
@@ -809,6 +827,7 @@ describe('PlantingPlanImportDialog', () => {
         items: Array.from({ length: errorCount }, (_, idx) => ({
           index: idx,
           status: 'error',
+          assignment_open: false,
           source_sheet: 'Sheet1',
           source_row: idx + 2,
           season: '2026',
@@ -895,5 +914,106 @@ describe('PlantingPlanImportDialog', () => {
     );
     await waitFor(() => expect(plantingPlanImportAPI.preview).toHaveBeenCalled());
     expect(screen.queryByText(title)).not.toBeInTheDocument();
+  });
+
+  it('shows rows that only lack an assignment as open, not in the error list (#2939)', async () => {
+    await i18n.changeLanguage('de');
+    const user = userEvent.setup();
+    const item = (index: number, assignmentOpen: boolean, codes: string[]) => ({
+      index,
+      status: 'error' as const,
+      assignment_open: assignmentOpen,
+      source_sheet: null,
+      source_row: index + 1,
+      season: '2027',
+      season_key: '2027-01-01..2027-12-31',
+      crop_id: null,
+      crop: 'Tomate',
+      variety: null,
+      bed_id: null,
+      bed: `Beet ${index + 1}`,
+      cultivation_type: null,
+      area_usage_sqm: null,
+      planting_date: null,
+      is_history: false,
+      errors: codes.map(code => ({ code, severity: 'error' as const, detail: code, params: { value: 'x' } })),
+      warnings: [],
+    });
+    const preview = (items: PlantingPlanImportPreviewResponse['items']): PlantingPlanImportPreviewResponse => {
+      const open = items.filter(entry => entry.assignment_open).length;
+      return {
+        project: { id: 5, name: 'Pilotbetrieb' },
+        active_season: null,
+        can_apply: false,
+        summary: {
+          total: items.length,
+          create: 0,
+          duplicate: 0,
+          skipped: 0,
+          error: items.length,
+          open_assignment_rows: open,
+          warning_rows: 0,
+          history_rows: 0,
+          missing_seasons: 0,
+        },
+        seasons: [{
+          key: '2027-01-01..2027-12-31',
+          label: '2027',
+          season_id: 8,
+          start_date: '2027-01-01',
+          end_date: '2027-12-31',
+          exists: true,
+          is_past: false,
+          total_rows: items.length,
+          create_count: 0,
+          duplicate_count: 0,
+          skipped_count: 0,
+          error_count: items.length,
+          open_assignment_count: open,
+          warning_count: 0,
+          history_count: 0,
+        }],
+        missing_seasons: [],
+        unresolved_references: { crops: [], beds: [] },
+        items,
+      };
+    };
+    const previewMock = vi.mocked(plantingPlanImportAPI.preview);
+    previewMock.mockResolvedValueOnce({
+      data: preview([item(0, true, ['unknown_bed']), item(1, true, ['unknown_crop'])]),
+    } as never);
+    const dialogProps = {
+      open: true,
+      projectId: 5,
+      season: null,
+      onClose: vi.fn(),
+      onImported: vi.fn(),
+    };
+
+    const { container, unmount } = render(<PlantingPlanImportDialog {...dialogProps} />);
+    expect(screen.getByText(/Beete und Kulturen müssen im Projekt bereits angelegt sein/)).toBeInTheDocument();
+    await uploadTemplateAndOpenPreview(user, container, 'de');
+
+    expect(screen.getByText('Zuordnung offen: 2')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByText('2027').closest('li'))
+      .toHaveTextContent('0 neu · 0 Duplikate · 0 Fehler · Zuordnung offen: 2');
+    expect(screen.getByRole('button', { name: '0 importieren' })).toBeDisabled();
+    unmount();
+
+    previewMock.mockResolvedValueOnce({
+      data: preview([item(0, true, ['unknown_bed']), item(1, false, ['unknown_crop', 'invalid_date'])]),
+    } as never);
+    const second = render(<PlantingPlanImportDialog {...dialogProps} />);
+    await uploadTemplateAndOpenPreview(user, second.container, 'de');
+
+    expect(screen.getByText('Zuordnung offen: 1')).toBeInTheDocument();
+    expect(screen.getByText('1 Fehler')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '1 Fehler anzeigen' }));
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent('Ungültiges Datum');
+    // The missing assignment is resolved above and not repeated as an error.
+    expect(alert).not.toHaveTextContent('nicht gefunden');
+    expect(alert).not.toHaveTextContent('Beet 1');
   });
 });

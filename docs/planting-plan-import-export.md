@@ -46,6 +46,18 @@ a message naming its content (`export/foreignImportFile.ts`):
 - **Any other JSON**, including the account data download: reported as not being
   a planting-plan export.
 
+The examples only use what the growing-area and crop templates create: the
+template rows read their location, parcel, bed, crop and variety names from
+those templates' own translation keys (`hierarchy:import.template.*`,
+`crops:import.template.*`), so importing the three templates in the order
+growing areas, crops, planting plans gives three importable plans once the
+missing seasons are confirmed. The row with a bed share uses a bed with a known
+area. `frontend/e2e/import-templates-chain.spec.ts` and
+`src/__tests__/plantingPlanTemplateFit.test.ts` guard this.
+
+The file-selection step states that beds and crops must already exist in the
+project.
+
 ## Interchange schema
 
 ### Supported stored columns
@@ -95,6 +107,19 @@ must hold write access to that project):
   row numbers so the user explicitly chooses a target in the preview or skips
   those rows. Each choice is keyed by source value and reused across every row
   sharing that source value.
+
+### Open assignments
+
+A row whose only errors are `unknown_crop`, `ambiguous_crop`, `unknown_bed` or
+`ambiguous_bed` is not faulty but open (`assignment_open: true`, #2939). The
+preview counts it as "assignment open" in the summary
+(`summary.open_assignment_rows`) and per season (`open_assignment_count`), and
+leaves it out of the error list, which the dialog resolves above. For API
+compatibility such a row keeps `status: "error"`, and `summary.error` and
+`error_count` still include it. A row with an open assignment and another error
+is an error row, and the list shows only that other error. Messages that only
+follow from the missing assignment are not raised: a bed share on a bed still to
+be chosen is checked once the bed is assigned. Open rows are never imported.
 
 ## Multiple seasons
 

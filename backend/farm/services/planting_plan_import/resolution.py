@@ -76,12 +76,15 @@ class PreviewPlan:
                     'duplicate_count': 0,
                     'skipped_count': 0,
                     'error_count': 0,
+                    'open_assignment_count': 0,
                     'warning_count': 0,
                     'history_count': 0,
                 }
                 buckets[info.key] = bucket
             bucket['total_rows'] += 1
             bucket[f'{item.status}_count'] += 1
+            if item.assignment_open:
+                bucket['open_assignment_count'] += 1
             if item.warnings:
                 bucket['warning_count'] += 1
             if item.is_history and item.status == 'create':
@@ -92,8 +95,11 @@ class PreviewPlan:
         counts = {'create': 0, 'duplicate': 0, 'skipped': 0, 'error': 0}
         warning_rows = 0
         history_rows = 0
+        open_assignment_rows = 0
         for item in self.items:
             counts[item.status] += 1
+            if item.assignment_open:
+                open_assignment_rows += 1
             if item.warnings:
                 warning_rows += 1
             if item.is_history and item.status == 'create':
@@ -101,6 +107,8 @@ class PreviewPlan:
         return {
             'total': len(self.items),
             **counts,
+            # Part of ``error``, so existing clients keep their meaning of it.
+            'open_assignment_rows': open_assignment_rows,
             'warning_rows': warning_rows,
             'history_rows': history_rows,
             'missing_seasons': len(self.missing_seasons_for_valid_rows()),
@@ -385,10 +393,15 @@ def _resolve_area(
     day: date,
     target: TargetIndex,
     errors: list[ImportIssue],
+    *,
+    bed_pending: bool,
 ) -> Decimal | None:
     if parsed.bed_share is None:
         return parsed.area_usage_sqm
     if bed is None:
+        # A bed still to be assigned is reported on its own; the share is checked once it is.
+        if bed_pending:
+            return None
         errors.append(ImportIssue(
             code='bed_share_requires_bed_area', severity='error', field='bed_share',
             detail='A bed with a known area is required to calculate area from bed share.',
@@ -586,7 +599,9 @@ def _build_initial_resolved_row(
         parsed, crop, cultivation, season_info, target, errors, method,
     )
     day_for_area = eff_start or (season_info.start_date if season_info else target.today)
-    resolved_area = _resolve_area(parsed, bed, day_for_area, target, errors)
+    resolved_area = _resolve_area(
+        parsed, bed, day_for_area, target, errors, bed_pending=bed_err is not None,
+    )
 
     item = ResolvedPlanRow(
         parsed=parsed,
@@ -617,15 +632,19 @@ RecordRow = tuple[ResolvedPlanRow, Crop | None, Bed | None, bool]
 
 
 def _first_season_after_import(
-    records: list[RecordRow], target: TargetIndex,
+    records: list[RecordRow], target: TargetIndex, *, with_open_assignments: bool,
 ) -> ResolvedSeasonInfo | None:
-    """The earliest season once the import is applied: existing or created by a valid row."""
+    """The earliest season once the import is applied: existing or created by a valid row.
+
+    ``with_open_assignments`` also counts rows that become valid once assigned.
+    """
     candidates = [
         season_info_from_existing(season, target.today)
         for season in target.seasons_by_id.values()
     ] + [
         rec[0].season_info for rec in records
-        if rec[0].status == 'create' and rec[0].season_info is not None
+        if rec[0].season_info is not None
+        and (rec[0].status == 'create' or (with_open_assignments and rec[0].assignment_open))
     ]
     return min(candidates, key=lambda info: info.start_date, default=None)
 
@@ -658,8 +677,11 @@ def _assign_rows_before_first_season(records: list[RecordRow], target: TargetInd
     pending = [rec for rec in records if rec[0].starts_before_season]
     if not pending:
         return
-    first = _first_season_after_import(records, target)
-    for item, crop, _bed, _actual_only in pending:
+    first_valid = _first_season_after_import(records, target, with_open_assignments=False)
+    first_assigned = _first_season_after_import(records, target, with_open_assignments=True)
+    # Picked before any row changes: an outside-season error ends its open state.
+    firsts = [first_assigned if rec[0].assignment_open else first_valid for rec in pending]
+    for (item, crop, _bed, _actual_only), first in zip(pending, firsts):
         assert item.season_info is not None and item.effective_start_date is not None
         start = item.effective_start_date
         if first is None or start >= first.start_date:

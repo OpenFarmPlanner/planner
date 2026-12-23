@@ -801,6 +801,7 @@
     "exportScopeAllSeasons": "Alle seizoenen van dit project",
     "targetProject": "Project: {{project}}",
     "activeSeason": "Actief seizoen: {{season}}",
+    "requirementHint": "Bedden en gewassen moeten al in het project bestaan. Vervang de voorbeeldregels van het sjabloon door je eigen gegevens.",
     "oldestFirstHint": "Aanbeveling: importeer oudere seizoenen eerst zodat vruchtwisseling en bedbezetting eerdere jaren kunnen meenemen.",
     "dropzoneAria": "Bestand kiezen of slepen om te importeren",
     "dropzoneTitle": "Kies een bestand of sleep het hierheen",
@@ -851,7 +852,8 @@
       "skipped_one": "{{count}} overgeslagen",
       "skipped_other": "{{count}} overgeslagen",
       "error_one": "{{count}} fout",
-      "error_other": "{{count}} fouten"
+      "error_other": "{{count}} fouten",
+      "open": "Toewijzing open: {{count}}"
     },
     "columns": {
       "season": "Seizoen",
@@ -873,23 +875,13 @@
       "ambiguous": "Dubbelzinnig",
       "unknown": "Onbekend",
       "chooseTarget": "Doel kiezen",
-      "unresolvedOption": "Niet opgelost (fout)",
+      "unresolvedOption": "Niet opgelost",
       "skipRows": "Rijen overslaan",
       "affectedRows_one": "{{count}} rij betrokken",
       "affectedRows_other": "{{count}} rijen betrokken"
     },
     "template": {
       "filenameBase": "Teeltplan_Sjabloon",
-      "locationName": "Hoofdlocatie",
-      "parcelA": "Perceel A",
-      "parcelB": "Perceel B",
-      "bed1": "Bed 1",
-      "bed2": "Bed 2",
-      "cropCarrot": "Wortel",
-      "varietyCarrot": "Nantes",
-      "cropTomato": "Tomaat",
-      "varietyTomato": "Moneymaker",
-      "cropLettuce": "Kropsla",
       "historyNote": "Historisch voorbeeld van vorig jaar",
       "plannedNote": "Gepland voorbeeld voor volgend seizoen"
     },

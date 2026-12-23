@@ -801,6 +801,7 @@
     "exportScopeAllSeasons": "Alle Saisons dieses Projekts",
     "targetProject": "Projekt: {{project}}",
     "activeSeason": "Aktive Saison: {{season}}",
+    "requirementHint": "Beete und Kulturen müssen im Projekt bereits angelegt sein. Ersetze die Beispielzeilen der Vorlage durch deine eigenen Daten.",
     "oldestFirstHint": "Empfehlung: Importiere zuerst ältere Saisons (oder sortiere von alt nach neu), damit Fruchtfolge und Beetbelegung frühere Jahre berücksichtigen können.",
     "dropzoneAria": "Datei zum Importieren auswählen oder hierher ziehen",
     "dropzoneTitle": "Datei auswählen oder hierher ziehen",
@@ -851,7 +852,8 @@
       "skipped_one": "{{count}} übersprungen",
       "skipped_other": "{{count}} übersprungen",
       "error_one": "{{count}} Fehler",
-      "error_other": "{{count}} Fehler"
+      "error_other": "{{count}} Fehler",
+      "open": "Zuordnung offen: {{count}}"
     },
     "columns": {
       "season": "Saison",
@@ -873,23 +875,13 @@
       "ambiguous": "Mehrdeutig",
       "unknown": "Unbekannt",
       "chooseTarget": "Zuordnung wählen",
-      "unresolvedOption": "Nicht zugeordnet (Fehler)",
+      "unresolvedOption": "Nicht zugeordnet",
       "skipRows": "Zeilen überspringen",
       "affectedRows_one": "{{count}} Zeile betroffen",
       "affectedRows_other": "{{count}} Zeilen betroffen"
     },
     "template": {
       "filenameBase": "Anbauplaene_Vorlage",
-      "locationName": "Hauptstandort",
-      "parcelA": "Parzelle A",
-      "parcelB": "Parzelle B",
-      "bed1": "Beet 1",
-      "bed2": "Beet 2",
-      "cropCarrot": "Karotte",
-      "varietyCarrot": "Nantaise",
-      "cropTomato": "Tomate",
-      "varietyTomato": "Harzfeuer",
-      "cropLettuce": "Kopfsalat",
       "historyNote": "Historisches Beispiel aus dem Vorjahr",
       "plannedNote": "Geplantes Beispiel für die nächste Saison"
     },

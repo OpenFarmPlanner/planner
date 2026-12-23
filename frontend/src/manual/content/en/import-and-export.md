@@ -28,9 +28,9 @@ A new project comes with one empty location named after the project. If your fil
 On the **Planting Plans** page you can export the current view, the active season or all seasons as **OpenDocument (.ods)**, **Excel (.xlsx)**, **CSV** or **JSON**, and import them back:
 
 1. Choose **Import planting plans** next to the table (or directly from the empty-state view).
-2. If needed, download a template with examples (**ODS**, **Excel**, **CSV** or **JSON**) and edit it in LibreOffice, Excel or a text editor. Column headers are recognized in any supported UI language.
+2. If needed, download a template with examples (**ODS**, **Excel**, **CSV** or **JSON**) and edit it in LibreOffice, Excel or a text editor. Column headers are recognized in any supported UI language. Beds and crops must already exist in the project. The example rows use the areas and crops of the growing-area and crop templates; replace them with your own data.
 3. Choose the file. Without season information, all rows go to the active season. To import several seasons at once, use a **Season** column or one sheet per season (see below). Missing seasons are created only after your explicit confirmation. Import the **oldest season first**. Growing-area files and project exports are recognized and refused with a hint.
-4. Resolve any unknown or ambiguous crops or beds directly in the preview (pick a target or skip those rows); each choice applies to all rows with the same source value. Row errors block only their own row.
+4. Resolve any unknown or ambiguous crops or beds directly in the preview (pick a target or skip those rows); each choice applies to all rows with the same source value. Rows that only lack this choice count as **Assignment open**, not as errors, and are imported only once assigned. Row errors block only their own row.
 
 ### What the file needs
 
