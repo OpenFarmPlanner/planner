@@ -3604,6 +3604,9 @@ user row, so double submits and concurrent admins cannot act twice.
 | `POST moderator-invitations/<id>/accept/` and `…/decline/` | the invited user |
 | `POST moderators/give-up/` | a moderator |
 
+Applications themselves (`moderator-requests/`) can be created, read and
+decided, never changed or deleted.
+
 All are session-only: API tokens and MCP have no access. Invitations go to
 existing, active, non-demo accounts; nobody is emailed. Staff and superusers
 are listed as admins and can neither be removed nor give up the role, so no
