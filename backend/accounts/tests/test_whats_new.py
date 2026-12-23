@@ -21,7 +21,9 @@ from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 from rest_framework.test import APITestCase
 
+from accounts.consent import CURRENT_VERSIONS, record_acceptance
 from accounts.models import (
+    DocumentConsent,
     ReleaseNoteEntry,
     ReleaseNoteFeed,
     ReleaseNotePublication,
@@ -96,6 +98,13 @@ def legal(entry_id: str, document: str = 'privacy', **overrides: Any) -> dict[st
         'legal_document': document,
         **overrides,
     }
+
+
+def consent(
+    entry_id: str, version: Any, document: str = 'terms', **overrides: Any
+) -> dict[str, Any]:
+    """A legal notice of a change the consent page asks to accept."""
+    return legal(entry_id, document, consent_version=version, **overrides)
 
 
 def manifest_bytes(
@@ -260,6 +269,22 @@ class ManifestValidationTest(TestCase):
             'legal false': legal('a', legal=False),
             'document as bool': legal('a', True),
             'moderators only': legal('a', audience='moderators'),
+        }
+        for name, item in cases.items():
+            with self.subTest(name), self.assertRaises(ManifestError):
+                parse_manifest(manifest_bytes([item]))
+
+    def test_consent_version_is_an_optional_date_on_a_legal_notice(self):
+        parsed = parse_manifest(
+            manifest_bytes([consent('a', '2027-01-31'), legal('b', 'terms'), entry('c')])
+        )
+        self.assertEqual([item.consent_version for item in parsed.entries], ['2027-01-31', '', ''])
+        cases = {
+            'without legal': {**entry('a'), 'consent_version': '2027-01-31'},
+            'not a date': consent('a', '2027-02-30'),
+            'other format': consent('a', '31.01.2027'),
+            'compact date': consent('a', '20270131'),
+            'number': consent('a', 2027),
         }
         for name, item in cases.items():
             with self.subTest(name), self.assertRaises(ManifestError):
@@ -1622,6 +1647,143 @@ class WhatsNewLegalNoticeApiTest(WhatsNewApiBase):
         self.client.force_authenticate(self.user)
         with self.assertNumQueries(6):
             self.assertEqual(len(self.feed()['releases']), 6)
+
+
+class ConsentNoticeOverviewTest(WhatsNewApiBase):
+    """A change the consent page asks to accept is history only, never announced."""
+
+    def history(self) -> dict[str, tuple[bool, str | None]]:
+        return {
+            item['id']: (item['unread'], item['legal'])
+            for release in self.feed()['releases']
+            for item in release['entries']
+        }
+
+    def test_it_neither_opens_an_overview_nor_counts_as_unread(self):
+        self.publish([consent('terms-v2', '2027-01-31')], 'r1', at=START)
+        with self.at(START + timedelta(hours=1)):
+            status = self.status()
+            self.assertEqual((status['summary_due'], status['unread']), (False, 0))
+            self.assertFalse(self.claim()['shown'])
+        self.assertEqual(self.history(), {'terms-v2': (False, 'terms')})
+
+    def test_it_stays_silent_whether_accepted_before_or_after_the_activation(self):
+        record_acceptance(self.user, DocumentConsent.DOCUMENT_TERMS)
+        self.publish([consent('terms-v2', '2027-01-31')], 'r1', at=START)
+        for user in (self.user, self.other):
+            self.client.force_authenticate(user)
+            with self.at(START + timedelta(hours=1)):
+                self.assertFalse(self.claim(user)['shown'])
+        record_acceptance(self.other, DocumentConsent.DOCUMENT_TERMS)
+        with self.at(START + timedelta(hours=2)):
+            self.assertFalse(self.claim(self.other)['shown'])
+
+    def test_the_overview_shows_only_the_other_due_notices(self):
+        self.publish(
+            [
+                consent('terms-v2', '2027-01-31'),
+                legal('terms-clarified', 'terms'),
+                legal('privacy-change'),
+                entry('a'),
+            ],
+            'r1',
+            at=START,
+            summaries=[summary('s1', ['a', 'terms-v2'])],
+        )
+        with self.at(START + timedelta(hours=1)):
+            claimed = self.claim()
+        self.assertEqual(
+            [item['id'] for item in claimed['legal']], ['privacy-change', 'terms-clarified']
+        )
+        self.assertEqual(claimed['summary']['id'], 's1')
+        self.assertFalse(claimed['summary']['more'])
+        self.assertEqual(claimed['status']['unread'], 3)
+
+    def test_a_document_without_required_consent_stays_announced(self):
+        self.publish([consent('privacy-change', '2027-01-31', 'privacy')], 'r1', at=START)
+        with self.at(START + timedelta(hours=1)):
+            self.assertEqual([item['id'] for item in self.claim()['legal']], ['privacy-change'])
+
+
+@mock.patch.dict(CURRENT_VERSIONS, {DocumentConsent.DOCUMENT_TERMS: '2027-05-01'})
+class ConsentChangesApiTest(WhatsNewApiBase):
+    URL = '/openfarmplanner/api/auth/consent/changes/'
+
+    def accepted(self, version: str, user=None) -> None:
+        DocumentConsent.objects.create(
+            user=user or self.user, document=DocumentConsent.DOCUMENT_TERMS, version=version
+        )
+
+    def changes(self, language: str = 'de') -> dict[str, Any]:
+        response = self.client.get(self.URL, {'language': language})
+        self.assertEqual(response.status_code, 200)
+        return response.data['changes']
+
+    def publish_versions(self, *versions: str) -> None:
+        self.publish(
+            [consent(f'terms-{version}', version) for version in versions]
+            + [legal('clarified', 'terms'), legal('privacy-change'), entry('a')],
+            'r1',
+            at=START,
+        )
+
+    def ids(self) -> list[str]:
+        return [item['id'] for item in self.changes().get('terms', [])]
+
+    def test_lists_every_version_since_the_accepted_one_newest_first(self):
+        self.publish_versions('2026-10-01', '2027-01-31', '2027-05-01', '2027-09-01')
+        self.accepted('2026-10-01')
+        self.assertEqual(self.ids(), ['terms-2027-05-01', 'terms-2027-01-31'])
+        self.assertEqual(
+            self.changes('fr')['terms'][0],
+            {
+                'id': 'terms-2027-05-01',
+                'version': '2027-05-01',
+                'title': None,
+                'summary': 'terms-2027-05-01 fr',
+                'details': None,
+            },
+        )
+
+    def test_an_account_without_a_recorded_acceptance_gets_every_marked_version(self):
+        self.publish_versions('2027-01-31', '2027-05-01')
+        self.assertEqual(self.ids(), ['terms-2027-05-01', 'terms-2027-01-31'])
+
+    def test_is_empty_without_notes_once_accepted_or_in_another_environment(self):
+        self.accepted('2026-07-15')
+        self.assertEqual(self.changes(), {})
+        self.publish_versions('2027-05-01')
+        self.assertEqual(self.ids(), ['terms-2027-05-01'])
+        ReleaseNoteEntry.objects.update(environment='elsewhere')
+        self.assertEqual(self.changes(), {})
+        ReleaseNoteEntry.objects.update(environment=settings.DEPLOYMENT_ENVIRONMENT)
+        self.accepted('2027-05-01')
+        self.assertEqual(self.changes(), {})
+
+    def test_a_rolled_back_notice_is_left_out(self):
+        self.publish_versions('2027-05-01')
+        self.publish([entry('a')], 'rollback', COMMIT_B, at=START + timedelta(hours=1))
+        self.assertEqual(self.changes(), {})
+
+    def test_needs_a_signed_in_user_and_a_supported_language(self):
+        self.assertEqual(self.client.get(self.URL, {'language': 'xx'}).status_code, 400)
+        self.assertEqual(self.client.get(self.URL).status_code, 400)
+        self.client.force_authenticate(None)
+        self.assertIn(self.client.get(self.URL, {'language': 'de'}).status_code, (401, 403))
+
+    def test_queries_stay_constant(self):
+        self.accepted('2026-07-15')
+        self.publish_versions('2027-01-31')
+        with self.assertNumQueries(4):  # savepoint, consent, notices, release
+            self.assertEqual(len(self.ids()), 1)
+        self.publish(
+            [consent(f'more-{day}', f'2027-04-{day:02d}') for day in range(1, 6)],
+            'r2',
+            COMMIT_B,
+            at=START + timedelta(hours=1),
+        )
+        with self.assertNumQueries(4):
+            self.assertEqual(len(self.ids()), 5)
 
 
 class E2ETimelineFixtureTest(TestCase):

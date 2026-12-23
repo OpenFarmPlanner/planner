@@ -2,12 +2,14 @@ import type {
   AccountActionResponse,
   AccountDeleteResponse,
   AuthUser,
+  ConsentChangesResponse,
   MeResponse,
   ProjectSwitchResponse,
   TableEditHintEvent,
   TableEditHintState,
 } from './types';
 import i18n, { getCurrentUiLanguage } from '../i18n';
+import type { SupportedLanguage } from '../i18n/languages';
 import { computeBaseURL } from '../api/httpClient';
 import { GUEST_DEMO_RESTRICTED_CODE } from '../api/errors';
 import { readCookie } from '../utils/cookies';
@@ -316,6 +318,10 @@ export async function reportTurnstileClientError(report: TurnstileClientErrorRep
       site_key: report.siteKey,
     }),
   });
+}
+
+export function getConsentChanges(language: SupportedLanguage): Promise<ConsentChangesResponse> {
+  return request<ConsentChangesResponse>(`/auth/consent/changes/?language=${language}`, { cache: 'no-store' });
 }
 
 export async function acceptConsent(document: string): Promise<AuthUser> {

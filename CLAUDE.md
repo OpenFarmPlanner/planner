@@ -588,7 +588,9 @@ build a throwaway local integration branch; never a shared branch:
 - When changing the privacy policy or related legal texts, decide case by case whether the change only requires informing users or whether it requires renewed active consent from existing users. If renewed consent is necessary, implement the corresponding consent/version bump flow in the same change; if it is not necessary, state that explicitly in the summary.
   Either way, a change to the text of the privacy policy or the terms (`legal.privacy.*`, `legal.terms.*`) needs a
   release-note fragment with `legal = true` so the What's New overview tells every existing user; CI enforces it
-  ([legal notices](docs/user-release-notes.md#legal-notices)).
+  ([legal notices](docs/user-release-notes.md#legal-notices)). A new terms version stamp always requires renewed consent
+  (same date in `CURRENT_VERSIONS`, note with `consent_version`); a minor clarification keeps the old stamp
+  ([rules](docs/user-release-notes.md#changes-that-need-renewed-consent)).
 
 ## QA / Exploratory Testing
 The owner's local `ofp-qa refresh` workflow includes acceptance cleanup before

@@ -10,7 +10,9 @@ Entries for crop-library moderators are hidden from every other account.
 A legal notice (privacy policy, terms) is presented in its own block of the
 automatic overview until it was shown there, whatever the account's
 "Show updates automatically" setting says; opening the history does not
-count. Rules: docs/user-release-notes.md, "What's New in the app".
+count. A notice of a change that needs renewed consent is the exception: the
+consent page explains it, so it is history only and never unread or announced.
+Rules: docs/user-release-notes.md, "What's New in the app".
 """
 
 from __future__ import annotations
@@ -30,6 +32,7 @@ from rest_framework.exceptions import PermissionDenied
 from crops.permissions import is_public_library_moderator
 
 from .account_hints import locked_hint_settings
+from .consent import is_consent_notice
 from .models import (
     ReleaseNoteEntry,
     ReleaseNoteFeed,
@@ -133,8 +136,14 @@ class AccountView:
     def is_new(self, entry: ReleaseNoteEntry) -> bool:
         return entry.available and self.is_new_publication(entry.introduced_by)
 
+    def is_announced(self, entry: ReleaseNoteEntry) -> bool:
+        """New, and not already explained by the consent page."""
+        return self.is_new(entry) and not is_consent_notice(
+            entry.legal_document, entry.consent_version
+        )
+
     def is_unread(self, entry: ReleaseNoteEntry, acknowledged: set[str]) -> bool:
-        return self.is_new(entry) and entry.entry_id not in acknowledged
+        return self.is_announced(entry) and entry.entry_id not in acknowledged
 
 
 def _environment() -> str:
@@ -263,7 +272,7 @@ def pending_legal(view: AccountView, entries: list[ReleaseNoteEntry]) -> list[Re
         (
             entry
             for entry in entries
-            if entry.legal_document and view.is_new(entry) and entry.entry_id not in shown
+            if entry.legal_document and view.is_announced(entry) and entry.entry_id not in shown
         ),
         key=_sort_key,
     )
