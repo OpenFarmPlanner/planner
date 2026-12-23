@@ -2066,35 +2066,49 @@ class CropSerializer(serializers.ModelSerializer):
         own_ids = set(
             self.instance.growing_methods.values_list('id', flat=True)
         ) if self.instance is not None and writes_methods else set()
+        error = self._growing_method_list_error(
+            methods, own_ids if writes_methods else None, cultivation_types,
+        )
+        if error is not None:
+            errors['growing_methods'] = error
+
+    @staticmethod
+    def _growing_method_list_error(
+        methods: list[dict[str, Any]], own_ids: set[int] | None,
+        cultivation_types: list[str] | None,
+    ) -> ErrorDetail | None:
+        """The (last) problem of a method list; ``own_ids`` is None unless it is written."""
+        error = None
         names: set[str] = set()
         seen_ids: set[int] = set()
         for method in methods:
             name_key = method['name'].strip().casefold()
-            method_id = method.get('id')
-            if method_id is not None and writes_methods and method_id in seen_ids:
-                errors['growing_methods'] = ErrorDetail(
+            method_id = method.get('id') if own_ids is not None else None
+            if method_id is not None and method_id in seen_ids:
+                error = ErrorDetail(
                     'A growing method can be listed only once.',
                     code='growing_method_id_duplicate',
                 )
-            elif method_id is not None and writes_methods and method_id not in own_ids:
-                errors['growing_methods'] = ErrorDetail(
+            elif method_id is not None and method_id not in own_ids:
+                error = ErrorDetail(
                     'Unknown growing method of this crop.', code='growing_method_unknown',
                 )
             elif name_key in names:
-                errors['growing_methods'] = ErrorDetail(
+                error = ErrorDetail(
                     'Growing method names must be unique within a crop.',
                     code='growing_method_name_duplicate',
                 )
             elif isinstance(cultivation_types, list) and cultivation_types and (
                 method['cultivation_type'] not in cultivation_types
             ):
-                errors['growing_methods'] = ErrorDetail(
+                error = ErrorDetail(
                     "A growing method's cultivation type must be one of the crop's.",
                     code='growing_method_cultivation_type_not_offered',
                 )
             names.add(name_key)
             if method_id is not None:
                 seen_ids.add(method_id)
+        return error
 
     def _validate_cultivation_types(self, attrs, errors):
         """Normalize cultivation_types; returns the resolved own value."""
