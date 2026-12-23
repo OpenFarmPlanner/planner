@@ -1,0 +1,75 @@
+name: Check E2E timing profile
+
+# The full release E2E assigns spec files to shards by the durations in
+# scripts/ci/e2e_timings.json (docs/testing-and-ci.md, "Duration-aware file
+# partitions"). Once a week this compares that profile with the newest green,
+# retry-free full run on main and opens or comments on one issue when it no
+# longer balances the shards. It changes no file, pushes nothing and starts no
+# E2E run; a person refreshes the profile in a reviewed PR.
+on:
+  schedule:
+    - cron: '41 4 * * 3'
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 'Full release E2E run on main to measure; empty takes the newest green one'
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: refresh-e2e-timings
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: main
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      # Only for Playwright's test discovery: no browser, build or backend.
+      - run: npm ci --ignore-scripts
+        working-directory: frontend
+
+      - name: Test the timing script and partitioning
+        run: node --test tests/test_e2e_sharding.cjs
+
+      - name: Compare the profile with a green run on main
+        id: compare
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.run_id }}
+        run: |
+          node scripts/ci/refresh_e2e_timings.cjs --check ${RUN_ID:+--run "$RUN_ID"} --report "$RUNNER_TEMP/report.md"
+          cat "$RUNNER_TEMP/report.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Open or update the issue
+        if: steps.compare.outputs.stale == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: 'Release E2E timing profile is stale: refresh scripts/ci/e2e_timings.json'
+        run: |
+          existing=$(gh issue list --state open --search "\"$TITLE\" in:title" --json number,title \
+            --jq 'map(select(.title == env.TITLE))[0].number // empty')
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --body-file "$RUNNER_TEMP/report.md"
+          else
+            printf '\nParent epic: #1049\n' >> "$RUNNER_TEMP/report.md"
+            gh issue create --title "$TITLE" --label ci --label P3 --body-file "$RUNNER_TEMP/report.md"
+          fi
