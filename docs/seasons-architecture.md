@@ -89,7 +89,10 @@ survives that reload; undoing an active-season deletion restores the season
 and switches back to it. Whenever the active season falls back (stored id
 missing or stale), `useActiveSeason.reload` writes the resolved id back to
 `localStorage` synchronously, as soon as the season list arrives, so the
-`X-Season-Id` header is never dropped while the project has seasons.
+`X-Season-Id` header is never dropped while the project has seasons. Only the
+latest load applies, and it keeps a stored id that changed while the list was
+loading: a season chosen in this or another tab meanwhile is newer than the
+list, which may not contain it yet (#1381).
 
 ## Season-scoping of planting plans
 

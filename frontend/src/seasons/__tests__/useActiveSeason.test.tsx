@@ -254,6 +254,35 @@ describe('useActiveSeason — active season resolution', () => {
     expect(window.localStorage.getItem('activeSeasonId:1')).toBe('3');
   });
 
+  it('keeps a season stored while the list was loading, even when the list does not have it yet', async () => {
+    // Another tab created season 4 and switched to it after this tab's list was answered.
+    let answer!: (value: unknown) => void;
+    listMock.mockReturnValueOnce(new Promise((resolve) => { answer = resolve; }));
+    const { result } = renderHook(() => useActiveSeason());
+    window.localStorage.setItem('activeSeasonId:1', '4');
+
+    await act(async () => answer({ data: { results: seasons } }));
+
+    expect(result.current.loaded).toBe(true);
+    expect(window.localStorage.getItem('activeSeasonId:1')).toBe('4');
+  });
+
+  it('ignores a season list answered before a newer load', async () => {
+    window.localStorage.setItem('activeSeasonId:1', '4');
+    let answerStale!: (value: unknown) => void;
+    listMock.mockReturnValueOnce(new Promise((resolve) => { answerStale = resolve; }));
+    const { result } = renderHook(() => useActiveSeason());
+    const current = [season(4, '2027-09-01', '2028-08-31'), ...seasons];
+    listMock.mockResolvedValueOnce({ data: { results: current } });
+    await act(() => result.current.reload());
+
+    await act(async () => answerStale({ data: { results: seasons } }));
+
+    expect(result.current.seasons.map(({ id }) => id)).toEqual([4, 3, 2, 1]);
+    expect(result.current.activeSeason?.id).toBe(4);
+    expect(window.localStorage.getItem('activeSeasonId:1')).toBe('4');
+  });
+
   it('leaves the stored id untouched when the project has no seasons at all', async () => {
     listMock.mockResolvedValue({ data: { results: [] } });
     const { result } = renderHook(() => useActiveSeason());
