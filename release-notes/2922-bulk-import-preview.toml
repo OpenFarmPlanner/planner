@@ -1,0 +1,39 @@
+id = "2922-bulk-import-preview"
+category = "improved"
+highlight = false
+link = "/app/crop-library"
+
+[text.de]
+title = "Übersichtlicherer Sammelimport"
+summary = "Beim Import mehrerer Kulturen steht zuerst, was du entscheiden musst, und jede Zeile hat ihre Aktion."
+details = "Sorten sind unter ihrer Kultur eingeklappt. Werte wählst du separat über „Werte auswählen“, und die Schaltfläche nennt, wie viele Einträge importiert werden."
+
+[text.en]
+title = "Clearer bulk import"
+summary = "When you import several crops, what needs your decision comes first and every row has its action."
+details = "Varieties are collapsed below their crop. You pick values separately with “Choose values”, and the button tells how many entries will be imported."
+
+[text.fr]
+title = "Import groupé plus clair"
+summary = "Lors de l’import de plusieurs cultures, ce qui demande une décision vient en premier et chaque ligne a son action."
+details = "Les variétés sont repliées sous leur culture. Les valeurs se choisissent à part avec « Choisir les valeurs », et le bouton indique combien d’entrées seront importées."
+
+[text.es]
+title = "Importación múltiple más clara"
+summary = "Al importar varios cultivos, primero aparece lo que debes decidir y cada fila tiene su acción."
+details = "Las variedades aparecen plegadas bajo su cultivo. Los valores se eligen aparte con «Elegir valores», y el botón indica cuántas entradas se importarán."
+
+[text.it]
+title = "Importazione multipla più chiara"
+summary = "Importando più colture, compare prima ciò che devi decidere e ogni riga ha la sua azione."
+details = "Le varietà sono chiuse sotto la loro coltura. I valori si scelgono a parte con «Scegli i valori», e il pulsante indica quante voci verranno importate."
+
+[text.pt]
+title = "Importação múltipla mais clara"
+summary = "Ao importar várias culturas, primeiro aparece o que precisa da sua decisão e cada linha tem a sua ação."
+details = "As variedades ficam recolhidas sob a respetiva cultura. Os valores escolhem-se à parte com «Escolher valores», e o botão indica quantas entradas serão importadas."
+
+[text.nl]
+title = "Overzichtelijkere bulkimport"
+summary = "Importeer je meerdere gewassen, dan staat eerst wat je moet beslissen en heeft elke rij een actie."
+details = "Rassen staan ingeklapt onder hun gewas. Waarden kies je apart met ‘Waarden kiezen’, en de knop toont hoeveel items worden geïmporteerd."

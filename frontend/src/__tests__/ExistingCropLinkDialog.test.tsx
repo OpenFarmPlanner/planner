@@ -437,4 +437,34 @@ describe('ExistingCropLinkDialog', () => {
     expect(screen.getByText(t('library.batchImport.linkHelpNew'))).toBeVisible();
   });
 
+
+  it('chooses only the values in the values-only batch mode and offers the reset (#2922)', async () => {
+    preview.mockResolvedValue({ data: { public_version: 4, crop_updated_at: '2026-11-14T12:00:00Z', changes: [
+      { field: 'growth_duration_days', local_value: 90, public_value: 80, pushable: true, pinnable: true },
+      { field: 'notes', local_value: 'Private notes', public_value: 'Shared', pushable: false, pinnable: false },
+    ] } });
+    const onApply = vi.fn();
+    const onReset = vi.fn();
+    // The second field cannot be pinned and was kept: a linked decision names it in neither list.
+    render(<MemoryRouter><ExistingCropLinkDialog publicCrop={publicCrop} candidates={[candidate]} allowSharing={false}
+      batchReview={{
+        decision: {
+          public_crop_id: 77, base_version: 4, link_to_library: true, target_id: 1,
+          expected_updated_at: '2026-11-14T12:00:00Z', pull_fields: [], pin_fields: ['growth_duration_days'],
+        },
+        valuesOnly: { onApply, onReset },
+      }} onClose={vi.fn()} onLinked={vi.fn()} /></MemoryRouter>);
+    await screen.findByTestId('public-crop-sync-row-growth_duration_days');
+    expect(screen.queryByRole('combobox')).toBeNull();
+    expect(screen.queryByRole('radio', { name: t('library.batchImport.copy') })).toBeNull();
+    expect(screen.queryByRole('radio', { name: t('library.batchImport.link') })).toBeNull();
+    expect(screen.queryByRole('button', { name: t('library.batchImport.skip') })).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: t('library.batchImport.applySelection') }));
+    expect(onApply).toHaveBeenCalledWith(expect.objectContaining({
+      target: { id: 1, updatedAt: '2026-11-14T12:00:00Z' }, publicVersion: 4, libraryFields: [],
+    }));
+    fireEvent.click(screen.getByRole('button', { name: t('library.batchImport.resetSelection') }));
+    expect(onReset).toHaveBeenCalled();
+  });
 });
