@@ -151,6 +151,7 @@ FR/ES/IT: `_one`, `_many`, `_other`. French treats **0 as singular**
 | Tag (eigenes Tag einer Kultur, code: tag) | Tag | Étiquette | Etiqueta | etichetta | etiqueta | tag |
 | Lieferant | Supplier | Fournisseur | Proveedor | fornitore | fornecedor | leverancier |
 | Anbauart | Cultivation type | Mode de culture | Tipo de cultivo | tipo di coltivazione | tipo de cultivo | teeltwijze |
+| Anbauverfahren (benanntes Verfahren einer Kultur, #2912) | Growing method | Méthode de culture | Método de cultivo | metodo di coltivazione | método de cultivo | teeltmethode |
 | Direktsaat | Direct sowing | Semis direct | Siembra directa | semina diretta | sementeira direta | directe zaai |
 | Pflanzung (Anbauart) | Transplanting | Plantation | Trasplante | trapianto | transplantação | uitplanten |
 | Pflanzung (eigene Anzucht) | Transplant (home-raised) | Plantation (plants autoproduits) | Trasplante (plantel propio) | trapianto di piantine autoprodotte | transplantação de plantas de viveiro próprias | uitplanten van eigen opkweek |

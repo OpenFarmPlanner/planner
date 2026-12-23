@@ -89,6 +89,11 @@ export const HISTORY_FIELD_LABEL_KEYS: Record<string, string> = {
   image_file_id: 'history.fieldLabels.image',
   selected_seed_demand_supplier_id: 'history.fieldLabels.selectedSeedDemandSupplier',
   timing_windows: 'history.fieldLabels.timingWindows',
+  growing_methods: 'history.fieldLabels.growingMethods',
+  // A plan's chosen method (#2912) and, in the project export, a window's method.
+  growing_method: 'history.fieldLabels.growingMethod',
+  growing_method_id: 'history.fieldLabels.growingMethod',
+  method_id: 'history.fieldLabels.growingMethod',
   // The import preview diffs the windows per kind, under the sheet's column keys.
   pre_cultivation_windows: 'timingWindows.kinds.pre_cultivation',
   direct_sowing_windows: 'timingWindows.kinds.direct_sowing',

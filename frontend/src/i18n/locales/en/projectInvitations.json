@@ -183,6 +183,7 @@
       "crop_supplier_data": "Supplier offers",
       "harvest_record": "Harvests",
       "harvest_allocation": "Harvest allocations",
+      "growing_method": "Growing methods",
       "timing_window": "Seasonal time windows",
       "geometry_version": "Area geometry"
     },

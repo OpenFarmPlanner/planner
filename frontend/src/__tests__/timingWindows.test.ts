@@ -7,6 +7,7 @@ import {
   formatTimingWindowEnvironmentGroup,
   formatTimingWindow,
   formatTimingWindows,
+  methodTimingWindows,
   monthsCoveredByTimingWindows,
   resolveTimingWindow,
   timingWindowContains,
@@ -57,6 +58,14 @@ describe('timing windows (shared fixture)', () => {
       const windows = testCase.windows as CropTimingWindow[];
       expect(applicableTimingWindows(windows, testCase.environment as CultivationEnvironment | null))
         .toEqual(testCase.applicable.map((index) => windows[index]));
+    }
+  });
+
+  it('lets a growing method replace the crop windows per kind', () => {
+    for (const testCase of cases.method) {
+      const sources = { crop: testCase.crop as CropTimingWindow[], method: testCase.method as CropTimingWindow[] };
+      expect(methodTimingWindows(sources.crop, sources.method))
+        .toEqual(testCase.expected.map(([source, index]) => sources[source as keyof typeof sources][index as number]));
     }
   });
 });

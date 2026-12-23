@@ -201,6 +201,17 @@ resolved after inheritance, on the effective windows.
 The crop list loads every window of the project in one query
 (`load_timing_window_index`), pinned in the list query-count tests.
 
+## Growing methods
+
+A crop's growing methods (#2912) have windows of their own: `CropTimingWindow`
+rows with `method` set, never part of the crop's `timing_windows`. Per kind, a
+plan with a method uses the method's windows when it has any of that kind,
+otherwise the crop's effective ones (`method_timing_windows`, frontend
+`methodTimingWindows`, pinned by the fixture's `method` cases); environment
+applicability follows. `sowing_months` and `sowing_months_by_environment` also
+cover the offered methods' windows. The live check takes `growing_method_id`.
+Details: [growing-methods.md](./growing-methods.md).
+
 ## History and undo
 
 The crop's own windows are part of its revision snapshot (`timing_windows`,
@@ -210,7 +221,8 @@ other crop field. A snapshot from before windows existed has no such key and
 leaves the current windows alone. A general window's snapshot has no
 `environment` key (`TimingWindow.snapshot_dict`), so revisions written before
 #2361 do not read as changed; an environment window carries it. The project
-export's `timing_window` table has an `environment` column.
+export's `timing_window` table has an `environment` column and a `method_id`
+column for a growing method's windows.
 
 ## Crop library
 
@@ -379,8 +391,9 @@ The JSON export carries the structured `timing_windows` list instead.
 ## Planning hints
 
 Never blocking (`farm/services/timing_window_check.py`). The windows are the
-crop's effective windows that apply in the plan's growing environment (see
-[Growing environments](#growing-environments)). A date is checked only when
+crop's effective windows, per kind replaced by the plan's growing method's
+(see [Growing methods](#growing-methods)), that apply in the plan's growing
+environment (see [Growing environments](#growing-environments)). A date is checked only when
 such windows of the matching kind exist:
 
 - direct sowing: the planting date (= sowing date) against Direktsaat;

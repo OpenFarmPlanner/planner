@@ -558,6 +558,9 @@ def sync_crop_species_across_crop_group(
                 action=EntityRevision.ACTION_UPDATED, snapshot=_serialize_instance(member),
                 display_name=_entity_display_name(member), changed_fields=['crop_species_id'],
             )
+    from farm.services.growing_methods import reconcile_offered_growing_methods
+
+    reconcile_offered_growing_methods(crop.project_id, {crop.pk, *(m.pk for m in members)})
     return updated
 
 

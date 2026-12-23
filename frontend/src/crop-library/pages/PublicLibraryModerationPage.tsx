@@ -141,6 +141,8 @@ const reviewedProposalState = (
     ? { review_against_current: true } : {}),
 });
 
+// No `padding="checkbox"`: its MUI rule outranks `p: 0` here, and the 44px
+// checkbox target then no longer fits the 44px column (#2934).
 const speciesSelectionCellSx = {
   position: 'sticky', left: 0, zIndex: 2, bgcolor: 'background.paper',
   width: 44, minWidth: 44, maxWidth: 44, p: 0,
@@ -1244,7 +1246,7 @@ export default function PublicLibraryModerationPage() {
                       </colgroup>
                       <TableHead>
                         <TableRow>
-                          <TableCell padding="checkbox" sx={speciesSelectionCellSx}>
+                          <TableCell sx={speciesSelectionCellSx}>
                             <Checkbox
                               sx={{ p: 1.25 }} checked={allCompleteSelected}
                               indeterminate={!allCompleteSelected && selectedSpeciesProposals.length > 0}
@@ -1277,7 +1279,7 @@ export default function PublicLibraryModerationPage() {
                           return <TableRow key={proposal.id} selected={selectedSpeciesIds.has(proposal.id)}
                             data-decision-row={`species:${proposal.id}`}
                             aria-label={proposal.name} tabIndex={-1}>
-                            <TableCell padding="checkbox" sx={speciesSelectionCellSx}>
+                            <TableCell sx={speciesSelectionCellSx}>
                               <DisabledActionTooltip title={isSpeciesProposalComplete(proposal)
                                 ? '' : t('library.moderation.species.bulkIncomplete')}>
                                 <Checkbox

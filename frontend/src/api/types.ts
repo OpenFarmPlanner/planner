@@ -329,6 +329,13 @@ export interface Crop {
   timing_windows?: CropTimingWindow[];
   /** Per kind the own windows, else (for a Sorte) the Kultur's, flagged `inherited` (read-only). */
   effective_timing_windows?: EffectiveCropTimingWindow[];
+  /**
+   * The crop's own named growing methods (#2912); a write replaces the whole
+   * list. A linked Sorte has none and offers its Kultur's. Project data only.
+   */
+  growing_methods?: CropGrowingMethod[];
+  /** The methods a plan of this crop can choose: own, or the Kultur's flagged `inherited` (read-only). */
+  effective_growing_methods?: EffectiveCropGrowingMethod[];
   /** Months (1-12) an effective Anzucht or Direktsaat window overlaps this year, any environment (read-only). */
   sowing_months?: number[];
   /**
@@ -370,6 +377,28 @@ export interface CropTimingWindow {
 }
 
 export interface EffectiveCropTimingWindow extends CropTimingWindow {
+  inherited: boolean;
+}
+
+/**
+ * A named growing method of a crop (#2912). Empty values use the crop's.
+ * Mirrors `GrowingMethodSerializer` in backend/farm/crops/serializers/growing_methods.py.
+ */
+export interface CropGrowingMethod {
+  /** Omitted for a new method; an existing id updates that method in place. */
+  id?: number | null;
+  name: string;
+  cultivation_type: CultivationType;
+  growth_duration_days: number | null;
+  harvest_duration_days: number | null;
+  propagation_duration_days: number | null;
+  row_spacing_cm: number | null;
+  distance_within_row_cm: number | null;
+  timing_windows: CropTimingWindow[];
+}
+
+export interface EffectiveCropGrowingMethod extends CropGrowingMethod {
+  id: number;
   inherited: boolean;
 }
 
@@ -3326,6 +3355,8 @@ export interface PlantingPlan extends PlantingPlanActualDates {
   // draft as long as at least one of crop/bed is chosen.
   crop: number | null;
   cultivation_type?: PlanCultivationType | '';
+  /** One of the crop's `effective_growing_methods`, or null (#2912). */
+  growing_method?: number | null;
   /** Stored per plan; omitted on create, the crop's default applies (#2395). */
   planning_type?: PlanningType;
   crop_name?: string | null;

@@ -622,7 +622,9 @@
       "supplier": "Leverancier",
       "image": "Afbeelding",
       "selectedSeedDemandSupplier": "Leverancier voor zaadbehoefte",
-      "timingWindows": "Seizoensperioden"
+      "timingWindows": "Seizoensperioden",
+      "growingMethod": "Teeltmethode",
+      "growingMethods": "Teeltmethoden"
     },
     "objectTypes": {
       "crop": "Gewas",

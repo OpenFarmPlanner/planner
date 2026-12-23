@@ -183,6 +183,7 @@
       "crop_supplier_data": "Lieferangebote",
       "harvest_record": "Ernten",
       "harvest_allocation": "Erntezuordnungen",
+      "growing_method": "Anbauverfahren",
       "timing_window": "Saisonale Zeiträume",
       "geometry_version": "Flächengeometrie"
     },

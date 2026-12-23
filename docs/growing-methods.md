@@ -1,0 +1,154 @@
+# Growing methods (Anbauverfahren)
+
+A crop can describe several named **growing methods** (#2912): onions grown as
+seed onions or as pickling onions, both direct-sown, each with its own sowing
+period, growth duration and spacing. A planting plan chooses one of them and
+then plans with that method's values. A crop without methods works exactly as
+before and shows nothing new.
+
+Status: delivered in parts. Part 1 is the data model, the value resolution,
+the planning hints, the API, history, restore and the project exports. The
+crop form and detail view (part 2) and the method choice in planting plans
+(part 3) follow; until then methods are maintained through the API only.
+
+## Model
+
+`CropGrowingMethod` (`farm/models/crops.py`) belongs to one crop:
+
+| Field | Meaning |
+| --- | --- |
+| `name` | Required, at most 100 characters, unique per crop ignoring case and surrounding spaces (checked by the serializer). |
+| `cultivation_type` | `pre_cultivation` or `direct_sowing`; one of the crop's cultivation types. |
+| `growth_duration_days`, `harvest_duration_days`, `propagation_duration_days` | Optional, replace the crop value. |
+| `row_spacing_m`, `distance_within_row_m` | Optional, in metres (SI); the API reads and writes centimetres. |
+| `position` | Display order. |
+
+A method's windows are `CropTimingWindow` rows with `method` set. The crop's
+own windows have `method = NULL`; every crop-level reader
+(`load_timing_window_index`, `replace_crop_timing_windows`) filters on that, so
+method windows never appear as crop windows.
+
+`PlantingPlan.growing_method` is a nullable FK (`SET_NULL`).
+
+Seed rate, sowing depth and yield stay crop values in this version: the
+handbook rows that motivated the feature differ mainly in calendar, duration
+and spacing, and a per-method seed rate would split the seed demand logic.
+
+## Who offers which methods
+
+Methods are stored on a general Kultur or on a crop without one. A linked
+Sorte has no methods of its own and offers its general Kultur's
+(`offering_crop()` in `farm/services/growing_methods.py`); the crop API
+refuses methods on a linked Sorte (`growing_methods_on_variety`) and returns
+the offered ones as `effective_growing_methods` with `inherited: true`.
+
+## Value resolution for a plan
+
+For a plan, the first value found wins (`resolve_plan_crop_field()`):
+
+1. an explicit value on the plan (its own row spacing and distance, explicit
+   harvest dates);
+2. the chosen method's value;
+3. the Sorte's own value;
+4. the general Kultur's value.
+
+Everything that reads a crop duration or spacing for a plan goes through this
+resolver: harvest date calculation (`PlantingPlan._effective_crop_days`), the
+propagation start of hints, tasks and germination, plant counts (rows and the
+area estimate, `resolve_plan_plants_per_m2`), an area entered as a plant count,
+the recommended layout spacing, the seed and young-plant demand and the yield
+comparison.
+
+A plan never keeps or reports a method its crop does not offer:
+
+- Choosing another crop or cultivation type in the plan form clears an
+  incompatible method.
+- A change to which methods a crop offers runs
+  `reconcile_offered_growing_methods`: deleting the general Kultur, moving a
+  Sorte or Kultur to another crop species (species review, library swap, the
+  crop group's species sync) or renaming its variety. It clears the method of
+  every plan whose crop no longer offers it, with a plan revision that names
+  the lost method (`_cleared_growing_method_id`). When the crop offers that
+  method again (the Kultur restored, the Sorte moved back) and the plan has not
+  changed since, the plan gets it back.
+- Value resolution (`plan_growing_method`) and the plan API's `growing_method`
+  ignore a method the crop does not offer, should a stored link still point to
+  one.
+
+A later seasonal duration (#2776) attaches to the method, or to the crop when
+no method is chosen.
+
+### Windows
+
+Per kind, a plan with a method uses the method's windows when the method has
+any of that kind, in every growing environment; otherwise the crop's
+effective windows of that kind (`method_timing_windows()` in
+`farm/services/timing_windows.py`, frontend twin `methodTimingWindows()` in
+`frontend/src/crops/timingWindows.ts`, both pinned by the `method` cases of
+`tests/fixtures/timing_windows.json`). Applicability for the plan's growing
+environment is resolved afterwards, as for crop windows. A method's general
+window therefore replaces the crop's tunnel window of the same kind: a method
+describes a different season, not a different place.
+
+Perennial plantings ignore a method's harvest windows; they keep the annual
+harvest window of the crop.
+
+The crop's `sowing_months` and `sowing_months_by_environment` also cover the
+windows of every offered method, so the sowing-month filter finds a crop by
+any of its methods.
+
+## Cultivation type of a plan
+
+The last change wins:
+
+- choosing a method sets the plan's cultivation type to the method's; a
+  transplanting method also allows bought-in young plants
+  (`purchased_transplant`);
+- a method and an explicit cultivation type that does not match it in the same
+  request is an error (`growing_method_cultivation_type_mismatch`);
+- changing only the crop or the cultivation type to one the method does not
+  offer clears the method.
+
+A method of another crop is refused (`growing_method_not_offered`); a method of
+another project reads as nonexistent.
+
+## Changing methods
+
+`CropSerializer.growing_methods` replaces the crop's whole list. An item with
+the `id` of one of the crop's methods updates that method in place, so plans
+keep it; other items become new methods. At most 20 methods per crop and 50
+windows per method.
+
+- Removing a method clears it on its plans; their calculated harvest dates are
+  recalculated from the crop values. Explicit harvest dates stay. Each such
+  plan gets a revision naming the cleared method, even when its dates stay.
+- Changing a method's growth or harvest duration recalculates the calculated
+  harvest dates of its plans.
+- Changing a plan's method recalculates its calculated dates and keeps explicit
+  ones, like a crop change.
+
+## History, restore and exports
+
+- A crop's revision snapshot holds its methods under `growing_methods`, each
+  with its windows (`method_snapshot()`). Crop restore, batch undo and project
+  restore write them back; a restored method keeps its id, so project restore
+  can also restore the plans' references. A crop restore or undo that brings a
+  method back relinks the plans whose latest revision is the one that cleared
+  that method (`relink_cleared_growing_methods`); a plan changed since then
+  keeps what it has now. A snapshot from before methods
+  existed has no such key and leaves the current methods alone.
+- The plan snapshot holds `growing_method_id`.
+- The project spreadsheet export has a `growing_method` table, a `method_id`
+  column in `timing_window` and a `growing_method_id` column in
+  `planting_plan`. The account data export has `crop_growing_methods`.
+- A season copy or split keeps the plan's method; an individual-plant append
+  joins only a plan with the same method.
+
+The crop spreadsheet and JSON exchange do not carry methods yet (part 2) and
+never remove them.
+
+## Crop library
+
+Methods are project data, like timing windows: never published, imported,
+synced or diffed with the crop library. See
+[crop-library-architecture.md](./crop-library-architecture.md#project-only-crop-data).

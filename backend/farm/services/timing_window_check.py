@@ -17,6 +17,11 @@ cultivation environment of its parcel (or its bed's parcel): per kind the
 windows limited to that environment, otherwise the general ones. A location
 plan, or a parcel without an environment, uses only the general windows.
 
+A plan with a growing method (#2912) uses, per kind, the method's windows
+when it has any of that kind, otherwise the crop's; its propagation duration
+is the method's when set. Two methods of the same cultivation type therefore
+never share their windows.
+
 General harvest periods are shown on the crop. Plan dates follow the plan's
 explicit dates or its planting date and durations.
 
@@ -38,15 +43,21 @@ from farm.services.crop_inheritance import (
     resolve_crop_field,
     resolve_effective_timing_window_list,
 )
+from farm.services.growing_methods import plan_growing_method, resolve_plan_crop_field
+from farm.services.planning_type import PERENNIAL
 from farm.services.timing_windows import (
     KIND_DIRECT_SOWING,
+    KIND_HARVEST,
     KIND_PLANTING,
     KIND_PRE_CULTIVATION,
+    MethodTimingWindowIndex,
     TimingWindow,
     TimingWindowIndex,
     any_window_contains,
     applicable_windows,
+    load_method_timing_window_index,
     load_timing_window_index,
+    method_timing_windows,
     normalize_environment,
     windows_by_kind,
 )
@@ -132,7 +143,7 @@ def dates_to_check(
         return [(KIND_DIRECT_SOWING, planting_date)]
     if KIND_PLANTING in kinds_with_windows:
         return [(KIND_PLANTING, planting_date)]
-    propagation_days = resolve_crop_field(crop, 'propagation_duration_days', index)
+    propagation_days = resolve_plan_crop_field(plan, 'propagation_duration_days', index)
     if not propagation_days:
         return []
     try:
@@ -144,13 +155,15 @@ def dates_to_check(
 class TimingWindowChecker:
     """Loads one project's windows once and checks any number of its plans.
 
-    A list response therefore costs one extra query, whatever its length.
+    A list response therefore costs one extra query, whatever its length, and
+    a second one once a plan with a growing method is checked.
     """
 
     def __init__(self, project_id: int, general_crop_index: GeneralCropIndex | None = None) -> None:
         self.project_id = project_id
         self._general_crop_index = general_crop_index
         self._windows: TimingWindowIndex | None = None
+        self._method_windows: MethodTimingWindowIndex | None = None
 
     @property
     def general_crop_index(self) -> GeneralCropIndex:
@@ -164,16 +177,33 @@ class TimingWindowChecker:
             self._windows = load_timing_window_index(project_id=self.project_id)
         return self._windows
 
-    def applicable_windows(self, plan: PlantingPlan) -> list[TimingWindow]:
-        """The crop's effective windows that apply in the plan's growing environment."""
-        if plan.crop is None or not self.windows:
+    @property
+    def method_windows(self) -> MethodTimingWindowIndex:
+        if self._method_windows is None:
+            self._method_windows = load_method_timing_window_index(project_id=self.project_id)
+        return self._method_windows
+
+    def plan_windows(self, plan: PlantingPlan) -> list[TimingWindow]:
+        """The plan's windows before applicability: its method's per kind, else the crop's."""
+        if plan.crop is None:
             return []
-        return applicable_windows(
-            resolve_effective_timing_window_list(
-                plan.crop, self.windows, self.general_crop_index, plan.planning_type,
-            ),
-            plan_environment(plan),
-        )
+        crop_windows = resolve_effective_timing_window_list(
+            plan.crop, self.windows, self.general_crop_index, plan.planning_type,
+        ) if self.windows else []
+        method = plan_growing_method(plan, self.general_crop_index)
+        if method is None:
+            return crop_windows
+        own = self.method_windows.get(method.pk, [])
+        if plan.planning_type == PERENNIAL:
+            own = [window for window in own if window.kind != KIND_HARVEST]
+        return method_timing_windows(crop_windows, own)
+
+    def applicable_windows(self, plan: PlantingPlan) -> list[TimingWindow]:
+        """The plan's windows (see :meth:`plan_windows`) that apply in its growing environment."""
+        windows = self.plan_windows(plan)
+        if not windows:
+            return []
+        return applicable_windows(windows, plan_environment(plan))
 
     def check_plan(self, plan: PlantingPlan) -> list[TimingWindowFinding]:
         crop = plan.crop
