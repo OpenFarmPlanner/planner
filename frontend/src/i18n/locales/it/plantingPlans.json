@@ -820,6 +820,7 @@
     "exportScopeAllSeasons": "Tutte le stagioni di questo progetto",
     "targetProject": "Progetto: {{project}}",
     "activeSeason": "Stagione attiva: {{season}}",
+    "requirementHint": "Aiuole e colture devono già esistere nel progetto. Sostituisci le righe di esempio del modello con i tuoi dati.",
     "oldestFirstHint": "Consiglio: importa prima le stagioni più vecchie così la rotazione e l’occupazione delle aiuole considerano gli anni precedenti.",
     "dropzoneAria": "Seleziona o trascina un file da importare",
     "dropzoneTitle": "Seleziona un file o trascinalo qui",
@@ -854,6 +855,9 @@
     "partialImportSkipped_one": "{{count}} riga con errori verrà saltata",
     "partialImportSkipped_many": "{{count}} righe con errori verranno saltate",
     "partialImportSkipped_other": "{{count}} righe con errori verranno saltate",
+    "partialImportOpen_one": "Senza assegnazione verrà saltata anche {{count}} riga in sospeso.",
+    "partialImportOpen_many": "Senza assegnazione verranno saltate anche {{count}} righe in sospeso.",
+    "partialImportOpen_other": "Senza assegnazione verranno saltate anche {{count}} righe in sospeso.",
     "noValidRowsNotice": "Nessuna riga valida pronta per l’importazione.",
     "showErrors_one": "Mostra {{count}} errore",
     "showErrors_many": "Mostra {{count}} errori",
@@ -884,7 +888,8 @@
       "skipped_other": "{{count}} saltati",
       "error_one": "{{count}} errore",
       "error_many": "{{count}} errori",
-      "error_other": "{{count}} errori"
+      "error_other": "{{count}} errori",
+      "open": "Assegnazione in sospeso: {{count}}"
     },
     "columns": {
       "season": "Stagione",
@@ -906,7 +911,7 @@
       "ambiguous": "Ambiguo",
       "unknown": "Sconosciuto",
       "chooseTarget": "Scegli destinazione",
-      "unresolvedOption": "Non risolto (errore)",
+      "unresolvedOption": "Non risolto",
       "skipRows": "Salta righe",
       "affectedRows_one": "{{count}} riga interessata",
       "affectedRows_many": "{{count}} righe interessate",
@@ -914,16 +919,6 @@
     },
     "template": {
       "filenameBase": "Piano_colturale_Modello",
-      "locationName": "Sito principale",
-      "parcelA": "Appezzamento A",
-      "parcelB": "Appezzamento B",
-      "bed1": "Aiuola 1",
-      "bed2": "Aiuola 2",
-      "cropCarrot": "Carota",
-      "varietyCarrot": "Nantese",
-      "cropTomato": "Pomodoro",
-      "varietyTomato": "San Marzano",
-      "cropLettuce": "Lattuga",
       "historyNote": "Esempio storico dell’anno precedente",
       "plannedNote": "Esempio pianificato per la prossima stagione"
     },

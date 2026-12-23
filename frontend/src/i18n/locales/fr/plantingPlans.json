@@ -820,6 +820,7 @@
     "exportScopeAllSeasons": "Toutes les saisons de ce projet",
     "targetProject": "Projet : {{project}}",
     "activeSeason": "Saison active : {{season}}",
+    "requirementHint": "Les planches et les cultures doivent déjà exister dans le projet. Remplacez les lignes d’exemple du modèle par vos propres données.",
     "oldestFirstHint": "Recommandation : importez d’abord les saisons les plus anciennes afin que la rotation et l’occupation des planches tiennent compte des années précédentes.",
     "dropzoneAria": "Choisir ou déposer un fichier à importer",
     "dropzoneTitle": "Choisissez un fichier ou déposez-le ici",
@@ -854,6 +855,9 @@
     "partialImportSkipped_one": "{{count}} ligne en erreur sera ignorée",
     "partialImportSkipped_many": "{{count}} lignes en erreur seront ignorées",
     "partialImportSkipped_other": "{{count}} lignes en erreur seront ignorées",
+    "partialImportOpen_one": "{{count}} ligne en attente d’affectation sera aussi ignorée sans affectation.",
+    "partialImportOpen_many": "{{count}} lignes en attente d’affectation seront aussi ignorées sans affectation.",
+    "partialImportOpen_other": "{{count}} lignes en attente d’affectation seront aussi ignorées sans affectation.",
     "noValidRowsNotice": "Aucune ligne valide n’est prête à être importée.",
     "showErrors_one": "Afficher {{count}} erreur",
     "showErrors_many": "Afficher {{count}} erreurs",
@@ -884,7 +888,8 @@
       "skipped_other": "{{count}} ignorés",
       "error_one": "{{count}} erreur",
       "error_many": "{{count}} erreurs",
-      "error_other": "{{count}} erreurs"
+      "error_other": "{{count}} erreurs",
+      "open": "Affectation en attente : {{count}}"
     },
     "columns": {
       "season": "Saison",
@@ -906,7 +911,7 @@
       "ambiguous": "Ambigu",
       "unknown": "Inconnu",
       "chooseTarget": "Choisir une cible",
-      "unresolvedOption": "Non résolu (erreur)",
+      "unresolvedOption": "Non résolu",
       "skipRows": "Ignorer les lignes",
       "affectedRows_one": "{{count}} ligne concernée",
       "affectedRows_many": "{{count}} lignes concernées",
@@ -914,16 +919,6 @@
     },
     "template": {
       "filenameBase": "Plans_de_culture_Modele",
-      "locationName": "Site principal",
-      "parcelA": "Parcelle A",
-      "parcelB": "Parcelle B",
-      "bed1": "Planche 1",
-      "bed2": "Planche 2",
-      "cropCarrot": "Carotte",
-      "varietyCarrot": "Nantaise",
-      "cropTomato": "Tomate",
-      "varietyTomato": "Cœur de Bœuf",
-      "cropLettuce": "Laitue",
       "historyNote": "Exemple historique de l’année précédente",
       "plannedNote": "Exemple planifié pour la saison prochaine"
     },

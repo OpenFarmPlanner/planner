@@ -28,9 +28,9 @@ Ein neues Projekt bringt einen leeren Standort mit, der nach dem Projekt benannt
 Auf der Seite **Anbauplanung** kannst du Anbaupläne der aktuellen Ansicht, der gesamten Saison oder aller Saisonen als **OpenDocument (.ods)**, **Excel (.xlsx)**, **CSV** oder **JSON** exportieren und auch wieder importieren:
 
 1. Wähle neben der Tabelle **Anbaupläne importieren** (oder auf der leeren Seite direkt die Import-Schaltfläche).
-2. Lade bei Bedarf eine Vorlage mit Beispielen herunter (**ODS**, **Excel**, **CSV** oder **JSON**) und fülle sie in LibreOffice, Excel oder einem Texteditor aus. Spaltenköpfe werden in allen unterstützten Sprachen erkannt.
+2. Lade bei Bedarf eine Vorlage mit Beispielen herunter (**ODS**, **Excel**, **CSV** oder **JSON**) und fülle sie in LibreOffice, Excel oder einem Texteditor aus. Spaltenköpfe werden in allen unterstützten Sprachen erkannt. Beete und Kulturen müssen im Projekt bereits angelegt sein. Die Beispielzeilen verwenden die Flächen und Kulturen der Vorlagen für Anbauflächen und Kulturen; ersetze sie durch deine eigenen Daten.
 3. Wähle die Datei aus. Ohne Saisonangabe landen alle Zeilen in der aktiven Saison. Für mehrere Saisonen auf einmal nutzt du eine **Saison**-Spalte oder ein Tabellenblatt pro Saison (siehe unten). Noch fehlende Saisonen legt OpenFarmPlanner erst nach ausdrücklicher Bestätigung an. Importiere die **älteste Saison zuerst**. Dateien mit Anbauflächen und Projektexporte werden erkannt und mit einem Hinweis abgelehnt.
-4. Unbekannte oder mehrdeutige Kulturen und Beete löst du direkt in der Vorschau auf (Ziel wählen oder Zeilen überspringen); jede Wahl gilt für alle Zeilen mit demselben Quellwert. Fehler blockieren nur die jeweilige Zeile.
+4. Unbekannte oder mehrdeutige Kulturen und Beete löst du direkt in der Vorschau auf (Ziel wählen oder Zeilen überspringen); jede Wahl gilt für alle Zeilen mit demselben Quellwert. Zeilen, denen nur diese Zuordnung fehlt, zählen als **Zuordnung offen**, nicht als Fehler, und werden erst nach der Zuordnung importiert. Fehler blockieren nur die jeweilige Zeile.
 
 ### Was die Datei braucht
 
