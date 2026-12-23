@@ -896,30 +896,43 @@ Owner decision 2026-12-23 (#2984): for a risky-PR merge, the full suite counts
 as passed when each shard passed in some attempt of the same run on the PR's
 exact head. When one shard fails for a reason you can name (normally a tracked
 flake; file or update its issue), use **Re-run failed jobs** on that run
-(`gh run rerun RUN_ID --failed`) instead of dispatching a fresh one. Each re-run
-needs its own named reason; a shard that fails again is diagnosed, not re-run
-until it passes. Playwright retries and raised timeouts stay forbidden.
+(`gh run rerun RUN_ID --failed`) instead of dispatching a fresh one. At most
+one re-run per shard per run counts: a shard that fails a second time is
+diagnosed, not re-run until it passes, and a fresh dispatch is needed only
+after a fix or a head change. Playwright retries and raised timeouts stay
+forbidden.
 
 The run's **Full release E2E result** job is re-run too and stays red: it still
 requires all four receipts from the current attempt, so a mixed-attempt run is
-never production evidence and never lets a scheduled run skip. Check the run with
+never production evidence and never lets a scheduled run skip. Check the run
+from the root of a trusted checkout of freshly fetched `origin/main`, never from
+the PR's worktree (a PR could otherwise certify itself by editing the checker or
+the workflow it compares with):
 
 ```sh
 python3 -m scripts.ci.release_e2e_receipts --pr PR_NUMBER
 ```
 
-which reads, through the authenticated `gh` CLI, the newest manual dispatch of
-`release-e2e.yml` for the open PR's head SHA. It passes only when the run is
-complete and, for each shard `1..N` of the run's own job names, an unexpired
-`release-shard-<k>-attempt-<a>` receipt of that run and SHA exists, the shard
-job of attempt `a` passed its SHA check, full partition verification and
-receipt upload, and the shard passed in every later attempt. The newest receipt
-of a shard counts, so a later failure of a shard that passed earlier rejects the
-run. It prints which attempt supplied each shard and whether the run is a
-single-attempt pass. Record that output with the merge. A fresh dispatch is
-only needed when the head changed (including the fix for a shard that failed
-again) or the receipts have expired (seven days); a newer dispatch for the same
-head replaces the older run as the one that is checked.
+It reads, through the authenticated `gh` CLI, the newest manual dispatch of
+`release-e2e.yml` for the open PR's head SHA. It passes only when:
+
+- the run is complete and its shard count (from the run's own job names) equals
+  the one in that checkout's `release-e2e.yml`;
+- for each shard, an unexpired `release-shard-<k>-attempt-<a>` receipt of that
+  run and SHA exists, the shard job of attempt `a` passed its SHA check, full
+  partition verification and receipt upload, and the shard passed in every later
+  attempt (the newest receipt counts, so a later failure rejects the run);
+- no shard failed in more than one real execution (GitHub's carried-over copies
+  of a job keep its start time and runner and count once).
+
+It prints the head SHA, which attempt supplied each shard, every failed attempt
+and whether the run is a single-attempt pass. Record that output in the PR or in
+the PR's #1058 row, and pin the merge to the SHA it printed (the merge API's
+`sha` parameter: `PUT /repos/{owner}/{repo}/pulls/{number}/merge` with
+`sha=<head SHA>`), so a push between the check and the merge fails the merge
+instead of merging an unchecked head. A fresh dispatch is only needed when the
+head changed or the receipts have expired (seven days); a newer dispatch for the
+same head replaces the older run as the one that is checked.
 
 ## E2E: sharded across runners, serial inside one
 
