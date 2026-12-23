@@ -51,11 +51,21 @@ const setup = (entries: PublicCrop[] = [parent, behind, current, missing]) => {
   return render(<MemoryRouter><PublicCropBatchImportDialog open projectId={42} initialParents={[parent]}
     onClose={vi.fn()} onComplete={vi.fn()} onRequestStarted={vi.fn()} /></MemoryRouter>);
 };
-const rowOf = (name: string) => {
-  const rows = screen.getAllByRole('listitem');
-  return (rows.find(row => row.querySelector('p')?.textContent === name)
-    ?? rows.find(row => row.querySelector('p')?.textContent?.includes(name))) as HTMLElement;
+const rows = () => [...document.querySelectorAll<HTMLElement>('[data-batch-row]')];
+const rowOf = (name: string) => (rows().find(row => row.dataset.batchName === name)
+  ?? rows().find(row => row.dataset.batchName?.includes(name))) as HTMLElement;
+const openVarieties = async () => {
+  await waitFor(() => expect(document.querySelector('[aria-expanded]')).not.toBeNull());
+  for (const toggle of document.querySelectorAll<HTMLElement>('button[aria-expanded="false"]')) {
+    await userEvent.click(toggle);
+  }
 };
+const importButton = () => screen.getByRole('button', { name: /(^| )importieren$/i });
+/** The preview is ready once the button names the number of entries. */
+const readyEntries = async (count: number) => screen.findByRole('button', {
+  name: (count === 1 ? text.batchImport.importEntries_one : text.batchImport.importEntries_other).replace('{{count}}', String(count)),
+});
+const sectionHeadings = () => screen.getAllByRole('heading', { level: 3 }).map(node => node.textContent);
 const actionName = (name: string) => text.batchImport.actionNamed.replace('{{name}}', name);
 const updateButton = (name: string) => screen.queryByRole('button', { name: text.batchImport.updateNamed.replace('{{name}}', name) });
 
@@ -70,9 +80,11 @@ describe('PublicCropBatchImportDialog update action', () => {
 
   it('offers the action only on the linked entry with a newer library version', async () => {
     setup();
+    await openVarieties();
     await screen.findByText(text.batchImport.rowStatus.linkedUpdate);
     expect(screen.getAllByRole('button', { name: / aktualisieren$/ })).toHaveLength(1);
     expect(updateButton('Tomato (Roma)')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /3 Sorten: Roma, Cherry, Beef/ })).toHaveTextContent('1 Aktualisierung verfügbar');
     expect(within(rowOf('Tomato (Cherry)')).queryByRole('button', { name: /aktualisieren/ })).toBeNull();
     expect(within(rowOf('Tomato (Beef)')).queryByRole('button', { name: /aktualisieren/ })).toBeNull();
     expect(apiMocks.publicUpdate).not.toHaveBeenCalled();
@@ -80,8 +92,9 @@ describe('PublicCropBatchImportDialog update action', () => {
 
   it('keeps the selection and project values when the comparison is cancelled', async () => {
     setup();
+    await openVarieties();
     await screen.findByText(text.batchImport.rowStatus.linkedUpdate);
-    const importButton = screen.getByRole('button', { name: text.batchImport.import });
+    const button = importButton();
     await userEvent.click(updateButton('Tomato (Roma)')!);
     await screen.findByText(text.publicUpdate.dialogTitle);
     expect(apiMocks.publicUpdate).toHaveBeenCalledWith(12);
@@ -90,12 +103,13 @@ describe('PublicCropBatchImportDialog update action', () => {
     await waitFor(() => expect(screen.queryByText(text.publicUpdate.dialogTitle)).toBeNull());
     expect(apiMocks.importToProject).not.toHaveBeenCalled();
     expect(apiMocks.listAll).toHaveBeenCalledTimes(1);
-    expect(importButton).toBeEnabled();
+    expect(button).toBeEnabled();
     expect(updateButton('Tomato (Roma)')).toHaveFocus();
   });
 
   it('updates only that row, refreshes the statuses in place and keeps the rest of the preview', async () => {
     setup();
+    await openVarieties();
     await screen.findByText(text.batchImport.rowStatus.linkedUpdate);
     apiMocks.listAll.mockResolvedValue({
       results: [parent, { ...behind, project_import_status: status(12, true) }, current, missing],
@@ -110,13 +124,14 @@ describe('PublicCropBatchImportDialog update action', () => {
     expect(apiMocks.listAll).toHaveBeenCalledTimes(2);
     expect(within(rowOf('Tomato (Roma)')).getByText(text.batchImport.rowStatus.alreadyLinked)).toBeInTheDocument();
     expect(updateButton('Tomato (Roma)')).toBeNull();
-    expect(screen.getByRole('checkbox', { name: text.batchImport.includeVarieties })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: /Sorten einbeziehen/ })).toBeChecked();
     expect(rowOf('Tomato (Beef)')).toBeInTheDocument();
     await waitFor(() => expect(rowOf('Tomato (Roma)')).toHaveFocus());
   });
 
   it('keeps the other rows\' choices and returns focus to the row after keeping a value local', async () => {
     setup();
+    await openVarieties();
     await screen.findByText(text.batchImport.rowStatus.linkedUpdate);
     await choose('Tomato (Beef)', text.batchImport.skip);
     apiMocks.publicUpdate.mockResolvedValue({ data: {
@@ -138,6 +153,7 @@ describe('PublicCropBatchImportDialog update action', () => {
 
   it('disables the row actions until the refreshed statuses arrive', async () => {
     setup();
+    await openVarieties();
     await screen.findByText(text.batchImport.rowStatus.linkedUpdate);
     let resolveRefresh: (value: unknown) => void = () => undefined;
     apiMocks.listAll.mockReturnValue(new Promise((resolve) => { resolveRefresh = resolve; }));
@@ -157,8 +173,9 @@ describe('PublicCropBatchImportDialog update action', () => {
 
   it('works while Importieren is disabled and is operable with the keyboard', async () => {
     setup([parent, behind, current]);
+    await openVarieties();
     await screen.findByText(text.batchImport.rowStatus.linkedUpdate);
-    expect(screen.getByRole('button', { name: text.batchImport.import })).toBeDisabled();
+    expect(importButton()).toBeDisabled();
 
     updateButton('Tomato (Roma)')!.focus();
     await userEvent.keyboard('{Enter}');
@@ -168,6 +185,7 @@ describe('PublicCropBatchImportDialog update action', () => {
 
   it('closes the open comparison and shows the error when the project changes before applying', async () => {
     setup();
+    await openVarieties();
     await screen.findByText(text.batchImport.rowStatus.linkedUpdate);
     await userEvent.click(updateButton('Tomato (Roma)')!);
     const apply = await screen.findByRole('button', { name: text.publicUpdate.apply });
@@ -182,6 +200,7 @@ describe('PublicCropBatchImportDialog update action', () => {
 
   it('refuses to open the update when the active project changed', async () => {
     setup();
+    await openVarieties();
     await screen.findByText(text.batchImport.rowStatus.linkedUpdate);
     window.localStorage.setItem('activeProjectId', '99');
     await userEvent.click(updateButton('Tomato (Roma)')!);
@@ -208,13 +227,12 @@ const setupNew = (entries: PublicCrop[], parents: PublicCrop[]) => {
 };
 const actionBox = (name: string) => {
   const row = rowOf(name);
-  return within(row).getByRole('combobox', { name: actionName(row.querySelector('p')!.textContent!) });
+  return within(row).getByRole('combobox', { name: actionName(row.dataset.batchName!) });
 };
 const choose = async (name: string, label: string) => {
   await userEvent.click(actionBox(name));
   await userEvent.click(await screen.findByRole('option', { name: label }));
 };
-const counts = () => screen.getAllByRole('status').map(node => node.textContent).join(' ');
 
 describe('PublicCropBatchImportDialog row actions', () => {
   beforeEach(() => {
@@ -235,34 +253,48 @@ describe('PublicCropBatchImportDialog row actions', () => {
 
   it('shows a selection instead of Prüfen for entries without a possible match', async () => {
     setupNew([newParent, newVariety, cucumber], [newParent, cucumber]);
-    await screen.findByText(/Bereit \(3\)/);
+    await readyEntries(3);
+    expect(sectionHeadings()).toEqual(['Bereit (2)']);
     expect(screen.queryByRole('button', { name: /prüfen/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /Werte/ })).toBeNull();
     for (const name of ['Strawberry', 'Cucumber']) {
-      expect(actionBox(name)).toHaveTextContent(text.batchImport.link);
+      expect(actionBox(name)).toHaveTextContent(text.batchImport.linkShort);
+      expect(rowOf(name)).toHaveTextContent(text.batchImport.newInProject);
     }
     await userEvent.click(actionBox('Cucumber'));
     expect(screen.getAllByRole('option').map(option => option.textContent)).toEqual(
-      ['Importieren und verknüpfen', 'Einmalig importieren', 'Überspringen']);
+      ['Verknüpfen', 'Einmalig importieren', 'Überspringen']);
   });
 
   it('updates the counts at once and blocks and frees the varieties of a skipped parent', async () => {
     setupNew([newParent, newVariety], [newParent]);
-    await screen.findByText(/Bereit \(2\)/);
+    await readyEntries(2);
+    const toggle = screen.getByRole('button', { name: /^1 Sorte: Elsanta/ });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(rowOf('Elsanta')).toBeUndefined();
+
     await choose('Strawberry', text.batchImport.skip);
-    expect(counts()).toContain('Bereit (0)');
-    expect(counts()).toContain('Übersprungen (2)');
+    expect(sectionHeadings()).toEqual(['Bereit (0)']);
+    expect(importButton()).toBeDisabled();
+    expect(toggle).toHaveTextContent('1 Sorte wird ebenfalls übersprungen');
+    expect(rowOf('Strawberry')).not.toHaveTextContent(text.batchImport.newInProject);
+    await userEvent.click(toggle);
     const varietyRow = rowOf('Elsanta');
     expect(within(varietyRow).getByText(text.batchImport.parentSkipped)).toBeInTheDocument();
     expect(within(varietyRow).queryByRole('combobox')).toBeNull();
+
     await choose('Strawberry', text.batchImport.copy);
-    expect(counts()).toContain('Bereit (2)');
+    await readyEntries(2);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
     expect(within(rowOf('Elsanta')).getByRole('combobox')).toBeInTheDocument();
+    expect(toggle).not.toHaveTextContent('abweichend');
+    await choose('Elsanta', text.batchImport.skip);
+    expect(toggle).toHaveTextContent('1 abweichend');
   });
 
   it('is operable with the keyboard', async () => {
     setupNew([cucumber], [cucumber]);
-    await screen.findByText(/Bereit \(1\)/);
+    await readyEntries(1);
     actionBox('Cucumber').focus();
     await userEvent.keyboard('{Enter}');
     await userEvent.keyboard('{ArrowDown}{Enter}');
@@ -271,14 +303,15 @@ describe('PublicCropBatchImportDialog row actions', () => {
 
   it('imports one linked entry, one one-time entry and a skipped variety and counts them', async () => {
     setupNew([newParent, newVariety, cucumber], [newParent, cucumber]);
-    await screen.findByText(/Bereit \(3\)/);
+    await readyEntries(3);
     await choose('Cucumber', text.batchImport.copy);
+    await openVarieties();
     await choose('Elsanta', text.batchImport.skip);
     apiMocks.importBatch.mockResolvedValue({ data: { groups: [
       { parent_id: 10, entries: [{ public_crop_id: 10, operation: 'created' }] },
       { parent_id: 12, entries: [{ public_crop_id: 12, operation: 'copied' }] },
     ] } });
-    await userEvent.click(screen.getByRole('button', { name: text.batchImport.import }));
+    await userEvent.click(await readyEntries(2));
     await screen.findByText('Importiert (2)');
     expect(apiMocks.importBatch.mock.calls[0][0].groups).toEqual([
       { parent_id: 10, decisions: [{ public_crop_id: 10, base_version: 1, link_to_library: true }] },
@@ -289,12 +322,12 @@ describe('PublicCropBatchImportDialog row actions', () => {
 
   it('names an entry on a merged or replaced crop species instead of offering a retry (#2762)', async () => {
     setupNew([newParent, newVariety, cucumber], [newParent, cucumber]);
-    await screen.findByText(/Bereit \(3\)/);
+    await readyEntries(3);
     apiMocks.importBatch.mockResolvedValue({ data: { groups: [
       { parent_id: 10, entries: [{ public_crop_id: 10, operation: 'created' }] },
       { parent_id: 12, error_code: 'crop_species_retired' },
     ] } });
-    await userEvent.click(screen.getByRole('button', { name: text.batchImport.import }));
+    await userEvent.click(importButton());
 
     expect(await screen.findByText(text.importSpeciesRetired.replace('{{name}}', 'Cucumber'))).toBeInTheDocument();
     expect(screen.getByText(text.batchImport.failedCount.replace('{{count}}', '1'))).toBeInTheDocument();
@@ -303,59 +336,114 @@ describe('PublicCropBatchImportDialog row actions', () => {
 
   it('offers all three actions as batch default and keeps individual choices and rows in review', async () => {
     setupNew([newParent, cucumber, matchedParent, reviewParent], [newParent, cucumber, matchedParent, reviewParent]);
-    await screen.findByText(/Bereit \(3\)/);
+    await readyEntries(3);
     await choose('Cucumber', text.batchImport.skip);
-    const batchDefault = screen.getByRole('combobox', { name: text.batchImport.batchDefault });
+    const batchDefault = screen.getByRole('combobox', { name: text.batchImport.forAllNamed });
     await userEvent.click(batchDefault);
     expect(screen.getAllByRole('option').map(option => option.textContent)).toEqual(
-      ['Importieren und verknüpfen', 'Einmalig importieren', 'Überspringen']);
+      ['Verknüpfen', 'Einmalig importieren', 'Überspringen']);
     await userEvent.click(screen.getByRole('option', { name: text.batchImport.copy }));
     expect(actionBox('Strawberry')).toHaveTextContent(text.batchImport.copy);
     expect(actionBox('Cucumber')).toHaveTextContent(text.batchImport.skip);
-    expect(within(rowOf('Chard')).getByText(/Einmalig importieren/)).toBeInTheDocument();
+    expect(actionBox('Chard')).toHaveTextContent(text.batchImport.copy);
     expect(rowOf('Kale')).toHaveTextContent(text.batchImport.rowStatus.needsReview);
-    expect(counts()).toContain('Prüfung nötig (1)');
+    expect(sectionHeadings()).toEqual(['Entscheidung nötig (1)', 'Bereit (2)']);
+    expect(screen.getByText('Kale wird ohne Entscheidung ausgelassen.')).toBeInTheDocument();
   });
 
   it('names the value result of a matched entry and follows the batch default', async () => {
     setupNew([matchedParent], [matchedParent]);
-    await screen.findByText(/Bereit \(1\)/);
-    const row = rowOf('Chard');
-    expect(row).toHaveTextContent('Importieren und verknüpfen · 1 leeres Feld wird ergänzt, 2 eigene Werte bleiben');
-    expect(row).not.toHaveTextContent(/Unterschiede/);
-    expect(within(row).queryByRole('combobox')).toBeNull();
-    await userEvent.click(screen.getByRole('combobox', { name: text.batchImport.batchDefault }));
+    await readyEntries(1);
+    const result = 'Ergänzt deine Kultur: 1 Feld neu, 2 eigene Werte bleiben';
+    expect(rowOf('Chard')).toHaveTextContent(result);
+    expect(rowOf('Chard')).not.toHaveTextContent(/Unterschiede/);
+    expect(actionBox('Chard')).toHaveTextContent(text.batchImport.linkShort);
+    await userEvent.click(screen.getByRole('combobox', { name: text.batchImport.forAllNamed }));
     await userEvent.click(screen.getByRole('option', { name: text.batchImport.copy }));
-    expect(row).toHaveTextContent('Einmalig importieren · 1 leeres Feld wird ergänzt, 2 eigene Werte bleiben');
+    expect(rowOf('Chard')).toHaveTextContent(result);
+    expect(actionBox('Chard')).toHaveTextContent(text.batchImport.copy);
   });
 
-  it('opens the comparison only on click with the applying action and returns the choice', async () => {
+  it('chooses values without fixing the action and resets to the preselection (#2922)', async () => {
     setupNew([matchedParent, reviewParent], [matchedParent, reviewParent]);
-    await screen.findByText(/Bereit \(1\)/);
-    expect(within(rowOf('Kale')).getByRole('button', { name: text.batchImport.reviewNamed.replace('{{name}}', 'Kale') })).toHaveTextContent('Prüfen');
+    await readyEntries(1);
+    const chooseForAll = async (label: string) => {
+      await userEvent.click(screen.getByRole('combobox', { name: text.batchImport.forAllNamed }));
+      await userEvent.click(screen.getByRole('option', { name: label }));
+    };
+    const link = () => within(rowOf('Chard')).queryByRole('button', { name: /Werte für Chard/ });
     expect(within(rowOf('Kale')).getByText(/Unterschiede \(1\)/)).toBeInTheDocument();
-    expect(screen.queryByText(text.importDecision.title)).toBeNull();
-    await userEvent.click(screen.getByRole('combobox', { name: text.batchImport.batchDefault }));
-    await userEvent.click(screen.getByRole('option', { name: text.batchImport.copy }));
-    const open = within(rowOf('Chard')).getByRole('button', { name: text.batchImport.selectValuesNamed.replace('{{name}}', 'Chard') });
-    expect(open).toHaveTextContent('Werte auswählen');
-    await userEvent.click(open);
+    expect(within(rowOf('Kale')).queryByRole('combobox')).toBeNull();
+    await chooseForAll(text.batchImport.copy);
+    expect(link()).toHaveTextContent('Werte auswählen');
+
+    // Only the value comparison for the current action: no target, mode or skip.
+    await userEvent.click(link()!);
     const dialog = await screen.findByRole('dialog', { name: text.importDecision.title });
-    expect(within(dialog).getByRole('radio', { name: text.batchImport.copy })).toBeChecked();
-    expect(within(dialog).getByRole('radio', { name: text.batchImport.link })).not.toBeChecked();
-    expect(within(dialog).queryByRole('button', { name: 'Weiter' })).toBeNull();
-
-    await userEvent.click(within(dialog).getByRole('radio', { name: text.batchImport.link }));
+    await within(dialog).findByTestId('public-crop-sync-row-growth_duration_days');
+    expect(within(dialog).queryByRole('radio', { name: text.batchImport.copy })).toBeNull();
+    expect(within(dialog).queryByRole('radio', { name: text.batchImport.link })).toBeNull();
+    expect(within(dialog).queryByRole('combobox')).toBeNull();
+    expect(within(dialog).queryByRole('button', { name: text.batchImport.skip })).toBeNull();
+    expect(within(dialog).getByText(text.importDecision.copyHelp)).toBeInTheDocument();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Abbrechen' }));
-    expect(within(rowOf('Chard')).getByText(/Einmalig importieren/)).toBeInTheDocument();
+    await waitFor(() => expect(link()).toHaveFocus());
+    expect(link()).toHaveTextContent('Werte auswählen');
 
-    await userEvent.click(within(rowOf('Chard')).getByRole('button', { name: /Werte für Chard auswählen/ }));
+    // Confirming the unchanged preselection is already an own selection.
+    await userEvent.click(link()!);
     const second = await screen.findByRole('dialog', { name: text.importDecision.title });
-    await userEvent.click(within(second).getByRole('radio', { name: text.batchImport.link }));
-    await userEvent.click(await within(second).findByRole('button', { name: text.batchImport.applySelection }));
-    await waitFor(() => expect(within(rowOf('Chard')).getByText(/Importieren und verknüpfen/)).toBeInTheDocument());
-    expect(screen.queryByRole('dialog', { name: text.importDecision.title })).toBeNull();
+    await within(second).findByTestId('public-crop-sync-row-growth_duration_days');
+    await userEvent.click(within(second).getByRole('button', { name: text.batchImport.applySelection }));
+    await waitFor(() => expect(link()).toHaveTextContent('Werte ändern'));
+    expect(link()).toHaveFocus();
+    expect(rowOf('Chard')).toHaveTextContent('Eigene Auswahl: 1 Feld neu, 2 eigene Werte bleiben');
+
+    // It does not fix the action.
+    await chooseForAll(text.batchImport.skip);
+    expect(actionBox('Chard')).toHaveTextContent(text.batchImport.skip);
+    expect(link()).toBeNull();
+    expect(rowOf('Chard')).not.toHaveTextContent(/Eigene Auswahl/);
+    await chooseForAll(text.batchImport.linkShort);
+    expect(rowOf('Chard')).toHaveTextContent('Eigene Auswahl:');
+
+    await userEvent.click(link()!);
+    const third = await screen.findByRole('dialog', { name: text.importDecision.title });
+    await userEvent.click(within(third).getByRole('button', { name: text.batchImport.resetSelection }));
+    await waitFor(() => expect(link()).toHaveTextContent('Werte auswählen'));
+    expect(rowOf('Chard')).not.toHaveTextContent(/Eigene Auswahl/);
     expect(apiMocks.importBatch).not.toHaveBeenCalled();
+  });
+
+  it('keeps a value selection across action changes and imports exactly the chosen fields (#2922)', async () => {
+    setupNew([matchedParent], [matchedParent]);
+    await readyEntries(1);
+    await userEvent.click(within(rowOf('Chard')).getByRole('button', { name: 'Werte für Chard auswählen' }));
+    const dialog = await screen.findByRole('dialog', { name: text.importDecision.title });
+    const growth = await within(dialog).findByTestId('public-crop-sync-row-growth_duration_days');
+    await userEvent.click(growth.querySelector<HTMLInputElement>('input[value="library"]')!);
+    await userEvent.click(within(dialog).getByRole('button', { name: text.batchImport.applySelection }));
+    const result = 'Eigene Auswahl: 1 Feld neu, 1 eigener Wert bleibt, 1 eigener Wert wird ersetzt';
+    await waitFor(() => expect(rowOf('Chard')).toHaveTextContent(result));
+
+    for (const action of [text.batchImport.copy, text.batchImport.skip, text.batchImport.linkShort]) {
+      await choose('Chard', action);
+      expect(screen.queryByRole('dialog', { name: text.importDecision.title })).toBeNull();
+    }
+    expect(rowOf('Chard')).toHaveTextContent(result);
+    apiMocks.importBatch.mockResolvedValue({
+      data: { groups: [{ parent_id: 20, entries: [{ public_crop_id: 20, operation: 'linked' }] }] },
+    });
+    await userEvent.click(importButton());
+    await screen.findByText('Bestehende Einträge verknüpft (1)');
+    expect(apiMocks.importBatch.mock.calls[0][0].groups).toEqual([{
+      parent_id: 20,
+      decisions: [{
+        public_crop_id: 20, base_version: 3, link_to_library: true, target_id: 200,
+        expected_updated_at: '2026-12-01T10:00:00+00:00',
+        pull_fields: ['growth_duration_days', 'harvest_duration_days'], pin_fields: ['notes'], push_fields: [],
+      }],
+    }]);
   });
 
   it('shows the real value result after resolving a needs-review row in copy, link and replace flows (#2725)', async () => {
@@ -380,7 +468,7 @@ describe('PublicCropBatchImportDialog row actions', () => {
     });
 
     setupNew([broccoli], [broccoli]);
-    await screen.findByText(/Prüfung nötig \(1\)/);
+    await screen.findByRole('heading', { name: 'Entscheidung nötig (1)' });
     expect(apiMocks.publicSyncPreview).not.toHaveBeenCalled();
 
     // Resolve via "Prüfen" -> "Einmalig importieren".
@@ -391,36 +479,34 @@ describe('PublicCropBatchImportDialog row actions', () => {
     await userEvent.click(within(firstDialog).getByRole('button', { name: text.batchImport.applySelection }));
 
     await waitFor(() => expect(rowOf('Broccoli')).toHaveTextContent(
-      'Einmalig importieren · 2 leere Felder werden ergänzt, 3 eigene Werte bleiben',
+      'Ergänzt deine Kultur: 2 Felder neu, 3 eigene Werte bleiben',
     ));
-    expect(rowOf('Broccoli')).not.toHaveTextContent(text.batchImport.valueResult.none);
+    expect(actionBox('Broccoli')).toHaveTextContent(text.batchImport.copy);
+    expect(sectionHeadings()).toEqual(['Bereit (1)']);
+    const reviewAgain = () => within(rowOf('Broccoli')).getByRole('button', {
+      name: text.batchImport.reviewNamed.replace('{{name}}', 'Broccoli'),
+    });
+    expect(reviewAgain()).toHaveFocus();
+    expect(within(rowOf('Broccoli')).queryByRole('button', { name: /Werte/ })).toBeNull();
 
-    // Reopen via "Werte auswählen" -> switch to "Importieren und verknüpfen".
-    await userEvent.click(within(rowOf('Broccoli')).getByRole('button', { name: text.batchImport.selectValuesNamed.replace('{{name}}', 'Broccoli') }));
+    // The action chosen there is changed in the row, without a dialog.
+    await choose('Broccoli', text.batchImport.linkShort);
+    expect(rowOf('Broccoli')).toHaveTextContent('Ergänzt deine Kultur: 2 Felder neu, 3 eigene Werte bleiben');
+
+    // Choose a library value for one filled field -> adds "1 eigener Wert wird ersetzt".
+    await userEvent.click(reviewAgain());
     const secondDialog = await screen.findByRole('dialog', { name: text.importDecision.title });
-    expect(within(secondDialog).getByRole('radio', { name: text.batchImport.copy })).toBeChecked();
-    await userEvent.click(within(secondDialog).getByRole('radio', { name: text.batchImport.link }));
-    await within(secondDialog).findByTestId('public-crop-sync-row-growth_duration_days');
+    expect(within(secondDialog).getByRole('radio', { name: text.batchImport.link })).toBeChecked();
+    const growthRow = await within(secondDialog).findByTestId('public-crop-sync-row-growth_duration_days');
+    await userEvent.click(growthRow.querySelector<HTMLInputElement>('input[value="library"]')!);
     await userEvent.click(within(secondDialog).getByRole('button', { name: text.batchImport.applySelection }));
 
     await waitFor(() => expect(rowOf('Broccoli')).toHaveTextContent(
-      'Importieren und verknüpfen · 2 leere Felder werden ergänzt, 3 eigene Werte bleiben',
-    ));
-    expect(rowOf('Broccoli')).not.toHaveTextContent(text.batchImport.valueResult.none);
-
-    // Choose a library value for one filled field -> adds "1 eigener Wert wird ersetzt".
-    await userEvent.click(within(rowOf('Broccoli')).getByRole('button', { name: text.batchImport.selectValuesNamed.replace('{{name}}', 'Broccoli') }));
-    const thirdDialog = await screen.findByRole('dialog', { name: text.importDecision.title });
-    const growthRow = await within(thirdDialog).findByTestId('public-crop-sync-row-growth_duration_days');
-    await userEvent.click(growthRow.querySelector<HTMLInputElement>('input[value="library"]')!);
-    await userEvent.click(within(thirdDialog).getByRole('button', { name: text.batchImport.applySelection }));
-
-    await waitFor(() => expect(rowOf('Broccoli')).toHaveTextContent(
-      'Importieren und verknüpfen · 2 leere Felder werden ergänzt, 2 eigene Werte bleiben, 1 eigener Wert wird ersetzt',
+      'Ergänzt deine Kultur: 2 Felder neu, 2 eigene Werte bleiben, 1 eigener Wert wird ersetzt',
     ));
 
     // Confirm the submitted batch payload matches the displayed counts (3 pulled = 2 filled + 1 replaced, 2 pinned = 2 kept).
-    await userEvent.click(screen.getByRole('button', { name: text.batchImport.import }));
+    await userEvent.click(importButton());
     await screen.findByText('Bestehende Einträge verknüpft (1)');
     expect(apiMocks.importBatch.mock.calls[0][0].groups).toEqual([{
       parent_id: 22,
@@ -458,7 +544,7 @@ describe('PublicCropBatchImportDialog row actions', () => {
     }));
 
     setupNew([lettuce], [lettuce]);
-    await screen.findByText(/Prüfung nötig \(1\)/);
+    await screen.findByRole('heading', { name: 'Entscheidung nötig (1)' });
 
     const pickTargetAndApply = async (buttonName: string, targetLabel: string, expectField?: string) => {
       await userEvent.click(within(rowOf('Lettuce')).getByRole('button', { name: buttonName }));
@@ -472,26 +558,27 @@ describe('PublicCropBatchImportDialog row actions', () => {
     };
 
     const reviewBtn = text.batchImport.reviewNamed.replace('{{name}}', 'Lettuce');
-    const selectBtn = text.batchImport.selectValuesNamed.replace('{{name}}', 'Lettuce');
+    // A row resolved through "Prüfen" keeps that link for later changes.
+    const selectBtn = reviewBtn;
 
     await pickTargetAndApply(reviewBtn, 'Kopfsalat A', 'growth_duration_days');
     await waitFor(() => expect(rowOf('Lettuce')).toHaveTextContent(
-      'Importieren und verknüpfen · 2 leere Felder werden ergänzt, 1 eigener Wert bleibt',
+      'Ergänzt deine Kultur: 2 Felder neu, 1 eigener Wert bleibt',
     ));
 
     await pickTargetAndApply(selectBtn, 'Kopfsalat B', 'propagation_duration_days');
     await waitFor(() => expect(rowOf('Lettuce')).toHaveTextContent(
-      'Importieren und verknüpfen · 1 leeres Feld wird ergänzt',
+      'Ergänzt deine Kultur: 1 Feld neu',
     ));
     expect(rowOf('Lettuce')).not.toHaveTextContent(/eigener Wert/);
 
     await pickTargetAndApply(selectBtn, 'Kopfsalat Identisch');
     await waitFor(() => expect(rowOf('Lettuce')).toHaveTextContent(
-      `Importieren und verknüpfen · ${text.batchImport.valueResult.none}`,
+      text.batchImport.valueResult.none,
     ));
 
     await pickTargetAndApply(selectBtn, text.importConflictDialog.importAsNew);
-    await waitFor(() => expect(rowOf('Lettuce')).toHaveTextContent('Importieren und verknüpfen'));
+    await waitFor(() => expect(rowOf('Lettuce')).toHaveTextContent(text.batchImport.newInProject));
     expect(rowOf('Lettuce')).not.toHaveTextContent(text.batchImport.valueResult.none);
   });
 
@@ -531,7 +618,9 @@ describe('PublicCropBatchImportDialog row actions', () => {
       });
 
     setupNew([bean, beanVariety, matchedParent, nameOnlyIdentical], [bean, matchedParent, nameOnlyIdentical]);
-    await screen.findByText(/Bereit \(3\)/);
+    await readyEntries(3);
+    expect(sectionHeadings()).toEqual(['Entscheidung nötig (1)', 'Bereit (2)']);
+    await openVarieties();
 
     const varietyFullName = `Ackerbohne (${beanVariety.variety})`;
     const beanRow = rowOf('Ackerbohne');
@@ -543,13 +632,13 @@ describe('PublicCropBatchImportDialog row actions', () => {
       expect(within(row).queryByRole('button', { name: text.batchImport.selectValuesNamed.replace('{{name}}', fullName) })).toBeNull();
       expect(within(row).queryByRole('button', { name: /Werte/ })).toBeNull();
       expect(within(row).queryByRole('button', { name: /prüfen/i })).toBeNull();
-      expect(within(row).getByRole('combobox', { name: actionName(fullName) })).toHaveTextContent(text.batchImport.link);
+      expect(within(row).getByRole('combobox', { name: actionName(fullName) })).toHaveTextContent(text.batchImport.linkShort);
     }
 
     // Only the three row actions are offered — never "Als neue Kultur importieren".
     await userEvent.click(actionBox(varietyFullName));
     expect(screen.getAllByRole('option').map(option => option.textContent)).toEqual([
-      text.batchImport.link, text.batchImport.copy, text.batchImport.skip,
+      text.batchImport.linkShort, text.batchImport.copy, text.batchImport.skip,
     ]);
     expect(screen.queryByRole('option', { name: text.importConflictDialog.importAsNew })).toBeNull();
     await userEvent.keyboard('{Escape}');
@@ -560,7 +649,7 @@ describe('PublicCropBatchImportDialog row actions', () => {
     expect(within(rowOf('Erbse')).queryByRole('combobox')).toBeNull();
 
     // Without individual choices, identical matches follow "Standardaktion", including "Überspringen".
-    const batchDefault = screen.getByRole('combobox', { name: text.batchImport.batchDefault });
+    const batchDefault = screen.getByRole('combobox', { name: text.batchImport.forAllNamed });
     await userEvent.click(batchDefault);
     await userEvent.click(screen.getByRole('option', { name: text.batchImport.copy }));
     expect(actionBox('Ackerbohne')).toHaveTextContent(text.batchImport.copy);
@@ -569,12 +658,13 @@ describe('PublicCropBatchImportDialog row actions', () => {
     await userEvent.click(batchDefault);
     await userEvent.click(screen.getByRole('option', { name: text.batchImport.skip }));
     expect(actionBox('Ackerbohne')).toHaveTextContent(text.batchImport.skip);
-    expect(actionBox(varietyFullName)).toHaveTextContent(text.batchImport.skip);
-    expect(within(beanRow).getByText(text.batchImport.valueResult.none)).toBeInTheDocument();
+    expect(within(rowOf(varietyFullName)).getByText(text.batchImport.parentSkipped)).toBeInTheDocument();
+    expect(within(rowOf(varietyFullName)).queryByRole('combobox')).toBeNull();
+    expect(within(rowOf('Ackerbohne')).queryByText(text.batchImport.valueResult.none)).toBeNull();
 
     // Keyboard selection works on the identical matched row.
     await userEvent.click(batchDefault);
-    await userEvent.click(screen.getByRole('option', { name: text.batchImport.link }));
+    await userEvent.click(screen.getByRole('option', { name: text.batchImport.linkShort }));
     actionBox(varietyFullName).focus();
     await userEvent.keyboard('{Enter}');
     await userEvent.keyboard('{ArrowDown}{Enter}');
@@ -603,22 +693,23 @@ describe('PublicCropBatchImportDialog row actions', () => {
     render(<MemoryRouter><PublicCropBatchImportDialog open projectId={42} initialParents={[parent, bean]}
       onClose={vi.fn()} onComplete={vi.fn()} onRequestStarted={vi.fn()} /></MemoryRouter>);
 
-    await screen.findByText(/Bereit \(2\)/);
+    await readyEntries(2);
+    await openVarieties();
     await choose('Ackerbohne', text.batchImport.copy);
 
     // Changing Standardaktion leaves the individual choice untouched while unchosen rows follow it.
-    await userEvent.click(screen.getByRole('combobox', { name: text.batchImport.batchDefault }));
+    await userEvent.click(screen.getByRole('combobox', { name: text.batchImport.forAllNamed }));
     await userEvent.click(screen.getByRole('option', { name: text.batchImport.skip }));
     expect(actionBox('Ackerbohne')).toHaveTextContent(text.batchImport.copy);
     expect(actionBox('Ackerbohne (Hangdown)')).toHaveTextContent(text.batchImport.skip);
 
     // Toggling "Sorten einbeziehen" off and on keeps the individual choice on Ackerbohne.
-    const includeVarieties = screen.getByRole('checkbox', { name: text.batchImport.includeVarieties });
+    const includeVarieties = screen.getByRole('checkbox', { name: /Sorten einbeziehen/ });
     await userEvent.click(includeVarieties);
-    await waitFor(() => expect(screen.queryByText('Ackerbohne (Hangdown)')).toBeNull());
+    await waitFor(() => expect(rowOf('Ackerbohne (Hangdown)')).toBeUndefined());
     expect(actionBox('Ackerbohne')).toHaveTextContent(text.batchImport.copy);
     await userEvent.click(includeVarieties);
-    await screen.findByText('Ackerbohne (Hangdown)');
+    await waitFor(() => expect(rowOf('Ackerbohne (Hangdown)')).toBeDefined());
     expect(actionBox('Ackerbohne')).toHaveTextContent(text.batchImport.copy);
 
     // Clicking "Aktualisieren" on a sibling row refreshes in place and keeps Ackerbohne's individual choice.
@@ -658,22 +749,22 @@ describe('PublicCropBatchImportDialog row actions', () => {
     });
 
     setupNew([bean, beanVariety], [bean]);
-    await screen.findByText(/Bereit \(2\)/);
+    await readyEntries(2);
 
     // Skipping the identical matched general crop blocks its variety with the existing explanation.
     await choose('Ackerbohne', text.batchImport.skip);
-    expect(counts()).toContain('Bereit (0)');
-    expect(counts()).toContain('Übersprungen (2)');
+    expect(sectionHeadings()).toEqual(['Bereit (0)']);
+    await openVarieties();
     const varietyRow = rowOf('Ackerbohne (Hangdown)');
     expect(within(varietyRow).getByText(text.batchImport.parentSkipped)).toBeInTheDocument();
     expect(within(varietyRow).queryByRole('combobox')).toBeNull();
 
     // Selecting "Importieren und verknüpfen" frees the variety and links the existing target with no changed fields.
-    await choose('Ackerbohne', text.batchImport.link);
-    expect(counts()).toContain('Bereit (2)');
+    await choose('Ackerbohne', text.batchImport.linkShort);
+    await readyEntries(2);
     expect(within(rowOf('Ackerbohne (Hangdown)')).getByRole('combobox')).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole('button', { name: text.batchImport.import }));
+    await userEvent.click(importButton());
     await screen.findByText('Bestehende Einträge verknüpft (1)');
     expect(screen.getByText('Importiert (1)')).toBeInTheDocument();
     expect(apiMocks.importBatch.mock.calls[0][0].groups).toEqual([{
@@ -730,24 +821,26 @@ describe('PublicCropBatchImportDialog row actions', () => {
     });
 
     setupNew([broccoli, calabrese, marathon], [broccoli]);
-    await screen.findByText(/Bereit \(3\)/);
-    expect(counts()).toContain('Prüfung nötig (0)');
+    await readyEntries(3);
+    expect(sectionHeadings()).toEqual(['Bereit (1)']);
+    expect(screen.getByRole('button', { name: /^2 Sorten: Calabrese, Marathon/ })).toBeInTheDocument();
+    await openVarieties();
 
     const broccoliRow = rowOf('Brokkoli');
-    expect(broccoliRow).toHaveTextContent('Importieren und verknüpfen · 1 leeres Feld wird ergänzt, 2 eigene Werte bleiben');
+    expect(broccoliRow).toHaveTextContent('Ergänzt deine Kultur: 1 Feld neu, 2 eigene Werte bleiben');
     expect(within(broccoliRow).getByRole('button', { name: text.batchImport.selectValuesNamed.replace('{{name}}', 'Brokkoli') })).toBeInTheDocument();
-    expect(actionBox('Brokkoli (Calabrese)')).toHaveTextContent(text.batchImport.link);
-    expect(actionBox('Brokkoli (Marathon)')).toHaveTextContent(text.batchImport.link);
+    expect(actionBox('Brokkoli (Calabrese)')).toHaveTextContent(text.batchImport.linkShort);
+    expect(actionBox('Brokkoli (Marathon)')).toHaveTextContent(text.batchImport.linkShort);
 
     // Follows Standardaktion (copy / skip / link).
-    const batchDefault = screen.getByRole('combobox', { name: text.batchImport.batchDefault });
+    const batchDefault = screen.getByRole('combobox', { name: text.batchImport.forAllNamed });
     await userEvent.click(batchDefault);
     await userEvent.click(screen.getByRole('option', { name: text.batchImport.copy }));
-    expect(broccoliRow).toHaveTextContent('Einmalig importieren · 1 leeres Feld wird ergänzt, 2 eigene Werte bleiben');
+    expect(actionBox('Brokkoli')).toHaveTextContent(text.batchImport.copy);
     await userEvent.click(batchDefault);
-    await userEvent.click(screen.getByRole('option', { name: text.batchImport.link }));
+    await userEvent.click(screen.getByRole('option', { name: text.batchImport.linkShort }));
 
-    await userEvent.click(screen.getByRole('button', { name: text.batchImport.import }));
+    await userEvent.click(importButton());
     await screen.findByText('Bestehende Einträge verknüpft (1)');
     expect(screen.getByText('Importiert (2)')).toBeInTheDocument();
     expect(apiMocks.importBatch.mock.calls[0][0].groups).toEqual([{
@@ -792,31 +885,36 @@ describe('PublicCropBatchImportDialog row actions', () => {
     }));
 
     setupNew([tomato, endive, pea], [tomato, endive, pea]);
-    await screen.findByText(/Prüfung nötig \(3\)/);
-    expect(screen.getByRole('button', { name: text.batchImport.import })).toBeDisabled();
+    await screen.findByRole('heading', { name: 'Entscheidung nötig (3)' });
+    const question = (reason: string, name: string) => reason.replace('{{name}}', name).replace('{{names}}', name);
+    const synonym = question(text.batchImport.reviewReason.synonym, 'Paradeiser');
+    const ambiguous = question(text.batchImport.reviewReason.ambiguousName, 'Endivie');
+    const multiple = question(text.batchImport.reviewReason.multipleMatches, 'Erbse, Pal-Erbse');
+    expect(importButton()).toBeDisabled();
 
     // Synonym/regional-name match shows synonym question in row and dialog.
-    expect(rowOf('Tomate')).toHaveTextContent(text.batchImport.reviewReason.synonym);
+    expect(rowOf('Tomate')).toHaveTextContent(synonym);
+    expect(rowOf('Tomate')).not.toHaveTextContent(text.batchImport.rowStatus.needsReview);
     await userEvent.click(within(rowOf('Tomate')).getByRole('button', { name: text.batchImport.reviewNamed.replace('{{name}}', 'Tomate') }));
     const synonymDialog = await screen.findByRole('dialog', { name: text.importDecision.title });
-    expect(synonymDialog).toHaveTextContent(text.batchImport.reviewReason.synonym);
+    expect(synonymDialog).toHaveTextContent(synonym);
     expect(synonymDialog).not.toHaveTextContent(text.importDecision.existing);
     await userEvent.click(within(synonymDialog).getByRole('button', { name: 'Abbrechen' }));
 
     // Ambiguous official name does not claim a synonym.
-    expect(rowOf('Endivie')).toHaveTextContent(text.batchImport.reviewReason.ambiguousName);
-    expect(rowOf('Endivie')).not.toHaveTextContent(text.batchImport.reviewReason.synonym);
+    expect(rowOf('Endivie')).toHaveTextContent(ambiguous);
+    expect(rowOf('Endivie')).not.toHaveTextContent(synonym);
     await userEvent.click(within(rowOf('Endivie')).getByRole('button', { name: text.batchImport.reviewNamed.replace('{{name}}', 'Endivie') }));
     const ambiguousDialog = await screen.findByRole('dialog', { name: text.importDecision.title });
-    expect(ambiguousDialog).toHaveTextContent(text.batchImport.reviewReason.ambiguousName);
-    expect(ambiguousDialog).not.toHaveTextContent(text.batchImport.reviewReason.synonym);
+    expect(ambiguousDialog).toHaveTextContent(ambiguous);
+    expect(ambiguousDialog).not.toHaveTextContent(synonym);
     await userEvent.click(within(ambiguousDialog).getByRole('button', { name: 'Abbrechen' }));
 
     // Multiple matches show the multi-match question and do not auto-select a target.
-    expect(rowOf('Erbse')).toHaveTextContent(text.batchImport.reviewReason.multipleMatches);
+    expect(rowOf('Erbse')).toHaveTextContent(multiple);
     await userEvent.click(within(rowOf('Erbse')).getByRole('button', { name: text.batchImport.reviewNamed.replace('{{name}}', 'Erbse') }));
     const multiDialog = await screen.findByRole('dialog', { name: text.importDecision.title });
-    expect(multiDialog).toHaveTextContent(text.batchImport.reviewReason.multipleMatches);
+    expect(multiDialog).toHaveTextContent(multiple);
     expect(within(multiDialog).getByRole('combobox', { name: text.linkExisting.localTarget })).not.toHaveTextContent(/Erbse|Pal-Erbse/);
     await userEvent.click(within(multiDialog).getByRole('button', { name: 'Abbrechen' }));
   });
@@ -844,24 +942,21 @@ describe('PublicCropBatchImportDialog row actions', () => {
     });
 
     setupNew([broccoli], [broccoli]);
-    await screen.findByText(/Bereit \(1\)/);
-    expect(rowOf('Brokkoli')).toHaveTextContent('Importieren und verknüpfen · 1 leeres Feld wird ergänzt, 1 eigener Wert bleibt');
+    await readyEntries(1);
+    expect(rowOf('Brokkoli')).toHaveTextContent('Ergänzt deine Kultur: 1 Feld neu, 1 eigener Wert bleibt');
     expect(rowOf('Brokkoli')).not.toHaveTextContent(/ersetzt/);
 
-    // Round-tripping through "Werte auswählen" (copy -> link) still allows applying cleanly without counting canonical name alignment.
+    // Confirming the preselection and switching the action in the row never counts the aligned name.
     await userEvent.click(within(rowOf('Brokkoli')).getByRole('button', { name: text.batchImport.selectValuesNamed.replace('{{name}}', 'Brokkoli') }));
     const dialog = await screen.findByRole('dialog', { name: text.importDecision.title });
     await within(dialog).findByTestId('public-crop-sync-row-growth_duration_days');
-    await userEvent.click(within(dialog).getByRole('radio', { name: text.batchImport.copy }));
-    await userEvent.click(within(dialog).getByRole('radio', { name: text.batchImport.link }));
     await userEvent.click(within(dialog).getByRole('button', { name: text.batchImport.applySelection }));
-
-    await waitFor(() => expect(rowOf('Brokkoli')).toHaveTextContent(
-      'Importieren und verknüpfen · 1 leeres Feld wird ergänzt, 1 eigener Wert bleibt',
-    ));
+    await choose('Brokkoli', text.batchImport.copy);
+    await choose('Brokkoli', text.batchImport.linkShort);
+    expect(rowOf('Brokkoli')).toHaveTextContent('Eigene Auswahl: 1 Feld neu, 1 eigener Wert bleibt');
     expect(rowOf('Brokkoli')).not.toHaveTextContent(/ersetzt/);
 
-    await userEvent.click(screen.getByRole('button', { name: text.batchImport.import }));
+    await userEvent.click(importButton());
     await screen.findByText('Bestehende Einträge verknüpft (1)');
     expect(apiMocks.importBatch.mock.calls[0][0].groups).toEqual([{
       parent_id: 70,
@@ -876,5 +971,71 @@ describe('PublicCropBatchImportDialog row actions', () => {
         push_fields: [],
       }],
     }]);
+  });
+
+  const kaleVariety = { id: 23, name: 'Kale', variety: 'Winterbor', crop_species: 21, version: 1 } as PublicCrop;
+  const chardVariety = { id: 24, name: 'Chard', variety: 'Lucullus', crop_species: 20, version: 3 } as PublicCrop;
+  const reviewVarietyCandidates = () => apiMocks.importPreview.mockImplementation(async (id: number) => ({
+    data: { candidates: id === 24 ? [{ ...candidate, id: 240, species_match: false, match_type: 'alias' as const }]
+      : id === 20 || id === 21 ? [candidate] : [] },
+  }));
+
+  it('names what waits for a decision and counts the crops of each group (#2922)', async () => {
+    setupNew([reviewParent, kaleVariety, cucumber], [reviewParent, cucumber]);
+    await readyEntries(1);
+    expect(sectionHeadings()).toEqual(['Entscheidung nötig (1)', 'Bereit (1)']);
+    expect(screen.getByRole('button', { name: /1 Sorte wartet auf diese Entscheidung/ })).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByText('Kale und 1 Sorte werden ohne Entscheidung ausgelassen.')).toBeInTheDocument();
+    await openVarieties();
+    expect(within(rowOf('Winterbor')).getByText(text.batchImport.parentNeedsReview)).toBeInTheDocument();
+    expect(within(rowOf('Winterbor')).queryByRole('combobox')).toBeNull();
+    expect(within(rowOf('Winterbor')).queryByRole('button')).toBeNull();
+  });
+
+  it('opens a crop whose variety needs its own review and keeps it open (#2922)', async () => {
+    reviewVarietyCandidates();
+    setupNew([matchedParent, chardVariety], [matchedParent]);
+    await readyEntries(1);
+    expect(sectionHeadings()).toEqual(['Entscheidung nötig (1)']);
+    const toggle = screen.getByRole('button', { name: /^1 Sorte: Lucullus/ });
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(rowOf('Lucullus')).toHaveTextContent('Ist das deine Kultur „Chard“? Nur über ein Synonym gefunden.');
+    expect(screen.getByText('1 Sorte wird ohne Entscheidung ausgelassen.')).toBeInTheDocument();
+
+    // Skipping the general crop blocks the variety; nothing is left to decide.
+    await choose('Chard', text.batchImport.skip);
+    expect(sectionHeadings()).toEqual(['Bereit (0)']);
+    expect(toggle.isConnected).toBe(false);
+    expect(actionBox('Chard')).toHaveFocus();
+    const reopened = screen.getByRole('button', { name: /1 Sorte wird ebenfalls übersprungen/ });
+    expect(reopened).toHaveAttribute('aria-expanded', 'true');
+    reopened.focus();
+    await userEvent.keyboard('{Enter}');
+    expect(rowOf('Lucullus')).toBeUndefined();
+    await userEvent.keyboard(' ');
+    expect(rowOf('Lucullus')).toBeDefined();
+  });
+
+  it('asks for a review again when a reviewed one-time import is linked and a kept value cannot be pinned (#2922)', async () => {
+    setupNew([reviewParent], [reviewParent]);
+    apiMocks.publicSyncPreview.mockImplementation(async () => syncPreview(21, [
+      { field: 'notes', local_value: 'Private', public_value: 'Shared', pushable: false, pinnable: false },
+    ]));
+    await screen.findByRole('heading', { name: 'Entscheidung nötig (1)' });
+    const review = () => within(rowOf('Kale')).getByRole('button', {
+      name: text.batchImport.reviewNamed.replace('{{name}}', 'Kale'),
+    });
+    await userEvent.click(review());
+    const dialog = await screen.findByRole('dialog', { name: text.importDecision.title });
+    await userEvent.click(within(dialog).getByRole('radio', { name: text.batchImport.copy }));
+    await within(dialog).findByTestId('public-crop-sync-row-notes');
+    await userEvent.click(within(dialog).getByRole('button', { name: text.batchImport.applySelection }));
+    await readyEntries(1);
+
+    await choose('Kale', text.batchImport.linkShort);
+    expect(sectionHeadings()).toEqual(['Entscheidung nötig (1)']);
+    expect(within(rowOf('Kale')).queryByRole('combobox')).toBeNull();
+    expect(review()).toHaveFocus();
+    expect(importButton()).toBeDisabled();
   });
 });

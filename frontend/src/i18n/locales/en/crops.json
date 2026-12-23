@@ -2609,14 +2609,9 @@
       "confirmTitle_other": "Import {{count}} crops",
       "includeVarieties": "Include varieties",
       "checking": "Checking entries ({{count}} checked)",
-      "varieties": "Varieties ({{count}})",
       "unavailable": "Unavailable crops will be skipped ({{names}}).",
-      "batchDefault": "Default action",
       "link": "Import and link",
-      "readyCount": "Ready ({{count}})",
-      "needsReviewCount": "Needs review ({{count}})",
       "differenceCount": "Differences ({{count}})",
-      "unresolvedExcluded": "Entries that still need review will be left out of this import.",
       "parentNeedsReview": "Review the general crop first",
       "parentSkipped": "General crop skipped",
       "chooseConflicts": "Choose how to handle the remaining differences.",
@@ -2628,9 +2623,9 @@
         "linkedUpdate": "Linked · Update available"
       },
       "reviewReason": {
-        "synonym": "Matched only by a synonym. Is this the same crop?",
-        "ambiguousName": "The name is not unique. Is this the same crop?",
-        "multipleMatches": "Multiple matching crops in the project. Which one do you mean?"
+        "synonym": "Is this your crop “{{name}}”? Matched only by a synonym.",
+        "ambiguousName": "Is this your crop “{{name}}”? The name is not unique.",
+        "multipleMatches": "Multiple matching crops in the project ({{names}}). Which one do you mean?"
       },
       "review": "Review",
       "reviewNamed": "Review {{name}}",
@@ -2644,8 +2639,8 @@
       "linkHelpNew": "Links the new crop to the library. Later library changes are offered for review.",
       "valueResult": {
         "none": "No differing values",
-        "filled_one": "{{count}} empty field is filled",
-        "filled_other": "{{count}} empty fields are filled",
+        "filled_one": "{{count}} new field",
+        "filled_other": "{{count}} new fields",
         "kept_one": "{{count}} own value stays",
         "kept_other": "{{count}} own values stay",
         "replaced_one": "{{count}} own value is replaced",
@@ -2667,7 +2662,48 @@
         "request": "The result could not be confirmed. Try again to check the same import.",
         "receipt": "The result is unavailable. Check your project crops before starting another import."
       },
-      "chooseValueRequired": "Choose an option."
+      "chooseValueRequired": "Choose an option.",
+      "linkShort": "Link",
+      "forAll": "For all",
+      "forAllNamed": "Default action for all crops",
+      "includeVarietiesCount": "Include varieties ({{count}})",
+      "newInProject": "New in your project",
+      "fillsCrop": "Adds to your crop: {{result}}",
+      "ownValues": "Your selection: {{result}}",
+      "changeValues": "Change values",
+      "changeValuesNamed": "Change values for {{name}}",
+      "resetSelection": "Reset to preselection",
+      "varietySummary_one": "{{count}} variety: {{names}}",
+      "varietySummary_other": "{{count}} varieties: {{names}}",
+      "moreVarieties_one": "{{names}} and {{count}} more",
+      "moreVarieties_other": "{{names}} and {{count}} more",
+      "deviating_one": "{{count}} differs",
+      "deviating_other": "{{count}} differ",
+      "updatesAvailable_one": "{{count}} update available",
+      "updatesAvailable_other": "{{count}} updates available",
+      "varietiesWaiting_one": "{{count}} variety waits for this decision",
+      "varietiesWaiting_other": "{{count}} varieties wait for this decision",
+      "varietiesSkippedToo_one": "{{count}} variety is skipped too",
+      "varietiesSkippedToo_other": "{{count}} varieties are skipped too",
+      "importEntries_one": "Import {{count}} entry",
+      "importEntries_other": "Import {{count}} entries",
+      "cropCount_one": "{{count}} crop",
+      "cropCount_other": "{{count}} crops",
+      "section": {
+        "needsDecision": "Decision needed ({{count}})",
+        "ready": "Ready ({{count}})",
+        "alreadyLinked": "Already linked ({{count}})"
+      },
+      "leftOut": {
+        "name": "{{name}} will be left out without a decision.",
+        "cropsAndVarieties": "{{crops}} and {{varieties}} will be left out without a decision.",
+        "nameAndVarieties_one": "{{name}} and {{count}} variety will be left out without a decision.",
+        "nameAndVarieties_other": "{{name}} and {{count}} varieties will be left out without a decision.",
+        "crops_one": "{{count}} crop will be left out without a decision.",
+        "crops_other": "{{count}} crops will be left out without a decision.",
+        "varieties_one": "{{count}} variety will be left out without a decision.",
+        "varieties_other": "{{count}} varieties will be left out without a decision."
+      }
     },
     "varietyImport": {
       "availableCount_one": "{{count}} variety available",

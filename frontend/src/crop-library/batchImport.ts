@@ -25,19 +25,27 @@ export function isBatchImportParent(crop: PublicCrop | null | undefined): crop i
 
 export type BatchImportAction = 'link' | 'copy' | 'skip';
 
-export interface BatchImportChangedField {
+export interface BatchImportComparedField {
   field: string;
   localEmpty: boolean;
+  pinnable: boolean;
+  /** A linked import aligns the canonical name; it never counts as a replaced own value. */
+  canonicalName: boolean;
 }
 
-export function toBatchImportChangedFields(
+export function toBatchImportComparedFields(
   changes: readonly Pick<PublicCropSyncFieldChange, 'field' | 'local_value' | 'pinnable' | 'pin_blocked_reason'>[],
   candidate?: CropLinkCandidate,
-): BatchImportChangedField[] {
-  return changes
-    .filter(change => !isOfficialNameCanonicalization(candidate, change))
-    .map(change => ({ field: change.field, localEmpty: isEmptyPublicValue(change.local_value) }));
+): BatchImportComparedField[] {
+  return changes.map(change => ({
+    field: change.field,
+    localEmpty: isEmptyPublicValue(change.local_value),
+    pinnable: change.pinnable === true,
+    canonicalName: isOfficialNameCanonicalization(candidate, change),
+  }));
 }
+
+const ownDifferences = (fields: readonly BatchImportComparedField[]) => fields.filter(field => !field.canonicalName);
 
 export interface BatchImportEntry {
   crop: PublicCrop;
@@ -46,7 +54,7 @@ export interface BatchImportEntry {
   /** The safe one-time copy of the same target: differing project values stay, empty ones are filled. */
   copyDecision: PublicCropImportDecision | null;
   differences: number | null;
-  changedFields: BatchImportChangedField[];
+  comparedFields: BatchImportComparedField[];
   targetSnapshot?: { id: number; updatedAt: string };
 }
 
@@ -77,7 +85,7 @@ function isUnambiguousBatchCandidate(
 
 async function previewEntry(crop: PublicCrop, checkProject: () => void): Promise<BatchImportEntry> {
   const entry: BatchImportEntry = {
-    crop, candidates: [], defaultDecision: null, copyDecision: null, differences: null, changedFields: [],
+    crop, candidates: [], defaultDecision: null, copyDecision: null, differences: null, comparedFields: [],
   };
   if (crop.project_import_status) return entry;
 
@@ -98,9 +106,8 @@ async function previewEntry(crop: PublicCrop, checkProject: () => void): Promise
       choices[change.field] = 'library';
     }
   }
-  const changedFields = toBatchImportChangedFields(preview.changes, candidate);
-  entry.differences = changedFields.length;
-  entry.changedFields = changedFields;
+  entry.comparedFields = toBatchImportComparedFields(preview.changes, candidate);
+  entry.differences = ownDifferences(entry.comparedFields).length;
   if (!preview.crop_updated_at || preview.public_crop_id !== crop.id || preview.public_version !== crop.version) return entry;
   entry.targetSnapshot = { id: candidate.id, updatedAt: preview.crop_updated_at };
   if (preview.changes.some(change => !choices[change.field])) return entry;
@@ -153,12 +160,30 @@ export async function loadBatchImportPreview(
   return { id: Symbol(), groups: groups.map(group => group.map(crop => previews.get(crop.id)!)), unavailable };
 }
 
-export type BatchImportChoice = {
-  decision: PublicCropImportDecision;
+export interface BatchImportBasis {
   previewId: symbol;
-  changedFields?: BatchImportChangedField[];
+  baseVersion: number;
+  target: { id: number; updatedAt: string } | null;
+}
+
+/** The target and values a row was resolved with ("Prüfen") or given ("Werte auswählen"). */
+export type BatchImportSelection =
+  | { origin: 'review'; basis: BatchImportBasis; mode: 'auto' | 'new' }
+  | {
+    origin: 'review' | 'values';
+    basis: BatchImportBasis;
+    mode?: undefined;
+    fields: BatchImportComparedField[];
+    /** The fields taking the library value; every other field keeps the project value. */
+    libraryFields: string[];
+  };
+
+/** A row's own choices: its action and its values are stored, and changed, independently. */
+export interface BatchImportChoice {
+  action?: { value: BatchImportAction; basis?: BatchImportBasis };
+  selection?: BatchImportSelection;
   reviewAgain?: boolean;
-} | null;
+}
 
 type RowStatus = 'ready' | 'needsReview' | 'skipped' | 'alreadyLinked' | 'linkedUpdate';
 
@@ -177,39 +202,132 @@ export interface BatchImportRow extends BatchImportEntry {
   reviewDecision: PublicCropImportDecision | null;
   reviewReason: BatchImportReviewReason | null;
   valueResult: BatchImportValueResult | null;
+  /** The values were chosen through "Werte auswählen" and no longer follow the preselection. */
+  ownValues: boolean;
+  /** The row was resolved through "Prüfen". */
+  reviewed: boolean;
+  /** The values of the existing target can be chosen: something differs, or an own choice exists. */
+  valuesSelectable: boolean;
   parentBlocked: boolean;
 }
 
-/** An entry without a possible match in the project: its action is a plain per-row selection. */
-export const isNewBatchEntry = (entry: Pick<BatchImportEntry, 'crop' | 'candidates'>): boolean =>
-  !entry.crop.project_import_status && entry.candidates.length === 0;
+function basisFor(entry: BatchImportEntry, previewId: symbol): BatchImportBasis | undefined {
+  const decision = entry.defaultDecision;
+  if (!decision) return undefined;
+  return {
+    previewId,
+    baseVersion: entry.crop.version,
+    target: decision.target_id ? entry.targetSnapshot ?? null : null,
+  };
+}
 
-/** A single preselected existing match without differing values: its action is chosen directly in the row. */
-export const isIdenticalBatchMatch = (
-  entry: Pick<BatchImportEntry, 'crop' | 'candidates' | 'defaultDecision' | 'copyDecision' | 'differences'>,
-): boolean =>
-  !entry.crop.project_import_status
-  && entry.candidates.length === 1
-  && entry.differences === 0
-  && Boolean(entry.defaultDecision?.target_id && entry.copyDecision?.target_id);
+/** The row selection: it changes the action and never the values. */
+export function withRowAction(
+  choice: BatchImportChoice | undefined, entry: BatchImportEntry, action: BatchImportAction, previewId: symbol,
+): BatchImportChoice {
+  return {
+    selection: choice?.selection,
+    reviewAgain: choice?.selection ? choice.reviewAgain : undefined,
+    action: { value: action, basis: basisFor(entry, previewId) },
+  };
+}
 
-/** The choice a row selection stores; the decision is built from the entry, never from the dialog. */
-export function choiceForAction(
-  entry: BatchImportEntry, action: BatchImportAction, previewId: symbol,
-): BatchImportChoice | undefined {
-  if (action === 'skip') return null;
-  const decision = action === 'copy' ? entry.copyDecision : entry.defaultDecision;
-  return decision ? { decision, previewId } : undefined;
+export interface BatchImportValues {
+  target: { id: number; updatedAt: string };
+  publicVersion: number;
+  fields: BatchImportComparedField[];
+  libraryFields: string[];
+}
+
+/** "Werte auswählen": it changes the values and never the action. */
+export function withValueSelection(
+  choice: BatchImportChoice | undefined, values: BatchImportValues, action: BatchImportAction, previewId: symbol,
+): BatchImportChoice {
+  // A linked import always aligns the canonical name, so its comparison cannot decide the one-time value.
+  const previous = choice?.selection && !choice.selection.mode ? choice.selection.libraryFields : [];
+  const libraryFields = action === 'link'
+    ? [
+      ...values.libraryFields.filter(field => !values.fields.some(item => item.field === field && item.canonicalName)),
+      ...values.fields.filter(item => item.canonicalName && previous.includes(item.field)).map(item => item.field),
+    ]
+    : values.libraryFields;
+  return {
+    action: choice?.action,
+    selection: {
+      origin: 'values',
+      basis: { previewId, baseVersion: values.publicVersion, target: values.target },
+      fields: values.fields,
+      libraryFields,
+    },
+  };
+}
+
+/** "Auf Vorauswahl zurücksetzen": null when the row has no choice of its own left. */
+export function withoutValueSelection(choice: BatchImportChoice): BatchImportChoice | null {
+  return choice.action ? { action: choice.action } : null;
+}
+
+/** "Prüfen": target, action and values are decided together. */
+export function withReview(
+  decision: PublicCropImportDecision, fields: BatchImportComparedField[], previewId: symbol,
+): BatchImportChoice {
+  const basis: BatchImportBasis = {
+    previewId,
+    baseVersion: decision.base_version,
+    target: decision.target_id
+      ? { id: decision.target_id, updatedAt: decision.expected_updated_at ?? '' }
+      : null,
+  };
+  const linked = decision.link_to_library;
+  return {
+    action: { value: linked ? 'link' : 'copy', basis },
+    selection: basis.target
+      ? {
+        origin: 'review', basis, fields,
+        libraryFields: (decision.pull_fields ?? []).filter(field => (
+          !linked || !fields.some(item => item.field === field && item.canonicalName)
+        )),
+      }
+      : { origin: 'review', basis, mode: decision.mode ?? 'auto' },
+  };
+}
+
+function decisionForSelection(
+  publicCropId: number, selection: BatchImportSelection, action: 'link' | 'copy',
+): PublicCropImportDecision {
+  const link = action === 'link';
+  const decision = { public_crop_id: publicCropId, base_version: selection.basis.baseVersion, link_to_library: link };
+  const { target } = selection.basis;
+  if (selection.mode || !target) return { ...decision, mode: selection.mode };
+  const pulled = selection.fields.filter(item => selection.libraryFields.includes(item.field) || (link && item.canonicalName));
+  return {
+    ...decision,
+    target_id: target.id,
+    expected_updated_at: target.updatedAt,
+    pull_fields: pulled.map(item => item.field),
+    // A kept value that cannot be pinned is named in neither list, so the project value stays.
+    pin_fields: link ? selection.fields.filter(item => !pulled.includes(item) && item.pinnable).map(item => item.field) : [],
+    push_fields: [],
+  };
+}
+
+/** The batch default's rule: a linked import never keeps a value that cannot be pinned. */
+function keepsUnpinnableValue(selection: BatchImportSelection, action: 'link' | 'copy'): boolean {
+  if (action !== 'link' || selection.mode) return false;
+  return ownDifferences(selection.fields).some(item => (
+    !item.pinnable && !item.localEmpty && !selection.libraryFields.includes(item.field)
+  ));
 }
 
 function describeValueResult(
-  changedFields: readonly BatchImportChangedField[],
+  fields: readonly BatchImportComparedField[],
   decision: PublicCropImportDecision | null,
 ): BatchImportValueResult | null {
-  if (!decision?.target_id || !changedFields.length) return null;
+  const differing = ownDifferences(fields);
+  if (!decision?.target_id || !differing.length) return null;
   const pulled = new Set(decision.pull_fields);
   const result = { filled: 0, kept: 0, replaced: 0 };
-  for (const { field, localEmpty } of changedFields) {
+  for (const { field, localEmpty } of differing) {
     if (!pulled.has(field)) result.kept += 1;
     else if (localEmpty) result.filled += 1;
     else result.replaced += 1;
@@ -231,40 +349,50 @@ function resolveReviewReason(
   return null;
 }
 
-function isCurrentReview(entry: BatchImportEntry, choice: NonNullable<BatchImportChoice>, previewId: symbol): boolean {
-  const { decision } = choice;
-  if (choice.reviewAgain) return false;
-  if (choice.previewId === previewId) return true;
-  if (decision.base_version !== entry.crop.version) return false;
-  if (!decision.target_id) return decision.mode !== 'new' && entry.candidates.length === 0;
-  return entry.targetSnapshot?.id === decision.target_id
-    && entry.targetSnapshot.updatedAt === decision.expected_updated_at;
+function isCurrent(
+  basis: BatchImportBasis, mode: 'auto' | 'new' | undefined, entry: BatchImportEntry, previewId: symbol,
+): boolean {
+  if (basis.previewId === previewId) return true;
+  if (basis.baseVersion !== entry.crop.version) return false;
+  if (!basis.target) return mode !== 'new' && entry.candidates.length === 0;
+  return entry.targetSnapshot?.id === basis.target.id && entry.targetSnapshot.updatedAt === basis.target.updatedAt;
 }
 
 function planEntry(
   entry: BatchImportEntry, choice: BatchImportChoice | undefined, previewId: symbol, defaultAction: BatchImportAction,
 ): BatchImportRow {
   const linked = entry.crop.project_import_status;
-  const defaultDecision = defaultAction === 'copy' ? entry.copyDecision : entry.defaultDecision;
-  // The comparison opens with what applies now; a skipped row or default starts with linking.
-  const reviewDecision = choice === null ? entry.defaultDecision : choice?.decision ?? defaultDecision ?? entry.defaultDecision;
-  const decision = choice ? (isCurrentReview(entry, choice, previewId) ? choice.decision : null)
-    : choice === null || defaultAction === 'skip' ? null : defaultDecision;
+  const ownAction = choice?.action?.value;
+  const action = ownAction ?? defaultAction;
+  const selection = choice?.selection;
+  const basis = selection?.basis ?? choice?.action?.basis;
+  const stale = Boolean(
+    choice?.reviewAgain || (basis && !isCurrent(basis, selection?.mode, entry, previewId)),
+  );
+  const mode = action === 'copy' ? 'copy' as const : 'link' as const;
+  const candidateDecision = selection
+    ? decisionForSelection(entry.crop.id, selection, mode)
+    : mode === 'copy' ? entry.copyDecision : entry.defaultDecision;
+  const unlinkable = Boolean(selection && keepsUnpinnableValue(selection, mode));
   let status: RowStatus;
   if (linked) status = linked.is_up_to_date ? 'alreadyLinked' : 'linkedUpdate';
-  else if (choice === null || (defaultAction === 'skip' && choice === undefined && entry.defaultDecision)) status = 'skipped';
-  else status = decision ? 'ready' : 'needsReview';
-  const ready = status === 'ready' ? decision : null;
-  const changedFields = ready?.target_id
-    ? (choice && ready === choice.decision && choice.changedFields !== undefined
-      ? choice.changedFields
-      : entry.targetSnapshot?.id === ready.target_id ? entry.changedFields : [])
-    : [];
+  else if (ownAction === 'skip' || (!ownAction && action === 'skip' && (selection || entry.defaultDecision))) status = 'skipped';
+  else status = !stale && !unlinkable && action !== 'skip' && candidateDecision ? 'ready' : 'needsReview';
+  const ready = status === 'ready' ? candidateDecision : null;
+  const fields = selection
+    ? (selection.mode ? [] : selection.fields)
+    : ready?.target_id && entry.targetSnapshot?.id === ready.target_id ? entry.comparedFields : [];
+  const ownValues = Boolean(ready && selection?.origin === 'values');
+  const reviewed = Boolean(ready && selection?.origin === 'review');
   return {
-    ...entry, status, decision: ready, reviewDecision, parentBlocked: false,
-    reviewReason: resolveReviewReason(entry.candidates, status),
+    ...entry, status, decision: ready, parentBlocked: false, ownValues, reviewed,
+    // The comparison opens with what applies now; a skipped row or default starts with linking.
+    reviewDecision: ready ?? candidateDecision ?? entry.defaultDecision,
+    // "Prüfen" already answered which crop is meant; what is left is the value conflict.
+    reviewReason: unlinkable ? null : resolveReviewReason(entry.candidates, status),
     action: ready ? (ready.link_to_library ? 'link' : 'copy') : status === 'skipped' ? 'skip' : null,
-    valueResult: describeValueResult(changedFields, ready),
+    valueResult: describeValueResult(fields, ready),
+    valuesSelectable: Boolean(ready?.target_id && !reviewed && (ownValues || ownDifferences(fields).length)),
   };
 }
 
@@ -279,11 +407,12 @@ export function buildBatchImportPlan(
     const [parent, ...varieties] = group.map(entry => planEntry(entry, choices.get(entry.crop.id), preview.id, defaultAction));
     const parentAvailable = Boolean(parent.decision || parent.crop.project_import_status);
     const children = varieties.map(row => {
-      if (parentAvailable || row.status === 'alreadyLinked' || row.status === 'linkedUpdate' || row.status === 'skipped') {
+      if (parentAvailable || row.status === 'alreadyLinked' || row.status === 'linkedUpdate') {
         return row;
       }
       return {
         ...row, decision: null, parentBlocked: true, action: null, valueResult: null, reviewReason: null,
+        ownValues: false, reviewed: false, valuesSelectable: false,
         status: parent.status === 'needsReview' ? 'needsReview' as const : 'skipped' as const,
       };
     });
@@ -306,3 +435,15 @@ export function buildBatchImportPlan(
   });
   return { groups, rows, skipped, ready, needsReview };
 }
+
+export type BatchImportSection = 'needsDecision' | 'ready' | 'alreadyLinked';
+
+/** Where a general crop and its varieties are listed. */
+export function batchImportSection(group: readonly BatchImportRow[]): BatchImportSection {
+  if (group.some(row => row.status === 'needsReview')) return 'needsDecision';
+  if (group.every(row => row.status === 'alreadyLinked' || row.status === 'linkedUpdate')) return 'alreadyLinked';
+  return 'ready';
+}
+
+/** A variety whose own entry, not its general crop, waits for a decision. */
+export const needsOwnReview = (row: BatchImportRow): boolean => row.status === 'needsReview' && !row.parentBlocked;
