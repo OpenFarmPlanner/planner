@@ -47,6 +47,8 @@ LEGAL_DOCUMENT_LABELS = {'privacy': 'privacy policy', 'terms': 'terms of use'}
 LEGAL_LOCALE_FILE = re.compile(r'frontend/src/i18n/locales/(?P<language>[a-z]{2})/home\.json')
 LEGAL_KEY_LIMIT = 6
 CONSENT_FILE = 'backend/accounts/consent.py'
+# DocumentConsent.DOCUMENT_* constants whose value is not the lowercased name.
+DOCUMENT_VALUES = {'PUBLIC_LIBRARY': 'public_library_terms'}
 STAMP_LOCALE_FILE = 'frontend/src/i18n/locales/de/home.json'
 STAMP_PATTERN = re.compile(r'(\d{1,2})\. (\w+) (\d{4})')
 GERMAN_MONTHS = ('Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September',
@@ -746,7 +748,8 @@ def consent_declarations(source: str) -> tuple[frozenset[str], dict[str, str]]:
     """Read ``REQUIRED_DOCUMENTS`` and ``CURRENT_VERSIONS`` of accounts/consent.py without importing it."""
     def document(node: ast.expr) -> str:
         if isinstance(node, ast.Attribute) and node.attr.startswith('DOCUMENT_'):
-            return node.attr.removeprefix('DOCUMENT_').lower()
+            name = node.attr.removeprefix('DOCUMENT_')
+            return DOCUMENT_VALUES.get(name, name.lower())
         return str(ast.literal_eval(node))
 
     values: dict[str, ast.expr] = {}
@@ -841,7 +844,7 @@ def marker_problems(entry: Entry, base: ConsentState, head: ConsentState) -> lis
                 f'REQUIRED_DOCUMENTS ({CONSENT_FILE}), so no consent page asks for it; remove the field.']
     if base.versions.get(document) == version or head.versions.get(document) != version:
         return [f'{entry.path}: consent_version = "{version}" marks the entry as requiring consent, but this '
-                f'PR introduces no terms version of that date (CURRENT_VERSIONS is '
+                f'PR introduces no {LEGAL_DOCUMENT_LABELS[document]} version of that date (CURRENT_VERSIONS is '
                 f'{head.versions.get(document)}). A marked entry never appears in the What\'s New overview; '
                 'remove the field for a change that keeps the version stamp.']
     return []

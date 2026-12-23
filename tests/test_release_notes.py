@@ -5,6 +5,7 @@ from __future__ import annotations
 import http.client
 import json
 import os
+import re
 import subprocess
 import tempfile
 import unittest
@@ -881,10 +882,26 @@ class ConsentPolicyTests(unittest.TestCase):
     def test_a_marked_notice_needs_a_new_version(self) -> None:
         self.write(self.OLD_STAMP, self.OLD_VERSION, body='Clarified')
         self.note(consent=self.NEW_VERSION)
-        self.assert_rejected('introduces no terms version of that date')
+        self.assert_rejected('introduces no terms of use version of that date')
         self.repo.git('reset', '-q', '--hard', self.base)
         self.note(consent=self.OLD_VERSION)
-        self.assert_rejected('introduces no terms version of that date')
+        self.assert_rejected('introduces no terms of use version of that date')
+
+    def test_a_privacy_mismatch_names_the_privacy_policy(self) -> None:
+        required = 'DocumentConsent.DOCUMENT_TERMS, DocumentConsent.DOCUMENT_PRIVACY'
+        self.write(self.OLD_STAMP, self.OLD_VERSION, required=required)
+        self.note(legal='privacy', consent=self.NEW_VERSION)
+        self.assert_rejected('introduces no privacy policy version of that date')
+
+    def test_document_constants_map_to_their_stored_values(self) -> None:
+        root = Path(__file__).resolve().parents[1]
+        constants = re.findall(r"^    DOCUMENT_([A-Z_]+) = '([a-z_]+)'$",
+                               (root / 'backend/accounts/models.py').read_text(encoding='utf-8'), re.MULTILINE)
+        self.assertIn(('PUBLIC_LIBRARY', 'public_library_terms'), constants)
+        for name, value in constants:
+            source = (f'CURRENT_VERSIONS = {{DocumentConsent.DOCUMENT_{name}: "2027-01-31"}}\n'
+                      f'REQUIRED_DOCUMENTS = [DocumentConsent.DOCUMENT_{name}]\n')
+            self.assertEqual(notes.consent_declarations(source), (frozenset({value}), {value: '2027-01-31'}))
 
     def test_a_privacy_notice_cannot_require_consent(self) -> None:
         self.write(self.OLD_STAMP, self.OLD_VERSION, privacy='2027-01-31', privacy_stamp=self.NEW_STAMP)
