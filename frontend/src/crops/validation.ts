@@ -1,3 +1,4 @@
+import { methodCultivationTypes, validateGrowingMethods } from './growingMethods';
 import { invalidSpecificPropertyKeys } from './specificProperties';
 import { GERMINATION_NUMBER_FIELDS } from './germination';
 /**
@@ -352,6 +353,13 @@ export function validateCrop(
         errors[`timing_windows.${index}`] = t('timingWindows.incomplete');
       }
     });
+  }
+
+  // A linked Sorte has no methods of its own; its list is never written.
+  if (!(draft.crop_species != null && (draft.variety ?? '').trim())) {
+    Object.assign(errors, validateGrowingMethods(
+      draft.growing_methods, methodCultivationTypes(draft), t, mode === 'submit' ? 'submit' : 'change',
+    ));
   }
 
   // Display color validation

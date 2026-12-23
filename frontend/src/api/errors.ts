@@ -265,6 +265,15 @@ const structuredValidationKeys: Record<string, string> = {
   expiry_too_far: 'common:validation.expiryTooFar',
   direct_edit_expiry_required: 'common:validation.expiryDirectEditRequired',
   direct_edit_expiry_too_far: 'common:validation.expiryDirectEditTooFar',
+  // Growing methods (`farm/crops/serializers/crops.py`, `farm/planning/serializers.py`, #2912);
+  // the crop form maps the crop-side codes to the method itself (crops/growingMethodServerErrors.ts).
+  growing_methods_on_variety: 'crops:growingMethods.errors.onVariety',
+  growing_method_unknown: 'crops:growingMethods.errors.unknown',
+  growing_method_name_duplicate: 'crops:growingMethods.errors.nameDuplicate',
+  growing_method_cultivation_type_not_offered: 'crops:growingMethods.errors.cultivationTypeNotOffered',
+  growing_method_id_duplicate: 'crops:growingMethods.errors.idDuplicate',
+  growing_method_not_offered: 'plantingPlans:validation.growingMethodNotOffered',
+  growing_method_cultivation_type_mismatch: 'plantingPlans:validation.growingMethodCultivationTypeMismatch',
   invalid_currency: 'crops:form.offerCurrencyRequired',
   invalid_package_price: 'crops:form.offerPackagePriceInvalid',
   invalid_priced_package_size: 'crops:form.offerPricedPackageSizeInvalid',

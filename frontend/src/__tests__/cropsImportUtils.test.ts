@@ -259,6 +259,17 @@ describe('buildTimingWindowPreviewWarnings', () => {
       'Zeile 2, Keimdauer (Tage), „fk“: Bitte eine Zahl oder einen Bereich wie „18–25“ angeben. Der Wert wird nicht übernommen.',
     ]);
   });
+
+  it('names the growing method of a rejected method window cell (#2912)', () => {
+    const [line] = buildTimingWindowPreviewWarnings([{
+      index: 0, status: 'update_candidate', import_data: { name: 'Zwiebel' },
+      timing_window_issues: [{
+        field: 'growing_methods.1.direct_sowing_windows', method: 'Saatzwiebel', value: 'KW 53', code: 'timing_window_invalid_week',
+      }],
+    }], (index) => index + 2, tCrops);
+    expect(line).toBe(`Zeile 2, ${tCrops('import.growingMethodColumn', { method: 'Saatzwiebel', column: 'Direktsaatfenster' })}, „KW 53“: Kalenderwochen von 1 bis 52 angeben. Der Wert wird nicht übernommen.`);
+    expect(line).toContain('Saatzwiebel');
+  });
 });
 
 describe('preview partition (#2109)', () => {

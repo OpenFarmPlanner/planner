@@ -775,7 +775,8 @@
       "offerLink": "Go to supplier data",
       "plantHealthName": "Entry",
       "catalogueIdentity": "Catalogue reference",
-      "plantHealthLinks": "Go to catalogue references"
+      "plantHealthLinks": "Go to catalogue references",
+      "growingMethod": "Growing method"
     },
     "formatCsvZip": "CSV (.zip)",
     "tables": {
@@ -783,7 +784,8 @@
       "packageSizes": "Package sizes",
       "info": "File info",
       "guide": "Editing help",
-      "plantHealth": "Pests and diseases"
+      "plantHealth": "Pests and diseases",
+      "growingMethods": "Growing methods"
     },
     "links": {
       "offers": "Suppliers ({{number}}) →",
@@ -1046,7 +1048,8 @@
       "cropAmbiguous": "{{table}}, row {{row}}: “{{value}}” appears more than once in “{{sheet}}” (rows {{rows}}). Give the crops different varieties or delete the duplicate row.",
       "supplierDataNotFound": "{{table}}, row {{row}}: “{{sheet}}” has no supplier data from {{supplier}} for “{{value}}”. Add a row there or check the spelling.",
       "duplicatePackage": "{{table}}, row {{row}}: The package size {{value}} of this supplier data is already in row {{rows}}.",
-      "currencyMismatch": "{{table}}, row {{row}}: The currency {{value}} differs from {{expected}}. All package prices of the same supplier data need one currency."
+      "currencyMismatch": "{{table}}, row {{row}}: The currency {{value}} differs from {{expected}}. All package prices of the same supplier data need one currency.",
+      "duplicateGrowingMethod": "{{table}}, row {{row}}: row {{rows}} already has the growing method “{{value}}” for this crop. Merge the rows."
     },
     "offers": {
       "summary": "Supplier data: {{offers}} · Package sizes: {{packages}}",
@@ -1058,7 +1061,8 @@
       "packageAdded": "Supplier data from {{supplier}}: new package size {{package}} at {{price}}",
       "packageRepriced": "Supplier data from {{supplier}}, package size {{package}}: {{current}} → {{new}}",
       "exemptionRecheck": "The seed exemption status for {{suppliers}} is a manual note. Check applicability for your farm, intended use and period."
-    }
+    },
+    "growingMethodColumn": "Growing method “{{method}}”, {{column}}"
   },
   "library": {
     "openButton": "Import from library",
@@ -3700,5 +3704,29 @@
     "leftBehind": "These varieties stay under {{species}} and then no longer inherit from this crop: {{names}}",
     "leftBehindValues": "{{name}}: {{changes}}",
     "decideLeftBehind": "Decide on these varieties too: keep them, change them or choose another crop species."
+  },
+  "growingMethods": {
+    "sectionTitle": "Growing methods",
+    "add": "Add growing method",
+    "namePlaceholder": "e.g. Seed onion",
+    "unnamed": "Growing method {{number}}",
+    "cropValue": "Crop: {{value}}",
+    "moveUp": "Move {{name}} up",
+    "moveDown": "Move {{name}} down",
+    "remove": "Remove {{name}}",
+    "inheritedHint": "The crop's growing methods also apply to this variety. You can edit them in the crop.",
+    "errors": {
+      "nameRequired": "Give the growing method a name.",
+      "nameDuplicate": "This crop already has a growing method with this name.",
+      "nameTooLong": "At most {{limit}} characters.",
+      "cultivationTypeNotOffered": "Choose a cultivation type that is selected for the crop.",
+      "daysRange": "Enter whole days from 0 to {{max}}.",
+      "notNegative": "The value cannot be negative.",
+      "invalid": "Check the details of this growing method.",
+      "onVariety": "A variety uses its crop's growing methods and has none of its own.",
+      "unknown": "This growing method no longer exists. Reload the crop.",
+      "idDuplicate": "A growing method is listed twice. Reload the crop.",
+      "tooMany": "A crop can have at most {{limit}} growing methods."
+    }
   }
 }

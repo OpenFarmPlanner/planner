@@ -72,6 +72,8 @@ Duplicate rows with the same name and variety are skipped; only the first row co
 
 If a new row names a crop species that was merged or replaced, the import creates the crop with the crop species it went to; the preview shows a notice about it.
 
+A crop's own **Growing methods** are in a table of their own in the file. The import matches them by name: it changes methods of the same name, adds new ones and leaves methods the file does not name unchanged.
+
 ## Download all your data
 
 Under **Account settings → Privacy & data export**, **Download my data** downloads a copy of your account, project and crop library data as a JSON file.

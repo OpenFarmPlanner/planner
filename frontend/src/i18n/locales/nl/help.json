@@ -156,7 +156,8 @@
             "Gebruik ‘Importeren/exporteren’ om gewassen als spreadsheet uit te wisselen. In het importvenster kun je een sjabloon downloaden.",
             "Deel je eigen gewassen via ‘Delen met de bibliotheek’ bij het gewas, of met het pictogram naast het gewas in de gewassenlijst. In de gewassenbibliotheek vind je gewassen van anderen die je in je project kunt importeren.",
             "De oogstduur telt de dagen van begin tot einde van de oogst van één teelt. De seizoensperioden geven de gebruikelijke maanden of weken van het jaar aan.",
-            "Je kunt een periode beperken tot één teeltomgeving: vollegrond, foliekas of kas. Teelten op percelen met die teeltomgeving gebruiken dan deze perioden, anders de algemene."
+            "Je kunt een periode beperken tot één teeltomgeving: vollegrond, foliekas of kas. Teelten op percelen met die teeltomgeving gebruiken dan deze perioden, anders de algemene.",
+            "Onder ‘Teeltmethoden’ beschrijf je verschillende manieren om een gewas te telen, elk met eigen duren, afstanden en perioden. Rassen gebruiken de methoden van hun gewas."
           ]
         },
         {

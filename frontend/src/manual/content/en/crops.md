@@ -15,6 +15,15 @@ The time windows for **propagation**, **direct sowing** and **transplanting** gi
 - You can limit a time window to one cultivation environment: open field, polytunnel or greenhouse. Planting plans on fields with that environment then use these windows, otherwise the general ones.
 - The **harvest duration** counts the days from harvest start to harvest end of one planting plan.
 
+## Growing methods
+
+If you grow a crop in different ways, such as onions from seed and from sets, add one method each in the crop's form under **Growing methods** with **Add growing method**.
+
+- Each method has a name, a **Cultivation type** and its own durations, spacings and seasonal time windows. An empty field takes the crop's value, shown as its placeholder.
+- The arrows change the order and the bin removes a method. Planting plans with a removed method then use the crop's values again.
+- Varieties use the growing methods of their crop; you edit them in the crop.
+- The crop details show each method with its values and its time windows in the year.
+
 ## Crop rotation and companion planting
 
 Under **Crop rotation properties** you set the **crop family** and the **rotation break**. The selector covers all accepted vascular plant families: common families appear first, and you can search by local or scientific name. The rotation break is the number of years without that crop family on the same bed. Without a value of its own, the crop family's default applies; if a family has no default, the rotation break stays unspecified until you enter your own value.
