@@ -87,18 +87,22 @@ function verifyResults(selected, total, report) {
   }
 }
 
-function main(value, verifyFull) {
-  const { current, total } = parseShard(value);
-  const frontend = path.resolve(__dirname, '../../frontend');
+function listTests(frontend) {
   const cli = path.join(frontend, 'node_modules/@playwright/test/cli.js');
   const listing = spawnSync(process.execPath, [cli, 'test', '--list', '--reporter=json'], {
     cwd: frontend, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024,
   });
   if (listing.error || listing.status !== 0) {
-    process.stderr.write(listing.stderr || 'Cannot discover E2E tests.\n');
-    return 1;
+    throw new Error(listing.stderr || 'Cannot discover E2E tests.');
   }
-  const files = discoverFiles(JSON.parse(listing.stdout), frontend);
+  return discoverFiles(JSON.parse(listing.stdout), frontend);
+}
+
+function main(value, verifyFull) {
+  const { current, total } = parseShard(value);
+  const frontend = path.resolve(__dirname, '../../frontend');
+  const cli = path.join(frontend, 'node_modules/@playwright/test/cli.js');
+  const files = listTests(frontend);
   const profile = JSON.parse(fs.readFileSync(path.join(__dirname, 'e2e_timings.json'), 'utf8'));
   if (verifyFull) verifyDiscovery(files, profile);
   const shards = partition(files, profile, total);
@@ -135,4 +139,4 @@ if (require.main === module) {
     process.exitCode = 1;
   }
 }
-module.exports = { parseShard, discoverFiles, partition, filePattern, verifyDiscovery, verifyResults };
+module.exports = { parseShard, discoverFiles, listTests, partition, filePattern, verifyDiscovery, verifyResults };
