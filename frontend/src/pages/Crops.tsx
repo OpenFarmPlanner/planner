@@ -875,6 +875,8 @@ function Crops() {
               display_color: undefined,
               display_color_override: null,
               copy_values_to_crop: firstVariety.copyValuesToCrop,
+              // The methods went to the new Kultur, which the Sorte offers them from.
+              growing_methods: undefined,
             });
             const varietyResponse = await cropAPI.create(varietyPayload as Crop);
             savedCrop = varietyResponse.data;

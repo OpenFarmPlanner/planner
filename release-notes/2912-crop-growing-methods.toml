@@ -1,0 +1,39 @@
+id = "2912-crop-growing-methods"
+category = "new"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+title = "Anbauverfahren für Kulturen"
+summary = "Beschreibe pro Kultur mehrere Anbauverfahren, etwa Saat- und Steckzwiebeln, jeweils mit eigenen Dauern, Abständen und saisonalen Zeiträumen."
+details = "Du legst die Verfahren im Formular der Kultur an, ordnest sie und entfernst sie wieder. Sorten übernehmen die Verfahren ihrer Kultur. Die Details der Kultur zeigen jedes Verfahren mit seinen Zeiträumen, und der Tabellen- und JSON-Austausch nimmt die Verfahren mit."
+
+[text.en]
+title = "Growing methods for crops"
+summary = "Describe several growing methods per crop, such as onions from seed and from sets, each with its own durations, spacings and seasonal time windows."
+details = "You add, order and remove the methods in the crop's form. Varieties use the methods of their crop. The crop details show each method with its time windows, and spreadsheet and JSON exchange carry the methods."
+
+[text.fr]
+title = "Méthodes de culture"
+summary = "Décrivez plusieurs méthodes de culture par culture, comme des oignons semés ou en bulbilles, chacune avec ses durées, espacements et périodes saisonnières."
+details = "Vous ajoutez, ordonnez et supprimez les méthodes dans le formulaire de la culture. Les variétés reprennent les méthodes de leur culture. Les détails de la culture montrent chaque méthode avec ses périodes, et les échanges par tableur et JSON incluent les méthodes."
+
+[text.es]
+title = "Métodos de cultivo"
+summary = "Describe varios métodos de cultivo por cultivo, como cebollas de semilla y de bulbillo, cada uno con sus duraciones, distancias y periodos estacionales."
+details = "Añades, ordenas y eliminas los métodos en el formulario del cultivo. Las variedades usan los métodos de su cultivo. Los detalles del cultivo muestran cada método con sus periodos, y el intercambio por hoja de cálculo y JSON incluye los métodos."
+
+[text.it]
+title = "Metodi di coltivazione"
+summary = "Descrivi più metodi di coltivazione per coltura, come cipolle da seme e da bulbilli, ognuno con durate, distanze e periodi stagionali propri."
+details = "Aggiungi, ordini e rimuovi i metodi nel modulo della coltura. Le varietà usano i metodi della loro coltura. I dettagli della coltura mostrano ogni metodo con i suoi periodi, e lo scambio tramite foglio di calcolo e JSON include i metodi."
+
+[text.pt]
+title = "Métodos de cultivo"
+summary = "Descreva vários métodos de cultivo por cultura, como cebolas de semente e de bolbilho, cada um com as suas durações, distâncias e períodos sazonais."
+details = "Adicione, ordene e remova os métodos no formulário da cultura. As variedades usam os métodos da sua cultura. Os detalhes da cultura mostram cada método com os seus períodos, e a troca por folha de cálculo e JSON inclui os métodos."
+
+[text.nl]
+title = "Teeltmethoden voor gewassen"
+summary = "Beschrijf per gewas meerdere teeltmethoden, zoals uien uit zaad en uit plantuien, elk met eigen teeltduren, afstanden en seizoensperioden."
+details = "Je voegt de methoden toe in het formulier van het gewas, zet ze op volgorde en verwijdert ze weer. Rassen gebruiken de methoden van hun gewas. De details van het gewas tonen elke methode met haar perioden, en de uitwisseling via spreadsheet en JSON neemt de methoden mee."

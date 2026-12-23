@@ -59,9 +59,12 @@ export type ImportDiffEntry = {
 export type TimingWindowImportIssue = {
   /**
    * The column key: `<kind>_windows`, `harvest_duration_days` for a window
-   * there, or a range column (germination, sowing depth).
+   * there, a range column (germination, sowing depth), or
+   * `growing_methods.<n>.<kind>_windows` for a growing method's cell (#2912).
    */
   field: string;
+  /** The growing method of a method window cell. */
+  method?: string;
   /** The part of the cell that was rejected, as written. */
   value: string;
   code: string;
@@ -142,8 +145,12 @@ export const buildTimingWindowPreviewWarnings = (
   rowNumberOf: (index: number) => number,
   t: Translator,
 ): string[] => results.flatMap((result) => (result.timing_window_issues ?? []).map((issue) => {
-  const headerKey = CROP_COLUMNS.find((col) => col.key === issue.field)?.headerKey;
-  const column = headerKey ? t(headerKey) : issue.field;
+  const methodColumn = /^growing_methods\.\d+\.(\w+_windows)$/.exec(issue.field)?.[1];
+  const headerKey = CROP_COLUMNS.find((col) => col.key === (methodColumn ?? issue.field))?.headerKey;
+  const columnLabel = headerKey ? t(headerKey) : issue.field;
+  const column = methodColumn
+    ? t('import.growingMethodColumn', { method: issue.method ?? '', column: columnLabel })
+    : columnLabel;
   const message = issue.code.startsWith('timing_window_')
     ? t(`timingWindows.importErrors.${issue.code}`, { value: issue.value })
     : t(`import.cellErrors.${issue.code}`, { value: issue.value });

@@ -46,3 +46,12 @@ export const timingWindowLaneGridSx = {
   rowGap: 0.75,
   alignItems: 'center',
 } as const;
+
+/** The per-kind window texts above a year bar in the crop detail. */
+export const timingWindowDetailGridSx = {
+  display: 'grid',
+  gridTemplateColumns: { xs: '1fr', sm: 'repeat(auto-fit, minmax(180px, 260px))' },
+  gap: 2,
+  justifyContent: 'start',
+  mb: 2,
+} as const;

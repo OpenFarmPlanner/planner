@@ -129,7 +129,9 @@
     "perennialHarvestSeasonal": "Las fechas de cosecha de los cultivos perennes se fijan por temporada.",
     "activeSeasonRequired": "Crea primero una temporada.",
     "rowsNeedRowCount": "Introduce el número de filas para planificar filas.",
-    "rowsNotForIndividualPlants": "Las plantas individuales se cuentan una a una; las filas solo se aplican a planes por superficie."
+    "rowsNotForIndividualPlants": "Las plantas individuales se cuentan una a una; las filas solo se aplican a planes por superficie.",
+    "growingMethodNotOffered": "Este método de cultivo no pertenece al cultivo seleccionado.",
+    "growingMethodCultivationTypeMismatch": "El tipo de cultivo no coincide con el método de cultivo seleccionado."
   },
   "confirmDelete": "¿Seguro que quieres eliminar esta serie?",
   "addButton": "Añadir serie",

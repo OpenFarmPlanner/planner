@@ -775,7 +775,8 @@
       "offerLink": "Zu Lieferantendaten",
       "plantHealthName": "Eintrag",
       "catalogueIdentity": "Katalogverweis",
-      "plantHealthLinks": "Zu den Katalogverweisen"
+      "plantHealthLinks": "Zu den Katalogverweisen",
+      "growingMethod": "Anbauverfahren"
     },
     "formatCsvZip": "CSV (.zip)",
     "tables": {
@@ -783,7 +784,8 @@
       "packageSizes": "Packungsgrößen",
       "info": "Dateiinfo",
       "guide": "Bearbeitungshilfe",
-      "plantHealth": "Schädlinge und Krankheiten"
+      "plantHealth": "Schädlinge und Krankheiten",
+      "growingMethods": "Anbauverfahren"
     },
     "links": {
       "offers": "Lieferanten ({{number}}) →",
@@ -1046,7 +1048,8 @@
       "cropAmbiguous": "{{table}}, Zeile {{row}}: „{{value}}“ steht mehrfach in „{{sheet}}“ (Zeilen {{rows}}). Gib den Kulturen unterschiedliche Sorten oder lösche die doppelte Zeile.",
       "supplierDataNotFound": "{{table}}, Zeile {{row}}: In „{{sheet}}“ fehlen Lieferantendaten von {{supplier}} für „{{value}}“. Lege dort eine Zeile an oder prüfe die Schreibweise.",
       "duplicatePackage": "{{table}}, Zeile {{row}}: Die Packungsgröße {{value}} dieser Lieferantendaten steht schon in Zeile {{rows}}.",
-      "currencyMismatch": "{{table}}, Zeile {{row}}: Die Währung {{value}} weicht von {{expected}} ab. Alle Packungspreise derselben Lieferantendaten brauchen dieselbe Währung."
+      "currencyMismatch": "{{table}}, Zeile {{row}}: Die Währung {{value}} weicht von {{expected}} ab. Alle Packungspreise derselben Lieferantendaten brauchen dieselbe Währung.",
+      "duplicateGrowingMethod": "{{table}}, Zeile {{row}}: Für diese Kultur steht das Anbauverfahren „{{value}}“ schon in Zeile {{rows}}. Fasse die Zeilen zusammen."
     },
     "offers": {
       "summary": "Lieferantendaten: {{offers}} · Packungsgrößen: {{packages}}",
@@ -1058,7 +1061,8 @@
       "packageAdded": "Lieferantendaten von {{supplier}}: neue Packungsgröße {{package}} zu {{price}}",
       "packageRepriced": "Lieferantendaten von {{supplier}}, Packungsgröße {{package}}: {{current}} → {{new}}",
       "exemptionRecheck": "Der Status zur Saatgut-Ausnahme bei {{suppliers}} ist ein manueller Vermerk. Gültigkeit für Betrieb, Verwendung und Zeitraum separat prüfen."
-    }
+    },
+    "growingMethodColumn": "Anbauverfahren „{{method}}“, {{column}}"
   },
   "library": {
     "openButton": "Aus Bibliothek importieren",
@@ -3736,5 +3740,29 @@
     "leftBehind": "Diese Sorten bleiben bei {{species}} und erben dann nicht mehr von dieser Kultur: {{names}}",
     "leftBehindValues": "{{name}}: {{changes}}",
     "decideLeftBehind": "Entscheide auch über diese Sorten: beibehalten, wechseln oder eine andere Kulturart wählen."
+  },
+  "growingMethods": {
+    "sectionTitle": "Anbauverfahren",
+    "add": "Anbauverfahren hinzufügen",
+    "namePlaceholder": "z. B. Saatzwiebel",
+    "unnamed": "Anbauverfahren {{number}}",
+    "cropValue": "Kultur: {{value}}",
+    "moveUp": "{{name}} nach oben verschieben",
+    "moveDown": "{{name}} nach unten verschieben",
+    "remove": "{{name}} entfernen",
+    "inheritedHint": "Die Anbauverfahren der Kultur gelten auch für diese Sorte. Bearbeiten kannst du sie in der Kultur.",
+    "errors": {
+      "nameRequired": "Gib dem Anbauverfahren einen Namen.",
+      "nameDuplicate": "Diese Kultur hat schon ein Anbauverfahren mit diesem Namen.",
+      "nameTooLong": "Höchstens {{limit}} Zeichen.",
+      "cultivationTypeNotOffered": "Wähle eine Anbauart, die bei der Kultur ausgewählt ist.",
+      "daysRange": "Gib ganze Tage von 0 bis {{max}} an.",
+      "notNegative": "Der Wert darf nicht negativ sein.",
+      "invalid": "Prüfe die Angaben dieses Anbauverfahrens.",
+      "onVariety": "Eine Sorte übernimmt die Anbauverfahren ihrer Kultur und hat keine eigenen.",
+      "unknown": "Dieses Anbauverfahren gibt es nicht mehr. Lade die Kultur neu.",
+      "idDuplicate": "Ein Anbauverfahren ist doppelt aufgeführt. Lade die Kultur neu.",
+      "tooMany": "Eine Kultur kann höchstens {{limit}} Anbauverfahren haben."
+    }
   }
 }

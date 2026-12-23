@@ -1,7 +1,8 @@
 import { columnLetter } from '../export/workbookFormula';
 import { isFormulaCell, type SpreadsheetCell, type SpreadsheetTable } from './spreadsheetFile';
 import {
-  CROP_EXCHANGE_FORMAT, CROP_REF_KEY, CROP_SPREADSHEET_SCHEMA_VERSION, EXCHANGE_TABLE_COLUMNS, MANIFEST_SECTIONS,
+  CROP_EXCHANGE_FORMAT, CROP_REF_KEY, CROP_SPREADSHEET_SCHEMA_VERSION, EXCHANGE_TABLE_COLUMNS, GROWING_METHOD_COLUMNS,
+  GROWING_METHOD_NAME_KEY, MANIFEST_SECTIONS,
   NAVIGATION_HEADER_KEYS, OFFER_COLUMNS, OFFER_REF_KEY, PACKAGE_COLUMNS, PLANT_HEALTH_COLUMNS, PLANT_HEALTH_NAME_KEY,
   WORKBOOK_COLUMN_KEYS, WORKBOOK_ONLY_KEYS, headerStableKey, referenceKey, type ExchangeColumn, type ExchangeTableKey,
   type ManifestSection,
@@ -31,7 +32,7 @@ export type ExchangeIssueCode =
   | 'missing_column' | 'missing_table' | 'unsupported_version' | 'formula_cell'
   | 'plant_health_edited' | 'plant_health_ambiguous' | 'plant_health_unlisted'
   | 'missing_value' | 'crop_not_found' | 'crop_ambiguous' | 'supplier_data_not_found'
-  | 'duplicate_package' | 'currency_mismatch';
+  | 'duplicate_package' | 'currency_mismatch' | 'duplicate_growing_method';
 
 export interface ExchangeIssue {
   code: ExchangeIssueCode;
@@ -78,6 +79,7 @@ export interface ExchangeTables {
   offers?: KeyedTable;
   packages?: KeyedTable;
   plantHealth?: KeyedTable;
+  growingMethods?: KeyedTable;
   records: ReadonlyMap<string, ExportedRecord>;
   issues: ExchangeIssue[];
 }
@@ -284,6 +286,7 @@ function relatedKind(table: SpreadsheetTable, manifest: Manifest | undefined, tr
   };
   if (has('package_sizes', 'size_value', 'size_unit', 'supplier_name')) return 'package_sizes';
   if (has('plant_health', PLANT_HEALTH_NAME_KEY, 'crop_name')) return 'plant_health';
+  if (has('growing_methods', GROWING_METHOD_NAME_KEY, 'crop_name')) return 'growing_methods';
   if (has('supplier_offers', 'crop_name', 'supplier_name')) return 'supplier_offers';
   return null;
 }
@@ -329,6 +332,7 @@ function classifyCurrentTables(tables: SpreadsheetTable[], translators: T[]): Ex
     offers: related.supplier_offers,
     packages: related.package_sizes,
     plantHealth: related.plant_health,
+    growingMethods: related.growing_methods,
     records: manifest?.records ?? new Map(),
     issues,
   };
@@ -678,6 +682,63 @@ export function attachExchangeOffers(
   return issues;
 }
 
+const METHOD_NUMBER_KEYS = [
+  'growth_duration_days', 'harvest_duration_days', 'propagation_duration_days', 'row_spacing_cm', 'distance_within_row_cm',
+] as const;
+const METHOD_WINDOW_KEYS = GROWING_METHOD_COLUMNS.map(column => column.key).filter(key => key.endsWith('_windows'));
+
+/** One method row as an import item: empty cells are left out, so they keep the method's value. */
+function readGrowingMethod(reader: CellReader, cells: SpreadsheetCell[], rowNumber: number, name: string): Record<string, unknown> {
+  const { table } = reader;
+  const item: Record<string, unknown> = { name };
+  if (textOf(cellOf(table, cells, 'cultivation_type'))) {
+    item.cultivation_type = readEnum(reader, cells, rowNumber, 'cultivation_type');
+  }
+  for (const key of METHOD_NUMBER_KEYS) {
+    const value = readNumber(reader, cells, rowNumber, key);
+    if (value !== null && value !== undefined) item[key] = value;
+  }
+  // The server parses window text like the culture sheet's window cells.
+  for (const key of METHOD_WINDOW_KEYS) {
+    const value = textOf(cellOf(table, cells, key));
+    if (value) item[key] = value;
+  }
+  return item;
+}
+
+/**
+ * Adds `growing_methods` to the cultures that have method rows (#2912). A
+ * culture without rows keeps its methods, and the server adds and updates
+ * methods by name: the file never removes one.
+ */
+export function attachGrowingMethods(
+  tables: ExchangeTables, entries: Record<string, unknown>[], cultures: CultureIndex, translators: T[],
+): ExchangeIssue[] {
+  const table = tables.growingMethods;
+  if (!table) return [];
+  const issues = formulaIssues(table, readColumns(GROWING_METHOD_COLUMNS, tables.layout, 'growing_methods'));
+  const reader: CellReader = { table, issues, enumMaps: enumMaps(GROWING_METHOD_COLUMNS, translators) };
+  const seen = new Map<string, number>();
+  const methods = new Map<number, Record<string, unknown>[]>();
+  for (const { cells, rowNumber } of table.rows) {
+    const before = issues.length;
+    const cropIndex = cultures.resolve(table, cells, rowNumber, issues);
+    const name = textOf(cellOf(table, cells, GROWING_METHOD_NAME_KEY));
+    if (!name) issues.push({ code: 'missing_value', table: table.name, row: rowNumber, field: GROWING_METHOD_NAME_KEY });
+    const item = readGrowingMethod(reader, cells, rowNumber, name);
+    if (issues.length !== before || cropIndex === null) continue;
+    const identity = `${cropIndex}\u0000${name.replace(/\s+/g, ' ').toLocaleLowerCase()}`;
+    if (seen.has(identity)) {
+      issues.push({ code: 'duplicate_growing_method', table: table.name, row: rowNumber, value: name, rows: [seen.get(identity)!] });
+      continue;
+    }
+    seen.set(identity, rowNumber);
+    methods.set(cropIndex, [...methods.get(cropIndex) ?? [], item]);
+  }
+  for (const [cropIndex, items] of methods) entries[cropIndex].growing_methods = items;
+  return issues;
+}
+
 /** The columns a pest and disease table's formula check covers. */
 export const plantHealthReadColumns = (layout: ExchangeTables['layout']): Set<string> => (
   readColumns(PLANT_HEALTH_COLUMNS, layout, 'plant_health')
@@ -692,7 +753,7 @@ export const isWorkbookOnlyKey = (key: string | null | undefined): boolean => Bo
 
 const FIELD_LABEL_KEYS = new Map(
   [
-    ...OFFER_COLUMNS, ...PACKAGE_COLUMNS, ...PLANT_HEALTH_COLUMNS,
+    ...OFFER_COLUMNS, ...PACKAGE_COLUMNS, ...PLANT_HEALTH_COLUMNS, ...GROWING_METHOD_COLUMNS,
     { key: 'plant_health_names', headerKey: 'plantHealth.spreadsheet.names' },
     { key: 'plant_health_state', headerKey: 'plantHealth.spreadsheet.state' },
   ].map(column => [column.key, column.headerKey]),
@@ -712,6 +773,7 @@ export const headerFormulaIssue = (
 export const formatExchangeIssue = (issue: ExchangeIssue, t: T): string => {
   const tableKeys: Record<string, string> = {
     supplier_offers: 'export.tables.supplierOffers', plant_health: 'export.tables.plantHealth',
+    growing_methods: 'export.tables.growingMethods',
   };
   const table = issue.table in tableKeys ? t(tableKeys[issue.table]) : issue.table;
   const fieldLabelKey = issue.field ? (issue.fieldLabelKey ?? FIELD_LABEL_KEYS.get(issue.field)) : undefined;
@@ -733,6 +795,7 @@ export const formatExchangeIssue = (issue: ExchangeIssue, t: T): string => {
     missing_value: 'import.exchange.missingValue', crop_not_found: 'import.exchange.cropNotFound',
     crop_ambiguous: 'import.exchange.cropAmbiguous', supplier_data_not_found: 'import.exchange.supplierDataNotFound',
     duplicate_package: 'import.exchange.duplicatePackage', currency_mismatch: 'import.exchange.currencyMismatch',
+    duplicate_growing_method: 'import.exchange.duplicateGrowingMethod',
   };
   return t(keys[issue.code], values);
 };

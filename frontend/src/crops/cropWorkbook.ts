@@ -6,10 +6,12 @@ import {
   binary, call, cell, column, concat, internalLinkPrefix, num, text, type FormulaExpr, type TabularFormula,
 } from '../export/workbookFormula';
 import {
-  CROP_REF_KEY, NAVIGATION_HEADER_KEYS, OFFER_COLUMNS, OFFER_REF_KEY, PACKAGE_COLUMNS, PACKAGE_UNIT_OPTIONS,
+  CROP_REF_KEY, GROWING_METHOD_COLUMNS, METHOD_CULTIVATION_TYPE_OPTIONS, NAVIGATION_HEADER_KEYS, OFFER_COLUMNS,
+  OFFER_REF_KEY, PACKAGE_COLUMNS, PACKAGE_UNIT_OPTIONS,
   PLANT_HEALTH_COLUMNS, PLANT_HEALTH_NAME_KEY, SEED_EXEMPTION_OPTIONS, SEED_STATUS_OPTIONS, WORKBOOK_COLUMN_KEYS,
   exchangeManifestSheet, exchangeSheetNames, manifestColumns, offerRecords, offerRows, packageRows, plantHealthRecords,
-  plantHealthRows, relatedTableValues, tabularColumns, type ExchangeColumn, type ExchangeSheetNames, type ManifestInput,
+  plantHealthRows, relatedTableValues, tabularColumns, growingMethodRecords, growingMethodRows,
+  type ExchangeColumn, type ExchangeSheetNames, type GrowingMethodRecord, type ManifestInput,
   type ManifestTable, type OfferRecord, type PlantHealthRecord,
 } from './cropExchangeColumns';
 import { PLANT_HEALTH_NAMES_KEY, PLANT_HEALTH_STATE_KEY } from './plantHealthExchange';
@@ -41,6 +43,11 @@ const PACKAGE_KEYS = [
 const PLANT_HEALTH_KEYS = [
   CROP_REF_KEY, 'crop_name', 'variety', WORKBOOK_COLUMN_KEYS.cultureLink, PLANT_HEALTH_NAME_KEY, 'catalogue_identity',
 ];
+const METHOD_KEYS = [
+  CROP_REF_KEY, 'crop_name', 'variety', WORKBOOK_COLUMN_KEYS.cultureLink,
+  ...GROWING_METHOD_COLUMNS.map(col => col.key).filter(key => ![CROP_REF_KEY, 'crop_name', 'variety'].includes(key)),
+];
+const METHOD = (key: string): number => METHOD_KEYS.indexOf(key);
 const OFF = (key: string): number => OFFER_KEYS.indexOf(key);
 const PKG = (key: string): number => PACKAGE_KEYS.indexOf(key);
 const PH = (key: string): number => PLANT_HEALTH_KEYS.indexOf(key);
@@ -145,6 +152,17 @@ function* workbookPlantHealthRows(records: PlantHealthRecord[], names: ExchangeS
   }
 }
 
+function* workbookGrowingMethodRows(
+  records: GrowingMethodRecord[], names: ExchangeSheetNames, t: T,
+): Generator<Record<string, TabularSheetCell>> {
+  for (const row of growingMethodRows(records, t)) {
+    yield {
+      ...row as Record<string, TabularSheetCell>,
+      [WORKBOOK_COLUMN_KEYS.cultureLink]: backLink(t, names.cultures, CUL.name, CUL.key, METHOD(CROP_REF_KEY), 'export.links.crop'),
+    };
+  }
+}
+
 const enumLabels = (options: Record<string, string>, t: T): string[] => Object.values(options).map(key => t(key));
 
 const GUIDE_LINES = [
@@ -211,6 +229,8 @@ export function workbookSheets(
   const offerColumns = workbookColumns(OFFER_KEYS, OFFER_COLUMNS, t);
   const packageColumns = workbookColumns(PACKAGE_KEYS, PACKAGE_COLUMNS, t);
   const healthColumns = workbookColumns(PLANT_HEALTH_KEYS, PLANT_HEALTH_COLUMNS, t);
+  const methodColumns = workbookColumns(METHOD_KEYS, GROWING_METHOD_COLUMNS, t);
+  const methodRecords = growingMethodRecords(crops, refs);
   const guide = cropEditingGuide(names, t);
   return [
     {
@@ -232,6 +252,12 @@ export function workbookSheets(
     sheetFromRecords(names.plantHealth, healthColumns, workbookPlantHealthRows(healthRecords, names, t), {
       header: true, hiddenColumns: hiddenIndexes(PLANT_HEALTH_KEYS, PLANT_HEALTH_COLUMNS),
     }),
+    // Only files of crops with growing methods get their sheet (#2912).
+    ...methodRecords.length ? [sheetFromRecords(names.growingMethods, methodColumns,
+      workbookGrowingMethodRows(methodRecords, names, t), {
+        header: true, hiddenColumns: hiddenIndexes(METHOD_KEYS, GROWING_METHOD_COLUMNS),
+        validations: [{ column: METHOD('cultivation_type'), source: { values: enumLabels(METHOD_CULTIVATION_TYPE_OPTIONS, t) } }],
+      })] : [],
     guide.sheet,
     exchangeManifestSheet(names, {
       tables: [
@@ -239,6 +265,8 @@ export function workbookSheets(
         { key: 'supplier_offers', sheet: names.offers, columns: manifestColumns(offerColumns) },
         { key: 'package_sizes', sheet: names.packages, columns: manifestColumns(packageColumns) },
         { key: 'plant_health', sheet: names.plantHealth, columns: manifestColumns(healthColumns) },
+        ...methodRecords.length
+          ? [{ key: 'growing_methods' as const, sheet: names.growingMethods, columns: manifestColumns(methodColumns) }] : [],
         guide.table,
       ],
       values: [...culture.values, ...relatedTableValues(t)],

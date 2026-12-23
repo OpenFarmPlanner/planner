@@ -41,6 +41,7 @@ from farm.utils import normalize_supplier_name, normalize_text
 
 from .field_specs import INHERIT_DISPLAY_COLOR
 from .germination import apply_germination_cells
+from .growing_methods import GROWING_METHODS_KEY, apply_growing_method_cells, growing_method_diff
 from .plant_health import apply_plant_health_cell
 from .specific_properties import SpecificPropertyImportError, apply_specific_property_cells
 from .supplier_associations import (
@@ -381,6 +382,7 @@ def compute_crop_diff(
 
     diff.extend(_reference_diffs(existing_crop, import_data, serializer, language=language))
     diff.extend(timing_window_diff(existing_crop, import_data))
+    diff.extend(growing_method_diff(existing_crop, import_data))
     diff.extend(_supplier_diffs(existing_crop, import_data, supplier_names, offer_import))
     return diff
 
@@ -537,7 +539,7 @@ def _import_error_details(error: Exception) -> dict[str, Any]:
             'companion_notes_invalid', LEGACY_COMPANION_LIMIT_CODE, 'invalid_color',
             'color_inherit_requires_variety', INVALID_SUPPLIER_NAMES,
             INVALID_SUPPLIER_OFFERS, SUPPLIER_OFFER_CURRENCY_CONFLICT,
-            SELECTED_SUPPLIER_WITHOUT_OFFER,
+            SELECTED_SUPPLIER_WITHOUT_OFFER, 'growing_method_name_duplicate',
         ):
             if code in codes:
                 details['error_code'] = code
@@ -640,6 +642,7 @@ def preview_crop_import(
             apply_specific_property_cells(crop_data, matching_crop, project_id=project.pk)
             timing_window_issues = [
                 *germination_issues, *apply_timing_window_cells(crop_data, matching_crop),
+                *apply_growing_method_cells(crop_data, matching_crop),
             ]
             check_offer_import(matching_crop, offer_import)
 
@@ -720,7 +723,10 @@ def _undiffed_crop_fields() -> frozenset[str]:
     A row setting one of them is written, as its change cannot be ruled out.
     """
     writable = {name for name, field in CropSerializer().fields.items() if not field.read_only}
-    compared = {*_COMPARABLE_FIELDS, *_REFERENCE_FIELDS, 'supplier_name', 'timing_windows'}
+    compared = {
+        *_COMPARABLE_FIELDS, *_REFERENCE_FIELDS, 'supplier_name', 'timing_windows',
+        GROWING_METHODS_KEY,
+    }
     return frozenset(writable - compared)
 
 
@@ -928,7 +934,10 @@ def apply_crop_import(
             if matching_crop and not confirm_updates:
                 results.append({'index': idx, 'status': 'skipped', 'crop_id': matching_crop.pk})
                 continue
-            row_timing_issues = apply_timing_window_cells(crop_data, matching_crop)
+            row_timing_issues = [
+                *apply_timing_window_cells(crop_data, matching_crop),
+                *apply_growing_method_cells(crop_data, matching_crop),
+            ]
             timing_window_issues.extend(
                 {'index': idx, **issue} for issue in [*germination_issues, *row_timing_issues]
             )
