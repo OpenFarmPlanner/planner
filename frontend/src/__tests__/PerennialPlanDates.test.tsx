@@ -53,6 +53,25 @@ describe('PerennialPlanDates', () => {
     expect(onSaved).toHaveBeenCalledWith(expect.objectContaining({ clearing_date: '2035-12-31' }));
   });
 
+  it('keeps save enabled for a wrong date and shows the error at the field (#2711)', async () => {
+    const user = userEvent.setup();
+    render(<PerennialPlanDates plan={existingBlackberry} editable onSaved={vi.fn()} onDirtyChange={vi.fn()} />);
+    await user.click(screen.getByRole('button', { name: 'Edit crop removal date' }));
+    const input = screen.getByLabelText('Crop removal date');
+    await user.clear(input);
+    expect(input).toHaveAttribute('aria-invalid', 'false');
+    const save = screen.getByRole('button', { name: 'Save' });
+    await user.click(save);
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    expect(input).toHaveFocus();
+    expect(input).toHaveAccessibleDescription('Enter a date on or after planting.');
+    await user.click(save);
+    expect(input).toHaveFocus();
+    expect(plantingPlanAPI.patch).not.toHaveBeenCalled();
+    await user.type(input, '2035-12-31');
+    expect(input).toHaveAttribute('aria-invalid', 'false');
+  });
+
   it('marks the plan in the table until the removal date is revised', () => {
     const { rerender } = render(<ClearingDateReviewIndicator review={{ standing_time_end: null }} />);
     expect(screen.getByRole('button', {

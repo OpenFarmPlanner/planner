@@ -800,6 +800,14 @@
       "previewOutside": "Hors de la zone cible",
       "previewChildArea": "Chevauche une zone imbriquée"
     },
-    "positionLimit": "1 000 positions au maximum sont autorisées par plan de plantes individuelles. Créez un plan de culture supplémentaire pour les autres plantes."
+    "positionLimit": "1 000 positions au maximum sont autorisées par plan de plantes individuelles. Créez un plan de culture supplémentaire pour les autres plantes.",
+    "cropRequired": "Choisissez une culture.",
+    "dateOutOfSeason": "Saisissez une date entre le {{start}} et le {{end}}.",
+    "cultivationRequired": "Choisissez un mode de culture.",
+    "countOrPlantRequired": "Saisissez un nombre de plants ou placez au moins une plante.",
+    "planChoiceRequired": "Choisissez une série.",
+    "coordinateError": "Saisissez une valeur de 0 à {{max}} m.",
+    "positiveMetres": "Saisissez une valeur supérieure à 0 m.",
+    "nonNegativeMetres": "Saisissez une valeur d’au moins 0 m."
   }
 }

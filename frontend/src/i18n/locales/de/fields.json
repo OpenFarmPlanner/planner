@@ -774,6 +774,14 @@
       "previewOutside": "Außerhalb der Zielfläche",
       "previewChildArea": "Überlappt untergeordnete Fläche"
     },
-    "positionLimit": "Pro Einzelpflanzenplan sind höchstens 1.000 Positionen möglich. Lege für weitere Pflanzen einen zusätzlichen Anbauplan an."
+    "positionLimit": "Pro Einzelpflanzenplan sind höchstens 1.000 Positionen möglich. Lege für weitere Pflanzen einen zusätzlichen Anbauplan an.",
+    "cropRequired": "Wähle eine Kultur aus.",
+    "dateOutOfSeason": "Gib ein Datum vom {{start}} bis {{end}} ein.",
+    "cultivationRequired": "Wähle eine Anbauart aus.",
+    "countOrPlantRequired": "Gib eine Pflanzenanzahl ein oder setze mindestens eine Pflanze.",
+    "planChoiceRequired": "Wähle einen Anbauplan aus.",
+    "coordinateError": "Gib einen Wert von 0 bis {{max}} m ein.",
+    "positiveMetres": "Gib einen Wert über 0 m ein.",
+    "nonNegativeMetres": "Gib einen Wert ab 0 m ein."
   }
 }

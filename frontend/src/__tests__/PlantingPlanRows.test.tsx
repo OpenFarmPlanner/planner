@@ -36,7 +36,7 @@ it('shows an area plan as an estimate and sets rows with a live result', async (
 
   fireEvent.click(screen.getByRole('checkbox', { name: 'Reihen festlegen' }));
   const form = within(screen.getByRole('form', { name: 'Reihen festlegen' }));
-  expect(form.getByRole('button', { name: 'Speichern' })).toBeDisabled();
+  expect(form.queryByText('Ganze Zahl ab 1')).not.toBeInTheDocument();
   expect(form.getByRole('textbox', { name: 'Abstand in der Reihe (cm)' })).toHaveValue('5');
   expect(form.getByRole('textbox', { name: 'Reihenabstand (cm)' })).toHaveValue('25');
   expect(form.getByRole('textbox', { name: 'Reihenlänge (m)' })).toHaveValue('');
@@ -80,9 +80,34 @@ it('validates a whole row count and a positive length before saving', () => {
   fireEvent.change(form.getByRole('textbox', { name: 'Reihenanzahl' }), { target: { value: '2,5' } });
   fireEvent.change(form.getByRole('textbox', { name: 'Reihenlänge (m)' }), { target: { value: '5' } });
   expect(form.getByText('Ganze Zahl ab 1')).toBeInTheDocument();
-  expect(form.getByRole('button', { name: 'Speichern' })).toBeDisabled();
+  fireEvent.click(form.getByRole('button', { name: 'Speichern' }));
+  expect(form.getByRole('textbox', { name: 'Reihenanzahl' })).toHaveFocus();
+  expect(api.patch).not.toHaveBeenCalled();
   fireEvent.change(form.getByRole('textbox', { name: 'Reihenanzahl' }), { target: { value: '2' } });
-  expect(form.getByRole('button', { name: 'Speichern' })).toBeEnabled();
+  expect(form.queryByText('Ganze Zahl ab 1')).not.toBeInTheDocument();
+});
+
+it('shows missing rows values only after a save attempt and focuses the first one (#2711)', () => {
+  renderRows(areaPlan);
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Reihen festlegen' }));
+  const form = within(screen.getByRole('form', { name: 'Reihen festlegen' }));
+  const count = form.getByRole('textbox', { name: 'Reihenanzahl' });
+  const length = form.getByRole('textbox', { name: 'Reihenlänge (m)' });
+  const save = form.getByRole('button', { name: 'Speichern' });
+  expect(count).toHaveAttribute('aria-invalid', 'false');
+  fireEvent.click(save);
+  expect(count).toHaveFocus();
+  expect(count).toHaveAccessibleDescription('Ganze Zahl ab 1');
+  expect(length).toHaveAccessibleDescription('Wert über 0');
+  length.focus();
+  fireEvent.click(save);
+  expect(count).toHaveFocus();
+  fireEvent.change(count, { target: { value: '2' } });
+  fireEvent.click(save);
+  expect(length).toHaveFocus();
+  fireEvent.change(length, { target: { value: '5' } });
+  expect(length).toHaveAttribute('aria-invalid', 'false');
+  expect(api.patch).not.toHaveBeenCalled();
 });
 
 it('shows the rows and effective spacing without individual source captions', () => {

@@ -1,0 +1,25 @@
+id = "2711-planning-graphic-field-errors"
+category = "improved"
+highlight = false
+link = "/app/planting-plans"
+
+[text.de]
+summary = "In den Anbauplan-Details und beim Platzieren in der Grafik bleiben Speichern und Übernehmen aktiv und führen zur fehlenden oder ungültigen Angabe."
+
+[text.en]
+summary = "In planting plan details and when placing plants in the Graphic, Save and Apply stay enabled and take you to the missing or invalid input."
+
+[text.fr]
+summary = "Dans les détails d’une série et le placement dans le graphique, les boutons d’enregistrement restent actifs et mènent à la saisie manquante ou invalide."
+
+[text.es]
+summary = "En los detalles de una serie y al colocar plantas en el gráfico, los botones de guardar siguen activos y llevan al dato que falta o no es válido."
+
+[text.it]
+summary = "Nei dettagli di una serie e nel posizionamento nel grafico, i pulsanti di salvataggio restano attivi e portano al dato mancante o non valido."
+
+[text.pt]
+summary = "Nos detalhes de uma série e ao colocar plantas no gráfico, os botões de guardar ficam ativos e levam ao dado em falta ou inválido."
+
+[text.nl]
+summary = "In de teeltdetails en bij het plaatsen in de grafiek blijven opslaanknoppen actief en leiden ze naar de ontbrekende of ongeldige invoer."

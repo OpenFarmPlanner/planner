@@ -136,7 +136,10 @@ test('previews a bed plan, cancels without writing, and saves exact stems beside
   await preview.getByRole('combobox', { name: 'Anzahl festlegen' }).click();
   await page.getByRole('option', { name: 'Genaue Anzahl' }).click();
   await preview.getByRole('textbox', { name: 'Zusätzliche Pflanzen' }).fill('999');
-  await expect(preview.getByRole('button', { name: 'Speichern', exact: true })).toBeDisabled();
+  // Too many plants: Save stays enabled and leads to the count field (#2711).
+  await preview.getByRole('button', { name: 'Speichern', exact: true }).click();
+  await expect(preview.getByRole('textbox', { name: 'Zusätzliche Pflanzen' })).toBeFocused();
+  await expect(preview.getByRole('textbox', { name: 'Zusätzliche Pflanzen' })).toHaveAttribute('aria-invalid', 'true');
   expect(writes).toHaveLength(0);
   await preview.getByRole('textbox', { name: 'Zusätzliche Pflanzen' }).fill('3');
   await expect(previewCanvas).toHaveAttribute('data-position-count', '3');

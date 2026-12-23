@@ -3,6 +3,7 @@ import { Alert, Button, Stack, Typography } from '@mui/material';
 import { plantingPlanAPI } from '../api/api';
 import type { PlantingPlan } from '../api/types';
 import { DetailGrid, DetailRow, DetailSection } from '../components/layout/DetailPrimitives';
+import { useSubmitFieldErrors } from '../hooks/useSubmitFieldErrors';
 import { useTranslation } from '../i18n';
 import { formatSeasonDate, resolveSeasonDateLocale } from '../seasons/formatSeasonDate';
 import { ActualPlanDateField } from './PlantingPlanExecutionDates';
@@ -22,13 +23,14 @@ export function PerennialPlanDates({ plan, editable, sourceSeasonId, onSaved, on
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
   const locale = resolveSeasonDateLocale(i18n);
-  if (!isPerennialPlan(plan) && !plan.clearing_date) return null;
-
   // A planting recorded only by its actual establishment (#2700) counts from that day.
   const plantedOn = plan.planting_date ?? plan.operational_start_date ?? null;
+  const invalidDate = draft !== null && (!draft || !plantedOn || draft < plantedOn);
+  const fields = useSubmitFieldErrors({ clearingDate: invalidDate ? t('perennial.invalidDate') : '' });
+  if (!isPerennialPlan(plan) && !plan.clearing_date) return null;
+
   const review = plan.clearing_date_review;
   const initialDate = plan.clearing_date ?? '';
-  const invalidDate = draft !== null && (!draft || !plantedOn || draft < plantedOn);
   const changeDraft = (value: string | null) => {
     setDraft(value);
     onDirtyChange(value !== null && value !== initialDate);
@@ -36,10 +38,11 @@ export function PerennialPlanDates({ plan, editable, sourceSeasonId, onSaved, on
   const close = () => {
     changeDraft(null);
     setSaveError('');
+    fields.reset();
   };
   const save = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!draft || invalidDate || saving) return;
+    if (saving || draft === initialDate || !fields.validate() || !draft) return;
     setSaving(true);
     setSaveError('');
     try {
@@ -81,14 +84,15 @@ export function PerennialPlanDates({ plan, editable, sourceSeasonId, onSaved, on
             ? formatSeasonDate(plan.clearing_date, locale) : t('actualDates.missing')} />
         </DetailGrid>
         {draft !== null ? (
-          <Stack component="form" spacing={1.25} sx={{ width: '100%' }} onSubmit={event => { void save(event); }}>
+          <Stack component="form" noValidate spacing={1.25} sx={{ width: '100%' }} onSubmit={event => { void save(event); }}>
             <ActualPlanDateField label={t('perennial.clearingDate')} value={draft}
               onChange={changeDraft} disabled={saving} autoFocus
+              error={Boolean(fields.messageFor('clearingDate'))} inputRef={fields.inputRefFor('clearingDate')}
               helperText={invalidDate ? t('perennial.invalidDate') : t('perennial.clearingDateHelp')} />
             {saveError && <Alert severity="error">{saveError}</Alert>}
             <Stack direction="row" spacing={1}>
               <Button onClick={close} disabled={saving}>{t('common:actions.cancel')}</Button>
-              <Button type="submit" variant="contained" disabled={saving || invalidDate || draft === initialDate}>
+              <Button type="submit" variant="contained" disabled={saving || draft === initialDate}>
                 {t('common:actions.save')}
               </Button>
             </Stack>
